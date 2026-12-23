@@ -36,7 +36,6 @@ import {
 } from "../../util/observe-ambient.js";
 import {
   camelId,
-  listCallName,
   opCreate,
   opDestroy,
   opGetById,
@@ -1696,7 +1695,7 @@ export class Elaborator {
         )
           return row;
         if (opId === camelId(opDestroy(agg.name))) return Ty.never;
-        if (opId === listCallName(agg.name)) {
+        if (opId === this.index.listCall(agg.name)) {
           return implicitAllPaged(agg)
             ? { kind: "generic", ctor: "paged", arg: row }
             : Ty.array(row);

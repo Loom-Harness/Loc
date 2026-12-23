@@ -8,7 +8,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import { EmptyFileSystem, URI } from "langium";
+import { AstUtils, EmptyFileSystem, URI } from "langium";
 import { afterAll, describe, expect, it } from "vitest";
 import { diff } from "../../src/api/evolve.js";
 import { hatchViews } from "../../src/api/render.js";
@@ -20,7 +20,8 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { EnrichedLoomModel } from "../../src/ir/types/loom-ir.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { createDddServices } from "../../src/language/ddd-module.js";
-import { isRepository, type Model } from "../../src/language/generated/ast.js";
+import { isLambda, isRepository, type Model } from "../../src/language/generated/ast.js";
+import { typingSession } from "../../src/language/typing/index.js";
 import { systemBriefs } from "../../src/system/briefs.js";
 import { evolveSystem, renderSystemReferences } from "../../src/system/migration-diff.js";
 import { renderSystemOpenApi } from "../../src/system/openapi.js";
@@ -84,6 +85,22 @@ describe("a cached model keeps its own dictionary", () => {
     expect(alone).not.toContain("entries-list-create");
     await parseString(entries("language L { term Entry { plural: Entrys } }"));
     expect(JSON.stringify(lowerModel(ast))).toBe(alone);
+  });
+});
+
+describe("the typing pass, outside any derivation", () => {
+  it("types a page's list read by the model's own dictionary", async () => {
+    // Validation would type the document, in scope, and cache the answers.
+    const { model: ast } = await parseString(PEOPLE, { validate: false });
+    // Enriching another model leaves that model's dictionary installed.
+    await lowered(PERSONS);
+    const session = typingSession([ast]);
+    const untyped = [...AstUtils.streamAst(ast)].filter(isLambda).filter((l) => {
+      const type = session.synthAt(l);
+      return type?.kind === "unknown" && type.cause === "contextual-lambda";
+    });
+    expect(untyped.map((l) => l.$cstNode?.text ?? l.$type)).toEqual([]);
+    expect([...AstUtils.streamAst(ast)].filter(isLambda).length).toBeGreaterThan(0);
   });
 });
 
