@@ -51,3 +51,10 @@ system Sales {
     auth: required
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term approveOrder { plural: approveOrders }
+  term autoConfirm { plural: autoConfirms }
+  term plainCreate { plural: plainCreates }
+}

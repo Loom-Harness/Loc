@@ -861,3 +861,43 @@ system EShop {
   }
   deployable webapp { platform: web design: shadcn targets: catalog ui: CatalogAdmin { Catalog: catalog } port: 5100 }
 }
+
+language Domain {
+  term CatalogBrand { plural: CatalogBrands }
+  term CatalogType { plural: CatalogTypes }
+  term CatalogItem { plural: CatalogItems }
+  term ItemsPerBrand { plural: ItemsPerBrands }
+  term ItemsPerType { plural: ItemsPerTypes }
+  term ValidateStock { plural: ValidateStocks }
+  term RemoveStockOnPaid { plural: RemoveStockOnPaids }
+  term Buyer { plural: Buyers }
+  term PaymentMethod { plural: PaymentMethods }
+  term Order { plural: Orders }
+  term OrderItem { plural: OrderItems }
+  term ClientRequest { plural: ClientRequests }
+  term OrderSummaries { plural: OrderSummarieses }
+  term PlaceOrder { plural: PlaceOrders }
+  term CancelOrderFlow { plural: CancelOrderFlows }
+  term ShipOrderFlow { plural: ShipOrderFlows }
+  term VerifyBuyer { plural: VerifyBuyers }
+  term AttachBuyer { plural: AttachBuyers }
+  term PublishAwaitingValidation { plural: PublishAwaitingValidations }
+  term PublishStockConfirmed { plural: PublishStockConfirmeds }
+  term PublishPaid { plural: PublishPaids }
+  term PublishShipped { plural: PublishShippeds }
+  term PublishCancelled { plural: PublishCancelleds }
+  term GracePeriodManager { plural: GracePeriodManagers }
+  term OnGracePeriodConfirmed { plural: OnGracePeriodConfirmeds }
+  term OnStockConfirmed { plural: OnStockConfirmeds }
+  term OnStockRejected { plural: OnStockRejecteds }
+  term OnPaymentSucceeded { plural: OnPaymentSucceededs }
+  term OnPaymentFailed { plural: OnPaymentFaileds }
+  term Charge { plural: Charges }
+  term CustomerBasket { plural: CustomerBaskets }
+  term BasketItem { plural: BasketItems }
+  term ClearBasket { plural: ClearBaskets }
+  term WebhookSubscription { plural: WebhookSubscriptions }
+  term OnOrderPaid { plural: OnOrderPaids }
+  term OnOrderShipped { plural: OnOrderShippeds }
+  term OnPriceChanged { plural: OnPriceChangeds }
+}

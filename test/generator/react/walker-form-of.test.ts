@@ -53,6 +53,8 @@ const baseOrderSystem = (body: string) => `
 }
     deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
@@ -102,7 +104,9 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const tsx = files.get("web/src/pages/create_order.tsx")!;
     expect(tsx).toBeDefined();
     expect(tsx).toMatch(/register\("customerId"\)/);
@@ -135,7 +139,9 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
+`);
     const tsx = files.get("web/src/pages/create_order.tsx")!;
     expect(tsx).toBeDefined();
     expect(tsx).toMatch(/import \{ useCustomersOptions \} from "\.\.\/api\/customer"/);
@@ -176,7 +182,9 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
+`);
     const tsx = files.get("web/src/pages/create_order.tsx")!;
     expect(tsx).toBeDefined();
     // Hook is still imported and the Select is rendered.
@@ -269,7 +277,9 @@ describe("CreateForm renders the create-input contract, not raw fields (S1b)", (
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const tsx = files.get("web/src/pages/create_order.tsx")!;
     expect(tsx).toBeDefined();
     // The client-suppliable field renders; the server-stamped one does not —
@@ -311,7 +321,9 @@ describe("CreateForm renders the create-input contract, not raw fields (S1b)", (
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const tsx = files.get("web/src/pages/create_order.tsx")!;
     expect(tsx).toBeDefined();
     const defaults = tsx.match(/defaultValues:\s*(\{[^}]*\})/)?.[1] ?? "";
@@ -351,7 +363,9 @@ describe("CreateForm { of: <Aggregate> } on shadcn — scalar array", () => {
 }
         deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const tsx = files.get("web/src/pages/create_order.tsx")!;
     expect(tsx).toMatch(/<Controller control=\{control\} name="tags"/);
     expect(tsx).toContain("const { control } = form;");

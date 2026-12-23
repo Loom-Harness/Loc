@@ -16,3 +16,7 @@ system Fm {
   deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: none }
   deployable web { platform: flutter targets: api ui: App port: 3001 }
 }
+
+language Domain {
+  term Task { plural: Tasks }
+}

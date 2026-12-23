@@ -54,6 +54,8 @@ system Acme {
     serves: none
 }
 }
+
+language Domain { term Order { plural: Orders } term Shipment { plural: Shipments } }
 `;
 }
 
@@ -102,6 +104,8 @@ system Acme {
     serves: none
 }
 }
+
+language Domain { term Order { plural: Orders } term Shipment { plural: Shipments } }
 `;
 }
 

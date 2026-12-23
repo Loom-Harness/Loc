@@ -16,6 +16,7 @@ import { describe, expect, it } from "vitest";
 import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const source = (platform: string): string => `
@@ -47,7 +48,7 @@ system Desk {
 `;
 
 async function emitted(platform: string, pathRe: RegExp): Promise<string> {
-  const files = await generateSystemFiles(source(platform));
+  const files = await generateSystemFiles(withPlurals(source(platform)));
   const hits = [...files.entries()].filter(([p]) => pathRe.test(p));
   expect(hits.length, `${platform}: no file matches ${pathRe}`).toBeGreaterThan(0);
   return hits.map(([, c]) => inlineDrizzleScope(files, inlineDapperScope(c))).join("\n");

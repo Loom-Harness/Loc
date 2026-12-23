@@ -14,3 +14,7 @@ system EsSeed {
       resource bankLog { for: Bank, kind: eventLog, use: primary }
       deployable api1 { platform: elixir design: coreComponents, contexts: [Bank], dataSources: [bankLog], serves: A, port: 8081 }
     }
+
+language Domain {
+  term Account { plural: Accounts }
+}

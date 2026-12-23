@@ -81,3 +81,8 @@ system CreateBodyStamps {
     expect(api.proposals.all().items.length).toBe(2)
   }
 }
+
+language Domain {
+  term Member { plural: Members }
+  term Proposal { plural: Proposals }
+}

@@ -200,3 +200,11 @@ system TenantGated {
     expect(orgs.total).toBe(0)
   }
 }
+
+language Domain {
+  term Invoice { plural: Invoices }
+  term Plan { plural: Plans }
+  term Payment { plural: Payments }
+  term payInvoice { plural: payInvoices }
+  term Organization { plural: Organizations }
+}

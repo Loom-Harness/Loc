@@ -20,6 +20,7 @@
 
 import { describe, expect, it } from "vitest";
 import { compilePack } from "../../../src/generator/_packs/loader.js";
+import { setDeclaredPlurals } from "../../../src/util/naming.js";
 
 function pack(
   name: string,
@@ -68,6 +69,7 @@ describe("pack Handlebars-registry isolation", () => {
     // They are contract invariants, not theme decisions — so isolating the
     // environments must not lose them.  (`registerHelpersOnce`'s module-level
     // latch would have registered them into the first environment only.)
+    setDeclaredPlurals(new Map([["OrderLine", "OrderLines"]]));
     const a = pack("coreA", { out: "{{pascal name}}|{{plural name}}|{{snake name}}" });
     const b = pack("coreB", { out: "{{humanize name}}|{{camel name}}" });
     expect(a.render("out", { name: "orderLine" })).toBe("OrderLine|orderLines|order_line");

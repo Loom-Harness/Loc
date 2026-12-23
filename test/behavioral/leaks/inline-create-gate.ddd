@@ -52,3 +52,11 @@ system LeakInlineCreate {
     tenant: user.tenantId
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Grant { plural: Grants }
+  term Badge { plural: Badges }
+  term Granting { plural: Grantings }
+  term Badging { plural: Badgings }
+}

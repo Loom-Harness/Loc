@@ -27,6 +27,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const SYS = (framework: string) => `
@@ -103,7 +104,7 @@ const CASES: Array<{ framework: string; page: string; hoist: string; unfixed: st
 describe("Action mutation hoist coalesces the optional-chained receiver id", () => {
   for (const { framework, page, hoist, unfixed } of CASES) {
     it(`${framework}: the scaffolded Detail page hoists a \`string\`, not \`string | undefined\``, async () => {
-      const files = await generateSystemFiles(SYS(framework));
+      const files = await generateSystemFiles(withPlurals(SYS(framework)));
       const client = find(files, framework === "svelte" ? "lib/api/project.ts" : "api/project.ts");
       // Half one of the mismatch: the hook demands a non-optional id.
       expect(client, `${framework}: client hook signature changed`).toContain(

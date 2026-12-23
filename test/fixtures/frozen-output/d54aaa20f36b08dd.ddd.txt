@@ -27,3 +27,7 @@ system L {
     port: 4000
   }
 }
+
+language Domain {
+  term Item { plural: Items }
+}

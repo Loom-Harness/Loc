@@ -156,4 +156,9 @@ system ReadGates {
     expect(api.orders.getById(b).open).toBe(true)
   }
 }
+language Domain {
+  term Order { plural: Orders }
+  term OrderBook { plural: OrderBooks }
+  term OpenOrders { plural: OpenOrderses }
+}
 // loom-test-source: test/fixtures/corpus/read-gates.ddd

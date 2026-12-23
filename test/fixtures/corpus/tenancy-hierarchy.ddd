@@ -97,3 +97,14 @@ system TenantHierarchy {
     tenant: user.tenantId
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+  term Entry { plural: Entries }
+  term Memo { plural: Memos }
+  term Note { plural: Notes }
+  term Org { plural: Orgs }
+  term touchAccounts { plural: touchAccountses }
+  term touchNotes { plural: touchNoteses }
+  term signUpChild { plural: signUpChilds }
+}

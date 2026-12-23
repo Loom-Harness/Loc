@@ -86,3 +86,8 @@ system HandlerLoopBoundary {
     expect(api.bins.getById(other)).toThrow(404)
   }
 }
+
+language Domain {
+  term Bin { plural: Bins }
+  term Item { plural: Items }
+}

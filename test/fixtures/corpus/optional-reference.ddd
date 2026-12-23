@@ -95,3 +95,8 @@ system Freight {
     expect(api.locations.getById(hamburg)).toThrow(404)
   }
 }
+
+language Domain {
+  term Location { plural: Locations }
+  term Cargo { plural: Cargos }
+}

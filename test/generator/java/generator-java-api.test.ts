@@ -58,6 +58,8 @@ system Shop {
     port: 8081
   }
 }
+
+language Domain { term Order { plural: Orders } term LineItem { plural: LineItems } }
 `;
 
 const ROOT = "shop_api/src/main/java/com/loom/shopapi";
@@ -142,7 +144,9 @@ system S {
   storage pg { type: postgres }
   resource cs { for: C, kind: state, use: pg }
   deployable api { platform: java contexts: [C] serves: A dataSources: [cs] port: 8080 }
-}`;
+}
+language Domain { term Squad { plural: Squads } }
+`;
     const out = await generateSystemFiles(src);
     const key = [...out.keys()].find((k) => k.endsWith("SquadResponse.java"))!;
     const dto = out.get(key)!;
@@ -298,6 +302,8 @@ system Demo {
   resource cState { for: C, kind: state, use: primary }
   deployable api { platform: java contexts: [C] dataSources: [cState] serves: AccountApi port: 8080 }
 }
+
+language Domain { term Account { plural: Accounts } }
 `;
     const out = await generateSystemFiles(src);
     const check =
@@ -400,6 +406,8 @@ system Abs {
   resource cState { for: C, kind: state, use: primary }
   deployable api { platform: java contexts: [C] dataSources: [cState] serves: A port: 8080 }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 const ABS_ROOT = "api/src/main/java/com/loom/api";

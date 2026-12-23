@@ -39,7 +39,9 @@ const MASKED = `system S {
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 8080  auth: required }
-}`;
+}
+language Domain { term Employee { plural: Employees } }
+`;
 
 async function emitFiles(src: string): Promise<Map<string, string>> {
   return generateSystemFiles(src);

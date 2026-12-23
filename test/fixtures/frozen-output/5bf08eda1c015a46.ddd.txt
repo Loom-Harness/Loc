@@ -74,3 +74,11 @@ system Collide {
   resource oState { for: O, kind: state, use: pg }
   deployable d { platform: java  contexts: [O]  serves: A  dataSources: [oState]  port: 8080 }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Tally { plural: Tallies }
+  term Echo { plural: Echos }
+  term Fulfil { plural: Fulfils }
+  term Place { plural: Places }
+}

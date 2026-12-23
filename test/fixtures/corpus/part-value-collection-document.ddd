@@ -74,3 +74,8 @@ system PartValueCollectionDocument {
     expect(empty.length).toBe(0)
   }
 }
+
+language Domain {
+  term RuleSet { plural: RuleSets }
+  term Rule { plural: Rules }
+}
