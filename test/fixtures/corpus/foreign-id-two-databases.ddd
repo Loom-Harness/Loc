@@ -12,6 +12,10 @@
 //   - `Vault`: read-gated to managers;
 //   - `Region`: shared by every tenant, so only existence is checked.
 //
+// The tenancy registry `Org` is on `crm` too, and global from any context: an
+// order may name another tenant's org as its partner, so only existence is
+// checked.
+//
 // A refused row and a missing row answer the same 422.
 system ForeignIdTwoDatabases {
   roles { manager }
@@ -21,6 +25,9 @@ system ForeignIdTwoDatabases {
     tenancy using Org
     context Accounts has handlers {
       aggregate Org { name: string }
+      seed default raw {
+        Org { id: "a0000000-0000-4000-8000-000000000001", name: "Partner" }
+      }
     }
 
     context Customers has handlers {
@@ -57,6 +64,7 @@ system ForeignIdTwoDatabases {
         vault: Customers.Vault id?
         dossier: Customers.Dossier id?
         regions: Customers.Region id[]
+        partner: Accounts.Org id?
       }
     }
   }
@@ -65,7 +73,7 @@ system ForeignIdTwoDatabases {
 
   storage pg { type: postgres }
   storage crm { type: postgres }
-  resource accountsState { for: Accounts, kind: state, use: pg }
+  resource accountsState { for: Accounts, kind: state, use: crm }
   resource customersState { for: Customers, kind: state, use: crm, shape: { Dossier: document } }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable d {
@@ -103,6 +111,13 @@ system ForeignIdTwoDatabases {
     expect(api.orders.create({ item: "desk", customer: ada.id, dossier: sealed.id, regions: [] })).toThrow(422)
     // A global target is checked for existence, element by element.
     expect(api.orders.create({ item: "desk", customer: ada.id, regions: [north.id, "00000000-0000-4000-8000-000000000002"] })).toThrow(422)
+    // The registry: an org the caller cannot read is a partner all the same;
+    // one that does not exist is refused.
+    expect(api.orgs.getById("a0000000-0000-4000-8000-000000000001")).toThrow(404)
+    let joint = api.orders.create({ item: "joint", customer: ada.id, regions: [], partner: "a0000000-0000-4000-8000-000000000001" })
+    expect(api.orders.getById(joint).partner).toBe("a0000000-0000-4000-8000-000000000001")
+    expect(api.orders.create({ item: "desk", customer: ada.id, regions: [], partner: "a0000000-0000-4000-8000-000000000009" })).toThrow(422)
+    api.orders.destroy(joint)
     // An update re-checks what it writes.
     expect(api.orders.update(lamp, { customer: gamma.id })).toThrow(422)
 

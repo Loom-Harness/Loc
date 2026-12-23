@@ -9,7 +9,12 @@
 // producer.
 
 import { type JoinedMember, maskCovers } from "../../../ir/plan/gathered-read.js";
-import type { ReadPort, ReadPortAggregate, ReadPortRows } from "../../../ir/plan/read-port.js";
+import {
+  admitsByExistence,
+  type ReadPort,
+  type ReadPortAggregate,
+  type ReadPortRows,
+} from "../../../ir/plan/read-port.js";
 import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
@@ -41,9 +46,12 @@ export function readPortRef(context: string): string {
   return symbolRef(tsNamed(contextModules(context).readPort, readPortName(context)));
 }
 
-/** The port's "may the caller read every one of these rows" method. */
-export function admitsMethod(aggregate: string): string {
-  return `admits${aggregate}`;
+/** The port's "may the caller read every one of these rows" method; for the
+ *  tenancy registry, "does every one of these orgs exist". */
+export function admitsMethod(
+  aggregate: Pick<EnrichedAggregateIR, "name" | "capabilities">,
+): string {
+  return `${admitsByExistence(aggregate) ? "exists" : "admits"}${aggregate.name}`;
 }
 
 /** The port's "these rows, by id, as the caller sees them" method. */
@@ -155,7 +163,7 @@ function admitsLines(a: PortAggregate, e: PortEmission): string[] {
   const agg = a.aggregate;
   const gate = a.gate ? asCaller(a.gate) : undefined;
   const read = (): string[] => {
-    if (e.inProcess(agg))
+    if (e.inProcess(agg) && !a.existsOnly)
       return [
         `    const repo = ${repositoryOf(agg, e)};`,
         `    return (await repo.findManyByIds([...wanted].map((id) => ${T.Ids}.${agg.name}Id(id)))).length === wanted.size;`,
@@ -163,10 +171,10 @@ function admitsLines(a: PortAggregate, e: PortEmission): string[] {
     if (e.usingMikro)
       return [
         `    const em = ${handleOf(e)}.fork({ keepTransactionContext: true });`,
-        `    return (await em.count(${rowClass(agg.name)}, { id: { $in: [...wanted] } })) === wanted.size;`,
+        `    return (await em.count(${rowClass(agg.name)}, { id: { $in: [...wanted] } }${a.existsOnly ? ", { filters: false }" : ""})) === wanted.size;`,
       ];
     const table = `${T.schema}.${repoTableName(agg, e.ctx)}`;
-    const scope = drizzleScopeCall(agg, e.ctx);
+    const scope = a.existsOnly ? undefined : drizzleScopeCall(agg, e.ctx);
     const among = `inArray(${table}.id, [...wanted])`;
     return [
       `    const found = await ${handleOf(e)}.select({ id: ${table}.id }).from(${table}).where(${scope ? `and(${among}, ${scope})` : among});`,
@@ -174,9 +182,16 @@ function admitsLines(a: PortAggregate, e: PortEmission): string[] {
     ];
   };
   return [
-    `  /** Whether every id names a ${agg.name} the caller may read.  A row out of the`,
-    "   *  caller's reach and a row that does not exist answer alike. */",
-    `  async ${admitsMethod(agg.name)}(ids: readonly string[]): Promise<boolean> {`,
+    ...(a.existsOnly
+      ? [
+          `  /** Whether every id names a ${agg.name}.  The registry is global: a row may name an`,
+          "   *  org other than the caller's. */",
+        ]
+      : [
+          `  /** Whether every id names a ${agg.name} the caller may read.  A row out of the`,
+          "   *  caller's reach and a row that does not exist answer alike. */",
+        ]),
+    `  async ${admitsMethod(agg)}(ids: readonly string[]): Promise<boolean> {`,
     `    const wanted = new ${jsGlobal("Set")}(ids);`,
     "    if (wanted.size === 0) return true;",
     ...(gate ? [PRINCIPAL_LINE, `    if (!(${gate})) return false;`] : []),

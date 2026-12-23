@@ -212,7 +212,7 @@ describe("reference admission census — a reached foreign reference is probed o
           const hits = [...files.entries()].filter(([p]) => PROBE.node.file(agg).test(`/${p}`));
           expect(hits.length, `${label}: no repository file for ${agg}`).toBe(1);
           expect(hits[0]![1], `${label}: ${agg}'s save does not ask the port`).toMatch(
-            /ReadPort\.admits\w+\(.*throw referenceNotAdmitted\(\)/,
+            /ReadPort\.(?:admits|exists)\w+\(.*throw referenceNotAdmitted\(\)/,
           );
         }
       }, 120_000);

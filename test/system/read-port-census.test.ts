@@ -107,7 +107,12 @@ async function several(): Promise<string[]> {
 
 describe("read-port census", () => {
   it("a context reaches another database's context only through its read port", async () => {
-    const total: Scan = { pairs: 0, ports: 0, violations: [] };
+    const total: Scan & { existence: number } = {
+      pairs: 0,
+      ports: 0,
+      existence: 0,
+      violations: [],
+    };
     const runs = (await several()).flatMap((id) =>
       [undefined, "mikroorm"].map((persistence) => ({ id, persistence })),
     );
@@ -142,10 +147,27 @@ describe("read-port census", () => {
         total.pairs += scan.pairs;
         total.ports += scan.ports;
         total.violations.push(...scan.violations.map((v) => `${id}: ${v}`));
+        // Existence alone, without the caller's gate and read scope, is the
+        // registry's rule and nobody else's.
+        const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
+        for (const name of dep.contextNames) {
+          const port = files.get(`${slug}/${contextFiles(name).dir}/read-port.store.ts`) ?? "";
+          const registries = contexts
+            .find((c) => c.name === name)!
+            .aggregates.filter((a) => a.capabilities?.includes("tenantRegistry"))
+            .map((a) => a.name);
+          for (const [, agg] of port.matchAll(/\basync exists(\w+)\(/g)) {
+            total.existence++;
+            if (!registries.includes(agg!)) {
+              total.violations.push(`${id}: ${agg} is admitted by existence alone`);
+            }
+          }
+        }
       }
     }
     expectReach("context pairs in different databases", total.pairs, 8);
     expectReach("read ports", total.ports, 4);
+    expectReach("registry admissions", total.existence, 2);
     expect(total.violations).toEqual([]);
   }, 300_000);
 

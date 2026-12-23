@@ -1,5 +1,5 @@
 {
-  "title": "a foreign id into another database of the deployable is checked on save through the producer's read port: its gate, tenant floor and row rule (a hidden, gated, other-tenant or missing row are refused alike)",
+  "title": "a foreign id into another database of the deployable is checked on save through the producer's read port: its gate, tenant floor and row rule (a hidden, gated, other-tenant or missing row are refused alike); a registry reference is checked for existence only",
   "doc": "tenancy",
   "backends": [
     "node"
@@ -11,9 +11,8 @@
     "vanilla"
   ],
   "apiCaller": {
-    "//": "The registry's reads are unreachable for the harness principal.",
+    "//": "The registry's list is unreachable for the harness principal.",
     "uncalled": {
-      "route:GET /api/orgs/{id}": "getById",
       "route:GET /api/orgs": "autoFindAll"
     }
   },
@@ -47,5 +46,12 @@
     "getById GET /api/dossiers/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/dossiers/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/dossiers": "sharedTenancyIdentity"
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 1,
+      "why": "the seed row: the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
   }
 }

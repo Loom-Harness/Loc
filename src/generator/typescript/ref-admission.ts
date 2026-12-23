@@ -12,10 +12,12 @@
 //
 // A reference into another context the deployable reaches on the same storage
 // (`foreignReferences`) is probed the same way, as the producer's by-id read
-// as the caller: its read gate first, then a lookup under its read scope.  One
-// into a context of another database is asked of that context's read port
-// (`emit/read-port.ts`) before the save transaction opens: the port runs on its
-// own database, and no transaction spans two.
+// as the caller: its read gate first, then a lookup under its read scope.  The
+// tenancy registry is global from any context (a row legitimately names orgs
+// other than its own), so a reference to it asks only whether the org exists.
+// A reference into a context of another database is asked of that context's
+// read port (`emit/read-port.ts`) before the save transaction opens: the port
+// runs on its own database, and no transaction spans two.
 
 import {
   admittedReferences,
@@ -28,6 +30,7 @@ import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
 } from "../../ir/types/loom-ir.js";
+import { hasTenantRegistry } from "../../ir/util/tenant-stance.js";
 import { wireFixedDetail } from "../../ir/util/wire-policy.js";
 import { escapeTargetFieldMember } from "../../util/target-identifiers.js";
 import { jsGlobal } from "../_imports/ts.js";
@@ -118,14 +121,14 @@ export function refAdmissionLines(
   probedHere(foreign).forEach(({ ref, target, producer }, i) => {
     const table = `schema.${repoTableName(target, producer)}`;
     const values = `admitForeign${i}`;
-    const scope = drizzleScopeCall(target, producer);
+    const scope = hasTenantRegistry(target) ? undefined : drizzleScopeCall(target, producer);
     const where = scope
       ? `and(inArray(${table}.id, ${values}), ${scope})`
       : `inArray(${table}.id, ${values})`;
     out.push(
       `      const ${values} = ${valuesExpr(ref)};`,
       `      if (${values}.length > 0) {`,
-      ...foreignGateLines(ref, "        "),
+      ...foreignGateLines(ref, target, "        "),
       `        const found = await tx.select({ id: ${table}.id }).from(${table}).where(${where});`,
       `        if (new ${jsGlobal("Set")}(found.map((row) => row.id as string)).size !== new ${jsGlobal("Set")}(${values}).size) throw ${REFUSE}();`,
       `      }`,
@@ -146,14 +149,14 @@ export function refPortLines(foreign: readonly ForeignProbe[] = []): string[] {
     .filter((f) => f.ref.reach === "port")
     .map(
       ({ ref, target, producer }) =>
-        `    if (!(await ${readPortRef(producer.name)}.${admitsMethod(target.name)}(${valuesExpr(ref)}))) throw ${REFUSE}();`,
+        `    if (!(await ${readPortRef(producer.name)}.${admitsMethod(target)}(${valuesExpr(ref)}))) throw ${REFUSE}();`,
     );
 }
 
 /** The producer's read gate on a foreign reference, as the caller: a refused
  *  caller names no row of it. */
-function foreignGateLines(ref: ForeignReference, pad: string): string[] {
-  if (!ref.gate) return [];
+function foreignGateLines(ref: ForeignReference, target: AggregateIR, pad: string): string[] {
+  if (!ref.gate || hasTenantRegistry(target)) return [];
   const gate = renderTsExpr(ref.gate, { thisName: "this", principalExpr: "requireCurrentUser()" });
   return [`${pad}if (!(${gate})) throw ${REFUSE}();`];
 }
@@ -198,13 +201,13 @@ export function mikroRefAdmissionLines(
       `    }`,
     );
   });
-  probedHere(foreign).forEach(({ ref }, i) => {
+  probedHere(foreign).forEach(({ ref, target }, i) => {
     const values = `admitForeign${i}`;
     out.push(
       `    const ${values} = ${valuesExpr(ref)};`,
       `    if (${values}.length > 0) {`,
-      ...foreignGateLines(ref, "      "),
-      `      const found = await em.count(${rowClassOf(ref.target)}, { id: { $in: [...new ${jsGlobal("Set")}(${values})] } });`,
+      ...foreignGateLines(ref, target, "      "),
+      `      const found = await em.count(${rowClassOf(ref.target)}, { id: { $in: [...new ${jsGlobal("Set")}(${values})] } }${hasTenantRegistry(target) ? ", { filters: false }" : ""});`,
       `      if (found !== new ${jsGlobal("Set")}(${values}).size) throw ${REFUSE}();`,
       `    }`,
     );

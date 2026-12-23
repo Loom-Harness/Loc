@@ -30,6 +30,7 @@ import type {
   SystemIR,
 } from "../types/loom-ir.js";
 import { byIdRouteFind } from "../util/read-gates.js";
+import { hasTenantRegistry } from "../util/tenant-stance.js";
 import {
   type GatheredSource,
   gatheredRead,
@@ -47,6 +48,9 @@ export interface ReadPortAggregate<A extends AggregateIR = AggregateIR> {
   /** The producer's by-id read gate, evaluated as the caller; undefined when
    *  ungated. */
   gate?: ExprIR;
+  /** The tenancy registry: global from any context, so a reference to it asks
+   *  only whether the org exists, under no gate and no read scope. */
+  existsOnly?: true;
 }
 
 /** One aggregate whose rows a join in another database reads by id. */
@@ -64,6 +68,12 @@ export interface ReadPort<C extends BoundedContextIR = BoundedContextIR> {
   rows: ReadPortRows<C["aggregates"][number]>[];
   /** The projections of other contexts whose `from` query runs here. */
   sources: ProjectionIR[];
+}
+
+/** Whether a reference to `aggregate` asks only that the row exists: the tenancy
+ *  registry, which a row of any tenant may name. */
+export function admitsByExistence(aggregate: Pick<AggregateIR, "capabilities">): boolean {
+  return hasTenantRegistry(aggregate);
 }
 
 /** The read ports deployable `dep` needs, in hosting order, over the hosted
@@ -102,6 +112,7 @@ export function readPorts<C extends BoundedContextIR>(
     const admits = context.aggregates
       .filter((a) => admitted.has(`${context.name}.${a.name}`))
       .map((aggregate) => {
+        if (admitsByExistence(aggregate)) return { aggregate, existsOnly: true as const };
         const repo = context.repositories.find((r) => r.aggregateName === aggregate.name);
         const gate = byIdRouteFind(repo)?.requires;
         return { aggregate, ...(gate ? { gate } : {}) };

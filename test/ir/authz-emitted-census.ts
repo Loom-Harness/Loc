@@ -442,6 +442,9 @@ function tsClassify(label: string): ReadKind | undefined {
   // database's context asks whether the caller may read the rows, so it carries
   // the full read scope, like a by-id read.
   if (/^admits\w+$/.test(l)) return "root";
+  // Its `exists<Registry>` answers only whether an org exists, the save's own
+  // probe; `read-port-census.test.ts` keeps it to the tenancy registry.
+  if (/^exists\w+$/.test(l)) return "write";
   if (["getbyid", "getbyidforwrite", "findbyidforwrite"].includes(l)) return "commandLoad";
   return undefined;
 }
