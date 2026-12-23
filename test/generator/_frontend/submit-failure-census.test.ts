@@ -111,7 +111,7 @@ function catchBlocks(src: string): string[] {
 
 /** Anything a failed submit must not reach. */
 const FORBIDDEN =
-  /\b(toast|toaster|notifications|enqueueSnackbar|pushToast|snackBar|console|LoomErrorHandler|handleError)\b|\bthrow\b/;
+  /\b(toast|toaster|notifications|enqueueSnackbar|pushToast|snackBar|console|AppErrorHandler|handleError)\b|\bthrow\b/;
 
 describe("submit failure census", () => {
   const all = cases();

@@ -600,7 +600,7 @@ export function renderSveltePage(
   // The chart component (`Chart`, M-T1.3).  Keyed off the same MARKER
   // the template carries rather than a walker import, so the emitted file and
   // its import cannot dangle apart — the discipline the Flutter and Vue shells
-  // already use for `LoomModalHost` / `AppChart`.
+  // already use for `AppModalHost` / `AppChart`.
   const chartImport = `${
     tsx.includes("<AppChart") ? `  import AppChart from "$lib/components/AppChart.svelte";\n` : ""
   }${refLabelImport(tsx)}${localeSwitcherImport(tsx)}`;

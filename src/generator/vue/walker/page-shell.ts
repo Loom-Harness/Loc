@@ -833,7 +833,7 @@ export function renderVuePage(input: VuePageShellInput): string {
   // specifier (React-pipeline leakage), and a Vue SFC is a DEFAULT export,
   // which the walker's named-import map cannot express either.  So the page
   // imports it off the same MARKER the template carries — the discipline the
-  // Flutter shell already uses for `LoomModalHost`, which keeps the emitted
+  // Flutter shell already uses for `AppModalHost`, which keeps the emitted
   // file and its import from ever dangling apart.
   if (result.tsx.includes("<AppChart")) {
     script.push(`import AppChart from "${adjustDepth("../components/AppChart.vue", input)}";`);

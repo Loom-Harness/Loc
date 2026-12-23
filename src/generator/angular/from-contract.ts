@@ -917,7 +917,7 @@ export function generateAngularFromContract(
     out.set(ANGULAR_REF_LABEL_PATH, ANGULAR_REF_LABEL);
   }
 
-  // Value-object `==` in a page body renders `loomValueEquals(…)`; define it
+  // Value-object `==` in a page body renders `valueEquals(…)`; define it
   // in every finished file that calls it (`_frontend/value-equals.ts`).
   emitJsValueEqualsHelpers(out, "__valueEquals__0");
 

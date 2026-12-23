@@ -23,7 +23,7 @@
 // frame, when no action can have run.
 //
 // NOT the only toast path in an emitted app, and deliberately so.  A realtime
-// `on <channel>.<Event>(e) { toast(…) }` handler runs inside `LoomRealtime`, a
+// `on <channel>.<Event>(e) { toast(…) }` handler runs inside `AppRealtime`, a
 // real `ConsumerStatefulWidget` on `MaterialApp.builder`, and keeps its
 // in-tree `ScaffoldMessenger.maybeOf(context)` — an in-tree effect should not
 // route through a global key just because an out-of-tree one has to.  Both

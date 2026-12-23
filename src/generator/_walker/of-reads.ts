@@ -16,7 +16,7 @@
 // Spelling that walk as `e.name === "QueryView"` in each collector is two
 // hand-kept copies of one list, and one new read-bearing primitive breaks both:
 // a chart-only page emits `View.chart … model.<Field>` against a Model field
-// nothing declared (Feliz), and imports `reads.dart` while watching a provider
+// nothing declared (Feliz), and imports `providers.dart` while watching a provider
 // the emitter never wrote (Flutter: `uri_does_not_exist` +
 // `undefined_identifier`).
 //

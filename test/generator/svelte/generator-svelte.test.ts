@@ -172,7 +172,7 @@ describe("svelte generator — project shape", () => {
     const detail = out.get("web/src/routes/(app)/orders/[id]/+page.svelte") ?? "";
     expect(detail).toContain("const confirmForm = createForm(ConfirmOrderRequest,");
     expect(detail).toContain("{@render confirmOpModal(confirmForm)}");
-    expect(detail).toContain("{#snippet confirmOpModal(form: LoomForm<ConfirmOrderRequest>)}");
+    expect(detail).toContain("{#snippet confirmModal(form: AppForm<ConfirmOrderRequest>)}");
     expect(detail).toContain('data-testid="orders-op-confirm-submit"');
     // a11y: the raw modal box is a labelled dialog (role/aria-modal +
     // aria-labelledby → the titled <h3>).  The lib packs (Radix/bits-ui) get

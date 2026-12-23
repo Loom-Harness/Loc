@@ -13,7 +13,7 @@
 //
 // WHY THE POINT LIST IS FLAT RATHER THAN GENERIC
 // ----------------------------------------------
-// `LoomChart` takes `List<LoomChartPoint>` — a label + a double — not a
+// `AppChart` takes `List<AppChartPoint>` — a label + a double — not a
 // `List<T>` plus accessor closures.  The call site knows the row type and can
 // map into it in one expression, so making the widget generic would push a type
 // parameter through `CustomPainter` (which cannot be generic over its repaint
@@ -30,11 +30,11 @@ export function renderFlutterChartRuntime(): string {
     "import 'package:flutter/material.dart';",
     "",
     "/// One plotted point: the category-axis label and its numeric value.",
-    "class LoomChartPoint {",
+    "class __AppChartPoint {",
     "  final String label;",
     "  final double value;",
     "",
-    "  const LoomChartPoint(this.label, this.value);",
+    "  const __AppChartPoint(this.label, this.value);",
     "}",
     "",
     "/// A line or bar chart over a grouped projection's rows.",
@@ -43,12 +43,12 @@ export function renderFlutterChartRuntime(): string {
     '/// registry\'s a11y contract for `Chart` (`role="img"` + a required name):',
     "/// the painted marks carry no semantics of their own, so the derived label",
     "/// is all a screen reader gets.",
-    "class LoomChart extends StatelessWidget {",
+    "class __AppChart extends StatelessWidget {",
     "  final bool isBar;",
     "  final String label;",
-    "  final List<LoomChartPoint> points;",
+    "  final List<__AppChartPoint> points;",
     "",
-    "  const LoomChart({super.key, required this.isBar, required this.label, required this.points});",
+    "  const __AppChart({super.key, required this.isBar, required this.label, required this.points});",
     "",
     "  @override",
     "  Widget build(BuildContext context) {",
@@ -59,7 +59,7 @@ export function renderFlutterChartRuntime(): string {
     "        height: 160,",
     "        child: CustomPaint(",
     "          size: Size.infinite,",
-    "          painter: _LoomChartPainter(",
+    "          painter: _AppChartPainter(",
     "            isBar: isBar,",
     "            points: points,",
     "            color: Theme.of(context).colorScheme.primary,",
@@ -70,12 +70,12 @@ export function renderFlutterChartRuntime(): string {
     "  }",
     "}",
     "",
-    "class _LoomChartPainter extends CustomPainter {",
+    "class _AppChartPainter extends CustomPainter {",
     "  final bool isBar;",
-    "  final List<LoomChartPoint> points;",
+    "  final List<__AppChartPoint> points;",
     "  final Color color;",
     "",
-    "  _LoomChartPainter({required this.isBar, required this.points, required this.color});",
+    "  _AppChartPainter({required this.isBar, required this.points, required this.color});",
     "",
     "  @override",
     "  void paint(Canvas canvas, Size size) {",
@@ -115,7 +115,7 @@ export function renderFlutterChartRuntime(): string {
     "  }",
     "",
     "  @override",
-    "  bool shouldRepaint(_LoomChartPainter old) =>",
+    "  bool shouldRepaint(_AppChartPainter old) =>",
     "      old.isBar != isBar || old.color != color || old.points != points;",
     "}",
   );

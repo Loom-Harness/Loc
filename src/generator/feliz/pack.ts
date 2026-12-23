@@ -13,7 +13,7 @@
 // `collapse` / … + the theme.  This matches the in-repo HEEx daisyUI pack, so
 // the aesthetic stays consistent across the Feliz and Phoenix frontends.
 
-import { lowerFirst, upperFirst } from "../../util/naming.js";
+import { upperFirst } from "../../util/naming.js";
 import type { LoadedPack } from "../_packs/loader.js";
 import { giveUpText } from "../_walker/give-up.js";
 import { fsString } from "./fs-expr.js";

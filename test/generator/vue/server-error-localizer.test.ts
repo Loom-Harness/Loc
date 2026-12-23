@@ -54,7 +54,7 @@ const load = (source: string, t: typeof frT) =>
     "vee-validate": fakeVee(),
     "./locale": { t },
   }) as {
-    useLoomForm: (
+    useAppForm: (
       schema: unknown,
       init: Record<string, unknown>,
     ) => {
@@ -72,10 +72,10 @@ describe("Vue — the form runtime localizes by catalog code", () => {
     const files = await generateFor("vue");
     const source = fileOf(files, "web/src/lib/form.ts");
     let active: Record<string, string> = FR;
-    const { useLoomForm } = load(source, (k, d, v) =>
+    const { useAppForm } = load(source, (k, d, v) =>
       (active[k] ?? d).replace(/\{(\w+)\}/g, (_, n: string) => String(v?.[n] ?? `{${n}}`)),
     );
-    const form = useLoomForm(
+    const form = useAppForm(
       schemaWith([
         {
           path: ["qty"],

@@ -18,26 +18,71 @@
 
 import { escapeTargetIdent, type IdentTarget } from "../../util/target-identifiers.js";
 
-/** A reserved name: `__<word>`, with an optional `__<n>` that keeps two apart. */
-const RESERVED = /(?<![\w.])_{2,}([A-Za-z]\w*?)(?<!_)(?:__\d+)?(?!\w)/g;
+/** A reserved name: `__<word>`, with an optional `__<n>` that keeps two apart.
+ *  One dot before it makes it a member; two or three are a spread or a range. */
+const RESERVED = /(?<!\w)(?<!(?<!\.)\.)_{2,}([A-Za-z]\w*?)(?<!_)(?:__\d+)?(?!\w)/g;
 
 type BlockTarget = Extract<IdentTarget, "fsharp" | "dart">;
 
-/** Quoted text and comments, whose words are not names.  An F# `'T` opens no
- *  text, so only a one-character literal counts there. */
-const TEXT: Record<BlockTarget, RegExp> = {
-  fsharp: /@"(?:[^"]|"")*"|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])'|\/\/.*$/gm,
-  dart: /"(?:\\.|[^"\\\n$])*"|'(?:\\.|[^'\\\n$])*'|\/\/.*$/gm,
+/** F# quoted text and comments, whose words are not names.  A `'T` opens no
+ *  text, so only a one-character literal counts. */
+const FS_TEXT = /@"(?:[^"]|"")*"|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])'|\/\/.*$/gm;
+
+/** Dart without its comments and quoted text; what a string interpolates
+ *  (`$name`, `${…}`) is code and stays. */
+function dartCode(src: string): string {
+  let out = "";
+  // The strings open around the current position: their quote, whether raw,
+  // and the depth of braces inside the innermost `${…}`.
+  const open: { quote: string; raw: boolean; braces: number }[] = [];
+  let i = 0;
+  while (i < src.length) {
+    const top = open.at(-1);
+    if (top && top.braces === 0) {
+      if (src.startsWith(top.quote, i)) {
+        open.pop();
+        i += top.quote.length;
+        out += " ";
+      } else if (!top.raw && src[i] === "\\") i += 2;
+      else if (!top.raw && src.startsWith("${", i)) {
+        top.braces = 1;
+        i += 2;
+        out += " ";
+      } else if (!top.raw && src[i] === "$") {
+        const name = /^\w*/.exec(src.slice(i + 1, i + 81))![0];
+        out += ` ${name} `;
+        i += 1 + name.length;
+      } else i++;
+      continue;
+    }
+    const c = src[i]!;
+    if (src.startsWith("//", i)) {
+      const end = src.indexOf("\n", i);
+      i = end < 0 ? src.length : end;
+    } else if (c === "'" || c === '"') {
+      const quote = src.startsWith(c.repeat(3), i) ? c.repeat(3) : c;
+      open.push({ quote, raw: /(?<!\w)r$/.test(src.slice(Math.max(0, i - 2), i)), braces: 0 });
+      i += quote.length;
+      out += " ";
+    } else {
+      if (top) top.braces += c === "{" ? 1 : c === "}" ? -1 : 0;
+      out += c;
+      i++;
+    }
+  }
+  return out;
+}
+
+/** A name that is no member.  F# reads a dynamic member after a `?`. */
+const NAME: Record<BlockTarget, RegExp> = {
+  fsharp: /(?<![\w?])(?<!(?<!\.)\.)[A-Za-z_]\w*/g,
+  dart: /(?<!\w)(?<!(?<!\.)\.)[A-Za-z_]\w*/g,
 };
 
-/** Every name `src` reads or binds, except a member after a dot.  A line of
- *  Dart that interpolates is read whole: what `${…}` holds is code. */
-function namesUsed(src: string, target: BlockTarget): Set<string> {
-  const code = src
-    .split("\n")
-    .map((l) => (target === "dart" && l.includes("$") ? l : l.replace(TEXT[target], '""')))
-    .join("\n");
-  return new Set(code.match(/(?<![\w.])[A-Za-z_]\w*/g) ?? []);
+/** Every name `src` reads or binds, except a member after a dot. */
+export function namesUsed(src: string, target: BlockTarget): Set<string> {
+  const code = target === "dart" ? dartCode(src) : src.replace(FS_TEXT, '""');
+  return new Set(code.match(NAME[target]) ?? []);
 }
 
 /** Whether an F# line binds `name` where it first names it. */
@@ -45,7 +90,7 @@ function binds(line: string, name: string): boolean {
   const at = line.search(new RegExp(`(?<!\\w)${name}(?!\\w)`));
   const before = line.slice(0, at);
   if (/(?:\blet |\bfor |\bfun (?:(?!->).)*)\(?$/.test(before)) return true;
-  return /(?:\bSome \(?|\| \(?)$/.test(before) && line.slice(at).includes("->");
+  return /(?:\b(?:Some|Ok|Error) \(?|\| \(?)$/.test(before) && line.slice(at).includes("->");
 }
 
 function pick(word: string, taken: ReadonlySet<string>, target: BlockTarget): string {

@@ -83,7 +83,7 @@ describe("flutter api client — the credential (M-T4.12 / D-FLUTTER-BEARER)", (
       "lib/api_client.dart",
       "lib/api_client_web.dart",
       "lib/api_client_io.dart",
-      "lib/loom_bearer.dart",
+      "lib/bearer_token.dart",
     ]) {
       expect(files.has(f), `${f} not emitted`).toBe(true);
     }
@@ -98,20 +98,20 @@ describe("flutter api client — the credential (M-T4.12 / D-FLUTTER-BEARER)", (
     );
     // The fixture renders translated text, so the shared client also stamps the
     // active locale on every request (`Accept-Language`).
-    expect(facade).toContain("final http.Client loomHttp = _LoomLocaleClient(loomApiClient());");
+    expect(facade).toContain("final http.Client httpClient = _LocaleClient(apiClient());");
     expect(facade).toContain("request.headers['Accept-Language'] = activeLocale();");
     for (const verb of ["get", "post", "put", "patch", "delete", "head"]) {
-      expect(facade, `${verb} not redefined`).toContain(`loomHttp.${verb}(url`);
+      expect(facade, `${verb} not redefined`).toContain(`httpClient.${verb}(url`);
     }
   });
 
   it("web sends the session cookie; native sends a bearer", async () => {
     const files = await emit(true);
     expect(files.get("lib/api_client_web.dart")).toContain(
-      "http.Client loomApiClient() => BrowserClient()..withCredentials = true;",
+      "http.Client apiClient() => BrowserClient()..withCredentials = true;",
     );
     const io = files.get("lib/api_client_io.dart")!;
-    expect(io).toContain("class _LoomBearerClient extends http.BaseClient");
+    expect(io).toContain("class _BearerClient extends http.BaseClient");
     expect(io).toContain("request.headers['Authorization'] = 'Bearer $token';");
     // A BaseClient wrapper, not per-call headers — so a call site cannot forget.
     expect(io).toContain("Future<http.StreamedResponse> send(http.BaseRequest request)");
@@ -121,7 +121,7 @@ describe("flutter api client — the credential (M-T4.12 / D-FLUTTER-BEARER)", (
     const files = await emit(true);
     // reads, forms and the `/auth/me` probe are the three library files; the
     // page shells import it too when a body POSTs inline.
-    for (const f of ["lib/reads.dart", "lib/forms.dart", "lib/auth.dart"]) {
+    for (const f of ["lib/providers.dart", "lib/forms.dart", "lib/auth.dart"]) {
       expect(files.get(f), `${f} missing`).toBeDefined();
       expect(files.get(f)!, `${f} still imports package:http directly`).toContain(
         "import 'api_client.dart' as http;",
@@ -133,8 +133,8 @@ describe("flutter api client — the credential (M-T4.12 / D-FLUTTER-BEARER)", (
   it("the realtime stream inherits it — cookie on web, bearer on native", async () => {
     const files = await emit(true);
     const rt = files.get("lib/realtime.dart")!;
-    expect(rt).toContain("import 'loom_bearer.dart';");
-    expect(rt).toContain("withCredentials: true, bearer: loomBearerToken");
+    expect(rt).toContain("import 'bearer_token.dart';");
+    expect(rt).toContain("withCredentials: true, bearer: bearerToken");
     expect(files.get("lib/realtime_source_web.dart")!).toContain(
       "web.EventSource(uri.toString(), web.EventSourceInit(withCredentials: true))",
     );
@@ -146,21 +146,25 @@ describe("flutter api client — the credential (M-T4.12 / D-FLUTTER-BEARER)", (
   it("an `auth: none` app carries NO credential — only the active locale rides its client", async () => {
     const files = await emit(false);
     // The credential halves never exist without `auth: ui`…
-    for (const f of ["lib/api_client_web.dart", "lib/api_client_io.dart", "lib/loom_bearer.dart"]) {
+    for (const f of [
+      "lib/api_client_web.dart",
+      "lib/api_client_io.dart",
+      "lib/bearer_token.dart",
+    ]) {
       expect(files.has(f), `${f} emitted for an auth: none app`).toBe(false);
     }
     // …but the fixture renders translated text, so the locale-only drop-in
     // stamps `Accept-Language` over a plain client: no cookie, no bearer.
     const facade = files.get("lib/api_client.dart")!;
-    expect(facade).toContain("final http.Client loomHttp = _LoomLocaleClient(http.Client());");
-    expect(facade).not.toContain("loomApiClient");
-    expect(facade).not.toContain("loom_bearer");
+    expect(facade).toContain("final http.Client httpClient = _LocaleClient(http.Client());");
+    expect(facade).not.toContain("apiClient");
+    expect(facade).not.toContain("bearer_token");
     expect(facade).not.toContain("withCredentials");
-    expect(files.get("lib/reads.dart")!).toContain("import 'api_client.dart' as http;");
+    expect(files.get("lib/providers.dart")!).toContain("import 'api_client.dart' as http;");
     const rt = files.get("lib/realtime.dart")!;
-    expect(rt).toContain("loomEventSource(apiUri('/realtime/events'), loomRealtimeEvents)");
+    expect(rt).toContain("eventSource(apiUri('/realtime/events'), realtimeEvents)");
     expect(rt).not.toContain("withCredentials");
-    expect(rt).not.toContain("loom_bearer");
+    expect(rt).not.toContain("bearer_token");
   });
 
   it("ONE predicate decides it — `realtimeStreamCredential` keys on the platform", async () => {

@@ -77,6 +77,7 @@ function programNames(src: string): Set<string> {
 export function spellAppNames(src: string, sources: FelizNameSources): string {
   const names = new Set((src.match(TEXT_OR_NAME) ?? []).filter(isName));
   const spelled = new Map<string, string>();
+  const rowsByName = new Map<string, string>();
   const program = programNames(src);
 
   const take = (group: Group, clear: (to: string, from: string) => boolean): void => {
@@ -106,15 +107,19 @@ export function spellAppNames(src: string, sources: FelizNameSources): string {
     const one = upperFirst(r.aggregate);
     const to = r.field === `${one}ById` ? one : plural(one);
     const isList = r.field === `All${plural(one)}`;
-    // An aggregate whose plural is its own name keeps `All<Agg>`.
-    if (r.field !== `${one}ById` && (!isList || to === one)) continue;
+    if (r.field !== `${one}ById` && !isList) continue;
+    // An aggregate whose plural is its own name keeps `All<Agg>` for its rows.
+    if (isList && to === one) {
+      rowsByName.set(loadedName(r.field), lowerFirst(r.field));
+      continue;
+    }
     if (spelled.has(r.field)) continue;
     take(readGroup(names, r.field, to), (name, from) =>
       from === r.field ? !program.has(name) : !names.has(name),
     );
   }
 
-  const renamed = src.replace(TEXT_OR_NAME, (s) => spelled.get(s) ?? s);
+  const renamed = src.replace(TEXT_OR_NAME, (s) => spelled.get(s) ?? rowsByName.get(s) ?? s);
   return spellBlockLocals(renamed, "fsharp");
 }
 

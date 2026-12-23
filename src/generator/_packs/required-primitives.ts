@@ -133,7 +133,7 @@ const TSX_ONLY_PRIMITIVES: readonly string[] = [
 //     one: `renderAngularModal` forks only the op-dialog shape and returns null
 //     for `open:`, so the walker falls through to the pack template.
 //   - flutter DROPS `primitive-modal` (`FLUTTER_INLINE_OR_DEFERRED`) but ships a
-//     real `primitiveModalControlled` (a `LoomModalHost`), and feliz ships one
+//     real `primitiveModalControlled` (a `AppModalHost`), and feliz ships one
 //     too — both PROCEDURAL packs genuinely pack-dispatch it, so it belongs in
 //     their required surface (enforced by the *-pack-groundwork tests rather
 //     than the load-time gate, which procedural packs never reach).
@@ -328,7 +328,7 @@ export const REQUIRED_PRIMITIVES: Record<PackFormat | "flutter" | "feliz", Requi
     form: TSX_FORM,
   },
   // Vue packs own forms + field inputs the way TSX packs do
-  // (vee-validate `useLoomForm` helper over the shared zod schema), so the required
+  // (vee-validate `useAppForm` helper over the shared zod schema), so the required
   // surface mirrors TSX exactly — the Vite+vue-router SPA shape needs
   // no shell template beyond the shared set (vite config / theme /
   // app shell are all covered by SHARED_SHELL names).
@@ -376,7 +376,7 @@ export const REQUIRED_PRIMITIVES: Record<PackFormat | "flutter" | "feliz", Requi
     ],
     // The one-statement toast a `on <channel>.<Event>` live-event handler
     // renders into RealtimeHandlersComponent (channels.md Part I).  Each
-    // Angular pack calls the generator-emitted `LoomToastService`; the
+    // Angular pack calls the generator-emitted `AppToastService`; the
     // sibling `realtime-toast-setup` (the `inject(...)` line) stays
     // pack-private — only the call template is required.
     form: ["realtime-toast"],

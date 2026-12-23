@@ -9,7 +9,7 @@
 // `Modal { open: }` degrades to a comment, silently dropping the dialog and
 // everything in it.
 //
-// `LoomModalHost` is the bridge, and it is the standard one: a zero-size widget
+// `AppModalHost` is the bridge, and it is the standard one: a zero-size widget
 // that watches the flag and drives `showDialog` on the edge, then reports the
 // dismissal back so the page's state stays the single source of truth.  Three
 // details make it correct rather than merely plausible:
@@ -39,8 +39,8 @@ export function renderFlutterModalRuntime(): string {
     "/// that owns the flag, opens the dialog when the flag goes true, and calls",
     "/// [onClose] when the dialog goes away for ANY reason (submit, barrier tap,",
     "/// system back) so the caller's state never desynchronises from the UI.",
-    "class LoomModalHost extends StatefulWidget {",
-    "  const LoomModalHost({",
+    "class __AppModalHost extends StatefulWidget {",
+    "  const __AppModalHost({",
     "    super.key,",
     "    required this.open,",
     "    required this.onClose,",
@@ -61,10 +61,10 @@ export function renderFlutterModalRuntime(): string {
     "  final Widget? title;",
     "",
     "  @override",
-    "  State<LoomModalHost> createState() => _LoomModalHostState();",
+    "  State<__AppModalHost> createState() => _AppModalHostState();",
     "}",
     "",
-    "class _LoomModalHostState extends State<LoomModalHost> {",
+    "class _AppModalHostState extends State<__AppModalHost> {",
     "  // Guards against a rebuild-while-open stacking a second dialog.",
     "  bool _shown = false;",
     "",
@@ -75,7 +75,7 @@ export function renderFlutterModalRuntime(): string {
     "  }",
     "",
     "  @override",
-    "  void didUpdateWidget(covariant LoomModalHost oldWidget) {",
+    "  void didUpdateWidget(covariant __AppModalHost oldWidget) {",
     "    super.didUpdateWidget(oldWidget);",
     "    _sync();",
     "  }",

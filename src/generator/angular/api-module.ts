@@ -732,7 +732,7 @@ export function buildAngularApiModule(
     ...(allPaged
       ? [
           `  findAll(query: ListQuery = {}) {`,
-          `    const q = { page: ${PAGED_DEFAULT_PAGE}, pageSize: ${PAGED_DEFAULT_PAGE_SIZE}, sort: "id", dir: "asc", ...query };`,
+          `    const params = { page: ${PAGED_DEFAULT_PAGE}, pageSize: ${PAGED_DEFAULT_PAGE_SIZE}, sort: "id", dir: "asc", ...query };`,
           "    const search = new URLSearchParams(",
           "      Object.entries(params).map(([k, v]) => [k, String(v)]),",
           "    ).toString();",

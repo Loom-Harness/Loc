@@ -243,7 +243,7 @@ export function dartRecordForProjection(proj: ContractProjection): DartRecord {
 
 /** The Dart class an observable workflow's instance row decodes into
  *  (`BookInstance`) — the row `GET /workflows/<wf>/instances[/{id}]` serves,
- *  and the name the read providers in `reads.dart` decode through. */
+ *  and the name the read providers in `providers.dart` decode through. */
 export function workflowInstanceClass(workflow: string): string {
   return `${upperFirst(workflow)}Instance`;
 }

@@ -165,7 +165,7 @@ describe("A13c — the page title renders through the catalog key it owns", () =
   const SINK: Record<string, (call: string) => string> = {
     react: (c) => `document.title = ${c};`,
     svelte: (c) => `document.title = ${c};`,
-    vue: (c) => `__loomPageTitle = computed(() => ${c});`,
+    vue: (c) => `pageTitle = computed(() => ${c});`,
     angular: (c) => `document.title = ${c};`,
     feliz: (c) => `setDocumentTitle ${c}`,
     flutter: (c) => `title: ${c},`,

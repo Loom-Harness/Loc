@@ -856,7 +856,7 @@ export function generateVueFromContract(
   // registers the whole library in the entry chunk.
   if (pack.manifest.componentImports) addComponentImports(out, pack.manifest.componentImports);
 
-  // Value-object `==` in a page body renders `loomValueEquals(…)`; define it
+  // Value-object `==` in a page body renders `valueEquals(…)`; define it
   // in every finished file that calls it (`_frontend/value-equals.ts`).
   emitJsValueEqualsHelpers(out, "__valueEquals__0");
 
