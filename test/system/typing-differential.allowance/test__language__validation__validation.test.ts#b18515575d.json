@@ -1,0 +1,4 @@
+{
+  "test/language/validation/validation.test.ts#b18515575d :: nobody-knows": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
+  "test/language/validation/validation.test.ts#b18515575d :: unknown{no-rule}": {"n": 1, "why": "the fixture's twelve `seed default raw` rows and the `page: { offset, limit }` literal of the tenantMembership erase-everywhere read: the pass has no rule for either", "issue": "#6425"}
+}

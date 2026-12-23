@@ -1,0 +1,3 @@
+{
+  "test/generator/feliz/file-upload.test.ts#8624da6b52 :: ir-differs": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+}
