@@ -24,8 +24,7 @@ system MaskGates {
       queryHandler AnyOver(over: int): bool { return Payroll.anyOver(over) }
       workflow Adjust {
         create(emp: Emp id, to: int) {
-          let e = Emp.get(emp)
-          e.regrade(to)
+          send RegradeEmpCommand { id: emp, to: to }
         }
       }
     }
