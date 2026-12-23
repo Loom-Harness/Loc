@@ -94,7 +94,7 @@ function renderValueObject(v: ValueObjectIR, home: DomainTypeHome): string[] {
     // The rule carries the same `code` the wire rung does (its identity key, or
     // the generic key of an unnamed rule), and a named one the values it read,
     // so the errors[] entry a body-side breach answers can be localised too.
-    const params = inv.message ? tsRuleParams(inv, expr) : undefined;
+    const params = inv.message ? tsRuleParams(inv, expr, v) : undefined;
     const tail = `, ${JSON.stringify(ruleCode(inv))}${params ? `, ${params}` : ""}`;
     return `    ${check} throw new ${T.ValueObjectInvariantError}(${JSON.stringify(v.name)}, ${JSON.stringify(text)}${tail});`;
   });
