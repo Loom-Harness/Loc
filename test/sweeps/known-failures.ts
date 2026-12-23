@@ -295,6 +295,12 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     error: /(?:host\/entities|lexicon\/keywords\.repository)\.ts:\d+ TS/,
     cells: ["corpus/target-reserved-words"],
   },
+  {
+    issue: "#8050",
+    what: "a repository declares a `Db` of its own beside the author's",
+    error: /c\/(?:dispatch|\w+\.repository)\.ts:\d+ TS2\d+ /,
+    cells: ["name/{enumType,valueObjectType,aggregateType}.Db"],
+  },
 
   // ── React on shadcn ─────────────────────────────────────────────────────
   {

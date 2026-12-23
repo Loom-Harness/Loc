@@ -113,7 +113,7 @@ export const NAME_SLOTS: Readonly<Record<string, Slot>> = {
     }),
   },
   payloadType: {
-    shared: "aggregate K { name: string }",
+    shared: "aggregate Zq8 { name: string }",
     one: (n, i) => ({
       body: `payload ${n} { x: int } queryHandler Q${i}(): ${n} { return ${n} { x: 1 } }`,
       route: `route GET "/q${i}" -> C.Q${i}`,
@@ -143,6 +143,10 @@ const SLOT_NAMES = new Set(["q8", "q9", NEUTRAL_NAME]);
 
 const BINDINGS =
   /\b(?:const|let|function|class)\s+([A-Za-z_]\w*)|\((\w+)(?:,\s*(\w+))?\)\s*=>|\bcatch \((\w+)\)|^import (?:type )?\{([^}]*)\}|^import (\w+)|^import \* as (\w+)/gm;
+
+/** Top-level declarations, exported or not. */
+const DECLARATIONS =
+  /^(?:export )?(?:declare )?(?:type|interface|class|abstract class|enum) (\w+)/gm;
 
 const EXPORTS =
   /^export (?:declare )?(?:async )?(?:const|let|function|class|interface|type|enum|abstract class) (\w+)/gm;
@@ -174,7 +178,7 @@ const bindingsOf = (text: string): string[] =>
 
 /** The names the emitters write, from one harvest project per slot: `values`
  *  are bound in the modules the slots' code lands in, `types` are bound or
- *  exported anywhere.  A type name found only in projects of one host model is
+ *  declared anywhere.  A type name found only in projects of one host model is
  *  built from the model's own names (`HRepository`) and is not an emitter's. */
 export function harvestNames(projects: ReadonlyMap<string, ReadonlyMap<string, string>>): {
   readonly values: string[];
@@ -188,8 +192,8 @@ export function harvestNames(projects: ReadonlyMap<string, ReadonlyMap<string, s
       const bound = bindingsOf(text);
       const lands = /(routes|workflows|dispatch)\.ts$/.test(f) || text.includes(NEUTRAL_NAME);
       if (lands && !isTypeSlot(slot)) for (const n of bound) values.add(n);
-      const exported = [...text.matchAll(EXPORTS)].map((m) => m[1]!);
-      for (const n of [...bound, ...exported])
+      const own = [EXPORTS, DECLARATIONS].flatMap((re) => [...text.matchAll(re)]).map((m) => m[1]!);
+      for (const n of [...bound, ...own])
         types.set(n, (types.get(n) ?? new Set()).add(NAME_SLOTS[slot]!.shared));
     }
   }
