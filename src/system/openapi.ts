@@ -212,9 +212,7 @@ function schemaFor(t: TypeIR, dir: Direction, used: Used): Schema {
   const info = wireTypeInfo(t, dir === "response" ? "response" : "request");
   if (info.isNullable) {
     const s = schemaFor(peelNullable(t), dir, used);
-    return used.nullRefs && typeof s.$ref === "string"
-      ? { anyOf: [s, { type: "null" }] }
-      : nullable(s);
+    return used.live && typeof s.$ref === "string" ? { anyOf: [s, { type: "null" }] } : nullable(s);
   }
   if (info.isCollection) return { type: "array", items: schemaFor(peelCollection(t), dir, used) };
   switch (info.refKind) {
@@ -256,7 +254,7 @@ function primitiveSchema(name: string, dir: Direction, used: Used): Schema {
     case "decimal":
       return { type: "number" };
     case "money":
-      return { type: "string" };
+      return used.live ? { type: "string", format: "decimal" } : { type: "string" };
     case "string":
       return { type: "string" };
     case "bool":
@@ -339,10 +337,10 @@ interface Used {
   entities: Set<string>;
   payloads: Set<string>;
   audit: boolean;
-  /** An absent named value is published as `$ref` or `null`: what the server
-   *  answers (`docs/decisions/D-ABSENCE-MODEL.md`).  A frozen backend's
-   *  reference keeps the bare `$ref`. */
-  nullRefs: boolean;
+  /** The reference of a live backend says what its server does: an absent named
+   *  value is `$ref` or `null` (`docs/decisions/D-ABSENCE-MODEL.md`), and
+   *  money is a `decimal` string.  A frozen backend's reference is unchanged. */
+  live: boolean;
 }
 
 /** An object schema over `fields`, `required` listing the ones a client must send. */
@@ -1292,7 +1290,7 @@ function renderOpenApi(
       entities: new Set(),
       payloads: new Set(),
       audit: false,
-      nullRefs: factsFor(d.platform)?.frozen !== true,
+      live: factsFor(d.platform)?.frozen !== true,
     },
   };
   const reqName = requestComponentNamer(merged);
