@@ -656,6 +656,7 @@ function prepareFormFields(
     optionalGroup: optionalGroupRendererFor(ctx.target.framework),
     arrayInput: arrayInputRendererFor(ctx.target.framework),
     rowBinding: rowBinderFor(ctx.target.framework),
+    formControl: ctx.pack.manifest.formControl,
   };
   const fieldHtmls = fieldVMs.map((vm) => renderFormField(vm, ctx.pack, fieldChrome));
   if (fieldHtmls.some((h) => h.includes(`${FIELD_ERROR_TEXT}(`))) {

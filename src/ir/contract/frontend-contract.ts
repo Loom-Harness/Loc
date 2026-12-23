@@ -33,6 +33,7 @@ import type {
   AggregateIR,
   ApiIR,
   ComponentIR,
+  EnrichedAggregateIR,
   EnrichedBoundedContextIR,
   EnrichedLoomModel,
   EnrichedSystemIR,
@@ -472,12 +473,46 @@ function isDerivedWireRecord(p: PayloadIR): boolean {
   return p.synthesized && p.generic === undefined && p.variants === undefined;
 }
 
+/** `contexts` as a client of `reads` sees them.  The contract's aggregate,
+ *  response, operation, find and request-record entries resolve by name alone,
+ *  so a context the client does not read contributes nothing that a read one
+ *  also names — a `DeadLetter` store each producing backend hosts, or two
+ *  backends' own `Note`.  Without a clash every context is returned as is. */
+function unshadowed(
+  contexts: readonly EnrichedBoundedContextIR[],
+  reads: ReadonlySet<string>,
+): EnrichedBoundedContextIR[] {
+  const rowTypes = (a: EnrichedAggregateIR) => [a.name, ...a.parts.map((p) => p.name)];
+  const read = contexts.filter((c) => reads.has(c.name));
+  const readTypes = new Set(read.flatMap((c) => c.aggregates.flatMap(rowTypes)));
+  const readPayloads = new Set(read.flatMap((c) => c.payloads.map((p) => p.name)));
+  return contexts.map((c) => {
+    if (reads.has(c.name)) return c;
+    const shadowed = new Set(
+      c.aggregates.filter((a) => rowTypes(a).some((n) => readTypes.has(n))).map((a) => a.name),
+    );
+    const payloads = c.payloads.filter((p) => !readPayloads.has(p.name));
+    if (shadowed.size === 0 && payloads.length === c.payloads.length) return c;
+    return {
+      ...c,
+      aggregates: c.aggregates.filter((a) => !shadowed.has(a.name)),
+      repositories: c.repositories.filter((r) => !shadowed.has(r.aggregateName)),
+      payloads,
+    };
+  });
+}
+
+/** The contract of `sys`.  `reads` names the contexts one client reaches, when
+ *  the contract is built for a deployable: a same-named declaration of a
+ *  context outside them is left out. */
 export function buildFrontendContract(
   model: EnrichedLoomModel,
   sys: EnrichedSystemIR,
+  reads?: ReadonlySet<string>,
 ): FrontendContract {
   const at = `system ${sys.name}`;
-  const contexts = exposedContexts(sys);
+  const served = exposedContexts(sys);
+  const contexts = reads ? unshadowed(served, reads) : served;
   // A membership role is not a session claim: the session probe never carries
   // it unless the `user { }` block declares `role`, so a gate reading it is the
   // server's to decide.
