@@ -255,7 +255,7 @@ describe("loom.missing-effect-marker (async-actions-and-effects.md Stage 2b)", (
           context C has handlers {
             aggregate Order {
               code: string
-              operation place(): Order or Failed { return Failed { reason: code } }
+              operation place(): Order or Failed { fail Failed { reason: code } }
             }
           }
         }

@@ -1,3 +1,5 @@
 d: concurrency on GET /api/organizations/{id} :: no create operation for Organization, so the gate cannot seed one
+d: leak-scan on GET /api/orders/all_tenants :: the body reads `ignoring` the tenant floor: whom it may answer is the body's own rule
+d: leak-scan on GET /api/orders/first_of_any :: the body reads `ignoring` the tenant floor: whom it may answer is the body's own rule
 d: tenancy-floor on GET /api/organizations :: no create operation for Organization, so the gate cannot seed one
 d: tenancy-floor on GET /api/organizations/{id} :: no create operation for Organization, so the gate cannot seed one

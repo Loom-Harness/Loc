@@ -14,7 +14,7 @@ const SRC = `
     aggregate Order {
       code: string
       operation reserve(): Order or NotFound {
-        return NotFound { resource: code }
+        fail NotFound { resource: code }
       }
     }
   }

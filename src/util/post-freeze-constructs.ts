@@ -31,6 +31,15 @@
  *  key: `<kind>:<name>@<position>` (`expr:undo@body`, `primitive:Tour@body`). */
 export type PostFreezeConstruct =
   | "stmt:withOrg@workflow"
+  /** A `fail` ahead of a handler's or workflow `create`'s own answer (an `if`
+   *  branch, a loop, an arm other statements follow): the body stops there,
+   *  rolls back and answers the error (`isEarlyFail`,
+   *  `src/language/handler-return.ts`).  A `fail` that is the body's last
+   *  answer renders everywhere. */
+  | "stmt:earlyFail@entry"
+  /** `isolation(<level>)` on a command handler: the handler's transaction pins
+   *  the level (`bodyIsolation`, `src/ir/plan/workflow-transaction.ts`). */
+  | "clause:isolation@commandHandler"
   /** An aggregate operation raising an event in another org (an `emit`
    *  inside its `with organizationContext.org = …` block): the save checks it
    *  against the partner rows and keeps its org
@@ -177,6 +186,9 @@ export type PostFreezeConstruct =
    *  resolved against the api's routed operations and rendered through the
    *  operation's hooks. */
   | "call:apiOperation@page"
+  /** `InstanceView { of: … }`: the state fields of the workflow instance a
+   *  routed read answers (`src/ir/plan/instance-view.ts`). */
+  | "primitive:InstanceView@body"
   /** A page action called with arguments where a control stands
    *  (`onClick: ship(row.id)`): the control hands the action its payload at
    *  render time. */
@@ -222,6 +234,8 @@ export type PostFreezeConstruct =
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "stmt:withOrg@workflow",
+  "stmt:earlyFail@entry",
+  "clause:isolation@commandHandler",
   "stmt:withOrg@operation",
   "read:producerPolicy@projection",
   "read:maskedSource@projection",
@@ -259,6 +273,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "expr:snapshot@body",
   "member:observe@aggregate",
   "call:apiOperation@page",
+  "primitive:InstanceView@body",
   "call:actionArgs@page",
   "storage:severalDatabases@deployable",
   "decl:port@context",
@@ -290,3 +305,6 @@ export const FRAME_PRIMITIVES: readonly string[] = [
   "NavSection",
   "NavLink",
 ];
+
+/** Every page primitive a frozen target refuses by construct, by call name. */
+export const POST_FREEZE_CALLS: readonly string[] = [...FRAME_PRIMITIVES, "InstanceView"];

@@ -725,8 +725,18 @@ export function requiresStmt(expr: Expression): RequiresStmt {
 /** A `return <expr>` statement (grammar `ReturnStmt`) — an operation /
  * handler's designed-in outcome. */
 export function returnStmt(value: Expression): ReturnStmt {
+  return answerStmt(false, value);
+}
+
+/** A `fail <expr>` statement (grammar `ReturnStmt`, `fail`) — the body answers
+ * a declared `error`. */
+export function failStmt(value: Expression): ReturnStmt {
+  return answerStmt(true, value);
+}
+
+function answerStmt(fail: boolean, value: Expression): ReturnStmt {
   const origin = currentOrigin();
-  const stmt: ReturnStmt = tag(mkReturnStmt({ $type: "ReturnStmt", value }), origin);
+  const stmt: ReturnStmt = tag(mkReturnStmt({ $type: "ReturnStmt", fail, value }), origin);
   setContainer(value, stmt, "value");
   return stmt;
 }
