@@ -94,6 +94,10 @@ function settleHandler(src: string): string {
   return src.slice(start, end === -1 ? src.length : end);
 }
 
+/** The audit row of `settle`, written through the history store. */
+const APPEND =
+  'await openParcelHistory(tx).append(o, { action: "settle", operationId: "settleParcel", before: __auditBefore0, after: parcels.toWire(o) });';
+
 describe("an audited operation that returns a value gets the returning route", () => {
   it("drizzle: declares 200 with the union schema and keeps the audit write transactional", async () => {
     const { routes, dispatch } = await emittedFor();
@@ -122,16 +126,13 @@ describe("an audited operation that returns a value gets the returning route", (
     expect(fn).toContain("const parcels = new ParcelRepository(tx, __deferred);");
     expect(fn).toContain("const __auditBefore0 = parcels.toWire(o);");
     expect(fn).toContain("const r = o.settle(cmd.fee);");
-    expect(fn).toContain("after: parcels.toWire(o),");
-    expect(fn).toContain("await tx.insert(schema.auditRecordsOf.Yard.Parcel).values({");
+    expect(fn).toContain(APPEND);
     expect(fn).toContain("await __deferred.flush();");
     expect(fn).toContain("return handlerResult;");
 
     // 3. Order matters: the audit insert is staged in the transaction, ahead of
     //    the error variant's rollback.
-    expect(fn.indexOf("await tx.insert(schema.auditRecordsOf.Yard.Parcel).values({")).toBeLessThan(
-      fn.indexOf("throw __rollback;"),
-    );
+    expect(fn.indexOf(APPEND)).toBeLessThan(fn.indexOf("throw __rollback;"));
   });
 
   it("mikroorm: the same route on the other persistence adapter", async () => {
@@ -139,7 +140,7 @@ describe("an audited operation that returns a value gets the returning route", (
     const handler = settleHandler(routes);
     const fn = dispatchFn(dispatch, "SettleParcel");
     expect(fn).toContain("await db.transactional(async (tx) => {");
-    expect(fn).toContain("await tx.insert(auditRecordRowOf.Yard.Parcel, {");
+    expect(fn).toContain(APPEND);
     expect(fn).toContain("return handlerResult;");
     expect(handler).toContain("200);");
     expect(handler).not.toContain("return httpCtx.body(null, 204);");
@@ -186,8 +187,7 @@ language Domain { term Parcel { plural: Parcels } }
     const handler = routes.slice(start, end === -1 ? routes.length : end);
     const fn = dispatchFn(dispatch, "RetotalParcel");
     expect(fn).toContain("await db.transaction(async (tx) => {");
-    expect(fn).toContain("= o.drainProv();");
-    expect(fn).toContain("await tx.insert(schema.provenanceRecordsOf.Yard.Parcel).values({");
+    expect(fn).toContain("await openParcelHistory(tx).lineage(o);");
     expect(fn).toContain("return handlerResult;");
     expect(handler).toContain("200);");
     expect(handler).not.toContain("return httpCtx.body(null, 204);");
@@ -204,6 +204,6 @@ language Domain { term Parcel { plural: Parcels } }
     const fn = dispatchFn(dispatch, "SettleParcel");
     expect(fn).toContain("const r = o.settle(cmd.fee);");
     expect(fn).toContain("await parcels.save(o);");
-    expect(fn).not.toContain("auditRecordsOf");
+    expect(fn).not.toContain("openParcelHistory");
   });
 });

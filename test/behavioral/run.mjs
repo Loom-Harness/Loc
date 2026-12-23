@@ -47,6 +47,7 @@ import { startSidecars } from "../support/fakes/index.mjs";
 import { runBrowserBackplaneChecks } from "./browser-backplane.mjs";
 import { runRealtimeGateChecks } from "./realtime-gate.mjs";
 import { runRealtimeOrgChecks } from "./realtime-org.mjs";
+import { runTenantGateChecks } from "./tenant-gate.mjs";
 import { runDeadLetterChecks } from "./dead-letters.mjs";
 import { runHandlerHistoryChecks } from "./handler-history.mjs";
 import { runHistoryActorChecks } from "./history-actors.mjs";
@@ -757,8 +758,8 @@ if (runsCheck("history-actors")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
-// The history-store checks (history-store.mjs): a rendered module no generated
-// app emits.
+// The history-store checks (history-store.mjs): the stored rows, and a frame
+// handed in, are not on the wire.
 if (runsCheck("history-store")) {
   process.stdout.write("\n▶ history-store\n");
   const checks = await runHistoryStoreChecks();
@@ -860,6 +861,18 @@ if (runsCheck("realtime-gate")) {
 if (only.length === 0 || only.includes("realtime-org")) {
   process.stdout.write("\n▶ realtime-org\n");
   const checks = await runRealtimeOrgChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The tenant-gate checks (tenant-gate.mjs): every route, the file and stream
+// routes included, refuses a caller who only names an org.
+if (only.length === 0 || only.includes("tenant-gate")) {
+  process.stdout.write("\n▶ tenant-gate\n");
+  const checks = await runTenantGateChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

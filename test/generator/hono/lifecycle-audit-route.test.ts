@@ -46,6 +46,11 @@ async function dispatch(): Promise<string> {
   return (await generateSystemFiles(withPlurals(SRC))).get("api/invoicing/dispatch.ts")!;
 }
 
+/** The store both handlers record through. */
+async function store(): Promise<string> {
+  return (await generateSystemFiles(withPlurals(SRC))).get("api/invoicing/history.store.ts")!;
+}
+
 describe("hono routes — audited lifecycle actions", () => {
   it("threads db + events into the router (transactional signature)", async () => {
     const r = await routes();
@@ -67,20 +72,18 @@ describe("hono routes — audited lifecycle actions", () => {
     // (see audited-route-dispatch.test.ts).
     expect(r).toContain("const invoices = new InvoiceRepository(tx, __deferred);");
     expect(r).toContain("await invoices.save(o);");
-    expect(r).toContain("await tx.insert(schema.auditRecordsOf.Invoicing.Invoice).values({");
-    expect(r).toContain('action: "create",');
-    expect(r).toContain("targetId: o.id as string,");
-    expect(r).toContain("before: null,");
-    expect(r).toContain("after: invoices.toWire(o),");
+    expect(r).toContain(
+      'await openInvoiceHistory(tx).append(o, { action: "create", operationId: "createInvoice", before: null, after: invoices.toWire(o) });',
+    );
   });
 
   it("audits the destroy with before=wire(loaded) and after:null before delete", async () => {
     const r = await dispatch();
     expect(r).toContain("const o = await invoices.getById(cmd.id);");
     expect(r).toContain("const __auditBefore0 = invoices.toWire(o);");
-    expect(r).toContain('action: "destroy",');
-    expect(r).toContain("before: __auditBefore0,");
-    expect(r).toContain("after: null,");
+    expect(r).toContain(
+      'await openInvoiceHistory(tx).append(o, { action: "destroy", operationId: "destroyInvoice", before: __auditBefore0, after: null });',
+    );
     // The audit row is written BEFORE the hard delete (last trace).
     const auditIdx = r.indexOf('action: "destroy"');
     const deleteIdx = r.indexOf("await invoices.delete(o.id);");
@@ -95,12 +98,14 @@ describe("hono routes — audited lifecycle actions", () => {
   });
 
   it("stamps actor + correlation/scope/parent like the per-op path", async () => {
-    const r = await dispatch();
-    expect(r).toContain("const __auditActor0 = auditActor();");
-    expect(r).toContain("const __auditCtx0 = requestContext();");
-    expect(r).toContain("correlationId: __auditCtx0?.correlationId ?? null,");
-    expect(r).toContain("scopeId: __auditCtx0?.scopeId ?? null,");
-    expect(r).toContain("parentId: __auditCtx0?.parentId ?? null,");
+    const s = await store();
+    expect(s).toContain("const request = requestContext();");
+    expect(s).toContain("actor: auditActor(),");
+    for (const id of ["correlationId", "scopeId", "parentId"]) {
+      expect(s).toContain(`${id}: request?.${id} ?? null,`);
+      expect(s).toContain(`${id}: by.${id},`);
+    }
+    expect(s).toContain("await conn.insert(schema.auditRecordsOf.Invoicing.Invoice).values({");
   });
 
   it("emits the audit_records table when ONLY lifecycle actions are audited", async () => {
@@ -110,12 +115,9 @@ describe("hono routes — audited lifecycle actions", () => {
   });
 
   it("announces audit_recorded (debug) after each audit insert", async () => {
-    const r = await dispatch();
-    expect(r).toContain(
-      '.debug({ event: "audit_recorded", action: "create", target: "Invoice", actor: __auditActor0 });',
-    );
-    expect(r).toContain(
-      '.debug({ event: "audit_recorded", action: "destroy", target: "Invoice", actor: __auditActor0 });',
-    );
+    const s = await store();
+    const log =
+      '.debug({ event: "audit_recorded", action: write.action, target: "Invoice", actor: by.actor });';
+    expect(s.indexOf(log)).toBeGreaterThan(s.indexOf("await conn.insert("));
   });
 });

@@ -1427,7 +1427,6 @@ function emitRouteHandlerBody(
     handle,
     handleOf,
     repoVarByAgg,
-    usingMikro,
   });
   const chunks = renderWorkflowStmtChunks(
     h.statements,
@@ -1796,7 +1795,6 @@ function entryHandlerBody(
     handle: "tx",
     handleOf,
     repoVarByAgg,
-    usingMikro,
   });
   const body = renderWorkflowStmtChunks(
     h.statements,

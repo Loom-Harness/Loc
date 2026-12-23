@@ -101,6 +101,7 @@ import {
 import { renderChannelsModule } from "../../../generator/typescript/emit/channels.js";
 import { renderDomainServices } from "../../../generator/typescript/emit/domain-service.js";
 import { renderHistoryActorsModule } from "../../../generator/typescript/emit/history-actors.js";
+import { renderHistoryStore } from "../../../generator/typescript/emit/history-store.js";
 import { emitTypescriptMigrations } from "../../../generator/typescript/emit/migrations.js";
 import {
   MIKRO_INDEX_IMPORTS,
@@ -150,6 +151,7 @@ import {
   obsFile,
   obsModule,
   outboxFile,
+  repositoryModule,
   resourceFile,
   resourceModule,
   routesApiOf,
@@ -308,7 +310,7 @@ import { emitObservabilityFiles } from "./observability-builder.js";
 import { buildInboxPurgeFile, buildProjectionsFile } from "./projection-builder.js";
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
 import { buildRealtimeFile } from "./realtime-builder.js";
-import { anyTimerUsesCron, renderTimerScheduler } from "./scheduler-builder.js";
+import { anyTimerUsesCron, renderTimerScheduler, renderTimerStore } from "./scheduler-builder.js";
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
 import { structuralResultTs } from "./workflow-send-builder.js";
 
@@ -1967,14 +1969,18 @@ export function generateTypeScriptForContexts(
       }
     }
   };
+  // A store module, and the vocabulary it is opened with once per project.
+  const writeStore = (path: string, text: string): void => {
+    out.set(path, text);
+    if (!out.has(NODE_FILES.store)) out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
+  };
   // The callee's key store, beside the app shell that mounts it.
   if (keepsKeys) {
     out.set(NODE_FILES.idempotency, renderIdempotencyModule());
-    out.set(
+    writeStore(
       NODE_FILES.idempotencyStore,
       renderIdempotencyStore(usingMikro ? "mikroorm" : "drizzle", systemTables),
     );
-    out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
   }
   const place = (
     ctxName: string,
@@ -2368,20 +2374,25 @@ export function generateTypeScriptForContexts(
   // every audited aggregate; emitted whenever any served repository carries the
   // enrichment-derived history read, which is the same condition the route
   // builder gates its import on.
+  const actorHosts = historyActorsOn(system.sys, system.deployable);
   if (contexts.some((c) => servesHistoryModule(c, emitAudit))) {
     out.set(NODE_FILES.entityHistory, renderAuditHistoryModule());
     // Each entry's actor, resolved from the viewed tenant's memberships when
     // the trail is read (`src/ir/plan/history-actor.ts`).
-    const actorHosts = historyActorsOn(system.sys, system.deployable);
     if (
       actorHosts &&
       contexts.some((c) => c.aggregates.some((a) => resolvesHistoryActors(actorHosts, c, a)))
     ) {
-      out.set(
+      writeStore(
         NODE_FILES.historyActors,
         renderHistoryActorsModule(system.sys, actorHosts, usingMikro),
       );
     }
+  }
+  // The rows behind it: each context's audit and provenance history.
+  for (const c of contexts) {
+    const text = renderHistoryStore(c, usingMikro, actorHosts);
+    if (text !== undefined) writeStore(contextFiles(c.name).historyStore, text);
   }
   // The command frame and caller copy an observer reads (`command`,
   // `currentUser.copy`).
@@ -2523,21 +2534,16 @@ export function generateTypeScriptForContexts(
   // The same filter the mikro entity opts above read, so the scheduler and the
   // watermark / claim entities cannot disagree.  Persistence-neutral: the
   // watermark and the period claim run on the EntityManager under
-  // `persistence: mikroorm` (`TimerStore` in scheduler-builder.ts).
+  // `persistence: mikroorm` (`renderTimerStore`).
   const ownedTimers: TimerSourceIR[] = ownedTimerSources(system);
   const hasTimers = ownedTimers.length > 0;
   if (hasTimers) {
     const eventByName = new Map<string, EventIR>(merged.events.map((e) => [e.name, e]));
     out.set(
       NODE_FILES.scheduler,
-      renderTimerScheduler(
-        ownedTimers,
-        eventByName,
-        usingMikro,
-        systemTables,
-        usesTestClock(system.sys),
-      ),
+      renderTimerScheduler(ownedTimers, eventByName, systemTables, usesTestClock(system.sys)),
     );
+    writeStore(NODE_FILES.timerStore, renderTimerStore(ownedTimers, usingMikro, systemTables));
     // The model-independent halves ship as kit source (`kit/node/platform/scheduler`).
     if (anyTimerUsesCron(ownedTimers)) {
       out.set(schedulerFile("cron-boss"), kitFile("node", schedulerFile("cron-boss")));
@@ -3236,10 +3242,16 @@ interface ProjectEntryConfig {
      *  a membership admits the switch on this deployable. */
     readonly memberSql?: string;
     /** The tenancy has no claim (every deployable names the org by header or
-     *  path): the registry's self-scope keys on the operating org, the very
-     *  value the gate decides, so the gate reads the row without it and a
-     *  membership admits the switch. */
+     *  path) and this deployable checks the caller's membership: the registry's self-scope keys
+     *  on the operating org, the very value the gate decides, so the gate reads
+     *  the row without it and `membershipRoleMiddleware` refuses a non-member.
+     *  Without a membership this stays unset: dropping the self-scope would
+     *  admit every signed-in caller to every org. */
     readonly claimless?: boolean;
+    /** The registry is stored `shape: document`: its read scope is evaluated in
+     *  its repository, so the gate reads the row through that
+     *  (`registryRepositoryRead`). */
+    readonly document?: boolean;
     /** MikroORM's spelling of that bypass: the `filters:` option switching the
      *  registry's tenancy filter off. */
     readonly mikroFilters?: string;
@@ -3271,9 +3283,27 @@ function hostedOrgRegistry(sys: SystemIR, dep: DeployableIR): ProjectEntryConfig
   return {
     name: plan.registry.name,
     tableSql,
+    ...(plan.registry.savingShape === "document" ? { document: true } : {}),
     ...(member ? { memberSql: activeMembershipSql(sys, member) } : {}),
-    ...(sys.tenancy?.claimField === "" ? claimlessGate(sys, plan.registry.name) : {}),
+    // The registry's self-scope is dropped only where
+    // `membershipRoleMiddleware` runs behind the gate and refuses a
+    // non-member.  With none, the registry's own scope stands, so only a
+    // registry rung admits a named org.
+    ...(sys.tenancy?.claimField === "" && hostedMembershipRole(sys, dep.contextNames)
+      ? claimlessGate(sys, plan.registry.name)
+      : {}),
   };
+}
+
+/** The gate's read of a registry whose repository evaluates its read scope, as
+ *  the caller: the registry's own rules admit the org.  Without a claim the
+ *  self-scope admits none, so only a registry rung does; a membership, the
+ *  other admission, reads the registry in SQL and is refused on a document
+ *  (`loom.exists-unsupported`). */
+function registryRepositoryRead(name: string, usingMikro: boolean): string {
+  const repository = ref(tsNamed(repositoryModule(name), `${name}Repository`));
+  const handle = usingMikro ? "db" : "(handle ?? db) as typeof db";
+  return `(await new ${repository}(${handle}, ${T.NoopDomainEventDispatcher}).findById(${T.Ids}.${name}Id(org))) !== null`;
 }
 
 /** The claimless gate's registry read: no self-scope, in both ORMs' spelling. */
@@ -3438,9 +3468,11 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     : (() => {
         const reg = cfg.orgRegistry;
         const table = lowerFirst(plural(reg.name));
-        const canRead = usingMikro
-          ? `(await db.fork().findOne(${ref(tsNamed(barrel("entities"), `${reg.name}Row`))}, { id: org }${reg.mikroFilters ? `, { ${reg.mikroFilters} }` : ""})) !== null`
-          : `(await ((handle ?? db) as typeof db).select({ id: ${T.schema}.${table}.id }).from(${T.schema}.${table}).where(${T.and}(${T.eq}(${T.schema}.${table}.id, org), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName({ name: reg.name })))}(${reg.claimless ? '{ ignoring: ["tenancy"] }' : ""}))).limit(1)).length > 0`;
+        const canRead = reg.document
+          ? registryRepositoryRead(reg.name, usingMikro)
+          : usingMikro
+            ? `(await db.fork().findOne(${ref(tsNamed(barrel("entities"), `${reg.name}Row`))}, { id: org }${reg.mikroFilters ? `, { ${reg.mikroFilters} }` : ""})) !== null`
+            : `(await ((handle ?? db) as typeof db).select({ id: ${T.schema}.${table}.id }).from(${T.schema}.${table}).where(${T.and}(${T.eq}(${T.schema}.${table}.id, org), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName({ name: reg.name })))}(${reg.claimless ? '{ ignoring: ["tenancy"] }' : ""}))).limit(1)).length > 0`;
         return [
           "",
           "// The operating-scope switch gate reads the tenancy registry: `canRead`",

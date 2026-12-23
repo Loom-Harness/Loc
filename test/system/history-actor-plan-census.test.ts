@@ -107,7 +107,7 @@ describe("history-actor plan census", () => {
 
   it("the emitted module holds the plan's kinds and pseudonym spelling", async () => {
     const out = await generateSystemFiles(MODEL(true));
-    const mod = [...out].find(([p]) => p.endsWith("audit/actors.ts"))?.[1] ?? "";
+    const mod = [...out].find(([p]) => p.endsWith("audit/actors.store.ts"))?.[1] ?? "";
     expect(mod).toContain(`kind: ${JSON.stringify(HISTORY_ACTOR_KINDS.pseudonym)}`);
     expect(mod).toContain(`kind: ${JSON.stringify(HISTORY_ACTOR_KINDS.member)}`);
     expect(mod).toContain(`kind: ${JSON.stringify(HISTORY_ACTOR_KINDS.unknown)}`);
@@ -120,7 +120,7 @@ describe("history-actor plan census", () => {
 
   it("a tenancy with no membership emits the pseudonym arm alone", async () => {
     const out = await generateSystemFiles(MODEL(false));
-    const mod = [...out].find(([p]) => p.endsWith("audit/actors.ts"))?.[1] ?? "";
+    const mod = [...out].find(([p]) => p.endsWith("audit/actors.store.ts"))?.[1] ?? "";
     expect(mod).toContain(`kind: ${JSON.stringify(HISTORY_ACTOR_KINDS.pseudonym)}`);
     for (const k of ["member", "service", "unknown"] as const)
       expect(mod).not.toContain(`kind: ${JSON.stringify(HISTORY_ACTOR_KINDS[k])}`);
@@ -138,7 +138,7 @@ describe("history-actor plan census", () => {
         )
         .replace(" tenant: user.tenantId", ""),
     );
-    expect([...out.keys()].filter((p) => p.endsWith("audit/actors.ts"))).toEqual([]);
+    expect([...out.keys()].filter((p) => p.endsWith("audit/actors.store.ts"))).toEqual([]);
     const routes = [...out].find(([p]) => p.endsWith("/note.routes.ts"))?.[1] ?? "";
     expect(routes).toContain("export async function readNoteHistory");
     expect(routes).not.toContain("resolveHistoryActors");

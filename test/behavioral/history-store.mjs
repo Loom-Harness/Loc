@@ -1,6 +1,6 @@
-// The history store (`src/generator/typescript/emit/history-store.ts`), rendered
-// for `history-store.ddd`, written beside the generated app and run on PGlite.
-// Each check names what it rests on:
+// The history store (`src/generator/typescript/emit/history-store.ts`) of the app
+// generated from `history-store.ddd`, run on PGlite.  Each check names what it
+// rests on:
 //
 //   owner     an entry belongs to the tenant of the row, whoever ran the command
 //   frame     the actor and the operating org are the caller's, or the frame
@@ -26,35 +26,10 @@ import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
 const J = JSON.stringify;
-const out = (p) => import(pathToFileURL(join(REPO, "out", p)).href);
 
 const A1 = "a0000000-0000-4000-8000-000000000001";
 const B1 = "b0000000-0000-4000-8000-000000000001";
 const KEY = "history-store-test-key";
-
-/** The store of the model's one context, as a file of the generated project. */
-export async function renderedStore(src, usingMikro = false) {
-  const { createDddServices } = await out("language/ddd-module.js");
-  const { NodeFileSystem } = await import(pathToFileURL(join(REPO, "node_modules/langium/lib/node/index.js")).href);
-  const { URI } = await import(pathToFileURL(join(REPO, "node_modules/vscode-uri/lib/esm/index.mjs")).href);
-  const { lowerModel } = await out("ir/lower/lower.js");
-  const { enrichLoomModel } = await out("ir/enrich/enrichments.js");
-  const { historyActorsOn } = await out("ir/plan/history-actor.js");
-  const { renderHistoryStore } = await out("generator/typescript/emit/history-store.js");
-  const { contextFiles, nodeModuleResolver } = await out("generator/typescript/layout.js");
-  const { TsOutputMap } = await out("generator/typescript/ts-output.js");
-  const { shared } = createDddServices(NodeFileSystem).Ddd;
-  const doc = await shared.workspace.LangiumDocuments.getOrCreateDocument(URI.file(src));
-  await shared.workspace.DocumentBuilder.build([doc], { validation: false });
-  const sys = enrichLoomModel(lowerModel(doc.parseResult.value)).systems[0];
-  const contexts = sys.subdomains.flatMap((s) => s.contexts);
-  const files = new TsOutputMap("history store", nodeModuleResolver(contexts));
-  for (const ctx of contexts) {
-    const text = renderHistoryStore(ctx, usingMikro, historyActorsOn(sys, sys.deployables[0]));
-    if (text) files.set(contextFiles(ctx.name).historyStore, text);
-  }
-  return files.assertFinal();
-}
 
 function entrySource(dir) {
   return `
@@ -166,7 +141,7 @@ export async function run() {
 `;
 }
 
-/** Generate the model, add its store, bundle the entry, run the checks. */
+/** Generate the model, bundle the entry, run the checks. */
 export async function runHistoryStoreChecks() {
   const genDir = mkdtempSync(join(tmpdir(), "loom-history-store-"));
   const workDir = join(HERE, ".work", "history-store");
@@ -175,7 +150,6 @@ export async function runHistoryStoreChecks() {
     const src = join(HERE, "history-store.ddd");
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
     const dir = join(genDir, "d");
-    for (const [file, text] of await renderedStore(src)) writeFileSync(join(dir, file), text);
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, `bundle-${Date.now()}.mjs`);
     writeFileSync(entry, entrySource(dir));
