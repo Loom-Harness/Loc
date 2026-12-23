@@ -35,18 +35,33 @@ import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
 import { TT } from "../../../generator/typescript/ts-symbols.js";
 import { DELIVERY_ENVELOPE as D } from "../../../ir/plan/delivery.js";
 import { realtimeFrameOmittedFields } from "../../../ir/plan/mask-points.js";
+import {
+  noticeGates,
+  readModelNotices,
+  workflowNoticeGates,
+  workflowNotices,
+} from "../../../ir/plan/read-model-notices.js";
 import { eventReadGates, noticeEvents } from "../../../ir/plan/row-ruled-events.js";
 import type { EnrichedBoundedContextIR, ExprIR, SystemIR } from "../../../ir/types/loom-ir.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
 import { enumPool } from "../../../ir/util/reachable-types.js";
 import { type RealtimeRoomPlan, realtimeRoomPlan } from "../../../ir/util/realtime-rooms.js";
+import { noticeType } from "../../../util/read-model-notice.js";
 
 export function buildRealtimeFile(
   ctx: EnrichedBoundedContextIR,
-  sys: Pick<SystemIR, "tenancy"> | undefined,
+  sys: Pick<SystemIR, "tenancy" | "uis"> | undefined,
+  /** The deployable's replicas pass notices over a broker (`noticeBackplane`). */
+  backplane = false,
 ): string | null {
   const types = [...realtimeEventTypes(ctx)].sort();
-  if (types.length === 0) return null;
+  const projections = readModelNotices(ctx, sys);
+  const workflows = workflowNotices(ctx, sys);
+  const notices = [
+    ...projections.map((p) => [noticeType(p.name), noticeGates(ctx, p)] as const),
+    ...workflows.map((w) => [noticeType(w.name), workflowNoticeGates(w)] as const),
+  ];
+  if (types.length === 0 && notices.length === 0) return null;
   const typeList = types.map((t) => JSON.stringify(t)).join(", ");
   const plan = realtimeRoomPlan(ctx, sys);
   const redacted = realtimeFrameOmittedFields(ctx, new Set(types));
@@ -65,8 +80,87 @@ export function buildRealtimeFile(
     ? buildRoomScopedRealtime(typeList, plan)
     : buildBroadcastRealtime(typeList);
   const sent = Object.keys(redacted).length === 0 ? built : withRedaction(built, redacted);
-  const gates = [...eventReadGates(ctx)].filter(([name]) => types.includes(name));
-  return gates.length === 0 ? sent : withAdmission(sent, ctx, gates, plan.tenantScoped);
+  const gates: (readonly [string, readonly ExprIR[]])[] = [
+    ...[...eventReadGates(ctx)].filter(([name]) => types.includes(name)),
+    ...notices.filter(([, predicates]) => predicates.length > 0),
+  ];
+  const admitted = gates.length === 0 ? sent : withAdmission(sent, ctx, gates, plan.tenantScoped);
+  if (notices.length === 0) return admitted;
+  const announcing = withNotices(admitted, plan.tenantScoped, backplane);
+  return workflows.length === 0 ? announcing : withWorkflowNotices(announcing);
+}
+
+/** Read-model completion notices (\`on <Projection>.updated\`): the row's key,
+ *  to the tenant's room when the row is a tenant's, else to every subscriber. */
+function withNotices(source: string, tenantScoped: boolean, backplane: boolean): string {
+  const send = tenantScoped
+    ? `  const to = row.tenant === undefined ? subscribers : (rooms.get(row.tenant) ?? []);
+  for (const s of to) s(frame);`
+    : `  for (const s of subscribers) s(frame as unknown as Events.DomainEvent);`;
+  const deliver = `function ${backplane ? "deliverNotice" : "publishNotice"}(type: string, row: { key: string; tenant?: string } | undefined): void {
+  if (row === undefined) return;
+  const frame = { type, key: row.key };
+${send}
+}
+
+`;
+  const doc = `/** A folded projection finished a row: its key and nothing else.  A browser
+ *  reads the row through the authorised read. */
+`;
+  const helper = backplane
+    ? `/** Set once boot has subscribed: every replica, this one included, receives
+ *  what is published here. */
+let forward: ((type: string, row: { key: string; tenant?: string }) => Promise<void>) | undefined;
+
+export async function connectNoticeBackplane(transport: ChannelTransport, subject: string): Promise<void> {
+  await transport.subscribe(subject, null, async (envelope) => {
+    deliverNotice(envelope.type, envelope.data as { key: string; tenant?: string });
+  });
+  forward = (type, row) =>
+    transport.publish(subject, { type, data: row } as unknown as LoomEventEnvelope);
+}
+
+${deliver}${doc}export function publishNotice(type: string, row: { key: string; tenant?: string } | undefined): void {
+  if (row === undefined) return;
+  if (forward === undefined) return deliverNotice(type, row);
+  // A broker that refuses the publish still leaves this replica's browsers told.
+  void forward(type, row).catch(() => deliverNotice(type, row));
+}
+
+`
+    : `${doc}export ${deliver}`;
+  const announced = source.replace(
+    "/** Dispatcher decorator:",
+    () => `${helper}/** Dispatcher decorator:`,
+  );
+  return backplane
+    ? announced.replace(
+        'import type * as Events from "./events";',
+        'import type { ChannelTransport, LoomEventEnvelope } from "./channels";\nimport type * as Events from "./events";',
+      )
+    : announced;
+}
+
+/** A workflow's notice travels through the dispatcher, which holds it until the
+ *  writing transaction commits (a buffering dispatcher drops it on a rollback).
+ *  The tee publishes it and passes it no further. */
+function withWorkflowNotices(source: string): string {
+  const helper = `/** A workflow instance moved: its key, to be announced once the write commits. */
+export function workflowNotice(type: string, key: string, tenant?: string): Events.DomainEvent {
+  return { type, __notice: { key, tenant } } as unknown as Events.DomainEvent;
+}
+
+`;
+  const head = "async dispatch(event: Events.DomainEvent): Promise<void> {\n";
+  const at = source.indexOf(head, source.indexOf("/** Dispatcher decorator:")) + head.length;
+  const branch = `      const notice = (event as { __notice?: { key: string; tenant?: string } }).__notice;
+      if (notice !== undefined) {
+        publishNotice(event.type, notice);
+        return;
+      }
+`;
+  const teed = source.slice(0, at) + branch + source.slice(at);
+  return teed.replace("/** Dispatcher decorator:", () => `${helper}/** Dispatcher decorator:`);
 }
 
 /** A read-gated source's events reach only the subscribers its gate admits —
@@ -83,7 +177,8 @@ function withAdmission(
       const all = predicates
         .map((p) => `(${renderTsExpr(p, { thisName: "this", principalExpr: "user" })})`)
         .join(" && ");
-      return `  ${name}: (user) => ${all},`;
+      const key = /^\w+$/.test(name) ? name : JSON.stringify(name);
+      return `  ${key}: (user) => ${all},`;
     })
     .join("\n");
   // An enum a gate names is imported through its symbol.

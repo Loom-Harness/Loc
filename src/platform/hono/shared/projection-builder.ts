@@ -81,6 +81,7 @@ import {
 } from "../../../util/channels.js";
 import { plural, snake } from "../../../util/naming.js";
 import { PRINCIPAL_OPERATING_TENANT } from "../../../util/principal.js";
+import { noticeType } from "../../../util/read-model-notice.js";
 import { zodForResponse } from "./routes-builder.js";
 import { enumSchemaDecls, valueObjectSchemaDecls } from "./wire-schema-decls.js";
 
@@ -204,6 +205,9 @@ export function buildProjectionsFile(
   /** The deployable emits the operating-scope switch gate
    *  (`tenantContextPlan(...).gate`). */
   operatingScope = false,
+  /** Projections whose completion notice a ui listens to (`readModelNotices`):
+   *  their folds answer the row they wrote and the tee announces it. */
+  noticed: ReadonlySet<string> = new Set(),
 ): string {
   // FOLDED (materialized) projections only — the event-folded read model with a
   // physical row table + by-key routes.  Query-time projections
@@ -243,10 +247,16 @@ export function buildProjectionsFile(
     body.push(...emitStateHelpers(p, ctx, usingMikro), "");
     for (const h of hs) {
       const key = dedupe ? foldConsumerKey(sys, ctx, p.name, h.event) : undefined;
-      body.push(...emitFoldHandler(p, h, tables, usingMikro, ctx, key, databaseOf(p)), "");
+      body.push(
+        ...emitFoldHandler(p, h, tables, usingMikro, ctx, key, databaseOf(p), noticed.has(p.name)),
+        "",
+      );
     }
   }
-  body.push(...emitProjectionTee(folded, foldHandlers, usingMikro, delivery, consumed), "");
+  body.push(
+    ...emitProjectionTee(folded, foldHandlers, usingMikro, delivery, consumed, noticed),
+    "",
+  );
   body.push(...emitProjectionRoutes(folded, usingMikro, ctx, databaseOf, operatingScope));
   const enums = enumPool(ctx);
   const valueObjects = valueObjectPool(ctx);
@@ -254,6 +264,7 @@ export function buildProjectionsFile(
     [
       "// Auto-generated.",
       'import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";',
+      tsImportSlot(NODE_MODULES.realtime),
       // The read-model store: the `<Proj>Row` entities under MikroORM, the
       // `<Proj>` tables under Drizzle.
       tsImportSlot(barrel("entities"), { order: folded.map(mikroProjectionRowClass) }),
@@ -378,6 +389,8 @@ function emitFoldHandler(
   /** The projection's database, on a deployable with several: the fold takes
    *  its handle through `onDatabase` at entry. */
   database?: string,
+  /** The fold answers the row it wrote, for the completion notice. */
+  announced = false,
 ): string[] {
   const T = N.type(p.name);
   const corr = p.correlationField;
@@ -425,17 +438,21 @@ function emitFoldHandler(
     `export async function fold${h.event}Into${T}(`,
     `  ${database === undefined ? "db" : "__given"}: ${projDbType(usingMikro)},`,
     `  ${N.binding(h.param)}: ${TT.Events}.${h.event},`,
-    `): Promise<void> {`,
+    announced ? `): Promise<{ key: string; tenant?: string } | undefined> {` : `): Promise<void> {`,
     ...(database === undefined ? [] : [`  const db = ${ownHandle(database, "__given")};`]),
     ...(cols
       ? [
           `  const __origin = ${TS.currentEventOrigin}();`,
           `  const __tenant = __origin?.tenant;`,
-          `  if (__tenant == null) return;`,
+          announced
+            ? `  if (__tenant == null) return undefined;`
+            : `  if (__tenant == null) return;`,
         ]
       : []),
     `  const __key = ${keyExpr};`,
     ...seeds.flatMap((sd) => sd.pre),
+    // Set only once the row is saved, so a redelivered event announces nothing.
+    ...(announced ? [`  let __row: { key: string; tenant?: string } | undefined;`] : []),
     // MikroORM: the fold loads and upserts through its own fork, so a write
     // the database refuses is dropped with the fork instead of staying in a
     // shared identity map where a later read would serve it.
@@ -447,9 +464,13 @@ function emitFoldHandler(
       (step) => `${indent}${renderFoldStep(step, foldContext(p), ctxDecls).trimStart()}`,
     ),
     `${indent}await save${T}(${handle}, state);`,
+    ...(announced
+      ? [`${indent}__row = { key: String(__key)${cols ? ", tenant: __tenant" : ""} };`]
+      : []),
   ];
+  const close = [...(announced ? [`  return __row;`] : []), `}`];
   if (consumerKey === undefined) {
-    out.push(...apply(usingMikro ? "__em" : "db", "  "), `}`);
+    out.push(...apply(usingMikro ? "__em" : "db", "  "), ...close);
     return out;
   }
   // The inbox claim and the row save commit together: a redelivered event
@@ -479,7 +500,7 @@ function emitFoldHandler(
       `  });`,
     );
   }
-  out.push(`}`);
+  out.push(...close);
   return out;
 }
 
@@ -652,6 +673,7 @@ function emitProjectionTee(
   usingMikro = false,
   delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
   consumed = false,
+  noticed: ReadonlySet<string> = new Set(),
 ): string[] {
   const relayed = delivery.size > 0;
   // event type → the fold calls it triggers.  One case per declared handler:
@@ -684,7 +706,15 @@ function emitProjectionTee(
           ? `if (__destination === undefined) {\n            ${isolated.replace(/\n/g, "\n  ")}\n          }`
           : `if (__destination === ${JSON.stringify(dest)}) {\n            await ${fn}(db, event as ${TT.Events}.${h.event});\n          } else if (__destination === undefined) {\n            ${isolated.replace(/\n/g, "\n  ")}\n          }`;
       const calls = byEvent.get(h.event) ?? [];
-      calls.push(call);
+      // The notice goes out after the fold's row is committed.
+      calls.push(
+        noticed.has(p.name)
+          ? call.replaceAll(
+              `await ${fn}(db, event as ${TT.Events}.${h.event});`,
+              `${ref(tsNamed(NODE_MODULES.realtime, "publishNotice"))}("${noticeType(p.name)}", await ${fn}(db, event as ${TT.Events}.${h.event}));`,
+            )
+          : call,
+      );
       byEvent.set(h.event, calls);
     }
   }

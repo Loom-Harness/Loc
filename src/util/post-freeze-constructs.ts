@@ -220,6 +220,8 @@ const SORTED = [
   /** A `bytes(max: N)` field on a request record: the request door reads it
    *  as a raw body or a base64 JSON string and refuses one over its maximum. */
   "type:bytes@record",
+  /** `on <Projection>.updated(k)`: a folded projection's completion notice. */
+  "ui:readModelNotice@ui",
   /** A queue's `stats()` verb (`QueueStats`, `src/util/queue-stats.ts`). */
   "verb:stats@queue",
 ] as const; // ---------------------------------------------------------------------------
