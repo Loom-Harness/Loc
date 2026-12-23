@@ -76,6 +76,7 @@ import { registryTableSql } from "../../../generator/_persistence/registry-table
 import { searchPathSchemas } from "../../../generator/_persistence/search-path.js";
 import { TS_RUNTIME } from "../../../generator/_symbols/plan.js";
 import type { SourceMapRecorder } from "../../../generator/_trace/sourcemap.js";
+import { buildAggregateWireFile } from "../../../generator/typescript/aggregate-wire.js";
 import {
   buildBaseReaderFile,
   buildBaseRoutesFile,
@@ -1393,6 +1394,7 @@ export function generateTypeScriptForContexts(
       servesReply(system),
     ),
   );
+  out.set(NODE_FILES.wire, kitFile("node", NODE_FILES.wire));
   if (emitProvenance) out.set(NODE_FILES.provenance, PROVENANCE_TS);
   // Per-aggregate dataSource lookup — feeds `pgSchema(...)` /
   // `<schema>.table(...)` / `tablePrefix` routing in `renderSchema`.
@@ -2049,6 +2051,14 @@ export function generateTypeScriptForContexts(
       // round-trip via `_create`; `embedded` → queryable root columns +
       // containments in jsonb columns; `relational` (default) → the
       // normalised table-per-entity hydrate.
+      place(
+        ctx.name,
+        "aggregate-wire",
+        agg.name,
+        buildAggregateWireFile(agg, ctx),
+        agg.origin,
+        construct,
+      );
       const shape = effectiveSavingShape(agg, resolveDataSource(agg));
       const repoContent = usingMikro
         ? // mikroorm: event-sourced aggregates use the EntityManager event

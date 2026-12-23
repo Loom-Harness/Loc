@@ -113,6 +113,39 @@ describe("timerSource IR validation", () => {
     );
   });
 
+  // The for-event is refused wherever it is emitted, not only in an aggregate
+  // operation or a workflow. Past the handler and the observer, another check
+  // refuses the `emit` too.
+  const EMIT = "emit SweepTick { sweep: id, at: now() }";
+  const inContext = (member: string) =>
+    VALID.replace("      event SweepTick", `      ${member}\n      event SweepTick`);
+  const inAggregate = (member: string) =>
+    VALID.replace(
+      "aggregate Sweep { runId: string }",
+      `aggregate Sweep { runId: string ${member} }`,
+    );
+  it.each([
+    ["a commandHandler", inContext(`commandHandler Fire(id: Sweep id) { ${EMIT} }`)],
+    ["an observer", inAggregate(`observe onCreate { ${EMIT} }`)],
+    ["a queryHandler", inContext(`queryHandler Peek(id: Sweep id): int { ${EMIT} return 1 }`)],
+    [
+      "a domainService",
+      inContext(
+        "domainService Sv { operation fire(sweep: Sweep id) { emit SweepTick { sweep: sweep, at: now() } } }",
+      ),
+    ],
+    ["a function", inAggregate(`function f(): int { ${EMIT} return 1 }`)],
+    ["an applier", inAggregate(`apply(r: SweepRan) { ${EMIT} }`)],
+    [
+      "a projection fold",
+      inContext(
+        "projection Seen { sweep: Sweep id  on(r: SweepRan) by r.sweep { emit SweepTick { sweep: r.sweep, at: r.at } } }",
+      ),
+    ],
+  ])("loom.timer-event-shape: rejects a for-event emitted by %s", async (_who, src) => {
+    expect((await timerDiags(src)).map((d) => d.code)).toContain("loom.timer-event-shape");
+  });
+
   it("loom.timer-event-shape: warns when the tick has no `at: datetime`", async () => {
     const src = `
       system S {
