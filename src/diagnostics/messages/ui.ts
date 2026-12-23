@@ -29,6 +29,8 @@ export const messages = {
     `ui '${p.ui}' reads '${p.field}' of '${p.event}', whose source not every signed-in user may read (a row rule, or a read gate on an event no tenant owns), so the browser receives a notice with no payload. Show text that reads no field, or \`refetch(<Aggregate>)\` and read the row through the page.`,
   "loom.ui-listener-internal-event": (p: { event: unknown }) =>
     `a ui is outside every context, so it listens only to published events: declare '${p.event}' as \`published event\`.`,
+  "loom.ui-listener-not-read-model": (p: { name: unknown }) =>
+    `'on ${p.name}.updated' listens for a folded projection's updates, and '${p.name}' folds no event: it is computed on each read. Listen to the event that changes its source and \`refetch\` there.`,
   "loom.ui-listener-uncarried": (p: { event: unknown }) =>
     `no \`delivery: broadcast\` channel carries '${p.event}', so no browser ever receives it. Add it to a broadcast channel's \`carries:\`.`,
   "loom.link-unknown-page": (p: { link: unknown; ui: unknown }) =>

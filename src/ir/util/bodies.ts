@@ -80,6 +80,7 @@ import type {
   UiFunctionIR,
   UiIR,
   UiNotificationIR,
+  UiReadModelListenerIR,
   UserIR,
   ValueObjectIR,
   WireField,
@@ -154,6 +155,7 @@ export interface BodyDecls {
   "component-body": ComponentIR;
   frame: FrameIR | SubframeIR;
   notification: UiNotificationIR;
+  "read-model-notice": UiReadModelListenerIR;
 }
 
 export type BodyKind = keyof BodyDecls;
@@ -729,7 +731,17 @@ const NOTIFICATION: Slots<UiNotificationIR> = {
   },
 };
 
+const READ_MODEL_LISTENER: Slots<UiReadModelListenerIR> = {
+  toasts: (n, at, e) => {
+    for (const t of n.toasts) {
+      exprBody(e, at, "read-model-notice", n, "UiReadModelListenerIR.toasts", t);
+    }
+  },
+};
+
 const UI: Slots<UiIR> = {
+  readModelListeners: (u, at, e) =>
+    each(READ_MODEL_LISTENER, u.readModelListeners ?? [], at, (n) => n.contextName, e),
   pages: (u, at, e) => each(PAGE, u.pages, at, byName, e),
   components: (u, at, e) => each(COMPONENT, u.components, at, byName, e),
   stores: (u, at, e) => each(STORE, u.stores, at, byName, e),

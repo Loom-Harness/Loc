@@ -321,6 +321,25 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         origin: h.origin,
       })),
   },
+  "ui:readModelNotice@ui": {
+    label: "`on <Projection>.updated(k)`",
+    // The notice is the backend's to send, so a live ui on a frozen backend
+    // would never hear it.
+    backend: (ctx, sys) => {
+      const listened = new Set(
+        sys.uis.flatMap((u) => (u.readModelListeners ?? []).map((n) => n.projection)),
+      );
+      return ctx.projections
+        .filter((p) => listened.has(p.name))
+        .map((p) => ({ what: `'${ctx.name}.${p.name}'`, source: `${ctx.name}/${p.name}` }));
+    },
+    ui: (ui) =>
+      (ui.readModelListeners ?? []).map((n) => ({
+        what: `ui '${ui.name}' (\`on ${n.projection}.updated\`)`,
+        source: ui.name,
+        origin: undefined,
+      })),
+  },
   "markup:frame@ui": {
     label:
       "`frame:`, `subframe:` and the `Frame` / `Subframe` / `Nav` / `NavSection` / `NavLink` primitives",
