@@ -28,7 +28,7 @@
 // structural printer roundtrip guarantees from the print-roundtrip
 // test, the unfolded output re-parses to a working program.
 
-import { AstUtils, type LangiumDocument } from "langium";
+import { type AstNode, AstUtils, type LangiumDocument } from "langium";
 import type { TextEdit } from "vscode-languageserver";
 import type { MacroDefinition, MacroFacts, OriginToken } from "../../macros/api/define.js";
 import { _withOrigin } from "../../macros/api/factories.js";
@@ -36,6 +36,7 @@ import { area } from "../../macros/api/ui-factories.js";
 import { resolveMacroArgs } from "../../macros/expander.js";
 import { builtinCapabilities } from "../../macros/prelude.js";
 import { lookupMacro } from "../../macros/registry.js";
+import { tenancyFacts } from "../../macros/tenancy-facts.js";
 import { renderHeader, wordedCalls } from "../decl-header.js";
 import {
   type Aggregate,
@@ -48,7 +49,6 @@ import {
   isBoundedContext,
   isCapability,
   isImplementsDecl,
-  isTenancyBlock,
   isUserBlock,
   type MacroCall,
   type Model,
@@ -56,20 +56,19 @@ import {
   type Ui,
 } from "../generated/ast.js";
 import { atColumn, joinDecls, printStructural } from "../print/index.js";
+import { declaredTenancies } from "../tenancy-scope.js";
 
 const DEST_PROP = "$destination" as const;
 /** The transient key the expander's `ExpandContext.sibling` sets; the unfold's
  *  own `sibling` sets the same one. */
 const SIBLING_PROP = "$sibling" as const;
 
-/** The workspace facts the expander hands a macro (`ExpandContext.facts`),
- *  read off this document's declarations. */
-function factsFor(document: LangiumDocument): MacroFacts {
+/** The workspace facts the expander hands a macro on `host`
+ *  (`ExpandContext.facts`), read off this document's declarations. */
+function factsFor(document: LangiumDocument, host: AstNode): MacroFacts {
   const model = document.parseResult?.value as Model | undefined;
-  const facts: MacroFacts = {};
+  const facts: MacroFacts = model ? tenancyFacts(host, declaredTenancies(model.members)) : {};
   for (const node of model ? AstUtils.streamAllContents(model) : []) {
-    if (isTenancyBlock(node) && node.registry?.$refText)
-      facts.tenancyRegistry = node.registry.$refText;
     if (isUserBlock(node)) {
       const id = node.fields.find((f) => f.name === "id");
       if (id?.type) facts.userIdType = id.type;
@@ -129,7 +128,7 @@ export function unfoldMacro(document: LangiumDocument, call: MacroCall): UnfoldR
           (node as Record<string, unknown>)[SIBLING_PROP] = true;
           return node;
         },
-        facts: factsFor(document),
+        facts: factsFor(document, host),
       }),
     );
   } catch {
@@ -233,7 +232,7 @@ export function unfoldMacro(document: LangiumDocument, call: MacroCall): UnfoldR
 }
 
 /** Unfold a typed-capability application (`is tenantOwned` /
- * `is auditable` — typed-capabilities.md) into its member source: the
+ * `is timestamped, attributed` — typed-capabilities.md) into its member source: the
  * capability's fields / filter / stamp members are printed into the
  * implementing aggregate's body and the name is removed from the `with`
  * clause.  Mirrors the expander's `expandCapability` semantics:
@@ -299,7 +298,7 @@ function capabilityNameIsReferenced(document: LangiumDocument, name: string): bo
 
 /** Resolve a capability name the way the expander's inventory does:
  * a `capability <name>` declared in this document wins; the built-in
- * prelude (`auditable` / `softDeletable` / `tenantOwned`) is the
+ * prelude (`timestamped` / `attributed` / `softDeletable` / `tenantOwned`) is the
  * fallback default. */
 function resolveCapabilityForUnfold(
   document: LangiumDocument,

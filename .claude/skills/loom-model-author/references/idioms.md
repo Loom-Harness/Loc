@@ -17,7 +17,7 @@ compiled against the CLI when written; re-check with `ddd parse` if one is refus
 | Calling a factory as a statement: `Tenant.create(…)` | `let t = Tenant.create(…)` |
 | Domain events published by hand | `emit OrderSubmitted { order: id, … }` inside the operation; `event OrderSubmitted { … }` in the context |
 | Hangfire / Quartz / `setInterval` | `timerSource name { for: TickEvent, cron: "*/5 * * * *" }` at system scope plus a workflow reacting to the tick (`examples/timers.ddd`). There is no `every:` |
-| Optimistic concurrency (`rowversion`, `@Version`) | Already on by default on node; `is versioned` adds nothing there (#7448) |
+| Optimistic concurrency (`rowversion`, `@Version`) | `is optimisticallyConcurrent` on the aggregate: a write checks the version it read and a stale one answers 409. Without it the last write wins |
 
 ## Reading data
 

@@ -77,7 +77,7 @@ function isBareCurrentUserRef(value: ExprIR): boolean {
 }
 
 /** True when the aggregate carries lifecycle stamps (`stamp onCreate`/`onUpdate`,
- *  incl. the `auditable` macro) — the signal that its `save()` stamps. */
+ *  incl. the `timestamped` / `attributed` macro) — the signal that its `save()` stamps. */
 export function aggregateIsAudited(agg: EnrichedAggregateIR): boolean {
   return (agg.contextStamps?.length ?? 0) > 0;
 }
@@ -207,19 +207,51 @@ export function stampInsertCall(agg: EnrichedAggregateIR, row: string): string {
   return reflected(insertStampEntries(agg), "insert", rawInsertCall(agg, row));
 }
 
+/** The instance slot naming the columns a `create … ignoring` supplied —
+ *  clear of every `_<field>` backing slot. */
+export function suppliedStampsSlot(fields: readonly { name: string }[]): string {
+  const taken = new Set(fields.map((f) => `_${f.name}`));
+  let slot = "_supplied";
+  while (taken.has(slot)) slot += "_";
+  return slot;
+}
+
 /** `_applyInsertStamps` / `_applyUpdateStamps`: one method per branch that
  *  stamps anything, copying exactly that branch's columns off the written row
  *  and handing the row back, so the save wraps the stamp call in place. */
-export function stampReflectLines(agg: AggregateIR): string[] {
+export function stampReflectLines(
+  agg: AggregateIR,
+  /** Fields a `create … ignoring` supplies: the insert writes the instance's
+   *  value back into the row where it was supplied. */
+  importable: readonly string[] = [],
+): string[] {
   if (!aggregateIsAudited(agg as EnrichedAggregateIR)) return [];
   const e = agg as EnrichedAggregateIR;
-  return (["insert", "update"] as const).flatMap((branch) => {
+  const supplied = suppliedStampsSlot(agg.fields);
+  const slot =
+    importable.length === 0
+      ? []
+      : [
+          "  /** The stamped columns this instance's create supplied itself. */",
+          `  private ${supplied}: readonly string[] = [];`,
+          "",
+        ];
+  const methods = (["insert", "update"] as const).flatMap((branch) => {
     const entries = branch === "insert" ? insertStampEntries(e) : updateStampEntries(e);
     if (entries.length === 0) return [];
     const sets = entries.map(({ field }) => {
       const f = agg.fields.find((x) => x.name === field);
       const type = f ? renderTsType(f.type) : "unknown";
-      return `    if ("${field}" in row) this._${field} = row.${field} as ${type};`;
+      const stamped = `this._${field} = row.${field} as ${type};`;
+      if (branch !== "insert" || !importable.includes(field)) {
+        return `    if ("${field}" in row) ${stamped}`;
+      }
+      return [
+        `    if ("${field}" in row) {`,
+        `      if (this.${supplied}.includes("${field}")) (row as Record<string, unknown>).${field} = this._${field};`,
+        `      else ${stamped}`,
+        "    }",
+      ].join("\n");
     });
     return [
       "  /** @internal Repository save only: the stamped columns as written. */",
@@ -230,6 +262,7 @@ export function stampReflectLines(agg: AggregateIR): string[] {
       "",
     ];
   });
+  return [...slot, ...methods];
 }
 
 /** True when an `onUpdate` stamp writes a field no `onCreate` stamp writes: a
@@ -309,7 +342,7 @@ export function renderAuditStampHelper(
 
 /** Why a tenant-owned insert with neither a principal nor a tenant fails. */
 const TENANTLESS_WRITE_MESSAGE =
-  "Forbidden: this write runs outside any request and tenant frame, so the row would carry no tenant. Run tenant work inside `with organizationContext.org = o.tenantId { … }`.";
+  "Forbidden: this write runs outside any request and tenant frame, so the row would carry no tenant. Run tenant work inside `with currentTenant = o.tenantId { … }`.";
 
 function renderAggregateStamps(
   agg: EnrichedAggregateIR,
@@ -371,7 +404,7 @@ function renderAggregateStamps(
 
   // A tenant-owned row inserted with no principal in scope (a body that runs
   // outside every request and tenant frame) and no tenant of its own is
-  // refused: it would persist with an empty tenant, visible to no org.
+  // refused: it would persist with an empty tenant, visible to no tenant.
   const tenant = scopeTenant(agg);
   const tenantlessGuard =
     tenant?.kind === "column"

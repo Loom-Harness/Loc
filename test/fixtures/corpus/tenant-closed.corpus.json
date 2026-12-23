@@ -1,5 +1,5 @@
 {
-  "title": "Closing an org: a `softDeletable` registry's soft-deleted row answers 403 for every entry into the org, and delivery drops the events still in flight",
+  "title": "Closing a tenant: a `softDeletable` registry's soft-deleted row answers 403 for every entry into the tenant, and delivery drops the events still in flight",
   "doc": "tenancy",
   "backends": [
     "node"
@@ -11,7 +11,7 @@
     "vanilla"
   ],
   "apiCaller": {
-    "//": "The fixture's subject is a closed org: the entries refused and the delivery dropped.  The CRUD surface `crud` derives around it is driven elsewhere.",
+    "//": "The fixture's subject is a closed tenant: the entries refused and the delivery dropped.  The CRUD surface `crud` derives around it is driven elsewhere.",
     "uncalled": {
       "route:GET /api/orgs/{id}": "tenantRegistryRow",
       "route:POST /api/orgs": "tenantRegistryRow",
@@ -27,7 +27,7 @@
     }
   },
   "authzGate": {
-    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the refusals are the e2e body's own 403s in a closed org.  `test/behavioral/closed-org.mjs` holds the entries a `test e2e` cannot make.",
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the refusals are the e2e body's own 403s in a closed tenant.  `test/behavioral/closed-tenant.mjs` holds the entries a `test e2e` cannot make.",
     "create POST /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "operation POST /api/orgs/{id}/close": "sharedTenancyIdentity",

@@ -50,7 +50,7 @@ import type {
   TypeIR,
   UserIR,
 } from "../../../ir/types/loom-ir.js";
-import { type OrgContextPlan, orgContextPlan } from "../../../ir/util/org-context.js";
+import { type TenantContextPlan, tenantContextPlan } from "../../../ir/util/current-tenant.js";
 import {
   frameworkReasonPhrase,
   reasonPhrase,
@@ -62,8 +62,8 @@ import { lines } from "../../../util/code-builder.js";
 import {
   ACCESS_REASON_HEADER,
   ACCESS_REASON_MAX_LENGTH,
+  CURRENT_TENANT_HEADER,
   LINK_TENANT_PARAM,
-  ORG_CONTEXT_HEADER,
   PRINCIPAL_ROLE,
   TENANT_PATH_HEADER,
 } from "../../../util/principal.js";
@@ -111,10 +111,10 @@ export function emitAuthFiles(
   /** `METHOD /path` of the routes that read a missing membership as an absent
    *  role instead of a 403 (`membershipRoleExemptRoutes`). */
   membershipExempt: readonly string[] = [],
-  /** How this deployable's request names its org (`tenantSourceOf`). */
+  /** How this deployable's request names its tenant (`tenantSourceOf`). */
   tenantSource?: TenantSourceIR,
-  /** `METHOD /path` of the routes that enter no org, reached by a caller whose
-   *  own org is closed (`orglessEntryRoutes`). */
+  /** `METHOD /path` of the routes that enter no tenant, reached by a caller whose
+   *  own tenant is closed (`orglessEntryRoutes`). */
   orgless: readonly string[] = [],
   /** Wire paths of the link-only routes, which read the tenant from the query
    *  (`linkOnlyRoutes`, `src/ir/plan/link-tenant.ts`). */
@@ -125,15 +125,15 @@ export function emitAuthFiles(
   const oidc = sys.auth;
   // The tenancy claim field, when the system declares `tenancy using …`.
   const tenantClaim = sys.tenancy?.claimField;
-  // The operating-scope facts (`organizationContext`): the switch gate is
+  // The operating-scope facts (`currentTenant`): the switch gate is
   // emitted only when the system declares tenancy and something in it reads
   // the operating scope (a `tenantOwned` floor does).  Otherwise the header is
   // never consulted and the principal is exactly the declared claims.
-  const plan = orgContextPlan(sys, hostedContextNames, tenantSource);
+  const plan = tenantContextPlan(sys, hostedContextNames, tenantSource);
   out.set(authFile("user-types"), renderUserTypes(sys.user, plan, membership));
   out.set(authFile("verifier"), renderVerifier());
   out.set(authFile("principal-copy"), renderPrincipalCopyModule(principalCopy(sys) ?? []));
-  // A switch to an org other than the home org records itself where the registry
+  // A switch to a tenant other than the home tenant records itself where the registry
   // is hosted (the access record lives in the registry's context).
   const recordsAccess = plan.registry !== undefined && accessRecord(sys) !== undefined;
   const closable = hostedClosableRegistry(sys, hostedContextNames) !== undefined;
@@ -200,19 +200,19 @@ export function emitAuthFiles(
  *  posture (\`denyByDefault\` / \`opt\`) decides which authorization checks
  *  exist, not whether a caller is authenticated, so it does not enter here.
  *
- *  When the system declares the operating-scope switch (\`orgContext\`), the
- *  middleware honours the \`${ORG_CONTEXT_HEADER}\` header on every request it
- *  authenticates and refuses an org outside the caller's scope with a 403, so
+ *  When the system declares the operating-scope switch (\`tenantContext\`), the
+ *  middleware honours the \`${CURRENT_TENANT_HEADER}\` header on every request it
+ *  authenticates and refuses a tenant outside the caller's scope with a 403, so
  *  each of those operations also lists the optional header and a 403. */
 function renderOpenApiSecurity(
   oidc: boolean,
-  orgContext: boolean,
+  tenantContext: boolean,
   closable: boolean,
   linkPaths: readonly string[],
 ): string {
-  // A refused org switch, and a closed org, answer 403 before the route runs.
-  const forbids = orgContext || closable;
-  const links = orgContext ? linkPaths : [];
+  // A refused tenant switch, and a closed tenant, answer 403 before the route runs.
+  const forbids = tenantContext || closable;
+  const links = tenantContext ? linkPaths : [];
   const status = wireStatus("unauthenticated");
   const schemes = oidc
     ? `{
@@ -256,13 +256,13 @@ const SECURITY_SCHEMES = ${schemes};
 const SECURITY = ${requirement};
 
 ${
-  orgContext
-    ? `const ORG_CONTEXT_PARAMETER = {
-  name: ${JSON.stringify(ORG_CONTEXT_HEADER)},
+  tenantContext
+    ? `const CURRENT_TENANT_PARAMETER = {
+  name: ${JSON.stringify(CURRENT_TENANT_HEADER)},
   in: "header",
   required: false,
   description:
-    "Operate in this org instead of the caller's home org. Admitted when the caller can read the org's registry row; any other value is refused with 403.",
+    "Operate in this tenant instead of the caller's home tenant. Admitted when the caller can read the tenant's registry row; any other value is refused with 403.",
   schema: { type: "string", format: "uuid" },
 };
 
@@ -302,9 +302,9 @@ export function withOpenApiSecurity<D extends object>(document: D): D {
       if (!op || ANONYMOUS_ROUTES.has(\`\${method.toUpperCase()} \${path}\`)) continue;
       op.security = SECURITY;
       op.responses = { ${forbids ? `${wireStatus("forbidden")}: FORBIDDEN, ` : ""}...op.responses, ${status}: UNAUTHORIZED };${
-        orgContext
+        tenantContext
           ? `
-      op.parameters = [...(op.parameters ?? []), { $ref: "#/components/parameters/OrgContext" }];${
+      op.parameters = [...(op.parameters ?? []), { $ref: "#/components/parameters/TenantContext" }];${
         links.length > 0
           ? `
       if (method === "get" && LINK_ROUTES.has(path)) op.parameters.push(LINK_TENANT_PARAMETER);`
@@ -316,9 +316,9 @@ export function withOpenApiSecurity<D extends object>(document: D): D {
   }
   doc.components = {
     ...doc.components,${
-      orgContext
+      tenantContext
         ? `
-    parameters: { ...(doc.components?.parameters as object), OrgContext: ORG_CONTEXT_PARAMETER },`
+    parameters: { ...(doc.components?.parameters as object), TenantContext: CURRENT_TENANT_PARAMETER },`
         : ""
     }
     securitySchemes: SECURITY_SCHEMES,
@@ -477,8 +477,8 @@ function enumsImport(user: UserIR): string[] {
   return [`import type { ${names.join(", ")} } from "${barrel("value-objects")}";`, ""];
 }
 
-function renderUserTypes(user: UserIR, plan: OrgContextPlan, membership: boolean): string {
-  const orgContext = plan.gate;
+function renderUserTypes(user: UserIR, plan: TenantContextPlan, membership: boolean): string {
+  const tenantContext = plan.gate;
   // User shape lives in its own module so any per-aggregate file (or
   // workflow route) can `import type { User }` without
   // pulling the verifier registry alongside.
@@ -491,7 +491,7 @@ function renderUserTypes(user: UserIR, plan: OrgContextPlan, membership: boolean
   });
   // `UserClaims` is the raw token→field projection the verifier returns; the
   // request principal `User` extends it with the derived, per-request
-  // `operatingOrg` when the operating-scope switch gate is emitted.  The split
+  // `operatingTenant` when the operating-scope switch gate is emitted.  The split
   // keeps the verifier free of the derived member (the token does not carry
   // it) while every domain-code `import { User }` sees it.
   // The system principal's two built-in slots (ruling D1): OPTIONAL, so a
@@ -507,26 +507,26 @@ function renderUserTypes(user: UserIR, plan: OrgContextPlan, membership: boolean
     "  /** The copy of the originating user on the system principal: what a",
     "   *  `with currentUser = cause` delivery re-checks a registry rule with. */",
     "  causeCopy?: Record<string, unknown> | null;",
-    "  /** On the system principal of a delivery between two orgs: the org it",
-    "   *  was sent from.  Null within one org. */",
+    "  /** On the system principal of a delivery between two orgs: the tenant it",
+    "   *  was sent from.  Null within one tenant. */",
     "  sentFrom?: string | null;",
   ];
   const userDecl = [
     "export interface User extends UserClaims {",
     ...systemSlots,
-    ...(orgContext
+    ...(tenantContext
       ? [
-          "  /** The request's OPERATING org (`organizationContext.org`) — the",
-          `   *  caller's home org (the tenancy claim), or the org a \`${ORG_CONTEXT_HEADER}\``,
+          "  /** The request's OPERATING org (`currentTenant`) — the",
+          `   *  caller's home tenant (the tenancy claim), or the tenant a \`${CURRENT_TENANT_HEADER}\``,
           "   *  header names when the caller can read that registry row.  Set once,",
           "   *  by the auth middleware's fail-closed switch gate; never read off the token. */",
-          "  operatingOrg: string;",
+          "  operatingTenant: string;",
         ]
       : []),
     ...(membership && !user.fields.some((f) => f.name === "role")
       ? [
           "  /** `currentUser.role` — the role of the caller's active membership in the",
-          "   *  operating org (`membershipRoleMiddleware`); null on a route that admits a",
+          "   *  operating tenant (`membershipRoleMiddleware`); null on a route that admits a",
           "   *  caller with none. */",
           "  role?: string | null;",
         ]
@@ -613,7 +613,7 @@ function renderMiddleware(
   user: UserIR,
   oidc: boolean,
   tenantClaim: string | undefined,
-  plan: OrgContextPlan,
+  plan: TenantContextPlan,
   anonymous: readonly string[],
   membership: boolean,
   membershipExempt: readonly string[],
@@ -623,14 +623,14 @@ function renderMiddleware(
   bindPlan: MembershipBindPlan | undefined,
   principals: PrincipalsSeam,
   crossOrg: boolean,
-  /** Set when an org can be closed and this deployable hosts the registry: the
-   *  routes that enter no org. */
+  /** Set when a tenant can be closed and this deployable hosts the registry: the
+   *  routes that enter no tenant. */
   closedOrgless: readonly string[] | undefined,
   linkPaths: readonly string[],
 ): string {
-  const orgContext = plan.gate;
+  const tenantContext = plan.gate;
   const host = !!plan.registry;
-  // A closed org is refused once the operating org is known and before the entry
+  // A closed tenant is refused once the operating tenant is known and before the entry
   // is recorded or the principal attached.
   const refuseClosed = (org: string): string[] =>
     closedOrgless === undefined
@@ -644,23 +644,23 @@ function renderMiddleware(
   // and the membership middleware lets it through with no membership.
   const accessVar =
     recordsAccess && admitsMember
-      ? "; /** Entered the operating org by a crossTenant rule: no membership is needed there. */ accessEntry: boolean"
+      ? "; /** Entered the operating tenant by a crossTenant rule: no membership is needed there. */ accessEntry: boolean"
       : "";
   const idField = actorIdField(user);
   const stampActorId = idField ? `\n  if (ctx) ctx.actorId = String(user.${idField});` : "";
-  // The caller's home org: the tenancy claim value, "" when absent.  Read only
+  // The caller's home tenant: the tenancy claim value, "" when absent.  Read only
   // by the operating-scope switch gate.
-  // A header or path source names the org and has no home org.
+  // A header or path source names the tenant and has no home tenant.
   const named = plan.named;
   const homeOrgExpr = !named && tenantClaim ? `String(claims.${tenantClaim} ?? "")` : `""`;
   // A link-only route names its tenant in the query when no header did.
-  const links = orgContext ? linkPaths : [];
+  const links = tenantContext ? linkPaths : [];
   const requestedHeader = `c.req.header(${JSON.stringify(
     named?.kind === "path"
       ? TENANT_PATH_HEADER
       : named
         ? named.name.toLowerCase()
-        : ORG_CONTEXT_HEADER,
+        : CURRENT_TENANT_HEADER,
   )})`;
   const requestedExpr = links.length > 0 ? `${requestedHeader} ?? linkTenant(c)` : requestedHeader;
   const linkSeam =
@@ -698,36 +698,36 @@ function linkTenant(c: Context): string | undefined {
   // refused switch answers 403 before any handler — and no write — runs.  The
   // admission check reads the registry under the HOME principal (the caller's
   // own read scope), so it is bound to the ambient frame first.
-  const buildUser = orgContext
+  const buildUser = tenantContext
     ? [
         `const homeOrg = ${homeOrgExpr};`,
-        `  const requestedOrgContext = ${requestedExpr};`,
-        `  const homeUser: User = { ${claimsSpread}, operatingOrg: homeOrg };`,
+        `  const requestedTenantContext = ${requestedExpr};`,
+        `  const homeUser: User = { ${claimsSpread}, operatingTenant: homeOrg };`,
         "  const frame = requestContext();",
         "  if (frame) frame.currentUser = homeUser;",
-        `  const operatingOrg = await orgContextFor(homeOrg, requestedOrgContext${admitsMember ? `, String(claims.${idField ?? "id"}), homeUser` : ""});`,
-        '  if (operatingOrg === null) return orgContextForbidden(c, requestedOrgContext ?? "", homeOrg);',
-        ...refuseClosed("operatingOrg"),
+        `  const operatingTenant = await tenantContextFor(homeOrg, requestedTenantContext${admitsMember ? `, String(claims.${idField ?? "id"}), homeUser` : ""});`,
+        '  if (operatingTenant === null) return tenantContextForbidden(c, requestedTenantContext ?? "", homeOrg);',
+        ...refuseClosed("operatingTenant"),
         ...(recordsAccess
           ? [
-              // A caller with an active membership in the org is a member there:
-              // no reason, no record.  Anyone else outside their home org was
+              // A caller with an active membership in the tenant is a member there:
+              // no reason, no record.  Anyone else outside their home tenant was
               // admitted by a crossTenant rule, and that entry is access: it
               // needs a reason, is recorded, and needs no membership.
               ...(admitsMember
                 ? [
                     "  let viaAccess = false;",
-                    `  if (operatingOrg !== homeOrg && !(orgRegistry !== null && (await orgRegistry.isMember(String(claims.${idField ?? "id"}), operatingOrg)))) {`,
+                    `  if (operatingTenant !== homeOrg && !(orgRegistry !== null && (await orgRegistry.isMember(String(claims.${idField ?? "id"}), operatingTenant)))) {`,
                     "    viaAccess = true;",
                   ]
-                : ["  if (operatingOrg !== homeOrg) {"]),
+                : ["  if (operatingTenant !== homeOrg) {"]),
               `    const reason = (c.req.header("${ACCESS_REASON_HEADER}") ?? "").trim();`,
               '    if (reason === "" || reason.length > ACCESS_REASON_MAX_LENGTH) return accessReasonRefused(c);',
-              `    await recordAccess(String(claims.${idField ?? "id"}), operatingOrg, reason);`,
+              `    await recordAccess(String(claims.${idField ?? "id"}), operatingTenant, reason);`,
               "  }",
             ]
           : []),
-        "  const user: User = { ...homeUser, operatingOrg };",
+        "  const user: User = { ...homeUser, operatingTenant };",
         ...(recordsAccess && admitsMember ? ['  if (viaAccess) c.set("accessEntry", true);'] : []),
       ].join("\n")
     : [
@@ -740,20 +740,20 @@ function linkTenant(c: Context): string | undefined {
   // its catalogue grants join the token's permissions (`effectivePermissions`).
   const tokenRoleGrants = grants?.source === "token-role" ? `\n  addTokenRoleGrants(user);` : "";
   // The same derivation for a principal built OUTSIDE a request (a context
-  // integration test): no header, so the operating org is the home org.
-  const buildPrincipal = orgContext
-    ? `const user: User = { ${claimsSpread}, operatingOrg: ${homeOrgExpr} };`
+  // integration test): no header, so the operating tenant is the home tenant.
+  const buildPrincipal = tenantContext
+    ? `const user: User = { ${claimsSpread}, operatingTenant: ${homeOrgExpr} };`
     : arrayClaimDefaults.length > 0
       ? `const user: User = { ${claimsSpread} };`
       : `const user: User = claims;`;
-  // The operating-scope switch gate (`organizationContext`).  A request-level
-  // fact: the `x-org-context` header names the org the request operates
-  // in.  Absent (or empty) ⇒ the caller's home org (the tenancy claim).
-  // Present ⇒ admitted when it names the home org, or — on the deployable
+  // The operating-scope switch gate (`currentTenant`).  A request-level
+  // fact: the `x-tenant-context` header names the tenant the request operates
+  // in.  Absent (or empty) ⇒ the caller's home tenant (the tenancy claim).
+  // Present ⇒ admitted when it names the home tenant, or — on the deployable
   // that hosts the registry — a registry row the caller can read through the
   // registry's own read scope.  Refused outright when the principal has no
-  // home org.  Refusal is a pre-body 403, logged through the neutral catalog
-  // (`org_context_denied`).
+  // home tenant.  Refusal is a pre-body 403, logged through the neutral catalog
+  // (`tenant_context_denied`).
   const registrySeam = host
     ? `
 /** The registry reads the switch gate needs, bound to the database at boot
@@ -764,7 +764,7 @@ export interface OrgRegistry {
 ${
   admitsMember
     ? `
-  /** Does the user hold an active membership in the org? */
+  /** Does the user hold an active membership in the tenant? */
   isMember(user: string, org: string): Promise<boolean>;`
     : ""
 }
@@ -775,7 +775,7 @@ ${
   recordsAccess
     ? `
 /** The access-record write the switch gate needs, bound to the database at boot
- *  (boot.ts): one row per actor, reason and UTC day in the operating org. */
+ *  (boot.ts): one row per actor, reason and UTC day in the operating tenant. */
 export interface AccessRecorder {
   record(actor: string, org: string, reason: string): Promise<void>;
 }
@@ -783,7 +783,7 @@ export interface AccessRecorder {
 let accessRecorder: AccessRecorder | null = null;
 
 /** Bind the access-record write (boot.ts).  Unbound, a switch away from the home
- *  org fails rather than go unrecorded. */
+ *  tenant fails rather than go unrecorded. */
 export function registerAccessRecorder(recorder: AccessRecorder): void {
   accessRecorder = recorder;
 }
@@ -796,7 +796,7 @@ async function recordAccess(actor: string, org: string, reason: string): Promise
   await accessRecorder.record(actor, org, reason);
 }
 
-/** RFC 7807 400 for a switch to an org other than the caller's own that gives no reason
+/** RFC 7807 400 for a switch to a tenant other than the caller's own that gives no reason
  *  (or one too long) — answered before any handler runs, with nothing written. */
 function accessReasonRefused(c: Context) {
   return c.body(
@@ -815,25 +815,25 @@ function accessReasonRefused(c: Context) {
 `
     : ""
 }
-/** Bind the registry reads (boot.ts).  Unbound, only the home org is admitted
+/** Bind the registry reads (boot.ts).  Unbound, only the home tenant is admitted
  *  — fail-closed. */
 export function registerOrgRegistry(registry: OrgRegistry): void {
   orgRegistry = registry;
 }
 `
     : "";
-  const orgContextSeam = orgContext
+  const tenantContextSeam = tenantContext
     ? `${registrySeam}
-/** The request's operating org (\`organizationContext.org\`): the caller's
- *  home org when none is requested or the request names it, ${
+/** The request's operating tenant (\`currentTenant\`): the caller's
+ *  home tenant when none is requested or the request names it, ${
    host
      ? admitsMember
-       ? "the requested org when the caller can read that registry row or holds an\n *  active membership in it,"
-       : "the requested org when the caller can read that registry row,"
-     : "no other org (this deployable does not host the registry),"
+       ? "the requested tenant when the caller can read that registry row or holds an\n *  active membership in it,"
+       : "the requested tenant when the caller can read that registry row,"
+     : "no other tenant (this deployable does not host the registry),"
 }
  *  and \`null\` (refuse) otherwise — fail-closed. */
-async function orgContextFor(homeOrg: string, requested: string | undefined${admitsMember ? ", userId: string, principal: User" : ""}): Promise<string | null> {
+async function tenantContextFor(homeOrg: string, requested: string | undefined${admitsMember ? ", userId: string, principal: User" : ""}): Promise<string | null> {
   if (requested === undefined || requested === "") return homeOrg;
   ${named ? "" : 'if (homeOrg === "") return null;'}
   if (requested === homeOrg) return requested;
@@ -845,7 +845,7 @@ async function orgContextFor(homeOrg: string, requested: string | undefined${adm
   if (await orgRegistry.canRead(requested)) return requested;
   if (await orgRegistry.isMember(userId, requested)) return requested;
   // An invite this request's verified e-mail claims is bound first, so the
-  // switch admits the caller into the org that just invited them.
+  // switch admits the caller into the tenant that just invited them.
   if (!(await bindPendingInvites(principal))) return null;
   return (await orgRegistry.isMember(userId, requested)) ? requested : null;`
         : "return orgRegistry !== null && (await orgRegistry.canRead(requested)) ? requested : null;"
@@ -854,8 +854,8 @@ async function orgContextFor(homeOrg: string, requested: string | undefined${adm
 
 /** RFC 7807 403 for a refused operating-scope switch — answered before the
  *  principal is attached, so no handler runs and nothing is written. */
-function orgContextForbidden(c: Context, requested: string, homeOrg: string) {
-  ${renderHonoStoreLogCall("orgContextDenied", 'org_context: requested, reason: homeOrg === "" ? "no_principal_scope" : "outside_scope", status: 403')}
+function tenantContextForbidden(c: Context, requested: string, homeOrg: string) {
+  ${renderHonoStoreLogCall("tenantContextDenied", 'tenant_context: requested, reason: homeOrg === "" ? "no_principal_scope" : "outside_scope", status: 403')}
   return c.body(
     JSON.stringify({
       type: "about:blank",
@@ -901,9 +901,9 @@ function malformedDevClaims(c: Context, detail: string) {
 }
 `;
   // `currentUser.role` in a system with a membership aggregate: the role of the
-  // caller's active membership in the operating org.  The lookup is the
+  // caller's active membership in the operating tenant.  The lookup is the
   // deployable's (`createApp` passes it, bound to its db).  This middleware runs
-  // after authentication and the operating-org switch: a caller with no active
+  // after authentication and the operating-tenant switch: a caller with no active
   // membership there is refused 403 before any handler runs, except on the
   // exempt routes, where `role` reads null and the route's own gate decides.
   const membershipIdField = idField ?? "id";
@@ -912,8 +912,8 @@ function malformedDevClaims(c: Context, detail: string) {
   const bindName = bindPlan?.nameClaim
     ? `user.${bindPlan.nameClaim} == null ? null : String(user.${bindPlan.nameClaim})`
     : "null";
-  const membershipOrgExpr = orgContext
-    ? "user.operatingOrg"
+  const membershipOrgExpr = tenantContext
+    ? "user.operatingTenant"
     : tenantClaim
       ? `String(user.${tenantClaim} ?? "")`
       : `""`;
@@ -925,7 +925,7 @@ function malformedDevClaims(c: Context, detail: string) {
 export const MEMBERSHIP_ROLE_EXEMPT_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(membershipExempt)});
 
 /** The membership read, bound to the database by \`createApp\`: the role of
- *  \`userId\`'s active membership in \`org\` (the request's operating org), or null. */
+ *  \`userId\`'s active membership in \`tenant\` (the request's operating tenant), or null. */
 export interface MembershipRoles {
   roleOf(userId: string, org: string, handle?: unknown): Promise<string | null>;
   /** Bind every pending membership invited by \`email\` (case-insensitive,
@@ -951,7 +951,7 @@ async function bindPendingInvites(user: User): Promise<boolean> {
 `
     : ""
 }/** Binds \`currentUser.role\` to the caller's active membership in the operating
- *  org; the token's own role claim is never read.  A caller with no active
+ *  tenant; the token's own role claim is never read.  A caller with no active
  *  membership there is refused 403 (RFC 7807), whether or not the request reads
  *  the role, except on \`MEMBERSHIP_ROLE_EXEMPT_ROUTES\`. */
 export function membershipRoleMiddleware(roles: MembershipRoles) {
@@ -965,7 +965,7 @@ export function membershipRoleMiddleware(roles: MembershipRoles) {
     const org = ${membershipOrgExpr};
     let role = user.isSystem === true || org === "" ? null : await roles.roleOf(String(user.${membershipIdField}), org);
     // The miss path binds the caller's pending invites first: a verified
-    // e-mail claims every invited row addressed to it, in every org.
+    // e-mail claims every invited row addressed to it, in every tenant.
     if (role === null && user.isSystem !== true && user.${bindEmail} != null && user.${bindVerified} === true) {
       await roles.bind(String(user.${membershipIdField}), String(user.${bindEmail}), ${bindName});
       if (org !== "") role = await roles.roleOf(String(user.${membershipIdField}), org);
@@ -981,7 +981,7 @@ export function membershipRoleMiddleware(roles: MembershipRoles) {
   });
 }
 
-/** RFC 7807 403 for a caller with no active membership in the operating org. */
+/** RFC 7807 403 for a caller with no active membership in the operating tenant. */
 function membershipForbidden(c: Context) {
   return c.body(
     JSON.stringify({
@@ -1002,7 +1002,7 @@ import { randomUUID } from "node:crypto";
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { matchedRoutes } from "hono/route";
-import { ${orgContext ? "requestContext, requestContextStore, requestLog" : "requestContext, requestContextStore"} } from "${obsModule("als")}";
+import { ${tenantContext ? "requestContext, requestContextStore, requestLog" : "requestContext, requestContextStore"} } from "${obsModule("als")}";
 import { baseLogger } from "${obsModule("log")}";
 ${oidc ? "" : `import { MalformedDevClaimsError } from "${authModule("dev-stub")}";\n`}import { principalCopy } from "${authModule("principal-copy")}";
 import type { User, UserClaims } from "${authModule("user-types")}";
@@ -1018,7 +1018,7 @@ export function routeKey(method: string, path: string): string {
   return \`\${method.toUpperCase()} \${path.replace(/:([A-Za-z0-9_]+)/g, "{$1}")}\`;
 }
 
-${orgContextSeam}${closedOrgless === undefined ? "" : renderClosedOrgSeam(closedOrgless)}
+${tenantContextSeam}${closedOrgless === undefined ? "" : renderClosedOrgSeam(closedOrgless)}
 ${grants ? renderRoleGrantsSeam(grants) : ""}
 /** Hono middleware that decodes the request's JWT into a User, attaches it
  *  to the ambient RequestContext (the one source of truth, readable by
@@ -1148,33 +1148,33 @@ export async function actAsUser(claims: UserClaims): Promise<void> {
 ${renderSystemPrincipal(user, tenantClaim, plan, grants, principals, crossOrg, closedOrgless !== undefined)}`;
 }
 
-/** The closed-org section of the middleware module: the read `createApp` binds,
- *  the question every entry into an org asks, and the 403. */
+/** The closed-tenant section of the middleware module: the read `createApp` binds,
+ *  the question every entry into a tenant asks, and the 403. */
 function renderClosedOrgSeam(orgless: readonly string[]): string {
   return `
-/** The routes that enter no org, so a caller whose own org is closed still
+/** The routes that enter no tenant, so a caller whose own tenant is closed still
  *  reaches them. */
 const ORGLESS_ENTRY_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(orgless)});
 
-/** The closed-org read (\`platform/orgs.store.ts\`), bound to the database
+/** The closed-tenant read (\`platform/tenants.store.ts\`), bound to the database
  *  by \`createApp\`. */
 let closedOrgs: ((org: string, handle?: unknown) => Promise<boolean>) | null = null;
 export function bindClosedOrgs(f: (org: string, handle?: unknown) => Promise<boolean>): void {
   closedOrgs = f;
 }
 
-/** Is \`org\` closed: its registry row soft-deleted?  Read through \`handle\`, the
- *  transaction of the body that asks, when there is one.  No org is never closed. */
+/** Is \`tenant\` closed: its registry row soft-deleted?  Read through \`handle\`, the
+ *  transaction of the body that asks, when there is one.  No tenant is never closed. */
 export async function orgIsClosed(org: string | null, handle?: unknown): Promise<boolean> {
   if (org === null || org === "") return false;
   if (closedOrgs === null) throw new Error("the closed-org read is not bound");
   return closedOrgs(org, handle);
 }
 
-/** RFC 7807 403 for a request into a closed org — answered before the principal
+/** RFC 7807 403 for a request into a closed tenant — answered before the principal
  *  is attached, so no handler runs and nothing is written. */
 function orgClosedForbidden(c: Context, org: string) {
-  ${renderHonoStoreLogCall("orgClosedDenied", "org_context: org, status: 403", T.requestLog)}
+  ${renderHonoStoreLogCall("orgClosedDenied", "tenant_context: org, status: 403", T.requestLog)}
   return c.body(
     JSON.stringify({
       type: "about:blank",
@@ -1215,10 +1215,10 @@ function addTokenRoleGrants(user: User): void {
  *  serialized) so a frame in which the caller is no member restores them. */
 const TOKEN_PERMISSIONS: unique symbol = Symbol("tokenPermissions");
 
-/** Set \`user\`'s permissions for its role in the operating org: a member's
+/** Set \`user\`'s permissions for its role in the operating tenant: a member's
  *  permissions are the role's grants, which replace the token's; a caller with
  *  no membership there (an exempt tenant-less route, a registry-rung entry, a
- *  \`with currentTenant\` frame in an org they do not belong to) keeps the
+ *  \`with currentTenant\` frame in a tenant they do not belong to) keeps the
  *  token's.  A role outside the catalogue grants nothing. */
 function applyRolePermissions(user: User, role: string | null): void {
   const own = user as unknown as { [TOKEN_PERMISSIONS]?: string[] };
@@ -1234,7 +1234,7 @@ function applyRolePermissions(user: User, role: string | null): void {
  *  `docs/decisions.md` D-REACTOR-SYSTEM-PRINCIPAL).  Every claim is EMPTY (so
  *  a claims gate cannot pass by accident — the dev stub's `"admin"` strings
  *  are deliberately not reused), `isSystem` is true, the tenant claim (and the
- *  operating org, when the switch gate is emitted) is the triggering event's
+ *  operating tenant, when the switch gate is emitted) is the triggering event's
  *  tenant (read off the dispatching request's principal — the event was raised
  *  inside it), and `causedBy` is
  *  that request's user id (or its own `causedBy` when the dispatcher is itself
@@ -1243,13 +1243,13 @@ function applyRolePermissions(user: User, role: string | null): void {
 function renderSystemPrincipal(
   user: UserIR,
   tenantClaim: string | undefined,
-  plan: OrgContextPlan,
+  plan: TenantContextPlan,
   grants: EffectivePermissionsPlan | undefined,
   principals: PrincipalsSeam,
   crossOrg: boolean,
   closable: boolean,
 ): string {
-  const orgContext = plan.gate;
+  const tenantContext = plan.gate;
   const idField = actorIdField(user);
   const entries = user.fields.map((f) => {
     const v =
@@ -1258,11 +1258,11 @@ function renderSystemPrincipal(
         : systemValueFor(f);
     return `    ${snakeToCamel(f.name)}: ${v},`;
   });
-  const tenantSlots = [...(orgContext ? ['    operatingOrg: origin?.tenant ?? "",'] : [])];
-  // The event's tenant is the OPERATING org of the raising request: a reactor
-  // runs in the org the triggering write happened in, switched or not.
-  const tenantOf = orgContext
-    ? `user.operatingOrg === "" ? null : user.operatingOrg`
+  const tenantSlots = [...(tenantContext ? ['    operatingTenant: origin?.tenant ?? "",'] : [])];
+  // The event's tenant is the OPERATING tenant of the raising request: a reactor
+  // runs in the tenant the triggering write happened in, switched or not.
+  const tenantOf = tenantContext
+    ? `user.operatingTenant === "" ? null : user.operatingTenant`
     : tenantClaim
       ? `user.${tenantClaim} == null || String(user.${tenantClaim}) === "" ? null : String(user.${tenantClaim})`
       : "null";
@@ -1277,7 +1277,7 @@ function renderSystemPrincipal(
     " *  `causedby`) so a reactor that runs",
     " *  after the request is gone — on the outbox relay, or in another",
     " *  deployable — still runs as the system principal OF THAT TENANT.  An",
-    " *  event delivered from one org into another carries only the system and",
+    " *  event delivered from one tenant into another carries only the system and",
     " *  the sending org (`deliveredInto`): no user crosses between orgs. */",
     "export interface EventOrigin {",
     "  tenant: string | null;",
@@ -1289,14 +1289,14 @@ function renderSystemPrincipal(
     "   *  the cause a system principal carries; absent off a channel envelope. */",
     "  cause?: Record<string, unknown> | null;",
     "  /** The org an event delivered between two orgs was sent from; absent",
-    "   *  within one org. */",
+    "   *  within one tenant. */",
     "  sentFrom?: string | null;",
     "}",
     "",
     "/** The ambient frame's event origin — null outside any principal (a timer",
     " *  tick, boot).  A system principal propagates its own origin, so an event",
     " *  a reactor raises keeps the first user as `causedBy` (none after a",
-    " *  delivery between orgs) and the org a delivery was sent from. */",
+    " *  delivery between orgs) and the tenant a delivery was sent from. */",
     "export function currentEventOrigin(): EventOrigin | null {",
     "  const user = (requestContext()?.currentUser ?? null) as User | null;",
     "  if (user === null) return null;",
@@ -1310,7 +1310,7 @@ function renderSystemPrincipal(
     "}",
     "",
     "/** The system principal for an event origin: no claims, `isSystem`, the",
-    " *  origin's tenant, `causedBy` and the org a delivery between orgs was",
+    " *  origin's tenant, `causedBy` and the tenant a delivery between orgs was",
     " *  sent from for audit.  Gates are evaluated against it",
     " *  normally — a gate that admits it says `currentUser.isSystem || …`.  No",
     " *  origin (a timer tick) ⇒ an empty tenant, which matches no tenant-owned",
@@ -1361,15 +1361,15 @@ function renderSystemPrincipal(
     "  );",
     "}",
     "",
-    "/** The origin an org-less (shared) event carries: the raiser's `causedBy`",
-    " *  and actor, and no org.  A reaction to it runs as the system principal",
-    " *  with no org, whichever org the raising request operated in. */",
+    "/** The origin a tenant-less (shared) event carries: the raiser's `causedBy`",
+    " *  and actor, and no tenant.  A reaction to it runs as the system principal",
+    " *  with no tenant, whichever org the raising request operated in. */",
     "export function orglessOrigin(origin: EventOrigin | null): EventOrigin | null {",
     "  return origin === null ? null : { ...origin, tenant: null };",
     "}",
     "",
     "/** The origin of an event raised in org `to` on behalf of org `from`, from",
-    " *  a frame whose origin is `origin`.  Within one org, or from no org, it is",
+    " *  a frame whose origin is `origin`.  Within one tenant, or from no tenant, it is",
     " *  that origin in `to`.  A delivery between two orgs carries only the",
     " *  system and the sending org: no user id (`causedBy`), no copy of the",
     " *  raiser or of the cause, and `sentFrom` names the sending org. */",
@@ -1385,22 +1385,22 @@ function renderSystemPrincipal(
     "  orgRoleLookup = f;",
     "}",
     "",
-    "/** `with organizationContext.org = x { … }`: run `fn` in a frame whose",
-    " *  operating org is `x`.  The caller stays the caller — nothing becomes the",
+    "/** `with currentTenant = x { … }`: run `fn` in a frame whose",
+    " *  operating tenant is `x`.  The caller stays the caller — nothing becomes the",
     " *  system principal and the frame keeps its `causedBy`; a system principal",
     " *  (a reactor, a timer tick) stays one, now in `x`.  An event the frame",
-    " *  raises in `x` on behalf of another org reaches `x` without the user",
+    " *  raises in `x` on behalf of another tenant reaches `x` without the user",
     " *  (`raiseInFrame`).  Inside the frame filters,",
     " *  stamps, gates, masks and emits read `x`, and `currentUser.role` is the",
     " *  caller's membership role IN `x` (null when they are no member there).",
     " *  `fn` receives the frame's principal.  The entry writes one structured",
-    " *  `org-override` log line (provider, value, site, `causedBy`) and says whether",
+    " *  `tenant-override` log line (provider, value, site, `causedBy`) and says whether",
     ...(closable
       ? [
-          " *  the frame had an org before (`fromOrgless` false: it replaced one).",
+          " *  the frame had a tenant before (`fromOrgless` false: it replaced one).",
           " *  A closed org is not entered (403). */",
         ]
-      : [" *  the frame had an org before (`fromOrgless` false: it replaced one). */"]),
+      : [" *  the frame had a tenant before (`fromOrgless` false: it replaced one). */"]),
     "export async function runInOrg<T>(",
     "  org: unknown,",
     "  entry: { site: string },",
@@ -1412,7 +1412,7 @@ function renderSystemPrincipal(
     ...(closable
       ? [
           "  if (await orgIsClosed(target, handle)) {",
-          `    ${renderHonoStoreLogCall("orgClosedDenied", "org_context: target, status: 403", T.requestLog)}`,
+          `    ${renderHonoStoreLogCall("orgClosedDenied", "tenant_context: target, status: 403", T.requestLog)}`,
           `    throw new ${T.ForbiddenError}("Forbidden: the organization is closed");`,
           "  }",
         ]
@@ -1425,14 +1425,14 @@ function renderSystemPrincipal(
     "  if (user === null || user.isSystem) {",
     "    next = systemPrincipalFor({ tenant: target, causedBy, cause: before?.cause ?? null });",
     "  } else {",
-    `    next = { ...user${tenantClaim ? `, ${snakeToCamel(tenantClaim)}: target as unknown as UserClaims["${snakeToCamel(tenantClaim)}"]` : ""}${orgContext ? ", operatingOrg: target" : ""} };`,
+    `    next = { ...user${tenantClaim ? `, ${snakeToCamel(tenantClaim)}: target as unknown as UserClaims["${snakeToCamel(tenantClaim)}"]` : ""}${tenantContext ? ", operatingTenant: target" : ""} };`,
     ...(idField
       ? [
           principals.list.length > 0
             ? `    if (orgRoleLookup !== null && !Object.hasOwn(SERVICE_PRINCIPALS, String(user.${idField}))) {`
             : "    if (orgRoleLookup !== null) {",
-          "      // Asked inside the org's own frame: the membership read keeps its tenant",
-          "      // floor, which there is this org.",
+          "      // Asked inside the tenant's own frame: the membership read keeps its tenant",
+          "      // floor, which there is this tenant.",
           "      const roleIn = orgRoleLookup;",
           "      (next as { role?: string | null }).role = await requestContextStore.run(",
           "        { ...ctx!, currentUser: next },",
@@ -1446,8 +1446,8 @@ function renderSystemPrincipal(
       : []),
     "  }",
     "  (ctx?.log ?? baseLogger).info(",
-    '    { event: "org-override", provider: "organizationContext.org", value: target, site: entry.site, fromOrgless: before?.tenant == null, causedBy },',
-    '    "org override",',
+    '    { event: "tenant-override", provider: "currentTenant", value: target, site: entry.site, fromOrgless: before?.tenant == null, causedBy },',
+    '    "tenant override",',
     "  );",
     ...(crossOrg ? ["  sendingOrg.set(next, before?.tenant ?? null);"] : []),
     "  if (ctx === undefined || ctx === null) return runAsEventOrigin({ tenant: target, causedBy }, () => fn(next));",
@@ -1458,7 +1458,7 @@ function renderSystemPrincipal(
     "",
     "/** Run `fn` with the event origin of a tenant-owned ROW: the outbox capture,",
     " *  the channel envelope and a tenant-scoped fold read the ambient origin, so",
-    " *  an event raised on a row of another org (a write share) is recorded and",
+    " *  an event raised on a row of another tenant (a write share) is recorded and",
     " *  dispatched in the row tenant's frame, as a delivery between the two orgs",
     " *  (`deliveredInto`: the user stays behind).  Same tenant: the request's own,",
     " *  as for a row that names no tenant yet: a new aggregate is stamped on its",
@@ -1781,7 +1781,7 @@ function renderHandshake(user: UserIR, auth?: AuthIR, membership = false): strin
   // no IdP to redirect to.
   // The DECLARED `user { … }` shape, by declared name — nothing else.  The
   // principal object also carries server-side members (the derived
-  // `operatingOrg`, the system principal's slots) that are not part of the
+  // `operatingTenant`, the system principal's slots) that are not part of the
   // contract.  The projection is the same rule the dev-stub identity follows —
   // the declared shape is the contract, and a derived member is not part of it.
   // Field names are grammar identifiers, so dot access + a bare key keep the
@@ -1794,7 +1794,7 @@ function renderHandshake(user: UserIR, auth?: AuthIR, membership = false): strin
   const meRoute = `  // Session probe for the frontend guard — NOT bypassed, so the auth
   // middleware has already verified the principal (or returned 401) by
   // the time this runs.  Answers the declared \`user { … }\` shape as plain
-  // JSON — a per-request derived member (operatingOrg) is server-side scoping
+  // JSON — a per-request derived member (operatingTenant) is server-side scoping
   // state, not part of the declared principal.
   app.get("/me", (c) => {
     const user = (c as unknown as { get(k: "currentUser"): Record<string, unknown> | undefined }).get(
@@ -2117,7 +2117,7 @@ function renderRunAsPrincipal(
 ): string[] {
   if (!principals.used && principals.list.length === 0) return [];
   const idField = actorIdField(user);
-  // A cause with no active membership in the frame's org entered it by a
+  // A cause with no active membership in the frame's tenant entered it by a
   // registry rule, or no longer may enter it (a removed member).  The rule is
   // re-read under the cause's copy: admitted, the frame runs with no role and
   // the cause's token permissions; refused, the delivery fails (#7378 Q5).
@@ -2151,7 +2151,7 @@ function renderRunAsPrincipal(
     " *  tenant; `cause` is the user whose request raised the event, with their",
     " *  membership role there (no claims beyond the id: the token is gone).  The",
     " *  operating tenant and `causedBy` do not change.  With no cause (a timer",
-    " *  tick, an event delivered from another org) the frame's principal has no",
+    " *  tick, an event delivered from another tenant) the frame's principal has no",
     " *  id, role or permission, so every gate but an `isSystem` one refuses it. */",
     "export async function runAsPrincipal<T>(",
     '  principal: { service: string } | "cause",',
@@ -2213,9 +2213,9 @@ function renderRunAsPrincipal(
   ];
 }
 
-/** `causeAdmittedByRule` — a `cause` delivery into an org where the cause
+/** `causeAdmittedByRule` — a `cause` delivery into a tenant where the cause
  *  holds no active membership.  The registry's read rules are evaluated under
- *  the cause's home principal rebuilt from its copy (id, home org, role,
+ *  the cause's home principal rebuilt from its copy (id, home tenant, role,
  *  permissions; no other claim, so a rule reading one fails closed).  Not
  *  hosting the registry, or no copy (an origin read off a channel envelope),
  *  refuses too. */
@@ -2252,7 +2252,7 @@ function renderCauseRecheck(
           ...slot(registry.tenantClaim, "homeOrg"),
           ...slot(PRINCIPAL_ROLE, "copy.role ?? null"),
           ...slot("permissions", "Array.isArray(copy.permissions) ? [...copy.permissions] : []"),
-          "  (home as { operatingOrg?: string }).operatingOrg = homeOrg;",
+          "  (home as { operatingTenant?: string }).operatingTenant = homeOrg;",
           "  const frame = requestContext();",
           "  const registryRead = orgRegistry;",
           "  const admitted = frame",
@@ -2269,27 +2269,27 @@ function renderCauseRecheck(
   ];
 }
 
-/** The cross-org emit runtime (`src/ir/plan/cross-org-emit.ts`): the org each
+/** The cross-tenant emit runtime (`src/ir/plan/cross-tenant-emit.ts`): the tenant each
  *  `with` frame was entered from, the partner check an emit inside it runs,
  *  and the origin its event is raised with. */
 function renderCrossOrgEmit(closable: boolean): string[] {
   return [
     "",
-    "/** The org each `with organizationContext.org = …` frame was entered from,",
-    " *  by the frame's principal: the org a cross-org emit sends from. */",
+    "/** The org each `with currentTenant = …` frame was entered from,",
+    " *  by the frame's principal: the tenant a cross-org emit sends from. */",
     "const sendingOrg = new WeakMap<object, string | null>();",
     "",
     "/** The partner read, bound to the database by `createApp`: true when the",
-    " *  operating org holds a partner row naming `from`, read through `handle`",
+    " *  operating tenant holds a partner row naming `from`, read through `handle`",
     " *  (the emitting body's transaction) when one is given. */",
     "let partnerLookup: ((from: string, handle?: unknown) => Promise<boolean>) | null = null;",
     "export function bindPartnerLookup(f: (from: string, handle?: unknown) => Promise<boolean>): void {",
     "  partnerLookup = f;",
     "}",
     "",
-    "/** May an event of type `eventType` be raised in the operating org on",
-    " *  behalf of the org the frame was entered from?  Yes when the two are the",
-    " *  same org, when the frame was entered from no org, or while the operating",
+    "/** May an event of type `eventType` be raised in the operating tenant on",
+    " *  behalf of the tenant the frame was entered from?  Yes when the two are the",
+    " *  same tenant, when the frame was entered from no tenant, or while the operating",
     " *  org holds a partner row naming the sending org, as the rows stand inside",
     " *  the emitting transaction (`handle`).  An admitted emit between two orgs",
     " *  writes a `cross_org_emit` audit line. */",
@@ -2313,13 +2313,13 @@ function renderCrossOrgEmit(closable: boolean): string[] {
     "  );",
     "}",
     "",
-    "/** The org each event an aggregate operation raised in another org was",
-    " *  sent from: the org the operation ran in. */",
+    "/** The org each event an aggregate operation raised in another tenant was",
+    " *  sent from: the tenant the operation ran in. */",
     "const sentFrom = new WeakMap<object, string | null>();",
     "",
     "/** Tag `event`, raised by an aggregate operation inside",
-    " *  `with organizationContext.org = org { … }`, with the org it is raised in",
-    " *  and the org it is sent from.  The operation's save checks the two",
+    " *  `with currentTenant = org { … }`, with the tenant it is raised in",
+    " *  and the tenant it is sent from.  The operation's save checks the two",
     " *  (`crossOrgRaiseAllowed`) and dispatches the event in `org`, as a",
     " *  delivery between the two orgs (`deliveredInto`). */",
     "export function raiseInOrg<E extends object>(org: unknown, event: E): E {",
@@ -2330,9 +2330,9 @@ function renderCrossOrgEmit(closable: boolean): string[] {
     "}",
     "",
     "/** May `event` be raised where `raiseInOrg` tagged it?  Yes for an untagged",
-    " *  event, when the two orgs are the same, when it was sent from no org, or",
-    " *  while the org it is raised in holds a partner row naming the sending org,",
-    " *  read in that org through the saving transaction (`handle`).  An admitted",
+    " *  event, when the two orgs are the same, when it was sent from no tenant, or",
+    " *  while the tenant it is raised in holds a partner row naming the sending org,",
+    " *  read in that tenant through the saving transaction (`handle`).  An admitted",
     " *  event between two orgs writes a `cross_org_emit` audit line. */",
     "export async function crossOrgRaiseAllowed(event: object, handle?: unknown): Promise<boolean> {",
     "  if (!sentFrom.has(event)) return true;",
@@ -2351,7 +2351,7 @@ function renderCrossOrgEmit(closable: boolean): string[] {
     " *  dispatches it after the `with` frame has closed. */",
     "const raisedIn = new WeakMap<object, EventOrigin | null>();",
     "",
-    "/** Tag `event` with the operating org it is raised in, on behalf of the org",
+    "/** Tag `event` with the operating tenant it is raised in, on behalf of the tenant",
     " *  the frame was entered from: between two orgs it carries only the system",
     " *  and the sending org (`deliveredInto`). */",
     "export function raiseInFrame<E extends object>(event: E): E {",

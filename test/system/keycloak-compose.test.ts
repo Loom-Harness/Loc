@@ -179,7 +179,7 @@ system Helpdesk {
   subdomain Support {
     context Tickets has handlers {
       policy Staff(): bool = currentUser.id != ""
-      aggregate Ticket has crud(requires: Staff) { subject: string  derived display: string = subject }
+      aggregate Ticket is optimisticallyConcurrent, has crud(requires: Staff) { subject: string  derived display: string = subject }
       policy { read Ticket requires true }
     }
   }
@@ -221,7 +221,7 @@ system FieldOps {
     permissions { workOrderWrite }
     context Work has handlers {
       policy Staff(): bool = currentUser.id != ""
-      aggregate Job has crud(requires: Staff) { title: string  derived display: string = title }
+      aggregate Job is optimisticallyConcurrent, has crud(requires: Staff) { title: string  derived display: string = title }
       policy { read Job requires true }
     }
   }
@@ -301,7 +301,7 @@ system FieldOps {
   subdomain Ops {
     context Work has handlers {
       policy Staff(): bool = currentUser.id != ""
-      aggregate Job has crud(requires: Staff) { title: string  derived display: string = title }
+      aggregate Job is optimisticallyConcurrent, has crud(requires: Staff) { title: string  derived display: string = title }
       policy { read Job requires true }
     }
   }

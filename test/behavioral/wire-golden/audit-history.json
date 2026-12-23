@@ -21,6 +21,279 @@
     {
       "seq": 2,
       "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "createdAt": "<timestamp>",
+        "id": "<volatile:key>",
+        "quantity": 5,
+        "reference": "R1",
+        "rowVersion": 2,
+        "status": 7,
+        "updatedAt": "<timestamp>"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/orders/by_reference?reference=R1",
+      "status": 200,
+      "body": {
+        "createdAt": "<timestamp>",
+        "id": "<volatile:key>",
+        "quantity": 5,
+        "reference": "R1",
+        "rowVersion": 2,
+        "status": 7,
+        "updatedAt": "<timestamp>"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/orders/{id}/settle",
+      "status": 200,
+      "body": {
+        "type": "int",
+        "value": 8
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "createdAt": "<timestamp>",
+        "id": "<volatile:key>",
+        "quantity": 8,
+        "reference": "R1",
+        "rowVersion": 3,
+        "status": 7,
+        "updatedAt": "<timestamp>"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/orders/{id}/cancel",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "createdAt": "<timestamp>",
+            "id": "<volatile:key>",
+            "quantity": 8,
+            "reference": "R1",
+            "rowVersion": 3,
+            "status": 7,
+            "updatedAt": "<timestamp>"
+          },
+          {
+            "createdAt": "<timestamp>",
+            "id": "<volatile:key>",
+            "quantity": 1,
+            "reference": "R2",
+            "rowVersion": 2,
+            "status": 2,
+            "updatedAt": "<timestamp>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/memos",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/memos/{id}",
+      "status": 200,
+      "body": {
+        "deletedAt": null,
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "text": "note"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/memos",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "deletedAt": null,
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "note"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/memos/{id}/soft_delete",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/memos/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Memo {id} not found",
+        "instance": "/api/memos/{id}",
+        "params": {
+          "type": "Ordering.Memo"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/memos/{id}/restore",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Memo {id} not found",
+        "instance": "/api/memos/{id}/restore",
+        "params": {
+          "type": "Ordering.Memo"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/invoices",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/invoices/{id}/pay",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/invoices/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "paid": true,
+        "rowVersion": 2,
+        "total": 40
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/invoices",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "paid": true,
+            "rowVersion": 2,
+            "total": 40
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 19,
+      "method": "DELETE",
+      "path": "/api/invoices/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/invoices/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Invoice {id} not found",
+        "instance": "/api/invoices/{id}",
+        "params": {
+          "type": "Ordering.Invoice"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/orders/{id}/cancel",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 23,
+      "method": "GET",
       "path": "/api/orders/{id}/history",
       "status": 200,
       "body": [
@@ -67,37 +340,7 @@
       ]
     },
     {
-      "seq": 3,
-      "method": "GET",
-      "path": "/api/orders/{id}",
-      "status": 200,
-      "body": {
-        "createdAt": "<timestamp>",
-        "id": "<volatile:key>",
-        "quantity": 5,
-        "reference": "R1",
-        "rowVersion": 2,
-        "status": 7,
-        "updatedAt": "<timestamp>"
-      }
-    },
-    {
-      "seq": 4,
-      "method": "GET",
-      "path": "/api/orders/by_reference?reference=R1",
-      "status": 200,
-      "body": {
-        "createdAt": "<timestamp>",
-        "id": "<volatile:key>",
-        "quantity": 5,
-        "reference": "R1",
-        "rowVersion": 2,
-        "status": 7,
-        "updatedAt": "<timestamp>"
-      }
-    },
-    {
-      "seq": 5,
+      "seq": 24,
       "method": "POST",
       "path": "/api/orders/{id}/settle",
       "status": 200,
@@ -107,22 +350,7 @@
       }
     },
     {
-      "seq": 6,
-      "method": "GET",
-      "path": "/api/orders/{id}",
-      "status": 200,
-      "body": {
-        "createdAt": "<timestamp>",
-        "id": "<volatile:key>",
-        "quantity": 8,
-        "reference": "R1",
-        "rowVersion": 3,
-        "status": 7,
-        "updatedAt": "<timestamp>"
-      }
-    },
-    {
-      "seq": 7,
+      "seq": 25,
       "method": "GET",
       "path": "/api/orders/{id}/history",
       "status": 200,
@@ -185,7 +413,7 @@
       ]
     },
     {
-      "seq": 8,
+      "seq": 26,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -194,14 +422,14 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 27,
       "method": "POST",
       "path": "/api/orders/{id}/cancel",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 10,
+      "seq": 28,
       "method": "GET",
       "path": "/api/orders/{id}/history",
       "status": 200,
@@ -249,7 +477,7 @@
       ]
     },
     {
-      "seq": 11,
+      "seq": 29,
       "method": "GET",
       "path": "/api/orders/{id}/history",
       "status": 200,
@@ -312,14 +540,14 @@
       ]
     },
     {
-      "seq": 12,
+      "seq": 30,
       "method": "GET",
       "path": "/api/orders/{id}/change-count",
       "status": 200,
       "body": 3
     },
     {
-      "seq": 13,
+      "seq": 31,
       "method": "GET",
       "path": "/api/orders/{id}/trail",
       "status": 200,
@@ -382,39 +610,7 @@
       ]
     },
     {
-      "seq": 14,
-      "method": "GET",
-      "path": "/api/orders",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "createdAt": "<timestamp>",
-            "id": "<volatile:key>",
-            "quantity": 8,
-            "reference": "R1",
-            "rowVersion": 3,
-            "status": 7,
-            "updatedAt": "<timestamp>"
-          },
-          {
-            "createdAt": "<timestamp>",
-            "id": "<volatile:key>",
-            "quantity": 1,
-            "reference": "R2",
-            "rowVersion": 2,
-            "status": 2,
-            "updatedAt": "<timestamp>"
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 2,
-        "totalPages": 1
-      }
-    },
-    {
-      "seq": 15,
+      "seq": 32,
       "method": "POST",
       "path": "/api/memos",
       "status": 201,
@@ -423,19 +619,7 @@
       }
     },
     {
-      "seq": 16,
-      "method": "GET",
-      "path": "/api/memos/{id}",
-      "status": 200,
-      "body": {
-        "deletedAt": null,
-        "id": "<volatile:key>",
-        "rowVersion": 1,
-        "text": "note"
-      }
-    },
-    {
-      "seq": 17,
+      "seq": 33,
       "method": "GET",
       "path": "/api/memos/{id}/history",
       "status": 200,
@@ -458,58 +642,21 @@
       ]
     },
     {
-      "seq": 18,
+      "seq": 34,
       "method": "GET",
       "path": "/api/memos/{id}/change-count",
       "status": 200,
       "body": 1
     },
     {
-      "seq": 19,
-      "method": "GET",
-      "path": "/api/memos",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "deletedAt": null,
-            "id": "<volatile:key>",
-            "rowVersion": 1,
-            "text": "note"
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 1,
-        "totalPages": 1
-      }
-    },
-    {
-      "seq": 20,
+      "seq": 35,
       "method": "POST",
       "path": "/api/memos/{id}/soft_delete",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 21,
-      "method": "GET",
-      "path": "/api/memos/{id}",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Memo {id} not found",
-        "instance": "/api/memos/{id}",
-        "params": {
-          "type": "Ordering.Memo"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 22,
+      "seq": 36,
       "method": "GET",
       "path": "/api/memos/{id}/history",
       "status": 404,
@@ -526,7 +673,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 37,
       "method": "GET",
       "path": "/api/memos/{id}/change-count",
       "status": 404,
@@ -543,24 +690,7 @@
       }
     },
     {
-      "seq": 24,
-      "method": "POST",
-      "path": "/api/memos/{id}/restore",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Memo {id} not found",
-        "instance": "/api/memos/{id}/restore",
-        "params": {
-          "type": "Ordering.Memo"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 25,
+      "seq": 38,
       "method": "POST",
       "path": "/api/invoices",
       "status": 201,
@@ -569,26 +699,14 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 39,
       "method": "POST",
       "path": "/api/invoices/{id}/pay",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 27,
-      "method": "GET",
-      "path": "/api/invoices/{id}",
-      "status": 200,
-      "body": {
-        "id": "<volatile:key>",
-        "paid": true,
-        "rowVersion": 2,
-        "total": 40
-      }
-    },
-    {
-      "seq": 28,
+      "seq": 40,
       "method": "GET",
       "path": "/api/invoices/{id}/history",
       "status": 200,
@@ -612,55 +730,26 @@
           ],
           "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
+        },
+        {
+          "action": "pay",
+          "actor": null,
+          "at": "<timestamp>",
+          "auditId": "<volatile:key>",
+          "changes": [
+            {
+              "after": true,
+              "before": false,
+              "field": "paid"
+            }
+          ],
+          "correlationId": "<volatile:key>",
+          "operationId": "<volatile:key>"
         }
       ]
     },
     {
-      "seq": 29,
-      "method": "GET",
-      "path": "/api/invoices",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "id": "<volatile:key>",
-            "paid": true,
-            "rowVersion": 2,
-            "total": 40
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 1,
-        "totalPages": 1
-      }
-    },
-    {
-      "seq": 30,
-      "method": "DELETE",
-      "path": "/api/invoices/{id}",
-      "status": 204,
-      "body": ""
-    },
-    {
-      "seq": 31,
-      "method": "GET",
-      "path": "/api/invoices/{id}",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Invoice {id} not found",
-        "instance": "/api/invoices/{id}",
-        "params": {
-          "type": "Ordering.Invoice"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 32,
+      "seq": 41,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -674,7 +763,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 42,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -688,7 +777,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 43,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -702,7 +791,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 44,
       "method": "POST",
       "path": "/api/memos/{id}/soft_delete",
       "status": 404,
@@ -719,7 +808,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 45,
       "method": "POST",
       "path": "/api/memos/{id}/soft_delete",
       "status": 404,
@@ -736,7 +825,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 46,
       "method": "POST",
       "path": "/api/memos/{id}/soft_delete",
       "status": 404,
@@ -753,7 +842,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 47,
       "method": "POST",
       "path": "/api/orders/{id}/cancel",
       "status": 422,

@@ -9,12 +9,13 @@ import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { bodyIsolation, handlerScope } from "../../../src/ir/plan/index.js";
 import type { CommandHandlerIR, QueryHandlerIR } from "../../../src/ir/types/loom-ir.js";
 import { parseString } from "../../_helpers/parse.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const SRC = (stateIsolation: string) => `
 system S {
   subdomain M { context C {
     event Credited { customer: Customer id }
-    aggregate Customer has crud {
+    aggregate Customer is optimisticallyConcurrent, has crud {
       credit: int
       operation add(n: int) { credit := credit + n  emit Credited { customer: id } }
     }
@@ -37,7 +38,7 @@ system S {
 async function load(stateIsolation = "") {
   const { model } = await parseString(SRC(stateIsolation), { validate: false });
   const loom = enrichLoomModel(lowerModel(model));
-  const sys = loom.systems[0]!;
+  const sys = theSystem(loom);
   const ctx = sys.subdomains[0]!.contexts[0]!;
   const wf = (name: string) => ctx.workflows.find((w) => w.name === name)!;
   return { sys, ctx, wf };

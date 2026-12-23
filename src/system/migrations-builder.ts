@@ -54,8 +54,10 @@ import type {
   AggregateIR,
   AssociationIR,
   BackfillIntentIR,
+  DeclaredSystemIR,
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
+  EnrichedDeclaredSystemIR,
   EnrichedSubdomainIR,
   EnrichedSystemIR,
   EntityPartIR,
@@ -70,7 +72,6 @@ import type {
   SavingShape,
   SqlStepIR,
   SubdomainIR,
-  SystemIR,
   TableRenameIntentIR,
   TypeIR,
   WorkflowIR,
@@ -113,6 +114,7 @@ import {
 } from "../ir/util/resolve-datasource.js";
 import { sqlLiteralColumnDefault } from "../ir/util/sql-renderable-expr.js";
 import { resolveTableStepTarget } from "../ir/util/table-step-target.js";
+import { contextView, deployableView } from "../ir/util/tenancy-view.js";
 import {
   isValueCollectionType,
   type ValueCollectionIR,
@@ -136,6 +138,7 @@ import {
   workflowStateTableName,
 } from "../util/naming.js";
 import { ROW_VERSION_COLUMN } from "../util/row-version.js";
+import { systemForSchema } from "./deployable-view.js";
 import {
   enumJsonPlaces,
   enumRenameKey,
@@ -872,7 +875,7 @@ function workflowStateTableShape(
       columns.push(mapped.column);
     }
   }
-  // The instance's org leads its key.  A row the column is added under takes
+  // The instance's tenant leads its key.  A row the column is added under takes
   // the unknown-tenant marker, which no read admits.
   const scope = workflowInstanceRowScope(wf);
   if (scope) {
@@ -1166,7 +1169,7 @@ interface DiffBuckets {
 }
 
 /** Replace the primary key of a surviving table whose key may change (a
- *  workflow's instance table, which gains its org), once the new key columns
+ *  workflow's instance table, which gains its tenant), once the new key columns
  *  exist. */
 function rekeyTableSteps(prev: TableShape, next: TableShape): MigrationStep[] {
   if (!next.rekeyable || prev.primaryKey.join(",") === next.primaryKey.join(",")) return [];
@@ -1730,7 +1733,7 @@ export function uniqueOnExistingTableWarnings(
     }
     const cols = new Set(s.index.columns);
     // A baseline unique key over a SUBSET of the new columns already proves
-    // every row unique on the new ones (a per-org key replacing a global one,
+    // every row unique on the new ones (a per-tenant key replacing a global one,
     // or the same key rebuilt).  A baseline FULL unique proves it for a
     // partial one too.
     const rebuild = before.indexes.some(
@@ -2203,8 +2206,10 @@ function capabilityBackfillRefusal(capability: string | undefined): string | und
   switch (capability) {
     case "tenantOwned":
       return diagMessage("loom.migration-destructive#capability-tenant-owned");
-    case "auditable":
-      return diagMessage("loom.migration-destructive#capability-auditable");
+    case "timestamped":
+      return diagMessage("loom.migration-destructive#capability-timestamped");
+    case "attributed":
+      return diagMessage("loom.migration-destructive#capability-attributed");
     default:
       return undefined;
   }
@@ -3118,10 +3123,11 @@ export function deltaRecords(d: MigrationDelta): boolean {
 }
 
 export function buildMigrations(
-  sys: EnrichedSystemIR,
+  authored: EnrichedDeclaredSystemIR,
   snapshots: SnapshotStore,
   options: BuildMigrationsOptions = {},
 ): MigrationDelta[] {
+  const sys = systemForSchema(authored);
   const allowDestructive = options.allowDestructive ?? false;
   const out: MigrationDelta[] = [];
   // Raw-sql scope pinning (M-T2.3): a block's sql steps run on the module its
@@ -3187,12 +3193,19 @@ export function buildMigrations(
   // the backend schema emitters use), not `public`.
   const contextSchemaOf = (ctx: EnrichedBoundedContextIR): string | undefined =>
     resolveContextSchema(ctx, sys);
+  // The system as the deployable that hosts `ctx` sees it: the schema a context
+  // chain records is the one that deployable's project reads.
+  const hosts = contextHosts(sys);
+  const hostViewOf = (ctx: EnrichedBoundedContextIR): EnrichedSystemIR => {
+    const host = sys.deployables.find((d) => d.name === hosts.get(ctx.name));
+    return host ? deployableView(sys, host) : contextView(sys, ctx.name);
+  };
   // Every owning module's baseline and next schema, up front: a table step can
   // move tables between modules, so each module's derivation reads the others'
   // (a move finds its source tables in another module's baseline, and an event
   // log's fate depends on whether any module still declares it).
   const receivesDurable = (ctx: EnrichedBoundedContextIR): boolean =>
-    contextReceivesDurable(ctx, sys);
+    contextReceivesDurable(ctx, hostViewOf(ctx));
   // The view the authored intents (renames, moves, backfills, enum renames)
   // resolve against: a context chain's own context, and nothing for a
   // deployable chain, whose runtime tables no intent names.
@@ -3201,11 +3214,11 @@ export function buildMigrations(
   const allSystemContexts = sys.subdomains.flatMap((md) => md.contexts);
   const keepsIdempotencyHost = (host: string | undefined): boolean => {
     const d = sys.deployables.find((x) => x.name === host);
-    return d !== undefined && keepsIdempotencyStore(d, sys);
+    return d !== undefined && keepsIdempotencyStore(d, deployableView(sys, d));
   };
   const keepsSendResultHost = (host: string | undefined): boolean => {
     const d = sys.deployables.find((x) => x.name === host);
-    return d !== undefined && keepsSendResults(d, sys);
+    return d !== undefined && keepsSendResults(d, deployableView(sys, d));
   };
   // The tables a context's references hold a foreign key to in another
   // context (`crossContextForeignKeys`), as the writing deployable sees them.
@@ -3217,7 +3230,7 @@ export function buildMigrations(
     const frozen = factsFor(dep.platform)?.frozen !== false;
     for (const agg of ctx.aggregates) {
       for (const ref of crossContextForeignKeys(agg, ctx, allSystemContexts, {
-        sys,
+        sys: deployableView(sys, dep),
         dep,
         frozen,
       })) {
@@ -3253,7 +3266,7 @@ export function buildMigrations(
         ownsIntervalTimer,
         u.kind === "context" ? "context" : "runtime",
         u.kind === "deployable" && keepsIdempotencyHost(u.host),
-        (ctx) => contextHasOutbox(ctx, sys),
+        (ctx) => contextHasOutbox(ctx, hostViewOf(ctx)),
         systemTablesOfHost(sys, u.host),
         crossContextRefs,
         u.kind === "deployable" && keepsSendResultHost(u.host),
@@ -4449,8 +4462,9 @@ function withTenantIndex(
 const CAPABILITY_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   softDeletable: ["is_deleted", "deleted_at"],
   tenantOwned: ["tenant_id"],
-  auditable: ["created_at", "updated_at", "created_by", "updated_by"],
-  versioned: [ROW_VERSION_COLUMN],
+  timestamped: ["created_at", "updated_at"],
+  attributed: ["created_by", "updated_by"],
+  optimisticallyConcurrent: [ROW_VERSION_COLUMN],
 };
 
 /** The value an EXISTING row unambiguously holds for a capability column the
@@ -4461,8 +4475,8 @@ const CAPABILITY_COLUMNS: Readonly<Record<string, readonly string[]>> = {
  *    - `tenantOwned.tenant_id` — which tenant owns a pre-tenancy row is a
  *      business fact Loom cannot know (a wrong guess leaks the row to another
  *      tenant), so the gate keeps refusing and says so;
- *    - `auditable`'s stamps — the true creation time and author of an old row
- *      are unknown, and `created_by` has no defensible placeholder;
+ *    - `timestamped` / `attributed` stamps — the true times and author of an old
+ *      row are unknown, and `created_by` has no defensible placeholder;
  *    - `versioned.row_version` — a real `DEFAULT 1` column (`CAPABILITY_DB_DEFAULT`), so the
  *      add is never blocking;
  *    - the nullable `deleted_at` — a nullable add needs none.
@@ -5410,7 +5424,7 @@ function decimalBoundWidens(from: ColumnType, to: ColumnType): boolean {
 }
 
 function findPrimaryStorageBinding(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   m: SubdomainIR,
   ownerName: string,
 ): string | null {
@@ -5486,7 +5500,11 @@ function renamedFromSchema(s: Extract<MigrationStep, { op: "renameTable" }>): st
 
 /** A context chain's \`database\` field: the name of its host's database it
  *  is recorded in, when the host keeps state in several. */
-function contextDatabaseField(sys: SystemIR, host: string, context: string): { database?: string } {
+function contextDatabaseField(
+  sys: DeclaredSystemIR,
+  host: string,
+  context: string,
+): { database?: string } {
   const d = sys.deployables.find((x) => x.name === host);
   if (!d || databasesOf(sys, d).length < 2) return {};
   const db = contextDatabase(sys, d, context);

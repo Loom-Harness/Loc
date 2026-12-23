@@ -137,7 +137,7 @@ describe("the sibling shape that MUST keep working — a single-record data bind
     system Details {
       subdomain Sales {
         context Sales has handlers {
-          aggregate Order has crud {
+          aggregate Order is optimisticallyConcurrent, has crud {
             code: string
             confirmed: bool
             operation confirm(note: string) { confirmed := true }

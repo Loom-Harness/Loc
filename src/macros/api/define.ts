@@ -168,18 +168,24 @@ export interface ExpandContext<P extends ParamSpec, T extends MacroTarget> {
 
 /** Workspace facts available to `expand` through `ExpandContext.facts`. */
 export interface MacroFacts {
-  /** The `tenancy using <Registry>` aggregate's written name. */
+  /** The registry of the tenancy the macro's host belongs to
+   *  (`tenancy using <Registry>`), by its written name. */
   tenancyRegistry?: string;
   /** The `user { id: <T> }` field's type. */
   userIdType?: TypeRef;
   /** The names of the `user { … }` block's fields. */
   userFields?: ReadonlySet<string>;
   /** The aggregate the tenancy block's `partnership using` entry binds: its
-   *  rows link orgs. */
+   *  rows link tenants. */
   partnership?: string;
   /** The membership aggregate (the membership macro's host): one person's membership of
-   *  one org, with its `<H>Status` status enum. */
+   *  one tenant, with its `<H>Status` status enum. */
   membership?: string;
+  /** The membership aggregate of every tenancy the project declares, for a
+   *  macro whose host is no context's (`routes` on an api). */
+  memberships?: ReadonlySet<string>;
+  /** The registry of every tenancy the project declares, for such a macro. */
+  registries?: ReadonlySet<string>;
 }
 
 /** A macro registered with the compiler.  Stdlib ships these
@@ -194,7 +200,7 @@ export interface MacroDefinition<
   /** Host kind this macro attaches to. */
   target: T;
   /** Typed parameter declaration.  May be omitted for zero-arg
-   * macros like `auditable()`. */
+   * macros like `timestamped`. */
   params?: P;
   /** Optional human description, surfaced in hover/completion. */
   description?: string;

@@ -1,7 +1,7 @@
-// Which systems can close an org, and where that is refused
-// (`src/ir/plan/closed-org.ts`; docs/tenancy.md → "Closing an org").  What a
-// closed org answers is booted: the `tenant-closed` corpus fixture and
-// `test/behavioral/closed-org.mjs`.
+// Which systems can close a tenant, and where that is refused
+// (`src/ir/plan/closed-tenant.ts`; docs/tenancy.md → "Closing a tenant").  What a
+// closed tenant answers is booted: the `tenant-closed` corpus fixture and
+// `test/behavioral/closed-tenant.mjs`.
 
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
@@ -80,7 +80,7 @@ describe("a softDeletable registry can be closed only where its rows can be read
   });
 });
 
-describe("closing an org on a frozen backend", () => {
+describe("closing a tenant on a frozen backend", () => {
   it("is refused, and a registry without the capability is not", async () => {
     const hits = await firing(FROZEN, source({ registry: "is softDeletable", platform: "java" }));
     expect(hits.map((d) => d.source)).toContain("Dir/Org");

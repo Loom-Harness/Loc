@@ -11,7 +11,7 @@ system WorkflowSaveOnceBranches {
     context Bank has handlers {
       error Shortfall { need: int }
 
-      aggregate Acct has crud {
+      aggregate Acct is optimisticallyConcurrent, has crud {
         label: string
         bal: int
 

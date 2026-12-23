@@ -489,6 +489,10 @@ export const messages = {
   "loom.parse-error#reserved-name": (p: { found: unknown; expected: unknown }) =>
     `'${p.found}' is a Loom keyword, so it cannot be used as a ${p.expected} here. ` +
     `Rename it — '${p.found}Ref' or a domain-specific synonym.`,
+  "loom.parse-error#ignoring-on-aggregate": () =>
+    "'ignoring' cannot sit on an aggregate: a capability applies to every row of it. Write " +
+    "the clause on the one statement that needs it — a read ('Repo.all(C) ignoring X') or a " +
+    "create ('let x = Agg.create(…) ignoring X').",
   // A declaration of a built-in library type: the model already sees the
   // built-in, so the fix is deleting the declaration, not renaming it.
   "loom.parse-error#builtin-money": (p: { found: unknown }) =>
@@ -516,8 +520,8 @@ export const messages = {
     `vendor settings go inside its config map: \`config: { ${p.key}: … }\`.`,
   "loom.parse-error#channel-tenant": (p: { channel: unknown }) =>
     `\`channel ${p.channel}\` takes no 'tenant' clause — a channel is a topic and names no tenant: ` +
-    `an event's org comes from the frame that emits it.  To emit into another org, write ` +
-    `\`with organizationContext.org = x { emit … }\`.`,
+    `an event's tenant comes from the frame that emits it.  To emit into another tenant, write ` +
+    `\`with currentTenant = x { emit … }\`.`,
   "loom.parse-error#misplaced-declaration": (p: {
     keyword: unknown;
     where: unknown;

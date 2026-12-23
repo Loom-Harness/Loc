@@ -21,7 +21,7 @@ async function genPage(design: string): Promise<string> {
   const files = await generateSystemFiles(`
     system S {
       subdomain Sales { context Orders has handlers {
-        aggregate Customer { name: string  tier: int }
+        aggregate Customer is optimisticallyConcurrent { name: string  tier: int }
  } }
       api SalesApi has routes(of: Sales)
       storage pg { type: postgres }

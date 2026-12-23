@@ -99,7 +99,7 @@ system Shop {
   api ShopApi has routes(of: Sales)
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Invoice has crud { reference: string  total: money }
+      aggregate Invoice is optimisticallyConcurrent, has crud { reference: string  total: money }
     }
   }
   storage db { type: postgres }

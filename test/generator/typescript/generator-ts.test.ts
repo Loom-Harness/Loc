@@ -8,6 +8,7 @@ import type { Model } from "../../../src/language/generated/ast.js";
 import { BACKEND_PINS as HONO_PINS } from "../../../src/platform/hono/v5/pins.js";
 import { generateBackendFromFile, generateBackendFromSource } from "../../_helpers/generate.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 /** The api unit's router (`<api>/routes.ts`): where the scaffolded routes live. */
 const apiRoutes = (files: Map<string, string>): string => {
@@ -1145,7 +1146,7 @@ language Domain { term Customer { plural: Customers } }
         "../../../src/platform/hono/shared/emit.js"
       );
       const loom = enrichLoomModel(lowerModel(doc.parseResult.value as Model));
-      const sys = loom.systems[0]!;
+      const sys = theSystem(loom);
       const dep = sys.deployables.find((d) => d.platform === "node")!;
       const contexts = sys.subdomains.flatMap((m) => m.contexts);
       return generateTypeScriptForContexts(contexts, HONO_PINS, { deployable: dep, sys });
@@ -1160,7 +1161,7 @@ language Domain { term Customer { plural: Customers } }
         }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               customerId: string
               status: string
               operation cancel() {
@@ -1189,7 +1190,7 @@ language Domain { term Order { plural: Orders } }
         user { id: string }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order { customerId: string }
+            aggregate Order is optimisticallyConcurrent { customerId: string }
           }
         }
         api SalesApi has routes(of: Sales)
@@ -1296,7 +1297,7 @@ language Domain { term Order { plural: Orders } }
         }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               customerId: string
               status: string
             }
@@ -1374,7 +1375,7 @@ language Domain { term Order { plural: Orders } }
           user { id: string  role: string }
           subdomain Sales {
             context Orders has handlers {
-              aggregate Order {
+              aggregate Order is optimisticallyConcurrent {
                 customerId: string
                 status: string
                 operation block() requires currentUser.role == admin {
@@ -1415,7 +1416,7 @@ language Domain { term Order { plural: Orders } }
         }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: string
               operation cancel() requires currentUser.role == manager {
                 status := "cancelled"
@@ -1479,7 +1480,7 @@ language Domain { term Order { plural: Orders } }
         user { id: guid  role: string }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: string
               amount: int
               operation cancel(reason: string)
@@ -1538,7 +1539,7 @@ language Domain { term Order { plural: Orders } }
         user { id: guid  role: string }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: string
               operation abandon(reason: string) requires currentUser.role == manager {
                 status := "cancelled"

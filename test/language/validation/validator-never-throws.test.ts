@@ -76,7 +76,7 @@ const HOSTILE_INPUTS: Record<string, string> = {
   "just the keyword": "system",
   "unknown quoted platform": `
     system S {
-      subdomain M { context C { aggregate A { x: int } } }
+      subdomain M { context C { aggregate A is optimisticallyConcurrent { x: int } } }
       deployable api { platform: "totally-bogus-platform", contexts: [C], port: 3000 }
     }
   `,
@@ -97,7 +97,7 @@ const HOSTILE_INPUTS: Record<string, string> = {
     system S {
       subdomain M {
         context C {
-          aggregate A { name: string  derived display: string = name }
+          aggregate A is optimisticallyConcurrent { name: string  derived display: string = name }
         }
       }
       ui W has scaffold(subdomains: [M]) { }

@@ -61,7 +61,7 @@ describe("loom.create-server-field / -unknown-field (factory input contract)", (
 system Demo {
   subdomain S {
     context C has handlers {
-      aggregate Task has crud { title: string }
+      aggregate Task is optimisticallyConcurrent, has crud { title: string }
     }
   }
   api Api has routes(of: S)

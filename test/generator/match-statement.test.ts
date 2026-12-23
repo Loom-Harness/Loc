@@ -213,7 +213,7 @@ system Shop {
           }
         }
       }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         note: string?
         operation annotate(n: string?) {

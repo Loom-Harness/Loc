@@ -3897,12 +3897,16 @@ export function isSelfType(item: unknown): item is SelfType {
 export interface SendRhs extends langium.AstNode {
     readonly $container: LetStmt | SendStmt;
     readonly $type: 'SendRhs';
+    bypass: Array<string>;
+    bypassAll: boolean;
     fields: Array<EmitField>;
     target: SendTarget;
 }
 
 export const SendRhs = {
     $type: 'SendRhs',
+    bypass: 'bypass',
+    bypassAll: 'bypassAll',
     fields: 'fields',
     target: 'target'
 } as const;
@@ -4612,9 +4616,9 @@ export function isTestFailSend(item: unknown): item is TestFailSend {
 }
 
 export interface TestInEntry extends langium.AstNode {
-    readonly $container: TestOrgContext;
+    readonly $container: TestTenantContext;
     readonly $type: 'TestInEntry';
-    key: string;
+    key: 'tenant' | string;
     orgName?: string;
     text?: string;
 }
@@ -4628,21 +4632,6 @@ export const TestInEntry = {
 
 export function isTestInEntry(item: unknown): item is TestInEntry {
     return reflection.isInstance(item, TestInEntry.$type);
-}
-
-export interface TestOrgContext extends langium.AstNode {
-    readonly $container: TestBlock | TestE2E;
-    readonly $type: 'TestOrgContext';
-    entries: Array<TestInEntry>;
-}
-
-export const TestOrgContext = {
-    $type: 'TestOrgContext',
-    entries: 'entries'
-} as const;
-
-export function isTestOrgContext(item: unknown): item is TestOrgContext {
-    return reflection.isInstance(item, TestOrgContext.$type);
 }
 
 export interface TestPrincipal extends langium.AstNode {
@@ -4677,7 +4666,7 @@ export function isTestPrincipalClaim(item: unknown): item is TestPrincipalClaim 
     return reflection.isInstance(item, TestPrincipalClaim.$type);
 }
 
-export type TestStatement = AssignOrCallStmt | EmitStmt | ExpectStmt | LetStmt | PreconditionStmt | TestAdvance | TestFailSend | TestOrgContext | TestPrincipal;
+export type TestStatement = AssignOrCallStmt | EmitStmt | ExpectStmt | LetStmt | PreconditionStmt | TestAdvance | TestFailSend | TestPrincipal | TestTenantContext;
 
 export const TestStatement = {
     $type: 'TestStatement'
@@ -4695,6 +4684,21 @@ export const TestSubject = {
 
 export function isTestSubject(item: unknown): item is TestSubject {
     return reflection.isInstance(item, TestSubject.$type);
+}
+
+export interface TestTenantContext extends langium.AstNode {
+    readonly $container: TestBlock | TestE2E;
+    readonly $type: 'TestTenantContext';
+    entries: Array<TestInEntry>;
+}
+
+export const TestTenantContext = {
+    $type: 'TestTenantContext',
+    entries: 'entries'
+} as const;
+
+export function isTestTenantContext(item: unknown): item is TestTenantContext {
+    return reflection.isInstance(item, TestTenantContext.$type);
 }
 
 export interface ThemeBlock extends langium.AstNode {
@@ -5498,11 +5502,11 @@ export type DddAstType = {
     TestE2E: TestE2E
     TestFailSend: TestFailSend
     TestInEntry: TestInEntry
-    TestOrgContext: TestOrgContext
     TestPrincipal: TestPrincipal
     TestPrincipalClaim: TestPrincipalClaim
     TestStatement: TestStatement
     TestSubject: TestSubject
+    TestTenantContext: TestTenantContext
     ThemeBlock: ThemeBlock
     ThemeProp: ThemeProp
     ThisRef: ThisRef
@@ -8758,6 +8762,16 @@ export class DddAstReflection extends langium.AbstractAstReflection {
         SendRhs: {
             name: SendRhs.$type,
             properties: {
+                bypass: {
+                    name: SendRhs.bypass,
+                    defaultValue: [],
+                    optional: true
+                },
+                bypassAll: {
+                    name: SendRhs.bypassAll,
+                    defaultValue: false,
+                    optional: true
+                },
                 fields: {
                     name: SendRhs.fields,
                     defaultValue: [],
@@ -9357,16 +9371,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
             },
             superTypes: []
         },
-        TestOrgContext: {
-            name: TestOrgContext.$type,
-            properties: {
-                entries: {
-                    name: TestOrgContext.entries,
-                    defaultValue: []
-                }
-            },
-            superTypes: [TestStatement.$type]
-        },
         TestPrincipal: {
             name: TestPrincipal.$type,
             properties: {
@@ -9401,6 +9405,16 @@ export class DddAstReflection extends langium.AbstractAstReflection {
             properties: {
             },
             superTypes: []
+        },
+        TestTenantContext: {
+            name: TestTenantContext.$type,
+            properties: {
+                entries: {
+                    name: TestTenantContext.entries,
+                    defaultValue: []
+                }
+            },
+            superTypes: [TestStatement.$type]
         },
         ThemeBlock: {
             name: ThemeBlock.$type,

@@ -168,6 +168,10 @@ export function idTargetHookVar(target: { readonly name: string }): string {
  * registered field to have a default to avoid uncontrolled-input
  * warnings.
  */
+/** An input with nothing chosen.  Typed `never` so it seeds a required field's row
+ *  or default; its schema is what refuses it. */
+export const UNCHOSEN = "undefined!";
+
 export function initialValuesTs(
   fields: { name: string; type: TypeIR; optional: boolean; default?: ExprIR }[],
   ctx: AnyTypeScope,
@@ -177,9 +181,11 @@ export function initialValuesTs(
    *  value when there is nothing to compute. */
   clientSeeds: ReadonlyMap<string, (zero: string) => string> = new Map(),
   payloadFields?: PayloadFieldsOf,
+  /** An enum input with no declared default starts with nothing chosen. */
+  blankEnums = false,
 ): string {
   const entries = fields.map((f) => {
-    const zero = initialValueTs(f.type, ctx, f.optional, payloadFields);
+    const zero = initialValueTs(f.type, ctx, f.optional, payloadFields, blankEnums);
     const atOpen = clientSeeds.get(f.name);
     if (atOpen) return `${f.name}: ${atOpen(zero)}`;
     // A declared default (`field: T = <expr>`) seeds the input when the
@@ -286,6 +292,7 @@ export function initialValueTs(
   ctx: AnyTypeScope,
   optional: boolean,
   payloadFields?: PayloadFieldsOf,
+  blankEnums = false,
 ): string {
   const inner = unwrapOpt(t);
   // An optional value object starts absent: its form group is opt-in
@@ -331,13 +338,16 @@ export function initialValueTs(
   if (inner.kind === "id") return `""`;
   if (inner.kind === "enum") {
     const en = enumPool(ctx).find((e) => e.name === inner.name);
+    // Nothing chosen: the request schema refuses it on a required field, so
+    // an untouched form never submits a value nobody picked.
+    if (blankEnums) return UNCHOSEN;
     return en ? JSON.stringify(en.values[0]) : `""`;
   }
   if (isGroupRecordType(inner)) {
     const fields = groupFieldsOf(inner, ctx, payloadFields);
     if (!fields) return inner.kind === "entity" ? `""` : "{}";
     const inner2 = fields
-      .map((vf) => `${vf.name}: ${initialValueTs(vf.type, ctx, false, payloadFields)}`)
+      .map((vf) => `${vf.name}: ${initialValueTs(vf.type, ctx, false, payloadFields, blankEnums)}`)
       .join(", ");
     return `{ ${inner2} }`;
   }

@@ -1,4 +1,4 @@
-// Two folds side by side: `Board` folds an event of no org, so its rows are
+// Two folds side by side: `Board` folds an event of no tenant, so its rows are
 // shared data and anyone may read them, directly or through `Glance`; `Totals`
 // folds a tenant's event, so its rows are read by that tenant only.
 system LeakFoldShared {
@@ -8,8 +8,8 @@ system LeakFoldShared {
     tenancy using Org
     permissions { publish }
     context Sales has handlers {
-      aggregate Org has crud { name: string }
-      aggregate Plan has crud {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Plan is optimisticallyConcurrent, has crud {
         code: string
         operation publish() { emit Published { plan: id, code: code } }
       }
@@ -17,7 +17,7 @@ system LeakFoldShared {
         write Org requires currentUser.permissions.contains(permissions.publish)
         write Plan requires currentUser.permissions.contains(permissions.publish)
       }
-      aggregate Bill is tenantOwned has crud {
+      aggregate Bill is tenantOwned, optimisticallyConcurrent has crud {
         code: string
         operation pay(amount: int) { emit Paid { bill: id, code: code, amount: amount } }
       }

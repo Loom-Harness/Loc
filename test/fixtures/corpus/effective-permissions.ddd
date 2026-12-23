@@ -1,4 +1,4 @@
-// Effective permissions with membership: inside an org where the caller holds
+// Effective permissions with membership: inside a tenant where the caller holds
 // an active membership, `currentUser.permissions` is the membership role's
 // catalogue grants, and the token's own `permissions` do not apply there.
 //
@@ -21,14 +21,14 @@ system Perms {
     sensitivity { pii }
     permissions { ordersClose  ordersRead  membersAdd }
     context Sales has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
 
       policy ProfileReader(): bool = currentUser.permissions.contains(membersAdd)
-      aggregate Member is tenantOwned { }
+      aggregate Member is tenantOwned, optimisticallyConcurrent { }
 
-      aggregate Order is tenantOwned has crud {
+      aggregate Order is tenantOwned, optimisticallyConcurrent has crud {
         title: string
         open: bool immutable = true
 
@@ -90,7 +90,7 @@ system Perms {
     as { id: "ada", tenantId: "acme", permissions: [] }
     expect(api.members.getById(f).status).toBe("erased")
     // The fan-out workflow has no header gate and a shared event starts it: its
-    // instance has no org, so nobody reads it.
+    // instance has no tenant, so nobody reads it.
     expect(api.memberEraseEverywhere.instances().count()).toBe(0)
     expect(api.memberEraseEverywhere.instance(r)).toThrow(404)
   }

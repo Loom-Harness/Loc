@@ -1,25 +1,25 @@
-// A closed org on node (docs/tenancy.md → "Closing an org"), checked on the
+// A closed tenant on node (docs/tenancy.md → "Closing a tenant"), checked on the
 // generated code against PGlite.
 //
-//   home          a caller whose home org is closed is refused, 403
-//   member switch a member of the closed org is refused the switch into it
+//   home          a caller whose home tenant is closed is refused, 403
+//   member switch a member of the closed tenant is refused the switch into it
 //   staff switch  a caller the registry rung admits is refused too, with no access
 //                 record written
-//   partner emit  an event raised in the closed org by a partner's operation is
+//   partner emit  an event raised in the closed tenant by a partner's operation is
 //                 refused, as it is when the two are not partners
-//   stream        the live stream of a closed org is refused
-//   orgless       the session probe and the caller's own memberships still answer,
-//                 and the caller still switches into another org they belong to
+//   stream        the live stream of a closed tenant is refused
+//   tenant-less       the session probe and the caller's own memberships still answer,
+//                 and the caller still switches into another tenant they belong to
 //   dropped       a tenant event still in flight reaches no listener; it is logged,
 //                 counted, and its row is settled rather than retried or parked
-//   shared        the shared event of the same operation is delivered: it has no org
-//   reopened      clearing the flag lets the org's callers in again at once
+//   shared        the shared event of the same operation is delivered: it has no tenant
+//   reopened      clearing the flag lets the tenant's callers in again at once
 //
 // Not a corpus `test e2e`: that vocabulary cannot send the switch header, open
 // the stream, or read a log line, a counter or an outbox row.  The corpus
 // fixture `tenant-closed.ddd` holds what it can say.
 //
-//   node closed-org.mjs        (from test/behavioral, after `npm ci`)
+//   node closed-tenant.mjs        (from test/behavioral, after `npm ci`)
 //
 // `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
 
@@ -88,7 +88,7 @@ export async function run() {
     const ann = claims("ann", A1);
     const kim = claims("kim", A2);
     const sam = claims("sam", B1, true);
-    const into = { "x-org-context": A1 };
+    const into = { "x-tenant-context": A1 };
     const support = { ...into, "x-access-reason": "ticket-42" };
     const closed = (r) => r.status === 403 && /organization is closed|organization context/.test(r.body?.detail ?? "");
     const entries = {
@@ -126,7 +126,7 @@ export async function run() {
 
     const me = await send(ann, "GET", "/api/auth/me");
     const mine = await send(ann, "GET", "/api/me/memberships");
-    const other = await send(ann, "GET", "/api/accounts", undefined, { "x-org-context": A2 });
+    const other = await send(ann, "GET", "/api/accounts", undefined, { "x-tenant-context": A2 });
     check("orgless: the session probe and the own-memberships feed answer, and another org admits the caller",
       me.status === 200 && mine.status === 200 && other.status === 200, { me: me.status, mine, other });
 
@@ -140,7 +140,7 @@ export async function run() {
     check("dropped: its row is settled at the first attempt, neither retried nor parked",
       rows.length === 1 && rows[0].dispatched_at !== null && rows[0].dead_at === null && rows[0].attempts === 0, rows);
     check("dropped: one log line names the event, the org and the reason",
-      line.length === 1 && line[0].event_type === "OrgClosing" && line[0].org_context === A1 && line[0].reason === "org_closed", line);
+      line.length === 1 && line[0].event_type === "OrgClosing" && line[0].tenant_context === A1 && line[0].reason === "org_closed", line);
     check("dropped: the counter says one", /deliveries_dropped_total\\{reason="org_closed"\\} 1$/m.test(metric), metric);
 
     for (let i = 0; i < 400 && (await q("select 1 from people.closed_orgses")).length === 0; i++) await sleep(25);

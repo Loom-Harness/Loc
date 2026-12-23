@@ -162,8 +162,8 @@ export const LogEvents = {
   // An inbound event reached an `on(...)` reactor but no persisted workflow
   // instance existed for its correlation key — the continuation is dropped
   // (channels.md drop+log policy).  `event_type` mirrors `event_dispatched`.
-  /** An event found no instance of its own org, while a row stored before
-   *  instances carried an org holds its correlation key: that row is not
+  /** An event found no instance of its own tenant, while a row stored before
+   *  instances carried a tenant holds its correlation key: that row is not
    *  resumed, so the event is dropped or starts a new instance. */
   instanceUnresumed: {
     event: "workflow_instance_unresumed",
@@ -277,30 +277,30 @@ export const LogEvents = {
     fields: ["aggregate", "op", "message", "status"],
   },
   /** The auth middleware's fail-closed OPERATING-scope switch gate refused a
-   *  request (`organizationContext`, docs/tenancy.md): its `x-org-context`
-   *  header named an org the caller may not operate in
-   *  (`reason: "outside_scope"`), or the caller has no home org to anchor a
+   *  request (`currentTenant`, docs/tenancy.md): its `x-tenant-context`
+   *  header named a tenant the caller may not operate in
+   *  (`reason: "outside_scope"`), or the caller has no home tenant to anchor a
    *  switch on (`reason: "no_principal_scope"`).  Answered 403 before any
-   *  handler runs.  `org_context` is the requested org id as submitted. */
-  orgContextDenied: {
-    event: "org_context_denied",
+   *  handler runs.  `tenant_context` is the requested tenant id as submitted. */
+  tenantContextDenied: {
+    event: "tenant_context_denied",
     level: "warn",
-    fields: ["org_context", "reason", "status"],
+    fields: ["tenant_context", "reason", "status"],
   },
-  /** A request, or a `with` block, named an org whose registry row is
-   *  soft-deleted (docs/tenancy.md → "Closing an org").  Answered 403 before
+  /** A request, or a `with` block, named a tenant whose registry row is
+   *  soft-deleted (docs/tenancy.md → "Closing a tenant").  Answered 403 before
    *  the body runs in it. */
   orgClosedDenied: {
     event: "org_closed_denied",
     level: "warn",
-    fields: ["org_context", "status"],
+    fields: ["tenant_context", "status"],
   },
-  /** Delivery dropped an event raised in an org that is closed: no listener,
+  /** Delivery dropped an event raised in a tenant that is closed: no listener,
    *  fold, stream or channel gets it, and it is not retried. */
   deliveryDropped: {
     event: "delivery_dropped",
     level: "warn",
-    fields: ["event_type", "org_context", "reason"],
+    fields: ["event_type", "tenant_context", "reason"],
   },
   /** A `when` canCommand gate rejected the operation — the aggregate's
    *  current state disallows it (criterion.md use site 2; HTTP 409). */

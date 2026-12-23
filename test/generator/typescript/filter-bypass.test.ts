@@ -15,7 +15,7 @@ const SRC = `
   system S {
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
     subdomain D { context C {
-      aggregate Order is softDeletable { total: int }
+      aggregate Order is softDeletable, optimisticallyConcurrent { total: int }
       criterion OrdersRecent of Order = this.total > 0
       criterion OrdersNormal of Order = this.total > 0
       criterion OrdersAny of Order = this.total > 0
@@ -118,7 +118,7 @@ const PROJ_SRC = `
   system S {
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
     subdomain D { context C {
-      aggregate Order is softDeletable { status: string }
+      aggregate Order is softDeletable, optimisticallyConcurrent { status: string }
       projection AllOrders { status: string  from Order as o ignoring softDeletable select status = o.status }
       projection LiveOrders { status: string  from Order as o where o.status == "open" select status = o.status }
     }}
