@@ -113,10 +113,11 @@ describe("intrinsic matchers — the documented special cases", () => {
     expect(locators).toEqual(["toBeVisible", "toHaveCount", "toHaveText"]);
   });
 
-  it("`toThrow` is the one non-negatable matcher (there is no `not.toThrow`)", () => {
+  it("`toThrow` and `toPark` are the non-negatable matchers", () => {
     expect(intrinsicMatcherSig("toThrow")).toMatchObject({ on: "value", negatable: false });
     const nonNegatable = NAMES.filter((n) => !intrinsicMatcherSig(n)!.negatable);
-    expect(nonNegatable).toEqual(["toThrow"]);
+    // `not.toPark()` would repeat `settle`, which already fails on a park.
+    expect(nonNegatable).toEqual(["toThrow", "toPark"]);
   });
 
   it("`toThrow`'s tabled arity is the bare-form 0 (its real arity is 0-or-1, checked elsewhere)", () => {
@@ -175,7 +176,14 @@ describe("intrinsic matchers — the documented special cases", () => {
     // zero-arg matcher fails here and gets a deliberate line above rather than
     // quietly joining an `if (name === …) continue` skip list.
     const zeroArg = NAMES.filter((n) => intrinsicMatcherSig(n)!.arity === 0).sort();
-    expect(zeroArg).toEqual(["toBeAbsent", "toBeCached", "toBeNull", "toBeVisible", "toThrow"]);
+    expect(zeroArg).toEqual([
+      "toBeAbsent",
+      "toBeCached",
+      "toBeNull",
+      "toBeVisible",
+      "toPark",
+      "toThrow",
+    ]);
     for (const name of NAMES) {
       expect([0, 1], `${name}: matchers are zero-arg or unary`).toContain(
         intrinsicMatcherSig(name)!.arity,

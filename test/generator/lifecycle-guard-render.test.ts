@@ -88,7 +88,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
         from: "export async function dispatchCreateShipmentCommand(",
         to: "\n}\n",
       },
-      gate: 'if (!((currentUser.permissions).includes("ops.manage"))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
+      gate: 'if (!((!currentUser.isSystem) && ((currentUser.permissions).includes("ops.manage")))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
       before: ["const o = Shipment.create(", "await shipments.save(o);"],
     },
     destroy: {
@@ -97,7 +97,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
         from: "export async function dispatchDestroyShipmentCommand(",
         to: "\n}\n",
       },
-      gate: 'if (!((currentUser.permissions).includes("ops.manage") && o.quantity === 0)) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage) && quantity == 0");',
+      gate: 'if (!((!currentUser.isSystem) && ((currentUser.permissions).includes("ops.manage") && o.quantity === 0))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage) && quantity == 0");',
       after: ["const o = await shipments.getById(cmd.id);"],
       before: ["await shipments.delete(o.id);"],
     },
@@ -112,7 +112,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
         from: "export async function dispatchDestroyCrateCommand(",
         to: "\n}\n",
       },
-      gate: 'if (!((currentUser.permissions).includes("ops.manage"))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
+      gate: 'if (!((!currentUser.isSystem) && ((currentUser.permissions).includes("ops.manage")))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
       before: [
         "await crates.getById(cmd.id);",
         "tx.insert(schema.auditRecordsOf.Warehouse.Crate)",

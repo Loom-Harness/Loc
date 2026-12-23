@@ -1,0 +1,4 @@
+{
+  "examples/showcase.ddd :: unknown{no-rule}": 2,
+  "examples/showcase.ddd :: unknown{unresolved-name}": 3
+}

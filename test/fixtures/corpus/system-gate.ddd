@@ -1,0 +1,127 @@
+// The system principal fails closed (D-REACTOR-SYSTEM-PRINCIPAL; docs/auth.md →
+// "The system principal").
+//
+// A reaction to `CardFiled` runs as the system principal: `currentUser.isSystem`
+// is true and every claim is absent.  A gate admits it only where it says so
+// through `isSystem`, so a test that is true of an absent claim (`!…contains`)
+// refuses it.  A request principal reads the same gates as written.  The
+// deployable platform is substituted per leg.
+system SystemGate {
+  user { id: string  tenantId: string  permissions: string[] }
+
+  subdomain Core {
+    tenancy using Org
+    permissions { blocked, found }
+    context Desk has handlers {
+      aggregate Org has crud {
+        name: string
+      }
+      policy {
+        write Org requires currentUser.permissions.contains(permissions.found)
+      }
+      aggregate Card is tenantOwned {
+        title: string
+        state: string = "new"
+        create(title: string) {
+          title := title
+        }
+        operation file() {
+          emit CardFiled { card: id }
+        }
+        // A claim test that is vacuously true of an absent claim.
+        operation mark() requires !currentUser.permissions.contains(permissions.blocked) {
+          state := "marked"
+        }
+      }
+      aggregate Trace is tenantOwned has crud {
+        label: string
+      }
+      event CardFiled is tenantOwned { card: Card id }
+
+      channel DeskEvents {
+        carries: CardFiled
+        delivery: broadcast
+        retention: ephemeral
+      }
+
+      // Calls an operation whose gate the system principal does not pass.
+      workflow markCard {
+        card: Card id
+        create(e: CardFiled) by e.card {
+          let c = Cards.get(e.card)
+          c.mark()
+        }
+      }
+      // Its own gate, with the same test: nothing is written.
+      workflow traceRefused {
+        card: Card id
+        create(e: CardFiled) by e.card requires !currentUser.permissions.contains(permissions.blocked) {
+          let t = Trace.create(label: "refused")
+        }
+      }
+      // The gate says the system principal passes it.
+      workflow traceAdmitted {
+        card: Card id
+        create(e: CardFiled) by e.card requires currentUser.isSystem || !currentUser.permissions.contains(permissions.blocked) {
+          let t = Trace.create(label: "admitted")
+        }
+      }
+      // `isSystem` alone is not enough when a claim test stands beside it.
+      workflow traceBoth {
+        card: Card id
+        create(e: CardFiled) by e.card requires currentUser.isSystem && !currentUser.permissions.contains(permissions.blocked) {
+          let t = Trace.create(label: "both")
+        }
+      }
+    }
+  }
+  api DeskApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource deskState { for: Desk, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Desk]
+    dataSources: [deskState]
+    serves: DeskApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a gate admits the system principal only through isSystem" against d {
+    as { id: "alice", tenantId: "acme", permissions: [] }
+    let c = api.cards.create({ title: "one" })
+    api.cards.file(c)
+
+    expect(api.cards.getById(c).state).toBe("new")
+    let traces = api.traces.all()
+    expect(traces.total).toBe(1)
+    expect(traces.items.first().label).toBe("admitted")
+
+    // A refused reaction keeps no instance either.
+    expect(api.markCard.instances().count()).toBe(0)
+    expect(api.markCard.instance(c)).toThrow(404)
+    expect(api.traceRefused.instances().count()).toBe(0)
+    expect(api.traceRefused.instance(c)).toThrow(404)
+    expect(api.traceBoth.instances().count()).toBe(0)
+    expect(api.traceBoth.instance(c)).toThrow(404)
+    expect(api.traceAdmitted.instances().count()).toBe(1)
+    api.traceAdmitted.instance(c)
+
+    // The request principal passes the same gate as written.
+    api.cards.mark(c)
+    expect(api.cards.getById(c).state).toBe("marked")
+    as { id: "bob", tenantId: "acme", permissions: ["core.blocked"] }
+    expect(api.cards.mark(c)).toThrow(403)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Card { plural: Cards }
+  term Trace { plural: Traces }
+  term markCard { plural: markCards }
+  term traceRefused { plural: traceRefuseds }
+  term traceAdmitted { plural: traceAdmitteds }
+  term traceBoth { plural: traceBoths }
+}

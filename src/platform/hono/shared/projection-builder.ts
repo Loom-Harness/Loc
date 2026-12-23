@@ -195,6 +195,9 @@ export function buildProjectionsFile(
   /** The database a projection's folds and readers run on, on a deployable
    *  keeping state in several (`ownHandle`); absent with one. */
   databaseOf: (p: ProjectionIR) => string | undefined = () => undefined,
+  /** The deployable runs a broker consumer (`channelPlan(...).runsBrokerConsumer`),
+   *  which must see a fold's failure to retry and park the message. */
+  consumed = false,
   /** The deployable emits the operating-scope switch gate
    *  (`orgContextPlan(...).gate`). */
   operatingScope = false,
@@ -240,7 +243,7 @@ export function buildProjectionsFile(
       body.push(...emitFoldHandler(p, h, tables, usingMikro, ctx, key, databaseOf(p)), "");
     }
   }
-  body.push(...emitProjectionTee(folded, foldHandlers, usingMikro, delivery), "");
+  body.push(...emitProjectionTee(folded, foldHandlers, usingMikro, delivery, consumed), "");
   body.push(...emitProjectionRoutes(folded, usingMikro, ctx, databaseOf, operatingScope));
   const bodyText = body.join("\n");
 
@@ -734,6 +737,7 @@ function emitProjectionTee(
   foldHandlers: (p: ProjectionIR) => ProjectionOnIR[],
   usingMikro = false,
   delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
+  consumed = false,
 ): string[] {
   const relayed = delivery.size > 0;
   // event type → the fold calls it triggers.  One case per declared handler:
@@ -757,6 +761,7 @@ function emitProjectionTee(
         `          } catch (err) {`,
         `            const event_id = (event as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? ${TS.randomUUID}();`,
         `            ${renderHonoStoreLogCall("reactorFailed", `handler: "${fn}", event_type: event.type, event_id, error: err instanceof Error ? err.message : String(err)`).replace(/^requestLog\(\)/, `${TS.requestLog}()`)}`,
+        ...(consumed ? [`            __failure ??= { err };`] : []),
         `          }`,
       ].join("\n");
       const call = !relayed
@@ -778,6 +783,7 @@ function emitProjectionTee(
       `export function projectionTee(`,
       `  _db: ${projDbType(usingMikro)},`,
       `  inner: ${TT.DomainEventDispatcher},`,
+      ...(consumed ? [`  _opts: { propagateFailures?: boolean } = {},`] : []),
       `): ${TT.DomainEventDispatcher} {`,
       `  return inner;`,
       `}`,
@@ -787,9 +793,11 @@ function emitProjectionTee(
     `export function projectionTee(`,
     `  db: ${projDbType(usingMikro)},`,
     `  inner: ${TT.DomainEventDispatcher},`,
+    ...(consumed ? [`  opts: { propagateFailures?: boolean } = {},`] : []),
     `): ${TT.DomainEventDispatcher} {`,
     `  return {`,
     `    async dispatch(event: Events.DomainEvent): Promise<void> {`,
+    ...(consumed ? [`      let __failure: { err: unknown } | undefined;`] : []),
     ...(relayed
       ? [
           `      const __destination = (event as { ${DELIVERY_ENVELOPE.destinationKey}?: string }).${DELIVERY_ENVELOPE.destinationKey};`,
@@ -804,6 +812,10 @@ function emitProjectionTee(
   }
   out.push(`      }`);
   out.push(`      await inner.dispatch(event);`);
+  // Last, so one failing fold starves neither its siblings nor the reactors.
+  if (consumed) {
+    out.push(`      if (opts.propagateFailures && __failure) throw __failure.err;`);
+  }
   out.push(`    },`);
   out.push(`  };`);
   out.push(`}`);
