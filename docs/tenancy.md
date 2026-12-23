@@ -88,7 +88,11 @@ system Billder {
   reads its aggregates, and its events carry no org. One aggregate or event of a
   shared context can still be written `is tenantOwned` by hand (a mixed
   context). The registry is not tenant data, so it lives in a context without
-  `has multitenancy` (`loom.tenancy-registry-marked` otherwise).
+  `has multitenancy` (`loom.tenancy-registry-marked` otherwise). The erasure
+  records the `membership using` entry writes beside the member aggregate — the
+  `<Member>Erasure` aggregate and its `<Member>UserErased` event — stay shared
+  in a `has multitenancy` context: a person's erasure request spans every
+  tenant they belong to, so it has no tenant of its own.
 - **`is tenantOwned`** — a built-in prelude capability
   (`src/macros/prelude.ts`, next to `auditable` / `softDeletable`). Unfold it
   and you get exactly:
