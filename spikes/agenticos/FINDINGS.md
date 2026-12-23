@@ -31,7 +31,7 @@ Source: `vstorm-co/agenticos` @ `9d9ecfb53` (v1.131.0; FastAPI, Pydantic AI, Nex
 | Group month spend; a person in two groups counts in both | yes |
 | An exhausted cap refuses the next run | yes through `StartRun`; the raw create route skips it (G2) |
 
-**Not modelled:** custom roles stored per organization (#7149), invitation tokens and links, directory mapping, the lead's warning at 80%, the exclusion of delegated and background runs, deleting the organization when its last member leaves, avatars and joined profiles in the member list, app admins and API keys. The spend read lists departments with charges only; upstream also lists idle ones and sorts by cost.
+**Not modelled:** custom roles stored per organization (#7149), invitation tokens and links, directory mapping, the lead's warning at 80%, stopping a run midway when a cap is reached (here the cap is read only when a run starts), the exclusion of delegated and background runs, deleting the organization when its last member leaves, avatars and joined profiles in the member list, app admins and API keys. The spend read lists departments with charges only; upstream also lists idle ones and sorts by cost.
 
 ## Refusals, classified
 
@@ -56,7 +56,7 @@ Source: `vstorm-co/agenticos` @ `9d9ecfb53` (v1.131.0; FastAPI, Pydantic AI, Nex
 
 - **G1. The generated invite has no role ceiling (#8115).** It checks `manage` only, so an admin can invite an owner. The invite cannot be overridden. `changeRole` can, and the model does.
 - **G2. The API also serves the raw aggregate commands (#3844).** `StartRun` checks the cap, but `POST /agent_runs` creates the run without it. A rule that spans aggregates can only live in the workflow, and nothing hides the command behind it.
-- **G3. A group cannot grant Edit.** The compiler requires that whoever creates a `GroupMember` may write the shared agent, because a new seat hands out write access. Upstream allows it, which lets a lead hand out Edit on agents they may not edit themselves. The model refuses Edit on a group grant instead. This is a deliberate Loom rule, so no issue is filed.
+- **G3. A group cannot grant Edit.** The compiler requires that whoever creates a `GroupMember` may write the shared agent, because a new seat hands out write access. Upstream allows it: adding a member checks `members:manage` or the lead flag, not access to what the group was granted. A lead holds the group's grants already, so this matters for a custom role with `members:manage` and no edit right, which can put itself in such a group (read from the code, not reproduced). The model refuses Edit on a group grant instead. This is a deliberate Loom rule, so no issue is filed.
 
 ## Defects in Loom
 
