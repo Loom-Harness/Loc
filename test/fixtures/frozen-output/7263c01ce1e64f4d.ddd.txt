@@ -1,6 +1,6 @@
 // The write-path concurrency contract (`checksVersion`, src/ir/enrich/version-check.ts).
 //
-// Every named operation of a `versioned` aggregate reads the client's
+// Every named operation of an `optimisticallyConcurrent` aggregate reads the client's
 // `If-Match` — not only the canonical `update` — whatever the operation returns
 // and whatever the saving shape.  A write whose precondition is stale answers
 // the RS-40 409 and keeps the row as the winning write left it.

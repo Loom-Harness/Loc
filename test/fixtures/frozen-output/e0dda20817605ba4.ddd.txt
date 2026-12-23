@@ -23,7 +23,7 @@
 //     snapshots rather than storing it: the timeline says what happened, not
 //     what existed.
 //   - `version` appears in NEITHER entry, even though the entity read shows it
-//     — the `versioned` counter increments on every command, so leaving it in
+//     — the `optimisticallyConcurrent` counter increments on every command, so leaving it in
 //     would make stamp churn most of the timeline.
 //
 // The counts are asserted here; the exact bodies are pinned by the wire golden,

@@ -304,8 +304,8 @@ const subscribers = new Set<Subscriber>();
 type RoomPrincipal = ${principalType};
 
 function orgOf(user: RoomPrincipal | undefined): string | undefined {
-  const org = ${orgRead};
-  return typeof org === "string" && org !== "" ? org : undefined;
+  const tenant = ${orgRead};
+  return typeof tenant === "string" && tenant !== "" ? tenant : undefined;
 }
 
 /** Per-tenant rooms — a connection joins its own tenant's room at connect

@@ -2,7 +2,7 @@
 // read in it returns the rows as the body has already changed them: a row read
 // twice is the same copy, a row it created is found by its id, and a list
 // returns its own copies too.  Two changes to one row through two reads are
-// both written, once, at the end — on a `versioned` row too, without a
+// both written, once, at the end — on an `optimisticallyConcurrent` row too, without a
 // concurrency conflict.  A row it deleted: workflow-reads-after-delete.ddd.
 system WorkflowReadsOwnWrites {
   subdomain Shop {
