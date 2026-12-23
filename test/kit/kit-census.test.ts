@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { Metrics } from "../../src/generator/_obs/metrics.js";
 import { HttpSpanAttr, SpanAttr } from "../../src/generator/_obs/tracing.js";
 import { emitObservabilityFiles } from "../../src/platform/hono/shared/observability-builder.js";
+import { generateSystemFiles } from "../_helpers/generate.js";
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => {
@@ -40,21 +41,29 @@ describe("runtime kit census", () => {
       if (f === "platform/test-clock.ts") continue;
       // Likewise the send-fault switch (test/ir/test-delivery.test.ts).
       if (f === "platform/test-faults.ts") continue;
-      // No emitter ships the answer door: the test below holds that, and fails
-      // when one starts to, so this line goes with the first consumer.
+      // The answer door ships with every project; its verbatim-copy check is below.
       if (f === "platform/wire.ts") continue;
+      // The store vocabulary ships with the first generated store; no emitter
+      // writes one yet (#7878), so the check below pins that nothing ships it.
+      if (f === "platform/store.ts") continue;
       expect(out.get(f), `${f} is not emitted by any kit consumer`).toBe(
         readFileSync(join(root, f), "utf8"),
       );
     }
   });
 
-  it("no emitter names the answer door", () => {
-    const src = join(__dirname, "../../src");
-    const naming = walk(src).filter(
-      (p) => p.endsWith(".ts") && /platform\/wire["`.]/.test(readFileSync(p, "utf8")),
+  it("the answer door ships verbatim in every generated project", async () => {
+    const files = await generateSystemFiles(`system S {
+  subdomain M { context C has handlers { aggregate A has crud { name: string } } }
+  api A has routes(of: M)
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
+}`);
+    expect(files.get("d/platform/wire.ts")).toBe(
+      readFileSync(join(root, "platform/wire.ts"), "utf8"),
     );
-    expect(naming.map((p) => relative(src, p))).toEqual([]);
+    expect(files.has("d/platform/store.ts")).toBe(false);
   });
 
   it("the kit's metrics and span attributes spell what the neutral catalogs pin", () => {
