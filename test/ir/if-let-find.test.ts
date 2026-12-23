@@ -88,9 +88,7 @@ describe("if let — Repo.find(<Criterion>) option handling", () => {
       ),
     );
     const wf = [...files].find(([k]) => /dispatch\.ts$/.test(k))?.[1] ?? "";
-    expect(wf).toContain(
-      "const o = (await orders.findActiveOrder({ limit: 1 }))[0] ?? null;",
-    );
+    expect(wf).toContain("const o = (await orders.findActiveOrder({ limit: 1 }))[0] ?? null;");
     expect(wf).toContain("if (o !== null) {");
     expect(wf).toContain("} else {");
   });
