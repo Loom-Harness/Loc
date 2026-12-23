@@ -184,6 +184,7 @@ import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
+import { readModelNotices } from "../../../ir/plan/read-model-notices.js";
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
@@ -1735,6 +1736,7 @@ export function generateTypeScriptForContexts(
             system.deployable.contextNames,
             tenantSourceOf(system.sys, system.deployable),
           ).gate,
+        new Set(readModelNotices(merged, system.sys).map((p) => p.name)),
       ),
     );
   }
@@ -1863,6 +1865,7 @@ export function generateTypeScriptForContexts(
       // The outbox tier (channels.md "Event routing"): durable events are
       // captured on the request path exactly when the relay runs.
       outbox: chPlan.hasOutbox,
+      notices: readModelNotices(merged, system?.sys).length > 0,
       forwardCallerCredential: !!system && forwardsCallerCredential(system.deployable, system.sys),
       idempotencyKeys: keepsKeys,
       // `currentUser.role` reads the caller's membership row; the lookup is
@@ -2592,7 +2595,9 @@ export function generateTypeScriptForContexts(
     inboxPurge,
     // Realtime tee: the relay's inner dispatcher rides through it so
     // relayed (durable) events reach the SSE wire too.  Persistence-neutral.
-    hasRealtime: contexts.some((c) => realtimeEventTypes(c).size > 0),
+    hasRealtime: contexts.some(
+      (c) => realtimeEventTypes(c).size > 0 || readModelNotices(c, system.sys).length > 0,
+    ),
     // OIDC turnkey auth: register the generated verifier instead of the
     // dev stub.
     oidc: !!oidcAuth,

@@ -21,8 +21,10 @@
 // the throw is the defensive backstop behind `loom.toast-message-unsupported`,
 // which rejects the same shapes with a source location one phase earlier.
 
+import { noticeType } from "../../ir/plan/read-model-notices.js";
 import type { ExprIR, UiIR, UiNotificationIR } from "../../ir/types/loom-ir.js";
 import type { RealtimeStreamCredential } from "../../ir/util/realtime-rooms.js";
+import { snake } from "../../util/naming.js";
 import { groupedOperands } from "../_expr/grouping.js";
 import type { LoadedPack } from "../_packs/loader.js";
 
@@ -119,7 +121,10 @@ ${subscribeHead}
  *  Every frontend gates the import + `const qc = …` on this — a
  *  toast-only ui keeps its byte-identical, query-client-free output. */
 export function realtimeNeedsQueryClient(ui: UiIR): boolean {
-  return (ui.notifications ?? []).some((n) => (n.refetches?.length ?? 0) > 0);
+  return (
+    (ui.notifications ?? []).some((n) => (n.refetches?.length ?? 0) > 0) ||
+    (ui.readModelListeners ?? []).some((n) => n.refetches.length + n.readModels.length > 0)
+  );
 }
 
 /** The `switch (event.type)` arms of a RealtimeHandlers component —
@@ -161,6 +166,28 @@ export function buildRealtimeSwitchCases(ui: UiIR, pack: LoadedPack, indent: str
     }
     cases.push(`${indent}  break;`);
   }
+  // `on <Projection>.updated(k)`: the frame is the row's key.
+  const notices = [...(ui.readModelListeners ?? [])].sort((a, b) =>
+    a.projection.localeCompare(b.projection),
+  );
+  for (const name of new Set(notices.map((n) => n.projection))) {
+    cases.push(`${indent}case ${JSON.stringify(noticeType(name))}:`);
+    const keys = new Set<string>();
+    for (const n of notices.filter((x) => x.projection === name)) {
+      for (const msg of n.toasts) {
+        const message = renderMessageExpr(msg, n.bind, 'String(event.key ?? "")');
+        cases.push(`${indent}  ${pack.render("realtime-toast", { message }).trim()}`);
+      }
+      for (const r of n.refetches) keys.add(JSON.stringify([r.queryTag]));
+      // A projection is read by its own client or through a route.
+      for (const model of n.readModels) {
+        keys.add(JSON.stringify(["projections", snake(model)]));
+        keys.add(JSON.stringify(["route"]));
+      }
+    }
+    for (const key of keys) cases.push(`${indent}  qc.invalidateQueries({ queryKey: ${key} });`);
+    cases.push(`${indent}  break;`);
+  }
   return cases;
 }
 
@@ -198,12 +225,17 @@ export function toastMemberPath(e: ExprIR, bind: string): string[] | undefined {
  *  chain falls back to `""`, so a missing link anywhere renders as the EMPTY
  *  STRING rather than throwing or leaking `"undefined"` into toast copy.  That
  *  is the cross-target contract the other three renderers match. */
-function renderMessageExpr(e: ExprIR, bind: string): string {
+function renderMessageExpr(
+  e: ExprIR,
+  bind: string,
+  /** What the bare binding reads as. */
+  bare = "event",
+): string {
   switch (e.kind) {
     case "literal":
       return e.lit === "string" ? JSON.stringify(e.value) : e.value;
     case "ref":
-      if (e.name === bind) return "event";
+      if (e.name === bind) return bare;
       throw new Error(
         `RealtimeHandlers: unsupported name '${e.name}' in toast message (only the event binding '${bind}' is in scope).`,
       );
@@ -221,9 +253,9 @@ function renderMessageExpr(e: ExprIR, bind: string): string {
       return `String(event${chain} ?? "")`;
     }
     case "paren":
-      return `(${renderMessageExpr(e.inner, bind)})`;
+      return `(${renderMessageExpr(e.inner, bind, bare)})`;
     case "binary": {
-      const [l, r] = groupedOperands(e, (x) => renderMessageExpr(x, bind));
+      const [l, r] = groupedOperands(e, (x) => renderMessageExpr(x, bind, bare));
       return `${l} ${e.op} ${r}`;
     }
     default:

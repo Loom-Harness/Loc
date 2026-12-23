@@ -35,6 +35,7 @@ import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
 import { TT } from "../../../generator/typescript/ts-symbols.js";
 import { DELIVERY_ENVELOPE as D } from "../../../ir/plan/delivery.js";
 import { realtimeFrameOmittedFields } from "../../../ir/plan/mask-points.js";
+import { noticeGates, noticeType, readModelNotices } from "../../../ir/plan/read-model-notices.js";
 import { eventReadGates, noticeEvents } from "../../../ir/plan/row-ruled-events.js";
 import type { EnrichedBoundedContextIR, ExprIR, SystemIR } from "../../../ir/types/loom-ir.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
@@ -43,10 +44,11 @@ import { type RealtimeRoomPlan, realtimeRoomPlan } from "../../../ir/util/realti
 
 export function buildRealtimeFile(
   ctx: EnrichedBoundedContextIR,
-  sys: Pick<SystemIR, "tenancy"> | undefined,
+  sys: Pick<SystemIR, "tenancy" | "uis"> | undefined,
 ): string | null {
   const types = [...realtimeEventTypes(ctx)].sort();
-  if (types.length === 0) return null;
+  const notices = readModelNotices(ctx, sys);
+  if (types.length === 0 && notices.length === 0) return null;
   const typeList = types.map((t) => JSON.stringify(t)).join(", ");
   const plan = realtimeRoomPlan(ctx, sys);
   const redacted = realtimeFrameOmittedFields(ctx, new Set(types));
@@ -65,8 +67,33 @@ export function buildRealtimeFile(
     ? buildRoomScopedRealtime(typeList, plan)
     : buildBroadcastRealtime(typeList);
   const sent = Object.keys(redacted).length === 0 ? built : withRedaction(built, redacted);
-  const gates = [...eventReadGates(ctx)].filter(([name]) => types.includes(name));
-  return gates.length === 0 ? sent : withAdmission(sent, ctx, gates, plan.tenantScoped);
+  const gates: (readonly [string, readonly ExprIR[]])[] = [
+    ...[...eventReadGates(ctx)].filter(([name]) => types.includes(name)),
+    ...notices
+      .map((p) => [noticeType(p.name), noticeGates(ctx, p)] as const)
+      .filter(([, predicates]) => predicates.length > 0),
+  ];
+  const admitted = gates.length === 0 ? sent : withAdmission(sent, ctx, gates, plan.tenantScoped);
+  return notices.length === 0 ? admitted : withNotices(admitted, plan.tenantScoped);
+}
+
+/** Read-model completion notices (\`on <Projection>.updated\`): the row's key,
+ *  to the tenant's room when the row is a tenant's, else to every subscriber. */
+function withNotices(source: string, tenantScoped: boolean): string {
+  const send = tenantScoped
+    ? `  const to = row.tenant === undefined ? subscribers : (rooms.get(row.tenant) ?? []);
+  for (const s of to) s(frame);`
+    : `  for (const s of subscribers) s(frame as unknown as Events.DomainEvent);`;
+  const helper = `/** A folded projection finished a row: its key and nothing else.  A browser
+ *  reads the row through the authorised read. */
+export function publishNotice(type: string, row: { key: string; tenant?: string } | undefined): void {
+  if (row === undefined) return;
+  const frame = { type, key: row.key };
+${send}
+}
+
+`;
+  return source.replace("/** Dispatcher decorator:", () => `${helper}/** Dispatcher decorator:`);
 }
 
 /** A read-gated source's events reach only the subscribers its gate admits —
@@ -83,7 +110,8 @@ function withAdmission(
       const all = predicates
         .map((p) => `(${renderTsExpr(p, { thisName: "this", principalExpr: "user" })})`)
         .join(" && ");
-      return `  ${name}: (user) => ${all},`;
+      const key = /^\w+$/.test(name) ? name : JSON.stringify(name);
+      return `  ${key}: (user) => ${all},`;
     })
     .join("\n");
   // An enum a gate names is imported through its symbol.

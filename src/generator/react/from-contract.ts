@@ -428,6 +428,7 @@ export function generateReactFromContract(
   // EventSource subscription helper.  Pack-agnostic shared shell file —
   // user code (and the future `on <channel>.<Event>` handlers) consume it.
   const realtimeTypes = host.realtime.eventTypes;
+  const listens = (ui.notifications?.length ?? 0) + (ui.readModelListeners?.length ?? 0) > 0;
   if (realtimeTypes.length > 0) {
     out.set(
       "src/api/realtime.ts",
@@ -439,14 +440,14 @@ export function generateReactFromContract(
         realtimeTypes,
         "API_BASE_URL",
         host.realtime.credential,
-        livePack && (ui.notifications?.length ?? 0) > 0,
+        livePack && listens,
       ),
     );
   }
   // Live-event handlers (`on <channel>.<Event>(e) { toast(…) }`) —
   // rendered as one renderless component App mounts at its root.
   // Gated on the wire actually existing for this deployable.
-  const hasRealtimeHandlers = realtimeTypes.length > 0 && (ui.notifications?.length ?? 0) > 0;
+  const hasRealtimeHandlers = realtimeTypes.length > 0 && listens;
   if (hasRealtimeHandlers) {
     out.set("src/components/RealtimeHandlers.tsx", buildRealtimeHandlers(ui, pack, livePack));
   }
