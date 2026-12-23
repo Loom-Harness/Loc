@@ -101,3 +101,7 @@ language Domain {
   term MemberErasure { plural: MemberErasures }
   term MemberEraseEverywhere { plural: MemberEraseEverywheres }
 }
+
+language Domain {
+  term NoteTouches { plural: NoteToucheses }
+}
