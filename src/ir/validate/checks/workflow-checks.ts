@@ -21,7 +21,6 @@ import {
 import { hasStateRow, isWorkflowSelfType, refsRead } from "../../plan/index.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
 import { isStatelessWorkflow } from "../../plan/workflow-stateless.js";
-import { verbsForKind } from "../../resource-verbs.js";
 import { pagedReturn } from "../../stdlib/generics.js";
 import { variantTag } from "../../stdlib/unions.js";
 import type { EffectKind } from "../../types/effect-ir.js";
@@ -2446,12 +2445,10 @@ function validateWorkflowStatements(
             origin: wf.origin,
           });
         }
-        // `let x = files.get(k)` — the bound form of a resource-op.
-        checkResourceOpExpr(st.expr, ctx, wf, diags);
         break;
       }
+      // Its verb is checked at every position (`resource-op-positions.ts`).
       case "resource-call":
-        checkResourceOpExpr(st.call, ctx, wf, diags);
         break;
       case "domain-service-call":
         // A service changes nothing, so the call is no effect; `Svc.op(...)`
@@ -2478,38 +2475,5 @@ function validateWorkflowStatements(
         void _exhaustive;
       }
     }
-  }
-}
-
-// Validate a resource-op call expression in a workflow body: the verb must
-// belong to the resource's kind vocabulary (lowering leaves
-// `capability === ""` on an unknown verb).  A call inside a transaction is
-// legal; an effect there is the `loom.effect-in-transaction` advisory.
-// The capability-gap check (need ⊆ sourceType) is handled by
-// `validateNeedCapabilities`, which consumes the usage-derived needs.
-function checkResourceOpExpr(
-  expr: import("../../types/loom-ir.js").ExprIR,
-  ctx: BoundedContextIR,
-  wf: { name: string; transactional: boolean; origin?: import("../../types/origin.js").OriginRef },
-  diags: LoomDiagnostic[],
-): void {
-  if (expr.kind !== "call" || expr.callKind !== "resource-op" || !expr.resourceOp) return;
-  const op = expr.resourceOp;
-  // An api-bound resource has no verb vocabulary at all; its `#api-bound`
-  // refusal is raised (at every position) by `resource-op-positions.ts`.
-  if (op.capability === "" && !op.boundApi) {
-    diags.push({
-      severity: "error",
-      code: "loom.resource-verb-invalid",
-      message: diagMessage("loom.resource-verb-invalid", {
-        name: wf.name,
-        resourceName: op.resourceName,
-        verb: op.verb,
-        resourceKind: op.resourceKind,
-        resourceKind2: verbsForKind(op.resourceKind).join(", ") || "(none)",
-      }),
-      source: `${ctx.name}/${wf.name}`,
-      origin: wf.origin,
-    });
   }
 }
