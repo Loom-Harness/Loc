@@ -824,7 +824,8 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
 
   it("emits a matching shared-table migration (no per-concrete tables)", async () => {
     const files = await generateSystemFiles(TPH);
-    const sql = [...files.entries()].find(([p]) => /^api\/migrations\/.*\.sql$/.test(p))?.[1] ?? "";
+    const sql =
+      [...files.entries()].find(([p]) => /^api\/migrations\/contexts\/.*\.sql$/.test(p))?.[1] ?? "";
     // The Parties context lands in its own `parties` Postgres schema.
     expect(sql).toMatch(/CREATE TABLE "parties"\."parties" \(/);
     expect(sql).toMatch(/"kind" TEXT NOT NULL/);
@@ -970,7 +971,8 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     const repo = files.get("api/parties/customer.repository.ts") ?? "";
     expect(repo).toMatch(/from\(schema\.addresses\).+parentId/s);
     // The migration FKs `addresses` to the shared `parties` table.
-    const sql = [...files.entries()].find(([p]) => /^api\/migrations\/.*\.sql$/.test(p))?.[1] ?? "";
+    const sql =
+      [...files.entries()].find(([p]) => /^api\/migrations\/contexts\/.*\.sql$/.test(p))?.[1] ?? "";
     expect(sql).toMatch(/CREATE TABLE "parties"\."addresses"/);
     expect(sql).toMatch(/FOREIGN KEY \("party_id"\) REFERENCES "parties"\."parties"/);
   });

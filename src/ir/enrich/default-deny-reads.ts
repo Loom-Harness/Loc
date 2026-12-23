@@ -1,6 +1,7 @@
 // Phase ⑥ — the compiler-derived reads fail CLOSED under `denyByDefault`,
-// and a `refusedUntilGated` built-in's reads (`AccessRecord`) fail closed under
-// every enforcement.
+// and a built-in aggregate's reads and operations fail closed under
+// every enforcement: reads until a `read` line gates them, operations until a
+// `write` line does.
 //
 // Every concrete aggregate serves a list read (`GET /<aggs>`, backed by the
 // repository find `all` — usually the one `ensureFindAll` injects) and a by-id
@@ -22,26 +23,32 @@
 // `loom.default-deny-by-id-ungated`) and tells the author which declaration
 // restores access.
 
-import { builtinDescriptor } from "../../util/builtin-aggregates.js";
 import type { EnrichedSubdomainIR, QueryHandlerIR, SystemIR } from "../types/loom-ir.js";
 import { type HandlerActionContext, handlerAction } from "../util/handler-action.js";
 import { DEFAULT_DENY_GATE, defaultDenyGuardedContexts } from "../util/read-gates.js";
+import { applyPolicyWriteGates } from "./policy-write-gates.js";
 
 export function applyDefaultDenyReads(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
   const guarded = defaultDenyGuardedContexts(sys);
   return {
     ...m,
     contexts: m.contexts.map((c) => {
-      // A built-in whose descriptor says so is refused until a `policy` line
-      // gates it, whatever the enforcement.
-      const builtins = new Set(
-        c.aggregates
-          .filter((a) => a.builtin && builtinDescriptor(a.name).refusedUntilGated)
-          .map((a) => a.name),
-      );
+      // A built-in is refused until a `policy` line gates it, whatever the
+      // enforcement.
+      const builtins = new Set(c.aggregates.filter((a) => a.builtin).map((a) => a.name));
       const denies = (aggregateName: string): boolean =>
         guarded.has(c.name) || builtins.has(aggregateName);
       if (!c.repositories.some((r) => denies(r.aggregateName))) return c;
+      // An author's `write` line is already on the operations; a built-in
+      // without one takes the deny gate on each of them.
+      const written = new Set(c.policyWriteGates?.map((g) => g.aggregate));
+      const unwritten = [...builtins]
+        .filter((name) => !written.has(name))
+        .map((aggregate) => ({
+          aggregate,
+          gate: DEFAULT_DENY_GATE(),
+          source: `write ${aggregate}`,
+        }));
       const repositories = c.repositories.map((r) =>
         denies(r.aggregateName)
           ? {
@@ -58,6 +65,7 @@ export function applyDefaultDenyReads(m: EnrichedSubdomainIR, sys: SystemIR): En
       const ctx = { aggregates: c.aggregates, repositories };
       return {
         ...c,
+        aggregates: applyPolicyWriteGates(c.aggregates, unwritten),
         repositories,
         queryHandlers: c.queryHandlers.map((h) => withListDenyGate(h, ctx)),
       };

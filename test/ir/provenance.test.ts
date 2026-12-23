@@ -274,10 +274,10 @@ describe("provenanced — TypeScript emission", () => {
       // The history table is the context's, in its schema and its chain.
       expect(initial("c")).toContain('CREATE TABLE "c"."provenance_records" (');
       expect(initial("c")).toContain('"snapshot_id" TEXT NOT NULL');
-      // No out-of-chain migration beside it, and no deployable chain: the
-      // deployable has no runtime table.
+      // No out-of-chain migration beside it: the deployable chain holds only
+      // the deployable's runtime tables.
       const sqlFiles = [...files.keys()]
-        .filter((k) => k.startsWith("api/migrations/") && k.endsWith(".sql"))
+        .filter((k) => k.startsWith("api/migrations/contexts/") && k.endsWith(".sql"))
         .sort();
       expect(sqlFiles).toHaveLength(1);
       const journal = JSON.parse(files.get("api/migrations/contexts/C/meta/_journal.json")!);
@@ -323,7 +323,7 @@ describe("provenanced — TypeScript emission", () => {
       const src = SYSTEM("").replace("total: int provenanced", "total: int");
       const files = await generateSystemFiles(src);
       const sql = [...files.entries()].filter(([k]) =>
-        /^api\/migrations\/[^/]+\/[^/]+\/[^/]+\.sql$/.test(k),
+        /^api\/migrations\/contexts\/[^/]+\/[^/]+\.sql$/.test(k),
       );
       expect(sql).toHaveLength(1);
       expect(sql[0]![1]).not.toContain("provenance");

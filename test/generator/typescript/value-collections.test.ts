@@ -73,7 +73,7 @@ describe("value-object collection — child-table persistence (Hono)", () => {
 describe("value-object collection — migration (relational child table, all backends)", () => {
   it("the Hono migration creates the child table and drops the parent column", async () => {
     const files = await generateBoth();
-    const sql = findFile(files, /api\/migrations\/.*\.sql$/);
+    const sql = findFile(files, /api\/migrations\/contexts\/.*\.sql$/);
     expect(sql).toMatch(/CREATE TABLE "c"\."order_charges" \(/);
     expect(sql).toMatch(/"amount"\s+DECIMAL/i);
     expect(sql).toMatch(/PRIMARY KEY \("order_id", "ordinal"\)/);

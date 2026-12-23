@@ -25,6 +25,11 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  // src/ir/validate/checks/event-stream-checks.ts
+  "loom.event-default-unstored": (p: { event: unknown; field: unknown }) =>
+    `event '${p.event}' field '${p.field}' declares a default, and no event log holds '${p.event}': a default is what a stored payload lacking the field reads. Remove it.`,
+  "loom.event-default-not-constant": (p: { event: unknown; field: unknown }) =>
+    `event '${p.event}' field '${p.field}' declares a default that is not a constant. A stored payload lacking the field reads it on every replay, so write a literal, an enum value or \`[]\`.`,
   // ----------------------------------------------------------------------
   // src/language/validators/channel.ts
   // ----------------------------------------------------------------------
@@ -72,7 +77,7 @@ export const messages = {
   // --- the M-T9.56 drain of `structural.ts` -------------------------------
   "loom.on-duplicate-subscription": (p: { name: unknown; o: unknown }) =>
     `Workflow '${p.name}' declares more than one on(...) reactor for event '${p.o}'. ` +
-    `Each inbound event routes to one reactor; if these are intentional alternates, distinguish them by their 'by' clause.`,
+    `On node every one of them runs for each such event: 'by' picks the workflow instance, not the reactor. Merge them into one unless both effects are meant.`,
   "loom.applier-on-non-event-sourced#ast": (p: { name: unknown }) =>
     `Aggregate '${p.name}' declares apply(...) but is not event-sourced. ` +
     `Appliers fold events into state; add 'persistedAs: eventLog' to the aggregate header, or remove the applier.`,
@@ -302,7 +307,7 @@ export const messages = {
     `'${p.aggregate}.${p.field}' is masked, but its applier assigns it from ` +
     `'${p.event}.${p.eventField}', which carries no mask: the event answers that value in ` +
     `clear on '${p.aggregate}'s event stream (\`events(id)\`). Give '${p.event}.${p.eventField}' ` +
-    `the same \`mask unless\` if the value is sensitive.`,
+    `the same \`mask unless\`, or write \`exposed\` on '${p.aggregate}.${p.field}' to accept it.`,
   // ----------------------------------------------------------------------
   // reactors: src/ir/validate/checks/reactor-principal-checks.ts and the reactor routing checks
   // ----------------------------------------------------------------------

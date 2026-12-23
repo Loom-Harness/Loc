@@ -45,7 +45,7 @@ async function emitted(platform: string, suffix: string, needle: string): Promis
 
 describe("money is a bounded numeric column (#2549 storage half)", () => {
   it("Postgres DDL bounds money and leaves a plain decimal unconstrained", async () => {
-    const sql = await emitted("node", ".sql", "CREATE TABLE");
+    const sql = await emitted("node", ".sql", '"price"');
     expect(sql).toContain(`"price" DECIMAL(${MONEY_PRECISION}, ${MONEY_WIRE_SCALE}) NOT NULL`);
     // The distinction is the point: a declared `decimal` carries no bound, so a
     // widened money rule can never silently constrain an unrelated column.

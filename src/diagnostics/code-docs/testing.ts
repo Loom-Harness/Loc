@@ -7,6 +7,7 @@
 export const anchors: Readonly<Record<string, string>> = {
   "loom.cached-subject-invalid": "18-testing.md#cache-status--tobecached",
   // --- src/language/validators/match.ts (M-T9.56 drain) --------------------
+  "loom.matcher-type-mismatch": "18-testing.md#matchers--the-expectactualmatcher-vocabulary",
   "loom.matcher-arity": "18-testing.md#matchers--the-expectactualmatcher-vocabulary",
   "loom.expect-requires-matcher": "18-testing.md#matchers--the-expectactualmatcher-vocabulary",
   "loom.matcher-e2e-only": "18-testing.md#matchers--the-expectactualmatcher-vocabulary",

@@ -373,9 +373,11 @@ describe("generate system with a chain", () => {
   it("renders every recorded generation, from the chain alone", async () => {
     const out = await generateSystemFiles(V2, { migrationChain: await recordChain([V1, V2]) });
     const sql = [...out.keys()].filter((k) => /^api\/migrations\/.*\.sql$/.test(k)).sort();
+    const second = String(BigInt(BASE_VERSION) + INITIAL_RESERVATION);
     expect(sql).toEqual([
-      `api/migrations/contexts/Sales/${BASE_VERSION}_sales_initial.sql`,
-      `api/migrations/contexts/Sales/${String(BigInt(BASE_VERSION) + INITIAL_RESERVATION)}_sales_gen1.sql`,
+      `api/migrations/contexts/Sales/${second}_sales_initial.sql`,
+      expect.stringMatching(/^api\/migrations\/contexts\/Sales\/\d+_sales_gen1\.sql$/),
+      `api/migrations/deployables/api/${BASE_VERSION}_api_initial.sql`,
     ]);
     expect(out.get(sql[1]!)).toContain('ADD COLUMN "note"');
   });
@@ -390,8 +392,10 @@ describe("generate system with a chain", () => {
 
   it("without a chain, renders each chain's initial migration from the model", async () => {
     const out = await generateSystemFiles(V2);
-    const sql = [...out.keys()].filter((k) => /^api\/migrations\/.*\.sql$/.test(k));
-    expect(sql).toEqual([`api/migrations/contexts/Sales/${BASE_VERSION}_sales_initial.sql`]);
+    const sql = [...out.keys()].filter((k) => /^api\/migrations\/contexts\/.*\.sql$/.test(k));
+    expect(sql).toEqual([
+      `api/migrations/contexts/Sales/${String(BigInt(BASE_VERSION) + INITIAL_RESERVATION)}_sales_initial.sql`,
+    ]);
     expect(out.get(sql[0]!)).toContain('"note"');
   });
 
@@ -486,7 +490,11 @@ ${withCore ? "  resource cst { for: Cx, kind: state, use: pg }\n" : ""}  deploya
       `contexts/Sales/${String(BigInt(BASE_VERSION) + INITIAL_RESERVATION)}_initial.json`,
     ]);
     const [dep, ctx] = chain.entries as [ChainEntry, ChainEntry];
-    expect(dep.schema.tables.map((t) => t.name)).toEqual(["__inbox", "__outbox"]);
+    expect(dep.schema.tables.map((t) => t.name)).toEqual([
+      "__idempotency_key",
+      "__inbox",
+      "__outbox",
+    ]);
     expect(dep.schema.tables.every((t) => t.schema === "api")).toBe(true);
     expect(ctx.schema.tables.map((t) => t.schema)).toEqual(ctx.schema.tables.map(() => "sales"));
     expect(ctx.schema.tables.map((t) => t.name)).toContain("orders");
