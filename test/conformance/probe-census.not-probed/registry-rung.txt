@@ -1,0 +1,6 @@
+d: concurrency on GET /api/access_records/{id} :: no create operation for AccessRecord, so the gate cannot seed one
+d: leak-scan on GET /api/customers/every_org :: the body reads `ignoring` the tenant floor: whom it may answer is the body's own rule
+d: requires on GET /api/access_records/{id} :: no create operation for AccessRecord, so the gate cannot seed one
+d: tenancy-floor on GET /api/access :: no create operation for AccessRecord, so the gate cannot seed one
+d: tenancy-floor on GET /api/access_records :: no create operation for AccessRecord, so the gate cannot seed one
+d: tenancy-floor on GET /api/access_records/{id} :: no create operation for AccessRecord, so the gate cannot seed one
