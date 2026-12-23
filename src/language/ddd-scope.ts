@@ -47,6 +47,7 @@ import {
   type UiApiParam,
   type UiNotification,
 } from "./generated/ast.js";
+import { localDeclarations } from "./local-decl.js";
 import { namedTypePosition, positionAdmits } from "./type-positions.js";
 
 /**
@@ -68,10 +69,20 @@ export class DddScopeProvider extends DefaultScopeProvider {
   }
 
   override getScope(context: ReferenceInfo): Scope {
-    const scope = this.qualifiable(context)
-      ? new ContextQualifiedScope(this.scopeOf(context), (d) => this.nodeOf(d))
-      : this.scopeOf(context);
-    return scope;
+    if (!this.qualifiable(context)) return this.scopeOf(context);
+    // `X id` takes an identity, so only a local aggregate or part claims the
+    // name there.  A local declaration of another kind leaves the slot to find
+    // the foreign aggregate, which is refused as `loom.foreign-name-unqualified`
+    // with the spelling to write.
+    const identityOnly = context.container.$type === "IdType";
+    return new ContextQualifiedScope(
+      this.scopeOf(context),
+      (name) => {
+        const local = localDeclarations(context.container, name);
+        return identityOnly ? local.filter((n) => isAggregate(n) || isEntityPart(n)) : local;
+      },
+      (d) => this.nodeOf(d),
+    );
   }
 
   /** The slots a declaration of another context is named in as
@@ -316,10 +327,12 @@ export class DddScopeProvider extends DefaultScopeProvider {
           (d.type === "Projection" && allowProjection),
         allowTransport ? undefined : (d) => isTransportType(d.type),
       );
-      // Only names the filtered scope can't already resolve — a same-document
-      // event stays the winner; the widening adds the foreign ones.
-      const extra = systemEventDescs().filter((d) => !filtered.getElement(d.name));
-      return extra.length > 0 ? this.createScope(extra, filtered) : filtered;
+      // Behind the filtered scope, so what it already offers stays the winner
+      // for a bare name; `Context.Event` picks among all of them.
+      const extra = systemEventDescs();
+      return extra.length > 0
+        ? this.createScope(Array.from(filtered.getAllElements()), this.createScope(extra))
+        : filtered;
     }
     // Inside an aggregate: filter out entity-parts owned by *other*
     // aggregates.  Same-aggregate parts and all enums/VOs/aggregates pass.
@@ -378,30 +391,44 @@ const QUALIFIABLE_SLOTS = new Set([
   "Adapter.port",
 ]);
 
-/** A slot's scope, widened with `Context.Name`: a qualified name resolves to
- *  the declaration of that name the slot's own scope offers whose enclosing
- *  context is `Context`.  A bare name resolves exactly as the slot's scope
- *  does. */
+/** A slot's scope with the two name rules of a declaration reference.  A bare
+ *  name means the enclosing context's declaration when it has one, whatever
+ *  else the slot's scope offers under that name (`local-decl.ts`); it resolves
+ *  to nothing when the slot does not offer the local one.  `Context.Name`
+ *  resolves to the declaration of that name in that context. */
 class ContextQualifiedScope implements Scope {
   constructor(
     private readonly inner: Scope,
+    private readonly localTo: (name: string) => AstNode[],
     private readonly nodeOf: (d: AstNodeDescription) => AstNode | undefined,
   ) {}
 
   getElement(name: string): AstNodeDescription | undefined {
     const dot = name.indexOf(".");
-    if (dot < 0) return this.inner.getElement(name);
-    return this.qualified(name.slice(0, dot), name.slice(dot + 1)).head();
+    if (dot >= 0) return this.qualified(name.slice(0, dot), name.slice(dot + 1)).head();
+    const local = this.localTo(name);
+    return local.length === 0 ? this.inner.getElement(name) : this.among(local, name).head();
   }
 
   getElements(name: string): Stream<AstNodeDescription> {
     const dot = name.indexOf(".");
-    if (dot < 0) return this.inner.getElements(name);
-    return this.qualified(name.slice(0, dot), name.slice(dot + 1));
+    if (dot >= 0) return this.qualified(name.slice(0, dot), name.slice(dot + 1));
+    const local = this.localTo(name);
+    return local.length === 0 ? this.inner.getElements(name) : this.among(local, name);
   }
 
   getAllElements(): Stream<AstNodeDescription> {
     return this.inner.getAllElements();
+  }
+
+  private among(nodes: readonly AstNode[], name: string): Stream<AstNodeDescription> {
+    return this.inner
+      .getAllElements()
+      .filter((d) => d.name === name)
+      .filter((d) => {
+        const node = this.nodeOf(d);
+        return !!node && nodes.includes(node);
+      });
   }
 
   private qualified(context: string, name: string): Stream<AstNodeDescription> {

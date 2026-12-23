@@ -2595,6 +2595,17 @@ system P {
     workflow book { on(e: Billing.Invoiced) { } }
   }
 }`,
+  // One context holding two types, or two identities, of one name (every `#slug`).
+  "loom.foreign-name-clash": `
+system P {
+  subdomain D {
+    context A { published valueObject Kind { n: int } }
+    context B { published enum Kind { x } }
+    context Local { event Kind { n: int }  aggregate Use has crud { k: A.Kind } }
+    context Ids { aggregate Use has crud { u: Local.Use id } }
+    context Both { aggregate Use2 has crud { k: A.Kind  l: B.Kind } }
+  }
+}`,
   // Inside a context, another context's declaration named bare (row 510).
   "loom.foreign-name-unqualified": `
 system P {

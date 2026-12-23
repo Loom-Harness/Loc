@@ -38,6 +38,7 @@ export const anchors: Readonly<Record<string, string>> = {
 
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
   "loom.foreign-name-unqualified": "02-systems-and-topology.md#foreign-names",
+  "loom.foreign-name-clash": "02-systems-and-topology.md#foreign-names",
   "loom.published-carries-internal": "02-systems-and-topology.md#published-declarations",
   "loom.published-root-level": "02-systems-and-topology.md#published-declarations",
   "loom.foreign-internal-declaration": "02-systems-and-topology.md#published-declarations",

@@ -119,6 +119,21 @@ export const messages = {
   // declaration of another context is named with its context.
   "loom.foreign-name-unqualified": (p: { name: unknown; context: unknown; here: unknown }) =>
     `'${p.name}' is declared in context '${p.context}', not in '${p.here}'. Name it '${p.context}.${p.name}'.`,
+  // A foreign type keeps its bare name in what the context generates.
+  "loom.foreign-name-clash": (p: { name: unknown; here: unknown; context: unknown }) =>
+    `Context '${p.here}' declares its own '${p.name}' and also uses the type '${p.context}.${p.name}'. ` +
+    `Both would be generated as '${p.name}' in '${p.here}'. Rename one of them.`,
+  "loom.foreign-name-clash#id": (p: { name: unknown; here: unknown; context: unknown }) =>
+    `Context '${p.here}' declares its own '${p.name}' and also refers to '${p.context}.${p.name} id'. ` +
+    `Its foreign key would reference the '${p.name}' of '${p.here}'. Rename one of them.`,
+  "loom.foreign-name-clash#two-foreign": (p: {
+    name: unknown;
+    here: unknown;
+    first: unknown;
+    context: unknown;
+  }) =>
+    `Context '${p.here}' uses both the type '${p.first}.${p.name}' and the type '${p.context}.${p.name}'. ` +
+    `Both would be generated as '${p.name}' in '${p.here}'. Rename one of them.`,
   // src/language/validators/published.ts — what `published` opens and what
   // it requires.
   "loom.published-carries-internal": (p: {

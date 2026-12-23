@@ -11,20 +11,14 @@ import { EditorOwnedDocumentsModule } from "../../../src/language/lsp/editor-own
 // workspace, or its declarations keep competing with the next workspace's
 // same-named ones.
 
-// The built-in `Money` is one shared declaration, so two live copies of the
-// source only clash over a value object the file declares itself: swap the
-// built-in for a declared `Cost`.
-const ACME = readFileSync(resolve(__dirname, "../../../web/src/examples/acme.ddd"), "utf8")
-  .replace(/currency: ([A-Z]{3})\b/g, 'currency: "$1"')
-  .replace(/toBe\(([A-Z]{3})\)/g, 'toBe("$1")')
-  .replace(/\bMoney\b/g, "Cost")
-  .replace(
-    "aggregate Product",
-    "valueObject Cost { amount: decimal  currency: string }\n            aggregate Product",
-  );
+const ACME = readFileSync(resolve(__dirname, "../../../web/src/examples/acme.ddd"), "utf8");
 
-// The previous workspace's copy keeps `Cost` (the clash under test) but not
-// `Product`: a `handlers` record that binds `Product id` stays linked
+// What two live copies of the source do to each other: a qualified reference in
+// one stops resolving while the other is there.  (A bare name declared by the
+// file's own context is unaffected — the local declaration wins.)
+const CLASH = expect.stringContaining("Unknown type 'Products.Product'");
+
+// The previous workspace's copy does not declare `Product`: a `handlers` record that binds `Product id` stays linked
 // to the declaration it first resolved to, so a shared `Product` would leave the
 // survivor's synthesised code pointing at the closed copy.
 const STALE = ACME.replace(/\bProduct\b/g, "StaleProduct");
@@ -46,7 +40,7 @@ async function setup(withModule: boolean) {
   const factory = shared.workspace.LangiumDocumentFactory;
   const docs = shared.workspace.LangiumDocuments;
   // The previous workspace's file, still in the server, then the new one's —
-  // both declare `valueobject Cost` and a `has crud` aggregate using it.
+  // both declare the `Products` context.
   const stale = factory.fromString(STALE, URI.parse("inmemory:///old/main.ddd"));
   const current = factory.fromString(ACME, URI.parse("inmemory:///workspace/main.ddd"));
   docs.addDocument(stale);
@@ -69,7 +63,7 @@ describe("EditorOwnedDocumentsModule", () => {
     const { docs, stale, close, errors } = await setup(true);
     // Two live copies of the same declarations: the precondition the
     // playground hit after a workspace switch.
-    expect(errors()).toContain("Cannot assign 'Cost' to 'Cost' (in code synthesised by 'crud')");
+    expect(errors()).toContainEqual(CLASH);
     await close();
     expect(docs.hasDocument(stale.uri)).toBe(false);
     expect(errors()).toEqual([]);
@@ -79,6 +73,6 @@ describe("EditorOwnedDocumentsModule", () => {
     const { docs, stale, close, errors } = await setup(false);
     await close();
     expect(docs.hasDocument(stale.uri)).toBe(true);
-    expect(errors()).toContain("Cannot assign 'Cost' to 'Cost' (in code synthesised by 'crud')");
+    expect(errors()).toContainEqual(CLASH);
   });
 });

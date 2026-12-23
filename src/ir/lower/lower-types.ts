@@ -51,6 +51,7 @@ import {
   isValueObject,
   isWorkflow,
 } from "../../language/generated/ast.js";
+import { localDeclarations } from "../../language/local-decl.js";
 import { printExpr } from "../../language/print/index.js";
 import { PRINCIPAL_REF_MARK, PRINCIPAL_TYPE_NAME } from "../../util/principal.js";
 import { canonicalUnion } from "../stdlib/unions.js";
@@ -454,6 +455,7 @@ export function findDomainServiceByName(env: Env, name: string): DomainService |
       if (isDomainService(m) && m.name === name) return m;
     }
   }
+  if (declaresLocally(env, name)) return undefined;
   return ambientDeclIndex.domainServices.get(name);
 }
 
@@ -610,6 +612,12 @@ function entityDeclKindOf(
 // Name lookups
 // ---------------------------------------------------------------------------
 
+/** The body's own context declares `name`, so a lookup for another kind must
+ *  not reach past it to a declaration elsewhere (`local-decl.ts`). */
+function declaresLocally(env: Env, name: string): boolean {
+  return localDeclarations(env.ctx, name).length > 0;
+}
+
 export function findEntityByName(env: Env, name: string): Aggregate | EntityPart | undefined {
   if (env.ctx) {
     for (const m of contextMembers(env.ctx)) {
@@ -621,6 +629,7 @@ export function findEntityByName(env: Env, name: string): Aggregate | EntityPart
       }
     }
   }
+  if (declaresLocally(env, name)) return undefined;
   return ambientDeclIndex.entities.get(name);
 }
 
@@ -645,6 +654,7 @@ export function findValueObjectByName(env: Env, name: string): ValueObject | und
     for (const m of contextMembers(env.ctx)) {
       if (isValueObject(m) && m.name === name) return m;
     }
+    if (declaresLocally(env, name)) return undefined;
     // Fall back to root-level value objects declared at the top of the same
     // document (the ambient shared kernel: `valueobject` outside any
     // context).  Without this, a root VO constructed by name in an
@@ -686,6 +696,7 @@ export function findEnumByName(env: Env, name: string): EnumDecl | undefined {
       if (isEnumDecl(m) && m.name === name) return m;
     }
   }
+  if (declaresLocally(env, name)) return undefined;
   return ambientDeclIndex.enums.get(name);
 }
 
@@ -722,6 +733,7 @@ export function findEventByName(env: Env, name: string): EventDecl | undefined {
   for (const m of env.ctx.members) {
     if (isEventDecl(m) && m.name === name) return m;
   }
+  if (declaresLocally(env, name)) return undefined;
   // Cross-context reactors (M-T4.4): `on(e: X)` / projection folds resolve
   // events system-wide (the ddd-scope arm mirroring `timerSource for:`), so
   // member typing must reach the same declarations — a local event shadows
@@ -769,6 +781,7 @@ export function findPayloadByName(env: Env, name: string): PayloadDecl | undefin
       if (isPayloadDecl(m) && m.name === name) return m;
     }
   }
+  if (declaresLocally(env, name)) return undefined;
   // Ambient root-level payloads (exception-less.md A1): a context-local payload
   // shadows (checked first above), else fall back to a file-scope `payload`/
   // `error` declared on the Model root.
