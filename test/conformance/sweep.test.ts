@@ -379,7 +379,7 @@ describe("the attack sweep", () => {
         if (req.path !== "/trail" || !caller.claims) return app.send(caller, req);
         if (caller.claims.role !== "auditor" && leak !== "open to everyone")
           return { status: 403, headers: {}, body: "" };
-        const rows = [...(await app.snapshot!()).get("work.emps")!.values()]
+        const rows = [...(await app.snapshot({} as never)).get("work.emps")!.values()]
           .filter((e) => leak === "another tenant's" || e.tenant_id === caller.claims!.tenantId)
           .map((e) => ({
             changes: [{ field: "salary", before: null, after: e.salary }],
