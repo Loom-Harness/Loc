@@ -28,8 +28,17 @@ export function needsRevival(t: TypeIR, contexts: readonly BoundedContextIR[]): 
     }
     case "union":
       return t.variants.some((v) => needsRevival(v, contexts));
-    default:
+    case "id":
+    case "enum":
+    case "genericInstance":
+    case "none":
+    case "slot":
+    case "action":
       return false;
+    default: {
+      const unreachable: never = t;
+      return unreachable;
+    }
   }
 }
 
@@ -77,7 +86,16 @@ export function reviveTs(t: TypeIR, json: string, contexts: readonly BoundedCont
       });
       return `(${arms.join("")}${json})`;
     }
-    default:
+    case "id":
+    case "enum":
+    case "genericInstance":
+    case "none":
+    case "slot":
+    case "action":
       return `${json} as ${renderTsType(t)}`;
+    default: {
+      const unreachable: never = t;
+      return unreachable;
+    }
   }
 }
