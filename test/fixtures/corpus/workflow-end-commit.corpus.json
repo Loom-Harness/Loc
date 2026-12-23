@@ -50,15 +50,6 @@
           "a failing workflow keeps none of its writes, transactional or not": "expected 1 to be"
         },
         "reason": "frozen target: a workflow body's one end commit renders on node only"
-      },
-      "elixir": {
-        "//": "A frozen backend saves at each loop iteration and branch end, so the failure keeps the earlier write.",
-        "issue": "#6914",
-        "expect": "fail",
-        "tests": {
-          "a failing workflow keeps none of its writes, transactional or not": "expected 1 to be"
-        },
-        "reason": "frozen target: a workflow body's one end commit renders on node only"
       }
     }
   }
