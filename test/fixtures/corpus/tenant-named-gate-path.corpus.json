@@ -38,7 +38,8 @@
     "explicitHandler GET /api/notes/{id}/history": "sharedTenancyIdentity",
     "explicitHandler GET /api/audit_entries": "sharedTenancyIdentity",
     "find GET /api/audit_entries": "sharedTenancyIdentity",
-    "getById GET /api/audit_entries/{id}": "sharedTenancyIdentity"
+    "getById GET /api/audit_entries/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/audit_entries/{id}": "sharedTenancyIdentity"
   },
   "typing": {
     "unknown{no-rule}": {
