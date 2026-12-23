@@ -308,7 +308,7 @@ function precondition(
   if (!traceCtx.emitTrace) {
     return `${INDENT}if (!(${renderCsExpr(expr, ctx)})) ${thrown};`;
   }
-  const ok = `__pre_${index}_ok`;
+  const ok = `__preconditionHolds_${index}`;
   return [
     `${INDENT}var ${ok} = (${renderCsExpr(expr, ctx)});`,
     `${INDENT}${csDomainLog(ctx)}.LogTrace("{Event} aggregate={Aggregate} op={Op} expr={Expr} passed={Passed}", "precondition_evaluated", "${traceCtx.aggregate}", "${traceCtx.op}", ${JSON.stringify(source)}, ${ok});`,

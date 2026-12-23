@@ -19,15 +19,15 @@ system LeakShapes {
     context Store has handlers {
       enum OrderStatus { Draft Confirmed }
 
-      aggregate Organization has crud {
+      aggregate Organization is optimisticallyConcurrent, has crud {
         name: string
       }
 
-      aggregate Secret is tenantOwned has crud {
+      aggregate Secret is tenantOwned, optimisticallyConcurrent has crud {
         code: string
       }
 
-      aggregate Order is tenantOwned has crud {
+      aggregate Order is tenantOwned, optimisticallyConcurrent has crud {
         code: string
         total: money
         status: OrderStatus
@@ -74,7 +74,7 @@ system LeakShapes {
       policy {
         deny on Secret
       }
-      // Who may found a tenant: the registry's create is the root-org create.
+      // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Organization requires currentUser.role == admin }
     }
   }

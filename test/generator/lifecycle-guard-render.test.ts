@@ -113,11 +113,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
         to: "\n}\n",
       },
       gate: 'if (!((!currentUser.isSystem) && ((currentUser.permissions).includes("ops.manage")))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
-      before: [
-        "await crates.getById(cmd.id);",
-        "tx.insert(schema.auditRecordsOf.Warehouse.Crate)",
-        "await crates.delete(crate.id, crate.rowVersion);",
-      ],
+      before: ["await crates.getById(cmd.id);", "await crates.delete(crate.id, crate.rowVersion);"],
     },
   },
   dotnet: {
@@ -340,7 +336,7 @@ system P {
   user { id: string  role: string }
   subdomain D {
     context Orders {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         quantity: int
         function isEmpty(): bool { return quantity == 0 }

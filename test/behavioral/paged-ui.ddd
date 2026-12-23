@@ -16,7 +16,7 @@
 system PagedUiSystem {
   subdomain Catalog {
     context Catalog has handlers {
-      aggregate Widget has crud {
+      aggregate Widget is optimisticallyConcurrent, has crud {
         name: string
         rank: int
       }

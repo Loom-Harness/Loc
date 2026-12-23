@@ -36,7 +36,7 @@ const EXTERN_SRC = `
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order { code: string }
+      aggregate Order is optimisticallyConcurrent { code: string }
       commandHandler PlaceOrder(code: string): Order id extern;
       queryHandler GetQuote(orderId: Order id): string extern;
     }
@@ -61,7 +61,7 @@ describe(".NET — extern commandHandler / queryHandler", () => {
     // The body is called as `(request, ctx)`, the request built from the same
     // flat fields the Mediator record carries.
     expect(handler).toContain("new PlaceOrderRequest(command.Code)");
-    expect(handler).toContain("await _impl.Handle(__request, __ctx, cancellationToken);");
+    expect(handler).toContain("await _impl.Handle(request, context, cancellationToken);");
   });
 
   it("emits a scaffold-once [ExternHandler] impl that throws", async () => {
@@ -93,7 +93,7 @@ const SCAFFOLD_SRC = `
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         status: string
         create(code: string, status: string) { }
@@ -157,7 +157,7 @@ const PAGED_SRC = `
 system S {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order { code: string  region: string }
+      aggregate Order is optimisticallyConcurrent { code: string  region: string }
       criterion InRegion(rgn: string) of Order = region == rgn
       queryHandler ListInRegion(rgn: string): Order paged {
         let r = Order.all(InRegion(rgn))

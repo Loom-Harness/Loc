@@ -9,7 +9,7 @@
 //
 //   SELECT <union of the concretes' columns> FROM <base table>
 //   WHERE <the root's restrictions> AND (kind <> 'Car' OR <Car's own predicate>) …
-//   ORDER BY id LIMIT @__take OFFSET @__offset
+//   ORDER BY id LIMIT @take OFFSET @skip
 //
 // plus a `COUNT(*)` under the same WHERE for the page's `total`.  Each row
 // carries its `kind`; `reader.GetRowParser<BaseRow>(type)` switches the row
@@ -258,7 +258,7 @@ export function renderDapperTphBaseReaderImpl(
     `        ${dapperOpenConn(ns)}`,
     `        var total = await conn.ExecuteScalarAsync<int>(new CommandDefinition(${csSqlLiteral(`SELECT COUNT(*) FROM ${table}${where}`)}, ${princObj}, cancellationToken: cancellationToken));`,
     "        var totalPages = pageSize > 0 ? (int)System.Math.Ceiling((double)total / pageSize) : 0;",
-    `        await using var reader = (System.Data.Common.DbDataReader)await conn.ExecuteReaderAsync(new CommandDefinition(${csSqlLiteral(`SELECT ${colList} FROM ${table}${where} ORDER BY id LIMIT @__take OFFSET @__offset`)}, new { __take = pageSize, __offset = (page - 1) * pageSize${princSuffix} }, cancellationToken: cancellationToken));`,
+    `        await using var reader = (System.Data.Common.DbDataReader)await conn.ExecuteReaderAsync(new CommandDefinition(${csSqlLiteral(`SELECT ${colList} FROM ${table}${where} ORDER BY id LIMIT @take OFFSET @skip`)}, new { take = pageSize, skip = (page - 1) * pageSize${princSuffix} }, cancellationToken: cancellationToken));`,
     `        return new Paged<${base.name}>(await ReadAsync(reader, cancellationToken), page, pageSize, total, totalPages);`,
     "    }",
     ...claimGuidHelperLines(refs),

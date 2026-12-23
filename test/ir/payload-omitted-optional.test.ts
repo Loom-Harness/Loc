@@ -7,7 +7,7 @@ import { buildLoomModel } from "../_helpers/ir.js";
 
 const source = `
 system S { subdomain M { context C has handlers {
-  aggregate Item has crud { name: string }
+  aggregate Item is optimisticallyConcurrent, has crud { name: string }
   payload Plain { a: int  note: string? }
   command Change { a: int  note: string? }
   queryHandler P(): Plain { return Plain { a: 1 } }

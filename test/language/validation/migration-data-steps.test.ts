@@ -15,7 +15,7 @@ system Shop {
     context Orders {
       enum OrderStatus { Pending, Confirmed }
       valueObject Cost { amount: decimal  currency: string }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         quantity: int
         status: OrderStatus
         price: Cost
@@ -26,7 +26,7 @@ system Shop {
         tags: string[]
         ref: guid
       }
-      aggregate Doc { body: string }
+      aggregate Doc is optimisticallyConcurrent { body: string }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none

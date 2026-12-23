@@ -41,7 +41,7 @@ import {
 } from "../../../ir/util/api-surface.js";
 import { responseWireIn } from "../../../ir/util/response-wire.js";
 import { escapeCsharpIdent, lowerFirst, upperFirst } from "../../../util/naming.js";
-import { ORG_CONTEXT_HEADER } from "../../../util/principal.js";
+import { CURRENT_TENANT_HEADER } from "../../../util/principal.js";
 import { resourceEnvUrlVar } from "../../../util/resource-env.js";
 import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import { type PolymorphicRow, polymorphicRowOf } from "../../_api/polymorphic-row.js";
@@ -380,7 +380,7 @@ export function emitDotnetApiClients(
  *  bearer token the auth middleware accepted (an `Authorization` header, or
  *  the HttpOnly `session` cookie the OIDC handshake sets) and, under the
  *  dev-stub verifier, the `x-dev-claims` override, plus the requested
- *  operating-org switch the callee re-gates.  Headers go on the
+ *  operating-tenant switch the callee re-gates.  Headers go on the
  *  request message, never on the shared client's defaults. */
 function callerCredentialForwarding(): string[] {
   return [
@@ -401,9 +401,9 @@ function callerCredentialForwarding(): string[] {
     `        var devClaims = inbound.Headers["${RUNTIME_HEADERS.devClaims}"].ToString();`,
     "        if (!string.IsNullOrEmpty(devClaims))",
     `            req.Headers.TryAddWithoutValidation("${RUNTIME_HEADERS.devClaims}", devClaims);`,
-    `        var orgContext = inbound.Headers["${ORG_CONTEXT_HEADER}"].ToString();`,
-    "        if (!string.IsNullOrEmpty(orgContext))",
-    `            req.Headers.TryAddWithoutValidation("${ORG_CONTEXT_HEADER}", orgContext);`,
+    `        var tenantContext = inbound.Headers["${CURRENT_TENANT_HEADER}"].ToString();`,
+    "        if (!string.IsNullOrEmpty(tenantContext))",
+    `            req.Headers.TryAddWithoutValidation("${CURRENT_TENANT_HEADER}", tenantContext);`,
     "    }",
     "",
   ];

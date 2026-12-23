@@ -292,14 +292,17 @@ function renderHandler(
   }
 
   // Repo fields + ctor — source repo, then one foreign repo per distinct join agg.
-  const fields: string[] = [`    private readonly I${source}Repository _repo;`];
-  const ctorParams: string[] = [`I${source}Repository repo`];
-  const ctorAssigns: string[] = [`_repo = repo`];
+  const sourceRepo = N.stem(plural(source));
+  const joinRepo = (aggregate: string): string =>
+    aggregate === source ? `joined${plural(aggregate)}` : N.stem(plural(aggregate));
+  const fields: string[] = [`    private readonly I${source}Repository _${sourceRepo};`];
+  const ctorParams: string[] = [`I${source}Repository ${sourceRepo}`];
+  const ctorAssigns: string[] = [`_${sourceRepo} = ${sourceRepo}`];
   const seenAggs = new Set<string>();
   for (const join of joins) {
     if (seenAggs.has(join.aggregate)) continue;
     seenAggs.add(join.aggregate);
-    const fieldName = `_${N.stem(join.aggregate)}Repo`;
+    const fieldName = `_${joinRepo(join.aggregate)}`;
     fields.push(`    private readonly I${join.aggregate}Repository ${fieldName};`);
     ctorParams.push(`I${join.aggregate}Repository ${fieldName.replace(/^_/, "")}`);
     ctorAssigns.push(`${fieldName} = ${fieldName.replace(/^_/, "")}`);
@@ -313,7 +316,7 @@ function renderHandler(
   }
   const ctor =
     ctorParams.length === 1
-      ? `    public ${handlerName}(${ctorParams[0]}) => _repo = repo;`
+      ? `    public ${handlerName}(${ctorParams[0]}) => _${sourceRepo} = ${sourceRepo};`
       : `    public ${handlerName}(${ctorParams.join(", ")})\n    {\n        ${ctorAssigns.join(";\n        ")};\n    }`;
 
   // Bulk-load each join follow into a Dictionary keyed by the loaded aggregate's Id.
@@ -326,7 +329,7 @@ function renderHandler(
     if (!mapVar) {
       mapVar = `${N.stem(join.aggregate)}ById`;
       aggMapVar.set(join.aggregate, mapVar);
-      const repoField = `_${N.stem(join.aggregate)}Repo`;
+      const repoField = `_${joinRepo(join.aggregate)}`;
       auxLines.push(
         `        var ${mapVar} = (await ${repoField}.FindManyByIdsAsync(__rows.Select(d => ${keyExpr}).ToList(), cancellationToken)).ToDictionary(__item => __item.Id);`,
       );
@@ -430,7 +433,7 @@ ${ctor}
 
     public async ValueTask<IReadOnlyList<${rowName}>> Handle(${queryName} query, CancellationToken cancellationToken)
     {
-${paramLocals(proj, ctx)}${gate}        var __rows = await _repo.${csFindMethodName(proj.name)}(${projectionQueryParams(
+${paramLocals(proj, ctx)}${gate}        var __rows = await _${sourceRepo}.${csFindMethodName(proj.name)}(${projectionQueryParams(
     proj,
     ctx,
   )

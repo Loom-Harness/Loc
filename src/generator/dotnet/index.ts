@@ -45,6 +45,7 @@ import {
 import { apiResourceBindings } from "../../ir/util/api-resource-binding.js";
 import { aggHasAuditedTarget } from "../../ir/util/audit-capability.js";
 import { directParentName } from "../../ir/util/containment-parent.js";
+import { tenantContextPlan } from "../../ir/util/current-tenant.js";
 import { discardedAggregates } from "../../ir/util/discards.js";
 import { aggregateHasFileField } from "../../ir/util/file-field.js";
 import {
@@ -66,7 +67,6 @@ import {
   tphConcretesOf,
 } from "../../ir/util/inheritance.js";
 import { mergeContexts } from "../../ir/util/merge-contexts.js";
-import { orgContextPlan } from "../../ir/util/org-context.js";
 import { valueObjectPool } from "../../ir/util/reachable-types.js";
 import {
   effectiveSavingShape,
@@ -848,7 +848,12 @@ function emitProjectFromContexts(
   // the auditable interceptor can rely on ICurrentUserAccessor.
   const authRequired = !!(system.deployable.auth?.required && system.sys.user);
   if (authRequired) {
-    emitAuthFiles(system.sys, ns, out, orgContextPlan(system.sys, system.deployable.contextNames));
+    emitAuthFiles(
+      system.sys,
+      ns,
+      out,
+      tenantContextPlan(system.sys, system.deployable.contextNames),
+    );
   }
   // The principal's id property on the User record (PascalCased; the claim
   // named `id`, else the first field).  Drives the carrier's ActorId accessor
@@ -1694,7 +1699,7 @@ function emitAggregate(
   const mergedRepo = mergeViewsAsFinds(agg, repo, ctx);
   const repoWithViews = mergedRepo && withPageMethodNames(mergedRepo);
   // Context retrievals (retrieval.md) targeting this aggregate emit a
-  // `Run<Name>Async` repository method on every saving shape — a criterion
+  // `<Query>Async` repository method on every saving shape — a criterion
   // read calls it whatever the shape.  The relational and embedded
   // repositories run it as a query (an Ardalis spec on EF, SQL on Dapper); the
   // document and event-sourced ones have no queryable state columns and answer
@@ -1723,7 +1728,7 @@ function emitAggregate(
     repoOrigin,
   );
   // Each retrieval emits an Ardalis `Specification<T>` (where + sort) the
-  // EF repository's `Run<Name>Async` consumes via `.WithSpecification(...)`.
+  // EF repository's `<Query>Async` consumes via `.WithSpecification(...)`.
   // EF-only: the Dapper repository renders retrievals as parameterised SQL
   // (no Ardalis dependency on that persistence axis).
   if (emitCtx.deployable.persistence !== "dapper") {
@@ -2127,7 +2132,7 @@ function emitProject(
   // Ardalis.Specification ships only when a retrieval exists (EF Core path;
   // gated against dapper inside renderCsproj) — reified retrieval specs.
   const usesSpecifications = (ctx.retrievals ?? []).length > 0;
-  // Shared paging extension consumed by every `Run<Name>Async`.
+  // Shared paging extension consumed by every `<Query>Async`.
   if (usesSpecifications && !usingDapper) {
     out.set(
       `${ROLE_ROOT.Infrastructure}/Persistence/QueryablePagingExtensions.cs`,

@@ -318,7 +318,7 @@ describe("react generator", () => {
         system Plain {
           subdomain M {
             context C {
-              aggregate Thing { name: string  derived display: string = name }
+              aggregate Thing is optimisticallyConcurrent { name: string  derived display: string = name }
             }
           }
           ui WebApp has scaffold(subdomains: [M]) { }
@@ -452,7 +452,7 @@ describe("react generator", () => {
         system Untheme {
           subdomain M {
             context C {
-              aggregate A { name: string  derived display: string = name }
+              aggregate A is optimisticallyConcurrent { name: string  derived display: string = name }
             }
           }
           ui WebApp has scaffold(subdomains: [M]) { }
@@ -690,7 +690,7 @@ describe("react generator", () => {
         system Demo {
           subdomain M {
             context C {
-              aggregate A { name: string  derived display: string = name }
+              aggregate A is optimisticallyConcurrent { name: string  derived display: string = name }
             }
           }
           ui WebApp has scaffold(subdomains: [M]) { }
@@ -801,7 +801,7 @@ describe("react generator", () => {
           system Acme {
             subdomain M {
               context Auth {
-                aggregate User has crud {
+                aggregate User is optimisticallyConcurrent, has crud {
                   email: string
                   derived display: string = email
                   invariant email.matches("^[^@]+@.+$")
@@ -829,7 +829,7 @@ describe("react generator", () => {
           system Acme {
             subdomain M {
               context Auth {
-                aggregate User has crud {
+                aggregate User is optimisticallyConcurrent, has crud {
                   email: string
                   derived display: string = email
                   invariant email.matches("^[^@]+@.+$")
@@ -862,7 +862,7 @@ describe("react generator", () => {
           system Acme {
             subdomain M {
               context Catalog {
-                aggregate Product has crud {
+                aggregate Product is optimisticallyConcurrent, has crud {
                   sku:  string check sku.length >= 1 && sku.length <= 32
                   derived display: string = sku
                   name: string check name.length <= 120
@@ -897,7 +897,7 @@ describe("react generator", () => {
           system Acme {
             subdomain M {
               context Acct {
-                aggregate User has crud {
+                aggregate User is optimisticallyConcurrent, has crud {
                   username: string
                   derived display: string = username
                   private invariant username.length >= 3

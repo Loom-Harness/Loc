@@ -37,11 +37,11 @@ export function efRefAdmissionLines(agg: AggregateIR, pool: AggPool): string[] {
     const target = pool.find((a) => a.name === r.target)!;
     const keyId = `${isTphConcrete(target, pool) ? rootBaseOf(target, pool).name : target.name}Id`;
     out.push(
-      `        if (__admit${i}.Count > 0)`,
+      `        if (__admitted_${i}.Count > 0)`,
       "        {",
-      `            var __admit${i}Keys = __admit${i}.Select(__g => new ${keyId}(__g)).ToList();`,
-      `            var __admit${i}Found = await _db.${efReadSource(target, pool)}.CountAsync(x => __admit${i}Keys.Contains(x.Id), cancellationToken);`,
-      `            if (__admit${i}Found != __admit${i}.Count) ${REFUSAL}`,
+      `            var __admittedKeys_${i} = __admitted_${i}.Select(__value => new ${keyId}(__value)).ToList();`,
+      `            var __knownCount_${i} = await _db.${efReadSource(target, pool)}.CountAsync(x => __admittedKeys_${i}.Contains(x.Id), cancellationToken);`,
+      `            if (__knownCount_${i} != __admitted_${i}.Count) ${REFUSAL}`,
       "        }",
     );
   });
@@ -71,10 +71,10 @@ export function dapperRefAdmissionLines(
     out.push(...collectLines(r, i));
     const p = probeOf(r, pool.find((a) => a.name === r.target)!);
     out.push(
-      `        if (__admit${i}.Count > 0)`,
+      `        if (__admitted_${i}.Count > 0)`,
       "        {",
-      `            var __admit${i}Found = await conn.ExecuteScalarAsync<long>(new CommandDefinition(${p.sqlExpr}, new { ids = __admit${i}.ToArray()${p.fields.map((f) => `, ${f}`).join("")} }, transaction: __tx, cancellationToken: cancellationToken));`,
-      `            if (__admit${i}Found != __admit${i}.Count) ${REFUSAL}`,
+      `            var __knownCount_${i} = await conn.ExecuteScalarAsync<long>(new CommandDefinition(${p.sqlExpr}, new { ids = __admitted_${i}.ToArray()${p.fields.map((f) => `, ${f}`).join("")} }, transaction: __tx, cancellationToken: cancellationToken));`,
+      `            if (__knownCount_${i} != __admitted_${i}.Count) ${REFUSAL}`,
       "        }",
     );
   });
@@ -84,7 +84,7 @@ export function dapperRefAdmissionLines(
 /** `var __admitN = new HashSet<Guid>();` plus the adds for every value the row
  *  holds in the reference field (absent ones skipped, duplicates collapsed). */
 function collectLines(r: ScopedReference, i: number): string[] {
-  const set = `__admit${i}`;
+  const set = `__admitted_${i}`;
   const out = [`        var ${set} = new HashSet<Guid>();`, "        {"];
   let indent = "            ";
   let owner = "aggregate";

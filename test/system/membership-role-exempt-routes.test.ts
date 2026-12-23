@@ -7,7 +7,7 @@ import { entrySurface } from "../../src/ir/plan/entry-surface.js";
 import { membershipRoleExemptRoutes } from "../../src/ir/plan/membership-role.js";
 import { parseValid } from "../_helpers/index.js";
 
-// The routes a caller with no membership in the operating org may still reach
+// The routes a caller with no membership in the operating tenant may still reach
 // (role reads null there): the registry's create, the own-memberships feed and
 // the session probe.  Every other route stays refused.  The booted behaviour
 // (feed 200, `role: null`) is the `tenant-membership` corpus case.

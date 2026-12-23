@@ -3,8 +3,8 @@ import { numericOpPlan } from "../../ir/plan/numeric-op.js";
 import { sortKeyOf } from "../../ir/plan/sort-order.js";
 import { unionInstanceName } from "../../ir/stdlib/unions.js";
 import type { EnrichedAggregateIR, ExprIR, TypeIR } from "../../ir/types/loom-ir.js";
+import { idColumnVsOperatingTenant } from "../../ir/util/current-tenant.js";
 import { existsReadsIn } from "../../ir/util/in-app-exists.js";
-import { idColumnVsOperatingOrg } from "../../ir/util/org-context.js";
 import { refCollectionFieldName } from "../../ir/util/ref-collection.js";
 import { durationCtorOperand } from "../../ir/util/temporal.js";
 import { walkExprDeep } from "../../ir/util/walk.js";
@@ -139,7 +139,7 @@ export interface CsRenderContext {
    *  validator-caught bug). */
   repoReadHandle?: (repo: string) => string;
   /** The declared parameter names of the context retrieval `name` — a
-   *  criterion read renders against `Run<Name>Async`, whose own trailing
+   *  criterion read renders against `<Query>Async`, whose own trailing
    *  `cancellationToken` yields to a same-named retrieval param
    *  (`csReadOwnParams`), so the named token argument must use that name.  Set
    *  alongside `repoReadHandle`. */
@@ -563,11 +563,11 @@ function renderCsBinary(
   efQuery: boolean,
   scope: CsMemberScope | undefined,
 ): string {
-  // An id column against the operating org (see `idColumnVsOperatingOrg`):
-  // the principal's `OperatingOrgId` is the claim parsed to the registry's id
+  // An id column against the operating tenant (see `idColumnVsOperatingTenant`):
+  // the principal's `OperatingTenantId` is the claim parsed to the registry's id
   // type, null when it is no id — and a null never matches.
   {
-    const orgCmp = idColumnVsOperatingOrg(e);
+    const orgCmp = idColumnVsOperatingTenant(e);
     if (orgCmp) {
       const orgOnLeft = orgCmp.org === e.left;
       const org = `${orgOnLeft ? left : right}Id`;
@@ -1337,7 +1337,7 @@ export const CS_COLLECTION_RENDERERS: Record<
   // Membership: maps to LINQ's `Contains(value)` overload.  The single arg
   // is the candidate value (rendered already).
   contains: (recv, args, e) => {
-    // A nullable value-type candidate (`s.org` with `org: Org id?`) against a list of the bare id:
+    // A nullable value-type candidate (`s.tenant` with `tenant: Org id?`) against a list of the bare id:
     // the list is lifted to the candidate's nullable type, so EF binds it as
     // one array parameter mapped like the column (a null is in no list).
     const arg = e?.args[0];
@@ -1514,7 +1514,7 @@ function renderCall(args: string[], e: CallExpr, ctx: CsRenderContext): string {
       const handle = ctx.repoReadHandle?.(read.repo);
       if (handle) {
         // A criterion / retrieval read (`find`/`findAll`/`run`) renders against
-        // the synthesized `Run<RetrievalName>Async` retrieval method — the same
+        // the synthesized `<Query>Async` retrieval method — the same
         // one the workflow `repo-run` uses — so the criterion actually filters
         // the query instead of dropping to the whole-table `All()`.  The token
         // is passed NAMED (an optional `page` sits ahead of it), and a

@@ -15,21 +15,21 @@ system WorkflowEmitterNames {
       response SingleArticle { title: string  author: ProfileView }
       error NoArticle { reason: string }
 
-      aggregate Tag { label: string  create(label: string) { } }
-      aggregate Bucket {
+      aggregate Tag is optimisticallyConcurrent { label: string  create(label: string) { } }
+      aggregate Bucket is optimisticallyConcurrent {
         visits: int = 0
         create() { }
         operation visit() { visits := visits + 1 }
       }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         create(code: string) { }
         operation poke() { emit Poked { order: id } }
         operation recheck() { emit Rechecked { order: id } }
       }
-      aggregate Seen { origin: string  n: int }
+      aggregate Seen is optimisticallyConcurrent { origin: string  n: int }
       // Only the second `Bill` handler writes this one.
-      aggregate Second { n: int }
+      aggregate Second is optimisticallyConcurrent { n: int }
 
       criterion ByLabel(l: string) of Tag = label == l
       criterion AnyBucket of Bucket = visits >= 0

@@ -125,7 +125,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Headers",
     "Histogram",
     "History",
-    "HistoryWrite",
     // imported by the mock's http/auth.ts, which binds no model name.
     "Hono",
     "Image",

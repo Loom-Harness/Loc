@@ -1991,7 +1991,7 @@ export function csWorkflowStmtTarget(
   // namer per rendered body hands out a distinct name to every wrap — see
   // `MaskNamer` in dto-mapping.ts.
   const maskNames = maskNamer();
-  // The `Run<Name>Async` method's own `bypass` / `cancellationToken` names —
+  // The `<Query>Async` method's own `bypass` / `cancellationToken` names —
   // each yields to a same-named retrieval param, so a call passing them by
   // name must spell the yielded name.
   const runOwnParams = (retrievalName: string) =>
@@ -2264,7 +2264,7 @@ export function csWorkflowStmtTarget(
     },
     repoRun: (st, indent) => {
       // `Repo.run(<Retrieval>(args), page?)` → the generated
-      // `Run<Name>Async(args, page?, cancellationToken)` repository method.
+      // `<Query>Async(args, page?, cancellationToken)` repository method.
       const fieldName = `_${st.repoName.charAt(0).toLowerCase() + st.repoName.slice(1)}`;
       const args = st.retrievalArgs.map(renderArg);
       if (st.page) {
@@ -2870,8 +2870,8 @@ function renderInstancesController(
         listBody =
           `        await using var conn = await _db.OpenConnectionAsync();\n` +
           `        var __rows = (await conn${CS.Dapper}.QueryAsync<${rec}>(new CommandDefinition("SELECT ${cols} FROM ${table} WHERE stream_type = @st ORDER BY stream_id, version", new { st = "${st}" }))).ToList();\n` +
-          `        var rows = __rows.GroupBy(e => e.StreamId).Select(g => ${stateCls}._FromEvents(new ${corrId}(${csIdFromString("g.Key", corrClr)}), g.Select(${stateCls}.RowToEvent).ToList()));\n` +
-          `        return Ok(rows.Select(x => new ${SCHEMA_NAMES.instanceResponse(wf.name)}(${proj("x")})));\n`;
+          `        var states = __rows.GroupBy(row => row.StreamId).Select(stream => ${stateCls}._FromEvents(new ${corrId}(${csIdFromString("stream.Key", corrClr)}), stream.Select(${stateCls}.RowToEvent).ToList()));\n` +
+          `        return Ok(states.Select(x => new ${SCHEMA_NAMES.instanceResponse(wf.name)}(${proj("x")})));\n`;
         byIdBody =
           `        var __sid = id.ToString();\n` +
           `        await using var conn = await _db.OpenConnectionAsync();\n` +
@@ -2886,8 +2886,8 @@ function renderInstancesController(
         const eventSet = esEventDbSet(wf, ownerOf);
         listBody =
           `        var __rows = await _db.${eventSet}${CS.EfCore}.AsNoTracking().Where(e => e.StreamType == "${st}").OrderBy(e => e.StreamId).ThenBy(e => e.Version).ToListAsync();\n` +
-          `        var rows = __rows.GroupBy(e => e.StreamId).Select(g => ${stateCls}._FromEvents(new ${corrId}(${csIdFromString("g.Key", corrClr)}), g.Select(${stateCls}.RowToEvent).ToList()));\n` +
-          `        return Ok(rows.Select(x => new ${SCHEMA_NAMES.instanceResponse(wf.name)}(${proj("x")})));\n`;
+          `        var states = __rows.GroupBy(row => row.StreamId).Select(stream => ${stateCls}._FromEvents(new ${corrId}(${csIdFromString("stream.Key", corrClr)}), stream.Select(${stateCls}.RowToEvent).ToList()));\n` +
+          `        return Ok(states.Select(x => new ${SCHEMA_NAMES.instanceResponse(wf.name)}(${proj("x")})));\n`;
         byIdBody =
           `        var __sid = id.ToString();\n` +
           `        var __rows = await _db.${eventSet}${CS.EfCore}.AsNoTracking().Where(e => e.StreamType == "${st}" && e.StreamId == __sid).OrderBy(e => e.Version).ToListAsync();\n` +
@@ -2947,7 +2947,7 @@ function renderInstancesController(
       body
         .replace(/\b_db\b/g, "db")
         .replace(miss, "return null;")
-        .replace(/return Ok\((rows\.Select\(.*\))\);\n$/, "return $1.ToList();\n")
+        .replace(/return Ok\(((?:rows|states)\.Select\(.*\))\);\n$/, "return $1.ToList();\n")
         .replace(/return Ok\((new .*)\);\n$/, "return $1;\n");
     readerBlocks.push(
       `    public static async Task<IReadOnlyList<${SCHEMA_NAMES.instanceResponse(wf.name)}>> ${instancesReadMethod(wf)}(${dbParam} db)\n` +

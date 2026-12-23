@@ -808,7 +808,7 @@ export function renderEntity(
       : [];
 
   // Per-invariant body.  Trace-off: the one-liner if-throw.  Trace-on:
-  // bind the boolean to `__inv_<i>_ok` so BOTH pass and fail outcomes
+  // bind the boolean to `__invariantHolds_<i>` so BOTH pass and fail outcomes
   // log (invariant_evaluated) before the conditional throw fires off
   // the same temp.  A GUARDED invariant logs ONLY when its guard
   // applies — the wrap sits inside `if (guard) { … }` so an
@@ -830,7 +830,7 @@ export function renderEntity(
         : `if (!(${renderCsExpr(inv.expr, renderCtx)}))`;
       return [`        ${check} ${thrown};`];
     }
-    const ok = `__inv_${i}_ok`;
+    const ok = `__invariantHolds_${i}`;
     const traceCall = `${csDomainLog(renderCtx)}.LogTrace("{Event} aggregate={Aggregate} op={Op} expr={Expr} passed={Passed}", "invariant_evaluated", "${entity.name}", __op, ${JSON.stringify(inv.source)}, ${ok});`;
     if (inv.guard) {
       return [

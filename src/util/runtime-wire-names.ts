@@ -10,7 +10,7 @@
 // `test/system/runtime-wire-name-census.test.ts` refuses a spelled-out copy
 // anywhere else in `src/`.
 
-import { ACCESS_REASON_HEADER, ORG_CONTEXT_HEADER } from "./principal.js";
+import { ACCESS_REASON_HEADER, CURRENT_TENANT_HEADER } from "./principal.js";
 
 /** HTTP headers (lower-case, as HTTP/2 carries them). */
 export const RUNTIME_HEADERS = {
@@ -30,7 +30,7 @@ export const RUNTIME_HEADERS = {
 } as const;
 
 /** Headers a route's binding block may not name, on the request or the reply
- *  side: the runtime reads or writes them itself (credentials, the org switch,
+ *  side: the runtime reads or writes them itself (credentials, the tenant switch,
  *  request dedupe, tracing, framing), so a record field bound to one would
  *  either shadow the runtime or be overwritten by it.  Lower-case; compared
  *  case-insensitively.  There is no `cookie` source for the same reason. */
@@ -43,7 +43,7 @@ export const RESERVED_WIRE_HEADERS: ReadonlySet<string> = new Set([
   "content-disposition",
   "traceparent",
   "tracestate",
-  ORG_CONTEXT_HEADER,
+  CURRENT_TENANT_HEADER,
   ACCESS_REASON_HEADER,
   ...Object.values(RUNTIME_HEADERS),
 ]);

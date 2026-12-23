@@ -9,7 +9,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 import { uncheckedInt } from "../../_helpers/unchecked-int.js";
 
 const SRC = `system S { subdomain O { context O has handlers {
-  aggregate Order { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
+  aggregate Order is optimisticallyConcurrent { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
   event OrderPlaced { order: Order id }
   event PaymentReceived { order: Order id, amount: int }
   channel L { carries: [OrderPlaced, PaymentReceived]  delivery: broadcast  retention: ephemeral }

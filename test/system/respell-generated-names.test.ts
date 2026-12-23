@@ -16,6 +16,17 @@ describe("respell-generated-names", () => {
     });
   });
 
+  it("reads a hook's new name, and a file's with its dashes", () => {
+    expect(answer("const { data } = useAllOrders();", "const { data } = useOrderList();")).toEqual({
+      useAllOrders: "useOrderList",
+    });
+    expect(answer('from "./pages/order_list"', 'from "./pages/order-list"')).toEqual({
+      order_list: "order-list",
+    });
+    // A subtraction is not a dashed name.
+    expect(answer("total - o", "total - order")).toEqual({ o: "order" });
+  });
+
   it("answers nothing for a word that is not a renamed one", () => {
     expect(answer("await orders.save(o);", "await orders.keep(order);")).toBeUndefined();
     expect(answer("count(total)", "count(sum)")).toBeUndefined();

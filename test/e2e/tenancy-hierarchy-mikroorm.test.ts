@@ -19,7 +19,7 @@ import {
 // Boots the `tenancy-hierarchy.ddd` corpus fixture (a registry `implements
 // tenantRegistry` + `tenantOwned` aggregates under the default floor, `allow
 // local` and `deny write`) against a throwaway postgres and runs the shared
-// `assertHierarchyIsolation` sequence: every org reads exactly its own rows — a
+// `assertHierarchyIsolation` sequence: every tenant reads exactly its own rows — a
 // parent never its child's — no `data_key` column exists, and the write scope
 // is the same floor. Opt-in: LOOM_TENANCY_E2E_MIKROORM=1. Needs docker
 // (postgres sidecar) or LOOM_TENANCY_PG_URL, and `psql`.
@@ -34,7 +34,7 @@ const ENABLED = process.env.LOOM_TENANCY_E2E_MIKROORM === "1";
 describe.skipIf(!ENABLED)(
   "registry-tree isolation over the generated node/mikroorm backend (LOOM_TENANCY_E2E_MIKROORM=1)",
   () => {
-    it("each org reads only its own rows, whatever the registry tree — over the wire", async () => {
+    it("each tenant reads only its own rows, whatever the registry tree — over the wire", async () => {
       const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-tenancy-hier-mikro-"));
       let child: ReturnType<typeof spawn> | undefined;
       let pg: Awaited<ReturnType<typeof startPostgres>> | undefined;

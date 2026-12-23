@@ -30,9 +30,9 @@ const acmeOnNode = (): Promise<Map<string, string>> =>
  *  belongs to exactly one deployable), plus a web frontend with no database. */
 const SPLIT = `
 system Split {
-  subdomain Catalog { context Products has handlers { aggregate Product has crud { sku: string } } }
-  subdomain Sales { context Orders has handlers { aggregate Order has crud { code: string } } }
-  subdomain Pricing { context Prices has handlers { aggregate PriceList has crud { name: string } } }
+  subdomain Catalog { context Products has handlers { aggregate Product is optimisticallyConcurrent, has crud { sku: string } } }
+  subdomain Sales { context Orders has handlers { aggregate Order is optimisticallyConcurrent, has crud { code: string } } }
+  subdomain Pricing { context Prices has handlers { aggregate PriceList is optimisticallyConcurrent, has crud { name: string } } }
   api CatalogApi has routes(of: Catalog)
   api SalesApi has routes(of: Sales)
   api PricingApi has routes(of: Pricing)

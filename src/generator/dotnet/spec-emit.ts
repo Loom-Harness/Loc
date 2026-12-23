@@ -47,7 +47,7 @@ export function specClassName(method: string, aggName: string): string {
 
 /** The shared `IQueryable<T>.ApplyPaging(page)` extension — applies the
  *  call-site `(offset, limit)` page to a spec-filtered query, keeping the
- *  `Skip`/`Take` out of every `Run<Name>Async`.  Returns `IQueryable<T>` so
+ *  `Skip`/`Take` out of every `<Query>Async`.  Returns `IQueryable<T>` so
  *  materialisation (`.ToListAsync`) stays explicit at the call site (and so
  *  the name can't be confused with the project's `Paged<T>` result wrapper).
  *  Emitted once per project when any retrieval exists. */
@@ -94,7 +94,7 @@ export function emitRetrievalSpecs(
  *  column: EF `Ignore`s it and stores it in the join entity, so the only
  *  translatable form is the `_db.<JoinDbSet>.Any(...)` subquery — which needs
  *  the DbContext.  A Domain-layer specification has none, so such a `where` is
- *  applied by the EF repository's `Run<Name>Async` instead
+ *  applied by the EF repository's `<Query>Async` instead
  *  ({@link retrievalWhereInRepository}); the spec keeps only the sort. */
 export function retrievalWhereInRepository(r: RetrievalIR, agg: EnrichedAggregateIR): boolean {
   // An `exists` quantifier is the same case: its subquery reads another entity

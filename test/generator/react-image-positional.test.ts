@@ -13,7 +13,7 @@ const SRC = `
 system Acme {
   subdomain Sales {
     context S has handlers {
-      aggregate Order { sku: string }
+      aggregate Order is optimisticallyConcurrent { sku: string }
     }
   }
   api SalesApi has routes(of: Sales)

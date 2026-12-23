@@ -14,7 +14,7 @@ system Shop {
       amount: decimal  currency: string  invariant amount >= 0.0
       test "rejects negative" { expect(Cost { amount: -1.0, currency: "USD" }).toThrow() }
     }
-    aggregate Order { code: string  total: Cost }
+    aggregate Order is optimisticallyConcurrent { code: string  total: Cost }
     domainService Pricing {
       operation withTax(base: decimal): decimal { return base * 1.1 }
       test "adds ten percent" { expect(Pricing.withTax(100.0)).toBe(110.0) }

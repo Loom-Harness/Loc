@@ -102,14 +102,15 @@ const LOCAL_WORDS: Readonly<Record<string, string>> = {
 /** The words for a reserved type or member, best first.  One not listed is its
  *  own stem (`_ApplyReserved` → `ApplyReserved`). */
 const MEMBER_WORDS: Readonly<Record<string, readonly string[]>> = {
+  _Apply: ["Apply", "ApplyEvent"],
   _Create: ["Restore", "Rehydrate"],
   _CreateBody: ["Initialize", "InitializeNew"],
   _FromEvents: ["FromEvents", "Replay"],
-  _Init: ["RecordCreation"],
-  __ClaimGuid: ["ParseGuid"],
+  _Init: ["RecordCreation", "RecordCreationEvent"],
+  __ClaimGuid: ["ParseGuid", "ParseClaimGuid"],
   __Row: ["Row", "StoredRow"],
   __State: ["State", "StoredState"],
-  __json: ["JsonOptions"],
+  __json: ["JsonOptions", "EventJsonOptions"],
 };
 
 /** Words that mean something to the compiler in some position a local can

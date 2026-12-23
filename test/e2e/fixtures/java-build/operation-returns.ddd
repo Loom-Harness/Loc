@@ -2,7 +2,7 @@ system RU {
   subdomain D {
     context Shop has handlers {
       error NotFound { resource: string }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         reserved: bool
         operation reject(): string or NotFound {

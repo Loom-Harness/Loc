@@ -137,7 +137,7 @@ export function renderRepositoryInterface(
       `    Task<${renderCsType(f.returnType)}> ${csFindMethodName(f.name)}(${renderParamsWithCt(f.params, usesUser, pageExtra)});`,
     ];
   });
-  // `Run<Name>Async(args, page?, cancellationToken)` per context retrieval (retrieval.md).
+  // `<Query>Async(args, page?, cancellationToken)` per context retrieval (retrieval.md).
   const retrievalLines = retrievals.map((r) => [
     `    Task<IReadOnlyList<${agg.name}>> ${N.type(r.name)}Async(${renderRetrievalParamsWithCt(r.params)});`,
   ]);
@@ -151,7 +151,7 @@ export function renderRepositoryInterface(
       `using ${ns}.${ROLE_ROOT.Domain}.Enums;`,
       anyFindUsesUser ? `using ${ns}.Auth;` : null,
       // `Domain.Common` carries `Paged<T>` (paged finds) AND `FilterBypass`
-      // (the `ignoring`-clause bypass param on every `Run<Name>Async`).
+      // (the `ignoring`-clause bypass param on every `<Query>Async`).
       anyFindIsPaged || retrievals.length > 0 ? `using ${ns}.${ROLE_ROOT.Domain}.Common;` : null,
       "",
       `namespace ${ns}.${ROLE_ROOT.Domain}.${plural(agg.name)};`,
@@ -213,7 +213,7 @@ export function renderRepositoryImpl(
     /** Emit `Discard` (see `renderRepositoryInterface`'s `discards`). */
     discards?: boolean;
     /** Context retrievals targeting this aggregate + their LINQ body
-     *  fragments — emit a `Run<Name>Async` method each. */
+     *  fragments — emit a `<Query>Async` method each. */
     retrievals?: RetrievalIR[];
     retrievalBodies?: Array<{ name: string; whereClause: string; orderByClause: string }>;
     /** Strongly-typed id class for this aggregate's key (default `<Agg>Id`); a
@@ -272,7 +272,7 @@ export function renderRepositoryImpl(
   // join rows) the way `GetByIdAsync` / `FindManyByIdsAsync` do.  Without it the
   // collection stayed null on every find — the paged `all` included — and the
   // query handler's `d.Tags.Select(…)` threw (500).  A criterion runner
-  // (`Run<Retrieval>Async`) returns aggregates too, so it hydrates the same
+  // (`<Query>Async`) returns aggregates too, so it hydrates the same
   // way.  Emitted only when a read needs it, so the helper is never unused.
   const findsHydrate =
     associations.length > 0 &&
@@ -294,9 +294,9 @@ export function renderRepositoryImpl(
   // its seeded version).  Empty (byte-identical) for a non-versioned aggregate.
   const versionGuardLines = rowVersionGuarded(agg)
     ? [
-        "        if (entry.State != EntityState.Added && entry.State != EntityState.Detached)",
+        "        if (__entry.State != EntityState.Added && __entry.State != EntityState.Detached)",
         "        {",
-        `            var __versionProperty = entry.Property(x => x.${ROW_VERSION_PASCAL});`,
+        `            var __versionProperty = __entry.Property(x => x.${ROW_VERSION_PASCAL});`,
         "            if (expectedVersion.HasValue) __versionProperty.OriginalValue = expectedVersion.Value;",
         "            __versionProperty.CurrentValue = __versionProperty.OriginalValue + 1;",
         "        }",
@@ -312,7 +312,7 @@ export function renderRepositoryImpl(
     guardedUpdate.length > 0
       ? [
           `        ${EF_GUARD_TX}`,
-          "        if (entry.State != EntityState.Added && entry.State != EntityState.Detached)",
+          "        if (__entry.State != EntityState.Added && __entry.State != EntityState.Detached)",
           "        {",
           ...guardedUpdate,
           "        }",
@@ -451,7 +451,7 @@ export function renderRepositoryImpl(
       "    }",
     ];
   });
-  // `Run<Name>Async` per context retrieval: where + sort baked in; page
+  // `<Query>Async` per context retrieval: where + sort baked in; page
   // applied from the call-site argument.
   //
   // The retrieval's `loadPlan` is a deliberate no-op on EF Core: owned
@@ -562,7 +562,7 @@ export function renderRepositoryImpl(
       ...extraUsings,
       "using Microsoft.EntityFrameworkCore;",
       "using Microsoft.Extensions.Logging;",
-      // `.WithSpecification(...)` for `Run<Name>Async` retrieval methods.
+      // `.WithSpecification(...)` for `<Query>Async` retrieval methods.
       csUsing("Ardalis.Specification.EntityFrameworkCore"),
       `using ${ns}.${ROLE_ROOT.Domain}.${plural(agg.name)};`,
       ...domainAliases,
@@ -655,8 +655,8 @@ export function renderRepositoryImpl(
       // The context tracking this handle — a fork for a second load of a row
       // (see GetByIdAsync), else the scoped context.
       "        var __db = _db.TrackerOf(aggregate);",
-      "        var entry = __db.Entry(aggregate);",
-      "        if (entry.State == EntityState.Detached)",
+      "        var __entry = __db.Entry(aggregate);",
+      "        if (__entry.State == EntityState.Detached)",
       "        {",
       `            _db.${writeSet}.Add(aggregate);`,
       "        }",
@@ -1005,7 +1005,7 @@ export function renderDocumentRepositoryImpl(
   options?: {
     extraUsings?: readonly string[];
     idClass?: string;
-    /** Context retrievals over this aggregate — each a `Run<Name>Async`
+    /** Context retrievals over this aggregate — each a `<Query>Async`
      *  answered in memory (`inMemoryRunMethodLines`). */
     retrievals?: readonly RetrievalIR[];
     /** The context's aggregates — the pool the read scope resolves in. */
@@ -1150,7 +1150,7 @@ export function renderDocumentRepositoryImpl(
       "    }",
     ];
   });
-  // Criterion reads (`Run<Name>Async`): the port declares one per retrieval
+  // Criterion reads (`<Query>Async`): the port declares one per retrieval
   // whatever the saving shape, so the blob answers it in-app over a RAW load,
   // re-applying each capability restriction the call-site bypass keeps.
   const docRunLines = inMemoryRunMethodLines(agg, options?.retrievals ?? [], {
@@ -1373,7 +1373,7 @@ export function renderEventSourcedRepositoryImpl(
     idClass?: string;
     /** The context's aggregates — the pool the stream-tenancy fact resolves in. */
     pool?: AggPool;
-    /** Context retrievals over this aggregate — each a `Run<Name>Async`
+    /** Context retrievals over this aggregate — each a `<Query>Async`
      *  answered in memory (`inMemoryRunMethodLines`). */
     retrievals?: readonly RetrievalIR[];
     /** The context routes events through the transactional outbox: the
@@ -1505,7 +1505,7 @@ export function renderEventSourcedRepositoryImpl(
     ];
   });
 
-  // Criterion reads (`Run<Name>Async`): a stream has no state columns, so the
+  // Criterion reads (`<Query>Async`): a stream has no state columns, so the
   // folded aggregates answer it in memory, like the declared finds above.
   const esRunLines = inMemoryRunMethodLines(agg, options?.retrievals ?? [], {
     loadAll: (ct) => [`var __all = await _LoadAllAsync(${ct});`],
@@ -1693,7 +1693,7 @@ export function renderEventSourcedRepositoryImpl(
       ...(tenancy
         ? [
             // Each stream adopts its first row's tenant metadata.
-            "        var __first = __rows.GroupBy(__r => __r.StreamId).ToDictionary(__g => __g.Key, __g => __g.First());",
+            "        var __first = __rows.GroupBy(__r => __r.StreamId).ToDictionary(__stream => __stream.Key, __stream => __stream.First());",
             "        return __byStream.Select(__kv =>",
             "        {",
             `            var __inst = ${agg.name}._FromEvents(new ${idClass}(${parseId}), __kv.Value);`,
@@ -1747,7 +1747,7 @@ export interface InMemoryCapFilter {
   capability?: string;
 }
 
-/** `Run<Name>Async` for the carriers whose state is not queryable columns —
+/** `<Query>Async` for the carriers whose state is not queryable columns —
  *  the document blob and the event-sourced fold, on EF and Dapper alike.  The
  *  port declares the method whatever the saving shape (the handler calls it),
  *  so these carriers answer it in memory: `loadAll` binds `__all` to every
@@ -1769,7 +1769,7 @@ export function inMemoryRunMethodLines(
 ): string[] {
   return retrievals.flatMap((r) => {
     const names = r.params.map((p) => p.name);
-    const L = csLocalNamer(names, ["__q", "result", "x", "__p", "__off", "__lim"]);
+    const L = csLocalNamer(names, ["__q", "result", "x", "__p", "__skip", "__take"]);
     const own = csReadOwnParams(names);
     const x = L("x");
     const caps = (opts.capFilters ?? []).map((c) => {
@@ -1793,8 +1793,8 @@ export function inMemoryRunMethodLines(
       `        IEnumerable<${agg.name}> ${L("__q")} = __all.Where(${x} => ${conds})${order};`,
       `        if (${own.page} is { } ${L("__p")})`,
       "        {",
-      `            if (${L("__p")}.offset is { } ${L("__off")}) ${L("__q")} = ${L("__q")}.Skip(${L("__off")});`,
-      `            if (${L("__p")}.limit is { } ${L("__lim")}) ${L("__q")} = ${L("__q")}.Take(${L("__lim")});`,
+      `            if (${L("__p")}.offset is { } ${L("__skip")}) ${L("__q")} = ${L("__q")}.Skip(${L("__skip")});`,
+      `            if (${L("__p")}.limit is { } ${L("__take")}) ${L("__q")} = ${L("__q")}.Take(${L("__take")});`,
       "        }",
       `        var ${L("result")} = ${L("__q")}.ToList();`,
       ...(opts.log === false

@@ -15,11 +15,11 @@
 system ProjectionParamsSys {
   subdomain Matching {
     context Runs has handlers {
-      aggregate Run has crud {
+      aggregate Run is optimisticallyConcurrent, has crud {
         label: string
       }
 
-      aggregate MatchResult has crud {
+      aggregate MatchResult is optimisticallyConcurrent, has crud {
         run: Run id
         provider: string
         score: decimal

@@ -1,7 +1,7 @@
 // Collision-safe names for the locals a generated C# method declares for
 // itself.
 //
-// A repository method (`find`, `Run<Name>Async`, the paged twin) takes the
+// A repository method (`find`, `<Query>Async`, the paged twin) takes the
 // `.ddd` declaration's params VERBATIM as C# parameters, then declares its own
 // plumbing locals — `conn`, `rows`, `r`, `p`, `sql`, `pg`, `total`, `items`, …
 // A `.ddd` param spelled like one of those is legal Loom, and C# rejects the
@@ -60,7 +60,7 @@ export function csReadOwnParams(paramNames: Iterable<string>): {
 }
 
 /** The named `bypass:` argument a widened list read (`Repo.all(<Ref>) ignoring
- *  …`) passes to its retrieval's `Run<Name>Async`: `ignoring *` →
+ *  …`) passes to its retrieval's `<Query>Async`: `ignoring *` →
  *  `FilterBypass.BypassAll()`, `ignoring <Cap>` → `FilterBypass.Bypass(<cap
  *  names>)` — the DSL capability names, which the repository adapter
  *  translates to its EF / Dapper filters.  The retrieval applies only the

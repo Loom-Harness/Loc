@@ -13,7 +13,7 @@ const withMoneyFind = `
 system Shop {
   subdomain Sales {
     context Catalog has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         price: money
       }
