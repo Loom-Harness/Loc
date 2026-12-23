@@ -52,7 +52,7 @@ async function codes(source: string): Promise<string[]> {
 const routeSys = (alpha: string, beta: string, framework: string) => `
 system RouteSys {
   subdomain Work { context Ops has handlers {
-    aggregate Job has crud { name: string }
+    aggregate Job is optimisticallyConcurrent, has crud { name: string }
   } }
   api OpsApi has routes(of: Work)
   storage pg { type: postgres }

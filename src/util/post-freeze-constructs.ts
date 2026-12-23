@@ -218,6 +218,11 @@ export type PostFreezeConstruct =
    *  carried on the request and never stored (`inputOnlyCreateParams`,
    *  `src/ir/plan/input-only-create.ts`). */
   | "param:inputOnly@create"
+  /** A member named by a word only the one name rule admits: an operation,
+   *  function, `create` or enum value called by a grammar keyword or a
+   *  contract verb (`operation find()`, `enum E { import }`).  Only the live
+   *  targets are checked to spell them. */
+  | "name:keyword@member"
   /** `advance <duration>` in a `test e2e` body: the generated runtime carries
    *  the test clock, moved through a hook the reference renders
    *  (`src/ir/plan/test-clock.ts`). */
@@ -286,6 +291,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "decl:port@context",
   "key:ignoringTenant@unique",
   "param:inputOnly@create",
+  "name:keyword@member",
   "realtime:rowRuledNotice@channel",
   "default:storedEvent@replay",
   "mask:projectionRow@projection",

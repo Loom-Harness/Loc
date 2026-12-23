@@ -20,7 +20,7 @@ const SYSTEM = (body: string, framework: string, pack: string): string => `
     api ShopApi has routes(of: Catalog)
     subdomain Catalog {
       context Cat has handlers {
-        aggregate Product { name: string }
+        aggregate Product is optimisticallyConcurrent { name: string }
       }
     }
     storage db { type: postgres }

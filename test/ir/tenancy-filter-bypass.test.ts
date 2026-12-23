@@ -45,8 +45,8 @@ system S {
   user { id: guid  orgId: string  role: string }
   auth { enforcement: ${opts.enforcement ?? "opt"}  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain Ops { tenancy using Org context Work has handlers {
-    aggregate Org has crud { name: string }
-    aggregate WorkOrder is tenantOwned${opts.caps ?? ""}, crud { ref: string  amount: money }
+    aggregate Org is optimisticallyConcurrent, has crud { name: string }
+    aggregate WorkOrder is tenantOwned${opts.caps ?? ""}, crud, optimisticallyConcurrent { ref: string  amount: money }
     criterion ByRef(ref: string) of WorkOrder = this.ref == ref
     queryHandler ListByRef(ref: string): WorkOrder[] {
       let r = WorkOrder.all(ByRef(ref))${opts.findIgnoring ?? ""}

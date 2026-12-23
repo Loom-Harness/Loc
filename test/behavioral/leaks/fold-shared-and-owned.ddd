@@ -1,0 +1,74 @@
+// Two folds side by side: `Board` folds an event of no tenant, so its rows are
+// shared data and anyone may read them, directly or through `Glance`; `Totals`
+// folds a tenant's event, so its rows are read by that tenant only.
+system LeakFoldShared {
+  user { id: guid  tenantId: string  permissions: string[] }
+
+  subdomain Core {
+    tenancy using Org
+    permissions { publish }
+    context Sales has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Plan is optimisticallyConcurrent, has crud {
+        code: string
+        operation publish() { emit Published { plan: id, code: code } }
+      }
+      policy {
+        write Org requires currentUser.permissions.contains(permissions.publish)
+        write Plan requires currentUser.permissions.contains(permissions.publish)
+      }
+      aggregate Bill is tenantOwned, optimisticallyConcurrent has crud {
+        code: string
+        operation pay(amount: int) { emit Paid { bill: id, code: code, amount: amount } }
+      }
+      event Published { plan: Plan id  code: string }
+      event Paid is tenantOwned { bill: Bill id  code: string  amount: int }
+
+      projection Board keyed by plan requires true {
+        plan: Plan id
+        code: string
+        times: int = 0
+        on(p: Published) {
+          code := p.code
+          times := times + 1
+        }
+      }
+      projection Glance requires true {
+        code: string
+        times: int
+        from Board as b
+        select code = b.code, times = b.times
+      }
+      projection Totals keyed by bill {
+        bill: Bill id
+        code: string
+        total: int = 0
+        on(p: Paid) {
+          code := p.code
+          total := total + p.amount
+        }
+      }
+    }
+  }
+  api SalesApi has routes(of: Core)
+  storage pg { type: postgres }
+  resource state { for: Sales, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Sales]
+    dataSources: [state]
+    serves: SalesApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Plan { plural: Plans }
+  term Bill { plural: Bills }
+  term Board { plural: Boards }
+  term Glance { plural: Glances }
+  term Totals { plural: Totalses }
+}

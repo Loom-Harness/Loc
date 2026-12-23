@@ -41,6 +41,7 @@ import {
   type Ty,
   typeOf,
 } from "../type-system.js";
+import { VALUE_MENUS } from "../validators/value-menus.js";
 
 // ---------------------------------------------------------------------------
 // DddCompletionProvider — adds two extras to Langium's default
@@ -104,6 +105,13 @@ export class DddCompletionProvider extends DefaultCompletionProvider {
       for (const label of registry.names) {
         acceptor(context, { label, kind: CompletionItemKind.EnumMember, detail: registry.detail });
       }
+    }
+    // Value-menu arm: `kind:`, `framework:` and the like take a plain word the
+    // validator checks against one table, so the values come from that table.
+    const owner = next.type ?? context.node?.$type;
+    const menu = next.property ? VALUE_MENUS[owner ?? ""]?.[next.property] : undefined;
+    for (const label of menu?.values ?? []) {
+      acceptor(context, { label, kind: CompletionItemKind.EnumMember, detail: menu!.label });
     }
     return super.completionFor(context, next, acceptor);
   }

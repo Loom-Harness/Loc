@@ -145,6 +145,7 @@ import {
   checkUnknownNameRefs,
   checkUseHandles,
   checkUserVisibleConcat,
+  checkValueMenus,
   checkWorkflowExplicitSave,
 } from "./validators/index.js";
 import { withModelContentsCache } from "./validators/model-contents.js";
@@ -443,6 +444,7 @@ export class DddValidator {
     guard("event-stream-positions", model, () => checkEventStreamUnionPositions(model, accept));
     guard("event-stream-names", model, () => checkEventStreamNames(model, accept));
     guard("removed-forms", model, () => checkRemovedForms(model, accept));
+    guard("value-menus", model, () => checkValueMenus(model, accept));
     guard("binding-layout", model, () => checkBindingLayout(model, accept));
     guard("queue-stats-name", model, () => checkQueueStatsName(model, accept));
     guard("builtin-aggregate-uses", model, () => checkBuiltinAggregateUses(model, accept));

@@ -392,7 +392,7 @@ describe("pack-declared chrome — catalogs and emission", () => {
     subdomain Sales {
       context Sales has handlers {
         valueObject Tag { label: string }
-        aggregate Order has crud {
+        aggregate Order is optimisticallyConcurrent, has crud {
           status: string
           tags: Tag[]
           operation retag(newTags: Tag[]) { status := "tagged" }
