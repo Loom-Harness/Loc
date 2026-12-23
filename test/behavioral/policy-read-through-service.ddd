@@ -1,7 +1,7 @@
 // `policy { read X requires … }` decides who may read X through a domain
 // service too.
 //
-// `Account` is readable by an auditor only, so its derived routes refuse a
+// `Account` is readable by an agent only, so its derived routes refuse a
 // clerk.  Each handler below answers from Account rows it reads through a
 // `domainService` — in the returned expression, in a `let`, and as a workflow
 // `create`'s precondition — and each must refuse
@@ -9,7 +9,7 @@
 //
 // Node only.
 system PolicyReadThroughService {
-  roles { auditor clerk }
+  roles { agent clerk }
   user { id: string  role: string }
   subdomain Books {
     context Ledger has handlers {
@@ -20,7 +20,7 @@ system PolicyReadThroughService {
         text: string
       }
       policy {
-        read Account requires currentUser.role == auditor
+        read Account requires currentUser.role == agent
       }
 
       criterion ByHolder(holder: string) of Account = this.holder == holder
@@ -37,11 +37,12 @@ system PolicyReadThroughService {
         }
       }
 
-      queryHandler HolderFree(holder: string): bool {
-        return Registry.isHolderFree(holder)
+      // The route parameter is `{id}`: the authorization ladder substitutes it.
+      queryHandler HolderFree(id: string): bool {
+        return Registry.isHolderFree(id)
       }
-      queryHandler HolderFreeViaLet(holder: string): bool {
-        let free = Registry.isHolderFree(holder)
+      queryHandler HolderFreeViaLet(id: string): bool {
+        let free = Registry.isHolderFree(id)
         return free
       }
       queryHandler TextFree(t: string): bool {
@@ -58,8 +59,8 @@ system PolicyReadThroughService {
   }
 
   api LedgerApi has routes(of: Books) {
-    route GET "/holder_free/{holder}" -> Ledger.HolderFree
-    route GET "/holder_free_via_let/{holder}" -> Ledger.HolderFreeViaLet
+    route GET "/holder_free/{id}" -> Ledger.HolderFree
+    route GET "/holder_free_via_let/{id}" -> Ledger.HolderFreeViaLet
     route GET "/text_free/{t}" -> Ledger.TextFree
   }
   storage primary { type: postgres }
@@ -74,15 +75,16 @@ system PolicyReadThroughService {
   }
 
   test e2e "a caller refused the read is refused through a domain service too" against d {
-    as { id: "ada", role: "auditor" }
-    api.accounts.create({ holder: "alice" })
-    // The auditor reads through every route.
+    as { id: "ada", role: "agent" }
+    let a = api.accounts.create({ holder: "alice" })
+    // The agent reads through every route.
     expect(api.ledger.holderFree("alice")).toBe(false)
     expect(api.ledger.holderFreeViaLet("alice")).toBe(false)
 
     as { id: "cleo", role: "clerk" }
     // The aggregate's own route refuses the clerk …
     expect(api.accounts.all()).toThrow(403)
+    expect(api.accounts.getById(a)).toThrow(403)
     // … and so does every route that reads the rows through a service.
     expect(api.ledger.holderFree("alice")).toThrow(403)
     expect(api.ledger.holderFreeViaLet("alice")).toThrow(403)
