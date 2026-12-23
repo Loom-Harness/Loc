@@ -67,7 +67,7 @@ export function printStmt(node: Statement): string {
       return stmtBlock(`${head} else`, node.elseBody);
     }
     case "ReturnStmt":
-      return `return ${printExpr(node.value)}`;
+      return `${node.fail ? "fail" : "return"} ${printExpr(node.value)}`;
     case "NotFoundStmt":
       return node.detail !== undefined ? `notFound ${JSON.stringify(node.detail)}` : "notFound";
     case "MatchStmt": {

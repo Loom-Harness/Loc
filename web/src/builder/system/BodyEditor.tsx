@@ -410,7 +410,7 @@ export function OtherRow({ src, valueEditor, onToggleEditor, error, onCommit, on
   );
 }
 
-// Single-expression keyword rows — `let n = <expr>`, `return <expr>`,
+// Single-expression keyword rows — `let n = <expr>`, `return <expr>`, `fail <expr>`,
 // `requires <expr>`, `precondition <name>: <expr>`.  Each reconstructs the
 // whole statement from its parts (all of them verbatim source text, so nothing
 // is reformatted), and offers the same `ƒx` swap to the structured editor the
@@ -428,10 +428,10 @@ export function SimpleStmtRow({ view, valueEditor, onToggleEditor, error, onComm
   const [expr, setExpr] = useState(view.kind === "let" || view.kind === "return" ? view.value : view.expr);
   const [ruleName, setRuleName] = useState(view.kind === "precondition" ? (view.name ?? "") : "");
   const structured = valueEditor != null;
-  const keyword = view.kind;
+  const keyword = view.kind === "return" && view.fail ? "fail" : view.kind;
   const reconstruct = (n: string, e: string, m: string): string => {
     if (view.kind === "let") return `let ${n.trim()} = ${e.trim()}`;
-    if (view.kind === "return") return `return ${e.trim()}`;
+    if (view.kind === "return") return `${keyword} ${e.trim()}`;
     if (view.kind === "requires") return `requires ${e.trim()}`;
     return `precondition ${m.trim() ? `${m.trim()}: ` : ""}${e.trim()}`;
   };
