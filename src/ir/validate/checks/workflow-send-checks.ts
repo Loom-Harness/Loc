@@ -307,7 +307,7 @@ function checkDelivery(
         diags.push({
           severity: "error",
           code: "loom.datasource-several-databases-unsupported",
-          message: diagMessage("loom.datasource-several-databases-unsupported#send", {
+          message: diagMessage("loom.datasource-several-databases-unsupported", {
             owner,
             record: `${send.context}.${send.record}`,
             database: delivery.database,

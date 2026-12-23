@@ -499,8 +499,7 @@ off the referenced aggregate (D-REF-ADMISSION):
 | `tenantOwned` in another context the deployable cannot reach | `unresolvable` | no check is possible: `loom.tenancy-ref-unresolvable` is an error under `enforcement: denyByDefault`, a warning under `opt` |
 
 A reference into **another context** is checked on save wherever the
-deployable reaches the producer's rows — it hosts the producer's context on
-the writer's storage (`foreignReferences`).  The check is the producer's
+deployable hosts the producer's context (`foreignReferences`).  The check is the producer's
 ordinary by-id read as the caller: its read gate (`policy { read X requires
 … }`, or the deny literal under `denyByDefault`), then a lookup under its read
 scope.  A row the caller could not read — another tenant's, one the gate
@@ -520,11 +519,41 @@ context Orders {
 }
 ```
 
-A target the deployable cannot reach — another storage, another deployable —
-cannot be checked; the field says `unchecked`
+When the two contexts keep their state in **different databases** of the
+deployable, no query spans them, so the save asks the producer's **read port**
+before its transaction opens.  The port is generated in the producer's folder
+(`src/ir/plan/read-port.ts`), runs on the producer's database and applies the
+producer's gate and read scope inside itself:
+
+```ts
+// customers/read-port.store.ts
+async admitsVault(ids: readonly string[]): Promise<boolean> {
+  const wanted = new Set(ids);
+  if (wanted.size === 0) return true;
+  if (!(requireCurrentUser().role === "manager")) return false;
+  const found = await databaseHandle("d_crm").select({ id: schema.vaults.id })
+    .from(schema.vaults).where(and(inArray(schema.vaults.id, [...wanted]), vaultScope()));
+  return found.length === wanted.size;
+}
+
+// orders/order.repository.ts
+if (!(await customersReadPort.admitsVault([aggregate.vault].filter((v) => v != null))))
+  throw referenceNotAdmitted();   // 422, as for a missing row
+```
+
+A reference to the registry asks the port only whether the org exists
+(`existsOrg`), under no gate and no read scope.
+
+There is no foreign key between two databases, so nothing stops a later delete
+of the referenced row; the next save of the referencing row is then refused.
+A context's code names another database's context only through its port
+(`test/system/read-port-census.test.ts`).
+<!-- gate: `test/fixtures/corpus/foreign-id-two-databases.ddd` -->
+
+A target another deployable hosts cannot be checked; the field says `unchecked`
 ([`target-language.md`](target-language.md) section 6).  Under `enforcement: denyByDefault` the model does not
 compile (`loom.tenancy-ref-unresolvable`, naming the fixes: host the producer
-beside the writer on its storage, move the reference into the producer's
+beside the writer, move the reference into the producer's
 context, or carry a value instead of the id); under `opt` a tenant-scoped
 target is reported as a warning.  The reference backend renders the foreign
 check; a frozen backend keeps the context-local reach above.
