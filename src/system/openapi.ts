@@ -1116,7 +1116,10 @@ function entityResponses(ctx: EnrichedBoundedContextIR, doc: Document): void {
     for (const r of rows) {
       const masked = r.maskUnless !== undefined;
       const s = schemaFor(r.type, "response", doc.used);
-      properties[r.name] = masked ? nullable(s) : s;
+      // An optional contained part is a row the record marks optional rather
+      // than an optional type: the server answers `null` for an unset one.
+      const unset = r.optional && doc.used.live && typeof s.$ref === "string";
+      properties[r.name] = unset ? { anyOf: [s, { type: "null" }] } : masked ? nullable(s) : s;
       if (!r.optional && !masked && r.type.kind !== "optional") required.push(r.name);
     }
     doc.schemas.set(`${name}Response`, { type: "object", properties, required });
