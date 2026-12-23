@@ -4065,6 +4065,22 @@ function listReadMethod(
   return all && !pagedReturn(all.returnType) ? all.name : st.method;
 }
 
+/** Whether a gate compares a claim to a literal or an enum value, and tests
+ *  nothing for null. */
+function narrowsAClaim(gate: ExprIR): boolean {
+  let compares = false;
+  let testsNull = false;
+  const isNull = (e: ExprIR) => e.kind === "literal" && e.lit === "null";
+  const isValue = (e: ExprIR) =>
+    e.kind === "literal" || (e.kind === "ref" && e.refKind === "enum-value");
+  walkExprDeep(gate, (e) => {
+    if (e.kind !== "binary" || (e.op !== "==" && e.op !== "!=")) return;
+    if (isNull(e.left) || isNull(e.right)) testsNull = true;
+    else if (isValue(e.left) || isValue(e.right)) compares = true;
+  });
+  return compares && !testsNull;
+}
+
 export function honoWorkflowStmtTarget(
   ctx: BoundedContextIR,
   /** Where each call gate of the body runs (`bodyGatePlan`): at the call, or
@@ -4127,6 +4143,26 @@ export function honoWorkflowStmtTarget(
   const readRepoArgs = readRepoResolver(ctx, handleOf);
   const renderArg = (e: ExprIR): string =>
     renderExprWithParams(e, paramExprs, thisName, readRepoArgs);
+  // How many gates the body runs: past the throw of one that compares a claim to
+  // a literal, TypeScript narrows the claim, and a later gate comparing it to
+  // another literal does not compile (TS2367).
+  let gateCount = 0;
+  for (const top of gates.statements) {
+    walkWorkflowStmtsDeep(top, (s) => {
+      if (s.kind === "requires") gateCount++;
+      gateCount +=
+        gates.beforeRead(s).length +
+        gates.atCall(s).length +
+        gates.beforeLoad(s).length +
+        gates.afterLoad(s).length;
+    });
+  }
+  // A refusal's predicate, widened to `boolean` where it would narrow a claim
+  // another gate may read.  A null test stays: the body may rely on it.
+  const gatePredicate = (expr: ExprIR, rendered: string, widen = false): string =>
+    expr.kind !== "literal" && (widen || (gateCount > 1 && narrowsAClaim(expr)))
+      ? `(${rendered}) as boolean`
+      : rendered;
   // A gate refuses with 403: `this` is the aggregate the call changes, and a
   // parameter is the argument the call passes for it.  On a merge patch, a
   // mask write gate runs only when the request carries the masked key:
@@ -4150,7 +4186,7 @@ export function honoWorkflowStmtTarget(
       ...(paramExpr ? { paramExpr } : {}),
       ...(existsHandle ? { existsHandle } : {}),
     });
-    const pred = widen && expr.kind !== "literal" ? `(${rendered}) as boolean` : rendered;
+    const pred = gatePredicate(expr, rendered, widen);
     const cond = present === undefined ? `!(${pred})` : `${present} !== undefined && !(${pred})`;
     return `${indent}if (${cond}) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${g.source}`)});`;
   };
@@ -4291,7 +4327,7 @@ export function honoWorkflowStmtTarget(
       ];
     },
     requires: (st, indent) => [
-      `${indent}if (!(${renderArg(gateForAnyPrincipal(st.expr))})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.source}`)});`,
+      `${indent}if (!(${gatePredicate(st.expr, renderArg(gateForAnyPrincipal(st.expr)))})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.source}`)});`,
     ],
     emit: (st, indent) => {
       const fieldList = [
