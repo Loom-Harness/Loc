@@ -1148,7 +1148,7 @@ function sourceColumn(e: ExprIR): string | undefined {
 /** A value that can be absent, in a field the row declares required.  The model
  *  is accepted, so an absent value goes out as it is: `null`. */
 const orAbsent = (read: string, value: string): string =>
-  value === read ? `${read}!` : `${read} == null ? ${read}! : ${value}`;
+  value === read ? `${read}!` : `${read} == null ? (null as never) : ${value}`;
 
 /** Whether the column a grouping key reads can hold NULL. */
 function keyIsNullable(k: GroupKeySelect): boolean {
