@@ -52,9 +52,12 @@ import { refsRead } from "../../plan/index.js";
 import type {
   BoundedContextIR,
   CreateIR,
+  ExprIR,
   WorkflowIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
+import { eachContextBody } from "../../util/bodies.js";
+import { walkExprDeep } from "../../util/walk.js";
 import { commandCreateCorrelationParam, facadeCreate } from "../../util/workflow-own-state.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -68,12 +71,21 @@ import type { LoomDiagnostic } from "./diagnostic.js";
  *  miss SILENTLY: a param read only inside a `match` arm or an `if-let` branch
  *  would read as unused and the warning would be a FALSE positive
  *  (`ir-walk-census`, the #2720/#2705 defect class). */
-function paramNamesRead(statements: readonly { kind: string }[]): Set<string> {
-  return refsRead(statements as readonly WorkflowStmtIR[], [], "param");
+function paramNamesRead(
+  statements: readonly WorkflowStmtIR[],
+  answer: ExprIR | undefined,
+): Set<string> {
+  const read = refsRead(statements, [], "param");
+  walkExprDeep(answer, (e) => {
+    if (e.kind === "ref" && e.refKind === "param") read.add(e.name);
+  });
+  return read;
 }
 
 function checkEntry(
   entry: CreateIR,
+  statements: readonly WorkflowStmtIR[],
+  answer: ExprIR | undefined,
   label: string,
   wf: WorkflowIR,
   ctxName: string,
@@ -81,8 +93,8 @@ function checkEntry(
   diags: LoomDiagnostic[],
 ): void {
   // An empty body is "not wired yet", not "wired wrong" — see the header.
-  if (entry.statements.length === 0) return;
-  const read = paramNamesRead(entry.statements);
+  if (statements.length === 0) return;
+  const read = paramNamesRead(statements, answer);
   // The event binding of `create(e: Event) by e.field` is routed on in the
   // HEADER, not the body — not an unused parameter.
   const eventBinding = "eventBinding" in entry ? entry.eventBinding : undefined;
@@ -103,12 +115,22 @@ function checkEntry(
 }
 
 export function validateWorkflowUnusedParams(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
-  for (const wf of ctx.workflows) {
-    const facade = facadeCreate(wf);
-    const corr = commandCreateCorrelationParam(wf)?.name;
-    for (const cr of wf.creates) {
-      const exempt = cr === facade ? corr : undefined;
-      checkEntry(cr, `create${cr.name ? ` ${cr.name}` : ""}`, wf, ctx.name, exempt, diags);
-    }
+  const creates = new Map<
+    CreateIR,
+    { wf: WorkflowIR; stmts?: readonly WorkflowStmtIR[]; answer?: ExprIR }
+  >();
+  // The rule is about a workflow `create`'s request contract, so the other
+  // kinds of body are not asked.
+  eachContextBody(ctx, {}, (b) => {
+    if (b.kind !== "workflow-create" && b.kind !== "create-answer") return;
+    const entry = creates.get(b.decl) ?? { wf: b.workflow as WorkflowIR };
+    creates.set(b.decl, entry);
+    if (b.kind === "workflow-create" && b.form === "workflow") entry.stmts = b.stmts;
+    else if (b.form === "expr") entry.answer = b.expr;
+  });
+  for (const [cr, { wf, stmts, answer }] of creates) {
+    const exempt = cr === facadeCreate(wf) ? commandCreateCorrelationParam(wf)?.name : undefined;
+    const label = `create${cr.name ? ` ${cr.name}` : ""}`;
+    checkEntry(cr, stmts ?? [], answer, label, wf, ctx.name, exempt, diags);
   }
 }

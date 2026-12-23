@@ -86,7 +86,6 @@ const LEFT_TO_MIGRATE: Readonly<Record<string, number>> = {
   "src/ir/validate/checks/test-checks.ts": 13,
   "src/ir/validate/checks/test-org-context-checks.ts": 3,
   "src/ir/validate/checks/test-throw-checks.ts": 2,
-  "src/ir/validate/checks/transaction-hint-checks.ts": 2,
   "src/ir/validate/checks/ui-action-body-checks.ts": 1,
   "src/ir/validate/checks/ui-backend-binding-checks.ts": 1,
   "src/ir/validate/checks/ui-body-vocabulary-checks.ts": 8,
@@ -99,10 +98,8 @@ const LEFT_TO_MIGRATE: Readonly<Record<string, number>> = {
   "src/ir/validate/checks/union-return-match-checks.ts": 2,
   "src/ir/validate/checks/unused-let-checks.ts": 8,
   "src/ir/validate/checks/update-gate-suggestion-checks.ts": 4,
-  "src/ir/validate/checks/with-org-checks.ts": 5,
   "src/ir/validate/checks/workflow-checks.ts": 23,
   "src/ir/validate/checks/workflow-send-checks.ts": 3,
-  "src/ir/validate/checks/workflow-unused-param-checks.ts": 2,
 };
 
 /** The declaring type of a property: the interface or alias around it. */
