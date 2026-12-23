@@ -279,12 +279,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     cells: ["corpus/admitted-type-names"],
   },
   {
-    issue: "#4213",
-    what: "a field named `constructor` breaks the row class, and so all that reads it",
-    error: /(?:host\/entities|lexicon\/keywords\.repository)\.ts:\d+ TS/,
-    cells: ["corpus/target-reserved-words"],
-  },
-  {
     issue: "#8050",
     what: "a repository declares a `Db` of its own beside the author's",
     error: /c\/(?:dispatch|\w+\.repository)\.ts:\d+ TS2\d+ /,
