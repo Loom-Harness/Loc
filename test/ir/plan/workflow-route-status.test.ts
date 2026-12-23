@@ -18,6 +18,7 @@ import {
 import { sentHandler } from "../../../src/ir/plan/route-handler.js";
 import { sendsIn } from "../../../src/ir/plan/workflow-sends.js";
 import { workflowCanAnswerNotFound, workflowIsGuarded } from "../../../src/ir/types/queries.js";
+import { mergeContexts } from "../../../src/ir/util/merge-contexts.js";
 import { errorStatuses } from "../../../src/ir/util/openapi-errors.js";
 import { wireStatusResolver } from "../../../src/ir/util/wire-policy.js";
 import {
@@ -97,4 +98,26 @@ describe("workflowRouteErrorStatuses", () => {
     expectReach("corpus command workflows sending to a handler", sending, 50);
     expect(mismatches).toEqual([]);
   }, 300_000);
+
+  it("answers the same for a context and for the deployable's merged view of it", async () => {
+    // A merged context keeps its first member's name, so the sender's context
+    // and the record's are not found there by name.
+    const loom = await buildLoomModel(`
+      system S {
+        subdomain D {
+          context First has handlers { aggregate A has crud { n: int } }
+          context Second has handlers {
+            aggregate B has crud { n: int  operation bump() { n := n + 1 } }
+            workflow Bump { create(b: B id) { send BumpBCommand { id: b } } }
+          }
+        }
+      }`);
+    const contexts = enrichedContexts(loom);
+    const second = contexts.find((c) => c.name === "Second")!;
+    const wf = second.workflows[0]!;
+    const alone = workflowRouteErrorStatuses(wf, second);
+    expect(alone).toContain(404);
+    expect(workflowRouteErrorStatuses(wf, mergeContexts(contexts))).toEqual(alone);
+    expect(workflowRouteErrorStatuses(wf, second, contexts)).toEqual(alone);
+  });
 });

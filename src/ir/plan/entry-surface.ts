@@ -783,7 +783,9 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
           // whether it is open to a caller who is not signed in.
           checks: bodyLadder([
             ...workflowGates(wf.statements, ctx, "start"),
-            ...sentHandlers(wf, ctx).flatMap((r) => routedGates(r, ctx).map((g) => g.expr)),
+            ...sentHandlers(wf, contexts).flatMap((s) =>
+              routedGates(s.routed, s.context).map((g) => g.expr),
+            ),
           ]),
           maskPoints: responsePoints(wf.returnType, ctx, contexts),
           rowScopes: bodyTargets(
