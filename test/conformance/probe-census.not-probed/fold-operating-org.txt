@@ -1,4 +1,3 @@
-d: concurrency on GET /api/member_erasures/{id} :: a gate is outside what the generator evaluates: user == currentUser.id
 d: concurrency on GET /api/members/{id} :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: concurrency on GET /api/orgs/{id} :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: concurrency on GET /api/plans/{id} :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
