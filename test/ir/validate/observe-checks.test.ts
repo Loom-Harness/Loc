@@ -8,6 +8,7 @@ import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { observerAppends } from "../../../src/ir/plan/observers.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
+import { diagText } from "../../_helpers/diagnostics.js";
 import { parseString } from "../../_helpers/parse.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
@@ -248,7 +249,7 @@ describe("observe: command and currentUser.copy", () => {
         "operation bump() { precondition command.isPublic  let who = currentUser.copy  qty := qty + 1 }",
       ),
     );
-    const messages = parsed.diagnostics.filter((d) => d.severity === 1).map((d) => d.message);
+    const messages = parsed.diagnostics.filter((d) => d.severity === 1).map(diagText);
     expect(messages.some((m) => m.includes("Unknown name 'command'"))).toBe(true);
     expect(messages.some((m) => m.includes("currentUser.copy"))).toBe(true);
   });
