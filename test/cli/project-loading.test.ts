@@ -121,6 +121,36 @@ describe("a two-file project, with and without --json", () => {
     expect(r.stderr).toContain("lib.ddd: Unknown type 'Tag'");
     expect(r.stdout).toBe("");
   });
+
+  it("patch refuses a rename that would break a file importing the patched one", () => {
+    const dir = path.join(tmp, "patch-imported");
+    fs.mkdirSync(path.join(dir, "shared"), { recursive: true });
+    // main -> model -> shared/kernel: the rename is made two imports down.
+    const kernel = path.join(dir, "shared", "kernel.ddd");
+    fs.writeFileSync(kernel, "valueobject Tag { label: string }\nvalueobject Spare { n: int }\n");
+    fs.writeFileSync(
+      path.join(dir, "model.ddd"),
+      `import "./shared/kernel.ddd"\ncontext C { aggregate Item { tag: Tag } }\n`,
+    );
+    fs.writeFileSync(path.join(dir, "main.ddd"), `import "./model.ddd"\nsystem M { }\n`);
+    const patches = path.join(dir, "p.json");
+    const patch = (target: string) => {
+      fs.writeFileSync(
+        patches,
+        JSON.stringify([{ op: "rename", target: `valueobject ${target}`, source: "Label" }]),
+      );
+      return run(["patch", kernel, "--patches", patches]);
+    };
+
+    const refused = patch("Tag");
+    expect(refused.status, refused.stdout).toBe(1);
+    expect(refused.stderr).toContain("model.ddd: Unknown type 'Tag'");
+    expect(refused.stdout).toBe("");
+
+    const allowed = patch("Spare");
+    expect(allowed.status, allowed.stderr).toBe(0);
+    expect(allowed.stdout).toContain("valueobject Label");
+  });
 });
 
 describe("a source-only call that carries imports", () => {

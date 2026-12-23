@@ -107,6 +107,12 @@ composes (`ddd patch m.ddd --patches p.json > m2.ddd`); `--json` emits
 the structured `PatchResult` instead. Exits non-zero if any patch fails
 to apply.
 
+A `rename` is refused when it would leave a model invalid: the file with
+what it imports, or any project that imports the file. Importers are
+looked for under the repository that holds the file (the nearest `.git`
+directory; without one, the working directory, else the file's own
+directory). An importer outside that is not seen.
+
 ### `new` — scaffold a starter project
 
 `ddd new <name>` is the on-ramp: it writes a small, **already-valid**
