@@ -104,7 +104,8 @@ describe("`Agg.all()` in a context test is the list read", () => {
   const read: Record<string, [string, string]> = {
     node: [
       "test/c.integration.test.ts",
-      `const seen = (await repos.note.all(1, 1000, "id", "asc")).items;`,
+      // One unlimited page: a size any test could exceed would truncate the read.
+      `const seen = (await repos.note.all(1, Number.MAX_SAFE_INTEGER, "id", "asc")).items;`,
     ],
     python: [
       "tests/test_c_integration.py",
