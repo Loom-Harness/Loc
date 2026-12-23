@@ -1,11 +1,8 @@
 // `workflowWritePoint` is the one point where a workflow's command body
 // writes: its state row, every aggregate change and its durable emits' outbox
 // rows commit there together, and nothing is written before it.  Pinned on
-// corpus workflows that reach each shape: a branch or loop that changes rows
-// before the end (staged), a created parent written ahead of its children's
-// loop (staged, in order), a `transactional` twin (held), a body that only
-// sends (no transaction of its own), and a durable `emit` (its outbox row in
-// the write).
+// corpus workflows that reach each shape: a body that sends commands (opened at
+// the first send), a `transactional` twin (held), a body that asks a query first (opened at the command), and a durable `emit` (its outbox row in the write).
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -35,36 +32,19 @@ const kinds = (p: { steps: readonly { kind: string }[] } | undefined) =>
   p?.steps.map((s) => s.kind);
 
 describe("workflowWritePoint", () => {
-  it("stages a branch's write for the one end transaction; the transactional twin holds its own", async () => {
+  it("opens the transaction at the first send, inside a branch too; the transactional twin holds it from the start", async () => {
     const p = await pointsOf("workflow-end-commit");
-    expect(p["Shop.BumpThenFail"]).toMatchObject({ transaction: "end", stages: true });
-    expect(kinds(p["Shop.BumpThenFail"])).toEqual([
-      "staged-writes",
-      "exit-saves",
-      "commit",
-      "aggregate-events-flush",
-    ]);
+    expect(p["Shop.BumpThenFail"]).toMatchObject({ transaction: "from-send", stages: false });
     expect(p["Shop.BumpThenFailAtomically"]).toMatchObject({ transaction: "held", stages: false });
-    expect(kinds(p["Shop.BumpThenFailAtomically"])).toEqual([
-      "exit-saves",
-      "commit",
-      "aggregate-events-flush",
-    ]);
+    for (const name of ["Shop.BumpThenFail", "Shop.BumpThenFailAtomically"])
+      expect(kinds(p[name])).toEqual(["commit", "aggregate-events-flush"]);
   });
 
-  it("stages a created parent ahead of the loop that writes its children", async () => {
-    const p = await pointsOf("workflow-parent-first");
-    const fanOut = Object.entries(p).find(([k]) => k.endsWith(".fanOut"))?.[1];
-    expect(fanOut).toMatchObject({ transaction: "end", stages: true });
-    expect(kinds(fanOut)?.[0]).toBe("staged-writes");
-    expect(kinds(fanOut)).toContain("commit");
-  });
-
-  it("a transactional body that only sends holds its transaction; one that only asks a query holds none", async () => {
+  it("a transactional body that only sends holds its transaction; one that asks a query first opens it at the command", async () => {
     const p = await pointsOf("workflow-send");
     expect(p["Ledger.SendFails"]).toMatchObject({ transaction: "held", stages: false });
     expect(kinds(p["Ledger.TxOk"])).toEqual(["commit", "aggregate-events-flush"]);
-    expect(p["Ledger.Doubled"]?.transaction).toBe("end");
+    expect(p["Ledger.Doubled"]).toMatchObject({ transaction: "from-send", opensAt: 1 });
   });
 
   it("opens at the first command send of a body that says no `transactional`", async () => {
@@ -75,13 +55,12 @@ describe("workflowWritePoint", () => {
     expect(p["Ledger.Transfer"]).toMatchObject({ transaction: "held", level: "serializable" });
   });
 
-  it("writes a durable emit's outbox row inside the end transaction, whether or not the workflow is transactional", async () => {
+  it("writes a durable emit's outbox row inside the transaction, whether or not the workflow is transactional", async () => {
     const out: string[][] = [];
     for (const ctx of await contextsOf("channels-broker-workflow")) {
       for (const wf of commandWorkflowsOf(ctx)) {
         const wp = workflowWritePoint(wf, ctx);
-        if (wp.transaction === "end" && kinds(wp)?.includes("emit-dispatch"))
-          out.push(kinds(wp) ?? []);
+        if (kinds(wp)?.includes("emit-dispatch")) out.push(kinds(wp) ?? []);
       }
     }
     expect(out.length).toBeGreaterThan(0);

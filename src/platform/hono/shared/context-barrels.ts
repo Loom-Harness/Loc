@@ -11,10 +11,10 @@
 //       the published part: every aggregate's id and each declaration the
 //       plan publishes (`codeLayout(...).publishedTypes`);
 //   kernel/ids.ts, value-objects.ts, events.ts
-//       what no hosted context declares: the root-level value objects and
-//       enums, the id brands and events of contexts hosted elsewhere that a
-//       wired channel delivers here, and the event boundary every context
-//       dispatches through;
+//       what no hosted context declares (the root-level value objects and
+//       enums, the value types and id brands of contexts hosted elsewhere),
+//       everything those declarations name (`ir/plan/kernel-closure.ts`), and
+//       the event boundary every context dispatches through;
 //   host/ids.ts, value-objects.ts, events.ts
 //       the deployable-wide view code outside a context reads: every
 //       context's and the kernel's barrel, and the union of every event the
@@ -42,6 +42,7 @@ import {
   NODE_MODULES,
 } from "../../../generator/typescript/layout.js";
 import { type CodeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
+import { kernelClosure } from "../../../ir/plan/kernel-closure.js";
 import type { BoundedContextIR, EventIR } from "../../../ir/types/loom-ir.js";
 import { emissionSink } from "../../../util/emission-sink.js";
 
@@ -102,30 +103,40 @@ export function withReexports(content: string, modules: readonly string[]): stri
 export function renderContextBarrels(input: ContextBarrelsInput): Map<string, string> {
   const out = emissionSink("hono/context-barrels");
   const { contexts, merged } = input;
+  const hostedValues = new Set(
+    contexts.flatMap((c) =>
+      [...c.enums, ...c.valueObjects].filter((d) => !isKernelDecl(d)).map((d) => d.name),
+    ),
+  );
+  // What no hosted context declares, and everything those declarations name.
+  const kernel = kernelClosure(
+    [...merged.enums, ...merged.valueObjects]
+      .map((d) => d.name)
+      .filter((n) => !hostedValues.has(n)),
+    merged,
+  );
   const own = contexts.map((c) => ({
     ctx: c,
-    enums: c.enums.filter((e) => !isKernelDecl(e)),
-    valueObjects: c.valueObjects.filter((v) => !isKernelDecl(v)),
+    enums: c.enums.filter((e) => !isKernelDecl(e) && !kernel.values.has(e.name)),
+    valueObjects: c.valueObjects.filter((v) => !isKernelDecl(v) && !kernel.values.has(v.name)),
   }));
-  const ownedValues = new Set(
-    own.flatMap((o) => [...o.enums, ...o.valueObjects].map((d) => d.name)),
-  );
-  const kernelEnums = merged.enums.filter((e) => !ownedValues.has(e.name));
-  const kernelValueObjects = merged.valueObjects.filter((v) => !ownedValues.has(v.name));
+  const kernelEnums = merged.enums.filter((e) => kernel.values.has(e.name));
+  const kernelValueObjects = merged.valueObjects.filter((v) => kernel.values.has(v.name));
   const kernelValues = kernelEnums.length + kernelValueObjects.length > 0;
-  const kernelIds = input.foreignIdNames.length > 0;
+  const kernelIdNames = [...new Set([...input.foreignIdNames, ...kernel.ids])];
+  const kernelIds = kernelIdNames.length > 0;
 
   const others = (c: BoundedContextIR, pick: (m: ReturnType<typeof contextModules>) => string) =>
     contexts.filter((o) => o !== c).map((o) => pick(contextModules(o.name)));
 
   // ids
   if (kernelIds) {
-    out.set(NODE_FILES.kernelIds, renderIds({ ...merged, aggregates: [] }, input.foreignIdNames));
+    out.set(NODE_FILES.kernelIds, renderIds({ ...merged, aggregates: [] }, kernelIdNames));
   }
   for (const c of contexts) {
     out.set(
       contextFiles(c.name).ids,
-      withReexports(renderIds(c), [
+      withReexports(renderIds(c, [], kernel.ids), [
         ...(kernelIds ? [NODE_MODULES.kernelIds] : []),
         ...others(c, (m) => m.ids),
       ]),

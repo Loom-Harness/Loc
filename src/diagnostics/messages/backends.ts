@@ -364,20 +364,4 @@ export const messages = {
     `'${p.binding}' declares '${p.asked}'. The MikroORM entities name every table ` +
     `UNQUALIFIED and unprefixed, so the migrations would create prefixed tables that no ` +
     `statement ever reads. Use 'persistence: drizzle' on this deployable, or drop the clause.`,
-
-  // ----------------------------------------------------------------------
-  // src/ir/validate/checks/workflow-checks.ts
-  // ----------------------------------------------------------------------
-  // `let r = a.withdraw(x)` / `let r = Transfer.run(…)` in a body the Phoenix
-  // backend emits — the bound form of a mutating call is not rendered there.
-  "loom.elixir-bound-mutating-call-unsupported": (p: {
-    where: unknown;
-    name: unknown;
-    call: unknown;
-    deployable: unknown;
-  }) =>
-    `${p.where} binds the result of the mutating domain-service call '${p.call}(…)' to ` +
-    `'${p.name}', which the elixir deployable '${p.deployable}' cannot render yet: Phoenix ` +
-    `inlines a mutating service clause by clause, which computes no value to bind. Call the ` +
-    `service as a statement, or host the context on a node, dotnet, java or python deployable.`,
 } satisfies Record<string, MessageEntry>;

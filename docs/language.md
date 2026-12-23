@@ -657,13 +657,11 @@ aggregate Account persistedAs: eventLog {
   changed twice does not conflict with itself.
 
 ```
-workflow withdrawTwice transactional {
-  create(a: Account id, amount: int) {
-    let first = Account.get(a)
-    let second = Account.get(a)
-    first.withdraw(amount)
-    second.withdraw(amount)   // stale fold → 409, neither withdrawal kept
-  }
+commandHandler WithdrawTwice(cmd: WithdrawTwice) {
+  let first = Account.get(cmd.a)
+  let second = Account.get(cmd.a)
+  first.withdraw(cmd.amount)
+  second.withdraw(cmd.amount)   // stale fold → 409, neither withdrawal kept
 }
 ```
 
@@ -1088,12 +1086,10 @@ tests it:
 
 ```ddd
 user { customerId: Customer id? }
-workflow openTicket {
-  create(subject: string, onBehalfOf: Customer id) requires currentUser.customerId != null || IsAgent() {
-    // requester: currentUser.customerId            ← loom.create-field-type
-    let t = Ticket.create(subject: subject,
-      requester: currentUser.customerId != null ? currentUser.customerId : onBehalfOf)
-  }
+commandHandler OpenTicket(cmd: OpenTicket) requires currentUser.customerId != null || IsAgent() {
+  // requester: currentUser.customerId            ← loom.create-field-type
+  let t = Ticket.create(subject: cmd.subject,
+    requester: currentUser.customerId != null ? currentUser.customerId : cmd.onBehalfOf)
 }
 ```
 
@@ -2223,7 +2219,8 @@ The validator runs after parsing and reports errors for:
   and a construction that omits a **required** field — a declared `Property` that
   is non-optional, has no `= default`, and isn't `provenanced`
   (`loom.construction-missing-field`; `contains` members auto-default to empty,
-  so they're never required).
+  so they're never required). An omitted **optional** (`T?`) field is `null`,
+  and travels on the wire as an explicit `null`; in a `command` it stays absent.
 - **Call arguments** — an operation / function call with the wrong number of
   arguments (`loom.call-arg-count`) or a wrong-typed argument
   (`loom.call-arg-type`), at both statement position (`bump(a)`, `o.bump(a)`) and

@@ -9,26 +9,38 @@ using Api.Products.Contracts;
 using Api.Orders.Contracts;
 using Api.Customers.Contracts;
 using Api.Orders.Domain.Enums;
-using Api.Orders.Domain.Orders;
+
 
 namespace Api.Orders.Application.Workflows;
 
 public sealed class PlaceOrderHandler : ICommandHandler<PlaceOrderCommand, Unit>
 {
-    private readonly IOrderRepository _orders;
+    private readonly global::Api.Kernel.IUnitOfWork _uow;
     private readonly ILogger<PlaceOrderHandler> _log;
-    public PlaceOrderHandler(IOrderRepository orders, ILogger<PlaceOrderHandler> log)
+    private readonly ISender _sender;
+    public PlaceOrderHandler(global::Api.Kernel.IUnitOfWork uow, ILogger<PlaceOrderHandler> log, ISender sender)
     {
-        _orders = orders; _log = log;
+        _uow = uow; _log = log; _sender = sender;
     }
 
     public async ValueTask<Unit> Handle(PlaceOrderCommand command, CancellationToken cancellationToken)
     {
         _log.LogInformation("{Event} workflow={Workflow}", "workflow_started", "placeOrder");
-        if (!(command.Quantity > 0)) throw new DomainException("Quantity must be positive", DomainErrorKind.Precondition, "Orders.placeOrder.rule.quantityMustBePositive", "/quantity", new System.Collections.Generic.Dictionary<string, object?> { ["quantity"] = command.Quantity });
-        var order = Order.Create(customerId: command.CustomerId, status: OrderStatus.Draft, placedAt: DateTime.UtcNow);
-        order.AddLine(command.ProductId, command.Quantity);
-        await _orders.SaveAsync(order, cancellationToken);
+        using var __deferral = DomainEventDeferral.Begin();
+        await using var tx = await _uow.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            if (!(command.Quantity > 0)) throw new DomainException("Quantity must be positive", DomainErrorKind.Precondition, "Orders.placeOrder.rule.quantityMustBePositive", "/quantity", new System.Collections.Generic.Dictionary<string, object?> { ["quantity"] = command.Quantity });
+            var order = await _sender.Send(new global::Api.Orders.Application.Orders.Commands.CreateOrderCommand(command.CustomerId, OrderStatus.Draft, DateTime.UtcNow), cancellationToken);
+            await _sender.Send(new global::Api.Orders.Application.Orders.Commands.AddLineOrderCommand(order, command.ProductId, command.Quantity), cancellationToken);
+            await tx.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            await tx.RollbackAsync(cancellationToken);
+            throw;
+        }
+        await __deferral.FlushAsync(cancellationToken);
         _log.LogInformation("{Event} workflow={Workflow}", "workflow_completed", "placeOrder");
         return Unit.Value;
     }

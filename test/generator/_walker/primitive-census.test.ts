@@ -247,7 +247,7 @@ const DOMAIN = `
         group by c.name
         select name = c.name, n = count()
       }
-      workflow Signup { create(n: string) { let l = Lead.create(name: n) } }
+      workflow Signup { create(n: string) { send CreateLeadCommand { name: n } } }
       workflow Pairing { lead: Lead id  note: string?  create(l: Lead id) { lead := l } }
     }
   }

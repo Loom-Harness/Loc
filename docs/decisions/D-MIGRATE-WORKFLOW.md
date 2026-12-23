@@ -44,6 +44,13 @@ every PR that touched Initial DDL, was itself a source of churn.
    `--allow-rebaseline`, per-module version blocks and the Dapper tree
    re-rooting are deleted outright.
 
+**Unchained output (rule 2, and why `generate` only warns).** `generate`
+still derives an unchained source's initial migration from the model, and warns
+when that rewrites an initial migration already under `-o`; the warning reads
+the output tree and decides nothing from it. The guarantee that a stale database
+is not served silently sits at boot: the node backend's `/ready` answers 503
+while the database lacks the model's tables or columns.
+
 **Affects.** `docs/migrations.md` § The migration chain; `docs/tools.md`
 § Migrations workflow. `migrate status` / `remove` / `rebase` are #4083.
 

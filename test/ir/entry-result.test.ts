@@ -144,7 +144,21 @@ describe("expected-failure result — lowering", () => {
 
 describe("expected-failure result — validation", () => {
   it("accepts a terminal match whose arms return, on a create and on both handlers", async () => {
-    expect(await errorCodes(SYS(PAY("Receipt or Declined", OK_ARMS)))).toEqual([]);
+    expect(
+      await errorCodes(
+        SYS(`commandHandler Pay(account: Account id, amt: int): Receipt or Declined {
+          let a = Account.get(account)
+          let r = a.withdraw(amt)
+          match r { ${OK_ARMS} }
+        }
+        workflow Ask { create(n: string?): Receipt or Declined {
+          match n {
+            string s => { return Receipt { left: s.length } }
+            else => { fail Declined { available: 0 } }
+          }
+        } }`),
+      ),
+    ).toEqual([]);
     expect(
       await errorCodes(
         SYS(`queryHandler Peek(account: Account id): int or Declined {

@@ -1,6 +1,4 @@
 {
-  "web/src/examples/erp/sales.ddd :: nobody-knows": 26,
   "web/src/examples/erp/sales.ddd :: unknown{no-rule}": 10,
-  "web/src/examples/erp/sales.ddd :: unknown{unresolved-name}": 8,
-  "web/src/examples/erp/sales.ddd :: unknown{unresolved-type}": 12
+  "web/src/examples/erp/sales.ddd :: unknown{unresolved-name}": 8
 }

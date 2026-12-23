@@ -18,7 +18,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { EffectIR } from "../../src/ir/types/effect-ir.js";
 import { allContexts } from "../../src/ir/types/loom-ir.js";
-import { contextSaveResolver } from "../../src/ir/util/domain-service-tier.js";
+import { aggregateOpResolver } from "../../src/ir/util/domain-service-tier.js";
 import { bodyEffects, type EffectBodyIR } from "../../src/ir/util/effects.js";
 import { BODY_EFFECT_VOCABULARY } from "../../src/ir/validate/checks/body-effect-vocabulary.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
@@ -64,9 +64,7 @@ function render(e: EffectIR): string {
     case "mutate":
       return e.target.kind === "state"
         ? `${scope}mutate state.${e.target.field}`
-        : e.target.service
-          ? `${scope}mutate ${e.target.name || "<expr>"} via ${e.target.service}.${e.target.op}`
-          : `${scope}mutate ${e.target.name}.${e.target.op}`;
+        : `${scope}mutate ${e.target.name}.${e.target.op}`;
     case "read-state":
       return `${scope}read state.${e.field}`;
     case "persist":
@@ -111,7 +109,7 @@ async function expectResolvedEffects(members: string, expected: string[]): Promi
   const ctx = allContexts(lowerModel(model))[0]!;
   const body = ctx.workflows[0]?.creates[0] ?? ctx.commandHandlers?.[0];
   if (!body) throw new Error("fixture declares no workflow create or command handler");
-  expect(bodyEffects(body, contextSaveResolver(ctx)).map(render)).toStrictEqual(expected);
+  expect(bodyEffects(body, aggregateOpResolver(ctx)).map(render)).toStrictEqual(expected);
 }
 
 /** AST + IR diagnostic codes for the fixture. */
@@ -259,19 +257,19 @@ describe("workflow body effects", () => {
 
 describe("loom.workflow-explicit-save (#3300)", () => {
   for (const verb of ["save", "insert", "update", "add", "commit"]) {
-    it(`refuses \`Items.${verb}(i)\` in a workflow create`, async () => {
+    it(`refuses \`Items.${verb}(i)\` in a command handler`, async () => {
       const got = await codes(
-        `workflow bumpItem { create(id: Item id) {
+        `commandHandler bumpItem(id: Item id) {
            let i = Item.get(id)
            i.bump()
            Items.${verb}(i)
-         } }`,
+         }`,
       );
       expect(got).toStrictEqual(["loom.workflow-explicit-save"]);
     });
   }
 
-  it("refuses it in a command handler and inside a nested loop body", async () => {
+  it("refuses it before a return and inside a nested loop body", async () => {
     expect(
       await codes(
         `commandHandler touch(itemId: Item id): Item {
@@ -294,11 +292,11 @@ describe("loom.workflow-explicit-save (#3300)", () => {
 
   it("leaves `Items.remove(i)` and an exit-saved mutation alone", async () => {
     const got = await codes(
-      `workflow dropItem { create(id: Item id) {
+      `commandHandler dropItem(id: Item id) {
          let i = Item.get(id)
          i.bump()
          Item.remove(i)
-       } }`,
+       }`,
     );
     expect(got).toStrictEqual([]);
   });
@@ -328,7 +326,9 @@ describe("loom.workflow-uncorrelated-state-write (#3390)", () => {
       ),
     ).toStrictEqual([]);
     expect(
-      await codes(`workflow Tally { create(id: Item id) { let i = Item.get(id)  i.bump() } }`),
+      await codes(
+        `workflow Tally { create(id: Item id) { let i = Item.get(id)  emit Bumped { item: i.id } } }`,
+      ),
     ).toStrictEqual([]);
   });
 });
@@ -370,13 +370,13 @@ describe("the body-position effect vocabulary", () => {
 });
 
 /** An aggregate whose operation returns a value — the shape a body binds with
- *  `let` — and a `mutating` domain service over two `Item`s. */
+ *  `let` — and a domain service that reads two of them. */
 const PEEK = `
   aggregate Box {
     count: int
     operation peek(): int { count := count + 1  return count }
   }
-  domainService Moves { operation shift(a: Box, b: Box) { a.peek()  b.peek() } }`;
+  domainService Moves { operation shift(a: Box, b: Box) { precondition a.count >= b.count } }`;
 
 describe("own-state reads (#4062)", () => {
   it("records each read of the workflow's own state", async () => {
@@ -432,15 +432,12 @@ describe("a mutation needs a save (#3618)", () => {
         "load Boxes.load → y",
         "mutate x.peek",
         "call Moves.shift",
-        "mutate x via Moves.shift",
-        "mutate y via Moves.shift",
         "persist x",
-        "persist y",
       ],
     );
   });
 
-  it("the bare statement forms are saved, so admitted", async () => {
+  it("a service call saves nothing; the bare op-call is saved, so admitted", async () => {
     await expectResolvedEffects(
       `${PEEK}
        workflow W { create(a: Box id, b: Box id) {
@@ -448,41 +445,22 @@ describe("a mutation needs a save (#3618)", () => {
          let y = Box.get(b)
          Moves.shift(x, y)
        } }`,
-      [
-        "load Boxes.load → x",
-        "load Boxes.load → y",
-        "call Moves.shift",
-        "mutate x via Moves.shift",
-        "mutate y via Moves.shift",
-        "persist x",
-        "persist y",
-      ],
+      ["load Boxes.load → x", "load Boxes.load → y", "call Moves.shift"],
     );
     expect(
       await codes(`${PEEK}
-        workflow W { create(a: Box id) { let x = Box.get(a)  x.peek() } }`),
+        commandHandler w(a: Box id) { let x = Box.get(a)  x.peek() }`),
     ).toStrictEqual([]);
   });
 
   it("admits a let-bound mutating operation call", async () => {
     expect(
       await codes(`${PEEK}
-        workflow W { create(a: Box id) { let x = Box.get(a)  let r = x.peek() } }`),
+        commandHandler w(a: Box id) { let x = Box.get(a)  let r = x.peek() }`),
     ).toStrictEqual([]);
   });
 
-  it("admits a let-bound mutating service call", async () => {
-    expect(
-      await codes(`${PEEK}
-        workflow W { create(a: Box id, b: Box id) {
-          let x = Box.get(a)
-          let y = Box.get(b)
-          let s = Moves.shift(x, y)
-        } }`),
-    ).toStrictEqual([]);
-  });
-
-  it("admits it in a command handler and inside a loop body", async () => {
+  it("admits it before a return and inside a loop body", async () => {
     expect(
       await codes(`${PEEK}
         commandHandler poke(a: Box id): int {
@@ -494,17 +472,17 @@ describe("a mutation needs a save (#3618)", () => {
     expect(
       await codes(`${PEEK}
         criterion Full of Box = count > 1
-        workflow W { create() {
+        commandHandler w() {
           let xs = Box.all(Full)
           for x in xs { let r = x.peek() }
-        } }`),
+        }`),
     ).toStrictEqual([]);
   });
 
   it("still refuses a mutating call nested inside a larger expression", async () => {
     expect(
       await codes(`${PEEK}
-        workflow W { create(a: Box id) { let x = Box.get(a)  let r = x.peek() + 1 } }`),
+        commandHandler w(a: Box id) { let x = Box.get(a)  let r = x.peek() + 1 }`),
     ).toStrictEqual(["loom.workflow-mutation-unsaved"]);
   });
 });
@@ -528,7 +506,7 @@ const POLL = `
   }
  `;
 
-describe("workflow factory calls: positional and named are one create", () => {
+describe("factory calls: positional and named are one create", () => {
   it("lowers both spellings to the same saved factory-let", async () => {
     for (const [call, record] of [
       [`Poll.create(n, i)`, "Poll{label=n,item=i}"],
@@ -537,7 +515,7 @@ describe("workflow factory calls: positional and named are one create", () => {
       [`Poll.create(item: i, label: n)`, "Poll{item=i,label=n}"],
     ] as const) {
       const wf = `${POLL}
-        workflow W { create(n: string, i: Item id) { let x = ${call} } }`;
+        commandHandler w(n: string, i: Item id) { let x = ${call} }`;
       expect(await factoryLet(wf), call).toBe(record);
       await expectEffects(wf, ["create Poll → x", "persist x"]);
       expect(await codes(wf), call).toStrictEqual([]);
@@ -545,7 +523,7 @@ describe("workflow factory calls: positional and named are one create", () => {
   });
 
   it("calls an aggregate with no declared create by name, in any order", async () => {
-    const wf = `workflow W { create(n: string) { let x = Item.create(count: 0, name: n) } }`;
+    const wf = `commandHandler w(n: string) { let x = Item.create(count: 0, name: n) }`;
     expect(await factoryLet(wf)).toBe("Item{count=0,name=n}");
     expect(await codes(wf)).toStrictEqual([]);
   });
@@ -567,7 +545,7 @@ describe("workflow factory calls: positional and named are one create", () => {
 
   it("leaves out trailing inputs only as far as the missing-field gate allows", async () => {
     const wf = `${POLL}
-      workflow W { create(n: string) { let x = Poll.create(n) } }`;
+      commandHandler w(n: string) { let x = Poll.create(n) }`;
     expect(await factoryLet(wf)).toBe("Poll{label=n}");
     expect(await codes(wf)).toStrictEqual(["loom.workflow-create-missing-field"]);
   });
