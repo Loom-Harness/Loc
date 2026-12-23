@@ -1381,6 +1381,9 @@ export interface CountedEntry {
   /** How many of the body's leading statements `lines` runs, which the body
    *  then leaves out. */
   readonly gates: number;
+  /** Whether `lines` also runs the request-only gates of the operations the
+   *  body calls, which its loads then leave out (`gatesTakenAhead`). */
+  readonly counts: boolean;
 }
 
 /** The header gates of a counted entry and then its count, both ahead of the
@@ -1390,7 +1393,7 @@ export function countedEntryLines(
   h: {
     readonly statements: WorkflowStmtIR[];
     readonly params: readonly { name: string }[];
-    readonly rateLimit?: RateLimitIR;
+    readonly limits: readonly RateLimitIR[];
   },
   ctx: BoundedContextIR,
   env: {
@@ -1403,7 +1406,7 @@ export function countedEntryLines(
     readonly inDispatch: boolean;
   },
 ): CountedEntry {
-  if (!h.rateLimit) return { lines: [], gates: 0 };
+  if (h.limits.length === 0) return { lines: [], gates: 0, counts: false };
   const gates = gatesAheadOfCount(h.statements);
   const handleOf = repoHandles([gates], h.params);
   const repos = mergeHandlerReadRepoRepos(
@@ -1413,36 +1416,40 @@ export function countedEntryLines(
     ctx,
   );
   const pad = repos.length > 0 ? "      " : "    ";
-  const rendered = renderWorkflowStmtChunks(
-    gates,
-    honoWorkflowStmtTarget(
-      ctx,
-      bodyGatePlan(gates, ctx, env.door, env.entry),
-      env.paramExprs,
-      byIdLoadScope(env.body),
-      "this",
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      false,
-      undefined,
-      undefined,
-      "db",
-      env.principal,
-      env.crossOrg,
-      handleOf,
-    ),
-    pad,
-  ).flat();
+  const plan = bodyGatePlan(h.statements, ctx, env.door, env.entry);
+  const target = honoWorkflowStmtTarget(
+    ctx,
+    plan,
+    env.paramExprs,
+    byIdLoadScope(env.body),
+    "this",
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    false,
+    undefined,
+    undefined,
+    "db",
+    env.principal,
+    env.crossOrg,
+    handleOf,
+  );
+  const rendered = [
+    ...renderWorkflowStmtChunks(gates, target, pad).flat(),
+    ...h.statements
+      .flatMap((s) => [...plan.beforeLoad(s)])
+      .map((g) => target.hoistedGateLine(g, pad)),
+  ];
   const own = repos.map(
     (r) => `${pad}const ${handleOf(r.repoName)} = new ${r.aggName}Repository(db, events);`,
   );
   return {
     gates: gates.length,
+    counts: true,
     lines: [
       ...(own.length > 0 ? ["    {", ...own, ...rendered, "    }"] : rendered),
-      takeLine(h.rateLimit, ctx, env.paramExprs, "    ", env.inDispatch),
+      ...h.limits.map((l) => takeLine(l, ctx, env.paramExprs, "    ", env.inDispatch)),
     ],
   };
 }
@@ -1637,7 +1644,7 @@ function emitWorkflowRoute(
     );
   }
   const counted = countedEntryLines(
-    { statements: wf.statements, params: wf.params, rateLimit: limit },
+    { statements: wf.statements, params: wf.params, limits: limit ? [limit] : [] },
     ctx,
     {
       paramExprs,
@@ -4274,7 +4281,11 @@ export function honoWorkflowStmtTarget(
   /** The local the entry point's `T or E` answer is assigned to, which a
    *  `fail` ahead of the body's own answer assigns before it rolls back. */
   resultVar = "workflowResult",
-): LiveWorkflowStmtTarget {
+): LiveWorkflowStmtTarget & {
+  /** A gate the plan runs next to a load, for a body that runs it ahead of its
+   *  transaction instead (`countedEntryLines`). */
+  readonly hoistedGateLine: (h: HoistedGate, indent: string) => string;
+} {
   // Read-repo wiring (domain-services.md rev. 4): a `reading`-tier
   // domain-service call is supplied its repository handle(s) ahead of the user
   // args.  The handle var is the repository stem — the SAME var the workflow
@@ -4454,6 +4465,7 @@ export function honoWorkflowStmtTarget(
       : []),
   ];
   return {
+    hoistedGateLine,
     indentUnit: "  ",
     ...(sends ? honoSendLeaf(sends, renderArg) : {}),
     saveBefore: (entries, indent) => blockSaves(indent, entries),

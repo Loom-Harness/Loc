@@ -478,11 +478,14 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         ...ctx.commandHandlers,
         ...(ctx.queryHandlers ?? []),
         ...ctx.workflows.flatMap((w) => w.creates.map((c) => ({ ...c, name: w.name }))),
+        ...ctx.aggregates.flatMap((a) =>
+          a.operations.map((op) => ({ ...op, name: `${a.name}.${op.name}` })),
+        ),
       ]
         .filter((h) => h.rateLimit)
         .map((h) => ({
           what: `'${ctx.name}.${h.name}' (its \`rateLimited\` clause)`,
-          source: `${ctx.name}/${h.name}`,
+          source: `${ctx.name}/${h.name.replace(".", "/")}`,
         })),
   },
   "gate:read@resource": {

@@ -2005,6 +2005,7 @@ export function aggregate(
       isAbstract: false,
       crossTenant: false,
       audited: false,
+      limits: [],
     }),
     origin,
   );

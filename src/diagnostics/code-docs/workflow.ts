@@ -6,6 +6,7 @@
 
 export const anchors: Readonly<Record<string, string>> = {
   "loom.rate-limit-placement": "13-workflows.md#rate-limits",
+  "loom.rate-limit-never-counted": "13-workflows.md#rate-limits",
   "loom.rate-limit-invalid": "13-workflows.md#rate-limits",
   "loom.command-sensitive-result":
     "07-invariants-derived-functions.md#mask-unless--field-read-redaction",

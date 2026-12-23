@@ -13,9 +13,11 @@ export const segments = ["workflow", "command", "async", "missing", "canonical",
 
 export const messages = {
   "loom.rate-limit-placement#site": (p: { label: unknown }) =>
-    `\`rateLimited(…)\` is not allowed on ${p.label}.  It counts a caller's requests, so it stands in the header of the \`commandHandler\`, \`queryHandler\` or workflow command \`create\` the request reaches.`,
+    `\`rateLimited(…)\` is not allowed on ${p.label}.  It counts a caller's requests, so it stands in the header of the \`commandHandler\`, \`queryHandler\`, workflow command \`create\` or public aggregate \`operation\` the request reaches, or of the aggregate for all its operations.`,
   "loom.rate-limit-placement#event": () =>
     "a `create` started by an event has no caller to refuse, so it takes no `rateLimited(…)`.  Put it on the entry whose handler emits the event.",
+  "loom.rate-limit-never-counted": (p: { what: unknown }) =>
+    `${p.what} has a \`rateLimited(…)\` clause, but no api route reaches it, so nothing is ever counted.  A request counts where it enters, not where a \`send\` passes it on: put the clause on the entry the route reaches, or add a route.`,
   "loom.rate-limit-invalid": (p: { why: unknown }) =>
     `\`rateLimited(n, per: <duration>, by: <key>)\`: ${p.why}.`,
   "loom.command-sensitive-result": (p: { command: unknown; field: unknown }) =>

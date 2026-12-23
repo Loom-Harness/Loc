@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
-import { isCommandHandler } from "../../src/language/generated/ast.js";
+import { isAggregate, isCommandHandler } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/print-structural.js";
 import { parseString } from "../_helpers/parse.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -85,11 +85,62 @@ describe("rateLimited", () => {
     );
   });
 
-  it("is refused on an aggregate operation", async () => {
-    const { parseErrors, found } = await check("", "node", LIMIT);
+  it("stands on an operation, with its own bucket", async () => {
+    const { parseErrors, found, ctx } = await check("", "node", LIMIT);
     expect(parseErrors).toEqual([]);
-    expect(found).toContain("loom.rate-limit-placement");
-    expect(found).toContain("an aggregate operation");
+    expect(found).toBe("");
+    expect(ctx.aggregates[0]!.operations[0]!.rateLimit).toMatchObject({ bucket: "C.Note.touch" });
+  });
+
+  it("on an aggregate header is one bucket for its public operations; an own clause wins", async () => {
+    const { parseErrors, found, ctx, parsed } = await check(`
+      aggregate Doc ${LIMIT} is changeAudited {
+        text: string
+        operation a() { text := "a" }
+        operation b() rateLimited(1, per: days(1), by: currentUser.id) { text := "b" }
+        operation c() { hush() }
+        private operation hush() { text := "c" }
+      }`);
+    expect(parseErrors).toEqual([]);
+    expect(found).toBe("");
+    const doc = ctx.aggregates.find((a) => a.name === "Doc")!;
+    expect(doc.operations.map((o) => [o.name, o.rateLimit?.bucket])).toEqual([
+      ["a", "C.Doc"],
+      ["b", "C.Doc.b"],
+      ["c", "C.Doc"],
+      ["hush", undefined],
+    ]);
+    const node = AstUtils.streamAllContents(parsed.model).find(
+      (n) => isAggregate(n) && n.name === "Doc",
+    )!;
+    expect(printStructural(node)).toContain(`aggregate Doc ${LIMIT} is changeAudited`);
+  });
+
+  it.each([
+    [
+      "a private operation",
+      `aggregate Doc { text: string  private operation a() ${LIMIT} { text := "a" } }`,
+      "loom.rate-limit-placement",
+    ],
+    [
+      "a lifecycle create",
+      `aggregate Doc { text: string  create(text: string) ${LIMIT} { text := text } }`,
+      "loom.rate-limit-placement",
+    ],
+    [
+      "an operation key that reads a parameter",
+      `aggregate Doc { text: string  operation a(k: string) rateLimited(1, per: days(1), by: k) { text := k } }`,
+      "reads only `currentUser`",
+    ],
+    [
+      "a header key that reads the row",
+      "aggregate Doc rateLimited(1, per: days(1), by: text) { text: string }",
+      "reads only `currentUser`",
+    ],
+  ])("refuses %s", async (_n, member, message) => {
+    const { parseErrors, found } = await check(`      ${member}`);
+    expect(parseErrors).toEqual([]);
+    expect(found).toContain(message);
   });
 
   it("is refused on a create an event starts", async () => {
@@ -124,5 +175,54 @@ describe("rateLimited", () => {
   it.each(["dotnet", "java", "python", "elixir"])("is refused on frozen %s", async (platform) => {
     const { ir } = await check(handler(LIMIT), platform);
     expect(ir()).toContain("loom.target-frozen-unsupported");
+    const { ir: onOp } = await check("", platform, LIMIT);
+    expect(onOp()).toContain("loom.target-frozen-unsupported");
+  });
+});
+
+describe("a rateLimited clause no request reaches", () => {
+  const never = async (members: string, routes = ""): Promise<string[]> => {
+    const parsed = await parseString(`
+system S {
+  user { id: string }
+  subdomain M {
+    context C {
+      command Go { k: string }
+      command Do { id: Note id }
+      aggregate Note { text: string  create(text: string) { text := text }  operation touch() ${LIMIT} { text := "x" } }
+${members}
+    }
+  }
+  api A { ${routes} }
+  storage pg { type: postgres }
+  resource s { for: C, kind: state, use: pg }
+  deployable d { platform: node, contexts: [C], dataSources: [s], port: 3000, serves: A, auth: required }
+}`);
+    expect(parsed.errors).toEqual([]);
+    return validateLoomModel(enrichLoomModel(lowerModel(parsed.model)))
+      .filter((d) => d.code === "loom.rate-limit-never-counted")
+      .map((d) => `${d.severity} ${d.source}`);
+  };
+  const TOUCH = "commandHandler DoH(c: Do) { let n = Note.get(c.id)  n.touch() }";
+  const SENT = `commandHandler GoH(c: Go) ${LIMIT} { }
+      workflow W { create(k: string) ${LIMIT} { send Go { k: k } } }`;
+
+  it("warns for a handler only a send reaches, not for the workflow's own create", async () => {
+    expect(await never(`${TOUCH}\n${SENT}`, 'route POST "/do" -> C.DoH')).toEqual([
+      "warning C/GoH",
+    ]);
+  });
+
+  it("is quiet once a route reaches it", async () => {
+    expect(
+      await never(`${TOUCH}\n${SENT}`, 'route POST "/do" -> C.DoH  route POST "/go" send C.Go'),
+    ).toEqual([]);
+  });
+
+  it("warns for an operation no routed handler calls", async () => {
+    const free = "commandHandler Free(c: Go) { }";
+    expect(await never(`${TOUCH}\n${free}`, 'route POST "/free" -> C.Free')).toEqual([
+      "warning C/Note/touch",
+    ]);
   });
 });

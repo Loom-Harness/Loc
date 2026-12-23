@@ -1,5 +1,5 @@
 {
-  "title": "`rateLimited(n, per:, by:)` on command and query handlers (hand-written ones too) and workflow command creates: 429 past the limit, counted once, after the gates",
+  "title": "`rateLimited(n, per:, by:)` on command and query handlers (hand-written ones too), workflow command creates and aggregate operations: 429 past the limit, counted once, after the gates",
   "doc": "workflow",
   "backends": [
     "node"
@@ -63,6 +63,34 @@
         "path": "/api/workflows/bulk",
         "body": {
           "key": "ladder"
+        }
+      },
+      {
+        "label": "counted operation, aggregate quota",
+        "method": "POST",
+        "path": "/api/reports/{id}/rename",
+        "body": {
+          "to": "x"
+        },
+        "seed": {
+          "path": "/api/reports",
+          "body": {
+            "title": "ladder"
+          }
+        }
+      },
+      {
+        "label": "counted operation, own quota",
+        "method": "POST",
+        "path": "/api/reports/{id}/close",
+        "body": {
+          "final": "x"
+        },
+        "seed": {
+          "path": "/api/reports",
+          "body": {
+            "title": "ladder"
+          }
         }
       }
     ],

@@ -8,7 +8,7 @@ system P {
       tags: string[]
       tag: Tag
       derived label: string = name
-      operation p(n: int) rateLimited(1, per: hours(1), by: n) { total := total + n }
+      private operation p(n: int) rateLimited(1, per: hours(1), by: currentUser.id) { total := total + n }
     }
   } }
 }

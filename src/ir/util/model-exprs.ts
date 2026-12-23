@@ -192,6 +192,7 @@ export const SITES = {
     "OnIR.correlation",
     "OnIR.statements",
     "OperationIR.params",
+    "OperationIR.rateLimit",
     "OperationIR.statements",
     "OperationIR.when",
     "PageIR.actions",

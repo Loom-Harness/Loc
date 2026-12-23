@@ -59,6 +59,7 @@ import { walkWorkflowStmtChildren } from "../util/walk.js";
 import { lowerCallableParams } from "./callable-params.js";
 import { gatedBody } from "./header-gates.js";
 import { lowerExpr, lowerExprInContext, retargetEnumValue } from "./lower-expr.js";
+import { lowerRateLimit } from "./lower-rate-limit.js";
 import { lowerBodyStatement, lowerStatement, returnVariantOf } from "./lower-stmt.js";
 import { cstText, type Env, inPart, lowerType, markUnchecked, withLocal } from "./lower-types.js";
 import { originFor } from "./origin.js";
@@ -323,6 +324,10 @@ export function lowerOperation(op: Operation, outer: Env): OperationIR {
   // params are deliberately out of scope (criterion.md: arg-aware checks
   // belong to `from <Criterion>(args)`, not `when`); the validator reports
   // a param reference rather than letting it lower as a free name.
+  Object.assign(
+    ir,
+    lowerRateLimit(op.limits, env, `${env.ctx?.name}.${op.$container.name}.${op.name}`),
+  );
   if (op.when) {
     ir.when = lowerExpr(op.when, env);
     // The predicate as the author wrote it, for diagnostics that name the

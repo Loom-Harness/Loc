@@ -3,12 +3,26 @@
 // call they refuse uses no quota.  The count is taken ahead of the body's
 // transaction, so a call whose body fails still counts.  It is taken where the
 // request enters: a counted handler a workflow sends to is not counted again.
+// A limit on an operation is counted by the handler a route reaches it through;
+// on an aggregate header it is one bucket shared by its operations.
 system RateLimited {
   roles { agent visitor }
   user { id: string  role: string }
   subdomain Ops {
     context Desk has handlers {
       aggregate Note is optimisticallyConcurrent, has crud { text: string }
+      aggregate Report rateLimited(2, per: days(1), by: currentUser.id) {
+        title: string
+        open: bool = true
+        create(title: string) { title := title }
+        operation rename(to: string) requires currentUser.role == agent { title := to }
+        operation retitle(to: string) { title := to }
+        operation close(final: string) requires currentUser.role == agent rateLimited(1, per: days(1), by: currentUser.id) {
+          title := final
+          open := false
+        }
+      }
+
       payload Receipt { key: string }
       error Closed { reason: string }
 
@@ -116,6 +130,31 @@ system RateLimited {
     api.desk.importNotes({ key: "m", n: 1 })
   }
 
+  test e2e "an aggregate's operations share its quota, and a refused caller uses none" against d {
+    as { id: "ada", role: "visitor" }
+    let r = api.reports.create({ title: "one" })
+    expect(api.reports.rename(r, { to: "x" })).toThrow(403)
+    expect(api.reports.rename(r, { to: "x" })).toThrow(403)
+    expect(api.reports.rename(r, { to: "x" })).toThrow(403)
+    as { id: "ada", role: "agent" }
+    api.reports.rename(r, { to: "two" })
+    api.reports.retitle(r, { to: "three" })
+    expect(api.reports.retitle(r, { to: "four" })).toThrow(429)
+    expect(api.reports.rename(r, { to: "four" })).toThrow(429)
+    expect(api.reports.getById(r).title).toBe("three")
+    expect(api.reports.all().total).toBe(1)
+  }
+
+  test e2e "an operation with its own clause has its own bucket" against d {
+    as { id: "bea", role: "agent" }
+    let r = api.reports.create({ title: "one" })
+    api.reports.close(r, { final: "done" })
+    expect(api.reports.close(r, { final: "done" })).toThrow(429)
+    api.reports.retitle(r, { to: "two" })
+    api.reports.retitle(r, { to: "three" })
+    expect(api.reports.retitle(r, { to: "four" })).toThrow(429)
+  }
+
   test e2e "a route with no clause has no limit" against d {
     let n = api.notes.create({ text: "one" })
     api.notes.update(n, { text: "two" })
@@ -134,4 +173,4 @@ system RateLimited {
   }
 }
 
-language Domain { term Note { plural: Notes } }
+language Domain { term Note { plural: Notes } term Report { plural: Reports } }

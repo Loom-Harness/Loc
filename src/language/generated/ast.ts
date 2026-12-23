@@ -439,6 +439,7 @@ export interface Aggregate extends langium.AstNode {
     isAbstract: boolean;
     legacyInheritanceUsing?: InheritanceLayout;
     legacyShape?: SavingShape;
+    limits: Array<RateLimit>;
     members: Array<AggregateMember>;
     name: string;
     persistedAs?: TruthKind;
@@ -453,6 +454,7 @@ export const Aggregate = {
     isAbstract: 'isAbstract',
     legacyInheritanceUsing: 'legacyInheritanceUsing',
     legacyShape: 'legacyShape',
+    limits: 'limits',
     members: 'members',
     name: 'name',
     persistedAs: 'persistedAs',
@@ -3478,7 +3480,7 @@ export function isQueryHandler(item: unknown): item is QueryHandler {
 }
 
 export interface RateLimit extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | CommandHandler | Create | Destroy | DomainServiceOperation | FunctionDecl | OnDecl | Operation | QueryHandler | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Aggregate | Apply | CommandHandler | Create | Destroy | DomainServiceOperation | FunctionDecl | OnDecl | Operation | QueryHandler | WorkflowCreateDecl;
     readonly $type: 'RateLimit';
     args: Array<CallArg>;
 }
@@ -5737,6 +5739,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 },
                 legacyShape: {
                     name: Aggregate.legacyShape,
+                    optional: true
+                },
+                limits: {
+                    name: Aggregate.limits,
+                    defaultValue: [],
                     optional: true
                 },
                 members: {

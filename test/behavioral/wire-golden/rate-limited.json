@@ -290,7 +290,7 @@
     {
       "seq": 24,
       "method": "POST",
-      "path": "/api/notes",
+      "path": "/api/reports",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -299,19 +299,202 @@
     {
       "seq": 25,
       "method": "POST",
-      "path": "/api/notes/{id}/update",
+      "path": "/api/reports/{id}/rename",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/reports/{id}/rename",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/reports/{id}/rename",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/reports/{id}/rename",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/reports/{id}/rename",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/reports/{id}/rename",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/reports/{id}/rename",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 26,
+      "seq": 29,
+      "method": "POST",
+      "path": "/api/reports/{id}/retitle",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/reports/{id}/retitle",
+      "status": 429,
+      "body": {
+        "code": "problem.rate-limited",
+        "detail": "Too many requests",
+        "instance": "/api/reports/{id}/retitle",
+        "status": 429,
+        "title": "Too Many Requests",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/reports/{id}/rename",
+      "status": 429,
+      "body": {
+        "code": "problem.rate-limited",
+        "detail": "Too many requests",
+        "instance": "/api/reports/{id}/rename",
+        "status": 429,
+        "title": "Too Many Requests",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/reports/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "open": true,
+        "rowVersion": 3,
+        "title": "three"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/reports",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "open": true,
+            "rowVersion": 3,
+            "title": "three"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 34,
+      "method": "POST",
+      "path": "/api/reports",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 35,
+      "method": "POST",
+      "path": "/api/reports/{id}/close",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 36,
+      "method": "POST",
+      "path": "/api/reports/{id}/close",
+      "status": 429,
+      "body": {
+        "code": "problem.rate-limited",
+        "detail": "Too many requests",
+        "instance": "/api/reports/{id}/close",
+        "status": 429,
+        "title": "Too Many Requests",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/reports/{id}/retitle",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 38,
+      "method": "POST",
+      "path": "/api/reports/{id}/retitle",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 39,
+      "method": "POST",
+      "path": "/api/reports/{id}/retitle",
+      "status": 429,
+      "body": {
+        "code": "problem.rate-limited",
+        "detail": "Too many requests",
+        "instance": "/api/reports/{id}/retitle",
+        "status": 429,
+        "title": "Too Many Requests",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 40,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 41,
       "method": "POST",
       "path": "/api/notes/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 27,
+      "seq": 42,
+      "method": "POST",
+      "path": "/api/notes/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 43,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 200,
@@ -322,14 +505,14 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 44,
       "method": "DELETE",
       "path": "/api/notes/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 29,
+      "seq": 45,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 404,
@@ -346,14 +529,14 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 46,
       "method": "GET",
       "path": "/api/desk/ping/x",
       "status": 200,
       "body": "x"
     },
     {
-      "seq": 31,
+      "seq": 47,
       "method": "GET",
       "path": "/api/desk/ping/y",
       "status": 429,
@@ -367,14 +550,14 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 48,
       "method": "GET",
       "path": "/api/desk/ping/z",
       "status": 200,
       "body": "z"
     },
     {
-      "seq": 33,
+      "seq": 49,
       "method": "PATCH",
       "path": "/api/notes",
       "status": 405,
@@ -388,7 +571,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 50,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -402,7 +585,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 51,
       "method": "POST",
       "path": "/api/notes",
       "status": 400,
@@ -416,7 +599,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 52,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -426,24 +609,28 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 53,
       "method": "POST",
-      "path": "/api/notes/{id}/update",
-      "status": 404,
+      "path": "/api/reports/{id}/rename",
+      "status": 422,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Note {id} not found",
-        "instance": "/api/notes/{id}/update",
-        "params": {
-          "type": "Desk.Note"
-        },
-        "status": 404,
-        "title": "Not Found",
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "to is required",
+            "pointer": "/to"
+          }
+        ],
+        "instance": "/api/reports/{id}/rename",
+        "status": 422,
+        "title": "Validation failed",
         "type": "about:blank"
       }
     },
     {
-      "seq": 38,
+      "seq": 54,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -452,7 +639,7 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 55,
       "method": "POST",
       "path": "/api/desk/import",
       "status": 403,
@@ -466,14 +653,14 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 56,
       "method": "POST",
       "path": "/api/desk/import",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 41,
+      "seq": 57,
       "method": "POST",
       "path": "/api/desk/stamp",
       "status": 403,
@@ -487,14 +674,14 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 58,
       "method": "POST",
       "path": "/api/desk/stamp",
       "status": 200,
       "body": "stamped ladder"
     },
     {
-      "seq": 43,
+      "seq": 59,
       "method": "POST",
       "path": "/api/workflows/submit",
       "status": 403,
@@ -508,14 +695,14 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 60,
       "method": "POST",
       "path": "/api/workflows/submit",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 45,
+      "seq": 61,
       "method": "POST",
       "path": "/api/workflows/bulk",
       "status": 403,
@@ -529,9 +716,69 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 62,
       "method": "POST",
       "path": "/api/workflows/bulk",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 63,
+      "method": "POST",
+      "path": "/api/reports",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 64,
+      "method": "POST",
+      "path": "/api/reports/{id}/rename",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/reports/{id}/rename",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 65,
+      "method": "POST",
+      "path": "/api/reports/{id}/rename",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 66,
+      "method": "POST",
+      "path": "/api/reports",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 67,
+      "method": "POST",
+      "path": "/api/reports/{id}/close",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/reports/{id}/close",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 68,
+      "method": "POST",
+      "path": "/api/reports/{id}/close",
       "status": 204,
       "body": ""
     }
