@@ -106,7 +106,6 @@
       "code": "loom.domain-service-gated-operation"
     }
   ],
-  "notReachedAtMost": 76,
   "unlisted": [
     {
       "route": "GET /api/auth/me",

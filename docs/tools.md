@@ -194,7 +194,7 @@ project the .NET namespace and `.csproj` keep the capitalised form.
 | Flag | Applies to | Effect |
 | --- | --- | --- |
 | `-o, --out <dir>` | `generate system`, `scaffold`, `snapshot`, `new`, `trace`, `breakpoints`, `i18n extract` | Output directory.  Created if missing.  Required on `generate system` (unless `--json`) and `scaffold`; `snapshot` defaults to the `.ddd` file's directory.  `verify` takes `--out <dir>` (long form only; defaults to `verification/` beside the `.ddd`). |
-| `-w, --watch` | `generate system` | Re-run the generator whenever the source `.ddd` file changes (see [Watch mode](#watch-mode) below). |
+| `-w, --watch` | `generate system` | Re-run the generator whenever an input of the run changes (see [Watch mode](#watch-mode) below). |
 | `--dry-run` | `generate system`, `scaffold`, `snapshot` | List every path that would be written (plus any paths skipped via `.loomignore`).  Writes nothing. |
 | `--merge`, `--check` | `generate system` | Regenerate through git — commit the rendered output as a generated commit and merge it, or exit 1 when the branch is not up to date with the model — see [Regenerating through git](#regenerating-through-git---merge-and---check). |
 | `--prune` | `generate system` | Delete the files under the generated folders that the run did not produce — see [Regeneration](#regeneration-what-generate-reads-writes-and-leaves). |
@@ -613,14 +613,16 @@ translation flagged needs-review still ships. A locale created by
 
 ## Watch mode
 
-Useful during model design — every save of the `.ddd` file triggers a
-regen:
+Useful during model design — a change to any input of the run triggers a
+regen: the entry `.ddd` and every file it imports, the `migrations/` chain
+beside it, and the translator tree (`locales/`, or `--locales <dir>`).
 
 ```bash
 ddd generate system examples/sales.ddd -o ./out --watch
 ```
 
-Implementation note: `fs.watch` with a 100ms debounce.  No fancy
+Implementation note: `fs.watch` on the inputs' directories with a 100ms
+debounce, filtered by the inputs' modification times and sizes.  No fancy
 incremental regeneration — the whole project is regenerated on every
 change, then `.loomignore` filters out pinned files.  Fast enough for
 sub-second feedback on real-world models.

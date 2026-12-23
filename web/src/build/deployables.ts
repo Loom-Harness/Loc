@@ -93,9 +93,11 @@ export function frontendApiTarget(compose: string, frontendSlug: string): string
  *  container would see.  The deployable's worker boots with exactly this
  *  (a service's `<X>_URL` api address, `LOG_LEVEL`, …), so the generated
  *  client reads the same variable it reads under compose.  Only the
- *  `KEY: "value"` map form the generator emits is read; infrastructure
- *  addresses that name a compose sidecar (`DATABASE_URL`) are left out —
- *  the playground's database is the storage connection, not a URL. */
+ *  `KEY: "value"` map form the generator emits is read; database addresses
+ *  (`DATABASE_URL`, `MIGRATOR_DATABASE_URL`) name a compose sidecar and are
+ *  left out — the playground's database is the storage connection, and a
+ *  backend that finds one tries to connect with `pg`, which the bundle has
+ *  no copy of. */
 export function composeServiceEnv(compose: string, slug: string): Record<string, string> {
   const block = serviceBlock(compose, slug);
   const env: Record<string, string> = {};
@@ -116,7 +118,7 @@ export function composeServiceEnv(compose: string, slug: string): Record<string,
         // keep the raw text
       }
     }
-    if (m[1] === "DATABASE_URL") continue;
+    if (m[1].endsWith("DATABASE_URL")) continue;
     env[m[1]] = value;
   }
   return env;

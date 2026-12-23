@@ -58,6 +58,41 @@ export const SYNC_SHA256 = `function sha256(bytes) {
   return out;
 }`;
 
+// `node:crypto` for the browser preview, backed by Web Crypto: generated
+// repositories call `randomUUID` for ids, the OIDC handshake hashes, and the
+// scrape-token and dev-route gates compare with `timingSafeEqual`.  CJS form so
+// esbuild does runtime property access — no static "no matching export" for
+// arbitrary named imports.
+export const CRYPTO_POLYFILL = [
+  "const c = globalThis.crypto;",
+  "const toBuf = (u8) => (globalThis.Buffer ? globalThis.Buffer.from(u8.buffer, u8.byteOffset, u8.byteLength) : u8);",
+  "const randomUUID = () => c.randomUUID();",
+  "const getRandomValues = (a) => c.getRandomValues(a);",
+  "const randomBytes = (n) => toBuf(c.getRandomValues(new Uint8Array(n)));",
+  SYNC_SHA256,
+  "function createHash(alg) {",
+  "  if (String(alg).toLowerCase() !== 'sha256') throw new Error('crypto.createHash: only sha256 is available in the browser preview');",
+  "  const parts = [];",
+  "  const h = {",
+  "    update(d) { parts.push(typeof d === 'string' ? new TextEncoder().encode(d) : new Uint8Array(d.buffer ? d.buffer : d, d.byteOffset || 0, d.byteLength === undefined ? d.length : d.byteLength)); return h; },",
+  "    digest(enc) {",
+  "      const len = parts.reduce((n, p) => n + p.length, 0);",
+  "      const all = new Uint8Array(len); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }",
+  "      const out = toBuf(sha256(all));",
+  "      return enc ? out.toString(enc) : out;",
+  "    },",
+  "  };",
+  "  return h;",
+  "}",
+  "function timingSafeEqual(a, b) {",
+  "  if (a.byteLength !== b.byteLength) throw new RangeError('Input buffers must have the same byte length');",
+  "  const x = new Uint8Array(a.buffer, a.byteOffset, a.byteLength), y = new Uint8Array(b.buffer, b.byteOffset, b.byteLength);",
+  "  let diff = 0; for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];",
+  "  return diff === 0;",
+  "}",
+  "module.exports = { randomUUID, getRandomValues, randomBytes, createHash, timingSafeEqual, webcrypto: c, default: c };",
+].join("\n");
+
 const NODE_BUILTINS = new Set([
   "assert", "async_hooks", "buffer", "child_process", "cluster",
   "console", "constants", "crypto", "dgram", "diagnostics_channel",
@@ -410,37 +445,9 @@ export function makeVfsNpmPlugin(
         if (name === "path") return { contents: PATH_FACADE, loader: "js" };
         if (name === "fs") return { contents: fsFacade(args.path), loader: "js" };
         // crypto is the one builtin the live browser/PGlite backend
-        // path actually uses (generated repos call randomUUID for
-        // ids).  Back it by Web Crypto.  CJS form so esbuild does
-        // runtime property access — no static "no matching export"
-        // for arbitrary named imports from the empty stubs.
+        // path actually uses; see CRYPTO_POLYFILL.
         if (name === "crypto") {
-          return {
-            contents: [
-              "const c = globalThis.crypto;",
-              "const toBuf = (u8) => (globalThis.Buffer ? globalThis.Buffer.from(u8.buffer, u8.byteOffset, u8.byteLength) : u8);",
-              "const randomUUID = () => c.randomUUID();",
-              "const getRandomValues = (a) => c.getRandomValues(a);",
-              "const randomBytes = (n) => toBuf(c.getRandomValues(new Uint8Array(n)));",
-              SYNC_SHA256,
-              "function createHash(alg) {",
-              "  if (String(alg).toLowerCase() !== 'sha256') throw new Error('crypto.createHash: only sha256 is available in the browser preview');",
-              "  const parts = [];",
-              "  const h = {",
-              "    update(d) { parts.push(typeof d === 'string' ? new TextEncoder().encode(d) : new Uint8Array(d.buffer ? d.buffer : d, d.byteOffset || 0, d.byteLength === undefined ? d.length : d.byteLength)); return h; },",
-              "    digest(enc) {",
-              "      const len = parts.reduce((n, p) => n + p.length, 0);",
-              "      const all = new Uint8Array(len); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }",
-              "      const out = toBuf(sha256(all));",
-              "      return enc ? out.toString(enc) : out;",
-              "    },",
-              "  };",
-              "  return h;",
-              "}",
-              "module.exports = { randomUUID, getRandomValues, randomBytes, createHash, webcrypto: c, default: c };",
-            ].join("\n"),
-            loader: "js",
-          };
+          return { contents: CRYPTO_POLYFILL, loader: "js" };
         }
         // async_hooks — generated obs/als.ts constructs
         // `new AsyncLocalStorage()`; see ASYNC_HOOKS_POLYFILL.

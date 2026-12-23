@@ -121,7 +121,7 @@ import {
   commandStarts,
   workflowRunPath,
 } from "../ir/util/workflow-command-route.js";
-import { descriptorFor } from "../platform/metadata.js";
+import { descriptorFor, factsFor } from "../platform/metadata.js";
 import { API_BASE_PATH } from "../util/api-base.js";
 import { EVENT_STREAM_META_FIELDS } from "../util/event-stream.js";
 import { snake, upperFirst } from "../util/naming.js";
@@ -266,7 +266,7 @@ function primitiveSchema(name: string, dir: Direction, used: Used): Schema {
     case "date":
       return response ? { type: "string" } : { type: "string", format: "date" };
     case "guid":
-      return { type: "string" };
+      return used.uuidGuids && !response ? UUID : { type: "string" };
     case "json":
       return {};
     case "File":
@@ -339,6 +339,9 @@ interface Used {
   entities: Set<string>;
   payloads: Set<string>;
   audit: boolean;
+  /** The deployable's server refuses a `guid` input that is no uuid, and says
+   *  `format: uuid` for it (a frozen backend does neither). */
+  uuidGuids: boolean;
 }
 
 /** An object schema over `fields`, `required` listing the ones a client must send. */
@@ -1296,6 +1299,7 @@ function renderOpenApi(
       entities: new Set(),
       payloads: new Set(),
       audit: false,
+      uuidGuids: factsFor(d.platform)?.frozen === false,
     },
   };
   const reqName = requestComponentNamer(merged);

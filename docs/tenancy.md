@@ -285,7 +285,7 @@ Because the self-scope matches only a uuid claim, the demo user of the bundled
 dev Keycloak (bundled for any `auth { oidc … }` block, whatever the provider) is seeded
 with a **uuid** tenancy claim, `00000000-0000-4000-8000-00000000de40`
 (`DEMO_TENANT_ID`, `src/ir/util/demo-tenant.ts`) — not `demo-<claim>`, which
-matched no registry row ever (eval-closure #26). A matching first-boot registry
+matches no registry row. A matching first-boot registry
 row ships through the ordinary seed path: enrichment appends a `raw` seed row
 (`id` = that uuid, a synthetic value for every other required scalar
 column) in its own dataset, `loomDemoTenant`, and the generated dev compose
