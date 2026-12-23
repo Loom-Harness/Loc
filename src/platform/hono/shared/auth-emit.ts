@@ -1725,6 +1725,8 @@ interface Endpoints {
   token_endpoint: string;
 }
 
+// Only a SUCCESSFUL discovery is cached: a sign-in that raced the IdP's boot
+// must not fail every later one until this process restarts.
 let discoPromise: Promise<Endpoints> | null = null;
 async function disco(): Promise<Endpoints> {
   if (!discoPromise) {
@@ -1734,6 +1736,9 @@ async function disco(): Promise<Endpoints> {
       if (!res.ok) throw new Error(\`OIDC discovery failed: \${res.status}\`);
       return (await res.json()) as Endpoints;
     })();
+    discoPromise.catch(() => {
+      discoPromise = null;
+    });
   }
   return discoPromise;
 }
