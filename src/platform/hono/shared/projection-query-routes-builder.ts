@@ -89,7 +89,7 @@ import { wireCode, wireFixedDetail, wireStatus, wireTitle } from "../../../ir/ut
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { plural, snake } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { wireToDomainExpr, zodFor } from "./routes-builder.js";
+import { requiredParam, wireToDomainExpr, zodFor } from "./routes-builder.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -433,7 +433,7 @@ export function buildQueryProjectionsFile(
     if (params.length > 0) {
       lines.push(`const ${T}Query = z.object({`);
       for (const param of params) {
-        lines.push(`  ${param.name}: ${zodFor(param.type, "query")},`);
+        lines.push(`  ${param.name}: ${requiredParam(zodFor(param.type, "query"), param.type)},`);
       }
       lines.push(`}).openapi("${T}Query");`);
     }
