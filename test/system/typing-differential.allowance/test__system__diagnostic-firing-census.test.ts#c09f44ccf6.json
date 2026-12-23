@@ -1,0 +1,4 @@
+{
+  "test/system/diagnostic-firing-census.test.ts#c09f44ccf6 :: nobody-knows": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
+  "test/system/diagnostic-firing-census.test.ts#c09f44ccf6 :: unknown{unresolved-member}": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+}

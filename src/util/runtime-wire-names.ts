@@ -52,6 +52,9 @@ export const RESERVED_WIRE_HEADERS: ReadonlySet<string> = new Set([
 export const RUNTIME_ROUTES = {
   /** The test-reset hook: under `/__test/`, outside every api prefix. */
   testReset: "/__test/reset",
+  testClock: "/__test/clock",
+  testSettle: "/__test/settle",
+  testFailSend: "/__test/fail-send",
 } as const;
 
 /** Environment variables a generated deployable reads. */

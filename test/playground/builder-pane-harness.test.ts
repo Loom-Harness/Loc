@@ -75,6 +75,12 @@ describe("pane harness — write gate (writeDecision)", () => {
     expect(writeDecision(`${OK_SRC}\naggregate {{{`, ifParses)).toBe("refuse");
   });
 
+  it("REFUSES a candidate only the lexer rejects — an unterminated string", () => {
+    const candidate = `context C { aggregate A { note: string = "x } }`;
+    expect(parseDdd(candidate).parserErrors).toEqual([]);
+    expect(writeDecision(candidate, ifParses)).toBe("refuse");
+  });
+
   it("refuses a null candidate by default — a silent no-op is its own bug", () => {
     // Every `edit-engine`-backed helper returns null for "nothing written".
     // The user clicked Rename / Delete / Apply; if nothing happens and nothing

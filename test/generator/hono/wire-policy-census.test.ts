@@ -145,7 +145,8 @@ describe("node wire-policy census — source", () => {
 describe("node wire-policy census — ingress", () => {
   const JSON_BASE: Record<string, RegExp> = {
     number: /^z\.number\(\)/,
-    string: /^(z\.string\(\)|moneySchema)/,
+    // `UuidString` is the shared string schema of an id, and of a guid.
+    string: /^(z\.string\(\)|moneySchema|.*UuidString\b)/,
     boolean: /^z\.boolean\(\)/,
     object: /^z\.object\(/,
     any: /^z\.unknown\(\)/,

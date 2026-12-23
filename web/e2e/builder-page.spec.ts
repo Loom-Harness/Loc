@@ -399,6 +399,23 @@ test("drags a palette primitive onto the canvas", async ({ page }) => {
   await expect(page.getByText("Source has syntax errors")).toHaveCount(0);
 });
 
+test("refuses a drop beside the page's root container", async ({ page }) => {
+  await page.goto("/");
+  await waitForPlaygroundReady(page);
+
+  await setSource(page, DRAG_SOURCE);
+
+  await page.getByTestId("doc-tab-builder").click();
+  const canvas = page.getByTestId("c4builder-canvas");
+  await expect(canvas).toBeVisible({ timeout: 15_000 });
+
+  // The canvas pads its one child, so its bottom edge is outside the Stack —
+  // a second body there has no place in the source.
+  const { height } = (await canvas.boundingBox())!;
+  await dragOnto(page, page.getByTestId("c4palette-Button"), canvas, 1 - 2 / height);
+  await expect(page.getByTestId("c4node-Button")).toHaveCount(0);
+});
+
 const REORDER_SOURCE = `system S { ui U { page P { body: Stack(Text("first"), Text("second")) } } }`;
 
 test("drag-reorders sibling nodes and writes the new order back", async ({ page }) => {
