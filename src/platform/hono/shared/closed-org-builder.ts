@@ -19,7 +19,7 @@ import { orglessEventNames } from "../../../ir/plan/event-org.js";
 import type { SystemIR } from "../../../ir/types/loom-ir.js";
 import { snake } from "../../../util/naming.js";
 
-/** `platform/closed-orgs.store.ts`. */
+/** `platform/orgs.store.ts`. */
 export function renderClosedOrgStore(
   sys: SystemIR,
   plan: ClosableRegistry,
@@ -42,7 +42,7 @@ export function renderClosedOrgStore(
     ``,
     `const ORG_ID = /${UUID_PATTERN}/i;`,
     ``,
-    `export function openClosedOrgs(db: ${storeType("Db")}, _within: ${storeType("SystemScope")}) {`,
+    `export function openOrgs(db: ${storeType("Db")}, _within: ${storeType("SystemScope")}) {`,
     `  const conn = ${ref(tsNamed(NODE_MODULES.store, "sqlOf"))}<${mikro ? TT.EntityManager : TT.NodePgDatabase}>(db);`,
     `  return {`,
     `    async isClosed(org: string): Promise<boolean> {`,
@@ -61,7 +61,7 @@ export function renderClosedOrgStore(
  *  asking body's transaction may be on another. */
 export function bindClosedOrgsLine(database: string | undefined): string {
   const bind = ref(tsNamed(authModule("middleware"), "bindClosedOrgs"));
-  const open = ref(tsNamed(NODE_MODULES.closedOrgStore, "openClosedOrgs"));
+  const open = ref(tsNamed(NODE_MODULES.orgStore, "openOrgs"));
   const scope = ref(tsNamed(NODE_MODULES.store, "systemScope"));
   const on =
     database === undefined

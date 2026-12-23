@@ -1998,7 +1998,7 @@ export function generateTypeScriptForContexts(
   }
   if (closable && system) {
     writeStore(
-      NODE_FILES.closedOrgStore,
+      NODE_FILES.orgStore,
       renderClosedOrgStore(system.sys, closable, usingMikro ? "mikroorm" : "drizzle"),
     );
     out.set(NODE_FILES.closedOrgDelivery, renderClosedOrgDelivery(system.sys));

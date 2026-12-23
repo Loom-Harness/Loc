@@ -1093,7 +1093,7 @@ function renderClosedOrgSeam(orgless: readonly string[]): string {
  *  reaches them. */
 const ORGLESS_ENTRY_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(orgless)});
 
-/** The closed-org read (\`platform/closed-orgs.store.ts\`), bound to the database
+/** The closed-org read (\`platform/orgs.store.ts\`), bound to the database
  *  by \`createApp\`. */
 let closedOrgs: ((org: string, handle?: unknown) => Promise<boolean>) | null = null;
 export function bindClosedOrgs(f: (org: string, handle?: unknown) => Promise<boolean>): void {
