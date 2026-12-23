@@ -29,14 +29,14 @@ async function diags(source: string) {
   return { ast, ir };
 }
 
-/** The item-3 shape: an event-triggered starter calls an operation whose
- *  hoisted gate reads the caller's permissions. */
+/** An event-triggered starter sends a command whose handler runs an operation's
+ *  gate, which reads the caller's permissions. */
 const reactor = (gate: string, trigger = "create(e: Shipped) by e.order") => `
 system S {
   user { id: guid  permissions: string[] }
   subdomain D {
     permissions { close }
-    context Ord {
+    context Ord has handlers {
       aggregate Order has crud {
         code: string
         done: bool
@@ -54,8 +54,7 @@ system S {
       workflow closeOrder {
         orderRef: Order id
         ${trigger} {
-          let o = Order.get(${trigger.startsWith("create(orderRef") ? "orderRef" : "e.order"})
-          o.finish()
+          send FinishOrderCommand { id: ${trigger.startsWith("create(orderRef") ? "orderRef" : "e.order"} }
         }
       }
     }
@@ -77,7 +76,7 @@ describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
     expect(hit).toHaveLength(1);
     expect(hit[0]!.severity).toBe("warning");
     expect(hit[0]!.message).toContain("closeOrder.create(e: Shipped)");
-    expect(hit[0]!.message).toContain("Order.finish()");
+    expect(hit[0]!.message).toContain("the command 'FinishOrderCommand'");
     expect(hit[0]!.message).toContain(`currentUser.isSystem || ${CLAIMS_GATE}`);
   });
 

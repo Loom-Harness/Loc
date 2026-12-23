@@ -55,7 +55,7 @@ system LifecycleGuard {
         invariant shipmentReferenceNeedsAt: reference.length >= 3
 
         // Principal-only guard: no `this` exists yet.
-        create(reference: string) requires currentUser.permissions.contains(permissions.manage) {
+        create(reference: string) requires currentUser.isSystem || currentUser.permissions.contains(permissions.manage) {
         }
 
         // Principal AND row: the loaded aggregate is the receiver.
@@ -102,18 +102,11 @@ system LifecycleGuard {
       }
 
 
-      // A WORKFLOW that creates the guarded aggregate — the shape that exposed a
-      // one-backend behavioural divergence.  Four backends call the domain
-      // factory directly from the workflow body, so the aggregate's create gate
-      // never applies; Phoenix gates in the CONTEXT (its LiveView calls the
-      // context directly, so a controller gate has a second front door), which
-      // also caught this IN-PROCESS caller — a workflow with no request
-      // principal, denied by the nil-principal rule.  Same `.ddd`, 200 on four
-      // backends and 403/500 on one.  The seam split (`create_<agg>_unguarded`
-      // for in-process callers, the gated plain name for request-side doors)
-      // is what this fixture pins: the workflow must compile against the ungated
-      // entry on Phoenix, and the controller / LiveView must still take the
-      // guarded one.
+      // A REACTION that creates the guarded aggregate through its command.  The
+      // handler runs the create's gate for whoever sends, and an event-started
+      // workflow sends as the system principal, so the gate names
+      // `currentUser.isSystem` beside the permission: without it this reaction is
+      // refused on every event (`loom.reactor-gate-unsatisfiable`).
       workflow Receiving {
         crateId: Crate id
         create(e: CrateReady) by e.crate {

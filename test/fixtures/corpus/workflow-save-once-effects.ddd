@@ -1,4 +1,4 @@
-// shape: a workflow body that calls, on one loaded row, operations whose
+// shape: a command handler body that calls, on one loaded row, operations whose
 // persist tail does more than write the row — one emits an event, one is
 // audited, one writes a `provenanced` field — twice each, once of them inside
 // a loop.
@@ -40,17 +40,17 @@ system WorkflowSaveOnceEffects {
 
       // Two events, two audited adds, two provenanced writes; the second
       // bump runs inside a loop over the other counters.
-      workflow bumpAll {
-        create(c: Counter id) {
-          send BumpCounterCommand { id: c }
-          send AddCounterCommand { id: c, by: 10 }
-          send RepriceCounterCommand { id: c, per: 2 }
-          for other in Counter.all(Rest, page: { offset: 0, limit: 10 }) {
-            send BumpCounterCommand { id: c }
-          }
-          send AddCounterCommand { id: c, by: 100 }
-          send RepriceCounterCommand { id: c, per: 3 }
+      command BumpAll { c: Counter id }
+      commandHandler BumpAll(cmd: BumpAll) {
+        let x = Counter.get(cmd.c)
+        x.bump()
+        x.add(10)
+        x.reprice(2)
+        for other in Counter.all(Rest, page: { offset: 0, limit: 10 }) {
+          x.bump()
         }
+        x.add(100)
+        x.reprice(3)
       }
 
       // Each `Bumped` the save delivers records the count it carried.
@@ -63,7 +63,9 @@ system WorkflowSaveOnceEffects {
     }
   }
 
-  api ShopApi has routes(of: Shop)
+  api ShopApi has routes(of: Shop) {
+    route POST "/bump-all" send Shop.BumpAll
+  }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
   deployable d {
@@ -74,12 +76,12 @@ system WorkflowSaveOnceEffects {
     port: 4000
   }
 
-  test e2e "a workflow saves a row once and delivers what each call's tail owes" against d {
+  test e2e "a handler saves a row once and delivers what each call's tail owes" against d {
     let c = api.counters.create({ label: "main", n: 0, total: 0 })
     api.counters.create({ label: "other", n: 0, total: 0 })
     let before = api.counters.getById(c)
 
-    api.bumpAll.run({ c: c.id })
+    api.shop.bumpAll({ c: c.id })
 
     let after = api.counters.getById(c)
     expect(after.n).toBe(112)
@@ -118,6 +120,5 @@ system WorkflowSaveOnceEffects {
 language Domain {
   term Counter { plural: Counters }
   term Tally { plural: Tallies }
-  term bumpAll { plural: bumpAlls }
   term recordBump { plural: recordBumps }
 }

@@ -1,10 +1,8 @@
-// shape: two `getById` loads of ONE row inside a workflow are two independent
+// shape: two `getById` loads of ONE row inside a command handler are two independent
 // handles over an aggregate with a contained collection — each handle carries
 // its own child graph and the version it read (M-T6.90).
 //
-// The sibling `transactional-workflow-event-rollback` pins the stale-handle
-// conflict on a flat aggregate.  This one pins the half that a containment
-// makes risky on .NET EF: the second handle no longer shares EF's identity map
+// This pins the half that a containment makes risky on .NET EF: the second handle no longer shares EF's identity map
 // with the first (it is loaded into a forked change tracker), so its owned
 // `lines` graph has to persist a child INSERT and a child DELETE exactly as the
 // primary context would — no duplicate rows, no orphaned ones — and two handles
@@ -23,31 +21,38 @@ system WorkflowTwoHandlesContainment {
 
       // Only the SECOND handle is touched: its save carries the version it
       // read, so it commits — and its child insert must land exactly once.
-      workflow addViaSecond {
-        create(c: Cart id, sku: string) {
-          send AddLineCartCommand { id: c, sku: sku, qty: 1 }
-        }
+      command AddViaSecond { c: Cart id  sku: string }
+      commandHandler AddViaSecond(cmd: AddViaSecond) {
+        let first = Cart.get(cmd.c)
+        let second = Cart.get(cmd.c)
+        second.addLine(cmd.sku, 1)
       }
 
       // The same through a child DELETE.
-      workflow dropViaSecond {
-        create(c: Cart id, sku: string) {
-          send DropCartCommand { id: c, sku: sku }
-        }
+      command DropViaSecond { c: Cart id  sku: string }
+      commandHandler DropViaSecond(cmd: DropViaSecond) {
+        let first = Cart.get(cmd.c)
+        let second = Cart.get(cmd.c)
+        second.drop(cmd.sku)
       }
 
       // Both handles add a child: the second save is stale (409) and the
-      // transactional workflow persists neither line.
-      workflow addTwice transactional {
-        create(c: Cart id) {
-          send AddLineCartCommand { id: c, sku: "A", qty: 1 }
-          send AddLineCartCommand { id: c, sku: "B", qty: 1 }
-        }
+      // handler persists neither line.
+      command AddTwice { c: Cart id }
+      commandHandler AddTwice(cmd: AddTwice) {
+        let first = Cart.get(cmd.c)
+        let second = Cart.get(cmd.c)
+        first.addLine("A", 1)
+        second.addLine("B", 1)
       }
     }
   }
 
-  api CartsApi has routes(of: Shop)
+  api CartsApi has routes(of: Shop) {
+    route POST "/add-via-second" send Carts.AddViaSecond
+    route POST "/drop-via-second" send Carts.DropViaSecond
+    route POST "/add-twice" send Carts.AddTwice
+  }
   storage pg { type: postgres }
   resource cartsState { for: Carts, kind: state, use: pg }
 
@@ -64,18 +69,18 @@ system WorkflowTwoHandlesContainment {
     api.carts.addLine(c, { sku: "S1", qty: 2 })
 
     // A child insert through the second handle lands once.
-    api.addViaSecond.run({ c: c.id, sku: "S2" })
+    api.carts.addViaSecond({ c: c.id, sku: "S2" })
     let added = api.carts.getById(c)
     expect(added.lines.length).toBe(2)
 
     // A child delete through the second handle removes exactly one row.
-    api.dropViaSecond.run({ c: c.id, sku: "S1" })
+    api.carts.dropViaSecond({ c: c.id, sku: "S1" })
     let dropped = api.carts.getById(c)
     expect(dropped.lines.length).toBe(1)
     expect(dropped.lines.first().sku).toBe("S2")
 
     // Two handles both adding: stale second save → 409, neither line persists.
-    expect(api.addTwice.run({ c: c.id })).toThrow(409)
+    expect(api.carts.addTwice({ c: c.id })).toThrow(409)
     let after = api.carts.getById(c)
     expect(after.lines.length).toBe(1)
 
@@ -94,7 +99,4 @@ system WorkflowTwoHandlesContainment {
 language Domain {
   term Cart { plural: Carts }
   term Line { plural: Lines }
-  term addViaSecond { plural: addViaSeconds }
-  term dropViaSecond { plural: dropViaSeconds }
-  term addTwice { plural: addTwices }
 }

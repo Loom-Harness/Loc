@@ -40,6 +40,7 @@ import {
   withScaffoldedApiDerived,
 } from "../../plan/frozen-scaffold.js";
 import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
+import { queuedAuditSubjects } from "../../plan/handler-audit.js";
 import { historyActor, resolvesHistoryActors } from "../../plan/history-actor.js";
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
 import { inputOnlyCreateParams } from "../../plan/input-only-create.js";
@@ -389,6 +390,22 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         }
       });
       return [...uses.values()];
+    },
+  },
+  "audit:nestedCall@commandHandler": {
+    label: "an audited call inside a loop or a branch of a command handler",
+    backend: (ctx) => {
+      const uses: { what: string; source: string }[] = [];
+      eachContextBody(ctx, {}, (b) => {
+        if (b.kind !== "command-handler" || b.form !== "workflow") return;
+        const [subject] = queuedAuditSubjects(b.stmts, b.decl.savesAtExit, ctx);
+        if (subject === undefined) return;
+        uses.push({
+          what: `handler '${ctx.name}.${entryName(b)}' (on '${subject}')`,
+          source: `${ctx.name}/handler/${entryName(b)}`,
+        });
+      });
+      return uses;
     },
   },
   "clause:isolation@commandHandler": {

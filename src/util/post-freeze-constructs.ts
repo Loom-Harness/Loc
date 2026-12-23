@@ -37,6 +37,11 @@ export type PostFreezeConstruct =
    *  `src/language/handler-return.ts`).  A `fail` that is the body's last
    *  answer renders everywhere. */
   | "stmt:earlyFail@entry"
+  /** An audited create or operation inside a loop or a branch of a command
+   *  handler that saves the aggregate at its exit: one audit row per call,
+   *  written after that save (`queuedAuditSubjects`,
+   *  `src/ir/plan/handler-audit.ts`). */
+  | "audit:nestedCall@commandHandler"
   /** `isolation(<level>)` on a command handler: the handler's transaction pins
    *  the level (`bodyIsolation`, `src/ir/plan/workflow-transaction.ts`). */
   | "clause:isolation@commandHandler"
@@ -224,6 +229,7 @@ export type PostFreezeConstruct =
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "stmt:withOrg@workflow",
   "stmt:earlyFail@entry",
+  "audit:nestedCall@commandHandler",
   "clause:isolation@commandHandler",
   "stmt:withOrg@operation",
   "read:producerPolicy@projection",
