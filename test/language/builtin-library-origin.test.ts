@@ -16,7 +16,7 @@ system Shop {
     context Orders has handlers {
       event OrderPlaced { order: Order id }
       channel Feed { carries: OrderPlaced  delivery: queue  retention: work }
-      aggregate Order has crud { code: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
       workflow Acknowledge { on(e: OrderPlaced) { let o = Order.create(code: "again") } }
     }
   }

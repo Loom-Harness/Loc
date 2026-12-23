@@ -17,8 +17,8 @@
 //   - the tenancy floor — the predicate the aggregate's read scope starts
 //     from, with the registry's self-scope and how its claim binds;
 //   - the operating-scope switch — `version-rung.ts`'s sibling
-//     `orgContextDeclared`: the `x-org-context` header is part of the
-//     contract only where the model reads `organizationContext`.
+//     `tenantContextDeclared`: the `x-tenant-context` header is part of the
+//     contract only where the model reads `currentTenant`.
 //
 // A reader takes these from `entryRules` and renders them; it never reads the
 // underlying IR fields itself (`test/system/entry-rules-census.test.ts`).
@@ -50,10 +50,10 @@ import { declaringContext } from "./gathered-read.js";
 import { type ScopedReference, scopedReferences } from "./ref-scope.js";
 import { declaredHandler, type RoutedHandler } from "./route-handler.js";
 import { savePreconditionsOf } from "./save-preconditions.js";
-import { type EntryConcurrency, entryConcurrency, orgContextDeclared } from "./version-rung.js";
+import { type EntryConcurrency, entryConcurrency, tenantContextDeclared } from "./version-rung.js";
 import { workflowRunsInTransaction } from "./workflow-transaction.js";
 
-export { orgContextDeclared } from "./version-rung.js";
+export { tenantContextDeclared } from "./version-rung.js";
 
 /** One rule a save checks, with the wire `code` a refusal carries when the
  *  rule is named. */
@@ -133,8 +133,8 @@ export interface EntryRules {
   readonly concurrency: EntryConcurrency;
   /** The floor of the entry's own aggregate (aggregate routes only). */
   readonly floor?: EntryFloor;
-  /** The request may carry the `x-org-context` operating-scope switch. */
-  readonly orgContext: boolean;
+  /** The request may carry the `x-tenant-context` operating-scope switch. */
+  readonly tenantContext: boolean;
   /** How the entry's writes commit:
    *  - `save` — the one row (with its admission probes) in one transaction;
    *  - `body` — the whole handler or workflow body in one transaction;
@@ -211,7 +211,7 @@ export function entryRules(entry: Entry, args: EntryRulesArgs): EntryRules {
     ...(update ? { update } : {}),
     concurrency: entryConcurrency(entry, agg, op),
     ...(agg && sys.tenancy ? { floor: entryFloor(agg, sys) } : {}),
-    orgContext: entry.principal === "caller" && orgContextDeclared(sys),
+    tenantContext: entry.principal === "caller" && tenantContextDeclared(sys),
     commits: commitsOf(entry, saves.length > 0, ctx),
     emits: emitsOf(op, entryBodies(entry, contexts)),
   };

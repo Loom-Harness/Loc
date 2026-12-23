@@ -4,13 +4,13 @@
 system WorkflowParentFirst {
   subdomain Fanout {
     context Fanout has handlers {
-      aggregate Batch has crud {
+      aggregate Batch is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Seed has crud {
+      aggregate Seed is optimisticallyConcurrent, has crud {
         label: string
       }
-      aggregate Line has crud {
+      aggregate Line is optimisticallyConcurrent, has crud {
         batch: Batch id
         label: string
       }

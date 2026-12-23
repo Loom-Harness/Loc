@@ -9,7 +9,7 @@ system HandlerMatchArms {
       error OutOfStock { code: string }
       payload Reserved { code: string, left: int }
       command CheckStockCommand { code: string, wanted: int }
-      aggregate Item {
+      aggregate Item is optimisticallyConcurrent {
         code: string
         create(code: string) { code := code }
       }

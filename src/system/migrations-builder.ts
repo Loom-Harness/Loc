@@ -872,7 +872,7 @@ function workflowStateTableShape(
       columns.push(mapped.column);
     }
   }
-  // The instance's org leads its key.  A row the column is added under takes
+  // The instance's tenant leads its key.  A row the column is added under takes
   // the unknown-tenant marker, which no read admits.
   const scope = workflowInstanceRowScope(wf);
   if (scope) {
@@ -1166,7 +1166,7 @@ interface DiffBuckets {
 }
 
 /** Replace the primary key of a surviving table whose key may change (a
- *  workflow's instance table, which gains its org), once the new key columns
+ *  workflow's instance table, which gains its tenant), once the new key columns
  *  exist. */
 function rekeyTableSteps(prev: TableShape, next: TableShape): MigrationStep[] {
   if (!next.rekeyable || prev.primaryKey.join(",") === next.primaryKey.join(",")) return [];
@@ -1730,7 +1730,7 @@ export function uniqueOnExistingTableWarnings(
     }
     const cols = new Set(s.index.columns);
     // A baseline unique key over a SUBSET of the new columns already proves
-    // every row unique on the new ones (a per-org key replacing a global one,
+    // every row unique on the new ones (a per-tenant key replacing a global one,
     // or the same key rebuilt).  A baseline FULL unique proves it for a
     // partial one too.
     const rebuild = before.indexes.some(

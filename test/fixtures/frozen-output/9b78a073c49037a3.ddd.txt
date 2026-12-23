@@ -15,7 +15,7 @@ system WorkflowTxContinuation {
       error Declined { available: int }
       event Released { account: Account id }
 
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         owner: string
         balance: int
         operation withdraw(amt: int): int or Insufficient {
@@ -27,7 +27,7 @@ system WorkflowTxContinuation {
         }
       }
 
-      aggregate Note has crud { text: string }
+      aggregate Note is optimisticallyConcurrent, has crud { text: string }
 
       workflow Hold transactional {
         holdOf: Account id

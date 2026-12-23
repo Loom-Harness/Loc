@@ -37,13 +37,13 @@ import {
   isTestBlock,
   isTestE2E,
   isTestFailSend,
-  isTestOrgContext,
+  isTestTenantContext,
   isTestPrincipal,
   isValueObject,
   type Model,
   type TestAdvance,
   type TestFailSend,
-  type TestOrgContext,
+  type TestTenantContext,
   type TestPrincipal,
 } from "../generated/ast.js";
 import { isSettleLine } from "../settle-line.js";
@@ -89,16 +89,16 @@ function checkPrincipalClaims(principal: TestPrincipal, accept: ValidationAccept
   }
 }
 
-/** The keys of an `in { … }` line: `org` and `reason`, each at most once. */
-function checkOrgContextKeys(line: TestOrgContext, accept: ValidationAcceptor): void {
+/** The keys of an `in { … }` line: `tenant` and `reason`, each at most once. */
+function checkTenantContextKeys(line: TestTenantContext, accept: ValidationAcceptor): void {
   const seen = new Set<string>();
   for (const entry of line.entries) {
     const known = entry.key === "org" || entry.key === "reason";
     if (!known || seen.has(entry.key)) {
-      accept("error", diagMessage("loom.tenancy-test-org-key-unknown", { key: entry.key }), {
+      accept("error", diagMessage("loom.tenancy-test-tenant-key-unknown", { key: entry.key }), {
         node: entry,
         property: "key",
-        code: "loom.tenancy-test-org-key-unknown",
+        code: "loom.tenancy-test-tenant-key-unknown",
       });
     }
     seen.add(entry.key);
@@ -128,7 +128,7 @@ function checkTimedVerb(line: TestAdvance, accept: ValidationAcceptor): void {
 export function checkTestPlacement(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
     if (isTestE2E(node)) {
-      for (const line of node.body.filter(isTestOrgContext)) checkOrgContextKeys(line, accept);
+      for (const line of node.body.filter(isTestTenantContext)) checkTenantContextKeys(line, accept);
       if (node.principal) checkPrincipalClaims(node.principal, accept);
       for (const line of node.body.filter(isTestPrincipal)) checkPrincipalClaims(line, accept);
       for (const line of node.body.filter(isTestAdvance)) checkTimedVerb(line, accept);

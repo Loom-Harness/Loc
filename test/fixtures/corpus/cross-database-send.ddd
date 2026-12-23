@@ -8,7 +8,7 @@
 system CrossDatabaseSend {
   subdomain Shop {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         ref: string
         bill: Billing.Bill id unchecked
       }
@@ -32,7 +32,7 @@ system CrossDatabaseSend {
       }
     }
     context Billing has handlers {
-      aggregate Bill has crud {
+      aggregate Bill is optimisticallyConcurrent, has crud {
         ref: string
         amt: int
       }

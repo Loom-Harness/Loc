@@ -16,12 +16,12 @@ const FIXTURE = `system AcmeDel {
   subdomain Ops {
     context Ops has handlers {
       // crud injects a canonical create + destroy + update.
-      aggregate Widget has crud {
+      aggregate Widget is optimisticallyConcurrent, has crud {
         label: string
         size: int
       }
       // Plain aggregate — no lifecycle actions, so no DELETE route.
-      aggregate Gadget {
+      aggregate Gadget is optimisticallyConcurrent {
         name: string
       }
     }

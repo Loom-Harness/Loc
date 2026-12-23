@@ -32,12 +32,12 @@ system ByIdDenyHandlers {
 
   subdomain Ops {
     context Store has handlers {
-      aggregate Secret {
+      aggregate Secret is optimisticallyConcurrent {
         body: string
         create(body: string) requires currentUser.role == agent { }
       }
 
-      aggregate Note {
+      aggregate Note is optimisticallyConcurrent {
         text: string
         create(text: string) requires currentUser.role == agent { }
       }

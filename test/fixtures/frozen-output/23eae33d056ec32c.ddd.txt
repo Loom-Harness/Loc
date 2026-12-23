@@ -5,7 +5,7 @@ system R {
   subdomain S {
     permissions { readClinical }
     context C has handlers {
-      aggregate Patient has crud {
+      aggregate Patient is optimisticallyConcurrent, has crud {
         fullName: string
         insuranceNo: string mask unless currentUser.permissions.contains(permissions.readClinical)
         derived card: string = fullName + " / " + insuranceNo

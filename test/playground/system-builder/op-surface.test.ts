@@ -38,7 +38,7 @@ const SRC = `system Shop {
 
   context Sales {
 
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent is changeAudited {
       status: string
       total: decimal = 0
 
@@ -50,7 +50,7 @@ const SRC = `system Shop {
       }
 
       /* fully decorated: every header clause at once */
-      private operation settle(amount: decimal): decimal extern audited requires currentUser.isAdmin when status == "confirmed" {
+      private operation settle(amount: decimal): decimal extern requires currentUser.isAdmin when status == "confirmed" {
         total += amount
         return total
       }

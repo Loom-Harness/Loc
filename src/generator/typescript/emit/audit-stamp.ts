@@ -309,7 +309,7 @@ export function renderAuditStampHelper(
 
 /** Why a tenant-owned insert with neither a principal nor a tenant fails. */
 const TENANTLESS_WRITE_MESSAGE =
-  "Forbidden: this write runs outside any request and tenant frame, so the row would carry no tenant. Run tenant work inside `with organizationContext.org = o.tenantId { … }`.";
+  "Forbidden: this write runs outside any request and tenant frame, so the row would carry no tenant. Run tenant work inside `with currentTenant = o.tenantId { … }`.";
 
 function renderAggregateStamps(
   agg: EnrichedAggregateIR,
@@ -371,7 +371,7 @@ function renderAggregateStamps(
 
   // A tenant-owned row inserted with no principal in scope (a body that runs
   // outside every request and tenant frame) and no tenant of its own is
-  // refused: it would persist with an empty tenant, visible to no org.
+  // refused: it would persist with an empty tenant, visible to no tenant.
   const tenant = scopeTenant(agg);
   const tenantlessGuard =
     tenant?.kind === "column"

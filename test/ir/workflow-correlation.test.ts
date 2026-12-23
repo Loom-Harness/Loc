@@ -130,7 +130,7 @@ describe("event-triggered create — correlation + overlap", () => {
   it("requires a correlation field when a workflow has only an event-create (rule 10)", async () => {
     const noIdField = `
       system S { subdomain M { context C {
-        aggregate Order { total: int }
+        aggregate Order is optimisticallyConcurrent { total: int }
         event PaymentReceived { order: Order id, amount: int }
         workflow W {
           count: int
@@ -191,7 +191,7 @@ describe("ambiguous channel routing (channel-routed dispatch)", () => {
   it("is silent when exactly one channel carries the subscribed event", async () => {
     const oneChannel = `
       system S { subdomain M { context C {
-        aggregate Order { total: int }
+        aggregate Order is optimisticallyConcurrent { total: int }
         event PaymentReceived { order: Order id, amount: int }
         channel Pay { carries: PaymentReceived  delivery: broadcast  retention: ephemeral }
         workflow W {

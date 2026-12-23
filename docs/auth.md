@@ -234,9 +234,9 @@ system Acme {
     context Orders {
       enum OrderStatus { Draft, Confirmed, Cancelled }
 
-      aggregate Customer { name: string }
+      aggregate Customer is optimisticallyConcurrent { name: string }
 
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: Customer id
         status: OrderStatus
 
@@ -281,11 +281,11 @@ system Acme {
 In a tenant system (a `tenancy using <Registry>` block, with each backend
 deployable naming its claim by `tenant: user.<claim>`) the principal is
 exactly its declared `user { … }` claims; the tenancy claim is the caller's
-home org. There is no computed org-path member: the org the request acts in is
-`organizationContext.org`. In a system that
+home tenant. There is no computed tenant-path member: the tenant the request acts in is
+`currentTenant`. In a system that
 reads the operating scope — every `tenantOwned` floor does — each backend's
-auth middleware also sets a server-side member through the `x-org-context`
-switch gate: `currentUser.operatingOrg`, what `organizationContext.org` lowers
+auth middleware also sets a server-side member through the `x-tenant-context`
+switch gate: `currentUser.operatingTenant`, what `currentTenant` lowers
 to. It is not on the `/auth/me` wire.
 The stamp, the tenant floor and the gate live in [tenancy.md](tenancy.md).
 
@@ -315,18 +315,18 @@ Every record that names who acted — an audit row's `actor`, the
 same fixed copy of the caller:
 
 ```text
-{ id, role, permissions, homeOrg, operatingOrg, isSystem, causedBy }
+{ id, role, permissions, homeOrg, operatingTenant, isSystem, causedBy }
 ```
 
 `id` is the principal id; `role` and `permissions` are those claims when the
 `user { … }` block declares them; `homeOrg` is the tenancy claim (the token's
-org) and `operatingOrg` the org the request operated in; `isSystem` and
+tenant) and `operatingTenant` the tenant the request operated in; `isSystem` and
 `causedBy` are the system principal's. A slot the model does not declare is
 `null`, so the shape never varies. No other claim is copied: a custom claim
 (`email`, `nickname`) never reaches a record. The system principal's copy
-carries the all-zero system id, its operating org, and `causedBy`. A delivery
-between orgs carries only the system and the sending org: there `causedBy` is
-null and `homeOrg` names the org the event was sent from.
+carries the all-zero system id, its operating tenant, and `causedBy`. A delivery
+between tenants carries only the system and the sending tenant: there `causedBy` is
+null and `homeOrg` names the tenant the event was sent from.
 
 ```ddd
 user { id: string  tenantId: string  role: string  permissions: string[]  nickname: string? }
@@ -337,16 +337,16 @@ user { id: string  tenantId: string  role: string  permissions: string[]  nickna
 export function principalCopy(user: Record<string, unknown>): Record<string, unknown> {
   if (user.isSystem === true) {
     return { id: "00000000-0000-0000-0000-000000000000", role: null, permissions: null,
-      homeOrg: user.sentFrom ?? null, operatingOrg: user.operatingOrg ?? null, isSystem: true, causedBy: user.causedBy ?? null };
+      homeOrg: user.sentFrom ?? null, operatingTenant: user.operatingTenant ?? null, isSystem: true, causedBy: user.causedBy ?? null };
   }
   return { id: user.id ?? null, role: user.role ?? null, permissions: user.permissions ?? null,
-    homeOrg: user.tenantId ?? null, operatingOrg: user.operatingOrg ?? null, isSystem: false, causedBy: null };
+    homeOrg: user.tenantId ?? null, operatingTenant: user.operatingTenant ?? null, isSystem: false, causedBy: null };
 }
 ```
 
 Each audit row also records `tenant_id` — the audited row's owner (a registry
 row is its own, a `tenantOwned` row its `tenantId`, null outside tenancy) —
-and `operating_org`, the org the command ran in. A `sensitive(…)` field's value
+and `operating_tenant`, the tenant the command ran in. A `sensitive(…)` field's value
 enters the row in clear; the trail is refused (403) until a `policy { read
 AuditEntry requires … }` line names an auditor permission, and only the retention purge removes it. `secret` and
 `internal` fields never enter the row.
@@ -378,17 +378,17 @@ A role's `grants` are permissions. Which permissions `currentUser.permissions` h
 
 | Frame | `currentUser.role` | `currentUser.permissions` |
 | --- | --- | --- |
-| Request, the caller is a member of the operating org | the membership row's role | that role's grants |
+| Request, the caller is a member of the operating tenant | the membership row's role | that role's grants |
 | Request admitted without a membership (registry rung, tenant-less route such as the registry create, the own-memberships feed or `/api/auth/me` when the caller holds none) | none | the token's `permissions` |
-| `with organizationContext.org = x { … }`, member of `x` | the role in `x` | that role's grants |
-| `with organizationContext.org = x { … }`, not a member of `x` | none | the token's `permissions` |
+| `with currentTenant = x { … }`, member of `x` | the role in `x` | that role's grants |
+| `with currentTenant = x { … }`, not a member of `x` | none | the token's `permissions` |
 | System without a membership aggregate | the token's `role` claim | the token's `permissions` plus that role's grants |
 | System principal (listener, timer) | none; `isSystem` is true | unchanged: only gates that admit `isSystem` pass |
 | `with currentUser = Janitor { … }` (a service principal) | its declared role | that role's grants |
-| `with currentUser = cause { … }` | the causing user's membership role in the frame's org | that role's grants |
+| `with currentUser = cause { … }` | the causing user's membership role in the frame's tenant | that role's grants |
 | `with currentUser = cause { … }`, the cause no member there but still admitted by the registry rule | none | the cause's token permissions (a cause the rule no longer admits fails the block) |
 
-Inside an org, a member's role grants **replace** the token's permissions: an ordinary user's token carries none, and a platform operator's token permissions do not follow them into an org where they hold a membership. A role outside the catalogue grants nothing. The session probe reports the same effective set, so a client gate (`clientGates` in the Frontend Contract) reads what the server checks; a gate that reads `currentUser.isSystem` is never shipped to a client.
+Inside a tenant, a member's role grants **replace** the token's permissions: an ordinary user's token carries none, and a platform operator's token permissions do not follow them into a tenant where they hold a membership. A role outside the catalogue grants nothing. The session probe reports the same effective set, so a client gate (`clientGates` in the Frontend Contract) reads what the server checks; a gate that reads `currentUser.isSystem` is never shipped to a client.
 
 ```ddd
 roles {
@@ -666,7 +666,7 @@ carrying `crud`, there is another route: the synthesised generic
 `update(...)`, which assigns every writable update field.
 
 ```ddd
-aggregate Claim has crud {
+aggregate Claim is optimisticallyConcurrent, has crud {
   status: ClaimStatus                    // ← editable by default
   operation approve() requires currentUser.permissions.contains(permissions.claimsApprove) {
     precondition status == UnderReview
@@ -845,7 +845,7 @@ enforced the same way — 403, at the caller.  The two halves differ in one resp
 only, and it is the receiver:
 
 ```ddd
-aggregate Shipment {
+aggregate Shipment is optimisticallyConcurrent {
   reference: string
   quantity: int = 0
 
@@ -1021,7 +1021,7 @@ subdomain Sales {
       currentUser.permissions.contains(permissions.approve) && cap <= 10000
     policy IsManager(): bool { currentUser.permissions.contains(permissions.manage) }
 
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       amount: money
       status: OrderStatus
       // `CanApprove(amount)`: the argument is bound to the policy's parameter
@@ -1082,9 +1082,9 @@ write = the same, over the write rules
   exist, a caller that no `when` admits reaches nothing.
 - **Shares** — `allow [write] on X as x where …` — show a row whatever the
   caller's reach. Each share goes through a **share record**: an
-  `exists S as s where …` that is tied to the shared row's own org
+  `exists S as s where …` that is tied to the shared row's own tenant
   (`s.tenantId == x.tenantId`), names the caller (a column of `s` compared with
-  `currentUser` or `organizationContext`), and whose `S` only its own org may
+  `currentUser` or `currentTenant`), and whose `S` only its own tenant may
   write (`tenantOwned`, no rule widening who writes it). A rule on `S` itself,
   addressed to the caller, lets a grantee read its grants. Anything else is
   `loom.policy-cross-tenant-unanchored`. When a share grants **write**, every
@@ -1093,14 +1093,14 @@ write = the same, over the write rules
   `loom.share-create-ungated`. Otherwise a read grantee could write itself a
   write share.
 - **The registry rung** — `allow [write] on <Registry> when <cond>` — lets the
-  callers `<cond>` admits read (with `write`, change) every org's registry row,
-  and so switch into any org. It is valid on the `is tenantRegistry` aggregate
+  callers `<cond>` admits read (with `write`, change) every tenant's registry row,
+  and so switch into any tenant. It is valid on the `is tenantRegistry` aggregate
   only (`loom.policy-rung-not-registry`); the `when` is required
   (`loom.cross-tenant-rung-ungated`), and the rung only widens. A share record
-  and the rung are the only ways a rule widens access across orgs: a row rule
-  that opens another org's rows by a field of the row is
+  and the rung are the only ways a rule widens access across tenants: a row rule
+  that opens another tenant's rows by a field of the row is
   `loom.policy-cross-tenant-unanchored`, and the word `crossTenant` after
-  `allow` is `loom.removed-cross-tenant`. A handler that must read every org's
+  `allow` is `loom.removed-cross-tenant`. A handler that must read every tenant's
   rows says so in code, `X.all(C) ignoring tenantOwned`, behind a permission.
   See [`tenancy.md`](tenancy.md#the-policy--block--levels-row-rules-and-deny).
 
@@ -1140,7 +1140,7 @@ language reference ([§17](language-reference/17-auth.md#row-rules-when-and-own)
 ### Sharing — `shareable`
 
 `has sharing` on a `tenantOwned` aggregate shares individual rows with people
-of their org. `sharing` is a marker macro that emits plain Loom beside X
+of their tenant. `sharing` is a marker macro that emits plain Loom beside X
 ([capability vs macro](capabilities.md#relationship-to-macros)) — a `<X>Share` aggregate (one person
 grantee; a `write` flag; `revoke()`),
 its `<X>Shared` / `<X>Unshared` events, the `<X>GranteeIsMe` / `<X>SharedWithMe`
@@ -1148,24 +1148,24 @@ policy functions and the row rules that open X to its grantees — and
 `allow share on X [when …]` decides who may create or revoke a share:
 
 ```ddd
-aggregate Category is tenantOwned has sharing, crud { name: string }
+aggregate Category is tenantOwned, optimisticallyConcurrent has sharing, crud { name: string }
 policy { allow share on Category when currentUser.role == manager }
 ```
 
 ```sql
 -- Category read for a grantee: the floor OR a live share addressed to it that
--- sits in the category's own org, read while the grantee operates in that org
-WHERE c.tenant_id = $org
+-- sits in the category's own tenant, read while the grantee operates in that tenant
+WHERE c.tenant_id = $tenant
    OR EXISTS (SELECT 1 FROM category_shares s
               WHERE s.category = c.id AND s.tenant_id = c.tenant_id AND NOT s.revoked
-                AND s.user = $user AND s.tenant_id = $org
+                AND s.user = $user AND s.tenant_id = $tenant
                 AND <CategoryShare's own read scope>)
 ```
 
-A plain share never takes a row out of its org: a share naming a person of
-another org opens nothing there, and with `tenantMembership` a person grantee
-must be an active member of the sharing org (403). Sharing with another org is
-`sharing(partners: P)` ([tenancy.md](tenancy.md#sharing-between-partner-orgs)).
+A plain share never takes a row out of its tenant: a share naming a person of
+another tenant opens nothing there, and with `tenantMembership` a person grantee
+must be an active member of the sharing tenant (403). Sharing with another tenant is
+`sharing(partners: P)` ([tenancy.md](tenancy.md#sharing-between-partner-tenants)).
 
 A grant opens the row, not its fields: `mask unless` still redacts by the
 grantee's own principal. The full surface, the routes and the diagnostics are
@@ -1187,7 +1187,7 @@ removes access to an aggregate. It sits in the same `policy {}` block as the
 
 ```ddd
 policy {
-  allow local on Invoice  // the own-org floor (the default, spelled out) …
+  allow local on Invoice  // the own-tenant floor (the default, spelled out) …
   deny on Secret          // … but Secret is invisible (total READ carve-out)
   deny write on Invoice   // … and Invoice is read-only (WRITE carve-out)
 }
@@ -1216,7 +1216,7 @@ yet). The requirement is derived from the body's `mutate` / `delete` effects
 whose command raised the event, so a held-row mutation in a reactor body skips
 this re-check. That command already passed the caller's write scope, and a
 reaction may legitimately update rows outside that caller's write scope — a
-counter another org owns. A reaction that must stay inside
+counter another tenant owns. A reaction that must stay inside
 the originating user's scope says so with an explicit gate on `causedBy` or the
 event's own fields.
 
@@ -1280,7 +1280,7 @@ The **aggregate-field baseline** read mask (authorization.md §5) marks a field
 wire) UNLESS a `currentUser`-only predicate holds.
 
 ```ddd
-aggregate Person {
+aggregate Person is optimisticallyConcurrent {
   name: string
   salary: money mask unless currentUser.permissions.contains(permissions.salaryUnmask)
 }
@@ -1381,7 +1381,7 @@ A field of a contained `entity` part takes the same clause, and redacts on every
 element under the same principal read the root uses:
 
 ```ddd
-aggregate Ticket {
+aggregate Ticket is optimisticallyConcurrent {
   subject: string
   contains comments: Comment[]
   entity Comment {
@@ -1484,7 +1484,7 @@ Refusing such rules would stop every caller the mask refuses from writing the
 row.  Where the value must not be inferable, gate the operation on the mask.
 
 ```ddd
-aggregate Driver has crud {
+aggregate Driver is optimisticallyConcurrent, has crud {
   name: string
   ssn: string mask unless currentUser.role == hr
 }
@@ -1506,7 +1506,7 @@ const d = (await drivers.runFindAllByBySsn(s, { limit: 1 }))[0] ?? null;
 ```
 
 ```ddd
-aggregate Employee has crud {
+aggregate Employee is optimisticallyConcurrent, has crud {
   name: string
   salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
   derived band: string = name + " / " + string(salary)   // redacts with salary
@@ -1531,7 +1531,7 @@ satisfies the mask predicate, and nothing is written.  Any other operation that
 writes a parameter into a masked field requires the predicate outright.
 
 ```ddd
-aggregate Employee has crud {
+aggregate Employee is optimisticallyConcurrent, has crud {
   name: string
   salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
 }
@@ -1699,7 +1699,7 @@ The validator surfaces a friendly diagnostic for any disallowed use.
 ## Row rules leaving the aggregate
 
 An aggregate with an `own` rule, or a `local` rule narrowed by `when` or
-`where`, has rows some users of the same org may not read. Two paths would
+`where`, has rows some users of the same tenant may not read. Two paths would
 carry such a row past its rule:
 
 ```ddd
@@ -2345,14 +2345,14 @@ credential**. When the callee declares `auth: required`, the request that made
 the call forwards its bearer token, so the callee authenticates the same
 principal. The token comes from the `Authorization` header, or else the HttpOnly
 `session` cookie. Under the dev stub, the `x-dev-claims` override is
-forwarded too. An `x-org-context` org switch on the request is forwarded beside
-the credential, so the callee answers in the same operating org. A callee
+forwarded too. An `x-tenant-context` tenant switch on the request is forwarded beside
+the credential, so the callee answers in the same operating tenant. A callee
 without `auth: required` gets no credential.
 
 ```ddd
-resource orgs { for: Sales, kind: api, use: NetApi }
-deployable netSvc  { platform: python contexts: [Orgs]  serves: NetApi  auth: required }
-deployable shopSvc { platform: node   contexts: [Sales] dataSources: [saleState, orgs] serves: ShopApi auth: required }
+resource tenants { for: Sales, kind: api, use: NetApi }
+deployable netSvc  { platform: python contexts: [Tenants]  serves: NetApi  auth: required }
+deployable shopSvc { platform: node   contexts: [Sales] dataSources: [saleState, tenants] serves: ShopApi auth: required }
 ```
 
 ```ts
@@ -2365,8 +2365,8 @@ export const forwardCallerCredential = createMiddleware(async (c, next) => {
   else if (session) headers.authorization = `Bearer ${session}`;
   const devClaims = c.req.header("x-dev-claims");
   if (devClaims) headers["x-dev-claims"] = devClaims;
-  const orgContext = c.req.header("x-org-context");
-  if (orgContext) headers["x-org-context"] = orgContext;
+  const tenantContext = c.req.header("x-tenant-context");
+  if (tenantContext) headers["x-tenant-context"] = tenantContext;
   await callerCredential.run(headers, next);
 });
 // …
@@ -2402,7 +2402,7 @@ principal to forward is refused at compile time with
 
 ```text
 loom.api-call-principal-unsupported S/shopSvc: 'onPoke.create(p: Poked)' on deployable 'shopSvc'
-calls 'orgs', which 'netSvc' serves with 'auth: required'.  A typed call forwards the
+calls 'tenants', which 'netSvc' serves with 'auth: required'.  A typed call forwards the
 caller's own credential, and an event reactor (…) has none, so the call would answer 401.
 Make the call from a command workflow or handler, or drop 'auth: required' on 'netSvc'.
 A service credential for reactor callers is tracked in #4804.
@@ -2417,7 +2417,7 @@ The auth routes mount under the shared API base (`AUTH_BASE_PATH`,
   always present under `auth: required`, and **not** bypassed (the
   middleware verifies the principal or returns 401 first). The body is the
   declared `user { … }` shape, **by declared name** — and nothing else: the
-  per-request operating org (`currentUser.operatingOrg`) is server-side
+  per-request operating tenant (`currentUser.operatingTenant`) is server-side
   scoping state, so it stays off the wire. All five backends
   answer byte-identically here (frozen by the `/api/auth/me` entry in the
   behavioural wire goldens).

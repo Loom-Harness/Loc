@@ -14,13 +14,13 @@ system Shop {
     subdomain Sales {
         context Orders has handlers {
             enum OrderStatus { Draft, Confirmed, Cancelled }
-            aggregate Customer has crud {
+            aggregate Customer is optimisticallyConcurrent, has crud {
                 name: string
                 email: string
                 invariant name.length > 0
                 derived display: string = name
             }
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
                 customerId: Customer id
                 status: OrderStatus
                 placedAt: datetime
@@ -200,7 +200,7 @@ describe("svelte generator — project shape", () => {
         api SalesApi has routes(of: Sales)
         subdomain Sales {
           context Orders has handlers {
-            aggregate Item { name: string }
+            aggregate Item is optimisticallyConcurrent { name: string }
           }
         }
         ui WebApp {

@@ -9,7 +9,7 @@ import { parseRaw as parse, parseRawOk } from "../../_helpers/index.js";
 const SRC = `system Sales {
   subdomain SalesMod {
     context Orders {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         status: string
         operation confirm() {
           status := "Confirmed"
@@ -21,7 +21,7 @@ const SRC = `system Sales {
   }
   subdomain Billing {
     context Invoices {
-      aggregate Invoice {
+      aggregate Invoice is optimisticallyConcurrent {
       }
     }
   }
@@ -510,7 +510,7 @@ describe("Model v2 — view-graph per level", () => {
     const SRC_D = `system S {
   subdomain Sales {
     context Orders {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
       }
     }
   }

@@ -92,10 +92,10 @@ const src = (clause: string) =>
   wrap(`
     subdomain Sales {
       context Orders {
-        aggregate Order has ${clause} {
+        aggregate Order is optimisticallyConcurrent, has ${clause} {
           subject: string
         }
-        aggregate Customer {
+        aggregate Customer is optimisticallyConcurrent {
           nickname: string
         }
       }

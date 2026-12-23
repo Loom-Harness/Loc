@@ -50,7 +50,7 @@ export interface StreamTenantMetadataField {
 }
 
 /** The tenant metadata every stored event of a tenant-scoped stream carries,
- *  in column order: the owning org alone (D-TENANCY-FLAT). */
+ *  in column order: the owning tenant alone (D-TENANCY-FLAT). */
 export const STREAM_TENANT_METADATA: readonly StreamTenantMetadataField[] = [
   { field: TENANT_OWNED_TENANT_ID_FIELD, column: "tenant_id" },
 ];

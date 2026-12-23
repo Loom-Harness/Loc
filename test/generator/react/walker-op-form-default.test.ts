@@ -14,7 +14,7 @@ const SYSTEM = (body: string) => `
   system S {
     subdomain M {
       context C {
-        aggregate Shipment {
+        aggregate Shipment is optimisticallyConcurrent {
           eta:    datetime
           status: string
           derived display: string = status

@@ -31,7 +31,7 @@
 
 import type { ExprIR } from "../ir/types/loom-ir.js";
 import { snake } from "../util/naming.js";
-import { ACCESS_REASON_HEADER, ORG_CONTEXT_HEADER } from "../util/principal.js";
+import { ACCESS_REASON_HEADER, CURRENT_TENANT_HEADER } from "../util/principal.js";
 import { type EvalEnv, holds, mentionedLiterals, userFieldsRead } from "./eval.js";
 import type { OpenApiDoc } from "./probes.js";
 import type { SweepFacts, TableFacts } from "./sweep-facts.js";
@@ -344,7 +344,7 @@ class Sweep {
 
   // ── seeding ──
 
-  /** A registry row for the tenant, so the tenant claim names a real org, and
+  /** A registry row for the tenant, so the tenant claim names a real tenant, and
    *  its callers' membership rows where the model keeps members. */
   private async seedRegistry(side: "A" | "B", callers: readonly SweepCaller[]): Promise<void> {
     const registry = this.facts.tables.find((t) => t.ownership === "registry");
@@ -573,8 +573,8 @@ class Sweep {
     }
   }
 
-  /** Send `raw` as `caller`, operating in `org` (his own tenant unless the
-   *  attack names another), the way the deployable takes the org's name. */
+  /** Send `raw` as `caller`, operating in `tenant` (his own tenant unless the
+   *  attack names another), the way the deployable takes the tenant's name. */
   private async send(
     caller: SweepCaller,
     raw: SweepRequest,
@@ -604,7 +604,7 @@ class Sweep {
     }
     if (source.kind === "path") return { ...req, path: `/${this.tenants[org]}${req.path}` };
     if (source.kind === "claim" && own) return req;
-    const header = source.kind === "claim" ? ORG_CONTEXT_HEADER : source.name;
+    const header = source.kind === "claim" ? CURRENT_TENANT_HEADER : source.name;
     return { ...req, headers: { ...req.headers, [header]: this.tenants[org] } };
   }
 

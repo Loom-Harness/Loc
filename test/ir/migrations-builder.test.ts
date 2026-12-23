@@ -42,13 +42,13 @@ const SHOP_SOURCE = `
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customer: Customer id
         total: int
         contains lines: OrderLine[]
         entity OrderLine { quantity: int }
       }
-      aggregate Customer {
+      aggregate Customer is optimisticallyConcurrent {
         name: string
       }
     }
@@ -91,7 +91,7 @@ describe("schemaFromModule", () => {
       system Saga {
         subdomain S {
           context C {
-            aggregate Order { total: int }
+            aggregate Order is optimisticallyConcurrent { total: int }
             event OrderPlaced { order: Order id, at: datetime }
             channel L { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
             workflow Fulfillment {
@@ -135,7 +135,7 @@ describe("schemaFromModule", () => {
       system Billing {
         subdomain Cost {
           context Cost {
-            aggregate Invoice { subtotal: money }
+            aggregate Invoice is optimisticallyConcurrent { subtotal: money }
           }
         }
         deployable api { platform: node, contexts: [Cost], port: 3000, serves: none
@@ -175,10 +175,10 @@ describe("schemaFromModule", () => {
       system Acme {
         subdomain Sales {
           context Orders {
-            aggregate Order { customerId: string }
+            aggregate Order is optimisticallyConcurrent { customerId: string }
           }
           context Shipping {
-            aggregate Shipment { orderRef: Orders.Order id }
+            aggregate Shipment is optimisticallyConcurrent { orderRef: Orders.Order id }
           }
         }
         deployable api { platform: node, contexts: [Orders, Shipping], port: 3000, serves: none
@@ -732,14 +732,14 @@ describe("buildMigrations — table/aggregate rename intent (M-T2.1)", () => {
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate ${aggName} {
+      aggregate ${aggName} is optimisticallyConcurrent {
         total: int
         tags: Tag id[]
         charges: Cost[]
         contains lines: Line[]
         entity Line { sku: string }
       }
-      aggregate Tag { label: string }
+      aggregate Tag is optimisticallyConcurrent { label: string }
       valueObject Cost {
         amount: int
         currency: string
@@ -835,12 +835,12 @@ describe("buildMigrations — sibling reference-collection targetFk cascade (M-T
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate ${aggName} { total: int }
+      aggregate ${aggName} is optimisticallyConcurrent { total: int }
     }
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment { parcels: Orders.${aggName} id[] }
+      aggregate Shipment is optimisticallyConcurrent { parcels: Orders.${aggName} id[] }
     }
   }
   deployable sales { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -919,7 +919,7 @@ describe("buildMigrations — migration-block rename intent (M-T2.1)", () => {
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Order { quantity: int }
+      aggregate Order is optimisticallyConcurrent { quantity: int }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -970,10 +970,10 @@ migration "rename-qty" { Order.qty -> quantity }
 system Reg {
   subdomain Registry {
     context Parties {
-      abstract aggregate Party {
+      abstract aggregate Party is optimisticallyConcurrent {
         name: string
       }
-      aggregate Customer extends Party {
+      aggregate Customer extends Party is optimisticallyConcurrent {
         creditCap: int
       }
     }
@@ -1057,8 +1057,8 @@ describe("buildMigrations", () => {
     const loom = await buildLoomModel(
       withPlurals(`
 system Twin {
-  subdomain A { context Ca { aggregate X { n: int } } }
-  subdomain B { context Cb { aggregate Y { n: int } } }
+  subdomain A { context Ca { aggregate X is optimisticallyConcurrent { n: int } } }
+  subdomain B { context Cb { aggregate Y is optimisticallyConcurrent { n: int } } }
   deployable api { platform: node, contexts: [Ca], port: 3000, serves: none
 }
 }
@@ -1145,7 +1145,7 @@ describe("migrationsOwner enrichment", () => {
     const loom = await buildLoomModel(
       withPlurals(`
 system S {
-  subdomain M { context C has handlers { aggregate X { n: int } } }
+  subdomain M { context C has handlers { aggregate X is optimisticallyConcurrent { n: int } } }
   storage pg { type: postgres }
   deployable first { platform: node, contexts: [C], port: 3000, serves: none
 }
@@ -1185,13 +1185,13 @@ const DOC_SOURCE = `
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Cart {
+      aggregate Cart is optimisticallyConcurrent {
         customer: Customer id
         total: int
         contains lines: CartLine[]
         entity CartLine { quantity: int }
       }
-      aggregate Customer { name: string }
+      aggregate Customer is optimisticallyConcurrent { name: string }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -1235,13 +1235,13 @@ describe("schemaFromModule — embedded shape", () => {
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Cart {
+      aggregate Cart is optimisticallyConcurrent {
         customer: Customer id
         total: int
         contains lines: CartLine[]
         entity CartLine { quantity: int }
       }
-      aggregate Customer { name: string }
+      aggregate Customer is optimisticallyConcurrent { name: string }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -1279,7 +1279,7 @@ describe("buildMigrations — binding layout", () => {
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Cart { total: int }
+      aggregate Cart is optimisticallyConcurrent { total: int }
     }
   }
   storage pg { type: postgres }
@@ -1327,10 +1327,10 @@ describe("A8.4 — duplicate-table guard", () => {
 system Shop {
   subdomain Commerce {
     context Sales {
-      aggregate Order { total: int }
+      aggregate Order is optimisticallyConcurrent { total: int }
     }
     context Billing {
-      aggregate Order { amount: int }
+      aggregate Order is optimisticallyConcurrent { amount: int }
     }
   }
   deployable api { platform: node, contexts: [Sales, Billing], port: 3000, serves: none
@@ -1350,10 +1350,10 @@ system Shop {
 system Shop {
   subdomain Commerce {
     context Sales {
-      aggregate Order { total: int }
+      aggregate Order is optimisticallyConcurrent { total: int }
     }
     context Billing {
-      aggregate Order { amount: int }
+      aggregate Order is optimisticallyConcurrent { amount: int }
     }
   }
   storage pg { type: postgres }
@@ -1868,7 +1868,7 @@ describe("buildMigrations — backfill steps (M-T2.3)", () => {
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Order { quantity: int  status: string }
+      aggregate Order is optimisticallyConcurrent { quantity: int  status: string }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -1986,7 +1986,7 @@ describe("buildMigrations — raw sql steps + ledger (M-T2.3)", () => {
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Order { quantity: int  status: string }
+      aggregate Order is optimisticallyConcurrent { quantity: int  status: string }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -2030,7 +2030,7 @@ describe("buildMigrations — a spent migration block is announced (loom.migrati
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Order { quantity: int  status: string  note: string? }
+      aggregate Order is optimisticallyConcurrent { quantity: int  status: string  note: string? }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -2041,7 +2041,7 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Order { quantity: int  state: string  note: string  placedAt: datetime }
+      aggregate Order is optimisticallyConcurrent { quantity: int  state: string  note: string  placedAt: datetime }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -2133,9 +2133,9 @@ describe("buildMigrations — TPH discriminator fix-up (M-T2.1 c / M-T2.3)", () 
 system Fleet {
   subdomain Registry {
     context Reg {
-      abstract aggregate Party { name: string }
-      aggregate Customer extends Party { creditLimit: decimal }
-      aggregate Sponsor extends Party { rating: int }
+      abstract aggregate Party is optimisticallyConcurrent { name: string }
+      aggregate Customer extends Party is optimisticallyConcurrent { creditLimit: decimal }
+      aggregate Sponsor extends Party is optimisticallyConcurrent { rating: int }
     }
   }
   deployable api { platform: node, contexts: [Reg], port: 3000, serves: none
@@ -2205,9 +2205,9 @@ describe("buildMigrations — shape-coverage rename cascade (M-T2.1 c)", () => {
 system Fleet {
   subdomain Reg {
     context Reg {
-      abstract aggregate Vehicle { name: string }
-      aggregate ${name} extends Vehicle { doors: int }
-      aggregate Truck extends Vehicle { axles: int }
+      abstract aggregate Vehicle is optimisticallyConcurrent { name: string }
+      aggregate ${name} extends Vehicle is optimisticallyConcurrent { doors: int }
+      aggregate Truck extends Vehicle is optimisticallyConcurrent { axles: int }
     }
   }
   deployable api { platform: node, contexts: [Reg], port: 3000, serves: none
@@ -2230,8 +2230,8 @@ system Fleet {
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate ${name} { customer: Customer id  total: int }
-      aggregate Customer { name: string }
+      aggregate ${name} is optimisticallyConcurrent { customer: Customer id  total: int }
+      aggregate Customer is optimisticallyConcurrent { name: string }
     }
   }
   storage pg { type: postgres }
@@ -2252,13 +2252,13 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate ${name} {
+      aggregate ${name} is optimisticallyConcurrent {
         customer: Customer id
         total: int
         contains lines: Line[]
         entity Line { qty: int }
       }
-      aggregate Customer { name: string }
+      aggregate Customer is optimisticallyConcurrent { name: string }
     }
   }
   storage pg { type: postgres }
@@ -2602,7 +2602,7 @@ describe("diffSchema — decimal bounds (M-T2.14)", () => {
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         total: money
       }
     }
@@ -2732,7 +2732,7 @@ system P {
   subdomain Ordering {
     context Ord {
       valueObject LineVO { sku: string  qty: int }
-      aggregate Order { note: string }
+      aggregate Order is optimisticallyConcurrent { note: string }
     }
   }
   deployable api { platform: node, contexts: [Ord], port: 3000, serves: none
@@ -3621,7 +3621,7 @@ describe("buildMigrations — the inferred rename reaches the caller (F-3)", () 
 system M {
   subdomain S {
     context C {
-      aggregate Part { sku: string  ${field}: string }
+      aggregate Part is optimisticallyConcurrent { sku: string  ${field}: string }
     }
   }
   deployable api { platform: node, contexts: [C], port: 3000, serves: none

@@ -18,7 +18,7 @@ const SRC = `
   system Shop {
     subdomain Sales {
       context Ordering has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           code: string
           status: string
           operation abandon() { status := "cancelled" }
@@ -87,7 +87,7 @@ const EXTERN_SRC = `
   system Shop {
     subdomain Sales {
       context Ordering has handlers {
-        aggregate Order { code: string }
+        aggregate Order is optimisticallyConcurrent { code: string }
 
         commandHandler PlaceOrder(code: string): Order id extern;
         queryHandler   GetQuote(orderId: Order id): string extern;

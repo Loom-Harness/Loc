@@ -27,7 +27,7 @@ system Rec {
     context Staff {
       enum Tier { gold silver }
       valueObject Span { since: datetime  fee: money  tier: Tier }
-      aggregate Employee { name: string  span: Span  create(name: string, span: Span) { name := name  span := span } }
+      aggregate Employee is optimisticallyConcurrent { name: string  span: Span  create(name: string, span: Span) { name := name  span := span } }
       response Quote {
         total: money  at: datetime  span: Span  tiers: Tier[]  days: datetime[]
         who: Employee id  extra: json  doc: File

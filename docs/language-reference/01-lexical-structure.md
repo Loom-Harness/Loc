@@ -23,7 +23,7 @@ Line (`//` to end of line) and block (`/* … */`). Both are hidden terminals (`
 context Orders {
   /* block comment
      spanning lines */
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     total: money   // trailing comment
   }
 }
@@ -39,7 +39,7 @@ One neighbour to know about: `TRACE_ID` (`/[A-Za-z][A-Za-z0-9]*(-[A-Za-z0-9]+)*-
 
 ```ddd
 context Orders {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     customerId: string     // camelCase
     order_total: money     // snake_case is admitted too
     _internalSeq: int      // leading underscore is legal
@@ -91,9 +91,9 @@ Such a name is refused at validation with `loom.reserved-type-name`, on every pl
 
 ```ddd
 context Shop {
-  aggregate Schema has crud { path: string }    // error: loom.reserved-type-name
-  aggregate SchemaLog has crud { path: string } // fine
-  aggregate Request has crud { path: string }   // fine: the python routes alias FastAPI's Request
+  aggregate Schema is optimisticallyConcurrent, has crud { path: string }    // error: loom.reserved-type-name
+  aggregate SchemaLog is optimisticallyConcurrent, has crud { path: string } // fine
+  aggregate Request is optimisticallyConcurrent, has crud { path: string }   // fine: the python routes alias FastAPI's Request
 }
 ```
 
@@ -116,8 +116,8 @@ The table is checked against the emitters: every name they can import, annotate 
 A few member names are refused too. No field, `derived`, operation, `create`, function or request parameter may be named `constructor` or `__proto__` (`loom.reserved-member-name`), because every JavaScript object already has those members: a request that leaves an optional `constructor` out would still read one, and be refused as mistyped. An enum value may be named `constructor`, but not `__proto__`. `prototype` is an ordinary name.
 
 ```ddd
-aggregate Building has crud { constructor: string }  // error: loom.reserved-member-name
-aggregate Building has crud { builder: string }      // fine
+aggregate Building is optimisticallyConcurrent, has crud { constructor: string }  // error: loom.reserved-member-name
+aggregate Building is optimisticallyConcurrent, has crud { builder: string }      // fine
 ```
 
 An event may not declare a field named `type` (`loom.reserved-event-field`). Every emitted event carries its own name under that key — the discriminant of the event union and of its wire form — so the field would be a second member of the same name.
@@ -138,7 +138,7 @@ String, integer, decimal, boolean, `null`, plus the backtick **template string**
 ```ddd
 context Orders {
   enum Region { EU, US, UK }
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     note: string = "ships in 2-3 days"   // string literal
     qty: int = 0                          // INT
     rate: decimal = 1.5                   // DECIMAL (the dot is required)
@@ -197,7 +197,7 @@ The words that are **not** field names today: `apply`, `as`, `AuditEntry`, `bool
 
 ```ddd
 context Orders {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     state: string      // `state` is the page-DSL state-block keyword — soft as a field
     kind: string       // `kind` is a DataSource clause key — soft as a field
     payload: string    // `payload` begins a PayloadDecl at context level — soft as a field
@@ -280,7 +280,7 @@ enum Region { EU, US, UK }
 ```ddd
 // orders.ddd
 context Orders {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     stock: Quantity      // root-level Quantity resolves here, across files
     region: Region
   }

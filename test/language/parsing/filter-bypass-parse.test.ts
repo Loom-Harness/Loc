@@ -127,7 +127,7 @@ describe("ignoring filter-bypass clause parses", () => {
   it("`ignoring` stays a soft keyword — a field named `ignoring` still parses", async () => {
     expect(
       parseErrorsOf(`system S { subdomain D { context C {
-        aggregate Order { ignoring: bool }
+        aggregate Order is optimisticallyConcurrent { ignoring: bool }
       }}}`),
     ).toEqual([]);
   });

@@ -133,7 +133,7 @@ const AGG_WIDE = `
 system S {
   subdomain M {
     context C has handlers {
-      aggregate Cart audited {
+      aggregate Cart is optimisticallyConcurrent is changeAudited {
         label: string
         status: int = 0
         create(label: string) { label := label }
@@ -199,7 +199,7 @@ describe("audited — aggregate-wide form", () => {
 system S {
   subdomain M {
     context C has handlers {
-      aggregate Cart audited {
+      aggregate Cart is optimisticallyConcurrent is changeAudited {
         label: string
         private operation recalc() { label := "x" }
       }
@@ -321,10 +321,10 @@ const SYSTEM_WF = `
 system S {
   subdomain M {
     context C has handlers {
-      aggregate Cart {
+      aggregate Cart is optimisticallyConcurrent is changeAudited {
         label: string
         status: int
-        operation cancel(reason: int) audited { status := reason }
+        operation cancel(reason: int) { status := reason }
         operation touch(n: int) { status := n }
       }
       workflow buildCart {
@@ -369,7 +369,7 @@ describe("audited — workflow capture", () => {
     expect(wf).toContain("targetId: (__auditAfter0 as { id: string }).id,");
     expect(wf).toContain("actor: auditActor(),");
     expect(wf).toContain(
-      'import {\n  auditActor,\n  auditOperatingOrg,\n} from "../platform/audit/actor";',
+      'import {\n  auditActor,\n  auditOperatingTenant,\n} from "../platform/audit/actor";',
     );
     expect(wf).toContain("parentId: __auditCtx0?.parentId ?? null,");
     // Only the audited op is instrumented — the plain `touch` stays a bare call.
@@ -392,11 +392,11 @@ const SYSTEM_REACTOR = `
 system S {
   subdomain M {
     context C has handlers {
-      aggregate Order { customerId: string  status: string }
-      aggregate Shipment {
+      aggregate Order is optimisticallyConcurrent { customerId: string  status: string }
+      aggregate Shipment is optimisticallyConcurrent is changeAudited {
         orderRef: Order id
         status: string
-        operation markTracked() audited { status := "Tracked" }
+        operation markTracked() { status := "Tracked" }
       }
       event OrderPlaced { order: Order id, at: datetime }
       event ShipmentRequested { shipment: Shipment id, order: Order id, at: datetime }

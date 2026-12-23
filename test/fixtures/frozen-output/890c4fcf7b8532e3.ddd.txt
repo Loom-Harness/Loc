@@ -2,7 +2,7 @@
 system KwSys {
   subdomain Words {
     context Hostile has handlers {
-      aggregate Kw has crud {
+      aggregate Kw is optimisticallyConcurrent, has crud {
         after: int
         end: int
         fn: string
@@ -57,7 +57,7 @@ system KwSys {
       }
     }
     context Caller has handlers {
-      aggregate Note has crud {
+      aggregate Note is optimisticallyConcurrent, has crud {
         text: string
       }
       workflow ping {

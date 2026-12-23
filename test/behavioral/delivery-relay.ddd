@@ -5,17 +5,17 @@
 system DeliverySys {
   subdomain Ledger {
     context Ledger has handlers {
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         name: string
         operation post(label: string, poison: bool, ghost: Account id) {
           emit Posted { account: id, label: label, poison: poison, ghost: ghost }
         }
       }
-      aggregate Entry has crud {
+      aggregate Entry is optimisticallyConcurrent, has crud {
         account: Account id
         label: string
       }
-      aggregate Tag has crud {
+      aggregate Tag is optimisticallyConcurrent, has crud {
         name: string
         unique (name)
       }

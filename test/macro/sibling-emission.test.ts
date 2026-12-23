@@ -141,8 +141,8 @@ system S {
   subdomain M {
     tenancy using Org
     context C {
-      aggregate Org { name: string }
-      aggregate Doc has ${NOTE} { title: string }
+      aggregate Org is optimisticallyConcurrent { name: string }
+      aggregate Doc is optimisticallyConcurrent, has ${NOTE} { title: string }
     }
   }
 }`),

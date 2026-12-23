@@ -11,7 +11,7 @@ import { aggregateTableName } from "../../../ir/enrich/storage-names.js";
 import { rowScopeWriteGuard } from "../../../ir/plan/row-scope.js";
 import type { AssociationIR, EnrichedAggregateIR, ExprIR } from "../../../ir/types/loom-ir.js";
 import { orientComparison } from "../../../ir/util/comparison-operands.js";
-import { idColumnVsOperatingOrg, idColumnVsTenantColumn } from "../../../ir/util/org-context.js";
+import { idColumnVsOperatingTenant, idColumnVsTenantColumn } from "../../../ir/util/current-tenant.js";
 import { principalTerm } from "../../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../../ir/util/ref-collection.js";
 import { guidFromStringSelfScope } from "../../../ir/util/tenant-stance.js";
@@ -486,7 +486,7 @@ function predicateEntry(
   // the whole point of giving the sentinel its own `ExprIR.kind`.
   if (inner.kind === "authz-filter") return authzFilterEntry(inner);
   if (inner.kind === "exists") return existsEntry(inner, acc, aggs);
-  if (idColumnVsOperatingOrg(inner) || idColumnVsTenantColumn(inner)) {
+  if (idColumnVsOperatingTenant(inner) || idColumnVsTenantColumn(inner)) {
     return rawPredicateEntry(inner, acc, aggs);
   }
   const selfScope = guidFromStringSelfScope(inner);
@@ -820,9 +820,9 @@ function rawPredicateSql(e: ExprIR, sc: ExistsSqlScope): string | null {
         });
         return test === null ? null : `\${(${test}) ? "1 = 1" : "1 = 0"}`;
       }
-      // An id column against the operating org compares as text (see
-      // `idColumnVsOperatingOrg`).
-      const orgCmp = idColumnVsOperatingOrg(e);
+      // An id column against the operating tenant compares as text (see
+      // `idColumnVsOperatingTenant`).
+      const orgCmp = idColumnVsOperatingTenant(e);
       if (orgCmp) {
         const col = rawColumnSql(orgCmp.column, sc);
         if (col === null) return null;

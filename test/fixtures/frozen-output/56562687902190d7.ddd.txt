@@ -9,7 +9,7 @@
 system ExplicitDispatcherSys {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         operation place() {
@@ -23,7 +23,7 @@ system ExplicitDispatcherSys {
       // the receipt by the time the order is destroyed, and a reference would
       // make that delete's status depend on relay timing.  No api surface:
       // only the reactor writes it.
-      aggregate Receipt {
+      aggregate Receipt is optimisticallyConcurrent {
         orderRef: string
       }
 

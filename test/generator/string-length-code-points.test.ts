@@ -30,7 +30,7 @@ const SOURCE = `
   system S {
     subdomain Sales {
       context Cat has handlers {
-        aggregate Product {
+        aggregate Product is optimisticallyConcurrent {
           code: string
           // Message-LESS single-field shapes -> each backend's NATIVE chain.
           invariant code.length >= 3
@@ -78,7 +78,7 @@ const REGEX_AND_LENGTH = `
   system R {
     subdomain Sales {
       context Cat has handlers {
-        aggregate Person has crud {
+        aggregate Person is optimisticallyConcurrent, has crud {
           // Length declared FIRST on purpose: the emitter must still chain the
           // refine last (orderSingleFieldPatterns).
           email: string

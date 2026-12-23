@@ -4,7 +4,7 @@
 system WorkflowReadsAfterDelete {
   subdomain Shop {
     context Shop has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         operation boom() {
           precondition code == "never"

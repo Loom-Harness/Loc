@@ -29,9 +29,9 @@ system Fake {
   subdomain Core {
     tenancy using Org
     context Work has handlers {
-      aggregate Org has crud { name: string }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
       policy { write Org requires currentUser.role == hr }
-      aggregate Emp is tenantOwned {
+      aggregate Emp is tenantOwned, optimisticallyConcurrent {
         name: string
         salary: int mask unless currentUser.role == hr
         create(name: string, salary: int) { }

@@ -72,8 +72,8 @@ export interface TraceCtx {
   /** The operation's declared return type, annotating the pre-assert temp so a
    *  tagged union arm keeps its literal `type`. */
   assertReturnType?: string;
-  /** The operation's emits that raise their event in another org
-   *  (`aggregateCrossOrgEmits`): each is tagged with the org it is raised in,
+  /** The operation's emits that raise their event in another tenant
+   *  (`aggregateCrossOrgEmits`): each is tagged with the tenant it is raised in,
    *  which the save checks and dispatches it in. */
   crossOrg?: ReadonlySet<StmtIR>;
 }
@@ -281,8 +281,8 @@ function tsStmtTarget(
       if (traceCtx.eventSourced) {
         return `${INDENT}{ const __ev: Events.DomainEvent = ${ev}; this._events.push(__ev); this._apply(__ev); }`;
       }
-      // Raised inside the operation's `with organizationContext.org = …`:
-      // the event carries the org it is raised in and the org it is sent from.
+      // Raised inside the operation's `with currentTenant = …`:
+      // the event carries the tenant it is raised in and the tenant it is sent from.
       if (s.inOrg && traceCtx.crossOrg?.has(s)) {
         const raise = ref(tsNamed(authModule("middleware"), "raiseInOrg"));
         return `${INDENT}this._events.push(${raise}<Events.DomainEvent>(${rx(s.inOrg)}, ${ev}));`;

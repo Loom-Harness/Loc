@@ -203,7 +203,7 @@ const GATE_SHAPES = `system GateShapes {
   user { id: string  role: string }
   subdomain Desk {
     context Support has handlers {
-      aggregate Ticket audited has crud {
+      aggregate Ticket is optimisticallyConcurrent, is changeAudited, has crud {
         subject: string
         open: bool
         operation close() requires currentUser.role == agent {
@@ -764,7 +764,7 @@ const LEAK_AGG: Record<VariantId, Edit[]> = {
     },
   ],
   dapper: [
-    { file: /OrderVolumeQpHandler\.cs$/, from: " WHERE (tenant_id = @__cu_operatingOrg)", to: "" },
+    { file: /OrderVolumeQpHandler\.cs$/, from: " WHERE (tenant_id = @__cu_operatingTenant)", to: "" },
   ],
   java: [
     {
@@ -1087,7 +1087,7 @@ describe("M-T9.41 — the IR census's un-refusable pins are proven APPLIED on em
       `${pin.caseKey}: ${pin.surface}`,
       async () => {
         const c = caseOf(pin.caseKey);
-        // The surface's aggregate, off its `/api/<segment>` path; the org-less
+        // The surface's aggregate, off its `/api/<segment>` path; the tenant-less
         // membership feed is the membership aggregate's read.
         const routePath = pin.surface.split(" ")[2]!;
         const segment = routePath.split("/")[2]!;

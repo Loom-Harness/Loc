@@ -526,22 +526,22 @@ export const messages = {
     `the row is a row rule: \`allow on <Aggregate> as x where …\`.`,
   "loom.policy-rung-not-registry": (p: { source: unknown; target: unknown }) =>
     `\`${p.source}\`: a rule with no level and no row (\`allow [write] on X when …\`) is the registry ` +
-    `rung, and '${p.target}' is not the \`is tenantRegistry\` aggregate.  Another org's rows are ` +
+    `rung, and '${p.target}' is not the \`is tenantRegistry\` aggregate.  Another tenant's rows are ` +
     `reached through a share record (\`allow on ${p.target} as x where exists S as s where …\`), or by ` +
-    `entering the org through the registry rung on the registry; a handler that must read every org's ` +
+    `entering the tenant through the registry rung on the registry; a handler that must read every tenant's ` +
     `rows says so in code: \`${p.target}.all() ignoring tenantOwned\`, behind a permission.`,
   "loom.policy-cross-tenant-unanchored": (p: { source: unknown; why: unknown }) =>
     `\`${p.source}\`: a row rule outside the caller's level must go through a share record its row's ` +
-    `org wrote for this caller (\`exists S as s where s.tenantId == x.tenantId && s.<grantee> == ` +
-    `currentUser.<claim>\`, S \`tenantOwned\`), but ${p.why}.  Every org's registry row is reached through the registry rung ` +
+    `tenant wrote for this caller (\`exists S as s where s.tenantId == x.tenantId && s.<grantee> == ` +
+    `currentUser.<claim>\`, S \`tenantOwned\`), but ${p.why}.  Every tenant's registry row is reached through the registry rung ` +
     `instead (\`allow on <Registry> when …\`).  To narrow the caller's own rows, write ` +
     `a level rule: \`allow local on X as x where …\`.`,
   "loom.policy-cross-tenant-unanchored#why": (p: { kind: unknown; record: unknown }) =>
     ({
       "no-record": "an alternative opens rows without an `exists` over a share record",
-      unanchored: `the share record '${p.record}' is not tied to the shared row's org (add \`s.tenantId == x.tenantId\`)`,
+      unanchored: `the share record '${p.record}' is not tied to the shared row's tenant (add \`s.tenantId == x.tenantId\`)`,
       unaddressed: `the share record '${p.record}' names no caller, so it opens the row to everyone`,
-      "record-writable": `the share record '${p.record}' may be written outside its own org, so its grants can be forged`,
+      "record-writable": `the share record '${p.record}' may be written outside its own tenant, so its grants can be forged`,
     })[String(p.kind)] ?? String(p.kind),
   "loom.policy-own-no-creator": (p: { source: unknown; aggregate: unknown }) =>
     `\`${p.source}\`: 'own' admits the rows the caller created, but '${p.aggregate}' records no ` +

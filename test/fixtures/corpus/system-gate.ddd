@@ -13,13 +13,13 @@ system SystemGate {
     tenancy using Org
     permissions { blocked, found }
     context Desk has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
       policy {
         write Org requires currentUser.permissions.contains(permissions.found)
       }
-      aggregate Card is tenantOwned {
+      aggregate Card is tenantOwned, optimisticallyConcurrent {
         title: string
         state: string = "new"
         create(title: string) {
@@ -33,7 +33,7 @@ system SystemGate {
           state := "marked"
         }
       }
-      aggregate Trace is tenantOwned has crud {
+      aggregate Trace is tenantOwned, optimisticallyConcurrent has crud {
         label: string
       }
       event CardFiled is tenantOwned { card: Card id }

@@ -27,7 +27,7 @@ const model = (body: { field: string; inv: string; page: string; refs: string; u
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         ${body.field}: int
         invariant ${body.inv}: ${body.use ?? "total"} >= 0
       }

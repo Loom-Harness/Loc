@@ -27,7 +27,7 @@ describe("macro capabilities propagate to AggregateIR", () => {
       system Demo {
         user { id: string  role: string }
         subdomain M { context C {
-          aggregate Order is auditable {
+          aggregate Order is timestamped, attributed, optimisticallyConcurrent {
             subject: string
           }
         }}
@@ -49,7 +49,7 @@ describe("macro capabilities propagate to AggregateIR", () => {
     const ir = await buildLoomModel(`
       system Demo {
         subdomain M { context C {
-          aggregate Doc is softDeletable {
+          aggregate Doc is softDeletable, optimisticallyConcurrent {
             subject: string
           }
         }}
@@ -77,7 +77,7 @@ describe("macro capabilities propagate to AggregateIR", () => {
     const ir = await buildLoomModel(`
       system Demo {
         subdomain M { context C {
-          aggregate Doc is softDeletable {
+          aggregate Doc is softDeletable, optimisticallyConcurrent {
             archived: bool
             filter !this.archived
           }
@@ -98,7 +98,7 @@ describe("macro capabilities propagate to AggregateIR", () => {
     const ir = await buildLoomModel(`
       system Demo {
         subdomain M { context C {
-          aggregate Doc {
+          aggregate Doc is optimisticallyConcurrent {
             archived: bool
             filter !this.archived
           }
@@ -117,7 +117,7 @@ describe("macro capabilities propagate to AggregateIR", () => {
       system Demo {
         user { id: string  role: string }
         subdomain M { context C {
-          aggregate Order is auditable, softDeletable {
+          aggregate Order is timestamped, attributed, softDeletable, optimisticallyConcurrent {
             subject: string
           }
         }}
@@ -138,7 +138,7 @@ describe("macro capabilities propagate to AggregateIR", () => {
       system Demo {
         user { id: string  role: string }
         subdomain M { context C {
-          aggregate Order is auditable {
+          aggregate Order is timestamped, attributed, optimisticallyConcurrent {
             subject: string
           }
         }}
@@ -161,7 +161,7 @@ describe("macro capabilities propagate to AggregateIR", () => {
         system Demo {
           user { id: ${idType}  role: string }
           subdomain M { context C {
-            aggregate Order is auditable {
+            aggregate Order is timestamped, attributed, optimisticallyConcurrent {
               subject: string
             }
           }}
@@ -183,7 +183,7 @@ describe("macro capabilities propagate to AggregateIR", () => {
     const ir = await buildLoomModel(`
       system Demo {
         subdomain M { context C {
-          aggregate Plain {
+          aggregate Plain is optimisticallyConcurrent {
             subject: string
           }
         }}

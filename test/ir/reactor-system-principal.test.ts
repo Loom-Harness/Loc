@@ -159,7 +159,7 @@ describe("currentUser.isSystem — the language surface", () => {
   });
 });
 
-/** A timer tick (org-less: a timer fires with no org) drives an event starter
+/** A timer tick (tenant-less: a timer fires with no tenant) drives an event starter
  *  that reads a tenant-owned aggregate. */
 const timer = (read: "scoped" | "anyTenant" | "findScoped" | "findAnyTenant") => `
 system Sweeper {
@@ -182,9 +182,9 @@ system Sweeper {
           ${
             read === "scoped" || read === "anyTenant"
               ? `let js = Job.all(ByCode("x"))${read === "anyTenant" ? " ignoring tenantOwned" : ""}
-          for j in js { ${read === "anyTenant" ? "with organizationContext.org = j.tenantId { j.close() }" : "j.close()"} }`
+          for j in js { ${read === "anyTenant" ? "with currentTenant = j.tenantId { j.close() }" : "j.close()"} }`
               : `let j = Job.find(ByCode("x"))${read === "findAnyTenant" ? " ignoring tenantOwned" : ""}
-          if let k = j { ${read === "findAnyTenant" ? "with organizationContext.org = k.tenantId { k.close() }" : "k.close()"} }`
+          if let k = j { ${read === "findAnyTenant" ? "with currentTenant = k.tenantId { k.close() }" : "k.close()"} }`
           }
         }
       }

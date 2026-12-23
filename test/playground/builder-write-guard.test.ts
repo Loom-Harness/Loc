@@ -32,12 +32,12 @@ const PAGE_SRC = `system S {
 const MODEL_SRC = `system S {
   subdomain Sales {
     context Orders {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         total: int
         invariant total >= 0
         invariant total < 1000
       }
-      aggregate Customer {
+      aggregate Customer is optimisticallyConcurrent {
         name: string
       }
       criterion OrdersByTotal(t: int) of Order = this.total == t

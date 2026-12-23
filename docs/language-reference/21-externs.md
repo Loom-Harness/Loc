@@ -17,7 +17,7 @@ The hook file is a **hatch file** on every backend: `ddd scaffold` writes it onl
 `operation name(params) extern { precondition … }` — the `extern` modifier (after the whole signature, before the gates and the body, see [Behavior & statements](06-behavior-and-statements.md)) replaces the body's mutation with a **domain extension point that is a member of the aggregate** — not an injected handler. Every tab below is from one five-deployable generation of `test/fixtures/corpus/extern.ddd`.
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   customerId: string
   status: OrderStatus
   riskScore: int

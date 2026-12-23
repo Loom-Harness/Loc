@@ -15,7 +15,7 @@ context Orders {
   enum Status { Draft, Placed, Done }
   event OrderConfirmed { order: Order id, at: datetime }
 
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     qty: int
     status: Status
     contains lines: Line[]
@@ -162,7 +162,7 @@ Three distinct gates, three distinct HTTP failures. They type identically (each 
 | `precondition Expr` (body) | domain validity of the arguments/state | `DomainError` / `DomainException` / `{:precondition_failed, _}` | **422** Unprocessable Entity |
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   subtotal: money
   status: Status
   operation addLine(price: money, isStaff: bool) requires isStaff {
@@ -238,8 +238,8 @@ operation rename(o: string?) {
   if o != null { name := o.trim() }                  // o is string here
 }
 operation stampOrg() {
-  precondition currentUser.org != null
-  name := currentUser.org.toLower()                  // narrowed for the rest of the body
+  precondition currentUser.tenant != null
+  name := currentUser.tenant.toLower()                  // narrowed for the rest of the body
 }
 ```
 
@@ -250,8 +250,8 @@ public rename(o: string | null): void {
   }
 }
 public stampOrg(): void {
-  if (!(currentUser.org !== null)) throw new DomainError("Business rule violated", "precondition");
-  this._name = currentUser.org.toLowerCase();
+  if (!(currentUser.tenant !== null)) throw new DomainError("Business rule violated", "precondition");
+  this._name = currentUser.tenant.toLowerCase();
 }
 ```
 
@@ -454,7 +454,7 @@ operation finish(code: string) {
 ``` The same applies to a this-rooted **call**: `this.files.put(k, v)` is a member call on the aggregate even when a `resource files` is in scope, which the bare spelling would otherwise resolve to the resource.
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   status: Status
   notes: string[]
 
@@ -519,7 +519,7 @@ On a **state-based** aggregate a `create` body runs against the constructed inst
 
 ```ddd
 event AppointmentRequested { appointment: Appointment id, patient: string }
-aggregate Appointment {
+aggregate Appointment is optimisticallyConcurrent {
   patient: string
   status: AppointmentStatus = Requested
   create(patient: string) {
@@ -569,7 +569,7 @@ A **named** `create open(...)` / `destroy close(...)` on a state-based aggregate
 **The parameter list IS the request contract.** On a state-based aggregate, a non-empty unnamed `create(p1, p2, …)` narrows the create input to exactly the fields it lists — the `POST /<plural>` wire schema, the route binding, the OpenAPI document, the generated clients, the domain factory and the scaffolded `CreateForm` all derive from it (`declaredCreateParamNames` / `buildCreateInput`, `src/ir/enrich/wire-projection.ts`). Every field the list leaves out is initialised by the factory: its declared constant default, `null` for a `T?`, `false` for a bare `bool`, `[]` for a collection. A request body that names such a field anyway is ignored for it:
 
 ```ddd
-aggregate Appointment {
+aggregate Appointment is optimisticallyConcurrent {
   doctor: Doctor id
   minutes: int
   status: AppointmentStatus = Requested
@@ -595,7 +595,7 @@ static create(input: { doctor: Ids.DoctorId; minutes: number }): Appointment {
 ```
 ::: end
 
-So a `when`-gated state field cannot be set at creation, and the create form shows only the listed fields. A parameter that names no field and that the create's body reads is **input only**: the request and the factory take it, the body reads it, and nothing stores it (the registry's founding `owner`, below in [`../tenancy.md`](../tenancy.md#founding-an-org--registryfounded)). Two shapes are refused, because neither has an honest emission: a parameter that is not the wire slot of a client-suppliable field and that the body does not read — no such field, a `managed` / `internal` / `token` one, or a different type (`loom.create-param-not-a-field`) — and a field outside the list the factory cannot initialise on its own: required with no default, or defaulted to something that is not a compile-time constant (`now()`, `currentUser.*`, a value-object constructor) (`loom.create-param-required-omitted`). The empty list `create() { … }` keeps the full field-derived input, as does the create `has crud` synthesizes, and an event-sourced create's parameters are its command payload. **The parens stay: `create() { … }`, not `create { … }`.** Unlike `destroy`, whose parens are optional, `Create` requires them (`Expecting token of type '(' but found \`{\`` otherwise) — a deliberate asymmetry recorded in the grammar, and the reason this sentence spells the form.
+So a `when`-gated state field cannot be set at creation, and the create form shows only the listed fields. A parameter that names no field and that the create's body reads is **input only**: the request and the factory take it, the body reads it, and nothing stores it (the registry's founding `owner`, below in [`../tenancy.md`](../tenancy.md#founding-a-tenant--registryfounded)). Two shapes are refused, because neither has an honest emission: a parameter that is not the wire slot of a client-suppliable field and that the body does not read — no such field, a `managed` / `internal` / `token` one, or a different type (`loom.create-param-not-a-field`) — and a field outside the list the factory cannot initialise on its own: required with no default, or defaulted to something that is not a compile-time constant (`now()`, `currentUser.*`, a value-object constructor) (`loom.create-param-required-omitted`). The empty list `create() { … }` keeps the full field-derived input, as does the create `has crud` synthesizes, and an event-sourced create's parameters are its command payload. **The parens stay: `create() { … }`, not `create { … }`.** Unlike `destroy`, whose parens are optional, `Create` requires them (`Expecting token of type '(' but found \`{\`` otherwise) — a deliberate asymmetry recorded in the grammar, and the reason this sentence spells the form.
 
 **Calling `create`.** The factory is a lifecycle method, called like any other method: by name, or by position against a declared `create(…)` signature like this one ([D-CREATE-CALL-STYLE](../decisions/D-CREATE-CALL-STYLE.md)). With no declared signature, positional arguments are `loom.create-args` and the call names each argument. Against the `Appointment` above, `Appointment.create(d, 30)` and `Appointment.create(minutes: 30, doctor: d)` are the same call; both build the factory's one input record:
 
@@ -614,7 +614,7 @@ The record form `Appointment.create({ doctor: d, minutes: 30 })` is refused (`lo
 A `requires` **is** rendered for the canonical pair (every backend evaluates it at its own chokepoint and denies with 403). Note the spelling: `Create`/`Destroy` have no header `requires` clause in the grammar — `create(name: string) requires … { }` parses but is refused with `loom.callable-modifier-not-allowed-here` — so a lifecycle guard is written as the first *statement* of the body. What it may read is narrow: a `create` guard may read `currentUser` only; a `destroy` guard may read `currentUser` and `this` — never a parameter (`loom.lifecycle-guard-unreadable`). On an event-sourced aggregate a `create` guard is enforceable only on `elixir`, which hoists it to the context function and binds a principal there; the other four render the create body into a domain `_init` with no principal in scope, so `loom.target-unsupported#lifecycle-guard-event-sourced` refuses it — naming the hosting backends that cannot enforce it, and for *every* create on the aggregate (the rendered one is `creates[0]` by index, so a named `create open(...)` is covered too). Gate the operation that issues the create instead. Where that refusal applies the create has no usable gate surface, so `denyByDefault` reports a missing gate as a warning (`loom.default-deny-es-create-ungateable`) rather than an unsatisfiable error; on an `elixir` host it stays a hard error, because there the gate is accepted.
 
 ```ddd
-aggregate Wallet {
+aggregate Wallet is optimisticallyConcurrent {
   name: string
   balance: int
   create(name: string) {
@@ -807,7 +807,7 @@ The full runnable example is [`examples/event-sourcing.ddd`](../../examples/even
 ```ddd
 context Orders {
   error NotAllowed { reason: string }
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     status: Status
     operation place(): Order or NotAllowed {
       precondition status == Status.Draft
@@ -931,7 +931,7 @@ In a workflow or handler body an arm of a `match` other statements follow does n
 ```ddd
 context Sales {
   error Rejected { reason: string }
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     code: string
     note: string?
     operation probe(): string or Rejected { return code }
@@ -1139,7 +1139,7 @@ Vue / Svelte / Angular / Feliz / Flutter emit the same try-match shape through t
 
 ```ddd
 context Accounts {
-  aggregate Wallet {
+  aggregate Wallet is optimisticallyConcurrent {
     name: string
     operation rename(label: string) { name := label }
   }
@@ -1219,7 +1219,7 @@ An `extern` handler keeps the routed dispatch but calls a user-owned implementat
 context Tasks {
   enum Status { Open, Done, Failed }
 
-  aggregate Task {
+  aggregate Task is optimisticallyConcurrent {
     status: Status
     attempts: int
 
@@ -1310,7 +1310,7 @@ Each `else if` renders as an `else` wrapping a nested `if` on every target; the 
 The aggregate-body lowerer (`lower-stmt.ts`) has **no arm for either**, so anywhere else both are **refused at phase ④** (`src/language/validators/stmt-placement.ts`) rather than lowered into the `<unknown>` call sentinel they used to produce:
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   notes: string[]
   operation touch() {
     for n in notes { code := n }   // loom.for-placement
@@ -1368,7 +1368,7 @@ system Shop {
       enum Status { Draft, Placed }
       event OrderPlaced { order: Order id }
 
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         total: int
         status: Status = Draft
 
@@ -1451,7 +1451,7 @@ Anything outside a row is **`loom.callable-modifier-not-allowed-here`**, and the
 
 ```ddd
 domainService Pricing {
-  operation quote(base: int): int audited { return base }
+  operation quote(base: int): int { return base }
 }
 ```
 

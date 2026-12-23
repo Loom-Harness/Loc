@@ -11,7 +11,7 @@ system PS {
   user { id: guid  name: string }
   subdomain D {
     context Shop has handlers {
-      aggregate Order is auditable {
+      aggregate Order is timestamped, attributed, optimisticallyConcurrent {
         code: string
       }
     }

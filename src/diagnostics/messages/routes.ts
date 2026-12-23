@@ -49,7 +49,7 @@ export const messages = {
     field: unknown;
     header: unknown;
   }) =>
-    `route '${p.label}' binds '${p.field}' to header "${p.header}", which the runtime reads or writes itself (credentials, the org switch, request dedupe, tracing, framing). Bind the field to a header of its own, or drop the binding.`,
+    `route '${p.label}' binds '${p.field}' to header "${p.header}", which the runtime reads or writes itself (credentials, the tenant switch, request dedupe, tracing, framing). Bind the field to a header of its own, or drop the binding.`,
   "loom.route-send-binding#wire-twice": (p: { label: unknown; where: unknown }) =>
     `route '${p.label}' binds ${p.where} to more than one field. Each request part binds one field.`,
   "loom.route-send-binding#path-missing": (p: { label: unknown; field: unknown; wire: unknown }) =>

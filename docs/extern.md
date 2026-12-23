@@ -5,7 +5,7 @@ DSL — talking to a third-party service, picking a strategy from a config
 table, calling an internal billing engine — declare it `extern`:
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
     customerId: string
     status: OrderStatus
     placedAt: datetime
@@ -421,7 +421,7 @@ dispatch calls it, preserving your implementation across regenerations.
 ```ddd
 subdomain Sales {
   context Ordering has handlers {
-    aggregate Order { code: string }
+    aggregate Order is optimisticallyConcurrent { code: string }
 
     // The signature is the contract; the impl is yours.  The body, when
     // there is one, holds only the `requires` gates checked before it runs.

@@ -13,7 +13,7 @@
 subdomain Roster {
 context Roster has handlers {
 
-  aggregate Pokemon has crud {
+  aggregate Pokemon is optimisticallyConcurrent, has crud {
     species: string check speciesIsRequired: species.trim().length > 0
     level: int
     invariant levelMustBeAtLeastOne: level >= 1
@@ -21,7 +21,7 @@ context Roster has handlers {
     derived display: string = species
   }
 
-  aggregate Trainer has crud {
+  aggregate Trainer is optimisticallyConcurrent, has crud {
     name: string check trainerNameIsRequired: name.trim().length > 0
     party: Pokemon id[]
     caught: Pokemon id[]

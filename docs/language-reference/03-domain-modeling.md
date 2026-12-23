@@ -23,7 +23,7 @@ An `aggregate` is a consistency root. It owns a table, gets a synthetic `Name id
 
 ```ddd
 context Orders {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     reference: string
   }
 }
@@ -105,7 +105,7 @@ A `valueObject` is an immutable record with no identity, no table, and no reposi
 
 ```ddd
 context Orders {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     total: Money            // built-in: { amount: money, currency: Currency }
   }
 }
@@ -190,7 +190,7 @@ An `entity` part is a child entity with its own identity that has no independent
 
 ```ddd
 context Orders {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     reference: string
 
     entity Line {
@@ -325,7 +325,7 @@ public sealed record OrderPlaced(string OrderId, decimal Total) : IDomainEvent;
 == java
 ```java
 // <context>/domain/OrderPlaced.java
-@org.jmolecules.event.annotation.DomainEvent
+@tenant.jmolecules.event.annotation.DomainEvent
 public record OrderPlaced(String orderId, BigDecimal total) implements DomainEvent {}
 ```
 == python
@@ -359,7 +359,7 @@ An `enum` is a closed set of bare-identifier values, referenced bare in expressi
 ```ddd
 context Orders {
   enum Region { EU, US, UK }
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     region: Region
   }
 }
@@ -426,7 +426,7 @@ A bare value is resolved from the **site's** expected type — a field or parame
 context Billing {
   enum OrderStatus   { Draft, Confirmed }
   enum InvoiceStatus { Draft, Issued, Paid }
-  aggregate Invoice has crud {
+  aggregate Invoice is optimisticallyConcurrent, has crud {
     status: InvoiceStatus = Draft                       // OK — the field's type picks InvoiceStatus
     derived isDraft: bool = status == Draft             // OK — the comparison's left side picks it
     operation touch() { let x = Draft  label := "x" }   // refused — an untyped `let` supplies nothing
@@ -450,7 +450,7 @@ A field is `name: Type [provenanced | sensitive(...) | access]* [= default] [che
 
 ```ddd
 context Orders {
-  aggregate Order has crud {
+  aggregate Order is optimisticallyConcurrent, has crud {
     note: string = "pending"   // default
     reference: string          // required, no default
   }
@@ -552,7 +552,7 @@ key, so the row it names may be missing or deleted afterwards. The wire type is
 unchanged.
 
 ```ddd
-aggregate Order has crud {
+aggregate Order is optimisticallyConcurrent, has crud {
   product: Catalog.Product id            // checked: 422 if missing, blocks the delete (409)
   legacy:  Catalog.Product id unchecked  // stored as given: no probe, no FK
 }
@@ -571,7 +571,7 @@ miss: an author who wants "only `approve()` may move this" will not reach for a
 word that says the field never changes.
 
 ```ddd
-aggregate Claim has crud {
+aggregate Claim is optimisticallyConcurrent, has crud {
   status: ClaimStatus immutable          // off the generic update's input …
   description: string
   operation approve() requires currentUser.permissions.contains(permissions.claimsApprove) {
@@ -605,7 +605,7 @@ keeps the field off `create` as well.
 
 ```ddd
 context Orders {
-  aggregate Order has crud {
+  aggregate Order is optimisticallyConcurrent, has crud {
     reference: string                  // editable (default)
     slug: string immutable             // set once at creation
     createdAt: datetime managed        // server stamps it; not client-writable
@@ -726,7 +726,7 @@ Everything else is refused as `loom.unconstructible-server-field` — `money`, `
 
 ```ddd
 context Billing {
-  aggregate Invoice has crud {
+  aggregate Invoice is optimisticallyConcurrent, has crud {
     reference: string
     total: money managed      // refused — no client param, no default, no stamp
   }
@@ -746,11 +746,11 @@ Seeding a value in the emitters instead would make the model compile while leavi
 
 ## `unique (…)` — the set-level invariant
 
-`unique (a, b)` declares a natural key: no two rows may share the listed tuple. It cannot run in the per-instance `_assertInvariants` floor, so the compiler **derives** its enforcement — a DB unique index (partial under `softDeletable`; led by `tenant_id` under `tenantOwned`, so the key is unique inside each org, unless it says `ignoring tenantOwned` — `loom.unique-ignoring-invalid` elsewhere) plus a per-backend `23505 unique_violation → 409 Conflict` mapping. Columns are bare field names resolved against the aggregate (`loom.unique-unknown-field`, with a did-you-mean list; `loom.unique-duplicate-column`; a collection or value-object column is rejected — `loom.unique-collection-field` / `loom.unique-valueobject-field`); an event-sourced aggregate has no single table to constrain (`loom.unique-on-event-sourced`).
+`unique (a, b)` declares a natural key: no two rows may share the listed tuple. It cannot run in the per-instance `_assertInvariants` floor, so the compiler **derives** its enforcement — a DB unique index (partial under `softDeletable`; led by `tenant_id` under `tenantOwned`, so the key is unique inside each tenant, unless it says `ignoring tenantOwned` — `loom.unique-ignoring-invalid` elsewhere) plus a per-backend `23505 unique_violation → 409 Conflict` mapping. Columns are bare field names resolved against the aggregate (`loom.unique-unknown-field`, with a did-you-mean list; `loom.unique-duplicate-column`; a collection or value-object column is rejected — `loom.unique-collection-field` / `loom.unique-valueobject-field`); an event-sourced aggregate has no single table to constrain (`loom.unique-on-event-sourced`).
 
 ```ddd
 context Orders {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     reference: string
     unique (reference)
   }
@@ -813,7 +813,7 @@ A **performance** index (non-unique) is not a domain fact — it lives on the st
 
 ```ddd
 context Orders {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     reference: string
     email: string sensitive(pii)
   }
@@ -861,7 +861,7 @@ Application-layer handlers are context members — the named command / query ent
 
 ```ddd
 context Orders {
-  aggregate Order has crud {
+  aggregate Order is optimisticallyConcurrent, has crud {
     reference: string
     operation close() { reference := reference + "-closed" }
   }

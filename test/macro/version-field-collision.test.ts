@@ -106,7 +106,7 @@ describe("loom.version-field-collision — a field on the counter's member or co
   it("refuses it through a context-level application too", async () => {
     const { errors } = await parseString(`
       system S {
-        subdomain Sub { context Ops is versioned {
+        subdomain Sub { context Ops is optimisticallyConcurrent {
           aggregate Release has crud {
             rowVersion: string
             name: string

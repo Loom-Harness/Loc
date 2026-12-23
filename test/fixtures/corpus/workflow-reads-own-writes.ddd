@@ -7,7 +7,7 @@
 system WorkflowReadsOwnWrites {
   subdomain Shop {
     context Shop has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         qty: int
         operation touch() {
@@ -18,7 +18,7 @@ system WorkflowReadsOwnWrites {
         }
       }
 
-      aggregate Note is versioned has crud {
+      aggregate Note is optimisticallyConcurrent has crud {
         n: int
         operation touch() {
           n := n + 1

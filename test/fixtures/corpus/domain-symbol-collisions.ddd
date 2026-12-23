@@ -32,7 +32,7 @@ system SymbolCollisions {
         score: decimal
       }
 
-      aggregate ServiceProvider has crud {
+      aggregate ServiceProvider is optimisticallyConcurrent, has crud {
         name: string
         status: TaskStatus
         property: Risk?

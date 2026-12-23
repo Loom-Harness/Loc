@@ -270,7 +270,7 @@ export function renderStdlibMarkdown(): string {
     "It is gated like any aggregate, and it is refused (403) until it is: `policy",
     "{ read X requires … }` opens its list and by-id reads, `policy { write X requires",
     "… }` its operations, whatever the system's `enforcement:`.  Under a tenancy it is",
-    "tenant-owned: a caller sees the rows of the org it operates in.  It is served",
+    "tenant-owned: a caller sees the rows of the tenant it operates in.  It is served",
     "when its context is, read in a handler through its repository, and rendered on",
     "`platform: node`; a frozen backend refuses a model that names it",
     "(`loom.target-frozen-unsupported`).",

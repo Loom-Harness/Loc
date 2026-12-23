@@ -142,7 +142,7 @@ describe("an api operation named as an OperationForm operand", () => {
 system S {
   subdomain Sales {
     context SalesCtx has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         status: string
         operation ship(carrier: string) { status := carrier }
       }
@@ -240,7 +240,7 @@ system S {
   subdomain Sales {
     context SalesCtx has handlers {
       error Rejected { reason: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         status: string
         operation ship(carrier: string): Order or Rejected {
           status := carrier
@@ -305,7 +305,7 @@ describe("an explicit api route a page links to", () => {
     `system S {
   subdomain Sales {
     context SalesCtx has handlers {
-      aggregate Order has crud { customerId: string }
+      aggregate Order is optimisticallyConcurrent, has crud { customerId: string }
       criterion OrdersByCustomer(customerId: string) of Order = this.customerId == customerId
       queryHandler ListOrdersByCustomer(customerId: string): Order[] {
         let r = Order.all(OrdersByCustomer(customerId))

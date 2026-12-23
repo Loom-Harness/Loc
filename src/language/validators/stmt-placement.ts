@@ -45,10 +45,10 @@
 // The zone is decided by CONTAINMENT and nothing else, which is why this is a
 // single `streamAllContents` pass rather than a hook per body owner.
 //
-// `with organizationContext.org = <org> { … }` rides it too: a workflow or
+// `with currentTenant = <tenant> { … }` rides it too: a workflow or
 // handler body takes any body, and an aggregate `operation` takes the block
 // around its emits only (`loom.with-operation#body`) — a domain method reads
-// no repository and saves nothing, so raising events in another org is the
+// no repository and saves nothing, so raising events in another tenant is the
 // one thing the block does there.
 //
 // `notFound` rides the same pass with two rules of its own:
@@ -280,7 +280,7 @@ export function checkStatementPlacement(model: Model, accept: ValidationAcceptor
       continue;
     }
     // `with <provider> = <value> { … }` — the one construct that reconfigures
-    // a provider for a scope: `organizationContext.org = <org>`, or
+    // a provider for a scope: `currentTenant = <tenant>`, or
     // `currentUser = cause | <service principal>`.  A workflow or handler body
     // only.
     if (isWithStmt(node)) {
@@ -294,7 +294,7 @@ export function checkStatementPlacement(model: Model, accept: ValidationAcceptor
           });
           continue;
         }
-      } else if (node.provider !== "organizationContext.org") {
+      } else if (node.provider !== "currentTenant") {
         accept("error", diagMessage("loom.with-provider#unknown", { provider: node.provider }), {
           node,
           property: "provider",
@@ -303,7 +303,7 @@ export function checkStatementPlacement(model: Model, accept: ValidationAcceptor
         continue;
       }
       if (zoneOf(node) === "workflow") continue;
-      if (node.provider === "organizationContext.org" && inAggregateOperation(node)) {
+      if (node.provider === "currentTenant" && inAggregateOperation(node)) {
         for (const st of node.body) {
           if (isEmitStmt(st)) continue;
           accept("error", diagMessage("loom.with-operation#body", { owner: describeOwner(node) }), {

@@ -20,11 +20,11 @@ const model = (registryHeader: string, tagHeader = "") => `
     subdomain Core {
       tenancy using Org
       context Dir {
-        aggregate Org${registryHeader} { name: string }
-        aggregate Tag${tagHeader} { label: string }
+        aggregate Org${registryHeader} is optimisticallyConcurrent { name: string }
+        aggregate Tag${tagHeader} is optimisticallyConcurrent { label: string }
       }
       context Sales has multitenancy {
-        aggregate Note { text: string }
+        aggregate Note is optimisticallyConcurrent { text: string }
       }
     }
   }

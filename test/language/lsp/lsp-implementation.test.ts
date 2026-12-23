@@ -31,7 +31,7 @@ system SmokeMap {
         currency: string
       }
       event OrderPlaced { order: Order id }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerName: string
         operation confirm() {
           let note = customerName

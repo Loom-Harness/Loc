@@ -3,7 +3,7 @@
 //
 // `ignoring tenantOwned` (or `ignoring *`) widens a READ.  It admits no write:
 // a row it answered is changed, saved or removed only inside a
-// `with organizationContext.org = … { … }` block, and only when the row is of
+// `with currentTenant = … { … }` block, and only when the row is of
 // that block's tenant.  The first half is refused at validation (`outside`);
 // the second is checked at run time where the write is (`guarded`).
 
@@ -33,7 +33,7 @@ export interface CrossTenantWrite {
 export interface CrossTenantWritePlan {
   /** Writes outside every tenant block. */
   readonly outside: readonly CrossTenantWrite[];
-  /** Writes inside a block, by statement: the rows that must be of `org`. */
+  /** Writes inside a block, by statement: the rows that must be of `tenant`. */
   readonly guarded: ReadonlyMap<
     WorkflowStmtIR,
     { readonly org: ExprIR; readonly rows: readonly string[] }
@@ -196,7 +196,7 @@ const STMT: {
   "not-found": () => [],
   fail: () => [],
   send: () => [],
-  "with-org": () => [],
+  "with-tenant": () => [],
   "with-user": () => [],
 };
 
@@ -214,7 +214,7 @@ export function crossTenantWrites(
       if (org === undefined) outside.push(...writes);
       else guarded.set(s, { org, rows: writes.map((w) => w.row) });
     }
-    const inner = s.kind === "with-org" ? s.org : org;
+    const inner = s.kind === "with-tenant" ? s.org : org;
     walkWorkflowStmtChildren(s, { workflowStmt: (c) => visit(c, inner) });
   };
   for (const s of statements) visit(s, undefined);

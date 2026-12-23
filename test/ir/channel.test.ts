@@ -10,7 +10,7 @@ const SRC = `
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order { customerId: string }
+      aggregate Order is optimisticallyConcurrent { customerId: string }
       published event OrderPlaced  { order: string, at: string }
       event OrderShipped { order: string, at: string }
       channel Lifecycle {
@@ -198,12 +198,12 @@ describe("deployable channels: wiring (M-T4.4 slice 1)", () => {
       system Acme {
         subdomain Sales {
           context Orders {
-            aggregate Order { customerId: string }
+            aggregate Order is optimisticallyConcurrent { customerId: string }
             published event OrderPlaced { order: Order id, at: datetime }
             channel Lifecycle { carries: OrderPlaced  retention: ephemeral }
           }
           context Shipping {
-            aggregate Shipment {
+            aggregate Shipment is optimisticallyConcurrent {
               orderRef: Orders.Order id
               status: string
             }

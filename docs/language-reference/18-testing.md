@@ -21,7 +21,7 @@ valueObject Quantity {
   }
 }
 
-aggregate Order has crud {
+aggregate Order is optimisticallyConcurrent, has crud {
   customerId: string
   status: OrderStatus
   contains lines: OrderLine[]
@@ -117,7 +117,7 @@ A unit test runs as the **test principal** ([D-GENERATED-TESTS](../decisions/D-G
 subdomain Selling {
   permissions { refund }
   context Selling {
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       status: string = "new"
       operation refund() requires currentUser.permissions.contains(permissions.refund) {
         status := "refunded"

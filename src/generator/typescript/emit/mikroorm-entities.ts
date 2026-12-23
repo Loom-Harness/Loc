@@ -833,7 +833,7 @@ function auditRecordEntity(pgSchema: string | undefined): { block: string; schem
       TEXT("scopeId", { nullable: true }),
       TEXT("parentId", { nullable: true }),
       TEXT("tenantId", { nullable: true }),
-      TEXT("operatingOrg", { nullable: true }),
+      TEXT("operatingTenant", { nullable: true }),
     ],
     pgSchema,
   );
@@ -901,7 +901,7 @@ function workflowStateColumns(wf: WorkflowIR, ctx: EnrichedBoundedContextIR): Mi
       ? [{ prop: f.name, mikroType: "string", tsType: "string", nullable: false, primary: true }]
       : stateFieldColumns(f, ctx),
   );
-  // The instance's org, which leads its key (`workflowInstanceRowScope`).
+  // The instance's tenant, which leads its key (`workflowInstanceRowScope`).
   if (wf.instanceTenancy) cols.unshift({ ...TEXT("tenantId"), primary: true });
   return cols;
 }
@@ -1181,7 +1181,7 @@ export function renderMikroEntities(
   for (const owner of eventLogOwners) {
     const cls = eventRowClassOf(owner);
     const schemaName = `${cls}Schema`;
-    // An `eventSourced` workflow's stream carries its instance's org
+    // An `eventSourced` workflow's stream carries its instance's tenant
     // (`workflowInstanceRowScope`).
     const tenant = (ctx.workflows ?? []).some(
       (wf) => wf.eventSourced && wf.instanceTenancy && streamOwner(wf.name) === owner,

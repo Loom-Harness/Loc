@@ -132,7 +132,7 @@ export function handlerAnnouncer(
             ...auditTenancyMembers(
               ctx.aggregates.find((a) => a.name === w.aggregate),
               subject,
-              `${T.auditOperatingOrg}()`,
+              `${T.auditOperatingTenant}()`,
             ),
             `at: new Date(),`,
             `status: "ok",`,

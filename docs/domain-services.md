@@ -82,7 +82,7 @@ call without re-resolving. A **pure** service is callable from anywhere,
 including an aggregate operation:
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   operation reprice(catalog: PriceList) {
     let amount = Pricing.recalculate(this, catalog)   // pure ⇒ legal here
     this.total := amount
@@ -149,7 +149,7 @@ inlined clause by clause.
 | A repository **write** (`remove`, and the refused `save`/`insert`/`update`/`add`/`commit`) | `loom.domain-service-no-repo-write` |
 | Start a workflow in the same context | `loom.domain-service-no-workflow-start` |
 | Calling an aggregate operation that carries a `requires` (its own, a `policy { write X }` rule or a mask's write gate) — the gate runs at the call site and a service cannot run it; call the operation from the workflow or handler | `loom.domain-service-gated-operation` |
-| A read of `currentUser` / `organizationContext` — a stateless service is never handed the principal; gate in the caller, or pass the value in | `loom.domain-service-no-principal` |
+| A read of `currentUser` / `currentTenant` — a stateless service is never handed the principal; gate in the caller, or pass the value in | `loom.domain-service-no-principal` |
 | Calling a **reading**/**mutating** service from an aggregate op / view body | `loom.domain-service-infra-call-from-aggregate` |
 | A **resource-op** (`files.put(…)`, `mail.send(…)`, …) — outbound I/O belongs to the orchestrator | `loom.resource-op-outside-workflow` |
 | Reading a repository of **another context** — the `reading` tier is scoped to the service's own context | `loom.domain-service-cross-context-read` |
@@ -231,7 +231,7 @@ A `function` takes a **pure block body** (statements) instead of
 only a single `= Expression`:
 
 ```ddd
-aggregate Cart {
+aggregate Cart is optimisticallyConcurrent {
   weight: int
   customsSurcharge: int
   function lineTotal(qty: int, price: int): int = qty * price      // expression form (SQL-inlinable)

@@ -42,7 +42,7 @@ single source of truth.  Each backend's full surface is `GET /openapi.json`.
 ```ddd
 context Products {
 
-    aggregate Product has crud {
+    aggregate Product is optimisticallyConcurrent, has crud {
         sku: string check skuMustBeUpToFortyUppercaseLettersDigitsOrDashes: sku.matches("^[A-Z0-9][A-Z0-9-]*$") && sku.length <= 40
         price: Money
         invariant skuIsRequired: sku.trim().length > 0
@@ -77,7 +77,7 @@ context Orders {
 
     event OrderConfirmed { order: Order id, at: datetime }
 
-    aggregate Order has crud {
+    aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string check customerIdIsRequired: customerId.trim().length > 0
         status: OrderStatus
         placedAt: datetime

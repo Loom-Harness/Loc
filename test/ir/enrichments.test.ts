@@ -129,14 +129,14 @@ describe("enrichment — idempotency", () => {
     system Shop {
       subdomain Sales {
         context Orders {
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             customerId: string
             total: int
             contains lines: OrderLine[]
             derived lineCount: int = lines.count
             entity OrderLine { quantity: int }
           }
-          aggregate Catalog {
+          aggregate Catalog is optimisticallyConcurrent {
             name: string
             tags: Order id[]
           }

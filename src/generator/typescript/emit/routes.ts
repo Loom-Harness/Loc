@@ -355,14 +355,14 @@ function renderTestResetRoute(
 }
 
 /** The registry-style object `membershipRoleMiddleware` is given: `roleOf` reads
- *  the role of the user's active membership row in the request's operating org,
+ *  the role of the user's active membership row in the request's operating tenant,
  *  or null; `bind` claims the pending rows invited by the caller's e-mail.
  *  Under drizzle `roleOf` reads through the aggregate's own read scope — the
- *  tenant floor, which is the operating org — like every other read of the
- *  table; `bind` crosses orgs by design (an invite binds wherever it was made),
+ *  tenant floor, which is the operating tenant — like every other read of the
+ *  table; `bind` crosses tenants by design (an invite binds wherever it was made),
  *  so under mikroorm it turns the entity's tenant filter off — left on, the
- *  filter narrows the update to the operating org and an invite made in any
- *  other org never binds. */
+ *  filter narrows the update to the operating tenant and an invite made in any
+ *  other tenant never binds. */
 function renderMembershipRoleLookup(plan: MembershipRolePlan, usingMikro: boolean): string {
   const { aggregate: agg, bind: b } = plan;
   const ttlMs = b.ttlDays * 24 * 60 * 60 * 1000;
@@ -396,9 +396,9 @@ function renderMembershipRoleLookup(plan: MembershipRolePlan, usingMikro: boolea
   ].join("\n");
 }
 
-/** The partner read `bindPartnerLookup` is given: does the operating org hold
+/** The partner read `bindPartnerLookup` is given: does the operating tenant hold
  *  a partner row naming `from`?  Under drizzle it reads through the
- *  aggregate's own read scope, whose tenant floor is the operating org. */
+ *  aggregate's own read scope, whose tenant floor is the operating tenant. */
 function renderPartnerLookup(plan: PartnerLinkPlan, usingMikro: boolean): string {
   const { aggregate: agg } = plan;
   if (usingMikro) {
@@ -426,7 +426,7 @@ export function renderHttpIndex(
     testDelivery?: { settle: boolean; faults: boolean; outbox: boolean };
     authRequired?: boolean;
     /** The deployable's `tenant: path` source: the first path segment of a
-     *  request that is an org id names the org and is stripped before routing. */
+     *  request that is a tenant id names the tenant and is stripped before routing. */
     tenantPath?: boolean;
     persistence?: string;
     /** Explicit `route <M> <p> -> <Ctx>.<Handler>` routers (A2) — mounted after
@@ -460,7 +460,7 @@ export function renderHttpIndex(
      *  context: `currentUser.role` is read off the caller's active membership
      *  row (`membershipRoleMiddleware`).  Absent → byte-identical output. */
     membershipRole?: MembershipRolePlan;
-    /** The partner rows a cross-org emit's check reads (`hostedPartnerLink`),
+    /** The partner rows a cross-tenant emit's check reads (`hostedPartnerLink`),
      *  bound to this deployable's db.  Absent → byte-identical output. */
     partnerLink?: PartnerLinkPlan;
   },
@@ -1130,21 +1130,21 @@ export function renderHttpIndex(
   );
 }
 
-/** `tenant: path` — an org id leading the path names the org: it is stripped
+/** `tenant: path` — a tenant id leading the path names the tenant: it is stripped
  *  before routing and carried to the auth middleware in an internal header
- *  (never trusted from the client).  A path with no leading org id is an org-less
+ *  (never trusted from the client).  A path with no leading tenant id is a tenant-less
  *  route and routes unchanged. */
 function renderTenantPathRewrite(): string[] {
   return [
-    "  // `tenant: path`: `/<org id>/…` names the org; the rest is the route.",
+    "  // `tenant: path`: `/<org id>/…` names the tenant; the rest is the route.",
     "  const routeFetch = app.fetch;",
     "  app.fetch = ((req: Request, ...rest: unknown[]) => {",
     "    const url = new URL(req.url);",
     "    const headers = new Headers(req.headers);",
-    '    headers.delete("x-org-from-path");',
+    '    headers.delete("x-tenant-from-path");',
     "    const m = /^\\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(\\/.*)?$/i.exec(url.pathname);",
     "    if (m) {",
-    '      headers.set("x-org-from-path", m[1]);',
+    '      headers.set("x-tenant-from-path", m[1]);',
     '      url.pathname = m[2] ?? "/";',
     "    }",
     "    return (routeFetch as (r: Request, ...a: unknown[]) => unknown)(new Request(url, new Request(req, { headers })), ...rest);",

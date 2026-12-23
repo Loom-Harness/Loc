@@ -31,7 +31,7 @@ system ChangeAuditedSys {
 
       event Bumped { order: Order id }
 
-      aggregate Order is changeAudited has crud {
+      aggregate Order is changeAudited, optimisticallyConcurrent has crud {
         title: string
         qty: int
         observe onUpdate when command.name == "bump" {

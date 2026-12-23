@@ -10,14 +10,14 @@ system WorkflowCreateGate {
   subdomain Core {
     tenancy using Org
     context Desk has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Grant is tenantOwned {
+      aggregate Grant is tenantOwned, optimisticallyConcurrent {
         title: string
         create(title: string) requires currentUser.role == hr { title := title }
       }
-      aggregate Badge is tenantOwned {
+      aggregate Badge is tenantOwned, optimisticallyConcurrent {
         title: string
         create(title: string) { title := title }
       }

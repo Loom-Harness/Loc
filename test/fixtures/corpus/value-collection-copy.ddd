@@ -14,7 +14,7 @@ system ValueCollectionCopy {
         weight: decimal
       }
 
-      aggregate RuleSet has crud {
+      aggregate RuleSet is optimisticallyConcurrent, has crud {
         name: string
         rules: Rule[]
 

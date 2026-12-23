@@ -37,7 +37,7 @@ const SRC = `system Shop {
   context Sales {
 
     // ── Order — the sales root ──────────────────────────────
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       /* the customer that placed this order */
       customerId: Customer id
       // how much, in the order's currency

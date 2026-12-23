@@ -77,7 +77,7 @@ system S {
   subdomain D {
     context C has handlers {
       valueObject Cost { amount: decimal  currency: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         sku: string
         placedAt: datetime
       }

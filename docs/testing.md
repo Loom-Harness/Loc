@@ -490,7 +490,7 @@ fails the fast suite.
 | `schemathesis.yml` | `npm run test:schemathesis{,-python,-java,-dotnet,-elixir}` (needs `uv tool install schemathesis==4.24.3 -c test/behavioral/schemathesis-constraints.txt` (the workflow's pins — an unpinned `jsonschema-rs` ≥ 0.56 or `hypothesis` ≥ 6.170 crashes the fuzzer on every parameterised operation) + `cd test/behavioral && npm ci`; the four booted legs need a pg and must run ONE AT A TIME against it — each resets the schemas per case) | docker (all but node) |
 | `migration-evolution-e2e.yml` | `npm run test:migration-evolution{,-python,-java,-dotnet,-elixir}` | docker |
 | `runtime-role-e2e.yml` | `npm run test:runtime-role` | docker (postgres) + host `psql` |
-| `tenancy-e2e.yml` | `npm run test:tenancy{,-python,-java,-dotnet,-elixir}` + `test:tenancy-hierarchy{,-python,-java,-dotnet,-elixir,-mikroorm,-dapper}` + `test:tenancy-org-context{,-python,-java,-dotnet,-elixir}` (or `LOOM_TENANCY_PG_URL`) | docker |
+| `tenancy-e2e.yml` | `npm run test:tenancy{,-python,-java,-dotnet,-elixir}` + `test:tenancy-hierarchy{,-python,-java,-dotnet,-elixir,-mikroorm,-dapper}` + `test:tenancy-tenant-context{,-python,-java,-dotnet,-elixir}` (or `LOOM_TENANCY_PG_URL`) | docker |
 | `hono-obs-e2e.yml` | `npm run test:obs` | — |
 | `dotnet-obs-e2e.yml` | `npm run test:obs-dotnet` | docker |
 | `java-obs-e2e.yml` | `npm run test:obs-java` (or `LOOM_OBS_PG_URL`) | docker |

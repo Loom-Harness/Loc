@@ -11,7 +11,7 @@ const valid = `
 system Sys {
   subdomain Sales {
     context Sales {
-      aggregate Order { name: string }
+      aggregate Order is optimisticallyConcurrent { name: string }
     }
   }
   storage pg    { type: postgres }

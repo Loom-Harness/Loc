@@ -106,7 +106,7 @@ export {
 export { checkTemplateHoles } from "./template.js";
 export { checkDurationConstructors } from "./temporal.js";
 export {
-  checkOrgContextSurface,
+  checkTenantContextSurface,
   checkTenancyDecls,
 } from "./tenancy.js";
 export { checkTestPlacement } from "./test-placement.js";

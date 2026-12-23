@@ -34,7 +34,7 @@ const OPTIONAL_SOURCE = `
     subdomain M { sensitivity { pii }
       context People has handlers {
         enum Tier { free, paid }
-        aggregate Person {
+        aggregate Person is optimisticallyConcurrent {
           fullName: string
           nickname: string?
           score: int?

@@ -1378,10 +1378,10 @@ function emitWorkflowRoute(
   /** The workflow's database, on a deployable with several: a dispatch takes
    *  its handle through `onDatabase` at entry. */
   database?: string,
-  /** The system's tenancy, which decides the body's cross-org emits. */
+  /** The system's tenancy, which decides the body's cross-tenant emits. */
   tenancy?: Pick<SystemIR, "tenancy">,
 ): string[] {
-  // The body's emits that raise their event across orgs (`crossOrgEmits`).
+  // The body's emits that raise their event across tenants (`crossOrgEmits`).
   const routeCrossOrg = tenancy ? crossOrgEmits(tenancy, wf.statements) : NO_CROSS_ORG;
   const out: string[] = [];
   if (dispatch) {
@@ -2090,13 +2090,13 @@ function emitInstanceReaders(wf: WorkflowIR, usingMikro: boolean, database?: str
   const param = database === undefined ? "db" : "__given";
   const swap = database === undefined ? [] : [`  const db = ${ownHandle(database, "__given")};`];
   // The instance reads apply the tenant floor, the one a `tenantOwned` row
-  // read applies.  The row's org never leaves on the wire.
+  // read applies.  The row's tenant never leaves on the wire.
   const scope = workflowInstanceRowScope(wf);
-  // The orgs whose rows the caller reads: their own, and no org when the
+  // The tenants whose rows the caller reads: their own, and no tenant when the
   // header gate reads token permissions alone.  The two stored markers never
-  // match a caller's org claim.  The caller's org is the one their frame
+  // match a caller's tenant claim.  The caller's tenant is the one their frame
   // raises events in, as for the writes: the principal carries no
-  // `operatingOrg` unless something else in the system reads it.
+  // `operatingTenant` unless something else in the system reads it.
   const none = JSON.stringify(INSTANCE_NO_TENANT);
   const unknown = JSON.stringify(INSTANCE_UNKNOWN_TENANT);
   const own = instanceTenantExpr();
@@ -2553,12 +2553,12 @@ function emitOutboxMachinery(
 ): string[] {
   // The outbox row payload: the event, plus its origin under the reserved
   // key when the deployable carries auth (ruling D1).  An event raised across
-  // orgs keeps the origin it was raised with (`crossOrgEmits`).
+  // tenants keeps the origin it was raised with (`crossOrgEmits`).
   const crossOrg = carriesOrigin && sys !== undefined && systemHasCrossOrgEmits(sys);
   const raised = crossOrg
     ? `${ref(tsNamed(authModule("middleware"), "raisedOrigin"))}(event)`
     : "currentEventOrigin()";
-  // An org-less event carries no org: its relayed reaction runs tenant-less.
+  // A tenant-less event carries no tenant: its relayed reaction runs tenant-less.
   const orgless = carriesOrigin && sys !== undefined ? orglessEventNames(sys) : new Set<string>();
   const shared = [...durable].filter((t) => orgless.has(t)).sort();
   const originOf =
@@ -3038,7 +3038,7 @@ function emitMikroOutboxMachinery(
 }
 
 /** How `loadX` / `saveX` address one instance row: by the correlation key, or
- *  by (org, correlation key) when the rows are tenant-scoped. */
+ *  by (tenant, correlation key) when the rows are tenant-scoped. */
 function instanceKey(
   wf: WorkflowIR,
   table: string,
@@ -3061,7 +3061,7 @@ function instanceKey(
   };
 }
 
-/** The org a body starts or continues an instance in: the dispatching
+/** The tenant a body starts or continues an instance in: the dispatching
  *  frame's, the request's for a command and the event's for a trigger. */
 function instanceTenantExpr(): string {
   return `${TS.currentEventOrigin}()?.tenant ?? ${JSON.stringify(INSTANCE_NO_TENANT)}`;
@@ -3211,7 +3211,7 @@ function allocateLiteral(
   for (const f of requiredStateFields(wf)) {
     parts.push(`${f.name}: ${defaultLiteralFor(f.type, ctx)}`);
   }
-  // `__tenant` is the org the load was keyed by.
+  // `__tenant` is the tenant the load was keyed by.
   const scope = workflowInstanceRowScope(wf);
   if (scope) parts.push(`${scope.field}: __tenant`);
   return `{ ${parts.join(", ")} }`;
@@ -3366,10 +3366,10 @@ function emitHandlerFn(
   historyContextOf: HistoryContextOf = () => ctx.name,
   /** The workflow's database, on a deployable with several. */
   database?: string,
-  /** The system's tenancy, which decides the body's cross-org emits. */
+  /** The system's tenancy, which decides the body's cross-tenant emits. */
   tenancy?: Pick<SystemIR, "tenancy">,
 ): string[] {
-  // The body's emits that raise their event across orgs (`crossOrgEmits`).
+  // The body's emits that raise their event across tenants (`crossOrgEmits`).
   const bodyCrossOrg = tenancy ? crossOrgEmits(tenancy, statements) : NO_CROSS_ORG;
   const out: string[] = [];
   // A durably delivered event is claimed in the consumer inbox in the same
@@ -3425,7 +3425,7 @@ function emitHandlerFn(
     );
     const tenantArg = workflowInstanceRowScope(wf) ? ", __tenant" : "";
     if (tenantArg) out.push(`  const __tenant = ${instanceTenantExpr()};`);
-    // A row stored before instances carried an org is never resumed
+    // A row stored before instances carried a tenant is never resumed
     // (`INSTANCE_UNKNOWN_TENANT`); the event that would have continued it says
     // so.
     const unresumed = renderHonoStoreLogCall(
@@ -3590,10 +3590,10 @@ function emitEventSourcedHandlerFn(
   historyContextOf: HistoryContextOf = () => ctx.name,
   /** The workflow's database, on a deployable with several. */
   database?: string,
-  /** The system's tenancy, which decides the body's cross-org emits. */
+  /** The system's tenancy, which decides the body's cross-tenant emits. */
   tenancy?: Pick<SystemIR, "tenancy">,
 ): string[] {
-  // The body's emits that raise their event across orgs (`crossOrgEmits`).
+  // The body's emits that raise their event across tenants (`crossOrgEmits`).
   const bodyCrossOrg = tenancy ? crossOrgEmits(tenancy, statements) : NO_CROSS_ORG;
   const out: string[] = [];
   const helpers = esHelperNames(wf);
@@ -3827,16 +3827,16 @@ function emitDispatcherFactory(
    *  is the system principal of the dispatching frame (ruling D1), as a
    *  relayed delivery does: audit and history rows it writes name the system
    *  principal `causedBy` the caller, never the caller.  The dispatching
-   *  frame of an event raised in another org is the org it was raised in
+   *  frame of an event raised in another tenant is the tenant it was raised in
    *  (`runAsRaised` at the dispatch site), so the reactor runs there, with
    *  no user. */
   systemFrame: (event: string) => boolean = () => false,
   /** The command each handler runs in, by handler name; a handler absent
    *  from it runs in none. */
   commands: ReadonlyMap<string, string> = new Map(),
-  /** The org-less (shared) events: a reaction to one runs in a frame of its
-   *  own whose principal is the system principal with no org
-   *  (docs/tenancy.md → "Tenant-less bodies"), whichever org raised it. */
+  /** The tenant-less (shared) events: a reaction to one runs in a frame of its
+   *  own whose principal is the system principal with no tenant
+   *  (docs/tenancy.md → "Tenant-less bodies"), whichever tenant raised it. */
   orgless: ReadonlySet<string> = new Set(),
 ): string[] {
   const out: string[] = [];
@@ -4029,9 +4029,9 @@ function auditAfterSaveLines(
 }
 
 /** The loop that dispatches a body's collected events once it has succeeded.
- *  A body that raises an event across orgs (`crossOrgEmits`) dispatches each
+ *  A body that raises an event across tenants (`crossOrgEmits`) dispatches each
  *  event in the frame it was raised in: the `with` block has closed by now. */
-/** No emit crosses orgs. */
+/** No emit crosses tenants. */
 export const NO_CROSS_ORG: ReadonlySet<WorkflowStmtIR> = new Set();
 
 export function dispatchWorkflowEvents(indent: string, crossOrg: boolean): string {
@@ -4110,7 +4110,7 @@ export function honoWorkflowStmtTarget(
    *  principal module is not emitted there, so a query-time projection reader
    *  is handed no principal. */
   principal = true,
-  /** The body's emits that raise their event across orgs (`crossOrgEmits`). */
+  /** The body's emits that raise their event across tenants (`crossOrgEmits`). */
   crossOrg: ReadonlySet<WorkflowStmtIR> = NO_CROSS_ORG,
   /** The variable each repository is held in (`repoHandles`). */
   handleOf: RepoHandle = stemHandle,
@@ -4299,8 +4299,8 @@ export function honoWorkflowStmtTarget(
         ...st.fields.map((f) => `${f.name}: ${renderArg(f.value)}`),
       ].join(", ");
       if (!crossOrg.has(st)) return [`${indent}workflowEvents.push({ ${fieldList} });`];
-      // Raised inside a `with` block: the event is raised in the block's org,
-      // on behalf of the org the block was entered from, so the two must be
+      // Raised inside a `with` block: the event is raised in the block's tenant,
+      // on behalf of the tenant the block was entered from, so the two must be
       // partners (403 otherwise), and it keeps the block's origin for the
       // delivery and dispatch that run after the block has closed.
       const mw = (name: string) => ref(tsNamed(authModule("middleware"), name));
@@ -4440,7 +4440,7 @@ export function honoWorkflowStmtTarget(
           ...auditTenancyMembers(
             ctx.aggregates.find((a) => a.name === st.aggName),
             st.target,
-            `${T.auditOperatingOrg}()`,
+            `${T.auditOperatingTenant}()`,
           ).map((m) => `${indent}    ${m}`),
           `${indent}    at: new Date(),`,
           `${indent}    status: "ok",`,
@@ -4569,9 +4569,9 @@ export function honoWorkflowStmtTarget(
       }
       return out;
     },
-    withOrg: (st, indent, bodyLines) => {
-      // `with organizationContext.org = x { … }` → the body, and the saves it
-      // owes, run in a frame whose operating org is `x`.  The frame's
+    withTenant: (st, indent, bodyLines) => {
+      // `with currentTenant = x { … }` → the body, and the saves it
+      // owes, run in a frame whose operating tenant is `x`.  The frame's
       // principal is handed to the body as `currentUser`, so every filter,
       // stamp, gate and mask below reads `x`.
       const site = st.origin?.kind === "source" ? `${ctx.name}:${st.origin.span.start}` : ctx.name;

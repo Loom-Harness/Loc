@@ -186,7 +186,7 @@ describe("e2e route contract — it does not fire on what it cannot route-check"
 const uiSys = (orderDecl: string, body: string) => `
   system U {
     subdomain D { context Sales {
-      aggregate ${orderDecl} {
+      aggregate ${orderDecl} is optimisticallyConcurrent {
         code: string
         derived display: string = code
         operation bump() { }

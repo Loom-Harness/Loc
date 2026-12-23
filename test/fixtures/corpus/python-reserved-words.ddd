@@ -42,7 +42,7 @@ system PythonReservedWords {
         label: string
       }
 
-      aggregate Thing has crud {
+      aggregate Thing is optimisticallyConcurrent, has crud {
         def: string
         lambda: int
         pass: bool

@@ -31,9 +31,9 @@ const sys = (body: string) => `system S {
       enum Status { Open, Closed }
       valueObject Address { city: string  zip: string }
       error Unsettled { code: string }
-      aggregate Customer has crud { name: string }
-      aggregate WorkOrder has crud { ref: string }
-      aggregate Order has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string }
+      aggregate WorkOrder is optimisticallyConcurrent, has crud { ref: string }
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         total: money
         shipTo: Address?

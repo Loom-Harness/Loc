@@ -75,7 +75,7 @@ import { realtimeEventTypes } from "../../util/channels.js";
 import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
-import { registryContextName } from "../../util/org-context.js";
+import { registryContextName } from "../../util/current-tenant.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
@@ -357,7 +357,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
-  "stmt:withOrg@workflow": {
+  "stmt:withTenant@workflow": {
     label: "`with` blocks",
     backend: (ctx) => {
       const uses: ConstructUse[] = [];
@@ -386,7 +386,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       for (const b of bodies) {
         for (const top of b.s) {
           walkWorkflowStmtsDeep(top, (st) => {
-            if (st.kind === "with-org" || st.kind === "with-user")
+            if (st.kind === "with-tenant" || st.kind === "with-user")
               uses.push({ what: b.what, source: b.source, origin: b.origin });
           });
         }
@@ -423,8 +423,8 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           source: `${ctx.name}/handler/${h.name}`,
         })),
   },
-  "stmt:withOrg@operation": {
-    label: "events an operation raises in another org",
+  "stmt:withTenant@operation": {
+    label: "events an operation raises in another tenant",
     backend: (ctx, sys) =>
       ctx.aggregates.flatMap((agg) =>
         agg.operations
@@ -859,8 +859,8 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     },
   },
   "aggregate:accessRecord@context": {
-    label: "an access record (a reason for a switch outside the top org, and the record it writes)",
-    // The registry rung lets a caller switch into a foreign org, and every such
+    label: "an access record (a reason for a switch outside the top tenant, and the record it writes)",
+    // The registry rung lets a caller switch into a foreign tenant, and every such
     // switch writes the built-in `AccessRecord`, which only a live backend serves.
     backend: (ctx, sys) => {
       if (ctx.name !== registryContextName(sys) || !switchLeavesHomeOrg(sys)) return [];

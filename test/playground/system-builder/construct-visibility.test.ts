@@ -63,10 +63,10 @@ const SRC = `system Shop {
       payload OrderResult = OrderOk or OrderFailed
       event Placed is tenantOwned {
       }
-      aggregate Tenant {
+      aggregate Tenant is optimisticallyConcurrent {
         title: string
       }
-      aggregate Order is trackable {
+      aggregate Order is trackable, optimisticallyConcurrent {
         sku: string
         status: string
         secretNote: string mask unless currentUser.id == "root"

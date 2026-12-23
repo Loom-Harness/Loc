@@ -154,7 +154,7 @@ describe("lifecycle-stamp backend support gate", () => {
     const loom = await buildLoomModel(`
       system PS {
         subdomain D { context Shop has handlers {
-          aggregate Order { code: string }
+          aggregate Order is optimisticallyConcurrent { code: string }
         }}
         api A has routes(of: D)
         storage primary { type: postgres }
