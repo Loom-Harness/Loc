@@ -1,0 +1,7 @@
+{
+  "title": "a dead letter's stored event leaves out the event's `internal` and `secret` fields",
+  "doc": "language",
+  "backends": ["node"],
+  "frozenRefused": ["dotnet", "java", "python", "vanilla"],
+  "note": "a frozen target serves every field of an event and refuses the model"
+}

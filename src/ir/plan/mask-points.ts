@@ -47,6 +47,7 @@ import type {
 } from "../types/loom-ir.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { ruleParamRefs } from "../util/rule-params.js";
+import { forApiRead, isNeverRead } from "../util/wire-access.js";
 
 export type MaskPoint =
   | {
@@ -112,11 +113,14 @@ export function responseMaskedFields(
 }
 
 /** The fields of a folded projection's rows a `projectionRows` point redacts:
- *  each `mask unless` field the projection declares. */
+ *  each `mask unless` field the projection declares.  One no read discloses is
+ *  not in the row at all. */
 export function projectionRowMasks(p: {
   stateFields: readonly FieldIR[];
 }): { readonly name: string; readonly pred: ExprIR }[] {
-  return p.stateFields.flatMap((f) => (f.maskUnless ? [{ name: f.name, pred: f.maskUnless }] : []));
+  return forApiRead(p.stateFields).flatMap((f) =>
+    f.maskUnless ? [{ name: f.name, pred: f.maskUnless }] : [],
+  );
 }
 
 /** The members of `ent` whose value no log line may show: a field `inspect`
@@ -202,8 +206,20 @@ export function eventPayloadMasks(ctx: { events: readonly EventIR[] }): EventPay
   });
 }
 
+/** The fields of every event `ctx` declares that no read discloses
+ *  (`internal`, `secret`), for the same reads: they leave them out.  Events
+ *  with none are absent. */
+export function eventHiddenFields(ctx: {
+  events: readonly EventIR[];
+}): { readonly event: string; readonly fields: readonly string[] }[] {
+  return ctx.events.flatMap((e) => {
+    const fields = e.fields.filter(isNeverRead).map((f) => f.name);
+    return fields.length > 0 ? [{ event: e.name, fields }] : [];
+  });
+}
+
 /** The fields of each carried event a browser push omits: a `mask unless`
- *  field or a `sensitive(...)` one.  A push has no caller to evaluate a mask
+ *  field, a `sensitive(...)` one, or one no read discloses.  A push has no caller to evaluate a mask
  *  for, so the frame leaves the field out and the ui refetches through the
  *  authorized read.  Events with no such field are absent. */
 export function realtimeFrameOmittedFields(
@@ -214,7 +230,9 @@ export function realtimeFrameOmittedFields(
   for (const ev of ctx.events) {
     if (!carried.has(ev.name)) continue;
     const names = ev.fields
-      .filter((f) => f.maskUnless !== undefined || (f.sensitivity?.length ?? 0) > 0)
+      .filter(
+        (f) => f.maskUnless !== undefined || (f.sensitivity?.length ?? 0) > 0 || isNeverRead(f),
+      )
       .map((f) => f.name);
     if (names.length > 0) out[ev.name] = names;
   }

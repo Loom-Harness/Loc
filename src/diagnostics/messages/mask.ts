@@ -77,8 +77,8 @@ export const messages = {
     `accept it with \`exposed(…)\`.`,
   "loom.mask-flow#secret-written": (p: { unit: unknown; via: unknown; target: unknown }) =>
     `'${p.unit}' passes a value computed from the \`secret\` field '${p.via}' to '${p.target}', which ` +
-    `does not keep it. Only a \`secret\` field of an aggregate, a part or a value object does. Mark ` +
-    `the target \`secret\` if it is one, leave the value out, or accept this one exit with \`exposed(…)\`.`,
+    `does not keep it. Only another \`secret\` field does. Mark the target \`secret\`, leave the ` +
+    `value out, or accept this one exit with \`exposed(…)\`.`,
   "loom.mask-flow#secret-logged": (p: {
     aggregate: unknown;
     field: unknown;
@@ -86,7 +86,7 @@ export const messages = {
     eventField: unknown;
   }) =>
     `'${p.aggregate}.${p.field}' is \`secret\`, but it is filled from '${p.event}.${p.eventField}', and ` +
-    `the event stream of '${p.aggregate}' answers that in clear. Store the aggregate as state, or ` +
+    `the event stream of '${p.aggregate}' answers that in clear. Mark the event field \`secret\` too, or ` +
     `accept it with \`${p.field} := exposed(…)\` in the applier.`,
   "loom.mask-flow#secret-filter": (p: { unit: unknown; via: unknown }) =>
     `'${p.unit}' filters rows by the \`secret\` field '${p.via}', so its answer tells a caller whether ` +
@@ -99,6 +99,23 @@ export const messages = {
   "loom.mask-flow#secret-order": (p: { unit: unknown; via: unknown }) =>
     `'${p.unit}' sorts rows by the \`secret\` field '${p.via}', and the order tells its values. Sort by ` +
     `another field.`,
+  "loom.mask-row-field#key": (p: { row: unknown; field: unknown }) =>
+    `'${p.row}.${p.field}' is the key its rows are read by, so every read answers it. It cannot be ` +
+    `\`internal\` or \`secret\`.`,
+  "loom.mask-row-field#query": (p: { row: unknown; field: unknown }) =>
+    `projection '${p.row}' computes '${p.field}' only to answer it, so \`internal\` or \`secret\` would ` +
+    `leave a column nobody reads. Remove the column, or the modifier.`,
+  "loom.mask-row-field#record": (p: {
+    kind: unknown;
+    record: unknown;
+    field: unknown;
+    access: unknown;
+  }) =>
+    `${p.kind} '${p.record}' field '${p.field}' is \`${p.access}\`, but a record is sent as declared. ` +
+    `Leave the field out of the record.`,
+  "loom.mask-row-field#instance": (p: { row: unknown; field: unknown }) =>
+    `'${p.field}' is \`internal\` or \`secret\` in workflow '${p.row}', and an instance read leaves it ` +
+    `out. Only the workflow's own bodies read it.`,
   "loom.mask-exposed#masked": (p: { vias: unknown }) =>
     `\`exposed(…)\` lets a value computed from '${p.vias}' leave here for readers who may not read that.`,
   "loom.mask-exposed#asked":
