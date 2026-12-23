@@ -37,6 +37,7 @@ import {
   migrationChains,
 } from "../ir/plan/migration-chains.js";
 import { resolveProjectionFill } from "../ir/plan/projection-fill.js";
+import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../ir/plan/route-scope.js";
 import {
   eventCompatibility,
   movedStoredEvents,
@@ -409,7 +410,12 @@ export function schemaFromModule(
       ctx.aggregates.some((a) => a.persistedAs === "eventLog") ||
       ctx.workflows.some((w) => w.eventSourced);
     if (hasEventStream) {
-      const t = eventLogTableForStream(snake(ctx.name), module.name, eventLogCarriesTenant(ctx));
+      const t = eventLogTableForStream(
+        snake(ctx.name),
+        module.name,
+        eventLogCarriesTenant(ctx) ||
+          ctx.workflows.some((w) => w.eventSourced && w.instanceTenancy),
+      );
       if (ctxSchema !== undefined) t.schema = ctxSchema;
       tables.push(t);
     }
@@ -866,11 +872,23 @@ function workflowStateTableShape(
       columns.push(mapped.column);
     }
   }
+  // The instance's org leads its key.  A row the column is added under takes
+  // the unknown-tenant marker, which no read admits.
+  const scope = workflowInstanceRowScope(wf);
+  if (scope) {
+    columns.push({
+      name: scope.column,
+      type: { kind: "text" },
+      nullable: false,
+      default: `'${INSTANCE_UNKNOWN_TENANT}'`,
+    });
+  }
   return {
     name: tableName,
     ownerModule,
     columns,
-    primaryKey: [snake(corr)],
+    primaryKey: scope ? [scope.column, snake(corr)] : [snake(corr)],
+    ...(scope ? { rekeyable: true as const } : {}),
     foreignKeys: [],
     indexes: [],
   };
@@ -1147,6 +1165,24 @@ interface DiffBuckets {
   addCheck: MigrationStep[];
 }
 
+/** Replace the primary key of a surviving table whose key may change (a
+ *  workflow's instance table, which gains its org), once the new key columns
+ *  exist. */
+function rekeyTableSteps(prev: TableShape, next: TableShape): MigrationStep[] {
+  if (!next.rekeyable || prev.primaryKey.join(",") === next.primaryKey.join(",")) return [];
+  const table = qualifiedSql(next.schema, next.name);
+  return [
+    {
+      op: "sqlExec",
+      sql: `ALTER TABLE ${table} DROP CONSTRAINT ${quoteIdent(`${prev.name}_pkey`)};`,
+    },
+    {
+      op: "sqlExec",
+      sql: `ALTER TABLE ${table} ADD PRIMARY KEY (${next.primaryKey.map(quoteIdent).join(", ")});`,
+    },
+  ];
+}
+
 export function diffSchema(
   prev: SchemaSnapshot | null,
   next: SchemaSnapshot,
@@ -1227,6 +1263,7 @@ export function diffSchema(
   for (const [p, n] of pairs) {
     diffTable(p, n, buckets, renamesByTable.get(qkey(n.schema, n.name)) ?? []);
   }
+  const rekeySteps = pairs.flatMap(([p, n]) => rekeyTableSteps(p, n));
 
   // Drops in reverse-topological (child-first) order so a parent table is
   // never dropped while a child still FK-references it (audit finding 18).
@@ -1267,6 +1304,7 @@ export function diffSchema(
     ...buckets.rename,
     ...buckets.addColumn,
     ...buckets.alter,
+    ...rekeySteps,
     ...buckets.renameIndex,
     ...buckets.addIndex,
     ...buckets.addForeignKey,

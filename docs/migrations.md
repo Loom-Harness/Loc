@@ -1650,6 +1650,34 @@ schema (`snake(context.name)` by default, or the dataSource `schema:` override).
 The SQL renderer emits `CREATE SCHEMA IF NOT EXISTS` and qualifies table/FK/index
 references. `undefined` means the unqualified `public` schema.
 
+## Workflow instances under a tenancy
+
+Under a tenancy the `node` backend keys a workflow's instance table by
+`(tenant_id, <correlation key>)` ([tenancy.md](tenancy.md#workflow-instances--rows-carry-the-starters-org)).
+On an existing table the chain adds `tenant_id TEXT NOT NULL DEFAULT '?'`, then
+drops the primary key and adds the composite one. No other table's key is
+replaced.
+
+```ddd
+workflow Fulfil {
+  orderId: Order id
+  create(p: Placed) by p.order { }
+}
+```
+
+```sql
+ALTER TABLE "sales"."fulfils" ADD COLUMN "tenant_id" TEXT NOT NULL DEFAULT '?';
+ALTER TABLE "sales"."fulfils" DROP CONSTRAINT "fulfils_pkey";
+ALTER TABLE "sales"."fulfils" ADD PRIMARY KEY ("tenant_id", "order_id");
+```
+
+**Instances in flight are not resumed.** A row stored before the upgrade has a
+tenant that cannot be derived, so it keeps the marker `?` (a `persistedAs:
+eventLog` stream keeps its bare key and no tenant): no read answers it and no
+event continues it. An event that would have continued it is dropped, or starts
+a new instance, and logs `workflow_instance_unresumed`. Drain the sagas that
+matter before upgrading.
+
 ## The Postgres SQL renderer
 
 `renderPgStep(step)` ([`src/generator/sql-pg.ts`](../src/generator/sql-pg.ts))
