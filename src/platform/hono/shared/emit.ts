@@ -113,7 +113,11 @@ import {
   type PortSourceRead,
   renderReadPort,
 } from "../../../generator/typescript/emit/read-port.js";
-import { emitMikroSeeds, emitTypescriptSeeds } from "../../../generator/typescript/emit/seed.js";
+import {
+  type DatasetOrder,
+  emitMikroSeeds,
+  emitTypescriptSeeds,
+} from "../../../generator/typescript/emit/seed.js";
 import {
   type OpFragment,
   renderAggregate,
@@ -196,6 +200,7 @@ import {
 } from "../../../ir/plan/read-model-notices.js";
 import { keepsRateLimits } from "../../../ir/plan/rate-limit.js";
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
+import { seedOrder } from "../../../ir/plan/seed-order.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
 import { usesTestClock } from "../../../ir/plan/test-clock.js";
@@ -2455,8 +2460,10 @@ export function generateTypeScriptForContexts(
     // …drizzle only: the mikroorm adapter maps its tables with no schema and
     // creates them itself, so its raw INSERT stays unqualified (see
     // `emitMikroSeeds`).
-    if (usingMikro) emitMikroSeeds(merged, out, systemTables, databaseOfContext);
-    else emitTypescriptSeeds(merged, out, systemTables, seedSchemaFor, databaseOfContext);
+    const order: DatasetOrder = (datasets) =>
+      seedOrder(datasets, sysContexts, { sys: system.sys, dep: system.deployable });
+    if (usingMikro) emitMikroSeeds(merged, out, systemTables, databaseOfContext, order);
+    else emitTypescriptSeeds(merged, out, systemTables, seedSchemaFor, databaseOfContext, order);
   }
   const hasSeeds = out.has(NODE_FILES.seed);
   // decimal.js is conditional: only depended on when at least one

@@ -12,7 +12,10 @@ import {
   entrySurface,
   httpEntries,
 } from "../../../src/ir/plan/entry-surface.js";
+import { routeSlot } from "../../../src/ir/util/api-surface.js";
+import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/index.js";
+import { deployableFiles, mountedRoutes } from "../../_helpers/mounted-entries.js";
 import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 
 async function surfaceOf(feature: string, deployable = "d"): Promise<EntrySurface> {
@@ -124,5 +127,71 @@ language Domain { term Product { plural: Products } }
     const listed = await surfaceOfSite(gateway(`apps { app back label "Back office" }`));
     expect(listed.entries.map((e) => e.kind)).toEqual(["gatewayHealth", "gatewayApps"]);
     expect(at(listed, "get", "/_gateway/apps")).toMatchObject(anonymousInfra);
+  });
+});
+
+// Every derived route kind a context can carry, on a deployable that hosts the
+// context and serves no api, so no corpus fixture (each serves its api) reaches
+// it: the plan lists exactly what the generated app mounts.  The api says
+// `routes(of:)`, which is what makes a served api cover the subdomain.
+describe("a hosted context no served api covers", () => {
+  const source = (serves: string): string => `
+system Unserved {
+  subdomain Shop {
+    context Sales has handlers {
+      aggregate Order audited has crud {
+        code: string
+        operation place() { emit Placed { order: id } }
+      }
+      event Placed { order: Order id }
+      workflow Restock { create(orderId: Order id) { let o = Order.get(orderId) } }
+      workflow Fulfil {
+        order: Order id
+        create(p: Placed) by p.order { }
+      }
+      projection Board keyed by order {
+        order: Order id
+        placed: int
+        on(p: Placed) { placed := placed + 1 }
+      }
+      projection Totals { orders: int  from Order as o  select orders = count() }
+    }
+  }
+  api ShopApi has routes(of: Shop) { }
+  storage pg { type: postgres }
+  resource salesState { for: Sales, kind: state, use: pg }
+  deployable d { platform: node, contexts: [Sales], dataSources: [salesState], ${serves} port: 4000 }
+}
+language Domain { term Order { plural: Orders } }
+`;
+  const DERIVED = [
+    "history",
+    "workflowStart",
+    "workflowInstances",
+    "workflowInstance",
+    "projectionList",
+    "projectionGet",
+    "queryProjection",
+  ];
+  const slotsOf = async (src: string) => {
+    const sys = (await buildLoomModel(src)).systems[0]!;
+    const contexts = sys.subdomains.flatMap((x) => x.contexts);
+    const planned = httpEntries(entrySurface({ deployable: sys.deployables[0]!, contexts, sys }));
+    const mounted = mountedRoutes("node", deployableFiles(await generateSystemFiles(src), "d"));
+    return {
+      kinds: new Set<string>(planned.map((e) => e.kind)),
+      planned: planned.map((e) => routeSlot(e.trigger.method, e.trigger.path)).sort(),
+      mounted: mounted.routes.map((r) => routeSlot(r.method, r.path)).sort(),
+    };
+  };
+
+  it("lists the derived routes exactly where the deployable mounts them", async () => {
+    const served = await slotsOf(source("serves: ShopApi,"));
+    expect(DERIVED.filter((k) => !served.kinds.has(k))).toEqual([]);
+    expect([...new Set(served.planned)]).toEqual([...new Set(served.mounted)]);
+
+    const unserved = await slotsOf(source("serves: none,"));
+    expect(DERIVED.filter((k) => unserved.kinds.has(k))).toEqual([]);
+    expect(unserved.planned).toEqual(unserved.mounted);
   });
 });

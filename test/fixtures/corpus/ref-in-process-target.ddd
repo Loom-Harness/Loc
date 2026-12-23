@@ -1,0 +1,96 @@
+// A reference whose target's reads are evaluated in its repository: an
+// event-sourced aggregate has no table, and a `shape: document` one keeps its
+// scope out of SQL.  The save admits such a reference through the target's
+// repository, in the save's own transaction, exactly as it probes a table: a
+// row the caller cannot read and a row that does not exist are refused alike.
+// `Order` names both kinds across a context border and one inside its context.
+system RefInProcessTarget {
+  user { id: string  tenantId: string }
+  subdomain Shop {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org { name: string }
+      seed default raw {
+        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+      }
+    }
+    context Prod has handlers {
+      aggregate Acct is tenantOwned { name: string  create(name: string) { name := name } }
+      aggregate Rate persistedAs: eventLog {
+        label: string
+        create(label: string) { emit RateSet { rate: id, label: label } }
+        apply(e: RateSet) { label := e.label }
+      }
+      event RateSet { rate: Rate id, label: string }
+    }
+    context Sales has handlers {
+      aggregate Loc is tenantOwned { name: string  create(name: string) { name := name } }
+      aggregate Order is tenantOwned {
+        acct: Prod.Acct id
+        rates: Prod.Rate id[]
+        loc: Loc id?
+        create(acct: Prod.Acct id, rates: Prod.Rate id[], loc: Loc id?) {
+          acct := acct
+          rates := rates
+          loc := loc
+        }
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource prodState { for: Prod, kind: state, use: primary, shape: { Acct: document } }
+  resource prodLog { for: Prod, kind: eventLog, use: primary }
+  resource salesState { for: Sales, kind: state, use: primary, shape: { Loc: document } }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Prod, Sales]
+    dataSources: [directoryState, prodState, prodLog, salesState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a reference is admitted through the repository of a target no SQL scopes" against d {
+    as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1" }
+    in { tenant: acme }
+    let acct = api.accts.create({ name: "main" })
+    let rate = api.rates.create({ label: "std" })
+    let loc = api.locs.create({ name: "north" })
+    let order = api.orders.create({ acct: acct.id, rates: [rate.id], loc: loc.id })
+    expect(api.orders.getById(order).acct).toBe(acct.id)
+    expect(api.accts.getById(acct).name).toBe("main")
+    expect(api.rates.getById(rate).label).toBe("std")
+    expect(api.prod.rateEvents(rate).items.length).toBe(1)
+    expect(api.locs.getById(loc).name).toBe("north")
+    let missing = "00000000-0000-4000-8000-00000000dead"
+    expect(api.orders.create({ acct: missing, rates: [], loc: null })).toThrow(422)
+    expect(api.orders.create({ acct: acct.id, rates: [rate.id, missing], loc: null })).toThrow(422)
+    expect(api.orders.create({ acct: acct.id, rates: [], loc: missing })).toThrow(422)
+
+    // Another tenant's rows are refused as missing ones; the shared rate is not.
+    as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2" }
+    in { tenant: globex }
+    let own = api.accts.create({ name: "theirs" })
+    expect(api.orders.create({ acct: acct.id, rates: [], loc: null })).toThrow(422)
+    expect(api.orders.create({ acct: own.id, rates: [], loc: loc.id })).toThrow(422)
+    api.orders.create({ acct: own.id, rates: [rate.id], loc: null })
+    expect(api.orders.all().items.length).toBe(1)
+    expect(api.accts.all().length).toBe(1)
+    expect(api.locs.all().length).toBe(0)
+    expect(api.rates.all().length).toBe(1)
+    expect(api.orgs.all().items.length).toBe(1)
+    expect(api.orgs.getById("00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Acct { plural: Accts }
+  term Rate { plural: Rates }
+  term Loc { plural: Locs }
+  term Order { plural: Orders }
+}
