@@ -24,6 +24,7 @@ import { isBuiltinShared } from "../../util/builtin-type-names.js";
 import { snake } from "../../util/naming.js";
 import { PRINCIPAL_ROLE } from "../../util/principal.js";
 import { createRequestRecord } from "../plan/create-request.js";
+import { instanceReadsOf } from "../plan/instance-view.js";
 import { linkOnlyRoutes } from "../plan/link-tenant.js";
 import { membershipRole } from "../plan/membership-role.js";
 import { type OrgSwitchFacts, orgSwitchCallsOf, orgSwitchFacts } from "../plan/org-switch.js";
@@ -183,6 +184,10 @@ export interface ContractWorkflow {
   /** The instance row of an observable workflow
    *  (`GET /workflows/<wf>/instances`). */
   instance?: ContractInstanceField[];
+  /** The query handlers that answer one of its instances (`instanceReadOf`):
+   *  the operation a page calls once an api routes it, and the record it
+   *  answers. */
+  instanceReads?: { operation: string; record: string }[];
 }
 
 export interface ContractInstanceField {
@@ -407,6 +412,12 @@ const workflowRule = record<ContractWorkflow>("ContractWorkflow", {
       id: keep,
     }),
   ),
+  instanceReads: list(
+    record<{ operation: string; record: string }>("ContractInstanceRead", {
+      operation: keep,
+      record: keep,
+    }),
+  ),
 });
 
 const projectionRule = record<ContractProjection>("ContractProjection", {
@@ -587,6 +598,7 @@ export function buildFrontendContract(
       const command = emitsCommandRoute(wf);
       const resultSegment = command ? workflowResultSegment(wf) : undefined;
       const runPath = command ? workflowRunPath(wf) : undefined;
+      const instanceReads = instanceReadsOf(ctx, wf.name);
       workflows.push(
         as(
           workflowRule,
@@ -616,6 +628,7 @@ export function buildFrontendContract(
                   })),
                 }
               : {}),
+            ...(instanceReads.length > 0 ? { instanceReads } : {}),
           },
           `${at}.workflows.${wf.name}`,
         ),

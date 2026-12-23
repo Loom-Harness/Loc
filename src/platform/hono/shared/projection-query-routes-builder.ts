@@ -30,7 +30,7 @@ import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import {
   isInstantWireType,
-  RAW_INSTANT_FN,
+  RAW_INSTANT,
   renderRawInstantHelper,
 } from "../../../generator/typescript/raw-row-wire.js";
 import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
@@ -939,7 +939,7 @@ function emitQueryProjectionRoute(
       .map((sel) => {
         const rendered = renderProjectionSelect(sel.expr, aliasMap);
         const t = rowFieldType.get(sel.field);
-        const value = t && isInstantWireType(t) ? `${RAW_INSTANT_FN}(${rendered})` : rendered;
+        const value = t && isInstantWireType(t) ? `${RAW_INSTANT}(${rendered})` : rendered;
         return `      ${sel.field}: ${value}`;
       })
       .join(",\n");
@@ -974,7 +974,7 @@ function emitQueryProjectionRoute(
       .map((s) => {
         const rendered = renderProjectionSelect(s.expr, aliasMap);
         const t = rowFieldType.get(s.field);
-        const value = t && isInstantWireType(t) ? `${RAW_INSTANT_FN}(${rendered})` : rendered;
+        const value = t && isInstantWireType(t) ? `${RAW_INSTANT}(${rendered})` : rendered;
         return `      ${s.field}: ${value}`;
       })
       .join(",\n");
