@@ -105,6 +105,7 @@ const TS_SYM = {
   realtimeRoutes: tsNamed(NODE_MODULES.realtime, "realtimeRoutes"),
   projectionsRoutes: tsNamed(NODE_MODULES.projections, "projectionsRoutes"),
   projectionTee: tsNamed(NODE_MODULES.projections, "projectionTee"),
+  openInbox: tsNamed(NODE_MODULES.inboxStore, "openInbox"),
   startInboxPurge: tsNamed(NODE_MODULES.inboxPurge, "startInboxPurge"),
   DATABASES: tsNamed(NODE_MODULES.databases, "DATABASES"),
   registerDatabase: tsNamed(NODE_MODULES.databases, "registerDatabase"),

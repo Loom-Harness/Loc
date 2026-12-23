@@ -75,6 +75,7 @@ export const NODE_FILES = {
   platformSchema: "platform/schema.ts",
   platformEntities: "platform/entities.ts",
   inboxPurge: "platform/inbox-purge.ts",
+  inboxStore: "platform/inbox.store.ts",
   auditStamp: "platform/audit-stamp.ts",
   entityHistory: "platform/audit/history.ts",
   auditActor: "platform/audit/actor.ts",
