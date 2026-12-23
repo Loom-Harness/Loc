@@ -35,10 +35,21 @@ describe("runtime kit census", () => {
       // The outbox kit ships with a deployable that has a durable channel; its
       // verbatim-copy check is in test/generator/typescript/outbox-emission.test.ts.
       if (f.startsWith("platform/outbox/")) continue;
+      // No emitter ships the answer door: the test below holds that, and fails
+      // when one starts to, so this line goes with the first consumer.
+      if (f === "platform/wire.ts") continue;
       expect(out.get(f), `${f} is not emitted by any kit consumer`).toBe(
         readFileSync(join(root, f), "utf8"),
       );
     }
+  });
+
+  it("no emitter names the answer door", () => {
+    const src = join(__dirname, "../../src");
+    const naming = walk(src).filter(
+      (p) => p.endsWith(".ts") && /platform\/wire["`.]/.test(readFileSync(p, "utf8")),
+    );
+    expect(naming.map((p) => relative(src, p))).toEqual([]);
   });
 
   it("the kit's metrics and span attributes spell what the neutral catalogs pin", () => {
