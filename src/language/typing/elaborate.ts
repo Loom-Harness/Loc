@@ -36,11 +36,11 @@ import {
 } from "../../util/observe-ambient.js";
 import {
   camelId,
+  listCallName,
   opCreate,
   opDestroy,
   opGetById,
   opHandler,
-  opList,
   opOperation,
 } from "../../util/openapi-ids.js";
 import { PARSE_SERVICE, parseMethod } from "../../util/parse-methods.js";
@@ -1695,7 +1695,7 @@ export class Elaborator {
         )
           return row;
         if (opId === camelId(opDestroy(agg.name))) return Ty.never;
-        if (opId === camelId(opList(agg.name))) {
+        if (opId === listCallName(agg.name)) {
           return implicitAllPaged(agg)
             ? { kind: "generic", ctor: "paged", arg: row }
             : Ty.array(row);

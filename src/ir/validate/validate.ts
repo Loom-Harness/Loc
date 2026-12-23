@@ -533,7 +533,7 @@ export function validateLoomModel(
     validateFieldDefaults(c, diags);
     validateContainmentCycles(c, diags);
     validatePermissionRefs(c, diags);
-    validateResourceOpPlacement(c, diags);
+    validateResourceOpPlacement(c, [...allContexts(loom)], diags);
     validatePortContext(c, diags);
     validateLifecycleBodyDropped(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateNamedLifecycleDropped(c, diags);

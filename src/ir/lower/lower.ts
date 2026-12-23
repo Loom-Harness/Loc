@@ -188,7 +188,12 @@ import type {
 } from "../types/loom-ir.js";
 import { DEFAULT_SOURCE_LOCALE, lit } from "../types/loom-ir.js";
 import { macroNameOf } from "../types/origin.js";
-import { type ApiOperationIR, deriveContextOperations } from "../util/api-surface.js";
+import {
+  type ApiOperationIR,
+  deriveContextOperations,
+  operationCallName,
+  routeSlot,
+} from "../util/api-surface.js";
 import { emitsRestCreate } from "../util/canonical-lifecycle.js";
 import { classifyPage, type PageKind, type PageNameCtx } from "../util/page-kind.js";
 import { type RouteOperation, routeOperationsOf } from "../util/route-operations.js";
@@ -1491,7 +1496,7 @@ function preLowerBoundApiOperations(allMembers: readonly AstNode[]): {
       //
       // Concretely: auto-`findAll` is an ENRICHMENT, so the un-enriched set had
       // 5 operations where the emitters saw 6.  Every backend shipped an
-      // `allOrder` client method that no `.ddd` could call — `orders.allOrder()`
+      // `allOrder` client method that no `.ddd` could call — `orders.listOrders()`
       // was rejected as "not a valid verb for a api resource", because it fell
       // past the typed path into the untyped verb registry.
       //
@@ -1507,12 +1512,20 @@ function preLowerBoundApiOperations(allMembers: readonly AstNode[]): {
       enrichedContexts.push(enriched);
       ops.push(...deriveContextOperations(enriched));
     }
-    out.set(name, ops);
-    // An explicit route is named by the handler it reaches; one that claims a derived
-    // operation's id is that operation, not a second one.
-    const derived = new Set(ops.map((o) => o.id));
+    // An explicit route is named by the handler it reaches.  One at a derived
+    // operation's slot under its name is that operation, not a second one; one
+    // elsewhere takes the name, because the written route is what the api serves.
+    const derived = new Map(ops.map((o) => [operationCallName(o), o]));
     const explicit = routeOperationsOf((api.routes ?? []).map(lowerRoute), enrichedContexts).filter(
-      (o) => !derived.has(o.id),
+      (o) => {
+        const d = derived.get(o.id);
+        return !d || routeSlot(d.method, d.path) !== routeSlot(o.method, o.path);
+      },
+    );
+    const taken = new Set(explicit.map((o) => o.id));
+    out.set(
+      name,
+      ops.filter((o) => !taken.has(operationCallName(o))),
     );
     if (explicit.length > 0) routeOps.set(name, explicit);
   }

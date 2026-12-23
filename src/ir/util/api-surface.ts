@@ -70,15 +70,32 @@ import { isPermissionQueryOp, lifecycleGates } from "./op-gates.js";
 import { errorStatuses, UNPROCESSABLE_ENTITY } from "./openapi-errors.js";
 import {
   camelId,
+  listCallName,
   type OpIdTokens,
   opCan,
   opCreate,
   opDestroy,
   opFind,
   opGetById,
+  opList,
   opOperation,
 } from "./openapi-ids.js";
 import { byIdRouteFind } from "./read-gates.js";
+/** The name a `.ddd` caller writes for `op`. */
+export function operationCallName(op: Pick<ApiOperationIR, "id" | "callName">): string {
+  return op.callName ?? op.id;
+}
+
+/** The call name of the list read that emitted code names `id` (`allOrder` →
+ *  `listOrders`), when `id` is one: a caller who writes it is told the name. */
+export function listReadCallName(
+  contexts: readonly Pick<BoundedContextIR, "aggregates">[],
+  id: string,
+): string | undefined {
+  const agg = contexts.flatMap((c) => c.aggregates).find((a) => camelId(opList(a.name)) === id);
+  return agg ? listCallName(agg.name) : undefined;
+}
+
 /** HTTP method, lowercase — the form every backend's route table uses. */
 export type ApiMethod = "get" | "post" | "put" | "patch" | "delete";
 
@@ -101,9 +118,12 @@ export interface ApiOperationIR {
   /** Canonical operationId tokens — rendered per backend idiom by
    *  `camelId` / `snakeId`.  The cross-backend identity of this operation. */
   readonly idTokens: OpIdTokens;
-  /** `camelId(idTokens)` — the stable handle a caller writes
-   *  (`orders.getOrderById(...)`). */
+  /** `camelId(idTokens)` — the stable handle emitted code names the operation
+   *  by. */
   readonly id: string;
+  /** The name a `.ddd` caller writes, where it differs from `id`: the list
+   *  read is called `listOrders` (`operationCallName`). */
+  readonly callName?: string;
   readonly method: ApiMethod;
   readonly path: string;
   /** Aggregate this operation belongs to, for grouping + tags. */
@@ -510,6 +530,7 @@ export function deriveAggregateOperations(
     out.push({
       idTokens,
       id: camelId(idTokens),
+      ...(source?.find?.name === "all" ? { callName: listCallName(agg.name) } : {}),
       method,
       path,
       aggregate: agg.name,
@@ -722,6 +743,7 @@ export function derivePolymorphicReadOperations(
   ): ApiOperationIR => ({
     idTokens,
     id: camelId(idTokens),
+    ...(find?.name === "all" ? { callName: listCallName(base.name) } : {}),
     method: "get",
     path: opPath,
     aggregate: base.name,

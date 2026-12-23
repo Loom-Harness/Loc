@@ -418,6 +418,23 @@ connection URL's userinfo. `test/system/resource-endpoint-env-census.test.ts`
 fails on a client sourceType with no row, on a backend client that does not
 read its row, and on a provider host spelled in an emitter.
 
+## Who reads an uploaded file
+
+A node deployable with a `File` field serves `POST /files` and
+`GET /files/{key}`. Both go through `host/files.store.ts`, the only module that
+touches those objects. The key is not a secret.
+
+| Ask | Answered when |
+|---|---|
+| download a key a row holds | the caller can read that row: its read scope and `policy { read … requires }`, with the `File` field visible under `mask unless` |
+| download a key no row holds | the caller uploaded it, in the same tenant |
+| save a row naming a new key | the key is from the caller's tenant, the caller could download it now, and the object exists (else 422) |
+
+Every refused download is the same 404 as an unknown key. The server mints the
+key as `<tenant digest>~<uploader digest>~<uuid>`, so whoever can read a row
+sees two digests and no id. A key of another shape (one stored by an older
+build) is readable through the row that holds it and cannot be put on a new row.
+
 ## The by-id read cache — `kind: cache`
 
 A `kind: cache` resource caches the single-row read of each aggregate of its

@@ -293,6 +293,8 @@ const fieldIR = record<FieldIR>("FieldIR", {
 const operationRule = record<ApiOperationIR & OperationFacts>("ContractOperation", {
   idTokens: keep,
   id: keep,
+  // The source spelling; a page's call is already resolved to `id`.
+  callName: drop,
   method: keep,
   path: keep,
   aggregate: keep,
