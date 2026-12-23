@@ -243,8 +243,7 @@ export const messages = {
     `every event-sourced aggregate with a creation endpoint unbuildable under ` +
     `\`denyByDefault\`. To close it today: issue the create from a gated \`operation\` (or ` +
     `\`workflow\`) that carries the \`requires\`, and keep the canonical \`create\` off the ` +
-    `client — or host '${p.name}' on a deployable whose whole api is restricted. Making the ` +
-    `event-sourced create route gateable in place is mission M-T3.16.`,
+    `client — or host '${p.name}' on a deployable whose whole api is restricted.`,
   "loom.default-deny-ungated#denybydefault-projection": (p: { name: unknown }) =>
     `denyByDefault: projection '${p.name}' is served as a read endpoint on an 'auth: required' deployable but declares no \`requires\` gate. Add a \`requires <expr>\` after its declaration header (use \`requires true\` to allow anonymous access).`,
   // Same rule, but the projection came from a MACRO (`dashboard`),
