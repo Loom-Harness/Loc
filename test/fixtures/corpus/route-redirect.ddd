@@ -7,7 +7,7 @@
 // redirect.
 system RouteRedirect {
   subdomain Links {
-    context Links {
+    context Links has handlers {
       aggregate Link is optimisticallyConcurrent {
         code: string
       }
@@ -28,7 +28,7 @@ system RouteRedirect {
       }
     }
   }
-  api LinksApi {
+  api LinksApi has routes(of: Links) {
     httpStatus Go -> 302
     httpStatus Away -> 303
     route GET "/s/{code}" send Links.Go reply { url: header "Location" }

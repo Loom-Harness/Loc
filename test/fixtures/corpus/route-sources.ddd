@@ -7,7 +7,7 @@
 // the uploaded part and its caption.
 system RouteSources {
   subdomain Legacy {
-    context Legacy {
+    context Legacy has handlers {
       aggregate Note is optimisticallyConcurrent {
         text: string
       }
@@ -39,7 +39,7 @@ system RouteSources {
       commandHandler Upload(cmd: Upload): int extern;
     }
   }
-  api LegacyApi {
+  api LegacyApi has routes(of: Legacy) {
     route GET "/search" send Legacy.Search { text: query "q", page: query "p" }
     route GET "/lookup/{c}" send Legacy.Lookup { code: path "c", lang: query "hl" }
     route POST "/signup" send Legacy.Signup { email: form "e_mail", age: form "age" }

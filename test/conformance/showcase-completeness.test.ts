@@ -375,6 +375,9 @@ const SHOWCASE_EXCLUDED_PRIMITIVES: ReadonlySet<string> = new Set([
   "Nav",
   "NavSection",
   "NavLink",
+  // InstanceView renders on React with the shadcn pack only.  Covered by the
+  // driven-primitive census and the `instance-view-ui` behavioral fixture.
+  "InstanceView",
 ]);
 
 describe("conformance: showcase.ddd completeness", () => {

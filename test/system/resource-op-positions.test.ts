@@ -327,6 +327,22 @@ system AC {
     expect(hits[0]!.message).toContain("The list read is `orders.listOrder");
   });
 
+  it("a client of a hand-written api calls only what it routes", async () => {
+    const byHand = apiSrc(`orders.listOrder()`).replace(
+      "api OrdersApi has routes(of: D)",
+      'api OrdersApi { route GET "/order/{id}" send Orders.GetOrderByIdQuery }',
+    );
+    const hits = validateLoomModel(await enriched(byHand)).filter(
+      (d) => d.code === "loom.resource-verb-invalid",
+    );
+    expect(hits).toHaveLength(1);
+    // The operation the api does route is still callable.
+    const routed = validateLoomModel(
+      await enriched(byHand.replace("orders.listOrder()", "orders.getOrderById(code)")),
+    );
+    expect(routed.filter((d) => d.severity === "error")).toEqual([]);
+  });
+
   it("the typed spelling is clean", async () => {
     const diags = validateLoomModel(await enriched(apiSrc(`orders.listOrder()`)));
     expect(diags.filter((d) => d.severity === "error")).toEqual([]);
