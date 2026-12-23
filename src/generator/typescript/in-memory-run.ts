@@ -15,6 +15,7 @@
 // Only the LOAD differs between the two adapters and the two carriers; the
 // caller supplies it as lines that bind every candidate instance to `all`.
 
+import type { ReadBypass } from "../../ir/plan/row-scope.js";
 import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
@@ -23,14 +24,11 @@ import type {
 import { exprUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { lines } from "../../util/code-builder.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
+import { runBypassesByRetrieval } from "../_persistence/run-bypass.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { findParamBindings, pagedLocalNames } from "./paged-locals.js";
-import { renderTsExpr } from "./render-expr.js";
-import {
-  aggregateRetrievals,
-  inMemoryFieldCompare,
-  tsParamType,
-} from "./repository-document-builder.js";
+import { renderTsExpr, renderTsType } from "./render-expr.js";
+import { aggregateRetrievals, inMemoryFieldCompare } from "./repository-document-builder.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -70,7 +68,7 @@ export function inMemoryRunMethod(
   const methodName = `run${N.type(retrieval.name)}`;
   const L = runLocals(retrieval.params);
   const params = [
-    ...retrieval.params.map((p) => `${N.binding(p.name)}: ${tsParamType(p.type)}`),
+    ...retrieval.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`),
     `${L.page}?: { offset?: number; limit?: number }`,
   ].join(", ");
   const conds = [opts.capability, renderTsExpr(retrieval.where, { thisName: "x" })]
@@ -105,15 +103,21 @@ export function inMemoryRunMethod(
  *  aggregate, on either adapter.  A stream has no state columns, so the runner
  *  filters the folded aggregates — the same `_loadAll()` fold the declared
  *  finds read (ordered by stream id).  A tenant-scoped stream's tenancy is
- *  already applied by that load (its default stream scope), so there is no
- *  conjunct to re-apply. */
+ *  applied by that load, so there is no conjunct to re-apply: `loadArg`
+ *  renders what a retrieval's `ignoring` passes to it (one method serves every
+ *  call site, so it takes their union — `run-bypass.ts`), and is empty for the
+ *  default stream scope. */
 export function eventLogRunMethods(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
+  loadArg: (bypass: ReadBypass) => string = () => "",
 ): string[] {
-  return aggregateRetrievals(agg, ctx).map((r) =>
-    inMemoryRunMethod(agg, r, {
-      loadLines: ({ all }) => [`    const ${all} = await this._loadAll();`],
-    }),
-  );
+  const bypasses = runBypassesByRetrieval(ctx, agg.name);
+  return aggregateRetrievals(agg, ctx).map((r) => {
+    const bypass = bypasses.get(r.name);
+    const arg = bypass ? loadArg(bypass) : "";
+    return inMemoryRunMethod(agg, r, {
+      loadLines: ({ all }) => [`    const ${all} = await this._loadAll(${arg});`],
+    });
+  });
 }

@@ -1,0 +1,97 @@
+// A header source (`tenant: header "x-tenant"`) in a system with no membership aggregate
+// (docs/tenancy.md): the header only NAMES the tenant, and naming one admits nobody.
+// The switch gate reads the registry through its own read scope, so only a
+// registry rung admits a caller (here `support`, with the access reason every
+// entry by the rung carries).  Every other signed-in caller is refused 403 on
+// every read, write and history route, in every tenant.
+system TenantNamedGate {
+  roles { support clerk }
+  user { id: string  tenantId: string  role: string }
+
+  subdomain Core {
+    tenancy using Org
+    context Books has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud {
+        name: string
+      }
+      aggregate Note is changeAudited, tenantOwned, optimisticallyConcurrent has crud {
+        text: string
+      }
+
+      seed default raw {
+        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+        Note { id: "00000000-0000-4000-8000-000000000011", tenantId: "00000000-0000-4000-8000-0000000000b2", text: "globex only" }
+      }
+
+      policy {
+        allow on Org when currentUser.role == support
+        allow write on Org when currentUser.role == support
+        write Org requires currentUser.role == support
+        read AccessRecord requires currentUser.role == support
+      }
+    }
+  }
+  api BooksApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource booksState { for: Books, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Books]
+    dataSources: [booksState]
+    serves: BooksApi
+    port: 4000
+    auth: required
+    tenant: header "x-tenant"
+  }
+
+  test e2e "a signed-in caller who only names a tenant is refused on every read" against d {
+    as { id: "ann", tenantId: "none", role: "clerk" }
+    in { tenant: globex }
+    expect(api.notes.all()).toThrow(403)
+    expect(api.notes.getById("00000000-0000-4000-8000-000000000011")).toThrow(403)
+    expect(api.notes.history("00000000-0000-4000-8000-000000000011")).toThrow(403)
+    expect(api.orgs.all()).toThrow(403)
+    expect(api.orgs.getById("00000000-0000-4000-8000-0000000000b2")).toThrow(403)
+    in { tenant: acme }
+    expect(api.notes.all()).toThrow(403)
+  }
+
+  test e2e "nor on any write, with a reason or without one" against d {
+    as { id: "ann", tenantId: "none", role: "clerk" }
+    in { tenant: globex, reason: "curious" }
+    expect(api.notes.create({ text: "planted" })).toThrow(403)
+    expect(api.notes.update("00000000-0000-4000-8000-000000000011", { text: "taken" })).toThrow(403)
+    expect(api.notes.destroy("00000000-0000-4000-8000-000000000011")).toThrow(403)
+    expect(api.orgs.update("00000000-0000-4000-8000-0000000000b2", { name: "Taken" })).toThrow(403)
+    expect(api.orgs.create({ name: "Mine" })).toThrow(403)
+    expect(api.orgs.destroy("00000000-0000-4000-8000-0000000000b2")).toThrow(403)
+    as { id: "sam", tenantId: "none", role: "support" }
+    in { tenant: globex, reason: "ticket 8104" }
+    expect(api.notes.getById("00000000-0000-4000-8000-000000000011").text).toBe("globex only")
+    expect(api.notes.all().total).toBe(1)
+    expect(api.orgs.getById("00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
+  }
+
+  test e2e "a caller the registry rung admits enters the named tenant" against d {
+    as { id: "sam", tenantId: "none", role: "support" }
+    in { tenant: globex, reason: "ticket 8104" }
+    let n = api.notes.create({ text: "checked" })
+    api.notes.update(n, { text: "checked twice" })
+    expect(api.notes.getById(n).text).toBe("checked twice")
+    expect(api.notes.history(n).length).toBe(2)
+    expect(api.notes.all().total).toBe(2)
+    // The named tenant is still the only one read.
+    in { tenant: acme, reason: "ticket 8104" }
+    expect(api.notes.all().total).toBe(0)
+    expect(api.notes.getById(n)).toThrow(404)
+    in { tenant: globex, reason: "ticket 8104" }
+    api.notes.destroy(n)
+    expect(api.notes.all().total).toBe(1)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Note { plural: Notes }
+}

@@ -12,6 +12,7 @@ import {
   writeGuard,
 } from "../save-precondition-repo.js";
 import { mikroPrecondition, storedColumn } from "../save-precondition-sql.js";
+import { T } from "../ts-symbols.js";
 
 /** The insert-or-guarded-update of a root row, as save-body lines on `em`.
  *  `row` is the entity class the UPDATE runs through (the concrete's), and
@@ -89,6 +90,26 @@ export function mikroPreconditionDeleteMethod(
       (g) =>
         `(await em.count(${opts.row}, { id: id as string, ${mikroPrecondition(g)} }, { filters: false })) > 0`,
     ),
+    `    }`,
+    ...opts.cleanup,
+    `  }`,
+  ];
+}
+
+/** `delete(id, expectedVersion?)` of a row-versioned aggregate (the drizzle
+ *  twin is `rowVersionDeleteMethod`).  The root goes first, so a conflict
+ *  leaves the child rows of `cleanup` untouched. */
+export function mikroRowVersionDeleteMethod(
+  agg: AggregateIR,
+  opts: { idType: string; row: string; cleanup: readonly string[] },
+): string[] {
+  const where = `{ id: id as string, ...(expectedVersion === undefined ? {} : { rowVersion: expectedVersion }) }`;
+  return [
+    `  async delete(id: ${opts.idType}, expectedVersion?: number): Promise<void> {`,
+    `    const em = this.em.fork({ keepTransactionContext: true });`,
+    `    const deleted = await em.nativeDelete(${opts.row}, ${where}, { filters: false });`,
+    `    if (expectedVersion !== undefined && deleted === 0) {`,
+    `      throw new ${T.ConcurrencyError}("${agg.name}", id as string);`,
     `    }`,
     ...opts.cleanup,
     `  }`,

@@ -190,6 +190,11 @@ const PROBES: Readonly<Record<string, Probe>> = {
     body: `QueryView { of: Shop.Customer.all, loading: Skeleton { count: 2 }, empty: Empty { "noRows" }, data: rows => Text { "loadedRows" } }`,
     witness: "loadedRows",
   },
+  // Refused on every frozen cell (see REFUSED).
+  InstanceView: {
+    body: `InstanceView { of: ShopApi.getPairingInstance(id: "l1") }`,
+    witness: "pairing-instance-note",
+  },
   Modal: {
     state: `open: bool = false`,
     body: `Modal { Text { "modalBody" }, open: open, title: "ModalTitle" }`,
@@ -223,7 +228,7 @@ const DOMAIN = `
   subdomain S {
     context C has handlers {
       enum Tier { Bronze, Gold }
-      aggregate Customer audited has crud {
+      aggregate Customer is changeAudited, optimisticallyConcurrent, has crud {
         name: string
         tier: Tier
         joined: datetime
@@ -234,7 +239,7 @@ const DOMAIN = `
         operation activate() { tier := Gold }
         derived display: string = name
       }
-      aggregate Lead has crud { name: string }
+      aggregate Lead is optimisticallyConcurrent, has crud { name: string }
       projection ByName {
         name: string
         n: int
@@ -242,7 +247,8 @@ const DOMAIN = `
         group by c.name
         select name = c.name, n = count()
       }
-      workflow Signup { create(n: string) { let l = Lead.create(name: n) } }
+      workflow Signup { create(n: string) { send CreateLeadCommand { name: n } } }
+      workflow Pairing { lead: Lead id  note: string?  create(l: Lead id) { lead := l } }
     }
   }
   api ShopApi has routes(of: S)
@@ -252,6 +258,12 @@ const DOMAIN = `
   resource fs { for: C, kind: objectStore, use: blobs }`;
 
 // --- cells -------------------------------------------------------------------
+
+/** Primitives a page of this census's one-tenant model cannot place, and the
+ *  fixture that renders each. */
+const PROBED_ELSEWHERE: Readonly<Record<string, string>> = {
+  OrgSwitch: "test/behavioral/org-switch-ui.ddd (needs a tenancy with a membership)",
+};
 
 interface Cell {
   readonly id: string;
@@ -306,6 +318,11 @@ const REFUSED: Readonly<
     noUncheckedEmit: true,
   },
   NavLink: { cells: FROZEN_CELLS, code: "loom.target-frozen-unsupported", noUncheckedEmit: true },
+  InstanceView: {
+    cells: FROZEN_CELLS,
+    code: "loom.target-frozen-unsupported",
+    noUncheckedEmit: true,
+  },
   // Each frontend's packs land the menu button in their own change.
   Dropdown: {
     cells: [
@@ -489,7 +506,7 @@ function censusCell(files: ReadonlyMap<string, string>, cell: Cell, probes: read
 describe("driven-primitive census — every primitive × frontend × pack (M-T9.29)", () => {
   it("the probe table covers every walker primitive exactly", () => {
     const declared = [...WALKER_LAYOUT_PRIMITIVES, ...WALKER_SUB_PRIMITIVES].sort();
-    expect(Object.keys(PROBES).sort()).toEqual(declared);
+    expect([...Object.keys(PROBES), ...Object.keys(PROBED_ELSEWHERE)].sort()).toEqual(declared);
   });
 
   it("every register row names a real primitive and cell", () => {

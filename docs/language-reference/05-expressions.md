@@ -32,7 +32,7 @@ Binary chains are flat in the AST (`head` + parallel `ops[]` / `rest[]`), not re
 String, integer, decimal, boolean, `null`, the keyword literals `now()` and `money("…")`, list literals `[a, b]`, and backtick templates (see [String interpolation](#string-interpolation)).
 
 ```ddd
-aggregate Sample {
+aggregate Sample is optimisticallyConcurrent {
   qty: int
   note: string
   derived greeting: string = note
@@ -81,7 +81,7 @@ def seen_now(self) -> datetime:
 `+` with a `string` operand is concatenation. The other operand is **implicitly stringified** when its type has a canonical string form — `int` / `long` / `decimal` / `money` / `bool`, an `enum`, an `X id`, or an aggregate that declares `derived display`. Anything else (`datetime`, a value object, a collection) is rejected by the binary type checker (`Operator '+' has incompatible operand types …`); wrap it in a `derived` that formats it, or convert with `string(x)`. The explicit and implicit forms lower identically:
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   qty: int
   derived qtyLabel: string = "qty=" + string(qty)   // same output as "qty=" + qty
 }
@@ -146,7 +146,7 @@ Each backend keeps **one representation rule** for the two types, and the render
 `decimal` narrows at the wire boundary on the typed-serializer backends (`double` on .NET/Java, `Decimal.to_float` on Elixir, `float` in Python), while `money` stays a string — see [The type system](04-type-system.md#money--precise-column-string-on-the-wire).
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   subtotal: money
   taxRate: decimal
   derived tax: money   = subtotal * taxRate
@@ -226,7 +226,7 @@ Inside a `criterion … = this.subtotal > money("100.00")` the same predicate is
 `< <= > >= == !=` and `&& || !` over comparable operands; prefix `!` (boolean) and `-` (negate).
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   subtotal: money
   qty: int
   derived isBig: bool = subtotal > money("100.00") && qty >= 5
@@ -270,8 +270,10 @@ The leaf differences here: TS rewrites `==`→`===`, Python/Elixir spell `&&`→
 
 `match { c1 => v1, c2 => v2, else => f }` is the predicate-arm form — the first arm whose `cond` is `true` wins; the optional `else` is the fallthrough. `match subject { Variant b => v, … }` is the **variant-match** form over an `or`-union value: each arm names a variant type and optionally binds it (narrowed); the subject must be a simple name or member read, not a call (`loom.match-subject-not-simple` — bind it with `let` first), must be a union (`loom.match-non-union-subject` — an enum value written as an arm, `match p { Urgent => … }`, is reported as "a value of enum 'Priority', not a type" with the predicate-form rewrite `match { p == Urgent => … }`), and must cover every variant or carry `else` (`loom.match-non-exhaustive`, `loom.match-unknown-variant`, `loom.match-duplicate-variant`). See [Payloads & unions](09-payloads-and-unions.md) for unions and [UI primitives](16-ui-walker-primitives.md#match-in-markup--the-ternaryblock-split) for `match` in markup.
 
+Where an expected type is declared (a return, an assignment, an argument, a record or `emit` field, a condition), every branch of a `match`, `?:` or `??` has to fit it on its own, not only the branches' common type; the diagnostic names the branch that does not. `match { x => kind, else => 3 }` as a `string or Rejected` result is refused for `else => 3`.
+
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   qty: int
   status: Status
   derived label: string = qty > 0 ? "has items" : "empty"
@@ -331,7 +333,7 @@ def stage(self) -> str:
 `a ?? b` is `a` unless it is null, else `b`. It works wherever the ternary does, evaluates `a` once and `b` only when `a` is null, and narrows exactly as a null-test ternary does. It binds looser than `||` and tighter than `? :`, and is right-associative.
 
 ```ddd
-aggregate Task {
+aggregate Task is optimisticallyConcurrent {
   note: string
   lastNote: string?
   derived label: string = lastNote ?? note
@@ -402,7 +404,7 @@ Formatting is invariant — the same text on every backend, no host locale:
 A member *read* on a primitive is judged against that same catalogue plus the one field-shaped scalar member (`string.length`) — a primitive is a value, not a record, so anything else it is asked for does not exist (`loom.unknown-primitive-member`). The message lists what *is* reachable; `money` and `json` and `File` get their own wording, because for each the fix is to declare a record (or to use the primitive that renders the value), not to correct a spelling. Membership outranks nullability: one optional level is unwrapped first, so `nickname.length` on a `string?` stays legal and the deref is `loom.nullable-receiver`'s business.
 
 ```ddd
-aggregate Cover {
+aggregate Cover is optimisticallyConcurrent {
   limit: money
   deductible: money
   invariant limit.amount > deductible.amount   // ❌ loom.unknown-primitive-member
@@ -421,7 +423,7 @@ the field with the built-in 'Money' ('{ amount: money, currency: Currency }').
 Left un-rejected it reached the emitters verbatim — node `this._m.amount`, .NET `this.M.Amount`, Java `this.m.amount()` (all three fail the generated project's own compile), but python `self._m.amount` on a `Decimal` and elixir `record.m.amount` on a `Decimal` struct compile fine and blow up at request time, which turned the invariant into a rule that can never fire. Write the comparison on the values themselves:
 
 ```ddd
-aggregate Cover {
+aggregate Cover is optimisticallyConcurrent {
   limit: money
   deductible: money
   invariant limit > deductible                 // ✅
@@ -429,7 +431,7 @@ aggregate Cover {
 ```
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   note: string
   subtotal: money
   derived shout: string   = note.toUpper()
@@ -502,7 +504,7 @@ The closed set over a list-typed receiver: `.count`, `.first`, `.firstOrNull`, `
 **Page bodies take the reshaping ops only.** The ops that RESHAPE a collection — `count`, `where`, `any`, `all`, `map`, `sortBy`, `take`, `skip`, `join` — have a real renderer on every frontend (React / Vue / Svelte / Angular / Feliz / Flutter, and the Phoenix LiveView walker), so `rows.where(o => o.open).count` is an ordinary page expression. The other eight (`sum`, `min`, `max`, `avg`, `first`, `firstOrNull`, `distinct`, `contains`) are refused in a page / component / store body with `loom.frontend-collection-op-unsupported` (`src/ir/validate/checks/ui-checks.ts`), because the frontends disagree on how the RESULT is represented (`money` is a `Decimal` object on the JS frontends and Phoenix but a native scalar on Feliz and Flutter; emptiness and value equality differ). Compute the value in a repository `find`, an aggregate `derived` or a `projection`, and bind the result in the page. The filter op is spelled `where`; `filter` is not a Loom op ([`stdlib.md`](../stdlib.md)).
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   notes: string[]
   contains lines: Line[]
   derived lineCount: int    = lines.count
@@ -576,7 +578,7 @@ def has_tag(self) -> bool: return "vip" in self._notes
 `.contains(x)` is its own divergence axis, because inside a **query filter** (a criterion body, a find's `where`) over a `X id[]` reference collection it is *not* an in-memory scan — it lowers to a join-table query against the auto-derived association.
 
 ```ddd
-aggregate Product {
+aggregate Product is optimisticallyConcurrent {
   name: string
   tags: Tag id[]
 }
@@ -643,7 +645,7 @@ renders the lambda inline in each backend's collection-op call — `(l) => l.amo
 `days(n)`, `hours(n)`, `minutes(n)` — the **three** unit constructors of the ambient `temporal` prelude ([`src/util/temporal.ts`](../../src/util/temporal.ts)) — build a `duration`, a closed temporal algebra with `datetime`: `datetime ± duration → datetime`, `datetime − datetime → duration`, `duration ± duration → duration`, `duration × int → duration`. The constructor takes exactly one `int` (`loom.duration-arity`; `days(1.5)` is `loom.duration-arg-type` — write the finer unit, `hours(36)`). There is no `months`/`years`: a `duration` is an **absolute** millisecond span with a fixed width per unit, so every backend renders it without calendar arithmetic; calendar-relative offsets would need a distinct type. The constructors are not keywords either — they are free calls that become `duration` nodes only when the name resolves to nothing else, so a user `function days(...)` shadows the builtin. `duration` is expression-only: it is not in the grammar's `PrimitiveType` rule, so there are no `duration` fields. The `DURATION` token (`15s`, `5m`) is only the `every:` cadence of a `timerSource`, not an expression literal.
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   seenAt: datetime
   derived due: datetime = seenAt + days(3)
 }
@@ -681,10 +683,12 @@ def due(self) -> datetime:
 
 A backtick template `` `Order {qty} x {note}` `` (`TemplateString`) interleaves literal segments with `{expr}` holes. It lowers to plain concatenation of the segments and the `string()`-converted holes, so no backend sees a new node. A hole must be a string or an implicitly stringifiable value — the same set as [concatenation](#string-concatenation); a bare `datetime` hole is `loom.interp-hole-type`. A literal brace is `\{` / `\}`, a literal backtick `` \` ``.
 
+Only a backtick template inserts values. A quoted string is emitted exactly as written, so another language's placeholder in one — `"Hello ${name}"` — is the warning `loom.string-dollar-placeholder`; write `` `Hello {name}` ``, or `"\${name}"` when the characters themselves are meant. The warning fires when the braces hold an expression (an identifier path, a call, an operation) and never on the pattern of `matches`. Inside a backtick template `$` is ordinary text: `` `Total: ${amount}` `` prints a dollar sign followed by the amount.
+
 A hole may carry an **ICU format suffix** (`TemplateHole.format`): `{total, number, ::currency/USD}`, `{n, plural, one {# item} other {# items}}`, `{kind, select, …}`, `{when, date, short}`. The suffix narrows the hole — `number`/`plural` need a numeric, `date`/`time` need a `datetime` (which *lifts* the datetime rejection), `select` takes a string or enum; an unknown format word is `loom.interp-format-unknown`, whose message names the whole admitted set — `number` (incl. `::currency/USD`, `::percent`), `date`/`time`, `plural`/`selectordinal`, `select`. Each mismatch has its own slug of `loom.interp-hole-type` (`#number-format`, `#date-format`, `#select-format`, `#not-stringifiable`). A `plural`/`select`/`selectordinal` body must be ICU every runtime renders — `loom.interp-format-invalid#syntax` for a missing `other` branch, a plural selector that is no CLDR category (`zero`/`one`/`two`/`few`/`many`/`other`) or `=N`, or unbalanced braces; `#nested-arg` for a branch that reads a value other than the hole's own (use `#`). The catalog key of such a message hashes the whole ICU body, so editing a branch re-keys it; `ddd i18n check` then judges each translation's branches against its own locale's CLDR categories (cardinal for `plural`, ordinal for `selectordinal`). In a page slot the template extracts to the i18n catalog and renders through `t()`. In domain code — a `derived`, `function`, `operation`, handler, workflow or listener body — a template is concatenation with no translation layer, so a format code there is the error `loom.interp-format-in-domain`; the plain methods print the same text on every backend (`seq.padStart(6, "0")`, `issued.format("yyyyMMdd")`, `total.format(2)` — [scalar intrinsics](#scalar-intrinsics)), and branch text is a `match` or a ternary:
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   qty: int
   note: string
   derived summary: string = `Order {qty} x {note}`
@@ -763,7 +767,7 @@ The explicit, infallible widening/projection vocabulary — `string(x)`, `long(x
 Note the asymmetry with **implicit** stringification (`"x " + v`, a bare interpolation hole): that stays narrower — `guid` and `datetime` must go through an explicit `string(…)`, because a reader cannot tell from `` `at {t}` `` which of several plausible formats was meant. `string(…)` makes the choice visible at the call site. The per-(from, target) leaf decides the idiom:
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   subtotal: money
   taxRate: decimal
   derived asDecimal: decimal = decimal(subtotal)   // the one lossy projection
@@ -843,7 +847,7 @@ operation rename(n: string) {
 `can o.op(args)` asks whether operation `op` would pass its own gates on the bound aggregate `o` for the current caller, without running it. It answers a `bool`. The gates are the operation's own — its signature `requires`, each `requires` its body starts with, and its `when` — checked in the order its route checks them: the `requires` gates that read no row, then the ones that read the row, then `when`. A later gate may therefore rely on an earlier one. An ungated operation answers `true`.
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   code: string
   carrier: string = ""
   shipped: bool = false
@@ -881,7 +885,7 @@ Four identifiers resolve specially in expression position, plus the implicit `th
 | `this` | the aggregate/VO instance | the receiver name (`this` / `self` / `record`) |
 | `id` | the instance's identity | `this._id` (TS, inside) / `this.Id` / `record.id`; the explicit `this.id` spelling is rejected inside a `create` body (`loom.this-id-in-create` — the id is allocated at persistence, after the body runs). A bare `id` in a create body is *not* gated, and is the spelling an event-sourced `create` uses in its `emit` |
 | `currentUser` | the authenticated user-claim shape (`refKind: current-user`) | the per-request `currentUser` param/local each emitter materialises |
-| `organizationContext.org` | the id of the request's OPERATING org — the org it acts in: the caller's home org (the tenancy claim), as admitted by the fail-closed `x-org-context` switch gate. Any other member is refused. Backend code only (`loom.org-context-surface`), and only where the gate exists (`loom.org-context-gate-unmet`) | lowered to the principal member `currentUser.operatingOrg` (`OperatingOrg` / `operatingOrg()` / `operating_org`), so it rides the same principal threading. See [`../tenancy.md`](../tenancy.md#organizationcontext--the-operating-scope-and-its-switch-gate) |
+| `currentTenant` | the id of the request's OPERATING tenant — the tenant it acts in: the caller's home tenant (the tenancy claim), as admitted by the fail-closed `x-tenant-context` switch gate. Any other member is refused. Backend code only (`loom.tenant-context-surface`), and only where the gate exists (`loom.tenant-context-gate-unmet`) | lowered to the principal member `currentUser.operatingTenant` (`OperatingTenant` / `operatingTenant()` / `operating_tenant`), so it rides the same principal threading. See [`../tenancy.md`](../tenancy.md#currenttenant--the-operating-scope-and-its-switch-gate) |
 | `permissions.<name>` | a permission from the module catalogue | rewritten at lowering to the **string literal** of its runtime name (`"Projects.manageProjects"`), so `currentUser.permissions.contains(permissions.x)` is a plain membership test |
 
 `this` is byte-identical across backends (handled in `renderExprWith` itself, not the target table). Inside a `capability` body, `Self id` names the implementing aggregate (`loom.self-outside-capability` elsewhere). See [Auth](17-auth.md#currentuser--claim-access-in-domain-logic) for how `currentUser` / `permissions` thread through the request, and the `loom.current-user-needs-auth-ui` / `loom.guard-principal-without-auth` gates that require a bound principal on the hosting deployable.

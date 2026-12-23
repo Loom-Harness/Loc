@@ -3,7 +3,7 @@ system S {
   user { id: string  role: string  permissions: string[] }
   subdomain Shop {
     context Shop {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         sku: string
         qty: int
         contains lines: Line[]

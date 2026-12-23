@@ -5,7 +5,7 @@
 // `p.cost`, in a record it builds or on its own, answers it in clear, and so
 // does one that answers `p.cost > 100`.  Such an answer is allowed only where
 // the caller is held to the mask first (`requires`, or a branch on the mask),
-// or where the field is `exposed`.
+// or where the value is written `exposed(…)`.
 //
 // Whether a call is refused, and with which declared error, may depend on a
 // masked value; nothing else in an answer may.
@@ -16,13 +16,12 @@
 import {
   type AnswerFlow,
   type BodyScope,
-  type Label,
-  labelOf,
   operationAnswer,
   workflowAnswer,
 } from "../enrich/mask-flow.js";
-import type { AggregateIR, BoundedContextIR, EntityPartIR } from "../types/loom-ir.js";
+import type { BoundedContextIR } from "../types/loom-ir.js";
 import { type Body, type BodyKind, eachContextBody } from "../util/bodies.js";
+import { maskScope } from "./mask-scope.js";
 
 /** One masked value that leaves in an answer. */
 export interface MaskedAnswer {
@@ -33,69 +32,13 @@ export interface MaskedAnswer {
   exit: keyof AnswerFlow;
 }
 
-type Entity = AggregateIR | EntityPartIR;
-
-const NONE: Label = new Map();
-
-/** The names a routed body of `ctx` resolves against. */
-function bodyScope(ctx: BoundedContextIR): BodyScope {
-  const entities = new Map<string, Entity>(
-    ctx.aggregates.flatMap((a) => [a, ...a.parts].map((e) => [e.name, e] as const)),
-  );
-  const errors = new Set(ctx.payloads.filter((p) => p.kind === "error").map((p) => p.name));
-  const known = new Map<string, Label>();
-  const scope: BodyScope = {
-    memberLabel(owner, member) {
-      const entity = owner === undefined ? undefined : entities.get(owner);
-      if (!entity) return NONE;
-      const key = `${entity.name}.${member}`;
-      const seen = known.get(key);
-      if (seen) return seen;
-      // A `derived` that reaches itself adds nothing the first visit misses.
-      known.set(key, NONE);
-      const field = entity.fields.find((f) => f.name === member);
-      const derived = entity.derived.find((d) => d.name === member);
-      const label = field
-        ? new Map(field.maskUnless && !field.exposed ? [[key, field.maskUnless]] : [])
-        : labelOf(derived?.expr, {
-            memberLabel: (o, m) => scope.memberLabel(o ?? entity.name, m),
-            functionOf: (o, n) => scope.functionOf(o ?? entity.name, n),
-          });
-      known.set(key, label);
-      return label;
-    },
-    functionOf: (owner, name) =>
-      owner === undefined ? undefined : entities.get(owner)?.functions.find((f) => f.name === name),
-    operationOf: (owner, name) => {
-      const agg = ctx.aggregates.find((a) => a.name === owner);
-      return [...(agg?.operations ?? []), ...(agg?.destroys ?? [])].find((o) => o.name === name);
-    },
-    serviceOf: (service, op) =>
-      ctx.domainServices?.find((s) => s.name === service)?.operations.find((o) => o.name === op),
-    workflowFunctionOf: (workflow, name) =>
-      ctx.workflows.find((w) => w.name === workflow)?.functions?.find((f) => f.name === name),
-    contentOf(owner) {
-      const agg = ctx.aggregates.find((a) => a.name === owner);
-      const part = entities.get(owner);
-      const inside: readonly Entity[] = agg ? [agg, ...agg.parts] : part ? [part] : [];
-      return new Map(
-        inside.flatMap((e) =>
-          e.fields.flatMap((f) => [...scope.memberLabel(e.name, f.name)] as const),
-        ),
-      );
-    },
-    isError: (tag) => errors.has(tag),
-  };
-  return scope;
-}
-
 /** Why a body of each kind answers no caller itself, or `answers` when it
  *  does.  Total over the kinds, so a new kind of body says which it is. */
 const READ_BY_OTHERS = "its value reaches a caller through the body that reads it";
 const ROW_OR_NOTHING = "answers the row's response, which redacts, or nothing";
 const NO_CALLER = "runs with no caller to answer";
 const GATE = "decides whether a call is refused, not what it answers";
-const READ_PREDICATE = "a read it shapes inherits the mask as a gate (`mask-taint.ts`)";
+const READ_PREDICATE = "a read it shapes inherits the mask as a gate (`mask-gates.ts`)";
 const BROWSER = "the browser holds only responses already redacted";
 const PRINCIPAL_ONLY = "reads only the caller's own claims";
 const WITH_STATEMENTS = "read with the statements of the same entry point";
@@ -116,6 +59,7 @@ const ANSWERS: Record<BodyKind, "answers" | { not: string }> = {
   "projection-fold": { not: NO_CALLER },
   seed: { not: NO_CALLER },
   backfill: { not: NO_CALLER },
+  "projection-fill": { not: NO_CALLER },
   test: { not: NO_CALLER },
   "e2e-test": { not: NO_CALLER },
   stamp: { not: "writes a field; answers nothing" },
@@ -185,7 +129,7 @@ function answerOf(b: Body, scope: BodyScope): { unit: string; flow: AnswerFlow }
 /** Every masked value a routed body of `ctx` answers in clear, once per body,
  *  exit and field. */
 export function maskedAnswers(ctx: BoundedContextIR): MaskedAnswer[] {
-  const scope = bodyScope(ctx);
+  const scope = maskScope(ctx);
   const out: MaskedAnswer[] = [];
   eachContextBody(ctx, EXCEPT, (b) => {
     const answer = answerOf(b, scope);

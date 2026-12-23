@@ -36,15 +36,20 @@ function concreteLeaves(union: string): string[] {
     .sort();
 }
 
-/** True iff `print` throws its own `unhandled node` error for a node of
- *  this `$type` (i.e. the dispatch switch has no arm for it).  Any other
+/** True iff `print` throws an `unhandled` error naming this `$type` (i.e. the dispatch switch has no arm for it).  Any other
  *  throw counts as "handled" — the arm exists, it just wanted real fields. */
-function isUnhandled(print: (node: never) => string, type: string): boolean {
+function isUnhandled(
+  print: (node: never) => string,
+  type: string,
+  wrap: (member: unknown) => unknown = (m) => m,
+): boolean {
   try {
-    print({ $type: type } as never);
+    print(wrap({ $type: type }) as never);
     return false;
   } catch (err) {
-    return err instanceof Error && err.message.includes(`unhandled node ${type}`);
+    return (
+      err instanceof Error && new RegExp(`unhandled (node |base )?${type}\\b`).test(err.message)
+    );
   }
 }
 
@@ -54,7 +59,57 @@ const STRUCTURAL_UNIONS = [
   "ContextMember",
   "AggregateMember",
   "UiMember",
+  "EntityPartMember",
+  "ValueObjectMember",
+  "CapabilityMember",
+  "AreaMember",
 ];
+
+/** Unions a printer dispatches on BELOW `printStructural`: each is probed
+ *  through a parent node whose member list holds the stub, since the
+ *  sub-printers are private. */
+const WRAPPED_UNIONS: Record<string, Record<string, (member: unknown) => unknown>> = {
+  TestStatement: {
+    TestBlock: (m) => ({ $type: "TestBlock", name: "t", body: [m] }),
+    TestE2E: (m) => ({ $type: "TestE2E", name: "t", deployable: { $refText: "d" }, body: [m] }),
+  },
+  PageProp: { Page: (m) => ({ $type: "Page", name: "P", params: [], props: [m] }) },
+  ComponentDecl: {
+    Component: (m) => ({
+      $type: "Component",
+      name: "C",
+      params: [],
+      decls: [m],
+      extern: true,
+      externPath: "x",
+    }),
+  },
+  StoreDecl: { Store: (m) => ({ $type: "Store", name: "S", decls: [m] }) },
+  WorkflowMember: { Workflow: (m) => ({ $type: "Workflow", name: "W", members: [m] }) },
+  ProjectionMember: {
+    Projection: (m) => ({ $type: "Projection", name: "P", params: [], members: [m] }),
+  },
+};
+
+/** Every other union of the grammar, and why no probe above covers it. A new
+ *  union belongs in one of the three lists. */
+const NOT_PROBED: Record<string, string> = {
+  AuthConfigValue: "value leaf of `auth { … }`, typed at its one printer",
+  BaseType: "`printTypeAtom` ends in a `never` check",
+  ConfigValue: "one member, typed at its printer",
+  ConnectionSource: "exhaustive switch with a `string` return type",
+  LayoutSlot: "two members, discriminated at `printLayout`",
+  LiteralExpr: "subset of `Expression`",
+  MacroArgValue: "exhaustive switch with a `string` return type",
+  MigrationStepDecl: "narrowed by `$type` inside `printMigration`",
+  PostfixSuffix: "discriminated inside `printExpr`'s postfix chain",
+  MigrationStepOwner: "cross-reference target type, never printed as a node",
+  NamedDecl: "cross-reference target type",
+  ProjectionSource: "cross-reference target type",
+  ResourceTarget: "cross-reference target type",
+  Targetable: "cross-reference target type",
+  TestSubject: "cross-reference target type",
+};
 
 describe("`.ddd` printer completeness vs the grammar", () => {
   const structuralTypes = [...new Set(STRUCTURAL_UNIONS.flatMap(concreteLeaves))].sort();
@@ -89,5 +144,39 @@ describe("`.ddd` printer completeness vs the grammar", () => {
         `printStmt throws "unhandled node ${type}" — add a case in print-stmt.ts`,
       ).toBe(false);
     });
+  }
+
+  it("accounts for every union of the grammar", () => {
+    const unions = reflection
+      .getAllTypes()
+      .filter((t) => reflection.getAllSubTypes(t).length > 1)
+      .sort();
+    const accounted = [
+      ...STRUCTURAL_UNIONS,
+      "Expression",
+      "Statement",
+      ...Object.keys(WRAPPED_UNIONS),
+      ...Object.keys(NOT_PROBED),
+    ].sort();
+    expect(accounted).toEqual(unions);
+  });
+
+  for (const [union, wrappers] of Object.entries(WRAPPED_UNIONS)) {
+    for (const [parent, wrap] of Object.entries(wrappers)) {
+      // The positive control: a probe that never reaches the sub-printer would
+      // report every member as handled.
+      it(`the ${parent} probe reaches the ${union} dispatch`, () => {
+        expect(isUnhandled(printStructural, "NoSuchNode", wrap)).toBe(true);
+      });
+
+      for (const type of concreteLeaves(union)) {
+        it(`printStructural prints ${type} inside ${parent}`, () => {
+          expect(
+            isUnhandled(printStructural, type, wrap),
+            `no print arm for ${type} in a ${parent} body — add a case in print-structural.ts`,
+          ).toBe(false);
+        });
+      }
+    }
   }
 });

@@ -16,10 +16,10 @@
 subdomain Orders {
 context Orders has handlers {
   error NotFound { resource: string }
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     code: string
     operation reserve(): Order or NotFound {
-      return NotFound { resource: code }
+      fail NotFound { resource: code }
     }
   }
 }

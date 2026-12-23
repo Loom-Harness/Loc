@@ -13,7 +13,7 @@ subdomain Procurement {
     event PurchaseOrderApproved { po: PurchaseOrder id, total: money, at: datetime }
     event GoodsReceiptPosted    { receipt: GoodsReceipt id, po: PurchaseOrder id, at: datetime }
 
-    aggregate Supplier has crud {
+    aggregate Supplier is optimisticallyConcurrent, has crud {
       name: string
       contact: ContactInfo
       address: Address
@@ -25,7 +25,7 @@ subdomain Procurement {
       derived display: string = name
     }
 
-    aggregate PurchaseOrder has crud {
+    aggregate PurchaseOrder is optimisticallyConcurrent, has crud {
       reference: string
       supplierId: Supplier id
       status: PurchaseOrderStatus = Draft
@@ -102,7 +102,7 @@ subdomain Procurement {
       }
     }
 
-    aggregate GoodsReceipt has crud {
+    aggregate GoodsReceipt is optimisticallyConcurrent, has crud {
       poId: PurchaseOrder id
       warehouseRef: string check warehouseIsRequired: warehouseRef.trim().length > 0
       receivedAt: datetime managed
@@ -117,17 +117,24 @@ subdomain Procurement {
     criterion PurchaseOrdersBySupplier(supplierId: Supplier id) of PurchaseOrder = this.supplierId == supplierId
     criterion GoodsReceiptsByPurchaseOrder(poId: PurchaseOrder id) of GoodsReceipt = this.poId == poId
 
+    command CreateGoodsReceipt { poId: PurchaseOrder id  warehouseRef: string }
+    commandHandler CreateGoodsReceipt(cmd: CreateGoodsReceipt): GoodsReceipt id {
+      let o = GoodsReceipt.create(poId: cmd.poId, warehouseRef: cmd.warehouseRef)
+      return o.id
+    }
+    command MarkReceivedPurchaseOrder { id: PurchaseOrder id }
+    commandHandler MarkReceivedPurchaseOrder(cmd: MarkReceivedPurchaseOrder) {
+      let o = PurchaseOrder.get(cmd.id)
+      o.markReceived()
+    }
+
     // Transactional receipt: create the receipt row AND flip the PO to
     // Received atomically — if `markReceived` throws, the receipt rolls
     // back too.
     workflow receiveGoods transactional {
       create(poId: PurchaseOrder id, warehouseRef: string) {
-        let po = PurchaseOrder.get(poId)
-        let receipt = GoodsReceipt.create(
-          poId: poId,
-          warehouseRef: warehouseRef
-        )
-        po.markReceived()
+        send CreateGoodsReceipt { poId: poId, warehouseRef: warehouseRef }
+        send MarkReceivedPurchaseOrder { id: poId }
       }
     }
 

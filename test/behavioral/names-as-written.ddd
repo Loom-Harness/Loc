@@ -9,10 +9,10 @@
 system NamesAsWritten {
   subdomain Stock {
     context Shelving has handlers {
-      aggregate Category has crud {
+      aggregate Category is optimisticallyConcurrent, has crud {
         title: string
       }
-      aggregate Box has crud {
+      aggregate Box is optimisticallyConcurrent, has crud {
         label: string
         category: Category id
         contains slots: Slot[]
@@ -23,13 +23,12 @@ system NamesAsWritten {
           slots += Slot { position: position }
         }
       }
-      aggregate Person has crud {
+      aggregate Person is optimisticallyConcurrent, has crud {
         name: string
       }
       workflow restock {
         create(box: Box id, position: int) {
-          let found = Box.get(box)
-          found.addSlot(position)
+          send AddSlotBoxCommand { id: box, position: position }
         }
       }
     }

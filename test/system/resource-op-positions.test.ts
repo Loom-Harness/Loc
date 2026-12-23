@@ -283,14 +283,14 @@ describe("loom.resource-verb-invalid — raw verb on an in-system-bound api reso
 system AC {
   subdomain D {
     context Orders has handlers {
-      aggregate Order has crud { code: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
     }
     context Shipping has handlers {
-      aggregate Shipment has crud { orderCode: string }
+      aggregate Shipment is optimisticallyConcurrent, has crud { orderCode: string }
       workflow fulfil {
         create(code: string) {
           let fetched = ${call}
-          let s = Shipment.create(orderCode: code)
+          send CreateShipmentCommand { orderCode: code }
         }
       }
     }
@@ -320,8 +320,31 @@ system AC {
     expect(hits[0]!.message).toContain("no raw 'bogus' verb");
   });
 
-  it("the typed spelling is clean", async () => {
+  it("the list read's emitted token is refused with the name a caller writes", async () => {
     const diags = validateLoomModel(await enriched(apiSrc(`orders.allOrder()`)));
+    const hits = diags.filter((d) => d.code === "loom.resource-verb-invalid");
+    expect(hits).toHaveLength(1);
+    expect(hits[0]!.message).toContain("The list read is `orders.listOrder");
+  });
+
+  it("a client of a hand-written api calls only what it routes", async () => {
+    const byHand = apiSrc(`orders.listOrder()`).replace(
+      "api OrdersApi has routes(of: D)",
+      'api OrdersApi { route GET "/order/{id}" send Orders.GetOrderByIdQuery }',
+    );
+    const hits = validateLoomModel(await enriched(byHand)).filter(
+      (d) => d.code === "loom.resource-verb-invalid",
+    );
+    expect(hits).toHaveLength(1);
+    // The operation the api does route is still callable.
+    const routed = validateLoomModel(
+      await enriched(byHand.replace("orders.listOrder()", "orders.getOrderById(code)")),
+    );
+    expect(routed.filter((d) => d.severity === "error")).toEqual([]);
+  });
+
+  it("the typed spelling is clean", async () => {
+    const diags = validateLoomModel(await enriched(apiSrc(`orders.listOrder()`)));
     expect(diags.filter((d) => d.severity === "error")).toEqual([]);
   });
 });

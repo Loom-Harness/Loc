@@ -1,5 +1,5 @@
 // The model the conformance gate is proved on: the M2 exit fixture
-// `tenancy-gated` as committed, plus three additions the gate needs and the
+// `tenancy-gated` as committed, plus four additions the gate needs and the
 // fixture does not carry.
 //
 //   - `auth { oidc … }`: the harness contract's credentials are a mock OIDC
@@ -13,6 +13,9 @@
 //     row's read gate first and then its own gate, so a missing gate on delete
 //     can be planted and caught.  (`policy { write X requires … }` is still
 //     refused at phase ⑦, `loom.policy-form-pending`.)
+//   - `NotesTitled` and `noteTitle`: a handler that answers masked aggregates
+//     and a workflow that answers one of its fields, the two answers no probe
+//     reads for a masked value and the attack sweep does.
 //
 // Each addition is appended to the fixture's text, never edited into it, so
 // the committed fixture stays the one the corpus legs run.
@@ -31,11 +34,11 @@ const AUTH = `
 `;
 
 const BILLING_ADDITIONS = `
-      aggregate Note is tenantOwned has crud {
+      aggregate Note is tenantOwned, optimisticallyConcurrent has crud {
         title: string
         secret: string mask unless currentUser.role == agent
       }
-      aggregate Ticket is tenantOwned {
+      aggregate Ticket is tenantOwned, optimisticallyConcurrent {
         subject: string
         create(subject: string) { }
         destroy requires currentUser.role == agent {
@@ -44,20 +47,36 @@ const BILLING_ADDITIONS = `
       policy {
         read Ticket requires currentUser.role == clerk
       }
+      criterion NotesByTitle(t: string) of Note = this.title == t
+      queryHandler NotesTitled(t: string): Note[] {
+        let r = Note.all(NotesByTitle(t))
+        return r
+      }
+      workflow noteTitle {
+        create(note: Note id): string {
+          let n = Note.get(note)
+          return n.title
+        }
+      }
+`;
+
+const NOTE_ROUTE = `    route GET "/notes/titled/{t}" -> Billing.NotesTitled
 `;
 
 /** The exit fixture's node source with the gate's additions. */
 export function exitGateSource(): string {
   const base = corpusSourceFor("tenancy-gated", "node");
   const user = "  user { id: guid  tenantId: string  role: string }\n";
+  const api = "  api BillingApi has routes(of: Core) {\n";
   const billing = "    context Billing has handlers {\n";
-  if (!base.includes(user) || !base.includes(billing)) {
+  if (!base.includes(user) || !base.includes(billing) || !base.includes(api)) {
     throw new Error("tenancy-gated changed shape: update test/conformance/exit-model.ts");
   }
   return withPlurals(
     base
       .replace("roles { agent }", "roles { agent clerk }")
       .replace(user, user + AUTH)
-      .replace(billing, billing + BILLING_ADDITIONS),
+      .replace(billing, billing + BILLING_ADDITIONS)
+      .replace(api, api + NOTE_ROUTE),
   );
 }

@@ -1,46 +1,82 @@
-// The visibility taint's phase-⑦ arm (`src/ir/enrich/mask-taint.ts`): the
-// `mask unless` sinks no gate can be inherited for, refused rather than left as
-// a silent leak.
+// The mask rules of phase ⑦: what no gate or serializer can apply a
+// `mask unless` to, refused rather than left as a silent leak.
 //
-//   - loom.field-mask-event-channel — a masked value emitted on an event a
-//     channel publishes reaches every subscriber in the clear;
-//   - loom.field-mask-event-broker — an event that declares its own
-//     `mask unless` field, carried by a channel a deployable binds to a broker:
-//     the message is published in the clear and the receiving deployable
-//     applies its own rules.  In-process delivery inside one deployable is
-//     unaffected.  `exposed` on the field accepts it;
-//   - loom.provenanced-mask-leak — a `provenanced` field written from a
-//     masked value, whose own mask does not hide it from the same callers: the
-//     recorded value and lineage inputs would answer the masked value.
-//   - loom.field-exposed (warning) / loom.field-exposed-without-mask — the
-//     opt-out warns on every build, and is refused where there is no mask;
-//   - loom.mask-flow — a value computed from a masked field reaches an exit
-//     that neither redacts it nor holds the caller to the mask
-//     (`src/ir/plan/mask-answers.ts`);
+//   - loom.mask-flow — a value computed from a masked field reaches an answer
+//     its caller is not held to (`src/ir/plan/mask-answers.ts`) or a
+//     projection's rows (`src/ir/plan/projection-mask-reads.ts`), or is left
+//     where somebody else reads it and its mask does not follow
+//     (`src/ir/plan/mask-stores.ts`), or a value its
+//     readers may not read reaches the lineage a served `provenanced` field
+//     answers with, which `exposed(…)` does not accept;
+//   - loom.mask-exposed (warning) / loom.mask-exposed-nothing — `exposed(…)`
+//     accepts one such exit and warns on every build; it is refused where
+//     there is nothing to accept;
+//   - loom.field-mask-event-broker — an event with a masked field, carried by a
+//     channel a deployable binds to a broker: the message is published in the
+//     clear and the receiving deployable applies its own rules.  In-process
+//     delivery inside one deployable is unaffected;
 //   - loom.field-mask-unique-oracle — a `unique` key over a masked field makes
 //     an ungated create answer 409 for a value that exists, an existence
 //     oracle on the hidden value.  A create gated by the mask predicate itself
 //     is not an oracle (the caller who cannot read it is refused first).
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import {
-  carriesFieldMask,
-  conjoins,
-  maskLaunderingEvents,
-  provenanceMaskLeaks,
-} from "../../enrich/mask-taint.js";
-import { brokerChannelBindings } from "../../plan/channel-bindings.js";
+import { conjoins } from "../../enrich/mask-gates.js";
+import { carriesFieldMask } from "../../enrich/mask-members.js";
 import { maskedAnswers } from "../../plan/mask-answers.js";
-import { projectionRowMasks } from "../../plan/mask-points.js";
-import type { BoundedContextIR, FieldIR, SystemIR } from "../../types/loom-ir.js";
+import {
+  brokerAccepted,
+  brokerMasks,
+  contextsOf,
+  type Exposure,
+  exposures,
+  type MaskedStore,
+  maskedStateLoggedInClear,
+  maskedStores,
+  migrationCopies,
+  unservedLineageInputs,
+} from "../../plan/mask-stores.js";
+import { projectionMaskReads } from "../../plan/projection-mask-reads.js";
+import type { BoundedContextIR, LoomModel, SystemIR } from "../../types/loom-ir.js";
 import { isQueryTimeProjection } from "../../types/projection.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { lifecycleGates } from "../../util/op-gates.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { firstNonGateRef, GATE_ALLOWED_REFS } from "./query-checks.js";
 
+function storeRefused(leak: MaskedStore, source: string): LoomDiagnostic {
+  const { unit, via, target } = leak;
+  return {
+    severity: "error",
+    code: "loom.mask-flow",
+    message: leak.carriable
+      ? diagMessage("loom.mask-flow#stored", { unit, via, target })
+      : diagMessage("loom.mask-flow#sent", { unit, via, target }),
+    source,
+  };
+}
+
+/** A `migration` block that copies a masked value where its mask is lost. */
+export function validateMigrationMasks(loom: LoomModel, diags: LoomDiagnostic[]): void {
+  const copies = migrationCopies(loom);
+  for (const leak of copies.stores) diags.push(storeRefused(leak, leak.unit));
+  reportExposures(copies.exposures, diags);
+}
+
 export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
-  if (!ctx.aggregates.some(carriesFieldMask)) return;
+  for (const { unit, via, target, hidden } of unservedLineageInputs(ctx)) {
+    diags.push({
+      severity: "error",
+      code: "loom.mask-flow",
+      message:
+        hidden === "never"
+          ? diagMessage("loom.mask-flow#lineage", { unit, via, target })
+          : diagMessage("loom.mask-flow#lineage-masked", { unit, via, target }),
+      source: `${ctx.name}/${unit}`,
+    });
+  }
+  const masksEvents = ctx.events.some((e) => e.fields.some((f) => f.maskUnless));
+  if (!masksEvents && !ctx.aggregates.some(carriesFieldMask)) return;
   for (const leak of maskedAnswers(ctx)) {
     diags.push({
       severity: "error",
@@ -52,37 +88,19 @@ export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]
       source: `${ctx.name}/${leak.unit}`,
     });
   }
-  for (const agg of ctx.aggregates) {
-    for (const leak of provenanceMaskLeaks(agg, ctx.aggregates)) {
-      diags.push({
-        severity: "error",
-        code: "loom.provenanced-mask-leak",
-        message: diagMessage("loom.provenanced-mask-leak", {
-          target: leak.target,
-          via: leak.via,
-          action: leak.action,
-        }),
-        source: `${ctx.name}/${leak.target}`,
-        origin: agg.origin,
-      });
-    }
-  }
-  const laundering = maskLaunderingEvents(ctx);
-  for (const ch of ctx.channels ?? []) {
-    for (const event of ch.carries) {
-      const via = laundering.get(event);
-      if (via === undefined) continue;
-      diags.push({
-        severity: "error",
-        code: "loom.field-mask-event-channel",
-        message: diagMessage("loom.field-mask-event-channel", {
-          event,
-          channel: ch.name,
-          field: via,
-        }),
-        source: `${ctx.name}/channel/${ch.name}`,
-      });
-    }
+  for (const leak of maskedStores(ctx)) diags.push(storeRefused(leak, `${ctx.name}/${leak.unit}`));
+  for (const leak of maskedStateLoggedInClear(ctx).leaks) {
+    diags.push({
+      severity: "error",
+      code: "loom.mask-flow",
+      message: diagMessage("loom.mask-flow#logged", {
+        aggregate: leak.aggregate,
+        field: leak.field,
+        event: leak.event,
+        eventField: leak.eventField,
+      }),
+      source: `${ctx.name}/${leak.aggregate}`,
+    });
   }
   for (const agg of ctx.aggregates) {
     const masked = new Map(agg.fields.filter((f) => f.maskUnless).map((f) => [f.name, f] as const));
@@ -107,37 +125,61 @@ export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]
   }
 }
 
-/** Every `exposed` field: a warning, or an error when it has no mask to waive. */
-export function validateExposedFields(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
-  const owners: { name: string; fields: readonly FieldIR[] }[] = [
-    ...ctx.aggregates,
-    ...ctx.aggregates.flatMap((a) => a.parts ?? []),
-    ...ctx.events,
-    ...ctx.valueObjects,
-    ...ctx.payloads,
-  ];
-  for (const owner of owners) {
-    for (const f of owner.fields) {
-      if (!f.exposed) continue;
-      const at = { source: `${ctx.name}/${owner.name}.${f.name}`, origin: f.origin };
-      if (f.maskUnless) {
-        diags.push({
-          severity: "warning",
-          code: "loom.field-exposed",
-          message: diagMessage("loom.field-exposed", { name: owner.name, field: f.name }),
-          ...at,
-        });
-      } else {
-        diags.push({
-          severity: "error",
-          code: "loom.field-exposed-without-mask",
-          message: diagMessage("loom.field-exposed-without-mask", {
-            name: owner.name,
-            field: f.name,
-          }),
-          ...at,
-        });
-      }
+/** A query-time projection whose rows carry a masked value nothing redacts. */
+export function validateProjectionMaskReads(
+  ctx: BoundedContextIR,
+  sys: SystemIR | undefined,
+  diags: LoomDiagnostic[],
+): void {
+  for (const proj of ctx.projections) {
+    for (const r of projectionMaskReads(proj, ctx, contextsOf(sys, ctx)).reads) {
+      const name = proj.name;
+      const src = r.source;
+      const vias = r.members.join("', '");
+      diags.push({
+        severity: "error",
+        code: "loom.mask-flow",
+        message:
+          r.role === "from"
+            ? diagMessage("loom.mask-flow#projected", { name, src, vias })
+            : diagMessage("loom.mask-flow#joined", { name, src, vias }),
+        source: `${ctx.name}/projection/${proj.name}`,
+        origin: proj.origin,
+      });
+    }
+  }
+}
+
+/** Every `exposed(…)`: a warning naming what it accepts, or an error when
+ *  there is nothing to accept. */
+export function validateExposures(
+  ctx: BoundedContextIR,
+  sys: SystemIR | undefined,
+  diags: LoomDiagnostic[],
+): void {
+  reportExposures(exposures(ctx, sys), diags);
+}
+
+function reportExposures(found: readonly Exposure[], diags: LoomDiagnostic[]): void {
+  for (const e of found) {
+    const at = { source: e.source, ...(e.origin ? { origin: e.origin } : {}) };
+    if (e.waives.length > 0 || e.asked) {
+      diags.push({
+        severity: "warning",
+        code: "loom.mask-exposed",
+        message:
+          e.waives.length > 0
+            ? diagMessage("loom.mask-exposed#masked", { vias: e.waives.join("', '") })
+            : diagMessage("loom.mask-exposed#asked"),
+        ...at,
+      });
+    } else {
+      diags.push({
+        severity: "error",
+        code: "loom.mask-exposed-nothing",
+        message: diagMessage("loom.mask-exposed-nothing"),
+        ...at,
+      });
     }
   }
 }
@@ -201,54 +243,30 @@ export function validateStateMasks(ctx: BoundedContextIR, diags: LoomDiagnostic[
         });
       }
     }
-    // A query-time projection over a masked fold reads the stored rows
-    // directly, past the wire that redacts them.
-    const src = proj.query?.sourceKind === "projection" ? proj.query.source : undefined;
-    const folded = ctx.projections.find((x) => x.name === src);
-    if (folded && projectionRowMasks(folded).length > 0) {
-      diags.push({
-        severity: "error",
-        code: "loom.projection-mask-invalid",
-        message: diagMessage("loom.projection-mask-invalid#source", {
-          name: proj.name,
-          src: folded.name,
-        }),
-        source: `${ctx.name}/projection/${proj.name}`,
-        origin: proj.origin,
-      });
-    }
   }
 }
 
-/** Refuse each broker-bound channel that carries an event declaring its own
- *  `mask unless` field without `exposed` (once per channel, event and field). */
+/** Refuse each broker-bound channel that carries a masked event field, unless
+ *  every `emit` of the event accepts it with `exposed(…)`. */
 export function validateBrokerEventMasks(sys: SystemIR, diags: LoomDiagnostic[]): void {
-  const contexts = new Map(sys.subdomains.flatMap((sd) => sd.contexts).map((c) => [c.name, c]));
-  const seen = new Set<string>();
-  for (const d of sys.deployables) {
-    for (const b of brokerChannelBindings(d, sys)) {
-      const ctx = contexts.get(b.contextName);
-      for (const name of b.events) {
-        const ev = ctx?.events.find((e) => e.name === name);
-        for (const f of ev?.fields ?? []) {
-          if (!f.maskUnless || f.exposed) continue;
-          const key = `${b.contextName}/${b.channelName}/${name}/${f.name}`;
-          if (seen.has(key)) continue;
-          seen.add(key);
-          diags.push({
-            severity: "error",
-            code: "loom.field-mask-event-broker",
-            message: diagMessage("loom.field-mask-event-broker", {
-              event: name,
-              field: f.name,
-              channel: b.channelName,
-              storage: b.storageName,
+  for (const m of brokerMasks(sys)) {
+    if (brokerAccepted(m)) continue;
+    const { event, channel, storage } = m;
+    const field = m.field.name;
+    diags.push({
+      severity: "error",
+      code: "loom.field-mask-event-broker",
+      message:
+        m.writes.length > 0
+          ? diagMessage("loom.field-mask-event-broker", { event, field, channel, storage })
+          : diagMessage("loom.field-mask-event-broker#not-emitted", {
+              event,
+              field,
+              channel,
+              storage,
             }),
-            source: `${b.contextName}/channel/${b.channelName}`,
-            origin: f.origin,
-          });
-        }
-      }
-    }
+      source: `${m.context}/channel/${m.channel}`,
+      origin: m.field.origin,
+    });
   }
 }

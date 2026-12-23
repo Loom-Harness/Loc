@@ -16,16 +16,16 @@ system DapperTphParts {
     context Parties has handlers {
       enum NoteKind { Internal, Public }
 
-      aggregate Tag has crud {
+      aggregate Tag is optimisticallyConcurrent, has crud {
         label: string
       }
 
-      abstract aggregate Party {
+      abstract aggregate Party is optimisticallyConcurrent {
         name:  string
         email: string
       }
 
-      aggregate Customer extends Party has crud {
+      aggregate Customer extends Party is optimisticallyConcurrent, has crud {
         creditLimit: int
         // nested entity parts (incl. a part-in-part) hanging off the shared base row
         contains notes: Note[]
@@ -43,7 +43,7 @@ system DapperTphParts {
         entity Profile { bio: string }
       }
 
-      aggregate Vendor extends Party has crud {
+      aggregate Vendor extends Party is optimisticallyConcurrent, has crud {
         rating: int
       }
 

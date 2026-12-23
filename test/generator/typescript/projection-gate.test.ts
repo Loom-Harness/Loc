@@ -11,7 +11,7 @@ const SRC = `
     roles { admin }
     user { id: string role: string }
     subdomain D { context C has handlers {
-      aggregate Order { status: string }
+      aggregate Order is optimisticallyConcurrent { status: string }
       projection AdminOrders requires currentUser.role == admin {
         status: string
         from Order as o

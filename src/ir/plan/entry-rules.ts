@@ -17,8 +17,8 @@
 //   - the tenancy floor — the predicate the aggregate's read scope starts
 //     from, with the registry's self-scope and how its claim binds;
 //   - the operating-scope switch — `version-rung.ts`'s sibling
-//     `orgContextDeclared`: the `x-org-context` header is part of the
-//     contract only where the model reads `organizationContext`.
+//     `tenantContextDeclared`: the `x-tenant-context` header is part of the
+//     contract only where the model reads `currentTenant`.
 //
 // A reader takes these from `entryRules` and renders them; it never reads the
 // underlying IR fields itself (`test/system/entry-rules-census.test.ts`).
@@ -44,16 +44,18 @@ import {
 } from "../util/tenant-stance.js";
 import { walkStmtsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 import { wireCode, wireStatus } from "../util/wire-policy.js";
+import { handlerFor } from "./command-bus.js";
 import type { Entry } from "./entry-surface.js";
-import { callGates, routedGates } from "./gate-ladder.js";
+import { type CallDoor, callGates, routedGates } from "./gate-ladder.js";
 import { declaringContext } from "./gathered-read.js";
 import { type ScopedReference, scopedReferences } from "./ref-scope.js";
 import { declaredHandler, type RoutedHandler } from "./route-handler.js";
 import { savePreconditionsOf } from "./save-preconditions.js";
-import { type EntryConcurrency, entryConcurrency, orgContextDeclared } from "./version-rung.js";
+import { type EntryConcurrency, entryConcurrency, tenantContextDeclared } from "./version-rung.js";
+import { sendsIn } from "./workflow-sends.js";
 import { workflowRunsInTransaction } from "./workflow-transaction.js";
 
-export { orgContextDeclared } from "./version-rung.js";
+export { tenantContextDeclared } from "./version-rung.js";
 
 /** One rule a save checks, with the wire `code` a refusal carries when the
  *  rule is named. */
@@ -133,8 +135,8 @@ export interface EntryRules {
   readonly concurrency: EntryConcurrency;
   /** The floor of the entry's own aggregate (aggregate routes only). */
   readonly floor?: EntryFloor;
-  /** The request may carry the `x-org-context` operating-scope switch. */
-  readonly orgContext: boolean;
+  /** The request may carry the `x-tenant-context` operating-scope switch. */
+  readonly tenantContext: boolean;
   /** How the entry's writes commit:
    *  - `save` — the one row (with its admission probes) in one transaction;
    *  - `body` — the whole handler or workflow body in one transaction;
@@ -174,7 +176,13 @@ export function entryRules(entry: Entry, args: EntryRulesArgs): EntryRules {
   );
   const update =
     op && entry.kind === "operation" && isMergePatchUpdate(op) ? "merge-patch" : undefined;
-  const sources = gateSources(agg, entryBodies(entry, contexts), ctx && routedOf(entry, ctx), ctx);
+  const sources = gateSources(
+    agg,
+    entryBodies(entry, contexts),
+    ctx && routedOf(entry, ctx),
+    ctx,
+    entry.kind === "workflowStart" ? "start" : "in-process",
+  );
   let loaded = false;
   const gates: RuleGate[] = entry.ladder.flatMap((r) => {
     if (r.step === "load") loaded = true;
@@ -205,9 +213,12 @@ export function entryRules(entry: Entry, args: EntryRulesArgs): EntryRules {
     ...(update ? { update } : {}),
     concurrency: entryConcurrency(entry, agg, op),
     ...(agg && sys.tenancy ? { floor: entryFloor(agg, sys) } : {}),
-    orgContext: entry.principal === "caller" && orgContextDeclared(sys),
+    tenantContext: entry.principal === "caller" && tenantContextDeclared(sys),
     commits: commitsOf(entry, saves.length > 0, ctx),
-    emits: emitsOf(op, entryBodies(entry, contexts)),
+    emits: emitsOf(
+      op,
+      reachedBodies(entry, contexts).map((r) => r.body),
+    ),
   };
 }
 
@@ -219,13 +230,13 @@ function operationNamed(agg: AggregateIR, name: string): OperationIR | undefined
 
 /** The aggregates an entry writes, once each: a derived route's `write` row
  *  scopes, and the aggregates a handler or workflow body creates, mutates,
- *  saves or deletes (`bodyEffects`). */
+ *  saves or deletes (`bodyEffects`), itself or through the commands it
+ *  sends. */
 function writtenAggregates(
   entry: Entry,
   contexts: readonly BoundedContextIR[],
 ): { ctx: BoundedContextIR; agg: AggregateIR; writes: RowWrite[] }[] {
   const out = new Map<string, { ctx: BoundedContextIR; agg: AggregateIR; writes: RowWrite[] }>();
-  const host = contexts.find((c) => c.name === entry.owner.context);
   const add = (ctxName: string | undefined, aggName: string, write: RowWrite): void => {
     const named = contexts.find((c) => c.name === ctxName);
     const ctx = named ? declaringContext(aggName, named, contexts) : undefined;
@@ -241,13 +252,13 @@ function writtenAggregates(
   for (const t of entry.rowScopes) {
     if (t.kind === "aggregate" && t.access === "write") add(t.context, t.aggregate, routeWrite);
   }
-  for (const body of entryBodies(entry, contexts)) {
+  for (const { context, body } of reachedBodies(entry, contexts)) {
     for (const e of bodyEffects(body, undefined)) {
-      if (e.kind === "create") add(host?.name, e.aggName, "insert");
-      else if (e.kind === "delete") add(host?.name, e.aggName, "delete");
-      else if (e.kind === "persist") add(host?.name, e.aggName, "update");
+      if (e.kind === "create") add(context, e.aggName, "insert");
+      else if (e.kind === "delete") add(context, e.aggName, "delete");
+      else if (e.kind === "persist") add(context, e.aggName, "update");
       else if (e.kind === "mutate" && e.target.kind === "aggregate") {
-        add(host?.name, e.target.aggName, "update");
+        add(context, e.target.aggName, "update");
       }
     }
   }
@@ -294,6 +305,7 @@ function gateSources(
   bodies: readonly EffectBodyIR[],
   routed: { routed: RoutedHandler; ctx: BoundedContextIR } | undefined,
   ctx: BoundedContextIR | undefined,
+  door: CallDoor,
 ): Map<ExprIR, string> {
   const out = new Map<ExprIR, string>();
   for (const g of routed ? routedGates(routed.routed, routed.ctx) : []) out.set(g.expr, g.source);
@@ -309,8 +321,8 @@ function gateSources(
     for (const st of body.statements) {
       walkWorkflowStmtsDeep(st, (s) => {
         if (s.kind === "requires") out.set(s.expr, s.source);
-        if (s.kind === "repo-delete" && ctx) {
-          for (const g of callGates(s, ctx, "in-process")) out.set(g.expr, g.source);
+        if ((s.kind === "repo-delete" || s.kind === "factory-let") && ctx) {
+          for (const g of callGates(s, ctx, door)) out.set(g.expr, g.source);
         }
       });
     }
@@ -362,6 +374,39 @@ function entryBodies(entry: Entry, contexts: readonly BoundedContextIR[]): Effec
     default:
       return [];
   }
+}
+
+/** The bodies an entry runs, and those its sends reach: a workflow changes
+ *  aggregates only through the commands it sends, so what the entry writes and
+ *  raises is written in their handlers.  Each body comes once, with the context
+ *  that declares it. */
+function reachedBodies(
+  entry: Entry,
+  contexts: readonly BoundedContextIR[],
+): { context: string; body: EffectBodyIR }[] {
+  const out = entryBodies(entry, contexts).map((body) => ({
+    context: entry.owner.context ?? "",
+    body,
+  }));
+  const seen = new Set<EffectBodyIR>(out.map((r) => r.body));
+  // `out` grows while it is walked: a sent handler's own sends are reached too.
+  for (const { body } of out) {
+    for (const send of sendsIn(body.statements)) {
+      const ctx = contexts.find((c) => c.name === send.context);
+      const target = ctx && handlerFor(ctx, send.record)?.handler;
+      if (!ctx || !target) continue;
+      const handler =
+        target.form === "workflow-create"
+          ? ctx.workflows
+              .find((w) => w.name === target.workflow)
+              ?.creates.find((c) => (c.name ?? "create") === target.name)
+          : declaredHandler(target.name, ctx)?.handler;
+      if (!handler || seen.has(handler)) continue;
+      seen.add(handler);
+      out.push({ context: ctx.name, body: handler });
+    }
+  }
+  return out;
 }
 
 function aggregateSave(

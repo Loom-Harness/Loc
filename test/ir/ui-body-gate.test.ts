@@ -97,7 +97,7 @@ describe("method-call receiver resolution (F2)", () => {
       system S {
         subdomain Sales {
           context Sales has handlers {
-            aggregate Order { customerId: string }
+            aggregate Order is optimisticallyConcurrent { customerId: string }
           }
         }
         api SalesApi has routes(of: Sales)
@@ -134,7 +134,7 @@ const handleCallSys = (handler: string, action: string) => `
     subdomain Sales {
       context Sales has handlers {
         aggregate Order has crud { title: string }
-        workflow ArchiveMatching { create(prefix: string) { let o = Order.create(title: prefix) } }
+        workflow ArchiveMatching { create(prefix: string) { send CreateOrderCommand { title: prefix } } }
       }
     }
     api SalesApi has routes(of: Sales)

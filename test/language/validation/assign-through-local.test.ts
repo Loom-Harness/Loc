@@ -86,13 +86,18 @@ describe("a `let` binds a name once per body", () => {
   it("covers workflow and handler bodies", async () => {
     const src = `
 system R { subdomain S { context C {
-  aggregate Case has crud { title: string  operation t(n: string) { title := n } }
+  aggregate Case is optimisticallyConcurrent, has crud { title: string  operation t(n: string) { title := n } }
   commandHandler H(c: Case id) { let k = Case.get(c)
     let k = Case.get(c)
     k.t("a") }
-  workflow W { create(c: Case id) { let k = Case.get(c)
-    let c = 3
-    k.t("b") } }
+  command TCase { id: Case id  n: string }
+  commandHandler TCase(cmd: TCase) {
+    let o = Case.get(cmd.id)
+    o.t(cmd.n)
+  }
+
+  workflow W { create(c: Case id) { let c = 3
+    send TCase { id: c, n: "b" } } }
 } } }`;
     expect(await codes(src)).toEqual(["loom.duplicate-let", "loom.duplicate-let"]);
   });

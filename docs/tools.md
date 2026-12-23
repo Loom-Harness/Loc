@@ -126,7 +126,7 @@ ddd new acme --platform python                 # FastAPI backend + React (shadcn
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `--platform <node\|dotnet\|elixir\|java\|python>` | `node` | Backend platform (ports: node 3000, dotnet 8080, elixir 4000, java 8081, python 8000). Prints a hint listing the alternatives when defaulted. |
-| `--template <blank\|crud>` | `crud` | `blank` = one aggregate; `crud` = two aggregates with a `criterion` + `retrieval` list read. |
+| `--template <blank\|crud\|tenant>` | `crud` | `blank` = one aggregate; `crud` = two aggregates with a `criterion` + `retrieval` list read; `tenant` = sign-in, tenant-scoped data and one permission (dev Keycloak, a registry, gates on every write and read), for `--platform node` with `--design shadcn`. |
 | `--design <pack>` | `shadcn` (`coreComponents` for elixir) | Frontend design pack — **every** built-in family (the list is derived from the pack registry, `src/util/builtin-formats.ts`, so `ddd new --help` and `designs/` cannot disagree): React `mantine`/`shadcn`/`mui`/`chakra`, Vue `vuetify`/`shadcnVue`, Svelte `shadcnSvelte`/`flowbite`, Angular `angularMaterial`/`primeng`/`spartanNg`, Phoenix LiveView `coreComponents`/`daisyui`. The pack's FORMAT picks the frontend: a React, Vue, Svelte or Angular pack scaffolds a `platform: web` deployable whose ui states the matching `framework:`, and a HEEx pack makes Phoenix a single LiveView fullstack (so it requires `--platform elixir`). |
 | `-o, --out <dir>` | `./<name>` | Output directory. |
 | `--force` | off | Scaffold into an existing, non-empty directory. |
@@ -176,7 +176,7 @@ system SalesSystem {
 
 // The existing source, unchanged:
 context Sales {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     total: int
   }
 }
@@ -194,7 +194,7 @@ project the .NET namespace and `.csproj` keep the capitalised form.
 | Flag | Applies to | Effect |
 | --- | --- | --- |
 | `-o, --out <dir>` | `generate system`, `scaffold`, `snapshot`, `new`, `trace`, `breakpoints`, `i18n extract` | Output directory.  Created if missing.  Required on `generate system` (unless `--json`) and `scaffold`; `snapshot` defaults to the `.ddd` file's directory.  `verify` takes `--out <dir>` (long form only; defaults to `verification/` beside the `.ddd`). |
-| `-w, --watch` | `generate system` | Re-run the generator whenever the source `.ddd` file changes (see [Watch mode](#watch-mode) below). |
+| `-w, --watch` | `generate system` | Re-run the generator whenever an input of the run changes (see [Watch mode](#watch-mode) below). |
 | `--dry-run` | `generate system`, `scaffold`, `snapshot` | List every path that would be written (plus any paths skipped via `.loomignore`).  Writes nothing. |
 | `--merge`, `--check` | `generate system` | Regenerate through git — commit the rendered output as a generated commit and merge it, or exit 1 when the branch is not up to date with the model — see [Regenerating through git](#regenerating-through-git---merge-and---check). |
 | `--prune` | `generate system` | Delete the files under the generated folders that the run did not produce — see [Regeneration](#regeneration-what-generate-reads-writes-and-leaves). |
@@ -205,7 +205,7 @@ project the .NET namespace and `.csproj` keep the capitalised form.
 | `--verify-ir` | `generate system` | Run the IR verifier (a compiler self-check of the lowering/enrichment output) before validation and exit non-zero on a violation. |
 | `--trace` | `generate system` | Emit trace-level domain instrumentation (`value_computed`, `precondition_evaluated`, …) into the generated project.  Off by default — see [`observability.md`](observability.md). |
 | `--allow-destructive` | `migrate add` | Permit destructive steps (column/table drops, NOT-NULL column adds without a default on an existing table, reshapes) in the recorded migration.  Off by default a destructive delta aborts with a `loom.migration-destructive` error — see [`migrations.md`](migrations.md) § Destructive changes. |
-| `--all-warnings` | `parse`, `generate system` | Print every IR-level warning in full.  By default a warning code that fires more than three times (the per-aggregate `denyByDefault` read-gate warnings, typically) prints its first occurrence plus one line naming the rest — `… and 3 more loom.default-deny-by-id-ungated warning(s): Desk/Agent, Desk/Queue, Desk/Tag`.  The `N warning(s)` count and `--json` output always carry every diagnostic. |
+| `--all-warnings` | `parse`, `generate system` | Print every IR-level warning in full.  By default a warning code that fires more than three times (a per-field `exposed` warning, typically) prints its first occurrence plus one line naming the rest — `… and 3 more loom.field-exposed warning(s): Desk/Agent.note, Desk/Queue.note, Desk/Tag.note`.  The `N warning(s)` count and `--json` output always carry every diagnostic. |
 
 `ddd parse` exits non-zero if the source has errors.  `ddd generate`
 runs validation first and refuses to emit if there are any errors.
@@ -613,14 +613,16 @@ translation flagged needs-review still ships. A locale created by
 
 ## Watch mode
 
-Useful during model design — every save of the `.ddd` file triggers a
-regen:
+Useful during model design — a change to any input of the run triggers a
+regen: the entry `.ddd` and every file it imports, the `migrations/` chain
+beside it, and the translator tree (`locales/`, or `--locales <dir>`).
 
 ```bash
 ddd generate system examples/sales.ddd -o ./out --watch
 ```
 
-Implementation note: `fs.watch` with a 100ms debounce.  No fancy
+Implementation note: `fs.watch` on the inputs' directories with a 100ms
+debounce, filtered by the inputs' modification times and sizes.  No fancy
 incremental regeneration — the whole project is regenerated on every
 change, then `.loomignore` filters out pinned files.  Fast enough for
 sub-second feedback on real-world models.
@@ -957,7 +959,7 @@ extra tool; `update-ca-certificates` is not installed in every `dotnet/sdk`
 variant.  Without the append, restore fails with:
 
 ```
-error NU1301: Unable to load the service index for source https://api.nuget.org/v3/index.json.
+error NU1301: Unable to load the service index for source https://api.nuget.tenant/v3/index.json.
 error NU1301:   The SSL connection could not be established…
 error NU1301:   The remote certificate is invalid because of errors in the certificate chain: UntrustedRoot
 ```
@@ -1190,7 +1192,7 @@ reference, and `test/system/workflow-service-images.test.ts` refuses a direct
 Docker Hub one.
 
 **Maven Central `429` inside `gradle:9-jdk25`** (`Could not GET
-'https://repo.maven.apache.org/maven2/…'. Received status code 429`).  The
+'https://repo.maven.apache.tenant/maven2/…'. Received status code 429`).  The
 429 is intermittent.  Resolve through Google's Maven Central mirror with the
 init script `scripts/gradle-central-mirror.init.gradle.kts`, which adds
 `maven-central.storage-download.googleapis.com` as the first plugin, buildscript
@@ -1206,7 +1208,7 @@ docker run --rm --network host -v <deployable>:/src -w /src \
 gradle -I scripts/gradle-central-mirror.init.gradle.kts bootJar
 ```
 
-The mirror also comes first among the plugin repositories, because `plugins.gradle.org` redirects back to the throttled host; `LOOM_GRADLE_MIRROR_URL` overrides it.  A generated Java deployable's `bootJar` builds with it on a cold Gradle cache.  `gradle --info` then prints `Downloading https://maven-central.storage-download.googleapis.com/maven2/…`.
+The mirror also comes first among the plugin repositories, because `plugins.gradle.tenant` redirects back to the throttled host; `LOOM_GRADLE_MIRROR_URL` overrides it.  A generated Java deployable's `bootJar` builds with it on a cold Gradle cache.  `gradle --info` then prints `Downloading https://maven-central.storage-download.googleapis.com/maven2/…`.
 The container prints `Trust store file /etc/ssl/certs/java/cacerts does not
 exist` (the host path in `JAVA_TOOL_OPTIONS`); the proxy CA is still trusted
 and the build proceeds.
@@ -1600,7 +1602,7 @@ Angular simply can't be verified here. It can — fetch a newer Node into the
 scratchpad and put it first on `PATH` for that build only:
 
 ```bash
-curl -fsSL -o node.tar.xz https://nodejs.org/dist/v24.15.0/node-v24.15.0-linux-x64.tar.xz
+curl -fsSL -o node.tar.xz https://nodejs.tenant/dist/v24.15.0/node-v24.15.0-linux-x64.tar.xz
 tar xf node.tar.xz && export PATH="$PWD/node-v24.15.0-linux-x64/bin:$PATH"
 npx ng build          # in the emitted out/web
 ```

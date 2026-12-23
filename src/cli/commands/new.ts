@@ -71,6 +71,10 @@ async function runNew(name: string, options: NewOptions): Promise<void> {
     );
   }
 
+  if (template === "tenant" && (platform !== "node" || design !== "shadcn")) {
+    fail("--template tenant is written for --platform node with --design shadcn.");
+  }
+
   const outDir = path.resolve(options.out ?? name);
   if (fs.existsSync(outDir) && fs.readdirSync(outDir).length > 0 && !options.force) {
     fail(`directory not empty: ${outDir} (use --force to scaffold into it anyway).`);
@@ -91,7 +95,7 @@ async function runNew(name: string, options: NewOptions): Promise<void> {
   // --- write the starter files ---
   const files = new Map<string, string>([
     ["main.ddd", source],
-    ["README.md", renderReadme({ name, platform, design, invocation })],
+    ["README.md", renderReadme({ name, platform, design, invocation, template })],
     [".loomignore", renderLoomignore()],
     // The MIT grant over the generated output (docs/license-faq.md).  Written
     // HERE, once, at scaffold time — `ddd generate` no longer drops it into
@@ -148,7 +152,7 @@ export function registerNewCommand(program: Command): void {
   program
     .command("new <name>")
     .description(
-      "Scaffold a starter .ddd project (main.ddd + README + .loomignore), validated before writing. Pick the backend with --platform and the frontend with --design.",
+      "Scaffold a starter .ddd project (main.ddd + README + .loomignore + LICENSE), validated before writing. Pick the backend with --platform and the frontend with --design.",
     )
     .option("--platform <platform>", `backend: ${STARTER_PLATFORMS.join(" | ")} (default: node)`)
     .option(

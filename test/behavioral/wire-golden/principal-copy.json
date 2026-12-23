@@ -31,7 +31,7 @@
             "homeOrg": "acme",
             "id": "<volatile:key>",
             "isSystem": false,
-            "operatingOrg": "acme",
+            "operatingTenant": "acme",
             "permissions": [
               "notes.file"
             ],
@@ -56,7 +56,7 @@
             "homeOrg": "acme",
             "id": "<volatile:key>",
             "isSystem": false,
-            "operatingOrg": "acme",
+            "operatingTenant": "acme",
             "permissions": [
               "notes.file"
             ],
@@ -203,7 +203,7 @@
             "homeOrg": "acme",
             "id": "<volatile:key>",
             "isSystem": false,
-            "operatingOrg": "acme",
+            "operatingTenant": "acme",
             "permissions": [
               "notes.file"
             ],
@@ -228,7 +228,7 @@
             "homeOrg": "acme",
             "id": "<volatile:key>",
             "isSystem": false,
-            "operatingOrg": "acme",
+            "operatingTenant": "acme",
             "permissions": [
               "notes.file"
             ],

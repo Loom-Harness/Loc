@@ -1,6 +1,11 @@
 import type { BoundedContextIR, ExprIR, LoomModel, UiIR } from "../types/loom-ir.js";
 import { allContextBodies, allModelBodies, allUiBodies, type Body } from "./bodies.js";
-import { walkExprDeep, walkStmtExprsDeep, walkWorkflowStmtExprsDeep } from "./walk.js";
+import {
+  walkExprDeep,
+  walkStmtExprsDeep,
+  walkTestStmtExprsDeep,
+  walkWorkflowStmtExprsDeep,
+} from "./walk.js";
 
 // ---------------------------------------------------------------------------
 // The MODEL-WIDE EXPRESSION ENUMERATION — one outer loop over every place a
@@ -176,6 +181,8 @@ export const SITES = {
     "LoomModel.backfillIntents",
     "LoomModel.components",
     "LoomModel.contexts",
+    "LoomModel.projectionFillIntents",
+    "ProjectionFillIntentIR.fill",
     "LoomModel.rootPayloads",
     "LoomModel.rootValueObjects",
     "LoomModel.systems",
@@ -321,12 +328,12 @@ function forEachBodyExpr(body: Body, visit: (e: ExprIR, site: string) => void): 
     case "test":
       // `TestStmtIR` is `StmtIR` plus the assertion and identity arms, which
       // `walk.ts` has no walker for.  An assertion's expression is its own
-      // census site; a principal or org switch carries literals only.
+      // census site; a principal or tenant switch carries literals only.
       for (const s of body.stmts) {
         if (s.kind === "expect" || s.kind === "expect-throws") {
           walkExprDeep(s.expr, (e) => visit(e, "TestStmtIR.expr"));
-        } else if (s.kind !== "principal" && s.kind !== "org-context") {
-          walkStmtExprsDeep(s, at);
+        } else {
+          walkTestStmtExprsDeep(s, at);
         }
       }
       return;
@@ -345,7 +352,7 @@ const exprsOf =
 /** {@link forEachModelExpr} narrowed to one bounded context — every
  *  expression a context holds (aggregates, workflows, finds, handlers, …),
  *  deep.  For per-context facts such as "does this context read the operating
- *  scope" (`src/ir/util/org-context.ts`). */
+ *  scope" (`src/ir/util/current-tenant.ts`). */
 export function forEachContextExpr(ctx: BoundedContextIR, visit: ExprVisitor): void {
   allContextBodies(ctx, exprsOf(visit));
 }

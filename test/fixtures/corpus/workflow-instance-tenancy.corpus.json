@@ -1,0 +1,136 @@
+{
+  "title": "workflow instance rows carry their tenant: another tenant lists none and reads 404, and a shared event's start is read only through a gate on token permissions",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "note": "The instance-read tenant floor renders on node; a frozen backend keeps unscoped instance rows.",
+  "apiCaller": {
+    "//": "The fixture's subject is the instance rows; the registry (`Org`) serves no rows the harness principal can read.",
+    "uncalled": {
+      "route:GET /api/orgs/{id}": "getById",
+      "route:GET /api/orgs": "autoFindAll"
+    }
+  },
+  "authzGate": {
+    "//": "The cross-tenant statement is the e2e body itself: another tenant lists no instance and reads 404.",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/quotes": "sharedTenancyIdentity",
+    "getById GET /api/quotes/{id}": "sharedTenancyIdentity",
+    "operation POST /api/quotes/{id}/book": "sharedTenancyIdentity",
+    "find GET /api/quotes": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/quotes/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/quotes/{id}/book": "sharedTenancyIdentity",
+    "explicitHandler GET /api/quotes": "sharedTenancyIdentity",
+    "operation POST /api/quotes/{id}/ping": "sharedTenancyIdentity",
+    "explicitHandler POST /api/quotes/{id}/ping": "sharedTenancyIdentity",
+    "operation POST /api/quotes/{id}/reserve": "sharedTenancyIdentity",
+    "explicitHandler POST /api/quotes/{id}/reserve": "sharedTenancyIdentity",
+    "operation POST /api/quotes/{id}/extend": "sharedTenancyIdentity",
+    "explicitHandler POST /api/quotes/{id}/extend": "sharedTenancyIdentity"
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7818",
+        "expect": "fail",
+        "tests": {
+          "a tenant reads only its own workflow instances against d": "expected 1 to be 0"
+        },
+        "reason": "frozen target: workflow instance reads apply no tenant floor"
+      },
+      "dapper": {
+        "issue": "#7818",
+        "expect": "fail",
+        "tests": {
+          "a tenant reads only its own workflow instances against d": "expected 1 to be 0"
+        },
+        "reason": "frozen target: workflow instance reads apply no tenant floor"
+      },
+      "java": {
+        "issue": "#7818",
+        "expect": "fail",
+        "tests": {
+          "a tenant reads only its own workflow instances against d": "expected 1 to be 0"
+        },
+        "reason": "frozen target: workflow instance reads apply no tenant floor"
+      },
+      "python": {
+        "issue": "#7818",
+        "expect": "fail",
+        "tests": {
+          "a tenant reads only its own workflow instances against d": "expected 1 to be 0"
+        },
+        "reason": "frozen target: workflow instance reads apply no tenant floor"
+      },
+      "elixir": {
+        "issue": "#7818",
+        "expect": "fail",
+        "tests": {
+          "a tenant reads only its own workflow instances against d": "expected 1 to be 0"
+        },
+        "reason": "frozen target: workflow instance reads apply no tenant floor"
+      }
+    }
+  },
+  "authzLadder": {
+    "//": "The shared workflows' instances read the `manage` permission: the visitor (no permission) is refused 403, the holder admitted. The seeded plan is never published, so its by-key read finds no instance.",
+    "seed": {
+      "path": "/api/plans",
+      "body": {
+        "code": "LADDER-1"
+      }
+    },
+    "gated": [
+      {
+        "label": "listing instances gated on a permission",
+        "method": "GET",
+        "path": "/api/workflows/listing/instances",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "shelf instances gated on a permission",
+        "method": "GET",
+        "path": "/api/workflows/shelf/instances",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "listing instance gated on a permission",
+        "method": "GET",
+        "path": "/api/workflows/listing/instances/{id}",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 404
+        }
+      },
+      {
+        "label": "shelf instance gated on a permission",
+        "method": "GET",
+        "path": "/api/workflows/shelf/instances/{id}",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 404
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 200,
+      "authorized": 200
+    },
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  }
+}

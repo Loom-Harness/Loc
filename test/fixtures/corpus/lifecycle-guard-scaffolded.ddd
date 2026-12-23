@@ -33,7 +33,7 @@ system LifecycleGuardScaffolded {
     permissions { manage }
 
     context Warehouse has handlers {
-      aggregate Shipment {
+      aggregate Shipment is optimisticallyConcurrent {
         reference: string
         quantity: int = 0
         held: bool = false
@@ -41,7 +41,7 @@ system LifecycleGuardScaffolded {
         invariant shipmentReferenceNeedsAt: reference.length >= 3
 
         // Principal-only guard: no `this` exists yet.
-        create(reference: string) requires currentUser.permissions.contains(permissions.manage) {
+        create(reference: string) requires currentUser.isSystem || currentUser.permissions.contains(permissions.manage) {
         }
 
         // Principal AND row: the loaded aggregate is the receiver.
@@ -73,7 +73,7 @@ system LifecycleGuardScaffolded {
         retention: ephemeral
       }
 
-      aggregate Crate audited {
+      aggregate Crate is changeAudited, optimisticallyConcurrent {
         label: string
 
         // No create guard — the ungated control.
@@ -95,7 +95,7 @@ system LifecycleGuardScaffolded {
       workflow Receiving {
         crateId: Crate id
         create(e: CrateReady) by e.crate {
-          let ship = Shipment.create(reference: "auto")
+          send CreateShipmentCommand { reference: "auto" }
         }
       }
     }

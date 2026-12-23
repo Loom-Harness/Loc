@@ -103,7 +103,7 @@ the conforming backends, and the fix that established it.
 - **Guarantee.** Framework/storage bookkeeping — `inserted_at`/`updated_at`,
   soft-delete flags, internal jsonb envelopes — never appears in a response
   unless it is a **declared** field. The response key-set equals `wireShape`.
-- **Trigger.** Any read of a `softDeletable`/`auditable` aggregate, or any
+- **Trigger.** Any read of a `softDeletable`/`timestamped` aggregate, or any
   backend whose ORM auto-stamps timestamps.
 - **Observable.** `GET` returns exactly the `wireShape` keys — no
   `inserted_at`, no `updated_at`.
@@ -267,12 +267,12 @@ the conforming backends, and the fix that established it.
   gated statically per-PR by
   `test/conformance/rehydration-trust-parity.test.ts`.
 
-### RS-11 · A created `versioned` aggregate reads back at version 1
-- **Guarantee.** A freshly-created `versioned` aggregate reads back with
+### RS-11 · A created `optimisticallyConcurrent` aggregate reads back at version 1
+- **Guarantee.** A freshly-created `optimisticallyConcurrent` aggregate reads back with
   `rowVersion` = **1** — the canonical value, fixed by the capability declaration
   `rowVersion: int token = 1` (`src/macros/prelude.ts`), mirrored to
   `row_version INTEGER NOT NULL DEFAULT 1`.
-- **Trigger.** A `versioned` aggregate created via `POST`, then read.
+- **Trigger.** An `optimisticallyConcurrent` aggregate created via `POST`, then read.
 - **Observable.** Every backend now reads back `1`. node stamps `version = 1`
   in its versioned save *and* (since M-T6.63) seeds it in the factory too, so the
   in-memory aggregate no longer reports `0` while the row it wrote says `1`;
@@ -290,7 +290,7 @@ the conforming backends, and the fix that established it.
   (A cautionary case: the differential found the *divergence*, but the oracle
   came from the spec — the `= 1` declaration — not the three-backend majority.)
 - **Conforms.** node, dotnet, java, python, elixir. (dotnet/java/python fixed +
-  runtime round-trip verified — created `versioned` aggregate reads back
+  runtime round-trip verified — created `optimisticallyConcurrent` aggregate reads back
   `version: 1` on a real postgres boot.)
 - **Provenance.** M-T9.11 differential (run 30277275068, PR #2220);
   `src/macros/prelude.ts` `versioned = 1`. Fixed by M-T6.11. Tier:
@@ -373,10 +373,10 @@ the conforming backends, and the fix that established it.
   enforces the envelope unconditionally. Tier: **behavioral**.
 
 ### RS-14 · `rowVersion` increments on every persisted mutation, document shapes included
-- **Guarantee.** A `versioned` aggregate reads back `rowVersion: 2` after one
+- **Guarantee.** An `optimisticallyConcurrent` aggregate reads back `rowVersion: 2` after one
   post-create mutation — `1` at create (RS-11), `+1` per persisted mutation —
   **regardless of `shape:`**.
-- **Trigger.** A `versioned` aggregate with `shape: document` (jsonb-stored):
+- **Trigger.** An `optimisticallyConcurrent` aggregate with `shape: document` (jsonb-stored):
   create, invoke an operation, read back.
 - **Observable.** Every backend now reads back `2`. Historically each of three
   dropped the bump on a **different** shape — document `Cart` / embedded
@@ -394,7 +394,7 @@ the conforming backends, and the fix that established it.
   document upsert writes the incremented counter back into the blob:
   `jsonb_set(excluded.data, '{version}', to_jsonb(<t>.version + 1))`. *elixir* —
   the relational/embedded operation persist path bumps `version` the way the
-  document path already did. (Each is guarded on the `versioned` capability; the
+  document path already did. (Each is guarded on the `optimisticallyConcurrent` capability; the
   relational .NET/Java paths needed nothing, since there the bumped column IS
   the wire value.)
 - **A fourth shape, found later: INHERITED aggregates on java.** The rule is
@@ -596,7 +596,7 @@ the conforming backends, and the fix that established it.
   variant answers with the RFC 7807 envelope **plus the payload's declared
   fields** as extension members: `error NotFound { resource: string }` puts
   `"resource": "OR1"` alongside `type`/`title`/`status`/`detail`.
-- **Trigger.** `operation reject(): string or NotFound { return NotFound { resource: code } }`
+- **Trigger.** `operation reject(): string or NotFound { fail NotFound { resource: code } }`
   — see [`payloads.md`](payloads.md).
 - **Why it hid.** Java emitted the arm's status, title, type and detail and then
   dropped the payload entirely, so a client got a 404 with the right *shape* and
@@ -622,7 +622,7 @@ the conforming backends, and the fix that established it.
   **and of whether any column value actually differs**. A command that ran and
   was persisted bumps the counter; that is what "optimistic concurrency token"
   means here.
-- **Trigger.** A `versioned` aggregate whose mutation touches only a **child**
+- **Trigger.** An `optimisticallyConcurrent` aggregate whose mutation touches only a **child**
   (a single `contains`), whose create also writes a **value-object collection**,
   or whose command re-assigns a value the row already holds.
 - **Observable — java diverged in every direction, from one cause.**
@@ -1847,7 +1847,7 @@ the conforming backends, and the fix that established it.
   `test/generator/empty-command-body.test.ts`.
 
 ### RS-40 · An optimistic-concurrency 409 carries the sentence `"<Aggregate> <id> was modified by another request"`
-- **Guarantee.** When a write to a `versioned` aggregate loses its version check
+- **Guarantee.** When a write to an `optimisticallyConcurrent` aggregate loses its version check
   — a stale `If-Match`, or a guarded save that matched no row — the answer is
   409, `title` `"Conflict"`, and the RFC 9457 `detail` is the sentence
   `"<Aggregate> <id> was modified by another request"`: the aggregate's
@@ -1891,7 +1891,7 @@ the conforming backends, and the fix that established it.
   is deleted.
 
 ### RS-41 · A save is checked against the version its handle was loaded at — a `shape: document` row and a `persistedAs: eventLog` stream included
-- **Guarantee.** Every save of a `versioned` aggregate is checked against the
+- **Guarantee.** Every save of an `optimisticallyConcurrent` aggregate is checked against the
   version the saving handle was loaded at, whatever the saving shape. A
   `shape: document` upsert is guarded on that version; an event-sourced
   (`persistedAs: eventLog`) handle remembers the stream version it was folded
@@ -2057,7 +2057,7 @@ the conforming backends, and the fix that established it.
   history (`GET /<aggregates>/{id}/history`) serves — is the request principal
   projected onto the system's declared `user { … }` fields, keyed by the
   declared names: exactly the body `/api/auth/me` answers. No undeclared claim,
-  no server-side principal member (`operatingOrg`), no backend-specific key
+  no server-side principal member (`operatingTenant`), no backend-specific key
   casing. `null` when no principal is bound, which is always the case on a
   deployable with no auth.
 - **Trigger.** `test/fixtures/corpus/field-mask.ddd` — `auth: required`,
@@ -2082,10 +2082,10 @@ the conforming backends, and the fix that established it.
   Tier: **behavioral** — `test/behavioral/wire-golden/field-mask.json`, diffed by
   every wire-gated leg.
 
-### RS-46 · Every named operation of a `versioned` aggregate reads `If-Match`, and two writers carrying one tag yield exactly one 409
+### RS-46 · Every named operation of an `optimisticallyConcurrent` aggregate reads `If-Match`, and two writers carrying one tag yield exactly one 409
 - **Guarantee.** Which version a write is checked against is the `checksVersion`
   fact (`src/ir/enrich/version-check.ts`), not each backend's choice. Every
-  named operation of a `versioned` aggregate (the canonical `update`, any other
+  named operation of an `optimisticallyConcurrent` aggregate (the canonical `update`, any other
   command, value-returning or not, any saving shape) reads the client's
   `If-Match`, and falls back to the version it loaded when the header is absent.
   A stale tag answers the RS-40 409 and the row keeps the write that won. Two
@@ -2122,7 +2122,7 @@ the conforming backends, and the fix that established it.
 ### RS-47 · The generated `update` body is a JSON Merge Patch: an absent key keeps the stored value, `null` clears a `T?` field
 - **Guarantee.** The body of an aggregate's `update` operation that only assigns
   each parameter to the same-named field (`has crud` writes one) is a
-  [RFC 7396](https://www.rfc-editor.org/rfc/rfc7396) merge patch on every
+  [RFC 7396](https://www.rfc-editor.tenant/rfc/rfc7396) merge patch on every
   backend:
   - a key the body leaves out keeps the stored value;
   - `null` clears an optional (`T?`) field;

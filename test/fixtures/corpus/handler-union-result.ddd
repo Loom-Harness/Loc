@@ -8,7 +8,7 @@ system HandlerUnionResult {
       payload Replaced { part: string }
       error Rejected { reason: string }
 
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         title: string
         // No `error` variant: two success variants.
         operation classify(kind: string): int or string {
@@ -19,10 +19,12 @@ system HandlerUnionResult {
         }
         // Two success variants and an error.
         operation decide(kind: string, notes: string): Repaired or Replaced or Rejected {
-          return match {
-            kind == "reject" => Rejected { reason: title },
-            kind == "repair" => Repaired { notes: notes },
-            else => Replaced { part: notes }
+          if kind == "reject" {
+            fail Rejected { reason: title }
+          } else if kind == "repair" {
+            return Repaired { notes: notes }
+          } else {
+            return Replaced { part: notes }
           }
         }
       }

@@ -16,10 +16,10 @@ system R {
   subdomain Core {
     tenancy using Org
     context Main has handlers {
-      aggregate Org has crud { name: string }
-      aggregate Invoice is tenantOwned has crud { number: string }
-      aggregate Plan has crud { code: string }
-      aggregate Payment is tenantOwned has crud {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud { number: string }
+      aggregate Plan is optimisticallyConcurrent, has crud { code: string }
+      aggregate Payment is tenantOwned, optimisticallyConcurrent has crud {
         invoice: Invoice id
         backup: Invoice id?
         others: Invoice id[]
@@ -31,7 +31,7 @@ system R {
       policy { write Org requires currentUser.isSystem }
     }
     context Other has handlers {
-      aggregate Claim is tenantOwned has crud { invoice: Main.Invoice id }
+      aggregate Claim is tenantOwned, optimisticallyConcurrent has crud { invoice: Main.Invoice id }
     }
   }
   api MainApi has routes(of: Core)
@@ -98,7 +98,7 @@ describe("ref-scope plan", () => {
     expect(reached.map((r) => [r.field, r.target, r.context, r.reach])).toEqual([
       ["invoice", "Invoice", "Main", "checked"],
     ]);
-    // Another storage: nothing to probe.
+    // Another storage: the producer's read port answers.
     const split = {
       ...sys,
       dataSources: sys.dataSources.map((d) =>
@@ -106,7 +106,7 @@ describe("ref-scope plan", () => {
       ),
     };
     expect(foreignReferences(claim, other, ctxs, { sys: split, dep }).map((r) => r.reach)).toEqual([
-      "unreachable",
+      "port",
     ]);
     // A deployable not hosting the producer: nothing to probe.
     const alone = { ...dep, contextNames: ["Other"] };

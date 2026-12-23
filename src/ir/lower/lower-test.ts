@@ -25,20 +25,24 @@ import {
   isMemberSuffix,
   isPostfixChain,
   isStringLit,
+  isTestAdvance,
   isTestBlock,
-  isTestOrgContext,
   isTestPrincipal,
+  isTestTenantContext,
   isValueObject,
   type LetStmt,
   type Model,
   type Statement,
+  type TestAdvance,
   type TestBlock,
-  type TestOrgContext,
+  type TestFailSend,
   type TestPrincipal,
+  type TestTenantContext,
   type ValueObject,
 } from "../../language/generated/ast.js";
 import { classifyRepoArg, queryNamesOf } from "../../language/repo-query-arg.js";
 import { bypassReadMethodName } from "../../util/repository-contract.js";
+import { parseDurationMs } from "../../util/timer.js";
 import type {
   BypassReadIR,
   ExprIR,
@@ -108,8 +112,10 @@ export function lowerTest(block: TestBlock, env: Env): TestIR {
   for (const s of block.body) {
     if (isExpectStmt(s)) {
       statements.push(expectStmtIR(lowerExpr(s.expr, inner), cstText(s.expr), originFor(s)));
-    } else if (isTestOrgContext(s)) {
-      statements.push(lowerTestOrgContext(s));
+    } else if (isTestTenantContext(s)) {
+      statements.push(lowerTestTenantContext(s));
+    } else if (isTestAdvance(s)) {
+      statements.push(lowerTestAdvance(s));
     } else if (isTestPrincipal(s)) {
       statements.push({ kind: "principal", principal: lowerTestPrincipal(s)! });
     } else {
@@ -205,11 +211,22 @@ export function expectStmtIR(e: ExprIR, source: string, origin?: OriginRef): Tes
   return { kind: "expect", expr: e, source };
 }
 
-/** An `in { org: <name>, reason: "…" }` line. */
-export function lowerTestOrgContext(
-  s: TestOrgContext,
+/** A `fail send X` line. */
+export function lowerTestFailSend(s: TestFailSend): Extract<TestStmtIR, { kind: "fail-send" }> {
+  const context = s.target.context?.$refText;
+  return { kind: "fail-send", record: s.target.record, ...(context ? { context } : {}) };
+}
+
+/** An `advance 31d` line. */
+export function lowerTestAdvance(s: TestAdvance): Extract<TestStmtIR, { kind: "advance" }> {
+  return { kind: "advance", ms: parseDurationMs(s.amount), text: s.amount };
+}
+
+/** An `in { tenant: <name>, reason: "…" }` line. */
+export function lowerTestTenantContext(
+  s: TestTenantContext,
 ): Extract<TestStmtIR, { kind: "org-context" }> {
-  const org = s.entries.find((e) => e.key === "org")?.orgName;
+  const org = s.entries.find((e) => e.key === "tenant")?.orgName;
   const reason = s.entries.find((e) => e.key === "reason")?.text;
   return {
     kind: "org-context",

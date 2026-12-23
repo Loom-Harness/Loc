@@ -46,7 +46,7 @@
 // hoisting, LiveView reads inline.
 // ---------------------------------------------------------------------------
 
-import { maskedReadPredicates } from "../../ir/enrich/mask-taint.js";
+import { maskedReadPredicates } from "../../ir/enrich/mask-members.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import type {
   AggregateIR,
@@ -995,7 +995,7 @@ function renderRef(expr: Extract<ExprIR, { kind: "ref" }>, ctx: WalkContext): st
 }
 
 /** A member read off a loaded aggregate record, redacted under the field's
- *  `mask unless` predicate (the visibility taint, `src/ir/enrich/mask-taint.ts`).
+ *  `mask unless` predicate (the visibility taint, `src/ir/enrich/mask-members.ts`).
  *  LiveView renders straight off the Ecto struct, which holds the clear value,
  *  so the page applies the same predicate the JSON serializer does — against
  *  `@current_user`, nil-guarded (fail-closed); without auth there is no

@@ -328,7 +328,7 @@ describe("F3 — `??` nullish coalescing", () => {
 
   it("works in a page body, where every frontend renders the coalesce node", async () => {
     const { model, errors } = await parsed(`system S {
-  subdomain M { context C { aggregate Task { title: string } } }
+  subdomain M { context C { aggregate Task is optimisticallyConcurrent { title: string } } }
   ui Web {
     framework: react
     page Home {

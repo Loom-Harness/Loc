@@ -28,12 +28,12 @@ const src = (body: string) => `
   system S { subdomain M { context C {
     enum Priority { Low, High }
     event Done { at: datetime }
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       total: int
       priority: Priority
       operation bump() { total := total + 1 }
     }
-    aggregate Widget {
+    aggregate Widget is optimisticallyConcurrent {
       size: int
       operation grow() { size := size + 1 }
     }
@@ -149,7 +149,7 @@ describe("workflow-body data-flow checks (IR, phase ⑦)", () => {
     const c = await codes(
       "let o = Orders.get(orderId)\n        if o.total > 0 { o.bump() } else { let w = Widgets.get(orderId)  w.grow() }",
     );
-    expect(c).toEqual([]);
+    expect(new Set(c)).toEqual(new Set(["loom.workflow-changes-aggregate"]));
   });
 
   it("flags an op-call in an `if` branch on a name no branch bound", async () => {

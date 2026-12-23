@@ -1,5 +1,5 @@
 {
-  "title": "The registry's semantics with a membership \u2014 `<Registry>Founded` carries the input-only `owner` of the registry's create, and a member reads the registry row of every org they belong to",
+  "title": "The registry's semantics with a membership \u2014 `<Registry>Founded` carries the input-only `owner` of the registry's create, and a member reads the registry row of every tenant they belong to",
   "doc": "tenancy",
   "backends": [
     "node"
@@ -66,7 +66,7 @@
     "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs/search": "sharedTenancyIdentity",
     "explicitHandler GET /api/members": "sharedTenancyIdentity",
-    "explicitHandler GET /api/me/memberships": "sharedTenancyIdentity"
+    "projectionQuery GET /api/projections/my_org": "sharedTenancyIdentity"
   },
   "typing": {
     "ir-differs": {

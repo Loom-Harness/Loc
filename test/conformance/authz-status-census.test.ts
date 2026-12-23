@@ -383,7 +383,7 @@ system Census {
   user { id: string  level: int }
   subdomain S {
     context S has handlers {
-      aggregate Item audited has crud {
+      aggregate Item is changeAudited has crud {
         name: string
       }
       policy { read Item requires currentUser.level > 2 }

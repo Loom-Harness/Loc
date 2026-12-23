@@ -4,7 +4,7 @@
 //   commandHandler SettleOrder(cmd: SettleOrderCommand): int or Unsettled {
 //     let o = Order.get(cmd.id)
 //     let r = o.settle()
-//     match r { int v => { return v }  Unsettled v => { return v } }
+//     match r { int v => { return v }  Unsettled v => { fail v } }
 //   }
 //
 // — so the error answers its mapped status (409) and rolls the command back,
@@ -14,7 +14,7 @@ system ScaffoldHandlersOrE {
   subdomain Shop {
     context Sales has handlers {
       error Unsettled { code: string }
-      aggregate Order has crud(updateOnly: true) {
+      aggregate Order is optimisticallyConcurrent, has crud(updateOnly: true) {
         code: string
         paid: int
         create(code: string, paid: int) {
@@ -24,13 +24,13 @@ system ScaffoldHandlersOrE {
         operation settle(): int or Unsettled {
           paid := paid + 1
           if paid > 2 {
-            return Unsettled { code: code }
+            fail Unsettled { code: code }
           }
           return paid
         }
         operation close(): Order or Unsettled {
           if paid == 0 {
-            return Unsettled { code: code }
+            fail Unsettled { code: code }
           }
           code := "closed"
           return this

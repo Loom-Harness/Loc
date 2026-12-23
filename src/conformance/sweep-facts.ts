@@ -20,11 +20,18 @@ import type {
   SystemIR,
   TenantSourceIR,
   TypeIR,
+  ValueObjectIR,
   WorkflowIR,
+  WorkflowStmtIR,
 } from "../ir/types/loom-ir.js";
-import { classifyTenantStance, eventOrg } from "../ir/util/tenant-stance.js";
+import {
+  classifyTenantStance,
+  eventOrg,
+  TENANT_OWNED_TENANT_ID_FIELD,
+} from "../ir/util/tenant-stance.js";
+import { walkWorkflowStmtsDeep } from "../ir/util/walk.js";
 import { snake, workflowStateTableName } from "../util/naming.js";
-import { tableNameFor } from "../util/storage-names.js";
+import { routeSegmentFor, tableNameFor } from "../util/storage-names.js";
 
 /** How a model-owned table's rows relate to the caller's tenant. */
 export type RowOwnership =
@@ -34,13 +41,40 @@ export type RowOwnership =
   | "registry"
   /** Every caller shares the rows. */
   | "shared"
-  /** A declared share opens rows to other tenants by a row predicate the
-   *  sweep does not evaluate, so tenancy is not judged. */
+  /** The parts of an aggregate a share opens: whom the share admits is asked
+   *  of the root's fields, which a part's row does not hold, so tenancy is not
+   *  judged. */
   | "opened";
 
 /** `allow [write] crossTenant on X when …`: the callers who reach every
  *  tenant's rows. */
 export interface CrossTenant {
+  readonly read: readonly ExprIR[];
+  readonly write: readonly ExprIR[];
+}
+
+/** One `allow [write] <level> on X [when …] [where …]` rule: the rows of his
+ *  own tenant it lets a caller reach. */
+export interface RowLevel {
+  /** The callers it admits; absent when every one. */
+  readonly when?: ExprIR;
+  /** `own`: only the rows the caller created. */
+  readonly own: boolean;
+  /** The rows it admits; absent when every one. */
+  readonly where?: ExprIR;
+}
+
+/** Which rows of his own tenant a caller reaches: those some level admits.
+ *  Absent for an access with no level rule, which reaches them all; the empty
+ *  list (`deny`) reaches none. */
+export interface RowReach {
+  readonly read?: readonly RowLevel[];
+  readonly write?: readonly RowLevel[];
+}
+
+/** `allow [write] on X as x where …`: the rows a share opens to a caller
+ *  whatever his tenant and his levels; `deny` still wins. */
+export interface RowShares {
   readonly read: readonly ExprIR[];
   readonly write: readonly ExprIR[];
 }
@@ -53,6 +87,9 @@ export interface HiddenColumn {
   readonly unless?: ExprIR;
   /** The scalar the sweep can write a marker into, when it is one. */
   readonly scalar?: "string" | "integer" | "decimal";
+  /** A value object's member: its column is null where the row holds no value
+   *  object, and takes no marker there. */
+  readonly member?: true;
 }
 
 /** Who may write a table's rows, by kind of write.  Each entry is one declared
@@ -68,8 +105,14 @@ export interface TableFacts {
   /** `Invoice`, or `workflow PayInvoice`. */
   readonly owner: string;
   readonly table: string;
+  /** The segment its routes mount under.  Named here, where the model is at
+   *  hand: plurals are the model's own (`term Car { plural: Cars }`), and the
+   *  sweep may run in a process that never read it. */
+  readonly segment: string;
   readonly ownership: RowOwnership;
   readonly crossTenant?: CrossTenant;
+  readonly reach?: RowReach;
+  readonly shares?: RowShares;
   /** `policy { read X requires … }`: who may read the rows at all. */
   readonly read: readonly ExprIR[];
   readonly hidden: readonly HiddenColumn[];
@@ -77,6 +120,9 @@ export interface TableFacts {
    *  (its root's gates decide), a workflow's, and an aggregate an event-driven
    *  body also writes (the system principal passes no caller's gate). */
   readonly writes?: WriteGates;
+  /** An event writes the rows too, some time after the request that set it off:
+   *  a fold, or an aggregate or a run an event-driven body changes. */
+  readonly byEvents?: true;
 }
 
 export interface UserField {
@@ -114,6 +160,7 @@ export function hasSomethingToProtect(f: SweepFacts): boolean {
       t.ownership === "tenant" ||
       t.ownership === "registry" ||
       t.read.length > 0 ||
+      t.reach !== undefined ||
       t.hidden.length > 0 ||
       (t.writes !== undefined &&
         [...t.writes.insert, ...t.writes.update, ...t.writes.delete].some((w) => w.length > 0)),
@@ -130,15 +177,16 @@ export function sweepFacts(
   const tables: TableFacts[] = [];
   const predicates: ExprIR[] = [];
   for (const ctx of contexts) {
-    const system = writtenByEvents(ctx);
+    const system = writtenByEvents(ctx, contexts);
     for (const agg of ctx.aggregates) {
       if (agg.isAbstract || agg.builtin) continue;
-      const ownership = ownershipOf(sys, ctx, agg);
-      if (ownership === "opened") {
-        notJudged.push(`${agg.name}: tenancy, because a share opens its rows`);
+      const ownership = ownershipOf(sys, agg);
+      const shares = sharesOf(ctx, agg);
+      if (shares && agg.parts.length > 0) {
+        notJudged.push(`${agg.name}: tenancy of its parts, because a share opens its rows`);
       }
       const read = ctx.policyReadGates.filter((g) => g.aggregate === agg.name).map((g) => g.gate);
-      const hidden = hiddenColumns(agg.fields);
+      const hidden = hiddenColumns(agg.fields, sys, ctx.valueObjects);
       const writes = writeGates(ctx, agg);
       const bySystem = system.has(agg.name);
       if (bySystem && gated(writes)) {
@@ -146,27 +194,39 @@ export function sweepFacts(
       }
       const table = tableOf(agg, pool);
       const crossTenant = crossTenantOf(ctx, agg);
+      const reach = reachOf(ctx, agg);
+      if (reach?.read?.length && agg.parts.length > 0) {
+        notJudged.push(`${agg.name}: row rules on its parts, which hold no field of their root`);
+      }
       tables.push({
         owner: agg.name,
         table,
+        segment: routeSegmentFor(agg.name),
         ownership,
         ...(crossTenant ? { crossTenant } : {}),
+        ...(reach ? { reach } : {}),
+        ...(shares ? { shares } : {}),
         read,
         hidden,
-        ...(bySystem ? {} : { writes }),
+        ...(bySystem ? { byEvents: true as const } : { writes }),
       });
       for (const part of agg.parts) {
         tables.push({
           owner: `${agg.name}.${part.name}`,
           table: tableNameFor(part.name),
-          ownership,
+          segment: routeSegmentFor(part.name),
+          ownership: shares ? "opened" : ownership,
           ...(crossTenant ? { crossTenant } : {}),
+          ...(reach?.read?.length === 0 ? { reach: { read: [] } } : {}),
           read,
-          hidden: hiddenColumns(part.fields),
+          hidden: hiddenColumns(part.fields, sys, ctx.valueObjects),
         });
       }
       predicates.push(
         ...(crossTenant ? [...crossTenant.read, ...crossTenant.write] : []),
+        ...[...(reach?.read ?? []), ...(reach?.write ?? [])].flatMap((l) =>
+          [l.when, l.where].filter((e) => e !== undefined),
+        ),
         ...read,
         ...hidden.flatMap((h) => (h.unless ? [h.unless] : [])),
         ...[...writes.insert, ...writes.update, ...writes.delete].flat(),
@@ -229,12 +289,20 @@ function tableOf(agg: AggregateIR, pool: readonly AggregateIR[]): string {
 /** What `inheritanceUsing` means when nobody writes it. */
 const DEFAULT_LAYOUT: InheritanceLayout = "sharedTable";
 
-function ownershipOf(sys: SystemIR, ctx: BoundedContextIR, agg: AggregateIR): RowOwnership {
+function ownershipOf(sys: SystemIR, agg: AggregateIR): RowOwnership {
   if (!sys.tenancy) return "shared";
   const stance = classifyTenantStance(agg, sys);
   if (stance === "registry") return "registry";
   if (stance !== "tenantOwned") return "shared";
-  return ctx.policyRowRules.some((r) => r.aggregate === agg.name) ? "opened" : "tenant";
+  return "tenant";
+}
+
+function sharesOf(ctx: BoundedContextIR, agg: AggregateIR): RowShares | undefined {
+  const rules = ctx.policyRowRules.filter((r) => r.aggregate === agg.name);
+  if (rules.length === 0) return undefined;
+  const where = (access: "read" | "write") =>
+    rules.filter((r) => r.access === access).map((r) => r.where);
+  return { read: where("read"), write: where("write") };
 }
 
 function crossTenantOf(ctx: BoundedContextIR, agg: AggregateIR): CrossTenant | undefined {
@@ -244,6 +312,23 @@ function crossTenantOf(ctx: BoundedContextIR, agg: AggregateIR): CrossTenant | u
       .map((l) => l.when ?? EVERY_CALLER);
   const found = { read: when(ctx.policyReadLevels), write: when(ctx.policyWriteLevels) };
   return found.read.length + found.write.length > 0 ? found : undefined;
+}
+
+function reachOf(ctx: BoundedContextIR, agg: AggregateIR): RowReach | undefined {
+  const levels = (access: "read" | "write"): readonly RowLevel[] | undefined => {
+    if (ctx.policyDenies.some((d) => d.aggregate === agg.name && d.access === access)) return [];
+    const found = (access === "read" ? ctx.policyReadLevels : ctx.policyWriteLevels).filter(
+      (l) => l.aggregate === agg.name && l.level !== "crossTenant",
+    );
+    if (found.length === 0) return undefined;
+    return found.map((l) => ({
+      own: l.level === "own",
+      ...(l.when ? { when: l.when } : {}),
+      ...(l.where ? { where: l.where } : {}),
+    }));
+  };
+  const [read, write] = [levels("read"), levels("write")];
+  return read || write ? { ...(read ? { read } : {}), ...(write ? { write } : {}) } : undefined;
 }
 
 const EVERY_CALLER: ExprIR = { kind: "literal", lit: "bool", value: "true" };
@@ -258,9 +343,11 @@ function workflowTable(sys: SystemIR, ctx: BoundedContextIR, wf: WorkflowIR): Ta
   return {
     owner: `workflow ${wf.name}`,
     table: workflowStateTableName(wf.name),
+    segment: snake(wf.name),
     ownership: owned ? "tenant" : "shared",
+    ...(events.length > 0 || wf.subscriptions.length > 0 ? { byEvents: true as const } : {}),
     read: wf.instanceReadGate ? [wf.instanceReadGate] : [],
-    hidden: hiddenColumns(wf.stateFields),
+    hidden: hiddenColumns(wf.stateFields, sys, ctx.valueObjects),
   };
 }
 
@@ -279,22 +366,62 @@ function foldTable(
   return {
     owner: `projection ${p.name}`,
     table: tableNameFor(p.name),
+    segment: snake(p.name),
     ownership: sys.tenancy && !orgless ? "tenant" : "shared",
+    byEvents: true,
     read: p.query?.requires ? [p.query.requires] : [],
-    hidden: hiddenColumns(p.stateFields),
+    hidden: hiddenColumns(
+      p.stateFields,
+      sys,
+      contexts.flatMap((c) => c.valueObjects),
+    ),
   };
 }
 
-function hiddenColumns(fields: readonly FieldIR[]): HiddenColumn[] {
+/** The fields some caller may not read.  The tenant field `tenantOwned` adds is
+ *  not one of them: it holds the tenant, which its own callers know. */
+function hiddenColumns(
+  fields: readonly FieldIR[],
+  sys: SystemIR,
+  valueObjects: readonly ValueObjectIR[],
+): HiddenColumn[] {
   return fields.flatMap((f) => {
+    if (sys.tenancy && f.name === TENANT_OWNED_TENANT_ID_FIELD) return [];
     const never = f.access === "secret" || f.access === "internal";
-    if (!never && !f.maskUnless) return [];
+    if (!never && !f.maskUnless) return voHiddenColumns(f.name, f.type, valueObjects);
     const scalar = markerScalar(f.type);
     return [
       {
         field: f.name,
         column: snake(f.name),
         ...(never || !f.maskUnless ? {} : { unless: f.maskUnless }),
+        ...(scalar ? { scalar } : {}),
+      },
+    ];
+  });
+}
+
+/** The `internal` / `secret` members of a value object the row stores flat:
+ *  one column each, `<field>_<member>`. */
+function voHiddenColumns(
+  path: string,
+  t: TypeIR,
+  valueObjects: readonly ValueObjectIR[],
+): HiddenColumn[] {
+  const inner = t.kind === "optional" ? t.inner : t;
+  if (inner.kind !== "valueobject") return [];
+  const vo = valueObjects.find((v) => v.name === inner.name);
+  return (vo?.fields ?? []).flatMap((m) => {
+    const at = `${path}.${m.name}`;
+    if (m.access !== "secret" && m.access !== "internal") {
+      return voHiddenColumns(at, m.type, valueObjects);
+    }
+    const scalar = markerScalar(m.type);
+    return [
+      {
+        field: at,
+        column: at.split(".").map(snake).join("_"),
+        member: true as const,
         ...(scalar ? { scalar } : {}),
       },
     ];
@@ -336,16 +463,55 @@ function requiresOf(
   );
 }
 
-/** The aggregates an event-driven body of `ctx` names.  Over-approximate on
- *  purpose: a wrong exclusion is listed in `notJudged`, a missed one would
- *  report the system principal's own write as a caller's. */
-function writtenByEvents(ctx: BoundedContextIR): Set<string> {
-  const bodies = ctx.workflows.flatMap((w) => [
-    ...w.subscriptions.map((s) => s.statements),
-    ...w.creates.filter((c) => c.triggerKind === "event").map((c) => c.statements),
-  ]);
-  const text = JSON.stringify(bodies);
-  return new Set(ctx.aggregates.map((a) => a.name).filter((n) => text.includes(`"${n}"`)));
+/** The aggregates of `ctx` an event-driven body of `contexts` names, itself or
+ *  through the handlers of the commands it sends: those run for the system
+ *  principal too.  Over-approximate on purpose: a wrong exclusion is listed in
+ *  `notJudged`, a missed one would report the system principal's own write as a
+ *  caller's. */
+function writtenByEvents(
+  ctx: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+): Set<string> {
+  const written = new Set<string>();
+  for (const from of contexts) {
+    const bodies: { host: BoundedContextIR; statements: readonly WorkflowStmtIR[] }[] =
+      from.workflows.flatMap((w) =>
+        [
+          ...w.subscriptions.map((s) => s.statements),
+          ...w.creates.filter((c) => c.triggerKind === "event").map((c) => c.statements),
+        ].map((statements) => ({ host: from, statements })),
+      );
+    const seen = new Set(bodies.map((b) => b.statements));
+    // `bodies` grows while it is walked: a sent handler's own sends count too.
+    for (const { host, statements } of bodies) {
+      if (host.name === ctx.name) {
+        const text = JSON.stringify(statements);
+        for (const a of ctx.aggregates) if (text.includes(`"${a.name}"`)) written.add(a.name);
+      }
+      for (const top of statements)
+        walkWorkflowStmtsDeep(top, (st) => {
+          if (st.kind !== "send") return;
+          const target = contexts.find((c) => c.name === st.context);
+          for (const caught of target ? bodiesTaking(st.record, target) : []) {
+            if (seen.has(caught)) continue;
+            seen.add(caught);
+            bodies.push({ host: target!, statements: caught });
+          }
+        });
+    }
+  }
+  return written;
+}
+
+/** The handler and workflow-start bodies of `ctx` whose parameter is the record
+ *  `name`, or whose own name is it (a handler written with plain parameters). */
+function bodiesTaking(name: string, ctx: BoundedContextIR): (readonly WorkflowStmtIR[])[] {
+  const takes = (params: readonly { readonly type: TypeIR }[]) =>
+    params.some((p) => p.type.kind === "entity" && p.type.name === name);
+  return [
+    ...ctx.commandHandlers.filter((h) => h.name === name || takes(h.params)),
+    ...ctx.workflows.flatMap((w) => w.creates.filter((c) => takes(c.params))),
+  ].map((body) => body.statements);
 }
 
 function userField(f: FieldIR): UserField {

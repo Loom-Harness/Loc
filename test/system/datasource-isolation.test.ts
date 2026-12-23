@@ -18,7 +18,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
       system Sys {
         subdomain M {
           context C has handlers {
-            aggregate Customer {
+            aggregate Customer is optimisticallyConcurrent {
               name: string
               derived display: string = name
               creditLimit: decimal
@@ -29,8 +29,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
             }
             workflow bumpCredit transactional {
       create(customerId: Customer id, amount: decimal) {
-              let c = Customer.get(customerId)
-              c.addCredit(amount)
+              send AddCreditCustomerCommand { id: customerId, amount: amount }
             }
     }
           }
@@ -58,7 +57,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
       system Sys {
         subdomain M {
           context C has handlers {
-            aggregate Customer {
+            aggregate Customer is optimisticallyConcurrent {
               name: string
               derived display: string = name
               creditLimit: decimal
@@ -69,8 +68,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
             }
             workflow bumpCredit transactional(readCommitted) {
       create(customerId: Customer id, amount: decimal) {
-              let c = Customer.get(customerId)
-              c.addCredit(amount)
+              send AddCreditCustomerCommand { id: customerId, amount: amount }
             }
     }
           }
@@ -98,7 +96,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
       system Sys {
         subdomain M {
           context C has handlers {
-            aggregate Customer {
+            aggregate Customer is optimisticallyConcurrent {
               name: string
               derived display: string = name
               creditLimit: decimal
@@ -109,8 +107,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
             }
             workflow bumpCredit {
       create(customerId: Customer id, amount: decimal) {
-              let c = Customer.get(customerId)
-              c.addCredit(amount)
+              send AddCreditCustomerCommand { id: customerId, amount: amount }
             }
     }
           }
@@ -126,8 +123,8 @@ describe("resource isolationLevel — end-to-end emit", () => {
     `);
     const handler = [...files.keys()].find((k) => k.endsWith("BumpCreditHandler.cs"));
     const body = files.get(handler!)!;
-    // No transaction at all when workflow isn't transactional.
-    expect(body).not.toMatch(/BeginTransactionAsync/);
+    // The block is one transaction either way; only `transactional` pins a level.
+    expect(body).toContain("BeginTransactionAsync(cancellationToken)");
     expect(body).not.toMatch(/IsolationLevel/);
   });
 
@@ -136,7 +133,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
       system Sys {
         subdomain M {
           context C has handlers {
-            aggregate Customer {
+            aggregate Customer is optimisticallyConcurrent {
               name: string
               derived display: string = name
               creditLimit: decimal
@@ -147,8 +144,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
             }
             workflow bumpCredit transactional {
       create(customerId: Customer id, amount: decimal) {
-              let c = Customer.get(customerId)
-              c.addCredit(amount)
+              send AddCreditCustomerCommand { id: customerId, amount: amount }
             }
     }
           }
@@ -175,7 +171,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
     // the transaction fn.
     expect(body).toMatch(/Repo\.transaction\(fn ->/);
     expect(body).toMatch(/Repo\.query!\("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"\)/);
-    expect(body).toMatch(/commit_result\(run_inner\(params\)\)/);
+    expect(body).toMatch(/commit_result\(run_inner\(params, current_user\)\)/);
     // No Ash-style keyword opt.
     expect(body).not.toMatch(/isolation_level:/);
   });
@@ -185,7 +181,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
       system Sys {
         subdomain M {
           context C has handlers {
-            aggregate Customer {
+            aggregate Customer is optimisticallyConcurrent {
               name: string
               derived display: string = name
               creditLimit: decimal
@@ -196,8 +192,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
             }
             workflow bumpCredit transactional {
       create(customerId: Customer id, amount: decimal) {
-              let c = Customer.get(customerId)
-              c.addCredit(amount)
+              send AddCreditCustomerCommand { id: customerId, amount: amount }
             }
     }
           }
@@ -218,7 +213,9 @@ describe("resource isolationLevel — end-to-end emit", () => {
     expect(wf, "bump_credit.ex emitted").toBeDefined();
     const body = files.get(wf!)!;
     // No isolation set anywhere → byte-identical to the original bare wrap.
-    expect(body).toMatch(/Repo\.transaction\(fn -> commit_result\(run_inner\(params\)\) end\)/);
+    expect(body).toMatch(
+      /Repo\.transaction\(fn -> commit_result\(run_inner\(params, current_user\)\) end\)/,
+    );
     expect(body).not.toMatch(/SET TRANSACTION ISOLATION LEVEL/);
   });
 
@@ -240,8 +237,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
           }
           workflow ${workflowHeader} {
             create(customerId: Customer id, amount: decimal) {
-              let c = Customer.get(customerId)
-              c.addCredit(amount)
+              send AddCreditCustomerCommand { id: customerId, amount: amount }
             }
           }
         }

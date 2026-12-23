@@ -47,9 +47,15 @@ import { startSidecars } from "../support/fakes/index.mjs";
 import { runBrowserBackplaneChecks } from "./browser-backplane.mjs";
 import { runRealtimeGateChecks } from "./realtime-gate.mjs";
 import { runRealtimeOrgChecks } from "./realtime-org.mjs";
+import { runTenantGateChecks } from "./tenant-gate.mjs";
 import { runDeadLetterChecks } from "./dead-letters.mjs";
+import { runHandlerHistoryChecks } from "./handler-history.mjs";
 import { runHistoryActorChecks } from "./history-actors.mjs";
+import { runHistoryStoreChecks } from "./history-store.mjs";
+import { runConsumedFoldChecks } from "./consumed-fold.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
+import { runMixedDurabilityChecks } from "./mixed-durability.mjs";
+import { runSaveOutboxChecks } from "./save-outbox-atomic.mjs";
 import { runReactorEmitChecks } from "./reactor-emits.mjs";
 import { runRedisPublishReadyChecks } from "./redis-publish-ready.mjs";
 import { runApiCallStepChecks } from "./api-call-steps.mjs";
@@ -114,8 +120,13 @@ function findNodeDeployable(genDir) {
   return dirs[0];
 }
 
+/** The `bootApp` options argument, or nothing when there is none. */
+function bootOptions(options) {
+  return options.length === 0 ? "" : `, { ${options.join(", ")} }`;
+}
+
 /** Synthesise the per-case boot+run entry (bundled by esbuild). */
-function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, authMode, bearerToken, unauthorizedToken, authzLadder, seedFile, mountsFiles, channelBoot, outboxDrain }) {
+function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, authMode, bearerToken, unauthorizedToken, authzLadder, seedFile, mountsFiles, channelBoot, outboxDrain, inProcessInfra }) {
   // The databases of a deployable that keeps state in several (empty for one).
   const dbNames = databasesOfDeployable(deplDir);
   const extraDbs = dbNames.slice(1).map((name, i) => ({ name, pg: `__pg${i + 1}`, db: `__db${i + 1}` }));
@@ -185,7 +196,10 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, aut
     : `import { createApp } from ${J(join(deplDir, "host/app.ts"))};`;
   const bootedDecl = channelBoot ? "\n  let booted;" : "";
   const appBoot = channelBoot
-    ? `\n  booted = await bootApp(db${dbNames.length > 1 ? `, { databases: { ${dbNames.slice(1).map((n, i) => `${J(n)}: __db${i + 1}`).join(", ")} } }` : ""});\n  const app = booted.app;`
+    ? `\n  booted = await bootApp(db${bootOptions([
+        ...(dbNames.length > 1 ? [`databases: { ${dbNames.slice(1).map((n, i) => `${J(n)}: __db${i + 1}`).join(", ")} }`] : []),
+        ...(inProcessInfra ? [`infra: "in-process"`] : []),
+      ])});\n  const app = booted.app;`
     : "";
   const appCreate = channelBoot ? "" : "\n  const app = createApp(db);";
   // A durable event leaves through the outbox relay, on its own poll; the
@@ -261,6 +275,10 @@ export async function run() {
   ${registerRun}
   ${seedRun}${appBoot}
   ${authRegister}${appCreate}
+  // The migrated database must pass the app's own readiness check, which
+  // compares it with the tables the app was built with.  Off the recorder, so it
+  // adds no wire ordinals.
+  { const __r = await app.fetch(new Request("http://localhost:3000/ready")); if (__r.status !== 200) throw new Error("/ready answered " + __r.status + ": " + (await __r.text())); }
 
   // Recorded at the ONE dispatch chokepoint — see wire-differential.mjs.
   const dispatch = __record(async (req) => {
@@ -302,6 +320,18 @@ export async function run() {
     for (const r of await runTests(harness.tests)) out.push({ tier: "unit", ...r });
     delete globalThis.__loomUnit;
   }
+  // And it must FAIL once the database is missing what the app expects: a
+  // required column the app does not write, added after everything else ran.
+  ${channelBoot ? "" : `for (const __t of Object.values(schema)) {
+    if (!__drizzleIs(__t, __PgTable)) continue;
+    const __c = __getTableConfig(__t);
+    const __qual = (__c.schema ? '"' + __c.schema + '".' : "") + '"' + __c.name + '"';
+    try { await pglite.exec("ALTER TABLE " + __qual + " ADD COLUMN __unwritten int NOT NULL DEFAULT 0; ALTER TABLE " + __qual + " ALTER COLUMN __unwritten DROP DEFAULT;"); }
+    catch { continue; } // a typing-only table has no relation to alter
+    const __r = await createApp(db).fetch(new Request("http://localhost:3000/ready"));
+    if (__r.status !== 503) throw new Error("/ready answered " + __r.status + " over a database with a column the app cannot write on " + __qual);
+    break;
+  }`}
   } finally {${appStop}
     __releaseDispatch();
     await pglite.close?.();${extraClose}
@@ -458,10 +488,14 @@ async function runCase(c) {
         /export function createChannelTransports\b/.test(readFileSync(channelsPath, "utf8")) &&
         existsSync(bootPath)) ||
       relayBoot;
-    // The operating-org switch gate reads the registry and writes the access
+    // A model whose tests move time runs its timers: they start in `bootApp`,
+    // with the in-process `cron:` loop (pg-boss needs a Postgres connection of
+    // its own, which PGlite cannot give it).
+    const clockBoot = existsSync(join(deplDir, "platform", "test-clock.ts")) && existsSync(bootPath);
+    // The operating-tenant switch gate reads the registry and writes the access
     // record through what `bootApp` binds (`registerOrgRegistry`,
     // `registerAccessRecorder`); booted through `createApp` alone it admits no
-    // foreign org.  Such a deployable boots like its entrypoint too.
+    // foreign tenant.  Such a deployable boots like its entrypoint too.
     const registryBoot =
       existsSync(bootPath) && /\bregisterOrgRegistry\(/.test(readFileSync(bootPath, "utf8"));
     // The outbox a channel-bound deployable's relay drains: its table as the
@@ -473,13 +507,18 @@ async function runCase(c) {
     // schema (`<x>Schema.table("…")` over `pgSchema("<schema>")`); the drain
     // queries name it quoted and qualified as the generated SQL does.
     const outboxTable = outboxTableRef(schemaSrc);
-    const outboxDrain = outboxTable ? { table: outboxTable, predicate: OUTBOX_PENDING_PREDICATE, settle: relayBoot } : null;
+    // A model whose tests write `settle` waits for its listeners itself, so the
+    // harness's wait after each request would hide a broken one.
+    const appPath = join(deplDir, "host", "app.ts");
+    const settlesItself = existsSync(appPath) && readFileSync(appPath, "utf8").includes("/__test/settle");
+    const outboxDrain = outboxTable ? { table: outboxTable, predicate: OUTBOX_PENDING_PREDICATE, settle: relayBoot && !settlesItself } : null;
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, "bundle.mjs");
     writeFileSync(entry, entrySource({
       deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, authMode, bearerToken, unauthorizedToken,
       authzLadder: AUTHZ_LADDERS[c.name] ?? null,
-      seedFile, mountsFiles, channelBoot: channelBoot || registryBoot, outboxDrain,
+      seedFile, mountsFiles, channelBoot: channelBoot || registryBoot || clockBoot, outboxDrain,
+      inProcessInfra: clockBoot,
     }));
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
     // A gated broker counts the backend's boot from here (the worker boots it).
@@ -616,6 +655,28 @@ await oidc?.stop();
 // delivery and rollback on the generated relay, which no `test e2e` block can
 // drive (it needs a stopped relay, a redelivery and a poison event).
 let deliveryFailed = 0;
+// A single-row save and its outbox record commit together (save-outbox-atomic.mjs).
+if (runsCheck("save-outbox-atomic")) {
+  process.stdout.write("\n▶ save-outbox-atomic\n");
+  const checks = await runSaveOutboxChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// A consumed fold that fails, fails its delivery (consumed-fold.mjs).
+if (runsCheck("consumed-fold")) {
+  process.stdout.write("\n▶ consumed-fold\n");
+  const checks = await runConsumedFoldChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 if (runsCheck("delivery-relay")) {
   process.stdout.write("\n▶ delivery-relay\n");
   const checks = await runDeliveryChecks();
@@ -648,6 +709,18 @@ if (runsCheck("reactor-emits")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
+// One event on a durable and an ephemeral channel (mixed-durability.mjs): which
+// channel receives it, which no `test e2e` block can see without a broker.
+if (runsCheck("mixed-durability")) {
+  process.stdout.write("\n▶ mixed-durability\n");
+  const checks = await runMixedDurabilityChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 // The built-in DeadLetter aggregate's runtime checks (dead-letters.mjs): a
 // park needs five failed attempts on the relay's backoff, which outlasts a
 // `test e2e` block's per-request settle.
@@ -661,11 +734,35 @@ if (runsCheck("dead-letters")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
+// The handler-history checks (handler-history.mjs): the order of a handler's
+// saves and history rows, which is not on the wire.
+if (runsCheck("handler-history")) {
+  process.stdout.write("\n▶ handler-history\n");
+  const checks = await runHandlerHistoryChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 // The history actors' runtime checks (history-actors.mjs): the pseudonym arm
-// needs the org-switch headers, which no `test e2e` block can send.
+// needs the tenant-switch headers, which no `test e2e` block can send.
 if (runsCheck("history-actors")) {
   process.stdout.write("\n▶ history-actors\n");
   const checks = await runHistoryActorChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The history-store checks (history-store.mjs): a rendered module no generated
+// app emits.
+if (runsCheck("history-store")) {
+  process.stdout.write("\n▶ history-store\n");
+  const checks = await runHistoryStoreChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
@@ -759,11 +856,23 @@ if (runsCheck("realtime-gate")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
-// The realtime-org checks (realtime-org.mjs): the stream room is keyed on the
-// org the request operates in, which a single-app \`test e2e\` block cannot read.
+// The realtime-tenant checks (realtime-tenant.mjs): the stream room is keyed on the
+// tenant the request operates in, which a single-app \`test e2e\` block cannot read.
 if (only.length === 0 || only.includes("realtime-org")) {
   process.stdout.write("\n▶ realtime-org\n");
   const checks = await runRealtimeOrgChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The tenant-gate checks (tenant-gate.mjs): every route, the file and stream
+// routes included, refuses a caller who only names a tenant.
+if (only.length === 0 || only.includes("tenant-gate")) {
+  process.stdout.write("\n▶ tenant-gate\n");
+  const checks = await runTenantGateChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

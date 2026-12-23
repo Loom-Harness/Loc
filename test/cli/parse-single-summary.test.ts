@@ -69,7 +69,7 @@ const IR_WARNED = `
 system WarnSystem {
   subdomain D {
     context Orders {
-      aggregate Order has crud { code: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
     }
   }
   storage pg { type: postgres }
@@ -92,7 +92,7 @@ const IR_BROKEN = `
 system Shop {
   subdomain D {
     context Orders {
-      aggregate Order has crud { code: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
     }
   }
   storage pg { type: postgres }
@@ -157,7 +157,7 @@ describe("ddd parse — one summary, counting every phase", () => {
   });
 
   it("counts AST and IR diagnostics together on a model that has both", () => {
-    // `audited` on a private operation raises a phase-④ warning;
+    // `when` on a private operation raises a phase-④ warning;
     // the eventLog knobs raise two phase-⑦ warnings.  One footer, all three —
     // the case where the two old footers were each individually truthful and
     // together said nothing a reader could use.
@@ -167,10 +167,10 @@ system Both {
   subdomain D {
     context Orders {
       enum OrderStatus { Open Closed }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         status: OrderStatus
-        private operation quiet() audited { code := code }
+        private operation quiet() when code == "x" { code := code }
       }
     }
   }
@@ -188,7 +188,7 @@ system Both {
 `),
     );
     expect(status).toBe(0);
-    expect(stderr).toContain("'audited' has no effect on private operation 'quiet'");
+    expect(stderr).toContain("'when' on private operation 'quiet'");
     expect(stderr).toContain("loom.datasource-unused");
 
     const lines = summaryLines(stderr);

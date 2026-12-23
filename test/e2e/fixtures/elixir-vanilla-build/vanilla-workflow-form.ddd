@@ -27,7 +27,7 @@
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         ref: string
         qty: int
         total: decimal
@@ -36,7 +36,7 @@ system Shop {
 
       workflow PlaceOrder transactional {
         create(ref: string, qty: int, unitTotal: decimal, rush: bool) {
-          let o = Order.create(ref: ref, qty: qty, total: unitTotal, rush: rush)
+          send CreateOrderCommand { ref: ref, qty: qty, total: unitTotal, rush: rush }
         }
       }
 

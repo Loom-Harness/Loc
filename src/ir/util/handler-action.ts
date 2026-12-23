@@ -65,8 +65,11 @@ export function handlerAction(
   // its subtypes' rows.
   const readNamed = (name: string): AggregateIR | undefined =>
     ctx.aggregates.find((a) => a.name === name);
-  const [first, second, ...rest] = stmts;
+  const [first, second, third, ...rest] = stmts;
   if (!first || rest.length > 0) return undefined;
+  // The one three-statement shape: an operation whose union result is matched
+  // and every variant answered as it is.
+  if (third && !answersEveryVariant(handler, second, third)) return undefined;
 
   if (first.kind === "factory-let" && !second) {
     const aggregate = aggNamed(first.aggName);
@@ -113,6 +116,11 @@ export function handlerAction(
       : undefined;
   }
 
+  if (third && second.kind === "op-call" && second.target === loaded) {
+    const operation = aggregate.operations.find((o) => o.name === second.op);
+    return operation ? { kind: "operation", aggregate, operation } : undefined;
+  }
+
   if (second.kind === "op-call" && second.target === loaded) {
     const operation = aggregate.operations.find((o) => o.name === second.op);
     if (!operation) return undefined;
@@ -123,6 +131,32 @@ export function handlerAction(
     return answers ? { kind: "operation", aggregate, operation } : undefined;
   }
   return undefined;
+}
+
+/** `let r = o.op(…)  match r { <Variant> v => { return v } … }`: the handler
+ *  answers the operation's result, each variant unchanged.  Lowering moves the
+ *  arms' returns into the handler's return value, so the statement's arms are
+ *  empty and the value is a `match` over the same local. */
+function answersEveryVariant(
+  handler: CommandHandlerIR | QueryHandlerIR,
+  call: WorkflowStmtIR | undefined,
+  match: WorkflowStmtIR,
+): boolean {
+  if (call?.kind !== "op-call" || !call.result || match.kind !== "variant-match") return false;
+  const result = call.result.name;
+  const answer = handler.returnValue;
+  return (
+    isRefTo(match.subject, result) &&
+    !match.elseBody &&
+    match.arms.every((a) => a.body.length === 0) &&
+    answer?.kind === "match" &&
+    isRefTo(answer.subject!, result) &&
+    !answer.otherwise &&
+    !!answer.variantArms?.every(
+      (a) =>
+        a.value.kind === "ref" && a.value.refKind === "match-binding" && a.value.name === a.binding,
+    )
+  );
 }
 
 /** The list read of an abstract base: its repository declares no `all` find
@@ -136,6 +170,45 @@ function baseListFind(aggregate: AggregateIR | undefined): FindIR | undefined {
     params: [],
     returnType: { kind: "genericInstance", ctor: "paged", arg: row },
   };
+}
+
+/** The operation whose command `handler` runs in: the one operation its body
+ *  runs on a loaded row when it does nothing else but answer the result,
+ *  including an expected-failure result returned arm by arm
+ *  (`let r = o.op()  match r { V v => return v … }`, the body `handlers`
+ *  writes for a `T or E` operation).  Names the command only: the route's
+ *  entry kind is {@link handlerAction}'s. */
+export function commandedOperation(
+  handler: CommandHandlerIR | QueryHandlerIR,
+  ctx: HandlerActionContext,
+): string | undefined {
+  const action = handlerAction(handler, ctx);
+  if (action) return action.kind === "operation" ? action.operation.name : undefined;
+  const [load, call, answer, ...rest] = handler.statements.filter(
+    (s) => !(s.kind === "requires" && s.readGateOf),
+  );
+  if (!load || !isByIdLoad(load) || rest.length > 0) return undefined;
+  if (call?.kind !== "op-call" || call.target !== load.name || !call.result) return undefined;
+  const aggregate = ctx.aggregates.find((a) => a.name === load.aggName);
+  if (!aggregate?.operations.some((o) => o.name === call.op)) return undefined;
+  return answersEveryArm(handler, answer, call.result.name) ? call.op : undefined;
+}
+
+/** The body's `match` over `result` does nothing but return each arm's own
+ *  binding: its statements are empty and the handler's answer is the value
+ *  `match` over the same result, one binding per arm. */
+function answersEveryArm(
+  handler: CommandHandlerIR | QueryHandlerIR,
+  stmt: WorkflowStmtIR | undefined,
+  result: string,
+): boolean {
+  const r = handler.returnValue;
+  if (stmt?.kind !== "variant-match" || r?.kind !== "match" || r.otherwise) return false;
+  if (r.subject?.kind !== "ref" || r.subject.name !== result) return false;
+  return (
+    stmt.arms.every((arm) => arm.body.length === 0) &&
+    (r.variantArms ?? []).every((arm) => arm.value.kind === "ref" && arm.value.name === arm.binding)
+  );
 }
 
 /** `let o = Repo.getById(<one arg>)`: the by-id load every one-row action

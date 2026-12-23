@@ -19,7 +19,7 @@ system PyShell {
         at: datetime
       }
 
-      aggregate Widget {
+      aggregate Widget is optimisticallyConcurrent {
         label: string
         size: int
         status: WidgetStatus

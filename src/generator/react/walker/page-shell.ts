@@ -260,6 +260,7 @@ export function renderCustomLayoutPage(
   let derivedLines = "";
   let usesMemo = false;
   let usesStateForDerived = false;
+  let usesCurrentUserOutsideBody = false;
   const seenDerived = new Set<string>();
   for (const d of derived) {
     // `storeLocalFor` reserves the page's own binding names when it picks a
@@ -306,6 +307,7 @@ export function renderCustomLayoutPage(
     };
     const exprStr = emitExpr(d.expr, dctx);
     if (dctx.usesState) usesStateForDerived = true;
+    if (dctx.usesCurrentUser) usesCurrentUserOutsideBody = true;
     const refs = new Set<string>();
     collectExprRefs(d.expr, refs);
     const deps = [
@@ -381,6 +383,7 @@ export function renderCustomLayoutPage(
         .join("\n")}\n`;
     }
     usesStateForActions = actx.usesState;
+    if (actx.usesCurrentUser) usesCurrentUserOutsideBody = true;
     // An awaited op mutation hoists `use<Op><Agg>(id)` off the route id, so the
     // shell must destructure `id` from `useParams` even if the body never did.
     usesRouteIdForActions = actx.usesRouteId;
@@ -431,6 +434,7 @@ export function renderCustomLayoutPage(
       i18nPrefix,
     };
     const titleExpr = localizedPageTitle(title, titleCtx);
+    if (titleCtx.usesCurrentUser) usesCurrentUserOutsideBody = true;
     // emitExpr may have added to usedParams; reflect title's state
     // usage separately so the shell knows whether to import useState.
     usesStateForTitle = titleCtx.usesState && !usesState;
@@ -576,8 +580,9 @@ export function renderCustomLayoutPage(
   }
   const reactImport =
     reactSpecifiers.length > 0 ? `import { ${reactSpecifiers.join(", ")} } from "react";\n` : "";
+  const session = { usesCurrentUser: usesCurrentUser || usesCurrentUserOutsideBody };
   const stateLines = effectiveUsesState
-    ? state.map((f) => `  ${renderUseState(f, pack)}\n`).join("")
+    ? state.map((f) => `  ${renderUseState(f, pack, session)}\n`).join("")
     : "";
   // A money-typed `state {}` field renders as `useState<Decimal>(new
   // Decimal("0"))` — pull decimal.js into scope (the dep is added to
@@ -610,7 +615,12 @@ export function renderCustomLayoutPage(
   // fails.  The guard lands AFTER every hook (useSession is itself a hook, so it
   // stays unconditional) and right before the body `return`, keeping the
   // rules-of-hooks contract intact while short-circuiting the render.
-  const gate = renderPageGate(requires, usesCurrentUser, srcImportPrefix, i18nPrefix !== undefined);
+  const gate = renderPageGate(
+    requires,
+    session.usesCurrentUser,
+    srcImportPrefix,
+    i18nPrefix !== undefined,
+  );
   const store = renderStoreWiring(storeUses, srcImportPrefix, storeReserved);
   // `toast(<msg>)` from an `action` body / an `Action { then: … }` slot renders
   // as a bare call, so the page has to import the effect the project emits at
@@ -633,7 +643,7 @@ export function renderCustomLayoutPage(
   // import can be decided by scanning it — see `decimalImportFor`.
   const belowImports = `${form.moduleScope}${moduleDecls === "" ? "" : `${moduleDecls}\n`}
 export default function ${pageName}() {
-${paramsLine}${navigateLine}${store.decls}${stateLines}${apiHookDecls}${actionWiring.decls}${form.decls}${derivedLines}${actionLines}${titleEffect}${gate.guard}  return (
+${paramsLine}${navigateLine}${gate.binding}${store.decls}${stateLines}${derivedLines}${apiHookDecls}${actionWiring.decls}${form.decls}${actionLines}${titleEffect}${gate.guard}  return (
     ${indentJsx(tsx, "    ")}
   );
 }
@@ -667,7 +677,10 @@ function decimalImportFor(source: string, fallback: string): string {
  *  name, and two import statements binding `Decimal` is TS2300. */
 const DECIMAL_DEFAULT_IMPORT = `import Decimal from "decimal.js";\n`;
 
-/** Render the page's currentUser binding + optional `requires` guard.
+/** Render the page's currentUser binding + optional `requires` guard, as two
+ *  fragments: the binding goes ahead of every declaration that may read it
+ *  (a state initializer, a derived value, a read hook's argument), the guard
+ *  after every hook.
  *
  *  The verified-session-user binding (`const currentUser = useSession().user`)
  *  + its `useSession` import are emitted when the page has a `requires` gate
@@ -685,10 +698,10 @@ function renderPageGate(
   usesCurrentUser: boolean,
   srcImportPrefix: string,
   i18n = false,
-): { import: string; guard: string } {
-  if (!requires && !usesCurrentUser) return { import: "", guard: "" };
+): { import: string; binding: string; guard: string } {
+  if (!requires && !usesCurrentUser) return { import: "", binding: "", guard: "" };
   // Dynamic JWT claims → the session user is loosely typed; the cast keeps
-  // chained claim access (`currentUser.org.tier`) and membership (`.includes`)
+  // chained claim access (`currentUser.tenant.tier`) and membership (`.includes`)
   // clean under the generated project's `strict` tsconfig.  `any` (not
   // `unknown`) because an `unknown` claim can't be indexed/called past one hop.
   const binding = `  const currentUser = useSession().user as Record<string, any>;`;
@@ -706,10 +719,10 @@ function renderPageGate(
         `  }`,
       ].join("\n")
     : "";
-  const guard = forbidden ? `${binding}\n${forbidden}\n` : `${binding}\n`;
   return {
     import: `import { useSession } from "${srcImportPrefix}auth/AuthGate";\n`,
-    guard,
+    binding: `${binding}\n`,
+    guard: forbidden ? `${forbidden}\n` : "",
   };
 }
 
@@ -1079,6 +1092,7 @@ export function renderUserComponentFile(
   let derivedLines = "";
   let usesMemo = false;
   let usesStateForDerived = false;
+  let usesCurrentUserOutsideBody = false;
   const seenDerived = new Set<string>();
   for (const d of derived) {
     const storeReads = collectStoreReads(d.expr);
@@ -1119,6 +1133,7 @@ export function renderUserComponentFile(
     };
     const exprStr = emitExpr(d.expr, dctx);
     if (dctx.usesState) usesStateForDerived = true;
+    if (dctx.usesCurrentUser) usesCurrentUserOutsideBody = true;
     const refs = new Set<string>();
     collectExprRefs(d.expr, refs);
     const deps = [
@@ -1185,6 +1200,7 @@ export function renderUserComponentFile(
         .join("\n")}\n`;
     }
     usesStateForActions = actx.usesState;
+    if (actx.usesCurrentUser) usesCurrentUserOutsideBody = true;
     usesNavigateForActions = actx.usesNavigate;
   }
   const compUsesState = usesState || usesStateForDerived || usesStateForActions;
@@ -1356,15 +1372,16 @@ export function renderUserComponentFile(
     usesNavigate || usesNavigateForActions || form.usesNavigate
       ? `  const navigate = useNavigate();\n`
       : "";
+  const session = { usesCurrentUser: usesCurrentUser || usesCurrentUserOutsideBody };
   const stateLines = compUsesState
-    ? state.map((f) => `  ${renderUseState(f, pack)}\n`).join("")
+    ? state.map((f) => `  ${renderUseState(f, pack, session)}\n`).join("")
     : "";
   // currentUser binding for any gated `Action(...)` button in the body
   // (the action-level mirror of the page `requires` guard).  A component
   // never has a page-level `requires`, so this is binding-only — no
   // Forbidden short-circuit.  Components sit one hop from `src/`, so the
   // `useSession` shim resolves via `../`.
-  const gate = renderPageGate(undefined, usesCurrentUser, "../");
+  const gate = renderPageGate(undefined, session.usesCurrentUser, "../");
   // Suppress used-prop warnings — params declared but unused at
   // walker-emit time (e.g. typed pass-through to a child component
   // not yet wired) shouldn't trigger TS lint noise.  We reference
@@ -1387,7 +1404,7 @@ export function renderUserComponentFile(
   // field, and only the rendered text knows).
   const belowImports = `${propsType}${form.moduleScope}${moduleDecls === "" ? "" : `${moduleDecls}\n`}
 export default function ${name}(${propDestructure}) {
-${navigateLine}${store.decls}${actionWiring.decls}${form.decls}${stateLines}${apiHookDecls}${derivedLines}${actionLines}${gate.guard}  return (
+${navigateLine}${gate.binding}${store.decls}${actionWiring.decls}${form.decls}${stateLines}${derivedLines}${apiHookDecls}${actionLines}  return (
     ${indentJsx(tsx, "    ")}
   );
 }
@@ -1535,12 +1552,18 @@ function collectExprRefs(expr: ExprIR, out: Set<string>): void {
  *  declaration: `const [name, setName] = useState<T>(init);`.  Init
  *  comes from the field's optional `=` initializer; absent
  *  initializers fall back to the type's zero value. */
-function renderUseState(field: StateFieldIR, pack: LoadedPack): string {
+function renderUseState(
+  field: StateFieldIR,
+  pack: LoadedPack,
+  session: { usesCurrentUser: boolean },
+): string {
   const setter = "set" + field.name[0]!.toUpperCase() + field.name.slice(1);
   const tsType = stateTypeAsTsString(field.type);
   const init = coerceMoneyStateInit(
     field.type,
-    field.init !== undefined ? renderInitExpr(field.init, pack) : zeroValueForType(field.type),
+    field.init !== undefined
+      ? renderInitExpr(field.init, pack, session)
+      : zeroValueForType(field.type),
   );
   return `const [${field.name}, ${setter}] = useState<${tsType}>(${init});`;
 }
@@ -1549,7 +1572,11 @@ function renderUseState(field: StateFieldIR, pack: LoadedPack): string {
  *  string.  Reuses the same shape `emitExpr` produces but runs
  *  with an empty context — initializers can't reference state or
  *  params (they evaluate at component-mount time). */
-function renderInitExpr(expr: ExprIR, pack: LoadedPack): string {
+function renderInitExpr(
+  expr: ExprIR,
+  pack: LoadedPack,
+  session: { usesCurrentUser: boolean },
+): string {
   // Empty walker context — init expressions don't see state /
   // params (they evaluate before the hooks run).
   const dummy: WalkContext = {
@@ -1583,7 +1610,9 @@ function renderInitExpr(expr: ExprIR, pack: LoadedPack): string {
     usesCodeBlock: false,
     usesFileUpload: false,
   };
-  return emitExpr(expr, dummy);
+  const js = emitExpr(expr, dummy);
+  if (dummy.usesCurrentUser) session.usesCurrentUser = true;
+  return js;
 }
 
 /** Map a Loom `TypeIR` to the TS type used in `useState<T>(...)`.

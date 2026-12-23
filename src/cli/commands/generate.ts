@@ -46,6 +46,7 @@ import {
   printIrDiagnostics,
   printSummary,
 } from "../report.js";
+import { type WatchInputs, watchInputs } from "../watch.js";
 import { isMigrationRefusal } from "./migrate.js";
 
 /**
@@ -134,6 +135,9 @@ interface RunOptions {
    * this the translator's `de.json` never reaches the app.  System target
    * only; no tree on disk is the normal case and changes nothing. */
   localesDir?: string;
+  /** Told what the run reads, as soon as the model is loaded — before anything
+   * can fail on it.  Watch mode's input set. */
+  onInputs?: (inputs: WatchInputs) => void;
 }
 
 export interface RunResult {
@@ -221,6 +225,8 @@ async function renderModel(file: string, options: RunOptions): Promise<Rendered 
   // ALWAYS, not just on the failing runs: a successful `generate system` must
   // print the same phase-④ warnings `ddd parse` prints for the same file.
   const ast: PhaseTally = printAstDiagnostics(projectResult);
+  const inputs = modelInputs(file, [...projectResult.sourceTexts.keys()], options.localesDir);
+  options.onInputs?.(inputs);
   if (projectResult.errorCount > 0) {
     // Phase ⑦ never runs after an AST error, so this is the last phase there
     // is — print the one summary here rather than leaving the run footerless.
@@ -360,12 +366,7 @@ async function renderModel(file: string, options: RunOptions): Promise<Rendered 
     if (!options.continueOnError) process.exit(1);
     return undefined;
   }
-  const dir = path.dirname(path.resolve(file));
-  const sources = [
-    ...[...sourceTexts.keys()].filter((p) => fs.existsSync(p)),
-    path.join(dir, "migrations"),
-    options.localesDir ? path.resolve(options.localesDir) : path.join(dir, "locales"),
-  ];
+  const sources = [...inputs.files.filter((p) => fs.existsSync(p)), ...inputs.trees];
   return { files, hatches, deployableMigrations, loom, sources, sourceTexts };
 }
 
@@ -421,6 +422,25 @@ function unproducedFiles(
   };
   for (const root of [...roots].sort()) walk(root);
   return found.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/** A `…/migrations/…_initial.<ext>` file, on any backend that names one so. */
+function isInitialMigration(relPath: string): boolean {
+  return /(^|\/)migrations?\/(.*\/)?[^/]*initial[^/]*$/i.test(relPath);
+}
+
+/** A database that already ran an initial migration never runs it again, so it
+ *  does not get a change made by rewriting it. */
+function warnRewrittenInitials(file: string, paths: readonly string[]): void {
+  console.warn(
+    [
+      `warning: the initial migration changed (${paths.join(", ")}).`,
+      "A database that already ran it will not get this change.",
+      "  - If that database holds nothing you need, throw it away (`docker compose down -v`) and start again.",
+      "  - To keep its data: put the model back as the database has it, run",
+      `    \`ddd migrate add initial ${file}\`, apply your change again, then \`ddd migrate add <name> ${file}\`.`,
+    ].join("\n"),
+  );
 }
 
 /** The hatch files the model calls for that do not exist on disk. */
@@ -491,6 +511,11 @@ async function runGenerate(
     return fail();
   }
 
+  // With no recorded chain the initial migration is derived from the model
+  // afresh, so a model change rewrites a file a database may already have run.
+  const recorded = fs.existsSync(path.join(path.dirname(path.resolve(file)), "migrations"));
+  const rewrittenInitials: string[] = [];
+
   let written = 0;
   let unchanged = 0;
   let skippedByIgnore = 0;
@@ -502,6 +527,9 @@ async function runGenerate(
     // signal for watchers (Vite, `dotnet watch`); a dry run classifies the
     // same way so its tallies match the run it previews.
     const wouldChange = !ignored && !fileContentMatches(full, content);
+    if (wouldChange && !recorded && isInitialMigration(relPath) && fs.existsSync(full)) {
+      rewrittenInitials.push(relPath);
+    }
     if (ignored) skippedByIgnore++;
     else if (wouldChange) written++;
     else unchanged++;
@@ -554,6 +582,7 @@ async function runGenerate(
   if (skippedByIgnore > 0) parts.push(`skipped (.loomignore): ${skippedByIgnore}`);
   if (removed > 0) parts.push(`${options.dryRun ? "would remove" : "removed"}: ${removed}`);
   console.log(parts.join(", "));
+  if (rewrittenInitials.length > 0) warnRewrittenInitials(file, rewrittenInitials);
   if (unproduced.length > 0 && !options.prune) {
     const kb = (unproduced.reduce((n, f) => n + f.bytes, 0) / 1024).toFixed(1);
     console.log(
@@ -738,45 +767,36 @@ function fileContentMatches(absPath: string, content: string): boolean {
   }
 }
 
+/** The model's files and the two directories beside the entry a generate run
+ *  reads whole. */
+function modelInputs(file: string, sources: string[], localesDir?: string): WatchInputs {
+  const entry = path.resolve(file);
+  const dir = path.dirname(entry);
+  return {
+    files: [...new Set([entry, ...sources])],
+    trees: [
+      path.join(dir, "migrations"),
+      localesDir ? path.resolve(localesDir) : path.join(dir, "locales"),
+    ],
+  };
+}
+
 async function watchAndRegenerate(
   file: string,
   outDir: string,
   extraOptions: Partial<RunOptions> = {},
 ) {
-  console.log(`Watching ${file} for changes…`);
-  let timer: NodeJS.Timeout | null = null;
-  let inFlight = false;
-  let pending = false;
-  const regen = async () => {
-    if (inFlight) {
-      // Coalesce: a save while a regen is running schedules at most
-      // one follow-up.  Avoids unbounded queueing if the user
-      // mashes Cmd+S during a slow regen.
-      pending = true;
-      return;
-    }
-    inFlight = true;
+  console.log(`Watching ${file}, its imports, migrations/ and locales/ for changes…`);
+  await watchInputs(modelInputs(file, [], extraOptions.localesDir), async (onInputs) => {
     try {
-      await runGenerate(file, outDir, { continueOnError: true, ...extraOptions });
+      await runGenerate(file, outDir, { continueOnError: true, ...extraOptions, onInputs });
     } catch (err) {
       // Defensive — runGenerate is supposed to capture its own
       // errors when continueOnError is set, but a renderer throwing
       // shouldn't kill the watch loop.
       console.error(err);
-    } finally {
-      inFlight = false;
-      if (pending) {
-        pending = false;
-        await regen();
-      }
     }
-  };
-  fs.watch(file, () => {
-    if (timer) clearTimeout(timer);
-    timer = setTimeout(regen, 100);
   });
-  // Keep the process alive
-  await new Promise(() => {});
 }
 
 /** Registers `ddd generate` on the CLI program. */
@@ -789,7 +809,7 @@ export function registerGenerateCommand(program: Command): void {
       "Generate every deployable in the file's `system` blocks plus a docker-compose.yml at the output root.",
     )
     .option("-o, --out <dir>", "output directory (required unless --json)")
-    .option("-w, --watch", "re-run on changes to <file>")
+    .option("-w, --watch", "re-run on changes to <file>, its imports, migrations/ or locales/")
     .option("--dry-run", "list paths that would be written / skipped, write nothing")
     .option(
       "--merge",
@@ -873,9 +893,10 @@ export function registerGenerateCommand(program: Command): void {
           localesDir: options.locales,
           allWarnings: options.allWarnings,
         };
-        await runGenerate(file, options.out, runOpts);
         if (options.watch) {
           await watchAndRegenerate(file, options.out, runOpts);
+        } else {
+          await runGenerate(file, options.out, runOpts);
         }
       },
     );

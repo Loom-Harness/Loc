@@ -188,6 +188,12 @@ export const messages = {
     target: unknown;
   }) =>
     `${p.what}: deployable '${p.dName}' (backend '${p.target}') imports the library type of that name into the units that also import the type, and Java binds one simple name per unit. Rename the type, or host the context on a backend that renders it.`,
+  "loom.target-unsupported#tenant-event-retrieval-unscoped": (p: {
+    what: unknown;
+    dName: unknown;
+    target: unknown;
+  }) =>
+    `${p.what}: deployable '${p.dName}' (backend '${p.target}') applies no tenant filter to a criterion read over an event stream, so it would answer every tenant's rows. Read with a declared \`find\`, host the aggregate on a node or java deployable, keep it state-sourced (drop persistedAs: eventLog), or — only if every tenant's rows are meant — say \`ignoring tenantOwned\` on the read.`,
   "loom.target-unsupported#tenant-owned-event-sourced": (p: {
     what: unknown;
     dName: unknown;
@@ -358,20 +364,4 @@ export const messages = {
     `'${p.binding}' declares '${p.asked}'. The MikroORM entities name every table ` +
     `UNQUALIFIED and unprefixed, so the migrations would create prefixed tables that no ` +
     `statement ever reads. Use 'persistence: drizzle' on this deployable, or drop the clause.`,
-
-  // ----------------------------------------------------------------------
-  // src/ir/validate/checks/workflow-checks.ts
-  // ----------------------------------------------------------------------
-  // `let r = a.withdraw(x)` / `let r = Transfer.run(…)` in a body the Phoenix
-  // backend emits — the bound form of a mutating call is not rendered there.
-  "loom.elixir-bound-mutating-call-unsupported": (p: {
-    where: unknown;
-    name: unknown;
-    call: unknown;
-    deployable: unknown;
-  }) =>
-    `${p.where} binds the result of the mutating domain-service call '${p.call}(…)' to ` +
-    `'${p.name}', which the elixir deployable '${p.deployable}' cannot render yet: Phoenix ` +
-    `inlines a mutating service clause by clause, which computes no value to bind. Call the ` +
-    `service as a statement, or host the context on a node, dotnet, java or python deployable.`,
 } satisfies Record<string, MessageEntry>;

@@ -11,7 +11,7 @@ capability model forbids.
 is tenant data only when it carries `tenantOwned`: applied to a whole context by
 `context X has multitenancy { … }` (every aggregate and event of the context),
 or written `is tenantOwned` on one aggregate or event. The registry is its own
-stance. Every other aggregate is **shared data**, read by every org, and takes
+stance. Every other aggregate is **shared data**, read by every tenant, and takes
 no marker. Fields only ever come from an explicit, unfoldable capability or
 macro. Grouping tenant data by context makes the stance a decision taken once
 per context, visible in the context header, rather than one repeated on every

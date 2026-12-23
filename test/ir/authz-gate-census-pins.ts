@@ -189,6 +189,11 @@ export const R = {
     "second principal cannot be discriminated; the refusal is asserted by the fixture's own " +
     "`test e2e` (`toThrow(404)`) — see the note at the site in the .ddd" +
     REDIRECTED_TO_EMITTED_CENSUS,
+  /** COVERED (by the fixture).  The gate reads the caller's membership row, and
+   *  both harness identities are seeded admins. */
+  seededMembershipRole:
+    "membership-role gate: both harness identities are seeded admins, so the ladder has no refused " +
+    "one; the fixture's own `test e2e` drives the refused arm (403) with its seeded viewer",
   /** UNREACHABLE (harness identity).  A tenant floor or a registry self-scope
    *  keys on `tenantId`, and
    *  `DEV_CLAIMS_UNAUTHORIZED` shares it with `DEV_CLAIMS` by design — that is
@@ -249,6 +254,18 @@ export const R = {
     "the `requires` predicate is a principal-free domain-service calculation no input turns " +
     "false — it gates the guard's IMPORT (F2-CB-C7), not a caller; the emitted import is the " +
     "assertion, in `domain-service-gate-import-parity.test.ts`",
+  /** COVERED (by the fixture).  A tenant statement the emitted census cannot
+   *  prove per surface: an event-stream read is filtered in the repository's
+   *  in-memory fold, which it cannot locate (#7980), and a handler that reads
+   *  `ignoring tenantOwned` applies no tenant scope by design.  So the pin is
+   *  not redirected. */
+  tenancyProvenByFixture:
+    "tenancy statement the emitted-source census cannot prove for this surface (an event-stream " +
+    "read, or a read across tenants by design); the fixture's own `test e2e` asserts what each " +
+    "tenant sees and may write",
+  contradictoryGates:
+    "the surface's own `requires` and a gate its body meets name different roles, so no principal " +
+    "passes it and none can seed a ladder; the fixture's own `test e2e` drives the refused arm",
 } as const;
 
 // WAVE C3 PACKET 3c (M-T9.28 residue): the CROSS-TENANT rung now counts as

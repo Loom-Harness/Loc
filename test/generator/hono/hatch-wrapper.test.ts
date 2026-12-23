@@ -27,7 +27,7 @@ system S {
   subdomain M { context C has handlers {
     command Place { code: string }
     query Quote { sku: string }
-    aggregate Order has crud { code: string }
+    aggregate Order is optimisticallyConcurrent, has crud { code: string }
     commandHandler PlaceOrder(cmd: Place): Order id extern;
     queryHandler GetQuote(q: Quote): string extern;
     commandHandler Bump(n: int, note: string) extern;
@@ -60,7 +60,7 @@ describe("node hand-written handler wrapper", () => {
     expect(dispatch).toContain('import { placeOrderImpl } from "./place-order-handler-impl";');
     // The call is `(request, ctx)`: the record local, then the context object
     // whose repositories sit on the transaction handle and its deferred dispatcher.
-    expect(dispatch).toContain("await placeOrderImpl(cmd, {");
+    expect(dispatch).toContain("await placeOrderImpl(cmd, __ctx)");
     expect(dispatch).toContain("orders: new OrderRepository(tx, __deferred)");
     // The query holds no transaction: its repositories sit on the request handle.
     expect(dispatch).toContain("orders: new OrderRepository(db, events)");
@@ -86,7 +86,7 @@ describe("node hand-written handler wrapper", () => {
     const order = [
       "deferredDispatcher(events)",
       "db.transaction(async (tx) =>",
-      "await placeOrderImpl(cmd, {",
+      "await placeOrderImpl(cmd, __ctx)",
       "await __deferred.flush();",
       "await events.dispatch(ev)",
     ].map((n) => {
@@ -102,20 +102,19 @@ describe("node hand-written handler wrapper", () => {
 
   it("a handler declaring plain parameters receives them as one object keyed by name", async () => {
     const files = await generateSystemFiles(SRC);
-    expect(file(files, /\/api\/routes\.ts$/)).toContain("await bumpImpl({ n, note }, {");
-    const stub = file(files, /\/c\/bump-handler-impl\.ts$/);
-    expect(stub).toContain("export interface BumpCtx");
-    expect(stub).toContain("request: { n: number; note: string }, ctx: BumpCtx");
-    expect(stub).toContain("throw new NotImplementedError(");
+    expect(file(files, /\/api\/routes\.ts$/)).toContain("await bumpImpl(__request, __ctx)");
+    const contract = file(files, /\/c\/bump-handler-contract\.ts$/);
+    expect(contract).toContain("export interface BumpCtx");
+    expect(contract).toContain("export type BumpRequest = { n: number; note: string };");
   });
 
   it("a query handler's ctx carries no emit", async () => {
     // Absence, which no booted tier observes: a query raises no event, so
     // neither its contract nor the object the wrapper passes has `emit`.
     const files = await generateSystemFiles(SRC);
-    const stub = file(files, /\/c\/get-quote-handler-impl\.ts$/);
-    expect(stub).toContain("export interface GetQuoteCtx");
-    expect(stub).not.toContain("emit(");
+    const contract = file(files, /\/c\/get-quote-handler-contract\.ts$/);
+    expect(contract).toContain("export interface GetQuoteCtx");
+    expect(contract).not.toContain("emit(");
     const dispatch = file(files, /\/c\/dispatch\.ts$/);
     const quote = dispatch.slice(dispatch.indexOf("export async function dispatchQuote("));
     expect(quote).not.toContain("emit: (event)");
@@ -151,6 +150,8 @@ describe("node hand-written handler wrapper", () => {
     const gated: HandlerHatch = { ...hatch, steps };
     const lines = renderHatchWrapper(gated, ctx, {
       implFn: "placeOrderImpl",
+      ctxType: "PlaceOrderCtx",
+      requestType: "PlaceOrderRequest",
       paramExprs: new Map([["cmd", "cmd"]]),
       hasReturn: true,
       usingMikro: false,
@@ -166,6 +167,8 @@ describe("node hand-written handler wrapper", () => {
     // The plan's own (empty) gate list renders no gate.
     const plain = renderHatchWrapper(hatch, ctx, {
       implFn: "placeOrderImpl",
+      ctxType: "PlaceOrderCtx",
+      requestType: "PlaceOrderRequest",
       paramExprs: new Map([["cmd", "cmd"]]),
       hasReturn: true,
       usingMikro: false,
@@ -184,7 +187,7 @@ describe("extern impl declares the payloads its request names", () => {
 system S {
   subdomain M { context C has handlers {
     payload Row { name: string  qty: int }
-    aggregate Order has crud { code: string }
+    aggregate Order is optimisticallyConcurrent, has crud { code: string }
     commandHandler Import(rows: Row[]): int extern;
   } }
   api Api has routes(of: M) { route POST "/import" -> C.Import }
@@ -194,8 +197,9 @@ system S {
 }
 language Domain { term Order { plural: Orders } }
 `);
-    const impl = file(files, /import-handler-impl\.ts$/);
-    expect(impl).toContain("export interface Row { name: string; qty: number }");
-    expect(impl).toContain("request: { rows: Row[] }");
+    const records = file(files, /\/c\/record-types\.ts$/);
+    expect(records).toContain("export interface Row { name: string; qty: number }");
+    const contract = file(files, /import-handler-contract\.ts$/);
+    expect(contract).toContain("export type ImportRequest = { rows: Row[] };");
   });
 });

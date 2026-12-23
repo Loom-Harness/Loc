@@ -41,7 +41,7 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   take their gate from one derivation (`src/ir/util/read-gates.ts`) that each
   backend's route emitter consults.  `requires true` is the explicit public
   escape; the tenancy filter and `mask unless` still apply on top of the gate.
-  Spell the list return type the way the warning does: the injected read is
+  Spell the list return type the way the diagnostic does: the injected read is
   `T paged` (the `Paged<T>` envelope) on every aggregate whose rows page, and a
   declared `all` answers exactly the type it names — `T[]` is a bare JSON array,
   so writing it to add a gate changes the response shape every client parses.
@@ -106,7 +106,19 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   absent.  The decision is `producerReadContract`
   (`src/ir/plan/gathered-read.ts`); the reference backend renders it, and a
   frozen backend refuses it (`loom.target-frozen-unsupported`).
-  <!-- gate: `test/fixtures/corpus/sibling-read-policy.ddd` -->
+  When the sibling keeps its state in another database of the deployable, the
+  read is two queries and a merge: the sibling's generated **read port**
+  (`src/ir/plan/read-port.ts`) applies the same contract inside its own folder
+  and hands over only the members the projection reads.  A masked member is
+  withheld there, and the answers equal the one-database read:
+
+  ```ts
+  // orders' projection reader
+  const rows = await repo.orderCard();                                         // Orders' database
+  const customerByIdRead = await customersReadPort.customerByIds(rows.map((r) => r.customer));
+  const __j0_email_seen = !customerByIdRead.hidden.has("email");               // decided in the port
+  ```
+  <!-- gate: `test/fixtures/corpus/sibling-read-policy.ddd`, `test/fixtures/corpus/sibling-read-two-databases.ddd` -->
 
   The projections `dashboard` emits carry the source aggregate's
   `policy { read X requires … }` gate on their header, so a dashboard total is
@@ -173,10 +185,12 @@ policy { read Order requires currentUser.role == clerk }
 …or set `enforcement: opt` on the `auth` block (nothing is denied by
 default, so the reads serve every authenticated caller).
 
-Each ungated read raises a **warning** that names the policy line to write —
+Each ungated read is an **error** that names the policy line to write —
 `loom.default-deny-list-ungated` for the list read and
-`loom.default-deny-by-id-ungated` for the by-id read — and the generated route
-refuses every caller (403).
+`loom.default-deny-by-id-ungated` for the by-id read.  `requires false` keeps a
+read closed on purpose.  The reads of a built-in (`AccessRecord`, `AuditEntry`)
+raise the same codes as **warnings**: a built-in is refused until a `policy`
+line gates it, under every enforcement.
 
 ### Read gates live in the policy block
 
@@ -222,9 +236,9 @@ system Acme {
     context Orders {
       enum OrderStatus { Draft, Confirmed, Cancelled }
 
-      aggregate Customer { name: string }
+      aggregate Customer is optimisticallyConcurrent { name: string }
 
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: Customer id
         status: OrderStatus
 
@@ -269,11 +283,11 @@ system Acme {
 In a tenant system (a `tenancy using <Registry>` block, with each backend
 deployable naming its claim by `tenant: user.<claim>`) the principal is
 exactly its declared `user { … }` claims; the tenancy claim is the caller's
-home org. There is no computed org-path member: the org the request acts in is
-`organizationContext.org`. In a system that
+home tenant. There is no computed tenant-path member: the tenant the request acts in is
+`currentTenant`. In a system that
 reads the operating scope — every `tenantOwned` floor does — each backend's
-auth middleware also sets a server-side member through the `x-org-context`
-switch gate: `currentUser.operatingOrg`, what `organizationContext.org` lowers
+auth middleware also sets a server-side member through the `x-tenant-context`
+switch gate: `currentUser.operatingTenant`, what `currentTenant` lowers
 to. It is not on the `/auth/me` wire.
 The stamp, the tenant floor and the gate live in [tenancy.md](tenancy.md).
 
@@ -283,13 +297,15 @@ An event reactor (a workflow's event-triggered `create(e) by …` starter or
 `on(e)` subscription — including one a `timerSource` tick or a broker
 consumer drives) has no request principal. It runs as the **system
 principal** ([D-REACTOR-SYSTEM-PRINCIPAL](decisions/D-REACTOR-SYSTEM-PRINCIPAL.md)): `currentUser.isSystem` is `true` (it is `false` on every
-request principal), every declared claim is EMPTY, the tenancy claim is the
+request principal), every declared claim is absent, the tenancy claim is the
 triggering event's, and a runtime-only `causedBy` records the
-originating user's id for audit and logs. Gates are evaluated against it
-normally, so a gate that should admit a reactor says so —
+originating user's id for audit and logs. A `requires` gate admits it only
+through `currentUser.isSystem`: every claim the gate reads is absent, so
+`!currentUser.permissions.contains(…)` or `currentUser.role != …` refuse it
+like any other claim test. A gate that should admit a reactor says so —
 `requires currentUser.isSystem || currentUser.permissions.contains(…)` — and a
-reactor reaching a gate that reads `currentUser` without an `isSystem`
-disjunct is warned at compile time (`loom.reactor-gate-unsatisfiable`).
+reactor reaching a gate that reads `currentUser` and that no data lets the
+system principal pass is warned at compile time (`loom.reactor-gate-unsatisfiable`).
 `isSystem` / `causedBy` are reserved claim names (`loom.user-reserved-field`).
 The request principal's wire shape (`/auth/me`) is unchanged. Per-backend
 emission: [`language-reference/17-auth.md` § Reactors](language-reference/17-auth.md#reactors--the-system-principal-currentuserissystem).
@@ -301,18 +317,18 @@ Every record that names who acted — an audit row's `actor`, the
 same fixed copy of the caller:
 
 ```text
-{ id, role, permissions, homeOrg, operatingOrg, isSystem, causedBy }
+{ id, role, permissions, homeOrg, operatingTenant, isSystem, causedBy }
 ```
 
 `id` is the principal id; `role` and `permissions` are those claims when the
 `user { … }` block declares them; `homeOrg` is the tenancy claim (the token's
-org) and `operatingOrg` the org the request operated in; `isSystem` and
+tenant) and `operatingTenant` the tenant the request operated in; `isSystem` and
 `causedBy` are the system principal's. A slot the model does not declare is
 `null`, so the shape never varies. No other claim is copied: a custom claim
 (`email`, `nickname`) never reaches a record. The system principal's copy
-carries the all-zero system id, its operating org, and `causedBy`. A delivery
-between orgs carries only the system and the sending org: there `causedBy` is
-null and `homeOrg` names the org the event was sent from.
+carries the all-zero system id, its operating tenant, and `causedBy`. A delivery
+between tenants carries only the system and the sending tenant: there `causedBy` is
+null and `homeOrg` names the tenant the event was sent from.
 
 ```ddd
 user { id: string  tenantId: string  role: string  permissions: string[]  nickname: string? }
@@ -323,16 +339,16 @@ user { id: string  tenantId: string  role: string  permissions: string[]  nickna
 export function principalCopy(user: Record<string, unknown>): Record<string, unknown> {
   if (user.isSystem === true) {
     return { id: "00000000-0000-0000-0000-000000000000", role: null, permissions: null,
-      homeOrg: user.sentFrom ?? null, operatingOrg: user.operatingOrg ?? null, isSystem: true, causedBy: user.causedBy ?? null };
+      homeOrg: user.sentFrom ?? null, operatingTenant: user.operatingTenant ?? null, isSystem: true, causedBy: user.causedBy ?? null };
   }
   return { id: user.id ?? null, role: user.role ?? null, permissions: user.permissions ?? null,
-    homeOrg: user.tenantId ?? null, operatingOrg: user.operatingOrg ?? null, isSystem: false, causedBy: null };
+    homeOrg: user.tenantId ?? null, operatingTenant: user.operatingTenant ?? null, isSystem: false, causedBy: null };
 }
 ```
 
-Each audit row also records `tenant_id` — the audited row's owner (a registry
+Each audit row also records `tenant_id` — the changed row's owner (a registry
 row is its own, a `tenantOwned` row its `tenantId`, null outside tenancy) —
-and `operating_org`, the org the command ran in. A `sensitive(…)` field's value
+and `operating_tenant`, the tenant the command ran in. A `sensitive(…)` field's value
 enters the row in clear; the trail is refused (403) until a `policy { read
 AuditEntry requires … }` line names an auditor permission, and only the retention purge removes it. `secret` and
 `internal` fields never enter the row.
@@ -364,17 +380,17 @@ A role's `grants` are permissions. Which permissions `currentUser.permissions` h
 
 | Frame | `currentUser.role` | `currentUser.permissions` |
 | --- | --- | --- |
-| Request, the caller is a member of the operating org | the membership row's role | that role's grants |
+| Request, the caller is a member of the operating tenant | the membership row's role | that role's grants |
 | Request admitted without a membership (registry rung, tenant-less route such as the registry create, the own-memberships feed or `/api/auth/me` when the caller holds none) | none | the token's `permissions` |
-| `with organizationContext.org = x { … }`, member of `x` | the role in `x` | that role's grants |
-| `with organizationContext.org = x { … }`, not a member of `x` | none | the token's `permissions` |
+| `with currentTenant = x { … }`, member of `x` | the role in `x` | that role's grants |
+| `with currentTenant = x { … }`, not a member of `x` | none | the token's `permissions` |
 | System without a membership aggregate | the token's `role` claim | the token's `permissions` plus that role's grants |
 | System principal (listener, timer) | none; `isSystem` is true | unchanged: only gates that admit `isSystem` pass |
 | `with currentUser = Janitor { … }` (a service principal) | its declared role | that role's grants |
-| `with currentUser = cause { … }` | the causing user's membership role in the frame's org | that role's grants |
+| `with currentUser = cause { … }` | the causing user's membership role in the frame's tenant | that role's grants |
 | `with currentUser = cause { … }`, the cause no member there but still admitted by the registry rule | none | the cause's token permissions (a cause the rule no longer admits fails the block) |
 
-Inside an org, a member's role grants **replace** the token's permissions: an ordinary user's token carries none, and a platform operator's token permissions do not follow them into an org where they hold a membership. A role outside the catalogue grants nothing. The session probe reports the same effective set, so a client gate (`clientGates` in the Frontend Contract) reads what the server checks; a gate that reads `currentUser.isSystem` is never shipped to a client.
+Inside a tenant, a member's role grants **replace** the token's permissions: an ordinary user's token carries none, and a platform operator's token permissions do not follow them into a tenant where they hold a membership. A role outside the catalogue grants nothing. The session probe reports the same effective set, so a client gate (`clientGates` in the Frontend Contract) reads what the server checks; a gate that reads `currentUser.isSystem` is never shipped to a client.
 
 ```ddd
 roles {
@@ -652,7 +668,7 @@ carrying `crud`, there is another route: the synthesised generic
 `update(...)`, which assigns every writable update field.
 
 ```ddd
-aggregate Claim has crud {
+aggregate Claim is optimisticallyConcurrent, has crud {
   status: ClaimStatus                    // ← editable by default
   operation approve() requires currentUser.permissions.contains(permissions.claimsApprove) {
     precondition status == UnderReview
@@ -747,7 +763,7 @@ public cancel(reason: string): void {
 }
 ```
 
-**What the 403 says (ruling D4, amended 2026-11-03).** The thrown message names
+**What the 403 says.** The thrown message names
 the failed gate, and the server logs it as the `forbidden` event
 (`src/generator/_obs/log-events.ts`). The
 RFC 7807 **body** never repeats it: DSL source does not appear in a response,
@@ -831,7 +847,7 @@ enforced the same way — 403, at the caller.  The two halves differ in one resp
 only, and it is the receiver:
 
 ```ddd
-aggregate Shipment {
+aggregate Shipment is optimisticallyConcurrent {
   reference: string
   quantity: int = 0
 
@@ -929,20 +945,25 @@ So there are two entries, and the naming is the safety property:
 The guarded one keeps the obvious name and delegates *through* the unguarded one,
 so a caller that guesses `create_<agg>` gets the gate and there is exactly one
 write path; bypassing authorization is something a call site has to say in a word
-that shows up in review.  A workflow's own authorization is its own `requires`
-gate, evaluated where the request is — re-checking the aggregate's create gate
-underneath it would make Phoenix enforce a rule the other four do not, and would
-fail closed for every principal-less internal caller (a timer, a seed, a saga).
-`delete_<agg>` splits the same way for a workflow `destroy` step.
+that shows up in review.  `delete_<agg>` splits the same way for a workflow
+`destroy` step.
 
-**A `remove` is different from a create.**  On node, a workflow or reactor body
-that writes `Repo.remove(x)` runs the aggregate's `destroy` gates ahead of the
-delete, a reactor's against the system principal, and `remove` on an aggregate
-with no `destroy` is `loom.workflow-remove-without-destroy`.  A command-started
+**A create or destroy reached from a workflow.**  A workflow changes aggregates
+through the commands it sends, so the gate is the handler's: a handler that runs
+`Agg.create(…)` or `Agg.remove(x)` evaluates the aggregate's `requires` and
+`policy { write X }` for whoever sent the command, 403 before anything is stored
+(`callGates`).  A command-started workflow sends as its caller; a reaction, an
+event start and a timer send as the system principal, so a gate they must pass
+names `currentUser.isSystem`.  The workflow's own `requires` authorizes who
+starts it and does not stand in for a handler's.  `remove` on an aggregate with
+no `destroy` is `loom.workflow-remove-without-destroy`.  A command-started
 workflow `create` also refuses whoever `policy { read X requires … }` refuses
 before it loads an `X`: a leading `requires` that enrichment adds
-(`src/ir/enrich/policy-read-gates.ts`), so node, .NET, Java, Python and Elixir
-render the read gate.  The destroy gate on a `remove` is rendered by node only.
+(`src/ir/enrich/policy-read-gates.ts`).
+
+The frozen backends run no lifecycle gate in a sent handler, so a workflow that
+sends a command whose handler creates or removes a row behind a `requires` is
+refused there (`loom.target-frozen-unsupported`, `gate:lifecycle@sentHandler`).
 
 **An event-sourced lifecycle guard: supported on `elixir`, refused on the other
 four.**  Placement decides it, so this is a per-backend fact rather than a
@@ -1001,7 +1022,7 @@ subdomain Sales {
       currentUser.permissions.contains(permissions.approve) && cap <= 10000
     policy IsManager(): bool { currentUser.permissions.contains(permissions.manage) }
 
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       amount: money
       status: OrderStatus
       // `CanApprove(amount)`: the argument is bound to the policy's parameter
@@ -1062,9 +1083,9 @@ write = the same, over the write rules
   exist, a caller that no `when` admits reaches nothing.
 - **Shares** — `allow [write] on X as x where …` — show a row whatever the
   caller's reach. Each share goes through a **share record**: an
-  `exists S as s where …` that is tied to the shared row's own org
+  `exists S as s where …` that is tied to the shared row's own tenant
   (`s.tenantId == x.tenantId`), names the caller (a column of `s` compared with
-  `currentUser` or `organizationContext`), and whose `S` only its own org may
+  `currentUser` or `currentTenant`), and whose `S` only its own tenant may
   write (`tenantOwned`, no rule widening who writes it). A rule on `S` itself,
   addressed to the caller, lets a grantee read its grants. Anything else is
   `loom.policy-cross-tenant-unanchored`. When a share grants **write**, every
@@ -1073,14 +1094,14 @@ write = the same, over the write rules
   `loom.share-create-ungated`. Otherwise a read grantee could write itself a
   write share.
 - **The registry rung** — `allow [write] on <Registry> when <cond>` — lets the
-  callers `<cond>` admits read (with `write`, change) every org's registry row,
-  and so switch into any org. It is valid on the `is tenantRegistry` aggregate
+  callers `<cond>` admits read (with `write`, change) every tenant's registry row,
+  and so switch into any tenant. It is valid on the `is tenantRegistry` aggregate
   only (`loom.policy-rung-not-registry`); the `when` is required
   (`loom.cross-tenant-rung-ungated`), and the rung only widens. A share record
-  and the rung are the only ways a rule widens access across orgs: a row rule
-  that opens another org's rows by a field of the row is
+  and the rung are the only ways a rule widens access across tenants: a row rule
+  that opens another tenant's rows by a field of the row is
   `loom.policy-cross-tenant-unanchored`, and the word `crossTenant` after
-  `allow` is `loom.removed-cross-tenant`. A handler that must read every org's
+  `allow` is `loom.removed-cross-tenant`. A handler that must read every tenant's
   rows says so in code, `X.all(C) ignoring tenantOwned`, behind a permission.
   See [`tenancy.md`](tenancy.md#the-policy--block--levels-row-rules-and-deny).
 
@@ -1120,7 +1141,7 @@ language reference ([§17](language-reference/17-auth.md#row-rules-when-and-own)
 ### Sharing — `shareable`
 
 `has sharing` on a `tenantOwned` aggregate shares individual rows with people
-of their org. `sharing` is a marker macro that emits plain Loom beside X
+of their tenant. `sharing` is a marker macro that emits plain Loom beside X
 ([capability vs macro](capabilities.md#relationship-to-macros)) — a `<X>Share` aggregate (one person
 grantee; a `write` flag; `revoke()`),
 its `<X>Shared` / `<X>Unshared` events, the `<X>GranteeIsMe` / `<X>SharedWithMe`
@@ -1128,24 +1149,24 @@ policy functions and the row rules that open X to its grantees — and
 `allow share on X [when …]` decides who may create or revoke a share:
 
 ```ddd
-aggregate Category is tenantOwned has sharing, crud { name: string }
+aggregate Category is tenantOwned, optimisticallyConcurrent has sharing, crud { name: string }
 policy { allow share on Category when currentUser.role == manager }
 ```
 
 ```sql
 -- Category read for a grantee: the floor OR a live share addressed to it that
--- sits in the category's own org, read while the grantee operates in that org
-WHERE c.tenant_id = $org
+-- sits in the category's own tenant, read while the grantee operates in that tenant
+WHERE c.tenant_id = $tenant
    OR EXISTS (SELECT 1 FROM category_shares s
               WHERE s.category = c.id AND s.tenant_id = c.tenant_id AND NOT s.revoked
-                AND s.user = $user AND s.tenant_id = $org
+                AND s.user = $user AND s.tenant_id = $tenant
                 AND <CategoryShare's own read scope>)
 ```
 
-A plain share never takes a row out of its org: a share naming a person of
-another org opens nothing there, and with `tenantMembership` a person grantee
-must be an active member of the sharing org (403). Sharing with another org is
-`sharing(partners: P)` ([tenancy.md](tenancy.md#sharing-between-partner-orgs)).
+A plain share never takes a row out of its tenant: a share naming a person of
+another tenant opens nothing there, and with `tenantMembership` a person grantee
+must be an active member of the sharing tenant (403). Sharing with another tenant is
+`sharing(partners: P)` ([tenancy.md](tenancy.md#sharing-between-partner-tenants)).
 
 A grant opens the row, not its fields: `mask unless` still redacts by the
 grantee's own principal. The full surface, the routes and the diagnostics are
@@ -1167,7 +1188,7 @@ removes access to an aggregate. It sits in the same `policy {}` block as the
 
 ```ddd
 policy {
-  allow local on Invoice  // the own-org floor (the default, spelled out) …
+  allow local on Invoice  // the own-tenant floor (the default, spelled out) …
   deny on Secret          // … but Secret is invisible (total READ carve-out)
   deny write on Invoice   // … and Invoice is read-only (WRITE carve-out)
 }
@@ -1183,7 +1204,7 @@ policy {
 **Every mutation re-checks the write scope, whatever loaded the row.** A workflow
 command or `commandHandler` can hold a row no write-scope load produced — one
 `<Agg>.all(<criterion>)` returned, a `find`, a loop variable. Before such a body
-mutates (an operation call, a `mutating` domain-service call) or removes a row it
+mutates (an operation call) or removes a row it
 holds, it re-loads that row through the same write-scope load the op route uses.
 A row outside the caller's write scope — `deny write` — fails the **whole** body with the op route's 404, and the body runs
 in one transaction, so the rows it already changed roll back. Rows are never
@@ -1196,7 +1217,7 @@ yet). The requirement is derived from the body's `mutate` / `delete` effects
 whose command raised the event, so a held-row mutation in a reactor body skips
 this re-check. That command already passed the caller's write scope, and a
 reaction may legitimately update rows outside that caller's write scope — a
-counter another org owns. A reaction that must stay inside
+counter another tenant owns. A reaction that must stay inside
 the originating user's scope says so with an explicit gate on `causedBy` or the
 event's own fields.
 
@@ -1204,20 +1225,16 @@ event's own fields.
 workflow touchLedgers {
   create() {
     let rows = Ledger.all(AnyLedger, page: { offset: 0, limit: 50 })
-    for l in rows { l.touch() }      // under `deny write on Ledger` → 404, nothing changes
+    for l in rows { send TouchLedgerCommand { id: l.id } }  // under `deny write on Ledger` → 404, nothing changes
   }
 }
 ```
 ```ts
-// node / Hono — the body runs in one transaction; each held row re-loads
-// through `getById` (the write-scope load) before its mutation
+// node / Hono — the body's changes run in one transaction; each handler
+// loads its row through `getById` (the write-scope load) before the mutation
 await db.transaction(async (tx) => {
-  const ledgers = new LedgerRepository(tx, __deferred);
-  const rows = await ledgers.runFindAllByAnyLedger({ offset: 0, limit: 50 });
   for (const l of rows) {
-    await ledgers.getById(l.id);
-    l.touch();
-    await ledgers.save(l);
+    await dispatchTouchLedgerCommand(tx, __deferred, { id: l.id });
   }
 });
 ```
@@ -1260,7 +1277,7 @@ The **aggregate-field baseline** read mask (authorization.md §5) marks a field
 wire) UNLESS a `currentUser`-only predicate holds.
 
 ```ddd
-aggregate Person {
+aggregate Person is optimisticallyConcurrent {
   name: string
   salary: money mask unless currentUser.permissions.contains(permissions.salaryUnmask)
 }
@@ -1277,6 +1294,13 @@ satisfies its predicate — **fail-closed** (an unauthenticated request always
 redacts). The masked field is nullable in the response schema. Internal
 audit/provenance snapshots stay unmasked (they record the real value). A
 mask-free aggregate is byte-identical.
+
+**A mask does not cover the audit trail.** An audited aggregate's trail
+(`changeAudited`) stores the values a mask hides, and a read of `AuditEntry`
+returns `before` and `after` unmasked: who may read the trail is its own
+decision, made by `policy { read AuditEntry requires … }`, and without that
+policy every read of it answers 403. A `secret` or `internal` field never enters
+a snapshot. See [Who may read the trail](audit.md#who-may-read-the-trail).
 
 The stored audit trail therefore does not depend on *who* performed the write.
 The redaction applies when the trail is read back: `GET /<agg>/{id}/history`
@@ -1332,7 +1356,7 @@ The pattern variable is **numbered** (`__maskUser0`, `__maskUser1`, …) rather
 than fixed. `x is { } n` declares `n` in the enclosing BLOCK, not in the
 conditional expression that tests it, so a second wrap in the same C# scope
 would redeclare the same local — `CS0128`. Two masked fields on one aggregate
-(above) hit that inside a single projection; an `audited` command hits it across
+(above) hit that inside a single projection; a command on a `changeAudited` aggregate hits it across
 two, because its handler renders the projection once per before/after snapshot.
 Names are allocated per C# scope in field order (`MaskNamer`,
 `generator/dotnet/dto-mapping.ts`), so an emitter that renders more than one
@@ -1361,7 +1385,7 @@ A field of a contained `entity` part takes the same clause, and redacts on every
 element under the same principal read the root uses:
 
 ```ddd
-aggregate Ticket {
+aggregate Ticket is optimisticallyConcurrent {
   subject: string
   contains comments: Comment[]
   entity Comment {
@@ -1420,50 +1444,36 @@ no serializer would apply it.
 #### Where a masked value flows — the visibility taint
 
 A mask protects the field only if every place its value reaches applies it.
-Phase ⑥ computes that once (`src/ir/enrich/mask-taint.ts`), and each sink either
-**inherits** the predicate or is **refused** in phase ⑦:
+One pass (`src/ir/enrich/mask-flow.ts`) says which masked fields a value was
+computed from, and each sink either **inherits** the predicate or is **refused**
+in phase ⑦:
 
 | Sink | What happens |
 | --- | --- |
 | a `derived` that reads a masked field (directly, through another derived, or through a `function` it calls) | redacts under the conjunction of the masks it reads — it is on the wire with `maskUnless`, so the masked serializer nulls it |
-| a read whose predicate or `sort:` reads a masked field — a `criterion` behind `getHandler` / a `queryHandler`'s, `commandHandler`'s or workflow `create`'s `<Agg>.find(C)` / `<Agg>.all(C)` / a retrieval, the same reads inside a `reading` domain service the body calls, or a capability `filter` the read runs under | inherits the mask as a leading `requires` (403), evaluated before the query: a 200-or-404 on a guessed value would be an existence oracle, and row order discloses an ordering key the same way.  Several masked fields in one read require all their masks (AND); a gate the body already leads with is not repeated |
-| a handler, workflow or operation result computed from a masked field: the value, a comparison or sum of it, a record field that holds it, a value chosen by a branch on it, a declared error's field | refused (`loom.mask-flow`), since no serializer redacts it.  Return the aggregate's response, hold the caller to the mask with `requires` or a branch on it (`match { currentUser.role == hr => e.pay else => null }`), or mark the field `exposed`.  The value is followed through `let`, functions, domain services and called operations |
-| an argument computed from a masked field, passed to an operation whose named rule reads it | refused (`loom.mask-flow`): the rule's refusal would answer it in `params` |
-| an operation that writes a caller-supplied value into a masked field (the generic `update` among them) | inherits the mask as a hoisted `requires` (403); on a merge-patch update it runs only when the body carries the masked key |
+| the `params` of a broken invariant or `precondition` that reads a masked field or derived | on node, the key is left out for a caller the mask refuses (and when there is no caller), whatever the value; the refusal itself is unchanged |
+| a read whose predicate or `sort:` reads a masked field — a `criterion` behind `getHandler` / a `queryHandler`'s, `commandHandler`'s or workflow `create`'s `<Agg>.find(C)` / `<Agg>.all(C)` / a retrieval, the same reads inside a `reading` domain service the body calls or answers with, an `exists` over the masked aggregate in any of these (from another aggregate or another context), or a capability `filter` the read, or such an `exists`, runs under | inherits the mask as a leading `requires` (403), evaluated before the query: a 200-or-404 on a guessed value would be an existence oracle, and row order discloses an ordering key the same way.  Several masked fields in one read require all their masks (AND); a gate the body already leads with is not repeated |
+| a handler, workflow or operation result computed from a masked field: the value, a comparison or sum of it, a record field that holds it, a value chosen by a branch on it, a declared error's field | refused (`loom.mask-flow`), since no serializer redacts it.  Return the aggregate's response, hold the caller to the mask with `requires` or a branch on it (`match { currentUser.role == hr => e.pay else => null }`), or accept the one answer with `exposed(…)`.  The value is followed through `let`, functions, domain services and called operations |
+| an argument computed from a masked field, passed to an operation, or to the constructor of a value object, whose named rule reads it | refused (`loom.mask-flow`): the rule's refusal would answer it in `params` |
+| an operation that writes a caller-supplied value into a masked field (the generic `update` among them), or anything it chose on such a value | inherits the mask as a hoisted `requires` (403); on a merge-patch update it runs only when the body carries the masked key.  The value is followed through `let`, functions, another field written first, private operations and the events an event-sourced operation raises.  A constant is the author's own write and is not gated |
 | a `create` | not a sink: a new row has no stored value to overwrite |
 | the synthesized `inspect` — what `toString()` / `Inspect`, and so every log line and exception, print | redacts the field as `<redacted>`, like a `sensitive` one |
-| an event whose payload reads a masked value, carried on a `channel` | refused — `loom.field-mask-event-channel` (a subscriber receives the message with no principal in scope); a folded projection of it is refused by `loom.field-mask-projection-source` |
-| an event that declares its own `mask unless` field, carried by a channel bound to a broker (`channelSource`) | refused (`loom.field-mask-event-broker`): it would be published in clear, and the deployable that reads the channel applies its own rules.  `exposed` on the field accepts that.  Delivery inside one deployable is unaffected |
+| a value written where somebody else reads it later: an assignment, a `create`, a new part, a stamp, an `observe` body, workflow state, a folded projection's column, an event field, and what a `migration` block copies into a new field or a folded projection | refused (`loom.mask-flow`) unless the field that takes it carries at least the same masks.  The caller's own `requires` does not help: it judges this caller, not the next reader |
+| a value that leaves the model: a mailer or another `resource`, a port, a call to another deployable's api, a `send` | refused (`loom.mask-flow`): nothing there can carry a mask |
+| a hand-written `inspect` that reads a masked field | refused (`loom.mask-flow`): every log line and exception prints it |
+| a masked state field of an event-sourced aggregate, filled from an event field without the mask | refused (`loom.mask-flow`): the event stream answers the event as declared |
+| an event that declares its own `mask unless` field, carried by a channel bound to a broker (`channelSource`) | refused (`loom.field-mask-event-broker`): it would be published in clear, and the deployable that reads the channel applies its own rules.  It is accepted when every `emit` of the event writes the field as `exposed(…)`; an event raised only by hand-written `extern` code has no `emit` to mark and stays refused.  Delivery inside one deployable is unaffected |
 | a `unique (…)` key over a masked field | refused unless the create requires the mask predicate — `loom.field-mask-unique-oracle` (a 409 answers whether a guessed value exists) |
-| a query-time projection's `join` | the mask applies at the source: for a caller the predicate refuses, every `select` that reads the field (alone or inside an expression) is `null`.  A mask on a joined aggregate's contained part is refused — `loom.field-mask-projection-source` |
-| a query-time projection's `from` source | admitted while the projection reads no masked member (`select`, `where`, `group by`, a `join` reference, an aggregation argument, a `derived` that reads one, a helper `function` or the whole row); any such read is `loom.field-mask-projection-source`, naming the field.  A mask on a contained part refuses the source, and the frozen backends refuse a masked source |
+| a query-time projection's `join` | the mask applies at the source: for a caller the predicate refuses, every `select` that reads the field (alone or inside an expression) is `null`.  A masked field of a joined aggregate's contained part is not redacted there, so reading one is refused (`loom.mask-flow`), as is a join of an aggregate whose capability `filter` compares a masked field |
+| a query-time projection's `from` source | an aggregate or a folded projection is admitted while the projection reads no masked member of it (`select`, `where`, `group by`, a `join` reference, an aggregation argument, a `derived` or `function` that reads one, or the whole row); any such read is refused (`loom.mask-flow`), naming the field, unless it is written `exposed(…)`.  The frozen backends refuse a masked source |
 <!-- gate: `test/fixtures/corpus/field-mask.ddd` -->
 
 Every inherited gate is the mask predicate alone.  It reads only `currentUser`
 (`loom.field-mask-not-current-user`), never the row or the value the caller
 sent, so a right guess at the hidden value and a wrong one get the same answer.
 
-**What a mask does not promise: that the value cannot be inferred.**  Whether a
-call is refused, and with which declared error, may depend on a masked value;
-nothing else in an answer may.  A caller who may set `price` finds a masked
-`cost` through `invariant price >= cost` by trying prices, and several declared
-errors over different thresholds of `cost` narrow it faster, one step per call:
-
 ```ddd
-operation offer(to: int): int or TooLow or FarTooLow {
-  return match {
-    to < cost / 2 => FarTooLow { asked: to }   // admitted: a refusal, and `asked` is the caller's own
-    to < cost     => TooLow { asked: to }
-    else          => to
-  }
-}
-```
-
-Refusing such rules would stop every caller the mask refuses from writing the
-row.  Where the value must not be inferable, gate the operation on the mask.
-
-```ddd
-aggregate Driver has crud {
+aggregate Driver is optimisticallyConcurrent, has crud {
   name: string
   ssn: string mask unless currentUser.role == hr
 }
@@ -1485,7 +1495,7 @@ const d = (await drivers.runFindAllByBySsn(s, { limit: 1 }))[0] ?? null;
 ```
 
 ```ddd
-aggregate Employee has crud {
+aggregate Employee is optimisticallyConcurrent, has crud {
   name: string
   salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
   derived band: string = name + " / " + string(salary)   // redacts with salary
@@ -1497,6 +1507,77 @@ aggregate Employee has crud {
 if (!(currentUser !== null && ((currentUser.permissions).includes("hr.unmask")))) wire.salary = null;
 if (!(currentUser !== null && ((currentUser.permissions).includes("hr.unmask")))) wire.band = null;
 ```
+
+**Who may change a masked field.** Choosing the stored value counts as sending
+it, so a branch on what the caller sent is gated like the value itself. What the
+author writes regardless of the caller is not:
+
+```ddd
+pay: int mask unless currentUser.role == hr
+operation setLevel(high: bool) { if high { pay := 100 } else { pay := 50 } }   // 403 without the mask
+operation reset() { pay := 0 }                                                  // open: the author's own write
+```
+
+A [named policy function](#named-policy-functions) called on a masked field is
+read as if its body stood there: its result is refused, hidden or gated like the
+comparison it makes.
+
+#### Accepting that a masked value leaves — `exposed(…)`
+
+Sometimes the value is meant to go out: a receipt goes to a masked address.
+`exposed(…)` around the value accepts that one exit, and warns on every build
+(`loom.mask-exposed`), naming the field.  Every other use of the field stays
+checked.  It changes nothing at run time.
+
+```ddd
+email: string mask unless currentUser.role == manager
+
+mail.send(exposed(c.email), "Receipt", body)     // accepted here
+note := c.email                                  // still refused
+```
+```ts
+// generated (Hono) — a grouping, nothing else
+(await mail$send((c.email), "Receipt", body));
+```
+
+Around a value that carries no mask, or where nobody reads it, it accepts
+nothing and is refused (`loom.mask-exposed-nothing`).
+
+It accepts the value the expression computes, never what it was computed from.
+A `provenanced` field is served with its lineage, which lists each input, so a
+write into one is refused (`loom.mask-flow`) even under `exposed(…)`: see
+[who can read a lineage](provenance.md#generated-runtime-hono).
+
+**What a mask does not promise: that the value cannot be inferred.**  Whether a
+call is refused, and with which declared error, may depend on a masked value;
+nothing else in an answer may.  A caller who may set `price` finds a masked
+`cost` through `invariant price >= cost` by trying prices, and several declared
+errors over different thresholds of `cost` narrow it faster, one step per call:
+
+```ddd
+operation offer(to: int): int or TooLow or FarTooLow {
+  if to < cost / 2 { fail FarTooLow { asked: to } }   // admitted: a refusal, and `asked` is the caller's own
+  if to < cost { fail TooLow { asked: to } }
+  return to
+}
+```
+
+Refusing such rules would stop every caller the mask refuses from writing the
+row.  Where the value must not be inferable, gate the operation on the mask.
+
+**Nor that a value stored in one call is held back in the next.**  The write
+gate follows what the caller sent through one call.  A value kept in a clear
+field and copied into the masked one by a later call is the author's own write
+of clear data, so the copying operation gets no gate:
+
+```ddd
+operation propose(to: int) { proposed := to }   // `proposed` is clear: open to every caller
+operation accept() { pay := proposed }          // no gate: anyone who may call it sets `pay`
+```
+
+Put the gate on the operation that copies:
+`operation accept() requires currentUser.role == hr { … }`.  Done in one call,
+`proposed := to` followed by `pay := proposed` is gated.
 
 #### Masked fields and the generated `update`
 
@@ -1510,7 +1591,7 @@ satisfies the mask predicate, and nothing is written.  Any other operation that
 writes a parameter into a masked field requires the predicate outright.
 
 ```ddd
-aggregate Employee has crud {
+aggregate Employee is optimisticallyConcurrent, has crud {
   name: string
   salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
 }
@@ -1534,15 +1615,12 @@ on another field has the same shape:
 | Diagnostic | When |
 | --- | --- |
 | `loom.field-mask-not-current-user` | the predicate references the row / a param, not just `currentUser` |
-| `loom.mask-flow` | a result, or an argument a rule names in its refusal, was computed from a masked field the caller is not held to |
+| `loom.mask-flow` | a value computed from a masked field reaches an answer the caller is not held to, a projection row that does not redact it, or a place its mask does not follow |
+| `loom.mask-exposed` (warning) | an `exposed(…)` accepts that a masked value leaves there |
+| `loom.mask-exposed-nothing` | an `exposed(…)` accepts nothing |
 | `loom.field-mask-principal-without-auth` | the predicate reads `currentUser` but the hosting deployable has no auth (no `auth: required` + `user {}`) — there is no principal to evaluate it against, so the field could only ever read as null; the mask-side sibling of `loom.guard-principal-without-auth` |
 | `loom.field-mask-unsupported` | no backend deployable hosts the context, so no read projection emits the redaction |
-| `loom.field-mask-projection-source` | a query-time `projection` reads a masked member of its `from` source, or a source or joined aggregate's contained part carries a mask — neither is read-masked, so it would leak |
-| `loom.field-mask-event-channel` | an event a `channel` carries reads a masked value in its payload |
-| `loom.field-mask-event-broker` | a broker-bound channel carries an event that declares its own `mask unless` field without `exposed` |
-| `loom.applier-mask-unmasked-source` | a masked state field is folded from an unmasked event field without `exposed` |
-| `loom.field-exposed` (warning) | a field is `exposed` |
-| `loom.field-exposed-without-mask` | a field is `exposed` but has no `mask unless` |
+| `loom.field-mask-event-broker` | a broker-bound channel carries an event that declares its own `mask unless` field, and not every `emit` accepts it with `exposed(…)` |
 | `loom.field-mask-unique-oracle` | a `unique` key includes a masked field and the create does not require the mask predicate |
 | *(AST)* `'mask unless' … must be of type 'bool'` | the predicate is not a bool |
 
@@ -1650,8 +1728,7 @@ client-side.
 sidebar is built from the aggregate/workflow lists rather than from the pages,
 so it stays visible even when the page behind it is gated: a denied principal
 sees the link, clicks it, and gets `<Forbidden/>`.  A `NavLink` in the frame's
-`nav:` is hidden from the linked page's OWN `requires`.  Tracked as **C3** in
-[`#3347`](https://github.com/Loom-Harness/Loc/issues/3347).
+`nav:` is hidden from the linked page's OWN `requires`.
 
 `currentUser` is in scope wherever an expression evaluates **per
 request**:
@@ -1679,7 +1756,7 @@ The validator surfaces a friendly diagnostic for any disallowed use.
 ## Row rules leaving the aggregate
 
 An aggregate with an `own` rule, or a `local` rule narrowed by `when` or
-`where`, has rows some users of the same org may not read. Two paths would
+`where`, has rows some users of the same tenant may not read. Two paths would
 carry such a row past its rule:
 
 ```ddd
@@ -1919,6 +1996,21 @@ subdomain Core { tenancy using Org { membership using Member(manage: membersMana
 { "username": "demo-role-clerk", "email": "demo-role-clerk@example.com", "emailVerified": true }
 ```
 
+**A second tenant.** With `tenancy using`, a stack whose backends are all node
+also seeds a second organization and its user `demo-other` (no permission), so
+one tenant's isolation from another can be tried and tested. Like the first demo
+tenant it exists only in the dev stack: the row is in the `loomDemoTenant` seed
+dataset, which only the generated compose names.
+
+**A `test e2e … as { … }` principal signs in as the dev-realm user that carries
+those claims** (the first one, `demo` before the others), by password grant.
+`E2E_PRINCIPAL_TOKENS` wins when set; claims no user carries fail the test with
+the claims and the realm's users.
+
+```ddd
+as { tenantId: "00000000-0000-4000-8000-00000000de41" }   // demo-other
+```
+
 **The generated e2e suite mints its own token.** When a backend is
 `auth: required`, every test first asks the bundled realm for a token by
 password grant (the `demo` user) and sends it as the bearer, so
@@ -2043,7 +2135,7 @@ the stub's built-in identity.
 > decode to a JSON object** — raw JSON, broken base64, a JSON array or string —
 > is refused with **400**, before any route runs; the refusal `detail` is one
 > constant (`MALFORMED_DEV_CLAIMS_DETAIL`, `src/generator/_auth/dev-claims.ts`)
-> each backend's stub emits (ruling D6):
+> each backend's stub emits:
 >
 > ```json
 > { "type": "about:blank", "title": "Bad Request", "status": 400,
@@ -2325,14 +2417,14 @@ credential**. When the callee declares `auth: required`, the request that made
 the call forwards its bearer token, so the callee authenticates the same
 principal. The token comes from the `Authorization` header, or else the HttpOnly
 `session` cookie. Under the dev stub, the `x-dev-claims` override is
-forwarded too. An `x-org-context` org switch on the request is forwarded beside
-the credential, so the callee answers in the same operating org. A callee
+forwarded too. An `x-tenant-context` tenant switch on the request is forwarded beside
+the credential, so the callee answers in the same operating tenant. A callee
 without `auth: required` gets no credential.
 
 ```ddd
-resource orgs { for: Sales, kind: api, use: NetApi }
-deployable netSvc  { platform: python contexts: [Orgs]  serves: NetApi  auth: required }
-deployable shopSvc { platform: node   contexts: [Sales] dataSources: [saleState, orgs] serves: ShopApi auth: required }
+resource tenants { for: Sales, kind: api, use: NetApi }
+deployable netSvc  { platform: python contexts: [Tenants]  serves: NetApi  auth: required }
+deployable shopSvc { platform: node   contexts: [Sales] dataSources: [saleState, tenants] serves: ShopApi auth: required }
 ```
 
 ```ts
@@ -2345,8 +2437,8 @@ export const forwardCallerCredential = createMiddleware(async (c, next) => {
   else if (session) headers.authorization = `Bearer ${session}`;
   const devClaims = c.req.header("x-dev-claims");
   if (devClaims) headers["x-dev-claims"] = devClaims;
-  const orgContext = c.req.header("x-org-context");
-  if (orgContext) headers["x-org-context"] = orgContext;
+  const tenantContext = c.req.header("x-tenant-context");
+  if (tenantContext) headers["x-tenant-context"] = tenantContext;
   await callerCredential.run(headers, next);
 });
 // …
@@ -2382,14 +2474,11 @@ principal to forward is refused at compile time with
 
 ```text
 loom.api-call-principal-unsupported S/shopSvc: 'onPoke.create(p: Poked)' on deployable 'shopSvc'
-calls 'orgs', which 'netSvc' serves with 'auth: required'.  A typed call forwards the
+calls 'tenants', which 'netSvc' serves with 'auth: required'.  A typed call forwards the
 caller's own credential, and an event reactor (…) has none, so the call would answer 401.
 Make the call from a command workflow or handler, or drop 'auth: required' on 'netSvc'.
 A service credential for reactor callers is tracked in #4804.
 ```
-
-A service credential for these callers, and how it carries tenancy and
-`causedBy`, is tracked in [#4804](https://github.com/Loom-Harness/Loc/issues/4804).
 
 ## Auth routes
 
@@ -2400,7 +2489,7 @@ The auth routes mount under the shared API base (`AUTH_BASE_PATH`,
   always present under `auth: required`, and **not** bypassed (the
   middleware verifies the principal or returns 401 first). The body is the
   declared `user { … }` shape, **by declared name** — and nothing else: the
-  per-request operating org (`currentUser.operatingOrg`) is server-side
+  per-request operating tenant (`currentUser.operatingTenant`) is server-side
   scoping state, so it stays off the wire. All five backends
   answer byte-identically here (frozen by the `/api/auth/me` entry in the
   behavioural wire goldens).

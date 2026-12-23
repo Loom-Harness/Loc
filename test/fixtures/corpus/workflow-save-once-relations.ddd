@@ -1,4 +1,4 @@
-// shape: a workflow body that rewrites one loaded row's RELATIONS several
+// shape: a command handler body that rewrites one loaded row's RELATIONS several
 // times — a reference collection (`Tag id[]`) and a contained child
 // collection, adding and removing — and a second body that removes children
 // an earlier run stored.
@@ -10,11 +10,11 @@
 system WorkflowSaveOnceRelations {
   subdomain Blog {
     context Blog has handlers {
-      aggregate Tag has crud {
+      aggregate Tag is optimisticallyConcurrent, has crud {
         name: string
       }
 
-      aggregate Post has crud {
+      aggregate Post is optimisticallyConcurrent, has crud {
         title: string
         tags: Tag id[]
         contains notes: Note[]
@@ -26,30 +26,31 @@ system WorkflowSaveOnceRelations {
         operation dropNote(s: string) { notes -= notes.where(n => n.text == s).first() }
       }
 
-      workflow curate {
-        create(p: Post id, a: Tag id, b: Tag id) {
-          let x = Post.get(p)
-          x.tag(a)
-          x.tag(b)
-          x.untag(a)
-          x.addNote("first")
-          x.addNote("second")
-          x.dropNote("first")
-        }
+      command Curate { p: Post id  a: Tag id  b: Tag id }
+      commandHandler Curate(cmd: Curate) {
+        let x = Post.get(cmd.p)
+        x.tag(cmd.a)
+        x.tag(cmd.b)
+        x.untag(cmd.a)
+        x.addNote("first")
+        x.addNote("second")
+        x.dropNote("first")
       }
 
-      workflow prune {
-        create(p: Post id, b: Tag id) {
-          let x = Post.get(p)
-          x.untag(b)
-          x.dropNote("second")
-          x.addNote("third")
-        }
+      command Prune { p: Post id  b: Tag id }
+      commandHandler Prune(cmd: Prune) {
+        let x = Post.get(cmd.p)
+        x.untag(cmd.b)
+        x.dropNote("second")
+        x.addNote("third")
       }
     }
   }
 
-  api BlogApi has routes(of: Blog)
+  api BlogApi has routes(of: Blog) {
+    route POST "/curate" send Blog.Curate
+    route POST "/prune" send Blog.Prune
+  }
   storage pg { type: postgres }
   resource blogState { for: Blog, kind: state, use: pg }
   deployable d {
@@ -60,13 +61,13 @@ system WorkflowSaveOnceRelations {
     port: 4000
   }
 
-  test e2e "a workflow saves a row's relations once, as the body left them" against d {
+  test e2e "a handler saves a row's relations once, as the body left them" against d {
     let a = api.tags.create({ name: "a" })
     let b = api.tags.create({ name: "b" })
     let p = api.posts.create({ title: "p", tags: [] })
     let v0 = api.posts.getById(p).rowVersion
 
-    api.curate.run({ p: p.id, a: a.id, b: b.id })
+    api.blog.curate({ p: p.id, a: a.id, b: b.id })
     let curated = api.posts.getById(p)
     expect(curated.rowVersion).toBe(v0 + 1)
     expect(curated.tags.length).toBe(1)
@@ -75,7 +76,7 @@ system WorkflowSaveOnceRelations {
     expect(curated.notes.first().text).toBe("second")
 
     // Removes what the first run stored, and adds one.
-    api.prune.run({ p: p.id, b: b.id })
+    api.blog.prune({ p: p.id, b: b.id })
     let pruned = api.posts.getById(p)
     expect(pruned.rowVersion).toBe(v0 + 2)
     expect(pruned.tags.length).toBe(0)
@@ -106,6 +107,4 @@ language Domain {
   term Tag { plural: Tags }
   term Post { plural: Posts }
   term Note { plural: Notes }
-  term curate { plural: curates }
-  term prune { plural: prunes }
 }

@@ -66,7 +66,6 @@ generator/domain-service-cross-context-read.test.ts
 generator/domain-service-gate-import-parity.test.ts
 generator/dotnet/audit-history-dotnet.test.ts
 generator/dotnet/dapper-projection-emission.test.ts
-generator/dotnet/dotnet-dispatch-emission.test.ts
 generator/dotnet/dotnet-tph-capability-filter.test.ts
 generator/dotnet/filter-bypass.test.ts
 generator/dotnet/generator-dotnet.test.ts
@@ -84,7 +83,6 @@ generator/handler-principal.test.ts
 generator/hono/handler-optional-query-param.test.ts
 generator/hono/handler-provenance-flush.test.ts
 generator/hono/hono-destroy-route.test.ts
-generator/hono/lifecycle-audit-route.test.ts
 generator/hono/projection-aggregation.test.ts
 generator/hono/projection-groupby-datekey.test.ts
 generator/hono/projection-groupby.test.ts

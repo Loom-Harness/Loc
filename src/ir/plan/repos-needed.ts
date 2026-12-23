@@ -50,7 +50,7 @@ export function reposNeeded(
             s.savesInElse.forEach(add);
             break;
           case "with-user":
-          case "with-org":
+          case "with-tenant":
             s.savesInScope.forEach(add);
             break;
           case "variant-match":
@@ -71,6 +71,7 @@ export function reposNeeded(
           case "op-call":
           case "resource-call":
           case "domain-service-call":
+          case "fail":
           case "not-found":
           case "send":
           // A created aggregate is saved at exit (or by its branch), so its

@@ -1,0 +1,6 @@
+d: concurrency on GET /api/notes/{id} :: no caller the row rules and filters admit reaches the row to GET /api/notes/{{row_id}}
+d: concurrency on GET /api/secrets/{id} :: no caller the row rules and filters admit reaches the row to GET /api/secrets/{{row_id}}
+d: concurrency on POST /api/accounts/{id}/update :: no caller the row rules and filters admit reaches the row to POST /api/accounts/{{row_id}}/update
+d: concurrency on POST /api/notes/{id}/update :: no caller the row rules and filters admit reaches the row to GET /api/notes/{{row_id}}
+d: concurrency on POST /api/secrets/{id}/update :: no caller the row rules and filters admit reaches the row to GET /api/secrets/{{row_id}}
+d: tenancy-floor on GET /api/notes/{id} :: no caller the row rules and filters admit reaches the row to GET /api/notes/{{row_id}}

@@ -1,3 +1,0 @@
-{
-  "test/generator/feliz/async-effect.test.ts#22d4bcb8b7 :: ir-differs": {"n": 10, "why": "re-keyed (#7712): the document now declares its plurals"}
-}

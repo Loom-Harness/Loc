@@ -100,6 +100,9 @@ export interface WorkflowIR extends Sourced, Correlating {
    *  fold of the per-correlation `<wf>_events` stream).  Absent only for
    *  stateless workflows (no correlation field ⇒ no instance to read). */
   instanceWireShape?: WireField[];
+  /** Set by enrichment under a system tenancy: the instance rows carry the
+   *  starting tenant (`workflowInstanceRowScope`, `src/ir/plan/route-scope.ts`). */
+  instanceTenancy?: { readonly tenantlessReadable: boolean };
   /** The instance-READ authorization gate — the header `workflow X requires
    *  <expr> { … }` clause.  Evaluated before `GET /workflows/<wf>/instances`
    *  and `.../instances/{id}` run; failure → 403.
@@ -146,6 +149,9 @@ export interface CommandHandlerIR extends Answering {
    *  Read through `entryResult` (src/ir/util/entry-result.ts).  Empty when
    *  the result declares no expected failure. */
   returnTags: string[];
+  /** `isolation(<level>)`: the level the handler's own transaction pins.  Read
+   *  through `bodyIsolation` (src/ir/plan/workflow-transaction.ts). */
+  isolation?: IsolationLevel;
 }
 
 /** A top-level `queryHandler name(params): T { … }` application-layer member

@@ -130,7 +130,7 @@ function unreadWorkflowLets(
           saved(s.savesInElse);
           break;
         case "with-user":
-        case "with-org":
+        case "with-tenant":
           saved(s.savesInScope);
           break;
         case "variant-match":
@@ -144,6 +144,7 @@ function unreadWorkflowLets(
         case "resource-call":
         case "domain-service-call":
         case "not-found":
+        case "fail":
           break;
         default: {
           const _exhaustive: never = s;

@@ -17,7 +17,7 @@ system FrameUi {
 
   subdomain Shop {
     context Shelves has handlers {
-      aggregate Card has crud {
+      aggregate Card is optimisticallyConcurrent, has crud {
         name: string
       }
     }

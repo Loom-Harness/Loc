@@ -11,11 +11,11 @@ system R {
   subdomain S {
     context C {
       error Gone { code: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         stock: int
         total: int provenanced
         operation ship(): Order or Gone {
-          if stock == 0 { return Gone { code: "x" } }
+          if stock == 0 { fail Gone { code: "x" } }
           stock := stock - 1
           return this
         }

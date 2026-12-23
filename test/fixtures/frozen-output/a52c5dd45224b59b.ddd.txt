@@ -1,5 +1,5 @@
 // A route that reaches a handler answers optimistic concurrency like the
-// derived routes of a `versioned` aggregate, decided by the handler's shape:
+// derived routes of an `optimisticallyConcurrent` aggregate, decided by the handler's shape:
 // it loads the row by the route's path id, then
 //
 //   - a write (update, a named operation, destroy) reads `If-Match` right
@@ -7,14 +7,14 @@
 //     save still guards on the loaded version;
 //   - a read that answers the loaded row sends its version as `ETag`.
 //
-// `with crud` makes the aggregate `versioned`; `handlers` +
+// `with crud` makes the aggregate `optimisticallyConcurrent`; `handlers` +
 // `routes` write the handlers and routes the e2e block drives.
 // `{ ifMatch: v }` is the e2e call's third argument — it sends `If-Match: "v"`.
 system ScaffoldHandlersConcurrency {
   subdomain Notes {
     context Notes has handlers {
       error Busy { code: string }
-      aggregate Note is versioned has crud {
+      aggregate Note is optimisticallyConcurrent has crud {
         text: string
         pokes: int
 
@@ -22,7 +22,7 @@ system ScaffoldHandlersConcurrency {
         operation retitle(t: string): string { text := t  return text }
         operation poke(n: int): int or Busy {
           if text == "busy" {
-            return Busy { code: text }
+            fail Busy { code: text }
           }
           pokes := pokes + n
           return pokes

@@ -71,7 +71,7 @@ import type {
 import { findUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { aggHasAuditedTarget } from "../../../ir/util/audit-capability.js";
 import { canonicalDestroy } from "../../../ir/util/canonical-lifecycle.js";
-import { idColumnVsOperatingOrg } from "../../../ir/util/org-context.js";
+import { idColumnVsOperatingTenant } from "../../../ir/util/current-tenant.js";
 import { type PrincipalTerm, principalTerm } from "../../../ir/util/principal-term.js";
 import { findValueObjectInScope } from "../../../ir/util/reachable-types.js";
 import { isRefCollectionType, refCollectionFieldName } from "../../../ir/util/ref-collection.js";
@@ -1190,10 +1190,10 @@ export function whereToSql(e: ExprIR, sqlCtx?: WhereSqlCtx): string {
           return `(${whereToSql(other, sqlCtx)} IS ${e.op === "==" ? "" : "NOT "}NULL)`;
         }
       }
-      // An id column against the operating org compares as text (see
-      // `idColumnVsOperatingOrg`): `uuid = text` is no Postgres operator.
+      // An id column against the operating tenant compares as text (see
+      // `idColumnVsOperatingTenant`): `uuid = text` is no Postgres operator.
       {
-        const orgCmp = idColumnVsOperatingOrg(e);
+        const orgCmp = idColumnVsOperatingTenant(e);
         if (orgCmp) {
           return `(CAST(${whereToSql(orgCmp.column, sqlCtx)} AS text) ${orgCmp.negated ? "<>" : "="} ${whereToSql(orgCmp.org, sqlCtx)})`;
         }

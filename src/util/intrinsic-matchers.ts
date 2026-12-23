@@ -109,6 +109,9 @@ const INTRINSIC_MATCHER_SIGNATURES: ReadonlyArray<MatcherSig> = [
   // deployable caches (`loom.cached-subject-invalid`), and it is asked with a
   // second request: the matcher issues the read itself.
   { name: "toBeCached", arity: 0, on: "value", negatable: true },
+  // `expect(settle).toPark()` — E2E ONLY: the settle found a parked listener.
+  // Lowering rewrites the pair into the `expect-park` IR node.
+  { name: "toPark", arity: 0, on: "value", negatable: false },
 ];
 
 /** The failure RUNGS `toThrow(<kind>)` can pin — a closed, compiler-known set

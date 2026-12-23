@@ -558,5 +558,5 @@ Phoenix where `:telemetry` carries it).
   — design rationale, level-as-concept analysis.  (`proposals/`
   isn't deployed to the docs site; link points at GitHub.)
 - [`docs/traceability.md`](./traceability.md) — separate concern;
-  `audited` operations are append-only DB rows, distinct from the
+  `changeAudited` entries are append-only DB rows, distinct from the
   structured log channel here.

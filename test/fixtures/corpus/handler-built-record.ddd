@@ -6,7 +6,7 @@ system HandlerBuiltRecord {
     context Support has handlers {
       payload TicketBadge { label: string  open: bool }
       response TicketSummary { title: string  words: int }
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         title: string
         open: bool = true
       }

@@ -56,7 +56,7 @@ const phoenixFileSystem = (): string => `
   system FileDemo {
     subdomain Media {
       context Docs has handlers {
-        aggregate Attachment has crud {
+        aggregate Attachment is optimisticallyConcurrent, has crud {
           title: string
           blob: File
           thumbnail: File?

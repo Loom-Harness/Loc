@@ -59,7 +59,7 @@ describe("pages(of: [Api])", () => {
     const printed = printStructural(ui as Ui);
     // Spelling of the macro's own output (the unfolded source the author edits).
     expect(printed).toContain(
-      "SalesApi.allOrder(page: pageNum, pageSize: 10, sortKey: sortKey, sortDir: sortDir)",
+      "SalesApi.listOrders(page: pageNum, pageSize: 10, sortKey: sortKey, sortDir: sortDir)",
     );
     expect(printed).toContain("SalesApi.getOrderById(id: id)");
 
@@ -96,7 +96,7 @@ describe("pages(of: [Api])", () => {
       )
       .replace(
         "operation ship(carrier: string) { }",
-        "operation ship(carrier: string): Order or Rejected { return Rejected { reason: carrier } }",
+        "operation ship(carrier: string): Order or Rejected { fail Rejected { reason: carrier } }",
       );
     const { model } = await parseString(src);
     const sys = model.members.find((m) => m.$type === "System") as { members: { $type: string }[] };
@@ -120,7 +120,7 @@ describe("pages(of: [Api])", () => {
 describe("pages(of: [Api]) over an audited aggregate with handlers", () => {
   const audited = system(PAGES)
     .replace("context Ordering has handlers {", "context Ordering has handlers {")
-    .replace("aggregate Order has crud {", "aggregate Order audited has crud {");
+    .replace("aggregate Order has crud {", "aggregate Order is changeAudited, has crud {");
 
   it("reads the history through the api's route to Get<Agg>History", async () => {
     const { model } = await parseString(audited);

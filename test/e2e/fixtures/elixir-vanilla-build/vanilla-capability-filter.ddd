@@ -8,7 +8,7 @@
 system Catalog {
   subdomain Core {
     context Shop has handlers, pagedHandler(of: OrdersByCustomer) {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: string
         total: int
         archived: bool

@@ -9,10 +9,10 @@ system S {
           if (code.length > 0) {
             return Hit { code: code }
           }
-          return NotFound { resource: code }
+          fail NotFound { resource: code }
         }
       }
-      aggregate Cond {
+      aggregate Cond is optimisticallyConcurrent {
         flag: bool?
         n: int?
         l: long?
