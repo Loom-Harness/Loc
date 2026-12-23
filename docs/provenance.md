@@ -128,6 +128,14 @@ A persisted trace carries enough to answer "why is `order.total`
 equal to N?": the `snapshotId` it came from (and therefore the
 formula), and the inputs that fed it.
 
+**Who can read a lineage.** No generated code reads `provenance_records`: no
+route, no frontend, and `ddd snapshot` captures the rules, never a row. Only
+someone with access to the database sees it. The lineage of the last write is
+served with the field, so a caller who may read the field reads its inputs. A
+field written from a value those callers may not read is therefore refused
+(`loom.mask-flow`): it needs the `mask unless` of every masked input, and has to
+be `internal` or `secret` itself when an input is.
+
 There is no separate `recordTrace(...)` function — the trace
 capture is inlined statement-by-statement.  See
 `src/generator/typescript/render-stmt.ts` (the `withTrace` wrapper)

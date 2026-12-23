@@ -2,7 +2,7 @@
 // (`src/ir/enrich/mask-flow.ts`).
 
 import { type BodyScope, entityNameOf, type Label, labelOf } from "../enrich/mask-flow.js";
-import type { BoundedContextIR, DerivedIR, FieldIR, FunctionIR } from "../types/loom-ir.js";
+import type { BoundedContextIR, DerivedIR, ExprIR, FieldIR, FunctionIR } from "../types/loom-ir.js";
 
 /** A record whose fields a body can read or write. */
 interface Holder {
@@ -20,10 +20,19 @@ export interface MaskScope extends BodyScope {
   fieldOf: (owner: string, field: string) => FieldIR | undefined;
 }
 
+/** What hides a field: the label a value read from it carries, absent when any
+ *  reader of its row may read it. */
+type Hides = (f: FieldIR) => ExprIR | undefined;
+
 /** The scope of `ctx`'s bodies.  `forOthers` asks for a value somebody else
  *  reads later: an event's and a projection row's masks count there, where a
- *  row the present caller is answered has them applied already. */
-export function maskScope(ctx: BoundedContextIR, opts: { forOthers?: true } = {}): MaskScope {
+ *  row the present caller is answered has them applied already.  `hides` follows
+ *  another property than the mask. */
+export function maskScope(
+  ctx: BoundedContextIR,
+  opts: { forOthers?: true; hides?: Hides } = {},
+): MaskScope {
+  const hides: Hides = opts.hides ?? ((f) => f.maskUnless);
   const aggregates = new Map(ctx.aggregates.map((a) => [a.name, a] as const));
   const parts = ctx.aggregates.flatMap((a) => a.parts);
   const rows: Holder[] = [
@@ -53,8 +62,9 @@ export function maskScope(ctx: BoundedContextIR, opts: { forOthers?: true } = {}
       // A `derived` that reaches itself adds nothing the first visit misses.
       known.set(key, NONE);
       const field = holder.fields.find((f) => f.name === member);
+      const hidden = field && hides(field);
       const label = field
-        ? new Map(field.maskUnless ? [[key, field.maskUnless]] : [])
+        ? new Map(hidden ? [[key, hidden]] : [])
         : labelOf(holder.derived?.find((d) => d.name === member)?.expr, {
             memberLabel: (o, m) => scope.memberLabel(o ?? holder.name, m),
             functionOf: (o, n) => scope.functionOf(o ?? holder.name, n),
