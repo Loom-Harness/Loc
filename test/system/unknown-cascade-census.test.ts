@@ -61,6 +61,9 @@ import { REPO_ROOT, trackedDddFiles } from "../_helpers/ddd-corpus.js";
  *  carries.  Shrink-only: narrowing a suppression lowers its row (and deletes
  *  it at 0); adding one fails until it is declared here with a reason. */
 const SUPPRESSION_BASELINE: Record<string, number> = {
+  // An `expect(…)` subject whose type did not resolve: the subject is reported
+  // where it is written, so the matcher's argument is not judged against it.
+  "src/language/validators/match.ts": 1,
   // A call statement on a value whose type did not resolve: the unresolved
   // name is reported where it is written, so its member is not judged.
   "src/language/validators/call-statement.ts": 1,
