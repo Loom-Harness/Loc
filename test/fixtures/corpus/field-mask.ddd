@@ -34,6 +34,8 @@ system MaskedAudit {
   subdomain People {
     permissions { unmask }
     context Staff has handlers, getHandler(of: ByName), getHandler(of: ByNationalId) {
+      policy { read AuditEntry requires currentUser.permissions.contains(permissions.unmask) }
+
       aggregate Employee is changeAudited, optimisticallyConcurrent, has crud {
         name: string
         // Two masked fields: both wraps land in the SAME projection expression.
@@ -185,31 +187,15 @@ system MaskedAudit {
     expect(updated.name).toBe("Ada L")
     expect(updated.salary).toBe(null)
 
-    // The AUDIT TRAIL of the same row, read by the same unprivileged principal.
-    // Four entries — the create, the audited `promote`, `addReview`, and the
-    // crud update (aggregate-wide `audited` covers them all).  The refused
-    // updates wrote nothing, so they left no entry; the one that went through
-    // moved `name`.  `addReview` changed only `reviews`, whose elements carry
-    // a masked field, so that change is dropped for this caller.  Each entry's
-    // `actor` is the principal's declared `user` shape (RS-45) — the recorded
-    // body is where the wire golden pins it.
-    let trail = api.employees.history(e)
-    expect(trail.count).toBe(4)
-    expect(trail.first().action).toBe("create")
-    expect(trail.skip(1).first().action).toBe("promote")
-    expect(trail.skip(1).first().changes.first().field).toBe("grade")
-    let annotated = trail.skip(2).first()
-    expect(annotated.action).toBe("addReview")
-    expect(annotated.changes.count).toBe(0)
-    let edited = trail.skip(3).first()
-    expect(edited.action).toBe("update")
-    expect(edited.changes.count).toBe(1)
-    expect(edited.changes.first().field).toBe("name")
-
     api.employees.destroy(e)
     expect(api.employees.getById(e)).toThrow(404)
     let empty = api.employees.all()
     expect(empty.total).toBe(0)
+  }
+
+  test e2e "a principal without `unmask` cannot read the trail, which holds what the mask hides" against d {
+    let e = api.employees.create({ name: "Ada", salary: 90000, nationalId: "NID-1", grade: 2 })
+    expect(api.employees.history(e)).toThrow(403)
   }
 }
 
