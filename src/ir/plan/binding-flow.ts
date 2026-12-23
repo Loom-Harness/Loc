@@ -151,6 +151,7 @@ function constructLocals(st: WorkflowStmtIR): string[] {
     case "repo-delete":
     case "resource-call":
     case "domain-service-call":
+    case "fail":
     case "not-found":
     case "send":
     case "with-user":

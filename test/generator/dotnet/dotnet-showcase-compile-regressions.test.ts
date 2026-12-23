@@ -117,7 +117,7 @@ describe(".NET showcase compile regressions (conformance-parity breakers)", () =
       "operation addTag(t: string) {",
       `contains steps: Step[]
           operation reserve(): Project or ProjectNotFound {
-            return ProjectNotFound { resource: name }
+            fail ProjectNotFound { resource: name }
           }
           operation addTag(t: string) {`,
     ).replace(

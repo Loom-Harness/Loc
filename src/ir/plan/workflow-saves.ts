@@ -61,6 +61,7 @@ export function nestedSaveScopes(st: WorkflowStmtIR): SaveScope[] {
     case "repo-delete":
     case "resource-call":
     case "domain-service-call":
+    case "fail":
     case "not-found":
     case "send":
       return [];
