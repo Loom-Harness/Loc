@@ -249,6 +249,18 @@ export const R = {
     "the `requires` predicate is a principal-free domain-service calculation no input turns " +
     "false — it gates the guard's IMPORT (F2-CB-C7), not a caller; the emitted import is the " +
     "assertion, in `domain-service-gate-import-parity.test.ts`",
+  /** COVERED (by the fixture).  A tenant statement the emitted census cannot
+   *  prove per surface: an event-stream read is filtered in the repository's
+   *  in-memory fold, which it cannot locate (#7980), and a handler that reads
+   *  `ignoring tenantOwned` applies no tenant scope by design.  So the pin is
+   *  not redirected. */
+  tenancyProvenByFixture:
+    "tenancy statement the emitted-source census cannot prove for this surface (an event-stream " +
+    "read, or a read across tenants by design); the fixture's own `test e2e` asserts what each " +
+    "tenant sees and may write",
+  contradictoryGates:
+    "the surface's own `requires` and a gate its body meets name different roles, so no principal " +
+    "passes it and none can seed a ladder; the fixture's own `test e2e` drives the refused arm",
 } as const;
 
 // WAVE C3 PACKET 3c (M-T9.28 residue): the CROSS-TENANT rung now counts as

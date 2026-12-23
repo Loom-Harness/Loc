@@ -95,9 +95,8 @@ const RENDERERS: Readonly<
     blockedBy: "#6280",
   },
   workflowInstance: {
-    deferred: "workflow instance rows carry no tenant and their reads apply no floor",
-    reviewUntil: "2027-03-31",
-    blockedBy: "#6284",
+    readers: ["src/platform/hono/shared/workflow-builder.ts"],
+    call: /\bworkflowInstanceRowScope\s*\(/,
   },
   projectionRows: {
     readers: [

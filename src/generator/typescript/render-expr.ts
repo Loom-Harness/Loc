@@ -162,7 +162,11 @@ const TS_TARGET: LiveExprTarget<TsRenderContext> = {
     // native operator.
     negatedFamily(e) === "money"
       ? `${operand}.neg()`
-      : tsCheckedInt(`${op}${operand}`, checkedUnaryKind(e)),
+      : // `!currentUser.isSystem` reads the slot bare: after one gate narrows
+        // it, a second `=== true` comparison no longer type-checks.
+        op === "!" && isPrincipalIsSystem(unparen(e.operand))
+        ? `!${operand.replace(/^\(+/, "").replace(/ === true\)+$/, "")}`
+        : tsCheckedInt(`${op}${operand}`, checkedUnaryKind(e)),
   binary: renderBinary,
   ternary: (cond, then, otherwise) => `${cond} ? ${then} : ${otherwise}`,
   // JS `??` evaluates the left once and narrows it for tsc.
@@ -369,6 +373,10 @@ function renderRef(e: RefExpr, ctx: TsRenderContext): string {
       // `src/ir/validate/validate.ts:1098`.
       return e.name;
   }
+}
+
+function unparen(e: ExprIR): ExprIR {
+  return e.kind === "paren" ? unparen(e.inner) : e;
 }
 
 function renderMember(recv: string, e: MemberExpr): string {
