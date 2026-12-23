@@ -181,7 +181,7 @@ function renderStore(
 
   return [
     `export type ${type}Row = ${narrowed(stored, "")};`,
-    `type ${type}State = ${usingMikro ? rowClass : narrowed(inserted, "-?")};`,
+    `type ${type}State = ${narrowed(inserted, "-?")};`,
     "",
     `/** The ${p.name} rows${tenancy ? " `within` may read" : ""}. */`,
     `export function ${openName(p)}(db: ${TT.Db}${scoped}) {`,
@@ -229,7 +229,7 @@ function renderFold(a: {
   const body = (h: string): string[] => {
     if (usingMikro) {
       return [
-        `const state = (await ${h}.findOne(${rowClass}, { ${keyed} })) ?? Object.assign(new ${rowClass}(), { ...seed, ${keyed} });`,
+        `const state = ((await ${h}.findOne(${rowClass}, { ${keyed} })) ?? Object.assign(new ${rowClass}(), { ...seed, ${keyed} })) as ${type}State;`,
         "apply(state);",
         `await ${h}.upsert(${rowClass}, state);`,
       ];
