@@ -59,7 +59,6 @@ export function handlerAnnouncer(
   const held = new Map<WorkflowStmtIR, Lines[]>();
   const queued = new Set<AnnouncingSave>();
   const queue = (s: AnnouncingSave): string => `__afterSave${s.index}`;
-  const seq = 0;
 
   /** `lines` where the plan announces the write `st`: held for its save, or
    *  queued when the save stands outside the block `st` runs in. */
