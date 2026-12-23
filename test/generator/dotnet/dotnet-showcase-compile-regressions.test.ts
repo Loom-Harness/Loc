@@ -46,7 +46,7 @@ const SRC = `
         workflow touchActive {
           create(needle: string) {
               if let p = Project.find(ActiveNamed(needle)) {
-                  p.addTag("found")
+                  send AddTagProjectCommand { id: p.id, t: "found" }
               } else {
                   precondition needle.length > 0
               }
@@ -117,7 +117,7 @@ describe(".NET showcase compile regressions (conformance-parity breakers)", () =
       "operation addTag(t: string) {",
       `contains steps: Step[]
           operation reserve(): Project or ProjectNotFound {
-            return ProjectNotFound { resource: name }
+            fail ProjectNotFound { resource: name }
           }
           operation addTag(t: string) {`,
     ).replace(

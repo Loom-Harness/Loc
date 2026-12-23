@@ -65,8 +65,9 @@ const SUPPRESSION_BASELINE: Record<string, number> = {
   // assignment all stop on an unknown receiver.
   "src/language/validators/statements.ts": 7,
   // Binary-operand folding, ternary branch agreement, and the `match`
-  // subject/arm check.
-  "src/language/validators/types.ts": 7,
+  // subject/arm check, and a collection op: `zero:` stands down on a `sum`
+  // whose own type did not resolve.
+  "src/language/validators/types.ts": 8,
   // Builder-call argument typing: a typo'd bare enum value is reported at its
   // own site, so the arg check stands down.
   "src/language/validators/builder-call.ts": 1,
@@ -86,6 +87,9 @@ const SUPPRESSION_BASELINE: Record<string, number> = {
   // A member that does not exist on a nullable receiver: the member and
   // intrinsic checks report the name, which outranks its nullability.
   "src/language/validators/nullable-receiver.ts": 1,
+  // A `fail` of a value, or in a body whose declared result, did not resolve:
+  // the name is reported where it is written, so its error is not checked.
+  "src/language/validators/fail-statement.ts": 2,
   // A permission query whose receiver name did not resolve: the name is
   // reported where it is written, so the aggregate / operation checks stand
   // down.

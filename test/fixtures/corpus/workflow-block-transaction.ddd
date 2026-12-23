@@ -1,0 +1,167 @@
+// Every workflow block is one transaction, and no keyword asks for it.
+//
+//   Pair      two sends in a plain `create`; the second is refused, so the
+//             first is undone and neither the state row nor the event is kept
+//   Settle    a `T or E` answer after a send: the error undoes the send
+//   Quote     a `T or E` answer of a body that writes nothing
+//   Open      a `T or E` answer of a body that writes its state row at the end
+//   Reserve   `isolation(serializable)` on a handler, which a
+//             `transactional(serializable)` workflow may send to
+system WorkflowBlockTransaction {
+  subdomain Bank {
+    context Ledger has handlers {
+      error Refused { reason: string }
+      event Paired { acct: Account id }
+
+      aggregate Account has crud {
+        name: string
+        bal: int
+        operation credit(n: int) {
+          precondition n >= 0 && bal >= 0
+          bal := bal + n
+        }
+      }
+
+      aggregate Entry has crud { note: string }
+
+      command Credit { acct: Account id, n: int }
+      commandHandler Credit(cmd: Credit): int {
+        let a = Account.get(cmd.acct)
+        a.credit(cmd.n)
+        return a.bal
+      }
+
+      command Reserve { acct: Account id, n: int }
+      commandHandler Reserve(cmd: Reserve): int isolation(serializable) {
+        let a = Account.get(cmd.acct)
+        a.credit(cmd.n)
+        return a.bal
+      }
+
+      workflow Pair {
+        acct: Account id
+        steps: int
+        create(acct: Account id, first: int, second: int) {
+          acct := acct
+          steps := 2
+          emit Paired { acct: acct }
+          send Credit { acct: acct, n: first }
+          send Credit { acct: acct, n: second }
+        }
+      }
+
+      workflow Settle {
+        create(target: Account id, n: int): int or Refused {
+          if n == 0 { fail Refused { reason: "nothing to settle" } }
+          let after: int = send Credit { acct: target, n: n }
+          if after > 100 { fail Refused { reason: "over the limit" } }
+          return after
+        }
+      }
+
+      workflow Quote {
+        create(n: int): int or Refused {
+          if n == 0 { fail Refused { reason: "nothing to quote" } }
+          return n * 2
+        }
+      }
+
+      workflow Open {
+        opened: Account id
+        n: int
+        create(opened: Account id, n: int): int or Refused {
+          opened := opened
+          n := n
+          if n == 0 { fail Refused { reason: "empty" } }
+          return n
+        }
+      }
+
+      workflow Transfer transactional(serializable) {
+        create(target: Account id, n: int): int {
+          let after: int = send Reserve { acct: target, n: n }
+          return after
+        }
+      }
+
+      workflow Audit {
+        account: Account id
+        create(e: Paired) by e.acct {
+          send CreateEntryCommand { note: "paired" }
+        }
+      }
+    }
+  }
+  api BankApi has routes(of: Bank) {
+    httpStatus Refused -> 409
+    route POST "/credit/{acct}" send Ledger.Credit
+    route POST "/reserve/{acct}" send Ledger.Reserve
+  }
+  storage primary { type: postgres }
+  resource ledgerState { for: Ledger, kind: state, use: primary, isolationLevel: repeatableRead }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Ledger]
+    dataSources: [ledgerState]
+    serves: BankApi
+    port: 4000
+  }
+
+  test e2e "a workflow block commits together or not at all" against d {
+    let a = api.accounts.create({ name: "ann", bal: 10 })
+
+    // The second send is refused: the first, the state row and the event go too.
+    expect(api.pair.run({ acct: a.id, first: 5, second: -1 })).toThrow(422)
+    expect(api.accounts.getById(a).bal).toBe(10)
+    expect(api.pair.instances().count()).toBe(0)
+    expect(api.entries.all().items.length).toBe(0)
+    api.pair.run({ acct: a.id, first: 5, second: 6 })
+    expect(api.accounts.getById(a).bal).toBe(21)
+    expect(api.pair.instance(a.id).steps).toBe(2)
+    expect(api.entries.all().items.length).toBe(1)
+    expect(api.audit.instances().count()).toBe(1)
+    api.audit.instance(a.id)
+
+    // An error answered before the send, after it, and a success.
+    expect(api.settle.run({ target: a.id, n: 0 })).toThrow(409)
+    expect(api.settle.run({ target: a.id, n: 500 })).toThrow(409)
+    expect(api.accounts.getById(a).bal).toBe(21)
+    expect(api.settle.run({ target: a.id, n: 9 }).value).toBe(30)
+    expect(api.accounts.getById(a).bal).toBe(30)
+
+    // A `T or E` answer of a body that writes nothing, and one that writes at its end.
+    expect(api.quote.run({ n: 0 })).toThrow(409)
+    expect(api.quote.run({ n: 4 }).value).toBe(8)
+    expect(api.open.run({ opened: a.id, n: 0 })).toThrow(409)
+    expect(api.open.instances().count()).toBe(0)
+    expect(api.open.run({ opened: a.id, n: 3 }).value).toBe(3)
+    expect(api.open.instance(a.id).n).toBe(3)
+
+    // A handler at its own level, alone and in a workflow at the same level.
+    expect(api.ledger.reserve({ acct: a.id, n: 1 })).toBe(31)
+    expect(api.transfer.run({ target: a.id, n: 1 })).toBe(32)
+
+    // The remaining generated routes.
+    expect(api.ledger.credit({ acct: a.id, n: 1 })).toBe(33)
+    api.accounts.credit(a, { n: 1 })
+    api.accounts.update(a, { name: "amy", bal: 1 })
+    expect(api.accounts.all().items.length).toBe(1)
+    let e = api.entries.create({ note: "x" })
+    api.entries.update(e, { note: "y" })
+    expect(api.entries.getById(e).note).toBe("y")
+    api.entries.destroy(e)
+    api.accounts.destroy(a)
+    expect(api.accounts.getById(a)).toThrow(404)
+  }
+}
+
+language Domain {
+  term Account { plural: Accounts }
+  term Entry { plural: Entries }
+  term Pair { plural: Pairs }
+  term Settle { plural: Settles }
+  term Quote { plural: Quotes }
+  term Open { plural: Opens }
+  term Transfer { plural: Transfers }
+  term Audit { plural: Audits }
+}

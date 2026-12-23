@@ -1,0 +1,26 @@
+// Projection initial-fill gate — release 1: orders, and no read model over
+// them.  `__PLATFORM__` is swapped by the harness.
+system ShopFill {
+  subdomain Core {
+    context Sales has handlers {
+      event OrderPlaced { order: Order id, total: int }
+      aggregate Order has crud {
+        total: int
+      }
+    }
+  }
+  api SalesApi has routes(of: Core)
+  storage pg { type: postgres }
+  resource salesState { for: Sales, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: SalesApi
+    port: 4000
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+}

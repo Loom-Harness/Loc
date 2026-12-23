@@ -1,0 +1,34 @@
+{
+  "title": "an absent `File` reads back as null through the aggregate and a projection",
+  "doc": "resources",
+  "backends": [
+    "node",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "uncalled": {
+      "route:DELETE /api/attachments/{id}": "destroy"
+    },
+    "unattributed": [
+      "api.attachmentFiles.list (no such aggregate)"
+    ]
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7805",
+        "expect": "error",
+        "match": "CS0246.*'FileRef'",
+        "reason": "The .NET projection row file names `FileRef` without importing it, so the project does not build."
+      },
+      "dapper": {
+        "issue": "#7805",
+        "expect": "error",
+        "match": "CS0246.*'FileRef'",
+        "reason": "The .NET projection row file names `FileRef` without importing it, so the project does not build."
+      }
+    }
+  }
+}

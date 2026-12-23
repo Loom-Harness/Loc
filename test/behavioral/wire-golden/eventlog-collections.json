@@ -1,0 +1,326 @@
+{
+  "case": "eventlog-collections",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/racks",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/racks/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "notes": [],
+        "partners": [
+          "<uuid>"
+        ],
+        "tags": [
+          1
+        ],
+        "untouched": []
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/racks",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/racks/{id}/tag",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/racks/{id}/jot",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/racks/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "top shelf"
+          }
+        ],
+        "partners": [
+          "<uuid>"
+        ],
+        "tags": [
+          5,
+          7
+        ],
+        "untouched": []
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/racks/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "top shelf"
+          }
+        ],
+        "partners": [
+          "<uuid>"
+        ],
+        "tags": [
+          5,
+          7
+        ],
+        "untouched": []
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/racks/{id}/pair",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/racks/{id}/jot",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/racks/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "top shelf"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "a"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "b"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "top shelf"
+          }
+        ],
+        "partners": [
+          "<uuid>"
+        ],
+        "tags": [
+          5,
+          7
+        ],
+        "untouched": []
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/racks/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "top shelf"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "a"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "b"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "top shelf"
+          }
+        ],
+        "partners": [
+          "<uuid>"
+        ],
+        "tags": [
+          5,
+          7
+        ],
+        "untouched": []
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/shelve",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "top shelf"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "a"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "b"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "top shelf"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "fresh"
+          }
+        ],
+        "partners": [
+          "<uuid>"
+        ],
+        "tags": [
+          5,
+          7
+        ],
+        "untouched": []
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/racks/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "top shelf"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "a"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "b"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "top shelf"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "fresh"
+          }
+        ],
+        "partners": [
+          "<uuid>"
+        ],
+        "tags": [
+          5,
+          7
+        ],
+        "untouched": []
+      }
+    },
+    {
+      "seq": 13,
+      "method": "PATCH",
+      "path": "/api/racks",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/racks",
+        "instance": "/api/racks",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/racks",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/racks",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/racks/{id}/tag",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "value is required",
+            "pointer": "/value"
+          }
+        ],
+        "instance": "/api/racks/{id}/tag",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

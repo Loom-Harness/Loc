@@ -50,7 +50,7 @@ system Demo {
     error OrderMissing { missingRef: string }
     aggregate Order has crud {
       customerId: string
-      operation reserve(): Order or OrderMissing { return OrderMissing { missingRef: customerId } }
+      operation reserve(): Order or OrderMissing { fail OrderMissing { missingRef: customerId } }
     }
   } }
   api A has routes(of: S) { httpStatus OrderMissing -> 404 }

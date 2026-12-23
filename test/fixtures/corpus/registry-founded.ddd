@@ -50,7 +50,7 @@ system RegistryFounded {
       workflow RecordInvite {
         member: Member id
         create(e: MemberInvited) by e.member {
-          let l = InviteLog.create(email: e.email, role: e.role)
+          send CreateInviteLogCommand { email: e.email, role: e.role }
         }
       }
       criterion Named of Org = this.name != ""
@@ -59,7 +59,7 @@ system RegistryFounded {
         create(e: OrgFounded) by e.org {
           let registered = Org.all(Named, page: { offset: 0, limit: 100 })
           for o in registered {
-            let f = Founding.create(org: e.org, owner: e.owner, seen: o.id)
+            send CreateFoundingCommand { org: e.org, owner: e.owner, seen: o.id }
           }
         }
       }

@@ -134,7 +134,7 @@ const handleCallSys = (handler: string, action: string) => `
     subdomain Sales {
       context Sales has handlers {
         aggregate Order has crud { title: string }
-        workflow ArchiveMatching { create(prefix: string) { let o = Order.create(title: prefix) } }
+        workflow ArchiveMatching { create(prefix: string) { send CreateOrderCommand { title: prefix } } }
       }
     }
     api SalesApi has routes(of: Sales)

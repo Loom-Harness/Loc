@@ -54,8 +54,14 @@
 
 import type { ContractProjection, FrontendContract } from "../../ir/contract/frontend-contract.js";
 import type { TypeIR } from "../../ir/types/loom-ir.js";
+import {
+  collectReachableTypes,
+  orderValueObjectsByDependency,
+} from "../../ir/util/reachable-types.js";
 import { snake, upperFirst } from "../../util/naming.js";
 import { zodForResponse } from "./api-module.js";
+import { withFormTextImports } from "./form-text-runtime.js";
+import { emitEnumSchema, emitValueObjectSchema } from "./zod-schemas.js";
 
 /** Per-framework emission leaves.
  *
@@ -77,12 +83,16 @@ export interface ProjectionsModuleOptions {
    *  React/Vue put it two hops up from `src/api/`; Svelte's module lives at
    *  `src/lib/api/`, one hop below `src/lib/schemas.ts`. */
   schemasImport?: string;
+  /** Import specifier for the form-text builders a value object's schema calls. */
+  formTextImport?: string;
 }
 
 /** What a projections API module reads beside the projections themselves:
- *  the enums their rows name, and whether the served contexts use money. */
+ *  the enums and value objects their rows name, and whether the served
+ *  contexts use money. */
 export interface ProjectionsModuleScope {
   enums: FrontendContract["wire"]["enums"];
+  valueObjects: FrontendContract["wire"]["valueObjects"];
   usesMoney: boolean;
 }
 
@@ -114,7 +124,9 @@ export function buildProjectionsApiModule(
   // renders INLINE as `z.enum([...])` — the same self-contained choice the
   // backend's `zodForRow` makes — because the `<Enum>Schema` consts live in the
   // per-AGGREGATE api modules and this module has no ownership rule to import
-  // them by (an enum may back several aggregates' modules, or none).
+  // them by (an enum may back several aggregates' modules, or none).  Any other
+  // schema a row names (a value object's, an enum inside a list) is declared
+  // here for the same reason.
   const enumValues = new Map(scope.enums.map((e) => [e.name, e.values]));
   const zodForProjField = (t: TypeIR, optional: boolean): string => {
     const inner = t.kind === "optional" ? t.inner : t;
@@ -125,6 +137,8 @@ export function buildProjectionsApiModule(
     }
     return zodForResponse(t, optional);
   };
+
+  const headerLength = lines.length;
 
   for (const proj of projections) {
     const T = upperFirst(proj.name);
@@ -159,5 +173,33 @@ export function buildProjectionsApiModule(
     lines.push("");
   }
 
-  return lines.join("\n");
+  const rows = lines.splice(headerLength);
+  const declared = namedSchemas(projections, scope, rows.join("\n"));
+  const src = [...lines, ...declared, ...rows].join("\n");
+  // A module that declares nothing calls no form-text builder, and keeps the
+  // imports its header states.
+  if (declared.length === 0) return src;
+  return withFormTextImports(src, options.formTextImport ?? "../lib/form-text", schemasImport);
+}
+
+/** The `const <Name>Schema` declarations `rows` refers to without declaring:
+ *  every value object a row reaches, and each enum one of those or a row names. */
+function namedSchemas(
+  projections: readonly ContractProjection[],
+  scope: ProjectionsModuleScope,
+  rows: string,
+): string[] {
+  const rowTypes = projections.flatMap((p) => p.fields.map((f) => f.type));
+  const reached = collectReachableTypes(rowTypes, scope.valueObjects).valueObjects;
+  const valueObjects = orderValueObjectsByDependency(
+    scope.valueObjects.filter((v) => reached.has(v.name)),
+  ).flatMap(emitValueObjectSchema);
+  const used = `${valueObjects.join("\n")}\n${rows}`;
+  const out = [
+    ...scope.enums
+      .filter((e) => new RegExp(`\\b${e.name}Schema\\b`).test(used))
+      .flatMap(emitEnumSchema),
+    ...valueObjects,
+  ].map((line) => line.replace(/^export /, ""));
+  return out.length > 0 ? [...out, ""] : out;
 }

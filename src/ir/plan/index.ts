@@ -344,7 +344,7 @@ export {
   handlerNeedsCurrentUser,
   workflowNeedsCurrentUser,
 } from "./workflow-needs.js";
-export { ownCopyAggregates, readsAfterDelete } from "./workflow-own-reads.js";
+export { ownCopyAggregates } from "./workflow-own-reads.js";
 export {
   type DeferredCreate,
   deferredCreates,
@@ -408,7 +408,7 @@ export {
   type TransactionScope,
   workflowCapturesDurableEmits,
   workflowEmitsDurable,
-  workflowRequiresTransaction,
+  workflowRollsBackAsOne,
   workflowRunsInTransaction,
   workflowTransactionBodies,
 } from "./workflow-transaction.js";

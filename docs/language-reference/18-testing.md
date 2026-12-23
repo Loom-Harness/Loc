@@ -195,7 +195,7 @@ context Sales {
 }
 ```
 
-The persistence vocabulary is the aggregate-rooted `<Agg>.findById(id)` (a `let`-bound read — inside `expect(...)` it is `loom.integration-find-must-bind`); a factory-`let` is saved for you. Emitted (node):
+The persistence vocabulary is the aggregate-rooted `<Agg>.get(id)` / `find(id)` / `all()` (a `let`-bound read — inside `expect(...)` it is `loom.integration-find-must-bind`); a factory-`let` is saved for you. Emitted (node):
 
 ```ts
 // api/test/sales.integration.test.ts

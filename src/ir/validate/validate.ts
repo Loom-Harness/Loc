@@ -1,4 +1,5 @@
 import type { DesignPackInspector } from "../../util/design-pack-defects.js";
+import { liveHostedContexts, withReadsBeforeWrites } from "../enrich/builtin-hosting.js";
 import type { BoundedContextIR, EnrichedLoomModel, SystemIR } from "../types/loom-ir.js";
 import { allContexts } from "../types/loom-ir.js";
 import { validateAggregateConstructible } from "./checks/aggregate-constructible-checks.js";
@@ -19,7 +20,6 @@ import {
   validatePartConstructionOwner,
 } from "./checks/body-stmt-vocabulary.js";
 import { validateCacheReads, validateCacheTopology } from "./checks/cache-checks.js";
-import { validateElixirBoundMutatingCalls } from "./checks/call-result-checks.js";
 import { validateStampReadsBeforeFlush } from "./checks/capability-checks.js";
 import { validateServerInitialisedFields } from "./checks/constructibility-checks.js";
 import { validateCreateCallSites } from "./checks/create-call-checks.js";
@@ -54,6 +54,7 @@ import {
 import { validateMemberResolution } from "./checks/member-resolution-checks.js";
 import {
   validateMigrationDataSteps,
+  validateProjectionFills,
   validateTablePrefixSupport,
   validateTableSteps,
 } from "./checks/migration-checks.js";
@@ -118,6 +119,7 @@ import {
 } from "./checks/structural-checks.js";
 import {
   backendPlatformsHostingEachContext,
+  validateAbstractProjectionSources,
   validateApiResourceBindings,
   validateAuditedOperationSupport,
   validateAuth,
@@ -207,11 +209,13 @@ import { validateUnusedLets } from "./checks/unused-let-checks.js";
 import { validateUpdateGateSuggestions } from "./checks/update-gate-suggestion-checks.js";
 import { validateValueObjectNoRequiredField } from "./checks/valueobject-no-required-field-checks.js";
 import { validateWithOrg } from "./checks/with-org-checks.js";
+import { validateWorkflowChanges } from "./checks/workflow-changes-checks.js";
 import {
   validateEventChannelAmbiguous,
   validateHandlerCollectionLets,
   validateHandlerCreateCalls,
   validateHandlerInlineRepoCalls,
+  validateHandlerStatements,
   validateWorkflows,
 } from "./checks/workflow-checks.js";
 import { validateWorkflowSends } from "./checks/workflow-send-checks.js";
@@ -228,6 +232,7 @@ export {
 export { firstNonQueryableNode } from "./checks/shared.js";
 
 import { validateCreatePosition } from "./checks/create-position-checks.js";
+import { validateInstanceViews } from "./checks/instance-view-checks.js";
 import { validateLoweringViolations } from "./checks/lowering-checks.js";
 import { validatePageCalls } from "./checks/page-call-checks.js";
 import { validateUnlinkedPages } from "./checks/page-unlinked.js";
@@ -350,6 +355,7 @@ export function validateLoomModel(
     // is refused here rather than failing on a generated page.
     validateUiReadsServed(sys, diags);
     validatePageCalls(sys, diags);
+    validateInstanceViews(sys, diags);
     validateUnlinkedPages(sys, diags);
     // Every construct × position a deployable's target cannot render, read off
     // the capability table (`src/util/target-capabilities.ts`).
@@ -377,6 +383,7 @@ export function validateLoomModel(
     validateFlutterPrimitiveSupport(sys, diags);
     validateRelayTargetNotSubscribed(sys, diags);
     validatePagedQueryHandlerShape(sys, diags);
+    validateAbstractProjectionSources(sys, diags);
     validateBaseReads(sys, diags);
     validateColumnlessProjectionSources(sys, diags);
     validateDocumentAggregationFilters(sys, diags);
@@ -506,7 +513,6 @@ export function validateLoomModel(
       // `validateDomainServices` above.
       [...allContexts(loom)],
       [...loom.rootValueObjects, ...loom.rootEnums, ...loom.rootPayloads].map((d) => d.name),
-      systemOfContext.get(c),
     );
     // Explicit application-layer handlers (unfoldable-api-derivation.md, Layer 3):
     // queryHandler-read-only + commandHandler-single-aggregate layering contracts.
@@ -519,10 +525,14 @@ export function validateLoomModel(
     validateHandlerInlineRepoCalls(c, diags);
     validateHandlerCollectionLets(c, diags);
     validateHandlerCreateCalls(c, diags);
+    validateHandlerStatements(c, diags);
     validateOptionalBindings(c, diags);
     // Ruling D1: a reactor's gates are evaluated against the system principal;
-    // warn on one it can never satisfy.
-    validateReactorGates(c, diags);
+    // warn on one it can never satisfy.  A live backend also runs the read gate
+    // of each row a sent handler loads.
+    const host = systemOfContext.get(c);
+    const live = host !== undefined && liveHostedContexts(host).has(c.name);
+    validateReactorGates(withReadsBeforeWrites(c, live), diags);
     // `ignoring tenantOwned` widens a read; it admits no write outside a
     // tenant block.
     validateCrossTenantWrites(c, diags);
@@ -530,7 +540,7 @@ export function validateLoomModel(
     validateFieldDefaults(c, diags);
     validateContainmentCycles(c, diags);
     validatePermissionRefs(c, diags);
-    validateResourceOpPlacement(c, diags);
+    validateResourceOpPlacement(c, [...allContexts(loom)], diags);
     validatePortContext(c, diags);
     validateLifecycleBodyDropped(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateNamedLifecycleDropped(c, diags);
@@ -574,6 +584,7 @@ export function validateLoomModel(
   // between modules stays within one database.
   validateTableSteps(loom, diags);
   validateRowRuledEvents(loom, diags);
+  validateProjectionFills(loom, diags);
   // A declared migration block on a SELF-PROVISIONING persistence adapter
   // (dapper / mikroorm): both skip the phase-⑨ chain entirely, so the step
   // would silently no-op (dapper) or drop+add the column (mikroorm).
@@ -596,6 +607,7 @@ export function validateLoomModel(
   validateApiHttpStatuses(loom, diags);
   validateDeployableOrigins(loom, diags);
   validateWorkflowSends(loom, diags);
+  for (const ctx of allContexts(loom)) validateWorkflowChanges(ctx, diags);
   validateVariantMatch(loom, diags);
   // A find's `X or NotFound` / `X option` (and an `or`-returning operation's
   // result) must be discriminated by a variant `match` before it is read
@@ -616,7 +628,6 @@ export function validateLoomModel(
   // silently dropped by an emitter.
   validateIfStatementPlacement(loom, diags);
   validateElixirMatchStatements(loom, diags);
-  validateElixirBoundMutatingCalls(loom, diags);
   validateCreatePosition(loom, diags);
   // Last: it speaks only when no check above refused the model.
   validateUnresolvedTypes(loom, diags);

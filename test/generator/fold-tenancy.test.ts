@@ -8,8 +8,7 @@
 // Also the event-origin accuracy folds depend on: a buffered dispatch runs in
 // the frame the event was raised in (dotnet `DomainEventDeferral`, node
 // `deferredDispatcher`, python `PostCommitDispatcher`, java's after-commit
-// reactor listener), and java's workflow / reactor publish of a tenant-scoped
-// stream's events runs in the stream tenant's origin frame.
+// reactor listener).
 
 import fs from "node:fs";
 import path from "node:path";
@@ -134,12 +133,12 @@ describe("node (mikroorm): tenant-scoped fold", async () => {
   const projections = file(files, "http/projections.ts");
 
   it("keys, stamps and scopes the fold row", () => {
-    expect(projections).toContain("db.findOne(TotalsRow, { acct: key, tenantId: tenant })");
+    expect(projections).toContain("db.findOne(_TotalsRow, { acct: key, tenantId: tenant })");
     expect(projections).toContain(
-      "db.fork().find(TotalsRow, { tenantId: String(requireCurrentUser().operatingOrg) })",
+      "db.fork().find(_TotalsRow, { tenantId: String(requireCurrentUser().operatingOrg) })",
     );
     expect(projections).toContain(
-      "db.fork().findOne(TotalsRow, { acct: key, tenantId: String(requireCurrentUser().operatingOrg) })",
+      "db.fork().findOne(_TotalsRow, { acct: key, tenantId: String(requireCurrentUser().operatingOrg) })",
     );
   });
 });
@@ -233,7 +232,6 @@ describe("java: tenant-scoped fold", async () => {
   const files = await generateSystemFiles(on("java"));
   const dispatcher = file(files, "/MainDispatcher.java");
   const reads = file(files, "/MainProjectionReads.java");
-  const workflows = file(files, "/MainWorkflows.java");
 
   it("the fold reads the event origin, keys and stamps the row", () => {
     const fold = between(dispatcher, "public void onTotalsOnPaid", "\n    }\n");
@@ -248,12 +246,6 @@ describe("java: tenant-scoped fold", async () => {
     expect(reads).toContain(`totalsRowRepository.findAllByTenant(${tenant})`);
     expect(reads).toContain(`totalsRowRepository.findByTenantAndKey(${tenant}, new AcctId(key))`);
     expect(reads).toContain("bookingsRowRepository.findAll()");
-  });
-
-  it("a workflow's publish of a tenant-scoped stream runs in the stream tenant's origin", () => {
-    expect(workflows).toContain(
-      "com.loom.api.platform.auth.CurrentUserAccessor.runAsEventOrigin(new com.loom.api.platform.auth.EventOrigin(__t, __o == null ? null : __o.causedBy()), __pub);",
-    );
   });
 });
 

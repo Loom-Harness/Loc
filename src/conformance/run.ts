@@ -255,8 +255,14 @@ function looseEqual(got: unknown, want: unknown): boolean {
   if (typeof want === "string" && (typeof got === "number" || typeof got === "boolean")) {
     return String(got) === want;
   }
-  return false;
+  if (typeof want !== "string" || typeof got !== "string") return false;
+  // One moment, or one amount, spelled two ways.
+  if (INSTANT.test(want) && INSTANT.test(got)) return Date.parse(want) === Date.parse(got);
+  return AMOUNT.test(want) && AMOUNT.test(got) && Number(want) === Number(got);
 }
+
+const INSTANT = /^\d{4}-\d\d-\d\dT\d\d:\d\d/;
+const AMOUNT = /^-?\d{1,15}(\.\d+)?$/;
 
 function pointerOf(json: unknown, ptr: string): unknown {
   if (ptr === "" || ptr === "/") return json;

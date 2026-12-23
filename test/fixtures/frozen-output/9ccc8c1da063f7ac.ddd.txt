@@ -29,16 +29,9 @@ system CoalesceRewrite {
 
       // The mutating tier: the op's `label` param is substituted by the
       // workflow's argument wherever the op is inlined.
-      domainService Tagging {
-        operation markNote(n: Note, value: string?) {
-          n.mark(value ?? "untagged")
-        }
-      }
-
       workflow TagNote transactional {
         create(note: Note id, label: string?) {
-          let n = Note.get(note)
-          Tagging.markNote(n, label)
+          send MarkNoteCommand { id: note, l: label ?? "untagged" }
         }
       }
     }

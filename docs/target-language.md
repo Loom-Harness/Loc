@@ -212,7 +212,7 @@ api SalesApi {
 | Permission queries (`can SalesApi.shipOrder(id: o.id)`) | The scaffolded `can<Op><Agg>` handler returns a declared record (`response CanResult { allowed: bool }`) and the api routes it. A `can` probe names the api write and passes arguments by name, any subset (`can SalesApi.shipOrder(id: o.id, carrier: c)`): an argument a gate reads must be present (the error names the missing one), and one no gate reads may be given or left out. An operation whose gate reads a parameter gets no scaffolded query: its button stays enabled and the server decides on submit. | coming |
 | `requires true` on a handler | Admits an anonymous caller on an authenticated deployable: the per-route allowlist, and how a public webhook is served. An anonymous caller has no tenant and reads tenant-less data only (section 8). | coming |
 | Failure model | Absence `T?`; validation 422; `precondition` 422; expected failure `A or E` with `httpStatus`; aggregate invariant 500; version or gate conflict 409. No exceptions in the language. | today |
-| `fail <Error>`, `fail v` | Answers a declared error, in handlers and workflows alike, and may sit inside a `match` arm; `fail v` re-raises an error value already bound. `return` is success only, so an error never leaves through `return`. `notFound` stays the statement for the standard 404. | coming |
+| `fail <Error>`, `fail v` | Answers a declared error, in handlers and workflows alike, and may sit inside a `match` arm; `fail v` re-raises an error value already bound. `return` is success only, so an error never leaves through `return`. `notFound` stays the statement for the standard 404. | today |
 | `rateLimited(n, per: …, by: …)` | A gate marker on a handler or workflow; 429. | coming |
 | Request dedupe (`Idempotency-Key`) | Every command goes through one table that stores the key, the caller, a hash of the body, the status and the result record. A repeat gets the same status and the stored result; 409 only while the first is still running. The same key with a different body answers 422, and another caller presenting that key gets 403. A command whose result carries a sensitive field is refused; it returns an id instead. | today |
 | Updating in a hand-written handler | `n.patch(cmd)` applies the record's fields as a JSON Merge Patch: a field the record carries is written, an absent one keeps its value, an explicit `null` clears an optional field. Only `n.patch(cmd)` means patch: an `update` operation that merely assigns each parameter to the field of the same name is plain assignment, never recognised as a merge patch. | coming |
@@ -293,7 +293,7 @@ workflow Transfer transactional(serializable) { create(cmd: MoveFunds) { send De
 
 | Rule | When |
 | --- | --- |
-| A workflow changes aggregates only through commands: no load-and-mutate, no `Agg.create(…)` in a body. | coming |
+| A workflow changes aggregates only through commands: no load-and-mutate, no `Agg.create(…)` in a body (`loom.workflow-changes-aggregate`). | today |
 | A workflow is started by its start command over HTTP, by an event (`create(e: X) by e.key`), or by another workflow sending its start command (`let w = send StartX { … }`, which binds `create`'s result or a `<Workflow> id`). Command handlers and reactions start one only by event. | coming |
 | A start event for a key that already has an instance is skipped and logged. A workflow that should start or continue writes an `on` for the same event beside its `create`. | coming |
 | A `send` targets a context of its own deployable and runs now: in the block's transaction when the target is in the block's database, by itself when it is in another `kind: state` database. Queued work is an `emit` plus a reaction. Another deployable is reached through an api call or an event, never a `send`. There are no outcome arms: a failing `send` fails the block, and `let o = send …` binds the handler's result. | coming |
@@ -396,7 +396,7 @@ projection OrderBoard { order: Order id  customer: string
 | `criterion` | Named, reusable, pushable. | today |
 | Following `X id` in a read | The compiler plans a bulk load or a join; a hand-written by-ids read is two queries, not N+1. | today |
 | Query-time `projection` (`from / join / select`), incl. the dashboard aggregates | Aggregated in SQL. | today |
-| Folded `projection` | A read model updated by events, after commit. A folded projection added in a generation, over events already stored, must state its initial fill or the generation is refused: a migration step `OrderBoard := select o.id, o.total from Order as o` over the current rows, or `OrderBoard empty`, and `migrate add` refuses without one. | today, changing |
+| Folded `projection` | A read model updated by events, after commit. A folded projection added in a generation, over events already stored, must state its initial fill or the generation is refused: a migration step `OrderBoard := select o.id, o.total from Order as o` over the current rows, or `OrderBoard empty`, and `migrate add` refuses without one. | today |
 | Projection reads `P.all()`, `P.get(key)`; workflow reads `W.instances()`, `W.instance(key)`; `Order.history(id)`, `Account.events(id)`, `DeadLetter.all()` | Stdlib read verbs their owner contributes; a scaffold macro writes the handler and route as source. `Account.events(id)` returns a typed union per event-sourced aggregate (`AccountEvent`, here `Deposited or Withdrawn`), flat on the wire like every union: each element carries the event's declared fields plus `occurredAt` and `version`, so an event such an aggregate folds may not declare a field of either name. All list reads are paged: history returns `paged AuditEntry`, and `W.instances()` and `P.all()` are legal only in a handler returning `paged`. A page reads a projection only through an api operation and a `use` handle. | coming |
 | Masks on every read path | One fact decides where a mask applies, projections included. For a caller a mask hides a field from, selecting the field answers it masked, and filtering or ordering by it is refused with 403. | today, changing |
 
@@ -690,7 +690,7 @@ The reference with every argument is [`language-reference/16-ui-walker-primitive
 | Layout | `Stack`, `Group`, `Grid`, `Container`, `Card`, `Paper`, `Section`, `Sticky`, `Tabs` with `Tab`, `Toolbar`, `Divider`, `Modal`, `Slot` |
 | Text and display | `Heading`, `Text`, `Bold`, `Italic`, `InlineCode`, `CodeBlock`, `Badge`, `Stat`, `KeyValueRow`, `Alert`, `Icon`, `Image`, `Avatar`, `Empty`, `Loader`, `Skeleton` |
 | Values | `Money`, `DateDisplay`, `EnumBadge`, `IdLink`, `FileLink`, `ProvenanceInfo`, `Timeline` |
-| Data | `QueryView` (loading, error, empty and data arms), `Table` and `DataGrid` with `Column`, `Chart`, `For` |
+| Data | `QueryView` (loading, error, empty and data arms), `InstanceView`, `Table` and `DataGrid` with `Column`, `Chart`, `For` |
 | Inputs bound to `state` | `Field`, `NumberField`, `PasswordField`, `MultilineField`, `Toggle`, `SelectField`, `FileUpload` |
 | Forms and commands | `CreateForm`, `OperationForm`, `WorkflowForm`, `DestroyForm`, `Button`, `Action` |
 | Navigation and frame | `Frame`, `Subframe`, `Nav`, `NavSection`, `NavLink`, `Anchor`, `Breadcrumbs`, `Dropdown`, `LocaleSwitcher` |
@@ -751,7 +751,7 @@ What the wrapper cannot enforce is documented only: a hand-written body that fil
 ### Decided
 
 - The generated wrapper calls a hand-written body with the shape `(record, ctx)` on every live backend, the context passed as a parameter; a Loom body and a hand-written body differ only in who builds `ctx`.
-- A hand-written query handler's `ctx` has no `emit`: a query raises no event. On node a hand-written handler's file is `<context>/<name>-handler-impl.ts`, a name already ending in `Handler` keeping one.
+- A hand-written query handler's `ctx` has no `emit`: a query raises no event. On node a hand-written handler's file is `<context>/<name>-handler-impl.ts`, a name already ending in `Handler` keeping one, and its types are generated in `<context>/<name>-handler-contract.ts`.
 - Hand-written code may raise any declared event of its own context through typed `ctx.emit`; the generated views list the unit as able to raise any event of its context. It reads across tenants only through a read written `ignoring tenantOwned`; there is no raw SQL.
 - Drift between the model and a hand-written file is caught by a generated contract the file implements: a signature change is a compile error, and `scaffold --print` shows the new skeleton.
 - An operation's `extern` is for in-aggregate logic Loom cannot express; a body that needs an outside call uses a port.

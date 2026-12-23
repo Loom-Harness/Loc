@@ -1,4 +1,4 @@
-// shape: a workflow body that calls operations ANSWERING A VALUE on one loaded
+// shape: a command handler body that calls operations ANSWERING A VALUE on one loaded
 // row — a plain `: int` with a guard, and one whose body branches and answers
 // in each branch — and reads one answer later.
 //
@@ -32,7 +32,7 @@ system WorkflowSaveOnceReturning {
           return stock
         }
         operation close(): string or Closed {
-          if label == "closed" { return Closed { label: label } }
+          if label == "closed" { fail Closed { label: label } }
           label := "closed"
           return "ok"
         }
@@ -58,24 +58,19 @@ system WorkflowSaveOnceReturning {
         }
       }
 
-      aggregate Receipt has crud {
-        bin: Bin id
-        left: int
-      }
-
-      workflow drain {
-        create(b: Bin id) {
-          let x = Bin.get(b)
-          let left = x.take(2)
-          x.take(3)
-          x.takeOne()
-          let r = Receipt.create(bin: b, left: left)
-        }
+      command Drain { b: Bin id }
+      commandHandler Drain(cmd: Drain): int {
+        let x = Bin.get(cmd.b)
+        let left = x.take(2)
+        x.take(3)
+        x.takeOne()
+        return left
       }
     }
   }
 
   api StoreApi has routes(of: Store) {
+    route POST "/drain" send Store.Drain
     httpStatus Closed -> 409
   }
   storage pg { type: postgres }
@@ -88,25 +83,22 @@ system WorkflowSaveOnceReturning {
     port: 4000
   }
 
-  test e2e "a workflow saves a row once and reads each call's own answer" against d {
+  test e2e "a handler saves a row once and reads each call's own answer" against d {
     let b = api.bins.create({ label: "main", stock: 10 })
     let before = api.bins.getById(b)
 
-    api.drain.run({ b: b.id })
+    // The first call's answer, not the last one's.
+    expect(api.store.drain({ b: b.id })).toBe(8)
 
     let after = api.bins.getById(b)
     expect(after.stock).toBe(4)
     // One save, one version step, for three calls.
     expect(after.rowVersion).toBe(before.rowVersion + 1)
-    // The first call's answer, not the last one's.
-    let receipts = api.receipts.all()
-    expect(receipts.total).toBe(1)
-    expect(receipts.items.first().left).toBe(8)
 
-    // A refused call fails the workflow, and the calls before it are not
+    // A refused call fails the handler, and the calls before it are not
     // written: the row is saved only at the body's exit.
     let empty = api.bins.create({ label: "empty", stock: 4 })
-    expect(api.drain.run({ b: empty.id })).toThrow(422)
+    expect(api.store.drain({ b: empty.id })).toThrow(422)
     let untouched = api.bins.getById(empty)
     expect(untouched.stock).toBe(4)
     expect(untouched.rowVersion).toBe(before.rowVersion)
@@ -122,13 +114,6 @@ system WorkflowSaveOnceReturning {
     expect(direct.stock).toBe(2)
     expect(direct.rowVersion).toBe(after.rowVersion + 2)
     api.bins.update(b, { label: "main", stock: 0 })
-    let receipt = receipts.items.first()
-    let read = api.receipts.getById(receipt.id)
-    expect(read.left).toBe(8)
-    api.receipts.update(receipt.id, { bin: b.id, left: 0 })
-    api.receipts.destroy(receipt.id)
-    let extra = api.receipts.create({ bin: b.id, left: 1 })
-    api.receipts.destroy(extra.id)
     api.bins.destroy(empty)
     expect(api.bins.all().total).toBe(1)
   }
@@ -136,6 +121,4 @@ system WorkflowSaveOnceReturning {
 
 language Domain {
   term Bin { plural: Bins }
-  term Receipt { plural: Receipts }
-  term drain { plural: drains }
 }

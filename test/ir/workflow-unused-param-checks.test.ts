@@ -21,7 +21,7 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/index.js";
 
 const sys = (members: string) => `
-  system S { subdomain M { context C {
+  system S { subdomain M { context C has handlers {
     event Filed { claimId: Claim id, at: datetime }
     aggregate Claim has crud {
       reference: string
@@ -44,7 +44,7 @@ describe("loom.workflow-param-unused", () => {
     const msgs = await unused(`
     workflow file {
       create(reference: string, notes: string) {
-        let c = Claim.create(reference: reference, note: "n")
+        send CreateClaimCommand { reference: reference, note: "n" }
       }
     }`);
     expect(msgs).toHaveLength(1);
@@ -60,7 +60,7 @@ describe("loom.workflow-param-unused", () => {
       await unused(`
     workflow file {
       create(reference: string, note: string) {
-        let c = Claim.create(reference: reference, note: note)
+        send CreateClaimCommand { reference: reference, note: note }
       }
     }`),
     ).toEqual([]);
@@ -76,7 +76,7 @@ describe("loom.workflow-param-unused", () => {
     workflow file {
       create(reference: string) {
         if let c = Claim.find(Open) {
-          c.retag(reference)
+          send RetagClaimCommand { id: c.id, r: reference }
         }
       }
     }`),

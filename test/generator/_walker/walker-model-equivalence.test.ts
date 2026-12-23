@@ -81,6 +81,7 @@ function probes(contract: FrontendContract, contexts: readonly BoundedContextIR[
       ]),
     ].sort(),
     records: w.records.map((r) => r.name),
+    instanceReads: w.workflows.flatMap((x) => (x.instanceReads ?? []).map((r) => r.operation)),
   };
 }
 
@@ -184,6 +185,10 @@ function serialize(
         requestBase: wf.requestBase ?? null,
       }))
       .sort((a, b) => a.name.localeCompare(b.name)),
+    instanceReads: p.instanceReads.map((operation) => {
+      const read = model.instanceRead(operation);
+      return { operation, workflow: read?.workflow, home: read?.home.name, fields: read?.fields };
+    }),
     readable: [...model.readableProjectionSet].sort(),
     listShaped: [...model.listShapedProjections].sort(),
   };
@@ -201,9 +206,10 @@ async function cells(): Promise<Cell[]> {
   for (const { file, model } of await trackedFrontendModels()) {
     for (const sys of model.systems) {
       if (sys.uis.length === 0) continue;
-      const contract = buildFrontendContract(model, sys);
       for (const d of sys.deployables) {
         if (!d.uiName || !CONTRACT_FRAMEWORKS.has(d.uiFramework ?? "")) continue;
+        // The contract a deployable is emitted from: built over the contexts it reads.
+        const contract = buildFrontendContract(model, sys, new Set(d.contextNames));
         out.push({
           file,
           deployable: d.name,
