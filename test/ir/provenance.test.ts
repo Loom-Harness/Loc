@@ -506,7 +506,7 @@ describe("provenanced — workflow capture", () => {
     const files = await generateSystemFiles(SYSTEM_WF);
     const handlers = files.get("api/c/dispatch.ts")!;
     expect(handlers).toContain(".insert(schema.provenanceRecordsOf.C.Cart).values({");
-    expect(files.get("api/host/workflows.ts")).not.toContain("drainProv");
+    expect(files.get("api/host/workflows.ts")).not.toContain("drainLineage");
     // The history table carries the call-structure column on Hono too.
     expect(nodeFile(files, "api/db/schema.ts")!).toContain('parentId: text("parent_id")');
   });
@@ -568,7 +568,7 @@ describe("provenanced — reactor capture", () => {
     expect(files.get("api/c/dispatch.ts")).toContain(
       ".insert(schema.provenanceRecordsOf.C.Shipment).values({",
     );
-    expect(files.get("api/host/workflows.ts")).not.toContain("drainProv");
+    expect(files.get("api/host/workflows.ts")).not.toContain("drainLineage");
   });
 
   it("leaves a provenance-free reactor without a flush or child frame", async () => {

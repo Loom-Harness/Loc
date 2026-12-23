@@ -41,7 +41,7 @@ describe("optional money/decimal persist (Hono repository save)", () => {
     expect(repo).toContain(
       "cost: invoice.cost === null ? null : invoice.cost.toFixed(4, Decimal.ROUND_HALF_EVEN)",
     );
-    expect(repo).not.toContain("cost: aggregate.cost.toFixed(4, Decimal.ROUND_HALF_EVEN)");
+    expect(repo).not.toContain("cost: invoice.cost.toFixed(4, Decimal.ROUND_HALF_EVEN)");
     // decimal? — guarded String(...), never String(null).
     expect(repo).toContain("discount: invoice.discount === null ? null : String(invoice.discount)");
   });

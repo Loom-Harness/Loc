@@ -97,7 +97,7 @@ describe("Provenanced<T> — the value+lineage carrier is one shape on all five 
     expect(out).toContain(
       `total: { ${VALUE}: order.total, ${LINEAGE}: order.totalProvenance ?? null }`,
     );
-    expect(out).not.toContain("total_provenance: ProvenanceLineage");
+    expect(out).not.toMatch(/total(_p|P)rovenance: ProvenanceLineage/);
   });
 
   it("dotnet — the shared `Provenanced<T>` record on the response DTO", async () => {

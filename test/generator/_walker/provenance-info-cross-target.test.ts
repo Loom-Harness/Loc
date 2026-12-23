@@ -95,7 +95,7 @@ describe("ProvenanceInfo — React renders a `<details>` disclosure over the lin
     expect(out).toContain(
       "total: z.object({ value: z.number().int(), lineage: provLineageSchema.nullish() }),",
     );
-    expect(web).not.toContain("total_provenance");
+    expect(web).not.toMatch(/total(_p|P)rovenance/);
   });
 
   it("renders the disclosure on the scaffolded detail page", async () => {
@@ -123,7 +123,7 @@ describe("ProvenanceInfo — Angular renders an `@if (…; as prov)` disclosure"
     // carrier is spelled inline on the field.
     expect(out).toContain("export interface ProvLineage {");
     expect(out).toContain("total: { value: number; lineage: ProvLineage | null };");
-    expect(web).not.toContain("total_provenance");
+    expect(web).not.toMatch(/total(_p|P)rovenance/);
   });
 });
 

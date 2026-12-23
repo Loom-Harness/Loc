@@ -146,7 +146,7 @@ describe("outbox write atomicity — node/Hono (drizzle)", () => {
     // ...and the post-commit fan-out only sees what the capture handed back,
     // so a durable event is not ALSO dispatched inline.
     expect(save).toContain("for (const event of dispatchAfterCommit) {");
-    expect(save).not.toContain("for (const event of aggregate.pullEvents()) {");
+    expect(save).not.toMatch(/of \w+\.pullEvents\(\)/);
   });
 
   it("the outbox dispatcher writes the row on the transaction handle it is given", async () => {
