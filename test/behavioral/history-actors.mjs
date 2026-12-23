@@ -19,7 +19,8 @@
 //                name, email, raw id and home org are nowhere in the response
 //                body                                           → HMAC id
 //   service      a declared service principal's entry names it `service:<Name>`
-//                with its declared role, from the declaration (no membership row)
+//                with its declared role, from the declaration (no membership
+//                row), also when the row is saved after its block
 //   batched      one membership statement per history read, however many actors
 //   member switch an active membership in an org admits the switch into it,
 //                whatever the caller's home org; a member needs no reason,
@@ -195,6 +196,11 @@ export async function run() {
     const svc = by(await history(admin), "swept");
     check("service: a service principal's entry names it service:<Name> with its declared role",
       swept.status < 300 && svc?.kind === "service" && svc?.name === "service:Janitor" && svc?.role === "janitor", { status: swept.status, body: swept.body, actor: svc });
+
+    const loaded = await send(admin, "POST", "/api/sweep-loaded", { account: acct, label: "swept late" });
+    const late = by(await history(admin), "swept late");
+    check("service: a write saved after the service principal's block still names it, not the caller",
+      loaded.status < 300 && late?.kind === "service" && late?.name === "service:Janitor", { status: loaded.status, body: loaded.body, actor: late });
 
     // batched
     check("batched: one membership read per history read, however many actors", reads === 1, reads);
