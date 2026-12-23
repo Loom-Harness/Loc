@@ -156,13 +156,13 @@ ${all("subdomain")}
         }
       }
       published event CountryRenamed { country: Country id }
-      channel Countries { carries: [CountryRenamed], delivery: broadcast, retention: ${durable ? "log" : "ephemeral"} }
+      channel CountryNews { carries: [CountryRenamed], delivery: broadcast, retention: ${durable ? "log" : "ephemeral"} }
       policy { write Country requires currentUser.permissions.contains(permissions.countriesWrite) }
     }
   }
   storage pg { type: postgres }
   storage bus { type: ${durable ? "kafka" : "redis"} }
-  channelSource geoBus { for: Countries, use: bus }${all("wiring")}
+  channelSource geoBus { for: CountryNews, use: bus }${all("wiring")}
   api GeoApi has routes(of: Reference)
   resource geoState { for: Geo, kind: state, use: pg }${all("deployables")}
   deployable reference {
