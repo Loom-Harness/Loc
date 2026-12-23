@@ -33,17 +33,20 @@ export function validateCrossTenantWrites(ctx: BoundedContextIR, diags: LoomDiag
   for (const body of bodies) {
     const reported = new Set<string>();
     for (const w of crossTenantWrites(body.statements, ctx).outside) {
-      const key = `${w.row} ${w.what}`;
+      const key = `${w.row ?? ""} ${w.what}`;
       if (reported.has(key)) continue;
       reported.add(key);
       diags.push({
         severity: "error",
         code: "loom.cross-tenant-write",
-        message: diagMessage("loom.cross-tenant-write", {
-          where: body.where,
-          what: w.what,
-          row: w.row,
-        }),
+        message:
+          w.row === undefined
+            ? diagMessage("loom.cross-tenant-write#unnamed", { where: body.where, what: w.what })
+            : diagMessage("loom.cross-tenant-write", {
+                where: body.where,
+                what: w.what,
+                row: w.row,
+              }),
         source: body.source,
         origin: ctx.origin,
       });

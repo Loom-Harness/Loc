@@ -852,6 +852,11 @@ block saves what it changes at its own end, in its org. At run time the row
 must be of the block's tenant: a block that names another org answers 403 and
 writes nothing of that row (node).
 
+Both halves follow the row, not the name of the read: through another `let`, an
+`if let` or `match` over a local, a loop, and what a domain service reads or
+gives back. A row no name holds (`Jobs.remove(js.first)`) is refused inside a
+block too, since its tenant cannot be checked; bind it first.
+
 ```ddd
 let js = Job.all(ByCode("x")) ignoring tenantOwned
 for j in js { j.close() }                                                     // refused
