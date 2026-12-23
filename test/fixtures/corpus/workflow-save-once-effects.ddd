@@ -94,9 +94,6 @@ system WorkflowSaveOnceEffects {
     // Both events reached the reactor, each with the count of its own call.
     let tallies = api.tallies.all()
     expect(tallies.total).toBe(2)
-    // One audit entry for the workflow's one save, after the create's.
-    let trail = api.counters.history(c)
-    expect(trail.length).toBe(2)
     expect(api.recordBump.instances().count()).toBe(1)
     api.recordBump.instance(c)
 
@@ -117,6 +114,13 @@ system WorkflowSaveOnceEffects {
     let spare = api.counters.create({ label: "spare", n: 0, total: 0 })
     api.counters.destroy(spare)
     expect(api.counters.all().total).toBe(2)
+  }
+
+  test e2e "the handler's one save leaves one audit entry, after the create's" against d {
+    let c = api.counters.create({ label: "main", n: 0, total: 0 })
+    api.shop.bumpAll({ c: c.id })
+    let trail = api.counters.history(c)
+    expect(trail.length).toBe(2)
   }
 }
 
