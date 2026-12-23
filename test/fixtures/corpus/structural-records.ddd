@@ -3,7 +3,7 @@
 // optional slot takes the required value.
 system StructuralRecords {
   subdomain Shop {
-    context Sales {
+    context Sales has handlers {
       aggregate Order has crud { code: string }
       command PartnerLine { sku: string, qty: int }
       response Line { sku: string, qty: int? }
@@ -12,7 +12,7 @@ system StructuralRecords {
       }
     }
   }
-  api ShopApi {
+  api ShopApi has routes(of: Shop) {
     route POST "/relay" send Sales.PartnerLine
   }
   storage primary { type: postgres }

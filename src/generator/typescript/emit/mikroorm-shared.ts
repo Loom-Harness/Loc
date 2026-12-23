@@ -62,14 +62,15 @@ export const maskUserImport = (agg: EnrichedAggregateIR, repo?: RepositoryIR): s
 /** TS type for a find parameter (id params are branded; scalars pass through). */
 
 export function tsParamType(t: TypeIR): string {
-  const inner = t.kind === "optional" ? t.inner : t;
+  // An absent argument is `null`: the read decides it per call.
+  if (t.kind === "optional") return `${tsParamType(t.inner)} | null`;
   // A collection keeps its element type (`string[]`, `Ids.XId[]`); the shared
   // TS type renderer owns the element mapping.
-  if (inner.kind === "array") return renderTsType(inner);
-  if (inner.kind === "id") return `${TT.Ids}.${inner.targetName}Id`;
-  if (inner.kind === "enum") return inner.name;
-  if (inner.kind === "primitive") {
-    switch (inner.name) {
+  if (t.kind === "array") return renderTsType(t);
+  if (t.kind === "id") return `${TT.Ids}.${t.targetName}Id`;
+  if (t.kind === "enum") return t.name;
+  if (t.kind === "primitive") {
+    switch (t.name) {
       case "int":
       case "long":
         return "number";
