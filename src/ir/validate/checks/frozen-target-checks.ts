@@ -620,9 +620,10 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         if (body.form !== "workflow") return;
         for (const top of body.stmts) {
           walkWorkflowStmtsDeep(top, (st) => {
-            if (st.kind !== "resource-call" || st.call.kind !== "call") return;
-            if (st.call.callKind !== "remote-api-op") return;
-            const op = st.call.remoteApiOp;
+            // The statement's own call: a remote call among a resource verb's
+            // arguments is an expression, which every backend renders.
+            if (st.kind !== "resource-call") return;
+            const op = "remoteApiOp" in st.call ? st.call.remoteApiOp : undefined;
             if (op)
               uses.push({ what: `'${op.resourceName}.${op.operationId}(…)'`, source: body.source });
           });
