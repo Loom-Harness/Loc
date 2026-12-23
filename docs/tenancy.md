@@ -187,6 +187,9 @@ subdomain Core {
 }
 ```
 
+- The registry is stored as state.  A `persistedAs: eventLog` registry is
+  refused (`loom.tenancy-registry-event-sourced-unsupported`): an event-stream
+  read is not scoped to the caller's org.
 - An entry applies its kind's macro to the aggregate it names, with the
   entry's arguments: `membership using Member(…)` is the membership surface
   (`tenantMembership`) on `Member`, and `partnership using Partner(…)` the
@@ -839,7 +842,7 @@ workflow sweepRun {
   sweep: Sweep id
   create(t: SweepTick) by t.sweep {
     let js = Job.all(ByCode("x")) ignoring tenantOwned   // without `ignoring`: loom.timer-tenant-read
-    for j in js { with organizationContext.org = j.tenantId { j.close() } }
+    for j in js { with organizationContext.org = j.tenantId { send CloseJobCommand { id: j.id } } }
   }
 }
 ```
@@ -1076,7 +1079,7 @@ commandHandler PingHandler(cmd: Ping): int {
   return 1
 }
 workflow Notify {
-  on(e: Pinged) { let n = Notice.create(text: e.text) }   // runs in `cmd.to`
+  on(e: Pinged) { send CreateNoticeCommand { text: e.text } }   // runs in `cmd.to`
 }
 ```
 
@@ -1407,8 +1410,10 @@ as the system principal with no tenant, whichever org raised the event (its
 frame, the outbox row and the channel envelope all carry no org). It reads
 every registry row, so a per-org job iterates the registry, and every
 tenant's rows under `ignoring tenantOwned`, and does tenant work — creates a tenant-owned row,
-raises a tenant event, sends — only inside a tenant scope block
-(`loom.tenantless-tenant-work`):
+raises a tenant event, sends a command — only inside a tenant scope block
+(`loom.tenantless-tenant-work`). A command whose handler touches shared data
+only, and raises shared events only, does no tenant work, so it may be sent
+without one:
 
 ```ddd
 event PlanRepriced { plan: Plan id }            // shared: carries no org
@@ -1417,7 +1422,7 @@ workflow remind {
   create(e: PlanRepriced) by e.plan {
     let owing = Invoice.all(Owing) ignoring tenantOwned
     for o in owing {
-      with organizationContext.org = o.tenantId { let reminder = Reminder.create(invoice: o.number, note: "repriced") }
+      with organizationContext.org = o.tenantId { send CreateReminderCommand { invoice: o.number, note: "repriced" } }
     }
   }
 }
@@ -1428,8 +1433,7 @@ Inside `with organizationContext.org = o.tenantId { … }` the body runs in `o`'
 ```ts
 await runInOrg(o.tenantId, { site: "Billing:1584" }, async (currentUser) => {
   void currentUser;
-  const reminder = Reminder.create(…);
-  await reminders.save(reminder);
+  await dispatchCreateReminderCommand(db, events, { invoice: o.number, note: "repriced" });
 });
 ```
 

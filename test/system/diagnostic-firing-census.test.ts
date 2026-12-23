@@ -1763,6 +1763,18 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
   deployable web { platform: web design: mantine targets: api ui: WebApp { C: api } port: 3001 }
 }`,
+  // A service calling the operation of an aggregate it was handed.
+  "loom.domain-service-changes-aggregate": `
+system R {
+  subdomain S {
+    context C {
+      aggregate Account { balance: int  operation withdraw(n: int) { balance := balance - n } }
+      domainService Transfer {
+        operation run(src: Account, dst: Account, n: int) { src.withdraw(n) }
+      }
+    }
+  }
+}`,
   // A domainService's `reading` tier is scoped to its OWN context: a body
   // naming another context's repository never lowers to a `repo-read`, so all
   // five backends render the unresolved receiver verbatim.
@@ -1777,22 +1789,6 @@ system S {
       aggregate Order { ref: string }
       domainService Naming {
         operation isFree(r: string): bool { return Customer.find(CustomersByName(r)) == null }
-      }
-    }
-  }
-}`,
-  // A service calls an operation whose `requires` it cannot run.
-  "loom.domain-service-gated-operation": `
-system R {
-  user { id: string  role: string }
-  subdomain S {
-    context C {
-      aggregate Badge {
-        title: string
-        operation rename(title: string) requires currentUser.role == "hr" { title := title }
-      }
-      domainService Renaming {
-        operation retitle(b: Badge, t: string) { b.rename(t) }
       }
     }
   }
@@ -2150,8 +2146,6 @@ system S {
   }
 }`),
 
-  // A `let`-bound mutating domain-service call in a workflow an elixir
-  // deployable emits.
   // A query handler sending mail: every read repeats it.
   "loom.effect-in-query": `
 system S {
@@ -2185,31 +2179,6 @@ system S {
   resource st { for: Billing, kind: state, use: pg }
   resource mail { for: Billing, kind: mailer, use: box }
   deployable d { platform: node, contexts: [Billing], dataSources: [st, mail], serves: A, port: 4000 }
-}`,
-  "loom.elixir-bound-mutating-call-unsupported": `
-system P {
-  subdomain D { context C has handlers {
-    aggregate Order has crud {
-      code: string
-      operation touch() { code := "t" }
-    }
-    domainService Touch {
-      operation run(o: Order): int {
-        o.touch()
-        return 1
-      }
-    }
-    workflow W {
-      create(oid: Order id) {
-        let o = Order.get(oid)
-        let n = Touch.run(o)
-      }
-    }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents contexts: [C] dataSources: [st] port: 4000   serves: none
-}
 }`,
   // F-009: under the RECOMMENDED `denyByDefault`, the synthesised
   // `GET /api/secrets/{id}` carries no gate on any backend and nothing said
@@ -4353,8 +4322,7 @@ system ReactorGate {
       workflow closeOrder {
         orderRef: Order id
         create(e: Shipped) by e.order {
-          let o = Order.get(e.order)
-          o.finish()
+          send FinishOrderCommand { id: e.order }
         }
       }
     }
@@ -5707,6 +5675,14 @@ system S {
   // The tenant registry's canonical create is the root-org create: with no
   // `requires` on it and no `policy { write Org requires … }`, any signed-in
   // caller could found a tenant.
+  "loom.tenancy-registry-event-sourced-unsupported": `
+system T {
+  user { id: string  tenantId: string }
+  subdomain R { tenancy using Org context Reg has handlers {
+    aggregate Org persistedAs: eventLog { name: string  apply(e: OrgOpened) { name := e.name } }
+    event OrgOpened { a: Org id, name: string }
+  } }
+}`,
   "loom.tenancy-registry-remote-unsupported": `
 system T {
   user { id: string  tenantId: string }
@@ -5918,7 +5894,7 @@ system S {
       criterion Owing of Invoice = this.amountDue > 0
       workflow w {
         plan: Plan id
-        create(e: Repriced) by e.plan { let n = Note.create(text: "x") }
+        create(e: Repriced) by e.plan { send CreateNoteCommand { text: "x" } }
       }
       policy { write Org requires currentUser.role == admin }
     }
@@ -6097,7 +6073,7 @@ system TimerTenant {
         sweep: Sweep id
         create(t: SweepTick) by t.sweep {
           let j = Job.getBy(code: "x")
-          j.close()
+          send CloseJobCommand { id: j.id }
         }
       }
       aggregate Organization has crud { name: string }
@@ -6972,6 +6948,22 @@ system S {
     }
   }
 }`,
+  // A workflow calling an operation of an aggregate itself instead of sending
+  // the command whose handler does.
+  "loom.workflow-changes-aggregate": `
+system R {
+  subdomain S {
+    context C has handlers {
+      aggregate Order has crud { open: bool  operation close() { open := false } }
+      workflow Finish {
+        create(id: Order id) {
+          let o = Order.get(id)
+          o.close()
+        }
+      }
+    }
+  }
+}`,
   // An event-sourced workflow with only a command-triggered create and no
   // id-shaped state field: its event stream has no key, so it is refused even
   // though nothing consumes an event (the .NET / Java / Elixir ES emitters
@@ -7022,9 +7014,8 @@ system S {
       workflow scheduleWorkOrder transactional {
         create(workOrderId: WorkOrder id, assignTo: Technician id) {
           let tech = Technician.get(assignTo)
-          let wo = WorkOrder.get(workOrderId)
           precondition tech.skills.count > 0
-          wo.assign()
+          send AssignWorkOrderCommand { id: workOrderId }
         }
       }
     }
@@ -7118,9 +7109,13 @@ system S {
   "loom.workflow-name-collision": repoOnly(`    aggregate Thing has crud { name: string }
     workflow Thing { create(n: string) { precondition n.length > 0 } }`),
   "loom.workflow-param-unused": repoOnly(`    aggregate Claim has crud { reference: string }
+    command FileClaim { reference: string }
+    commandHandler FileClaimHandler(cmd: FileClaim) {
+      let c = Claim.create(reference: cmd.reference)
+    }
     workflow file {
       create(reference: string, notes: string) {
-        let c = Claim.create(reference: reference)
+        send FileClaim { reference: reference }
       }
     }`),
   // A `remove` is the aggregate's destroy; an aggregate with none has no delete.

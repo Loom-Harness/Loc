@@ -111,6 +111,7 @@ import {
   applyHandlerReadGates,
   applyPolicyReadGates,
   applyWorkflowReadGates,
+  withBuiltinReadDenials,
 } from "./policy-read-gates.js";
 import { applyPolicyScopes } from "./policy-scopes.js";
 import { applyPolicyWriteGates } from "./policy-write-gates.js";
@@ -1044,17 +1045,24 @@ export function enrichContext(
     ctx.commandHandlers,
   );
   const projections = ctx.projections.map((p) => enrichProjection(p, aggregates, ctx.payloads));
+  // The gates a hand-written body answers to: the author's `read` lines, and a
+  // deny gate for each built-in none of them names.
+  const bodyReadGates = withBuiltinReadDenials(ctx.policyReadGates, aggregates);
+  const reads = {
+    aggregates,
+    repositories,
+    criteria: ctx.criteria,
+    retrievals,
+    domainServices: ctx.domainServices,
+  };
   const queryHandlers = applyHandlerProjectionReadGates(
     applyHandlerInstanceReadGates(
-      applyHandlerReadGates(ctx.queryHandlers, ctx.policyReadGates, { aggregates, repositories }),
+      applyHandlerReadGates(ctx.queryHandlers, bodyReadGates, reads),
       ctx.workflows,
     ),
     ctx.projections ?? [],
   );
-  const commandHandlers = applyHandlerReadGates(ctx.commandHandlers, ctx.policyReadGates, {
-    aggregates,
-    repositories,
-  });
+  const commandHandlers = applyHandlerReadGates(ctx.commandHandlers, bodyReadGates, reads);
   // One null rule for an ordinary query predicate (`nullSafeFilter`): a
   // negated or inequality filter on an optional column answers what the same
   // criterion answers in memory, on every SQL path.  Applied to the ordinary
@@ -1072,7 +1080,7 @@ export function enrichContext(
       finds: r.finds.map((f) => (f.filter ? { ...f, filter: nullSafeFilter(f.filter) } : f)),
     })),
     payloads,
-    workflows: applyWorkflowReadGates(workflows, ctx.policyReadGates),
+    workflows: applyWorkflowReadGates(workflows, bodyReadGates, ctx.domainServices),
     projections: projections.map((p) =>
       p.query?.filter ? { ...p, query: { ...p.query, filter: nullSafeFilter(p.query.filter) } } : p,
     ),

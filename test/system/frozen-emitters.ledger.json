@@ -99,12 +99,7 @@
     "files": {
       "src/generator/dotnet/emit/domain-service.ts": "919a16ad7c6e0228867194e3c3a6d0c687e6d016f7c461bbbd9f09ac0ae29dc9",
       "src/generator/dotnet/emit/program.ts": "7953fb05f8a2afe67c6a673e842aa061dce464b85758bc5175968a9d0fcc2f5c",
-      "src/generator/dotnet/explicit-handlers-emit.ts": "5584c702f846141da8627c9c18d5f25817b0d6ac51965449a0c3f2abb49659f2",
-      "src/generator/dotnet/workflow-emit.ts": "4b69edf392e593598cd45c4a1f4b52b5902356f9fd13d6e3246aeca718eda365",
-      "src/generator/elixir/domain-service-emit.ts": "bb14307b4a84adac2d64ce3440f3667dd9630c5138fe0ca81f76a3d02bd918d2",
-      "src/generator/elixir/vanilla/workflow-execution-emit.ts": "0744a18d658ed5d5bd75359ce719e77bfa49ed6d2ddeac4c56044e5c2e928df1",
       "src/generator/java/emit/domain-service.ts": "18ec27e40b083b2437c416c02bc044560d30b6627eccfb63d00b27c24300ade7",
-      "src/generator/java/emit/workflow.ts": "cc5b16fdbe7b33b521e90b4d802ae2bb8e1481e40f62f37635f3a77be61b2142",
       "src/generator/java/explicit-handlers-emit.ts": "e7e9ff2bac6ddb9911596f12e601d40d540b03e5f573f0399b3890081de2ac8b",
       "src/generator/python/emit/domain-service.ts": "938d4123ef5a5cd84f7cd87ce983f60fbf24cd8356e7844ea664a127b3fc87b4",
       "src/generator/python/repository-port-builder.ts": "3ac31d801d472d86d790c1521fc1017a357346057f172d96188d2aef680ed48a"
@@ -116,7 +111,6 @@
     "reviewUntil": "2027-01-19",
     "files": {
       "src/generator/dotnet/render-expr.ts": "3a231096f3d2dd8c0a3e5d233e832218c8d57bfb7f64ec96daf879665ebf7dac",
-      "src/generator/elixir/render-expr.ts": "d2235699882829e866650d63ab51142332801fcd7ab4ca9ac26494534e80edb9",
       "src/generator/java/render-expr.ts": "f10038046f26cec75560c06f7606c3e39ab9529ad87ddcc3be050ff4a45f1dc0",
       "src/generator/python/render-expr.ts": "c549aebce7a8311af4089ee5412eef21f38ba24fb655ffb219cb5d3c50e8e283"
     }
@@ -126,8 +120,7 @@
     "why": "#7712: the synthesised repository is named by the shared repositoryName (plural, else <Agg>Repository); output is unchanged for declared plurals (frozen-output lock). Supersedes the ReadRepo rename entry for these two files.",
     "reviewUntil": "2027-01-21",
     "files": {
-      "src/generator/python/explicit-handlers-emit.ts": "2d19a5aef1adf54a63bc00e2b18ae85d543941c141b9c9e4e6121c5371a76e99",
-      "src/generator/python/workflows-builder.ts": "d4442e45a9db79470ec6fdeed546487c14784e75ee7acff47bfb02276770cf72"
+      "src/generator/python/explicit-handlers-emit.ts": "2d19a5aef1adf54a63bc00e2b18ae85d543941c141b9c9e4e6121c5371a76e99"
     }
   },
   {
@@ -146,6 +139,22 @@
       "src/generator/dotnet/query-projection-emit.ts": "c15ef576255b1d15cd9851bfe57c8dd742fcead5bfdc1974da0849fe7e6a4e7e",
       "src/generator/java/emit/query-projection-reads.ts": "1c628c7dfcb078c1ebc7f29b90c7aedbd2e82916a25ff46f0db0ccb4fda5d5db",
       "src/generator/python/query-projections-builder.ts": "ca3c859c76523632343f89dd6cf0090ca4a9e4b81307faac0b179aea78e9a5fc"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "the mutating tier of a domainService is refused (loom.domain-service-changes-aggregate), so the frozen emitters lose its rendering; the live-let fact counts the workflow's own answer, so python keeps a returned send bound; the elixir workflow dispatcher answers a sent handler's missing row with 404; the .NET handler of a sent command imports the services its gates call, and a workflow route keeps If-Match from the handlers it sends to; a .NET workflow guards every load, since the row's operations now run in the handler it sends to",
+    "reviewUntil": "2027-01-22",
+    "files": {
+      "src/generator/dotnet/explicit-handlers-emit.ts": "15eb1e6eecbaa11dda5756ae5fb82b5977d0c52e0ca6a6f1c69cfe1222fedcf4",
+      "src/generator/dotnet/hatch-wrapper.ts": "e73f8a275073c45ae0d7194ddf0ea5a1cac92970140fb744277e8eedd53a13fe",
+      "src/generator/dotnet/workflow-emit.ts": "e6b70e3228bbe9aa7fb6a7c46c2a83999b65abb90d4305611a6a41b463032964",
+      "src/generator/elixir/domain-service-emit.ts": "55dbeb3189eb84460c015a7279550660991b9a32bbeca0a4f5a3d402af311355",
+      "src/generator/elixir/render-expr.ts": "0701aaba72d00ad1531cb7295fdeb48671d01fd174d367b7a00b78a065e0f6e4",
+      "src/generator/elixir/vanilla/save-plan.ts": "6d8a5d6323a9334b48f887b94af3d6f019e5f41f8d1122d8e43cb7db8d9579f1",
+      "src/generator/elixir/vanilla/workflow-execution-emit.ts": "f902bf95f8fdfee284230845224437ff08adec47eee0fe2b3ce8ab3338c02fa9",
+      "src/generator/java/emit/workflow.ts": "3b2f39303d57c9734e3bd528c5ed1b9de3351082cc7e274419d90d47582fc814",
+      "src/generator/python/workflows-builder.ts": "76b3635c451ca691507ba33d40daa41f9f806011fed555473b6ae64725a5e590"
     }
   },
   {

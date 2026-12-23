@@ -29,7 +29,7 @@
             "email": "ok@example.test",
             "id": "<volatile:key>",
             "rating": 4,
-            "rowVersion": 1,
+            "rowVersion": 2,
             "ticket": "<uuid>"
           }
         ],
@@ -99,7 +99,7 @@
             "email": "ok@example.test",
             "id": "<volatile:key>",
             "rating": 4,
-            "rowVersion": 1,
+            "rowVersion": 2,
             "ticket": "<uuid>"
           }
         ],
@@ -163,7 +163,7 @@
             "email": "ok@example.test",
             "id": "<volatile:key>",
             "rating": 4,
-            "rowVersion": 1,
+            "rowVersion": 2,
             "ticket": "<uuid>"
           }
         ],

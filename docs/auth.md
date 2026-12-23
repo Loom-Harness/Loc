@@ -41,7 +41,7 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   take their gate from one derivation (`src/ir/util/read-gates.ts`) that each
   backend's route emitter consults.  `requires true` is the explicit public
   escape; the tenancy filter and `mask unless` still apply on top of the gate.
-  Spell the list return type the way the warning does: the injected read is
+  Spell the list return type the way the diagnostic does: the injected read is
   `T paged` (the `Paged<T>` envelope) on every aggregate whose rows page, and a
   declared `all` answers exactly the type it names — `T[]` is a bare JSON array,
   so writing it to add a gate changes the response shape every client parses.
@@ -185,10 +185,12 @@ policy { read Order requires currentUser.role == clerk }
 …or set `enforcement: opt` on the `auth` block (nothing is denied by
 default, so the reads serve every authenticated caller).
 
-Each ungated read raises a **warning** that names the policy line to write —
+Each ungated read is an **error** that names the policy line to write —
 `loom.default-deny-list-ungated` for the list read and
-`loom.default-deny-by-id-ungated` for the by-id read — and the generated route
-refuses every caller (403).
+`loom.default-deny-by-id-ungated` for the by-id read.  `requires false` keeps a
+read closed on purpose.  The reads of a built-in (`AccessRecord`, `AuditEntry`)
+raise the same codes as **warnings**: a built-in is refused until a `policy`
+line gates it, under every enforcement.
 
 ### Read gates live in the policy block
 
@@ -946,23 +948,22 @@ write path; bypassing authorization is something a call site has to say in a wor
 that shows up in review.  `delete_<agg>` splits the same way for a workflow
 `destroy` step.
 
-**A create in a workflow.**  A workflow changes aggregates on behalf of its
-caller.  On node, a command-started workflow `create` runs each
-`Agg.create(…)`'s `requires` and `policy { write X }` against the caller who
-started it, 403 before anything is stored, from the same plan function a command
-handler uses (`callGates`); the workflow's own `requires` authorizes who starts
-it and does not stand in for the create's.  A start a `send` dispatches runs as
-the sender's principal.  A reactor, event-start or timer body runs no create
-gate.
-
-**A `remove` in a workflow.**  On node, a workflow or reactor body
-that writes `Repo.remove(x)` runs the aggregate's `destroy` gates ahead of the
-delete, a reactor's against the system principal, and `remove` on an aggregate
-with no `destroy` is `loom.workflow-remove-without-destroy`.  A command-started
+**A create or destroy reached from a workflow.**  A workflow changes aggregates
+through the commands it sends, so the gate is the handler's: a handler that runs
+`Agg.create(…)` or `Agg.remove(x)` evaluates the aggregate's `requires` and
+`policy { write X }` for whoever sent the command, 403 before anything is stored
+(`callGates`).  A command-started workflow sends as its caller; a reaction, an
+event start and a timer send as the system principal, so a gate they must pass
+names `currentUser.isSystem`.  The workflow's own `requires` authorizes who
+starts it and does not stand in for a handler's.  `remove` on an aggregate with
+no `destroy` is `loom.workflow-remove-without-destroy`.  A command-started
 workflow `create` also refuses whoever `policy { read X requires … }` refuses
 before it loads an `X`: a leading `requires` that enrichment adds
-(`src/ir/enrich/policy-read-gates.ts`), so node, .NET, Java, Python and Elixir
-render the read gate.  The destroy gate on a `remove` is rendered by node only.
+(`src/ir/enrich/policy-read-gates.ts`).
+
+The frozen backends run no lifecycle gate in a sent handler, so a workflow that
+sends a command whose handler creates or removes a row behind a `requires` is
+refused there (`loom.target-frozen-unsupported`, `gate:lifecycle@sentHandler`).
 
 **An event-sourced lifecycle guard: supported on `elixir`, refused on the other
 four.**  Placement decides it, so this is a per-backend fact rather than a
@@ -1203,7 +1204,7 @@ policy {
 **Every mutation re-checks the write scope, whatever loaded the row.** A workflow
 command or `commandHandler` can hold a row no write-scope load produced — one
 `<Agg>.all(<criterion>)` returned, a `find`, a loop variable. Before such a body
-mutates (an operation call, a `mutating` domain-service call) or removes a row it
+mutates (an operation call) or removes a row it
 holds, it re-loads that row through the same write-scope load the op route uses.
 A row outside the caller's write scope — `deny write` — fails the **whole** body with the op route's 404, and the body runs
 in one transaction, so the rows it already changed roll back. Rows are never
@@ -1224,20 +1225,16 @@ event's own fields.
 workflow touchLedgers {
   create() {
     let rows = Ledger.all(AnyLedger, page: { offset: 0, limit: 50 })
-    for l in rows { l.touch() }      // under `deny write on Ledger` → 404, nothing changes
+    for l in rows { send TouchLedgerCommand { id: l.id } }  // under `deny write on Ledger` → 404, nothing changes
   }
 }
 ```
 ```ts
-// node / Hono — the body runs in one transaction; each held row re-loads
-// through `getById` (the write-scope load) before its mutation
+// node / Hono — the body's changes run in one transaction; each handler
+// loads its row through `getById` (the write-scope load) before the mutation
 await db.transaction(async (tx) => {
-  const ledgers = new LedgerRepository(tx, __deferred);
-  const rows = await ledgers.runFindAllByAnyLedger({ offset: 0, limit: 50 });
   for (const l of rows) {
-    await ledgers.getById(l.id);
-    l.touch();
-    await ledgers.save(l);
+    await dispatchTouchLedgerCommand(tx, __deferred, { id: l.id });
   }
 });
 ```

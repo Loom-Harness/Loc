@@ -1,5 +1,5 @@
-// A per-aggregate warning code (the denyByDefault read-gate family) fires once
-// per aggregate and buried the warnings about one specific line.  Past
+// A per-declaration warning code (an `exposed` field on every aggregate) fires
+// once each and buried the warnings about one specific line.  Past
 // `WARNING_GROUP_AFTER` occurrences a code prints once in full plus one line
 // naming the rest; `--all-warnings` prints each.
 
@@ -63,8 +63,10 @@ ${aggs
   .map(
     (a) => `      aggregate ${a} {
         label: string
+        note: string? exposed mask unless currentUser.sub != ""
         create(label: string) requires currentUser.sub != "" { }
       }
+      policy { read ${a} requires true }
 `,
   )
   .join("\n")}
@@ -88,19 +90,19 @@ describe("`ddd parse` groups repeated warnings", () => {
 
   it("prints one full line per code plus a summary; the count is unchanged", () => {
     const out = run();
-    const byId = out.split("\n").filter((l) => l.includes("loom.default-deny-by-id-ungated"));
+    const byId = out.split("\n").filter((l) => l.includes("loom.field-exposed"));
     expect(byId).toHaveLength(2);
     expect(byId[1]).toContain(
-      "… and 3 more loom.default-deny-by-id-ungated warning(s): Desk/Agent, Desk/Queue, Desk/Tag",
+      "… and 3 more loom.field-exposed warning(s): Desk/Agent.note, Desk/Queue.note, Desk/Tag.note",
     );
-    expect(out).toContain("0 error(s), 8 warning(s).");
+    expect(out).toContain("0 error(s), 4 warning(s).");
   });
 
   it("--all-warnings prints each", () => {
     const out = run("--all-warnings");
-    const byId = out.split("\n").filter((l) => l.includes("loom.default-deny-by-id-ungated"));
+    const byId = out.split("\n").filter((l) => l.includes("loom.field-exposed"));
     expect(byId).toHaveLength(4);
-    expect(out).not.toContain("more loom.default-deny");
-    expect(out).toContain("0 error(s), 8 warning(s).");
+    expect(out).not.toContain("more loom.field-exposed");
+    expect(out).toContain("0 error(s), 4 warning(s).");
   });
 });
