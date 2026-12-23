@@ -80,6 +80,15 @@ export function parentFirstSaves(
   return { before, remaining };
 }
 
+/** What a body's own end still saves once the early saves are placed: the
+ *  list a handler or reactor renders after its statements. */
+export function savesOwedAtExit(
+  body: readonly WorkflowStmtIR[],
+  saves: readonly SaveEntry[],
+): readonly SaveEntry[] {
+  return parentFirstSaves(body, saves).remaining;
+}
+
 function bodiesOf(st: WorkflowStmtIR): WorkflowStmtIR[] {
   return nestedSaveScopes(st).flatMap((scope) => [...scope.body]);
 }
