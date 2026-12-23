@@ -156,8 +156,18 @@ function needsEncoding(t: TypeIR, ctx: EnrichedBoundedContextIR): boolean {
       );
     case "entity":
       return recordFields(t.name, ctx).some((f) => needsEncoding(f.type, ctx));
-    default:
+    // A frame's fields are data: none of these carries a datetime or a money.
+    case "id":
+    case "enum":
+    case "union":
+    case "none":
+    case "slot":
+    case "action":
       return false;
+    default: {
+      const unhandled: never = t;
+      return unhandled;
+    }
   }
 }
 
