@@ -36,6 +36,7 @@ import type {
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
+import { eachContextBody } from "../../util/bodies.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -71,14 +72,16 @@ export function validateWorkflowSends(loom: EnrichedLoomModel, diags: LoomDiagno
   const contexts = allContexts(loom);
   for (const ctx of contexts) {
     const sys = sysOf.get(ctx.name);
-    for (const h of [...ctx.commandHandlers, ...(ctx.queryHandlers ?? [])]) {
-      const where = `${ctx.name}/${h.name}`;
-      const owner = `handler '${h.name}'`;
-      refuseCommandInHandler(where, h.name, h.statements, contexts, diags);
-      const sends = sendsIn(h.statements).filter((s) => isQuerySend(s, contexts));
-      for (const send of sends) checkSend(send, owner, where, ctxByName, h.statements, diags);
+    eachContextBody(ctx, {}, (b) => {
+      if (b.form !== "workflow") return;
+      if (b.kind !== "command-handler" && b.kind !== "query-handler") return;
+      const where = `${ctx.name}/${b.decl.name}`;
+      const owner = `handler '${b.decl.name}'`;
+      refuseCommandInHandler(where, b.decl.name, b.stmts, contexts, diags);
+      const sends = sendsIn(b.stmts).filter((s) => isQuerySend(s, contexts));
+      for (const send of sends) checkSend(send, owner, where, ctxByName, b.stmts, diags);
       if (sys) checkHandlerDelivery(sends, ctx, sys, owner, where, diags);
-    }
+    });
     for (const wf of ctx.workflows) {
       for (const body of workflowBodies(wf)) {
         const where = `${ctx.name}/${wf.name}`;

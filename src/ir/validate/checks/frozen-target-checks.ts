@@ -67,6 +67,7 @@ import type {
   SystemIR,
   UiIR,
 } from "../../types/loom-ir.js";
+import { eachContextBody } from "../../util/bodies.js";
 import { bytesType } from "../../util/bytes-type.js";
 import { realtimeEventTypes } from "../../util/channels.js";
 import { contextDatabase, databasesOf } from "../../util/databases.js";
@@ -234,14 +235,20 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
   },
   "send:query@handler": {
     label: "a query sent from a command or query handler",
-    backend: (ctx) =>
-      [...ctx.commandHandlers, ...(ctx.queryHandlers ?? [])]
-        .filter((h) => sendsIn(h.statements).length > 0)
-        .map((h) => ({
-          what: `handler '${ctx.name}.${h.name}' (its \`send\`)`,
-          source: `${ctx.name}/${h.name}`,
-          origin: h.origin,
-        })),
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      eachContextBody(ctx, {}, (b) => {
+        if (b.form !== "workflow") return;
+        if (b.kind !== "command-handler" && b.kind !== "query-handler") return;
+        if (sendsIn(b.stmts).length === 0) return;
+        uses.push({
+          what: `handler '${ctx.name}.${b.decl.name}' (its \`send\`)`,
+          source: `${ctx.name}/${b.decl.name}`,
+          origin: b.decl.origin,
+        });
+      });
+      return uses;
+    },
   },
   "route:workflowStart@api": {
     label: "a `send` route that starts a workflow (a record a workflow `create` catches)",
