@@ -70,6 +70,7 @@ import type {
   SystemIR,
   UiIR,
 } from "../../types/loom-ir.js";
+import { eachContextBody, entryName } from "../../util/bodies.js";
 import { bytesType } from "../../util/bytes-type.js";
 import { realtimeEventTypes } from "../../util/channels.js";
 import { contextDatabase, databasesOf } from "../../util/databases.js";
@@ -407,6 +408,35 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       }
       return uses;
     },
+  },
+  "stmt:earlyFail@entry": {
+    label: "a `fail` before a body's last statement",
+    backend: (ctx) => {
+      const uses = new Map<string, { what: string; source: string }>();
+      eachContextBody(ctx, {}, (b) => {
+        if (b.form !== "workflow") return;
+        for (const top of b.stmts) {
+          walkWorkflowStmtsDeep(top, (st) => {
+            if (st.kind !== "fail") return;
+            const owner = b.workflow ? "workflow" : "handler";
+            const name = entryName(b);
+            const source = `${ctx.name}/${owner}/${name}`;
+            uses.set(source, { what: `${owner} '${ctx.name}.${name}'`, source });
+          });
+        }
+      });
+      return [...uses.values()];
+    },
+  },
+  "clause:isolation@commandHandler": {
+    label: "`isolation(<level>)`",
+    backend: (ctx) =>
+      (ctx.commandHandlers ?? [])
+        .filter((h) => h.isolation)
+        .map((h) => ({
+          what: `commandHandler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+        })),
   },
   "stmt:withOrg@operation": {
     label: "events an operation raises in another org",

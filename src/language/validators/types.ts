@@ -1654,6 +1654,8 @@ function checkFunctionBlock(
     if (isReturnStmt(stmt)) {
       sawReturn = true;
       const bad =
+        // A `fail` is checked against the declared errors (`fail-statement.ts`).
+        !stmt.fail &&
         declared.kind !== "unknown" &&
         misfit(
           stmt.value,

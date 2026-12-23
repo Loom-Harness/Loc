@@ -173,6 +173,7 @@ function stmtAnswersNotFound(s: WorkflowStmtIR): boolean {
       return s.read.op === "one";
     case "with-user":
     case "with-org":
+    case "fail":
     case "assign":
     case "domain-service-call":
     case "emit":

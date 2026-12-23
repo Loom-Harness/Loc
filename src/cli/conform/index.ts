@@ -18,12 +18,18 @@ import {
   renderGateReport,
   runGate,
   withSuite,
+  withSweep,
 } from "../../conformance/gate.js";
 import { type HarnessConfig, parseHarnessConfig } from "../../conformance/harness-contract.js";
 import { backendProbeSets } from "../../conformance/model.js";
+import type { OpenApiDoc } from "../../conformance/probes.js";
+import { toClaimPaths } from "../../conformance/run.js";
+import { runSweep } from "../../conformance/sweep.js";
+import { sweepFacts } from "../../conformance/sweep-facts.js";
+import { httpSweepHost, mergedDocument, notSweepable } from "../../conformance/sweep-http.js";
 import type { EnrichedLoomModel } from "../../ir/types/loom-ir.js";
 import { deployableView } from "../../ir/util/tenancy-view.js";
-import { RUNTIME_HEADERS, RUNTIME_ROUTES } from "../../util/runtime-wire-names.js";
+import { RUNTIME_ENV, RUNTIME_HEADERS, RUNTIME_ROUTES } from "../../util/runtime-wire-names.js";
 import { loadValidProject } from "../project.js";
 import { type GateIssuer, startIssuer } from "./issuer.js";
 import { runSuite } from "./suite.js";
@@ -62,6 +68,14 @@ export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Pr
     );
   }
   const { set, openapi } = target;
+  // Before the first `await`: names are spelled with the plurals of the model
+  // read last, which is this one until another is read.
+  const deployable = sys.deployables.find((d) => d.name === target.deployable)!;
+  const view = deployableView(sys, deployable);
+  const contexts = view.subdomains
+    .flatMap((s) => s.contexts)
+    .filter((c) => deployable.contextNames.includes(c.name));
+  const facts = sweepFacts(view, deployable, contexts);
   const issuer = await startIssuer({
     ...(config.issuer?.host ? { host: config.issuer.host } : {}),
     ...(config.issuer?.port ? { port: config.issuer.port } : {}),
@@ -82,7 +96,7 @@ export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Pr
       );
       if (!res.ok) throw new GateSetupError(`the reset entry answered ${res.status}`);
     }
-    const gate = await runGate({
+    const probed = await runGate({
       set,
       openapi,
       expected: opts.expected ?? [],
@@ -94,14 +108,35 @@ export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Pr
         runId: randomUUID().slice(0, 6),
       },
     });
+    log("attack sweep");
+    const skipped = notSweepable(facts);
+    const merged = mergedDocument(openapi, await servedDocument(config));
+    const host = httpSweepHost({
+      baseUrl: config.baseUrl,
+      openapi: merged.openapi,
+      facts,
+      fetch: (url, init) => fetch(url, init),
+      tokens: issuer,
+      toClaims: (claims) => toClaimPaths(set, claims),
+    });
+    const gate = withSweep(
+      probed,
+      skipped
+        ? { skipped }
+        : {
+            report: await runSweep(facts, host),
+            unwatched: host.unwatched,
+            documents: merged.documents,
+          },
+      opts.expected ?? [],
+    );
     if (!opts.suite) return gate;
     log(`suite: ${opts.suite}`);
-    const deployable = sys.deployables.find((d) => d.name === target.deployable)!;
     return withSuite(
       gate,
       await runSuite({
         dir: opts.suite,
-        sys: deployableView(sys, deployable),
+        sys: view,
         deployable,
         set,
         baseUrl: config.baseUrl,
@@ -112,6 +147,22 @@ export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Pr
   } finally {
     if (server) await stopServer(server);
     await issuer.stop();
+  }
+}
+
+/** The server's own OpenAPI document, when it serves one: a generated app asks
+ *  for the scrape token, which the config names if the gate starts the server.
+ *  A server that serves none is swept from the reference alone. */
+async function servedDocument(config: HarnessConfig): Promise<OpenApiDoc | undefined> {
+  const token = config.server?.env?.[RUNTIME_ENV.scrapeToken];
+  try {
+    const res = await fetch(`${config.baseUrl.replace(/\/$/, "")}/openapi.json`, {
+      headers: token ? { authorization: `Bearer ${token}` } : {},
+    });
+    const doc = res.ok ? ((await res.json()) as Partial<OpenApiDoc> | null) : undefined;
+    return doc && typeof doc.paths === "object" ? (doc as OpenApiDoc) : undefined;
+  } catch {
+    return undefined;
   }
 }
 

@@ -86,6 +86,10 @@ describe("a result computed from a masked field is refused", () => {
       `domainService Pay { operation same(v: int): int { return v } } ${query("int", "return Pay.same(e.pay)")}`,
     ],
     [
+      "an early failure's field",
+      command("int or TooLow", "if e.rate < 0 { fail TooLow { cost: e.pay } } return e.rate"),
+    ],
+    [
       "a gate judged as somebody else",
       command("int", `with currentUser = cause { requires ${HR} } return e.pay`),
     ],
@@ -107,10 +111,10 @@ describe("a result computed from a masked field is refused", () => {
       "a block-bodied function",
       `function plain(): int { let p = pay  return p }  operation grade(): int { return plain() }`,
     ],
-    ["an error's field", `operation grade(): int or TooLow { return TooLow { cost: pay } }`],
+    ["an error's field", `operation grade(): int or TooLow { fail TooLow { cost: pay } }`],
     [
       "an error's field, through a let",
-      `operation grade(): int or TooLow { let c = pay  return TooLow { cost: c } }`,
+      `operation grade(): int or TooLow { let c = pay  fail TooLow { cost: c } }`,
     ],
   ])("%s", async (_what, members) => {
     const hits = await found("", members);
@@ -144,16 +148,14 @@ describe("a refusal may depend on a masked value", () => {
   it.each([
     [
       "which error an `if` answers",
-      `operation bid(to: int): int or TooLow { if to < pay { return TooLow { cost: to } } return to }`,
-    ],
-    [
-      "which error a `match` answers",
-      `operation bid(to: int): int or TooLow { return match { to < pay => TooLow { cost: to } else => to } }`,
+      `operation bid(to: int): int or TooLow { if to < pay { fail TooLow { cost: to } } return to }`,
     ],
     [
       "which of several errors",
       `operation bid(to: int): int or TooLow or FarTooLow {
-        return match { to < pay / 2 => FarTooLow { asked: to }  to < pay => TooLow { cost: to }  else => to }
+        if to < pay / 2 { fail FarTooLow { asked: to } }
+        if to < pay { fail TooLow { cost: to } }
+        return to
       }`,
     ],
     ["a precondition", `operation bid(to: int): int { precondition to >= pay  return to }`],
@@ -165,7 +167,8 @@ describe("a refusal may depend on a masked value", () => {
     const hits = await found(
       "",
       `operation bid(to: int): int or TooLow {
-        return match { to < pay => TooLow { cost: to }  pay > 5 => 1  else => 2 }
+        if to < pay { fail TooLow { cost: to } }
+        return match { pay > 5 => 1  else => 2 }
       }`,
     );
     expect(hits.map((h) => h.source)).toContain("Work/Emp.bid");
@@ -176,9 +179,9 @@ describe("a refusal may depend on a masked value", () => {
       await found(
         command(
           "int or TooLow",
-          "let r = e.bid(4)  return match r { int v => v  TooLow t => TooLow { cost: t.cost } }",
+          "let r = e.bid(4)  match r { int v => { return v }  TooLow t => { fail TooLow { cost: t.cost } } }",
         ),
-        `operation bid(to: int): int or TooLow { if to < pay { return TooLow { cost: to } } return to }`,
+        `operation bid(to: int): int or TooLow { if to < pay { fail TooLow { cost: to } } return to }`,
       ),
     ).toEqual([]);
   });

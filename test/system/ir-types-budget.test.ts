@@ -118,8 +118,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   "system.ts": 33,
 
   // A requirement's long-form body: every key but `type` and `title` is
-  // optional in the source.
-  "traceability.ts": 12,
+  // optional in the source.  A promise's `sweepNotRun` is absent wherever the
+  // conformance gate's attack sweep ran.
+  "traceability.ts": 13,
   "language.ts": 2,
 
   // `TypeIR.primitive.max`: present only on a `bytes(max: N)`.
@@ -134,10 +135,11 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // no `subframe:`; `RouteIR.origin`: present only on a route a macro wrote.
   "ui.ts": 18,
 
-  // `QueryHandlerIR.origin`: present only on a handler a macro wrote.
+  // `QueryHandlerIR.origin`: present only on a handler a macro wrote;
+  // `CommandHandlerIR.isolation`: present only on `isolation(<level>)`;
   // `WorkflowIR.instanceTenancy`: present only on a workflow whose instance
   // rows carry an org.
-  "workflow.ts": 12,
+  "workflow.ts": 13,
 
   // `projection-let`'s `args` (only a parameterised query-time projection) and
   // `single` (only `P.get()`).

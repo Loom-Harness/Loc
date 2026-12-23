@@ -37,20 +37,20 @@ async function handler(src: string, name: string): Promise<string> {
 const squash = (s: string) => s.replace(/\s+/g, " ").trim();
 
 describe("handlers over an operation answering `T or E`", () => {
-  it("declares the result and returns every variant from its own arm", async () => {
+  it("declares the result and answers every variant from its own arm", async () => {
     const settle = squash(await handler(SOURCE, "SettleOrder"));
     expect(settle).toContain(
       "commandHandler SettleOrder(cmd: SettleOrderCommand): int or Unsettled",
     );
     expect(settle).toContain("let o = Orders.get(cmd.id)");
     expect(settle).toContain("let r = o.settle()");
-    expect(settle).toContain("match r { int v => { return v } Unsettled v => { return v } }");
+    expect(settle).toContain("match r { int v => { return v } Unsettled v => { fail v } }");
 
     const close = squash(await handler(SOURCE, "CloseOrder"));
     expect(close).toContain(
       "commandHandler CloseOrder(cmd: CloseOrderCommand): Order or Unsettled",
     );
-    expect(close).toContain("match r { Order v => { return v } Unsettled v => { return v } }");
+    expect(close).toContain("match r { Order v => { return v } Unsettled v => { fail v } }");
   });
 
   it("validates clean: the minted union result is an expected failure", async () => {
