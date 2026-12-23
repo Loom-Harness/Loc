@@ -11,6 +11,9 @@
 //     caller's org: the caller stays the caller (nothing becomes the system
 //     principal), and the row lands in the named org.
 //
+// `Invoice`'s create body raises events before the save has stamped the row.
+// Their reactions, delivered off the outbox, run in the creating request's org.
+//
 // The deployable platform is substituted per leg.
 system TenantWith {
   user { id: string  tenantId: string  role: string }
@@ -22,9 +25,20 @@ system TenantWith {
       aggregate Org has crud {
         name: string
       }
-      aggregate Invoice is tenantOwned has crud {
+      aggregate Invoice is tenantOwned has handlers {
         number: string
         amountDue: int
+        create(number: string, amountDue: int) {
+          number := number
+          amountDue := amountDue
+          emit InvoiceOpened { number: number }
+          emit InvoiceQueued { number: number }
+        }
+        operation update(number: string, amountDue: int) {
+          number := number
+          amountDue := amountDue
+        }
+        destroy { }
       }
       aggregate Reminder is tenantOwned has crud {
         invoice: string
@@ -37,6 +51,19 @@ system TenantWith {
         }
       }
       event PlanRepriced { plan: Plan id }
+
+      event InvoiceOpened is tenantOwned { number: string }
+      event InvoiceQueued is tenantOwned { number: string }
+      workflow noteOpened {
+        on(e: InvoiceOpened) {
+          let reminder = Reminder.create(invoice: e.number, note: "opened")
+        }
+      }
+      workflow noteQueued {
+        on(e: InvoiceQueued) {
+          let reminder = Reminder.create(invoice: e.number, note: "queued")
+        }
+      }
 
       criterion Owing of Invoice = this.amountDue > 0
 
@@ -89,7 +116,7 @@ system TenantWith {
     api.plans.reprice(basic)
 
     // Each org sees the one reminder for its own owing invoice.
-    expect(api.reminders.all().total).toBe(1)
+    expect(api.reminders.all().items.where(r => r.note == "repriced").count).toBe(1)
     // `remind` has no header gate and a shared event starts it: its instance
     // has no org, so nobody reads it.
     expect(api.remind.instances().count()).toBe(0)
@@ -102,16 +129,25 @@ system TenantWith {
     api.invoices.destroy(a2)
     expect(api.invoices.getById(a2)).toThrow(404)
     as { id: "bob", tenantId: "globex", role: "clerk" }
-    expect(api.reminders.all().total).toBe(1)
+    expect(api.reminders.all().items.where(r => r.note == "repriced").count).toBe(1)
 
     // A request frame: acme's caller puts a reminder into globex.  The row is
     // globex's, acme still sees only its own, and the caller stays alice.
     as { id: "alice", tenantId: "acme", role: "clerk" }
     let sent = api.billing.remindOrgHandler({ org: "globex", note: "from acme" })
     expect(sent).toBe(1)
-    expect(api.reminders.all().total).toBe(1)
+    expect(api.reminders.all().items.where(r => r.note == "from acme").count).toBe(0)
     as { id: "bob", tenantId: "globex", role: "clerk" }
-    expect(api.reminders.all().total).toBe(2)
+    expect(api.reminders.all().items.where(r => r.note == "from acme").count).toBe(1)
+  }
+
+  test e2e "an event raised in a create body reacts in the new row's org" against d {
+    as { id: "carol", tenantId: "initech", role: "clerk" }
+    let i = api.invoices.create({ number: "I-1", amountDue: 0 })
+    expect(api.reminders.all().items.where(r => r.invoice == "I-1" && r.note == "opened").count).toBe(1)
+    expect(api.reminders.all().items.where(r => r.invoice == "I-1" && r.note == "queued").count).toBe(1)
+    as { id: "bob", tenantId: "globex", role: "clerk" }
+    expect(api.reminders.all().items.where(r => r.invoice == "I-1").count).toBe(0)
   }
 }
 
@@ -121,4 +157,9 @@ language Domain {
   term Reminder { plural: Reminders }
   term Plan { plural: Plans }
   term remind { plural: reminds }
+}
+
+language Domain {
+  term noteOpened { plural: noteOpeneds }
+  term noteQueued { plural: noteQueueds }
 }

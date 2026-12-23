@@ -11,6 +11,7 @@
 import type {
   FrontendAggregate,
   FrontendField,
+  FrontendRecord,
 } from "../../src/generator/_frontend/aggregate-model.js";
 import type { ClientFind } from "../../src/generator/_frontend/contract.js";
 import type { WorkflowPageObjectResolver } from "../../src/generator/_frontend/workflow-page-object.js";
@@ -22,13 +23,14 @@ import {
   aggregateUsesMoneyDeep,
   type BoundedContextIR,
   type ExprIR,
+  isPayloadDeclKind,
   type TypeIR,
 } from "../../src/ir/types/loom-ir.js";
 import { emitsRestCreate } from "../../src/ir/util/canonical-lifecycle.js";
 import { partsChildrenFirst } from "../../src/ir/util/containment-parent.js";
 import { isPermissionQueryOp, operationFormParams } from "../../src/ir/util/op-gates.js";
 import type { PageNameCtx } from "../../src/ir/util/page-kind.js";
-import { valueObjectPool } from "../../src/ir/util/reachable-types.js";
+import { collectReachableTypes, valueObjectPool } from "../../src/ir/util/reachable-types.js";
 import { requestNamesForContexts } from "../../src/ir/util/request-names.js";
 import { snake } from "../../src/util/naming.js";
 
@@ -52,13 +54,60 @@ function aggregateHasProvenanced(agg: AggregateIR): boolean {
   );
 }
 
+/** The payload records `agg`'s union returns serve, and every type their
+ *  fields reach. */
+function unionSurface(
+  agg: AggregateIR,
+  ctx: BoundedContextIR,
+): { records: FrontendRecord[]; types: TypeIR[] } {
+  const records = new Map<string, FrontendRecord>();
+  const types: TypeIR[] = [];
+  const visit = (t: TypeIR): void => {
+    types.push(t);
+    if (t.kind === "array") {
+      visit(t.element);
+      return;
+    }
+    if (t.kind === "optional") {
+      visit(t.inner);
+      return;
+    }
+    if (t.kind !== "entity" || !isPayloadDeclKind(t.declKind)) return;
+    const p = ctx.payloads.find((x) => x.name === t.name);
+    if (!p) return;
+    const fields = p.fields.map(field);
+    types.push(...fields.map((f) => f.type));
+    if (t.declKind !== "error") records.set(p.name, { name: p.name, fields });
+  };
+  for (const o of agg.operations) {
+    if (o.visibility !== "public" || !o.returnType) continue;
+    for (const v of unionReturn(o.returnType)?.variants ?? []) visit(v);
+  }
+  return { records: [...records.values()], types };
+}
+
 /** The model of `agg` built from its enriched node and declaring context. */
 export function frontendAggregateOf(
   agg: AggregateIR,
   ctx: BoundedContextIR,
   finds: readonly ClientFind[] = [],
 ): FrontendAggregate {
-  const used = collectUsedTypes(agg, { finds }, ctx);
+  const union = unionSurface(agg, ctx);
+  const used = collectUsedTypes(
+    agg,
+    { finds: [...finds, { params: union.types.map((type) => ({ type })) }] },
+    ctx,
+  );
+  const pool = valueObjectPool(ctx);
+  const unionMoney = union.types.some(
+    (t) =>
+      (t.kind === "primitive" && t.name === "money") ||
+      [...collectReachableTypes([t], pool).valueObjects].some((n) =>
+        pool
+          .find((v) => v.name === n)
+          ?.fields.some((f) => f.type.kind === "primitive" && f.type.name === "money"),
+      ),
+  );
   return {
     name: agg.name,
     scope: ctx,
@@ -83,7 +132,8 @@ export function frontendAggregateOf(
     parts: partsChildrenFirst(agg.parts).map((p) => p.name),
     enums: used.enums,
     valueObjects: used.valueObjects,
-    usesMoney: aggregateUsesMoneyDeep(agg, valueObjectPool(ctx)),
+    unionRecords: union.records,
+    usesMoney: aggregateUsesMoneyDeep(agg, pool) || unionMoney,
     carriesProvenance: aggregateHasProvenanced(agg),
     errorRecord: (name) => {
       const p = ctx.payloads.find((x) => x.name === name && x.kind === "error");
