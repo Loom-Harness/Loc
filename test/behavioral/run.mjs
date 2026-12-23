@@ -55,6 +55,7 @@ import { runRedisPublishReadyChecks } from "./redis-publish-ready.mjs";
 import { runApiCallStepChecks } from "./api-call-steps.mjs";
 import { runWorkflowReactionChecks } from "./workflow-reactions.mjs";
 import { runCrossDatabaseSendChecks } from "./cross-database-sends.mjs";
+import { runMaskResultChecks } from "./mask-results.mjs";
 import { runRequestDedupeChecks } from "./request-dedupe.mjs";
 import { coverageProblems, parseShard, partition, shardOf } from "./shard.mjs";
 
@@ -704,6 +705,18 @@ if (runsCheck("api-call-steps")) {
 if (runsCheck("cross-database-sends")) {
   process.stdout.write("\n▶ cross-database-sends\n");
   const checks = await runCrossDatabaseSendChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The masked-result checks (mask-results.mjs): the same route asked by a
+// caller the mask admits and one it refuses.
+if (runsCheck("mask-results")) {
+  process.stdout.write("\n▶ mask-results\n");
+  const checks = await runMaskResultChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

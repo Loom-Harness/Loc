@@ -12,7 +12,6 @@ import {
   MigrationMoveCycleError,
   parseChain,
   parseForkedChain,
-  utcVersionNow,
 } from "../../system/migration-chain.js";
 import {
   migrationStatus,
@@ -27,6 +26,7 @@ import {
   MigrationSqlScopeError,
   type MigrationWarning,
 } from "../../system/migrations-builder.js";
+import { utcVersionNow } from "../../util/migration-naming.js";
 import {
   deleteChainEntries,
   readChainFiles,

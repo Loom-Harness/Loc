@@ -2,8 +2,7 @@
 // argument universe.  Row shapes and `fx` live in `name-slot-census.rows.ts`.
 
 import { builtinCapabilities } from "../../src/macros/prelude.js";
-import { allMacros } from "../../src/macros/registry.js";
-import { loadStdlibMacros } from "../../src/macros/stdlib/index.js";
+import { shippedMacros } from "../../src/macros/stdlib/index.js";
 import { ARG_ROWS } from "./name-slot-census.args.js";
 import type { SlotRow } from "./name-slot-census.rows.js";
 import { ROWS_A } from "./name-slot-census.rows-a.js";
@@ -22,13 +21,7 @@ export const SLOT_ROWS: Readonly<Record<string, SlotRow>> = {
 
 /** Every macro and built-in capability a `with` clause can name. */
 export function ARG_UNIVERSE(): string[] {
-  loadStdlibMacros();
-  // Registration is process-global: a unit test that registers a throwaway
-  // `__unitTest_*` macro in the same worker must not enter the universe.
-  return [
-    ...allMacros()
-      .map((m) => m.name)
-      .filter((n) => !n.startsWith("__unitTest_")),
-    ...builtinCapabilities().keys(),
-  ].sort();
+  // The shipped macros, not the registry: registration is process-global, and a
+  // test file sharing the worker may have added its own.
+  return [...shippedMacros().map((m) => m.name), ...builtinCapabilities().keys()].sort();
 }

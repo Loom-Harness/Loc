@@ -1,0 +1,21 @@
+{
+  // Typecheck project for the node kit and its tests, resolved the way a
+  // generated project resolves it (`moduleResolution: Bundler`, `~/` = the
+  // project root).  `scripts/test-typecheck.mjs` runs it.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "erasableSyntaxOnly": true,
+    "noEmit": true,
+    "types": ["node"],
+    "paths": {
+      "~/platform/obs/service": ["../../test/kit/stubs/service.ts"],
+      "~/*": ["./*"]
+    }
+  },
+  "include": ["./**/*.ts", "../../test/kit/node-*.test.ts"]
+}
