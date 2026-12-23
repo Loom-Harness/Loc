@@ -1,4 +1,0 @@
-d: concurrency on DELETE /api/jobs/{id} :: no sample value for Job.owner
-d: concurrency on GET /api/jobs/{id} :: no sample value for Job.owner
-d: concurrency on POST /api/jobs/{id}/update :: no sample value for Job.owner
-d: merge-patch on POST /api/jobs/{id}/update :: no sample value for Job.owner
