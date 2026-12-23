@@ -40,6 +40,16 @@
       "app": "inheritance-read-restrictions/d",
       "finding": "tenancy read Car GET /api/cars/by_plate_any_tenant",
       "why": "the handler reads `ignoring tenantOwned`"
+    },
+    {
+      "app": "projection-abstract-base/d",
+      "finding": "tenancy read Flat GET /api/projections/units_ever",
+      "why": "the projection reads `ignoring *`"
+    },
+    {
+      "app": "projection-abstract-base/d",
+      "finding": "tenancy read Shop GET /api/projections/units_ever",
+      "why": "the projection reads `ignoring *`"
     }
   ],
   "refused": [
