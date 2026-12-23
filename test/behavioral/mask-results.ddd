@@ -45,3 +45,7 @@ system MaskResults {
     auth: required
   }
 }
+
+language Domain {
+  term Product { plural: Products }
+}

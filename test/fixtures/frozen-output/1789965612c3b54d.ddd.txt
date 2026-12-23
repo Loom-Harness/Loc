@@ -108,4 +108,7 @@ system CreateContract {
     expect(api.appointments.create({ patient: "p-2", minutes: 5, fee: { amount: 1.00, currency: "EUR" } })).toThrow(422)
   }
 }
+language Domain {
+  term Appointment { plural: Appointments }
+}
 // loom-test-source: test/fixtures/corpus/create-contract.ddd

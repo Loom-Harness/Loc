@@ -115,4 +115,5 @@ language Domain {
   term Order { plural: Orders }
   term Note { plural: Notes }
   term Secret { plural: Secrets }
+  term OrderShare { plural: OrderShares }
 }

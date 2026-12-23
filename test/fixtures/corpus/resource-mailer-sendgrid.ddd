@@ -50,3 +50,8 @@ system ResourceMailerSendgrid {
     expect(api.invoices.getById(i)).toThrow(404)
   }
 }
+
+language Domain {
+  term Invoice { plural: Invoices }
+  term issue { plural: issues }
+}

@@ -37,7 +37,8 @@ import { parseHelper } from "langium/test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import { DddGrammar } from "../../../src/language/generated/grammar.js";
-import { lowerFirst, plural, snake, upperFirst } from "../../../src/util/naming.js";
+import { lowerFirst, snake, upperFirst } from "../../../src/util/naming.js";
+import { regularPlural, withPlurals } from "../../_helpers/plurals.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SNAPSHOT = path.join(here, "keyword-identifier-coverage.snapshot.json");
@@ -152,7 +153,9 @@ function pluralSlugKeywords(keywords: readonly string[]): string[] {
     );
     return stems.some((stem) => {
       const name = upperFirst(stem);
-      return snake(plural(name)) === k || lowerFirst(plural(name)) === k;
+      // the regular plural a model is most likely to declare
+      const slug = regularPlural(name);
+      return snake(slug) === k || lowerFirst(slug) === k;
     });
   });
 }
@@ -170,7 +173,7 @@ describe("keyword-as-identifier completeness (M-T5.18 Track B)", () => {
   let coverage: Record<string, string[]>;
 
   const parsesClean = async (src: string): Promise<boolean> => {
-    const doc = await parse(src);
+    const doc = await parse(withPlurals(src));
     return doc.parseResult.lexerErrors.length === 0 && doc.parseResult.parserErrors.length === 0;
   };
 
@@ -238,7 +241,8 @@ describe("keyword-as-identifier completeness (M-T5.18 Track B)", () => {
       `A plural-slug keyword does not parse as a call-statement segment (api.<slug>.<op>(…)). Admit it in LValueTail via PluralSlugKeyword: ${stmtBreaks.join(", ")}`,
     ).toEqual([]);
     // The e2e surface itself, not just the probe position.
-    const doc = await parse(`system S {
+    const doc = await parse(
+      withPlurals(`system S {
       subdomain D { context C has handlers {
         aggregate Claim has crud { title: string }
       } }
@@ -251,7 +255,8 @@ describe("keyword-as-identifier completeness (M-T5.18 Track B)", () => {
         api.claims.update(c, { title: "y" })
         expect(api.claims.getById(c).title).toBe("y")
       }
-    }`);
+    }`),
+    );
     expect(doc.parseResult.parserErrors.map((e) => e.message)).toEqual([]);
   });
 

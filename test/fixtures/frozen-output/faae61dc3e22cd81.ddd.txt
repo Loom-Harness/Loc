@@ -28,3 +28,8 @@
     serves: none
     }
   }
+
+language Domain {
+  term Order { plural: Orders }
+  term Flow { plural: Flows }
+}

@@ -26,6 +26,8 @@ system Shop {
   resource orderState { for: Ordering, kind: state, use: pg }
   deployable d { platform: node, contexts: [Ordering], dataSources: [orderState], serves: SalesApi }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 function statusesOf(model: LoomModel): Map<string, number[]> {

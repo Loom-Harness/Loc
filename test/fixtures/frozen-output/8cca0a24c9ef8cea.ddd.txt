@@ -113,3 +113,10 @@ system WorkflowLoopCarried {
     expect(tallies.total).toBe(1)
   }
 }
+
+language Domain {
+  term Tally { plural: Tallies }
+  term Bucket { plural: Buckets }
+  term Item { plural: Items }
+  term tallyAll { plural: tallyAlls }
+}

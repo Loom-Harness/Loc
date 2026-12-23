@@ -65,7 +65,9 @@ system V {
     serves: A
     port: 4000
   }
-}`;
+}
+language Domain { term Order { plural: Orders } term OrderBoard { plural: OrderBoards } }
+`;
 
 describe("node folded projection — a value-object row field", () => {
   // Both adapters flatten to the SAME row props, so both halves must agree for
@@ -157,7 +159,9 @@ system N {
   storage pg { type: postgres }
   resource state { for: C, kind: state, use: pg }
   deployable d { platform: node  contexts: [C]  dataSources: [state]  serves: A  port: 4000 }
-}`)
+}
+language Domain { term Order { plural: Orders } term Plain { plural: Plains } }
+`)
     ).get("d/host/projections.ts")!;
     expect(proj).toContain("{ ...row, at: __wireInstant(row.at) }");
     expect(proj).not.toContain("Schema = z.object({");

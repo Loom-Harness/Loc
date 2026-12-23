@@ -62,3 +62,7 @@ system SnapshotChanges {
     expect(described.fields).toBe("name,diagnosis,changed,fields")
   }
 }
+
+language Domain {
+  term Patient { plural: Patients }
+}

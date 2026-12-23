@@ -30,3 +30,7 @@
         port: 8080
       }
     }
+
+language Domain {
+  term Issue { plural: Issues }
+}

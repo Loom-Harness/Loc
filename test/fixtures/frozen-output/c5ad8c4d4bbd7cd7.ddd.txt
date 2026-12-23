@@ -73,4 +73,7 @@ system WhenShop {
     expect(left.total).toBe(1)
   }
 }
+language Domain {
+  term Order { plural: Orders }
+}
 // loom-test-source: test/fixtures/corpus/state-gate.ddd

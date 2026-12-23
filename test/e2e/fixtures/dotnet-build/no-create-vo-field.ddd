@@ -54,3 +54,8 @@ context Staffing {
 
   criterion EmployeesByEmail(email: string) of Employee = this.email == email
 }
+
+language Domain {
+  term Employee { plural: Employees }
+  term Contractor { plural: Contractors }
+}

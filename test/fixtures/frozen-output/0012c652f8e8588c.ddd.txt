@@ -34,3 +34,11 @@ system S {
   resource st { for: C, kind: state, use: pg, inheritanceUsing: { ThingBase: sharedTable } }
   deployable d { platform: python, contexts: [C], dataSources: [st], serves: A, port: 4000 }
 }
+
+language Domain {
+  term ThingBase { plural: ThingBases }
+  term Negated { plural: Negateds }
+  term Conjoined { plural: Conjoineds }
+  term Bare { plural: Bares }
+  term Flat { plural: Flats }
+}

@@ -22,3 +22,8 @@ system Pokedex {
   resource rosterState { for: Roster, kind: state, use: pg }
   deployable d { platform: java, contexts: [Roster], dataSources: [rosterState], serves: RosterApi, port: 4000 }
 }
+
+language Domain {
+  term Pokemon { plural: Pokemons }
+  term Trainer { plural: Trainers }
+}

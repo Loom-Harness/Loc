@@ -39,6 +39,8 @@ system Sys {
     serves: none
 }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 /** A drizzle adapter over the registered `node@v5` pins. */

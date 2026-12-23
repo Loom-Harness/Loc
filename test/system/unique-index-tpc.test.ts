@@ -42,6 +42,8 @@ system Crm {
     port: 3000
   }
 }
+
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } term Supplier { plural: Suppliers } }
 `;
 
 /** Every generated file that creates the named unique index — the shared

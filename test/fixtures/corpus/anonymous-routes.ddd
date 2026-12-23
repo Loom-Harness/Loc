@@ -54,3 +54,7 @@ system AnonymousRoutes {
     expect(api.notices.all().items.length).toBe(0)
   }
 }
+
+language Domain {
+  term Notice { plural: Notices }
+}

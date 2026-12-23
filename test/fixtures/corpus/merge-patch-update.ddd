@@ -114,3 +114,7 @@ system MergePatchUpdate {
     expect(api.memos.getById(m)).toThrow(404)
   }
 }
+
+language Domain {
+  term Memo { plural: Memos }
+}

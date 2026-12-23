@@ -114,3 +114,8 @@ system ObserveWriteSys {
     expect(api.trail.list().count()).toBe(2)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Trail { plural: Trails }
+}

@@ -32,7 +32,9 @@ system Shop {
   deployable svc { platform: node, contexts: [Ordering], dataSources: [orderState], serves: [SalesApi], port: 3000 }
   ${ui}
   deployable fe { platform: web, design: ${design}, targets: svc, ui: Web, port: 3001 }
-}`;
+}
+language Domain { term Order { plural: Orders } term Note { plural: Notes } }
+`;
 
 const PAGES = "ui Web has pages(of: [SalesApi]) { framework: react }";
 const SCAFFOLD = "ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: react }";
