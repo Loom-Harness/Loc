@@ -1215,6 +1215,12 @@ capability crud { note: string }
 system S { subdomain M { context C has handlers {
   aggregate Order has crud { code: string }
 } } }`,
+  // A channel with no `retention:` — the knob has no default.
+  "loom.channel-retention-missing": `
+system S { subdomain M { context C {
+  event E { order: string }
+  channel Ch { carries: E  delivery: broadcast }
+} } }`,
   // An OPTIONAL reference collection: the schema has no optional form of a
   // join-table set, and JPA crashed demanding an association for it.
   "loom.collection-field-unpersisted": `
@@ -2417,7 +2423,7 @@ system S {
       operation ping() { emit Pinged { p: id, ssn: ssn } }
     }
     event Pinged is tenantOwned { p: P id  ssn: string }
-    channel Out { carries: Pinged }
+    channel Out { carries: Pinged  retention: ephemeral }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -3190,6 +3196,19 @@ system S {
 }
   deployable two { platform: node, contexts: [B], port: 3001, serves: none
 }
+}
+migration "m" { A.Note -> B.Note }`,
+  "loom.migration-move-across-deployable-databases": `
+system S {
+  subdomain D {
+    context A { aggregate Keep has crud { name: string } }
+    context B { aggregate Note has crud { name: string } }
+  }
+  storage pg { type: postgres }
+  storage pg2 { type: postgres }
+  resource aState { for: A, kind: state, use: pg }
+  resource bState { for: B, kind: state, use: pg2 }
+  deployable d { platform: node, contexts: [A, B], dataSources: [aState, bState], port: 3000, serves: none }
 }
 migration "m" { A.Note -> B.Note }`,
   "loom.migration-step-ambiguous": `

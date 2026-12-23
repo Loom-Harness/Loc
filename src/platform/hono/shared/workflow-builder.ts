@@ -2349,7 +2349,11 @@ function emitSubscriptionHandlers(
       byEvent,
       usingMikro,
       delivery.size > 0 ? destinations : undefined,
-      usingMikro && carriesOrigin,
+      // Every reactor the dispatcher runs inline runs as the system principal.
+      // On drizzle a durable event reaches it only from the relay, which
+      // already opened that frame; an event carried only by ephemeral
+      // channels is dispatched inline and needs its own.
+      carriesOrigin ? (event) => usingMikro || !durable.has(event) : () => false,
       commands,
       carriesOrigin && sys !== undefined ? orglessEventNames(sys) : new Set(),
     ),
@@ -3642,11 +3646,14 @@ function emitDispatcherFactory(
    *  event names its row's destination and runs only that handler; an inline
    *  dispatch names none and runs every handler. */
   destinations?: ReadonlyMap<string, string>,
-  /** An inline reactor runs in a frame of its own whose principal is the
-   *  system principal of the dispatching request (ruling D1), as a relayed
-   *  delivery does: audit and history rows it writes name the system
-   *  principal `causedBy` the caller, never the caller. */
-  systemFrame = false,
+  /** Whether a reactor to `event` runs in a frame of its own whose principal
+   *  is the system principal of the dispatching frame (ruling D1), as a
+   *  relayed delivery does: audit and history rows it writes name the system
+   *  principal `causedBy` the caller, never the caller.  The dispatching
+   *  frame of an event raised in another org is the org it was raised in
+   *  (`runAsRaised` at the dispatch site), so the reactor runs there, with
+   *  no user. */
+  systemFrame: (event: string) => boolean = () => false,
   /** The command each handler runs in, by handler name; a handler absent
    *  from it runs in none. */
   commands: ReadonlyMap<string, string> = new Map(),
@@ -3721,7 +3728,7 @@ function emitDispatcherFactory(
           : `${ref(tsNamed(obsModule("command"), "runCommand"))}(${JSON.stringify(command)}, () => ${fn}(db, raised, event))`;
       const frame = orgless.has(event)
         ? `runAsEventOrigin(${ref(tsNamed(authModule("middleware"), "orglessOrigin"))}(currentEventOrigin()), () => ${call})`
-        : systemFrame
+        : systemFrame(event)
           ? `runAsEventOrigin(currentEventOrigin(), () => ${call})`
           : call;
       const run = `await runReactor(opts, "${fn}", event, () => ${frame});`;

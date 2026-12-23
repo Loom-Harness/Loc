@@ -50,7 +50,9 @@ describe("handlers — the event-stream read", () => {
   });
 
   it("refuses an authored declaration of the handler's name", async () => {
-    const { errors } = await parseString(SRC("channel AccountEvents { carries: [Opened] }"));
+    const { errors } = await parseString(
+      SRC("channel AccountEvents { carries: [Opened]  retention: ephemeral }"),
+    );
     expect(errors.join("\n")).toContain("already declared there (channel");
   });
 });
