@@ -68,9 +68,15 @@ system Ship {
     aggregate Shipment { orderRef: Order id  status: string }
     event OrderPlaced { order: Order id, at: datetime }
     channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: log }
+    command CreateShipment { orderRef: Order id  status: string }
+    commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+      let o = Shipment.create(orderRef: cmd.orderRef, status: cmd.status)
+      return o.id
+    }
+
     workflow OrderFulfillment {
       orderId: Order id
-      create(p: OrderPlaced) by p.order { let s = Shipment.create(orderRef: p.order, status: "Pending") }
+      create(p: OrderPlaced) by p.order { send CreateShipment { orderRef: p.order, status: "Pending" } }
     }
     test "placing transitions to Placed" {
       let o = Order.create(customerId: "c1", status: "Draft")
@@ -111,8 +117,14 @@ system Shop {
       operation bump() { qty := qty + 1  emit OrderBumped { order: id } }
     }
     event OrderBumped { order: Order id }
+    command CreateOrder { code: string  qty: int }
+    commandHandler CreateOrder(cmd: CreateOrder): Order id {
+      let o = Order.create(code: cmd.code, qty: cmd.qty)
+      return o.id
+    }
+
     workflow placeOrder {
-      create(code: string) { let o = Order.create(code: code, qty: 1) }
+      create(code: string) { send CreateOrder { code: code, qty: 1 } }
     }
     test "persists and reads back an order" {
       let o = Order.create(code: "abc", qty: 2)

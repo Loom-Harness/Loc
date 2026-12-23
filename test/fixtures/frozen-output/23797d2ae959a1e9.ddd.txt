@@ -3,9 +3,15 @@ system Ops {
   api A has routes(of: S)
   subdomain S { context C has handlers {
     aggregate Order { name: string  total: int }
+    command CreateOrder { name: string  total: int }
+    commandHandler CreateOrder(cmd: CreateOrder): Order id {
+      let o = Order.create(name: cmd.name, total: cmd.total)
+      return o.id
+    }
+
     workflow placeOrder transactional {
       create(customer: string, amount: int) {
-        let o = Order.create(name: customer, total: amount)
+        send CreateOrder { name: customer, total: amount }
       }
     }
   } }

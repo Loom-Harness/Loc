@@ -34,8 +34,7 @@ system CacheByIdRedis {
       }
       workflow relabel {
         create(item: Item id, to: string) {
-          let i = Item.get(item)
-          i.rename(to)
+          send RenameItemCommand { id: item, to: to }
         }
       }
       policy {

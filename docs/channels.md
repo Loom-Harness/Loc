@@ -50,12 +50,12 @@ system Acme {
     }
   }
   subdomain Fulfilment {
-    context Shipping {
+    context Shipping has handlers {
       aggregate Shipment has crud { orderRef: Orders.Order id  status: string }
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {          // starts on the foreign event
-          let s = Shipment.create(orderRef: p.order, status: "Pending")
+          send CreateShipmentCommand { orderRef: p.order, status: "Pending" }
         }
       }
     }
@@ -590,8 +590,8 @@ names `causedBy`.
 workflow Fulfil {
   orderId: Order id
   create(p: OrderPlaced) by p.order {           // runs in the tenant that placed the order
-    let s = Shipment.create(orderRef: p.order, status: "Pending")
-    s.dispatch()                                 // requires currentUser.isSystem
+    let s: Shipment id = send CreateShipmentCommand { orderRef: p.order, status: "Pending" }
+    send DispatchShipmentCommand { id: s }       // its handler's gate: requires currentUser.isSystem
   }
 }
 ```

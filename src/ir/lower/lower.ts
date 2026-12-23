@@ -1664,22 +1664,9 @@ function lowerContext(
     else if (isProjection(m)) projections.push(lowerProjection(m, env));
     else if (isRetrieval(m)) retrievals.push(lowerRetrieval(m, env));
     else if (isSeed(m)) seeds.push(lowerSeed(m, env, ctx.name));
-  }
-  // Workflows lower in a SECOND pass so they can see the context's already-
-  // lowered `aggregates` + `domainServices` (domain-services.md rev. 4, the
-  // `mutating` tier): a workflow's exit-saves must include the aggregates a
-  // called `mutating` service writes (`computeSaves` derives WHICH args are
-  // mutated from the resolved service op + aggregate ops).  Aggregates and
-  // domain services never reference workflows, so deferring is safe.
-  for (const m of ctx.members) {
-    if (isWorkflow(m)) workflows.push(lowerWorkflow(m, env, ctx, { aggregates, domainServices }));
-    // Application-layer handlers (unfoldable-api-derivation.md, Layer 3) lower in
-    // this same second pass — like workflows, their exit-saves must see the
-    // context's already-lowered aggregates + domain services.
-    else if (isCommandHandler(m))
-      commandHandlers.push(lowerCommandHandler(m, env, ctx, { aggregates, domainServices }));
-    else if (isQueryHandler(m))
-      queryHandlers.push(lowerQueryHandler(m, env, ctx, { aggregates, domainServices }));
+    else if (isWorkflow(m)) workflows.push(lowerWorkflow(m, env, ctx));
+    else if (isCommandHandler(m)) commandHandlers.push(lowerCommandHandler(m, env, ctx));
+    else if (isQueryHandler(m)) queryHandlers.push(lowerQueryHandler(m, env, ctx));
   }
   // `policy {}` rules — a pure structural projection (`lower-policy.ts`);
   // composition is enrichment, validation phase ⑦.

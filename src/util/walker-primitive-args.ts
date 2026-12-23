@@ -83,6 +83,7 @@ export const WALKER_PRIMITIVE_NAMED_ARGS: Record<string, readonly string[]> = {
   // --- Display -----------------------------------------------------------
   Loader: ["size"],
   LocaleSwitcher: [],
+  OrgSwitch: ["mine", "others"],
   Apps: [],
   Anchor: ["to", "href"],
   Image: ["src", "alt", "decorative"],
