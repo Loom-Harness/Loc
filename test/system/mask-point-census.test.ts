@@ -62,7 +62,7 @@ type ReaderRole =
 /** How many files render a predicate they read off a field.  A renderer should
  *  be handed the predicate by the plan's mask point, so this may only shrink:
  *  lower it with each file that stops. */
-const MAX_RENDERERS = 19;
+const MAX_RENDERERS = 18;
 
 const READERS: Readonly<Record<string, ReaderRole>> = {
   "src/conformance/probes.ts": "probes",
@@ -78,7 +78,6 @@ const READERS: Readonly<Record<string, ReaderRole>> = {
   "src/generator/java/emit/openapi-docs.ts": "renders",
   "src/generator/python/emit/audit-history.ts": "renders",
   "src/generator/python/routes-builder.ts": "renders",
-  "src/generator/typescript/emit/audit-history.ts": "renders",
   "src/generator/typescript/emit/history-actors.ts": "renders",
   "src/generator/typescript/emit/read-port.ts": "renders",
   "src/generator/typescript/event-stream-read.ts": "renders",
@@ -112,12 +111,16 @@ const READERS: Readonly<Record<string, ReaderRole>> = {
   "src/system/openapi.ts": "renders",
 };
 
+interface Readers {
+  readonly readers: readonly string[];
+  /** The backends that show the point unmasked, with the reason. */
+  readonly unmasked?: Readonly<Record<string, string>>;
+}
+
 /** Every mask-point kind, with the files redacting it or the deferral that
  *  owns its gap.  A deferral marks a path that leaves the service with no
  *  runtime mask: phase ⑦ refuses the masked cases (`loom.mask-flow`). */
-const RENDERERS: Readonly<
-  Record<MaskPointKind, { readers: readonly string[] } | LiveRenderers | Waiver>
-> = {
+const RENDERERS: Readonly<Record<MaskPointKind, Readers | LiveRenderers | Waiver>> = {
   response: {
     readers: [
       "src/generator/typescript/aggregate-wire.ts",
@@ -128,8 +131,8 @@ const RENDERERS: Readonly<
     ],
   },
   history: {
+    unmasked: { node: "a history is shown as recorded, under the gate of `read AuditEntry`" },
     readers: [
-      "src/generator/typescript/emit/audit-history.ts",
       "src/generator/dotnet/emit/audit-history.ts",
       "src/generator/elixir/vanilla/audit-history-emit.ts",
       "src/generator/python/emit/audit-history.ts",
@@ -245,8 +248,8 @@ describe("mask-point census: the plan decides where masks apply", () => {
         if (!POST_FREEZE_CONSTRUCTS.includes(r.refusedOnFrozen)) {
           problems.push(`${kind}: ${r.refusedOnFrozen} is not a post-freeze construct`);
         }
-      } else if (r.readers.length !== 5) {
-        problems.push(`${kind}: ${r.readers.length} readers, not five`);
+      } else if (r.readers.length + Object.keys(r.unmasked ?? {}).length !== 5) {
+        problems.push(`${kind}: ${r.readers.length} readers, not one per backend that masks`);
       }
       for (const f of "live" in r ? r.live : r.readers) {
         if (!fs.existsSync(path.join(REPO_ROOT, f))) problems.push(`${kind}: ${f} does not exist`);

@@ -40,6 +40,7 @@ system TenantGate {
         allow write on Org when currentUser.role == support
         write Org requires currentUser.role == support
         read AccessRecord requires currentUser.role == support
+        read AuditEntry requires currentUser.id != ""
       }
     }
   }
