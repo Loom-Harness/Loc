@@ -72,7 +72,7 @@ import {
 import { activeMembershipSql } from "../../../generator/_persistence/membership-sql.js";
 import { registryTableSql } from "../../../generator/_persistence/registry-table.js";
 import { searchPathSchemas } from "../../../generator/_persistence/search-path.js";
-import { TS_RUNTIME } from "../../../generator/_symbols/plan.js";
+import { TS_RUNTIME, tsTableConst } from "../../../generator/_symbols/plan.js";
 import type { SourceMapRecorder } from "../../../generator/_trace/sourcemap.js";
 import { buildAggregateWireFile } from "../../../generator/typescript/aggregate-wire.js";
 import {
@@ -282,7 +282,7 @@ import {
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { keepsRowsInRuntimeTable } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
-import { lowerFirst, plural } from "../../../util/naming.js";
+import { lowerFirst } from "../../../util/naming.js";
 import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../../util/uuid-wire.js";
 import { emitApiClientModule } from "./adapters/api-client.js";
@@ -3452,7 +3452,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     ? ""
     : (() => {
         const reg = cfg.orgRegistry;
-        const table = lowerFirst(plural(reg.name));
+        const table = tsTableConst(reg.name);
         const canRead = reg.document
           ? registryRepositoryRead(reg.name, usingMikro)
           : usingMikro

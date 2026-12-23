@@ -8,6 +8,7 @@ import {
   opProjectionGet,
   opProjectionList,
   SCHEMA_NAMES,
+  tsTableConst,
 } from "../../../generator/_symbols/plan.js";
 import { mikroProjectionRowClass } from "../../../generator/typescript/emit/mikroorm.js";
 import { authModule, barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
@@ -79,7 +80,7 @@ import {
   OUTBOX_RETENTION_DEFAULT_DAYS,
   OUTBOX_RETENTION_ENV,
 } from "../../../util/channels.js";
-import { plural, snake } from "../../../util/naming.js";
+import { snake } from "../../../util/naming.js";
 import { PRINCIPAL_OPERATING_TENANT } from "../../../util/principal.js";
 import { zodForResponse } from "./routes-builder.js";
 import { enumSchemaDecls, valueObjectSchemaDecls } from "./wire-schema-decls.js";
@@ -340,7 +341,7 @@ function emitStateHelpers(
       `}`,
     ];
   }
-  const table = `${TS.schema}.${N.stem(plural(p.name))}`;
+  const table = `${TS.schema}.${tsTableConst(p.name)}`;
   const where = tenantCol
     ? `${TS.and}(${TS.eq}(${table}.${corr}, key), ${TS.eq}(${table}.${tenantCol}, tenant))`
     : `${TS.eq}(${table}.${corr}, key)`;
@@ -765,7 +766,7 @@ function emitProjectionReaders(
   database?: string,
   operatingScope = false,
 ): string[] {
-  const table = `${TS.schema}.${N.stem(plural(p.name))}`;
+  const table = `${TS.schema}.${tsTableConst(p.name)}`;
   const rowClass = rowEntity(p);
   const corr = p.correlationField;
   const instants = rawInstantFields(p.wireShape);

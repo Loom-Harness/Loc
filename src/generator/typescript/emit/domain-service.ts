@@ -44,7 +44,12 @@ import { lowerFirst } from "../../../util/naming.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { spellMarkers } from "../../_imports/symbol.js";
 import { tsImportSlot } from "../../_imports/ts.js";
-import { DOMAIN_NAMES, tsServiceOpFn, tsServiceSiblingScope } from "../../_symbols/plan.js";
+import {
+  DOMAIN_NAMES,
+  tsRepoHandle,
+  tsServiceOpFn,
+  tsServiceSiblingScope,
+} from "../../_symbols/plan.js";
 import { aggregateModule, barrel, NODE_MODULES } from "../layout.js";
 import { renderTsType, type TsRenderContext } from "../render-expr.js";
 import { renderTsStatements } from "../render-stmt.js";
@@ -172,7 +177,7 @@ function renderOperation(
   // `async` (the repo methods are awaited), and its return type is wrapped in a
   // Promise.
   const ports = readReposForOperation(op);
-  const portParams = ports.map((p) => `${lowerFirst(p.repo)}: ${repoPortRef(p.aggregate)}`);
+  const portParams = ports.map((p) => `${tsRepoHandle(p.repo)}: ${repoPortRef(p.aggregate)}`);
   const userParams = op.params.map(
     (p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderTsType(p.type)}`,
   );

@@ -27,7 +27,7 @@ import {
 } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH, AUTH_BASE_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
-import { lowerFirst, plural } from "../../../util/naming.js";
+import { lowerFirst } from "../../../util/naming.js";
 import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
 import {
   BASELINE_SECURITY_HEADERS,
@@ -51,6 +51,7 @@ import { ref } from "../../_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { renderHonoBaseLogCall, renderHonoLogCall } from "../../_obs/render-hono.js";
 import { CHAIN_MANIFEST } from "../../_persistence/chain-folders.js";
+import { tsTableConst } from "../../_symbols/plan.js";
 import { baseRoutesImports, baseRoutesMount } from "../base-reader-builder.js";
 import {
   authModule,
@@ -404,7 +405,7 @@ function renderMembershipRoleLookup(
       "  }",
     ].join("\n");
   }
-  const t = `${T.schema}.${lowerFirst(plural(agg.name))}`;
+  const t = `${T.schema}.${tsTableConst(agg.name)}`;
   const scope = ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName(agg)));
   const on =
     database === undefined
@@ -432,7 +433,7 @@ function renderPartnerLookup(plan: PartnerLinkPlan, usingMikro: boolean): string
     const row = ref(tsNamed(barrel("entities"), rowClassOf(agg.name)));
     return `async function partnerOf(from: string) {\n    return (await db.fork().findOne(${row}, { ${plan.tenantField}: ${ref(tsNamed(authModule("middleware"), "currentEventOrigin"))}()?.tenant ?? "", ${plan.field}: from })) !== null;\n  }`;
   }
-  const t = `${T.schema}.${lowerFirst(plural(agg.name))}`;
+  const t = `${T.schema}.${tsTableConst(agg.name)}`;
   const scope = ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName(agg)));
   return `async function partnerOf(from: string, handle?: unknown) {\n    return (await ((handle ?? db) as typeof db).select({ id: ${t}.id }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.field}, from), ${scope}())).limit(1)).length > 0;\n  }`;
 }

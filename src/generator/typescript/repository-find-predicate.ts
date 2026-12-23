@@ -43,14 +43,13 @@ import { durationCtorOperand } from "../../ir/util/temporal.js";
 import { guidFromStringSelfScope } from "../../ir/util/tenant-stance.js";
 import { runtimeTableStore } from "../../util/builtin-aggregates.js";
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../util/intrinsics.js";
-import { plural } from "../../util/naming.js";
 import { DURATION_UNIT_MS, type DurationUnit } from "../../util/temporal.js";
 import { pgRoundHalfEven } from "../_expr/pg-intrinsics.js";
 import { renderPrincipalTest } from "../_expr/principal-term.js";
 import { refuseOutOfVocabulary } from "../_expr/target.js";
 import { ref } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
-import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { barrel } from "./layout.js";
 import { TS_INTRINSIC_RENDERERS } from "./render-expr.js";
@@ -441,7 +440,7 @@ export function lowerToDrizzle(
       e.args.length === 1
     ) {
       const fieldName = refCollectionFieldName(e.receiver);
-      const owner = ctx.aggregates.find((a) => N.stem(plural(a.name)) === tableName);
+      const owner = ctx.aggregates.find((a) => tsTableConst(a.name) === tableName);
       const assoc = owner
         ? associationsOf(owner).find((x) => x.fieldName === fieldName)
         : undefined;
@@ -1169,7 +1168,7 @@ export function renderCriterionArg(e: ExprIR): string {
  *  `schema.cars.tenantId` against `select().from(schema.vehicles)` — a table
  *  object that does not exist under TPH (`F2-CB-C3`, 7 × TS2339). */
 export function repoTableName(agg: EnrichedAggregateIR, ctx: BoundedContextIR): string {
-  return N.stem(plural(tableOwnerName(agg, ctx.aggregates)));
+  return tsTableConst(tableOwnerName(agg, ctx.aggregates));
 }
 
 /** The read scope of `agg` as a call of its generated scope helper (the `kind`

@@ -41,6 +41,7 @@ import {
 } from "../_expr/target.js";
 import { ref as importRef } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
+import { tsRepoHandle } from "../_symbols/plan.js";
 import { type LiveTypeTarget, renderTypeWith } from "../_type/target.js";
 import { renderChangesCall } from "./emit/snapshot.js";
 import { obsModule, repositoryModule } from "./layout.js";
@@ -619,7 +620,7 @@ function renderCall(
       // instead of being dropped for the whole-table read.  A single-result
       // `find` takes the first row (`((…)[0] ?? null)`), mirroring the if-let render.
       const read = e.repoRead!;
-      const handle = lowerFirst(read.repo);
+      const handle = tsRepoHandle(read.repo);
       if (read.retrievalName) {
         const call = `${handle}.run${upperFirst(read.retrievalName)}(${argList})`;
         // Parenthesised whole: `??` binds looser than `===`, so a bare

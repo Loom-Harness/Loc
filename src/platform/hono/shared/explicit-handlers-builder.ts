@@ -168,6 +168,7 @@ import {
   DOMAIN_NAMES,
   opHandler,
   SCHEMA_NAMES,
+  tsRepoHandle,
 } from "../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../generator/_workflow/stmt-target.js";
 import { renderOperationReturnType } from "../../../generator/typescript/emit/aggregate.js";
@@ -646,7 +647,7 @@ function emitPagedRunHandler(
   if (stream) {
     // The row resolves through the entity read first (absent or out of scope
     // → `null` → the getById 404), then one page of its stored events.
-    const repoVar = DOMAIN_NAMES.ts.stem(stream.repoName);
+    const repoVar = tsRepoHandle(stream.repoName);
     const id = renderExprWithParams(stream.id, paramExprs, "this");
     out.push(`    const ${repoVar} = new ${stream.aggName}Repository(db, events);`);
     out.push(
@@ -659,7 +660,7 @@ function emitPagedRunHandler(
     return out;
   }
   if (!run) throw new Error(`internal: paged queryHandler '${h.name}' has no run`);
-  const repoVar = DOMAIN_NAMES.ts.stem(run.repoName);
+  const repoVar = tsRepoHandle(run.repoName);
   out.push(`    const ${repoVar} = new ${run.aggName}Repository(db, events);`);
   // Criterion args (handler params passed to the criterion) + the pagination
   // controls → the paged FIND method call.

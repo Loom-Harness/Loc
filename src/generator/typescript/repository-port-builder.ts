@@ -28,7 +28,7 @@ import { enumPool, valueObjectPool } from "../../ir/util/reachable-types.js";
 import { lines } from "../../util/code-builder.js";
 import { mapUnmarked } from "../_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../_imports/ts.js";
-import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { DOMAIN_NAMES, tsSignatureName } from "../_symbols/plan.js";
 import { aggregateModule, authModule, barrel } from "./layout.js";
 import { refsTsSymbol } from "./ts-symbols.js";
 
@@ -83,7 +83,7 @@ export function portMembersFromSource(src: string): string[] {
     const match = line.match(PORT_HEADER_RE);
     if (!match) continue;
     const [, name, params, ret] = match;
-    members.push(`  ${name}(${params}): ${ret};`);
+    members.push(`  ${tsSignatureName(name!)}(${params}): ${ret};`);
   }
   return members;
 }
