@@ -81,7 +81,10 @@ const expectHunk = (
 
 // A source the parser rejects — every mutator must refuse it rather than
 // splice at offsets the error-recovery parser invented.
-const BROKEN = SRC.replace("aggregate Order {", "aggregate Order {{");
+const BROKEN = SRC.replace(
+  "aggregate Order is optimisticallyConcurrent {",
+  "aggregate Order is optimisticallyConcurrent {{",
+);
 
 function* walk(x: { $type: string }): Generator<{ $type: string }> {
   yield x;

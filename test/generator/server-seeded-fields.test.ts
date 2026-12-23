@@ -72,7 +72,7 @@ system Stamps {
   user { id: guid  name: string }
   subdomain D {
     context Desk has handlers {
-      aggregate Order is auditable has crud {
+      aggregate Order is timestamped, attributed has crud {
         label: string
       }
     }

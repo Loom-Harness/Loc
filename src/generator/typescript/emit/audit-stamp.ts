@@ -77,7 +77,7 @@ function isBareCurrentUserRef(value: ExprIR): boolean {
 }
 
 /** True when the aggregate carries lifecycle stamps (`stamp onCreate`/`onUpdate`,
- *  incl. the `auditable` macro) — the signal that its `save()` stamps. */
+ *  incl. the `timestamped` / `attributed` macro) — the signal that its `save()` stamps. */
 export function aggregateIsAudited(agg: EnrichedAggregateIR): boolean {
   return (agg.contextStamps?.length ?? 0) > 0;
 }

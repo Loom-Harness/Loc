@@ -120,7 +120,6 @@ import {
 import {
   backendPlatformsHostingEachContext,
   validateApiResourceBindings,
-  validateAuditedOperationSupport,
   validateAuth,
   validateAuthUiFramework,
   validateBrowserBackplane,
@@ -558,7 +557,6 @@ export function validateLoomModel(
     validateStateMasks(c, diags);
     validateExposedFields(c, diags);
     validateSensitiveFlow(c, diags);
-    validateAuditedOperationSupport(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
   }
   validateExprIntegrity(loom, diags);
   validateMemberResolution(loom, diags);

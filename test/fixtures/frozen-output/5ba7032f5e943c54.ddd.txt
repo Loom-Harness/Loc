@@ -85,7 +85,7 @@ system AuditHistoryGuarded {
       // Gated AND masked, so one route reads the principal twice — once to
       // refuse (the gate), once to drop (the mask) — and each backend has to
       // bind both readers in the same handler.
-      aggregate Payslip is optimisticallyConcurrent is changeAudited {
+      aggregate Payslip is changeAudited, optimisticallyConcurrent {
         period: string
         amount: int mask unless currentUser.permissions.contains(permissions.manage)
         create(period: string, amount: int) {

@@ -24,7 +24,7 @@ import { forEachContextExpr } from "./model-exprs.js";
 /** Is `e` a lowered operating-scope read — `currentTenant`, i.e. the
  *  `operatingTenant` member of the `current-user` principal ref?  It is anchored on
  *  the switched tenant, so it needs the switch gate. */
-export function isTenantContextRead(e: ExprIR): boolean {
+export function isCurrentTenantRead(e: ExprIR): boolean {
   return (
     e.kind === "member" &&
     e.member === PRINCIPAL_OPERATING_TENANT &&
@@ -149,7 +149,7 @@ export function tenantContextPlan(
 export function contextReadsTenantContext(ctx: BoundedContextIR): boolean {
   let found = false;
   forEachContextExpr(ctx, (v) => {
-    if (!found && isTenantContextRead(v.expr)) found = true;
+    if (!found && isCurrentTenantRead(v.expr)) found = true;
   });
   return found;
 }

@@ -243,8 +243,11 @@ function buildRoomScopedRealtime(typeList: string, plan: RealtimeRoomPlan): stri
   const claim = plan.tenantClaimField;
   const roomKey = claim === "" ? "currentUser.operatingTenant" : `currentUser.${claim}`;
   const principalType =
-    claim === "" ? "{ operatingTenant?: unknown }" : `{ operatingTenant?: unknown; ${claim}?: unknown }`;
-  const orgRead = claim === "" ? "user?.operatingTenant" : `user?.operatingTenant ?? user?.${claim}`;
+    claim === ""
+      ? "{ operatingTenant?: unknown }"
+      : `{ operatingTenant?: unknown; ${claim}?: unknown }`;
+  const orgRead =
+    claim === "" ? "user?.operatingTenant" : `user?.operatingTenant ?? user?.${claim}`;
   const tenantList = tenantTypes.map((t) => JSON.stringify(t)).join(", ");
   // Event names are grammar `ID`s (valid JS identifiers), so bare object keys
   // — Biome's recommended `useLiteralKeys` rejects needless quoting.

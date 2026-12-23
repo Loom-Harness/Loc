@@ -214,7 +214,7 @@ export function buildDocumentRepositoryFile(
     ...saveTransaction(agg, [
       `      const existing = await tx.select({ ${ROW_VERSION_FIELD}: schema.${tableName}.${ROW_VERSION_FIELD} }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
       `      if (existing.length === 0) {`,
-      // The `onCreate` stamps (`auditable`, `tenantOwned`'s tenantId, a
+      // The `onCreate` stamps (`timestamped` / `attributed`, `tenantOwned`'s tenantId, a
       // hand-written `stamp onCreate`) land HERE, on the doc payload, exactly as
       // the relational path lands them on the row (`.values(stampInsert(row))`,
       // emit/audit-stamp.ts).  A document aggregate has one opaque jsonb column,

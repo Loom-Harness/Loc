@@ -31,8 +31,8 @@ import {
   PRINCIPAL_ROLE,
 } from "../../util/principal.js";
 import type { AggregateIR, BoundedContextIR, RepositoryIR, SystemIR } from "../types/loom-ir.js";
-import { membershipAggregateOf } from "../util/membership-aggregate.js";
 import { tenantContextPlan } from "../util/current-tenant.js";
+import { membershipAggregateOf } from "../util/membership-aggregate.js";
 import { TENANT_OWNED_TENANT_ID_FIELD } from "../util/tenant-stance.js";
 import type { EntrySurface } from "./entry-surface.js";
 

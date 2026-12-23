@@ -89,8 +89,8 @@ describe("Hono typed in-system api client", () => {
   it("types a collection operation argument as an array, not unknown", async () => {
     const files = await emit(
       SRC.replace(
-        "aggregate Order has crud { code: string  status: string }",
-        "aggregate Order has crud { code: string  status: string  tags: string[] }",
+        "aggregate Order is optimisticallyConcurrent, has crud { code: string  status: string }",
+        "aggregate Order is optimisticallyConcurrent, has crud { code: string  status: string  tags: string[] }",
       ),
     );
     const src = files.get("shipping_svc/platform/resources/api-clients.ts") ?? "";

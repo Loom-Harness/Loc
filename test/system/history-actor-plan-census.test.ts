@@ -63,7 +63,7 @@ system S {
       aggregate Member is tenantOwned { }`
           : ""
       }
-      aggregate Note audited is tenantOwned has crud { body: string }
+      aggregate Note is changeAudited, tenantOwned has crud { body: string }
       policy { write Org requires currentUser.tenantId == "root" }
     }
   }

@@ -48,7 +48,6 @@ export {
 } from "./resource-capability-checks.js";
 export {
   backendPlatformsHostingEachContext,
-  validateAuditedOperationSupport,
   validateEventSourcedStorage,
   validateFieldMask,
   validateInheritanceStorage,

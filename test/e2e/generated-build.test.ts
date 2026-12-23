@@ -268,7 +268,7 @@ describe.skipIf(!ENABLED)(
       }
     }, 300_000);
 
-    // Lifecycle stamping (capabilities.md) — `is auditable` on an
+    // Lifecycle stamping (capabilities.md) — `is timestamped, attributed` on an
     // `auth: required` node deployable.  node-persist-time-auditing relocated
     // stamping into the drizzle `save()` (db/audit-stamp.ts): the upsert wraps
     // its insert values in `stampInsert` and conflict `set` in `stampUpdate`,

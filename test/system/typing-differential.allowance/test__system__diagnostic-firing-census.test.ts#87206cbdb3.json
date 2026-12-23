@@ -1,0 +1,4 @@
+{
+  "test/system/diagnostic-firing-census.test.ts#87206cbdb3 :: nobody-knows": {"n": 2, "why": "the removed spelling in the loom.removed-organization-context fixture: the name no longer resolves, which is the diagnostic under test"},
+  "test/system/diagnostic-firing-census.test.ts#87206cbdb3 :: unknown{unresolved-name}": {"n": 2, "why": "the removed spelling in the loom.removed-organization-context fixture: the name no longer resolves, which is the diagnostic under test"}
+}

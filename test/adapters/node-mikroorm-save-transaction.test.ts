@@ -21,13 +21,13 @@ function sys(shape: string): string {
   return `
   system S {
     subdomain D { context C {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         total: int
         tags: Tag id[]
         contains lines: Line[]
         entity Line { sku: string  qty: int }
       }
-      aggregate Tag has crud { label: string }
+      aggregate Tag is optimisticallyConcurrent, has crud { label: string }
     }}
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary${shape ? `, shape: { Order: ${shape} }` : ""} }

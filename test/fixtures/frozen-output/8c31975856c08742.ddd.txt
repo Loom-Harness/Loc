@@ -106,7 +106,7 @@ system AuditHistorySystem {
       // `audit_records` table and history route exist for its lifecycle alone.
       // The create entry carries every field as null → value; `pay` is NOT
       // audited, so it moves the row and leaves the trail alone.
-      aggregate Invoice is optimisticallyConcurrent is changeAudited {
+      aggregate Invoice is changeAudited, optimisticallyConcurrent {
         total: int
         paid: bool = false
         create(total: int) { total := total }

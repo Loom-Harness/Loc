@@ -36,7 +36,7 @@ const WITH_PRINCIPAL = (frontend: string) => {
 system AuditUi {
   user { id: string  email: string }
   subdomain Shop { context Shop has handlers {
-    aggregate Widget is auditable has crud { code: string }
+    aggregate Widget is timestamped, attributed has crud { code: string }
   } }
   ui Console has scaffold(subdomains: [Shop], api: [ShopApi]) { ${own ? "" : `framework: ${frontend}`} }
   api ShopApi has routes(of: Shop)

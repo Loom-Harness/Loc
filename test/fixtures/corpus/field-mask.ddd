@@ -34,7 +34,7 @@ system MaskedAudit {
   subdomain People {
     permissions { unmask }
     context Staff has handlers, getHandler(of: ByName), getHandler(of: ByNationalId) {
-      aggregate Employee is optimisticallyConcurrent, is changeAudited, has crud {
+      aggregate Employee is changeAudited, optimisticallyConcurrent, has crud {
         name: string
         // Two masked fields: both wraps land in the SAME projection expression.
         salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)

@@ -70,10 +70,20 @@ system Mem {
 
       policy {
         write Org requires currentUser.tenantId == "root"
+        // The trail is the tenant's own: an admin reads their tenant's entries.
+        read AuditEntry requires currentUser.role == admin
+      }
+      criterion AboutRow(row: string) of AuditEntry = targetId == row
+      query TrailQuery { row: string }
+      queryHandler Trail(query: TrailQuery): AuditEntryResponse paged {
+        let r = AuditEntries.all(AboutRow(query.row))
+        return r
       }
     }
   }
-  api MemApi has routes(of: Core)
+  api MemApi has routes(of: Core) {
+    route GET "/audit/trail" -> People.Trail
+  }
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }
   deployable d {
@@ -273,6 +283,24 @@ system Mem {
     api.doc_shares.create({ doc: doc.id, user: "gus", write: false })
     as { id: "gus", tenantId: "acme", email: "gus@x.test" }
     expect(api.docs.getById(doc).title).toBe("Plan")
+  }
+
+  // Every entry belongs to the tenant of the row it is about, so an admin reads
+  // none of another tenant's, and each carries the tenant and request it was
+  // written in.
+  test e2e "the trail holds the operating tenant and is read per tenant" against d {
+    as { id: "admin", tenantId: "globex", email: "a@globex.test" }
+    let theirs = api.members.create({ email: "theirs@x.test", role: "clerk" })
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    let ours = api.members.create({ email: "ours@x.test", role: "clerk" })
+    let mine = api.people.trail({ row: ours.id })
+    expect(mine.total).toBe(1)
+    expect(mine.items.first().operatingTenant).toBe("acme")
+    expect(mine.items.where(e => e.correlationId == null).count()).toBe(0)
+    expect(api.people.trail({ row: theirs.id }).total).toBe(0)
+    // A viewer of the tenant is refused the trail.
+    as { id: "anon", tenantId: "acme", email: "anon@acme.test" }
+    expect(api.people.trail({ row: ours.id })).toThrow(403)
   }
 }
 

@@ -45,7 +45,7 @@ const HAND = `
         name: string sensitive(pii) = "" mask unless MemberProfileReader()
         email: string? sensitive(pii) mask unless MemberProfileReader()
         invitedAt: datetime? managed = now()
-        derived org: string = tenantId
+        derived tenant: string = tenantId
         status: MemberStatus managed = MemberStatus.invited
         create(email: string?, role: string) requires currentUser.isSystem || currentUser.permissions.contains(membersManage) {
           precondition email != null

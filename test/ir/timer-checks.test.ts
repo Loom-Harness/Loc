@@ -121,8 +121,8 @@ describe("timerSource IR validation", () => {
     VALID.replace("      event SweepTick", `      ${member}\n      event SweepTick`);
   const inAggregate = (member: string) =>
     VALID.replace(
-      "aggregate Sweep { runId: string }",
-      `aggregate Sweep { runId: string ${member} }`,
+      "aggregate Sweep is optimisticallyConcurrent { runId: string }",
+      `aggregate Sweep is optimisticallyConcurrent { runId: string ${member} }`,
     );
   it.each([
     ["a commandHandler", inContext(`commandHandler Fire(id: Sweep id) { ${EMIT} }`)],
@@ -286,9 +286,9 @@ describe("timerSource IR validation", () => {
     expect(org).toHaveLength(1);
     expect(org[0].severity).toBe("error");
     expect(org[0].message).toBe(
-      "timerSource 't' fires 'Tick', which carries an org (`is tenantOwned`, written or applied by its " +
-        "context's `has multitenancy`), but a timer fires with no org.  Declare the tick org-less — no " +
-        "`is tenantOwned`, in a context without `has multitenancy` — and enter each org in its reaction " +
+      "timerSource 't' fires 'Tick', which carries a tenant (`is tenantOwned`, written or applied by its " +
+        "context's `has multitenancy`), but a timer fires with no tenant.  Declare the tick tenant-less — no " +
+        "`is tenantOwned`, in a context without `has multitenancy` — and enter each tenant in its reaction " +
         "with `with currentTenant = … { … }`.",
     );
   });

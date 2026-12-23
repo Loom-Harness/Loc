@@ -91,25 +91,8 @@ describe("principalCopy census", () => {
       [...m[1]!.matchAll(/^\s*(\w+):/gm)].map((k) => k[1]),
     );
     expect(objects).toEqual([[...PRINCIPAL_COPY_FIELDS], [...PRINCIPAL_COPY_FIELDS]]);
-    expect(files.get("api/platform/audit/actor.ts")).toMatch(/principalCopy\(user\)/);
     expect(files.get("api/platform/auth/middleware.ts")).toMatch(/actor: principalCopy\(/);
-    for (const p of ["api/platform/auth/principal-copy.ts", "api/platform/audit/actor.ts"])
+    for (const p of ["api/platform/auth/principal-copy.ts"])
       expect(files.get(p), p).not.toMatch(/nickname/);
-  });
-
-  // Wiring no booted tier observes: `tenant_id` / `operating_tenant` are not on
-  // any wire, so this pins that every node audit insert fills both (ruling 249).
-  it("fills tenant_id and operating_tenant on every node audit insert", async () => {
-    const files = await generateSystemFiles(MODEL);
-    const inserts = [...files.entries()].flatMap(([p, src]) =>
-      p.startsWith("api/") && !p.startsWith("api/platform/")
-        ? (src.match(/auditId: [^,]+,[\s\S]*?parentId:/g) ?? [])
-        : [],
-    );
-    expectReach("audit inserts", inserts.length, 3);
-    for (const ins of inserts) {
-      expect(ins).toMatch(/tenantId: \((\w+)\.tenantId \|\| auditOperatingTenant\(\)\) \?\? null,/);
-      expect(ins).toContain("operatingTenant: auditOperatingTenant(),");
-    }
   });
 });

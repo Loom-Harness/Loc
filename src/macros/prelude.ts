@@ -18,8 +18,7 @@
 // not resolve" error.
 //
 // Pure-mixin only (fields + filter + stamp) — operations/structure stay macros.
-// `auditable` collapses the former `auditable` (fields) + `audit` (stamps) macro
-// pair into one co-located declaration.
+// Each co-locates the fields it adds with the stamps and filters over them.
 
 import type {
   Capability,
@@ -74,26 +73,35 @@ function principalIdRef(): TypeRef {
   return ref;
 }
 
-/** `capability auditable { createdAt/updatedAt/createdBy/updatedBy (managed) +
- * onCreate/onUpdate stamps }` — the typed successor to the former
- * `auditable` (fields) + `audit` (stamps) macro pair. */
-function buildAuditable(): Capability {
-  return capability("auditable", [
+/** `capability timestamped { createdAt/updatedAt (managed) + onCreate/onUpdate
+ * stamps }` — when the row was written.  Needs no principal. */
+function buildTimestamped(): Capability {
+  return capability("timestamped", [
     field("createdAt", primType("datetime"), { access: "managed" }),
     field("updatedAt", primType("datetime"), { access: "managed" }),
+    ...contextStamp({
+      onCreate: [
+        { field: "createdAt", value: nowExpr() },
+        { field: "updatedAt", value: nowExpr() },
+      ],
+      onUpdate: [{ field: "updatedAt", value: nowExpr() }],
+    }),
+  ] as CapabilityMember[]);
+}
+
+/** `capability attributed { createdBy/updatedBy (managed) + onCreate/onUpdate
+ * stamps }` — who wrote the row.  Needs a principal
+ * (`loom.stamp-principal-without-auth`). */
+function buildAttributed(): Capability {
+  return capability("attributed", [
     field("createdBy", principalIdRef(), { access: "managed" }),
     field("updatedBy", principalIdRef(), { access: "managed" }),
     ...contextStamp({
       onCreate: [
-        { field: "createdAt", value: nowExpr() },
         { field: "createdBy", value: nameRef("currentUser") },
-        { field: "updatedAt", value: nowExpr() },
         { field: "updatedBy", value: nameRef("currentUser") },
       ],
-      onUpdate: [
-        { field: "updatedAt", value: nowExpr() },
-        { field: "updatedBy", value: nameRef("currentUser") },
-      ],
+      onUpdate: [{ field: "updatedBy", value: nameRef("currentUser") }],
     }),
   ] as CapabilityMember[]);
 }
@@ -112,7 +120,7 @@ function buildSoftDeletable(): Capability {
 
 /** `capability tenantOwned { tenantId (internal) + onCreate stamp from the
  * operating tenant + filter this.tenantId == currentTenant }` — the
- * tenant-data marker.  Combines `auditable`'s principal-stamp shape with
+ * tenant-data marker.  Combines `attributed`'s principal-stamp shape with
  * `softDeletable`'s filter shape: every read is scoped to the tenant the request
  * operates in, every create is stamped with it, and `internal` keeps `tenantId`
  * out of client create/update inputs.  Rows carry `tenantId` only
@@ -134,15 +142,9 @@ function buildTenantOwned(): Capability {
   return capability("tenantOwned", [
     field("tenantId", primType("string"), { access: "internal" }),
     ...contextStamp({
-      onCreate: [{ field: "tenantId", value: memberAccess(nameRef("currentTenant"), "org") }],
+      onCreate: [{ field: "tenantId", value: nameRef("currentTenant") }],
     }),
-    contextFilter(
-      binaryExpr(
-        memberAccess(thisRef(), "tenantId"),
-        "==",
-        memberAccess(nameRef("currentTenant"), "org"),
-      ),
-    ),
+    contextFilter(binaryExpr(memberAccess(thisRef(), "tenantId"), "==", nameRef("currentTenant"))),
   ] as CapabilityMember[]);
 }
 
@@ -160,7 +162,7 @@ function buildTenantRegistry(): Capability {
   return capability("tenantRegistry", [] as CapabilityMember[]);
 }
 
-/** `capability versioned { rowVersion: int token = 1 }` — the
+/** `capability optimisticallyConcurrent { rowVersion: int token = 1 }` — the
  * optimistic-concurrency marker (optimistic-concurrency.md).  ONE synthetic
  * field: `rowVersion: int` with `token` access (echoed by the client on update
  * as a precondition, dropped from create/update editable bodies, present on
@@ -172,13 +174,13 @@ function buildTenantRegistry(): Capability {
  * `aggregateIsVersioned` (`src/ir/util/versioned-capability.ts`).  The name is
  * `ROW_VERSION_FIELD` (`src/util/row-version.ts`), so `version` stays an
  * ordinary domain field name. */
-/** The name of the one field `versioned` contributes — the optimistic-concurrency
+/** The name of the one field `optimisticallyConcurrent` contributes — the optimistic-concurrency
  *  counter.  Exported so consumers that must recognise that field (the scaffold
  *  list/detail bodies hide it) key on the capability's own declaration. */
 export const VERSIONED_TOKEN_FIELD = ROW_VERSION_FIELD;
 
-function buildVersioned(): Capability {
-  return capability("versioned", [
+function buildOptimisticallyConcurrent(): Capability {
+  return capability("optimisticallyConcurrent", [
     field(VERSIONED_TOKEN_FIELD, primType("int"), { access: "token", default: intLit(1) }),
   ] as CapabilityMember[]);
 }
@@ -259,11 +261,12 @@ let _cache: Map<string, Capability> | undefined;
 export function builtinCapabilities(): Map<string, Capability> {
   if (!_cache) {
     _cache = new Map([
-      ["auditable", buildAuditable()],
+      ["timestamped", buildTimestamped()],
+      ["attributed", buildAttributed()],
       ["softDeletable", buildSoftDeletable()],
       ["tenantOwned", buildTenantOwned()],
       ["tenantRegistry", buildTenantRegistry()],
-      ["versioned", buildVersioned()],
+      ["optimisticallyConcurrent", buildOptimisticallyConcurrent()],
       ["appendOnly", buildAppendOnly()],
       ["changeAudited", buildChangeAudited()],
     ]);

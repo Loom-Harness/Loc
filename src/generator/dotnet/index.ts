@@ -45,6 +45,7 @@ import {
 import { apiResourceBindings } from "../../ir/util/api-resource-binding.js";
 import { aggHasAuditedTarget } from "../../ir/util/audit-capability.js";
 import { directParentName } from "../../ir/util/containment-parent.js";
+import { tenantContextPlan } from "../../ir/util/current-tenant.js";
 import { discardedAggregates } from "../../ir/util/discards.js";
 import { aggregateHasFileField } from "../../ir/util/file-field.js";
 import {
@@ -66,7 +67,6 @@ import {
   tphConcretesOf,
 } from "../../ir/util/inheritance.js";
 import { mergeContexts } from "../../ir/util/merge-contexts.js";
-import { tenantContextPlan } from "../../ir/util/current-tenant.js";
 import { valueObjectPool } from "../../ir/util/reachable-types.js";
 import {
   effectiveSavingShape,
@@ -829,7 +829,12 @@ function emitProjectFromContexts(
   // the auditable interceptor can rely on ICurrentUserAccessor.
   const authRequired = !!(system.deployable.auth?.required && system.sys.user);
   if (authRequired) {
-    emitAuthFiles(system.sys, ns, out, tenantContextPlan(system.sys, system.deployable.contextNames));
+    emitAuthFiles(
+      system.sys,
+      ns,
+      out,
+      tenantContextPlan(system.sys, system.deployable.contextNames),
+    );
   }
   // The principal's id property on the User record (PascalCased; the claim
   // named `id`, else the first field).  Drives the carrier's ActorId accessor

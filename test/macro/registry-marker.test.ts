@@ -70,7 +70,7 @@ describe("the tenancy block writes `is tenantRegistry` on its registry", () => {
     const parsed = await parseValid(model(""));
     const org = AstUtils.streamAllContents(parsed).find((n) => isAggregate(n) && n.name === "Org");
     const printed = printStructural(org!);
-    expect(printed).toMatch(/^aggregate Org \{/);
+    expect(printed).toMatch(/^aggregate Org is optimisticallyConcurrent\b[^{]*\{/);
     expect(printed).not.toContain("tenantRegistry");
     const reparsed = model("").replace("aggregate Org { name: string }", printed);
     expect(await capsOf(reparsed)).toEqual({ Org: ["tenantRegistry"], Tag: [], Note: [] });

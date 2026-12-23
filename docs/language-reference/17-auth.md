@@ -512,7 +512,7 @@ policy {
 
 An anonymous caller has no tenant, so in a tenant system such a route may not reach tenant-owned rows — its own aggregate's, or any its body reads or writes (`loom.anonymous-route-tenant-data`). The served OpenAPI document marks no security requirement on these routes. Rendered on `platform: node`; a frozen backend still signs the caller in on such a route (a known difference that fails closed: 401 for an anonymous caller).
 
-**No principal, no gate.** A `requires` gate (or a principal-reading lifecycle stamp such as `is auditable`'s `createdBy := currentUser`) on a deployable without `auth: required` would emit an unbound identifier and fail to compile — so it is caught first: `loom.guard-principal-without-auth` / `loom.stamp-principal-without-auth`.
+**No principal, no gate.** A `requires` gate (or a principal-reading lifecycle stamp such as `is attributed`'s `createdBy := currentUser`) on a deployable without `auth: required` would emit an unbound identifier and fail to compile — so it is caught first: `loom.guard-principal-without-auth` / `loom.stamp-principal-without-auth`.
 
 ## Named `policy` functions
 
@@ -606,7 +606,7 @@ Full semantics, the registry self-scope, and the per-backend seams: [`../tenancy
 Visibility composes per aggregate and per access as `Base ∧ ((Reach ∧ Floor) ∨ Shares) ∧ ¬Deny` (D-SHARING):
 
 - `allow <level> on X [as x] [when <cond>] [where <predicate>]` gives the callers `<cond>` admits that level, narrowed to the rows `<predicate>` admits. `<cond>` reads the caller only (`currentUser` claims compared with `==` / `!=`, combined with `&&` / `||` / `!`). A caller reaches the union of the levels whose `when` admits it; with no level rule the reach is `local`, and once level rules exist a caller no `when` admits reaches nothing.
-- `own` is `local` AND `createdBy == currentUser.id`; the aggregate needs `is auditable`.
+- `own` is `local` AND `createdBy == currentUser.id`; the aggregate needs `is attributed`.
 - `allow [read|write] on X as x where <predicate>` is a **share**: it shows the rows the predicate admits whatever the caller's reach. Each alternative goes through a share record — an `exists S as s where …` tied to the row's own tenant (`s.tenantId == x.tenantId`), naming the caller (a column of `s` compared with `currentUser` or `currentTenant`), with `S` `tenantOwned` and no rule widening who may write it. A rule on `S` itself that names the caller lets a grantee read its grants. When a share grants write, every `create` of `S` requires `exists X for write as x where x.id == …`.
 - `allow [write] on <Registry> when <cond>` is the **registry rung**: the callers `<cond>` admits read (with `write`, change) every tenant's registry row, and so may switch into any tenant — their arm of the registry's reach stands without its self-scope. `when` is required. The rung only widens (every other caller keeps its own tenant's row). It is valid on the `is tenantRegistry` aggregate only; across tenants, a rule widens access through a share record or this rung and nothing else. A handler that must read every tenant's rows says so in code: `X.all(C) ignoring tenantOwned`, behind a permission.
 - `x` is the row; a predicate is compiled into the query, so it uses field comparisons, `exists <Aggregate> as s where …` and policy functions — which take the row's aggregate or an `X id` and are inlined.
@@ -1249,7 +1249,7 @@ string("Ticket(" <> "id: " <> to_string(record.id) <> ", " <> "subject: " <> "'"
 | `currentUser` in an invariant / derived / function body | `loom.currentuser-not-in-request-scope` |
 | A read gate (policy `read` / projection / workflow header) references a row field | `loom.policy-read-gate-not-current-user` / `loom.projection-gate-not-current-user` / `loom.workflow-gate-not-current-user` |
 | Workflow body calls a `currentUser`-bound find | `loom.workflow-currentuser-find` |
-| Ungated client-reachable surface under `denyByDefault` / ungated `audited` history | `loom.default-deny-ungated` / `loom.audit-history-ungated` |
+| Ungated client-reachable surface under `denyByDefault` / ungated change history | `loom.default-deny-ungated` / `loom.audit-history-ungated` |
 | A gate or a principal stamp on a deployable without auth | `loom.guard-principal-without-auth` / `loom.stamp-principal-without-auth` |
 | A page reads `currentUser` on a deployable with no session binding | `loom.current-user-needs-auth-ui` |
 | Tenancy registry / claim-type problems | `loom.tenancy-*`, `loom.tenant-owned-*`, `loom.tenant-registry-authored`, `loom.removed-cross-tenant`, `loom.unique-ignoring-invalid` |

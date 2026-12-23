@@ -344,7 +344,7 @@ export function principalCopy(user: Record<string, unknown>): Record<string, unk
 }
 ```
 
-Each audit row also records `tenant_id` — the audited row's owner (a registry
+Each audit row also records `tenant_id` — the changed row's owner (a registry
 row is its own, a `tenantOwned` row its `tenantId`, null outside tenancy) —
 and `operating_tenant`, the tenant the command ran in. A `sensitive(…)` field's value
 enters the row in clear; the trail is refused (403) until a `policy { read
@@ -1352,7 +1352,7 @@ The pattern variable is **numbered** (`__maskUser0`, `__maskUser1`, …) rather
 than fixed. `x is { } n` declares `n` in the enclosing BLOCK, not in the
 conditional expression that tests it, so a second wrap in the same C# scope
 would redeclare the same local — `CS0128`. Two masked fields on one aggregate
-(above) hit that inside a single projection; an `audited` command hits it across
+(above) hit that inside a single projection; a command on a `changeAudited` aggregate hits it across
 two, because its handler renders the projection once per before/after snapshot.
 Names are allocated per C# scope in field order (`MaskNamer`,
 `generator/dotnet/dto-mapping.ts`), so an emitter that renders more than one

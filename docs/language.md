@@ -46,8 +46,9 @@ and tooling see [`tools.md`](tools.md).
   `loom.block-key-duplicate` report a required clause that is absent or one
   written twice.  In a value list — `( )`, `[ ]`, call, macro and parameter
   arguments — the comma is required between items and a trailing one is
-  allowed.  Every multi-item list is bracketed: `serves: [A, B]`,
-  `carries: [E, F]` (a single item may stay bare).  Call statements take named
+  allowed.  A list setting with two or more items is bracketed (`serves: [A, B]`,
+  `carries: [E, F]`); with one item the brackets may be left off (`contexts: C`,
+  `dataSources: ordersState`, `carries: E`).  Call statements take named
   arguments like call expressions: `this.bump(by: 1)`.  The member lists are
   enumerated in [chapter 1](language-reference/01-lexical-structure.md).
 
@@ -351,7 +352,7 @@ order:
 | --- | --- |
 | `enum Name { A, B, C }` | Closed enumeration; values are referenced bare. |
 | `valueObject Name { … }` | Immutable record with optional invariants and derived members. |
-| `[abstract] aggregate Name [extends Base] [persistedAs: eventLog\|state] [audited] [is Cap, … has Macro(...), …] { … }` | Aggregate root with implicit `Name id` field (always a `guid` — there is no `ids` clause; see the identity note below).  `abstract` **leads** (what the declaration *is*); the header region after the name is **order-independent** (how it *participates*): `persistedAs: …` picks the primary truth kind (default `state`); the saving shape (default `relational`) and the inheritance layout are not header clauses — they are per-aggregate maps on the context's `resource` binding (`shape: { Cart: document }`, `inheritanceUsing: { Party: ownTable }`; see the `resource` row of the system-members table): **`relational`** = table-per-entity; **`embedded`** = queryable root row + contained parts folded into one JSONB column; **`document`** = the whole aggregate as one opaque JSONB blob (`id, data, version`), emitted on all five backends (a `shape:` a backend can't emit is a validation error); `inheritanceUsing:` picks TPH vs TPC (below); `audited` records an `audit_records` row for every public command (the aggregate-wide form of the per-command `audited` flag).  A trailing `is` / `has` header mixes in capabilities and macros — `is` names capabilities, `has` names macros (items in any order, either word may repeat, a bare name after a comma continues the previous word; the formatter prints the `is` items first, then the `has` items) ([`capabilities.md`](capabilities.md), [`scaffold-macros.md`](scaffold-macros.md)). |
+| `[abstract] aggregate Name [extends Base] [persistedAs: eventLog\|state] [is Cap, … has Macro(...), …] { … }` | Aggregate root with implicit `Name id` field (always a `guid` — there is no `ids` clause; see the identity note below).  `abstract` **leads** (what the declaration *is*); the header region after the name is **order-independent** (how it *participates*): `persistedAs: …` picks the primary truth kind (default `state`); the saving shape (default `relational`) and the inheritance layout are not header clauses — they are per-aggregate maps on the context's `resource` binding (`shape: { Cart: document }`, `inheritanceUsing: { Party: ownTable }`; see the `resource` row of the system-members table): **`relational`** = table-per-entity; **`embedded`** = queryable root row + contained parts folded into one JSONB column; **`document`** = the whole aggregate as one opaque JSONB blob (`id, data, version`), emitted on all five backends (a `shape:` a backend can't emit is a validation error); `inheritanceUsing:` picks TPH vs TPC (below); |
 | `event Name [is Cap, …] { field: Type, … }` | Flat record raised via `emit`.  The header takes `is` items only (a macro on an event is `loom.macro-word-mismatch`).  In a tenant system, an event carries a tenant only when it carries `tenantOwned` (`event X is tenantOwned`, or any event of a `has multitenancy` context); every other event is shared ([`tenancy.md`](tenancy.md#an-events-tenant-and-shared-data)). |
 | `payload Name { … }` / `command` / `query` / `response` / `error` / `payload U = A \| B` | Transport records and discriminated unions — the workflow / handler command surface and `or`-union return arms.  See [`payloads.md`](payloads.md). |
 | `criterion Name(params) of Aggregate = Expr` / `retrieval Name of Aggregate { where Expr sort: [field desc, other asc] }` | Reusable, SQL-inlinable predicate specifications and the named list-read shapes `Agg.all(...)` consumes.  A retrieval also has a one-line form, `retrieval Name of Aggregate = Expr`.  **The block's clauses are NOT comma-separated** — `where` / `sort:` follow one another directly (a newline between them is the readable spelling); only the items *inside* `sort: [...]` take commas.  The grammar also admits a `loads: [path, …]` clause, but declaring one is rejected today (`loom.retrieval-loads-unsupported` — a retrieval loads the whole aggregate).  See [`criterion.md`](criterion.md). |
@@ -474,11 +475,11 @@ Inside an aggregate or an `entity` part:
 | `unique (a, b)` | Set-level natural-key invariant — derived into a DB unique index (partial under `softDeletable`) plus a per-backend 23505 → 409 mapping (`loom.unique-*`).  A find that returns a single row (`T` / `T?`) by equality on fields no `unique (…)` covers gets the advisory `loom.single-row-find-not-unique` — with duplicates, every backend would return whichever row the database yields first. |
 | `function name(params): TypeRef = Expression` | Pure helper (expression form); a **public**, pure query: callable from any expression in the aggregate and, on a loaded aggregate, from workflows and domain services (every backend emits it public). Stays SQL-inlinable like a `criterion`. |
 | `function name(params): TypeRef { … }` | Pure helper (block form), public like the expression form; `let` + branch (ternary/`match`, or a statement `if`/`else`) + bug-regime `precondition`/`requires`, returning a value on **every path** (`loom.function-block-no-return` — a `return` inside an `if` counts, but an `if` with no `else` leaves one path valueless). Still **pure** — no mutation, no `emit`, no repository / operation / domain-service / extern call (the IR validator rejects each). **Not queryable** (a block-form call is rejected in a `where` / `criterion` filter). |
-| `[private] operation name(params) [: ReturnType] [extern] [audited] [requires Expr] [when Expr] { … }` | Mutating method (root only). `private` = callable only from within the same aggregate root (no route). `audited` records an `audit_records` row per call. `: A or B` declares an exception-less outcome returned via `return` (an `error` variant maps to a ProblemDetails status — [`payloads.md`](payloads.md)). `requires` is the authorization gate (403; [`auth.md`](auth.md)). |
+| `[private] operation name(params) [: ReturnType] [extern] [requires Expr] [when Expr] { … }` | Mutating method (root only). `private` = callable only from within the same aggregate root (no route). `audited` records an `audit_records` row per call. `: A or B` declares an exception-less outcome returned via `return` (an `error` variant maps to a ProblemDetails status — [`payloads.md`](payloads.md)). `requires` is the authorization gate (403; [`auth.md`](auth.md)). |
 | `operation name(params) extern { precondition … }` | Public op whose business decision lives in user code; body must contain only `precondition` statements. See [`extern.md`](extern.md). |
 | `operation name(params) when <pred> { … }` | **canCommand state gate** ([`criterion.md`](criterion.md), use site 2): `<pred>` is a pure bool predicate over the aggregate's own state — referencing an operation parameter is an error (move argument-aware checks into a `precondition`); evaluated against the loaded instance before the body. False → 409 "Disallowed" ProblemDetails; a side-effect-free `GET /{id}/can_<op>` companion returns `{ allowed }` for UI enablement when none of the operation's gates reads a parameter (so `when` on a `private` operation is rejected — nothing could read it). Named criteria / aggregate functions inline like any bool position. Supported on all five backends. Distinct from `requires` (auth, 403) and `precondition` (domain validity, 422). |
-| `create [name](params) [audited] [{ … }]` | Lifecycle factory — the unnamed form is the aggregate's canonical creator, and its parameter list IS the `POST /<plural>` request contract (a field it leaves out takes its declared default; the empty `create()` keeps the full field-derived input).  The body is optional: `create(title: string)` is the same declaration as `create(title: string) { }` (likewise a workflow starter).  On a state-based aggregate the body runs against the constructed instance like an operation body: a `requires` gates the route (403), a `precondition` refuses with the domain-floor 422, an `emit` publishes on save, and a `let` binds a value either reads.  Any other statement (a computed assignment, `+=`, a call) is refused by `loom.lifecycle-body-dropped`.  On a `persistedAs: eventLog` aggregate the `create` emits the creation event and the applier folds it.  See [`language-reference/06-behavior-and-statements.md`](language-reference/06-behavior-and-statements.md). |
-| `destroy [name][(params)] [audited] { … }` | Lifecycle terminator — loaded by id, then the framework removes the row; the unnamed `destroy { }` is the canonical `DELETE`. On a state-based aggregate the body may hold only a `requires` guard (403); any other statement is refused by `loom.lifecycle-body-dropped`, because the removal does not run it. See [`language-reference/06-behavior-and-statements.md`](language-reference/06-behavior-and-statements.md#create--destroy--lifecycle-actions). |
+| `create [name](params) [{ … }]` | Lifecycle factory — the unnamed form is the aggregate's canonical creator, and its parameter list IS the `POST /<plural>` request contract (a field it leaves out takes its declared default; the empty `create()` keeps the full field-derived input).  The body is optional: `create(title: string)` is the same declaration as `create(title: string) { }` (likewise a workflow starter).  On a state-based aggregate the body runs against the constructed instance like an operation body: a `requires` gates the route (403), a `precondition` refuses with the domain-floor 422, an `emit` publishes on save, and a `let` binds a value either reads.  Any other statement (a computed assignment, `+=`, a call) is refused by `loom.lifecycle-body-dropped`.  On a `persistedAs: eventLog` aggregate the `create` emits the creation event and the applier folds it.  See [`language-reference/06-behavior-and-statements.md`](language-reference/06-behavior-and-statements.md). |
+| `destroy [name][(params)] { … }` | Lifecycle terminator — loaded by id, then the framework removes the row; the unnamed `destroy { }` is the canonical `DELETE`. On a state-based aggregate the body may hold only a `requires` guard (403); any other statement is refused by `loom.lifecycle-body-dropped`, because the removal does not run it. See [`language-reference/06-behavior-and-statements.md`](language-reference/06-behavior-and-statements.md#create--destroy--lifecycle-actions). |
 | `apply(e: <Event>) { … }` | **Event-sourcing fold** (only on a `persistedAs: eventLog` aggregate).  Folds one emitted event type into state — a pure transition: assignments / collection mutations / `let` only, no `emit`, no side-effecting calls, no guards (`loom.applier-impure`).  One `apply` per event type.  See the event-sourcing note below. |
 | `filter …` / `stamp …` / header `is Cap` | Aggregate-level capability contributions — a read-side query filter, a write-side stamp, a typed capability application.  See [`capabilities.md`](capabilities.md). |
 | `entity Name { … }` | Nested part declaration (inside an aggregate). |
@@ -653,7 +654,7 @@ aggregate Account persistedAs: eventLog {
   version)` key and the save answers the optimistic-concurrency 409
   ([RS-40](conformance-semantics.md) sentence, [RS-41](conformance-semantics.md)
   rule). A decision taken on a stale fold is never kept. That is why
-  `versioned` is not spliced onto an event-sourced aggregate. One handle
+  `optimisticallyConcurrent` is refused on an event-sourced aggregate. One handle
   changed twice does not conflict with itself.
 
 ```
@@ -933,7 +934,7 @@ access.  Reference-collection fields (`T id[]`) are persisted via a
 join table and follow the default.
 
 The macro stdlib uses these modifiers to scope its emissions:
-`auditable` declares `createdAt`/`updatedAt` as `managed`,
+`timestamped` declares `createdAt`/`updatedAt` as `managed`,
 `softDeletable` declares `isDeleted` as `internal`.  The
 `writableUpdateFields` macro helper consumes the modifier matrix
 when synthesising `crud`'s `update` operation — see
@@ -1986,7 +1987,7 @@ table above is what a verb *lowers to*, not a promise that the route is
 there: `POST /<plural>` appears only when the aggregate declares a
 canonical `create` (by hand or via `has crud`), `DELETE /{id}` only
 when it declares an unnamed `destroy`, `GET /<plural>/{id}/history` only
-when it is `auditable` (a compiler-synthesized retrieval has no route of its
+when it is `timestamped` (a compiler-synthesized retrieval has no route of its
 own).  Calling a verb whose route the
 model does not emit is `loom.e2e-unrouted-verb` — a phase-⑦ error naming
 the aggregate, the verb and the fix.  The check resolves each verb against
@@ -2177,11 +2178,11 @@ The validator runs after parsing and reports errors for:
 
 - A modifier or header clause written at a callable site that does not carry it
   (`loom.callable-modifier-not-allowed-here`). The grammar accepts the whole
-  surface — `private`, `extern`, `audited`, `requires`, `when` — at every site
+  surface — `private`, `extern`, `requires`, `when` — at every site
   that runs a named body (`operation`, `create`, `destroy`, `apply`,
   `function`, `commandHandler` / `queryHandler`, a `domainService` operation, a
   workflow `create` / `on`, a page `action`); what each site
-  actually carries is a declared table, so `audited` on a domain-service
+  actually carries is a declared table, so `extern` on a domain-service
   operation is an error that *explains itself* rather than a bare parse
   failure. The per-site table is in
   [Behavior & statements § The callable modifier surface](language-reference/06-behavior-and-statements.md#the-callable-modifier-surface).

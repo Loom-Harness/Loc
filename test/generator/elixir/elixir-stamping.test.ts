@@ -37,7 +37,7 @@ const NON_PRINCIPAL = `system ST {
 language Domain { term Order { plural: Orders } }
 `;
 
-// Principal stamps (`is auditable` → createdBy/updatedBy := currentUser) on an
+// Principal stamps (`is timestamped, attributed` → createdBy/updatedBy := currentUser) on an
 // auth deployable with a system `user { id: guid }` block.
 const PRINCIPAL = `system PS {
   user { id: guid  name: string }

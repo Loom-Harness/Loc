@@ -156,10 +156,17 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
       "zzzNotAParam",
     ),
   },
-  auditable: {
+  timestamped: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C has handlers { aggregate T is timestamped, attributed(zzzNotAParam: 1), optimisticallyConcurrent has crud { name: string } } }  }`,
+      `system S { subdomain D { context C has handlers { aggregate T is timestamped(zzzNotAParam: 1), optimisticallyConcurrent has crud { name: string } } }  }`,
+      "zzzNotAParam",
+    ),
+  },
+  attributed: {
+    resolves: "loom.macro-arg-unknown",
+    fixture: fx(
+      `system S { subdomain D { context C has handlers { aggregate T is attributed(zzzNotAParam: 1), optimisticallyConcurrent has crud { name: string } } }  }`,
       "zzzNotAParam",
     ),
   },
@@ -184,7 +191,7 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
       "zzzNotAParam",
     ),
   },
-  versioned: {
+  optimisticallyConcurrent: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
       `system S { subdomain D { context C has handlers { aggregate T is optimisticallyConcurrent(zzzNotAParam: 1) has crud { name: string } } }  }`,

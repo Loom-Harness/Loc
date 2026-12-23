@@ -16,11 +16,7 @@
 
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
-import {
-  CURRENT_TENANT_ACCESSOR,
-  CURRENT_TENANT_MEMBERS,
-  CURRENT_TENANT_REMOVED_ANCESTORS,
-} from "../../util/principal.js";
+import { CURRENT_TENANT_ACCESSOR, REMOVED_ORG_CONTEXT } from "../../util/principal.js";
 import {
   isAggregate,
   isBoundedContext,
@@ -186,29 +182,26 @@ export function checkTenancyDecls(
 
 export function checkTenantContextSurface(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
-    if (!isNameRef(node) || node.name !== CURRENT_TENANT_ACCESSOR) continue;
+    if (!isNameRef(node)) continue;
+    // The removed spelling points at its replacement.
+    if (node.name === REMOVED_ORG_CONTEXT) {
+      accept("error", diagMessage("loom.removed-organization-context", {}), {
+        node,
+        code: "loom.removed-organization-context",
+      });
+      continue;
+    }
+    if (node.name !== CURRENT_TENANT_ACCESSOR) continue;
     const chain = node.$container;
     const first = isPostfixChain(chain) && chain.head === node ? chain.suffixes[0] : undefined;
-    const wellFormed =
-      !!first && isMemberSuffix(first) && !first.call && CURRENT_TENANT_MEMBERS.includes(first.member);
-    if (!wellFormed) {
-      const shape =
-        first && isMemberSuffix(first)
-          ? `currentTenant.${first.member}${first.call ? "(…)" : ""}`
-          : "currentTenant";
-      const removed =
-        !!first && isMemberSuffix(first) && first.member === CURRENT_TENANT_REMOVED_ANCESTORS;
-      if (removed) {
-        accept("error", diagMessage("loom.tenant-context-surface#ancestors", { shape }), {
-          node,
-          code: "loom.tenant-context-surface",
-        });
-      } else {
-        accept("error", diagMessage("loom.tenant-context-surface#member", { shape }), {
-          node,
-          code: "loom.tenant-context-surface",
-        });
-      }
+    if (first) {
+      const shape = isMemberSuffix(first)
+        ? `currentTenant.${first.member}${first.call ? "(…)" : ""}`
+        : "currentTenant";
+      accept("error", diagMessage("loom.tenant-context-surface#member", { shape }), {
+        node,
+        code: "loom.tenant-context-surface",
+      });
       continue;
     }
     const uiHost = AstUtils.getContainerOfType(

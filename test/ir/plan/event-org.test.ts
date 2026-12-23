@@ -94,7 +94,7 @@ describe("shared contexts", () => {
   it("without tenancy there are none, and the contract says nothing", async () => {
     const plain = SRC.replace("tenancy using Org", "")
       .replace("tenant: user.tenantId", "")
-      .replace("with tenantOwned, crud", "with crud")
+      .replace("with tenantOwned, optimisticallyConcurrent, crud", "with crud")
       .replace("aggregate Plan", "aggregate Plan");
     const { sys, loom } = await load(plain);
     expect(sharedContexts(sys)).toEqual([]);

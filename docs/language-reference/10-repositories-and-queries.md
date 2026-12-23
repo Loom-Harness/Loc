@@ -57,7 +57,7 @@ The verbs are `get`, `find`, `getBy`, `findBy`, `all` and `remove` ([D-REPO-VERB
 - **`get` takes an id only.** `get(<Criterion>)` is refused (`loom.repo-get-criterion`), and the message points at `find`.
 - **`all` runs a criterion or a retrieval**, or with no argument reads the whole collection. An inline predicate is not an argument: declare it as a `criterion` and pass the name (`loom.repo-all-arg`). `page: { offset?, limit? }` bounds the read. In a workflow body an `all(<Criterion>)` without `page:` is warned about (`loom.findall-no-page`).
 - **`remove` is the one write.** It deletes the aggregate and yields no value.
-- **`history(id)` reads a row's audit trail**: one entry per `audited` command that changed it, oldest first. It binds with `let` in a `queryHandler` body; anywhere else it is `loom.history-read-placement`, and on an aggregate that keeps no trail (no `audited` command, or a response record with no diffable field) it is `loom.history-not-audited`. It answers what the derived `GET /<aggs>/{id}/history` route answers, through the same reader on each backend: the aggregate's read gate runs first, the row is resolved through the entity read (so an absent or out-of-scope row is the same 404), and each `mask unless` field's change is dropped for a caller who fails it.
+- **`history(id)` reads a row's audit trail**: one entry per recorded change, oldest first. It binds with `let` in a `queryHandler` body; anywhere else it is `loom.history-read-placement`, and on an aggregate that keeps no trail (no `audited` command, or a response record with no diffable field) it is `loom.history-not-audited`. It answers what the derived `GET /<aggs>/{id}/history` route answers, through the same reader on each backend: the aggregate's read gate runs first, the row is resolved through the entity read (so an absent or out-of-scope row is the same 404), and each `mask unless` field's change is dropped for a caller who fails it.
 
 Every verb reads the same in a workflow, a handler, a domain service and a context `test`: `Order.get(id)`, `Order.find(id)`, `Order.all()`. In a context `test`, `Order.all()` is the whole collection as `Order[]`; an argument there is refused (`loom.repo-all-arg`). A verb called on a name that is no aggregate of the context is `loom.repository-unknown`, which names the aggregates it can read:
 
@@ -820,7 +820,7 @@ end
 ```
 ::: end
 
-Naming a capability the aggregate does not implement is `loom.filter-bypass-unknown-capability`; naming one that contributes no filter (`ignoring auditable`) is `loom.filter-bypass-no-filter`; an `ignoring` over a workflow or projection source has nothing to bypass (`loom.projection-workflow-source-ignoring-no-effect` / `loom.projection-source-ignoring-no-effect`). See [chapter 11](11-capabilities-filters-stamps.md) for the `filter` capability that produces these predicates.
+Naming a capability the aggregate does not implement is `loom.filter-bypass-unknown-capability`; naming one that contributes no filter (`ignoring timestamped`) is `loom.filter-bypass-no-filter`; an `ignoring` over a workflow or projection source has nothing to bypass (`loom.projection-workflow-source-ignoring-no-effect` / `loom.projection-source-ignoring-no-effect`). See [chapter 11](11-capabilities-filters-stamps.md) for the `filter` capability that produces these predicates.
 
 ## `projection` — the read model
 

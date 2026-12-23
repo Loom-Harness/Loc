@@ -13,7 +13,7 @@ toolchain does today.
 | Refuse an action in the wrong state | A `when` gate on the operation; a `precondition` for a check that reads the arguments | [`language.md`](language.md) |
 | Forbid two rows with the same key | `unique (a, b)` on the aggregate | [`language.md`](language.md) |
 | Keep a rule true across rows that share a key, such as no two bookings of one room on one day | Make the key an aggregate and hold the entries as its parts, so the rule is an `invariant` inside one aggregate; or check and write in a `transactional(serializable)` workflow | [`capabilities.md`](capabilities.md), [`workflow.md`](workflow.md) |
-| Stop two people overwriting each other | `versioned`: a write checks the version it read, and a stale write is refused | [`capabilities.md`](capabilities.md) |
+| Stop two people overwriting each other | `is optimisticallyConcurrent`: a write checks the version it read, and a stale write is refused | [`capabilities.md`](capabilities.md) |
 | Change two aggregates together or not at all | A `transactional` workflow | [`workflow.md`](workflow.md) |
 | Return an expected failure without an exception | An `error` record and a result of `T or E` | [`payloads.md`](payloads.md) |
 
@@ -47,7 +47,7 @@ toolchain does today.
 | Hide a field from some roles | `mask unless` | [`auth.md`](auth.md) |
 | Keep each customer's data apart | `tenancy using …` and `tenantOwned` | [`tenancy.md`](tenancy.md) |
 | Model organisations and switch between them | The flat tenant registry and `currentTenant` | [`tenancy.md`](tenancy.md) |
-| Record who changed what | `auditable` | [`audit.md`](audit.md) |
+| Record who changed what | `attributed` | [`audit.md`](audit.md) |
 | Delete without losing the row | `softDeletable` | [`capabilities.md`](capabilities.md) |
 
 ## The outside world

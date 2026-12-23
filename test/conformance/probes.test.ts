@@ -319,7 +319,9 @@ describe("a deployable that names its tenant by header or path", () => {
     const set = probesOf(await loadFixture(fixture));
     expect(set.probes.length).toBeGreaterThan(0);
     expect(new Set(set.probes.map((p) => p.rule.kind))).toEqual(new Set(["authn"]));
-    const unprobed = set.notProbed.filter((n) => /names its tenant by (header|path)/.test(n.reason));
+    const unprobed = set.notProbed.filter((n) =>
+      /names its tenant by (header|path)/.test(n.reason),
+    );
     expect(unprobed.length).toBeGreaterThan(0);
   });
 });

@@ -274,7 +274,7 @@ OidcConfig:
           | ('clientId' ':' clientId=AuthConfigValue ','?)
           | ('clientSecret' ':' clientSecret=AuthConfigValue ','?)
           | ('audience' ':' audience=AuthConfigValue ','?)
-          | ('scopes' ':' '[' scopes+=STRING (',' scopes+=STRING)* ','? ']' ','?)
+          | ('scopes' ':' ('[' scopes+=STRING (',' scopes+=STRING)* ','? ']' | scopes+=STRING) ','?)
         )*
     '}';
 
@@ -421,30 +421,30 @@ Deployable:
           |
             // Contexts the deployable hosts (refs are BoundedContext, not the
             // subdomain wrappers).
-            ('contexts' ':' '[' contextRefs+=[BoundedContext:ID] (',' contextRefs+=[BoundedContext:ID])* ','? ']' ','?)
+            ('contexts' ':' ('[' contextRefs+=[BoundedContext:ID] (',' contextRefs+=[BoundedContext:ID])* ','? ']' | contextRefs+=[BoundedContext:ID]) ','?)
             // The deployable's dataSource ↔ context bindings.  Each ref points
             // at a system-level `dataSource { for: …, kind: …, use: … }`
             // declaration. Validator enforces (a) every listed dataSource's
             // `for:` is one of `contexts:`; (b) per (context, kind) uniqueness;
             // (c) every aggregate's required kind has a matching dataSource for
             // its hosting context.
-          | ('dataSources' ':' '[' dataSourceRefs+=[Resource:LooseName] (',' dataSourceRefs+=[Resource:LooseName])* ','? ']' ','?)
+          | ('dataSources' ':' ('[' dataSourceRefs+=[Resource:LooseName] (',' dataSourceRefs+=[Resource:LooseName])* ','? ']' | dataSourceRefs+=[Resource:LooseName]) ','?)
             // The hand-written adapter bound to each port of the hosted
             // contexts, one per port (target-language.md §10).
-          | ('adapters' ':' '[' adapters+=[Adapter:ID] (',' adapters+=[Adapter:ID])* ','? ']' ','?)
+          | ('adapters' ':' ('[' adapters+=[Adapter:ID] (',' adapters+=[Adapter:ID])* ','? ']' | adapters+=[Adapter:ID]) ','?)
             // The deployable's channelSource bindings — the messaging twin of
             // `dataSources:` (channels.md §"Surface — transport binding",
             // M-T4.4).  Each ref points at a system-level `channelSource`
             // declaration; listing one wires this deployable onto that
             // channel's broker transport (producer and/or consumer side —
             // derived from hosted contexts, not declared).
-          | ('channels' ':' '[' channelRefs+=[ChannelSource:LooseName] (',' channelRefs+=[ChannelSource:LooseName])* ','? ']' ','?)
+          | ('channels' ':' ('[' channelRefs+=[ChannelSource:LooseName] (',' channelRefs+=[ChannelSource:LooseName])* ','? ']' | channelRefs+=[ChannelSource:LooseName]) ','?)
             // The origins a route's redirect may point at beyond the
             // deployable's own, which is always allowed: `"https://host[:port]"`.
-          | ('origins' ':' '[' (origins+=STRING (',' origins+=STRING)* ','?)? ']' ','?)
+          | ('origins' ':' ('[' (origins+=STRING (',' origins+=STRING)* ','?)? ']' | origins+=STRING) ','?)
             // The web deployables a `gateway` serves behind one front door, each
             // under its base path.
-          | ('gathers' ':' '[' gathers+=GatheredPart (',' gathers+=GatheredPart)* ','? ']' ','?)
+          | ('gathers' ':' ('[' gathers+=GatheredPart (',' gathers+=GatheredPart)* ','? ']' | gathers+=GatheredPart) ','?)
             // The gateway's hand-written list of apps it offers, in order, each
             // a gathered part with its label.  A part may be gathered and not
             // listed; no block means the gateway offers no list.
@@ -551,7 +551,7 @@ Resource:
           | ('readonly'       ':' readonly?='true' ','?)
           | ('shape'          ':' ('{' (shapes+=ShapeEntry (',' shapes+=ShapeEntry)* ','?)? '}' | legacyShape=SavingShape) ','?)
           | ('inheritanceUsing' ':' '{' (layouts+=LayoutEntry (',' layouts+=LayoutEntry)* ','?)? '}' ','?)
-          | ('index' ':' '[' indexes+=IndexSpec (',' indexes+=IndexSpec)* ','? ']' ','?)
+          | ('index' ':' ('[' indexes+=IndexSpec (',' indexes+=IndexSpec)* ','? ']' | indexes+=IndexSpec) ','?)
           | ('config' ':' '{' (config+=ConfigEntry (',' config+=ConfigEntry)* ','?)? '}' ','?)
         )*
     '}';
@@ -1399,8 +1399,8 @@ SavingShape returns string:
 // macros, with their arguments.  Items come in any order, either word may
 // repeat, and a bare name after a comma continues the previous word:
 //
-//   aggregate Note is tenantOwned, auditable has crud(requires: P), softDelete(requires: P) { … }
-//   aggregate Note is tenantOwned, is auditable, has crud(requires: P) { … }
+//   aggregate Note is tenantOwned, timestamped, attributed has crud(requires: P), softDelete(requires: P) { … }
+//   aggregate Note is tenantOwned, is timestamped, attributed, has crud(requires: P) { … }
 //
 // Macro names resolve against a TS-side registry loaded from the toolchain
 // stdlib and from project-local `.loom/macros/*.ts` modules; capability names
@@ -1769,7 +1769,7 @@ TestTenantContext:
     'in' '{' entries+=TestInEntry (','? entries+=TestInEntry)* ','? '}';
 
 TestInEntry:
-    key=ID ':' (orgName=ID | text=STRING);
+    key=('tenant' | ID) ':' (orgName=ID | text=STRING);
 
 // Assertions are method-based: `expect(<actual>).<matcher>(…)`.  The matcher
 // is an intrinsic (`toBe` / `toThrow` / `toHaveText` / …) recognised by the
@@ -2164,8 +2164,8 @@ Retrieval:
         '=' where=Expression
       | '{' (
             ('where' (legacyColon?=':')? where=Expression ','?)
-          | ('sort'  ':' '[' (sort+=SortItem (',' sort+=SortItem)* ','?)? ']' ','?)
-          | ('loads' ':' '[' (loads+=LoadPath (',' loads+=LoadPath)* ','?)? ']' ','?)
+          | ('sort'  ':' ('[' (sort+=SortItem (',' sort+=SortItem)* ','?)? ']' | sort+=SortItem) ','?)
+          | ('loads' ':' ('[' (loads+=LoadPath (',' loads+=LoadPath)* ','?)? ']' | loads+=LoadPath) ','?)
         )* '}'
     );
 
@@ -3228,7 +3228,7 @@ PostfixSuffix:
 // on any member call; the validator accepts it only on a repository `all`
 // (`loom.repo-sort-placement`).
 fragment MemberCallArg:
-    sorted?='sort' ':' '[' (sort+=SortItem (',' sort+=SortItem)* ','?)? ']'
+    sorted?='sort' ':' ('[' (sort+=SortItem (',' sort+=SortItem)* ','?)? ']' | sort+=SortItem)
   | args+=CallArg;
 
 // The failure RUNG a unit-tier `expect(<call>).toThrow(<kind>)` pins —

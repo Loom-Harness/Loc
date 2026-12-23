@@ -21,7 +21,7 @@ function findAgg(ir: EnrichedLoomModel, name: string): AggregateIR {
 describe("macro capabilities propagate to AggregateIR", () => {
   it("audit + auditable trio populates contextStamps with onCreate + onUpdate rules", async () => {
     // Typed-capabilities Phase 3: the built-in `auditable` capability
-    // co-locates fields + stamps, so a single `is auditable` populates the
+    // co-locates fields + stamps, so a single `is timestamped, attributed` populates the
     // aggregate's contextStamps directly.
     const ir = await buildLoomModel(`
       system Demo {
@@ -130,7 +130,7 @@ describe("macro capabilities propagate to AggregateIR", () => {
 
   it("the `auditable` capability co-locates fields AND stamps in one `with`", async () => {
     // Typed-capabilities Phase 3: unlike the old state/behavior macro split,
-    // the built-in `auditable` capability bundles both — `is auditable` alone
+    // the built-in `auditable` capability bundles both — `is timestamped, attributed` alone
     // contributes the four audit fields and the create/update stamps.  As a
     // typed application (not a string group), it does NOT register
     // `implementsCapabilities`.

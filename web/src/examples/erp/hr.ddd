@@ -28,7 +28,7 @@ subdomain People {
   }
 
   // Audit + soft-delete are built-in capabilities applied per aggregate:
-  // `auditable` co-locates the audit columns + stamps; `softDeletable` the
+  // `timestamped` / `attributed` co-locate the audit columns + stamps; `softDeletable` the
   // soft-delete columns + read filter; the `softDelete` macro adds the
   // softDelete()/restore() operations.
   context People {

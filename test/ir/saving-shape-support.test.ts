@@ -204,7 +204,7 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Cart is optimisticallyConcurrent, is changeAudited, has crud {
+      aggregate Cart is changeAudited, optimisticallyConcurrent, has crud {
         total: int
         operation bump() { total := total + 1 }
       }
@@ -227,7 +227,7 @@ system Shop {
   subdomain Sales {
     context Shop {
       error TooMany { }
-      aggregate Cart is optimisticallyConcurrent, is changeAudited, has crud {
+      aggregate Cart is changeAudited, optimisticallyConcurrent, has crud {
         total: int
         operation bump(): Cart or TooMany {
           precondition total < 10

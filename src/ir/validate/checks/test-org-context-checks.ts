@@ -73,7 +73,10 @@ function validateE2E(sys: SystemIR, diags: LoomDiagnostic[]): void {
           severity: "error",
           code: "loom.tenancy-test-tenant-unknown",
           source,
-          message: diagMessage("loom.tenancy-test-tenant-unknown", { test: t.name, org: line.org }),
+          message: diagMessage("loom.tenancy-test-tenant-unknown", {
+            test: t.name,
+            tenant: line.org,
+          }),
         });
       }
     }

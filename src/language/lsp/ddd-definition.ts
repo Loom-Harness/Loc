@@ -93,7 +93,7 @@ export class DddDefinitionProvider extends DefaultDefinitionProvider {
         };
       }
     }
-    // A built-in capability (auditable / softDeletable / …) — a real capability
+    // A built-in capability (timestamped / softDeletable / …) — a real capability
     // reference, but programmatic, so there is nowhere to navigate.
     if (builtinCapabilities().has(name)) return { handled: true };
     return { handled: false };

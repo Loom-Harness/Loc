@@ -1,0 +1,4 @@
+{
+  "test/system/diagnostic-firing-census.test.ts#41b3e7d9ac :: nobody-knows": {"n": 1, "why": "the refused member read of the loom.tenant-context-surface fixture: `currentTenant` is a string id and has no members, which is the diagnostic under test"},
+  "test/system/diagnostic-firing-census.test.ts#41b3e7d9ac :: unknown{unresolved-member}": {"n": 1, "why": "the refused member read of the loom.tenant-context-surface fixture: `currentTenant` is a string id and has no members, which is the diagnostic under test"}
+}

@@ -121,8 +121,8 @@ describe(".NET showcase compile regressions (conformance-parity breakers)", () =
           }
           operation addTag(t: string) {`,
     ).replace(
-      "aggregate Project has crud {",
-      "aggregate Project has crud {\n          entity Step { label: string }",
+      "aggregate Project is optimisticallyConcurrent, has crud {",
+      "aggregate Project is optimisticallyConcurrent, has crud {\n          entity Step { label: string }",
     );
     const files = await generateSystemFiles(src);
     const carrier = find(files, "Domain/Projects/ProjectOrProjectNotFound.cs");

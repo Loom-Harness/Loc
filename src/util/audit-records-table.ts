@@ -71,7 +71,13 @@ export const AUDIT_RECORD_COLUMNS: readonly AuditRecordColumn[] = [
   // The audited row's owner (the shard key) and the tenant the command ran in
   // (ruling 249).  Null for a row outside tenancy.
   { column: "tenant_id", prop: "tenantId", type: "text", nullable: true, liveOnly: true },
-  { column: "operating_tenant", prop: "operatingTenant", type: "text", nullable: true, liveOnly: true },
+  {
+    column: "operating_tenant",
+    prop: "operatingTenant",
+    type: "text",
+    nullable: true,
+    liveOnly: true,
+  },
 ];
 
 /** Secondary indexes: the per-entity history read, and tracing one command

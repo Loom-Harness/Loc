@@ -109,8 +109,13 @@ describe("the one escaping path", () => {
 describe("the adversarial fixture covers the table (drift ratchet)", () => {
   const src = readFileSync(FIXTURE, "utf8");
   const enumLine = /enum Keyword \{([^}]*)\}/.exec(src)?.[1] ?? "";
-  const keywordsBody = /aggregate Keywords has crud \{([\s\S]*?)\n {6}\}/.exec(src)?.[1] ?? "";
-  const verbsBody = /aggregate Verbs has crud \{([\s\S]*?)\n {6}\}/.exec(src)?.[1] ?? "";
+  const keywordsBody =
+    /aggregate Keywords is optimisticallyConcurrent, has crud \{([\s\S]*?)\n {6}\}/.exec(
+      src,
+    )?.[1] ?? "";
+  const verbsBody =
+    /aggregate Verbs is optimisticallyConcurrent, has crud \{([\s\S]*?)\n {6}\}/.exec(src)?.[1] ??
+    "";
   const present = {
     enum: new Set(enumLine.split(",").map((s) => s.trim())),
     field: new Set([...keywordsBody.matchAll(/^ {8}(\w+): /gm)].map((m) => m[1] as string)),
@@ -126,9 +131,11 @@ describe("the adversarial fixture covers the table (drift ratchet)", () => {
     .sort();
 
   const shapes: Record<keyof typeof present, (w: string) => string> = {
-    field: (w) => `aggregate A { ${w}: string }`,
-    param: (w) => `aggregate A { x: string  operation op(${w}: string) { x := ${w} } }`,
-    op: (w) => `aggregate A { x: string  operation ${w}() { x := "y" } }`,
+    field: (w) => `aggregate A is optimisticallyConcurrent { ${w}: string }`,
+    param: (w) =>
+      `aggregate A is optimisticallyConcurrent { x: string  operation op(${w}: string) { x := ${w} } }`,
+    op: (w) =>
+      `aggregate A is optimisticallyConcurrent { x: string  operation ${w}() { x := "y" } }`,
     enum: (w) => `enum E { ${w} other }\n aggregate A { e: E }`,
   };
   async function admitted(pos: keyof typeof present, w: string): Promise<boolean> {

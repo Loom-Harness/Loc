@@ -26,8 +26,8 @@
 
 import { operationVersionCheck, readsIfMatch } from "../enrich/version-check.js";
 import type { AggregateIR, ExprIR, OperationIR, SystemIR } from "../types/loom-ir.js";
+import { isCurrentTenantRead } from "../util/current-tenant.js";
 import { forEachContextExpr } from "../util/model-exprs.js";
-import { isTenantContextRead } from "../util/current-tenant.js";
 import { TENANT_OWNED_CAPABILITY } from "../util/tenant-stance.js";
 import { walkExprChildren, walkStmtExprsDeep } from "../util/walk.js";
 import type { Entry } from "./entry-surface.js";
@@ -99,7 +99,7 @@ const NONE: ReadonlySet<string> = new Set();
 /** `e` reads `currentTenant` outside the `derived` subtrees. */
 function readsTenantContext(e: ExprIR, derived: ReadonlySet<string>): boolean {
   if (derived.has(JSON.stringify(e))) return false;
-  if (isTenantContextRead(e)) return true;
+  if (isCurrentTenantRead(e)) return true;
   let hit = false;
   walkExprChildren(e, {
     expr: (c) => {
@@ -107,7 +107,7 @@ function readsTenantContext(e: ExprIR, derived: ReadonlySet<string>): boolean {
     },
     stmt: (st) =>
       walkStmtExprsDeep(st, (x) => {
-        if (!hit && !derived.has(JSON.stringify(x)) && isTenantContextRead(x)) hit = true;
+        if (!hit && !derived.has(JSON.stringify(x)) && isCurrentTenantRead(x)) hit = true;
       }),
   });
   return hit;
@@ -130,7 +130,7 @@ function derivedTenancyExprs(aggs: readonly AggregateIR[]): Set<string> {
     if (a.tenancyFloor) exprs.add(a.tenancyFloor);
     for (const st of a.contextStamps ?? []) {
       for (const as of st.assignments) {
-        if (isTenantContextRead(as.value)) exprs.add(as.value);
+        if (isCurrentTenantRead(as.value)) exprs.add(as.value);
       }
     }
   }

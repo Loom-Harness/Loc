@@ -275,10 +275,10 @@ language Domain { term Invoice { plural: Invoices } term Org { plural: Orgs } }
     expect(unfolded).not.toMatch(/is tenantOwned/);
     expect(unfolded).toMatch(/tenantId: string internal/);
     expect(unfolded).toMatch(/stamp onCreate \{/);
-    expect(unfolded).toMatch(/tenantId := currentTenant\.tenant/);
+    expect(unfolded).toMatch(/tenantId := currentTenant/);
     // Absence: rows carry `tenantId` only.
     expect(unfolded).not.toMatch(/dataKey/);
-    expect(unfolded).toMatch(/filter this\.tenantId == currentTenant\.tenant/);
+    expect(unfolded).toMatch(/filter this\.tenantId == currentTenant/);
     // And the unfolded source re-parses cleanly:
     const reparse = await validate(unfolded);
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
@@ -475,7 +475,7 @@ language Domain { term Org { plural: Orgs } term Doc { plural: Docs } }
       "policy DocSharedWithMe(x: Doc): bool = exists DocShare as s where",
       "allow read on DocShare as s where DocGranteeIsMe(s)",
       "allow write on Doc as x where",
-      "aggregate Doc is tenantOwned has sharing, crud {",
+      "aggregate Doc is tenantOwned, optimisticallyConcurrent has sharing, crud {",
     ])
       expect(out).toContain(line);
     // A plain share names one person: no grantee kind, no tenant (D4).

@@ -485,7 +485,7 @@ describe("fix-hints", () => {
     // trailing `with …` clause and no longer parse.
     const report = await reportFor(`context Core {
   event Bumped { counter: Counter id, by: int }
-  aggregate Counter is auditable {
+  aggregate Counter is timestamped, attributed {
     total: int
     operation bump(by: int) { emit Bumped { counter: id, by: by } }
     apply(e: Bumped) { total += e.by }

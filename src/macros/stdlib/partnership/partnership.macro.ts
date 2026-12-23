@@ -113,8 +113,7 @@ function partnershipMembers(
       }),
     );
   const cmd = (f: string) => memberAccess(nameRef("cmd"), f);
-  const inOrg = (org: string, body: Statement[]) =>
-    withStmt("currentTenant", cmd(org), body);
+  const inOrg = (org: string, body: Statement[]) => withStmt("currentTenant", cmd(org), body);
   const writeRow = (org: string, other: string, as: string) =>
     inOrg(org, [
       letStmt(

@@ -1086,7 +1086,7 @@ describe("buildMigrations — workflow saga tables land in the context schema", 
   // A context body with an event-sourced (`_events`) and a correlation-state
   // (`tallies`) saga workflow; `BIND` sets the state resource (or nothing).
   const src = (bind: string) => `system S { subdomain M { context Ord has handlers {
-  aggregate Order { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
+  aggregate Order is optimisticallyConcurrent { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
   event OrderPlaced { order: Order id }
   event PaymentRegistered { order: Order id, amount: int }
   workflow Tally persistedAs: eventLog {
@@ -2342,11 +2342,11 @@ describe("buildMigrations — reshape detection (M-T2.4)", () => {
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Cart {
+      aggregate Cart is optimisticallyConcurrent {
         customer: Customer id
         total: int
       }
-      aggregate Customer { name: string }
+      aggregate Customer is optimisticallyConcurrent { name: string }
     }
   }
   storage pg { type: postgres }
@@ -2437,9 +2437,9 @@ system Shop {
 system Fleet {
   subdomain Registry {
     context Reg {
-      abstract aggregate Party { name: string }
-      aggregate Customer extends Party { creditLimit: decimal }
-      aggregate Sponsor extends Party { rating: int }
+      abstract aggregate Party is optimisticallyConcurrent { name: string }
+      aggregate Customer extends Party is optimisticallyConcurrent { creditLimit: decimal }
+      aggregate Sponsor extends Party is optimisticallyConcurrent { rating: int }
     }
   }
   storage pg { type: postgres }
@@ -2480,7 +2480,7 @@ system Shop {
   subdomain Sales {
     context Orders {
       valueObject Line { sku: string  qty: int }
-      aggregate Cart {
+      aggregate Cart is optimisticallyConcurrent {
         owner: string
         lines: Line[]
         contains items: Item[]
@@ -2740,8 +2740,8 @@ system P {
 }
 `;
   const VC_EVOLVED = VC_BASE.replace(
-    "aggregate Order { note: string }",
-    "aggregate Order { note: string  lines: LineVO[] }",
+    "aggregate Order is optimisticallyConcurrent { note: string }",
+    "aggregate Order is optimisticallyConcurrent { note: string  lines: LineVO[] }",
   );
 
   async function snapOf(src: string) {
@@ -2831,7 +2831,7 @@ system P {
   subdomain S {
     context C {
       enum Tier { Free, Pro }
-      aggregate A { ${aggBody} }
+      aggregate A is optimisticallyConcurrent { ${aggBody} }
     }
   }
   deployable api { platform: node, contexts: [C], port: 3000, serves: none }
@@ -3075,7 +3075,7 @@ ${extra}
 system P {
   subdomain S {
     context C {
-      aggregate A {
+      aggregate A is optimisticallyConcurrent {
         name: string ${agg}
         contains legs: Leg[]
         entity Leg { code: string ${part} }
@@ -3403,7 +3403,7 @@ migration "add-supplier-ref" { Part.supplierRef := "NO-SUPPLIER" }
 system M {
   subdomain S {
     context C {
-      aggregate Part { sku: string  supplierRef: string }
+      aggregate Part is optimisticallyConcurrent { sku: string  supplierRef: string }
     }
   }
   deployable api { platform: node, contexts: [C], port: 3000, serves: none }

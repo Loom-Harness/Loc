@@ -57,7 +57,9 @@ describe("the tenancy block writes the founding", () => {
 
   it("tags `owner` only when the subdomain's catalogue declares `pii`", async () => {
     const { events } = await printed(model({ pii: false }));
-    expect(events).toEqual(["published event OrgFounded {\n  tenant: Org id,\n  owner: string?\n}"]);
+    expect(events).toEqual([
+      "published event OrgFounded {\n  tenant: Org id,\n  owner: string?\n}",
+    ]);
   });
 
   it("writes nothing without a membership", async () => {
@@ -76,7 +78,9 @@ describe("the tenancy block writes the founding", () => {
         extra: "published event OrgFounded { tenant: Org id  owner: string? }",
       }),
     );
-    expect(events).toEqual(["published event OrgFounded {\n  tenant: Org id,\n  owner: string?\n}"]);
+    expect(events).toEqual([
+      "published event OrgFounded {\n  tenant: Org id,\n  owner: string?\n}",
+    ]);
     expect(org.match(/owner: string\?/g)).toHaveLength(1);
     expect(org.match(/emit OrgFounded/g)).toHaveLength(1);
   });

@@ -1,45 +1,27 @@
 // What a handler's body announces about its writes: the log line and counter of
-// each domain operation, the audit row of each audited write, and the
-// provenance lineage of each provenanced save, spelled as the derived routes
+// each domain operation, and the provenance lineage of each provenanced save, spelled as the derived routes
 // spell them (`routes-builder.ts`) and decided by the plan
 // (`ir/plan/handler-observation.ts`, `ir/plan/handler-audit.ts`).
 //
 // An aggregate the body saves at exit is announced right after that save, so a
-// failed save leaves no line and no row behind and an audit row's `after` is the
-// saved state; one saved anywhere else is announced where the statement runs.
+// failed save leaves no line and no row behind; one saved anywhere else is announced where the statement runs.
 
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
-import {
-  camelId,
-  DOMAIN_NAMES,
-  opCreate,
-  opDestroy,
-  opOperation,
-} from "../../../generator/_symbols/plan.js";
+import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import { afterSavePlacement } from "../../../generator/_workflow/after-save.js";
 import type { WorkflowStmtTarget } from "../../../generator/_workflow/stmt-target.js";
-import {
-  auditSnapshotMembers,
-  auditTenancyMembers,
-} from "../../../generator/typescript/emit/audit-history.js";
 import { historyTableOf } from "../../../generator/typescript/emit/history-tables.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
-import {
-  type AuditedWrite,
-  auditedHandlerWrite,
-  provenancedSaves,
-} from "../../../ir/plan/handler-audit.js";
+import { provenancedSaves } from "../../../ir/plan/handler-audit.js";
 import type { ObservedOperation } from "../../../ir/plan/handler-observation.js";
 import type { SaveEntry } from "../../../ir/plan/workflow-saves.js";
 import type { BoundedContextIR, WorkflowStmtIR } from "../../../ir/types/loom-ir.js";
 
-/** Where the rows go and how a repository projects an aggregate. */
+/** Where the lineage rows go. */
 export interface HistoryScope {
   /** The persistence handle the rows insert through: `tx`, never `db`, because
    *  the rows commit with the write. */
   readonly handle: string;
-  /** Aggregate name → the repository variable that projects it (`toWire`). */
-  readonly repoVarByAgg: ReadonlyMap<string, string>;
   readonly usingMikro: boolean;
 }
 
@@ -51,30 +33,8 @@ export interface HandlerAnnouncer {
 }
 
 /** The announcer of a handler body whose exit saves are `saves`. */
-export function handlerAnnouncer(
-  ctx: Pick<BoundedContextIR, "name" | "aggregates">,
-  saves: readonly SaveEntry[],
-  scope: HistoryScope,
-): HandlerAnnouncer {
+export function handlerAnnouncer(saves: readonly SaveEntry[]): HandlerAnnouncer {
   const { place, afterSave } = afterSavePlacement(saves);
-  let seq = 0;
-
-  const insert = (aggregate: string, indent: string, values: string[]): string[] => [
-    scope.usingMikro
-      ? `${indent}await ${scope.handle}.insert(${T.auditRecordRowOf}.${ctx.name}.${aggregate}, {`
-      : `${indent}await ${scope.handle}.insert(${historyTableOf("audit", ctx.name, aggregate, `${T.schema}`)}).values({`,
-    ...values.map((v) => `${indent}  ${v}`),
-    `${indent}});`,
-  ];
-
-  const operationId = (w: AuditedWrite): string =>
-    camelId(
-      w.kind === "create"
-        ? opCreate(w.aggregate)
-        : w.kind === "destroy"
-          ? opDestroy(w.aggregate)
-          : opOperation(w.aggregate, w.action),
-    );
 
   return {
     afterSave,
@@ -101,76 +61,6 @@ export function handlerAnnouncer(
           ],
           indent,
         );
-      },
-      audit: (st, indent) => {
-        const w = auditedHandlerWrite(st, ctx);
-        if (!w) return undefined;
-        const repo = scope.repoVarByAgg.get(w.aggregate);
-        if (!repo) return undefined;
-        const n = seq++;
-        const subject = DOMAIN_NAMES.ts.binding(w.subject);
-        const before = `__auditBefore${n}`;
-        const row = (i: string, beforeExpr: string, afterExpr: string): string[] => [
-          `${i}const __auditActor${n} = ${T.auditActor}();`,
-          `${i}const __auditCtx${n} = ${T.requestContext}();`,
-          ...insert(w.aggregate, i, [
-            `auditId: ${T.randomUUID}(),`,
-            `operationId: ${JSON.stringify(operationId(w))},`,
-            `action: ${JSON.stringify(w.action)},`,
-            `targetType: ${JSON.stringify(w.aggregate)},`,
-            `targetId: ${subject}.id as string,`,
-            `actor: __auditActor${n},`,
-            ...auditSnapshotMembers(
-              ctx.aggregates.find((a) => a.name === w.aggregate) ?? {
-                name: w.aggregate,
-                fields: [],
-              },
-              beforeExpr,
-              afterExpr,
-              `${T.auditSnapshots}`,
-            ),
-            ...auditTenancyMembers(
-              ctx.aggregates.find((a) => a.name === w.aggregate),
-              subject,
-              `${T.auditOperatingTenant}()`,
-            ),
-            `at: new Date(),`,
-            `status: "ok",`,
-            `correlationId: __auditCtx${n}?.correlationId ?? null,`,
-            `scopeId: __auditCtx${n}?.scopeId ?? null,`,
-            `parentId: __auditCtx${n}?.parentId ?? null,`,
-          ]),
-          `${i}${renderHonoStoreLogCall("auditRecorded", `action: ${JSON.stringify(w.action)}, target: ${JSON.stringify(w.aggregate)}, actor: __auditActor${n}`, T.requestLog)}`,
-        ];
-        if (w.kind === "destroy") {
-          return {
-            after: [],
-            before: [
-              `${indent}const ${before} = ${repo}.toWire(${subject});`,
-              ...row(indent, before, "null"),
-            ],
-          };
-        }
-        if (w.kind === "create") {
-          return {
-            after: place(
-              w.subject,
-              "after",
-              (i) => row(i, "null", `${repo}.toWire(${subject})`),
-              indent,
-            ),
-            before: [],
-          };
-        }
-        return {
-          after: place(
-            w.subject,
-            "after",
-            (i) => row(i, before, `${repo}.toWire(${subject})`),
-            indent,
-          ),
-          before: [`${indent}const ${before} = ${repo}.toWire(${subject});`],
-        };
       },
     }),
   };
@@ -211,8 +101,8 @@ function provenanceFlushLines(
   ];
 }
 
-/** The exit saves of a body, each followed by what it announces: its audit
- *  rows, then its provenance lineage. */
+/** The exit saves of a body, each followed by what it announces and its
+ *  provenance lineage. */
 export function exitSaveLines(
   saves: readonly SaveEntry[],
   stmts: readonly WorkflowStmtIR[],

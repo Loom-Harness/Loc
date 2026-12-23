@@ -27,8 +27,8 @@ import {
   isStringLit,
   isTestAdvance,
   isTestBlock,
-  isTestTenantContext,
   isTestPrincipal,
+  isTestTenantContext,
   isValueObject,
   type LetStmt,
   type Model,
@@ -36,8 +36,8 @@ import {
   type TestAdvance,
   type TestBlock,
   type TestFailSend,
-  type TestTenantContext,
   type TestPrincipal,
+  type TestTenantContext,
   type ValueObject,
 } from "../../language/generated/ast.js";
 import { classifyRepoArg, queryNamesOf } from "../../language/repo-query-arg.js";
@@ -226,7 +226,7 @@ export function lowerTestAdvance(s: TestAdvance): Extract<TestStmtIR, { kind: "a
 export function lowerTestTenantContext(
   s: TestTenantContext,
 ): Extract<TestStmtIR, { kind: "org-context" }> {
-  const org = s.entries.find((e) => e.key === "org")?.orgName;
+  const org = s.entries.find((e) => e.key === "tenant")?.orgName;
   const reason = s.entries.find((e) => e.key === "reason")?.text;
   return {
     kind: "org-context",

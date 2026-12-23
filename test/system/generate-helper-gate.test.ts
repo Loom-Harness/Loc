@@ -42,7 +42,9 @@ describe("generateSystemFiles — the fixture gate", () => {
     // Langium error-recovers, so this would otherwise "generate" from a model
     // that silently dropped what the parser could not consume (#2328).
     await expect(
-      generateSystemFiles(VALID.replace("aggregate Order {", "aggregate {")),
+      generateSystemFiles(
+        VALID.replace("aggregate Order is optimisticallyConcurrent {", "aggregate {"),
+      ),
     ).rejects.toThrow(/syntax error/);
   });
 
@@ -102,7 +104,7 @@ describe("generateSystemFilesUnchecked — the deliberate exception", () => {
   it("still refuses a SYNTAX error — a recovered AST is meaningless whatever the subject", async () => {
     await expect(
       generateSystemFilesUnchecked(
-        VALID.replace("aggregate Order {", "aggregate {"),
+        VALID.replace("aggregate Order is optimisticallyConcurrent {", "aggregate {"),
         "a syntax error must stay fatal even on the unchecked path",
       ),
     ).rejects.toThrow(/syntax error/);

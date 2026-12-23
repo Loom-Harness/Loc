@@ -39,7 +39,7 @@ system M {
     context O has handlers {
       enum Status { Draft, Confirmed }
       valueObject Cost { amount: int  currency: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         status:   Status
         total:    Cost
@@ -653,30 +653,23 @@ describe("mikroorm capability gating (loom.mikroorm-unsupported)", () => {
     const { errors } = await emit(sys("mikroorm", "total: int provenanced"));
     expect(errors.filter((e) => /persistence: mikroorm/.test(e))).toEqual([]);
   });
-
-  it("no longer rejects a per-operation `audited` flag (wave 3)", async () => {
-    const { errors } = await emit(
-      sys("mikroorm", "operation ship() audited { status := Confirmed }"),
-    );
-    expect(errors.filter((e) => /persistence: mikroorm/.test(e))).toEqual([]);
-  });
 });
 
 // ---------------------------------------------------------------------------
-// Provenanced fields + per-op `audited` on mikroorm — wave 3.  The history flush
+// Provenanced fields on mikroorm — wave 3.  The history flush
 // the SHARED routes-builder writes in the save transaction is ported to the
-// EntityManager: `db.transactional(...)` + `em.insert(AuditRecordRow /
-// ProvenanceRecordRow, {...})` over the mikro history-Row entities, with the
+// EntityManager: `db.transactional(...)` + `em.insert(ProvenanceRecordRow,
+// {...})` over the mikro history-Row entity, with the
 // save joining the same transaction via the repos' `keepTransactionContext`
 // fork.  A provenanced field also rides a co-located `<field>_provenance` jsonb
 // column on the aggregate Row.  Drizzle is untouched (usingMikro-gated).
 // ---------------------------------------------------------------------------
-describe("mikroorm — provenanced fields + audited ops (wave 3)", () => {
+describe("mikroorm — provenanced fields (wave 3)", () => {
   const AP_SRC = `system M {
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Order is optimisticallyConcurrent, is changeAudited, has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         reference: string
         quantity: int
         unitPrice: int
@@ -696,20 +689,14 @@ describe("mikroorm — provenanced fields + audited ops (wave 3)", () => {
 language Domain { term Order { plural: Orders } }
 `;
 
-  it("emits context O's audit + provenance history row entities, in its schema", async () => {
+  it("emits context O's provenance history row entity, in its schema", async () => {
     const { files, errors } = await emit(AP_SRC);
     expect(errors).toEqual([]);
     const entities = files.get("api/host/entities.ts")!;
-    expect(entities).toContain("export class OAuditRecordRow {");
-    expect(entities).toContain('  schema: "o",\n  tableName: "audit_records"');
-    expect(entities).toContain('auditId: { type: "string", primary: true }');
     expect(entities).toContain("export class OProvenanceRecordRow {");
     expect(entities).toContain('  schema: "o",\n  tableName: "provenance_records"');
     expect(entities).toContain(
-      "export const auditRecordRowOf = {\n  O: {\n    Order: OAuditRecordRow,",
-    );
-    expect(entities).toContain(
-      "export const entities = [OrderRowSchema, OAuditRecordRowSchema, OProvenanceRecordRowSchema];",
+      "export const entities = [OrderRowSchema, OProvenanceRecordRowSchema];",
     );
   });
 
@@ -730,17 +717,13 @@ language Domain { term Order { plural: Orders } }
   it("runs the history flush on the EntityManager (db.transactional + em.insert), not drizzle", async () => {
     const { files } = await emit(AP_SRC);
     const routes = files.get("api/o/dispatch.ts")!;
-    expect(routes).toContain(
-      'import {\n  auditRecordRowOf,\n  provenanceRecordRowOf,\n} from "./entities";',
-    );
+    expect(routes).toContain('import { provenanceRecordRowOf } from "./entities";');
     expect(routes).toContain('import type { EntityManager } from "@mikro-orm/postgresql";');
     expect(routes).toContain("db: EntityManager");
     expect(routes).toContain("await db.transactional(async (tx) => {");
-    expect(routes).toContain("await tx.insert(auditRecordRowOf.O.Order, {");
     expect(routes).toContain("await tx.insert(provenanceRecordRowOf.O.Order, {");
     // The drizzle transaction seam is gone on the mikro emission.
     expect(routes).not.toContain("db.transaction(");
-    expect(routes).not.toContain("schema.auditRecords");
     expect(routes).not.toContain("NodePgDatabase");
   });
 
@@ -764,15 +747,15 @@ describe("mikroorm — aggregate inheritance (wave 2)", () => {
   subdomain S {
     context O has handlers {
       enum CardNetwork { Visa, Mastercard, Amex }
-      abstract aggregate PaymentMethod {
+      abstract aggregate PaymentMethod is optimisticallyConcurrent {
         holderName: string
         last4: string
       }
-      aggregate CreditCard extends PaymentMethod has crud {
+      aggregate CreditCard extends PaymentMethod is optimisticallyConcurrent, has crud {
         network: CardNetwork
         expiryMonth: int
       }
-      aggregate BankAccount extends PaymentMethod has crud {
+      aggregate BankAccount extends PaymentMethod is optimisticallyConcurrent, has crud {
         routingNumber: string
       }
       criterion ByNetwork(network: CardNetwork) of CreditCard = this.network == network
@@ -1480,11 +1463,11 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
     context O has handlers {
       enum CardNetwork { Visa, Mastercard, Amex }
       valueObject Cost { amount: int  currency: string }
-      abstract aggregate PaymentMethod {
+      abstract aggregate PaymentMethod is optimisticallyConcurrent {
         holderName: string
         last4: string
       }
-      aggregate CreditCard extends PaymentMethod has crud {
+      aggregate CreditCard extends PaymentMethod is optimisticallyConcurrent, has crud {
         network: CardNetwork
         contains charges: Charge[]
         entity Charge {
@@ -1493,7 +1476,7 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
         }
         entity Split { label: string }
       }
-      aggregate BankAccount extends PaymentMethod has crud {
+      aggregate BankAccount extends PaymentMethod is optimisticallyConcurrent, has crud {
         routingNumber: string
       }
     }
