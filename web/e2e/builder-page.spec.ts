@@ -769,3 +769,21 @@ test("Model v2 shows the syntax-error message instead of a partial graph", async
   await expect(page.getByTestId("c4system-v2-pane")).toHaveCount(0);
   await expect(page.getByTestId("app-crash-fallback")).toHaveCount(0);
 });
+
+test("the header holds every row of its controls when the pipeline strip wraps", async ({ page }) => {
+  // Narrow enough that the strip cannot share a row with the workspace controls.
+  await page.setViewportSize({ width: 1000, height: 720 });
+  await page.goto("/");
+  await waitForPlaygroundReady(page);
+
+  const header = page.locator("header").first();
+  const strip = page.getByTestId("pipeline-strip");
+  const targets = page.getByTestId("btn-targets");
+  await expect
+    .poll(async () => {
+      const [h, s, t] = await Promise.all([header.boundingBox(), strip.boundingBox(), targets.boundingBox()]);
+      // Wrapped, and still inside the header.
+      return { wrapped: s!.y >= t!.y + t!.height, overflow: s!.y + s!.height > h!.y + h!.height };
+    })
+    .toEqual({ wrapped: true, overflow: false });
+});

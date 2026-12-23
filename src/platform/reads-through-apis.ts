@@ -1,4 +1,4 @@
-// Whether a ui host renders a page's calls on an api (`SalesApi.allOrder(…)`,
+// Whether a ui host renders a page's calls on an api (`SalesApi.listOrders(…)`,
 // `SalesApi.getOrderById(id: id)`): the host's backend platform, ui framework
 // and design pack are all live, which today is React on the shadcn pack.  The
 // scaffold macros and the page-read check ask this one question, so a ui the

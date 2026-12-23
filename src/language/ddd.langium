@@ -92,7 +92,25 @@ Migration:
 // declare — a ledger block legitimately names things that have since moved
 // on.
 MigrationStepDecl:
-    SqlStep | ColumnStep | TableRename;
+    SqlStep | ColumnStep | TableRename | ProjectionFill;
+
+// The initial contents of a folded projection added to a running system: the
+// events already stored are not replayed into it.
+//   - `OrderBoard := from Order as o select order = o.id, total = o.total`
+//     — one row per source row, over the rows stored when the migration runs.
+//   - `OrderBoard empty` — it starts with no rows, on purpose.
+// The clause is the query-time projection's own (`from … where … select`)
+// over one aggregate.
+// `emptyWord` is a bare ID, not an `'empty'` keyword, which would reserve the
+// word everywhere; the validator accepts only `empty`.  Names resolve on the
+// merged IR, like a table step's.
+ProjectionFill:
+    projection=ID (
+          ':=' 'from' source=[Aggregate:ID] 'as' sourceAlias=ID
+          ('where' filter=Expression)?
+          'select' selects+=ProjectionSelect (',' selects+=ProjectionSelect)*
+        | emptyWord=ID
+    );
 
 // One raw one-shot SQL statement (M-T2.3), applied through the migration
 // chain exactly once (the builder records `<block>#<index>` in the snapshot's

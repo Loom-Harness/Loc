@@ -51,8 +51,10 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // stance, `readsDefaultDenied`, `readsBeforeWrites` (absent on a frozen
   // backend's view of the context), and the enrichment-derived maps and sibling
   // pools (absent on a loose, single-context lowering), and a seed row's
-  // `label` (absent on an unlabelled row).
-  "context.ts": 27,
+  // `label` (absent on an unlabelled row), and the marks of a declaration that
+  // belongs to no one context: a payload's `systemLevel` and the `builtin` of an
+  // enum, value object and payload (absent on a context's own declaration).
+  "context.ts": 31,
 
   // Kept: a binding's per-kind knobs (absent = not declared, which the
   // capability check tells apart from a declared knob), a frontend's target /
@@ -85,7 +87,10 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // context (absent at root level), the raw brand, a subscription's channel
   // (absent = implicit in-process) and projection (absent = workflow saga),
   // and the enriched overlay's sibling value objects.
-  "model.ts": 7,
+  // A projection fill step is one of `empty`, a copy (with an optional
+  // `where`), or a word the validator refuses: three members absent on the
+  // other forms.
+  "model.ts": 10,
 
   "projection.ts": 10,
 
