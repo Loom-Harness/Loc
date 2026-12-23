@@ -7,7 +7,8 @@
 //
 //   replay      the same request retried with its `Idempotency-Key` answers
 //               the same bill and Billing holds ONE bill                  → the claim + the stored result
-//   revived     a money amount in the replayed result computes as before    → `resultRevival`
+//   revived     the body computes on the money amount a send answered,
+//               first run and replay alike                                → `resultRevival`
 //   effect-key  the stored key is `<request key>:Billing.OpenBill:0`      → `effectKeyOf` + `sendEffectStep`
 //   unkeyed     a request without the header opens a bill every time      → a fresh base per execution
 //   apart       the bill is written in Billing's database only            → `databaseHandle(<target database>)`
@@ -80,7 +81,7 @@ export async function run() {
     const pricedBody = await priced.text();
     const repriced = await price(pk);
     const repricedBody = await repriced.text();
-    check("revived: a money amount in the replayed result computes as in the first run",
+    check("revived: a body computes on the money amount a send answered, first run and replay alike",
       priced.status === 200 && repriced.status === 200 && pricedBody === repricedBody,
       { first: [priced.status, pricedBody], again: [repriced.status, repricedBody] });
 

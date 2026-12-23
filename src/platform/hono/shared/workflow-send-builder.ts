@@ -46,8 +46,10 @@ export interface SentRecord {
   /** The TypeScript type of the handler's declared result, with each payload
    *  and error record spelled as its fields (node declares no type for them). */
   readonly resultTs?: string;
-  /** The result rebuilt from the JSON it was stored as, as a function of that
-   *  JSON; absent when the two are one value. */
+  /** The result in domain form, as a function of what the dispatch answers;
+   *  absent when the two are one value.  A dispatch answers the wire form, the
+   *  one its route sends, and the body that bound it computes on domain values:
+   *  a money amount is a `Decimal`, an instant a `Date`. */
   readonly revive?: string;
 }
 
@@ -132,22 +134,21 @@ export function sendKeyLines(
 /** `sendOnDatabase`: one send to another database of the deployable, as one
  *  transaction there.  It first claims its effect key in the database's
  *  `sendResult` table: a key already there answers the stored result and runs
- *  nothing, the value rebuilt by `revive` as the handler answered it;
- *  otherwise the handler runs on the transaction and its result is stored
- *  under the key before it commits.  The handler's events go out once
+ *  nothing; otherwise the handler runs on the transaction and its result is
+ *  stored under the key before it commits.  The handler's events go out once
  *  it has committed. */
 export function sendOnDatabaseLines(tables: SystemTables): string[] {
   const t = tables.ref("sendResult");
   return [
     `/** Run one send on database \`database\` under its effect key \`key\`, or answer the`,
     ` *  result a run under the same key stored. */`,
-    `async function sendOnDatabase<T>(database: ${TT.DatabaseName}, key: string, events: DomainEventDispatcher, send: (tx: NodePgDatabase<typeof schema>, events: DomainEventDispatcher) => Promise<T>, revive: (json: unknown) => unknown = (json) => json): Promise<T> {`,
+    `async function sendOnDatabase<T>(database: ${TT.DatabaseName}, key: string, events: DomainEventDispatcher, send: (tx: NodePgDatabase<typeof schema>, events: DomainEventDispatcher) => Promise<T>): Promise<T> {`,
     `  const deferred = deferredDispatcher(events);`,
     `  const done = await ${T.databaseHandle}(database).transaction(async (tx) => {`,
     `    const claimed = await tx.execute(${T.sql}\`insert into ${t} (key) values (\${key}) on conflict do nothing returning key\`);`,
     `    if (claimed.rows.length === 0) {`,
     `      const stored = await tx.execute(${T.sql}\`select result from ${t} where key = \${key}\`);`,
-    `      return { ran: false, result: revive(stored.rows[0]?.result ?? undefined) as T };`,
+    `      return { ran: false, result: (stored.rows[0]?.result ?? undefined) as T };`,
     `    }`,
     `    const result = await send(tx as unknown as NodePgDatabase<typeof schema>, deferred);`,
     `    await tx.execute(${T.sql}\`update ${t} set result = \${JSON.stringify(result ?? null)}::jsonb where key = \${key}\`);`,
@@ -177,6 +178,10 @@ export function honoSendLeaf(
     return `{ ${parts.join(", ")} }`;
   };
 
+  /** What a `let r = send …` binds: the answer of `run` in domain form. */
+  const bound = (type: TypeIR, sent: SentRecord, run: string): string =>
+    `${sent.revive ? `(${sent.revive})` : ""}(${run}) as unknown as ${sent.resultTs ?? renderTsType(type)}`;
+
   let seq = 0;
   return {
     send: (st, indent) => {
@@ -198,18 +203,16 @@ export function honoSendLeaf(
         const sep = JSON.stringify(
           `${EFFECT_KEY_SEPARATOR}${sendEffectStep(st)}${EFFECT_KEY_SEPARATOR}`,
         );
-        const run = `await sendOnDatabase(${JSON.stringify(sent.database)}, ${key}, ${cx.body.events}, (__tx, __events) => ${dispatch}(__tx, __events, ${recordLiteral(st, sent)}${user})${st.result && sent.revive ? `, ${sent.revive}` : ""})`;
+        const run = `await sendOnDatabase(${JSON.stringify(sent.database)}, ${key}, ${cx.body.events}, (__tx, __events) => ${dispatch}(__tx, __events, ${recordLiteral(st, sent)}${user}))`;
         const keyLine = `${indent}const ${key} = __sendBase + ${sep} + __sendPosition++;`;
         if (!st.result) return [...gate, keyLine, `${indent}${run};`];
         const name = DOMAIN_NAMES.ts.binding(st.result.name);
-        const typed = sent.resultTs ?? renderTsType(st.result.type);
-        return [...gate, keyLine, `${indent}const ${name} = (${run}) as unknown as ${typed};`];
+        return [...gate, keyLine, `${indent}const ${name} = ${bound(st.result.type, sent, run)};`];
       }
       const call = `await ${dispatch}(${cx.body.handle}, ${cx.body.events}, ${recordLiteral(st, sent)}${user})`;
       if (!st.result) return [...gate, `${indent}${call};`];
       const name = DOMAIN_NAMES.ts.binding(st.result.name);
-      const value = `(${call}) as unknown as ${sent.resultTs ?? renderTsType(st.result.type)}`;
-      return [...gate, `${indent}const ${name} = ${value};`];
+      return [...gate, `${indent}const ${name} = ${bound(st.result.type, sent, call)};`];
     },
   };
 }

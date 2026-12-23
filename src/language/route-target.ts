@@ -16,13 +16,16 @@ import type {
   CommandHandler,
   QueryHandler,
   Route,
+  TypeRef,
   Workflow,
   WorkflowCreateDecl,
 } from "./generated/ast.js";
 import {
   isCommandHandler,
+  isIdType,
   isNamedType,
   isPayloadDecl,
+  isProperty,
   isQueryHandler,
   isWorkflow,
   isWorkflowCreateDecl,
@@ -41,7 +44,15 @@ export function routeHandlerName(
 ): string | undefined {
   if (route.target) return route.target.handler;
   const record = route.sends?.record;
-  if (!record || !ctx) return undefined;
+  return record && ctx ? recordHandler(record, ctx)?.name : undefined;
+}
+
+/** The one handler of `ctx` taking the request record `record` as its only
+ *  parameter. */
+function recordHandler(
+  record: string,
+  ctx: BoundedContext,
+): CommandHandler | QueryHandler | undefined {
   const catchers = ctx.members.filter(
     (m): m is CommandHandler | QueryHandler =>
       (isCommandHandler(m) || isQueryHandler(m)) &&
@@ -49,20 +60,35 @@ export function routeHandlerName(
       isNamedType(m.params[0]?.type?.base) &&
       m.params[0]!.type.base.target.$refText === record,
   );
-  return catchers.length === 1 ? catchers[0]!.name : undefined;
+  return catchers.length === 1 ? catchers[0] : undefined;
 }
 
-/** The workflow `create` a `send` route starts: the sent record's one catcher
- *  is a workflow's command create (it takes the record as its only parameter,
- *  or it is the positional primary create of the implicit `Start<W>`), and the
- *  route is not that workflow's own command route.  The AST twin of the plan's
- *  `routedStart` (`src/ir/plan/route-handler.ts`). */
-export function routeStartCreate(
-  route: Route,
-  ctx: BoundedContext | undefined,
-): { workflow: Workflow; create: WorkflowCreateDecl } | undefined {
-  const record = route.sends?.record;
-  if (!record || !ctx || routeHandlerName(route, ctx) !== undefined) return undefined;
+/** The declared type of what sending `record` to `ctx` answers: its handler's
+ *  result, else the result of the workflow `create` that catches it, else the
+ *  started instance's id.  The AST twin of `lowerSendResult`
+ *  (`src/ir/lower/lower-send.ts`); undefined when the record has no one
+ *  catcher or the catcher answers nothing. */
+export function sentRecordAnswer(record: string, ctx: BoundedContext): TypeRef | undefined {
+  const handler = recordHandler(record, ctx);
+  const starts = recordStarts(record, ctx);
+  if (handler) return starts.length === 0 ? handler.returnType : undefined;
+  if (starts.length !== 1) return undefined;
+  const { workflow, create } = starts[0]!;
+  if (create.returnType) return create.returnType;
+  const ids = workflow.members.filter(isProperty).filter((p) => isPlainId(p.type));
+  return ids.length === 1 ? ids[0]!.type : undefined;
+}
+
+const isPlainId = (t: TypeRef): boolean =>
+  isIdType(t.base) && !t.array && !t.optional && t.alternatives.length === 0;
+
+/** The workflow `create`s of `ctx` that catch `record`: each takes it as its
+ *  only parameter, or is the positional primary create of the implicit
+ *  `Start<W>`. */
+function recordStarts(
+  record: string,
+  ctx: BoundedContext,
+): { workflow: Workflow; create: WorkflowCreateDecl }[] {
   const declared = ctx.members.some((m) => isPayloadDecl(m) && m.name === record);
   const found: { workflow: Workflow; create: WorkflowCreateDecl }[] = [];
   for (const wf of ctx.members.filter(isWorkflow)) {
@@ -77,6 +103,21 @@ export function routeStartCreate(
       if (takesRecord || implicit) found.push({ workflow: wf, create: c });
     }
   }
+  return found;
+}
+
+/** The workflow `create` a `send` route starts: the sent record's one catcher
+ *  is a workflow's command create (it takes the record as its only parameter,
+ *  or it is the positional primary create of the implicit `Start<W>`), and the
+ *  route is not that workflow's own command route.  The AST twin of the plan's
+ *  `routedStart` (`src/ir/plan/route-handler.ts`). */
+export function routeStartCreate(
+  route: Route,
+  ctx: BoundedContext | undefined,
+): { workflow: Workflow; create: WorkflowCreateDecl } | undefined {
+  const record = route.sends?.record;
+  if (!record || !ctx || routeHandlerName(route, ctx) !== undefined) return undefined;
+  const found = recordStarts(record, ctx);
   const only = found.length === 1 ? found[0] : undefined;
   if (!only) return undefined;
   // The workflow's own command route answers its primary create's record.
