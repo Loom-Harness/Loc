@@ -33,7 +33,18 @@ import {
   WALKER_LAYOUT_PRIMITIVES,
   WALKER_SUB_PRIMITIVES,
 } from "../../../src/util/walker-primitive-names.js";
-import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helpers/index.js";
+import { forReferencePair } from "../../_helpers/api-reads.js";
+import {
+  generateSystemFiles as generateRaw,
+  generateSystemFilesUnchecked,
+} from "../../_helpers/index.js";
+
+const generateSystemFiles = (src: string, ...rest: unknown[]) =>
+  (generateRaw as (src: string, ...rest: unknown[]) => ReturnType<typeof generateRaw>)(
+    forReferencePair(src),
+    ...rest,
+  );
+
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 // --- probes ------------------------------------------------------------------

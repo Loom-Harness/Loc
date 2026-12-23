@@ -1215,6 +1215,12 @@ capability crud { note: string }
 system S { subdomain M { context C has handlers {
   aggregate Order has crud { code: string }
 } } }`,
+  // A channel with no `retention:` — the knob has no default.
+  "loom.channel-retention-missing": `
+system S { subdomain M { context C {
+  event E { order: string }
+  channel Ch { carries: E  delivery: broadcast }
+} } }`,
   // An OPTIONAL reference collection: the schema has no optional form of a
   // join-table set, and JPA crashed demanding an association for it.
   "loom.collection-field-unpersisted": `
@@ -2417,7 +2423,7 @@ system S {
       operation ping() { emit Pinged { p: id, ssn: ssn } }
     }
     event Pinged is tenantOwned { p: P id  ssn: string }
-    channel Out { carries: Pinged }
+    channel Out { carries: Pinged  retention: ephemeral }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -4956,6 +4962,22 @@ system S {
   ui Web has scaffold(subdomains: [Sub]) { framework: react }
   deployable fe { platform: web, design: shadcn, targets: svc, ui: Web, port: 3001 }
 }`,
+  // A scaffold whose listed apis route no context of one of its aggregates.
+  "loom.scaffold-api-unrouted": `
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Order has crud { name: string }
+  } }
+  subdomain Other { context D has handlers {
+    aggregate Item has crud { name: string }
+  } }
+  api SubApi has routes(of: Sub)
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable svc { platform: node, contexts: [C], dataSources: [st], serves: SubApi, port: 3000 }
+  ui Web has scaffold(subdomains: [Sub, Other], api: [SubApi]) { framework: react }
+  deployable fe { platform: web, design: shadcn, targets: svc, ui: Web, port: 3001 }
+}`,
   // A hand-written `command` holding the name the scaffold would give the
   // `ship` operation's handler.
   "loom.scaffold-name-taken": `
@@ -6315,6 +6337,22 @@ system S {
   // `findAllBySellable` is the shape a criterion gets only where `pagedHandler`
   // synthesizes it; without that macro the criterion exists and the find does
   // not, and the read used to become the unfiltered list on Phoenix.
+  // A hand-written aggregate-shaped read on the reference pair.
+  "loom.ui-read-api-shaped": `
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Order has crud { name: string }
+  } }
+  api SubApi has routes(of: Sub)
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable svc { platform: node, contexts: [C], dataSources: [st], serves: SubApi, port: 3000 }
+  ui Web {
+    framework: react
+    page Board { route: "/board"  body: QueryView { of: Order.all, data: rows => Text { "x" } } }
+  }
+  deployable fe { platform: web, design: shadcn, targets: svc, ui: Web, port: 3001 }
+}`,
   "loom.ui-read-unresolved": `
 system S {
   subdomain Sub { context C has handlers {

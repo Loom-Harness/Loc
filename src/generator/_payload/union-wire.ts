@@ -28,6 +28,7 @@ import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { responseWireFor, valueObjectWire } from "../../ir/util/response-wire.js";
 import { forApiRead } from "../../ir/util/wire-access.js";
 import { errorVariantResponse } from "../../ir/util/wire-policy.js";
+import { isNullishZod, nullishZod } from "../typescript/codec-spelling.js";
 
 /** A normalized field contributed by a record-shaped union variant. */
 export interface UnionMemberField {
@@ -36,6 +37,9 @@ export interface UnionMemberField {
   optional: boolean;
   /** True for an aggregate / part `id` — backends emit it as a bare string. */
   isId: boolean;
+  /** The field carries a read mask: it answers null to a caller who may not
+   *  see it, so a schema of the arm declares it nullable. */
+  masked?: true;
 }
 
 export type UnionMember =
@@ -87,6 +91,7 @@ function recordFields(v: TypeIR, ctx: BoundedContextIR): UnionMemberField[] | nu
               type: f.type,
               optional: f.optional ?? false,
               isId: false,
+              ...(f.maskUnless ? { masked: true as const } : {}),
             }))
           : null;
       }
@@ -119,6 +124,7 @@ function wireToMembers(wire: readonly WireField[] | undefined): UnionMemberField
     type: wf.type,
     optional: wf.optional,
     isId: wf.source === "id",
+    ...(wf.maskUnless ? { masked: true as const } : {}),
   }));
 }
 
@@ -256,7 +262,8 @@ export function findUnionSpec(
 /** Render each member as a `z.object({ type: z.literal("tag"), … })` literal,
  *  delegating per-field and scalar Zod to the backend (which owns its
  *  primitive → Zod mapping).  Record fields flatten alongside `type`; a scalar
- *  variant gets a `value` field; `none` is bare. */
+ *  variant gets a `value` field; `none` is bare.  A masked field is nullable,
+ *  as in the arm's own `<Agg>Response`. */
 export function unionMemberObjects(
   members: UnionMember[],
   fieldZod: (f: UnionMemberField) => string,
@@ -266,7 +273,11 @@ export function unionMemberObjects(
     const head = `type: z.literal(${JSON.stringify(m.tag)})`;
     if (m.shape === "none") return `z.object({ ${head} })`;
     if (m.shape === "scalar") return `z.object({ ${head}, value: ${scalarZod(m.type)} })`;
-    const body = m.fields.map((f) => `${f.name}: ${fieldZod(f)}`).join(", ");
+    const field = (f: UnionMemberField): string => {
+      const z = fieldZod(f);
+      return f.masked && !isNullishZod(z) ? nullishZod(z) : z;
+    };
+    const body = m.fields.map((f) => `${f.name}: ${field(f)}`).join(", ");
     return `z.object({ ${head}${body ? `, ${body}` : ""} })`;
   });
 }
