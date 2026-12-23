@@ -212,6 +212,12 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     cells: ["corpus/{workflow-expected-failure,workflow-tx-continuation}"],
   },
   {
+    issue: "#7931",
+    what: "a find compares a `decimal` column, a string on its row, with a number",
+    error: /repository\.ts:\d+ TS2345 .*'FilterQuery</,
+    cells: ["corpus/{projection-params,scaffold-projection-params}"],
+  },
+  {
     issue: "#7934",
     what: "a fresh saga row leaves out an optional state field",
     error: /host\/workflows\.ts:\d+ TS2345 .*'FulfilmentRow/,
