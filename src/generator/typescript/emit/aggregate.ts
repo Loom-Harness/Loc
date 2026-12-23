@@ -1,5 +1,6 @@
 import { unionMembers } from "../../../generator/_payload/union-wire.js";
 import type { SourceMapSubRegion } from "../../../generator/_trace/sourcemap.js";
+import { maskedReadPredicates } from "../../../ir/enrich/mask-taint.js";
 import { isTenantScopedStream, STREAM_TENANT_METADATA } from "../../../ir/enrich/stream-tenancy.js";
 import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
 import {
@@ -726,6 +727,7 @@ function renderEntity(
         op: op.name,
         eventSourced: e.eventSourced,
         domainFloorCodes: true,
+        masked: maskedReadPredicates(e),
       });
       if (checkBody.length > 0) ops.push(checkBody);
       ops.push("  }");
@@ -788,6 +790,7 @@ function renderEntity(
       op: op.name,
       eventSourced: e.eventSourced,
       domainFloorCodes: true,
+      masked: maskedReadPredicates(e),
       ...(crossOrg.size > 0 ? { crossOrg } : {}),
       ...(op.returnType && e.invariants.length > 0
         ? {
@@ -854,7 +857,7 @@ function renderEntity(
     // THROUGH the throw — the domain floor then answers the same
     // `errors[]` entry the wire rung carries for the rule.
     const code = domainFloorCode(inv.message);
-    const params = code ? tsRuleParams(inv, renderTsExpr) : undefined;
+    const params = code ? tsRuleParams(inv, renderTsExpr, maskedReadPredicates(e)) : undefined;
     const exprSrc = code
       ? `${text}, "invariant", ${JSON.stringify(code)}, ${JSON.stringify(domainFloorPointer(inv))}${params ? `, ${params}` : ""}`
       : `${text}, "invariant"`;
@@ -1128,6 +1131,7 @@ function renderEntity(
                   op: "create",
                   eventSourced: false,
                   domainFloorCodes: true,
+                  masked: maskedReadPredicates(e),
                 }),
                 "  }",
               ]
