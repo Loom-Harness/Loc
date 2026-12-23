@@ -23,7 +23,7 @@
 system OperatorGrouping {
   subdomain Ops {
     context Ops has handlers {
-      aggregate Thing has crud {
+      aggregate Thing is optimisticallyConcurrent, has crud {
         a: int
         b: int
         c: bool

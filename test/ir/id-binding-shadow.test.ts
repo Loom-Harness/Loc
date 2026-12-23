@@ -208,7 +208,7 @@ language Domain { term WorkOrder { plural: WorkOrders } }
 system FindShadow {
   subdomain Ops {
     context Work has handlers {
-      aggregate WorkOrder {
+      aggregate WorkOrder is optimisticallyConcurrent {
         title: string
         done: bool
       }
@@ -244,7 +244,7 @@ const FIVE_BACKENDS = `
 system IdShadow {
   subdomain Ops {
     context Work has handlers {
-      aggregate WorkOrder {
+      aggregate WorkOrder is optimisticallyConcurrent {
         title: string
         done: bool
         operation close() { done := true }

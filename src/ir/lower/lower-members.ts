@@ -312,7 +312,8 @@ export function lowerOperation(op: Operation, outer: Env): OperationIR {
       body: op.body,
       visibility: op.private ? "private" : "public",
       extern: !!op.extern,
-      audited: !!op.audited,
+      // Set only by the frozen view (`plan/frozen-change-audit.ts`).
+      audited: false,
       returnType: op.returnType ? lowerType(op.returnType, env) : undefined,
       host: op.$container.name,
     },
@@ -377,7 +378,7 @@ export function lowerCreate(c: Create, env: Env): OperationIR {
       body: gatedBody(c),
       visibility: "public",
       extern: false,
-      audited: c.audited ?? false,
+      audited: false,
     },
     env,
   );
@@ -395,7 +396,7 @@ export function lowerDestroy(d: Destroy, env: Env): OperationIR {
       body: gatedBody(d),
       visibility: "public",
       extern: false,
-      audited: d.audited ?? false,
+      audited: false,
     },
     env,
   );
@@ -513,11 +514,11 @@ function collectMutationTargets(statements: WorkflowStmtIR[], opCallTargets: Set
     if (st.kind === "op-call") {
       if (isGuardedCall(st)) continue;
       opCallTargets.add(st.target);
-    } else if (st.kind !== "if" && st.kind !== "with-org") {
+    } else if (st.kind !== "if" && st.kind !== "with-tenant" && st.kind !== "with-user") {
       // Every other nested body — a loop's, each branch of an `if let`, each
-      // `match` arm.  An `if` branch and a `with organizationContext.org`
-      // block save, at their own end, every binding they dirty
-      // (`ifBranchSaves`), so they owe the enclosing scope nothing.
+      // `match` arm.  An `if` branch and a `with` block save, at their own end,
+      // every binding they dirty (`ifBranchSaves`), so they owe the enclosing
+      // scope nothing.
       walkWorkflowStmtChildren(st, {
         workflowStmt: (c) => collectMutationTargets([c], opCallTargets),
       });

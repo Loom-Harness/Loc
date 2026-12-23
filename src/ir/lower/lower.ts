@@ -102,8 +102,8 @@ import {
   isTestCase,
   isTestE2E,
   isTestFailSend,
-  isTestOrgContext,
   isTestPrincipal,
+  isTestTenantContext,
   isThemeBlock,
   isUi,
   isUnique,
@@ -248,8 +248,8 @@ import {
   indexHoistedTests,
   lowerTestAdvance,
   lowerTestFailSend,
-  lowerTestOrgContext,
   lowerTestPrincipal,
+  lowerTestTenantContext,
 } from "./lower-test.js";
 import {
   cstText,
@@ -1397,8 +1397,8 @@ function lowerE2E(block: TestE2E, env: Env, kind: "api" | "ui"): TestE2EIR {
       statements.push({ kind: "settle" });
     } else if (isTestFailSend(s)) {
       statements.push(lowerTestFailSend(s));
-    } else if (isTestOrgContext(s)) {
-      statements.push(lowerTestOrgContext(s));
+    } else if (isTestTenantContext(s)) {
+      statements.push(lowerTestTenantContext(s));
     } else if (isTestAdvance(s)) {
       statements.push(lowerTestAdvance(s));
     } else if (isTestPrincipal(s)) {
@@ -2004,22 +2004,6 @@ function lowerAggregate(
   // (consumed by every route/OpenAPI/page-object emitter) stays mutate-only.
   const creates = (agg.members.filter(isCreate) as Create[]).map((c) => lowerCreate(c, inner));
   const destroys = (agg.members.filter(isDestroy) as Destroy[]).map((d) => lowerDestroy(d, inner));
-  // `aggregate X audited { … }` — the aggregate-wide form, RESOLVED HERE into
-  // the per-command flags.  `op.audited` is read directly at ~30 sites across
-  // the five backends with no chokepoint; resolving at lowering means every one
-  // of them keeps working unchanged, and — crucially — a site that forgot to
-  // consult an aggregate-level flag cannot silently drop coverage.  That
-  // failure mode is precisely what this feature exists to prevent, so it must
-  // not be reintroduced by the feature's own plumbing.
-  //
-  // PUBLIC commands only: private operations are not API surface and are never
-  // audited (matching the per-op gates the backends already apply), which is
-  // also the opt-out for an internal high-churn command.
-  if (agg.audited) {
-    for (const op of operations) if (op.visibility === "public") op.audited = true;
-    for (const c of creates) c.audited = true;
-    for (const d of destroys) d.audited = true;
-  }
   const appliers = (agg.members.filter(isApply) as Apply[]).map((a) => lowerApply(a, inner));
   const tests = collectSubjectTests(agg.members.filter(isTestBlock), agg, inner);
   // Capability source nodes — read structurally from agg.members,

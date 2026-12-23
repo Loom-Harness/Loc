@@ -46,7 +46,7 @@ const SOURCE = `
 system Acme {
   subdomain Core {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         status: string
         operation place() {
@@ -318,10 +318,10 @@ const HIERARCHY_SOURCE = `
 system Fleet {
   subdomain Core {
     context Yard has handlers {
-      abstract aggregate Vehicle {
+      abstract aggregate Vehicle is optimisticallyConcurrent {
         name: string
       }
-      aggregate Car extends Vehicle has crud {
+      aggregate Car extends Vehicle is optimisticallyConcurrent, has crud {
         doors: int
       }
     }
@@ -339,7 +339,7 @@ const PRIVATE_OP_SOURCE = `
 system Books {
   subdomain Core {
     context Shelf has handlers {
-      aggregate Book has crud {
+      aggregate Book is optimisticallyConcurrent, has crud {
         title: string
         pages: int
         operation retitle(t: string) { title := t }

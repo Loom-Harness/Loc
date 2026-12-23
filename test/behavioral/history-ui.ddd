@@ -4,7 +4,8 @@
 // React with the `shadcn` pack only: a frozen ui reads the whole list.
 system HistoryUi {
   subdomain Sales { context Ordering has handlers {
-    aggregate Order audited {
+    policy { read AuditEntry requires true }
+    aggregate Order is changeAudited {
       code: string
       create(code: string) { code := code }
       operation rename(to: string) { code := to }

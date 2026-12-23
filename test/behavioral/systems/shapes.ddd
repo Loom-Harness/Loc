@@ -23,7 +23,7 @@ system Shapes {
 
       enum CartStatus { Open, CheckedOut }
 
-      aggregate Customer {
+      aggregate Customer is optimisticallyConcurrent {
         name: string
         invariant name.length > 0
         create(name: string) { name := name }
@@ -31,7 +31,7 @@ system Shapes {
 
       // shape: document: the whole aggregate (root + contained items) is one
       // opaque JSONB blob (`id, data, version`).
-      aggregate Cart {
+      aggregate Cart is optimisticallyConcurrent {
         customerId: Customer id
         status: CartStatus
         contains items: CartItem[]
@@ -61,7 +61,7 @@ system Shapes {
 
       // shape: embedded: root (customerId, label) stays queryable columns; the
       // contained WishItem parts fold into a JSONB column.
-      aggregate Wishlist {
+      aggregate Wishlist is optimisticallyConcurrent {
         customerId: Customer id
         label: string
         contains items: WishItem[]

@@ -26,7 +26,7 @@ function src(framework: "react" | "vue" | "svelte" | "angular" | "feliz", design
   return `system JH {
   subdomain D {
     context Shop has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         price: money
       }

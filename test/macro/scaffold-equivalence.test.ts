@@ -14,8 +14,8 @@ const wrapWith = (uiArgs: string) => `
   system Demo {
     subdomain Sales {
       context Orders {
-        aggregate Order { subject: string }
-        aggregate Customer { name: string }
+        aggregate Order is optimisticallyConcurrent { subject: string }
+        aggregate Customer is optimisticallyConcurrent { name: string }
         workflow placeOrder {
       create() { let x = 1 }
     }
@@ -154,7 +154,7 @@ const ES_OBS = `
   system Demo {
     subdomain Sales {
       context Orders {
-        aggregate Order { subject: string  create place() { subject := "x"  emit OrderPlaced { order: id } } }
+        aggregate Order is optimisticallyConcurrent { subject: string  create place() { subject := "x"  emit OrderPlaced { order: id } } }
         event OrderPlaced { order: Order id }
         event Paid { order: Order id, amount: int }
         channel L { carries: [OrderPlaced, Paid]  delivery: broadcast  retention: ephemeral }
@@ -176,7 +176,7 @@ const ES_STATELESS = `
   system Demo {
     subdomain Sales {
       context Orders {
-        aggregate Order { subject: string  create place() { subject := "x"  emit OrderPlaced { order: id } } }
+        aggregate Order is optimisticallyConcurrent { subject: string  create place() { subject := "x"  emit OrderPlaced { order: id } } }
         event OrderPlaced { order: Order id }
         event Paid { order: Order id, amount: int }
         channel L { carries: [OrderPlaced, Paid]  delivery: broadcast  retention: ephemeral }
@@ -236,7 +236,7 @@ describe("scaffold macro: composition rules", () => {
       system Demo {
         subdomain Sales {
           context Orders {
-            aggregate Order { subject: string }
+            aggregate Order is optimisticallyConcurrent { subject: string }
           }
         }
         ui App has scaffold(aggregates: [Order]) {
@@ -272,7 +272,7 @@ language Domain { term Order { plural: Orders } }
       system Demo {
         subdomain Sales {
           context Orders {
-            aggregate Order { subject: string }
+            aggregate Order is optimisticallyConcurrent { subject: string }
           }
         }
         ui App has scaffold(aggregates: [Order]) { }

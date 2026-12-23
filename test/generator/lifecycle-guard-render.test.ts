@@ -336,7 +336,7 @@ system P {
   user { id: string  role: string }
   subdomain D {
     context Orders {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         quantity: int
         function isEmpty(): bool { return quantity == 0 }

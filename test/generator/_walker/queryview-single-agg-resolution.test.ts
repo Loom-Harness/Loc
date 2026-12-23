@@ -137,7 +137,7 @@ it("does not step past a verb that is itself a declared aggregate", async () => 
 system VerbName {
   subdomain S {
     context Ops has handlers {
-      aggregate All {
+      aggregate All is optimisticallyConcurrent {
         name: string
         operation touch() { name := name }
       }

@@ -15,7 +15,7 @@ const model = `
 system OrderingSystem {
   subdomain Ordering {
     context Ordering has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         reference: string
         total: int provenanced
         create(reference: string, total: int)

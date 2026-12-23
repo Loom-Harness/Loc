@@ -21,7 +21,7 @@ import { buildLoomModelUnchecked } from "../../_helpers/index.js";
 const UNCORRELATED_OWN_STATE_SRC = `system PyUncorrelatedOwnState {
   subdomain C {
     context C has handlers {
-      aggregate Order { status: string }
+      aggregate Order is optimisticallyConcurrent { status: string }
       domainService Fee {
         operation quote(base: int): int { return base + 1 }
       }

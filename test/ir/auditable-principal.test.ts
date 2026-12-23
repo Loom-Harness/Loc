@@ -1,4 +1,4 @@
-// `auditable`'s `createdBy` / `updatedBy` name the authentication principal,
+// `attributed`'s `createdBy` / `updatedBy` name the authentication principal,
 // also in a context that declares an `aggregate User`; a hand-written `User id`
 // there names the aggregate.  The lowered type decides the column and its
 // foreign key.
@@ -13,8 +13,8 @@ system S {
   user { id: guid  role: string }
   subdomain D {
     context C has handlers {
-      aggregate User is auditable has crud { email: string }
-      aggregate Note is auditable has crud { author: User id }
+      aggregate User is timestamped, attributed, optimisticallyConcurrent has crud { email: string }
+      aggregate Note is timestamped, attributed, optimisticallyConcurrent has crud { author: User id }
     }
   }
   api A has routes(of: D)
@@ -23,7 +23,7 @@ system S {
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 auth: required }
 }`;
 
-describe("auditable beside an `aggregate User`", () => {
+describe("attributed beside an `aggregate User`", () => {
   it("records the principal in the aggregate, its response record and its sibling", async () => {
     const loom = lowerModel(await parseValid(system));
     const ctx = loom.systems[0]!.subdomains[0]!.contexts[0]!;

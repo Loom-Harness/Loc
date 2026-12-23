@@ -389,14 +389,14 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.unique-ignoring-invalid": (p: { source: unknown; name: unknown }) =>
     `\`${p.source}\` on '${p.name}': \`ignoring tenantOwned\` keeps a key unique across every ` +
-    `org, so it belongs only on a \`tenantOwned\` aggregate, whose keys are otherwise unique ` +
-    `inside each org. '${p.name}' is not tenant-owned: drop the clause.`,
+    `tenant, so it belongs only on a \`tenantOwned\` aggregate, whose keys are otherwise unique ` +
+    `inside each tenant. '${p.name}' is not tenant-owned: drop the clause.`,
   "loom.unique-ignoring-invalid#capability": (p: {
     source: unknown;
     name: unknown;
     capability: unknown;
   }) =>
-    `\`${p.source}\` on '${p.name}': a unique key ignores only \`tenantOwned\` (the org ` +
+    `\`${p.source}\` on '${p.name}': a unique key ignores only \`tenantOwned\` (the tenant ` +
     `scope of its index); '${p.capability}' scopes no key.`,
 
   // ----------------------------------------------------------------------
@@ -448,7 +448,7 @@ export const messages = {
     `Move it into a queryHandler: \`let h = Orders.history(id)\` then \`return h\`.`,
   "loom.history-not-audited": (p: { handler: unknown; repoName: unknown; aggName: unknown }) =>
     `queryHandler '${p.handler}' reads '${p.repoName}.history(…)', but '${p.aggName}' keeps no history: ` +
-    `it needs an \`audited\` command and a response record with at least one field that is not managed or secret.`,
+    `the aggregate must be \`is changeAudited\`, with a response record with at least one field that is not managed or secret.`,
   "loom.findall-criterion-mismatch": (p: {
     owner: unknown;
     critName: unknown;

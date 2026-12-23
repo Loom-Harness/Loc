@@ -21,9 +21,9 @@ system VanillaAudited {
     context Orders has handlers {
       error NotFound { resource: string }
 
-      aggregate Order {
+      aggregate Order is changeAudited, optimisticallyConcurrent {
         status: string
-        operation cancel() audited {
+        operation cancel() {
           status := "cancelled"
         }
         // A RETURNING audited op (`: Order or NotFound`): the success branch
@@ -31,13 +31,13 @@ system VanillaAudited {
         // forced transaction (before = wire pre-body, after = wire(saved)); the
         // controller maps each union arm to its HTTP status.  Exercises the
         // returning-op audit instrumentation under `mix --warnings-as-errors`.
-        operation settle(): Order or NotFound audited {
+        operation settle(): Order or NotFound {
           status := "settled"
         }
-        create(status: string) audited {
+        create(status: string) {
           status := status
         }
-        destroy audited { }
+        destroy { }
       }
     }
   }

@@ -6,11 +6,11 @@
 //     `total` on every page and an empty page past the end;
 //   - a page holds the entries of ONE row: another row's commands move neither
 //     its items nor its total;
-//   - an absent row answers the by-id 404, and the read gate runs before the
-//     row is looked up (the ladder's 403 on an absent id);
-//   - a masked field's change is dropped from a page as it is from the whole
-//     trail (`Slip.pin`, ungated, read by both of the ladder's callers), and the
-//     entry itself stays, so the total is the same for both.
+//   - an absent row answers the by-id 404, and the gates run before the row is
+//     looked up (the ladder's 403 on an absent id);
+//   - `policy { read AuditEntry requires … }` decides who reads a page, of a row
+//     without a read gate of its own too (`Slip`), and a page shows a masked
+//     field (`Slip.pin`) as recorded.
 //
 // The pages themselves (`page=1..4&pageSize=2`) are read by the ladder in the
 // sidecar: a `test e2e` passes a routed handler its declared parameters only.
@@ -20,15 +20,18 @@ system PagedHistory {
   subdomain Ops {
     permissions { manage }
     context Ordering has handlers {
-      aggregate Order audited {
+      aggregate Order is changeAudited {
         code: string
         note: string
         create(code: string, note: string) { code := code  note := note }
         operation rename(to: string) { code := to }
         operation annotate(text: string) { note := text }
       }
-      policy { read Order requires currentUser.role == agent }
-      aggregate Slip audited {
+      policy {
+        read AuditEntry requires currentUser.role == agent
+        read Order requires currentUser.role == agent
+      }
+      aggregate Slip is changeAudited {
         label: string
         pin: string mask unless currentUser.permissions.contains(permissions.manage)
         create(label: string, pin: string) { label := label  pin := pin }

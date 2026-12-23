@@ -18,7 +18,7 @@ system Tx {
   subdomain Core {
     context Jobs has handlers {
       event Pinged { job: Job id }
-      aggregate Job has crud {
+      aggregate Job is optimisticallyConcurrent, has crud {
         name: string
       }
       criterion ByName(n: string) of Job = name == n

@@ -39,10 +39,10 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "org": "acme",
         "role": "clerk",
         "rowVersion": 2,
         "status": "erased",
+        "tenant": "acme",
         "user": "bob"
       }
     },
@@ -56,10 +56,10 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "org": "globex",
         "role": "owner",
         "rowVersion": 2,
         "status": "erased",
+        "tenant": "globex",
         "user": "bob"
       }
     },
@@ -79,7 +79,6 @@
         "items": [
           {
             "id": "<volatile:key>",
-            "rowVersion": 1,
             "user": "bob"
           }
         ],
@@ -122,10 +121,10 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "org": "acme",
         "role": "clerk",
         "rowVersion": 1,
         "status": "invited",
+        "tenant": "acme",
         "user": null
       }
     },
@@ -139,10 +138,10 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": null,
-        "org": "acme",
         "role": "clerk",
         "rowVersion": 1,
         "status": "invited",
+        "tenant": "acme",
         "user": null
       }
     },
@@ -165,10 +164,10 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "org": "acme",
         "role": "clerk",
         "rowVersion": 1,
         "status": "invited",
+        "tenant": "acme",
         "user": null
       }
     },
@@ -180,8 +179,8 @@
       "body": [
         {
           "name": null,
-          "org": "acme",
-          "role": "clerk"
+          "role": "clerk",
+          "tenant": "acme"
         }
       ]
     },
@@ -195,10 +194,10 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "org": "acme",
         "role": "clerk",
         "rowVersion": 1,
         "status": "active",
+        "tenant": "acme",
         "user": "hana"
       }
     },
@@ -212,10 +211,10 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "org": "acme",
         "role": "clerk",
         "rowVersion": 1,
         "status": "active",
+        "tenant": "acme",
         "user": "hana"
       }
     },
@@ -259,10 +258,10 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "org": "acme",
         "role": "clerk",
         "rowVersion": 1,
         "status": "invited",
+        "tenant": "acme",
         "user": null
       }
     },
@@ -350,10 +349,10 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "org": "acme",
         "role": "clerk",
         "rowVersion": 2,
         "status": "revoked",
+        "tenant": "acme",
         "user": null
       }
     },
@@ -395,8 +394,8 @@
       "body": [
         {
           "name": null,
-          "org": "acme",
-          "role": "clerk"
+          "role": "clerk",
+          "tenant": "acme"
         }
       ]
     },
@@ -431,10 +430,10 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "org": "acme",
         "role": "clerk",
         "rowVersion": 2,
         "status": "left",
+        "tenant": "acme",
         "user": "dave"
       }
     },
@@ -473,10 +472,10 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "Tessa",
-        "org": "acme",
         "role": "admin",
         "rowVersion": 2,
         "status": "active",
+        "tenant": "acme",
         "user": "tess"
       }
     },
@@ -626,13 +625,13 @@
       "body": [
         {
           "name": null,
-          "org": "acme",
-          "role": "clerk"
+          "role": "clerk",
+          "tenant": "acme"
         },
         {
           "name": null,
-          "org": "globex",
-          "role": "owner"
+          "role": "owner",
+          "tenant": "globex"
         }
       ]
     },
@@ -644,8 +643,8 @@
       "body": [
         {
           "name": null,
-          "org": "acme",
-          "role": "owner"
+          "role": "owner",
+          "tenant": "acme"
         }
       ]
     },
@@ -680,8 +679,8 @@
       "body": [
         {
           "name": null,
-          "org": "globex",
-          "role": "clerk"
+          "role": "clerk",
+          "tenant": "globex"
         }
       ]
     },
@@ -706,138 +705,97 @@
       "method": "GET",
       "path": "/api/members/{id}/history",
       "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": "acme",
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "kind": "member",
-            "name": "Admin",
-            "operatingOrg": "acme",
-            "permissions": [
-              "core.membersManage"
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": "acme",
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "kind": "member",
+              "name": "Admin",
+              "operatingTenant": "acme",
+              "permissions": [
+                "core.membersManage"
+              ],
+              "role": null
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "admin",
+                "before": null,
+                "field": "role"
+              },
+              {
+                "after": "",
+                "before": null,
+                "field": "name"
+              },
+              {
+                "after": "tess@x.test",
+                "before": null,
+                "field": "email"
+              },
+              {
+                "after": "acme",
+                "before": null,
+                "field": "tenant"
+              }
             ],
-            "role": null
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
           },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "admin",
-              "before": null,
-              "field": "role"
+          {
+            "action": "rename",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": "acme",
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "kind": "member",
+              "name": "Tessa",
+              "operatingTenant": "acme",
+              "permissions": [
+                "core.membersManage"
+              ],
+              "role": null
             },
-            {
-              "after": "acme",
-              "before": null,
-              "field": "org"
-            },
-            {
-              "after": null,
-              "before": null,
-              "field": "name"
-            },
-            {
-              "after": null,
-              "before": null,
-              "field": "email"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "rename",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": "acme",
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "kind": "member",
-            "name": "Tessa",
-            "operatingOrg": "acme",
-            "permissions": [
-              "core.membersManage"
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "Tessa",
+                "before": "",
+                "field": "name"
+              }
             ],
-            "role": null
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": null,
-              "before": null,
-              "field": "name"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 60,
       "method": "GET",
       "path": "/api/members/{id}/history",
-      "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": "acme",
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "kind": "member",
-            "name": null,
-            "operatingOrg": "acme",
-            "permissions": [
-              "core.membersManage"
-            ],
-            "role": null
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "admin",
-              "before": null,
-              "field": "role"
-            },
-            {
-              "after": "acme",
-              "before": null,
-              "field": "org"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "rename",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": "acme",
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "kind": "member",
-            "name": null,
-            "operatingOrg": "acme",
-            "permissions": [
-              "core.membersManage"
-            ],
-            "role": null
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/members/{id}/history",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
     },
     {
       "seq": 61,
@@ -853,77 +811,83 @@
       "method": "GET",
       "path": "/api/members/{id}/history",
       "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": "acme",
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "kind": "member",
-            "name": "Admin",
-            "operatingOrg": "acme",
-            "permissions": [
-              "core.membersManage"
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": "acme",
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "kind": "member",
+              "name": "Admin",
+              "operatingTenant": "acme",
+              "permissions": [
+                "core.membersManage"
+              ],
+              "role": null
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "admin",
+                "before": null,
+                "field": "role"
+              },
+              {
+                "after": "",
+                "before": null,
+                "field": "name"
+              },
+              {
+                "after": "tess@x.test",
+                "before": null,
+                "field": "email"
+              },
+              {
+                "after": "acme",
+                "before": null,
+                "field": "tenant"
+              }
             ],
-            "role": null
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
           },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "admin",
-              "before": null,
-              "field": "role"
+          {
+            "action": "rename",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": "acme",
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "kind": "unknown",
+              "name": null,
+              "operatingTenant": "acme",
+              "permissions": [
+                "core.membersManage"
+              ],
+              "role": null
             },
-            {
-              "after": "acme",
-              "before": null,
-              "field": "org"
-            },
-            {
-              "after": null,
-              "before": null,
-              "field": "name"
-            },
-            {
-              "after": null,
-              "before": null,
-              "field": "email"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "rename",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": "acme",
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "kind": "unknown",
-            "name": null,
-            "operatingOrg": "acme",
-            "permissions": [
-              "core.membersManage"
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "Tessa",
+                "before": "",
+                "field": "name"
+              }
             ],
-            "role": null
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": null,
-              "before": null,
-              "field": "name"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 63,
@@ -951,10 +915,10 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "org": "acme",
         "role": "clerk",
         "rowVersion": 2,
         "status": "erased",
+        "tenant": "acme",
         "user": null
       }
     },
@@ -993,8 +957,8 @@
       "body": [
         {
           "name": null,
-          "org": "acme",
-          "role": "clerk"
+          "role": "clerk",
+          "tenant": "acme"
         }
       ]
     },
@@ -1076,6 +1040,98 @@
     },
     {
       "seq": 76,
+      "method": "POST",
+      "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 77,
+      "method": "POST",
+      "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 78,
+      "method": "GET",
+      "path": "/api/audit/trail?row=<uuid>",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": "acme",
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "kind": "member",
+              "name": "Admin",
+              "operatingTenant": "acme",
+              "permissions": [
+                "core.membersManage"
+              ],
+              "role": null
+            },
+            "after": {
+              "email": "ours@x.test",
+              "name": "",
+              "role": "clerk",
+              "tenant": "acme",
+              "user": null
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": "acme",
+            "targetId": "<volatile:key>",
+            "targetType": "Member"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 79,
+      "method": "GET",
+      "path": "/api/audit/trail?row=<uuid>",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 80,
+      "method": "GET",
+      "path": "/api/audit/trail?row=<uuid>",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit/trail",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 81,
       "method": "PATCH",
       "path": "/api/members",
       "status": 405,
@@ -1089,7 +1145,7 @@
       }
     },
     {
-      "seq": 77,
+      "seq": 82,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -1103,7 +1159,7 @@
       }
     },
     {
-      "seq": 78,
+      "seq": 83,
       "method": "POST",
       "path": "/api/members",
       "status": 400,
@@ -1117,7 +1173,7 @@
       }
     },
     {
-      "seq": 79,
+      "seq": 84,
       "method": "GET",
       "path": "/api/workflows/member_erase_everywhere/instances/{id}",
       "status": 404,
@@ -1131,7 +1187,7 @@
       }
     },
     {
-      "seq": 80,
+      "seq": 85,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -1145,7 +1201,7 @@
       }
     },
     {
-      "seq": 81,
+      "seq": 86,
       "method": "POST",
       "path": "/api/members/{id}/revoke",
       "status": 404,
@@ -1162,7 +1218,7 @@
       }
     },
     {
-      "seq": 82,
+      "seq": 87,
       "method": "POST",
       "path": "/api/members/{id}/revoke",
       "status": 404,
@@ -1179,7 +1235,7 @@
       }
     },
     {
-      "seq": 83,
+      "seq": 88,
       "method": "POST",
       "path": "/api/members/{id}/revoke",
       "status": 404,
@@ -1196,7 +1252,7 @@
       }
     },
     {
-      "seq": 84,
+      "seq": 89,
       "method": "POST",
       "path": "/api/members/{id}/change_role",
       "status": 422,
@@ -1217,7 +1273,7 @@
       }
     },
     {
-      "seq": 85,
+      "seq": 90,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -1226,7 +1282,7 @@
       }
     },
     {
-      "seq": 86,
+      "seq": 91,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 403,
@@ -1240,7 +1296,7 @@
       }
     },
     {
-      "seq": 87,
+      "seq": 92,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 403,
@@ -1254,7 +1310,7 @@
       }
     },
     {
-      "seq": 88,
+      "seq": 93,
       "method": "POST",
       "path": "/api/member_erasures",
       "status": 403,
@@ -1268,7 +1324,7 @@
       }
     },
     {
-      "seq": 89,
+      "seq": 94,
       "method": "POST",
       "path": "/api/member_erasures",
       "status": 403,

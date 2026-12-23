@@ -50,16 +50,16 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org has crud { name: string }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
       policy { write Org requires currentUser.role == admin }
-      aggregate Note audited is tenantOwned, auditable {
+      aggregate Note is changeAudited, tenantOwned, timestamped, attributed, optimisticallyConcurrent {
         body: string
         create(body: string) { body := body }
         operation file() { emit NoteFiled { note: id } }
         destroy { }
       }
       event NoteFiled is tenantOwned { note: Note id }
-      aggregate Receipt is tenantOwned has crud { n: int }
+      aggregate Receipt is tenantOwned, optimisticallyConcurrent has crud { n: int }
       workflow ack {
         note: Note id
         create(e: NoteFiled) by e.note { send CreateReceiptCommand { n: 1 } }
@@ -91,27 +91,8 @@ describe("principalCopy census", () => {
       [...m[1]!.matchAll(/^\s*(\w+):/gm)].map((k) => k[1]),
     );
     expect(objects).toEqual([[...PRINCIPAL_COPY_FIELDS], [...PRINCIPAL_COPY_FIELDS]]);
-    expect(files.get("api/platform/audit/actor.ts")).toMatch(/principalCopy\(user\)/);
     expect(files.get("api/platform/auth/middleware.ts")).toMatch(/actor: principalCopy\(/);
-    for (const p of ["api/platform/auth/principal-copy.ts", "api/platform/audit/actor.ts"])
+    for (const p of ["api/platform/auth/principal-copy.ts"])
       expect(files.get(p), p).not.toMatch(/nickname/);
-  });
-
-  // Wiring no booted tier observes: `tenant_id` / `operating_org` are not on
-  // any wire, so this pins that every node audit insert fills both (ruling 249):
-  // the one in each aggregate's history store, whichever handler calls it.
-  it("fills tenant_id and operating_org on every node audit insert", async () => {
-    const files = await generateSystemFiles(MODEL);
-    const inserts = [...files.entries()].flatMap(([p, src]) =>
-      p.startsWith("api/") && !p.startsWith("api/platform/")
-        ? (src.match(/auditId: [^,]+,[\s\S]*?parentId:/g) ?? [])
-        : [],
-    );
-    expectReach("audit inserts", inserts.length, 1);
-    for (const ins of inserts) {
-      expect(ins).toMatch(/tenantId: \((\w+)\.tenantId \|\| by\.operatingOrg\) \?\? null,/);
-      expect(ins).toContain("operatingOrg: by.operatingOrg,");
-    }
-    expect(files.get("api/c/history.store.ts")).toContain("operatingOrg: auditOperatingOrg(),");
   });
 });

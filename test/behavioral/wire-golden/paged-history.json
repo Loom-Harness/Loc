@@ -62,7 +62,7 @@
               "homeOrg": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -92,7 +92,7 @@
               "homeOrg": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -117,7 +117,7 @@
               "homeOrg": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -142,7 +142,7 @@
               "homeOrg": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -167,7 +167,7 @@
               "homeOrg": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -206,7 +206,7 @@
               "homeOrg": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -259,7 +259,7 @@
               "homeOrg": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -303,7 +303,7 @@
               "homeOrg": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -333,7 +333,7 @@
               "homeOrg": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -358,7 +358,7 @@
               "homeOrg": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -383,7 +383,7 @@
               "homeOrg": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -408,7 +408,7 @@
               "homeOrg": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -447,7 +447,7 @@
               "homeOrg": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -485,8 +485,7 @@
       "body": {
         "code": "d",
         "id": "<volatile:key>",
-        "note": "second",
-        "rowVersion": 5
+        "note": "second"
       }
     },
     {
@@ -497,8 +496,7 @@
       "body": {
         "id": "<volatile:key>",
         "label": "s",
-        "pin": "1",
-        "rowVersion": 1
+        "pin": "1"
       }
     },
     {
@@ -511,14 +509,12 @@
           {
             "code": "d",
             "id": "<volatile:key>",
-            "note": "second",
-            "rowVersion": 5
+            "note": "second"
           },
           {
             "code": "z",
             "id": "<volatile:key>",
-            "note": "none",
-            "rowVersion": 1
+            "note": "none"
           }
         ],
         "page": 1,
@@ -537,8 +533,7 @@
           {
             "id": "<volatile:key>",
             "label": "s",
-            "pin": "1",
-            "rowVersion": 1
+            "pin": "1"
           }
         ],
         "page": 1,
@@ -703,7 +698,7 @@
               "homeOrg": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -733,7 +728,7 @@
               "homeOrg": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -786,7 +781,7 @@
               "homeOrg": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -811,7 +806,7 @@
               "homeOrg": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -864,7 +859,7 @@
               "homeOrg": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -944,7 +939,7 @@
               "homeOrg": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -974,7 +969,7 @@
               "homeOrg": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -999,7 +994,7 @@
               "homeOrg": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -1024,7 +1019,7 @@
               "homeOrg": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -1049,7 +1044,7 @@
               "homeOrg": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -1098,20 +1093,17 @@
           {
             "code": "d",
             "id": "<volatile:key>",
-            "note": "second",
-            "rowVersion": 5
+            "note": "second"
           },
           {
             "code": "z",
             "id": "<volatile:key>",
-            "note": "none",
-            "rowVersion": 1
+            "note": "none"
           },
           {
             "code": "d",
             "id": "<volatile:key>",
-            "note": "second",
-            "rowVersion": 5
+            "note": "second"
           }
         ],
         "page": 1,
@@ -1142,8 +1134,7 @@
       "body": {
         "code": "d",
         "id": "<volatile:key>",
-        "note": "second",
-        "rowVersion": 5
+        "note": "second"
       }
     },
     {
@@ -1190,39 +1181,14 @@
       "seq": 44,
       "method": "GET",
       "path": "/api/slips/{id}/trail",
-      "status": 200,
+      "status": 403,
       "body": {
-        "items": [
-          {
-            "action": "create",
-            "actor": {
-              "causedBy": null,
-              "homeOrg": null,
-              "id": "<volatile:key>",
-              "isSystem": false,
-              "operatingOrg": null,
-              "permissions": [
-                "ops.manage"
-              ],
-              "role": "agent"
-            },
-            "at": "<timestamp>",
-            "auditId": "<volatile:key>",
-            "changes": [
-              {
-                "after": "ladder",
-                "before": null,
-                "field": "label"
-              }
-            ],
-            "correlationId": "<volatile:key>",
-            "operationId": "<volatile:key>"
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 1,
-        "totalPages": 1
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/slips/{id}/trail",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
       }
     },
     {
@@ -1239,7 +1205,7 @@
               "homeOrg": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],

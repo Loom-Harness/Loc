@@ -9,13 +9,13 @@
 system FulfillmentSys {
   subdomain Fulfillment {
     context Fulfillment has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         total: int
       }
 
-      aggregate Shipment has crud {
+      aggregate Shipment is optimisticallyConcurrent, has crud {
         orderRef: Order id
         status: string
         operation markTracked() { status := "Tracked" }

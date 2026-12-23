@@ -584,7 +584,7 @@ system S {
 }`;
 
 /** A tenant system whose deployable and tests are the knobs of the `tenant:` /
- *  `in { org }` firing arms.  The registry's seed row names the org `acme`. */
+ *  `in { tenant }` firing arms.  The registry's seed row names the tenant `acme`. */
 const tenantSourceSys = (opts: {
   tenancy?: boolean;
   deployable?: string;
@@ -1012,26 +1012,24 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
   deployable web { platform: web design: mantine targets: api ui: WebApp { C: api } port: 3001 }
 }`,
+  // A criterion over the audit store that compares the stored actor.
+  "loom.audit-actor-compared": `
+system S {
+  user { id: string }
+  subdomain Sub { context C has handlers {
+    aggregate Order is changeAudited has crud { code: string }
+    criterion By(who: json) of AuditEntry = actor == who
+  } }
+  api A has routes(of: Sub)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 auth: required }
+}`,
   // `AuditEntry` written as a stored field — it stands only as a queryHandler
   // `AuditEntry[]` return.
   "loom.audit-entry-position":
     repoOnly(`    aggregate Order has crud { code: string  trail: AuditEntry[] }
    `),
-  "loom.audited-backend-unsupported": repoOnly(`    aggregate Order has crud {
-      code: string
-      operation dispatch() audited { code := "x" }
-    }`),
-  "loom.audited-no-command": aggShape("audited", "      name: string"),
-
-  // 22 uncoded sites: the three "modifier on a private operation" warnings,
-  // the guard type checks, the assignment / collection-mutation ladder, the
-  // `emit` field checks and the l-value / call resolution chain.  All of them
-  // shared one `loom.unknown` on the wire.  `orderOps(...)` puts the defect in
-  // one aggregate body, which is where every one of them lives.
-  "loom.audited-private-operation": orderOps(
-    "private operation quiet() audited { total := total + 1 }",
-  ),
-
   // `auth: required` + a `user { … }` block with no `auth { oidc }`: the
   // generated verifier is the dev stub (on only under DEV_AUTH=1, header-
   // forgeable) — a development login, which the warning says.
@@ -1236,7 +1234,7 @@ system S {
     queryHandler Q(id: Order id): bool { let o = Order.get(id)  let k = 1  return can k.close(1) }
   } }
 }`,
-  "loom.capability-host-invalid": uiWith("auditable", "is"),
+  "loom.capability-host-invalid": uiWith("timestamped", "is"),
   "loom.capability-shadowed-by-macro": `
 capability crud { note: string }
 system S { subdomain M { context C has handlers {
@@ -1514,7 +1512,7 @@ system S {
     }
   }
 }`,
-  // A ui listens to a shared event (one with no org).
+  // A ui listens to a shared event (one with no tenant).
   "loom.cross-tenant-event-ui": `
 system RtShop {
   user { email: string  tenantId: string }
@@ -1834,7 +1832,7 @@ system S {
     }
   }
 }`,
-  // `shareable` with no `tenancy by … of <Registry>` to name grantee orgs by.
+  // `shareable` with no `tenancy by … of <Registry>` to name grantee tenants by.
   // A principal read inside a stateless domain service.
   "loom.domain-service-no-principal": `
 system R {
@@ -3137,6 +3135,19 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
 }`,
   "loom.mask-unless-not-bool": orderTypes("masked: string  mask unless total"),
+  "loom.mask-value-object-field": `
+system S {
+  subdomain M {
+    context C has handlers {
+      valueObject Contact { city: string  phone: string secret }
+      event Moved { to: Contact }
+    }
+  }
+  storage pg { type: postgres }
+  resource s { for: C, kind: state, use: pg }
+  deployable d { platform: node  contexts: [C]  dataSources: [s]  port: 3000 }
+}
+`,
   "loom.match-duplicate-variant": unionMatch(
     `Order o => { message := o.code }, Order p => { message := p.code }, NotFound => { message := "" }`,
   ),
@@ -3391,12 +3402,6 @@ system Beta {
       operation measure() { size := this.path.length }
     }
    `),
-  // An `observe` member: its body changes nothing, reads no repository and
-  // sends nothing, and an observer on a created row reads no `persisted`.
-  "loom.observe-audited": repoOnly(`    aggregate Order audited is changeAudited has crud {
-      qty: int
-    }
-   `),
   "loom.observe-body-effect": repoOnly(`    event Bumped is tenantOwned { by: int }
     aggregate Order has crud {
       qty: int
@@ -3417,6 +3422,13 @@ system Beta {
       apply(e: Opened) { owner := e.owner }
     }
    `),
+  "loom.observe-frozen-public-only": `
+system S { subdomain M { context C {
+  aggregate Order is changeAudited { code: string }
+} }
+storage pg { type: postgres }
+resource st { for: C, kind: state, use: pg }
+deployable d { platform: dotnet contexts: [C] dataSources: [st] serves: none port: 4000 } }`,
   "loom.observe-persisted-on-create": repoOnly(`    event Bumped is tenantOwned { by: int }
     aggregate Order has crud {
       qty: int
@@ -3462,49 +3474,6 @@ system S {
   // on a property / invariant / derived / default.
   "loom.operator-non-bool-operands": orderTypes("derived bad: bool = total && name"),
   "loom.operator-operand-mismatch": orderTypes("derived bad: string = total + flag"),
-  "loom.org-context-gate-unmet": `
-system OrgCtx {
-  user { id: guid  tenantId: string }
-  subdomain Core {
-    tenancy using Org
-    context Books has handlers {
-      aggregate Note {
-        label: string
-        scope: string?
-        operation stampScope() { scope := organizationContext.org }
-      }
-      aggregate Org { name: string }
-    }
-  }
-  storage primary { type: postgres }
-  resource b { for: Books, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Books], dataSources: [b], port: 3000, serves: none
-}
-}`,
-  // M-T3.6 items 3+5 — `organizationContext` has exactly one member, `.orgPath`.
-  // Any other shape is refused by name (the operating org's id is not
-  // derivable from a submitted path without a registry read).
-  "loom.org-context-surface": `
-system OrgCtx {
-  user { id: guid  tenantId: string }
-  subdomain Core {
-    tenancy using Org
-    context Books has handlers {
-      aggregate Account is tenantOwned has crud {
-        label: string
-        scope: string?
-        operation note() { scope := organizationContext.tenantId }
-      }
-      aggregate Org has crud { name: string }
-      policy { write Org requires currentUser.isSystem }
-    }
-  }
-  storage primary { type: postgres }
-  resource b { for: Books, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Books], dataSources: [b], auth: required, tenant: user.tenantId, port: 3000, serves: none
-}
-}`,
-
   // Two `CreateForm`s on ONE page, over DIFFERENT aggregates.  React/Svelte
   // emit the pack's bare `create` / `form` / `register` / `handleSubmit` twice
   // in one scope (TS2300); Vue dedupes the declarations and COMPILES, so the
@@ -3704,7 +3673,7 @@ system S {
   deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
   deployable web { platform: reactt, targets: api, ui: WebApp, port: 3001 }
 }`,
-  // `partnership` with no tenancy block: there are no orgs to link.
+  // `partnership` with no tenancy block: there are no tenants to link.
   "loom.partnership-no-tenancy": `
 system S {
   user { id: string  permissions: string[] }
@@ -3727,7 +3696,7 @@ system S {
     }
   }
 }`,
-  // The bound aggregate is not tenant-owned: a partnership is a row in each org.
+  // The bound aggregate is not tenant-owned: a partnership is a row in each tenant.
   "loom.partnership-not-tenant-owned": `
 system S {
   user { id: string  tenantId: string  permissions: string[] }
@@ -3794,7 +3763,7 @@ system S {
     'deployable api2 { platform: "node@v999" contexts: [Orders] dataSources: [st] serves: none port: 3002 }',
   ),
 
-  // A share rule whose `exists` row is not tied to the shared row's org.
+  // A share rule whose `exists` row is not tied to the shared row's tenant.
   "loom.policy-cross-tenant-unanchored": `
 system S {
   roles { admin }
@@ -4421,6 +4390,15 @@ system S {
     }
   }
 }`,
+  // The retired name is the point of this fixture, so keep it as written.
+  "loom.removed-auditable":
+    "system S { subdomain M { context C {\n" +
+    "  aggregate Order is auditable { code: string }\n} } }",
+
+  // The retired word is the point of this fixture, so keep it as written.
+  "loom.removed-audited":
+    "system S { subdomain M { context C {\n" + "  aggregate Order audited { code: string }\n} } }",
+
   // Written with `=` on purpose: this fixture proves the old backfill spelling is refused.
   "loom.removed-backfill-equals":
     "system S { subdomain M { context C {\n" +
@@ -4466,6 +4444,27 @@ system S {
     "system S {\n" +
     '  ui Web { page Home { route: "/"  body: Text { "x" } }\n' +
     '    menu { section "Main" { link Home } } }\n}',
+
+  // The removed spelling is the point of this fixture, so keep it as written.
+  "loom.removed-organization-context": `
+system Ctx {
+  user { id: guid  tenantId: string }
+  subdomain Core {
+    tenancy using Org
+    context Books has handlers {
+      aggregate Account is tenantOwned has crud {
+        label: string
+        scope: string?
+        operation note() { scope := organizationContext.org } // rename-tenant:keep
+      }
+      aggregate Org has crud { name: string }
+      policy { write Org requires currentUser.isSystem }
+    }
+  }
+  storage primary { type: postgres }
+  resource b { for: Books, kind: state, use: primary }
+  deployable api { platform: node, contexts: [Books], dataSources: [b], auth: required, tenant: user.tenantId, port: 3000, serves: none }
+}`,
 
   // The `repository` declaration is the point of this fixture, so keep it as written.
   "loom.removed-repository":
@@ -4535,6 +4534,11 @@ system S {
   "loom.removed-valueobject":
     "system S { subdomain M { context C {\n" +
     "  valueobject Cost { amount: decimal }\n  aggregate Order { code: string }\n} } }",
+
+  "loom.removed-versioned":
+    "system S { subdomain M { context C {\n" +
+    "  aggregate Order is versioned { code: string }\n" +
+    "} } }",
 
   // The `with` header is the point of this fixture, so keep it as written.
   "loom.removed-with-header":
@@ -5201,7 +5205,7 @@ system S {
     "deployable api2 { platform: node contexts: [Orders] dataSources: [st] serves: GhostApi port: 3002 }",
   ),
 
-  // A write share whose record anyone in its org may create.
+  // A write share whose record anyone in its tenant may create.
   "loom.settle-fail-send-unknown": principalSys({
     e2e: `  test e2e "e" against d { fail send Nothing }`,
   }),
@@ -5519,7 +5523,7 @@ system S {
     }
   }\n  subdomain Other { tenancy using Org { membership using Member(profileReaders: Readers) } context X { aggregate Y { n: string } } }
 }`, // One entry kind twice.
-  // Two deployables name their org by different token claims.
+  // Two deployables name their tenant by different token claims.
   "loom.tenancy-claim-disagreement": tenantSourceSys({
     deployable:
       "deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required tenant: user.tenantId }\n" +
@@ -5618,45 +5622,6 @@ system S {
 
   "loom.tenancy-join-unknown":
     "system S { user { id: string  tenantId: string } subdomain D { tenancy using Org context R { aggregate Org { name: string } } context C has multitenancy(Lab) { aggregate T { name: string } } } }",
-  // A gate on shared (`crossTenant`) data reading the caller's role in an org.
-  "loom.tenancy-orgless-gate": `
-system S {
-  roles { admin }
-  user { id: guid  tenantId: string  role: string }
-  subdomain D { tenancy using Org context C has handlers {
-    aggregate Org has crud { name: string }
-    aggregate Plan has crud { code: string }
-    policy {
-      write Plan requires currentUser.role == admin
-      write Org requires currentUser.isSystem
-    }
-  } }
-  api Api has routes(of: D)
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
-}`,
-
-  // Shared (`crossTenant`) data holding an id of tenant data: every org would
-  // see another org's row ids.
-  "loom.tenancy-orgless-ref": `
-system S {
-  user { id: guid  tenantId: string }
-  subdomain D { tenancy using Org context C has handlers {
-    aggregate Org has crud { name: string }
-    aggregate Acct is tenantOwned has crud { owner: string }
-    aggregate Plan has crud { code: string  acct: Acct id }
-    repository Accts for Acct { }
-    repository Plans for Plan { }
-    repository Orgs for Org { }
-    policy { write Org requires currentUser.isSystem }
-  } }
-  api Api has routes(of: D)
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
-}`,
-
   // A query-time projection over a tenant-scoped fold: the raw-table query
   // path carries no fold read scope.
   "loom.tenancy-projection-over-scoped-fold": `
@@ -5736,7 +5701,7 @@ system S {
   // The operating scope read on a deployable with no auth:
   // there is no auth middleware, so no switch gate, so the read would be an
   // unvalidated caller-submitted value.
-  // The tenant registry's canonical create is the root-org create: with no
+  // The tenant registry's canonical create is the root-tenant create: with no
   // `requires` on it and no `policy { write Org requires … }`, any signed-in
   // caller could found a tenant.
   "loom.tenancy-registry-event-sourced-unsupported": `
@@ -5794,28 +5759,67 @@ system S {
     deployable:
       'deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required tenant: foo "x" }',
   }),
-  // A backend serving tenant data that never says how a request names its org.
+  // A backend serving tenant data that never says how a request names its tenant.
   "loom.tenancy-tenant-missing": tenantSourceSys({
     deployable:
       "deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }",
   }),
-  "loom.tenancy-test-org-context-placement": tenantSourceSys({
-    ctxTest: '    test "t" { in { org: acme } let n = Note.create(text: "a") }',
+  // A gate on shared (`crossTenant`) data reading the caller's role in a tenant.
+  "loom.tenancy-tenantless-gate": `
+system S {
+  roles { admin }
+  user { id: guid  tenantId: string  role: string }
+  subdomain D { tenancy using Org context C has handlers {
+    aggregate Org has crud { name: string }
+    aggregate Plan has crud { code: string }
+    policy {
+      write Plan requires currentUser.role == admin
+      write Org requires currentUser.isSystem
+    }
+  } }
+  api Api has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
+}`,
+
+  // Shared (`crossTenant`) data holding an id of tenant data: every tenant would
+  // see another tenant's row ids.
+  "loom.tenancy-tenantless-ref": `
+system S {
+  user { id: guid  tenantId: string }
+  subdomain D { tenancy using Org context C has handlers {
+    aggregate Org has crud { name: string }
+    aggregate Acct is tenantOwned has crud { owner: string }
+    aggregate Plan has crud { code: string  acct: Acct id }
+    repository Accts for Acct { }
+    repository Plans for Plan { }
+    repository Orgs for Org { }
+    policy { write Org requires currentUser.isSystem }
+  } }
+  api Api has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
+}`,
+
+  "loom.tenancy-test-tenant-context-placement": tenantSourceSys({
+    ctxTest: '    test "t" { in { tenant: acme } let n = Note.create(text: "a") }',
   }),
-  "loom.tenancy-test-org-key-unknown": tenantSourceSys({
-    e2e: '  test e2e "t" against d { in { org: acme, orgs: acme } }',
+  "loom.tenancy-test-tenant-key-unknown": tenantSourceSys({
+    e2e: '  test e2e "t" against d { in { tenant: acme, orgs: acme } }',
   }),
-  "loom.tenancy-test-org-missing": tenantSourceSys({
+  "loom.tenancy-test-tenant-missing": tenantSourceSys({
     e2e: '  test e2e "t" against d { in { reason: "x" } }',
   }),
-  "loom.tenancy-test-org-no-tenancy": tenantSourceSys({
+  "loom.tenancy-test-tenant-no-tenancy": tenantSourceSys({
     tenancy: false,
     deployable:
       "deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }",
-    e2e: '  test e2e "t" against d { in { org: acme } }',
+    e2e: '  test e2e "t" against d { in { tenant: acme } }',
   }),
-  "loom.tenancy-test-org-unknown": tenantSourceSys({
-    e2e: '  test e2e "t" against d { in { org: nope } }',
+  "loom.tenancy-test-tenant-unknown": tenantSourceSys({
+    e2e: '  test e2e "t" against d { in { tenant: nope } }',
   }),
   // An invite that could never bind: zero days.
   "loom.tenancy-workflow-mixed-hosts": `
@@ -5844,6 +5848,49 @@ system S {
   deployable other { platform: java contexts: [D, C] dataSources: [dst, st] port: 8081 auth: required tenant: user.tenantId serves: none }
 }
 language D { term Org { plural: Orgs }  term P { plural: Ps }  term W { plural: Ws } }`,
+  "loom.tenant-context-gate-unmet": `
+system OrgCtx {
+  user { id: guid  tenantId: string }
+  subdomain Core {
+    tenancy using Org
+    context Books has handlers {
+      aggregate Note {
+        label: string
+        scope: string?
+        operation stampScope() { scope := currentTenant }
+      }
+      aggregate Org { name: string }
+    }
+  }
+  storage primary { type: postgres }
+  resource b { for: Books, kind: state, use: primary }
+  deployable api { platform: node, contexts: [Books], dataSources: [b], port: 3000, serves: none
+}
+}`,
+  // M-T3.6 items 3+5 — `currentTenant` has exactly one member, `.orgPath`.
+  // Any other shape is refused by name (the operating tenant's id is not
+  // derivable from a submitted path without a registry read).
+  "loom.tenant-context-surface": `
+system OrgCtx {
+  user { id: guid  tenantId: string }
+  subdomain Core {
+    tenancy using Org
+    context Books has handlers {
+      aggregate Account is tenantOwned has crud {
+        label: string
+        scope: string?
+        operation note() { scope := currentTenant.tenantId }
+      }
+      aggregate Org has crud { name: string }
+      policy { write Org requires currentUser.isSystem }
+    }
+  }
+  storage primary { type: postgres }
+  resource b { for: Books, kind: state, use: primary }
+  deployable api { platform: node, contexts: [Books], dataSources: [b], auth: required, tenant: user.tenantId, port: 3000, serves: none
+}
+}`,
+
   "loom.tenant-membership-invite-ttl": `
 system S {
   user { id: string  tenantId: string  email: string? }
@@ -6098,8 +6145,8 @@ system S {
   "loom.throw-kind-outside-tothrow": throwKindProbe({
     unitBody: `          expect(wo.reference).toBe(invariant)`,
   }),
-  // A timer fires with no org, so its tick must carry none.
-  "loom.timer-event-org": `
+  // A timer fires with no tenant, so its tick must carry none.
+  "loom.timer-event-tenant": `
 system TimerOrg {
   user { id: guid  tenantId: string }
   subdomain Ops {
@@ -6483,16 +6530,6 @@ system S {
   deployable web { platform: web, targets: apiOne, ui: U { O: apiOne, T: apiTwo }, port: 3002, design: mantine }
 }
 `,
-  "loom.ui-org-switch-conflict": orgSwitchSystem(
-    `${ORG_SWITCH}, ${ORG_SWITCH.replace("PeopleApi.searchOrgs", "OtherApi.searchOrgs")}`,
-    "user.tenantId",
-    'api OtherApi { route GET "/orgs/find" send People.SearchOrgs }',
-  ),
-  "loom.ui-org-switch-path-tenant": orgSwitchSystem(ORG_SWITCH, 'path "org"'),
-  "loom.ui-org-switch-source": orgSwitchSystem(
-    "OrgSwitch { mine: PeopleApi.myMemberships }",
-    "user.tenantId",
-  ),
   "loom.ui-page-duplicate": uiMembers(
     'page Twin { route: "/a"  body: Stack { Text { "hi" } } }\n' +
       '    page Twin { route: "/b"  body: Stack { Text { "hi" } } }',
@@ -6583,6 +6620,16 @@ system S {
   deployable web { platform: web design: mantine targets: api ui: WebApp { C: api } port: 3001 }
 }`,
 
+  "loom.ui-tenant-switch-conflict": orgSwitchSystem(
+    `${ORG_SWITCH}, ${ORG_SWITCH.replace("PeopleApi.searchOrgs", "OtherApi.searchOrgs")}`,
+    "user.tenantId",
+    'api OtherApi { route GET "/orgs/find" send People.SearchOrgs }',
+  ),
+  "loom.ui-tenant-switch-path-tenant": orgSwitchSystem(ORG_SWITCH, 'path "org"'),
+  "loom.ui-tenant-switch-source": orgSwitchSystem(
+    "OrgSwitch { mine: PeopleApi.myMemberships }",
+    "user.tenantId",
+  ),
   // `this` in a page action on a walker frontend: no aggregate instance is in
   // scope there.  Without the gate the model reports `0 error(s)` and then the
   // shared walker / Feliz update renderer abort `ddd generate system`.
@@ -6668,8 +6715,8 @@ system Unconstructible {
       }
     }
    `),
-  // `ignoring tenantOwned` keeps a key global across orgs; on an aggregate
-  // that is not tenant-owned there is no org scope to ignore.
+  // `ignoring tenantOwned` keeps a key global across tenants; on an aggregate
+  // that is not tenant-owned there is no tenant scope to ignore.
   "loom.unique-ignoring-invalid": `
 system UniqueIgnoring {
   subdomain S { context Catalog {
@@ -6920,7 +6967,7 @@ system VanillaActor {
       operation addLine(qty: int) when qty > 0 { total := total + qty }
     }
    `),
-  // An operation's `with organizationContext.org` block holds only emits.
+  // An operation's `with currentTenant` block holds only emits.
   "loom.with-operation": `
 system S {
   user { id: string  tenantId: string  role: string }
@@ -6930,65 +6977,14 @@ system S {
       aggregate Org has crud { name: string }
       aggregate Note is tenantOwned has crud {
         text: string
-        operation touch(o: string) { with organizationContext.org = o { text := "x" } }
+        operation touch(o: string) { with currentTenant = o { text := "x" } }
       }
       policy { write Org requires currentUser.role == "admin" }
-    }
-  }
-}`,
-  // A request-frame block replaces the caller's org.
-  "loom.with-org-override": `
-system S {
-  user { id: string  tenantId: string  role: string }
-  subdomain M {
-    tenancy using Org
-    context C has handlers {
-      aggregate Org has crud { name: string }
-      aggregate Note is tenantOwned has crud { text: string }
-      command Remind { org: string }
-      commandHandler Handler(cmd: Remind): int {
-        with organizationContext.org = cmd.org { }
-        return 1
-      }
-      policy { write Org requires currentUser.role == "admin" }
-    }
-  }
-}`,
-  // The org value is not an org id.
-  "loom.with-org-value": `
-system S {
-  user { id: string  tenantId: string  role: string }
-  subdomain M {
-    tenancy using Org
-    context C has handlers {
-      aggregate Org has crud { name: string }
-      aggregate Note is tenantOwned has crud { text: string }
-      command Remind { org: string, n: int }
-      commandHandler Handler(cmd: Remind): int {
-        with organizationContext.org = cmd.n { }
-        return 1
-      }
-      policy { write Org requires currentUser.role == "admin" }
-    }
-  }
-}`,
-  // `with organizationContext.org` in a system with no `tenancy by`.
-  "loom.with-org-without-tenancy": `
-system S {
-  user { id: string  role: string }
-  subdomain M {
-    context C has handlers {
-      aggregate Note has crud { text: string }
-      command Remind { org: string }
-      commandHandler Handler(cmd: Remind): int {
-        with organizationContext.org = cmd.org { }
-        return 1
-      }
     }
   }
 }`,
   // `with` outside a workflow or handler body (an operation takes only the
-  // org block around its emits).
+  // tenant block around its emits).
   "loom.with-placement": `
 system S {
   user { id: string  tenantId: string  role: string }
@@ -7019,6 +7015,57 @@ system S {
         return 1
       }
       policy { write Org requires currentUser.role == "admin" }
+    }
+  }
+}`,
+  // A request-frame block replaces the caller's tenant.
+  "loom.with-tenant-override": `
+system S {
+  user { id: string  tenantId: string  role: string }
+  subdomain M {
+    tenancy using Org
+    context C has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Note is tenantOwned has crud { text: string }
+      command Remind { org: string }
+      commandHandler Handler(cmd: Remind): int {
+        with currentTenant = cmd.org { }
+        return 1
+      }
+      policy { write Org requires currentUser.role == "admin" }
+    }
+  }
+}`,
+  // The tenant value is not a tenant id.
+  "loom.with-tenant-value": `
+system S {
+  user { id: string  tenantId: string  role: string }
+  subdomain M {
+    tenancy using Org
+    context C has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Note is tenantOwned has crud { text: string }
+      command Remind { org: string, n: int }
+      commandHandler Handler(cmd: Remind): int {
+        with currentTenant = cmd.n { }
+        return 1
+      }
+      policy { write Org requires currentUser.role == "admin" }
+    }
+  }
+}`,
+  // `with currentTenant` in a system with no `tenancy by`.
+  "loom.with-tenant-without-tenancy": `
+system S {
+  user { id: string  role: string }
+  subdomain M {
+    context C has handlers {
+      aggregate Note has crud { text: string }
+      command Remind { org: string }
+      commandHandler Handler(cmd: Remind): int {
+        with currentTenant = cmd.org { }
+        return 1
+      }
     }
   }
 }`,

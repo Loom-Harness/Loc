@@ -64,7 +64,7 @@ system S {
       aggregate Member is tenantOwned { }`
           : ""
       }
-      aggregate Note audited is tenantOwned has crud { body: string }
+      aggregate Note is changeAudited, tenantOwned has crud { body: string }
       policy { write Org requires currentUser.tenantId == "root" }
     }
   }
@@ -129,8 +129,8 @@ describe("history-actor plan census", () => {
       MODEL(false)
         .replace("tenancy using Org", "")
         .replace(
-          "aggregate Note audited is tenantOwned has crud",
-          "aggregate Note audited has crud",
+          "aggregate Note is changeAudited, tenantOwned has crud",
+          "aggregate Note is changeAudited has crud",
         )
         .replace(" tenant: user.tenantId", ""),
     );

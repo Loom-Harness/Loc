@@ -38,12 +38,12 @@ async function aggregateArgOf(src: string, projection: string): Promise<ExprIR> 
 
 /** `dashboard` synthesises `projection OrderTotals { … sum(o.total) }`. */
 const MACRO_BUILT = `system S { subdomain D { context Orders has dashboard {
-  aggregate Order { code: string  total: money }
+  aggregate Order is optimisticallyConcurrent { code: string  total: money }
  } } }`;
 
 /** The same projection, written by hand. */
 const HAND_WRITTEN = `system S { subdomain D { context Orders {
-  aggregate Order { code: string  total: money }
+  aggregate Order is optimisticallyConcurrent { code: string  total: money }
   projection Hand { totalSum: money
     from Order as o
     select totalSum = sum(o.total) } } } }`;

@@ -1624,7 +1624,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   },
   "src/generator/typescript/emit/mikroorm-filter.ts#rawPredicateEntry": {
     guardedBy: ["loom.policy-row-not-queryable", "loom.criterion-not-selectable"],
-    note: "reached only for `organizationContext.ancestors.contains(<column>)`, which the predicate gate admits only with a row column — exactly what `lineageSql` renders",
+    note: "reached only for `currentTenant.ancestors.contains(<column>)`, which the predicate gate admits only with a row column — exactly what `lineageSql` renders",
   },
 
   "src/generator/typescript/emit/schema.ts#drizzleColumnLinesForName": {

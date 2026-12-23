@@ -13,7 +13,7 @@
 //   loom.history-read-unpaged   — a handler answers a whole trail where live
 //       targets alone serve it.
 //   loom.history-not-audited    — the aggregate keeps no trail: it has no
-//       audited command, or its response record leaves no field to diff.
+//       change trail, or its response record leaves no field to diff.
 //   loom.instance-read-placement — `W.instances()` / `W.instance(k)` outside a
 //       queryHandler `let`.
 //   loom.instance-read-unobservable — the workflow keeps no instance rows to
@@ -153,12 +153,12 @@ export function validateHistoryReads(ctx: BoundedContextIR, diags: LoomDiagnosti
   };
 
   // An `AuditEntry` return needs the entry record, which a backend emits
-  // beside the history route of an audited aggregate in this context.
-  const audited = ctx.repositories.some((r) => r.historyFind);
+  // beside the history route of a change-audited aggregate in this context.
+  const keepsTrail = ctx.repositories.some((r) => r.historyFind);
   for (const h of ctx.queryHandlers ?? []) {
     const rt = h.returnType;
     const row = rt?.kind === "array" ? rt.element : rt ? pagedReturn(rt)?.arg : undefined;
-    if (!audited && row?.kind === "primitive" && row.name === "AuditEntry")
+    if (!keepsTrail && row?.kind === "primitive" && row.name === "AuditEntry")
       diags.push({
         severity: "error",
         code: "loom.audit-entry-position",

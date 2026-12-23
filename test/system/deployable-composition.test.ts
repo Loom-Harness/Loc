@@ -30,7 +30,7 @@ async function parse(source: string) {
 const SALES_DOMAIN = `
   subdomain Sales {
     context Orders has handlers {
-      aggregate Customer { name: string }
+      aggregate Customer is optimisticallyConcurrent { name: string }
     }
   }
   api SalesApi has routes(of: Sales)
@@ -277,8 +277,8 @@ describe("deployable composition (serves + ui-compose)", () => {
     it("two params from two different backends — fully bound", async () => {
       const { errors } = await parse(`
         system S {
-          subdomain Sales { context Orders has handlers { aggregate Customer { name: string } } }
-          subdomain Marketing { context Campaigns has handlers { aggregate Campaign { name: string } } }
+          subdomain Sales { context Orders has handlers { aggregate Customer is optimisticallyConcurrent { name: string } } }
+          subdomain Marketing { context Campaigns has handlers { aggregate Campaign is optimisticallyConcurrent { name: string } } }
           api SalesApi has routes(of: Sales)
           api MktgApi has routes(of: Marketing)
           ui WebApp {

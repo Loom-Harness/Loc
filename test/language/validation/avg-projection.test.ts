@@ -26,7 +26,7 @@ const uiAvg = (proj: string) => `
   system Shop {
     subdomain Sales {
       context Sales has handlers {
-        aggregate Order has crud { customerId: string }
+        aggregate Order is optimisticallyConcurrent, has crud { customerId: string }
       }
     }
     api SalesApi has routes(of: Sales)

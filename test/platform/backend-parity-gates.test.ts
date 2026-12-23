@@ -120,9 +120,9 @@ const auditedDdd = (platform: string): string => `
 system Shop {
   subdomain Core {
     context Ordering has handlers {
-      aggregate Order {
+      aggregate Order is changeAudited {
         status: string
-        operation cancel() audited { status := "cancelled" }
+        operation cancel() { status := "cancelled" }
       }
     }
   }
@@ -365,10 +365,10 @@ const auditedLifecycleDdd = (platform: string): string => `
 system ShopLc {
   subdomain Core {
     context Ordering has handlers {
-      aggregate Order {
+      aggregate Order is changeAudited {
         status: string
-        create(status: string) audited { this.status := status }
-        destroy() audited { }
+        create(status: string) { this.status := status }
+        destroy() { }
       }
     }
   }
@@ -586,12 +586,12 @@ const FEATURES: readonly Feature[] = [
     },
   },
   {
-    name: "audited operation (`operation … audited`)",
+    name: "change-audited aggregate, operations",
     ddd: auditedDdd,
     // every backend emits it (vanilla emits the
     // audit_records side table).
     marker: {
-      node: "audit_records",
+      node: "audit_entries",
       dotnet: "audit_records",
       java: "audit_records",
       python: "audit_records",
@@ -629,13 +629,13 @@ const FEATURES: readonly Feature[] = [
     },
   },
   {
-    name: "audited LIFECYCLE action (`create … audited` / `destroy … audited`)",
+    name: "change-audited aggregate, lifecycle",
     ddd: auditedLifecycleDdd,
     // every backend emits it — a SEPARATE emit path from the operation row
     // above.  Markers pin the DESTROY staging so the operation row can't cover
     // for this one.
     marker: {
-      node: 'openOrderHistory(tx).append(o, { action: "destroy"',
+      node: 'targetType: "Order"',
       dotnet: '"audit_recorded", "destroy", "Order"',
       java: 'CatalogLog.event("audit_recorded", "debug", "action", "destroy", "target", "Order"',
       python: 'operation_id="destroyOrder",',

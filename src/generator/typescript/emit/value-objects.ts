@@ -1,4 +1,5 @@
 import type { BoundedContextIR, EnumIR, TypeIR, ValueObjectIR } from "../../../ir/types/loom-ir.js";
+import { forApiRead } from "../../../ir/util/wire-access.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { ruleCode, ruleText } from "../../_i18n/rule-text.js";
@@ -198,7 +199,7 @@ function renderValueObject(v: ValueObjectIR): string[] {
     // The rule carries the same `code` the wire rung does (its identity key, or
     // the generic key of an unnamed rule), and a named one the values it read,
     // so the errors[] entry a body-side breach answers can be localised too.
-    const params = inv.message ? tsRuleParams(inv, renderTsExpr) : undefined;
+    const params = inv.message ? tsRuleParams(inv, renderTsExpr, v) : undefined;
     const tail = `, ${JSON.stringify(ruleCode(inv))}${params ? `, ${params}` : ""}`;
     return `    ${check} throw new ${T.ValueObjectInvariantError}(${JSON.stringify(v.name)}, ${JSON.stringify(text)}${tail});`;
   });
@@ -247,6 +248,19 @@ function renderValueObject(v: ValueObjectIR): string[] {
           "  }",
           "",
         ];
+  // A serialized value object leaves its `internal` / `secret` fields out, so a
+  // body that answers the instance itself discloses what the wire projection
+  // does.  Persistence encodes field by field and is not affected.
+  const readable = forApiRead(v.fields);
+  const toJson =
+    readable.length === v.fields.length
+      ? []
+      : [
+          "  toJSON(): Record<string, unknown> {",
+          `    return { ${readable.map((f) => `${DOMAIN_NAMES.ts.field(f.name)}: this.${DOMAIN_NAMES.ts.field(f.name)}`).join(", ")} };`,
+          "  }",
+          "",
+        ];
   return [
     `export class ${v.name} {`,
     ...fieldDecls,
@@ -257,6 +271,7 @@ function renderValueObject(v: ValueObjectIR): string[] {
     ...invariants,
     "  }",
     "",
+    ...toJson,
     ...fromStored,
     `  equals(other: ${v.name}): boolean {`,
     `    ${equalsBody}`,

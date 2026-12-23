@@ -61,7 +61,7 @@ export const ROWS_B: Record<string, SlotRow> = {
   "LayoutEntry.aggregate": {
     resolves: "loom.resource-layout-unknown-aggregate",
     fixture: fx(
-      `system S { subdomain D { context C has handlers { aggregate T { name: string } } }  storage pg { type: postgres }  resource cs { for: C, kind: state, use: pg, inheritanceUsing: { ZzzNoSuch: ownTable } } }`,
+      `system S { subdomain D { context C has handlers { aggregate T is optimisticallyConcurrent { name: string } } }  storage pg { type: postgres }  resource cs { for: C, kind: state, use: pg, inheritanceUsing: { ZzzNoSuch: ownTable } } }`,
       "ZzzNoSuch",
     ),
   },
@@ -90,7 +90,7 @@ export const ROWS_B: Record<string, SlotRow> = {
   "MacroCall.registry": {
     resolves: "loom.tenancy-join-unknown",
     fixture: fx(
-      `system S { user { id: string  tenantId: string } subdomain D { tenancy using Org context R { aggregate Org { name: string } } context C has multitenancy(Missing) { aggregate T { name: string } } } }`,
+      `system S { user { id: string  tenantId: string } subdomain D { tenancy using Org context R { aggregate Org is optimisticallyConcurrent { name: string } } context C has multitenancy(Missing) { aggregate T is optimisticallyConcurrent { name: string } } } }`,
       "Missing",
     ),
   },
@@ -117,7 +117,7 @@ export const ROWS_B: Record<string, SlotRow> = {
 system Shop {
   subdomain Sales {
     context Sales has getHandler(of: Item, key: "nope") {
-      aggregate Item { sku: string  unique (sku) }
+      aggregate Item is optimisticallyConcurrent { sku: string  unique (sku) }
     }
   }
 }`,
@@ -149,7 +149,7 @@ ${thing()}`,
       `
 system S {
   subdomain D { context C has handlers {
-    aggregate Thing has crud { name: string }
+    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
   } }
   api A has routes(of: D) { route GET "/x" send C.Nope }
 }`,
@@ -165,7 +165,7 @@ system S {
   subdomain D {
     permissions { edit implies nope }
     context C has handlers {
-      aggregate Thing has crud { name: string }
+      aggregate Thing is optimisticallyConcurrent, has crud { name: string }
     }
   }
 }`,
@@ -182,7 +182,7 @@ system S {
   user Janitor { shift: janitor }
   subdomain D {
     context C has handlers {
-      aggregate Thing has crud { name: string }
+      aggregate Thing is optimisticallyConcurrent, has crud { name: string }
     }
   }
 }`,
@@ -199,7 +199,7 @@ system S {
   user Janitor { role: nope }
   subdomain D {
     context C has handlers {
-      aggregate Thing has crud { name: string }
+      aggregate Thing is optimisticallyConcurrent, has crud { name: string }
     }
   }
 }`,
@@ -215,7 +215,7 @@ system S {
   subdomain D {
     permissions { edit }
     context C has handlers {
-      aggregate Thing has crud { name: string }
+      aggregate Thing is optimisticallyConcurrent, has crud { name: string }
     }
   }
 }`,
@@ -234,7 +234,7 @@ system S {
   roles { manager }
   user { id: guid  role: string }
   subdomain D { context Vault has handlers {
-    aggregate Secret { body: string }
+    aggregate Secret is optimisticallyConcurrent { body: string }
     policy { view Secret requires true }
   } }
 }`,

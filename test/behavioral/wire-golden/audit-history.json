@@ -21,54 +21,6 @@
     {
       "seq": 2,
       "method": "GET",
-      "path": "/api/orders/{id}/history",
-      "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "R1",
-              "before": null,
-              "field": "reference"
-            },
-            {
-              "after": 5,
-              "before": null,
-              "field": "quantity"
-            },
-            {
-              "after": 0,
-              "before": null,
-              "field": "status"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "cancel",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": 7,
-              "before": 0,
-              "field": "status"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
-    },
-    {
-      "seq": 3,
-      "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
       "body": {
@@ -82,7 +34,7 @@
       }
     },
     {
-      "seq": 4,
+      "seq": 3,
       "method": "GET",
       "path": "/api/orders/by_reference?reference=R1",
       "status": 200,
@@ -97,7 +49,7 @@
       }
     },
     {
-      "seq": 5,
+      "seq": 4,
       "method": "POST",
       "path": "/api/orders/{id}/settle",
       "status": 200,
@@ -107,7 +59,7 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 5,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -122,70 +74,7 @@
       }
     },
     {
-      "seq": 7,
-      "method": "GET",
-      "path": "/api/orders/{id}/history",
-      "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "R1",
-              "before": null,
-              "field": "reference"
-            },
-            {
-              "after": 5,
-              "before": null,
-              "field": "quantity"
-            },
-            {
-              "after": 0,
-              "before": null,
-              "field": "status"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "cancel",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": 7,
-              "before": 0,
-              "field": "status"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "settle",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": 8,
-              "before": 5,
-              "field": "quantity"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
-    },
-    {
-      "seq": 8,
+      "seq": 6,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -194,195 +83,14 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 7,
       "method": "POST",
       "path": "/api/orders/{id}/cancel",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 10,
-      "method": "GET",
-      "path": "/api/orders/{id}/history",
-      "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "R2",
-              "before": null,
-              "field": "reference"
-            },
-            {
-              "after": 1,
-              "before": null,
-              "field": "quantity"
-            },
-            {
-              "after": 0,
-              "before": null,
-              "field": "status"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "cancel",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": 2,
-              "before": 0,
-              "field": "status"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
-    },
-    {
-      "seq": 11,
-      "method": "GET",
-      "path": "/api/orders/{id}/history",
-      "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "R1",
-              "before": null,
-              "field": "reference"
-            },
-            {
-              "after": 5,
-              "before": null,
-              "field": "quantity"
-            },
-            {
-              "after": 0,
-              "before": null,
-              "field": "status"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "cancel",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": 7,
-              "before": 0,
-              "field": "status"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "settle",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": 8,
-              "before": 5,
-              "field": "quantity"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
-    },
-    {
-      "seq": 12,
-      "method": "GET",
-      "path": "/api/orders/{id}/change-count",
-      "status": 200,
-      "body": 3
-    },
-    {
-      "seq": 13,
-      "method": "GET",
-      "path": "/api/orders/{id}/trail",
-      "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "R1",
-              "before": null,
-              "field": "reference"
-            },
-            {
-              "after": 5,
-              "before": null,
-              "field": "quantity"
-            },
-            {
-              "after": 0,
-              "before": null,
-              "field": "status"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "cancel",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": 7,
-              "before": 0,
-              "field": "status"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "settle",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": 8,
-              "before": 5,
-              "field": "quantity"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
-    },
-    {
-      "seq": 14,
+      "seq": 8,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -414,7 +122,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 9,
       "method": "POST",
       "path": "/api/memos",
       "status": 201,
@@ -423,7 +131,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 10,
       "method": "GET",
       "path": "/api/memos/{id}",
       "status": 200,
@@ -435,37 +143,7 @@
       }
     },
     {
-      "seq": 17,
-      "method": "GET",
-      "path": "/api/memos/{id}/history",
-      "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "note",
-              "before": null,
-              "field": "text"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
-    },
-    {
-      "seq": 18,
-      "method": "GET",
-      "path": "/api/memos/{id}/change-count",
-      "status": 200,
-      "body": 1
-    },
-    {
-      "seq": 19,
+      "seq": 11,
       "method": "GET",
       "path": "/api/memos",
       "status": 200,
@@ -485,14 +163,14 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 12,
       "method": "POST",
       "path": "/api/memos/{id}/soft_delete",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 21,
+      "seq": 13,
       "method": "GET",
       "path": "/api/memos/{id}",
       "status": 404,
@@ -509,41 +187,7 @@
       }
     },
     {
-      "seq": 22,
-      "method": "GET",
-      "path": "/api/memos/{id}/history",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Memo {id} not found",
-        "instance": "/api/memos/{id}/history",
-        "params": {
-          "type": "Ordering.Memo"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 23,
-      "method": "GET",
-      "path": "/api/memos/{id}/change-count",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Memo {id} not found",
-        "instance": "/api/memos/{id}/change-count",
-        "params": {
-          "type": "Ordering.Memo"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 24,
+      "seq": 14,
       "method": "POST",
       "path": "/api/memos/{id}/restore",
       "status": 404,
@@ -560,7 +204,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 15,
       "method": "POST",
       "path": "/api/invoices",
       "status": 201,
@@ -569,14 +213,14 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 16,
       "method": "POST",
       "path": "/api/invoices/{id}/pay",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 27,
+      "seq": 17,
       "method": "GET",
       "path": "/api/invoices/{id}",
       "status": 200,
@@ -588,35 +232,7 @@
       }
     },
     {
-      "seq": 28,
-      "method": "GET",
-      "path": "/api/invoices/{id}/history",
-      "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": 40,
-              "before": null,
-              "field": "total"
-            },
-            {
-              "after": false,
-              "before": null,
-              "field": "paid"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
-    },
-    {
-      "seq": 29,
+      "seq": 18,
       "method": "GET",
       "path": "/api/invoices",
       "status": 200,
@@ -636,14 +252,14 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 19,
       "method": "DELETE",
       "path": "/api/invoices/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 31,
+      "seq": 20,
       "method": "GET",
       "path": "/api/invoices/{id}",
       "status": 404,
@@ -660,7 +276,453 @@
       }
     },
     {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/orders/{id}/cancel",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/orders/{id}/history",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": null,
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "R1",
+                "before": null,
+                "field": "reference"
+              },
+              {
+                "after": 5,
+                "before": null,
+                "field": "quantity"
+              },
+              {
+                "after": 0,
+                "before": null,
+                "field": "status"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          },
+          {
+            "action": "cancel",
+            "actor": null,
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": 7,
+                "before": 0,
+                "field": "status"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/orders/{id}/settle",
+      "status": 200,
+      "body": {
+        "type": "int",
+        "value": 8
+      }
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/orders/{id}/history",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": null,
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "R1",
+                "before": null,
+                "field": "reference"
+              },
+              {
+                "after": 5,
+                "before": null,
+                "field": "quantity"
+              },
+              {
+                "after": 0,
+                "before": null,
+                "field": "status"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          },
+          {
+            "action": "cancel",
+            "actor": null,
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": 7,
+                "before": 0,
+                "field": "status"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          },
+          {
+            "action": "settle",
+            "actor": null,
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": 8,
+                "before": 5,
+                "field": "quantity"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/orders/{id}/cancel",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 28,
+      "method": "GET",
+      "path": "/api/orders/{id}/history",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": null,
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "R2",
+                "before": null,
+                "field": "reference"
+              },
+              {
+                "after": 1,
+                "before": null,
+                "field": "quantity"
+              },
+              {
+                "after": 0,
+                "before": null,
+                "field": "status"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          },
+          {
+            "action": "cancel",
+            "actor": null,
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": 2,
+                "before": 0,
+                "field": "status"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/orders/{id}/history",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": null,
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "R1",
+                "before": null,
+                "field": "reference"
+              },
+              {
+                "after": 5,
+                "before": null,
+                "field": "quantity"
+              },
+              {
+                "after": 0,
+                "before": null,
+                "field": "status"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          },
+          {
+            "action": "cancel",
+            "actor": null,
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": 7,
+                "before": 0,
+                "field": "status"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          },
+          {
+            "action": "settle",
+            "actor": null,
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": 8,
+                "before": 5,
+                "field": "quantity"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/orders/{id}/change-count",
+      "status": 200,
+      "body": 3
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/memos",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
       "seq": 32,
+      "method": "GET",
+      "path": "/api/memos/{id}/history",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": null,
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "note",
+                "before": null,
+                "field": "text"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/memos/{id}/change-count",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 34,
+      "method": "POST",
+      "path": "/api/memos/{id}/soft_delete",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 35,
+      "method": "GET",
+      "path": "/api/memos/{id}/history",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Memo {id} not found",
+        "instance": "/api/memos/{id}/history",
+        "params": {
+          "type": "Ordering.Memo"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 36,
+      "method": "GET",
+      "path": "/api/memos/{id}/change-count",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Memo {id} not found",
+        "instance": "/api/memos/{id}/change-count",
+        "params": {
+          "type": "Ordering.Memo"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/invoices",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "POST",
+      "path": "/api/invoices/{id}/pay",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 39,
+      "method": "GET",
+      "path": "/api/invoices/{id}/history",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": null,
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": 40,
+                "before": null,
+                "field": "total"
+              },
+              {
+                "after": false,
+                "before": null,
+                "field": "paid"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          },
+          {
+            "action": "pay",
+            "actor": null,
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": true,
+                "before": false,
+                "field": "paid"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 40,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -674,7 +736,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 41,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -688,7 +750,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 42,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -702,7 +764,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 43,
       "method": "POST",
       "path": "/api/memos/{id}/soft_delete",
       "status": 404,
@@ -719,7 +781,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 44,
       "method": "POST",
       "path": "/api/memos/{id}/soft_delete",
       "status": 404,
@@ -736,7 +798,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 45,
       "method": "POST",
       "path": "/api/memos/{id}/soft_delete",
       "status": 404,
@@ -753,7 +815,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 46,
       "method": "POST",
       "path": "/api/orders/{id}/cancel",
       "status": 422,

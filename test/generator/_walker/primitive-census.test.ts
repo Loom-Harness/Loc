@@ -228,7 +228,7 @@ const DOMAIN = `
   subdomain S {
     context C has handlers {
       enum Tier { Bronze, Gold }
-      aggregate Customer audited has crud {
+      aggregate Customer is changeAudited, optimisticallyConcurrent, has crud {
         name: string
         tier: Tier
         joined: datetime
@@ -239,7 +239,7 @@ const DOMAIN = `
         operation activate() { tier := Gold }
         derived display: string = name
       }
-      aggregate Lead has crud { name: string }
+      aggregate Lead is optimisticallyConcurrent, has crud { name: string }
       projection ByName {
         name: string
         n: int

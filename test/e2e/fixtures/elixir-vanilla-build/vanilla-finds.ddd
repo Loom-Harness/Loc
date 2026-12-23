@@ -6,7 +6,7 @@
 system Catalog {
   subdomain Core {
     context Shop has handlers, pagedHandler(of: OrdersByCustomer), getHandler(of: Latest), getHandler(of: ByCustomer) {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         total: int
       }

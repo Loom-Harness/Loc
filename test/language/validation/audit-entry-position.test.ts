@@ -1,6 +1,6 @@
 // `AuditEntry` — the record a history read answers — stands only as a
 // queryHandler's `AuditEntry paged` or `AuditEntry[]` return, and only in a context that keeps a
-// trail (an audited aggregate), where every backend emits the entry record.
+// trail (a change-audited aggregate), where every backend emits the entry record.
 
 import { describe, expect, it } from "vitest";
 import { validate } from "../../../src/api/index.js";
@@ -13,9 +13,9 @@ const SRC = (
 system S {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order has crud {
+      aggregate Order ${audited ? "is changeAudited, " : ""}has crud {
         code: string
-        operation rename(c: string) ${audited ? "audited " : ""}{ code := c }
+        operation rename(c: string) { code := c }
       }
       queryHandler OrderTrail(orderId: Order id): ${ret} {
         ${audited ? body : "return []"}

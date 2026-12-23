@@ -345,8 +345,8 @@ async function historyUiProbe(origin) {
   return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
 }
 
-/** `textProbe: "org-switch"` — the tenant switcher on the built app
- *  (`org-switch-ui.mjs`). */
+/** `textProbe: "tenant-switch"` — the tenant switcher on the built app
+ *  (`tenant-switch-ui.mjs`). */
 async function orgSwitchUiProbe(origin) {
   const name = "org-switch probe: the two sections, the reason and the headers each tenant sends";
   execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });

@@ -35,7 +35,6 @@ import type {
   OperationIR,
   RepositoryIR,
 } from "../../../../ir/types/loom-ir.js";
-import { contextHasAuditedTarget } from "../../../../ir/util/audit-capability.js";
 import { contextsHaveProvenancedField } from "../../../../ir/util/prov-id.js";
 import { lowerFirst } from "../../../../util/naming.js";
 import { databaseOfContext } from "../databases-builder.js";
@@ -88,8 +87,7 @@ export const layeredStyleAdapter: StyleAdapter = {
     //
     // Audit + provenance gates are re-derived from the context
     // surface — same predicates the orchestrator computes inline
-    // (`emit.ts:contextsHaveProvenancedField` / per-op `audited`
-    // flag).  Threaded as flags so the orchestrator rewire can drop
+    // (`emit.ts:contextsHaveProvenancedField`).  Threaded as flags so the orchestrator rewire can drop
     // the inline call and dispatch through this adapter without
     // losing the gate behavior.
     const owningCtx = contextOf(ctx, agg.name);
@@ -97,15 +95,10 @@ export const layeredStyleAdapter: StyleAdapter = {
     const enriched = agg as EnrichedAggregateIR;
     const repo = findRepoFor(owningCtx, agg.name);
     const emitProvenance = contextsHaveProvenancedField(ctx.contexts);
-    // Shared predicate: audited operations ∪ creates ∪ destroys (mirrors
-    // emit.ts's `contextHasAuditedTarget` gate so lifecycle-only-audited
-    // systems still get the audit instrumentation in system mode).
-    const emitAudit = ctx.contexts.some(contextHasAuditedTarget);
     const content = buildRoutesFile(
       enriched,
       repo,
       owningCtx,
-      emitAudit,
       emitProvenance,
       !!ctx.emitTrace,
       // `persistence: mikroorm` → the history flush runs on the EntityManager
