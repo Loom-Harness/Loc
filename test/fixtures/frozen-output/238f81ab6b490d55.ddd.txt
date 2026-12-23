@@ -1,7 +1,7 @@
 
 system InvApp {
   subdomain S {
-    context C {
+    context C has handlers {
       aggregate Product has crud {
         note: string?
         invariant note == null || note.length <= 10
@@ -17,7 +17,8 @@ system InvApp {
       body: Stack { CreateForm { of: Product } }
     }
   }
-  deployable api { platform: node contexts: [C] dataSources: [cState] port: 3000  serves: none }
+  api SApi has routes(of: S)
+  deployable api { platform: node contexts: [C] dataSources: [cState] port: 3000  serves: SApi }
   deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }
 

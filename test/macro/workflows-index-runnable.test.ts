@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
 
 const SYS = (opts: { withCommand: boolean; framework: string; design: string }) => `
-  system R { subdomain S { context A {
+  system R { subdomain S { context A has handlers {
     aggregate P has crud { name: string  derived display: string = name  operation go() { emit Went { p: id } } }
     aggregate R2 { p: P id }
     event Went { p: P id }
@@ -19,7 +19,8 @@ const SYS = (opts: { withCommand: boolean; framework: string; design: string }) 
     ui W has scaffold(subdomains: [S]) { framework: ${opts.framework} }
     storage primary { type: postgres }
     resource a { for: A, kind: state, use: primary }
-    deployable api { platform: node, contexts: [A], dataSources: [a], port: 3000, serves: none }
+    api SApi has routes(of: S)
+    deployable api { platform: node, contexts: [A], dataSources: [a], port: 3000, serves: SApi }
     deployable web { platform: web, targets: api, ui: W, port: 3001, design: ${opts.design} }
   }
 `;

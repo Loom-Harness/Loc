@@ -1,7 +1,7 @@
 
 system Shop {
   subdomain Sales {
-    context Sales {
+    context Sales has handlers {
       aggregate Order audited has crud { reference: string  quantity: int }
     }
   }
@@ -30,7 +30,8 @@ system Shop {
       }
     }
   }
-  deployable api { platform: node contexts: [Sales] dataSources: [salesState] port: 3000  serves: none }
+  api SalesApi has routes(of: Sales)
+  deployable api { platform: node contexts: [Sales] dataSources: [salesState] port: 3000  serves: SalesApi }
   deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }
 
