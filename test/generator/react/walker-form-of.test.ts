@@ -26,6 +26,7 @@
 //      tweak in the scaffold path automatically applies here.
 
 import { describe, expect, it } from "vitest";
+import { forReferencePair } from "../../_helpers/api-reads.js";
 import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helpers/index.js";
 
 const buildAndGenerate = generateSystemFiles;
@@ -59,7 +60,9 @@ language Domain { term Order { plural: Orders } }
 
 describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
   it("emits useForm + zodResolver + useCreate<Agg> mutation hook", async () => {
-    const files = await buildAndGenerate(baseOrderSystem(`CreateForm { of: Order }`));
+    const files = await buildAndGenerate(
+      forReferencePair(baseOrderSystem(`CreateForm { of: Order }`)),
+    );
     const tsx = files.get("web/src/pages/create_order.tsx")!;
     expect(tsx).toBeDefined();
     expect(tsx).toMatch(/import \{[^}]*useForm[^}]*\} from "react-hook-form"/);
@@ -74,7 +77,9 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
   });
 
   it("emits one input per non-optional aggregate field", async () => {
-    const files = await buildAndGenerate(baseOrderSystem(`CreateForm { of: Order }`));
+    const files = await buildAndGenerate(
+      forReferencePair(baseOrderSystem(`CreateForm { of: Order }`)),
+    );
     const tsx = files.get("web/src/pages/create_order.tsx")!;
     // string → TextInput with register("customerId")
     expect(tsx).toMatch(/<TextInput[^>]*\{\.\.\.register\("customerId"\)\}/);
@@ -84,7 +89,8 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
   });
 
   it("renders optional fields in the create form (no edit page could set them later)", async () => {
-    const files = await buildAndGenerate(`
+    const files = await buildAndGenerate(
+      forReferencePair(`
       system S {
         subdomain M {
           context C {
@@ -106,7 +112,8 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
       }
     
 language Domain { term Order { plural: Orders } }
-`);
+`),
+    );
     const tsx = files.get("web/src/pages/create_order.tsx")!;
     expect(tsx).toBeDefined();
     expect(tsx).toMatch(/register\("customerId"\)/);
@@ -116,7 +123,8 @@ language Domain { term Order { plural: Orders } }
   });
 
   it("X id targets auto-inject use<TargetPlural>Options() at page-top", async () => {
-    const files = await buildAndGenerate(`
+    const files = await buildAndGenerate(
+      forReferencePair(`
       system S {
         subdomain M {
           context C {
@@ -141,7 +149,8 @@ language Domain { term Order { plural: Orders } }
       }
     
 language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
-`);
+`),
+    );
     const tsx = files.get("web/src/pages/create_order.tsx")!;
     expect(tsx).toBeDefined();
     expect(tsx).toMatch(/import \{ useCustomersOptions \} from "\.\.\/api\/customer"/);
@@ -158,7 +167,8 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
     // every backend already carries the computed `display` derived as
     // a JSON field, so the picker can always read `__o.display`
     // regardless of the source-expression shape.
-    const files = await buildAndGenerate(`
+    const files = await buildAndGenerate(
+      forReferencePair(`
       system S {
         subdomain M {
           context C {
@@ -184,7 +194,8 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
       }
     
 language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
-`);
+`),
+    );
     const tsx = files.get("web/src/pages/create_order.tsx")!;
     expect(tsx).toBeDefined();
     // Hook is still imported and the Select is rendered.
@@ -198,7 +209,9 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
   });
 
   it("default submit handler emits the scaffold's create + notify + navigate flow", async () => {
-    const files = await buildAndGenerate(baseOrderSystem(`CreateForm { of: Order }`));
+    const files = await buildAndGenerate(
+      forReferencePair(baseOrderSystem(`CreateForm { of: Order }`)),
+    );
     const tsx = files.get("web/src/pages/create_order.tsx")!;
     expect(tsx).toMatch(/await create\.mutateAsync\(vals\)/);
     expect(tsx).toMatch(/notifications\.show\(\{ color: "green", message: "Order created" \}\)/);
@@ -222,7 +235,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
 
   it("testid: on the Form replaces the auto-derived per-field testid namespace", async () => {
     const files = await buildAndGenerate(
-      baseOrderSystem(`CreateForm { of: Order, testid: "place-order" }`),
+      forReferencePair(baseOrderSystem(`CreateForm { of: Order, testid: "place-order" }`)),
     );
     const tsx = files.get("web/src/pages/create_order.tsx")!;
     expect(tsx).toBeDefined();
@@ -232,7 +245,8 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
   });
 
   it("missing 'of:' or unknown aggregate emits a visible TSX comment placeholder", async () => {
-    const files = await buildAndGenerate(`
+    const files = await buildAndGenerate(
+      forReferencePair(`
       system S {
         subdomain M { context C { } }
         ui WebApp {
@@ -242,7 +256,8 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
-    `);
+    `),
+    );
     const tsx = files.get("web/src/pages/broken.tsx")!;
     expect(tsx).toBeDefined();
     expect(tsx).toMatch(
@@ -253,7 +268,8 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
 
 describe("CreateForm renders the create-input contract, not raw fields (S1b)", () => {
   it("a stamp-target field never surfaces as a client input (form, defaults, page object)", async () => {
-    const files = await buildAndGenerate(`
+    const files = await buildAndGenerate(
+      forReferencePair(`
       system S {
         user { id: guid  role: string }
         subdomain M {
@@ -279,7 +295,8 @@ describe("CreateForm renders the create-input contract, not raw fields (S1b)", (
       }
     
 language Domain { term Order { plural: Orders } }
-`);
+`),
+    );
     const tsx = files.get("web/src/pages/create_order.tsx")!;
     expect(tsx).toBeDefined();
     // The client-suppliable field renders; the server-stamped one does not —
@@ -297,7 +314,8 @@ language Domain { term Order { plural: Orders } }
   });
 
   it("seeds defaultValues from declared field defaults (client-evaluable subset)", async () => {
-    const files = await buildAndGenerate(`
+    const files = await buildAndGenerate(
+      forReferencePair(`
       system S {
         subdomain M {
           context C {
@@ -323,7 +341,8 @@ language Domain { term Order { plural: Orders } }
       }
     
 language Domain { term Order { plural: Orders } }
-`);
+`),
+    );
     const tsx = files.get("web/src/pages/create_order.tsx")!;
     expect(tsx).toBeDefined();
     const defaults = tsx.match(/defaultValues:\s*(\{[^}]*\})/)?.[1] ?? "";
@@ -343,7 +362,8 @@ describe("CreateForm { of: <Aggregate> } on shadcn — scalar array", () => {
   // be declared, or the page throws a ReferenceError the moment it renders
   // (the corpus react build/e2e legs are the behavioural proof).
   it("declares `control` beside `form` when an array input needs it", async () => {
-    const files = await buildAndGenerate(`
+    const files = await buildAndGenerate(
+      forReferencePair(`
       system S {
         subdomain M {
           context C {
@@ -354,18 +374,19 @@ describe("CreateForm { of: <Aggregate> } on shadcn — scalar array", () => {
             }
           }
         }
+        api ShopApi has routes(of: M)
         ui WebApp {
           page CreateOrder { route: "/orders/new"  body: CreateForm { of: Order } }
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
-}
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: ShopApi }
         deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
       }
     
 language Domain { term Order { plural: Orders } }
-`);
+`),
+    );
     const tsx = files.get("web/src/pages/create_order.tsx")!;
     expect(tsx).toMatch(/<Controller control=\{control\} name="tags"/);
     expect(tsx).toContain("const { control } = form;");

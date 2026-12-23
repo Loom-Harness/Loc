@@ -13,6 +13,7 @@
 // money control holds the typed string too; the last case pins it.
 
 import { describe, expect, it } from "vitest";
+import { forReferencePair } from "../../_helpers/api-reads.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const PAGE_OF: Record<string, RegExp> = {
@@ -50,7 +51,7 @@ system S {
 `;
 
 async function page(framework: string, design: string): Promise<string> {
-  const files = await generateSystemFiles(SYSTEM(framework, design));
+  const files = await generateSystemFiles(forReferencePair(SYSTEM(framework, design)));
   const found = [...files].find(([k]) => PAGE_OF[framework]!.test(k))?.[1];
   expect(
     found,

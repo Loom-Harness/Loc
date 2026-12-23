@@ -1185,7 +1185,7 @@ function aggregateShaped(
 
 /** A form that names its aggregate or workflow instead of an api operation:
  *  `CreateForm { of: Order }`, `DestroyForm { of: Order }`,
- *  `OperationForm { of: Order, op: ship }`, `OperationForm { data.ship }`,
+ *  `OperationForm { of: Order, op: ship }`,
  *  `WorkflowForm { runs: Fulfil }`. */
 function formSpelling(
   e: Extract<ExprIR, { kind: "call" }>,
@@ -1218,12 +1218,6 @@ function formSpelling(
       return {
         spelling: `OperationForm { of: ${agg}, op: ${op} }`,
         form: `OperationForm { SalesApi.${camelId(opOperation(agg, op))} }`,
-      };
-    }
-    if (operand?.kind === "member" && operand.receiver.kind === "ref") {
-      return {
-        spelling: `OperationForm { ${operand.receiver.name}.${operand.member} }`,
-        form: "OperationForm { SalesApi.<operation> }",
       };
     }
   }

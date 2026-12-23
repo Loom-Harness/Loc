@@ -556,7 +556,7 @@ describe("pack-chrome i18n — select placeholder", () => {
     );
 
   it("React (shadcn): binds the placeholder through t() keyed to the catalog", async () => {
-    const files = await generateSystemFiles(SELECT_SYSTEM("react", "shadcn"));
+    const files = await generateSystemFiles(forReferencePair(SELECT_SYSTEM("react", "shadcn")));
     const page = pageOf(files, "home.tsx");
     expect(page).toContain(`placeholder={t("chrome.selectPlaceholder", "Select…")}`);
     // Renders into the PAGE, so `t` must be on the page's own import block —
@@ -597,7 +597,7 @@ describe("pack-chrome i18n — select placeholder", () => {
     // Heading).  Both halves answer the same question, so the binding can never
     // outrun the key.
     const files = await generateSystemFiles(
-      PICKER_FORM(`Stack { Heading { "New order" }, CreateForm { of: Order } }`),
+      forReferencePair(PICKER_FORM(`Stack { Heading { "New order" }, CreateForm { of: Order } }`)),
     );
     const page = pageOf(files, "home.tsx");
     expect(page).toContain(`placeholder={t("chrome.selectPlaceholder", "Select…")}`);
@@ -611,7 +611,9 @@ describe("pack-chrome i18n — select placeholder", () => {
     // shipping `src/i18n.ts`, `locales/en.json` and the `intl-messageformat`
     // dependency into an app with nothing to translate.  `FORM_CHROME` is merged
     // only for an ALREADY-enabled UI precisely so this case stays untouched.
-    const files = await generateSystemFiles(PICKER_FORM(`CreateForm { of: Order }`));
+    const files = await generateSystemFiles(
+      forReferencePair(PICKER_FORM(`CreateForm { of: Order }`)),
+    );
     const page = pageOf(files, "home.tsx");
     expect(page).toContain(`placeholder="Select…"`);
     expect(page).not.toContain("chrome.selectPlaceholder");
