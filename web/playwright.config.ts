@@ -72,6 +72,10 @@ export default defineConfig({
   // letting a genuinely stuck spec eat unbounded time.
   timeout: 720_000,
   expect: { timeout: 60_000 },
+  // The whole run ends below the CI job cap (75 min, part of it spent on
+  // setup): a job the runner cancels writes no report, so a run with many slow
+  // failures has to stop itself to say which specs they were.
+  globalTimeout: process.env.CI ? 65 * 60_000 : 0,
   // No retries locally (clean signal).  On CI, 3 retries: the playground's
   // React-Flow builder canvas + Mantine popovers re-render under load in ways
   // that intermittently detach a node/button mid-click (or swallow a click

@@ -147,7 +147,7 @@ aggregate Order has crud {
   code: string
   region: string
   operation reserve(sku: string): string or OutOfStock {
-    return OutOfStock { sku: sku }
+    fail OutOfStock { sku: sku }
   }
 }
 ```

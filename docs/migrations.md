@@ -889,6 +889,39 @@ are checked against it.
 no log holds the old shape. A published event that no log holds is under no such
 rule.
 
+### A new folded projection states its initial fill — `loom.migration-projection-fill`
+
+A folded projection sees the events raised from the deployment that adds it on.
+Added to a context whose chain is already recorded, it would start empty beside
+rows that exist, so `ddd migrate add` refuses it until a migration block says
+what it starts with:
+
+```ddd
+migration "add-board" {
+  OrderBoard := from Order as o where o.total > 0 select order = o.id, total = o.total
+}
+// or, on purpose:
+migration "add-board" { OrderBoard empty }
+```
+
+The fill is one row per source row, copied once, in the migration that creates
+the projection's table:
+
+```sql
+INSERT INTO "sales"."order_boards" ("order", "total")
+  SELECT "id", "total" FROM "sales"."orders" WHERE ("total" > 0)
+```
+
+The source is one aggregate that keeps a table of its own fields (not an event
+log, not an inheritance hierarchy), in the projection's database. `select` names
+every field of the projection, and an optional one that starts empty is written
+`field = null`; values are the source's scalar fields, literals, arithmetic,
+comparisons and `? :`. A tenant-scoped fold takes
+each row's tenant from its source row, which must therefore be tenant-owned. A
+key two source rows share fails the migration. A step that cannot be honoured is
+`loom.projection-fill-invalid`. `--allow-destructive` does not answer the
+refusal; `empty` does. A chain's first generation needs no fill.
+
 ### Enum value renames — `Enum.Old -> New`
 
 A stored enum value is the value's **name** (`status = 'Draft'`), so renaming a
@@ -1616,6 +1649,34 @@ filtered columns that lack one; it never emits an index on its own. See
 schema (`snake(context.name)` by default, or the dataSource `schema:` override).
 The SQL renderer emits `CREATE SCHEMA IF NOT EXISTS` and qualifies table/FK/index
 references. `undefined` means the unqualified `public` schema.
+
+## Workflow instances under a tenancy
+
+Under a tenancy the `node` backend keys a workflow's instance table by
+`(tenant_id, <correlation key>)` ([tenancy.md](tenancy.md#workflow-instances--rows-carry-the-starters-org)).
+On an existing table the chain adds `tenant_id TEXT NOT NULL DEFAULT '?'`, then
+drops the primary key and adds the composite one. No other table's key is
+replaced.
+
+```ddd
+workflow Fulfil {
+  orderId: Order id
+  create(p: Placed) by p.order { }
+}
+```
+
+```sql
+ALTER TABLE "sales"."fulfils" ADD COLUMN "tenant_id" TEXT NOT NULL DEFAULT '?';
+ALTER TABLE "sales"."fulfils" DROP CONSTRAINT "fulfils_pkey";
+ALTER TABLE "sales"."fulfils" ADD PRIMARY KEY ("tenant_id", "order_id");
+```
+
+**Instances in flight are not resumed.** A row stored before the upgrade has a
+tenant that cannot be derived, so it keeps the marker `?` (a `persistedAs:
+eventLog` stream keeps its bare key and no tenant): no read answers it and no
+event continues it. An event that would have continued it is dropped, or starts
+a new instance, and logs `workflow_instance_unresumed`. Drain the sagas that
+matter before upgrading.
 
 ## The Postgres SQL renderer
 

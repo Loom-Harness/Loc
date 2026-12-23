@@ -31,6 +31,15 @@
  *  key: `<kind>:<name>@<position>` (`expr:undo@body`, `primitive:Tour@body`). */
 export type PostFreezeConstruct =
   | "stmt:withOrg@workflow"
+  /** A `fail` ahead of a handler's or workflow `create`'s own answer (an `if`
+   *  branch, a loop, an arm other statements follow): the body stops there,
+   *  rolls back and answers the error (`isEarlyFail`,
+   *  `src/language/handler-return.ts`).  A `fail` that is the body's last
+   *  answer renders everywhere. */
+  | "stmt:earlyFail@entry"
+  /** `isolation(<level>)` on a command handler: the handler's transaction pins
+   *  the level (`bodyIsolation`, `src/ir/plan/workflow-transaction.ts`). */
+  | "clause:isolation@commandHandler"
   /** An aggregate operation raising an event in another org (an `emit`
    *  inside its `with organizationContext.org = …` block): the save checks it
    *  against the partner rows and keeps its org
@@ -200,6 +209,14 @@ export type PostFreezeConstruct =
    *  carried on the request and never stored (`inputOnlyCreateParams`,
    *  `src/ir/plan/input-only-create.ts`). */
   | "param:inputOnly@create"
+  /** `advance <duration>` in a `test e2e` body: the generated runtime carries
+   *  the test clock, moved through a hook the reference renders
+   *  (`src/ir/plan/test-clock.ts`). */
+  | "stmt:advance@e2e"
+  /** `settle`, `expect(settle).toPark()` and `fail send X` in a `test e2e`
+   *  body: the delivery hooks the reference renders
+   *  (`src/ir/plan/test-delivery.ts`). */
+  | "stmt:settle@e2e"
   /** A broadcast event of a row-ruled source: a browser receives only its
    *  name and source id (`src/ir/plan/row-ruled-events.ts`). */
   | "realtime:rowRuledNotice@channel"
@@ -214,6 +231,8 @@ export type PostFreezeConstruct =
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "stmt:withOrg@workflow",
+  "stmt:earlyFail@entry",
+  "clause:isolation@commandHandler",
   "stmt:withOrg@operation",
   "read:producerPolicy@projection",
   "read:maskedSource@projection",
@@ -259,6 +278,8 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "realtime:rowRuledNotice@channel",
   "default:storedEvent@replay",
   "mask:projectionRow@projection",
+  "stmt:advance@e2e",
+  "stmt:settle@e2e",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

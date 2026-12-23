@@ -18,7 +18,7 @@ const SYS = (apiBody: string) => `
         aggregate Order {
           code: string
           operation reserve(): Order or OutOfStock {
-            return OutOfStock { sku: code }
+            fail OutOfStock { sku: code }
           }
         }
       }

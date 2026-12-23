@@ -278,6 +278,9 @@ export function walkWorkflowStmtChildren(s: WorkflowStmtIR, v: WorkflowStmtChild
     case "send":
       for (const f of s.fields) expr?.(f.value);
       break;
+    case "fail":
+      expr?.(s.value);
+      break;
     case "with-org":
       expr?.(s.org);
       for (const st of s.body) wf?.(st);
@@ -469,6 +472,10 @@ export function walkTestStmtExprsDeep(s: TestStmtIR, visit: (e: ExprIR) => void)
       return;
     case "principal":
     case "org-context":
+    case "advance":
+    case "settle":
+    case "expect-park":
+    case "fail-send":
       return;
     default:
       walkStmtExprsDeep(s, visit);

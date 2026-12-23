@@ -4,7 +4,7 @@
 //
 //   redis     broadcast reaches both backends; a backend that is down misses it
 //   rabbitmq  each consumer group (one per backend) gets a message once; a
-//             reaction that keeps failing lands in loom.dlq.<address>
+//             reaction that keeps failing lands in broker_channels.dlq.<address>
 //   kafka     each group gets every record once; a backend that was down
 //             replays what it missed from the retained log
 //
@@ -150,7 +150,7 @@ test("channels: redis broadcast, rabbitmq queue + DLQ, kafka log replay across t
     await expect
       .poll(
         async () =>
-          (await broker(page)).rabbitmq.queues.find((q) => q.name === "loom.dlq.loom.Catalog.Listings")?.ready,
+          (await broker(page)).rabbitmq.queues.find((q) => q.name === "broker_channels.dlq.broker_channels.Catalog.Listings")?.ready,
         { timeout: 30_000 },
       )
       .toBe(2);
@@ -161,7 +161,7 @@ test("channels: redis broadcast, rabbitmq queue + DLQ, kafka log replay across t
       );
       expect(poisoned.filter((j) => j.kind === "retried"), client).toHaveLength(4);
       expect(poisoned.filter((j) => j.kind === "dead-lettered"), client).toHaveLength(1);
-      expect(rabbitmq.queues.find((q) => q.name === `loom.Catalog.Listings.${client}`)?.ready, client).toBe(0);
+      expect(rabbitmq.queues.find((q) => q.name === `broker_channels.Catalog.Listings.${client}`)?.ready, client).toBe(0);
     }
     // The other channels' reactions to the same launch are unaffected.
     const expected = ["kafka:POISON", "redis:POISON", ...ALL("WIDGET")].sort();
@@ -177,9 +177,9 @@ test("channels: redis broadcast, rabbitmq queue + DLQ, kafka log replay across t
       .toEqual([...ALL("LATE"), "kafka:POISON", "redis:POISON", ...ALL("WIDGET")].sort());
     // The kafka record waits in the log, past storefront's committed offset.
     const before = await broker(page);
-    const history = before.kafka.topics.find((t) => t.name === "loom.Catalog.History");
-    const shopGroup = history?.groups.find((g) => g.group === "loom.Catalog.History.storefront");
-    const adminGroup = history?.groups.find((g) => g.group === "loom.Catalog.History.admin");
+    const history = before.kafka.topics.find((t) => t.name === "broker_channels.Catalog.History");
+    const shopGroup = history?.groups.find((g) => g.group === "broker_channels.Catalog.History.storefront");
+    const adminGroup = history?.groups.find((g) => g.group === "broker_channels.Catalog.History.admin");
     const sum = (xs: number[] | undefined) => (xs ?? []).reduce((a, b) => a + b, 0);
     expect(sum(adminGroup?.offsets) - sum(shopGroup?.offsets)).toBe(1);
 
@@ -197,7 +197,7 @@ test("channels: redis broadcast, rabbitmq queue + DLQ, kafka log replay across t
     await page.getByTestId("output-stream-select").click();
     await page.getByRole("option", { name: "Runtime logs" }).click();
     const lines = page.getByTestId("output-backend-log-structured");
-    for (const address of ["loom.Catalog.Announcements", "loom.Catalog.Listings", "loom.Catalog.History"]) {
+    for (const address of ["broker_channels.Catalog.Announcements", "broker_channels.Catalog.Listings", "broker_channels.Catalog.History"]) {
       await expect(
         lines.filter({ hasText: "channel_consumed" }).filter({ hasText: address }).and(page.locator('[data-source="storefront"]')).first(),
         `storefront channel_consumed on ${address}`,

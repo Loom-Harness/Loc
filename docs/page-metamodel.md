@@ -30,7 +30,7 @@ plus Phoenix LiveView on `platform: elixir`.
 Three rules:
 
 1. **Closed and minimal.** A small declaration vocabulary and a closed
-   primitive library (56 primitives + 2 sub-elements).  Extension happens at
+   primitive library (plus its sub-elements).  Extension happens at
    the edges — user `component`s, `extern` components/functions, and the macro
    API — never by adding primitives.
 2. **Reuse the existing IR for typing.** Data sources resolve to repository
@@ -797,7 +797,9 @@ Split the problem by where the rule lives:
 ### Calling an api operation
 
 A page or component calls an operation of an `api` through the api's own name, by the operation's
-operationId, with named arguments:
+operationId, with named arguments. The list read is named like its handler: `SalesApi.listOrders()`,
+where the plural is the one the `language` block declares, and the aggregate name as written without one.
+An api-bound resource calls it the same way (`orders.listOrders()`).
 
 ```ddd
 page Board {
@@ -833,7 +835,7 @@ spelled as `Table` spells it, because `sort:` inside a call is a repository's `s
 omitted control takes its default: page 1, 20 rows, sorted by `id` ascending.
 
 ```ddd
-QueryView { of: SalesApi.allOrder(page: pageNum, pageSize: 10, sortKey: sortKey, sortDir: sortDir), … }
+QueryView { of: SalesApi.listOrders(page: pageNum, pageSize: 10, sortKey: sortKey, sortDir: sortDir), … }
 ```
 
 ```tsx
@@ -944,7 +946,7 @@ The trigger stays disabled until the probe answers `allowed`.
 
 ## 9. Builtin component library — closed
 
-The set is **closed**: 56 top-level primitives (`WALKER_LAYOUT_PRIMITIVES`) plus
+The set is **closed**: the top-level primitives (`WALKER_LAYOUT_PRIMITIVES`) plus
 two sub-elements (`Tab`, `Column`), all declared in
 `src/util/walker-primitive-names.ts` and dispatched from
 `src/generator/_walker/registry.ts`.  Users compose them into their own
@@ -1640,7 +1642,7 @@ point).
   `persist: local` / `session` cover the storage cases (§6).
 - **Multi-step named flows.** *Still open, and still a non-goal.*  `state` +
   `match` + named `action`s cover the wizard cases (§12); no `flow` keyword.
-- **User-extensible component library.** *Partly resolved.*  The 56 walker
+- **User-extensible component library.** *Partly resolved.*  The walker
   primitives stay closed, but the extension points around them shipped: user
   `component`s, `component X(…) extern from "<path>"` for hand-written render
   code, `function … extern` for hand-written logic, and the macro-authoring API

@@ -24,3 +24,12 @@ export const spaDeployableMissingUi =
  *  to suggest.  One builder so every site words the suggestion identically. */
 export const didYouMean = (suggestion: unknown): string =>
   suggestion ? ` Did you mean '${suggestion}'?` : "";
+
+/** What a type diagnostic is also given when it can be about one branch. */
+export type Branched = { branch?: unknown };
+
+/** The tail a type diagnostic appends when the value that does not fit is one
+ *  branch of a `match`, `?:` or `??`: the branch, as written.  Empty for a
+ *  value that is not a branch.  One builder so every site words it alike. */
+export const misfitBranch = (branch: unknown): string =>
+  branch ? `  The branch that does not fit is '${branch}'.` : "";

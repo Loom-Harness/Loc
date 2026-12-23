@@ -139,7 +139,7 @@ four routes:
 | `inline-local` | no durable channel carries it, no wired binding carries it, and (on node) no in-process listener consumes it or only `ephemeral` channels carry it | in-process, after commit, at most once |
 | `outbox-local` | a hosted `retention: log \| work` channel carries it, or (on node) a hosted in-process listener consumes it and no channel carries it; no wired binding carries it; and the deployable has an outbox tier | written to `__outbox` in the raising transaction; the relay redelivers it in-process |
 | `broker-inline` | a wired binding carries it, its channel is `ephemeral` | published by the tee after commit, at most once |
-| `broker-outbox` | a wired binding carries it, its channel is durable | written to `__outbox`; the relay publishes it |
+| `broker-outbox` | a wired binding carries it, and a channel carrying it is durable | written to `__outbox`; the relay publishes it |
 
 **Listeners are durable on node unless the model chose otherwise.** Every
 in-process listener of an event no wired binding carries — a projection fold, a
@@ -168,8 +168,11 @@ delivers one row per event rather than one per listener.
 
 The plan also decides:
 
-- **Local fan-out.** A broker-carried event never runs local subscribers
-  in-process; they receive it from the broker, so each delivery happens once.
+- **Local fan-out.** A broker-carried event does not run local subscribers
+  in-process; they receive it from the broker. A durable event is the
+  exception when only an `ephemeral` channel of its is wired: its local
+  subscribers keep their own delivery rows, and the inbox claim drops the
+  broker's copy.
 - **Foreign channels.** A wired channel declared in a context the deployable
   does not host joins its subscription routing with the channel's real
   `delivery` and `retention`.
@@ -241,6 +244,12 @@ must happen exactly once needs its receiver to dedupe it.
 `ephemeral` events publish inline post-dispatch (the tee). Backends without a
 prior outbox tier (java, elixir) gained one with their rabbit legs.
 
+**Fold failures:** on the request path a failing projection fold is logged
+`reactor_failed` and isolated. A fold run by a broker consumer fails the
+delivery after its siblings and the event's reactors have run, so the message is
+retried and parked like a reactor's; the fold's inbox claim commits with its row,
+so the redelivery folds once.
+
 **Reactor failures:** a local reactor that throws on the request path never
 fails the command that raised its event. It is isolated and logged
 `reactor_failed` ([workflow.md § Reactor failures](workflow.md#reactor-failures)),
@@ -264,8 +273,11 @@ dispatcher.
 On node with its default persistence (drizzle), a durable event's commit
 writes one `__outbox` row per destination, not one per event. The rows are the plan fact `deliveryRows`
 (`src/ir/plan/delivery.ts`): one per in-process listener (a projection fold,
-a workflow `on`, an event-started `create`) of an event no broker carries, and
-one per durable broker binding that carries it. An event is durable here when a
+a workflow `on`, an event-started `create`) of an event no durable broker
+channel carries, and one per listed channel that carries it, an `ephemeral` one
+included: an event on a durable and an ephemeral channel reaches the readers of
+both, under one message id. A publish to the ephemeral channel is at most once
+(a refusal is logged `channel_publish_failed` and the row is done). An event is durable here when a
 hosted `retention: log | work` channel carries it, or a hosted listener
 consumes it and not only `ephemeral` channels carry it, so a model with no
 channel at all still delivers its listeners through these rows. Every row of one raise shares a
@@ -346,6 +358,10 @@ DeadLetter requires …` for the reads, `write DeadLetter requires …` for
 `retry()` and `discard()`.  `retry()` gives the row a
 fresh attempt budget and the relay delivers it as its original origin;
 `discard()` drops it, releasing the later rows it held back.
+
+A deployable hosts the durable channels of at most one context: a second one
+brings a second `DeadLetter`, which the generated project cannot hold
+(`loom.hosted-type-name-collision`).
 
 On the other backends, replay a dead row by clearing its marker and its attempt
 count. The relay picks it up on the next poll:

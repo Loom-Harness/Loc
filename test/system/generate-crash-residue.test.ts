@@ -447,7 +447,7 @@ system MatchAwait {
     error Rejected { reason: string }
     aggregate Invoice has crud {
       code: string
-      operation confirm(): Invoice or Rejected { return Rejected { reason: code } }
+      operation confirm(): Invoice or Rejected { fail Rejected { reason: code } }
     }
   } }
   api OrdersApi has routes(of: Sales)

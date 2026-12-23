@@ -399,6 +399,23 @@ test("drags a palette primitive onto the canvas", async ({ page }) => {
   await expect(page.getByText("Source has syntax errors")).toHaveCount(0);
 });
 
+test("refuses a drop beside the page's root container", async ({ page }) => {
+  await page.goto("/");
+  await waitForPlaygroundReady(page);
+
+  await setSource(page, DRAG_SOURCE);
+
+  await page.getByTestId("doc-tab-builder").click();
+  const canvas = page.getByTestId("c4builder-canvas");
+  await expect(canvas).toBeVisible({ timeout: 15_000 });
+
+  // The canvas pads its one child, so its bottom edge is outside the Stack —
+  // a second body there has no place in the source.
+  const { height } = (await canvas.boundingBox())!;
+  await dragOnto(page, page.getByTestId("c4palette-Button"), canvas, 1 - 2 / height);
+  await expect(page.getByTestId("c4node-Button")).toHaveCount(0);
+});
+
 const REORDER_SOURCE = `system S { ui U { page P { body: Stack(Text("first"), Text("second")) } } }`;
 
 test("drag-reorders sibling nodes and writes the new order back", async ({ page }) => {
@@ -751,4 +768,22 @@ test("Model v2 shows the syntax-error message instead of a partial graph", async
   await expect(page.getByText("Source has syntax errors")).toBeVisible({ timeout: 5_000 });
   await expect(page.getByTestId("c4system-v2-pane")).toHaveCount(0);
   await expect(page.getByTestId("app-crash-fallback")).toHaveCount(0);
+});
+
+test("the header holds every row of its controls when the pipeline strip wraps", async ({ page }) => {
+  // Narrow enough that the strip cannot share a row with the workspace controls.
+  await page.setViewportSize({ width: 1000, height: 720 });
+  await page.goto("/");
+  await waitForPlaygroundReady(page);
+
+  const header = page.locator("header").first();
+  const strip = page.getByTestId("pipeline-strip");
+  const targets = page.getByTestId("btn-targets");
+  await expect
+    .poll(async () => {
+      const [h, s, t] = await Promise.all([header.boundingBox(), strip.boundingBox(), targets.boundingBox()]);
+      // Wrapped, and still inside the header.
+      return { wrapped: s!.y >= t!.y + t!.height, overflow: s!.y + s!.height > h!.y + h!.height };
+    })
+    .toEqual({ wrapped: true, overflow: false });
 });

@@ -50,7 +50,11 @@ import {
   isWorkflow,
   isWorkflowCreateDecl,
 } from "../../language/generated/ast.js";
-import { handlerReturnGuard, terminalMatchReturns } from "../../language/handler-return.js";
+import {
+  handlerReturnGuard,
+  isEarlyFail,
+  terminalMatchReturns,
+} from "../../language/handler-return.js";
 import { queryNamesOf } from "../../language/repo-query-arg.js";
 import { repositoryName, upperFirst } from "../../util/naming.js";
 import {
@@ -70,6 +74,7 @@ import type {
   ExprIR,
   FieldIR,
   FunctionIR,
+  IsolationLevel,
   LoadPlanIR,
   LoadSegmentIR,
   OnIR,
@@ -103,6 +108,7 @@ import {
 } from "./lower-expr.js";
 import {
   computeSaves,
+  endsInFail,
   ifBranchSaves,
   lowerApply,
   lowerField,
@@ -199,12 +205,7 @@ export function lowerWorkflow(
     name: wf.name,
     params: primary?.params ?? [],
     transactional: !!wf.transactional,
-    isolation: wf.isolation as
-      | "readUncommitted"
-      | "readCommitted"
-      | "repeatableRead"
-      | "serializable"
-      | undefined,
+    isolation: wf.isolation as IsolationLevel | undefined,
     statements: primary?.statements ?? [],
     savesAtExit: primary?.savesAtExit ?? [],
     creates,
@@ -336,6 +337,11 @@ function saveResolverFor(lowered?: SecondPassLowered): SaveResolver | undefined 
 
 type SecondPassLowered = { aggregates: AggregateIR[]; domainServices: DomainServiceIR[] };
 
+/** `isolation(<level>)` on a command handler's header. */
+function isolationOf(h: CommandHandler): Pick<CommandHandlerIR, "isolation"> {
+  return h.isolation ? { isolation: h.isolation as IsolationLevel } : {};
+}
+
 /** Lower a top-level `commandHandler name(params): T { … }` application-layer
  *  member (unfoldable-api-derivation.md, Layer 3).  Structurally a workflow
  *  command entry at context level — params bind as `refKind: "param"` locals on
@@ -363,6 +369,7 @@ export function lowerCommandHandler(
       params,
       extern: true,
       ...(h.returnType ? { returnType: lowerType(h.returnType, env) } : {}),
+      ...isolationOf(h),
       statements: lowerExternGates(gatedBody(h), inner, ctx, lowered),
       savesAtExit: [],
       returnTags: [],
@@ -386,6 +393,7 @@ export function lowerCommandHandler(
     ...(macroNameOf(origin) ? { origin } : {}),
     params,
     ...(declared ? { returnType: declared } : {}),
+    ...isolationOf(h),
     statements,
     savesAtExit: computeSaves(statements, repoForAgg, undefined, saveResolver),
     ...(returnValue ? { returnValue } : {}),
@@ -961,6 +969,16 @@ function lowerWorkflowStatementInner(
     };
   }
   if (isSendStmt(stmt)) return loweredSend(stmt.rhs, undefined, env);
+  if (isReturnStmt(stmt) && isEarlyFail(stmt)) {
+    return {
+      stmt: {
+        kind: "fail",
+        value: lowerExpr(stmt.value, env),
+        variantTag: variantTag(passType(stmt.value, env)),
+      },
+      envAfter: env,
+    };
+  }
   if (isStepStmt(stmt)) {
     // Refused by the AST validator (`loom.workflow-steps-later-version`); the
     // body lowers inline so a tolerant consumer of a refused document still
@@ -1247,11 +1265,14 @@ function lowerWorkflowStatementInner(
     const absenceSubject =
       subjectType?.kind === "optional" ||
       (subject.kind === "ref" && env.locals.get(subject.name)?.absenceUnion === true);
-    // An arm's trailing `return` (a terminal match of a `T or E` entry point)
-    // is the answered value, lowered apart by `lowerEntryBody`.
+    // An arm's trailing `return` or `fail` in a terminal match of a `T or E`
+    // entry point is the answered value, lowered apart by `lowerEntryBody`.  A
+    // `fail` anywhere else ends the body where it stands.
+    const isArmAnswer = (s: Statement | undefined): boolean =>
+      s !== undefined && isReturnStmt(s) && !isEarlyFail(s);
     const lowerBranch = (body: readonly Statement[], branchEnv: Env) =>
       lowerWorkflowStatements(
-        isReturnStmt(body[body.length - 1]) ? body.slice(0, -1) : body,
+        isArmAnswer(body[body.length - 1]) ? body.slice(0, -1) : body,
         branchEnv,
         aggsByName,
         reposByName,
@@ -1287,7 +1308,7 @@ function lowerWorkflowStatementInner(
         ...(arm.binding ? { binding: arm.binding } : {}),
         isError,
         body,
-        savesInArm: isError ? savesInArm : withGuardSaves(savesInArm),
+        savesInArm: isError || endsInFail(body) ? savesInArm : withGuardSaves(savesInArm),
         ...(isError && guard && guard.saves.length > 0 ? { discardsInArm: guard.saves } : {}),
       };
     });
@@ -1315,6 +1336,7 @@ function lowerWorkflowStatementInner(
     const elseCommitsGuard =
       guard !== undefined &&
       elseBody !== undefined &&
+      !endsInFail(elseBody) &&
       elseCovers.length > 0 &&
       elseCovers.every((tag) => !guard.errorVariants.includes(tag));
     const elseDropsGuard =

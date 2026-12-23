@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { AppShell } from "@mantine/core";
-import { useMediaQuery } from "@mantine/hooks";
+import { useElementSize, useMediaQuery } from "@mantine/hooks";
 import type { EditorHandle } from "./editor/editor-handle";
 import { ConfirmHost, confirmSites, requestConfirm } from "./util/confirm";
 // Type-only.  `lsp/client.ts` imports `monaco-languageclient` and
@@ -114,7 +114,7 @@ import { useWorkspace } from "./workspace/use-workspace";
 import { useWorkspaceSources } from "./workspace/use-workspace-sources";
 import { setCrashWorkspaceProvider } from "./util/crash-context";
 import { SHOW_DIAGNOSTICS_EVENT } from "./LastCrashNotice";
-import { filesDroppedByExample } from "./workspace/example-import";
+import { chainDroppedByExample, filesDroppedByExample } from "./workspace/example-import";
 import { type SeedRevision, nextSeedRevision } from "./builder/live-source-tick";
 import { NEW_FILE_SEED, pickInitialSource } from "./workspace/initial-source";
 import type { WorkspaceSourcesController } from "./workspace/workspace-sources";
@@ -136,7 +136,7 @@ import { usePersistedState } from "./util/usePersistedState";
 // M-T8.18 — the palette, the shortcut sheet, app-level hotkeys, F8.
 import { CommandPalette, openPalette } from "./layout/CommandPalette";
 import { RecordMigrationDialog } from "./layout/RecordMigrationDialog";
-import { AUTO_INITIAL_MIGRATION, awaitsInitialRecord, describePendingMigration } from "./layout/pending-migration";
+import { AUTO_INITIAL_MIGRATION, awaitsInitialRecord } from "./layout/pending-migration";
 import { ShortcutSheet } from "./layout/ShortcutSheet";
 import { hotkeyAction, isTextEntry } from "./util/hotkeys";
 import { inDocumentOrder, stepIndex, toEditorRange } from "./layout/problem-nav";
@@ -257,6 +257,10 @@ export default function App(): JSX.Element {
   // (768 px) we render `MobileShell` (bottom-tab nav, fullscreen
   // panes).  Default `true` keeps SSR + Playwright's 1280-px default
   // viewport on the desktop branch — no flicker for the e2e suite.
+  // The desktop header wraps when its controls outgrow one row (a narrow
+  // window, a long workspace name, the migration badge), so the shell sizes it
+  // from what it holds: a fixed height paints the second row over the panes.
+  const { ref: headerContentRef, height: headerContentHeight } = useElementSize();
   const isDesktop = useMediaQuery("(min-width: 768px)", true) ?? true;
 
   const workspace = useWorkspace({ viewOnly: viewFlags.view });
@@ -1043,7 +1047,17 @@ export default function App(): JSX.Element {
     // lose something — a switch between two single-file examples drops
     // nothing and must not prompt.  The shared confirm modal (via the
     // `<ConfirmHost/>` mounted below) lists the files that go.
-    const dropped = filesDroppedByExample(sourcesRef.current.files.keys(), ex.files);
+    const chain = await readWorkspaceChain("/workspace/main.ddd");
+    const chainDropped = chainDroppedByExample(
+      sourcesRef.current.files,
+      chain.map((f) => f.path),
+      ex.source,
+      ex.files,
+    );
+    const dropped = [
+      ...filesDroppedByExample(sourcesRef.current.files.keys(), ex.files),
+      ...chainDropped,
+    ];
     if (dropped.length > 0) {
       const ok = await requestConfirm(
         confirmSites.exampleImport(
@@ -1056,6 +1070,8 @@ export default function App(): JSX.Element {
     }
     userPickedExampleRef.current = true;
     for (const path of dropped) await ctrl.delete(path);
+    // Without a store the chain lives in the session, out of `delete`'s reach.
+    for (const path of chainDropped) sessionChainRef.current.delete(path);
     await seedProject(ctrl, ex.source, ex.files);
     sourceRef.current = ex.source;
     writeHashSource(ex.source);
@@ -3495,18 +3511,8 @@ export default function App(): JSX.Element {
 
   return (
     <AppShell
-      // The desktop toolbar wraps onto a second row below ~1200 px (a
-      // common laptop width); a fixed 48 px header then paints that row
-      // over the Explorer / editor.  Give the wrapped layout its own
-      // height instead of clipping it.
-      // The migration badge widens the pipeline strip past one row at any
-      // common width, so while it shows the header keeps the two-row height.
       // Mobile: the 48 px row plus the pipeline dots under it.
-      header={{
-        height: isDesktop
-          ? { base: 88, lg: describePendingMigration(pendingMigration) ? 88 : 48 }
-          : 74,
-      }}
+      header={{ height: isDesktop ? Math.max(48, Math.ceil(headerContentHeight)) : 74 }}
       footer={{ height: isDesktop ? 28 : 0 }}
       padding={0}
     >
@@ -3524,7 +3530,13 @@ export default function App(): JSX.Element {
         {problemAnnouncement}
       </div>
       <AppShell.Header>
-        {isDesktop ? <DesktopHeader ctx={shellCtx} /> : <MobileHeader ctx={shellCtx} />}
+        {isDesktop ? (
+          <div ref={headerContentRef}>
+            <DesktopHeader ctx={shellCtx} />
+          </div>
+        ) : (
+          <MobileHeader ctx={shellCtx} />
+        )}
       </AppShell.Header>
       <AppShell.Main
         style={{
