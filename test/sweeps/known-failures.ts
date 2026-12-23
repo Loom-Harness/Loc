@@ -208,12 +208,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
   {
     issue: "#7934",
-    what: "a record handler writes its provenance rows through drizzle's `schema`",
-    error: /dispatch\.ts:\d+ TS2(?:304 Cannot find name 'schema'|339 Property 'values')/,
-    cells: ["corpus/provenance"],
-  },
-  {
-    issue: "#7934",
     what: "an entity part's row class is named like a value object",
     error: /repository\.ts:\d+ TS2300 Duplicate identifier 'LineRow'/,
     cells: ["corpus/admitted-type-names"],
