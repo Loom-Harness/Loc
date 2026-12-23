@@ -67,6 +67,14 @@ describe("workflowWritePoint", () => {
     expect(p["Ledger.Doubled"]?.transaction).toBe("end");
   });
 
+  it("opens at the first command send of a body that says no `transactional`", async () => {
+    const p = await pointsOf("workflow-block-transaction");
+    expect(p["Ledger.Pair"]).toMatchObject({ transaction: "from-send", opensAt: 3 });
+    expect(p["Ledger.Settle"]).toMatchObject({ transaction: "from-send", opensAt: 1 });
+    expect(p["Ledger.Open"]?.transaction).toBe("end");
+    expect(p["Ledger.Transfer"]).toMatchObject({ transaction: "held", level: "serializable" });
+  });
+
   it("writes a durable emit's outbox row inside the end transaction, whether or not the workflow is transactional", async () => {
     const out: string[][] = [];
     for (const ctx of await contextsOf("channels-broker-workflow")) {

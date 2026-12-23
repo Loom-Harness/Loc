@@ -24,6 +24,7 @@ import {
   type ProbeFamily,
   ROW_SCOPE_VIA_PROBES,
   type RuleKind,
+  SWEPT_FOR_MASKS,
 } from "../../src/conformance/probes.js";
 import { ENTRY_KINDS, entrySurface, httpEntries } from "../../src/ir/plan/entry-surface.js";
 import { GATE_STEPS } from "../../src/ir/plan/gate-ladder.js";
@@ -36,15 +37,8 @@ const CORPUS = join(__dirname, "..", "fixtures", "corpus");
 /** Entry kinds that carry a rung or mask point the gate does not probe on
  *  them yet, with the reason.  Ratchets: a stale entry fails. */
 const UNPROBED_ON_KIND: Record<string, string> = {
-  "workflowStart/mask":
-    "a workflow's answer is its own return value; masks are probed on the reads (#6380)",
   "workflowStart/invariant":
     "a workflow body's `requires` (its own, a read gate, a `remove`'s destroy gate) is not probed by the gate; the fixture's `test e2e` and `authzLadder` drive it",
-  "explicitRoute/mask":
-    "a handler's answer is its own return value; masks are probed on the reads (#6380)",
-  "operation/mask":
-    "an operation answering its own aggregate redacts it; masks are probed on the reads (#6380), " +
-    "and `mask-handler-results` drives the operation's answer",
   "gateProbe/requires":
     "a `can_<op>` probe folds its gates into `{ allowed }`; covered by the operation's own probe",
   "projectionList/tenancy-floor":
@@ -129,6 +123,7 @@ describe("probe census over the corpus", async () => {
   const reached = new Set<RuleKind>();
   const disagreements = new Set<string>();
   const usedWaivers = new Set<string>();
+  const swept = new Set<string>();
   const notProbed = new Map<string, string[]>();
   let probes = 0;
   const errors: string[] = [];
@@ -168,6 +163,10 @@ describe("probe census over the corpus", async () => {
         }
         for (const fam of wanted) {
           if (own.has(fam)) continue;
+          if (fam === "mask" && SWEPT_FOR_MASKS.has(e.kind)) {
+            swept.add(e.kind);
+            continue;
+          }
           const key = `${e.kind}/${fam}`;
           if (UNPROBED_ON_KIND[key]) usedWaivers.add(key);
           else disagreements.add(key);
@@ -192,6 +191,7 @@ describe("probe census over the corpus", async () => {
   it("probes every rung and mask point an entry kind promises, or says why not", () => {
     expect([...disagreements].sort()).toEqual([]);
     expect(Object.keys(UNPROBED_ON_KIND).filter((k) => !usedWaivers.has(k))).toEqual([]);
+    expect([...swept].sort()).toEqual([...SWEPT_FOR_MASKS].sort());
   });
 
   it("lists every rule it cannot derive, per fixture", () => {

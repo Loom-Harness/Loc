@@ -1669,9 +1669,11 @@ Each actor resolves to one of four kinds, tried in this order:
 A pseudonym entry replaces the stored copy: the actor's name, email, raw id and
 home org never enter the tenant's response. Its `id` is the first 24 hex digits
 of HMAC-SHA256 over `<viewed tenant> NUL <user id>`, prefixed `actor_`, keyed by
-the server secret `HISTORY_PSEUDONYM_KEY` (the read fails while it is unset): the
+the server secret `HISTORY_PSEUDONYM_KEY`: the
 same user is the same id for one tenant and a different one for another, and the
-id says nothing about the user without the key. The reason is the one on the
+id says nothing about the user without the key. While the key is unset the actor
+is hidden outright: the entry is the same with `id: null`, the read still
+answers, and the app logs `history_pseudonyms_off` once when it starts. The reason is the one on the
 actor's access record for the entry's UTC day in force at the entry's time (the
 day's latest record first seen by then, else the day's earliest).
 

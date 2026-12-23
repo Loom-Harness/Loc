@@ -28,6 +28,7 @@ import type { SystemIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
 import { ref } from "../../_imports/symbol.js";
 import { jsGlobal, refType, tsNamed } from "../../_imports/ts.js";
+import { renderHonoBaseLogCall } from "../../_obs/render-hono.js";
 import { historyActorStatements } from "../../_persistence/history-actor-sql.js";
 import { authModule, NODE_MODULES, obsModule } from "../layout.js";
 import { renderTsExpr } from "../render-expr.js";
@@ -97,6 +98,7 @@ export function renderHistoryActorsModule(
           "// as an opaque id; every other entry keeps the stored copy.",
         ]),
     'import { createHmac } from "node:crypto";',
+    `import { baseLogger } from "${obsModule("log")}";`,
     ...(usingMikro || !readsRows ? [] : ['import { sql } from "drizzle-orm";']),
     ...(st.members
       ? [
@@ -121,13 +123,17 @@ export function renderHistoryActorsModule(
     "",
     ...(readsRows ? reads : []),
     "/** The opaque per-tenant id of an actor whose home org is not the tenant:",
-    ` *  HMAC-SHA256 over the tenant and the user id, keyed by \`${P.keyEnv}\`. */`,
-    "function pseudonymOf(userId: string, tenant: string): string {",
+    ` *  HMAC-SHA256 over the tenant and the user id, keyed by \`${P.keyEnv}\`.`,
+    " *  Null while that key is unset: the actor is then hidden outright. */",
+    "function pseudonymOf(userId: string, tenant: string): string | null {",
     `  const key = process.env.${P.keyEnv};`,
-    "  if (!key) {",
-    `    throw new Error(${J(`${P.keyEnv} must be set to show a history actor from another organization`)});`,
-    "  }",
+    "  if (!key) return null;",
     `  return ${J(P.prefix)} + createHmac("sha256", key).update(\`\${tenant}\\u0000\${userId}\`).digest("hex").slice(0, ${P.hexChars});`,
+    "}",
+    "",
+    "// Said once, when the app loads: two hidden actors cannot be told apart.",
+    `if (!process.env.${P.keyEnv}) {`,
+    `  ${renderHonoBaseLogCall("historyPseudonymsOff", `reason: ${J(`${P.keyEnv} is not set`)}`)}`,
     "}",
     "",
     "interface Copy {",

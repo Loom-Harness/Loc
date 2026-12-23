@@ -34,6 +34,8 @@
 //                reason, on the history route and in a query handler's answer;
 //                the tenant's own actor keeps the stored copy; the other tenant
 //                cannot read the trail
+//   no key       without HISTORY_PSEUDONYM_KEY the history still answers, that
+//                actor's id is null, and the app says so once when it loads
 //
 // Not a corpus `test e2e`: the pseudonym arm needs the `x-org-context` and
 // `x-access-reason` headers, which that vocabulary cannot send.
@@ -283,6 +285,12 @@ export async function run() {
       check("bare: " + path + " keeps the stored copy of the tenant's own actor",
         own?.id === "carol" && own.homeOrg === A1 && !("kind" in own), own);
     }
+    delete process.env.HISTORY_PSEUDONYM_KEY;
+    const keyless = await send(carol, "GET", "/api/accounts/" + acct + "/history");
+    check("no key: the read answers, with the other tenant's actor hidden outright",
+      keyless.status === 200 && keyless.body.length === 2 && keyless.body[0].actor.id === "carol" &&
+        JSON.stringify(keyless.body[1].actor) === JSON.stringify({ kind: "pseudonym", id: null, name: null, role: null, reason: "ticket-42" }) &&
+        !keyless.text.includes("support-7f3") && !keyless.text.includes(B1), keyless);
     const other = await send(sam, "GET", "/api/accounts/" + acct + "/history");
     check("bare: the other tenant cannot read the trail", other.status === 404 && !other.text.includes("carol"), other);
   } catch (err) {
@@ -294,6 +302,19 @@ export async function run() {
   return checks;
 }
 `;
+}
+
+/** What the app logs about pseudonyms as it loads, without the key and with it. */
+function bootLogCheck(model, bundle) {
+  const said = (key) => {
+    const { HISTORY_PSEUDONYM_KEY: _, ...env } = process.env;
+    const out = execFileSync("node", ["-e", `await import(${J(pathToFileURL(bundle).href)})`, "--input-type=module"], {
+      cwd: HERE, encoding: "utf8", env: { ...env, LOG_LEVEL: "warn", ...(key ? { HISTORY_PSEUDONYM_KEY: key } : {}) },
+    });
+    return out.split("\n").filter((l) => l.includes('"history_pseudonyms_off"')).length;
+  };
+  const detail = { without: said(undefined), with: said(KEY) };
+  return { name: `no key: ${model} says once at start that pseudonyms are off`, ok: detail.without === 1 && detail.with === 0, detail };
 }
 
 /** Run the checks of both models; returns the checks. */
@@ -319,7 +340,7 @@ async function runModel(model, source) {
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
     process.env.LOG_LEVEL ??= "silent";
     const { run } = await import(pathToFileURL(bundle).href);
-    return await run();
+    return [...(await run()), bootLogCheck(model, bundle)];
   } finally {
     rmSync(genDir, { recursive: true, force: true });
   }

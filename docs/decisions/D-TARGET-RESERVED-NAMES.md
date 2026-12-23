@@ -10,7 +10,7 @@ named `assertInvariants` broke .NET (CS0102), node (duplicate class member) and
 python (a backing field overwriting its own method). Refuse such names with a
 validator, or escape them per backend?
 
-**Decision.** **Escape per backend; never refuse.** The target spelling is a
+**Decision.** **Escape per backend; never refuse** (one exception, below). The target spelling is a
 host concern and the user's domain vocabulary should not have to know five
 languages' keyword lists.
 
@@ -57,8 +57,17 @@ grammar admits, on all five compile legs.  The ruling is unchanged — escape,
 never refuse.  See `generators.md` § "The per-target reserved-identifier
 table".
 
+**Exception (owner decision, 2026-12-23).** `constructor` and `__proto__` are
+refused as member names on every target (`loom.reserved-member-name`), not
+escaped. They are the only two; every other name is escaped. Every JavaScript object already has
+both members. An escape gives the class member another name, but the wire key keeps
+the declared one, and a body that omits `constructor` still answers `Object` for it,
+so a partial update without the key is refused as mistyped. An enum value or service
+operation named `__proto__` sets the prototype of its object literal and is missing
+at run time. `prototype` has neither problem and stays legal.
+
 **Sources.** the eval closure review (2026-09-28), item 6;
 [`generators.md`](../generators.md) § "Names that are Python keywords" and
 § "Names that are Java reserved words".
 
-**Enforced by:** `test/fixtures/corpus/target-reserved-words.ddd`, `test/generator/target-reserved-member-names.test.ts`
+**Enforced by:** `test/fixtures/corpus/target-reserved-words.ddd`, `test/generator/target-reserved-member-names.test.ts`, `test/language/validation/reserved-member-names.test.ts`

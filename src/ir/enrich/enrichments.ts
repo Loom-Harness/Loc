@@ -191,6 +191,7 @@ export function enrichLoomModel(loom: RawLoomModel): EnrichedLoomModel {
     renameIntents: loom.renameIntents,
     tableRenameIntents: loom.tableRenameIntents,
     backfillIntents: loom.backfillIntents,
+    projectionFillIntents: loom.projectionFillIntents,
     sqlMigrationSteps: loom.sqlMigrationSteps,
     enumValueRenameIntents: loom.enumValueRenameIntents,
     unresolvedTypes: loom.unresolvedTypes,
@@ -1641,6 +1642,7 @@ function tailBindType(stmt: WorkflowStmtIR): TypeIR | undefined {
     case "if-let":
     case "if":
     case "variant-match":
+    case "fail":
     case "not-found":
     case "op-call":
     case "precondition":

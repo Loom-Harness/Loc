@@ -1,4 +1,4 @@
-// A page's read through an api operation (`SalesApi.allOrder()`,
+// A page's read through an api operation (`SalesApi.listOrder()`,
 // `SalesApi.getOrderById(id: id)`) renders the page the aggregate-shaped read
 // of the same operation renders: the same hook, the same bindings.
 
@@ -42,7 +42,7 @@ const aggregatePage = async (route: string, of: string): Promise<string | undefi
 
 describe("a page read through an api operation", () => {
   it("renders the list read as the aggregate-shaped read does", async () => {
-    const viaApi = await page("/p", "SalesApi.allOrder()");
+    const viaApi = await page("/p", "SalesApi.listOrder()");
     expect(viaApi).toBeDefined();
     expect(viaApi).toBe(await aggregatePage("/p", "Sales.Order.all"));
   });
@@ -65,7 +65,7 @@ const WRITE = (subject: string, route = "/orders/:id", state = "") => `
         aggregate Order {
           code: string
           operation placeOrder(): Order or Failed {
-            return Failed { reason: code }
+            fail Failed { reason: code }
           }
         }
       }
