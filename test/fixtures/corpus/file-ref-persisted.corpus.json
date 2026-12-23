@@ -1,5 +1,5 @@
 {
-  "title": "a stored `File` value round-trips through the state table",
+  "title": "an absent `File` reads back as null through the aggregate and a projection",
   "doc": "resources",
   "backends": [
     "node",
@@ -29,18 +29,6 @@
         "match": "CS0246.*'FileRef'",
         "reason": "The .NET projection row file names `FileRef` without importing it, so the project does not build."
       }
-    }
-  },
-  "typing": {
-    "unknown{no-rule}": {
-      "n": 3,
-      "why": "the three `File` object literals the `test e2e` body sends: the pass has no rule for them",
-      "issue": "#7806"
-    },
-    "nobody-knows": {
-      "n": 3,
-      "why": "the three `File` object literals the `test e2e` body sends: the pass has no rule for them",
-      "issue": "#7806"
     }
   }
 }

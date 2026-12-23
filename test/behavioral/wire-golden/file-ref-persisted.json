@@ -17,12 +17,7 @@
       "path": "/api/attachments/{id}",
       "status": 200,
       "body": {
-        "doc": {
-          "contentType": "application/pdf",
-          "key": "k1",
-          "size": 12,
-          "url": "/files/k1"
-        },
+        "doc": null,
         "id": "<volatile:key>",
         "rowVersion": 1,
         "scan": null,
@@ -32,28 +27,14 @@
     {
       "seq": 2,
       "method": "GET",
-      "path": "/api/attachments",
+      "path": "/api/projections/attachment_files",
       "status": 200,
-      "body": {
-        "items": [
-          {
-            "doc": {
-              "contentType": "application/pdf",
-              "key": "k1",
-              "size": 12,
-              "url": "/files/k1"
-            },
-            "id": "<volatile:key>",
-            "rowVersion": 1,
-            "scan": null,
-            "title": "spec"
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 1,
-        "totalPages": 1
-      }
+      "body": [
+        {
+          "doc": null,
+          "title": "spec"
+        }
+      ]
     },
     {
       "seq": 3,
@@ -62,12 +43,7 @@
       "status": 200,
       "body": [
         {
-          "doc": {
-            "contentType": "application/pdf",
-            "key": "k1",
-            "size": 12,
-            "url": "/files/k1"
-          },
+          "doc": null,
           "title": "spec"
         }
       ]
@@ -82,24 +58,22 @@
     {
       "seq": 5,
       "method": "GET",
-      "path": "/api/attachments/{id}",
+      "path": "/api/attachments",
       "status": 200,
       "body": {
-        "doc": {
-          "contentType": "text/plain",
-          "key": "k2",
-          "size": 7,
-          "url": "/files/k2"
-        },
-        "id": "<volatile:key>",
-        "rowVersion": 2,
-        "scan": {
-          "contentType": "image/png",
-          "key": "s1",
-          "size": 3,
-          "url": "/files/s1"
-        },
-        "title": "spec"
+        "items": [
+          {
+            "doc": null,
+            "id": "<volatile:key>",
+            "rowVersion": 2,
+            "scan": null,
+            "title": "spec-v2"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
       }
     },
     {
@@ -109,13 +83,8 @@
       "status": 200,
       "body": [
         {
-          "doc": {
-            "contentType": "text/plain",
-            "key": "k2",
-            "size": 7,
-            "url": "/files/k2"
-          },
-          "title": "spec"
+          "doc": null,
+          "title": "spec-v2"
         }
       ]
     },
@@ -186,6 +155,23 @@
         "instance": "/files",
         "status": 400,
         "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/attachments/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Attachment {id} not found",
+        "instance": "/api/attachments/{id}/update",
+        "params": {
+          "type": "Attachments.Attachment"
+        },
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     }
