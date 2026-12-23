@@ -3028,7 +3028,6 @@ function instanceTenantExpr(): string {
 function emitWorkflowStateHelpers(wf: WorkflowIR, usingMikro = false): string[] {
   const T = DOMAIN_NAMES.ts.type(wf.name);
   const table = `schema.${DOMAIN_NAMES.ts.stem(plural(wf.name))}`;
-  const corr = wf.correlationField as string;
   const dbType = wfDbType(usingMikro);
   const codec = stateNumericFields(wf);
   if (codec.length > 0) return emitCodecStateHelpers(wf, codec, usingMikro);
@@ -3105,7 +3104,6 @@ function emitCodecStateHelpers(
 ): string[] {
   const T = DOMAIN_NAMES.ts.type(wf.name);
   const table = `schema.${DOMAIN_NAMES.ts.stem(plural(wf.name))}`;
-  const corr = wf.correlationField as string;
   const dbType = wfDbType(usingMikro);
   const rowType = usingMikro ? mikroWorkflowRowClass(wf) : `typeof ${table}.$inferInsert`;
   const domainType = (f: StateNumericField): string =>
