@@ -119,7 +119,7 @@ export interface BodyDecls {
   "handler-answer": CommandHandlerIR | QueryHandlerIR;
   "create-answer": CreateIR;
   /** The `by:` expression of a `rateLimited(…)` clause. */
-  "rate-limit-key": CommandHandlerIR | QueryHandlerIR | CreateIR;
+  "rate-limit-key": CommandHandlerIR | QueryHandlerIR | CreateIR | OperationIR;
   // Declaration expressions.
   "field-default": FieldIR;
   "field-mask": FieldIR | WireField;
@@ -336,6 +336,8 @@ const operationSlots = (kind: "operation" | "create" | "destroy"): Slots<Operati
   statements: (op, at, e) =>
     body(e, at, kind, op, "OperationIR.statements", { form: "stmts", stmts: op.statements }),
   when: (op, at, e) => exprBody(e, at, "operation-gate", op, "OperationIR.when", op.when),
+  rateLimit: (op, at, e) =>
+    exprBody(e, at, "rate-limit-key", op, "OperationIR.rateLimit", op.rateLimit?.key),
 });
 
 const OPERATION = operationSlots("operation");

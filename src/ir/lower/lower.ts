@@ -240,6 +240,7 @@ import { lowerRoles, subdomainPermissions } from "./lower-permissions.js";
 import { lowerPolicyRules } from "./lower-policy.js";
 import { lowerAdapter, lowerPort } from "./lower-port.js";
 import { lowerProjection } from "./lower-projection.js";
+import { lowerRateLimit } from "./lower-rate-limit.js";
 import { lowerRequirement, lowerSolution, lowerTestCase } from "./lower-requirements.js";
 import { lowerStatement } from "./lower-stmt.js";
 import {
@@ -2020,6 +2021,11 @@ function lowerAggregate(
     for (const c of creates) c.audited = true;
     for (const d of destroys) d.audited = true;
   }
+  // `aggregate X rateLimited(…) { … }` — one bucket shared by the public
+  // operations, resolved onto each; an operation's own clause wins.
+  const shared = lowerRateLimit(agg.limits, inner, `${inner.ctx?.name}.${agg.name}`);
+  for (const op of operations)
+    if (op.visibility === "public" && !op.rateLimit) Object.assign(op, shared);
   const appliers = (agg.members.filter(isApply) as Apply[]).map((a) => lowerApply(a, inner));
   const tests = collectSubjectTests(agg.members.filter(isTestBlock), agg, inner);
   // Capability source nodes — read structurally from agg.members,

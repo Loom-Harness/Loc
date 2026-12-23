@@ -870,6 +870,12 @@ function callLadder(
 
 const NO_HOISTS: readonly HoistedGate[] = [];
 
+/** `plan` for a body whose request-only gates already ran ahead of its
+ *  transaction (a counted entry): its loads run none again. */
+export function gatesTakenAhead(plan: BodyGatePlan): BodyGatePlan {
+  return { ...plan, beforeLoad: () => NO_HOISTS };
+}
+
 /** The body gate plan of `statements` at `door`, for a body answering
  *  `entry` ({@link BodyGatePlan}).  An in-process body is a `command`: it
  *  serves no read of its own. */

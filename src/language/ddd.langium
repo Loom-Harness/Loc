@@ -1325,6 +1325,7 @@ Aggregate:
           | ('inheritanceUsing' ':' legacyInheritanceUsing=InheritanceLayout ','?)
           | (crossTenant?='crossTenant' ','?)
           | (audited?='audited' ','?)
+          | (limits+=RateLimit ','?)
         )*
         header=DeclHeader? '{'
         (members+=AggregateMember (','? members+=AggregateMember)* ','?)?

@@ -2,16 +2,28 @@
 //
 //   loom.rate-limit-placement   it counts requests, so it stands only on a
 //                               declaration a caller reaches: a
-//                               `commandHandler`, a `queryHandler` or a command
-//                               `create` of a workflow (`CALLABLE_SITES`).
+//                               `commandHandler`, a `queryHandler`, a command
+//                               `create` of a workflow, a public operation of an
+//                               aggregate (`CALLABLE_SITES`), or the aggregate
+//                               for all of them.
 //   loom.rate-limit-invalid     one clause per declaration, with a positive
 //                               count, a `per:` window and a `by:` key that is
 //                               one value and never absent.
 
-import type { AstNode, ValidationAcceptor } from "langium";
+import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { callableSiteOf } from "../callable-sites.js";
-import { isRateLimit, isWorkflowCreateDecl, type Model, type RateLimit } from "../generated/ast.js";
+import {
+  type Expression,
+  isAggregate,
+  isNameRef,
+  isOperation,
+  isRateLimit,
+  isThisRef,
+  isWorkflowCreateDecl,
+  type Model,
+  type RateLimit,
+} from "../generated/ast.js";
 import { readRateLimit } from "../rate-limit.js";
 import { envForNode, type Ty, typeOf, typeToString } from "../type-system.js";
 import { modelContents } from "./model-contents.js";
@@ -20,13 +32,13 @@ export function checkRateLimits(model: Model, accept: ValidationAcceptor): void 
   for (const node of modelContents(model)) {
     if (!isRateLimit(node)) continue;
     const owner = node.$container;
-    const site = callableSiteOf(owner.$type);
-    if (!site?.clauses.includes("rateLimited")) {
-      accept(
-        "error",
-        diagMessage("loom.rate-limit-placement#site", { label: site?.label ?? "this" }),
-        { node, code: "loom.rate-limit-placement" },
-      );
+    const onRow = isAggregate(owner) || isOperation(owner);
+    const label = refusedSite(owner);
+    if (label !== undefined) {
+      accept("error", diagMessage("loom.rate-limit-placement#site", { label }), {
+        node,
+        code: "loom.rate-limit-placement",
+      });
       continue;
     }
     if (isWorkflowCreateDecl(owner) && owner.correlation) {
@@ -37,8 +49,27 @@ export function checkRateLimits(model: Model, accept: ValidationAcceptor): void 
       continue;
     }
     if (node.$containerIndex) invalid(node, "one clause per declaration", accept);
-    else checkArgs(node, accept);
+    else checkArgs(node, onRow, accept);
   }
+}
+
+/** How a diagnostic names an owner that takes no clause; undefined for one that
+ *  does. */
+function refusedSite(owner: RateLimit["$container"]): string | undefined {
+  if (isAggregate(owner)) return undefined;
+  if (isOperation(owner)) {
+    if (owner.private) return "a private operation";
+    if (!isAggregate(owner.$container)) return "an entity part's operation";
+  }
+  const site = callableSiteOf(owner.$type);
+  return site?.clauses.includes("rateLimited") ? undefined : (site?.label ?? "this declaration");
+}
+
+/** Whether every name the key reads is the caller. */
+function readsCallerOnly(key: Expression): boolean {
+  return [key, ...AstUtils.streamAllContents(key)].every(
+    (n) => !(isThisRef(n) || (isNameRef(n) && n.name !== "currentUser")),
+  );
 }
 
 function invalid(node: AstNode, why: string, accept: ValidationAcceptor): void {
@@ -48,7 +79,7 @@ function invalid(node: AstNode, why: string, accept: ValidationAcceptor): void {
   });
 }
 
-function checkArgs(limit: RateLimit, accept: ValidationAcceptor): void {
+function checkArgs(limit: RateLimit, onRow: boolean, accept: ValidationAcceptor): void {
   const args = readRateLimit(limit);
   if (args.max === undefined)
     invalid(limit, "the first argument is a positive whole number of calls", accept);
@@ -59,6 +90,14 @@ function checkArgs(limit: RateLimit, accept: ValidationAcceptor): void {
   if (args.extra.length > 0)
     invalid(args.extra[0]!, "it takes a count, `per:` and `by:`, each once", accept);
   if (args.key === undefined) return;
+  if (onRow && !readsCallerOnly(args.key)) {
+    invalid(
+      args.key,
+      "on an operation or an aggregate `by:` reads only `currentUser`, because the call is counted before the row is loaded; to count by a field of the request, put the clause on the handler",
+      accept,
+    );
+    return;
+  }
   const type = typeOf(args.key, envForNode(args.key));
   if (type.kind === "optional")
     invalid(

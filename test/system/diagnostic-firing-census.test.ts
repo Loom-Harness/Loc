@@ -4350,8 +4350,12 @@ system S {
     "commandHandler ReleaseHandler(cmd: Release) { }",
     "commandHandler ReleaseHandler(cmd: Release) rateLimited(1, by: cmd.qty) { }",
   ),
+  "loom.rate-limit-never-counted": sendModel(`send Release { qty: 1 }`).replace(
+    "commandHandler ReleaseHandler(cmd: Release) { }",
+    "commandHandler ReleaseHandler(cmd: Release) rateLimited(1, per: hours(1), by: cmd.qty) { }",
+  ),
   "loom.rate-limit-placement": orderOps(
-    "operation p(n: int) rateLimited(1, per: hours(1), by: n) { total := total + n }",
+    "private operation p(n: int) rateLimited(1, per: hours(1), by: currentUser.id) { total := total + n }",
   ),
   "loom.reactor-gate-unsatisfiable": `
 system ReactorGate {

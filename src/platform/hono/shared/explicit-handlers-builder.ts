@@ -30,7 +30,12 @@ import { type CachedHandlerRead, cachedHandlerRead } from "../../../ir/plan/cach
 import { crossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import { EFFECT_KEY_HEADER } from "../../../ir/plan/effect-key.js";
 import { type EntryKind, requiresSignIn } from "../../../ir/plan/entry-surface.js";
-import { type BodyEntry, bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
+import {
+  type BodyEntry,
+  type BodyGatePlan,
+  bodyGatePlan,
+  gatesTakenAhead,
+} from "../../../ir/plan/gate-ladder.js";
 import { type HatchHost, handlerHatch } from "../../../ir/plan/handler-hatch.js";
 import {
   bodyIsolation,
@@ -43,7 +48,7 @@ import {
   savesOwedAtExit,
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
-import { rateLimitsOf } from "../../../ir/plan/rate-limit.js";
+import { entryLimits, rateLimitsOf } from "../../../ir/plan/rate-limit.js";
 import {
   pagedRunReadTakesCurrentUser,
   pagedRunUsesCurrentUser,
@@ -923,7 +928,7 @@ function emitRouteHandlerBody(
   // The cached by-id read this route answers (`cachedHandlerRead`).
   const cached =
     // A cached answer would skip the count.
-    cacheHost && !h.extern && !h.rateLimit
+    cacheHost && !h.extern && entryLimits(h, ctx).length === 0
       ? cachedHandlerRead(cacheHost.sys, ctx, h, cacheHost.deployable)
       : undefined;
   const cachedResponseType = typedResponseName ? `z.infer<typeof ${typedResponseName}>` : "unknown";
@@ -1248,7 +1253,7 @@ function emitRouteHandlerBody(
       const userArg = usesUser
         ? `, (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`
         : "";
-      const call = `${dispatchName(record.name)}(db, events, ${DOMAIN_NAMES.ts.binding(only.name)}${userArg}${entryArg(h)})`;
+      const call = `${dispatchName(record.name)}(db, events, ${DOMAIN_NAMES.ts.binding(only.name)}${userArg}${entryArg(h, ctx)})`;
       if (declaredErrors.length > 0) {
         // The entry rolled a declared error back and returned it; the route
         // answers it, as it answers a success.
@@ -1342,7 +1347,7 @@ function emitRouteHandlerBody(
         ? `, (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`
         : "";
       out.push(
-        `    const handlerResult = await ${dispatchName(recordParam.name)}(db, events, ${DOMAIN_NAMES.ts.binding(onlyParam.name)}${userArg}${entryArg(h)}${routeCc ? ", __cc" : ""});`,
+        `    const handlerResult = await ${dispatchName(recordParam.name)}(db, events, ${DOMAIN_NAMES.ts.binding(onlyParam.name)}${userArg}${entryArg(h, ctx)}${routeCc ? ", __cc" : ""});`,
         ...entryErrorAnswer(er, ctx, "    ", "handlerResult"),
         ...entrySuccessAnswer(h, ctx),
       );
@@ -1428,7 +1433,7 @@ function emitRouteHandlerBody(
       answersReferencedDelete(
         honoWorkflowStmtTarget(
           ctx,
-          bodyGatePlan(h.statements, ctx, "request", handlerEntry(h, ctx)),
+          entryGatePlan(h, ctx, counted),
           paramExprs,
           byIdLoadScope(scope.kind),
           "this",
@@ -1572,7 +1577,7 @@ function emitRouteHandlerBody(
       ? `, (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`
       : "";
     const ccArg = routeCc ? ", __cc" : "";
-    const call = `${dispatchName(record.name)}(db, events, ${DOMAIN_NAMES.ts.binding(only.name)}${userArg}${entryArg(h)}${ccArg})`;
+    const call = `${dispatchName(record.name)}(db, events, ${DOMAIN_NAMES.ts.binding(only.name)}${userArg}${entryArg(h, ctx)}${ccArg})`;
     if (hasReturn) {
       const cachedId = cached ? cachedIdExpr(cached) : undefined;
       if (cached && cachedId) {
@@ -1645,6 +1650,17 @@ function concurrencyLines(
 
 const ENTRY_RESULT_TS = "{ type: string } & Record<string, unknown>";
 
+/** Where the body's call gates run: next to its loads, except those a counted
+ *  entry already ran ahead of its transaction. */
+function entryGatePlan(
+  h: Handler,
+  ctx: EnrichedBoundedContextIR,
+  counted: CountedEntry,
+): BodyGatePlan {
+  const plan = bodyGatePlan(h.statements, ctx, "request", handlerEntry(h, ctx));
+  return counted.counts ? gatesTakenAhead(plan) : plan;
+}
+
 /** A counted handler's gates and count, ahead of its body (`countedEntryLines`). */
 function countedEntry(
   h: Handler,
@@ -1655,7 +1671,7 @@ function countedEntry(
   inDispatch: boolean,
 ): CountedEntry {
   const entry = handlerEntry(h, ctx);
-  return countedEntryLines(h, ctx, {
+  return countedEntryLines({ ...h, limits: entryLimits(h, ctx) }, ctx, {
     paramExprs,
     door: "request",
     entry,
@@ -1667,8 +1683,8 @@ function countedEntry(
 }
 
 /** The argument by which a route tells a counted dispatch it is the entry. */
-function entryArg(h: Handler): string {
-  return h.rateLimit ? ", true" : "";
+function entryArg(h: Handler, ctx: EnrichedBoundedContextIR): string {
+  return entryLimits(h, ctx).length > 0 ? ", true" : "";
 }
 
 /** What a routed handler's body answers: a read or a write (`BodyEntry`). */
@@ -1827,7 +1843,7 @@ function entryHandlerBody(
       answersReferencedDelete(
         honoWorkflowStmtTarget(
           ctx,
-          bodyGatePlan(h.statements, ctx, "request", handlerEntry(h, ctx)),
+          entryGatePlan(h, ctx, counted),
           paramExprs,
           byIdLoadScope(scope.kind),
           "this",

@@ -940,7 +940,7 @@ function printAggregate(node: Aggregate): string {
   // same category as `crossTenant` (participation in a compiler-owned facility).
   const audited = node.audited ? " audited" : "";
   return declBlock(
-    `${abstract}aggregate ${node.name}${ext}${persistedAs}${shape}${inheritanceUsing}${crossTenant}${audited}${printHeader(node.header, appliedCapabilities(node))}`,
+    `${abstract}aggregate ${node.name}${ext}${persistedAs}${shape}${inheritanceUsing}${crossTenant}${audited}${printLimits(node.limits)}${printHeader(node.header, appliedCapabilities(node))}`,
     () => node.members.filter((m) => !isAppliedCapability(m)).map(printStructural),
   );
 }
@@ -1345,6 +1345,15 @@ function callableSig(node: { extern?: boolean; audited?: boolean }): string {
   return `${node.extern ? " extern" : ""}${node.audited ? " audited" : ""}`;
 }
 
+function printLimits(limits: readonly import("../generated/ast.js").RateLimit[]): string {
+  return limits
+    .map(
+      (l) =>
+        ` rateLimited(${l.args.map((a) => `${a.name ? `${a.name}: ` : ""}${printExpr(a.value)}`).join(", ")})`,
+    )
+    .join("");
+}
+
 function callableGates(node: {
   gates: readonly import("../generated/ast.js").Expression[];
   when?: import("../generated/ast.js").Expression;
@@ -1352,12 +1361,7 @@ function callableGates(node: {
 }): string {
   const gate = node.gates.map((g) => ` requires ${printExpr(g)}`).join("");
   const when = node.when ? ` when ${printExpr(node.when)}` : "";
-  const limits = node.limits
-    .map(
-      (l) =>
-        ` rateLimited(${l.args.map((a) => `${a.name ? `${a.name}: ` : ""}${printExpr(a.value)}`).join(", ")})`,
-    )
-    .join("");
+  const limits = printLimits(node.limits);
   return `${gate}${when}${limits}`;
 }
 
