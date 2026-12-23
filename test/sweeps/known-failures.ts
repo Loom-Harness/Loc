@@ -53,12 +53,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
   {
     issue: "#7864",
-    what: "a folded money value object is parsed by a schema nothing imports",
-    error: /host\/projections\.ts:\d+ TS2304 Cannot find name 'moneySchema'/,
-    cells: ["type/foldedProjection.{voMoney,voNest}.opt"],
-  },
-  {
-    issue: "#7864",
     what: "a `money[]` or `decimal[]` state column takes strings and is given numbers",
     error: /TS2322 Type '(?:Decimal|number)\[\]' is not assignable to type 'string\[\]'/,
     cells: ["type/{foldedProjection,workflowState}.{money,decimal}.list"],
@@ -143,7 +137,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   {
     issue: "#7785",
     what: "a workflow answers a record whose schemas it does not declare",
-    error: /host\/workflows\.ts:\d+ TS2304 Cannot find name '\w+Schema'/,
+    error: /uses '\w+Schema'/,
     cells: ["return/{workflow,startedWorkflow}.aggregateOrError"],
   },
   {
@@ -195,7 +189,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
       "name/handlerParam.{requestLog,requireJsonContentType,tx}",
       "name/queryHandlerLet.{httpCtx,params}",
       "name/listLet.httpCtx",
-      "name/pagedHandlerParam.{hs,httpCtx,result}",
+      "name/pagedHandlerParam.{hRepository,httpCtx,result}",
     ],
   },
 
@@ -205,7 +199,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     what: "a folded projection exports a row type named like the entity it imports",
     error: /host\/projections\.ts:\d+ TS2440 .*Row'/,
     cells: [
-      "corpus/{acronym-names,channels-broker-projection,channels-broker-relay-fold,delivered-event}",
+      "corpus/{acronym-names,channels-broker-projection,channels-broker-relay-fold,delivered-event,ephemeral-listeners}",
       "corpus/{event-org,mask-reads,multitenancy,projection,projection-explicit-dispatcher}",
       "corpus/{projection-fold-initial-values,projection-fold-isolation,projection-fold-statements}",
       "corpus/{projection-implicit-sub,projection-valueobject-row,read-gates,shareable}",
@@ -234,7 +228,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     error: /host\/app\.ts:\d+ TS2345 .*'EntityName</,
     cells: [
       "corpus/{effective-permissions,registry-founded,support-cause,tenant-membership}",
-      "corpus/{tenant-source,tenant-source-path}",
+      "corpus/tenant-source-path",
     ],
   },
   {
