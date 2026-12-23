@@ -64,7 +64,7 @@
         "issue": "#8144",
         "expect": "fail",
         "tests": {
-          "a caller the mask refuses neither changes the field nor learns it": "/api/any-over?over=150 → 500",
+          "a caller the mask refuses neither changes the field nor learns it": "/api/any-over.* → 500",
           "authz ladder: a masked field read by an answered service call — authorized → 200": "expected 200, got 500"
         },
         "reason": "frozen target: a query handler that returns a domain service's read answers 500 on python, with or without a mask"
