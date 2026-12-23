@@ -22,7 +22,7 @@ system Shop {
   subdomain Catalog {
     context Cat has handlers {
       valueObject LineItem { sku: string  qty: int }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         items: LineItem[]
       }
@@ -95,7 +95,7 @@ describe.each(PACKS)("react dynamic sub-form rows — $design", ({ design, contr
 system S {
   api A has routes(of: Sub)
   subdomain Sub { context C has handlers {
-    aggregate Widget has crud { name: string  size: int }
+    aggregate Widget is optimisticallyConcurrent, has crud { name: string  size: int }
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
@@ -123,7 +123,7 @@ system Shop {
   subdomain Catalog {
     context Cat has handlers {
       valueObject LineItem { sku: string  qty: int }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customer: string
         items: LineItem[]
         operation addItems(more: LineItem[]) { }

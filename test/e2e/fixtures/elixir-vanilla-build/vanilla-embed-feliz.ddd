@@ -12,7 +12,7 @@
 system PhoenixEmbedFeliz {
   subdomain Catalog {
     context Catalog has handlers {
-      aggregate Product {
+      aggregate Product is optimisticallyConcurrent {
         name: string
         derived display: string = name
         price: decimal

@@ -51,9 +51,9 @@ import type {
   TestBlock,
   TestCase,
   TestE2E,
-  TestOrgContext,
   TestPrincipal,
   TestStatement,
+  TestTenantContext,
   ThemeBlock,
   Ui,
   UiApiParam,
@@ -1464,8 +1464,8 @@ function printTestStatement(node: TestStatement): string {
       return `expect ${printExpr(node.expr)}`;
     case "TestPrincipal":
       return printTestPrincipal(node).trimStart();
-    case "TestOrgContext":
-      return printTestOrgContext(node);
+    case "TestTenantContext":
+      return printTestTenantContext(node);
     case "TestFailSend": {
       const context = node.target.context ? `${node.target.context.$refText}.` : "";
       return `${node.verb} send ${context}${node.target.record}`;
@@ -1479,8 +1479,8 @@ function printTestStatement(node: TestStatement): string {
   }
 }
 
-/** A test body's `in { org: acme, reason: "…" }` operating-context line. */
-function printTestOrgContext(node: TestOrgContext): string {
+/** A test body's `in { tenant: acme, reason: "…" }` operating-context line. */
+function printTestTenantContext(node: TestTenantContext): string {
   const entries = node.entries.map((e) => `${e.key}: ${e.orgName ?? quote(e.text ?? "")}`);
   return `in { ${entries.join(", ")} }`;
 }

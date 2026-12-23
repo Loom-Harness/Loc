@@ -7,9 +7,9 @@ system LeakRuleParams {
   subdomain Core {
     tenancy using Org
     context Work has handlers {
-      aggregate Org has crud { name: string }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
       policy { write Org requires currentUser.role == hr }
-      aggregate Product is tenantOwned has crud {
+      aggregate Product is tenantOwned, optimisticallyConcurrent has crud {
         name: string
         price: int
         cost: int mask unless currentUser.role == hr

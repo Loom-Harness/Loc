@@ -1,0 +1,3 @@
+{
+  "test/generator/elixir/seed-emit.test.ts#1054e3bb8b :: unknown{no-rule}": {"n": 4, "why": "re-keyed after the window-1A merge (repository declaration removed)", "issue": "#6425"}
+}

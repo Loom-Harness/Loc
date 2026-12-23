@@ -16,10 +16,10 @@ system R {
   subdomain Core {
     tenancy using Org
     context Main has handlers {
-      aggregate Org has crud { name: string }
-      aggregate Invoice is tenantOwned has crud { number: string }
-      aggregate Plan has crud { code: string }
-      aggregate Payment is tenantOwned has crud {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud { number: string }
+      aggregate Plan is optimisticallyConcurrent, has crud { code: string }
+      aggregate Payment is tenantOwned, optimisticallyConcurrent has crud {
         invoice: Invoice id
         backup: Invoice id?
         others: Invoice id[]
@@ -31,7 +31,7 @@ system R {
       policy { write Org requires currentUser.isSystem }
     }
     context Other has handlers {
-      aggregate Claim is tenantOwned has crud { invoice: Main.Invoice id }
+      aggregate Claim is tenantOwned, optimisticallyConcurrent has crud { invoice: Main.Invoice id }
     }
   }
   api MainApi has routes(of: Core)

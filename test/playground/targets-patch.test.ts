@@ -26,7 +26,7 @@ import {
 
 const SOURCE = `system Shop {
   context Sales {
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       total: Money
     }
   }

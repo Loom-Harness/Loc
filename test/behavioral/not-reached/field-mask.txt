@@ -1,1 +1,3 @@
+d GET /api/audit_entries (refused)
+d GET /api/audit_entries/{id} (refused)
 d GET /api/employees/by_national_id (no row)

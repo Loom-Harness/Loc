@@ -33,7 +33,7 @@ const grammar = readFileSync(path.join(here, "../../src/language/ddd.langium"), 
 
 /** One aggregate-level modifier, named by where it comes from. */
 interface Modifier {
-  /** e.g. `capability auditable`, `header crossTenant`, `shape document`. */
+  /** e.g. `capability timestamped`, `header crossTenant`, `shape document`. */
   readonly id: string;
   /** The axis value that covers it, or undefined when no axis does. */
   readonly coveredBy: string | undefined;
@@ -62,7 +62,10 @@ function modifierInventory(): Modifier[] {
       id: `capability ${c}`,
       coveredBy: has(CAPABILITIES, c),
     })),
-    ...aggregateHeaderFlags().map((f) => ({ id: `header ${f}`, coveredBy: has(CAPABILITIES, f) })),
+    // `audited` parses only to be refused (`loom.removed-audited`).
+    ...aggregateHeaderFlags()
+      .filter((f) => f !== "audited")
+      .map((f) => ({ id: `header ${f}`, coveredBy: has(CAPABILITIES, f) })),
     ...VALUE_MENUS.ShapeEntry.shape.values.map((s) => ({
       id: `shape ${s}`,
       coveredBy: has(SHAPES, s),
@@ -92,9 +95,15 @@ const MAX_DEFERRAL_DAYS = 180;
  * entry in the PR that adds the modifier to `axes.ts`.
  */
 const WAIVERS: Record<string, Waiver> = {
-  "capability auditable": {
+  "capability timestamped": {
     deferred:
-      "the `auditable` mixin (managed createdAt/updatedAt/createdBy/updatedBy) is not an axis value; `audited` (the audit-trail flag) is",
+      "the `timestamped` mixin (managed createdAt/updatedAt) is not an axis value; `changeAudited` (the audit trail) is",
+    reviewUntil: "2027-02-28",
+    issue: "#5119",
+  },
+  "capability attributed": {
+    deferred:
+      "the `attributed` mixin (managed createdBy/updatedBy, needs a principal) is not an axis value; `changeAudited` (the audit trail) is",
     reviewUntil: "2027-02-28",
     issue: "#5119",
   },
@@ -103,12 +112,6 @@ const WAIVERS: Record<string, Waiver> = {
       "refuses every Loom-authored update and delete (`loom.append-only-write`), so the crossings that compose an operation or a destroy cannot host it",
     reviewUntil: "2027-03-31",
     issue: "#7279",
-  },
-  "capability changeAudited": {
-    deferred:
-      "an `observe` member: the frozen targets refuse it until they lower it to the legacy audit facts, so a crossing over every backend cannot host it yet",
-    reviewUntil: "2027-03-31",
-    issue: "#7281",
   },
   "capability tenantRegistry": {
     deferred: "needs a `tenancy by` system in the composed source before it can be crossed",
@@ -131,8 +134,8 @@ describe("pairwise axis census — every aggregate-level modifier is crossed", (
     // Guards the extraction itself: a regex that stopped matching would make
     // every check below pass on an empty list.
     const ids = inventory.map((m) => m.id);
-    expect(ids).toContain("capability versioned");
-    expect(ids).toContain("header audited");
+    expect(ids).toContain("capability optimisticallyConcurrent");
+    expect(ids).toContain("capability changeAudited");
     expect(ids).toContain("shape document");
     expect(ids).toContain("persistedAs eventLog");
     expect(ids).toContain("inheritanceUsing ownTable");

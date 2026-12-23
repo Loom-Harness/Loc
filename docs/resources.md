@@ -522,7 +522,7 @@ The node read, for `Item is tenantOwned` and a `cost` masked unless
 
 ```ts
 // <api>/item.routes.ts — GET /{id}
-const __scope = JSON.stringify([requireCurrentUser().operatingOrg, requireCurrentUser().role]);
+const __scope = JSON.stringify([requireCurrentUser().operatingTenant, requireCurrentUser().role]);
 const __hit = await itemCache.read(id, __scope);
 if (__hit) {
   if (__hit.etag !== null) c.header("etag", __hit.etag);
@@ -555,10 +555,10 @@ So when the callee is another Loom deployable, bind the **api**, not a storage:
 system Acme {
   subdomain Core {
     context Orders has handlers {
-      aggregate Order has crud { code: string  status: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string  status: string }
     }
     context Shipping has handlers {
-      aggregate Shipment has crud { orderCode: string  status: string }
+      aggregate Shipment is optimisticallyConcurrent, has crud { orderCode: string  status: string }
       workflow fulfil {
         create(orderId: Orders.Order id) {
           let o = orders.getOrderById(orderId)     // typed in-system call

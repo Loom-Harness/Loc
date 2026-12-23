@@ -7,16 +7,16 @@
 system Favourites {
   subdomain Catalog {
     context Blog has handlers {
-      aggregate Profile has crud {
+      aggregate Profile is optimisticallyConcurrent, has crud {
         username: string
         hidden: bool
       }
-      aggregate Article has crud {
+      aggregate Article is optimisticallyConcurrent, has crud {
         title: string
         favoritedBy: Profile id[]
       }
       // A rack is readable while at least one profile on it is not hidden.
-      aggregate Rack has crud {
+      aggregate Rack is optimisticallyConcurrent, has crud {
         label: string
         owners: Profile id[]
         filter exists Profile as p where !p.hidden && this.owners.contains(p.id)

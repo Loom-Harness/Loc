@@ -1,23 +1,12 @@
-// Every backend's `audit_records` writer agrees with the shared descriptor.
+// Every `audit_records` writer agrees with the shared descriptor.
 //
-// The table is emitted six ways — the platform-neutral DDL (MigrationsIR), the
-// Hono Drizzle `pgTable`, the MikroORM entity, the EF Core POCO, the JPA entity
-// and the Dapper migration's CREATE TABLE — and each used to carry its own
-// hand-written column list.
-//
-// They drifted, and it cost two CI legs.  `before` / `after` are NULLABLE (a
-// `create` has no before-state, a `destroy` has no after-state, and every writer
-// passes `null` on exactly those paths), but the Drizzle schema declared them
-// `.notNull()` and the MikroORM entity `nullable: false`.  Because
-// `web/src/runtime/ddl.ts` synthesises the behavioral DDL from the DRIZZLE
-// schema rather than from the migration, those inserts hit a NOT NULL violation
-// — on a backend whose own emitted `.sql` said the opposite.
-//
-// `util/audit-records-table.ts` now holds the facts; this gate holds the
-// emitters to them.  Same pure-data-mirror + consistency-test pattern as
-// `adapter-metadata.ts` / `adapter-metadata-consistency.test.ts`: the rendering
-// stays per-backend (each has its own type vocabulary and casing), only the
-// column set and the nullability are shared — because that is what broke.
+// The table is emitted by the frozen backends only: the platform-neutral DDL
+// (MigrationsIR), the EF Core POCO, the JPA entity and the Dapper migration's
+// CREATE TABLE.  `before` / `after` are nullable (a `create` has no
+// before-state, a `destroy` has no after-state, and every writer passes `null`
+// on exactly those paths).  `util/audit-records-table.ts` holds the facts and
+// this gate holds the emitters to them; the rendering stays per backend, only
+// the column set and the nullability are shared.
 
 import { describe, expect, it } from "vitest";
 import {
@@ -34,10 +23,10 @@ const sys = (platform: string): string => `
 system S {
   subdomain O {
     context O has handlers {
-      aggregate Doc audited {
+      aggregate Doc is changeAudited {
         name: string
         create(name: string) { name := name }
-        operation rename(name: string) audited { name := name }
+        operation rename(name: string) { name := name }
         destroy { }
       }
     }
@@ -59,7 +48,7 @@ const NOT_NULL = AUDIT_RECORD_COLUMNS.filter((c) => !c.nullable);
 
 describe("audit_records agrees with the shared descriptor", () => {
   it("the emitted Postgres DDL matches column-for-column", async () => {
-    const files = await generateSystemFiles(sys("node"));
+    const files = await generateSystemFiles(sys("python"));
     const sql = [...files.entries()].find(
       ([p]) => p.includes("migrations") && !p.includes("/deployables/") && p.endsWith(".sql"),
     );
@@ -82,54 +71,6 @@ describe("audit_records agrees with the shared descriptor", () => {
       } else {
         expect(line, `'${c.column}' should be NOT NULL in the DDL`).toMatch(/NOT NULL/);
       }
-    }
-  });
-
-  it("the Hono Drizzle table matches — the copy that broke behavioral", async () => {
-    const files = await generateSystemFiles(sys("node"));
-    const schema = expectEmitted(files, "d/platform/schema.ts");
-    // One table per context schema (`<schema>AuditRecords`).
-    const block = schema.slice(schema.search(/export const \w+AuditRecords = /));
-    const table = block.slice(0, block.indexOf("}, (t)"));
-
-    for (const c of AUDIT_RECORD_COLUMNS) {
-      // Match on the opening `("<col>"` only — a column with options spells
-      // `timestamp("at", { withTimezone: true })`, so requiring the closing
-      // paren would miss it.
-      const line = table.split("\n").find((l) => l.includes(`("${c.column}"`));
-      expect(line, `drizzle column '${c.column}' missing`).toBeDefined();
-      if (c.column === AUDIT_RECORDS_PK) {
-        // A primary key is NOT NULL by definition, so the emitter spells
-        // `.primaryKey()` and not `.notNull()` — both are correct, and the
-        // constraint is stronger.
-        expect(line, "the PK column must declare primaryKey()").toContain(".primaryKey()");
-        continue;
-      }
-      // `.notNull()` present iff the descriptor says NOT NULL.  This is the
-      // exact assertion that would have caught the original drift.
-      expect(
-        line!.includes(".notNull()"),
-        `drizzle '${c.column}': .notNull() should be ${!c.nullable}`,
-      ).toBe(!c.nullable);
-    }
-    // Belt and braces on the two that actually regressed.
-    expect(table).toContain('before: jsonb("before"),');
-    expect(table).toContain('after: jsonb("after"),');
-  });
-
-  it("the MikroORM entity matches", async () => {
-    const files = await generateSystemFiles(sys("node { persistence: mikroorm }"));
-    const entities = [...files.entries()].find(([, v]) => v.includes("AuditRecordRow"));
-    expect(entities, "no MikroORM entity emitted").toBeDefined();
-    const src = entities![1];
-    const block = src.slice(src.indexOf("AuditRecordRow"));
-
-    for (const c of NULLABLE) {
-      // Nullable columns declare it; the emitter spells `nullable: true`.
-      const decl = block.slice(block.indexOf(`${c.prop}:`));
-      expect(decl.slice(0, 120), `mikroorm '${c.prop}' should be nullable`).toContain(
-        "nullable: true",
-      );
     }
   });
 

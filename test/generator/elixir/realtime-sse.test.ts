@@ -42,7 +42,7 @@ const QUEUE_SYS = `
 system RtQueue {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order { customerId: string  status: string }
+      aggregate Order is optimisticallyConcurrent { customerId: string  status: string }
       published event OrderPlaced is tenantOwned { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: ephemeral }
     }
@@ -66,7 +66,7 @@ const sys = (channel: string, extraFields = ""): string => `
 system RtShop {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: string
         status: string
       }
@@ -108,8 +108,8 @@ system RtTenant {
   subdomain Sales {
     tenancy using Tenant
     context Sales has handlers {
-      aggregate Tenant { name: string }
-      aggregate Order is tenantOwned {
+      aggregate Tenant is optimisticallyConcurrent { name: string }
+      aggregate Order is tenantOwned, optimisticallyConcurrent {
         customerId: string
         status: string
       }
@@ -142,7 +142,7 @@ system RtAuth {
   user { id: string  role: string }
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: string
         status: string
       }

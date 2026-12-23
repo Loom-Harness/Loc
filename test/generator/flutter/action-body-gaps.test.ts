@@ -27,7 +27,7 @@ system FlutterGaps {
   api A has routes(of: D)
   subdomain D { context C has handlers {
     error Rejected { reason: string }
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       code: string
       operation confirm(): Order or Rejected { code := "c" }
     }

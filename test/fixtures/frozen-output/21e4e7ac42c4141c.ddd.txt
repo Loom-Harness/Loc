@@ -5,7 +5,7 @@
         valueObject Geo { lat: decimal  lng: decimal }
         valueObject Address { street: string  geo: Geo }
         valueObject Stop { label: string  spot: Geo }
-        aggregate Venue has crud {
+        aggregate Venue is optimisticallyConcurrent, has crud {
           name: string
           address: Address
           stops: Stop[]

@@ -2,7 +2,7 @@
 system Shop {
   subdomain Core {
     context Ordering {
-      aggregate Order {
+      aggregate Order is changeAudited, optimisticallyConcurrent {
         quantity: int
         unitPrice: int
         discount: int
@@ -12,7 +12,7 @@ system Shop {
         operation reprice(qty: int, price: int) {
           total := qty * price - discount
         }
-        operation cancel() audited {
+        operation cancel() {
           status := "cancelled"
         }
       }

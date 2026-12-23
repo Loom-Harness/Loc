@@ -30,7 +30,7 @@ import { parseString } from "../../_helpers/parse.js";
  *  attributable to the splice. */
 const pageWith = (body: string) => `system S {
   subdomain Sub { context C {
-    aggregate Task has crud { title: string }
+    aggregate Task is optimisticallyConcurrent, has crud { title: string }
   } }
   ui WebApp {
     page Board {
@@ -237,7 +237,7 @@ describe("F10 — no ComputedScopes warning on an unresolved reference", () => {
       file,
       `system S {
          subdomain Sub { context C {
-           aggregate Task has crud { title: str }
+           aggregate Task is optimisticallyConcurrent, has crud { title: str }
          } }
          ui WebApp has scaffold(subdomains: [Sub]) { }
          storage pg { type: postgres }

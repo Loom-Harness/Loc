@@ -14,7 +14,7 @@ system PagedPrincipal {
   user { id: string  role: string }
   subdomain Hr {
     context Leave has handlers, pagedHandler(of: MyInbox), pagedHandler(of: MyOpen) {
-      aggregate Request has crud {
+      aggregate Request is optimisticallyConcurrent, has crud {
         assignee: string
         title: string
         open: bool
