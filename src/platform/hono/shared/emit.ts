@@ -1818,6 +1818,7 @@ export function generateTypeScriptForContexts(
     renderHttpIndex(merged, {
       systemTables,
       ...(databases ? { severalDatabases: true } : {}),
+      ...(system && !system.migrations?.length ? { noMigrator: true } : {}),
       byIdCache: byIdCacheModule !== null,
       authRequired,
       ...(authRequired && tenantSourceOf(system.sys, system.deployable)?.kind === "path"
