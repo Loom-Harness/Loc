@@ -44,18 +44,18 @@ async function renderedStores(src, usingMikro) {
   const { lowerModel } = await out("ir/lower/lower.js");
   const { enrichLoomModel } = await out("ir/enrich/enrichments.js");
   const { systemTablesOf } = await out("ir/plan/system-tables.js");
-  const { nodeModuleResolver } = await out("generator/typescript/layout.js");
+  const { NODE_FILES, nodeModuleResolver } = await out("generator/typescript/layout.js");
   const { TsOutputMap } = await out("generator/typescript/ts-output.js");
-  const { buildWorkflowStoreFile, WORKFLOW_STORE } = await out("platform/hono/shared/workflow-store-builder.js");
-  const { OUTBOX_STORE, renderOutboxStore } = await out("platform/hono/shared/outbox-store-builder.js");
+  const { buildWorkflowStoreFile } = await out("platform/hono/shared/workflow-store-builder.js");
+  const { renderOutboxStore } = await out("platform/hono/shared/outbox-store-builder.js");
   const { shared } = createDddServices(NodeFileSystem).Ddd;
   const doc = await shared.workspace.LangiumDocuments.getOrCreateDocument(URI.file(src));
   await shared.workspace.DocumentBuilder.build([doc], { validation: false });
   const sys = enrichLoomModel(lowerModel(doc.parseResult.value)).systems[0];
   const contexts = sys.subdomains.flatMap((s) => s.contexts);
   const files = new TsOutputMap("workflow stores", nodeModuleResolver(contexts));
-  files.set(WORKFLOW_STORE.file, buildWorkflowStoreFile(contexts[0], { usingMikro, databaseOf: () => undefined }));
-  files.set(OUTBOX_STORE.file, renderOutboxStore({ usingMikro, tables: systemTablesOf(sys.deployables[0]), pinned: true }));
+  files.set(NODE_FILES.workflowStore, buildWorkflowStoreFile(contexts[0], { usingMikro, databaseOf: () => undefined }));
+  files.set(NODE_FILES.outboxStore, renderOutboxStore({ usingMikro, tables: systemTablesOf(sys.deployables[0]), pinned: true }));
   return files.assertFinal();
 }
 

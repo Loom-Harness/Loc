@@ -50,13 +50,7 @@ import {
 
 const N = DOMAIN_NAMES.ts;
 
-/** Where the store lives. */
-export const WORKFLOW_STORE = {
-  file: "host/workflows.store.ts",
-  module: "~/host/workflows.store",
-} as const;
-
-const storeName = (name: string): string => ref(tsNamed(WORKFLOW_STORE.module, name));
+const storeName = (name: string): string => ref(tsNamed(NODE_MODULES.workflowStore, name));
 const instancesOpener = (wf: { name: string }): string => `open${N.type(wf.name)}Instances`;
 const runOpener = (wf: { name: string }): string => `open${N.type(wf.name)}Run`;
 
@@ -71,10 +65,6 @@ export function openWorkflowInstances(wf: WorkflowIR, db: string, caller: string
 export function openWorkflowRun(wf: WorkflowIR, db: string, caller: string): string {
   return `${storeName(runOpener(wf))}(${db}${workflowInstanceRowScope(wf) ? `, ${caller}` : ""})`;
 }
-
-/** The type of the state a body reads and assigns, `<W>State`. */
-export const workflowStateType = (wf: WorkflowIR): string =>
-  refType(tsNamed(WORKFLOW_STORE.module, stateTypeName(wf)));
 
 export interface WorkflowStoreArgs {
   readonly usingMikro: boolean;
@@ -115,8 +105,13 @@ function handImports(
   { usingMikro, streamContextOf }: WorkflowStoreArgs,
 ): string[] {
   const code = blankTsLiterals(body);
+  // A model type may share the name of one the store declares (`TabStored`).
   const names = (all: readonly string[]): string[] =>
-    [...new Set(all)].filter((n) => new RegExp(`(?<![.\\w])${n}\\b`).test(code));
+    [...new Set(all)].filter(
+      (n) =>
+        new RegExp(`(?<![.\\w])${n}\\b`).test(code) &&
+        !new RegExp(`^export type ${n} =`, "m").test(code),
+    );
   const from = (module: string, found: readonly string[]): string[] =>
     found.length > 0 ? [`import { ${found.join(", ")} } from "${module}";`] : [];
   return [
