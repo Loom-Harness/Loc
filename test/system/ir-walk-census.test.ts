@@ -732,6 +732,10 @@ const SELECTS_FROM_COMPLETE_SET = {
 } as const;
 
 const WAIVERS: Record<string, Waiver> = {
+  "src/ir/enrich/mask-taint.ts#readsOf": {
+    standing:
+      "a `walkExprDeep` visitor — every node is reached by the walk; the chain only picks out the kinds that name a member whose value can be copied (a ref, a member read, a call into a body that answers one)",
+  },
   "src/ir/plan/stored-events.ts#isConstantDefault": {
     standing:
       "classifies one default node; every kind it does not name is not a constant, so a new kind is refused (the default arm), and nothing is traversed",

@@ -92,6 +92,9 @@ export type BuiltinStore =
       readonly indexes: readonly (readonly string[])[];
     };
 
+/** Every built-in is refused (403) until a `policy` line gates it, whatever the
+ *  system's `enforcement:`: reads until a `read <Name> requires …`, operations
+ *  until a `write <Name> requires …`. */
 export interface BuiltinAggregate {
   readonly name: string;
   /** The ambient repository a handler reads it through. */
@@ -105,9 +108,6 @@ export interface BuiltinAggregate {
   /** Capabilities its declaration carries (prelude names): `appendOnly` makes
    *  its save refuse every update and delete. */
   readonly capabilities: readonly string[];
-  /** Its reads are refused (403) until a `policy { read <Name> requires … }`
-   *  line gates them, whatever the system's `enforcement:`. */
-  readonly refusedUntilGated?: true;
   readonly fields: readonly BuiltinField[];
   readonly operations: readonly BuiltinOperation[];
 }
@@ -303,7 +303,6 @@ export const ACCESS_RECORD_AGGREGATE: BuiltinAggregate = {
     "the tenancy registry's context, where the registry rung (`allow on <Registry> when …`) lets a caller switch into a foreign org",
   store: { kind: "context", indexes: [["actor", "reason"]] },
   capabilities: [],
-  refusedUntilGated: true,
   fields: [
     {
       name: "actor",

@@ -132,8 +132,10 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  which no claim value the planner derives satisfies or negates (five), and
  *  the built-in `DeadLetter` has no create to seed a row for its by-id routes
  *  (three); that fixture's `test e2e` and its `authzLadder` drive the receipt
- *  gate from every caller. */
-const NOT_PROBED_CEILING = 478;
+ *  gate from every caller.  Four are builtin-records-ungated's: the by-id,
+ *  retry and discard gates of a `DeadLetter` and an `AuditEntry`, whose rows no
+ *  request creates; its ladder refuses a caller on each. */
+const NOT_PROBED_CEILING = 482;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {
