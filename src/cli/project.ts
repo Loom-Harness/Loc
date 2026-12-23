@@ -42,11 +42,11 @@ export interface ProjectParseResult {
 }
 
 /** The one way a CLI command reads a `.ddd` file: the file and everything it
- *  reaches through `import`, built and AST-validated.  `text` stands in for the
- *  entry's content on disk (a patched source that is not written yet). */
+ *  reaches through `import`, built and AST-validated.  `edited` stands in for a
+ *  file's content on disk (a patched source that is not written yet). */
 export async function loadDocuments(
   entryFile: string,
-  text?: string,
+  edited?: { file: string; text: string },
 ): ReturnType<typeof loadProject> {
   const services = createDddServices(NodeFileSystem);
   const absolute = path.resolve(entryFile);
@@ -55,8 +55,9 @@ export async function loadDocuments(
   }
   const uri = URI.file(absolute);
   const { LangiumDocuments, LangiumDocumentFactory } = services.shared.workspace;
-  if (text !== undefined) {
-    LangiumDocuments.addDocument(LangiumDocumentFactory.fromString<Model>(text, uri));
+  if (edited !== undefined) {
+    const at = URI.file(path.resolve(edited.file));
+    LangiumDocuments.addDocument(LangiumDocumentFactory.fromString<Model>(edited.text, at));
   }
   return loadProject(uri, services.shared);
 }
