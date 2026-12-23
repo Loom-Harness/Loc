@@ -284,6 +284,7 @@ import {
   wireTitle,
 } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
+import { keepsRowsInRuntimeTable } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst, plural } from "../../../util/naming.js";
 import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
@@ -1512,6 +1513,8 @@ export function generateTypeScriptForContexts(
         // emitter uses (any durable channel in the deployable).
         outbox: durableEvents,
         resolveStreamContext,
+        declaredEventsOf: (name) =>
+          contexts.find((c) => c.aggregates.some((a) => a.name === name))?.events,
         // Timer-scheduler watermark Row — same condition as `scheduler.ts`
         // below (this deployable OWNS a timerSource).
         timerRuns: ownsTimers(system),
@@ -1524,7 +1527,11 @@ export function generateTypeScriptForContexts(
     );
     out.set(
       NODE_FILES.mikroConfig,
-      renderMikroConfig(searchPathSchemas(system.migrations ?? []), databases !== undefined),
+      renderMikroConfig(
+        searchPathSchemas(system.migrations ?? []),
+        databases !== undefined,
+        merged.aggregates.some(keepsRowsInRuntimeTable),
+      ),
     );
   } else {
     // One schema per context (its own tables), the platform's (the

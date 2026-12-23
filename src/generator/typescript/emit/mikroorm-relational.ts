@@ -29,6 +29,7 @@ import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import { defaultSortOrder, sortableFields } from "../../../ir/util/sortable-fields.js";
 import { isValueCollectionType, valueCollectionsFor } from "../../../ir/util/value-collections.js";
+import { builtinDescriptor, runtimeTableStore } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
@@ -106,6 +107,7 @@ import {
   tsParamType,
   usesRawFragment,
 } from "./mikroorm-shared.js";
+import { camelizeSnake } from "./schema.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -1005,6 +1007,42 @@ export function renderMikroRepository(
           )
     : "";
 
+  const builtinStore = agg.builtin && runtimeTableStore(agg.name) !== undefined;
+  const authoredSaveLines = () => [
+    guarded
+      ? `  async save(aggregate: ${agg.name}${expectedParam(agg)}): Promise<void> {`
+      : versioned
+        ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
+        : `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    ...MIKRO_OUTBOX_DRAIN_LINES,
+    versioned && savedVersionDecl("    "),
+    ...refPortLines(foreign),
+    ...mikroSaveTxLines([
+      // Reference admission first, so a refused reference writes nothing.
+      ...mikroRefAdmissionLines(agg, ctx, foreign),
+      ...(guarded ? guardedSaveLines : versioned ? versionedSaveLines : [upsertCall]),
+      ...(hasAssocs ? assocSaveLines(agg, "em", "    ") : []),
+      ...(hasContains ? containSaveLines(agg, ctx, "em", "    ") : []),
+      ...mikroValueCollectionSyncLines(
+        agg,
+        "aggregate",
+        "aggregate.id as string",
+        "em",
+        "    ",
+        ctx,
+      ),
+      mikroOutboxRecordLine(agg),
+    ]),
+    versioned && applySavedVersion("    "),
+    `    requestLog().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
+    "",
+    `    for (const event of dispatchAfterCommit) {`,
+    `      requestLog().info({ event: "event_dispatched", event_type: (event as { type: string }).type, aggregate: "${agg.name}", id: aggregate.id as string });`,
+    `      await ${inRowTenant(agg, "this.events.dispatch(event)")};`,
+    `    }`,
+    `  }`,
+  ];
+
   const body = lines(
     `export class ${agg.name}Repository implements ${repoPortName(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
@@ -1043,38 +1081,7 @@ export function renderMikroRepository(
     ...assocHydrateBind(agg, ctx, "em", "", "return", "    "),
     `  }`,
     "",
-    guarded
-      ? `  async save(aggregate: ${agg.name}${expectedParam(agg)}): Promise<void> {`
-      : versioned
-        ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
-        : `  async save(aggregate: ${agg.name}): Promise<void> {`,
-    ...MIKRO_OUTBOX_DRAIN_LINES,
-    versioned && savedVersionDecl("    "),
-    ...refPortLines(foreign),
-    ...mikroSaveTxLines([
-      // Reference admission first, so a refused reference writes nothing.
-      ...mikroRefAdmissionLines(agg, ctx, foreign),
-      ...(guarded ? guardedSaveLines : versioned ? versionedSaveLines : [upsertCall]),
-      ...(hasAssocs ? assocSaveLines(agg, "em", "    ") : []),
-      ...(hasContains ? containSaveLines(agg, ctx, "em", "    ") : []),
-      ...mikroValueCollectionSyncLines(
-        agg,
-        "aggregate",
-        "aggregate.id as string",
-        "em",
-        "    ",
-        ctx,
-      ),
-      mikroOutboxRecordLine(agg),
-    ]),
-    versioned && applySavedVersion("    "),
-    `    requestLog().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
-    "",
-    `    for (const event of dispatchAfterCommit) {`,
-    `      requestLog().info({ event: "event_dispatched", event_type: (event as { type: string }).type, aggregate: "${agg.name}", id: aggregate.id as string });`,
-    `      await ${inRowTenant(agg, "this.events.dispatch(event)")};`,
-    `    }`,
-    `  }`,
+    ...(builtinStore ? mikroBuiltinSaveLines(agg, row) : authoredSaveLines()),
     deleteMethod ? "" : null,
     deleteMethod || null,
     ...findMethods.flatMap((m) => ["", m]),
@@ -1157,4 +1164,37 @@ export function renderMikroRepository(
       "",
     ) + "\n"
   );
+}
+
+/** The `save` of a built-in over a runtime table: it writes no fields.  It
+ *  applies the runtime effect the operation asked for (`BuiltinOperation.effect`)
+ *  to the one row it loaded, within the entity's row filter — so a row that
+ *  stopped being this aggregate's (a dead letter another caller already
+ *  retried) is left alone. */
+function mikroBuiltinSaveLines(agg: EnrichedAggregateIR, row: string): string[] {
+  const { fields, operations } = builtinDescriptor(agg.name);
+  const propOf = (column: string): string =>
+    fields.find((f) => f.column === column)?.name ?? camelizeSnake(column);
+  const where = `{ id: aggregate.id as string }`;
+  const arms = operations.map((op, i) => {
+    const stmt =
+      op.effect.kind === "delete"
+        ? `nativeDelete(${row}, ${where})`
+        : `nativeUpdate(${row}, ${where}, { ${Object.entries(op.effect.set)
+            .map(([column, v]) => `${propOf(column)}: ${v === null ? "null" : String(v)}`)
+            .join(", ")} })`;
+    return [
+      `    ${i === 0 ? "" : "} else "}if (effect === ${JSON.stringify(op.name)}) {`,
+      `      await em.${stmt};`,
+    ];
+  });
+  return [
+    `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    `    const effect = aggregate.pullRuntimeEffect();`,
+    `    const em = this.em.fork({ keepTransactionContext: true });`,
+    ...arms.flat(),
+    `    }`,
+    `    requestLog().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
+    `  }`,
+  ];
 }

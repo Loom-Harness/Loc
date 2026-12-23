@@ -15,7 +15,9 @@ import {
   partTableName,
   projectionTableName,
 } from "../../../ir/enrich/storage-names.js";
+import { DELIVERY_COLUMNS } from "../../../ir/plan/delivery.js";
 import { eventLogTable, eventSourcedWorkflows, hasStateRow } from "../../../ir/plan/index.js";
+import { eventPayloadMasks } from "../../../ir/plan/mask-points.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { uniqueKeyFields } from "../../../ir/plan/unique-key.js";
 import { absenceProbe, voLeaves } from "../../../ir/plan/value-object-columns.js";
@@ -24,6 +26,7 @@ import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
   EntityPartIR,
+  EventIR,
   FieldIR,
   ProjectionIR,
   TypeIR,
@@ -43,6 +46,11 @@ import {
 import { enumPool, findValueObjectInScope } from "../../../ir/util/reachable-types.js";
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import { isValueCollectionType, valueCollectionsFor } from "../../../ir/util/value-collections.js";
+import {
+  type BuiltinField,
+  builtinDescriptor,
+  runtimeTableStore,
+} from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { snake, upperFirst, workflowStateTableName } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
@@ -60,9 +68,12 @@ import {
 import {
   mikroSchemaFilterLines,
   mikroSchemaFilters,
+  ROWS_FILTER_NAME,
   tphConcreteAggregates,
 } from "./mikroorm-schema-filters.js";
 import { usesRawFragment } from "./mikroorm-shared.js";
+import { camelizeSnake } from "./schema.js";
+import { storedEventReader } from "./stored-event.js";
 
 /** Row-entity class name for an aggregate (the MikroORM persistence model). */
 
@@ -113,6 +124,10 @@ interface MikroColumn {
    *  body as a template over `cols` — a value-object collection read off its
    *  child table. */
   formula?: string;
+  /** A read-only column whose value is converted as it is read: the source of
+   *  a `(v) => …` over the driver's value.  `mikroType` is then the column
+   *  type. */
+  readAs?: string;
 }
 
 function unwrapOptional(t: TypeIR): { type: TypeIR; nullable: boolean } {
@@ -471,6 +486,11 @@ function mikroPropertyLine(c: MikroColumn): string {
   if (c.formula !== undefined) {
     return `    ${c.prop}: { type: "${c.mikroType}", formula: (cols) => \`${c.formula}\`${c.nullable ? ", nullable: true" : ""} },`;
   }
+  if (c.readAs !== undefined) {
+    const column = `override getColumnType(): string { return "${c.mikroType}"; }`;
+    const read = `override convertToJSValue: (v: unknown) => unknown = ${c.readAs};`;
+    return `    ${c.prop}: { type: new (class extends Type<unknown, unknown> { ${column} ${read} })(), fieldName: "${c.fieldName}"${c.nullable ? ", nullable: true" : ""} },`;
+  }
   const parts = [
     c.array ? `type: new ArrayType(${mikroArrayToJs(c.mikroType)})` : `type: "${c.mikroType}"`,
   ];
@@ -655,6 +675,8 @@ function renderRecordRowEntity(
   /** The Postgres schema, for a table that is not found through the
    *  connection's `search_path` alone (one per context schema). */
   pgSchema?: string,
+  /** The entity's `filters:` property, as source lines. */
+  filterLines: readonly string[] = [],
 ): { block: string; schemaName: string } {
   const schemaName = `${cls}Schema`;
   const classFields = cols.map(classFieldLine);
@@ -673,6 +695,7 @@ function renderRecordRowEntity(
       `  properties: {`,
       ...propLines,
       `  },`,
+      ...filterLines,
       `});`,
       "",
     ),
@@ -790,6 +813,80 @@ function outboxRowEntity(tables: SystemTables): { block: string; schemaName: str
       TIMESTAMPTZ("deadAt", { nullable: true }),
     ],
     tables.schema,
+  );
+}
+
+/** The Row of a built-in aggregate over the outbox (`runtimeTableStore`): its
+ *  fields (and, under tenancy, its `tenantId`) over the columns of the runtime
+ *  table its rows live in, plus the columns its operations set that no field
+ *  reads.  `events` are the events of the context that declares the aggregate:
+ *  a default filter no `ignoring` names keeps the aggregate to the rows its
+ *  descriptor marks present, of one of those events — on writes as on reads. */
+
+function builtinRowEntity(
+  agg: EnrichedAggregateIR,
+  store: NonNullable<ReturnType<typeof runtimeTableStore>>,
+  events: readonly EventIR[],
+  aggs: readonly EnrichedAggregateIR[],
+  tables: SystemTables,
+): { block: string; schemaName: string } {
+  const descriptor = builtinDescriptor(agg.name);
+  const masks = eventPayloadMasks({ events });
+  const scalars: Record<Exclude<BuiltinField["type"], "enum">, CodecPrimitive> = {
+    string: "string",
+    int: "int",
+    datetime: "datetime",
+    json: "json",
+  };
+  const fields = descriptor.fields.map((f): MikroColumn => {
+    const scalar = mikroScalar(scalars[f.type as keyof typeof scalars]);
+    return {
+      prop: f.name,
+      mikroType: f.hiddenKeys ? "jsonb" : scalar.mikro,
+      tsType: scalar.ts,
+      nullable: f.optional,
+      primary: false,
+      fieldName: f.column,
+      ...(f.hiddenKeys ? { readAs: storedEventReader(f.hiddenKeys, masks) } : {}),
+    };
+  });
+  const mapped = new Set(descriptor.fields.map((f) => f.column));
+  const effectColumns = descriptor.operations
+    .flatMap((op) => (op.effect.kind === "update" ? Object.keys(op.effect.set) : []))
+    .filter((column) => !mapped.has(column))
+    .map((column): MikroColumn => {
+      const { type } = DELIVERY_COLUMNS.find((c) => c.name === column)!;
+      const prop = camelizeSnake(column);
+      return type === "datetime"
+        ? TIMESTAMPTZ(prop, { nullable: true })
+        : TEXT(prop, { nullable: true });
+    });
+  return renderRecordRowEntity(
+    rowClassOf(agg.name),
+    tables.name[store.table],
+    [
+      TEXT("id", { primary: true }),
+      ...(agg.fields.some((f) => f.name === "tenantId")
+        ? [{ ...TEXT("tenantId"), fieldName: store.tenantColumn }]
+        : []),
+      ...fields,
+      ...effectColumns,
+    ],
+    tables.schema,
+    mikroSchemaFilterLines(
+      agg,
+      [
+        {
+          name: ROWS_FILTER_NAME,
+          base: [
+            `{ ${store.presentWhen}: { $ne: null }, ${store.eventField}: { $in: ${JSON.stringify(events.map((e) => e.name))} } }`,
+          ],
+          guarded: [],
+        },
+        ...mikroSchemaFilters(agg, aggs),
+      ],
+      rowClassOf,
+    ),
   );
 }
 
@@ -991,6 +1088,9 @@ export function renderMikroEntities(
      *  `<Ctx>EventRow` must still be named after its stream's owner — the name
      *  the event-sourced repository and workflow fold helpers import. */
     resolveStreamContext?: (streamName: string) => string | undefined;
+    /** The events of the context that declares an aggregate — `ctx` is a
+     *  merged context on a multi-context deployable.  Absent: `ctx`'s own. */
+    declaredEventsOf?: (aggregate: string) => readonly EventIR[] | undefined;
   },
 ): string {
   const blocks: string[] = [];
@@ -1016,6 +1116,20 @@ export function renderMikroEntities(
   ];
   for (const agg of aggs) {
     if (agg.persistedAs === "eventLog") continue;
+    // A built-in over a runtime table owns none: its Row maps that table.
+    const runtimeStore = agg.builtin ? runtimeTableStore(agg.name) : undefined;
+    if (runtimeStore) {
+      const { block, schemaName } = builtinRowEntity(
+        agg,
+        runtimeStore,
+        opts.declaredEventsOf?.(agg.name) ?? ctx.events,
+        aggs,
+        opts.systemTables,
+      );
+      schemaNames.push(schemaName);
+      blocks.push(block);
+      continue;
+    }
     // TPH concretes (aggregate-inheritance.md, sharedTable) own no Row — their
     // columns live in the base's shared table, emitted once for the base below.
     // …but a TPH concrete's contained parts still need their own child tables:
@@ -1318,6 +1432,7 @@ export function renderMikroEntities(
       `import { ${[
         blocks.some((b) => b.includes("new ArrayType(")) && "ArrayType",
         "EntitySchema",
+        blocks.some((b) => b.includes("extends Type<")) && "Type",
         blocks.some(usesRawFragment) && "raw",
       ]
         .filter(Boolean)
