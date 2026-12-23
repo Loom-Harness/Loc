@@ -157,7 +157,7 @@ subdomain Sales {
 
     command StartOrder { reference: string  customerId: Customer id  status: SalesOrderStatus  shipTo: Address }
     commandHandler StartOrderHandler(cmd: StartOrder): SalesOrder id {
-      let o = SalesOrder.create(reference: cmd.reference, customerId: cmd.customerId, status: cmd.status, priority: Normal, shipTo: cmd.shipTo)
+      let o = SalesOrder.create(reference: cmd.reference, customerId: cmd.customerId, status: cmd.status, shipTo: cmd.shipTo)
       return o.id
     }
     command AddOrderLine { id: SalesOrder id  productRef: string  description: string  unitPrice: Money  qty: int }
