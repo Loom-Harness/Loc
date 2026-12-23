@@ -1,0 +1,133 @@
+// The one-program type check: what makes two projects' files one module, and
+// what one program may not mix.  Packages come from this repository's install.
+
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { type Project, TypeChecker } from "./typecheck.js";
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const TSCONFIG = JSON.stringify({
+  compilerOptions: { target: "es2022", module: "esnext", strict: true, types: [], noEmit: true },
+});
+
+const project = (id: string, files: Readonly<Record<string, string>>): Project => ({
+  id,
+  files: new Map(Object.entries({ "tsconfig.json": TSCONFIG, ...files })),
+});
+
+const checker = (): TypeChecker => {
+  const c = new TypeChecker("node");
+  c.resolveFrom(REPO);
+  return c;
+};
+const failing = (projects: readonly Project[]): string[] =>
+  checker()
+    .check(projects)
+    .map((e) => `${e.id} ${e.file} TS${e.code}`);
+
+describe("a file two projects share", () => {
+  // One text in both projects; only the module behind its import differs.
+  const importers: Readonly<Record<string, string>> = {
+    "an import": 'import type { T } from "./dep";\nexport const x: T = 1;\n',
+    "an import type": 'export const x: import("./dep").T = 1;\n',
+    "a typeof import": 'export const x: ReturnType<typeof import("./dep")["f"]> = 1;\n',
+    "a re-export":
+      'export { f } from "./dep";\nimport { f } from "./dep";\nexport const x: number = f();\n',
+    "a dynamic import": 'export const x: Promise<number> = import("./dep").then((m) => m.f());\n',
+  };
+  const dep = (t: string): string => `export type T = ${t};\nexport declare function f(): ${t};\n`;
+
+  for (const [what, text] of Object.entries(importers)) {
+    it(`is checked per project when what ${what} names differs`, () => {
+      expect(
+        failing([
+          project("good", { "src/a.ts": text, "src/dep.ts": dep("number") }),
+          project("bad", { "src/a.ts": text, "src/dep.ts": dep("string") }),
+        ]),
+      ).toEqual(["bad src/a.ts TS2322"]);
+    });
+  }
+
+  it("is checked per project when the difference is two imports away", () => {
+    const files = (t: string) => ({
+      "src/a.ts": 'import { f } from "./mid";\nexport const x: number = f();\n',
+      "src/mid.ts": 'export * from "./dep";\n',
+      "src/dep.ts": dep(t),
+    });
+    expect(failing([project("good", files("number")), project("bad", files("string"))])).toEqual([
+      "bad src/a.ts TS2322",
+    ]);
+  });
+
+  it("reports its error for every project that has it", () => {
+    const files = { "src/a.ts": "export const x: number = 'no';\n" };
+    expect(failing([project("one", files), project("two", files)])).toEqual([
+      "one src/a.ts TS2322",
+      "two src/a.ts TS2322",
+    ]);
+  });
+
+  it("may not reach a file by a reference the key does not follow", () => {
+    const p = project("p", {
+      "src/a.ts": '/// <reference path="./globals.d.ts" />\nexport const x = 1;\n',
+      "src/globals.d.ts": "declare const g: number;\n",
+    });
+    expect(() => failing([p])).toThrow(/reference path="\.\/globals\.d\.ts"/);
+  });
+});
+
+describe("a declaration that reaches past its importers", () => {
+  // Compiles only where something declares `Env.user`.
+  const shared = { "src/a.ts": "export const who = (e: Env): string => e.user;\n" };
+  const ambient: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+    "a script": { "src/env.ts": "interface Env { user: string }\n" },
+    "a declaration file": { "src/env.d.ts": "interface Env { user: string }\n" },
+    "declare global": {
+      "src/env.ts": "declare global { interface Env { user: string } }\nexport {};\n",
+    },
+    "a module augmentation": {
+      "src/env.ts":
+        'import "typescript";\ndeclare module "typescript" { interface Env { user: string } }\n',
+    },
+  };
+
+  it("fails the file that lacks it", () => {
+    expect(failing([project("bare", shared)])).toEqual(["bare src/a.ts TS2304"]);
+  });
+
+  for (const [what, files] of Object.entries(ambient)) {
+    it(`is refused when ${what} is in one project of a batch only`, () => {
+      expect(() =>
+        failing([project("bare", shared), project("declares", { ...shared, ...files })]),
+      ).toThrow(/declares: one program has one global scope.*\+.*src\/env/);
+    });
+  }
+
+  it("is refused when a later batch brings it", () => {
+    const c = checker();
+    c.check([project("bare", shared)]);
+    expect(() =>
+      c.check([project("declares", { ...shared, ...ambient["declare global"] })]),
+    ).toThrow(/one program has one global scope/);
+  });
+
+  it("does not carry a verdict into the next world", () => {
+    const c = checker();
+    const declares = { ...shared, ...ambient["declare global"] };
+    expect(c.check([project("declares", declares)])).toEqual([]);
+    c.newWorld();
+    expect(c.check([project("bare", shared)]).map((e) => e.code)).toEqual([2304]);
+  });
+
+  it("is refused when it comes with a package one project imports", () => {
+    const uses = project("uses", { "src/a.ts": 'import "vitest";\nexport const x = 1;\n' });
+    const not = project("not", { "src/a.ts": "export const x = 1;\n" });
+    expect(() => failing([not, uses])).toThrow(/uses: one program has one global scope/);
+  });
+
+  it("is fine when every project has it", () => {
+    const files = { ...shared, ...ambient["declare global"] };
+    expect(failing([project("one", files), project("two", files)])).toEqual([]);
+  });
+});

@@ -291,9 +291,10 @@ that api.  The `contexts:` field names which bounded contexts this
 deployable hosts: hosting a context gives the deployable its domain code
 and persistence, and puts nothing of it on the wire.  The derived
 `/api/<plural>` surface of a hosted context is mounted only when a served
-api covers the context's subdomain (`api X has routes(of: S)`, or an api whose routes
-dispatch into `S`); a hosted context no served api covers mounts no route
-of that surface — its history, projection and workflow routes included.  The
+api says `routes(of: S)` of the context's subdomain.  An api with hand-written
+routes alone serves exactly those, and a page or client that calls anything else
+is refused; a hosted context no served api covers mounts no route of that
+surface — its history, projection and workflow routes included.  The
 infrastructure routes (`/realtime/events`, `/files`, health, auth) stay
 automatic.  Every route of an api is tagged with the api's name in the
 OpenAPI document, and declares exactly the statuses its handler can answer.  The `dataSources:` field lists the

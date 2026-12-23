@@ -304,7 +304,8 @@ export type StmtView =
   | { kind: "call"; head: string; args: string[] }
   | { kind: "emit"; event: string; fields: { name: string; value: string }[] }
   | { kind: "let"; name: string; value: string }
-  | { kind: "return"; value: string }
+  /** `return <expr>`, or `fail <expr>` when `fail` is set. */
+  | { kind: "return"; fail?: true; value: string }
   | { kind: "precondition"; expr: string; name?: string }
   | { kind: "requires"; expr: string }
   | {
@@ -518,7 +519,8 @@ function stmtView(s: Statement, depth = 0): StmtView {
     return { kind: "let", name: l.name, value: text(l.expr) };
   }
   if (s.$type === "ReturnStmt") {
-    return { kind: "return", value: text((s as ReturnStmt).value) };
+    const r = s as ReturnStmt;
+    return { kind: "return", ...(r.fail ? { fail: true as const } : {}), value: text(r.value) };
   }
   if (s.$type === "PreconditionStmt") {
     const p = s as PreconditionStmt;
@@ -601,7 +603,7 @@ export function stmtText(v: StmtView): string {
     case "let":
       return `let ${v.name} = ${v.value}`;
     case "return":
-      return `return ${v.value}`;
+      return `${v.fail ? "fail" : "return"} ${v.value}`;
     case "precondition":
       return `precondition ${v.name !== undefined ? `${v.name}: ` : ""}${v.expr}`;
     case "requires":
