@@ -35,3 +35,9 @@ system LeakInstances {
     tenant: user.tenantId
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Order { plural: Orders }
+  term Fulfil { plural: Fulfils }
+}

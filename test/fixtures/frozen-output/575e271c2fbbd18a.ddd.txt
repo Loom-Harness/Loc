@@ -294,4 +294,12 @@ system ProjectionAggFilters {
     expect(orgs.total).toBe(0)
   }
 }
+language Domain {
+  term Order { plural: Orders }
+  term SalesTotals { plural: SalesTotalses }
+  term OrderVolume { plural: OrderVolumes }
+  term SalesByStatus { plural: SalesByStatuses }
+  term AllTimeVolume { plural: AllTimeVolumes }
+  term Organization { plural: Organizations }
+}
 // loom-test-source: test/fixtures/corpus/projection-agg-filters.ddd

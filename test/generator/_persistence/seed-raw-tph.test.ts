@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
 // A `raw` seed row for a TPH (`sharedTable`) concrete lands in the hierarchy's
@@ -37,7 +38,7 @@ const SEED_FILE: Record<string, RegExp> = {
 describe("raw seed row for a TPH concrete", () => {
   for (const [platform, fileRe] of Object.entries(SEED_FILE)) {
     it(`${platform}: inserts into the shared table with the kind discriminator`, async () => {
-      const files = await generateSystemFiles(source(platform));
+      const files = await generateSystemFiles(withPlurals(source(platform)));
       const seed = [...files].find(([path]) => fileRe.test(path));
       expect(seed, `no seed file matching ${fileRe}`).toBeDefined();
       const text = seed![1].replace(/\\"/g, '"').replace(/""/g, '"');

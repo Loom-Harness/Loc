@@ -31,3 +31,9 @@ system Acme {
   serves: none
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Shipment { plural: Shipments }
+  term fulfil { plural: fulfils }
+}

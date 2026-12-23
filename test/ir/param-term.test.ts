@@ -17,7 +17,8 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platform}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
-}`;
+}
+language D { term Item { plural: Items } }`;
 
 const codes = async (platform: string, filter: string): Promise<string[]> =>
   validateLoomModel(await buildLoomModel(model(platform, filter)))

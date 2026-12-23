@@ -42,6 +42,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 /**
  * Four workflows, one per slot the collector has to reach, each calling a
@@ -153,7 +154,7 @@ const SRC = `
  *  orchestrator — the path `ddd generate system` runs, so phases ①/④ are
  *  asserted as well as ⑤/⑥/⑦. */
 async function workflowsModule(): Promise<string> {
-  const files = await generateSystemFiles(SRC);
+  const files = await generateSystemFiles(withPlurals(SRC));
   const key = [...files.keys()].find((k) => k.endsWith("/host/workflows.ts"));
   expect(key, "host/workflows.ts not emitted").toBeDefined();
   return files.get(key as string) as string;

@@ -1,0 +1,3 @@
+d: mask on GET /api/employees :: Employee.badge is not written by its create
+d: mask on GET /api/employees/{id} :: Employee.badge is not written by its create
+d: mask on GET /api/employees/{id}/history :: Employee.badge is not written by its create

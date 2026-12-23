@@ -63,3 +63,7 @@ system OptionalFilterSys {
     expect(api.items.all().total).toBe(2)
   }
 }
+
+language Domain {
+  term Item { plural: Items }
+}

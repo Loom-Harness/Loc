@@ -22,3 +22,8 @@ system S {
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable d { platform: java contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 4000 }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Fulfilment { plural: Fulfilments }
+}

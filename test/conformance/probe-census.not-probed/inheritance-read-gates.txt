@@ -1,0 +1,1 @@
+d: concurrency on GET /api/vehicles/{id} :: no create operation for Vehicle, so the gate cannot seed one

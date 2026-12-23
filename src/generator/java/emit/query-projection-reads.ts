@@ -18,6 +18,7 @@ import type {
   WorkflowIR,
 } from "../../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
+import { joinReadFieldNames } from "../../../ir/util/join-read.js";
 import {
   type AggregateSelect,
   aggregateCoercion,
@@ -34,7 +35,6 @@ import { lines } from "../../../util/code-builder.js";
 import { plural, snake } from "../../../util/naming.js";
 import { javaProjectRef, javaRef } from "../../_imports/java.js";
 import { numericEncode } from "../../_numeric/target.js";
-import { joinReadFieldNames } from "../../_projection/join-read.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { bypassedFilterNames, bypassFilterNames, type FilterBypass } from "../capability-filter.js";
 import { javaCalendarDateWire, javaInstantWire, javaMoneyWireZero } from "../codec-spelling.js";

@@ -1459,7 +1459,7 @@ the conforming backends, and the fix that established it.
   on the .NET wire, so its `default!` already was `null`) is fixed: every member
   a `select` reads through a join alias is NULLABLE in the row record, and the
   absent branch is `null` (`joinReadFieldNames`,
-  `src/generator/_projection/join-read.ts`, shared by .NET / java / python).
+  `src/ir/util/join-read.ts`, shared by .NET / java / python).
   The runtime witness that closed it —
   [`corpus/datetime-wire.ddd`](../test/fixtures/corpus/datetime-wire.ddd),
   which soft-deletes a join target and asserts its joined `datetime` and `int`

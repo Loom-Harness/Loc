@@ -10,6 +10,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseErrorsOf, parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const CODE = "loom.applier-impure-call";
 
@@ -41,7 +42,7 @@ async function impure(source: string): Promise<string[]> {
   const parseErrors = parseErrorsOf(source);
   if (parseErrors.length > 0)
     throw new Error(`fixture has parse errors:\n${parseErrors.join("\n")}`);
-  const { model } = await parseString(source, { validate: false });
+  const { model } = await parseString(withPlurals(source), { validate: false });
   return validateLoomModel(enrichLoomModel(lowerModel(model)))
     .filter((d) => d.code === CODE)
     .map((d) => d.message);

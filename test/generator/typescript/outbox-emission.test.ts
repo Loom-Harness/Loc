@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import { expectEmitted } from "../../_helpers/emitted.js";
 import { generateBackendFromFile } from "../../_helpers/generate.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..", "..", "..");
@@ -88,7 +89,10 @@ import { generateBackendFiles } from "../../_helpers/generate.js";
 
 describe("transactional outbox emission — .NET (retention: log)", () => {
   async function dotnetFiles(file: string): Promise<Map<string, string>> {
-    return generateBackendFiles(fs.readFileSync(path.join(root, file), "utf8"), "dotnet");
+    return generateBackendFiles(
+      withPlurals(fs.readFileSync(path.join(root, file), "utf8")),
+      "dotnet",
+    );
   }
 
   it("emits the OutboxMessage entity, dispatcher, relay, DbSet, and registrations", async () => {
@@ -159,7 +163,10 @@ describe("consumer inbox — Hono", () => {
 
 describe("consumer inbox — .NET", () => {
   async function dotnetFiles2(file: string): Promise<Map<string, string>> {
-    return generateBackendFiles(fs.readFileSync(path.join(root, file), "utf8"), "dotnet");
+    return generateBackendFiles(
+      withPlurals(fs.readFileSync(path.join(root, file), "utf8")),
+      "dotnet",
+    );
   }
 
   it("OutboxDelivery AsyncLocal + handler claim; the state entity carries no marker", async () => {

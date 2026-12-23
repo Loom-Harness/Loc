@@ -30,7 +30,9 @@ system S {
       policy { write Org requires currentUser.tenantId == "root" }
     }
   }
-}`;
+}
+language Domain { term Org { plural: Orgs } }
+`;
 
 async function printed(source: string): Promise<{ org: string; events: string[] }> {
   const { model: ast, errors } = await parseString(source);

@@ -18,11 +18,13 @@ import type { MigrationStep, SchemaSnapshot } from "../../src/ir/types/migration
 import {
   legacyWorkflowStateTableName,
   plural,
+  setDeclaredPlurals,
   snake,
   workflowStateTableName,
 } from "../../src/util/naming.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
+import { regularPlural, withPlurals } from "../_helpers/plurals.js";
 
 const SOURCE = `
 system R { subdomain S { context A {
@@ -40,7 +42,7 @@ system R { subdomain S { context A {
 `;
 
 async function sys() {
-  const loom = await buildLoomModel(SOURCE);
+  const loom = await buildLoomModel(withPlurals(SOURCE));
   return loom.systems[0]!;
 }
 
@@ -70,6 +72,14 @@ function preFixSnapshot(fresh: SchemaSnapshot): SchemaSnapshot {
 
 describe("D13a — saga table name for an already-plural `-ies` workflow", () => {
   it("keeps an `-ies` stem, pluralises everything else exactly as before", () => {
+    // The plurals a project generated under the old spelling declares.
+    setDeclaredPlurals(
+      new Map(
+        ["replicatePolicies", "fulfillOrder", "applyPolicy", "processPayments", "matchBox"].map(
+          (wf) => [wf, regularPlural(wf)],
+        ),
+      ),
+    );
     expect(workflowStateTableName("replicatePolicies")).toBe("replicate_policies");
     expect(legacyWorkflowStateTableName("replicatePolicies")).toBe("replicate_policieses");
     // Unchanged spellings — the fix must not rename any other saga table.

@@ -112,6 +112,7 @@ import {
   requiredStateFields,
   resourceCalls,
   type SendIR,
+  savesOwedAtExit,
   sendPrincipal,
   sendsIn,
   serviceOpReadRepos,
@@ -207,7 +208,7 @@ import {
   OUTBOX_RETENTION_DEFAULT_DAYS,
   OUTBOX_RETENTION_ENV,
 } from "../../../util/channels.js";
-import { plural, snake, workflowFnCamel } from "../../../util/naming.js";
+import { plural, repositoryName, snake, workflowFnCamel } from "../../../util/naming.js";
 import {
   REPOSITORY_CONTRACT,
   type RepoOp,
@@ -1862,7 +1863,7 @@ function taggedEntryValue(
       return `{ type: ${tag}, ...(${rendered} as Record<string, unknown>) }`;
     case "aggregate": {
       const repo =
-        repoVarByAgg.get(leaf.arm.name) ?? `${DOMAIN_NAMES.ts.stem(plural(leaf.arm.name))}`;
+        repoVarByAgg.get(leaf.arm.name) ?? `${DOMAIN_NAMES.ts.stem(repositoryName(leaf.arm.name))}`;
       // Read back after the body's saves: the saved row carries the version
       // the save advanced to, which the in-memory aggregate does not.  The id
       // is re-branded: a bound union arm of an operation's result carries the
@@ -3371,6 +3372,7 @@ function emitHandlerFn(
       handleOf,
     ),
     bi,
+    saves,
   );
   const audits = auditAfterSaveLines(stmtChunks.flat(), bi);
   out.push(...audits.head);
@@ -3384,10 +3386,21 @@ function emitHandlerFn(
       });
     }
   }
-  for (const save of saves)
+  // A created parent a later loop writes under is saved ahead of it, with its
+  // lineage; only what is still owed follows the body.
+  const owed = new Set(savesOwedAtExit(statements, saves).map((s) => s.name));
+  for (const save of saves.filter((s) => owed.has(s.name)))
     out.push(`${bi}await ${handleOf(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`);
   out.push(...audits.tail);
-  out.push(...renderProvFlush(provSaves, bi, "db", usingMikro, historyContextOf));
+  out.push(
+    ...renderProvFlush(
+      provSaves.filter((s) => owed.has(s.name)),
+      bi,
+      "db",
+      usingMikro,
+      historyContextOf,
+    ),
+  );
   if (wrapsFrame) out.push(`  });`);
   if (persisted) out.push(`  await save${DOMAIN_NAMES.ts.type(wf.name)}(db, state);`);
   // A reactor runs inside its consumer-claim transaction: a durable emit's
@@ -3560,6 +3573,7 @@ function emitEventSourcedHandlerFn(
       handleOf,
     ),
     bi,
+    saves,
   );
   const audits = auditAfterSaveLines(stmtChunks.flat(), bi);
   out.push(...audits.head);
@@ -3573,10 +3587,21 @@ function emitEventSourcedHandlerFn(
       });
     }
   }
-  for (const save of saves)
+  // A created parent a later loop writes under is saved ahead of it, with its
+  // lineage; only what is still owed follows the body.
+  const owed = new Set(savesOwedAtExit(statements, saves).map((s) => s.name));
+  for (const save of saves.filter((s) => owed.has(s.name)))
     out.push(`${bi}await ${handleOf(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`);
   out.push(...audits.tail);
-  out.push(...renderProvFlush(provSaves, bi, "db", usingMikro, historyContextOf));
+  out.push(
+    ...renderProvFlush(
+      provSaves.filter((s) => owed.has(s.name)),
+      bi,
+      "db",
+      usingMikro,
+      historyContextOf,
+    ),
+  );
   if (wrapsFrame) out.push(`  });`);
   // Append the workflow's OWN events (the ones it folds) to its stream,
   // gap-free; every emitted event (own + choreography) is then re-published.

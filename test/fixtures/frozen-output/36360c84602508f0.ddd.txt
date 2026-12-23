@@ -56,4 +56,7 @@ system CanPermissionQuery {
     expect(api.orders.all().total).toBe(0)
   }
 }
+language Domain {
+  term Order { plural: Orders }
+}
 // loom-test-source: test/fixtures/corpus/can-permission-query.ddd

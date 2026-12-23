@@ -19,3 +19,8 @@ system X {
   resource st2 { for: C, kind: state, use: pg }
   deployable d { platform: dotnet contexts: [C] dataSources: [st, st2] serves: A port: 4000 auth: required tenant: user.tenantId }
 }
+
+language Domain {
+  term Ledger { plural: Ledgers }
+  term Org { plural: Orgs }
+}

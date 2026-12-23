@@ -39,3 +39,8 @@
       design: spartanNg
     }
   }
+
+language Domain {
+  term Tag { plural: Tags }
+  term Post { plural: Posts }
+}

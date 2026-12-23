@@ -148,4 +148,8 @@ system CollectionOpShapes {
     expect(api.orders.getById(o)).toThrow(404)
   }
 }
+language Domain {
+  term Order { plural: Orders }
+  term LineItem { plural: LineItems }
+}
 // loom-test-source: test/fixtures/corpus/collection-op-shapes.ddd

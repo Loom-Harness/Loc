@@ -20,6 +20,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 /** `platform:` for a ui's host.  The four static-bundle frameworks share the
@@ -67,7 +68,7 @@ system S {
  *  Feliz ui), and a path guess that silently misses returns "" — which passes
  *  a `not.toContain` assertion for the wrong reason. */
 async function pageSource(framework: string, explicitPaged: boolean): Promise<string> {
-  const files = await generateSystemFiles(sys(framework, explicitPaged));
+  const files = await generateSystemFiles(withPlurals(sys(framework, explicitPaged)));
   const hit = [...files.entries()].find(
     ([p, src]) =>
       !p.includes("/e2e/") &&

@@ -34,7 +34,9 @@ const sys = (members: string, extra = "") => `system S {
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
-}`;
+}
+language Domain { term P { plural: Ps } }
+`;
 
 async function enriched(src: string) {
   const { model } = await parseString(src, { validate: false });
@@ -59,6 +61,65 @@ describe("visibility taint — read sinks", () => {
     expect(masks.get("b")).toBeDefined();
     expect(masks.get("a")!.kind).toBe("binary");
     expect((masks.get("a") as { op: string }).op).toBe("&&");
+  });
+
+  // Each arm reads the masked field one way a value can flow through a call.
+  it.each([
+    ["its body", `function f(): string = ssn`, "f()"],
+    ["a function it calls", `function g(): string = ssn  function f(): string = g()`, "f()"],
+    ["an argument", `function f(v: string): string = v`, "f(ssn)"],
+    ["a block body's let", `function f(): string { let v = ssn  return v }`, "f()"],
+    [
+      "a block body's branch",
+      `function f(): string { if ssn == "" { return "none" } return "some" }`,
+      "f()",
+    ],
+    ["a recursive body", `function f(n: int): string = n > 0 ? f(n - 1) : ssn`, "f(3)"],
+  ])("a derived reading a masked field through a function carries its mask: %s", async (_w, fn, call) => {
+    const { ctx, agg } = await enriched(sys(`${fn}  derived d: string = ${call}`));
+    const d = responseWireFor(ctx.payloads, agg).find((w) => w.name === "d")!;
+    expect(d.maskUnless).toBeDefined();
+  });
+
+  it("a function that reads nothing masked, or ignores a masked argument, masks nothing", async () => {
+    const { agg } = await enriched(
+      sys(`function up(v: string): string = v + "!"
+        function fixed(v: string): string = "x"
+        derived a: string = up(name)
+        derived b: string = fixed(ssn)`),
+    );
+    expect([...maskedReadPredicates(agg).keys()].sort()).toEqual(["salary", "ssn"]);
+  });
+
+  it("a derived calling a contained part's function carries the part member's mask", async () => {
+    const { agg } = await enriched(
+      sys(`contains notes: Note[]
+        entity Note {
+          secret: bool mask unless currentUser.role == hr
+          open: bool
+          function hidden(): bool = secret
+          function shown(): bool = open
+        }
+        derived anyHidden: bool = notes.any(n => n.hidden())
+        derived anyShown: bool = notes.any(n => n.shown())`),
+    );
+    const masks = maskedReadPredicates(agg);
+    expect(masks.get("anyHidden")).toBeDefined();
+    expect(masks.get("anyShown")).toBeUndefined();
+  });
+
+  it("a part derived reading its own and another part's masked member is refused", async () => {
+    const parts = (expr: string) => `contains notes: Note[]  contains slips: Slip[]
+        entity Slip { net: int mask unless currentUser.role == hr }
+        entity Note {
+          contains slips: Slip[]
+          own: int mask unless currentUser.permissions.contains(permissions.unmask)
+          derived mixed: int = ${expr}
+        }`;
+    const codes = async (expr: string) =>
+      validateLoomModel((await enriched(sys(parts(expr)))).ir).map((d) => d.code);
+    expect(await codes("own + slips.sum(s => s.net)")).toContain("loom.field-mask-on-part");
+    expect(await codes("own + 1")).not.toContain("loom.field-mask-on-part");
   });
 
   it("a mask-free derived carries no mask", async () => {
@@ -259,7 +320,9 @@ const sinkSys = (aggBody: string, ctxExtra = "") => `system S {
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
-}`;
+}
+language Domain { term P { plural: Ps } }
+`;
 
 async function errorCodes(src: string): Promise<string[]> {
   const { ir } = await enriched(src);
@@ -321,7 +384,9 @@ system S {
   resource st { for: C, kind: state, use: pg }
   ${bound ? "channelSource outBus { for: Out, use: bus }" : ""}
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A ${bound ? "channels: [outBus]" : ""} port: 8080 auth: required }
-}`;
+}
+language Domain { term P { plural: Ps } }
+`;
     expect(await errorCodes(sys(true))).toContain("loom.field-mask-event-broker");
     expect(await codes(sys(false))).not.toContain("loom.field-mask-event-broker");
     const opted = await codes(sys(true, "exposed"));
@@ -360,7 +425,9 @@ const partSys = (partBody: string, aggBody = "", ctxExtra = "") => `system S {
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
-}`;
+}
+language Domain { term T { plural: Ts } term Comment { plural: Comments } }
+`;
 
 async function partEnriched(src: string) {
   const { ir, ctx } = await enriched(src);
@@ -407,7 +474,7 @@ describe("visibility taint — result sinks", () => {
       ),
     );
     return validateLoomModel(ir)
-      .filter((d) => d.code === "loom.handler-mask-leak")
+      .filter((d) => d.code === "loom.mask-flow")
       .map((d) => d.source);
   };
   const handler = (returns: string, body: string, header = "") => `query Q { p: P id }

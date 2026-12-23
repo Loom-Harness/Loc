@@ -105,4 +105,10 @@ system ClaimReview {
     expect(api.claims.getById(rec)).toThrow(404)
   }
 }
+language Domain {
+  term Agency { plural: Agencies }
+  term Claim { plural: Claims }
+  term Review { plural: Reviews }
+  term Triage { plural: Triages }
+}
 // loom-test-source: test/fixtures/corpus/workflow-enum-state.ddd

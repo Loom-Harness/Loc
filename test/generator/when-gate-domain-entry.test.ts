@@ -78,6 +78,8 @@ ${WORKFLOW}
     port: 8080
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 /** The refusal detail — one derived rule, byte-identical on all five

@@ -87,3 +87,9 @@ system WorkflowPartialStateRow {
     expect(api.bins.getById(other)).toThrow(404)
   }
 }
+
+language Domain {
+  term Bin { plural: Bins }
+  term Item { plural: Items }
+  term ArchiveRun { plural: ArchiveRuns }
+}

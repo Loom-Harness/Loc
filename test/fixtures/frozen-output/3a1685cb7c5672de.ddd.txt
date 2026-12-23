@@ -41,3 +41,9 @@ system Shop {
   }
   deployable web { platform: web design: mantine, ui: Web { Ordering: api }, targets: api, port: 3000 }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term PlaceOrder { plural: PlaceOrders }
+  term SweepOrders { plural: SweepOrderses }
+}

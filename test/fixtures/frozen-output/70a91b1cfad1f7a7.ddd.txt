@@ -80,4 +80,8 @@ system PartValueCollection {
     expect(empty.items.length).toBe(0)
   }
 }
+language Domain {
+  term RuleSet { plural: RuleSets }
+  term Rule { plural: Rules }
+}
 // loom-test-source: test/fixtures/corpus/part-value-collection.ddd

@@ -57,3 +57,7 @@ context Catalog {
   }
 
 }
+
+language Domain {
+  term Parcel { plural: Parcels }
+}
