@@ -23,7 +23,7 @@ const SOURCE = `system Depot {
   subdomain Ops {
     context Yard has handlers {
       event ParcelSent { parcel: Parcel id }
-      aggregate Parcel audited {
+      aggregate Parcel is changeAudited, optimisticallyConcurrent {
         code: string
         operation send() {
           emit ParcelSent { parcel: id }

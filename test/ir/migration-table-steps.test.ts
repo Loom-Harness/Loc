@@ -58,7 +58,7 @@ system Shop {
   subdomain Sales {
     context Orders {
       event OrderPlaced { orderId: Order id, total: int }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         total: int
         operation place() { emit OrderPlaced { orderId: id, total: total } }
       }
@@ -111,7 +111,7 @@ migration "rename-flow" {
 
 const NOTES = (noteIn: "A" | "B", name = "Note") => {
   const note = `
-      aggregate ${name} {
+      aggregate ${name} is optimisticallyConcurrent {
         text: string
         charges: Cost[]
         contains lines: Line[]
@@ -123,11 +123,11 @@ const NOTES = (noteIn: "A" | "B", name = "Note") => {
 system Shop {
   subdomain Notes {
     context A {
-      aggregate Keep { name: string }
+      aggregate Keep is optimisticallyConcurrent { name: string }
      ${noteIn === "A" ? note : ""}
     }
     context B {
-      aggregate Other { name: string }
+      aggregate Other is optimisticallyConcurrent { name: string }
      ${noteIn === "B" ? note : ""}
     }
   }
@@ -198,11 +198,11 @@ const SPLIT = (noteIn: "Notes" | "Archive") => `
 system Shop {
   subdomain Notes {
     context A {
-      aggregate Keep { name: string }
+      aggregate Keep is optimisticallyConcurrent { name: string }
      ${
        noteIn === "Notes"
          ? `
-      aggregate Note { text: string  contains lines: Line[]  entity Line { sku: string } }
+      aggregate Note is optimisticallyConcurrent { text: string  contains lines: Line[]  entity Line { sku: string } }
      `
          : ""
 }
@@ -212,7 +212,7 @@ system Shop {
       ? `
   subdomain Archive {
     context B {
-      aggregate Note { text: string  contains lines: Line[]  entity Line { sku: string } }
+      aggregate Note is optimisticallyConcurrent { text: string  contains lines: Line[]  entity Line { sku: string } }
     }
   }`
       : ""
@@ -284,11 +284,11 @@ const LEDGER = (
 system Rent {
   subdomain Leasing {
     context Leases {
-      aggregate Unit { code: string }
+      aggregate Unit is optimisticallyConcurrent { code: string }
      ${otherIn === "Leases" ? other : ""}${ledgerIn === "Leases" ? ledger : ""}
     }
     context Ledgers {
-      aggregate Account { code: string }
+      aggregate Account is optimisticallyConcurrent { code: string }
      ${otherIn === "Ledgers" ? other : ""}${ledgerIn === "Ledgers" ? ledger : ""}
     }
   }
@@ -454,8 +454,8 @@ describe("table step — target resolution (phase ⑦)", () => {
 
   it("an unqualified name two contexts declare is ambiguous", async () => {
     const src = NOTES("B").replace(
-      "aggregate Keep { name: string }",
-      "aggregate Keep { name: string }\n      aggregate Other { name: string }\n     ",
+      "aggregate Keep is optimisticallyConcurrent { name: string }",
+      "aggregate Keep is optimisticallyConcurrent { name: string }\n      aggregate Other is optimisticallyConcurrent { name: string }\n     ",
     );
     expect(await irCodes(`${src}\nmigration "m" { Old -> Other }`)).toEqual([
       "loom.migration-step-ambiguous",

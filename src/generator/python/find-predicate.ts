@@ -12,8 +12,8 @@ import {
   type WorkflowIR,
 } from "../../ir/types/loom-ir.js";
 import { nullComparison } from "../../ir/util/comparison-operands.js";
+import { idColumnVsOperatingTenant } from "../../ir/util/current-tenant.js";
 import { baseOf, isTphConcrete, ownFieldsOf } from "../../ir/util/inheritance.js";
-import { idColumnVsOperatingOrg } from "../../ir/util/org-context.js";
 import { principalTerm } from "../../ir/util/principal-term.js";
 import { durationCtorOperand } from "../../ir/util/temporal.js";
 import { guidFromStringSelfScope } from "../../ir/util/tenant-stance.js";
@@ -392,11 +392,11 @@ function lower(
           return `${row}.id == ${principalAccessor}.guid_claim(${claim})`;
         }
       }
-      // An id column against the operating org compares as text (see
-      // `idColumnVsOperatingOrg`): SQLAlchemy's uuid bind processor would
+      // An id column against the operating tenant compares as text (see
+      // `idColumnVsOperatingTenant`): SQLAlchemy's uuid bind processor would
       // raise on a claim that is no uuid.
       {
-        const orgCmp = idColumnVsOperatingOrg(e);
+        const orgCmp = idColumnVsOperatingTenant(e);
         if (orgCmp) {
           const col = lower(orgCmp.column, row, associations, ops, principalAccessor, nullBools);
           const org = lower(orgCmp.org, row, associations, ops, principalAccessor, nullBools);

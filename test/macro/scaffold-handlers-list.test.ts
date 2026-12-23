@@ -16,7 +16,7 @@ const SRC = `
   system Shop {
     subdomain Sales {
       context Ordering has handlers {
-        aggregate Order { status: string  operation cancel() { status := "cancelled" } }
+        aggregate Order is optimisticallyConcurrent { status: string  operation cancel() { status := "cancelled" } }
         event Posted { ledger: Ledger id  amount: int }
         aggregate Ledger persistedAs: eventLog {
           total: int

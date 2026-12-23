@@ -174,7 +174,7 @@ describe("a still-referenced delete resolves to ReferencedInUse on all five back
 system Plain {
   subdomain M {
     context C has handlers {
-      aggregate Note has crud { body: string }
+      aggregate Note is optimisticallyConcurrent, has crud { body: string }
     }
   }
   api PlainApi has routes(of: M)

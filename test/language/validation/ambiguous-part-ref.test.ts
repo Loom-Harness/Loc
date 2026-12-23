@@ -14,9 +14,9 @@ describe("validator: ambiguous entity-part `X id` reference", () => {
   it("flags a bare `Line id` when two aggregates declare an `entity Line`", async () => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
-        aggregate A { x: int  entity Line { a: int } }
-        aggregate B { y: int  entity Line { b: int } }
-        aggregate D { l: Line id }
+        aggregate A is optimisticallyConcurrent { x: int  entity Line { a: int } }
+        aggregate B is optimisticallyConcurrent { y: int  entity Line { b: int } }
+        aggregate D is optimisticallyConcurrent { l: Line id }
       } } }
     `);
     expect(
@@ -30,8 +30,8 @@ describe("validator: ambiguous entity-part `X id` reference", () => {
   it("does not flag a unique entity-part name (single owner)", async () => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
-        aggregate A { x: int  entity Line { a: int } }
-        aggregate D { l: Line id }
+        aggregate A is optimisticallyConcurrent { x: int  entity Line { a: int } }
+        aggregate D is optimisticallyConcurrent { l: Line id }
       } } }
     `);
     expect(
@@ -46,8 +46,8 @@ describe("validator: ambiguous entity-part `X id` reference", () => {
     // unambiguous and must not trip the check.
     const { errors } = await parse(`
       system S { subdomain M { context C {
-        aggregate A { x: int  entity Row { a: int }  contains rows: Row[] }
-        aggregate B { y: int  entity Row { b: int }  contains rows: Row[] }
+        aggregate A is optimisticallyConcurrent { x: int  entity Row { a: int }  contains rows: Row[] }
+        aggregate B is optimisticallyConcurrent { y: int  entity Row { b: int }  contains rows: Row[] }
       } } }
     `);
     expect(

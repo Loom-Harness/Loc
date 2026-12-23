@@ -73,13 +73,13 @@ export function lowerStatements(stmts: readonly Statement[], env: Env): StmtIR[]
 }
 
 /** Lower one statement of an operation body to the statements it stands for.
- *  A `with organizationContext.org = <org> { … }` block around emits (the one
+ *  A `with currentTenant = <tenant> { … }` block around emits (the one
  *  `with` an aggregate operation admits, `loom.with-operation`) stands for
- *  its emits, each raised in `<org>`: the block has no other effect in a
+ *  its emits, each raised in `<tenant>`: the block has no other effect in a
  *  domain method, which reads no repository and saves nothing.  Every other
  *  statement lowers to itself. */
 export function lowerBodyStatement(stmt: Statement, env: Env): { stmts: StmtIR[]; envAfter: Env } {
-  if (isWithStmt(stmt) && stmt.provider === "organizationContext.org") {
+  if (isWithStmt(stmt) && stmt.provider === "currentTenant") {
     const inOrg = lowerExpr(stmt.value, env);
     const stmts = lowerStatements(stmt.body, env).map((s) =>
       s.kind === "emit" ? { ...s, inOrg } : s,

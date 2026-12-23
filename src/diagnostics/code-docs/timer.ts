@@ -5,6 +5,6 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
-  "loom.timer-event-org": "17-auth.md#tenant-less-bodies",
+  "loom.timer-event-tenant": "17-auth.md#tenant-less-bodies",
   "loom.timer-tenant-read": "17-auth.md#reactors--the-system-principal-currentuserissystem",
 };

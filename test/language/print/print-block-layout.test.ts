@@ -57,7 +57,7 @@ describe("printStmt — match statement arms", () => {
   const SRC = `system D {
   context C {
     payload R = int or string
-    aggregate A {
+    aggregate A is optimisticallyConcurrent {
       n: int
       operation go() {
         match await self.calc() {
@@ -137,7 +137,7 @@ describe("printExpr — lambda block bodies", () => {
 describe("printStmt — nested blocks", () => {
   const SRC = `system D {
   context C {
-    aggregate A {
+    aggregate A is optimisticallyConcurrent {
       n: int
       contains lines: L[]
       entity L { q: int }

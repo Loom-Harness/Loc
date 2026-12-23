@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { parseString } from "../_helpers/parse.js";
 
 const SRC = (call: string) => `system S { subdomain D { context C {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     code: string
     shipped: bool = false
     operation ship(c: string, note: string) requires (c != code) when (!shipped) { shipped := true }

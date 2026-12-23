@@ -13,7 +13,7 @@
 //   - `Region`: shared by every tenant, so only existence is checked.
 //
 // The tenancy registry `Org` is on `crm` too, and global from any context: an
-// order may name another tenant's org as its partner, so only existence is
+// order may name another tenant's tenant as its partner, so only existence is
 // checked.
 //
 // A refused row and a missing row answer the same 422.
@@ -24,22 +24,22 @@ system ForeignIdTwoDatabases {
   subdomain Sales {
     tenancy using Org
     context Accounts has handlers {
-      aggregate Org { name: string }
+      aggregate Org is optimisticallyConcurrent { name: string }
       seed default raw {
         Org { id: "a0000000-0000-4000-8000-000000000001", name: "Partner" }
       }
     }
 
     context Customers has handlers {
-      aggregate Customer is tenantOwned {
+      aggregate Customer is tenantOwned, optimisticallyConcurrent {
         name: string
         create(name: string) { name := name }
       }
-      aggregate Vault is tenantOwned {
+      aggregate Vault is tenantOwned, optimisticallyConcurrent {
         code: string
         create(code: string) { code := code }
       }
-      aggregate Dossier is tenantOwned {
+      aggregate Dossier is tenantOwned, optimisticallyConcurrent {
         title: string
         sealed: bool
         create(title: string, sealed: bool) {
@@ -47,7 +47,7 @@ system ForeignIdTwoDatabases {
           sealed := sealed
         }
       }
-      aggregate Region {
+      aggregate Region is optimisticallyConcurrent {
         name: string
         create(name: string) { name := name }
       }
@@ -58,7 +58,7 @@ system ForeignIdTwoDatabases {
     }
 
     context Orders has handlers {
-      aggregate Order is tenantOwned has crud {
+      aggregate Order is tenantOwned, optimisticallyConcurrent has crud {
         item: string
         customer: Customers.Customer id
         vault: Customers.Vault id?
@@ -111,7 +111,7 @@ system ForeignIdTwoDatabases {
     expect(api.orders.create({ item: "desk", customer: ada.id, dossier: sealed.id, regions: [] })).toThrow(422)
     // A global target is checked for existence, element by element.
     expect(api.orders.create({ item: "desk", customer: ada.id, regions: [north.id, "00000000-0000-4000-8000-000000000002"] })).toThrow(422)
-    // The registry: an org the caller cannot read is a partner all the same;
+    // The registry: a tenant the caller cannot read is a partner all the same;
     // one that does not exist is refused.
     expect(api.orgs.getById("a0000000-0000-4000-8000-000000000001")).toThrow(404)
     let joint = api.orders.create({ item: "joint", customer: ada.id, regions: [], partner: "a0000000-0000-4000-8000-000000000001" })

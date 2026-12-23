@@ -4,9 +4,11 @@
 
 import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import { RETIRED_AUDITABLE } from "../../macros/expander.js";
 import {
   isAggregate,
   isAsTenantStmt,
+  isCapability,
   isColumnStep,
   isEventDecl,
   isHeaderItem,
@@ -116,6 +118,31 @@ export function checkRemovedForms(model: Model, accept: ValidationAcceptor): voi
         code: "loom.removed-implements",
       });
     }
+    // `audited` left the language: audit is a property of the data, declared
+    // as `is changeAudited` on the aggregate or context.
+    if ((node as { audited?: boolean }).audited && node.$cstNode) {
+      accept("error", diagMessage("loom.removed-audited", {}), {
+        node,
+        property: "audited" as never,
+        code: "loom.removed-audited",
+      });
+    }
+    // A declaration or an `ignoring` list naming the retired `auditable`
+    // capability; an application is refused by the macro expander.
+    if (isCapability(node) && node.name === RETIRED_AUDITABLE && node.$cstNode) {
+      accept("error", diagMessage("loom.removed-auditable", {}), {
+        node,
+        property: "name",
+        code: "loom.removed-auditable",
+      });
+    }
+    if ((node as { bypass?: string[] }).bypass?.includes(RETIRED_AUDITABLE)) {
+      accept("error", diagMessage("loom.removed-auditable", {}), {
+        node,
+        property: "bypass" as never,
+        code: "loom.removed-auditable",
+      });
+    }
     // `crossTenant` left the language: an aggregate or event outside a
     // `has multitenancy` context is shared already.
     if ((isAggregate(node) || isEventDecl(node)) && node.crossTenant) {
@@ -125,7 +152,7 @@ export function checkRemovedForms(model: Model, accept: ValidationAcceptor): voi
         code: "loom.removed-cross-tenant",
       });
     }
-    // …and from policy rules: cross-org reach is a share record or the
+    // …and from policy rules: cross-tenant reach is a share record or the
     // registry rung, both spelled without it.
     if (isPolicyReadRule(node) && node.crossTenant) {
       accept(

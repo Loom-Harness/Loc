@@ -1,3 +1,0 @@
-{
-  "test/ir/saving-shape-support.test.ts#6ee1044370 :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

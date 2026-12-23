@@ -66,7 +66,7 @@ export function renderGateExpr(e: ExprIR, userVar: string): string {
       return renderLiteral(e.lit, e.value);
     case "member":
       if (gateReadsSystemPrincipal(e)) return "false";
-      // Claim access — `currentUser.role`, `currentUser.org.tier`.  The
+      // Claim access — `currentUser.role`, `currentUser.tenant.tier`.  The
       // session-user local is bound loosely (dynamic JWT claims), so chained
       // access stays type-clean.
       return `${renderGateExpr(e.receiver, userVar)}.${e.member}`;

@@ -9,7 +9,7 @@
 system VanillaEmbedParts {
   subdomain Core {
     context Shop has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         contains lines: Line[]
         entity Line { sku: string  qty: int }
