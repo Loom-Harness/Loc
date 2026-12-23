@@ -13,9 +13,9 @@ system FoldRow {
         name: string
         tier: Tier
         home: Addr
-        operation place() { emit Paid { who: id, pay: money("9.00"), rate: 1.5, at: now(), tier: tier, home: home } }
+        operation place() { emit Paid { who: id, pay: money("9.00"), rate: 1.5, at: now(), home: home } }
       }
-      event Paid { who: Employee id, pay: money, rate: decimal, at: datetime, tier: Tier, home: Addr }
+      event Paid { who: Employee id, pay: money, rate: decimal, at: datetime, home: Addr }
       projection Board keyed by who {
         who: Employee id
         pay: money mask unless currentUser.role == agent
@@ -26,7 +26,7 @@ system FoldRow {
         n: int
         tags: string[]
         ok: bool
-        on(p: Paid) { pay := p.pay  rate := p.rate  at := p.at  tier := p.tier  home := p.home  n := n + 1  ok := true }
+        on(p: Paid) { pay := p.pay  rate := p.rate  at := p.at  tier := Gold  home := p.home  n := n + 1  ok := true }
       }
     }
   }
