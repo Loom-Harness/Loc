@@ -310,6 +310,20 @@ export const messages = {
     `An entity part is identity-bearing, so passing one in raises a question the language has ` +
     `not settled — whether the supplied parts REPLACE the collection (new ids, history ` +
     `orphaned) or MERGE by id — which is why this is refused rather than guessed at.`,
+  "loom.entity-part-param-unsupported#macro": (p: {
+    name: unknown;
+    opName: unknown;
+    param: unknown;
+    part: unknown;
+    macro: unknown;
+    others: unknown;
+  }) =>
+    `'has ${p.macro}' on '${p.name}' writes '${p.name}.${p.opName}' over every writable field, so it ` +
+    `takes '${p.param}', typed on the entity part '${p.part}', and no backend can accept a ` +
+    `client-supplied entity part. Keep 'has ${p.macro}' and declare 'operation ${p.opName}(…)' on ` +
+    `'${p.name}' yourself: yours replaces the macro's. Give it only the fields it may change ` +
+    `(${p.others}), not the part, and change '${p.part}' rows through operations of their own that ` +
+    `take the part's values as parameters.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/types.ts
