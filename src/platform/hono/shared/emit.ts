@@ -191,6 +191,8 @@ import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
+import { chainHistories } from "../../../ir/plan/migration-chains.js";
+import { auditTables, orgTables } from "../../../ir/plan/ops-jobs.js";
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
@@ -312,6 +314,14 @@ import {
 import { buildFilesStore } from "./files-store-builder.js";
 import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
+import {
+  jobEntries,
+  type OpsJobs,
+  renderJobDatabases,
+  renderPurgeAuditJob,
+  renderPurgeOrgJob,
+  renderPurgeStore,
+} from "./ops-jobs-builder.js";
 import { buildInboxPurgeFile, buildProjectionsFile } from "./projection-builder.js";
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
 import { buildRealtimeFile } from "./realtime-builder.js";
@@ -2448,6 +2458,34 @@ export function generateTypeScriptForContexts(
       system.sys,
     );
   }
+  // The operator jobs: entry points beside the server, over the tables the
+  // chains leave.
+  const jobs: OpsJobs | undefined = (() => {
+    if (!hasMigrations) return undefined;
+    const histories = chainHistories(system.sys, system.migrations ?? []);
+    const all = databasesOf(system.sys, system.deployable);
+    const audit = auditTables(histories);
+    if (!closable && audit.length === 0) return undefined;
+    return {
+      persistence: usingMikro ? "mikroorm" : "drizzle",
+      databases: all,
+      audit,
+      ...(closable
+        ? {
+            org: {
+              tables: orgTables(system.sys, contexts, histories, systemTables),
+              registryDatabase: databaseOfContext(closable.context.name) ?? all[0]!.name,
+            },
+          }
+        : {}),
+    };
+  })();
+  if (jobs) {
+    writeStore(NODE_FILES.purgeStore, renderPurgeStore(jobs));
+    out.set(NODE_FILES.jobDatabases, renderJobDatabases(jobs));
+    if (jobs.org) out.set(NODE_FILES.purgeOrg, renderPurgeOrgJob(jobs.org));
+    if (jobs.audit.length > 0) out.set(NODE_FILES.purgeAudit, renderPurgeAuditJob());
+  }
   // First-boot seed data (database-seeding.md) — emits `db/seed.ts`
   // when the served contexts declare any `seed` block.  Through the domain
   // `create` (D-SEED-PATH), ship-once per dataset (D-SEED-IDEMPOTENCY).  The
@@ -2627,6 +2665,7 @@ export function generateTypeScriptForContexts(
       resourceDeps,
       hasSeeds,
       hasMigrations: out.has(NODE_FILES.migrateCli),
+      jobs: jobEntries(jobs),
       persistence: usingMikro ? "mikroorm" : "drizzle",
       // (Node debug wiring): a `debug` script only when
       // `--sourcemap` is on — see the `addTsExtensionsForNodeDebug` call
@@ -2642,7 +2681,7 @@ export function generateTypeScriptForContexts(
     out.set(NODE_FILES.libSchemas, LIB_SCHEMAS_MONEY_TS);
   }
   out.set("tsconfig.json", projectTsconfigJson(!!sourcemap));
-  out.set("tsup.config.ts", TSUP_CONFIG);
+  out.set("tsup.config.ts", renderTsupConfig(jobEntries(jobs).map((j) => j.file)));
   // The project's OWN vitest config.  `package.json` ships `"test": "vitest
   // run"` and the project emits colocated `domain/<agg>.test.ts` (plus a
   // `test/<ctx>.integration.test.ts`), but with no config file vitest walks
@@ -2842,6 +2881,8 @@ function projectPackageJson(
     hasSeeds?: boolean;
     /** The project ships `db/migrate-cli.ts` (a drizzle migration chain). */
     hasMigrations?: boolean;
+    /** The operator jobs the project ships (`jobEntries`). */
+    jobs?: readonly { script: string; file: string }[];
     persistence?: "drizzle" | "mikroorm";
     /** (Node debug wiring) — a `debug` script that runs
      *  the project under plain Node (no tsx/tsup loader), chaining Node's
@@ -2910,6 +2951,7 @@ function projectPackageJson(
           typecheck: "tsc --noEmit",
           test: "vitest run",
           ...dbScripts,
+          ...Object.fromEntries((opts.jobs ?? []).map((j) => [j.script, `tsx ${j.file}`])),
           // First-boot seed runner (database-seeding.md) — emitted only when
           // the model declares a `seed` block, else `db/seed-cli.ts` doesn't
           // exist.  A separate CLI file: the importable db/seed.ts must carry
@@ -3091,6 +3133,14 @@ export default defineConfig({
   },
 });
 `;
+}
+
+/** `tsup.config.ts`: one bundle per entry point, the server's first. */
+function renderTsupConfig(jobs: readonly string[]): string {
+  return TSUP_CONFIG.replace(
+    `entry: ["${NODE_FILES.hostIndex}"]`,
+    `entry: ${JSON.stringify([NODE_FILES.hostIndex, ...jobs]).replaceAll(",", ", ")}`,
+  );
 }
 
 export const TSUP_CONFIG = `// Auto-generated.  tsup bundles index.ts → dist/index.js for

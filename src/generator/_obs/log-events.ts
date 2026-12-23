@@ -302,6 +302,20 @@ export const LogEvents = {
     level: "warn",
     fields: ["event_type", "org_context", "reason"],
   },
+  /** The org purge job deleted a closed org's rows from one database: `purged`
+   *  counts them by table. */
+  orgPurged: {
+    event: "org_purged",
+    level: "info",
+    fields: ["org_context", "database", "purged"],
+  },
+  /** The audit purge job deleted one database's audit entries older than
+   *  `cutoff`: `purged` counts them by table. */
+  auditPurged: {
+    event: "audit_purged",
+    level: "info",
+    fields: ["cutoff", "database", "purged"],
+  },
   /** A `when` canCommand gate rejected the operation — the aggregate's
    *  current state disallows it (criterion.md use site 2; HTTP 409). */
   disallowed: {

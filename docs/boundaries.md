@@ -14,9 +14,37 @@ job the rest is, and what is on the way.
 | Reporting and analytics beyond projections | A reporting database or warehouse | Events over a `channel` ([`channels.md`](channels.md)) |
 | A high-throughput posting ledger | A purpose-built ledger engine | A `resource` of kind `api` |
 | TLS, a web application firewall, rate limits at the edge | The ingress or gateway in front of the stack | Deployment configuration ([`kubernetes.md`](kubernetes.md)) |
+| Offboarding a customer's data, and how long audit is kept | The operator, with the two generated jobs below | `purge-org`, `purge-audit` |
 | Sharding and connection routing | The database | Nothing in the model |
 | Packaging and versioning of models | The repository | `import` loads files into one model |
 | Logic the language cannot express | Hand-written code | `extern` ([`extern.md`](extern.md)) |
+
+## Retention and offboarding
+
+How long data is kept is the operator's decision. The generated app deletes
+nothing for age except its own delivery bookkeeping (dispatched outbox rows, after
+`OUTBOX_RETENTION_DAYS`, default 7, and request keys, after a day). The rest is
+two jobs that ship in a `platform: node` image as entry points, run by hand or by a
+scheduler:
+
+| Duty | Job | When it is there |
+| --- | --- | --- |
+| Remove a customer who has left | Close the org, then `node dist/purge-org.js <org id>` ([`tenancy.md`](tenancy.md#purging-a-closed-org)) | The tenant registry is `softDeletable` |
+| Limit how long audit entries are kept | `AUDIT_RETENTION_DAYS=<days> node dist/purge-audit.js` | A hosted context keeps an audit trail |
+
+```bash
+# audit entries older than seven years, once a day from the host's scheduler
+docker compose run --rm -e AUDIT_RETENTION_DAYS=2555 api node dist/purge-audit.js
+```
+
+- Both connect as the role that owns the tables (`MIGRATOR_DATABASE_URL`). The
+  runtime role may not delete an audit entry, so no route and no code in the app
+  can.
+- Neither runs by itself, and the audit purge has no default: without
+  `AUDIT_RETENTION_DAYS` it refuses. Which period the law or a contract asks for is
+  not something the model knows.
+- Neither can be undone. Backups, database logs, files in an object store and copies
+  sent to other systems are outside both; they need their own retention.
 
 ## Deliberate limits of the language
 

@@ -1020,6 +1020,37 @@ if (!routes.some((r) => ORGLESS_ENTRY_ROUTES.has(routeKey(r.method, r.path))) &&
 }
 ```
 
+### Purging a closed org
+
+Closing keeps the org's rows. Removing them is an operator job in the
+deployable's image, not a route:
+
+```bash
+docker compose run --rm api node dist/purge-org.js <org id>
+```
+
+```sql
+-- platform/purge.store.ts (generated), shortened: one statement per database
+WITH d0 AS (DELETE FROM "billing"."invoices" WHERE lower("tenant_id"::text) = lower($1::text) RETURNING 1),
+d1 AS (DELETE FROM "billing"."line" WHERE "invoice_id" IN (SELECT "id" FROM "billing"."invoices" WHERE …) RETURNING 1)
+SELECT …
+```
+
+- It runs as the role that owns the tables (`MIGRATOR_DATABASE_URL`), because the
+  runtime role may not delete from an append-only table. It refuses an org that is
+  not closed, and it cannot be undone.
+- It deletes the org's rows in every table of the deployable's contexts, read off
+  the migrations: tenant-owned aggregates and their parts, event streams, folded
+  projections, workflow instances, access records and audit entries, plus the
+  org's rows in the delivery outbox. `org_purged` is logged with the number of rows
+  per table.
+- Each database's purge is one statement, so it deletes everything there or nothing. A
+  row outside the org that still refers to one of its rows makes it fail.
+- What stays: the registry row, which is what says the org is closed; shared data,
+  even where it names the org; `provenance_records`, whose lines name neither a row
+  nor an org; and files in an object store.
+- Each deployable that hosts a closable registry has the job; run it once per org.
+
 ## Searching the registry — `Search<Registries>`
 
 Where the tenancy binds a membership, the block also writes the registry's

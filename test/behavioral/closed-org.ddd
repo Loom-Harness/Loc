@@ -38,6 +38,20 @@ system ClosedOrg {
       aggregate Member is tenantOwned { }
       aggregate Partner is tenantOwned { }
       event AccountTold is tenantOwned { label: string }
+      // Every way a table names its org: a column, a document, a part of a part,
+      // a reference list, a value list, and rows that refer to each other.  `changeAudited` adds the audit store.
+      aggregate Folder is tenantOwned has crud { title: string  parent: Folder id? }
+      aggregate Shelf is tenantOwned has crud { pinned: Page id[] }
+      aggregate Page is tenantOwned, changeAudited has crud {
+        folder: Folder id
+        tags: Tag[]
+        contains lines: Line[]
+        entity Line { text: string  contains notes: Remark[] }
+        entity Remark { text: string }
+        operation addLine(text: string) { lines += Line { text: text, notes: [Remark { text: text }] } }
+      }
+      valueObject Tag { name: string }
+      aggregate Draft is tenantOwned has crud { body: string }
       aggregate Account is tenantOwned has crud {
         label: string
         operation tell(to: Org id) {
@@ -79,7 +93,7 @@ system ClosedOrg {
   }
   api PeopleApi has routes(of: Core)
   storage primary { type: postgres }
-  resource state { for: People, kind: state, use: primary }
+  resource state { for: People, kind: state, use: primary, shape: { Draft: document } }
   deployable d {
     platform: node
     contexts: [People]
@@ -95,6 +109,10 @@ language Domain {
   term Org { plural: Orgs }
   term Member { plural: Members }
   term Partner { plural: Partners }
+  term Folder { plural: Folders }
+  term Shelf { plural: Shelves }
+  term Page { plural: Pages }
+  term Draft { plural: Drafts }
   term Account { plural: Accounts }
   term Notice { plural: Notices }
   term notify { plural: notifies }
