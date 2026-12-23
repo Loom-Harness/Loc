@@ -810,7 +810,7 @@ const WAIVERS: Record<string, Waiver> = {
   "src/platform/hono/shared/adapters/api-client.ts#tsParamType": TYPE_POSITION,
   "src/platform/hono/shared/auth-emit.ts#stubValueForType": TYPE_POSITION,
   "src/platform/hono/shared/auth-emit.ts#systemValueFor": SOUND_FALLBACK_DISPATCH,
-  "src/platform/hono/shared/explicit-handlers-builder.ts#pathParamZod": TYPE_POSITION,
+  "src/platform/hono/shared/explicit-handlers-builder.ts#paramParse": TYPE_POSITION,
   "src/platform/hono/shared/projection-query-routes-builder.ts#zodForRow": TYPE_POSITION,
   "src/platform/hono/shared/skeleton-shell/index.ts#claimType": TYPE_POSITION,
   "src/platform/hono/shared/workflow-builder.ts#reviveTs": TYPE_POSITION,
