@@ -21,12 +21,13 @@ const WEB_PORT = 4106;
 function model(backend: string, frontend?: { framework: string; design?: string }): string {
   // Feliz is its own deployable platform; every other framework renders on `web`.
   const felizHost = frontend?.framework === "feliz";
-  // Only the reference pair names the api its scaffold reads through.
+  // A frontend's backend serves the api its pages call; only the reference pair
+  // also names it on the scaffold.
   const referencePair = frontend?.framework === "react" && frontend.design === "shadcn";
   return `
   system Clinic {
     subdomain Care {
-      context Scheduling${referencePair ? " has handlers" : ""} {
+      context Scheduling${frontend ? " has handlers" : ""} {
         aggregate Doctor has crud {
           name: string
         }
@@ -36,11 +37,11 @@ function model(backend: string, frontend?: { framework: string; design?: string 
     resource state { for: Scheduling, kind: state, use: primary }
     ${
       frontend
-        ? `${referencePair ? "api CareApi has routes(of: Care)\n    " : ""}ui Front has scaffold(subdomains: [Care]${referencePair ? ", api: [CareApi]" : ""}) {${felizHost ? "" : ` framework: ${frontend.framework}`} }`
+        ? `api CareApi has routes(of: Care)\n    ui Front has scaffold(subdomains: [Care]${referencePair ? ", api: [CareApi]" : ""}) {${felizHost ? "" : ` framework: ${frontend.framework}`} }`
         : ""
     }
     deployable api {
-      platform: ${platformSource(backend)}, contexts: [Scheduling], dataSources: [state], port: ${API_PORT}, serves: ${referencePair ? "CareApi" : "none"}
+      platform: ${platformSource(backend)}, contexts: [Scheduling], dataSources: [state], port: ${API_PORT}, serves: ${frontend ? "CareApi" : "none"}
     }
     ${
       frontend
