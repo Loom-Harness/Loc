@@ -1,0 +1,313 @@
+// What a body may leave of a `mask unless` field where somebody else reads it
+// (`src/ir/plan/mask-stores.ts`): a stored field, an event, something outside
+// the model.  A refused model emits nothing, so no booted tier can carry the
+// refusals; `snapshot-changes` boots one accepted with `exposed(…)`.
+
+import { describe, expect, it } from "vitest";
+import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { toLoomModel } from "../_helpers/ir.js";
+import { parseString } from "../_helpers/parse.js";
+
+const HR = "currentUser.role == hr";
+const MASK = `mask unless ${HR}`;
+
+const model = (context: string, members = "", system = "", beside = "") => `system S {
+  roles { hr staff }
+  user { id: guid  role: string }
+  subdomain Core { context Work has handlers {
+    aggregate Emp has crud {
+      name: string
+      tier: string
+      rate: int
+      pay: int ${MASK}
+      badge: string ${MASK}
+      function high(): bool = pay > 100
+      ${members}
+    }
+    aggregate Note has crud {
+      amount: int
+      kept: int ${MASK}
+      operation amend(v: int) { amount := v }
+      operation keep(v: int) { kept := v }
+    }
+    command Price { amount: int }
+    commandHandler Take(cmd: Price) { let n = Note.create(amount: cmd.amount, kept: 0) }
+    port Gate { effect notify(v: int): bool }
+    criterion ByName(n: string) of Emp = this.name == n
+    ${context}
+  } }
+  api WorkApi has routes(of: Core)
+  storage pg { type: postgres }
+  storage smtp { type: smtp, config: { from: "a@b.test" } }
+  resource state { for: Work, kind: state, use: pg }
+  resource mail { for: Work, kind: mailer, use: smtp }
+  adapter TestGate for Work.Gate
+  deployable d { platform: node contexts: [Work] dataSources: [state, mail] adapters: [TestGate] serves: WorkApi port: 4000 auth: required }
+  ${system}
+}
+${beside}`;
+
+async function diagnostics(context: string, members?: string) {
+  const { model: ast, errors } = await parseString(model(context, members));
+  expect(errors).toEqual([]);
+  return validateLoomModel(toLoomModel(ast)).filter((d) => d.code?.startsWith("loom.mask-"));
+}
+
+/** The target of every refusal: the quoted name after the masked field's. */
+async function leaks(context: string, members?: string): Promise<string[]> {
+  return (await diagnostics(context, members))
+    .filter((d) => d.code === "loom.mask-flow")
+    .map((d) => [...d.message.matchAll(/'([^']+)'/g)][2]?.[1] ?? d.message);
+}
+
+const flow = (body: string, trigger = "emp: Emp id, note: Note id") =>
+  `workflow W transactional { create(${trigger}) { ${body} } }`;
+const LOAD = "let e = Emp.get(emp)  let n = Note.get(note)";
+
+describe("a masked value left where its mask does not follow is refused", () => {
+  it.each([
+    ["an assignment", "Emp.rate", "", "operation go() { rate := pay }"],
+    ["a comparison", "Emp.tier", "", `operation go() { tier := pay > 9 ? "a" : "b" }`],
+    [
+      "a write inside a branch on it",
+      "Emp.tier",
+      "",
+      `operation go() { if pay > 9 { tier := "a" } }`,
+    ],
+    ["a write through a function", "Emp.tier", "", `operation go() { tier := high() ? "a" : "b" }`],
+    [
+      "a private operation's argument",
+      "Emp.rate",
+      "",
+      "private operation set(v: int) { rate := v }  operation go() { set(pay) }",
+    ],
+    [
+      "a field masked for other callers",
+      "Emp.sick",
+      "",
+      "sick: int mask unless currentUser.role == staff  operation go() { sick := pay }",
+    ],
+    [
+      "a new part",
+      "Slip.net",
+      "",
+      "contains slips: Slip[]  entity Slip { net: int }  operation go() { slips += Slip { net: pay } }",
+    ],
+    ["a stamp", "Emp.last", "", "last: int = 0  stamp onUpdate { last := pay }"],
+    ["a create", "Note.amount", flow(`${LOAD} let m = Note.create(amount: e.pay, kept: 0)`), ""],
+    ["another aggregate's operation", "Note.amount", flow(`${LOAD} n.amend(e.pay)`), ""],
+    [
+      "a domain service",
+      "Note.amount",
+      `domainService S { operation run(n: Note, v: int) { n.amend(v) } } ${flow(`${LOAD} S.run(n, e.pay)`)}`,
+      "",
+    ],
+    [
+      "a loop over rows",
+      "Note.amount",
+      flow(
+        "for e in Emp.all(ByName(b)) { let m = Note.create(amount: e.pay, kept: 0) }",
+        "b: string",
+      ),
+      "",
+    ],
+    [
+      "an event field",
+      "Paid.v",
+      "event Paid { emp: Emp id  v: int }",
+      "operation go() { emit Paid { emp: id, v: pay } }",
+    ],
+    [
+      "workflow state",
+      "W.seen",
+      "event Go { emp: Emp id } workflow W { emp: Emp id  seen: int  create(g: Go) by g.emp { let e = Emp.get(g.emp) seen := e.pay } }",
+      "operation go() { emit Go { emp: id } }",
+    ],
+    ["a command", "Price.amount", flow(`${LOAD} send Work.Price { amount: e.pay }`), ""],
+    ["a mailer", "mail.send", flow(`${LOAD} mail.send(e.badge, "hi", "x")`), ""],
+    ["a port", "Gate.notify", flow(`${LOAD} let ok = Gate.notify(e.pay)`), ""],
+    ["the log text", "Emp.inspect", "", "derived inspect: string = `Emp {pay}`"],
+  ])("%s", async (_what, target, context, members) => {
+    expect(await leaks(context, members)).toContain(target);
+  });
+
+  it("the caller's own gate does not help: it says nothing of the next reader", async () => {
+    expect(await leaks("", `operation go() requires ${HR} { rate := pay }`)).toEqual(["Emp.rate"]);
+    expect(await leaks("", `operation go() { if ${HR} { rate := pay } }`)).toEqual(["Emp.rate"]);
+  });
+
+  it("a masked event field keeps its mask for whoever reads the event", async () => {
+    const event = `event Paid { emp: Emp id  v: int ${MASK} }`;
+    const emit = "operation go() { emit Paid { emp: id, v: pay } }";
+    const fold = (mask: string) =>
+      `${event} projection P keyed by emp { emp: Emp id  last: int ${mask}  on(p: Paid) { last := p.v } }`;
+    expect(await leaks(event, emit)).toEqual([]);
+    expect(
+      await leaks(
+        `${event} workflow R { on(p: Paid) { let m = Note.create(amount: p.v, kept: 0) } }`,
+        emit,
+      ),
+    ).toEqual(["Note.amount"]);
+    expect(await leaks(fold(""), emit)).toEqual(["P.last"]);
+    expect(await leaks(fold(MASK), emit)).toEqual([]);
+  });
+
+  it("is reported once, where it is written", async () => {
+    const hits = await diagnostics("", "operation go() { rate := pay }");
+    expect(hits.map((d) => d.source)).toEqual(["Work/Emp.go"]);
+  });
+});
+
+describe("a value whose mask follows it is admitted", () => {
+  it.each([
+    ["a field with the same mask", flow(`${LOAD} n.keep(e.pay)`), ""],
+    [
+      "a field with that mask and more",
+      "",
+      `sick: int ${MASK} && currentUser.role == staff  operation go() { sick := pay }`,
+    ],
+    ["an unmasked value", flow(`${LOAD} n.amend(e.rate)`), ""],
+    ["the caller's own input", "", "operation go(v: int) { rate := v }"],
+  ])("%s", async (_what, context, members) => {
+    expect(await leaks(context, members)).toEqual([]);
+  });
+});
+
+describe("`exposed(…)`", () => {
+  const codes = async (context: string, members?: string) =>
+    (await diagnostics(context, members)).map((d) => d.code);
+
+  it.each([
+    ["a stored field", "", "operation go() { rate := exposed(pay) }"],
+    [
+      "an event",
+      "event Paid { emp: Emp id  v: int }",
+      "operation go() { emit Paid { emp: id, v: exposed(pay) } }",
+    ],
+    ["a mailer", flow(`${LOAD} mail.send(exposed(e.badge), "hi", "x")`), ""],
+    ["a port", flow(`${LOAD} let ok = Gate.notify(exposed(e.pay))`), ""],
+    ["a command", flow(`${LOAD} send Work.Price { amount: exposed(e.pay) }`), ""],
+    ["a `derived`", "", "derived band: bool = exposed(pay) > 100"],
+  ])("accepts %s, and warns", async (_what, context, members) => {
+    expect(await codes(context, members)).toEqual(["loom.mask-exposed"]);
+  });
+
+  it("accepts only the exit it is written at", async () => {
+    expect(await leaks("", "operation go() { rate := exposed(pay)  tier := badge }")).toEqual([
+      "Emp.tier",
+    ]);
+  });
+
+  it("is refused where it accepts nothing", async () => {
+    expect(await codes("", "operation go() { rate := exposed(rate) }")).toEqual([
+      "loom.mask-exposed-nothing",
+    ]);
+  });
+});
+
+describe("an exit in another deployable, or on a broker", () => {
+  const two = (value: string) => `system S {
+  roles { hr }
+  user { id: string  role: string }
+  subdomain Orders { context Orders has handlers { aggregate Order has crud { code: string } } }
+  subdomain Shipping { context Shipping has handlers {
+    aggregate Shipment has crud { note: string  secret: string ${MASK} }
+    workflow Place { create(s: Shipment id) { let x = Shipment.get(s)  let o = orders.createOrder({ code: ${value} }) } }
+  } }
+  api OrdersApi has routes(of: Orders)
+  api ShippingApi has routes(of: Shipping)
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  resource shippingState { for: Shipping, kind: state, use: pg }
+  resource orders { for: Shipping, kind: api, use: OrdersApi }
+  deployable ordersSvc { platform: node contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 4000 }
+  deployable shippingSvc { platform: node contexts: [Shipping] dataSources: [shippingState, orders] serves: ShippingApi port: 4001 auth: required }
+}`;
+  const broker = (operation: string) => `system S {
+  roles { hr }
+  user { id: string  role: string }
+  subdomain M { context C has handlers {
+    aggregate P has crud { name: string  ${operation} }
+    event Pinged { p: P id  pin: string ${MASK} }
+    channel Out { carries: Pinged  delivery: queue  retention: work }
+  } }
+  api A has routes(of: M)
+  storage pg { type: postgres }
+  storage bus { type: kafka }
+  resource st { for: C, kind: state, use: pg }
+  channelSource outBus { for: Out, use: bus }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A channels: [outBus] port: 8080 auth: required }
+}`;
+  const messages = async (src: string, code: string): Promise<string[]> => {
+    const { model: ast, errors } = await parseString(src);
+    expect(errors).toEqual([]);
+    return validateLoomModel(toLoomModel(ast))
+      .filter((d) => d.code === code)
+      .map((d) => d.message);
+  };
+
+  it("a call to another deployable's api is refused unless `exposed(…)`", async () => {
+    const [hit, ...more] = await messages(two("x.secret"), "loom.mask-flow");
+    expect(hit).toContain("'Shipment.secret'");
+    expect(more).toEqual([]);
+    expect(await messages(two("exposed(x.secret)"), "loom.mask-flow")).toEqual([]);
+    expect(await messages(two("x.note"), "loom.mask-flow")).toEqual([]);
+  });
+
+  it("a brokered event is accepted only when every `emit` accepts it", async () => {
+    const code = "loom.field-mask-event-broker";
+    const ping = (name: string, value: string) =>
+      `operation ${name}(v: string) { emit Pinged { p: id, pin: ${value} } }`;
+    expect(await messages(broker(ping("a", "exposed(v)")), code)).toEqual([]);
+    expect(await messages(broker(ping("a", "exposed(v)") + ping("b", "v")), code)).toHaveLength(1);
+  });
+
+  it("an event no `emit` raises stays refused, and the message says how to raise it", async () => {
+    const [hit] = await messages(broker(""), "loom.field-mask-event-broker");
+    expect(hit).toContain("No `emit` raises the event");
+  });
+});
+
+describe("a migration that copies a masked value", () => {
+  const BOARD = `event Paid { emp: Emp id  amount: int ${MASK} }
+    projection Board keyed by emp { emp: Emp id  total: int  held: int ${MASK}
+      on(p: Paid) { held := p.amount } }`;
+  const run = async (step: string) => {
+    const { model: ast, errors } = await parseString(
+      model(BOARD, "note: int", "", `migration "add" { ${step} }`),
+    );
+    expect(errors).toEqual([]);
+    return validateLoomModel(toLoomModel(ast))
+      .filter((d) => d.code?.startsWith("loom.mask-") || d.code?.startsWith("loom.projection-fill"))
+      .map((d) => [d.code, d.source, [...d.message.matchAll(/'([^']+)'/g)][2]?.[1]]);
+  };
+  const fill = (total: string, held: string, where = "") =>
+    `Board := from Emp as e ${where} select emp = e.id, total = ${total}, held = ${held}`;
+
+  it.each([
+    ["a backfill into a clear field", "Emp.note := pay", "Emp.note"],
+    ["a backfill that compares it", "Emp.note := pay > 100 ? 1 : 0", "Emp.note"],
+    ["a projection fill into a clear column", fill("e.pay", "e.pay"), "Board.total"],
+  ])("%s is refused", async (_, step, target) => {
+    expect(await run(step)).toEqual([["loom.mask-flow", "migration/add", target]]);
+  });
+
+  it("a fill that picks its rows by the masked field tells it in every clear column", async () => {
+    expect((await run(fill("e.rate", "e.pay", "where e.pay > 100"))).map((d) => d[2])).toEqual([
+      "Board.emp",
+      "Board.total",
+    ]);
+  });
+
+  it("is accepted into a column with the mask, and where it is written `exposed(…)`", async () => {
+    expect(await run(fill("e.rate", "e.pay"))).toEqual([]);
+    expect(await run("Emp.note := rate")).toEqual([]);
+    expect((await run("Emp.note := exposed(pay)")).map((d) => d[0])).toEqual(["loom.mask-exposed"]);
+    expect((await run(fill("exposed(e.pay)", "e.pay"))).map((d) => d[0])).toEqual([
+      "loom.mask-exposed",
+    ]);
+    expect((await run("Emp.note := exposed(rate)")).map((d) => d[0])).toEqual([
+      "loom.mask-exposed-nothing",
+    ]);
+  });
+});
