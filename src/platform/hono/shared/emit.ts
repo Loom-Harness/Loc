@@ -281,6 +281,7 @@ import { API_BASE_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst, plural } from "../../../util/naming.js";
 import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
+import { serviceSlug } from "../../../util/service-slug.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../../util/uuid-wire.js";
 import { emitApiClientModule } from "./adapters/api-client.js";
 import { DRIZZLE_CONNECTION_SETUP } from "./adapters/drizzle-persistence.js";
@@ -2176,6 +2177,9 @@ export function generateTypeScriptForContexts(
     // emits `createInProcessDispatcher` only for a deployable with event
     // subscriptions or durable events, not for every workflow-hosting one.
     const integrationTests = renderContextIntegrationTest(ctx, {
+      database:
+        contextDatabase(system.sys, system.deployable, ctx.name)?.name ??
+        serviceSlug(system.deployable.name),
       inProcessDispatcher: /^export function createInProcessDispatcher\(/m.test(
         out.get(NODE_FILES.workflows) ?? "",
       ),

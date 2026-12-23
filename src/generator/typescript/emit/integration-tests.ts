@@ -288,6 +288,10 @@ export function renderContextIntegrationTest(
      *  layer (`auth/middleware.ts` + `auth/dev-stub.ts`): every test then runs
      *  inside `runAsUser`.  Absent ⇒ no principal is bound. */
     user?: TestPrincipalShape;
+    /** The database the suite connects to when the environment names none:
+     *  the deployable's own, which `db-init/` creates.  Another project's
+     *  suite migrating the same database collides with this one. */
+    database: string;
   },
 ): string | null {
   if (ctx.tests.length === 0) return null;
@@ -361,7 +365,7 @@ export function renderContextIntegrationTest(
   lines.push("");
   lines.push(`beforeAll(async () => {`);
   lines.push(
-    `  pool = new Pool({ connectionString: process.env.${RUNTIME_ENV.testDatabaseUrl} ?? "postgres://postgres:postgres@localhost:5432/postgres" });`,
+    `  pool = new Pool({ connectionString: process.env.${RUNTIME_ENV.testDatabaseUrl} ?? "postgres://postgres:postgres@localhost:5432/${opts.database}" });`,
   );
   lines.push(
     `  await migrate(drizzle(pool, { schema }), { migrationsFolder: "./${NODE_FILES.migrations}" });`,
