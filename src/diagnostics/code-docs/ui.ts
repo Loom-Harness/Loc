@@ -24,6 +24,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.link-navlink-target": "15-ui-pages-structure.md#frames",
   "loom.link-navlink-params": "15-ui-pages-structure.md#frames",
   "loom.link-navlink-label": "15-ui-pages-structure.md#frames",
+  "loom.ui-listener-row-ruled-field": "15-ui-pages-structure.md#live-events--on-contextevent",
   "loom.ui-listener-internal-event": "15-ui-pages-structure.md#live-events--on-contextevent",
   "loom.ui-listener-uncarried": "15-ui-pages-structure.md#live-events--on-contextevent",
   "loom.ui-event-single-replica": "../channels.md#browser-listeners-across-replicas",
@@ -55,6 +56,7 @@ export const anchors: Readonly<Record<string, string>> = {
   // --- src/language/validators/traceability.ts (M-T9.56 drain) ------------
   "loom.ui-multi-backend-unsupported": "15-ui-pages-structure.md#ui-block--deployable-binding",
   "loom.ui-aggregate-unserved": "15-ui-pages-structure.md#ui-block--deployable-binding",
+  "loom.ui-read-api-shaped": "16-ui-walker-primitives.md#queryview--async-data-branching",
   "loom.ui-read-unresolved": "16-ui-walker-primitives.md#queryview--async-data-branching",
   "loom.bindable-input-value-arg":
     "16-ui-walker-primitives.md#the-form-family--createform-operationform-workflowform-destroyform",

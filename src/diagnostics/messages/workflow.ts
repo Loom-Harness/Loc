@@ -12,6 +12,9 @@ import { didYouMean, type MessageEntry } from "./_shared.js";
 export const segments = ["workflow", "command", "async", "missing", "canonical"] as const;
 
 export const messages = {
+  "loom.command-sensitive-result": (p: { command: unknown; field: unknown }) =>
+    `command '${p.command}' returns the \`sensitive\` field '${p.field}', and a command's result is ` +
+    `stored to answer a repeat of the request. Return the id and let the caller read the record.`,
   // ----------------------------------------------------------------------
   // src/language/validators/builder-call.ts
   // ----------------------------------------------------------------------
@@ -339,6 +342,8 @@ export const messages = {
   }) =>
     `workflow '${p.name}': emit '${p.evName}' has unknown field '${p.f}'.` +
     didYouMean(p.suggestion),
+  "loom.workflow-create-position": (p: { aggName: unknown }) =>
+    `'${p.aggName}.create(...)' cannot be written here. A new aggregate is made by 'let x = ${p.aggName}.create(...)' as its own statement in a command handler or workflow body, which also saves it — not as a returned or nested value, and not from an aggregate's operation, which changes only its own aggregate.`,
   "loom.workflow-create-unknown-aggregate": (p: { name: unknown; aggName: unknown }) =>
     `workflow '${p.name}': '${p.aggName}.create(...)' references unknown aggregate '${p.aggName}'.`,
   "loom.workflow-create-missing-field": (p: { name: unknown; aggName: unknown; r: unknown }) =>
@@ -388,6 +393,12 @@ export const messages = {
     repoName: unknown;
   }) =>
     `workflow '${p.name}': '${p.repoName}.all(...)' references unknown repository '${p.repoName}'.`,
+  "loom.workflow-run-unknown-retrieval#handler": (p: {
+    handler: unknown;
+    aggName: unknown;
+    retrievalName: unknown;
+  }) =>
+    `${p.handler}: '${p.aggName}.all(${p.retrievalName}(...))' names no criterion or retrieval '${p.retrievalName}' in this context.`,
   "loom.workflow-run-unknown-retrieval": (p: {
     name: unknown;
     repoName: unknown;

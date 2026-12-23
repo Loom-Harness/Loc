@@ -2,7 +2,7 @@
 // Phase ① parse-error rewrite — a `tenant:` clause written in a `channel`
 // block.
 //
-//     channel Orders { carries: OrderPlaced  tenant: user.tenantId }
+//     channel Orders { carries: OrderPlaced  tenant: user.tenantId  retention: ephemeral }
 //
 // A channel is a topic: transport only, never a recipient, and it names no
 // tenant.  An event's org is per-message metadata, taken from the frame that

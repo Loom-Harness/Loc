@@ -83,11 +83,12 @@ describe("money emission — IR binary nodes carry the type stash", () => {
 describe("money emission — Hono Zod schemas", () => {
   it("request zodFor(money) references the shared `moneySchema` helper", async () => {
     const { zodFor } = await import("../../../src/platform/hono/shared/routes-builder.js");
+    const { spellMarkers } = await import("../../../src/generator/_imports/symbol.js");
     // The string-to-Decimal transform + format check is factored out
     // to `lib/schemas.ts`; per-route schemas reference it by name
     // rather than redeclaring the chain at every field site.
     const z = zodFor({ kind: "primitive", name: "money" });
-    expect(z).toBe("moneySchema");
+    expect(spellMarkers(z)).toBe("moneySchema");
   });
 });
 

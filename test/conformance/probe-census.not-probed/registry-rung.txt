@@ -1,0 +1,5 @@
+d: concurrency on GET /api/access_records/{id} :: no create operation for AccessRecord, so the gate cannot seed one
+d: requires on GET /api/access_records/{id} :: no create operation for AccessRecord, so the gate cannot seed one
+d: tenancy-floor on GET /api/access :: no create operation for AccessRecord, so the gate cannot seed one
+d: tenancy-floor on GET /api/access_records :: no create operation for AccessRecord, so the gate cannot seed one
+d: tenancy-floor on GET /api/access_records/{id} :: no create operation for AccessRecord, so the gate cannot seed one

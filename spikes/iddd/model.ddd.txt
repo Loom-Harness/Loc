@@ -1324,7 +1324,7 @@ system SaaSOvation {
       // a requested discussion that Collaboration never confirmed is failed
       // after a timeout.  (Upstream also retries N times before timing out.)
       event DiscussionTimeoutTick is tenantOwned { at: datetime }
-      channel Ticks { carries: DiscussionTimeoutTick }
+      channel Ticks { carries: DiscussionTimeoutTick  retention: ephemeral }
       criterion DiscussionInitiationTimedOut(before: datetime) of Product =
         this.discussion.availability == Requested && this.discussionInitiatedAt != null && this.discussionInitiatedAt < before
       retrieval TimedOutDiscussions(before: datetime) of Product { where: DiscussionInitiationTimedOut(before) }

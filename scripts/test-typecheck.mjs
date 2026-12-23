@@ -14,9 +14,11 @@
 // (wave C4, packet 4b), the baseline file is gone, and this is now what the
 // ratchet existed to become: **any error fails**.
 //
-// SCOPE.  Two populations, both required to be clean:
+// SCOPE.  Three populations, all required to be clean:
 //
 //   - `test/**` — the point of the gate.
+//   - `kit/**`  — the runtime source generated projects ship, with its tests,
+//                 each kit in its own project.
 //   - `src/**`  — compiled by `npm run build` already, but the test project
 //                 pulls it in under different options (module resolution, lib),
 //                 so a regression could surface only here and would otherwise
@@ -34,35 +36,71 @@
 // source this project does not compile, because the suite copies it into a
 // GENERATED project that builds it with its own toolchain.
 //
+// FAIL CLOSED.  A type error is one shape of output; everything else means the
+// projects were not checked: a config error stops `tsc` before it reads a file, a
+// killed `tsc` prints nothing.  So a line this script does not recognise fails
+// the gate, and so does a non-zero exit that reports no diagnostic.
+//
 // Usage:  node scripts/test-typecheck.mjs
 
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 
-const PROJECTS = ["tsconfig.test.json", "kit/react/tsconfig.json"];
+const PROJECTS = [
+  "tsconfig.test.json",
+  "kit/node/tsconfig.json",
+  "kit/react/tsconfig.json",
+  "test/kit/tsconfig.react.json",
+];
 
-/** Errors from a real `tsc -p tsconfig.test.json --noEmit`, split by tree. */
-function measure() {
-  let output = "";
-  for (const project of PROJECTS) {
-    try {
-      execFileSync("npx", ["tsc", "-p", project, "--noEmit"], { encoding: "utf8" });
-    } catch (err) {
-      // tsc exits non-zero when it reports errors; that is the expected path.
-      output += `${err.stdout ?? ""}${err.stderr ?? ""}`;
+/** A diagnostic in a file, by the tree it is under. */
+const DIAGNOSTIC = /^(test|kit|src|web)\/[^(]+\(\d+,\d+\): error TS\d+: /;
+
+const testErrors = [];
+const srcErrors = [];
+/** Why a project counts as not checked. */
+const unchecked = [];
+
+for (const project of PROJECTS) {
+  const run = spawnSync("npx", ["tsc", "-p", project, "--noEmit", "--pretty", "false"], {
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  if (run.error) {
+    unchecked.push(`${project}: tsc did not run (${run.error.message})`);
+    continue;
+  }
+  let diagnostics = 0;
+  const unknown = [];
+  for (const line of `${run.stdout}\n${run.stderr}`.split("\n")) {
+    const tree = DIAGNOSTIC.exec(line)?.[1];
+    if (tree) {
+      diagnostics++;
+      if (tree === "src") srcErrors.push(line);
+      else if (tree !== "web") testErrors.push(line);
+    } else if (line.trim() !== "" && !(diagnostics > 0 && /^\s/.test(line))) {
+      // An indented line continues the diagnostic above it.
+      unknown.push(line);
     }
   }
-
-  const testErrors = [];
-  const srcErrors = [];
-  for (const line of output.split("\n")) {
-    if (/^(test|kit)\/[^(]+\(\d+,\d+\): error TS\d+/.test(line)) testErrors.push(line);
-    else if (/^src\/[^(]+\(\d+,\d+\): error TS\d+/.test(line)) srcErrors.push(line);
+  if (unknown.length > 0) {
+    unchecked.push(
+      `${project}: output this gate does not recognise:\n${unknown
+        .slice(0, 10)
+        .map((l) => `    ${l}`)
+        .join("\n")}`,
+    );
   }
-  return { testErrors, srcErrors };
+  if (run.signal) unchecked.push(`${project}: tsc was killed by ${run.signal}`);
+  else if (run.status !== 0 && diagnostics === 0) {
+    unchecked.push(`${project}: tsc exited ${run.status} and reported no type error`);
+  }
 }
 
-const { testErrors, srcErrors } = measure();
 const failures = [];
+
+if (unchecked.length > 0) {
+  failures.push(`typecheck did not run:\n\n  ${unchecked.join("\n  ")}`);
+}
 
 const report = (label, lines) =>
   `${lines.length} error(s) under ${label}:\n${lines
@@ -72,7 +110,7 @@ const report = (label, lines) =>
 
 if (testErrors.length > 0) {
   failures.push(
-    `${report("test/", testErrors)}\n\n  Fix the types, not the test.  The drain (M-T9.50) ` +
+    `${report("test/ and kit/", testErrors)}\n\n  Fix the types, not the test.  The drain (M-T9.50) ` +
       `replaced the partial-object casts with typed fixture builders in\n  ` +
       `\`test/_helpers/ir-builders.ts\`, \`ast.ts\` and \`diagnostics.ts\` — reach for those ` +
       `before writing a new \`as unknown as X\`.`,
@@ -86,4 +124,4 @@ if (failures.length > 0) {
   console.error(`\ntest/ typecheck gate FAILED\n\n${failures.join("\n\n")}\n`);
   process.exit(1);
 }
-console.log("test/ typecheck gate OK — test/ and src/ are both clean under tsconfig.test.json.");
+console.log("test/ typecheck gate OK — test/, kit/ and src/ are clean.");

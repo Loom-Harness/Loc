@@ -1,0 +1,10 @@
+d: concurrency on GET /api/doc_shares/{id} :: no values found that keep DocShare's invariants
+d: concurrency on POST /api/doc_shares/{id}/revoke :: no values found that keep DocShare's invariants
+d: invariant on POST /api/doc_shares :: no values found that keep DocShare's invariants
+d: reference on POST /api/doc_shares :: no values found that keep DocShare's invariants
+d: requires on POST /api/doc_shares :: a gate is outside what the generator evaluates: <exists> ; currentUser.role == "manager"
+d: requires on POST /api/doc_shares/{id}/revoke :: a gate is outside what the generator evaluates: <exists> ; currentUser.role == "manager"
+d: tenancy-floor on GET /api/doc_shares :: a gate is outside what the generator evaluates: currentUser.role == "manager" ; <exists>
+d: tenancy-floor on GET /api/doc_shares/{id} :: a gate is outside what the generator evaluates: currentUser.role == "manager" ; <exists>
+d: tenancy-floor on POST /api/doc_shares :: no values found that keep DocShare's invariants
+d: tenancy-floor on POST /api/doc_shares/{id}/revoke :: a gate is outside what the generator evaluates: currentUser.role == "manager" ; <exists>

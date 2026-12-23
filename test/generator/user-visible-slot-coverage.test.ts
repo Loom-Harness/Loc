@@ -70,6 +70,7 @@ import {
   uiCapabilityOfFrameworkOrPlatform,
 } from "../../src/util/target-capabilities.js";
 import { USER_VISIBLE_SLOTS } from "../../src/util/user-visible-slots.js";
+import { forReferencePair } from "../_helpers/api-reads.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -472,7 +473,9 @@ describe("user-visible slots — every extracted slot is rendered by every pack"
       for (const probe of PROBES.filter((p) => admits(t, p))) {
         it(`renders ${probe.primitive}`, async () => {
           const build = t.platform === "elixir" ? phoenixSystem : system;
-          const files = await generateSystemFiles(build(t, probe.body, probe.state ?? ""));
+          const files = await generateSystemFiles(
+            forReferencePair(build(t, probe.body, probe.state ?? "")),
+          );
           const page = pageSourceOf(files, t);
           // De-vacuuming guard: a page that came back empty (or a pageSuffix
           // that matched the wrong file) would pass every `toContain` below by
@@ -498,7 +501,9 @@ describe("user-visible slots — every extracted slot is rendered by every pack"
 
         it(`translates ${probe.primitive}`, async () => {
           const build = t.platform === "elixir" ? phoenixSystem : system;
-          const files = await generateSystemFiles(build(t, probe.body, probe.state ?? ""));
+          const files = await generateSystemFiles(
+            forReferencePair(build(t, probe.body, probe.state ?? "")),
+          );
           const page = pageSourceOf(files, t);
           const catalog = catalogOf(files);
           for (const [role, sentinel] of Object.entries(probe.sentinels)) {

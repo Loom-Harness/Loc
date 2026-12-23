@@ -61,6 +61,65 @@ describe("visibility taint — read sinks", () => {
     expect((masks.get("a") as { op: string }).op).toBe("&&");
   });
 
+  // Each arm reads the masked field one way a value can flow through a call.
+  it.each([
+    ["its body", `function f(): string = ssn`, "f()"],
+    ["a function it calls", `function g(): string = ssn  function f(): string = g()`, "f()"],
+    ["an argument", `function f(v: string): string = v`, "f(ssn)"],
+    ["a block body's let", `function f(): string { let v = ssn  return v }`, "f()"],
+    [
+      "a block body's branch",
+      `function f(): string { if ssn == "" { return "none" } return "some" }`,
+      "f()",
+    ],
+    ["a recursive body", `function f(n: int): string = n > 0 ? f(n - 1) : ssn`, "f(3)"],
+  ])("a derived reading a masked field through a function carries its mask: %s", async (_w, fn, call) => {
+    const { ctx, agg } = await enriched(sys(`${fn}  derived d: string = ${call}`));
+    const d = responseWireFor(ctx.payloads, agg).find((w) => w.name === "d")!;
+    expect(d.maskUnless).toBeDefined();
+  });
+
+  it("a function that reads nothing masked, or ignores a masked argument, masks nothing", async () => {
+    const { agg } = await enriched(
+      sys(`function up(v: string): string = v + "!"
+        function fixed(v: string): string = "x"
+        derived a: string = up(name)
+        derived b: string = fixed(ssn)`),
+    );
+    expect([...maskedReadPredicates(agg).keys()].sort()).toEqual(["salary", "ssn"]);
+  });
+
+  it("a derived calling a contained part's function carries the part member's mask", async () => {
+    const { agg } = await enriched(
+      sys(`contains notes: Note[]
+        entity Note {
+          secret: bool mask unless currentUser.role == hr
+          open: bool
+          function hidden(): bool = secret
+          function shown(): bool = open
+        }
+        derived anyHidden: bool = notes.any(n => n.hidden())
+        derived anyShown: bool = notes.any(n => n.shown())`),
+    );
+    const masks = maskedReadPredicates(agg);
+    expect(masks.get("anyHidden")).toBeDefined();
+    expect(masks.get("anyShown")).toBeUndefined();
+  });
+
+  it("a part derived reading its own and another part's masked member is refused", async () => {
+    const parts = (expr: string) => `contains notes: Note[]  contains slips: Slip[]
+        entity Slip { net: int mask unless currentUser.role == hr }
+        entity Note {
+          contains slips: Slip[]
+          own: int mask unless currentUser.permissions.contains(permissions.unmask)
+          derived mixed: int = ${expr}
+        }`;
+    const codes = async (expr: string) =>
+      validateLoomModel((await enriched(sys(parts(expr)))).ir).map((d) => d.code);
+    expect(await codes("own + slips.sum(s => s.net)")).toContain("loom.field-mask-on-part");
+    expect(await codes("own + 1")).not.toContain("loom.field-mask-on-part");
+  });
+
   it("a mask-free derived carries no mask", async () => {
     const { ctx, agg } = await enriched(sys(`derived d: string = name`));
     expect(
@@ -289,14 +348,14 @@ describe("visibility taint — log, event and uniqueness sinks", () => {
     const leak = await codes(
       sinkSys(
         "operation ping() { emit Pinged { p: id, ssn: ssn } }",
-        "event Pinged { p: P id  ssn: string }\n    channel Out { carries: Pinged }",
+        "event Pinged { p: P id  ssn: string }\n    channel Out { carries: Pinged  retention: ephemeral }",
       ),
     );
     expect(leak).toContain("loom.field-mask-event-channel");
     const clean = await codes(
       sinkSys(
         "operation ping() { emit Pinged { p: id, ssn: name } }",
-        "event Pinged { p: P id  ssn: string }\n    channel Out { carries: Pinged }",
+        "event Pinged { p: P id  ssn: string }\n    channel Out { carries: Pinged  retention: ephemeral }",
       ),
     );
     expect(clean).not.toContain("loom.field-mask-event-channel");
@@ -393,6 +452,50 @@ system S {
     const opted = await codes(sys("exposed"));
     expect(opted).not.toContain("loom.applier-mask-unmasked-source");
     expect(opted).toContain("loom.field-exposed");
+  });
+});
+
+describe("visibility taint — result sinks", () => {
+  const leaks = async (members: string, mod = "") => {
+    const { ir } = await enriched(
+      sys(
+        `secret: int? ${mod} mask unless currentUser.role == hr
+        derived twice: int? = secret
+        operation peek(): int? { return secret }`,
+        members,
+      ),
+    );
+    return validateLoomModel(ir)
+      .filter((d) => d.code === "loom.handler-mask-leak")
+      .map((d) => d.source);
+  };
+  const handler = (returns: string, body: string, header = "") => `query Q { p: P id }
+      queryHandler H(q: Q): ${returns} ${header} { let p = P.get(q.p)  ${body} }`;
+
+  it("a copied value is refused: in a record, through a `let`, through a derived", async () => {
+    for (const body of [
+      "return View { v: p.secret }",
+      "let v = p.secret  return View { v: v }",
+      "return View { v: p.twice }",
+    ]) {
+      expect(await leaks(`payload View { v: int? }\n${handler("View", body)}`), body).toContain(
+        "C/H",
+      );
+    }
+    expect(await leaks(handler("int?", "return p.secret"))).toContain("C/H");
+  });
+
+  it("an operation that answers its own masked field is refused", async () => {
+    expect(await leaks("")).toContain("C/P.peek");
+  });
+
+  it("allows the aggregate's response, an unmasked member, a gated caller and `exposed`", async () => {
+    expect(await leaks(handler("PResponse", "return p"))).not.toContain("C/H");
+    expect(await leaks(handler("string", "return p.name"))).not.toContain("C/H");
+    expect(
+      await leaks(handler("int?", "return p.secret", "requires currentUser.role == hr")),
+    ).not.toContain("C/H");
+    expect(await leaks(handler("int?", "return p.secret"), "exposed")).toEqual([]);
   });
 });
 

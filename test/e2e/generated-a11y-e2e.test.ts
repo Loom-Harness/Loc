@@ -8,6 +8,7 @@ import { AxeBuilder } from "@axe-core/playwright";
 import { chromium } from "playwright";
 import { describe, expect, it } from "vitest";
 import { type PackFormat, packFormatForBuiltin } from "../../src/util/builtin-formats.js";
+import { forReferencePair } from "../_helpers/api-reads.js";
 import { withoutRefusedThemeTokens } from "../_helpers/theme.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 import { installGeneratedProject } from "./support/npm-install.js";
@@ -357,7 +358,7 @@ describe.skipIf(!ENABLED)("generated frontend clears axe-core (preview + axe)", 
         : scaffoldSystem(profile);
     // Feliz has no Handlebars `design:` pack to inject (its design slot is a
     // daisyUI theme); scan the scaffold's default theme as-is.
-    const src = IS_FELIZ ? rawSrc : injectDesign(rawSrc, PACK, profile.platform);
+    const src = IS_FELIZ ? rawSrc : forReferencePair(injectDesign(rawSrc, PACK, profile.platform));
     fs.writeFileSync(path.join(work, "main.ddd"), src);
     run(
       `node ${cli} scaffold ${work}/main.ddd -o ${work}/out && node ${cli} generate system ${work}/main.ddd -o ${work}/out`,

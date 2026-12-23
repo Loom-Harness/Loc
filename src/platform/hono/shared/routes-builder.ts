@@ -221,6 +221,7 @@ import { blankTsLiterals, dropUnusedModuleDecls } from "../../../util/ts-scan.js
 import { commandMiddlewareLines } from "./command-entry.js";
 import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
 import { referencedDeleteTest } from "./referenced-delete.js";
+import { wireSchemaRef } from "./wire-schema-decls.js";
 
 // ---------------------------------------------------------------------------
 // Hono routes file with OpenAPI annotations.
@@ -2850,7 +2851,7 @@ const QUERY_PRIMITIVE: Record<WirePrimitive, string> = {
   int: `z.coerce.number(${queryMismatch("integer")}).int(${queryMismatch("integer")})${INT32}`,
   long: `z.coerce.number(${queryMismatch("integer")}).int(${queryMismatch("integer")})${LONG_SAFE}`,
   decimal: `z.coerce.number(${queryMismatch("decimal")})`,
-  money: "moneySchema",
+  money: T.moneySchema,
   // A query string is the same Postgres `text` a body string is, so it gets
   // the same NUL guard — without it a `%00` reached the driver as a 500.
   string: `z.string()${NO_NUL}`,
@@ -2870,7 +2871,7 @@ export const BODY_PRIMITIVE: Record<WirePrimitive, string> = {
   int: `z.number().int()${INT32}`,
   long: `z.number().int()${LONG_SAFE}`,
   decimal: "z.number()",
-  money: "moneySchema",
+  money: T.moneySchema,
   string: "z.string()",
   bool: "z.boolean()",
   datetime: BODY_DATETIME,
@@ -2892,7 +2893,10 @@ const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
   datetime: "z.string()",
   date: "z.string()",
   guid: "z.string()",
-  json: "z.unknown()",
+  // `z.unknown()` alone accepts `undefined`, so zod-openapi publishes the
+  // field as optional; a required `json` field is required on the wire, as
+  // the reference contract says.  An optional one adds `.nullish()` back.
+  json: "z.unknown().nonoptional()",
   File: FILE_REF_ZOD,
   // The entry schema the history route serves (`audit/history.ts`).
   AuditEntry: T.AuditEntryResponse,
@@ -2998,7 +3002,7 @@ export function zodFor(t: TypeIR, context: "create-body" | "body" | "query" = "b
       return T.UuidString;
     case "enum":
     case "valueObject":
-      return `${info.base}Schema`;
+      return wireSchemaRef(info.base);
     case "entity":
       return "z.unknown()";
     case "provenanced":
@@ -3031,7 +3035,7 @@ export function zodForResponseInner(t: TypeIR): string {
       return "z.string()";
     case "enum":
     case "valueObject":
-      return `${info.base}Schema`;
+      return wireSchemaRef(info.base);
     case "entity":
       return `${info.base}Response`;
     case "provenanced":
@@ -3123,6 +3127,8 @@ function* aggSchemaSeeds(
 ): Generator<TypeIR> {
   for (const f of agg.fields) yield f.type;
   for (const d of agg.derived) yield d.type;
+  // An event-sourced create's body is its own parameters, not the state fields.
+  for (const c of agg.creates ?? []) for (const p of c.params) yield p.type;
   for (const op of agg.operations) {
     for (const p of op.params) yield p.type;
     // A value object named only inside an `or`-union return's variant.
