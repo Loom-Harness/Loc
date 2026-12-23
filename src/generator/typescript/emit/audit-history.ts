@@ -44,9 +44,12 @@ import {
 } from "../../../ir/util/audit-history.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
-import { authModule, obsModule } from "../layout.js";
+import { ref } from "../../_imports/symbol.js";
+import { refType, tsNamed } from "../../_imports/ts.js";
+import { authModule, NODE_MODULES, obsModule } from "../layout.js";
 import { renderTsExpr } from "../render-expr.js";
 import { canonicalIsoExpr } from "../repository-wire-builder.js";
+import { TT } from "../ts-symbols.js";
 import { historyRowOf, historyTableOf } from "./history-tables.js";
 
 /** Name of the per-aggregate row → wire-entry mapper emitted into the route
@@ -301,6 +304,55 @@ export function renderHistoryEntryMapper(
   payloads: readonly PayloadIR[],
   agg: EnrichedAggregateIR,
 ): string {
+  return historyMapper(payloads, agg, {
+    head: `function ${historyMapperName(agg)}`,
+    returns: ": AuditEntry",
+    user: `import("${authModule("user-types")}").User`,
+    name: (n) => n,
+    result: (entry) => entry,
+  });
+}
+
+/** The same mapper as an exported serializer, for a serializer module
+ *  (`<aggregate>.history.wire.ts`): it masks for its caller already, and marks
+ *  the entry as such, so a route can answer it.  The text holds import markers
+ *  for `finalizeTsModule`. */
+export function renderHistoryWire(
+  payloads: readonly PayloadIR[],
+  agg: EnrichedAggregateIR,
+): string {
+  const history = (n: string) => tsNamed(NODE_MODULES.entityHistory, n);
+  return historyMapper(payloads, agg, {
+    head: `export function ${historyWireName(agg)}`,
+    returns: "",
+    user: TT.User,
+    name: (n) => (/^[A-Z]/.test(n) ? refType(history(n)) : ref(history(n))),
+    result: (entry) => `${ref(tsNamed(NODE_MODULES.wire, "wire"))}(${entry})`,
+  });
+}
+
+/** `employeeHistoryWire`. */
+const historyWireName = (agg: { name: string }): string => `${lowerFirst(agg.name)}HistoryWire`;
+
+/** Where a mapper stands: how it is declared, how it spells what it imports,
+ *  and what it does with the entry it built. */
+interface MapperForm {
+  readonly head: string;
+  readonly returns: string;
+  readonly user: string;
+  readonly name: (
+    n: "AuditHistoryRow" | "AuditFieldChange" | "auditSnapshotValue" | "auditValueChanged",
+  ) => string;
+  readonly result: (entry: string) => string;
+}
+
+function historyMapper(
+  payloads: readonly PayloadIR[],
+  agg: EnrichedAggregateIR,
+  form: MapperForm,
+): string {
+  const snapshotValue = form.name("auditSnapshotValue");
+  const valueChanged = form.name("auditValueChanged");
   // A `sensitive(…)` field's value is never in the snapshots: its entry is
   // the recorded name alone, with no values (`src/ir/plan/audit-snapshot.ts`).
   const tagged = new Set(auditSensitiveFields(agg));
@@ -318,12 +370,12 @@ export function renderHistoryEntryMapper(
     // inline rather than via a top-level import, matching how the mask-aware
     // response routes bind `__maskUser`.
     masked.length > 0
-      ? `function ${historyMapperName(agg)}(row: AuditHistoryRow, currentUser: import("${authModule("user-types")}").User | null): AuditEntry {`
-      : `function ${historyMapperName(agg)}(row: AuditHistoryRow): AuditEntry {`,
-    `  const changes: AuditFieldChange[] = [];`,
+      ? `${form.head}(row: ${form.name("AuditHistoryRow")}, currentUser: ${form.user} | null)${form.returns} {`
+      : `${form.head}(row: ${form.name("AuditHistoryRow")})${form.returns} {`,
+    `  const changes: ${form.name("AuditFieldChange")}[] = [];`,
     ...(tagged.size > 0
       ? [
-          `  const __sensitiveChanged = ((auditSnapshotValue(row.after, ${marker}) ?? auditSnapshotValue(row.before, ${marker}) ?? []) as string[]);`,
+          `  const __sensitiveChanged = ((${snapshotValue}(row.after, ${marker}) ?? ${snapshotValue}(row.before, ${marker}) ?? []) as string[]);`,
         ]
       : []),
   ];
@@ -331,9 +383,9 @@ export function renderHistoryEntryMapper(
     const keys = unmasked.map((f) => JSON.stringify(f.name)).join(", ");
     body.push(
       `  for (const key of [${keys}]) {`,
-      `    const before = auditSnapshotValue(row.before, key);`,
-      `    const after = auditSnapshotValue(row.after, key);`,
-      `    if (auditValueChanged(before, after)) changes.push({ field: key, before, after });`,
+      `    const before = ${snapshotValue}(row.before, key);`,
+      `    const after = ${snapshotValue}(row.after, key);`,
+      `    if (${valueChanged}(before, after)) changes.push({ field: key, before, after });`,
       `  }`,
     );
   }
@@ -358,16 +410,16 @@ export function renderHistoryEntryMapper(
             `    if (${changedNamed(f.name)}) changes.push({ field: ${JSON.stringify(f.name)}, before: null, after: null });`,
           ]
         : [
-            `    const before = auditSnapshotValue(row.before, ${JSON.stringify(f.name)});`,
-            `    const after = auditSnapshotValue(row.after, ${JSON.stringify(f.name)});`,
-            `    if (auditValueChanged(before, after))`,
+            `    const before = ${snapshotValue}(row.before, ${JSON.stringify(f.name)});`,
+            `    const after = ${snapshotValue}(row.after, ${JSON.stringify(f.name)});`,
+            `    if (${valueChanged}(before, after))`,
             `      changes.push({ field: ${JSON.stringify(f.name)}, before, after });`,
           ]),
       `  }`,
     );
   }
-  body.push(
-    `  return {`,
+  const entry = lines(
+    "{",
     `    auditId: row.auditId,`,
     // The audit trail's `at` is a `datetime` on the WIRE, so it takes the same
     // canonical RS-4 form every other wire datetime does — a bare
@@ -381,9 +433,9 @@ export function renderHistoryEntryMapper(
     `    actor: row.actor ?? null,`,
     `    correlationId: row.correlationId,`,
     `    changes,`,
-    `  };`,
-    `}`,
+    "  }",
   );
+  body.push(`  return ${form.result(entry)};`, "}");
   return lines(...body);
 }
 
