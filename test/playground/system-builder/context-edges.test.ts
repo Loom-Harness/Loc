@@ -68,10 +68,16 @@ describe("v2 — context-edges", () => {
   }
   repository Orders for Order { }
   criterion OrdersById(id: int) of Order = this.id == id
+  command ConfirmOrder { id: Order id }
+  commandHandler ConfirmOrder(cmd: ConfirmOrder) {
+    let o = Order.get(cmd.id)
+    o.confirm()
+  }
+
   workflow place {
       create(x: int) {
     let o = Orders.find(OrdersById(x))
-    o.confirm()
+    send ConfirmOrder { id: o.id }
   }
     }
 }`);

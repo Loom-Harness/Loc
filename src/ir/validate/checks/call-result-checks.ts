@@ -16,26 +16,14 @@
 //   * the call is the body's only change to `a`, and `a` was not created in
 //     the body (`#also-mutated`) — any other change or a create saves `a`
 //     outside the match, which would write the error path's change too.
-//
-// The same holds for a `mutating` domain service bound with `let`
-// (`let r = Transfer.run(src, dst, amount)` over an error-carrying result): its
-// mutated aggregate arguments take the place of `a`.
-//
-// `loom.elixir-bound-mutating-call-unsupported` refuses a `let`-bound
-// `mutating` domain-service call in a body an elixir deployable emits.  The
-// Phoenix pipeline inlines such a service clause by clause, which computes no
-// value to bind.  A bound aggregate op call is rendered: the with-chain binds
-// the op's `{:ok, value}` / `{:error, "Tag", fields}` tuple, and the op
-// persists only on `{:ok, _}`, so the error arms of the `match` leave no trace.
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { isWorkflowSelfType } from "../../plan/index.js";
 import { variantTag } from "../../stdlib/unions.js";
 import type { EffectIR } from "../../types/effect-ir.js";
-import type { BoundedContextIR, EnrichedLoomModel, WorkflowStmtIR } from "../../types/loom-ir.js";
+import type { BoundedContextIR, WorkflowStmtIR } from "../../types/loom-ir.js";
 import type { OriginRef } from "../../types/origin.js";
-import { eachContextBody, entryName } from "../../util/bodies.js";
 import { type EffectBodyIR, isGuardedCall } from "../../util/effects.js";
 import { entryResult } from "../../util/entry-result.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
@@ -44,7 +32,6 @@ import {
   commandCreateResult,
 } from "../../util/workflow-command-route.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
-import { ownerHosts } from "./shared.js";
 
 export interface CallResultSite {
   owner: string;
@@ -52,10 +39,10 @@ export interface CallResultSite {
   origin?: OriginRef;
 }
 
-type GuardedCall = Extract<WorkflowStmtIR, { kind: "op-call" | "domain-service-call" }>;
+type GuardedCall = Extract<WorkflowStmtIR, { kind: "op-call" }>;
 
 export function callText(st: GuardedCall): string {
-  return st.kind === "op-call" ? `${st.target}.${st.op}` : `${st.service}.${st.op}`;
+  return `${st.target}.${st.op}`;
 }
 
 /** Check every guarded call of one body.  `effects` is the body's effect list
@@ -70,7 +57,7 @@ export function checkGuardedCallResults(
   const matches: Extract<WorkflowStmtIR, { kind: "variant-match" }>[] = [];
   for (const root of body.statements) {
     walkWorkflowStmtsDeep(root, (st) => {
-      if ((st.kind === "op-call" || st.kind === "domain-service-call") && isGuardedCall(st)) {
+      if (st.kind === "op-call" && isGuardedCall(st)) {
         guarded.push(st);
       } else if (st.kind === "variant-match") {
         matches.push(st);
@@ -132,7 +119,6 @@ export function checkGuardedCallResults(
       ),
     );
     for (const target of targets) {
-      if (target === "") continue;
       const elsewhere = effects.some(
         (e) =>
           (e.kind === "create" && e.binds === target) ||
@@ -154,79 +140,6 @@ export function checkGuardedCallResults(
         source: site.source,
         origin: call.origin ?? site.origin,
       });
-    }
-  }
-}
-
-/** Every `let`-bound mutating call in a workflow / handler body of `ctx` —
- *  the uses of `call:bound-mutating@entry-body`. */
-/** The `let`-bound `mutating` domain-service calls of `ctx`'s workflow and
- *  handler bodies — the shape the Phoenix pipeline cannot bind. */
-export function boundMutatingCalls(
-  ctx: BoundedContextIR,
-): { where: string; st: GuardedCall & { result: NonNullable<GuardedCall["result"]> } }[] {
-  const bodies: { where: string; stmts: readonly WorkflowStmtIR[] }[] = [];
-  eachContextBody(
-    ctx,
-    {
-      expr: "an expression binds no `let`",
-      stmts: "a domain-service call statement exists only in a workflow or handler body",
-      test: "a test body never reaches the Phoenix pipeline",
-    },
-    (b) => {
-      if (b.form !== "workflow") return;
-      const owner =
-        b.kind === "command-handler"
-          ? "commandHandler"
-          : b.kind === "query-handler"
-            ? "queryHandler"
-            : "workflow";
-      bodies.push({ where: `${owner} '${entryName(b)}'`, stmts: b.stmts });
-    },
-  );
-  const out: ReturnType<typeof boundMutatingCalls> = [];
-  for (const { where, stmts } of bodies) {
-    for (const root of stmts) {
-      walkWorkflowStmtsDeep(root, (st) => {
-        if (st.kind !== "domain-service-call" || !st.result) return;
-        out.push({ where, st: st as ReturnType<typeof boundMutatingCalls>[number]["st"] });
-      });
-    }
-  }
-  return out;
-}
-
-/** `loom.elixir-bound-mutating-call-unsupported` — see the file header. */
-export function validateElixirBoundMutatingCalls(
-  loom: EnrichedLoomModel,
-  diags: LoomDiagnostic[],
-): void {
-  for (const sys of loom.systems) {
-    const elixirHost = ownerHosts(
-      sys.deployables,
-      "call:bound-mutating@entry-body",
-      "loom.elixir-bound-mutating-call-unsupported",
-    );
-    if (elixirHost.size === 0) continue;
-    for (const mod of sys.subdomains) {
-      for (const ctx of mod.contexts) {
-        const depName = elixirHost.get(ctx.name);
-        if (!depName) continue;
-        for (const { where, st } of boundMutatingCalls(ctx)) {
-          diags.push({
-            severity: "error",
-            code: "loom.elixir-bound-mutating-call-unsupported",
-            message: diagMessage("loom.elixir-bound-mutating-call-unsupported", {
-              where,
-              name: st.result.name,
-              call: callText(st),
-              deployable: depName,
-            }),
-            source: `${ctx.name}/${where}`,
-            ...(st.origin ? { origin: st.origin } : {}),
-          });
-        }
-      }
     }
   }
 }

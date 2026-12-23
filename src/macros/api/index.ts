@@ -129,6 +129,7 @@ export {
   selfId,
   selfRef,
   sendRoute,
+  sendStmt,
   singletonProjection,
   targetFields,
   thisRef,

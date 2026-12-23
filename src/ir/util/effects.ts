@@ -10,12 +10,10 @@
 // in program order, a loop body's effects before the loop's per-iteration
 // saves, a body's effects before its exit saves and its return.
 //
-// With a `SaveResolver` the derivation also sees the callee's DECLARED effects,
-// whatever statement shape the call sits in: a `mutating` domain-service call
-// mutates the aggregates passed for the parameters it mutates, and a call to an
-// aggregate operation on a bound local mutates that local, bound result or not.
-// Without one (a test pinning the structural effects only) those calls
-// contribute their `call` effect alone.
+// With an `AggregateOpResolver` the derivation also sees a call to an aggregate
+// operation in expression position: `a.withdraw(x)` inside a larger expression
+// mutates the bound local `a`.  Without one (a test pinning the structural
+// effects only) those calls contribute nothing.
 //
 // Pure and platform-neutral: a validator, a test, or an emitter that needs to
 // know "what does this body do" reads the list instead of re-deriving it from
@@ -24,7 +22,7 @@
 import { variantTag } from "../stdlib/unions.js";
 import type { CallTargetIR, EffectIR, EffectScopeIR } from "../types/effect-ir.js";
 import type { ExprIR, WorkflowStmtIR } from "../types/loom-ir.js";
-import { mutatedParamNames, type SaveResolver } from "./domain-service-tier.js";
+import type { AggregateOpResolver } from "./domain-service-tier.js";
 import { walkExprDeep, walkWorkflowStmtOwnExprsDeep } from "./walk.js";
 
 type SaveIR = { name: string; aggName: string; repoName: string };
@@ -39,24 +37,25 @@ export interface EffectBodyIR {
 
 interface Cx {
   readonly out: EffectIR[];
-  readonly resolver?: SaveResolver;
+  readonly resolveAggOp?: AggregateOpResolver;
 }
 
 /** True for a call statement whose bound result carries `error` variants
  *  (`let r = a.withdraw(x)` over `int or Insufficient`): its mutations are
  *  tentative until a `match` arm over `r` proves success, so they are saved in
  *  that match's non-error arms and nowhere else. */
-export function isGuardedCall(
-  st: Extract<WorkflowStmtIR, { kind: "op-call" | "domain-service-call" }>,
-): boolean {
+export function isGuardedCall(st: Extract<WorkflowStmtIR, { kind: "op-call" }>): boolean {
   return (st.result?.errorVariants.length ?? 0) > 0;
 }
 
-/** Every effect of `body`, in program order.  `resolver` is required (pass
- *  `undefined` deliberately) because without it the callees' declared
- *  mutations are invisible, which reads exactly like "the body mutates less". */
-export function bodyEffects(body: EffectBodyIR, resolver: SaveResolver | undefined): EffectIR[] {
-  const cx: Cx = { out: [], resolver };
+/** Every effect of `body`, in program order.  `resolveAggOp` is required (pass
+ *  `undefined` deliberately) because without it a mutation in expression
+ *  position is invisible, which reads exactly like "the body mutates less". */
+export function bodyEffects(
+  body: EffectBodyIR,
+  resolveAggOp: AggregateOpResolver | undefined,
+): EffectIR[] {
+  const cx: Cx = { out: [], resolveAggOp };
   const top: readonly EffectScopeIR[] = [];
   for (const st of body.statements) collectStmtEffects(st, top, cx);
   pushSaves(body.savesAtExit, top, cx);
@@ -71,15 +70,7 @@ export function bodyEffects(body: EffectBodyIR, resolver: SaveResolver | undefin
  *  `cx.out` under `scope`. */
 function collectStmtEffects(st: WorkflowStmtIR, scope: readonly EffectScopeIR[], cx: Cx): void {
   const out = cx.out;
-  // A guarded `let r = Svc.op(…)`: the service's mutations are tentative on
-  // `r` (see `isGuardedCall`).
-  const guardedService =
-    st.kind === "domain-service-call" && st.result && isGuardedCall(st)
-      ? { call: st.call, result: st.result.name }
-      : undefined;
-  walkWorkflowStmtOwnExprsDeep(st, (e) =>
-    pushExprEffect(e, scope, cx, guardedService?.call === e ? guardedService.result : undefined),
-  );
+  walkWorkflowStmtOwnExprsDeep(st, (e) => pushExprEffect(e, scope, cx));
   switch (st.kind) {
     // Guards, pure bindings and the call statements (whose `call` effect the
     // expression scan above already produced) add no structural effect.
@@ -257,16 +248,9 @@ function collectExprEffects(root: ExprIR, scope: readonly EffectScopeIR[], cx: C
 }
 
 /** The effect a single expression node performs, if any: a read of own state,
- *  a call out of the body (and the mutations its callee declares), a call to
- *  an aggregate operation on a bound local, or a repository read in expression
- *  position. */
-function pushExprEffect(
-  e: ExprIR,
-  scope: readonly EffectScopeIR[],
-  cx: Cx,
-  /** The local a guarded call's result is bound to, when `e` is that call. */
-  result?: string,
-): void {
+ *  a call out of the body, a call to an aggregate operation on a bound local,
+ *  or a repository read in expression position. */
+function pushExprEffect(e: ExprIR, scope: readonly EffectScopeIR[], cx: Cx): void {
   const out = cx.out;
   if (e.kind === "ref") {
     if (e.refKind === "this-prop" || e.refKind === "this-derived") {
@@ -282,7 +266,6 @@ function pushExprEffect(
   const target = callTarget(e);
   if (target) {
     out.push({ kind: "call", target, scope });
-    if (target.kind === "domain-service") pushServiceMutations(e, target, scope, cx, result);
     return;
   }
   if (e.callKind === "repo-read" && e.repoRead) {
@@ -305,46 +288,16 @@ function pushLocalOpMutation(
   scope: readonly EffectScopeIR[],
   cx: Cx,
 ): void {
-  if (!cx.resolver) return;
+  if (!cx.resolveAggOp) return;
   const recv = e.receiver;
   if (recv.kind !== "ref" || recv.refKind !== "let") return;
   const t = e.receiverType;
   if (t?.kind !== "entity") return;
-  if (!cx.resolver.resolveAggOp(t.name, e.member)) return;
+  if (!cx.resolveAggOp(t.name, e.member)) return;
   cx.out.push({
     kind: "mutate",
     target: { kind: "aggregate", name: recv.name, aggName: t.name, op: e.member },
     scope,
-  });
-}
-
-/** The aggregates a `mutating` domain-service call mutates: the argument passed
- *  for each parameter the operation calls a mutating aggregate operation on. */
-function pushServiceMutations(
-  e: Extract<ExprIR, { kind: "call" }>,
-  target: Extract<CallTargetIR, { kind: "domain-service" }>,
-  scope: readonly EffectScopeIR[],
-  cx: Cx,
-  result: string | undefined,
-): void {
-  const op = cx.resolver?.resolveServiceOp(target.service, target.op);
-  if (!op || !cx.resolver) return;
-  const mutated = mutatedParamNames(op, cx.resolver.resolveAggOp);
-  op.params.forEach((p, i) => {
-    if (!mutated.has(p.name) || p.type.kind !== "entity") return;
-    const arg = e.args[i];
-    cx.out.push({
-      kind: "mutate",
-      target: {
-        kind: "aggregate",
-        name: arg?.kind === "ref" ? arg.name : "",
-        aggName: p.type.name,
-        op: target.op,
-        service: target.service,
-        ...(result ? { result } : {}),
-      },
-      scope,
-    });
   });
 }
 
