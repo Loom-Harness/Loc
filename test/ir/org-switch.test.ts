@@ -1,7 +1,7 @@
 // `OrgSwitch {}` — how its route operands lower, what the validator refuses,
 // and that the frontends without it refuse the model (absence and diagnostics:
 // claims no booted tier can observe).  The rendered behaviour is
-// `test/behavioral/org-switch-ui.ddd`.
+// `test/behavioral/tenant-switch-ui.ddd`.
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
@@ -92,7 +92,7 @@ describe("OrgSwitch", () => {
     ],
   ])("refuses %s", async (_label, switcher, operand) => {
     const found = (await errors(model({ switcher }))).filter(
-      (d) => d.code === "loom.ui-org-switch-source",
+      (d) => d.code === "loom.ui-tenant-switch-source",
     );
     expect(found.map((d) => d.message).join("\n")).toContain(`\`${operand}\``);
   });
@@ -102,19 +102,19 @@ describe("OrgSwitch", () => {
     const extraApi = 'api OtherApi { route GET "/orgs/find" send People.SearchOrgs }';
     const differing = good.replace("PeopleApi.searchOrgs", "OtherApi.searchOrgs");
     expect(await codes(model({ switcher: good, second: differing, extraApi }))).toContain(
-      "loom.ui-org-switch-conflict",
+      "loom.ui-tenant-switch-conflict",
     );
   });
 
   it("refuses a system with no membership", async () => {
     expect(await codes(model({ switcher: good, tenancy: "tenancy using Org" }))).toContain(
-      "loom.ui-org-switch-source",
+      "loom.ui-tenant-switch-source",
     );
   });
 
   it("refuses a path tenant source, which the switcher does not drive", async () => {
-    expect(await codes(model({ switcher: good, tenant: 'path "org"' }))).toContain(
-      "loom.ui-org-switch-path-tenant",
+    expect(await codes(model({ switcher: good, tenant: 'path "tenant"' }))).toContain(
+      "loom.ui-tenant-switch-path-tenant",
     );
   });
 

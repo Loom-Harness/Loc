@@ -129,8 +129,8 @@ describe(".NET TPH × capability filter", () => {
       system Acme {
         subdomain Registry {
           context Fleet {
-            abstract aggregate Vehicle is softDeletable { name: string }
-            aggregate Car extends Vehicle has crud { doors: int }
+            abstract aggregate Vehicle is softDeletable, optimisticallyConcurrent { name: string }
+            aggregate Car extends Vehicle is optimisticallyConcurrent, has crud { doors: int }
           }
         }
         storage primary { type: postgres }
@@ -157,9 +157,9 @@ describe(".NET TPH × capability filter", () => {
       system Acme {
         subdomain Registry {
           context Fleet {
-            abstract aggregate Vehicle { name: string }
-            aggregate Car extends Vehicle is softDeletable has crud { doors: int }
-            aggregate Truck extends Vehicle has crud { payloadKg: int }
+            abstract aggregate Vehicle is optimisticallyConcurrent { name: string }
+            aggregate Car extends Vehicle is softDeletable, optimisticallyConcurrent has crud { doors: int }
+            aggregate Truck extends Vehicle is optimisticallyConcurrent, has crud { payloadKg: int }
             criterion WithDeleted of Car = this.doors >= 0
             workflow Sweep {
               create(x: int) {
@@ -197,9 +197,9 @@ describe(".NET TPH × capability filter", () => {
         user { id: guid  tenantId: string }
         subdomain Registry {
           context Fleet {
-            abstract aggregate Vehicle { name: string  ownerId: string }
-            aggregate Car extends Vehicle { doors: int  filter this.ownerId == currentUser.tenantId }
-            aggregate Truck extends Vehicle { payloadKg: int  filter this.ownerId == currentUser.tenantId }
+            abstract aggregate Vehicle is optimisticallyConcurrent { name: string  ownerId: string }
+            aggregate Car extends Vehicle is optimisticallyConcurrent { doors: int  filter this.ownerId == currentUser.tenantId }
+            aggregate Truck extends Vehicle is optimisticallyConcurrent { payloadKg: int  filter this.ownerId == currentUser.tenantId }
           }
         }
         storage primary { type: postgres }
@@ -233,11 +233,11 @@ describe(".NET TPH × capability filter", () => {
         user { id: guid  tenantId: string }
         subdomain Registry {
           tenancy using Org
-          context Accounts { aggregate Org { title: string } }
+          context Accounts { aggregate Org is optimisticallyConcurrent { title: string } }
           context Fleet {
-            abstract aggregate Vehicle is tenantOwned { name: string }
-            aggregate Car extends Vehicle is tenantOwned { doors: int }
-            aggregate Truck extends Vehicle { payloadKg: int }
+            abstract aggregate Vehicle is tenantOwned, optimisticallyConcurrent { name: string }
+            aggregate Car extends Vehicle is tenantOwned, optimisticallyConcurrent { doors: int }
+            aggregate Truck extends Vehicle is optimisticallyConcurrent { payloadKg: int }
             criterion TrucksAnyTenant of Truck = this.payloadKg > 0
             workflow Sweep {
               create(x: int) {
@@ -261,7 +261,7 @@ describe(".NET TPH × capability filter", () => {
     `);
     const dbCtx = fileNamed(files, "AppDbContext.cs");
     expect(dbCtx, "the base's filter is registered on the root, unguarded").toContain(
-      'modelBuilder.Entity<Vehicle>().HasQueryFilter("TenantIdFilter", x => x.TenantId == _currentUser.User.OperatingOrg);',
+      'modelBuilder.Entity<Vehicle>().HasQueryFilter("TenantIdFilter", x => x.TenantId == _currentUser.User.OperatingTenant);',
     );
     expect(dbCtx, "no per-subtype copy of the inherited filter").not.toMatch(
       /"(Car|Truck)_TenantIdFilter"/,

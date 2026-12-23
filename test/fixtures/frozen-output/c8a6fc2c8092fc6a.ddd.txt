@@ -8,9 +8,9 @@
 system EmbSys {
   subdomain Shop {
     context Shop has handlers {
-      aggregate Tag { label: string }
+      aggregate Tag is optimisticallyConcurrent { label: string }
 
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customer: string
         total: money
         tags: Tag id[]

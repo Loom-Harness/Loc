@@ -54,7 +54,7 @@ describe("feliz Action(x.op)", () => {
 system S {
   api A has routes(of: Sub)
   subdomain Sub { context C has handlers {
-    aggregate Product { name: string  active: bool  operation bump(by: int) { active := true } }
+    aggregate Product is optimisticallyConcurrent { name: string  active: bool  operation bump(by: int) { active := true } }
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

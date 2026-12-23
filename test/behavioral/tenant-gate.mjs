@@ -1,6 +1,6 @@
-// Naming an org admits nobody, checked on the generated code of
+// Naming a tenant admits nobody, checked on the generated code of
 // `tenant-gate.ddd` in a system with no membership: every route the app mounts
-// answers 403 to a signed-in caller who names an org by `tenant: header` or
+// answers 403 to a signed-in caller who names a tenant by `tenant: header` or
 // `tenant: path`, and answers the caller the registry rung admits.  It reaches
 // the file and event-stream routes, which a `.ddd` `test e2e` cannot.
 //
@@ -46,7 +46,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const claimsOf = (id, role) =>
   Buffer.from(JSON.stringify({ id, tenantId: "none", role })).toString("base64");
 
-/** `method path` of `org` as `who`, the way the deployable takes the org's name. */
+/** `method path` of `tenant` as `who`, the way the deployable takes the tenant's name. */
 function requester(app, source) {
   return (who, org, method, path, { body, form, signal, headers } = {}) => {
     const role = who === "sam" ? "support" : "clerk";
@@ -129,9 +129,9 @@ async function run(mod, source) {
       );
     }
     if (source === "path") {
-      // The header the path rewrite carries the org in is never the client's.
+      // The header the path rewrite carries the tenant in is never the client's.
       const spoofed = await json(
-        await send("ann", undefined, "GET", "/api/notes", { headers: { "x-org-from-path": GLOBEX } }),
+        await send("ann", undefined, "GET", "/api/notes", { headers: { "x-tenant-from-path": GLOBEX } }),
       );
       check("a client cannot send the path's org header itself", spoofed.body?.total === 0, spoofed);
     }

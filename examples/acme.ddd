@@ -53,7 +53,7 @@ system Acme {
     subdomain Catalog {
         context Products has handlers {
 
-            aggregate Product has crud {
+            aggregate Product is optimisticallyConcurrent, has crud {
                 sku: string check skuMustBeUpToFortyUppercaseLettersDigitsOrDashes: sku.matches("^[A-Z0-9][A-Z0-9-]*$") && sku.length <= 40
                 price: Money
                 invariant skuIsRequired: sku.trim().length > 0
@@ -71,7 +71,7 @@ system Acme {
 
             event OrderConfirmed { order: Order id, at: datetime }
 
-            aggregate Order has crud {
+            aggregate Order is optimisticallyConcurrent, has crud {
                 customerId: string check customerIdIsRequired: customerId.trim().length > 0
                 status: OrderStatus
                 placedAt: datetime
@@ -165,7 +165,7 @@ system Acme {
     subdomain CustomerMgmt {
         context Customers has handlers {
 
-            aggregate Customer has crud {
+            aggregate Customer is optimisticallyConcurrent, has crud {
 
                 // Inline `check` per-property sugar — desugars to an
                 // invariant on the parent.  Single-field shapes get

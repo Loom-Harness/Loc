@@ -40,7 +40,7 @@
 system MoneyNullable {
   subdomain Billing {
     context Billing has handlers {
-      aggregate Invoice {
+      aggregate Invoice is optimisticallyConcurrent {
         subtotal: money
         fee: money?
 
@@ -97,7 +97,7 @@ system MoneyNullable {
         }
       }
 
-      aggregate Quote {
+      aggregate Quote is optimisticallyConcurrent {
         fee: money?
         qty: int?
         rate: decimal
@@ -150,7 +150,7 @@ system MoneyNullable {
         }
       }
 
-      aggregate Ledger {
+      aggregate Ledger is optimisticallyConcurrent {
         balance: money
         limit: money?
 

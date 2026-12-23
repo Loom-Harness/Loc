@@ -80,7 +80,7 @@ describe("page metamodel — IR shape", () => {
     // the Phase 4 finalisation commit).
     const loom = await buildLoom(`
       system Acme {
-        subdomain M { context A { aggregate Order has crud { x: int } } }
+        subdomain M { context A { aggregate Order is optimisticallyConcurrent, has crud { x: int } } }
         ui WebApp has scaffold(subdomains: [M]) {
         }
       }
@@ -135,7 +135,7 @@ describe("page metamodel — IR shape", () => {
     // route param is exercised end-to-end.
     const loom = await buildLoom(`
       system Acme {
-        subdomain M { context C { aggregate Customer { name: string } } }
+        subdomain M { context C { aggregate Customer is optimisticallyConcurrent { name: string } } }
         ui WebApp {
           page CustomerDetail(id: Customer id) {
             route: "/customers/:id"
@@ -177,7 +177,7 @@ describe("page metamodel — IR shape", () => {
   it("lowers a `component` declaration with params + body + state", async () => {
     const loom = await buildLoom(`
       system Acme {
-        subdomain M { context C { aggregate Order { x: int } } }
+        subdomain M { context C { aggregate Order is optimisticallyConcurrent { x: int } } }
         ui WebApp {
           component OrderPanel(order: Order) {
             state { tab: string = "summary" }
@@ -243,7 +243,7 @@ describe("page metamodel — IR shape", () => {
         subdomain M {
           context C {
             enum Status { Draft, Confirmed }
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: Status
               derived label: string = match {
                 status == Draft => "Pending"
@@ -268,7 +268,7 @@ describe("page metamodel — IR shape", () => {
       system Acme {
         subdomain M {
           context C {
-            aggregate Order { x: int }
+            aggregate Order is optimisticallyConcurrent { x: int }
             criterion OrdersExpensive(min: int) of Order = x > min
           }
         }
@@ -280,7 +280,7 @@ describe("page metamodel — IR shape", () => {
       system Acme {
         subdomain M {
           context C {
-            aggregate Bag {
+            aggregate Bag is optimisticallyConcurrent {
               x: int
               contains items: Item[]
               derived count: int = items.filter(i => i.flag).count

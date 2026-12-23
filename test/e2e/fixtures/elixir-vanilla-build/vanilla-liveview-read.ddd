@@ -9,13 +9,13 @@
 system VanillaLiveViewRead {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Customer {
+      aggregate Customer is optimisticallyConcurrent {
         name: string
         email: string
         invariant email.length > 0
       }
 
-      aggregate Product {
+      aggregate Product is optimisticallyConcurrent {
         sku: string
         title: string
         invariant sku.length > 0

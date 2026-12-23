@@ -11,7 +11,7 @@ system Ledgers {
   user { id: string  role: string }
   subdomain Books {
     context Accounts has handlers {
-      aggregate Ledger has crud {
+      aggregate Ledger is optimisticallyConcurrent, has crud {
         title: string
         amount: money mask unless currentUser.role == auditor
         flagged: bool mask unless currentUser.role == auditor

@@ -19,7 +19,7 @@ system Shop {
   subdomain Sales {
     context Orders has handlers {
       enum OrderStatus { Draft Confirmed }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         total: money
         status: OrderStatus
@@ -101,7 +101,7 @@ describe("react projection client", () => {
     // projection — the module is emitted on demand, not unconditionally.
     const plain = `system S {
   subdomain Sales { context Orders has handlers {
-    aggregate Order { code: string  derived display: string = code }
+    aggregate Order is optimisticallyConcurrent { code: string  derived display: string = code }
   } }
   api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }

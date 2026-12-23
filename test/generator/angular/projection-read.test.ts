@@ -28,7 +28,7 @@ system Shop {
   subdomain Sales {
     context Orders has handlers {
       enum OrderStatus { Draft Confirmed }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         total: money
         status: OrderStatus
@@ -140,7 +140,7 @@ describe("angular projection client — the forked emitter", () => {
     // The module is emitted on demand, so a projection-free app is unchanged.
     const plain = `system S {
   subdomain Sales { context Orders has handlers {
-    aggregate Order { code: string  derived display: string = code }
+    aggregate Order is optimisticallyConcurrent { code: string  derived display: string = code }
   } }
   api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }

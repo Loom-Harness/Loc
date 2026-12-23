@@ -14,7 +14,7 @@ system TV {
   subdomain S {
     context C has handlers {
       valueObject Cost { amount: decimal currency: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         name: string
         price: Cost
       }

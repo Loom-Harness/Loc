@@ -22,8 +22,8 @@ system X {
   user { id: string  technicianId: Technician id? }
   auth { enforcement: opt, oidc { issuer: env("I") clientId: env("C") } }
   subdomain S { context C {
-    aggregate Technician has crud { fullName: string  derived display: string = fullName }
-    aggregate WorkOrder has crud { technicianId: Technician id?  priority: int  derived display: string = "wo" }
+    aggregate Technician is optimisticallyConcurrent, has crud { fullName: string  derived display: string = fullName }
+    aggregate WorkOrder is optimisticallyConcurrent, has crud { technicianId: Technician id?  priority: int  derived display: string = "wo" }
     criterion Mine of WorkOrder = this.technicianId == currentUser.technicianId
     criterion NotMine of WorkOrder = currentUser.technicianId != this.technicianId
     criterion ByTech(t: Technician id?) of WorkOrder = this.technicianId == t

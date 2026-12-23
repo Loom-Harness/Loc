@@ -59,7 +59,7 @@ const GATED = `
     user { id: string role: string }
     subdomain D { context C has handlers {
       enum OrderStatus { Draft Confirmed }
-      aggregate Order { status: OrderStatus  total: money }
+      aggregate Order is optimisticallyConcurrent { status: OrderStatus  total: money }
       projection AdminSalesByStatus requires currentUser.role == admin {
         status: OrderStatus
         orders: int

@@ -8,6 +8,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { memberGateSource } from "../conformance/member-model.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const CORPUS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/corpus");
@@ -111,11 +112,14 @@ describe("the reference OpenAPI document", () => {
     // A node host serves the scaffolded handler surface, whose contract is the
     // handlers' own records (operation ids, list-query shape).  The four frozen
     // platforms serve the derived surface and agree with each other byte for
-    // byte; node agrees with them on the set of operations (method + path).
+    // byte; node agrees with them on the set of operations (method + path),
+    // apart from the built-in `AuditEntry` reads of a change-audited model,
+    // which only a live backend serves.
     const operationsOf = (text: string): string[] => {
       const doc = JSON.parse(text) as { paths: Record<string, Record<string, unknown>> };
       return Object.entries(doc.paths)
         .flatMap(([path, item]) => Object.keys(item).map((m) => `${m} ${path}`))
+        .filter((op) => !op.includes("/api/audit_entries"))
         .sort();
     };
     for (const name of ["create-contract", "workflow-expected-failure", "projection-params"]) {
@@ -144,18 +148,18 @@ describe("the reference OpenAPI document", () => {
   it("declares the operating-scope header and its 403 where the system has the switch", async () => {
     const [text] = (await documents(fixture("org-context", "node"))).values();
     const doc = JSON.parse(text as string) as Doc;
-    expect(doc.components.parameters?.OrgContext).toMatchObject({
-      name: "x-org-context",
+    expect(doc.components.parameters?.TenantContext).toMatchObject({
+      name: "x-tenant-context",
       in: "header",
       required: false,
     });
     for (const { id, op } of operations(doc)) {
-      expect(op.parameters, id).toContainEqual({ $ref: "#/components/parameters/OrgContext" });
+      expect(op.parameters, id).toContainEqual({ $ref: "#/components/parameters/TenantContext" });
       expect((op.responses as Record<string, unknown>)["403"], id).toBeDefined();
     }
   });
 
-  it("declares x-access-reason and its 400 where a switch leaves the home org and is recorded", async () => {
+  it("declares x-access-reason and its 400 where a switch leaves the home tenant and is recorded", async () => {
     const [text] = (await documents(fixture("org-context", "node"))).values();
     const doc = JSON.parse(text as string) as Doc;
     expect(doc.components.parameters?.AccessReason).toMatchObject({
@@ -196,5 +200,23 @@ describe("a scaffolded create or operation route", () => {
         expect(content["application/json"]?.schema, id).toHaveProperty("$ref");
       }
     }
+  });
+
+  // `<Name>Response` of a query-time projection is the list its own route
+  // answers, so a handler's list names the row: a list of lists fails a correct
+  // server under `ddd conform`.
+  it("spells the rows a handler returns from a query-time projection by the row", async () => {
+    const doc = JSON.parse([...(await documents(memberGateSource())).values()][0]!) as Doc;
+    const answer = (path: string) =>
+      (doc.paths[path]!.get!.responses as Record<string, { content: unknown }>)["200"]!.content;
+    expect(answer("/api/me/memberships")).toEqual({
+      "application/json": {
+        schema: { type: "array", items: { $ref: "#/components/schemas/MyOrgRow" } },
+      },
+    });
+    expect(answer("/api/projections/my_org")).toEqual({
+      "application/json": { schema: { $ref: "#/components/schemas/MyOrgResponse" } },
+    });
+    expect(doc.components.schemas.MyOrgResponse).toMatchObject({ type: "array" });
   });
 });

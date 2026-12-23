@@ -34,6 +34,7 @@ import { brokerChannelBindings } from "./channel-bindings.js";
 import { secretFilters } from "./mask-filters.js";
 import { type MaskScope, maskScope } from "./mask-scope.js";
 import { projectionMaskReads } from "./projection-mask-reads.js";
+import { recordsRows } from "./snapshot.js";
 
 /** `log`: the text of a hand-written `inspect`, which every log line and
  *  exception of the row prints, with no caller to ask. */
@@ -220,6 +221,7 @@ export function maskedStores(ctx: BoundedContextIR): MaskedStore[] {
     if (field && scope.keepsSecret(store.owner, field.name)) continue;
     for (const [via, pred] of store.carried) {
       if (TAKES[store.exit] === "field" && carries(field, pred)) continue;
+      if (store.snapshot && recordsRows(store.owner, store.field)) continue;
       const target = store.field === undefined ? store.owner : `${store.owner}.${store.field}`;
       const key = `${store.at ?? unit}>${target}<${via}`;
       if (out.has(key)) continue;

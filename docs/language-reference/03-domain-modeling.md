@@ -12,18 +12,18 @@ An `aggregate` is a consistency root. It owns a table, gets a synthetic `Name id
 
 ```
 (abstract)? aggregate Name (extends Base)?
-    ( persistedAs: eventLog|state | audited )*   // order-independent
+    ( persistedAs: eventLog|state )*   // order-independent
     (with Cap, macro(...))? { members }
 ```
 
 - **prefix** — `abstract` (what the declaration *is*; see [Inheritance](08-inheritance-and-polymorphism.md), together with `extends` and the binding's `inheritanceUsing:` map).
-- **header region**, after the name, any order — `persistedAs:` the truth kind (default `state`), and `audited` (every public command records an `audit_records` row, [Observability & provenance](20-observability-provenance.md)).
+- **header region**, after the name, any order — `persistedAs:` the truth kind (default `state`).
 - **physical layout** is not on the header: `shape: { Cart: document }` (default `relational`; `embedded` folds contained parts into JSONB columns, `document` stores the whole aggregate as one `(id, data, version)` JSONB row) and `inheritanceUsing:` are per-aggregate maps on the context's `resource` binding ([Per-aggregate layout](14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing)). An entry naming a `persistedAs: eventLog` aggregate is rejected, `loom.resource-layout-on-event-sourced`.
 - **`with`** — capabilities and macros mixed in ([Capabilities](11-capabilities-filters-stamps.md), [Macros](22-macros.md)).
 
 ```ddd
 context Orders {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     reference: string
   }
 }
@@ -86,7 +86,7 @@ end
 ```
 ::: end
 
-**Every state aggregate is optimistically versioned by default.** The macro expander splices the built-in `versioned` capability (`rowVersion: int token = 1`) onto every aggregate that is not `persistedAs: eventLog` and does not already carry it, so every table gets `row_version INTEGER NOT NULL DEFAULT 1`, every save is a guarded `UPDATE … WHERE id = $1 AND row_version = $2`, and a stale write answers **409**. The `rowVersion` field rides the wire as a `token` (read + echoed back as `If-Match`). `version` is an ordinary field name — declare it with any type as plain data. A non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, collides (`loom.version-field-collision`: *field 'rowVersion' on aggregate 'Order' collides with Loom's optimistic-concurrency counter 'rowVersion' (column 'row_version'), …*); a plain `rowVersion: int` — what `unfold` ejects — is accepted as the counter itself. See [`../capabilities.md`](../capabilities.md).
+**Optimistic concurrency is opt-in.** An aggregate that applies `is optimisticallyConcurrent` gets `rowVersion: int token = 1`: its table carries `row_version INTEGER NOT NULL DEFAULT 1`, every save is a guarded `UPDATE … WHERE id = $1 AND row_version = $2`, and a stale write answers **409**. The `rowVersion` field rides the wire as a `token` (read and echoed back as `If-Match`). Without the capability the last write wins. `version` is an ordinary field name. A non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, collides (`loom.version-field-collision`); a plain `rowVersion: int` — what `unfold` ejects — is accepted as the counter itself. See [`../capabilities.md`](../capabilities.md).
 
 A `shape: document` aggregate keeps the same repository surface over a blob table:
 
@@ -105,7 +105,7 @@ A `valueObject` is an immutable record with no identity, no table, and no reposi
 
 ```ddd
 context Orders {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     total: Money            // built-in: { amount: money, currency: Currency }
   }
 }
@@ -192,7 +192,7 @@ A single containment without `?` holds a part from the moment the object exists,
 
 ```ddd
 context Orders {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     reference: string
 
     entity Line {
@@ -327,7 +327,7 @@ public sealed record OrderPlaced(string OrderId, decimal Total) : IDomainEvent;
 == java
 ```java
 // <context>/domain/OrderPlaced.java
-@org.jmolecules.event.annotation.DomainEvent
+@tenant.jmolecules.event.annotation.DomainEvent
 public record OrderPlaced(String orderId, BigDecimal total) implements DomainEvent {}
 ```
 == python
@@ -361,7 +361,7 @@ An `enum` is a closed set of bare-identifier values, referenced bare in expressi
 ```ddd
 context Orders {
   enum Region { EU, US, UK }
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     region: Region
   }
 }
@@ -428,7 +428,7 @@ A bare value is resolved from the **site's** expected type — a field or parame
 context Billing {
   enum OrderStatus   { Draft, Confirmed }
   enum InvoiceStatus { Draft, Issued, Paid }
-  aggregate Invoice has crud {
+  aggregate Invoice is optimisticallyConcurrent, has crud {
     status: InvoiceStatus = Draft                       // OK — the field's type picks InvoiceStatus
     derived isDraft: bool = status == Draft             // OK — the comparison's left side picks it
     operation touch() { let x = Draft  label := "x" }   // refused — an untyped `let` supplies nothing
@@ -452,7 +452,7 @@ A field is `name: Type [provenanced | sensitive(...) | access]* [= default] [che
 
 ```ddd
 context Orders {
-  aggregate Order has crud {
+  aggregate Order is optimisticallyConcurrent, has crud {
     note: string = "pending"   // default
     reference: string          // required, no default
   }
@@ -545,6 +545,18 @@ Every field carries an access modifier governing its role across three shapes: t
 
 The synthetic `id` and the implicit `rowVersion` are `token`; a `token` field must be non-nullable (`loom.token-nullable`). `managed` fields are server-seeded in the `create` factory (`datetime` → now, `int` → `0`); `secret` and `internal` are dropped from the read projection.
 
+A value object's `secret` or `internal` field is left off the wire wherever the value object is served — responses, operation and query answers, payload records, history, projections and the published contract, where a `secret` member is `writeOnly`. `secret` stays part of create and update input. Where the field cannot be left off, the model is refused (`loom.mask-value-object-field`): an event that carries the value object, a workflow state field holding it, a call into another deployable's api that sends it, and an `internal` field on a value object a client supplies (a value object is replaced whole, so the client could neither send the field nor keep it). A frozen target serializes every field and refuses the model (`loom.target-frozen-unsupported`).
+
+```ddd
+valueObject Contact { city: string  phone: string secret }
+aggregate Account is optimisticallyConcurrent, has crud { label: string  contact: Contact }
+```
+
+```ts
+// account.wire.ts
+contact: { city: root.contact.city }
+```
+
 ### What `internal` and `secret` promise
 
 | | `internal` | `secret` |
@@ -559,7 +571,7 @@ The synthetic `id` and the implicit `rowVersion` are `token`; a `token` field mu
 `internal` says "not under its own name". `secret` says "never disclosed", so a comparison counts as well: `hash == guess` answers a guess. A rule may still compare one. Whether a call is refused, and with which declared error, may depend on a secret; the `params` of the refusal leave the value out.
 
 ```ddd
-aggregate Invite has crud {
+aggregate Invite is optimisticallyConcurrent, has crud {
   email: string
   tokenHash: string secret
   operation redeem(hash: string) { precondition tokenHash == hash }
@@ -589,7 +601,7 @@ key, so the row it names may be missing or deleted afterwards. The wire type is
 unchanged.
 
 ```ddd
-aggregate Order has crud {
+aggregate Order is optimisticallyConcurrent, has crud {
   product: Catalog.Product id            // checked: 422 if missing, blocks the delete (409)
   legacy:  Catalog.Product id unchecked  // stored as given: no probe, no FK
 }
@@ -608,7 +620,7 @@ miss: an author who wants "only `approve()` may move this" will not reach for a
 word that says the field never changes.
 
 ```ddd
-aggregate Claim has crud {
+aggregate Claim is optimisticallyConcurrent, has crud {
   status: ClaimStatus immutable          // off the generic update's input …
   description: string
   operation approve() requires currentUser.permissions.contains(permissions.claimsApprove) {
@@ -642,7 +654,7 @@ keeps the field off `create` as well.
 
 ```ddd
 context Orders {
-  aggregate Order has crud {
+  aggregate Order is optimisticallyConcurrent, has crud {
     reference: string                  // editable (default)
     slug: string immutable             // set once at creation
     createdAt: datetime managed        // server stamps it; not client-writable
@@ -763,7 +775,7 @@ Everything else is refused as `loom.unconstructible-server-field` — `money`, `
 
 ```ddd
 context Billing {
-  aggregate Invoice has crud {
+  aggregate Invoice is optimisticallyConcurrent, has crud {
     reference: string
     total: money managed      // refused — no client param, no default, no stamp
   }
@@ -783,11 +795,11 @@ Seeding a value in the emitters instead would make the model compile while leavi
 
 ## `unique (…)` — the set-level invariant
 
-`unique (a, b)` declares a natural key: no two rows may share the listed tuple. It cannot run in the per-instance `_assertInvariants` floor, so the compiler **derives** its enforcement — a DB unique index (partial under `softDeletable`; led by `tenant_id` under `tenantOwned`, so the key is unique inside each org, unless it says `ignoring tenantOwned` — `loom.unique-ignoring-invalid` elsewhere) plus a per-backend `23505 unique_violation → 409 Conflict` mapping. Columns are bare field names resolved against the aggregate (`loom.unique-unknown-field`, with a did-you-mean list; `loom.unique-duplicate-column`; a collection or value-object column is rejected — `loom.unique-collection-field` / `loom.unique-valueobject-field`); an event-sourced aggregate has no single table to constrain (`loom.unique-on-event-sourced`).
+`unique (a, b)` declares a natural key: no two rows may share the listed tuple. It cannot run in the per-instance `_assertInvariants` floor, so the compiler **derives** its enforcement — a DB unique index (partial under `softDeletable`; led by `tenant_id` under `tenantOwned`, so the key is unique inside each tenant, unless it says `ignoring tenantOwned` — `loom.unique-ignoring-invalid` elsewhere) plus a per-backend `23505 unique_violation → 409 Conflict` mapping. Columns are bare field names resolved against the aggregate (`loom.unique-unknown-field`, with a did-you-mean list; `loom.unique-duplicate-column`; a collection or value-object column is rejected — `loom.unique-collection-field` / `loom.unique-valueobject-field`); an event-sourced aggregate has no single table to constrain (`loom.unique-on-event-sourced`).
 
 ```ddd
 context Orders {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     reference: string
     unique (reference)
   }
@@ -850,7 +862,7 @@ A **performance** index (non-unique) is not a domain fact — it lives on the st
 
 ```ddd
 context Orders {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     reference: string
     email: string sensitive(pii)
   }
@@ -898,7 +910,7 @@ Application-layer handlers are context members — the named command / query ent
 
 ```ddd
 context Orders {
-  aggregate Order has crud {
+  aggregate Order is optimisticallyConcurrent, has crud {
     reference: string
     operation close() { reference := reference + "-closed" }
   }

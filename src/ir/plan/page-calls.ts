@@ -71,7 +71,7 @@ function scanPageCalls(
     const formOperands = new Set<ExprIR>();
     const linkOperands = new Set<ExprIR>();
     // `OrgSwitch`'s operands name routes the switcher reads itself, with its
-    // own arguments; `org-switch-checks.ts` judges them.
+    // own arguments; `tenant-switch-checks.ts` judges them.
     const switchOperands = new Set<ExprIR>();
     const markOperands = (e: ExprIR): void => {
       if (e.kind !== "call") return;

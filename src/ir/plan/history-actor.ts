@@ -16,9 +16,9 @@
 //              names it `service:<Name>` with its declared role.
 //   member     the actor holds a membership in the viewed tenant, active or
 //              left (an erased one is blanked and counts as none), whatever
-//              their home org.  The entry shows its `name`, masked exactly as
+//              their home tenant.  The entry shows its `name`, masked exactly as
 //              the membership's own read masks it for this caller.
-//   pseudonym  no membership, and the actor's home org is not the viewed
+//   pseudonym  no membership, and the actor's home tenant is not the viewed
 //              tenant (a support engineer admitted by a
 //              crossTenant rule).  Their name, email and raw id never reach
 //              the tenant: the entry carries an opaque per-tenant id, a null

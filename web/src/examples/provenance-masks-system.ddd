@@ -56,7 +56,7 @@ system Payroll {
 
       enum Level { Junior, Mid, Senior }
 
-      aggregate Department has crud {
+      aggregate Department is optimisticallyConcurrent, has crud {
         name: string check departmentNameIsRequired: name.trim().length > 0
         budget: money mask unless currentUser.role == hr || currentUser.role == admin
         headcount: int provenanced immutable
@@ -80,7 +80,7 @@ system Payroll {
         derived display: string = name
       }
 
-      aggregate Employee has crud {
+      aggregate Employee is optimisticallyConcurrent, has crud {
         name: string check employeeNameIsRequired: name.trim().length > 0
         title: string check jobTitleIsRequired: title.trim().length > 0
         level: Level

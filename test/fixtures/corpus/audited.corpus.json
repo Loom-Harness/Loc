@@ -1,5 +1,26 @@
 {
   "title": "command audit — aggregate-wide `audited` + per-command `audited`, transactional audit_records rows",
   "doc": "audit",
-  "backends": "ALL"
+  "backends": "ALL",
+  "behavioural": {
+    "xfail": {
+      "mikroorm": {
+        "//": "The node observer renders on the drizzle save only; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",
+        "issue": "#7261",
+        "expect": "error",
+        "match": "loom\\.observe-persistence-unsupported",
+        "reason": "an `observe` member renders on the drizzle save only; `persistence: mikroorm` refuses it honestly at generate time"
+      }
+    }
+  },
+  "authzGate": {
+    "explicitHandler GET /api/audit_entries": "trailGate",
+    "explicitHandler GET /api/audit_entries/{id}": "trailGate",
+    "explicitHandler GET /api/orders/{id}/history": "trailGate",
+    "explicitHandler GET /api/shipments/{id}/history": "trailGate",
+    "find GET /api/audit_entries": "trailGate",
+    "getById GET /api/audit_entries/{id}": "trailGate",
+    "history GET /api/orders/{id}/history": "trailGate",
+    "history GET /api/shipments/{id}/history": "trailGate"
+  }
 }

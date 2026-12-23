@@ -5,22 +5,22 @@
 // an outbox row each keep one value naming who acted.  It is one fixed shape
 // on every path, whatever the `user { … }` block declares:
 //
-//   { id, role, permissions, homeOrg, operatingOrg, isSystem, causedBy }
+//   { id, role, permissions, homeOrg, operatingTenant, isSystem, causedBy }
 //
 //   - id           the principal id (`principalIdField`); the system principal
 //                  has no user, so it carries the all-zero system id.
 //   - role         the `role` claim, when declared.
 //   - permissions  the `permissions` claim, when declared.
-//   - homeOrg      the tenancy claim (`tenant: user.<claim>`): the org the
+//   - homeOrg      the tenancy claim (`tenant: user.<claim>`): the tenant the
 //                  token belongs to.  On the system principal of a delivery
-//                  between two orgs it is the sending org, else null: such a
-//                  delivery carries only the system and the sending org.
-//   - operatingOrg the org the request operates in (`organizationContext.org`).
+//                  between two tenants it is the sending tenant, else null: such a
+//                  delivery carries only the system and the sending tenant.
+//   - operatingTenant the tenant the request operates in (`currentTenant`).
 //   - isSystem     true only on the system principal an event reactor or a
 //                  timer runs as.
 //   - causedBy     the user whose request raised the event a system principal
 //                  runs for; null on a request principal, and null after a
-//                  delivery between two orgs (the user stays in the sending org).
+//                  delivery between two tenants (the user stays in the sending tenant).
 //
 // No other claim is copied: a custom claim never reaches a record (it fails
 // closed), and a claim declared `sensitive(…)` is copied as absent (P-3).
@@ -39,7 +39,7 @@ export const PRINCIPAL_COPY_FIELDS = [
   "role",
   "permissions",
   "homeOrg",
-  "operatingOrg",
+  "operatingTenant",
   "isSystem",
   "causedBy",
 ] as const;
@@ -61,7 +61,7 @@ export function systemPrincipalIdValue(idType: TypeIR): string | number {
 /** Where one copy field's value comes from on a principal. */
 export type CopySource =
   /** The principal's member of this name (a declared claim, or a derived
-   *  member such as `operatingOrg`). */
+   *  member such as `operatingTenant`). */
   | { kind: "member"; member: string }
   /** The constant system id, as a value of the principal id type. */
   | { kind: "systemId"; value: string | number }
@@ -92,7 +92,7 @@ export function principalCopy(
   };
   const id = principalIdField(user);
   const operating: CopySource = sys.tenancy
-    ? { kind: "member", member: "operatingOrg" }
+    ? { kind: "member", member: "operatingTenant" }
     : { kind: "absent" };
   const entries: Record<PrincipalCopyField, Omit<PrincipalCopyEntry, "field">> = {
     id: {
@@ -105,7 +105,7 @@ export function principalCopy(
       request: claim(sys.tenancy?.claimField),
       system: sys.tenancy ? { kind: "member", member: "sentFrom" } : { kind: "absent" },
     },
-    operatingOrg: { request: operating, system: operating },
+    operatingTenant: { request: operating, system: operating },
     isSystem: { request: { kind: "flag", value: false }, system: { kind: "flag", value: true } },
     causedBy: { request: { kind: "absent" }, system: { kind: "member", member: "causedBy" } },
   };

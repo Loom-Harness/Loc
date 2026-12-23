@@ -26,7 +26,7 @@ context Staffing {
 
   // NO `create(...)` — this aggregate is mutated only through its named
   // operations, exactly like the ERP example's `People.Employee`.
-  aggregate Employee {
+  aggregate Employee is optimisticallyConcurrent {
     name: PersonName
     email: string
     active: bool = true
@@ -42,7 +42,7 @@ context Staffing {
 
   // Control: an aggregate with a VO field that DOES declare a create keeps
   // both the record and its validator.
-  aggregate Contractor {
+  aggregate Contractor is optimisticallyConcurrent {
     create(name: PersonName, agency: string) {
       name := name
       agency := agency

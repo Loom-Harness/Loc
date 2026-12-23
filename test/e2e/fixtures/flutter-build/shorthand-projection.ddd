@@ -6,7 +6,7 @@
 system Shop {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Product has crud { name: string  status: string }
+      aggregate Product is optimisticallyConcurrent, has crud { name: string  status: string }
       projection ActiveProducts { from Product as p where p.status == "active" }
     }
   }

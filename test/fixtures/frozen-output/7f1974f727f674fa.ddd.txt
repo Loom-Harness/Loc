@@ -1,15 +1,15 @@
 system Pg {
   subdomain Core {
     context Main has handlers {
-      aggregate Rel has crud {
+      aggregate Rel is optimisticallyConcurrent, has crud {
         label: string
         amount: int = 0
       }
-      aggregate Doc has crud {
+      aggregate Doc is optimisticallyConcurrent, has crud {
         label: string
         amount: int = 0
       }
-      aggregate Emb has crud {
+      aggregate Emb is optimisticallyConcurrent, has crud {
         label: string
         contains lines: Line[]
         entity Line { sku: string }

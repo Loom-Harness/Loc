@@ -18,7 +18,7 @@ system EphemeralListenersSys {
   user { id: string  role: string }
   subdomain Shop {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         status: string
         operation place() {
@@ -37,7 +37,7 @@ system EphemeralListenersSys {
       channel Live { carries: [OrderPlaced, OrderShipped]  delivery: broadcast  retention: ephemeral }
       channel Feed { carries: OrderShipped  delivery: queue  retention: work }
 
-      aggregate Receipt has crud {
+      aggregate Receipt is optimisticallyConcurrent, has crud {
         order: Order id
         customer: string
         bySystem: bool

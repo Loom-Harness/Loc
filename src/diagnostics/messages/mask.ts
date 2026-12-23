@@ -1,5 +1,5 @@
 // Diagnostic wording: the `mask unless` and `secret` label flow (docs/auth.md, "Where a
-// masked value flows").
+// masked value flows"), and the read access a value object field cannot have.
 //
 // Every `loom.mask-…` code lives here; `../messages.ts` merges the families
 // into `DIAGNOSTIC_MESSAGES`, and `test/system/diagnostic-catalog.test.ts`
@@ -105,4 +105,28 @@ export const messages = {
   "loom.mask-exposed-nothing":
     "`exposed(…)` accepts nothing here: the value inside is not computed from a `mask unless` or `secret` field, " +
     "or this position answers nobody or is redacted already. Remove `exposed`.",
+  "loom.mask-value-object-field#event": (p: { event: unknown; field: unknown }) =>
+    `event '${p.event}' field '${p.field}' carries a value object with an \`internal\` or ` +
+    `\`secret\` field. An event takes the whole value to its consumers and its stream, so ` +
+    `the field would leave with it. Carry the readable members the consumer needs as event ` +
+    `fields of their own, or the aggregate's id.`,
+  "loom.mask-value-object-field#workflow-state": (p: { workflow: unknown; field: unknown }) =>
+    `workflow '${p.workflow}' state field '${p.field}' holds a value object with an ` +
+    `\`internal\` or \`secret\` field. An instance read serves the stored state row as it ` +
+    `is, so the field would be served with it. Keep the owning aggregate's id in the state ` +
+    `and read the value from the aggregate, or keep its readable members as state fields.`,
+  "loom.mask-value-object-field#internal-input": (p: { at: unknown }) =>
+    `'${p.at}' takes from a client a value object with an \`internal\` field. An ` +
+    `\`internal\` field is no part of create or update input, and a value object is ` +
+    `replaced whole, so the client could neither send the field nor keep it. Declare it ` +
+    `\`secret\` (the client sends it, no read answers it), or move it to the aggregate.`,
+  "loom.mask-value-object-field#api-call": (p: {
+    at: unknown;
+    deployable: unknown;
+    resource: unknown;
+  }) =>
+    `deployable '${p.deployable}' calls another deployable through '${p.resource}', and ` +
+    `'${p.at}' takes a value object with an \`internal\` or \`secret\` field: the request ` +
+    `body would be the serialized value object, which leaves that field out. Pass the ` +
+    `members as parameters of their own.`,
 } satisfies Record<string, MessageEntry>;

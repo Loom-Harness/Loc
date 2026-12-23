@@ -2,7 +2,7 @@ import { descriptorFor, factsFor } from "../../platform/metadata.js";
 import { defaultErrorStatus, STRUCTURAL_CONFLICT_ERRORS } from "../../util/error-defaults.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
 import { plural, repositoryName, setDeclaredPlurals, snake } from "../../util/naming.js";
-import { PRINCIPAL_OPERATING_ORG } from "../../util/principal.js";
+import { PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
 import { isKeyLookupOp, retrievalBaseName } from "../../util/repository-contract.js";
 import { defaultInterfaceFor } from "../../util/source-types.js";
 import {
@@ -45,6 +45,7 @@ import type {
   NeedIR,
   OperationIR,
   PayloadIR,
+  PolicyReadGateIR,
   ProjectionIR,
   QueryHandlerIR,
   RawLoomModel,
@@ -104,13 +105,14 @@ import { foldTenancyVerdict } from "./fold-tenancy.js";
 import { inheritBaseCapabilities } from "./inherited-capabilities.js";
 import { type KeyLookupRead, synthesizeKeyLookupFinds } from "./key-lookup-finds.js";
 import { applyMaskReadGates, applyMaskWriteGates } from "./mask-gates.js";
-import { fieldRedactedInInspect } from "./mask-members.js";
+import { conjoinPredicates, fieldRedactedInInspect } from "./mask-members.js";
 import {
   applyHandlerInstanceReadGates,
   applyHandlerProjectionReadGates,
   applyHandlerReadGates,
   applyPolicyReadGates,
   applyWorkflowReadGates,
+  auditTrailGate,
   withBuiltinReadDenials,
 } from "./policy-read-gates.js";
 import { applyPolicyScopes } from "./policy-scopes.js";
@@ -516,7 +518,7 @@ function assignMigrationsOwner(
 // Under `tenancy using <Registry>`, the registry aggregate is
 // self-keyed: its "tenant" IS its own primary key (`tenantId ≡ <Registry>.id`).
 // Every read of the registry must therefore be scoped to the caller's own
-// org — `this.id == currentUser.<claim>` — a predicate the author never
+// tenant — `this.id == currentUser.<claim>` — a predicate the author never
 // writes; it falls out of the tenancy declaration as a DERIVED type link.
 //
 // Derived here (the auto-`findAll` analog: a synthesized addition in the one
@@ -554,8 +556,8 @@ function applyFoldTenancy(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdom
   };
 }
 
-/** Under a tenancy a workflow's instance rows carry the org that started them
- *  and are keyed by (org, correlation key) (`workflowInstanceRowScope`,
+/** Under a tenancy a workflow's instance rows carry the tenant that started them
+ *  and are keyed by (tenant, correlation key) (`workflowInstanceRowScope`,
  *  `src/ir/plan/route-scope.ts`).  Recorded here because a backend emitting one
  *  context sees neither the system's `tenancy` nor its role catalogue.  A
  *  context a frozen backend hosts is left alone: its emitters key an instance
@@ -588,9 +590,9 @@ function applyWorkflowTenancy(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSu
 function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
   const tenancy = sys.tenancy;
   if (!tenancy) return m;
-  // A tenancy whose deployables all name the org by header or path has no
-  // claim: the registry is scoped to the operating org instead.
-  const member = tenancy.claimField || PRINCIPAL_OPERATING_ORG;
+  // A tenancy whose deployables all name the tenant by header or path has no
+  // claim: the registry is scoped to the operating tenant instead.
+  const member = tenancy.claimField || PRINCIPAL_OPERATING_TENANT;
   const claimType: TypeIR | undefined = tenancy.claimField
     ? sys.user?.fields.find((f) => f.name === tenancy.claimField)?.type
     : { kind: "primitive", name: "string" };
@@ -612,7 +614,7 @@ function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): Enriched
         // Incompatible claim type: derive nothing — IR validation rejects
         // the model (`loom.tenancy-claim-type-mismatch`).
         if (tenancy.claimField && tenancyClaimBinding(claimType) === "mismatch") return agg;
-        // The system principal in a frame with no org reads (and writes) every
+        // The system principal in a frame with no tenant reads (and writes) every
         // registry row (#7368 Q14); it renders where every host of the registry
         // is a live target, so a frozen host keeps the scope it was locked with.
         const selfScope = (r: typeof agg, ctxName: string): ExprIR => {
@@ -642,13 +644,13 @@ function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): Enriched
   };
 }
 
-/** With a membership, a caller also READS the registry row of every org they
- *  hold an active membership in, from any operating org (#7368 Q12): the
+/** With a membership, a caller also READS the registry row of every tenant they
+ *  hold an active membership in, from any operating tenant (#7368 Q12): the
  *  registry's tenancy slot gains `|| exists <Member> …`
- *  (`buildRegistryMemberRead`).  A write still loads only the operating org's
+ *  (`buildRegistryMemberRead`).  A write still loads only the operating tenant's
  *  row (or one the write rung admits): the write scope is the slot as it stood
  *  before the widening, so a gate reading `currentUser.role` reads the role in
- *  that row's org (Q8).  Runs after the policy composition, which leaves the
+ *  that row's tenant (Q8).  Runs after the policy composition, which leaves the
  *  slot holding the floor and any rung, and before `deny`, whose write
  *  sentinel it keeps. */
 function applyRegistryMemberRead(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
@@ -985,6 +987,7 @@ export function enrichContext(
             ctx.policyReadGates,
           ),
           ctx.payloads,
+          ctx.policyReadGates,
         ),
         ctx.queryHandlers,
         ctx.criteria,
@@ -1643,7 +1646,7 @@ function tailBindType(stmt: WorkflowStmtIR): TypeIR | undefined {
     case "resource-call":
     case "send":
     case "with-user":
-    case "with-org":
+    case "with-tenant":
       return undefined;
     default: {
       const _exhaustive: never = stmt;
@@ -2212,7 +2215,7 @@ function resolveFieldAccess(f: FieldIR): FieldIR {
  *  create/update inputs — a mass-assignment surface.  Promote a stamp target
  *  that's still create-writable (`editable`/`immutable`) to `managed`: dropped
  *  from create/update input by `forCreateInput`/`forUpdateInput` yet kept in
- *  reads (`forApiRead` includes `managed`).  The `auditable` macro
+ *  reads (`forApiRead` includes `managed`).  The `timestamped` / `attributed` macro
  *  already declares its columns `managed`; this closes the gap for a
  *  hand-declared field targeted by a hand-written / capability `stamp`.  A
  *  field the user already narrowed (`internal`/`secret`/`token`/`managed`) is
@@ -2315,18 +2318,24 @@ function ensureFindAll(
  *      exactly as it scopes the list, and an `ignoring` that widens the list
  *      widens history identically rather than diverging silently.
  *
+ *  The rows are `AuditEntry` rows, so whoever may not read that store may not read
+ *  them here either: the gate of `policy { read AuditEntry requires … }` joins the
+ *  list read's (`auditTrailGate`).
+ *
  *  Copying `all` rather than deriving a gate of its own is what keeps the two
  *  surfaces from drifting: there is one place an author writes the aggregate's
- *  read gate, and history is downstream of it by construction.  When `all`
- *  carries NO gate, history carries none either — and under `denyByDefault`
- *  that combination is a phase-⑦ error (`loom.audit-history-ungated`) rather
- *  than a quietly-open timeline. */
+ *  read gate, and history is downstream of it by construction.  A frozen
+ *  backend has no `AuditEntry` store and so no trail gate: when `all` carries
+ *  none either, history is ungated there, which `denyByDefault` refuses
+ *  (`loom.audit-history-ungated`). */
 function ensureHistoryFind(
   aggregates: EnrichedAggregateIR[],
   existing: RepositoryIR[],
   payloads: readonly PayloadIR[],
+  gates: PolicyReadGateIR[] | undefined,
 ): RepositoryIR[] {
   const out = existing.map((r) => ({ ...r, finds: [...r.finds] }));
+  const trail = auditTrailGate(aggregates, gates);
   for (const agg of aggregates) {
     // Abstract bases own no repository and emit no table (see `ensureFindAll`);
     // they also carry no audited command of their own to trail.
@@ -2341,7 +2350,7 @@ function ensureHistoryFind(
     // place must not rewrite the other).
     const history = buildHistoryFind(
       agg,
-      listRead?.requires ? structuredClone(listRead.requires) : undefined,
+      conjoinPredicates([listRead?.requires, trail].filter((g) => g !== undefined)),
     );
     if (listRead?.bypassAll) history.bypassAll = true;
     if (listRead?.bypassCaps) history.bypassCaps = [...listRead.bypassCaps];

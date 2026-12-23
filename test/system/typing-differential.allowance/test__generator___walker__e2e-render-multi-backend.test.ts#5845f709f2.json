@@ -1,0 +1,3 @@
+{
+  "test/generator/_walker/e2e-render-multi-backend.test.ts#5845f709f2 :: ir-differs": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+}

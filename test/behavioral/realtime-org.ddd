@@ -1,12 +1,12 @@
-// The realtime room is keyed on the org the request operates in (realtime-org.mjs).
-// `tenant: header` has no home org, so the token's tenant claim is the same for
-// every caller: a stream keyed on the claim would put every org's browsers in one
-// room.  Two members, one org each, stream the same event type; a note touched in
+// The realtime room is keyed on the tenant the request operates in (realtime-tenant.mjs).
+// `tenant: header` has no home tenant, so the token's tenant claim is the same for
+// every caller: a stream keyed on the claim would put every tenant's browsers in one
+// room.  Two members, one tenant each, stream the same event type; a note touched in
 // `acme` reaches `acme`'s browser and never `globex`'s.
 //
-// An org-less event on a `delivery: broadcast` channel is one message to every
+// A tenant-less event on a `delivery: broadcast` channel is one message to every
 // signed-in browser: a product notice raised in the shared `Catalog` context
-// reaches both orgs' browsers.
+// reaches both tenants' browsers.
 system RealtimeOrg {
   roles { admin grants [membersManage] }
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
@@ -16,13 +16,13 @@ system RealtimeOrg {
     permissions { membersManage }
     sensitivity { pii }
     context People has handlers {
-      aggregate Org has crud { name: string }
-      aggregate Note is tenantOwned has crud {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Note is tenantOwned, optimisticallyConcurrent has crud {
         text: string
         operation touch() { emit NoteTouched { note: id } }
       }
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member is tenantOwned { }
+      aggregate Member is tenantOwned, optimisticallyConcurrent { }
 
       event NoteTouched is tenantOwned { note: Note id }
       channel Live { carries: NoteTouched  delivery: broadcast  retention: ephemeral }
@@ -41,7 +41,7 @@ system RealtimeOrg {
   }
   subdomain Shop {
     context Catalog has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         title: string
         operation announce(text: string) { emit ProductNotice { product: id, text: text } }
       }
