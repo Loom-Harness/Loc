@@ -79,7 +79,9 @@ system RosterSys {
     serves: FleetApi
     port: 4000
   }
-}`;
+}
+language Domain { term Owner { plural: Owners } }
+`;
 
 async function lower(): Promise<LoomModel> {
   const doc = await parse(SRC, { validation: true });

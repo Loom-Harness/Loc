@@ -25,7 +25,8 @@ export const NO_CRON = {
   },
 };
 
-const ddds = (dir) => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : []).flatMap((e) =>
+/** The models directly in `dir`. */
+export const ddds = (dir) => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : []).flatMap((e) =>
   e.isDirectory() ? [] : e.name.endsWith(".ddd") ? [join(dir, e.name)] : []);
 
 /** Every corpus fixture, example and leak model, or the ones `only` names. */

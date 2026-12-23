@@ -21,6 +21,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string) => `
@@ -43,7 +44,7 @@ system X {
 `;
 
 async function file(platform: string, suffix: string): Promise<string> {
-  const files = await generateSystemFiles(src(platform));
+  const files = await generateSystemFiles(withPlurals(src(platform)));
   const key = [...files.keys()].find((k) => k.endsWith(suffix));
   expect(key, `${suffix} not emitted`).toBeDefined();
   return files.get(key!)!;
@@ -54,7 +55,7 @@ describe(".NET EF — reference-collection membership in a criterion read", () =
 
   it("a membership composed with a column test keeps both, in the repository", async () => {
     expect(await repo()).toContain(
-      ".Where(x => _db.TrainerParties.Any(__j => __j.TrainerId == x.Id && __j.PokemonId == p) && x.Name == n).WithSpecification(new FindAllByNamedWithSpec())",
+      ".Where(x => _db.TrainerParty.Any(__j => __j.TrainerId == x.Id && __j.PokemonId == p) && x.Name == n).WithSpecification(new FindAllByNamedWithSpec())",
     );
   });
 });
@@ -74,7 +75,7 @@ system X {
 }
 }`;
   async function errors(body: string) {
-    const { model: m } = await parseString(model(body), { validate: false });
+    const { model: m } = await parseString(withPlurals(model(body)), { validate: false });
     return validateLoomModel(enrichLoomModel(lowerModel(m))).filter((d) => d.severity === "error");
   }
 
@@ -114,7 +115,7 @@ system X {
 }
 }`;
   async function errors(body: string) {
-    const { model: m } = await parseString(model(body), { validate: false });
+    const { model: m } = await parseString(withPlurals(model(body)), { validate: false });
     return validateLoomModel(enrichLoomModel(lowerModel(m))).filter((d) => d.severity === "error");
   }
 

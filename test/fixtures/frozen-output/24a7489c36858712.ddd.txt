@@ -116,4 +116,7 @@ system VoFieldDefault {
     port: 4000
   }
 }
+language Domain {
+  term Invoice { plural: Invoices }
+}
 // loom-test-source: test/fixtures/corpus/vo-field-default.ddd

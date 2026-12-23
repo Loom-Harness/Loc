@@ -1,6 +1,7 @@
 // Gate for D-VUE-FRONTEND (docs/decisions).
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // ---------------------------------------------------------------------------
 // Vue generator — project-shape inventory (vue-frontend-plan.md
@@ -35,7 +36,7 @@ const SOURCE = `
 `;
 
 async function vueFiles(): Promise<Map<string, string>> {
-  const all = await generateSystemFiles(SOURCE);
+  const all = await generateSystemFiles(withPlurals(SOURCE));
   const out = new Map<string, string>();
   for (const [p, c] of all) {
     if (p.startsWith("web/")) out.set(p.slice("web/".length), c);
@@ -132,7 +133,7 @@ describe("vue generator — project shape", () => {
   });
 
   it("compose service exposes the vite preview port with the api url env", async () => {
-    const all = await generateSystemFiles(SOURCE);
+    const all = await generateSystemFiles(withPlurals(SOURCE));
     const compose = all.get("docker-compose.yml")!;
     expect(compose).toContain("VITE_API_BASE_URL");
     // Same-origin: the preview proxy is pointed at the backend SERVICE so the

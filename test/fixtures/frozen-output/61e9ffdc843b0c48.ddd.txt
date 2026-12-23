@@ -121,4 +121,8 @@ system PartRulesPrivateOp {
     port: 4000
   }
 }
+language Domain {
+  term Invoice { plural: Invoices }
+  term Line { plural: Lines }
+}
 // loom-test-source: test/fixtures/corpus/part-rules-private-op.ddd

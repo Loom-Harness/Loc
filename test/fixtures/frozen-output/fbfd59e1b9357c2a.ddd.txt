@@ -50,4 +50,8 @@ system DeclaredTimestamps {
     expect(api.carts.all().items.length).toBe(0)
   }
 }
+language Domain {
+  term Cart { plural: Carts }
+  term Line { plural: Lines }
+}
 // loom-test-source: test/fixtures/corpus/declared-timestamp-columns.ddd

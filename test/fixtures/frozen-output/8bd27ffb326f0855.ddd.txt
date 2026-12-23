@@ -60,4 +60,12 @@ system RE {
     port: 4000
   }
 }
+language Domain {
+  term Order { plural: Orders }
+  term notify { plural: notifies }
+  term Invoice { plural: Invoices }
+  term issue { plural: issues }
+  term Ticket { plural: Tickets }
+  term open { plural: opens }
+}
 // loom-test-source: test/fixtures/corpus/resource-endpoints.ddd

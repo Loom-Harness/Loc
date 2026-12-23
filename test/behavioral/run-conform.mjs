@@ -32,6 +32,7 @@ const { parseProject } = await OUT("cli/project.js");
 const { conform } = await OUT("cli/conform/index.js");
 const { findingKey } = await OUT("conformance/sweep.js");
 const { serviceSlug } = await OUT("util/service-slug.js");
+const { setDeclaredPlurals } = await OUT("util/naming.js");
 
 const JOBS = Number(process.env.LOOM_CONFORM_JOBS ?? 4);
 const WORK = mkdtempSync(join(HERE, ".conform-"));
@@ -97,6 +98,9 @@ async function conformCase(c) {
       fakes.backendStarting();
       const port = await freePort();
       const app = `${c.name}/${d.name}`;
+      // Another model may have been read meanwhile, and names are spelled with
+      // the plurals of the last one; `conform` names everything before it waits.
+      setDeclaredPlurals(new Map(parsed.loom.language.flatMap((t) => (t.plural ? [[t.name, t.plural]] : []))));
       const report = await conform(parsed.loom, {
         config: {
           harnessContract: 1,

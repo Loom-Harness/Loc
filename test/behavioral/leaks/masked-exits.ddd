@@ -56,3 +56,11 @@ system LeakMaskedExits {
     tenant: user.tenantId
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Emp { plural: Emps }
+  term Note { plural: Notes }
+  term AnswerPay { plural: AnswerPays }
+  term CopyPay { plural: CopyPays }
+}

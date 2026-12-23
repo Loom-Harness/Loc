@@ -167,7 +167,7 @@ That server has no database the gate may touch, so the run differs from the one 
 Each app reports three counts, and fails when the last two together exceed the first:
 
 - **attacked**: routes some caller got a success from;
-- **not reached**: routes that refused every caller, listed by name with the closest answer they gave (`refused`, `no row`, `wrong state`, `input`, `failed`). The list keeps one ceiling per cause. A `policy { deny … }` or a gate nobody passes lands here by design;
+- **not reached**: routes that refused every caller, with the closest answer they gave (`refused`, `no row`, `wrong state`, `input`, `failed`). `test/behavioral/not-reached/` lists each by name, one file per model, and is exact: a route that joins or leaves fails the run until the file says so (`LOOM_NOT_REACHED_UPDATE=1` rewrites it). A `policy { deny … }` or a gate nobody passes lands here by design;
 - **not probed**: declarations the sweep cannot judge, with the reason: a hidden field that carries no marker (a `bool`, an enum), a predicate outside the evaluator, tenancy on the parts of an aggregate a share opens, the write gates of an aggregate an event-driven body also writes.
 
 A `File` field is attacked too. The sweep uploads a text file of its own for each such field and row, then asks for it as every caller: the text inside counts as a value of the field that names the file. It also has a caller who may not read a file (another tenant's, behind a read gate, on a row a rule closes to him, or masked for him) name it in a row of his own, which would open it to him wherever a download is scoped by the row. A file no row names belongs to nobody, and is not judged.

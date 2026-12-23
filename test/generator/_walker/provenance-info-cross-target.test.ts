@@ -59,6 +59,8 @@ const provScaffoldSystem = (frontend: string): string => `
     }
     deployable web { platform: ${hostFor(frontend)}${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 /** Concatenate every generated file so the assertions stay path-agnostic. */
@@ -177,6 +179,8 @@ const bareReadSystem = (frontend: string): string => `
     }
     deployable web { platform: ${hostFor(frontend)}${designClauseFor(frontend)}, targets: api, ui: Web { A: api }, port: 3001 }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 /** The HEEx twin — Phoenix LiveView is fullstack, so the ui is hosted ON the
@@ -209,6 +213,8 @@ const bareReadHeex = `
       serves: SalesApi, ui: Web { A: app }, port: 4000
     }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 /** Per-frontend: the exact text the DETAIL page must contain for the bare read,

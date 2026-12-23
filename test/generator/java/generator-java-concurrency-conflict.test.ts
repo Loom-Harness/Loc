@@ -52,6 +52,8 @@ const javaSystem = (cap: string) => `
       port: 8081
     }
   }
+
+language Domain { term Customer { plural: Customers } }
 `;
 
 const ROOT = "api/src/main/java/com/loom/api";
@@ -162,7 +164,9 @@ describe("java generator — versioned optimistic-concurrency", () => {
           port: 8081
         }
       }
-    `);
+    
+language Domain { term Ledger { plural: Ledgers } }
+`);
     const entity = javaFile(files, `${ROOT}/features/ledgers/Ledger.java`)!;
     expect(entity, "Ledger.java missing").toBeTruthy();
     expect(entity).not.toContain("@Version");
@@ -252,6 +256,8 @@ describe("java generator — versioned optimistic-concurrency", () => {
       port: 8081
     }
   }
+
+language Domain { term Vehicle { plural: Vehicles } term Car { plural: Cars } }
 `;
 
   for (const [label, using] of [

@@ -10,6 +10,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system Clinic {
@@ -34,7 +35,7 @@ system Clinic {
 
 describe("React Timeline entries", () => {
   it("labels the actor and unwraps changed values instead of stringifying objects", async () => {
-    const files = await generateSystemFiles(SRC);
+    const files = await generateSystemFiles(withPlurals(SRC));
     const detail = [...files].find(([p]) => p.endsWith("pages/patients/detail.tsx"))?.[1];
     expect(detail).toBeDefined();
     expect(detail).not.toContain("{String(__e.actor)}");

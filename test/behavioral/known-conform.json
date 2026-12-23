@@ -130,11 +130,6 @@
     "issue": "#8031"
   },
   {
-    "app": "mask-handler-results/d",
-    "failure": "wire: GET /api/either/{id} /: matches none of the oneOf alternatives",
-    "issue": "#8028"
-  },
-  {
     "app": "money-builtin/d",
     "failure": "wire: GET /api/products/{id} /discount: null is not allowed",
     "issue": "#8026"

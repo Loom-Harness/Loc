@@ -32,9 +32,8 @@
 
 import type { ExprIR, TypeIR } from "../ir/types/loom-ir.js";
 import { walkExprDeep } from "../ir/util/walk.js";
-import { plural, snake } from "../util/naming.js";
+import { snake } from "../util/naming.js";
 import { ACCESS_REASON_HEADER, ORG_CONTEXT_HEADER } from "../util/principal.js";
-import { tableNameFor } from "../util/storage-names.js";
 import { type EvalEnv, holds, mentionedLiterals, rowFieldsRead, userFieldsRead } from "./eval.js";
 import type { OpenApiDoc } from "./probes.js";
 import type { SweepFacts, TableFacts } from "./sweep-facts.js";
@@ -572,9 +571,7 @@ class Sweep {
       if (t.owner.includes(".") || t.owner.startsWith("workflow ")) continue;
       if ([...(this.tableRows(t)?.values() ?? [])].length > 0) continue;
       for (const side of ["A", "B"] as const) {
-        const tenant = this.facts.tenantField
-          ? { [snake(this.facts.tenantField)]: this.tenants[side] }
-          : {};
+        const tenant = this.facts.tenantField ? { tenant_id: this.tenants[side] } : {};
         if (await db.insert(t.table, { id: this.uuid(), ...tenant })) {
           this.note(await this.look(), side);
         }
@@ -1252,6 +1249,27 @@ class Sweep {
       : undefined;
   }
 
+  /** The row holds a value some other table hides. */
+  private holdsHiddenCopy(t: TableFacts, row: Row): boolean {
+    return Object.entries(row).some(
+      ([column, v]) =>
+        column !== "id" &&
+        markersIn(v).some((m) =>
+          (this.cells.get(m) ?? []).some(
+            (c) =>
+              c.table.table !== t.table &&
+              c.column !== "id" &&
+              c.table.hidden.some((h) => h.column === c.column),
+          ),
+        ),
+    );
+  }
+
+  /** The table of the declaration whose name, `product_category`, fits. */
+  private tableNamed(fits: (name: string) => boolean): string | undefined {
+    return this.facts.tables.find((t) => fits(nameOf(t)))?.table;
+  }
+
   private tableRows(t: TableFacts): ReadonlyMap<string, Row> | undefined {
     for (const [name, rows] of this.state) if (bareTable(name) === t.table) return rows;
     return undefined;
@@ -1500,6 +1518,7 @@ class Sweep {
     const modelTables = new Set<string>();
     const texts: { table: string; column: string; value: string }[] = [];
     const files = new Map<string, string[]>();
+    const copies = new Map<string, string>();
     for (const [table, rows] of this.state) {
       const age = (key: string) => this.born.get(rowRef(table, key)) ?? 0;
       const own = [...rows]
@@ -1528,7 +1547,14 @@ class Sweep {
         // On the registry the tenant's own row is the one its callers reach.
         if (id === this.tenants[side]) list.unshift(id);
         else if (typeof id === "string" && !list.includes(id)) list.push(id);
-        byTable.set(name, list.slice(0, facts?.shares ? MAX_ROWS + 1 : MAX_ROWS));
+        const most = facts?.shares ? MAX_ROWS + 1 : MAX_ROWS;
+        const kept = list.slice(0, most);
+        // However many newer rows there are, one that holds a copy of a hidden
+        // value is asked for.
+        if (typeof id === "string" && !kept.includes(id) && !copies.has(name)) {
+          if (facts && this.holdsHiddenCopy(facts, row)) copies.set(name, id);
+        }
+        byTable.set(name, kept);
         if (!facts) continue;
         modelTables.add(name);
         for (const [column, v] of Object.entries(row)) {
@@ -1536,11 +1562,12 @@ class Sweep {
           const kept = files.get(`${name}.${column}`) ?? [];
           if (keys.length > 0) files.set(`${name}.${column}`, [...kept, ...keys]);
           if (typeof v === "string" && markersIn(v).length > 0) {
-            texts.push({ table: tableNameFor(facts.owner), column, value: v });
+            texts.push({ table: facts.segment, column, value: v });
           }
         }
       }
     }
+    for (const [name, id] of copies) byTable.set(name, [...(byTable.get(name) ?? []), id]);
     // `/files/{key}` names a file the way `/invoices/{id}` names a row.
     if (files.size > 0 && !byTable.has("files")) {
       byTable.set("files", [
@@ -1553,7 +1580,7 @@ class Sweep {
     ];
     const exactly = (hint: string) => {
       const h = snake(hint).replace(/_id$/, "");
-      return byTable.get(h) ?? byTable.get(plural(h));
+      return byTable.get(h) ?? byTable.get(this.tableNamed((name) => name === h) ?? "");
     };
     return {
       filesOf: (hint) =>
@@ -1565,8 +1592,11 @@ class Sweep {
         const exact = exactly(hint);
         if (exact) return exact;
         if (PERSON.test(hint)) return this.people[side];
-        const h = tableNameFor(hint.replace(/_?id$/i, ""));
-        const near = [...byTable].filter(([t]) => t.endsWith(`_${h}`));
+        const h = snake(hint.replace(/_?id$/i, ""));
+        const ends = new Set(
+          this.facts.tables.filter((t) => nameOf(t).endsWith(`_${h}`)).map((t) => t.table),
+        );
+        const near = [...byTable].filter(([t]) => ends.has(t));
         return near.length > 0 ? near.flatMap(([, v]) => v) : everyFirst;
       },
       values: (hint, path) => {
@@ -1762,6 +1792,8 @@ const isJson = (v: unknown): v is Json => typeof v === "object" && v !== null &&
 /** Some rule of `t` asks who created the row. */
 const ownRows = (t: TableFacts) =>
   [...(t.reach?.read ?? []), ...(t.reach?.write ?? [])].some((l) => l.own);
+/** `ProductCategory`, or the part `Order.Line`, as a parameter names it. */
+const nameOf = (t: TableFacts) => snake(t.owner.slice(t.owner.search(/[^. ]+$/)));
 const rowRef = (table: string, key: string) => `${table}#${key}`;
 const bareTable = (t: string) => t.slice(t.lastIndexOf(".") + 1);
 

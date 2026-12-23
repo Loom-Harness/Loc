@@ -74,6 +74,8 @@ system Acme {
   api CoreApi has routes(of: Core)
   deployable ordersSvc { platform: node contexts: [Orders] dataSources: [ordersState] port: 3000 serves: CoreApi }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 /** The `Orders` context out of a lowered+enriched model. */
@@ -329,6 +331,8 @@ system Fleet {
   api CoreApi has routes(of: Core)
   deployable yardSvc { platform: node contexts: [Yard] dataSources: [yardState] port: 3000 serves: CoreApi }
 }
+
+language Domain { term Vehicle { plural: Vehicles } term Car { plural: Cars } }
 `;
 
 const PRIVATE_OP_SOURCE = `
@@ -348,6 +352,8 @@ system Books {
   api CoreApi has routes(of: Core)
   deployable shelfSvc { platform: node contexts: [Shelf] dataSources: [shelfState] port: 3000 serves: CoreApi }
 }
+
+language Domain { term Book { plural: Books } }
 `;
 
 const contextNamed = (model: LoomModel, name: string): BoundedContextIR =>

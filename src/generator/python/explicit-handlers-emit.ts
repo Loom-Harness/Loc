@@ -92,7 +92,7 @@ import { writeScopeContext } from "../../ir/util/write-scope-guards.js";
 import { walkExpr } from "../../ir/validate/checks/shared.js";
 import { lines } from "../../util/code-builder.js";
 import { hatchStub } from "../../util/hatch.js";
-import { plural, pythonWireIdent, pythonWireNeedsAlias, snake } from "../../util/naming.js";
+import { pythonWireIdent, pythonWireNeedsAlias, repositoryName, snake } from "../../util/naming.js";
 import { FIND_ABSENT_DETAIL } from "../../util/repository-contract.js";
 import { ROW_VERSION_COLUMN } from "../../util/row-version.js";
 import { PY_IMPORTS, pyRef } from "../_imports/python.js";
@@ -613,7 +613,7 @@ function renderHandlerModule(
       // The return aggregate was never loaded (e.g. a freshly created entity):
       // construct a repo purely to project it, keyed by its plural name.
       if (!projectRepoHandle) {
-        const repoName = plural(info.base);
+        const repoName = repositoryName(info.base);
         projectRepoHandle = DOMAIN_NAMES.python.binding(repoName);
         repos.set(repoName, info.base);
       }
@@ -623,7 +623,7 @@ function renderHandlerModule(
   if (er) {
     for (const arm of er.arms) {
       if (arm.kind === "aggregate" && ![...repos.values()].includes(arm.name)) {
-        repos.set(plural(arm.name), arm.name);
+        repos.set(repositoryName(arm.name), arm.name);
       }
     }
   }
@@ -749,7 +749,7 @@ function renderHandlerModule(
             "handler_result",
             (agg) =>
               DOMAIN_NAMES.python.binding(
-                [...repos].find(([, a]) => a === agg)?.[0] ?? plural(agg),
+                [...repos].find(([, a]) => a === agg)?.[0] ?? repositoryName(agg),
               ),
           ),
           ...(savepoint

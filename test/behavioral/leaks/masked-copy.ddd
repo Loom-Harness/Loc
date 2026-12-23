@@ -37,3 +37,10 @@ system LeakMaskedCopy {
     tenant: user.tenantId
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Emp { plural: Emps }
+  term Note { plural: Notes }
+  term CopyPay { plural: CopyPays }
+}

@@ -19,6 +19,7 @@ import { contractResponsesFor } from "../../../src/ir/util/declared-response.js"
 import { withBackendSystem } from "../../_helpers/backend-system.js";
 import { enrichedContexts } from "../../_helpers/ir.js";
 import { parseString } from "../../_helpers/parse.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
   context Inventory {
@@ -27,7 +28,9 @@ const SRC = `
 `;
 
 async function apiModule(): Promise<string> {
-  const { model } = await parseString(withBackendSystem(SRC, "node").source, { validate: false });
+  const { model } = await parseString(withPlurals(withBackendSystem(SRC, "node").source), {
+    validate: false,
+  });
   const enriched = enrichLoomModel(lowerModel(model));
   const ctx = enrichedContexts(enriched).find((c) => c.name === "Inventory")!;
   const agg = ctx.aggregates.find((a) => a.name === "Warehouse")!;

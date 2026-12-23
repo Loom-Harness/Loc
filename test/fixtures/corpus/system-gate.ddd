@@ -115,3 +115,13 @@ system SystemGate {
     expect(api.cards.mark(c)).toThrow(403)
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Card { plural: Cards }
+  term Trace { plural: Traces }
+  term markCard { plural: markCards }
+  term traceRefused { plural: traceRefuseds }
+  term traceAdmitted { plural: traceAdmitteds }
+  term traceBoth { plural: traceBoths }
+}
