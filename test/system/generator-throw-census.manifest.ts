@@ -1664,6 +1664,17 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "Every node emit site tags a `HonoArtifactCategory`; only a threaded style adapter returning another category reaches this, and it names the artifact rather than writing to an undefined path. (src/generator/typescript/layout.ts HonoArtifactCategory)",
   },
+  "src/generator/typescript/record-wire.ts#collect": {
+    invariant:
+      "The answered types come from the context's own handlers, and lowering resolves a payload-family type to a record of that ctx's `payloads`; no .ddd input reaches the throw.",
+  },
+  "src/generator/typescript/record-wire.ts#collect$2": {
+    invariant: "Exhaustive `never` default: every TypeIR kind has an arm above it.",
+  },
+  "src/generator/typescript/record-wire.ts#fieldWire": {
+    invariant:
+      "A record field's value-object type resolves at link time, so it is in the ctx's value-object scope; no .ddd input reaches the throw.",
+  },
   "src/generator/typescript/render-expr.ts#renderMoneyBinary": {
     guardedBy: ["loom.operator-non-bool-operands"],
     note: "The only BinOps without a MONEY_METHOD entry are && and ||, which the type validator rejects unless both operands are bool, so a money operand never reaches them.",
@@ -1678,6 +1689,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "Exhaustive `never` default over the authz-filter discriminated union; tsc guarantees every variant is handled. (src/generator/typescript/repository-find-predicate.ts:222-225)",
   },
 
+  "src/generator/typescript/ts-output.ts#assertAllowedImports": {
+    invariant:
+      "An emitter defect, not an input: which kit names a generated module imports is fixed by the emitter that writes it, and no .ddd input picks one.",
+  },
   "src/generator/vue/from-contract.ts#generateVueFromContract": {
     guardedBy: ["loom.web-deployable-missing-ui"],
     note: "A vue deployable without ui:/hosts: is rejected (verified: parse reports the error).",
