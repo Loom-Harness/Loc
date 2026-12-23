@@ -217,7 +217,11 @@ export type PostFreezeConstruct =
   /** `mask unless` on a folded projection's column: the projection's rows are
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */
-  | "mask:projectionRow@projection";
+  | "mask:projectionRow@projection"
+  /** A projection `join` whose key is on an earlier join's row (`join Region as
+   *  r on c.region`), which no backend rendered before
+   *  (`src/ir/util/join-read.ts`). */
+  | "join:chained@projection";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -269,6 +273,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "mask:projectionRow@projection",
   "stmt:advance@e2e",
   "stmt:settle@e2e",
+  "join:chained@projection",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

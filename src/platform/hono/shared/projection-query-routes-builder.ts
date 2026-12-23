@@ -70,7 +70,7 @@ import {
   queryProjectionUsesCurrentUser,
 } from "../../../ir/types/loom-ir.js";
 import { projectionSourceTable } from "../../../ir/util/inheritance.js";
-import { joinReadFieldNames } from "../../../ir/util/join-read.js";
+import { chainedJoinAlias, joinReadFieldNames } from "../../../ir/util/join-read.js";
 import {
   type AggregateSelect,
   aggregateCoercion,
@@ -1623,10 +1623,7 @@ function joinAbsentGuard(expr: ExprIR, aliasMap: Map<string, JoinAlias>): string
 /** Every id a join's bulk load reads: its key off the source rows, or off the
  *  loaded rows of the earlier join it chains from. */
 function joinIdsSource(idRef: ExprIR, aliasMap: Map<string, JoinAlias>): string {
-  let from: string | undefined;
-  walkExprDeep(idRef, (e) => {
-    if (e.kind === "ref" && aliasMap.has(e.name)) from = e.name;
-  });
+  const from = chainedJoinAlias(idRef, aliasMap);
   if (from === undefined) return `rows.map((r) => ${renderTsExpr(idRef, { thisName: "r" })})`;
   const key = renderTsExpr(bindJoinAliases(idRef, aliasMap), {
     thisName: "r",
