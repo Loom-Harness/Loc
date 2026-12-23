@@ -224,17 +224,6 @@ const ALLOWLIST: Readonly<Record<string, string>> = {
   "src/ir/util/walk.ts::walkStmtChildren::nestedStmt":
     "benign: opt-in nested-statement traversal channel; callers choose their depth",
 
-  // --- REVIEW: a documented asymmetry, not a silent wrong-upgrade ----------
-  // Without the resolver the classifier cannot see param-op mutation, so it can
-  // only return "reading"/"pure", never "mutating".  The callers that omit it
-  // (elixir domain-service emit, workflow-execution emit) test `=== "reading"`
-  // / single-context; the `mutating` tier is resolved SEPARATELY, WITH the
-  // resolver (`domain-service-emit.ts` :109).  Omission can only fail to
-  // upgrade a read to a write, never the reverse — but the split is subtle, so
-  // it is pinned here as a reviewed decision.
-  "src/ir/util/domain-service-tier.ts::classifyDomainServiceTier::resolveAggOp":
-    "review: mutating tier resolved separately with the resolver; omitting arms only test reading/single-context",
-
   // --- KNOWN GAP: workflow httpStatus overrides not yet lifted --------------
   // `getById` ignores `resolve` by design (the 404 rung is deliberately not
   // remappable).  The `workflow`-kind caller (dotnet workflow-emit) OMITS

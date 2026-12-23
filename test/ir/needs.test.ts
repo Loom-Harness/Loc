@@ -11,7 +11,7 @@ const SRC = `
 system Sys {
   subdomain Sales {
     context Orders {
-      aggregate Order { name: string }
+      aggregate Order is optimisticallyConcurrent { name: string }
     }
     context Ledger {
       aggregate Entry persistedAs: eventLog { amount: int }

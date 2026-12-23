@@ -8,6 +8,7 @@ import type { Model } from "../../../src/language/generated/ast.js";
 import { BACKEND_PINS as HONO_PINS } from "../../../src/platform/hono/v5/pins.js";
 import { generateBackendFromFile, generateBackendFromSource } from "../../_helpers/generate.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 /** The api unit's router (`<api>/routes.ts`): where the scaffolded routes live. */
 const apiRoutes = (files: Map<string, string>): string => {
@@ -718,7 +719,7 @@ language Domain { term Order { plural: Orders } }
         aggregate Order {
           sku: string
           derived display: string = sku
-          contains shipping: Address
+          contains shipping: Address?
           entity Address { street: string }
         }
       }
@@ -868,7 +869,7 @@ language Domain { term Order { plural: Orders } }
       expect(orderRoutes).not.toMatch(/defaultHook/);
     });
 
-    it("workflow extern op-call calls the aggregate-owned op directly", async () => {
+    it("a sent command's handler calls the aggregate-owned extern op directly", async () => {
       const src = `
         context Sales {
           enum OrderStatus { Draft, Confirmed }
@@ -880,8 +881,7 @@ language Domain { term Order { plural: Orders } }
           }
           workflow confirmOne {
       create(orderId: Order id) {
-            let order = Order.get(orderId)
-            order.confirm()
+            send ConfirmOrderCommand { id: orderId }
           }
     }
         }
@@ -889,14 +889,12 @@ language Domain { term Order { plural: Orders } }
 language Domain { term Order { plural: Orders } }
 `;
       const files = await generateBackendFromSource(src, "node");
-      const wf = files.get("host/workflows.ts")!;
-      // The op is aggregate-owned now: the workflow just calls it (preconditions
-      // → hook → invariants run inside the method).  No registry, no editor, no
-      // per-op ExternHandlerError wrap.
-      expect(wf).toMatch(/order\.confirm\(\);/);
-      expect(wf).not.toMatch(/order-extern/);
-      expect(wf).not.toMatch(/externHandlers/);
-      expect(wf).not.toMatch(/await handler\(order/);
+      const handlers = files.get("sales/dispatch.ts")!;
+      // The op is aggregate-owned: the handler just calls it (preconditions →
+      // hook → invariants run inside the method).
+      expect(handlers).toMatch(/o\.confirm\(\);/);
+      expect(handlers).not.toMatch(/order-extern/);
+      expect(handlers).not.toMatch(/externHandlers/);
     });
   });
 
@@ -919,17 +917,18 @@ language Domain { term Order { plural: Orders } }
           placedAt: datetime
         }
         event OrderPlaced { order: Order id, at: datetime }
+        command CreateOrder { customerId: Customer id  status: OrderStatus  placedAt: datetime }
+        commandHandler CreateOrder(cmd: CreateOrder): Order id {
+          let o = Order.create(customerId: cmd.customerId, status: cmd.status, placedAt: cmd.placedAt)
+          return o.id
+        }
+
         workflow placeOrder {
       create(customerId: Customer id, amount: decimal, placedAt: datetime) {
           precondition amount > 0
-          let customer = Customer.get(customerId)
-          customer.deductCredit(amount)
-          let order = Order.create(
-            customerId: customerId,
-            status: Draft,
-            placedAt: placedAt
-          )
-          emit OrderPlaced { order: order.id, at: placedAt }
+          send DeductCreditCustomerCommand { id: customerId, amount: amount }
+          let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: placedAt }
+          emit OrderPlaced { order: order, at: placedAt }
         }
     }
       }
@@ -939,36 +938,18 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
     const files = await generateBackendFromSource(src, "node");
     const wf = files.get("host/workflows.ts")!;
 
-    // Imports + Zod schema for params.
-    expect(wf).toMatch(/import \{ CustomerRepository \} from "..\/sales\/customer.repository"/);
+    // Zod schema for params.
     expect(wf).toMatch(/PlaceOrderRequest = z\.object\(\{[\s\S]+?customerId: UuidString/);
 
-    // Body reads through repos on `db` — the aggregates it changes through its
-    // own copies (`ownCopyAggregates`) — runs precondition, calls op, factory,
-    // emit, then writes both in its one end transaction, then dispatches.
-    expect(wf).toMatch(
-      /const customers = ownCopies\(new CustomerRepository\(db, events\), \(row\): row is Customer => row instanceof Customer\);/,
-    );
-    expect(wf).toMatch(
-      /const orders = ownCopies\(new OrderRepository\(db, events\), \(row\): row is Order => row instanceof Order\);/,
-    );
+    // The body runs its precondition, sends both commands in one transaction,
+    // then dispatches its event.
     expect(wf).toMatch(/if \(!\(amount > 0\)\) throw new DomainError/);
-    expect(wf).toMatch(/const customer = await customers\.getById\(customerId\);/);
-    expect(wf).toMatch(/customer\.deductCredit\(amount\);/);
     expect(wf).toMatch(
-      /const order = Order\.create\(\{ customerId: customerId, status: OrderStatus\.Draft, placedAt: placedAt \}\);/,
+      /workflowEvents\.push\(\{ type: "OrderPlaced", order: order, at: placedAt \}\);/,
     );
-    expect(wf).toMatch(
-      /workflowEvents\.push\(\{ type: "OrderPlaced", order: order\.id, at: placedAt \}\);/,
-    );
-    expect(wf).toMatch(/await new CustomerRepository\(tx, __deferred\)\.save\(customer\);/);
-    expect(wf).toMatch(/await new OrderRepository\(tx, __deferred\)\.save\(order\);/);
     expect(wf).toMatch(/for \(const ev of workflowEvents\) await events\.dispatch\(ev\);/);
-    // Non-transactional: the transaction opens after the body, at the write
-    // point, not around it.
-    expect(wf.indexOf("db.transaction(")).toBeGreaterThan(
-      wf.indexOf("customer.deductCredit(amount);"),
-    );
+    // The transaction opens at the first send, after the precondition.
+    expect(wf.indexOf("db.transaction(")).toBeGreaterThan(wf.indexOf("if (!(amount > 0))"));
 
     // http/index.ts mounts /workflows.
     const httpIndex = files.get("host/app.ts")!;
@@ -991,8 +972,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
         workflow topUp transactional {
       create(customerId: Customer id, amount: decimal) {
           precondition amount > 0
-          let target = Customer.get(customerId)
-          target.addCredit(amount)
+          send AddCreditCustomerCommand { id: customerId, amount: amount }
         }
     }
       }
@@ -1002,72 +982,10 @@ language Domain { term Customer { plural: Customers } }
     const files = await generateBackendFromSource(src, "node");
     const wf = files.get("host/workflows.ts")!;
     expect(wf).toMatch(/await db\.transaction\(async \(tx\) => \{/);
-    // The tx repository gets the buffering dispatcher, flushed after commit
-    // (banking-eval B-04 — see transactional-workflow-event-deferral.test.ts).
-    expect(wf).toMatch(/const customers = new CustomerRepository\(tx, __deferred\);/);
-    // Save inside the tx callback.
-    const txOpen = wf.indexOf("db.transaction(async");
-    const saveIdx = wf.indexOf("await customers.save(target);");
-    const txClose = wf.indexOf("});", txOpen);
-    expect(saveIdx).toBeGreaterThan(txOpen);
-    expect(saveIdx).toBeLessThan(txClose);
-  });
-  it("workflow op-call to a parameterless extern calls the aggregate-owned op", async () => {
-    const src = `
-      context Sales {
-        enum OrderStatus { Draft, Confirmed }
-        aggregate Order {
-          customerId: string
-          status: OrderStatus
-          function isMutable(): bool = status == Draft
-          operation confirm() extern { precondition isMutable() }
-        }
-        workflow placeAndConfirm {
-      create(orderId: Order id) {
-          let order = Order.get(orderId)
-          order.confirm()
-        }
-    }
-      }
-    
-language Domain { term Order { plural: Orders } }
-`;
-    const files = await generateBackendFromSource(src, "node");
-    const wf = files.get("host/workflows.ts")!;
-
-    // No registry import, no handler dance — the op is aggregate-owned.
-    expect(wf).not.toMatch(/order-extern/);
-    expect(wf).not.toMatch(/externHandlers/);
-    expect(wf).toMatch(/order\.confirm\(\);/);
-    // The save still happens at the workflow's end.
-    expect(wf).toMatch(/await new OrderRepository\(tx, __deferred\)\.save\(order\);/);
-  });
-
-  it("workflow op-call to a parameterized extern passes the args straight through", async () => {
-    const src = `
-      context Sales {
-        aggregate Order {
-          customerId: string
-          status: string
-          function isMutable(): bool = status == "Draft"
-          operation deduct(amount: decimal) extern {
-            precondition isMutable()
-            precondition amount > 0
-          }
-        }
-        workflow chargeOrder {
-      create(orderId: Order id, amount: decimal) {
-          let order = Order.get(orderId)
-          order.deduct(amount)
-        }
-    }
-      }
-    
-language Domain { term Order { plural: Orders } }
-`;
-    const wf = (await generateBackendFromSource(src, "node")).get("host/workflows.ts")!;
-    expect(wf).toMatch(/order\.deduct\(amount\);/);
-    expect(wf).not.toMatch(/await handler\(order/);
+    // The command runs on the transaction, and the flush follows the commit.
+    const send = wf.indexOf("dispatchAddCreditCustomerCommand(tx");
+    expect(send).toBeGreaterThan(wf.indexOf("db.transaction(async"));
+    expect(wf.indexOf("await __deferred.flush();")).toBeGreaterThan(send);
   });
   it("emits <Vo>Schema / <Enum>Schema declarations for value-object + enum workflow params", async () => {
     // Regression for the Banking-system "Bundle import failed:
@@ -1110,10 +1028,8 @@ language Domain { term Order { plural: Orders } }
           toAccount: Account id,
           amount: Cost
         ) {
-          let source = Account.get(fromAccount)
-          let to = Account.get(toAccount)
-          source.withdraw(amount)
-          to.deposit(amount)
+          send WithdrawAccountCommand { id: fromAccount, amount: amount }
+          send DepositAccountCommand { id: toAccount, amount: amount }
         }
     }
       }
@@ -1154,32 +1070,27 @@ language Domain { term Account { plural: Accounts } }
         }
         workflow ser transactional(serializable) {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customer.get(customerId)
-          c.addCredit(amount)
+          send AddCreditCustomerCommand { id: customerId, amount: amount }
         }
     }
         workflow rr transactional(repeatableRead) {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customer.get(customerId)
-          c.addCredit(amount)
+          send AddCreditCustomerCommand { id: customerId, amount: amount }
         }
     }
         workflow ru transactional(readUncommitted) {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customer.get(customerId)
-          c.addCredit(amount)
+          send AddCreditCustomerCommand { id: customerId, amount: amount }
         }
     }
         workflow rc transactional(readCommitted) {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customer.get(customerId)
-          c.addCredit(amount)
+          send AddCreditCustomerCommand { id: customerId, amount: amount }
         }
     }
         workflow plain transactional {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customer.get(customerId)
-          c.addCredit(amount)
+          send AddCreditCustomerCommand { id: customerId, amount: amount }
         }
     }
       }
@@ -1235,7 +1146,7 @@ language Domain { term Customer { plural: Customers } }
         "../../../src/platform/hono/shared/emit.js"
       );
       const loom = enrichLoomModel(lowerModel(doc.parseResult.value as Model));
-      const sys = loom.systems[0]!;
+      const sys = theSystem(loom);
       const dep = sys.deployables.find((d) => d.platform === "node")!;
       const contexts = sys.subdomains.flatMap((m) => m.contexts);
       return generateTypeScriptForContexts(contexts, HONO_PINS, { deployable: dep, sys });
@@ -1250,7 +1161,7 @@ language Domain { term Customer { plural: Customers } }
         }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               customerId: string
               status: string
               operation cancel() {
@@ -1279,7 +1190,7 @@ language Domain { term Order { plural: Orders } }
         user { id: string }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order { customerId: string }
+            aggregate Order is optimisticallyConcurrent { customerId: string }
           }
         }
         api SalesApi has routes(of: Sales)
@@ -1386,18 +1297,24 @@ language Domain { term Order { plural: Orders } }
         }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               customerId: string
               status: string
             }
+            command CreateOrder { customerId: string  status: string }
+            commandHandler CreateOrder(cmd: CreateOrder): Order id {
+              let o = Order.create(customerId: cmd.customerId, status: cmd.status)
+              return o.id
+            }
+
             workflow archiveAll {
       create(tag: string) requires currentUser.role == admin {
-              let o = Order.create(customerId: "c", status: "archived")
+              send CreateOrder { customerId: "c", status: "archived" }
             }
     }
             workflow touchOne {
       create(tag: string) {
-              let o = Order.create(customerId: "c", status: "new")
+              send CreateOrder { customerId: "c", status: "new" }
             }
     }
           }
@@ -1458,7 +1375,7 @@ language Domain { term Order { plural: Orders } }
           user { id: string  role: string }
           subdomain Sales {
             context Orders has handlers {
-              aggregate Order {
+              aggregate Order is optimisticallyConcurrent {
                 customerId: string
                 status: string
                 operation block() requires currentUser.role == admin {
@@ -1499,7 +1416,7 @@ language Domain { term Order { plural: Orders } }
         }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: string
               operation cancel() requires currentUser.role == manager {
                 status := "cancelled"
@@ -1563,7 +1480,7 @@ language Domain { term Order { plural: Orders } }
         user { id: guid  role: string }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: string
               amount: int
               operation cancel(reason: string)
@@ -1614,7 +1531,7 @@ language Domain { term Order { plural: Orders } }
     });
 
     // A hoisted gate is only enforcement-neutral if EVERY caller evaluates it.
-    // The inline op-call inside a workflow / explicit handler is the path that
+    // The handler of a command a workflow sends is the path that
     // would silently lose the check if the hoist only taught the HTTP route.
     const SRC_WF_CALLS_GATED_OP = `
       system S {
@@ -1622,7 +1539,7 @@ language Domain { term Order { plural: Orders } }
         user { id: guid  role: string }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: string
               operation abandon(reason: string) requires currentUser.role == manager {
                 status := "cancelled"
@@ -1630,8 +1547,7 @@ language Domain { term Order { plural: Orders } }
             }
             workflow Sweep {
               create run(orderId: Order id, reason: string) {
-                let o = Order.get(orderId)
-                o.abandon(reason)
+                send AbandonOrderCommand { id: orderId, reason: reason }
               }
             }
           }
@@ -1652,9 +1568,9 @@ language Domain { term Order { plural: Orders } }
 language Domain { term Order { plural: Orders } term Sweep { plural: Sweeps } }
 `;
 
-    it("a workflow's inline op-call still evaluates the gate it no longer inherits", async () => {
+    it("a sent command's handler evaluates the gate the op no longer runs itself", async () => {
       const files = await generateBackendFromSource(SRC_WF_CALLS_GATED_OP, "node");
-      const wf = files.get("host/workflows.ts")!;
+      const wf = files.get("orders/dispatch.ts")!;
       const gate = wf.indexOf("throw new ForbiddenError(");
       const call = wf.indexOf("o.abandon(");
       expect(gate).toBeGreaterThan(-1);

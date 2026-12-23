@@ -17,7 +17,7 @@ system S {
   subdomain Shop {
     permissions { close }
     context Sales {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         open: bool = true
         operation shut() requires currentUser.permissions.contains(close) {
           open := false

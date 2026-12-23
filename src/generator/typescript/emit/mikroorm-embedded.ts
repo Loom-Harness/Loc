@@ -31,6 +31,7 @@ import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "..
 import { ownHandle } from "../own-handle.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "../paged-locals.js";
 import { synthProjectionFinds } from "../projection-finds.js";
+import { renderTsType } from "../render-expr.js";
 import {
   aggregateRetrievals,
   deserializeField,
@@ -40,6 +41,7 @@ import {
   serializeField,
 } from "../repository-document-builder.js";
 import { hydrateRootExpr } from "../repository-find-builder.js";
+import { deletesByRowVersion } from "../repository-guarded-write.js";
 import { repoPortImportLine, repoPortName } from "../repository-port-builder.js";
 import { projectFieldEntries } from "../repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
@@ -66,6 +68,7 @@ import { AMBIENT_PRINCIPAL, mikroFilterOrRefuse, mikroGetByIdLines } from "./mik
 import {
   mikroPreconditionDeleteMethod,
   mikroPreconditionGuardedWrite,
+  mikroRowVersionDeleteMethod,
 } from "./mikroorm-guarded-write.js";
 import { mikroRetrievalMethod, valueCollFieldsOf } from "./mikroorm-relational.js";
 import { mikroFilterOption } from "./mikroorm-schema-filters.js";
@@ -74,7 +77,6 @@ import {
   mikroClientSortEntry,
   mikroClientSortTieBreak,
   mikroFindOneOptions,
-  tsParamType,
   usesRawFragment,
 } from "./mikroorm-shared.js";
 
@@ -247,7 +249,7 @@ export function renderMikroEmbeddedRepository(
     // see).  That mismatch — not any missing accessor — is what
     // `MIKROORM_SUBSET` was really describing when it refused the shape.
     const usesUser = findUsesCurrentUser(f);
-    const baseParams = f.params.map((p) => `${N.binding(p.name)}: ${tsParamType(p.type)}`);
+    const baseParams = f.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
     const params = (usesUser ? [...baseParams, `currentUser: ${TT.User}`] : baseParams).join(", ");
     // The aggregate's scope applies by itself (schema filters); this read's
     // `ignoring` clause switches off the named ones.
@@ -355,11 +357,13 @@ export function renderMikroEmbeddedRepository(
   const deleteMethod = canonicalDestroy(agg)
     ? guarded
       ? lines(...mikroPreconditionDeleteMethod(agg, { idType: idVar, row, cleanup: [] }))
-      : lines(
-          `  async delete(id: ${idVar}): Promise<void> {`,
-          `    await this.em.fork({ keepTransactionContext: true }).nativeDelete(${row}, { id: id as string }, { filters: false });`,
-          `  }`,
-        )
+      : deletesByRowVersion(agg)
+        ? lines(...mikroRowVersionDeleteMethod(agg, { idType: idVar, row, cleanup: [] }))
+        : lines(
+            `  async delete(id: ${idVar}): Promise<void> {`,
+            `    await this.em.fork({ keepTransactionContext: true }).nativeDelete(${row}, { id: id as string }, { filters: false });`,
+            `  }`,
+          )
     : "";
 
   const body = lines(

@@ -16,7 +16,7 @@ system Secure {
   api ShopApi has routes(of: Catalog)
   subdomain Catalog {
     context Cat has handlers {
-      aggregate Product has crud { name: string  price: money }
+      aggregate Product is optimisticallyConcurrent, has crud { name: string  price: money }
     }
   }
   storage db { type: postgres }

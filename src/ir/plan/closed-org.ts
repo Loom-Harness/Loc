@@ -1,19 +1,19 @@
-// Closing an org (docs/tenancy.md → "Closing an org").
+// Closing a tenant (docs/tenancy.md → "Closing a tenant").
 //
 // A registry that hides its soft-deleted rows can be closed: such a row is a
-// closed org.  That is what `softDeletable` declares, an `isDeleted` flag and the
+// closed tenant.  That is what `softDeletable` declares, an `isDeleted` flag and the
 // filter `!this.isDeleted`, and it is read off those members, so the same two
-// written by hand count too.  Nobody enters a closed org (403, however a request or a `with`
+// written by hand count too.  Nobody enters a closed tenant (403, however a request or a `with`
 // block names it) and delivery drops the events raised in it.  A registry
 // without them has no closed state, so nothing is checked.
 //
-// The deployable that hosts the registry answers whether an org is closed.  One
+// The deployable that hosts the registry answers whether a tenant is closed.  One
 // that serves tenant data without hosting the registry could not tell and would
-// go on serving a closed org, so it is refused (`servesUnseenClosing`).
+// go on serving a closed tenant, so it is refused (`servesUnseenClosing`).
 //
-// An org with no registry row is not closed: a tenancy claim may name an org the
+// A tenant with no registry row is not closed: a tenancy claim may name a tenant the
 // registry never held, and it reads its own empty tenant.  A purge of a closed
-// org's rows therefore keeps the registry row, which is what says it is closed.
+// tenant's rows therefore keeps the registry row, which is what says it is closed.
 
 import type { AggregateIR, BoundedContextIR, ExprIR, SystemIR } from "../types/loom-ir.js";
 import { classifyTenantStance } from "../util/tenant-stance.js";
@@ -37,11 +37,11 @@ function hidesSoftDeleted(e: ExprIR): boolean {
 export interface ClosableRegistry {
   readonly aggregate: AggregateIR;
   readonly context: BoundedContextIR;
-  /** The bool field that is true on a closed org's row. */
+  /** The bool field that is true on a closed tenant's row. */
   readonly closedField: string;
 }
 
-/** The registry of `sys` when an org can be closed, else `undefined`. */
+/** The registry of `sys` when a tenant can be closed, else `undefined`. */
 export function closableRegistry(
   sys: Pick<SystemIR, "subdomains" | "tenancy">,
 ): ClosableRegistry | undefined {
@@ -69,7 +69,7 @@ export function hostedClosableRegistry(
 }
 
 /** True when `hostedContextNames` hold the registry or tenant data of a tenancy
- *  whose orgs can be closed. */
+ *  whose tenants can be closed. */
 export function servesClosableTenancy(
   sys: Pick<SystemIR, "subdomains" | "tenancy">,
   hostedContextNames: readonly string[],
@@ -87,7 +87,7 @@ export function servesClosableTenancy(
 }
 
 /** True when a deployable hosting `hostedContextNames` serves tenant data but
- *  not the closable registry: it cannot see that an org was closed. */
+ *  not the closable registry: it cannot see that a tenant was closed. */
 export function servesUnseenClosing(
   sys: Pick<SystemIR, "subdomains" | "tenancy">,
   hostedContextNames: readonly string[],

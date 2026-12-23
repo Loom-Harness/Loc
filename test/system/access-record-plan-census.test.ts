@@ -1,5 +1,5 @@
 // Census: where the system's built-in access record is, and whether a switch
-// can leave the caller's top-level org, is decided once, in
+// can leave the caller's top-level tenant, is decided once, in
 // `src/ir/plan/access-record.ts`.  A backend or validator that spells the old
 // capability tag has re-derived the decision: it asks `accessRecord(sys)` /
 // `switchLeavesHomeOrg(sys)` instead.
@@ -52,7 +52,7 @@ describe("access-record plan census", () => {
 
   it("the node emitters read the plan", () => {
     for (const [file, asks] of [
-      // The org gate's plan says whether an entry is recorded.
+      // The tenant gate's plan says whether an entry is recorded.
       ["src/platform/hono/shared/auth-emit.ts", /\borgAdmission\(/],
       ["src/ir/plan/org-admission.ts", /\baccessRecord\(/],
       ["src/platform/hono/shared/adapters/api-client.ts", /\baccessRecord\(/],

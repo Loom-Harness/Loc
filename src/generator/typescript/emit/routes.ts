@@ -15,7 +15,6 @@ import {
   aggregatesNeedConcurrency,
 } from "../../../ir/util/aggregate-flags.js";
 import { contextStaticSubpathRoutes } from "../../../ir/util/api-surface.js";
-import { canonicalCreate, canonicalDestroy } from "../../../ir/util/canonical-lifecycle.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
 import { existsReadAggregates } from "../../../ir/util/in-app-exists.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
@@ -175,12 +174,18 @@ function renderTestFailSendRoute(): string[] {
  *  `{ ms }` moves this process's clock forward and runs the timers that came
  *  due, `{ reset: true }` puts it back on the wall clock.  A production process
  *  registers neither, so it has no way to move time. */
-function renderTestClockRoute(usingMikro: boolean, timerTables: readonly string[]): string[] {
+function renderTestClockRoute(
+  usingMikro: boolean,
+  timerTables: readonly string[],
+  noMigrator: boolean,
+): string[] {
   const clear = timerTables.map((t) => {
     const statement = JSON.stringify(`delete from ${t}`);
     return usingMikro
       ? `        await db.getConnection().execute(${statement});`
-      : `        await ${T.asMigrator}(db, async (db) => { await db.execute(${T.sql}.raw(${statement})); });`;
+      : noMigrator
+        ? `        await db.execute(${T.sql}.raw(${statement}));`
+        : `        await ${T.asMigrator}(db, async (db) => { await db.execute(${T.sql}.raw(${statement})); });`;
   });
   return [
     `    ${T.installTestClock}();`,
@@ -257,9 +262,16 @@ function renderTestResetRoute(
   /** Clear every database of a deployable that keeps state in several, each
    *  as its own migrator. */
   severalDatabases = false,
+  /** The project ships no migrator module (it owns no migrations): the reset
+   *  runs on the handle it was given. */
+  noMigrator = false,
   testClock?: { timerTables: readonly string[] },
   testDelivery?: { settle: boolean; faults: boolean; outbox: boolean },
 ): string[] {
+  // `await asMigrator(<handle>, async (db) => { … }[, url])`, or the same
+  // body called on the handle itself.
+  const asOwner = (handle: string): string =>
+    noMigrator ? "await (async () => {" : `await ${T.asMigrator}(${handle}, async (db) => {`;
   // MikroORM spells raw SQL `em.getConnection().execute(sql)` and hands back
   // the rows directly; drizzle spells it `db.execute(sql\`…\`)` and wraps them
   // in `{ rows }`.  The same two-line seam the timer scheduler's store uses
@@ -309,10 +321,11 @@ function renderTestResetRoute(
       : severalDatabases
         ? [
             "      const targets: string[] = [];",
-            `      for (const { name, migratorUrl } of ${T.DATABASES}) {`,
-            `      targets.push(...(await ${T.asMigrator}(${T.databaseHandle}(name), async (db) => {`,
+            `      for (const { name${noMigrator ? "" : ", migratorUrl"} } of ${T.DATABASES}) {`,
+            ...(noMigrator ? [`      const db = ${T.databaseHandle}(name);`] : []),
+            `      targets.push(...(${asOwner(`${T.databaseHandle}(name)`)}`,
           ]
-        : [`      const targets = await ${T.asMigrator}(db, async (db) => {`]),
+        : [`      const targets = ${asOwner("db")}`]),
     ...discover,
     "      const targets = found.map(",
     '        (t) => `"${t.schemaname}"."${t.tablename}"`,',
@@ -340,11 +353,15 @@ function renderTestResetRoute(
         ? ["      resetTables.push(...targets);", "      }", "      const targets = resetTables;"]
         : []
       : severalDatabases
-        ? ["      return targets;", "      }, migratorUrl)));", "      }"]
-        : ["      return targets;", "      });"]),
+        ? [
+            "      return targets;",
+            noMigrator ? "      })()));" : "      }, migratorUrl)));",
+            "      }",
+          ]
+        : ["      return targets;", noMigrator ? "      })();" : "      });"]),
     '      return c.json({ status: "reset", tables: targets.length });',
     "    });",
-    ...(testClock ? renderTestClockRoute(usingMikro, testClock.timerTables) : []),
+    ...(testClock ? renderTestClockRoute(usingMikro, testClock.timerTables, noMigrator) : []),
     ...(testDelivery?.settle
       ? renderTestSettleRoute(usingMikro, tables, severalDatabases, testDelivery.outbox)
       : []),
@@ -391,7 +408,7 @@ export function renderHttpIndex(
     testDelivery?: { settle: boolean; faults: boolean; outbox: boolean };
     authRequired?: boolean;
     /** The deployable's `tenant: path` source: the first path segment of a
-     *  request that is an org id names the org and is stripped before routing. */
+     *  request that is a tenant id names the tenant and is stripped before routing. */
     tenantPath?: boolean;
     persistence?: string;
     /** The boot migrator ships with drizzle: `/ready` also compares the
@@ -430,13 +447,15 @@ export function renderHttpIndex(
     membershipRole?: MembershipRolePlan;
     /** The database its rows are in, on a deployable with several. */
     membershipDatabase?: string;
-    /** The partner rows a cross-org emit's check reads (`hostedPartnerLink`),
+    /** The partner rows a cross-tenant emit's check reads (`hostedPartnerLink`),
      *  bound to this deployable's db.  Absent → byte-identical output. */
     partnerLink?: PartnerLinkPlan;
-    /** An org can be closed: the statement binding the middleware's closed-org
+    /** A tenant can be closed: the statement binding the middleware's closed-tenant
      *  read to this deployable's db.  Present → the default dispatcher drops a
-     *  closed org's events.  Absent → byte-identical output. */
+     *  closed tenant's events.  Absent → byte-identical output. */
     bindClosedOrgs?: string;
+    /** The project ships no migrator module.  Absent → byte-identical. */
+    noMigrator?: boolean;
   },
 ): string {
   const authRequired = !!options.authRequired;
@@ -468,18 +487,12 @@ export function renderHttpIndex(
   const baseImports = routedBases.flatMap(baseRoutesImports);
   const baseRoutes = routedBases.map(baseRoutesMount);
   const aggregateRoutes = aggregates.map((a) => {
-    // Aggregates with an audited OR provenanced public operation — or an
-    // audited lifecycle action (`create(...) audited` / `destroy audited`) —
-    // also receive `db` + `events` so the route can run its save + audit
-    // insert + provenance flush in one transaction (matches the
-    // transactional router signature in routes-builder; the lifecycle gate
-    // mirrors `auditCreate` / `auditDestroy` there).
-    const auditedCreateAction =
-      a.persistedAs === "eventLog" ? (a.creates?.[0] ?? null) : (canonicalCreate(a) ?? null);
+    // Aggregates with a provenanced public operation also receive `db` +
+    // `events` so the route can run its save + provenance flush in one
+    // transaction (matches the transactional router signature in
+    // routes-builder).
     const needsTx =
-      a.operations.some((o) => o.visibility === "public" && (o.audited || opHasProvSite(o))) ||
-      !!auditedCreateAction?.audited ||
-      !!canonicalDestroy(a)?.audited ||
+      a.operations.some((o) => o.visibility === "public" && opHasProvSite(o)) ||
       existsReadAggregates(a).length > 0 ||
       isChangeAudited(a);
     const repoArg = `new ${a.name}Repository(db, events)`;
@@ -616,6 +629,7 @@ export function renderHttpIndex(
     hasSeeds,
     options.systemTables,
     !!options.severalDatabases,
+    !!options.noMigrator,
     options.testClock,
     options.testDelivery,
   );
@@ -1132,21 +1146,21 @@ export function renderHttpIndex(
   );
 }
 
-/** `tenant: path` — an org id leading the path names the org: it is stripped
+/** `tenant: path` — a tenant id leading the path names the tenant: it is stripped
  *  before routing and carried to the auth middleware in an internal header
- *  (never trusted from the client).  A path with no leading org id is an org-less
+ *  (never trusted from the client).  A path with no leading tenant id is a tenant-less
  *  route and routes unchanged. */
 function renderTenantPathRewrite(): string[] {
   return [
-    "  // `tenant: path`: `/<org id>/…` names the org; the rest is the route.",
+    "  // `tenant: path`: `/<org id>/…` names the tenant; the rest is the route.",
     "  const routeFetch = app.fetch;",
     "  app.fetch = ((req: Request, ...rest: unknown[]) => {",
     "    const url = new URL(req.url);",
     "    const headers = new Headers(req.headers);",
-    '    headers.delete("x-org-from-path");',
+    '    headers.delete("x-tenant-from-path");',
     "    const m = /^\\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(\\/.*)?$/i.exec(url.pathname);",
     "    if (m) {",
-    '      headers.set("x-org-from-path", m[1]);',
+    '      headers.set("x-tenant-from-path", m[1]);',
     '      url.pathname = m[2] ?? "/";',
     "    }",
     "    return (routeFetch as (r: Request, ...a: unknown[]) => unknown)(new Request(url, new Request(req, { headers })), ...rest);",

@@ -2,7 +2,7 @@
 system Shop {
   subdomain Sales { context Orders has handlers {
     error Rejected { reason: string }
-    aggregate Order has crud {
+    aggregate Order is optimisticallyConcurrent, has crud {
       code: string
       operation confirm(): Order or Rejected { code := "c" }
     }

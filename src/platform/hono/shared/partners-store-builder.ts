@@ -1,5 +1,5 @@
-// `platform/partners.store.ts`: does the org of the frame hold a partner row
-// naming another org?  The check of a cross-org emit (`src/ir/plan/cross-org-emit.ts`).
+// `platform/partners.store.ts`: does the tenant of the frame hold a partner row
+// naming another tenant?  The check of a cross-tenant emit (`src/ir/plan/cross-org-emit.ts`).
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../generator/_imports/ts.js";
@@ -11,7 +11,7 @@ import { lines } from "../../../util/code-builder.js";
 import { lowerFirst, plural } from "../../../util/naming.js";
 
 /** Under drizzle the read goes through the aggregate's own read scope, whose
- *  tenant floor is the org of the frame. */
+ *  tenant floor is the tenant of the frame. */
 export function renderPartnersStore(plan: PartnerLinkPlan, usingMikro: boolean): string {
   const { aggregate: agg } = plan;
   const table = `${T.schema}.${lowerFirst(plural(agg.name))}`;
@@ -21,7 +21,7 @@ export function renderPartnersStore(plan: PartnerLinkPlan, usingMikro: boolean):
   return lines(
     "// Auto-generated — the partner links.",
     "",
-    "/** The org of the frame has linked `from` as a partner. */",
+    "/** The tenant of the frame has linked `from` as a partner. */",
     `export async function isPartner(db: ${TT.Db}, from: string): Promise<boolean> {`,
     `  return ${found};`,
     "}",

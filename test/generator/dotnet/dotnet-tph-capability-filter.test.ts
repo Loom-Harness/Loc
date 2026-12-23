@@ -30,7 +30,9 @@ import type { Model } from "../../../src/language/generated/ast.js";
 import { plural } from "../../../src/util/naming.js";
 import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { withPlurals } from "../../_helpers/plurals.js";
+import { theSystem } from "../../_helpers/system-view.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
+import { BACKEND_SETS } from "../../fixtures/corpus/manifest.js";
 
 async function emit(body: string): Promise<{
   files: Map<string, string>;
@@ -42,7 +44,7 @@ async function emit(body: string): Promise<{
   const doc = await helper(withPlurals(body), { validation: true });
   const loom = enrichLoomModel(lowerModel(doc.parseResult.value as Model));
   const diags = validateLoomModel(loom);
-  const sys = loom.systems[0]!;
+  const sys = theSystem(loom);
   const dep = sys.deployables.find((d) => d.platform === "dotnet")!;
   const contexts = sys.subdomains.flatMap((m) => m.contexts);
   const ns = dep.name[0]!.toUpperCase() + dep.name.slice(1);
@@ -128,8 +130,8 @@ describe(".NET TPH × capability filter", () => {
       system Acme {
         subdomain Registry {
           context Fleet {
-            abstract aggregate Vehicle is softDeletable { name: string }
-            aggregate Car extends Vehicle has crud { doors: int }
+            abstract aggregate Vehicle is softDeletable, optimisticallyConcurrent { name: string }
+            aggregate Car extends Vehicle is optimisticallyConcurrent, has crud { doors: int }
           }
         }
         storage primary { type: postgres }
@@ -156,9 +158,9 @@ describe(".NET TPH × capability filter", () => {
       system Acme {
         subdomain Registry {
           context Fleet {
-            abstract aggregate Vehicle { name: string }
-            aggregate Car extends Vehicle is softDeletable has crud { doors: int }
-            aggregate Truck extends Vehicle has crud { payloadKg: int }
+            abstract aggregate Vehicle is optimisticallyConcurrent { name: string }
+            aggregate Car extends Vehicle is softDeletable, optimisticallyConcurrent has crud { doors: int }
+            aggregate Truck extends Vehicle is optimisticallyConcurrent, has crud { payloadKg: int }
             criterion WithDeleted of Car = this.doors >= 0
             workflow Sweep {
               create(x: int) {
@@ -196,9 +198,9 @@ describe(".NET TPH × capability filter", () => {
         user { id: guid  tenantId: string }
         subdomain Registry {
           context Fleet {
-            abstract aggregate Vehicle { name: string  ownerId: string }
-            aggregate Car extends Vehicle { doors: int  filter this.ownerId == currentUser.tenantId }
-            aggregate Truck extends Vehicle { payloadKg: int  filter this.ownerId == currentUser.tenantId }
+            abstract aggregate Vehicle is optimisticallyConcurrent { name: string  ownerId: string }
+            aggregate Car extends Vehicle is optimisticallyConcurrent { doors: int  filter this.ownerId == currentUser.tenantId }
+            aggregate Truck extends Vehicle is optimisticallyConcurrent { payloadKg: int  filter this.ownerId == currentUser.tenantId }
           }
         }
         storage primary { type: postgres }
@@ -232,11 +234,11 @@ describe(".NET TPH × capability filter", () => {
         user { id: guid  tenantId: string }
         subdomain Registry {
           tenancy using Org
-          context Accounts { aggregate Org { title: string } }
+          context Accounts { aggregate Org is optimisticallyConcurrent { title: string } }
           context Fleet {
-            abstract aggregate Vehicle is tenantOwned { name: string }
-            aggregate Car extends Vehicle is tenantOwned { doors: int }
-            aggregate Truck extends Vehicle { payloadKg: int }
+            abstract aggregate Vehicle is tenantOwned, optimisticallyConcurrent { name: string }
+            aggregate Car extends Vehicle is tenantOwned, optimisticallyConcurrent { doors: int }
+            aggregate Truck extends Vehicle is optimisticallyConcurrent { payloadKg: int }
             criterion TrucksAnyTenant of Truck = this.payloadKg > 0
             workflow Sweep {
               create(x: int) {
@@ -260,7 +262,7 @@ describe(".NET TPH × capability filter", () => {
     `);
     const dbCtx = fileNamed(files, "AppDbContext.cs");
     expect(dbCtx, "the base's filter is registered on the root, unguarded").toContain(
-      'modelBuilder.Entity<Vehicle>().HasQueryFilter("TenantIdFilter", x => x.TenantId == _currentUser.User.OperatingOrg);',
+      'modelBuilder.Entity<Vehicle>().HasQueryFilter("TenantIdFilter", x => x.TenantId == _currentUser.User.OperatingTenant);',
     );
     expect(dbCtx, "no per-subtype copy of the inherited filter").not.toMatch(
       /"(Car|Truck)_TenantIdFilter"/,
@@ -312,7 +314,17 @@ const HIERARCHY_CASES = readdirSync(CORPUS)
       readFileSync(join(CORPUS, f.replace(/\.ddd$/, ".corpus.json")), "utf8"),
     ) as { behavioural?: { xfail?: { dotnet?: { match?: string } } } };
     return !sidecar.behavioural?.xfail?.dotnet?.match?.startsWith("loom\\.");
-  });
+  })
+  .filter(declaresDotnet);
+
+/** Does the fixture's manifest row run it on .NET?  A node-only row (a model a
+ *  frozen backend refuses) is not a .NET generation case. */
+function declaresDotnet(file: string): boolean {
+  const manifest = join(CORPUS, file.replace(/\.ddd$/, ".corpus.json"));
+  const { backends } = JSON.parse(readFileSync(manifest, "utf8")) as { backends: unknown };
+  const listed = typeof backends === "string" ? (BACKEND_SETS[backends] ?? []) : backends;
+  return Array.isArray(listed) && listed.includes("dotnet");
+}
 
 /** Every `_db.<Set>` / `Set<T>()` read of a TPH concrete in `files`. */
 function concreteSetReads(files: Map<string, string>, loom: EnrichedLoomModel): string[] {

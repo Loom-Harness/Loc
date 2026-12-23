@@ -4,7 +4,7 @@
 system ConsumedFoldSys {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         status: string = "Draft"
         create() { }
         operation place() { emit OrderPlaced { order: id } }

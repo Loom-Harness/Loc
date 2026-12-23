@@ -4,18 +4,18 @@
 // Reading any of these rows takes the `hr` role, so a file one of them holds is
 // answered to `hr` only; a file no row holds is answered to its uploader in any
 // role.  That difference tells whether the store found the holder.  `Emb` and
-// `Led` are shared data, which no role of an org may gate, so there a claim does.
+// `Led` are shared data, which no role of a tenant may gate, so there a claim does.
 system FileAccess {
   roles { hr staff }
   user { id: string  tenantId: string  role: string  cleared: bool }
   subdomain Core {
     tenancy using Org
     context Work has handlers {
-      aggregate Org has crud { name: string }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
       valueObject Attach { note: string  file: File }
 
       // One table per part and per list of values.
-      aggregate Rel is tenantOwned has crud {
+      aggregate Rel is tenantOwned, optimisticallyConcurrent has crud {
         title: string
         main: File?
         many: File[]
@@ -27,7 +27,7 @@ system FileAccess {
         entity Note { body: File }
       }
       // The whole aggregate in one JSON column.
-      aggregate Doc is tenantOwned has crud {
+      aggregate Doc is tenantOwned, optimisticallyConcurrent has crud {
         title: string
         body: File?
         att: Attach?
@@ -36,7 +36,7 @@ system FileAccess {
         entity DocPage { scan: File }
       }
       // Root columns, with the parts in a JSON column.  Shared data.
-      aggregate Emb has crud {
+      aggregate Emb is optimisticallyConcurrent, has crud {
         title: string
         body: File?
         contains pages: EmbPage[]

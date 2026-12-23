@@ -5,10 +5,10 @@ system NodeDataSafety {
   subdomain Core {
     context Core has handlers {
       // --- ref-collection-set ---
-      aggregate Profile has crud {
+      aggregate Profile is optimisticallyConcurrent, has crud {
         handle: string
       }
-      aggregate Article has crud {
+      aggregate Article is optimisticallyConcurrent, has crud {
         title: string
         favoritedBy: Profile id[]
 
@@ -21,7 +21,7 @@ system NodeDataSafety {
       }
       // --- projection-fold-self-read ---
       event Paid { acct: Account id, amount: money, rate: decimal }
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         owner: string
         operation pay(amount: money, rate: decimal) { emit Paid { acct: id, amount: amount, rate: rate } }
       }
@@ -40,27 +40,27 @@ system NodeDataSafety {
       }
       // --- reactor-parent-first ---
       event Asked { id2: Trigger id, name: string }
-      aggregate Trigger has crud { name: string
+      aggregate Trigger is optimisticallyConcurrent, has crud { name: string
         operation ask() { emit Asked { id2: id, name: name } }
       }
-      aggregate Batch has crud { name: string }
-      aggregate Seed has crud { label: string }
-      aggregate Line has crud { batch: Batch id  label: string }
+      aggregate Batch is optimisticallyConcurrent, has crud { name: string }
+      aggregate Seed is optimisticallyConcurrent, has crud { label: string }
+      aggregate Line is optimisticallyConcurrent, has crud { batch: Batch id  label: string }
       criterion AnySeed of Seed = label != ""
       workflow fanOut {
         key: Trigger id
         create(a: Asked) by a.id2 {
-          let b = Batch.create(name: a.name)
+          let b: Batch id = send CreateBatchCommand { name: a.name }
           let rows = Seed.all(AnySeed, sort: [label asc], page: { offset: 0, limit: 100 })
-          for s in rows { let l = Line.create(batch: b.id, label: s.label) }
+          for s in rows { send CreateLineCommand { batch: b, label: s.label } }
         }
       }
       // --- inherited-crud-update ---
-      abstract aggregate Unit {
+      abstract aggregate Unit is optimisticallyConcurrent {
         code: string
         rent: money
       }
-      aggregate Flat extends Unit has crud {
+      aggregate Flat extends Unit is optimisticallyConcurrent, has crud {
         beds: int
       }
     }

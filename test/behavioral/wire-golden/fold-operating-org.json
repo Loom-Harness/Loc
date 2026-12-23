@@ -4,19 +4,31 @@
   "entries": [
     {
       "seq": 0,
+      "method": "GET",
+      "path": "/api/orgs/search?q=glo",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "name": "Globex",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 1,
       "method": "POST",
       "path": "/api/plans",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
       }
-    },
-    {
-      "seq": 1,
-      "method": "POST",
-      "path": "/api/plans/{id}/view",
-      "status": 204,
-      "body": ""
     },
     {
       "seq": 2,
@@ -27,6 +39,13 @@
     },
     {
       "seq": 3,
+      "method": "POST",
+      "path": "/api/plans/{id}/view",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 4,
       "method": "GET",
       "path": "/api/projections/plan_views/{id}",
       "status": 200,
@@ -36,14 +55,14 @@
       }
     },
     {
-      "seq": 4,
+      "seq": 5,
       "method": "GET",
       "path": "/api/projections/plan_views",
       "status": 200,
       "body": []
     },
     {
-      "seq": 5,
+      "seq": 6,
       "method": "GET",
       "path": "/api/projections/plan_views/{id}",
       "status": 404,
@@ -57,14 +76,14 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 7,
       "method": "POST",
       "path": "/api/plans/{id}/view",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 7,
+      "seq": 8,
       "method": "GET",
       "path": "/api/projections/plan_views/{id}",
       "status": 200,
@@ -74,7 +93,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 9,
       "method": "GET",
       "path": "/api/projections/plan_views",
       "status": 200,
@@ -86,7 +105,7 @@
       ]
     },
     {
-      "seq": 9,
+      "seq": 10,
       "method": "GET",
       "path": "/api/projections/plan_views/{id}",
       "status": 200,
@@ -96,7 +115,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 11,
       "method": "GET",
       "path": "/api/projections/plan_views",
       "status": 200,
@@ -108,7 +127,7 @@
       ]
     },
     {
-      "seq": 11,
+      "seq": 12,
       "method": "PATCH",
       "path": "/api/plans",
       "status": 405,
@@ -122,7 +141,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 13,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -136,7 +155,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 14,
       "method": "POST",
       "path": "/api/plans",
       "status": 403,
@@ -150,7 +169,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 15,
       "method": "GET",
       "path": "/api/projections/plan_views/{id}",
       "status": 403,
@@ -164,7 +183,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 16,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -175,20 +194,6 @@
         "permissions": [],
         "role": null,
         "tenantId": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 16,
-      "method": "POST",
-      "path": "/api/plans/{id}/view",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating organization",
-        "instance": "/api/plans/{id}/view",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
       }
     },
     {
@@ -207,6 +212,20 @@
     },
     {
       "seq": 18,
+      "method": "POST",
+      "path": "/api/plans/{id}/view",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "the caller has no active membership in the operating organization",
+        "instance": "/api/plans/{id}/view",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
       "method": "POST",
       "path": "/api/plans/{id}/view",
       "status": 403,

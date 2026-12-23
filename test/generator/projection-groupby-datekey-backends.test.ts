@@ -78,7 +78,7 @@ describe("elixir — computed date grouping key", () => {
 async function buildPlainKey(): Promise<Map<string, string>> {
   return generateSystemFiles(`system Plain {
   subdomain Sales { context Orders has handlers {
-    aggregate Order { code: string  placedAt: datetime  total: money }
+    aggregate Order is optimisticallyConcurrent { code: string  placedAt: datetime  total: money }
     projection ByCode { code: string  orders: int
       from Order as o
       group by o.code

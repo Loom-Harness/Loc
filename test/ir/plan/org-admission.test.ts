@@ -1,18 +1,19 @@
-// Who may enter an org a request names (`src/ir/plan/org-admission.ts`).  The
+// Who may enter a tenant a request names (`src/ir/plan/org-admission.ts`).  The
 // corpus cases `tenant-named-gate`, `tenant-membership`, `registry-rung` and
-// `support-cause` run the gate; this pins the one decision that opens every org
+// `support-cause` run the gate; this pins the one decision that opens every tenant
 // when it is wrong: where the registry's tenancy filter may be dropped.
 
 import { describe, expect, it } from "vitest";
 import { admitsNobody, orgAdmission } from "../../../src/ir/plan/org-admission.js";
 import { tenantSourceOf } from "../../../src/ir/plan/tenant-source.js";
+import { deployableView } from "../../../src/ir/util/tenancy-view.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
 
 interface Shape {
   tenant: string;
   member: boolean;
   hosts?: string;
-  /** A rule reads every org's registry row. */
+  /** A rule reads every tenant's registry row. */
   rung?: boolean;
 }
 const model = (o: Shape): string => `
@@ -53,19 +54,19 @@ language D {
 
 async function admission(o: Shape) {
   const loom = await buildLoomModel(model(o));
-  const sys = loom.systems[0]!;
-  const dep = sys.deployables[0]!;
+  const dep = loom.systems[0]!.deployables[0]!;
+  const sys = deployableView(loom.systems[0]!, dep);
   return orgAdmission(sys, dep.contextNames, tenantSourceOf(sys, dep));
 }
 
-describe("org admission", () => {
-  it("reads the registry whole when the caller has a home org", async () => {
+describe("tenant admission", () => {
+  it("reads the registry whole when the caller has a home tenant", async () => {
     const plan = await admission({ tenant: "user.tenantId", member: true });
     expect(plan?.by).toEqual(["registryRow", "activeMembership"]);
     expect(plan?.ignoresTenancyFilter).toBe(false);
   });
 
-  it("drops the registry's tenancy filter for a named org only behind a membership check", async () => {
+  it("drops the registry's tenancy filter for a named tenant only behind a membership check", async () => {
     const named = 'header "x-tenant"';
     expect((await admission({ tenant: named, member: true }))?.ignoresTenancyFilter).toBe(true);
     const open = await admission({ tenant: named, member: false });
@@ -73,16 +74,17 @@ describe("org admission", () => {
     expect(open?.by).toEqual(["registryRow"]);
   });
 
-  it("admits the home org only where the registry is not hosted", async () => {
+  it("admits the home tenant only where the registry is not hosted", async () => {
     expect(
       await admission({ tenant: "user.tenantId", member: false, hosts: "Other" }),
     ).toBeUndefined();
   });
 
-  it("nobody enters a named org with neither a membership nor a rule over the registry", async () => {
+  it("nobody enters a named tenant with neither a membership nor a rule over the registry", async () => {
     const nobody = async (o: Shape): Promise<boolean> => {
-      const sys = (await buildLoomModel(model(o))).systems[0]!;
-      const dep = sys.deployables[0]!;
+      const declared = (await buildLoomModel(model(o))).systems[0]!;
+      const dep = declared.deployables[0]!;
+      const sys = deployableView(declared, dep);
       return admitsNobody(sys, dep.contextNames, tenantSourceOf(sys, dep));
     };
     for (const tenant of ['header "x-tenant"', 'path "org"']) {

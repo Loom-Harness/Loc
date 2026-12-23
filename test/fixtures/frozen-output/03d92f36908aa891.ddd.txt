@@ -2,7 +2,7 @@
 system FulfillmentSaga {
   subdomain Fulfillment {
     context Fulfillment has handlers, getHandler(of: ByOrder) {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         operation place() {
@@ -24,7 +24,7 @@ system FulfillmentSaga {
           expect(bad.place()).toThrow()
         }
       }
-      aggregate Shipment {
+      aggregate Shipment is optimisticallyConcurrent {
         orderRef: Order id
         status: string
         operation markTracked() { status := "Tracked" }
@@ -37,6 +37,12 @@ system FulfillmentSaga {
         delivery: broadcast
         retention: ephemeral
       }
+      command CreateShipment { orderRef: Order id  status: string }
+      commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+        let o = Shipment.create(orderRef: cmd.orderRef, status: cmd.status)
+        return o.id
+      }
+
       workflow OrderFulfillment {
         orderId: Order id
         attempts: int
@@ -47,12 +53,11 @@ system FulfillmentSaga {
         create(p: OrderPlaced) by p.order {
           attempts := 1
           attempts += 1
-          let ship = Shipment.create(orderRef: p.order, status: "Pending")
-          emit ShipmentRequested { shipment: ship.id, order: p.order, at: now() }
+          let ship: Shipment id = send CreateShipment { orderRef: p.order, status: "Pending" }
+          emit ShipmentRequested { shipment: ship, order: p.order, at: now() }
         }
         on(s: ShipmentRequested) by s.order {
-          let ship = Shipment.get(s.shipment)
-          ship.markTracked()
+          send MarkTrackedShipmentCommand { id: s.shipment }
           attempts += 1
         }
       }

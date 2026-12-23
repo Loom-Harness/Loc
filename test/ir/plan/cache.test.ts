@@ -12,6 +12,7 @@ import {
   DEFAULT_CACHE_TTL_SECONDS,
 } from "../../../src/ir/plan/cache.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const SRC = `
 system C {
@@ -20,15 +21,15 @@ system C {
   subdomain Core {
     tenancy using Org
     context Main {
-      aggregate Org has crud { name: string }
-      aggregate Plan has crud { code: string }
-      aggregate Note is tenantOwned, auditable has crud {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Plan is optimisticallyConcurrent, has crud { code: string }
+      aggregate Note is tenantOwned, timestamped, attributed, optimisticallyConcurrent has crud {
         body: string
         secret: string mask unless currentUser.role == manager
       }
-      aggregate Doc is tenantOwned, softDeletable has crud { title: string }
-      aggregate Share is tenantOwned has crud { doc: Doc id  grantee: string }
-      aggregate Shared is tenantOwned has crud { title: string }
+      aggregate Doc is tenantOwned, softDeletable, optimisticallyConcurrent has crud { title: string }
+      aggregate Share is tenantOwned, optimisticallyConcurrent has crud { doc: Doc id  grantee: string }
+      aggregate Shared is tenantOwned, optimisticallyConcurrent has crud { title: string }
       policy {
         allow own on Note when currentUser.role == clerk
         allow on Shared as s where exists Share as x where x.grantee == currentUser.tenantId
@@ -46,7 +47,7 @@ system C {
 
 async function plan() {
   const loom = await buildLoomModel(SRC);
-  const sys = loom.systems[0]!;
+  const sys = theSystem(loom);
   const ctx = sys.subdomains[0]!.contexts[0]!;
   return cachePlanFor(sys, ctx, sys.deployables[0]);
 }
@@ -60,10 +61,10 @@ describe("cache plan", () => {
         ?.scope.map((s) => (s.kind === "claim" ? s.claim : "*"));
     // A crossTenant aggregate with no restriction shares one answer.
     expect(scopeOf("Plan")).toEqual([]);
-    // The tenant floor reads the operating org; the rungs read role and id;
+    // The tenant floor reads the operating tenant; the rungs read role and id;
     // the mask reads role.
-    expect(scopeOf("Note")).toEqual(expect.arrayContaining(["operatingOrg", "role", "id"]));
-    expect(scopeOf("Doc")).toEqual(["operatingOrg"]);
+    expect(scopeOf("Note")).toEqual(expect.arrayContaining(["operatingTenant", "role", "id"]));
+    expect(scopeOf("Doc")).toEqual(["operatingTenant"]);
   });
 
   it("honours ttl and keyPrefix, and versions the prefix by wire shape", async () => {
@@ -86,7 +87,7 @@ describe("cache plan", () => {
     const loom = await buildLoomModel(
       SRC.replace(`, keyPrefix: "app", ttl: 30s`, "").replace("type: redis", "type: inMemory"),
     );
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const note = cachePlanFor(sys, sys.subdomains[0]!.contexts[0]!).cached.find(
       (c) => c.aggregate === "Note",
     )!;
@@ -124,7 +125,7 @@ describe("cached handler reads", () => {
         `    context Catalog has handlers {${HANDLERS}`,
       );
     const loom = await buildLoomModel(src);
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const ctx = sys.subdomains[0]!.contexts[0]!;
     return new Map(
       ctx.queryHandlers.map((h) => [h.name, cachedHandlerRead(sys, ctx, h, sys.deployables[0])]),

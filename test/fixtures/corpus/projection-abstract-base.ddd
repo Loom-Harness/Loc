@@ -4,22 +4,22 @@
 // restrictions apply.  `Flat` is soft-deletable and its sibling `Shop` is not,
 // so a deleted Flat must leave every projection (list AND count) while the Shop
 // rows stay; both are `tenantOwned`, and the cross-tenant ladder in the sidecar
-// re-reads every projection as another tenant, which must see none of them.
+// re-reads the projections as another tenant, which must see none of them.
 system ProjectionAbstractBase {
   user { id: guid  tenantId: string }
 
   subdomain Estate {
     tenancy using Organization
     context Estate has handlers {
-      aggregate Owner is tenantOwned has crud { name: string }
+      aggregate Owner is tenantOwned, optimisticallyConcurrent has crud { name: string }
 
       // ── TPH: one shared `units` table ────────────────────────────────────
-      abstract aggregate Unit is tenantOwned {
+      abstract aggregate Unit is tenantOwned, optimisticallyConcurrent {
         code: string
         rent: int
         owner: Owner id?
       }
-      aggregate Flat extends Unit is tenantOwned, softDeletable has crud(updateOnly: true), softDelete {
+      aggregate Flat extends Unit is tenantOwned, softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
         beds: int
         create(code: string, rent: int, owner: Owner id?, beds: int) {
           code := code
@@ -28,19 +28,19 @@ system ProjectionAbstractBase {
           beds := beds
         }
       }
-      aggregate Shop extends Unit is tenantOwned has crud { useClass: string }
-      aggregate Lease is tenantOwned has crud { unit: Unit id  note: string }
+      aggregate Shop extends Unit is tenantOwned, optimisticallyConcurrent has crud { useClass: string }
+      aggregate Lease is tenantOwned, optimisticallyConcurrent has crud { unit: Unit id  note: string }
 
       // ── TPC: one table per concrete ──────────────────────────────────────
-      abstract aggregate Crew is tenantOwned { name: string }
-      aggregate Driver extends Crew is tenantOwned, softDeletable has crud(updateOnly: true), softDelete {
+      abstract aggregate Crew is tenantOwned, optimisticallyConcurrent { name: string }
+      aggregate Driver extends Crew is tenantOwned, softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
         licence: string
         create(name: string, licence: string) {
           name := name
           licence := licence
         }
       }
-      aggregate Dispatcher extends Crew is tenantOwned has crud { desk: int }
+      aggregate Dispatcher extends Crew is tenantOwned, optimisticallyConcurrent has crud { desk: int }
 
       projection AllUnits {
         unit: Unit id
@@ -49,7 +49,8 @@ system ProjectionAbstractBase {
         from Unit as u
         select unit = u.id, code = u.code, rent = u.rent
       }
-      // `ignoring` reaches each concrete's read: the deleted Flat returns.
+      // `ignoring *` reaches each concrete's read: the deleted Flat returns, and so
+      // does every other tenant's row, since `*` drops the tenant floor too.
       projection UnitsEver {
         code: string
         from Unit as u ignoring *
@@ -97,7 +98,7 @@ system ProjectionAbstractBase {
     }
 
     context Accounts has handlers {
-      aggregate Organization { name: string }
+      aggregate Organization is optimisticallyConcurrent { name: string }
     }
   }
 

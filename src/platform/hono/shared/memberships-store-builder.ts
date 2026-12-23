@@ -1,13 +1,13 @@
-// `platform/memberships.store.ts`: who belongs to which org.
+// `platform/memberships.store.ts`: who belongs to which tenant.
 //
-//   openMemberships(db, systemScope("…")).isActive(user, org)   // the org gate
+//   openMemberships(db, systemScope("…")).isActive(user, tenant)   // the tenant gate
 //   openMemberships(db, systemScope("…")).bind(…)               // claim invites
-//   activeRole(db, user, org)                                   // `currentUser.role`
+//   activeRole(db, user, tenant)                                   // `currentUser.role`
 //
-// The first two cross orgs: the gate asks about an org the caller has not
-// entered, and an invite binds wherever it was made.  `activeRole` names its org
-// AND reads under the membership's own read scope, whose tenant floor is the org
-// of the frame: asked from another org's frame it answers no role, never one held
+// The first two cross tenants: the gate asks about a tenant the caller has not
+// entered, and an invite binds wherever it was made.  `activeRole` names its tenant
+// AND reads under the membership's own read scope, whose tenant floor is the tenant
+// of the frame: asked from another tenant's frame it answers no role, never one held
 // elsewhere.
 
 import { ref } from "../../../generator/_imports/symbol.js";
@@ -25,7 +25,7 @@ export interface MembershipsStoreOptions {
   readonly sys: SystemIR;
   readonly plan: MembershipRolePlan;
   readonly usingMikro: boolean;
-  /** An active membership admits its holder into the org (`orgAdmission`). */
+  /** An active membership admits its holder into the tenant (`orgAdmission`). */
   readonly admits: boolean;
 }
 
@@ -66,14 +66,14 @@ export function renderMembershipsStore(o: MembershipsStoreOptions): string {
           "    },",
         ]
       : []),
-    "    /** Give `userId` every pending invite sent to `email`, in any org. */",
+    "    /** Give `userId` every pending invite sent to `email`, in any tenant. */",
     "    async bind(userId: string, email: string, name: string | null): Promise<void> {",
     `      ${bind}`,
     "    },",
     "  };",
     "}",
     "",
-    "/** The role of the user's active membership in `org`, asked from that org's frame. */",
+    "/** The role of the user's active membership in `org`, asked from that tenant's frame. */",
     `export async function activeRole(db: ${TT.Db}, user: string, org: string): Promise<string | null> {`,
     `  return ${role};`,
     "}",

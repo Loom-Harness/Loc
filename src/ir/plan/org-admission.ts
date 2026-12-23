@@ -1,23 +1,23 @@
-// Who may enter an org a request names (docs/tenancy.md → "organizationContext").
+// Who may enter a tenant a request names (docs/tenancy.md → "currentTenant").
 //
-// A request names the org it works in by `x-org-context`, or by the deployable's
-// `tenant:` header or path.  The caller's home org is always admitted.  Any other
-// org is admitted by the deployable hosting the registry alone, by the first of
+// A request names the tenant it works in by `x-tenant-context`, or by the deployable's
+// `tenant:` header or path.  The caller's home tenant is always admitted.  Any other
+// tenant is admitted by the deployable hosting the registry alone, by the first of
 // `by` that holds:
 //
-//   - `registryRow` — the caller can read the org's registry row;
+//   - `registryRow` — the caller can read the tenant's registry row;
 //   - `activeMembership` — the caller holds an active membership in it.
 //
 // The registry row is normally read under the registry's whole read scope, as the
-// caller at home.  With a header or path source the caller has no home org, so the
+// caller at home.  With a header or path source the caller has no home tenant, so the
 // registry's tenancy filter, which keeps the caller's own row, would hide every
-// org.  It is dropped only where a membership check behind the gate refuses a
+// tenant.  It is dropped only where a membership check behind the gate refuses a
 // caller with no membership (`membershipRole` of a context this deployable
 // hosts).  Without one the filter stays, and only a registry rung admits: dropping
-// it there would admit every signed-in caller to every org.
+// it there would admit every signed-in caller to every tenant.
 
 import type { AggregateIR, SystemIR, TenantSourceIR } from "../types/loom-ir.js";
-import { orgContextPlan } from "../util/org-context.js";
+import { tenantContextPlan } from "../util/current-tenant.js";
 import { accessRecord, registryReadRung } from "./access-record.js";
 import {
   type MembershipRolePlan,
@@ -29,13 +29,13 @@ export type OrgAdmissionRule = "registryRow" | "activeMembership";
 
 export interface OrgAdmission {
   readonly registry: AggregateIR;
-  /** What admits an org other than the caller's own, in the order it is asked. */
+  /** What admits a tenant other than the caller's own, in the order it is asked. */
   readonly by: readonly OrgAdmissionRule[];
   /** The membership `activeMembership` asks. */
   readonly membership?: MembershipRolePlan;
   /** The registry row is read without the registry's tenancy filter. */
   readonly ignoresTenancyFilter: boolean;
-  /** An entry into another org by the registry row alone is recorded. */
+  /** An entry into another tenant by the registry row alone is recorded. */
   readonly recorded: boolean;
 }
 
@@ -50,13 +50,13 @@ export function hostedMembershipRole(
 }
 
 /** The admission rules of a deployable, or `undefined` when it admits the home
- *  org only: it has no switch gate, or does not host the registry. */
+ *  tenant only: it has no switch gate, or does not host the registry. */
 export function orgAdmission(
   sys: SystemIR,
   hostedContextNames: readonly string[],
   source: TenantSourceIR | undefined,
 ): OrgAdmission | undefined {
-  const { registry } = orgContextPlan(sys, hostedContextNames, source);
+  const { registry } = tenantContextPlan(sys, hostedContextNames, source);
   if (!registry) return undefined;
   const membership = membershipAdmitsSwitch(sys, hostedContextNames);
   return {
@@ -69,8 +69,8 @@ export function orgAdmission(
   };
 }
 
-/** Can no caller ever work in an org on this deployable?  A header or path source
- *  gives nobody a home org.  The caller then enters by a membership, whose check
+/** Can no caller ever work in a tenant on this deployable?  A header or path source
+ *  gives nobody a home tenant.  The caller then enters by a membership, whose check
  *  behind the gate is what lets the registry be read without its tenancy filter,
  *  or by a rule that reads every registry row.  With neither, every request is
  *  refused. */

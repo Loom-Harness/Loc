@@ -17,7 +17,7 @@ system P {
   }
   subdomain S {
     context C has handlers, pagedHandler(of: MyThings, requires: Staff) {
-      aggregate Thing has crud {
+      aggregate Thing is optimisticallyConcurrent, has crud {
         name: string
         owner: string
         rank: int

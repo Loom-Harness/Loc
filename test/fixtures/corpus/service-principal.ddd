@@ -23,10 +23,10 @@ system ServicePrincipal {
     tenancy using Org
     permissions { ordersRead  ordersArchive }
     context Sales has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Order is tenantOwned has crud {
+      aggregate Order is tenantOwned, optimisticallyConcurrent has crud {
         title: string
         archived: bool immutable = false
 

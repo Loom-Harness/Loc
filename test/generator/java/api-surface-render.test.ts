@@ -28,7 +28,7 @@ system P {
   subdomain D {
     context Orders has handlers {
       error Missing { resource: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }
@@ -147,7 +147,7 @@ describe("java render fidelity — mappings + @ApiResponse render exactly the de
 system P {
   subdomain D {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         status: string
         create(code: string) { }

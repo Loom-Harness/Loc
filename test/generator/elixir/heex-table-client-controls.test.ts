@@ -32,7 +32,7 @@ const CLIENT_SRC = `
 system Sales {
   subdomain M {
     context C has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         total: money
         derived display: string = code
@@ -60,7 +60,7 @@ const FILTER_SRC = `
 system Shop {
   subdomain M {
     context C has handlers {
-      aggregate Product {
+      aggregate Product is optimisticallyConcurrent {
         sku: string
         name: string
         derived display: string = sku
@@ -105,7 +105,7 @@ const SERVER_SRC = `
 system Depot {
   subdomain M {
     context C has handlers {
-      aggregate Crate {
+      aggregate Crate is optimisticallyConcurrent {
         code: string
         derived display: string = code
       }

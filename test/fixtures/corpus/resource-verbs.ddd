@@ -8,7 +8,7 @@ system ResourceVerbs {
   user { id: string  role: string }
   subdomain Ops {
     context Desk has handlers {
-      aggregate Note has crud { text: string }
+      aggregate Note is optimisticallyConcurrent, has crud { text: string }
 
       policy { read jobs requires currentUser.role == agent }
 

@@ -56,7 +56,7 @@ system Payroll {
 
       enum Level { Junior, Mid, Senior }
 
-      aggregate Department has crud {
+      aggregate Department is optimisticallyConcurrent, has crud {
         name: string check departmentNameIsRequired: name.trim().length > 0
         budget: money mask unless currentUser.role == hr || currentUser.role == admin
         headcount: int provenanced immutable
@@ -80,7 +80,7 @@ system Payroll {
         derived display: string = name
       }
 
-      aggregate Employee has crud {
+      aggregate Employee is optimisticallyConcurrent, has crud {
         name: string check employeeNameIsRequired: name.trim().length > 0
         title: string check jobTitleIsRequired: title.trim().length > 0
         level: Level
@@ -123,11 +123,11 @@ system Payroll {
 
       workflow closeMonth transactional {
         create(department: Department id) requires currentUser.role == hr || currentUser.role == admin {
-          let d = Department.get(department)
-          d.startMonth()
+          send StartMonthDepartmentCommand { id: department }
           let staff = Employee.all(InDepartment(department), page: { offset: 0, limit: 500 })
-          for e in staff { d.addCost(e.salary + e.bonus) }
-          d.finishMonth()
+          // The caller may read pay, and `payroll` is masked like it.
+          for e in staff { send AddCostDepartmentCommand { id: department, cost: exposed(e.salary + e.bonus) } }
+          send FinishMonthDepartmentCommand { id: department }
         }
       }
     }

@@ -19,7 +19,7 @@ const SOURCE = `system Shipping {
   subdomain Ops {
     context Depot has handlers {
       event ParcelSent { parcel: Parcel id }
-      aggregate Parcel {
+      aggregate Parcel is optimisticallyConcurrent {
         code: string
         operation send() {
           emit ParcelSent { parcel: id }

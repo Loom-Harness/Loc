@@ -2,11 +2,11 @@
   system Blog {
     subdomain Content {
       context Posts has handlers {
-        aggregate Tag {
+        aggregate Tag is optimisticallyConcurrent {
           name: string
           derived display: string = name
         }
-        aggregate Post has crud {
+        aggregate Post is optimisticallyConcurrent, has crud {
           title: string
           tags: Tag id[]
           names: string[]

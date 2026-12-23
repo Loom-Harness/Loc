@@ -24,7 +24,7 @@ A `command` or `query` record names the row it acts on by a field called `id`, t
 
 ```ddd
 command InspectClaim { id: Claim id  text: string }
-workflow ClaimInspection { create(c: InspectClaim) { let claim = Claim.get(c.id)  claim.annotate(c.text) } }
+workflow ClaimInspection { create(c: InspectClaim) { send AnnotateClaimCommand { id: c.id, text: c.text } } }
 ```
 
 ```ts
@@ -38,7 +38,7 @@ const InspectClaimResponse = z.object({
 A `response <Agg>Response` (or `<Part>Response`) record is that aggregate's (or part's) **read contract**: every backend's response DTO and response serializer renders its fields, in record order, after a leading `id`. `has handlers` splices one per aggregate and part; one written by hand may leave fields out, but each field it names must be a readable member of the aggregate (a field that is not `internal`/`secret`, a containment typed `<Part>Response`, or a `derived`) with that member's type and optionality (`loom.payload-response-field`). A masked member keeps its aggregate's `mask unless` on the record; a payload field cannot declare one itself (`loom.field-mask-on-payload`).
 
 ```ddd
-aggregate Employee { name: string  salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)  notes: string internal }
+aggregate Employee is optimisticallyConcurrent { name: string  salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)  notes: string internal }
 response EmployeeResponse { name: string  salary: decimal }   // salary is nullable and redacted, as on the aggregate
 ```
 
@@ -143,7 +143,7 @@ An **operation return** is the tagged case — the producer picks the variant, s
 
 ```ddd
 error OutOfStock { sku: string }
-aggregate Order has crud {
+aggregate Order is optimisticallyConcurrent, has crud {
   code: string
   region: string
   operation reserve(sku: string): string or OutOfStock {

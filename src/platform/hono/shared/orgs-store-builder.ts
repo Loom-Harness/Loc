@@ -1,15 +1,15 @@
 // `platform/orgs.store.ts`: what the platform asks the tenancy registry before a
-// request has entered an org, and the record of an entry into another org.
+// request has entered a tenant, and the record of an entry into another tenant.
 //
-//   openOrgs(db, systemScope("…")).isClosed(org)       // the row is soft-deleted
+//   openOrgs(db, systemScope("…")).isClosed(tenant)       // the row is soft-deleted
 //   openOrgs(db, systemScope("…")).recordEntry(…)      // the access record
-//   orgReadable(db, org)                               // the caller can read the row
+//   orgReadable(db, tenant)                               // the caller can read the row
 //
-// The first two name the table directly: no caller has entered an org yet, and
-// the registry's read scope hides the very row a closed org is.  `orgReadable` is
+// The first two name the table directly: no caller has entered a tenant yet, and
+// the registry's read scope hides the very row a closed tenant is.  `orgReadable` is
 // the opposite question, so it runs under the registry's read scope as the
 // principal of the frame it is asked in.  Which of them a request needs, and in
-// what order, is the plan's (`src/ir/plan/org-admission.ts`, `closed-org.ts`).
+// what order, is the plan's (`src/ir/plan/org-admission.ts`, `closed-tenant.ts`).
 
 import { UUID_PATTERN } from "../../../generator/_auth/claim-decode.js";
 import { ref } from "../../../generator/_imports/symbol.js";
@@ -33,9 +33,9 @@ import { lowerFirst, plural, snake } from "../../../util/naming.js";
 export interface OrgsStoreOptions {
   readonly sys: SystemIR;
   readonly usingMikro: boolean;
-  /** Set when an org can be closed on this deployable. */
+  /** Set when a tenant can be closed on this deployable. */
   readonly closable: ClosableRegistry | undefined;
-  /** Set when the deployable admits an org other than the caller's own. */
+  /** Set when the deployable admits a tenant other than the caller's own. */
   readonly admission: OrgAdmission | undefined;
 }
 
@@ -45,7 +45,7 @@ export function renderOrgsStore(o: OrgsStoreOptions): string {
     ...(o.admission?.recorded ? recordEntry(o.sys, o.usingMikro) : []),
   ];
   return lines(
-    "// Auto-generated — the tenancy registry, read before a request is in an org.",
+    "// Auto-generated — the tenancy registry, read before a request is in a tenant.",
     "",
     `const ORG_ID = /${UUID_PATTERN}/i;`,
     "",
@@ -75,7 +75,7 @@ function isClosed(sys: SystemIR, plan: ClosableRegistry, usingMikro: boolean): s
     ? `(await conn.getConnection().execute(${JSON.stringify(text("?"))}, [org], "all", conn.getTransactionContext())) as unknown[]`
     : `(await conn.execute(${T.sql}\`${text("${org}")}\`)).rows as unknown[]`;
   return [
-    "    /** The org's registry row is soft-deleted.  An org with no row is not closed. */",
+    "    /** The tenant's registry row is soft-deleted.  A tenant with no row is not closed. */",
     "    async isClosed(org: string): Promise<boolean> {",
     "      if (!ORG_ID.test(org)) return false;",
     `      const found = ${rows};`,
@@ -84,7 +84,7 @@ function isClosed(sys: SystemIR, plan: ClosableRegistry, usingMikro: boolean): s
   ];
 }
 
-/** One transaction holding an advisory lock on the (org, actor, reason, UTC day)
+/** One transaction holding an advisory lock on the (tenant, actor, reason, UTC day)
  *  key, so two concurrent first entries of a day make one row. */
 function recordEntry(sys: SystemIR, usingMikro: boolean): string[] {
   const table = accessRecordTableSql(sys);
@@ -137,7 +137,7 @@ function orgReadable(sys: SystemIR, plan: OrgAdmission, usingMikro: boolean): st
     return `(await ${conn}.select({ id: ${table}.id }).from(${table}).where(${T.and}(${T.eq}(${table}.id, org), ${scope}(${bypass}))).limit(1)).length > 0`;
   };
   return [
-    "/** The principal of the frame this runs in can read the org's registry row. */",
+    "/** The principal of the frame this runs in can read the tenant's registry row. */",
     `export async function orgReadable(db: ${TT.Db}, org: string): Promise<boolean> {`,
     "  if (!ORG_ID.test(org)) return false;",
     `  return ${read()};`,

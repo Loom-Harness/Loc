@@ -1,4 +1,4 @@
-// Hono lifecycle stamping — `is auditable` (createdAt/createdBy/updatedAt/
+// Hono lifecycle stamping — `is timestamped, attributed` (createdAt/createdBy/updatedAt/
 // updatedBy) on an `auth: required` node deployable.  The route handler calls
 // the aggregate's `_stampOnCreate` / `_stampOnUpdate` before save: a `now()`
 // value renders to `new Date()`, a `currentUser` value to the principal id
@@ -13,7 +13,7 @@ system AuditStamps {
     context Shop has handlers {
       // `auditable` injects createdAt/createdBy/updatedAt/updatedBy fields
       // plus the onCreate/onUpdate stamps (createdBy/updatedBy := currentUser).
-      aggregate Order is auditable has crud {
+      aggregate Order is timestamped, attributed, optimisticallyConcurrent has crud {
         code: string
       }
     }

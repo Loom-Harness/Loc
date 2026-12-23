@@ -38,6 +38,7 @@ import { provesWriteOf, type ShareProofFailure, shareProof } from "../../plan/sh
 import type {
   AggregateIR,
   BoundedContextIR,
+  DeclaredSystemIR,
   ExprIR,
   PolicyReadLevelIR,
   SystemIR,
@@ -69,7 +70,7 @@ export function validatePolicyScopes(sys: SystemIR, diags: LoomDiagnostic[]): vo
  *  its share rules live.  A query-time projection over it, served by a backend
  *  deployable that does not host its context, reads the table directly — the
  *  shares (and the rest of the scope) never apply — so it is refused. */
-function checkShareHosting(sys: SystemIR, diags: LoomDiagnostic[]): void {
+function checkShareHosting(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const contexts = sys.subdomains.flatMap((s) => s.contexts);
   const byName = new Map(contexts.map((c) => [c.name, c]));
   for (const dep of sys.deployables) {
@@ -259,8 +260,8 @@ function checkLevels(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
       );
     const agg = ctx.aggregates.find((a) => a.name === rule.aggregate);
     // The rung opens the tenant registry only (whose read scope admits a
-    // switch): any other aggregate or projection reaches another org through a
-    // share record or by entering the org.  An unknown target is reported by
+    // switch): any other aggregate or projection reaches another tenant through a
+    // share record or by entering the tenant.  An unknown target is reported by
     // the level checks.
     if (rule.level === "crossTenant") {
       const known = agg !== undefined || ctx.projections.some((p) => p.name === rule.aggregate);
@@ -342,7 +343,7 @@ function checkLevels(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
 
 /** `shareable` and the `allow share` gate (D-SHARING): the gate needs a
  *  shareable target and a caller-only `when`; a share opens a row beyond its
- *  org, so the aggregate must be org-scoped to begin with. */
+ *  tenant, so the aggregate must be tenant-scoped to begin with. */
 function checkSharing(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   for (const agg of ctx.aggregates) {
     if (agg.capabilities.includes("shareable") && !hasTenantOwned(agg))

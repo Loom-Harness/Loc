@@ -40,10 +40,10 @@ system Readers {
       enum Phase { Open Closed }
       valueObject Geo { lat: decimal  label: string? }
       valueObject Address { street: string  since: datetime  geo: Geo?  fee: money }
-      aggregate Order {
+      aggregate Order is changeAudited, optimisticallyConcurrent {
         code: string
         salary: money mask unless currentUser.role == hr
-        create(code: string, salary: money) audited { code := code  salary := salary }
+        create(code: string, salary: money) { code := code  salary := salary }
         operation place() { emit Placed { orderRef: id } }
       }
       event Placed { orderRef: Order id }
@@ -138,7 +138,7 @@ type Instance = {
 export const shapes: [(r: never) => Instance, (r: never) => Instance] = [trackInstanceWire, ledgerInstanceWire];
 export const track = (c: Context, r: Args<typeof trackInstanceWire>[0]) => answer(c, trackInstanceWire(r), 200);
 export const ledgers = (c: Context, r: Args<typeof ledgerInstanceWire>[0][]) => answer(c, wireList(r.map(ledgerInstanceWire)), 200);
-export const history = (c: Context, r: Args<typeof orderHistoryWire>[0], u: Args<typeof orderHistoryWire>[1]) => answer(c, wireList([r].map((x) => orderHistoryWire(x, u))), 200);
+export const history = (c: Context, r: Args<typeof orderHistoryWire>[0]) => answer(c, wireList([r].map(orderHistoryWire)), 200);
 export const events = (c: Context, items: Args<typeof accountEventWire>[0][], at: Date, u: Args<typeof accountEventWire>[3]) =>
   answer(c, wirePage({ items, page: 1, total: items.length }, (e) => accountEventWire(e, at, 1, u)), 200);
 export const rejected = (c: Context, r: Args<typeof trackInstanceWire>[0], h: Args<typeof orderHistoryWire>[0]) => [
@@ -245,7 +245,7 @@ describe("reader serializers", () => {
     expect(await sent("ledgers", [state])).toEqual([WIRE]);
   });
 
-  it("a trail's entry drops a masked change for a caller who may not see it", async () => {
+  it("a trail's entry shows a masked field's change as recorded", async () => {
     const row = {
       auditId: "a1",
       at,
@@ -258,12 +258,11 @@ describe("reader serializers", () => {
     };
     const entry = { ...row, at: AT, before: undefined, after: undefined };
     const code = { field: "code", before: null, after: "c" };
-    const answered = async (user: unknown) => sent("history", row, user);
-    const hidden = [{ ...JSON.parse(JSON.stringify(entry)), changes: [code] }];
-    expect(await answered(null)).toEqual(hidden);
-    expect(await answered({ id: "u", role: "clerk" })).toEqual(hidden);
-    expect(await answered({ id: "u", role: "hr" })).toEqual([
-      { ...hidden[0], changes: [code, { field: "salary", before: null, after: "9.0000" }] },
+    expect(await sent("history", row)).toEqual([
+      {
+        ...JSON.parse(JSON.stringify(entry)),
+        changes: [code, { field: "salary", before: null, after: "9.0000" }],
+      },
     ]);
   });
 

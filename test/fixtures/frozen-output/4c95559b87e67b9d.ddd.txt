@@ -13,7 +13,7 @@
 system DateCalendar {
   subdomain Billing {
     context Terms has handlers {
-      aggregate Term has crud {
+      aggregate Term is optimisticallyConcurrent, has crud {
         start: date
         until: date
         months: int

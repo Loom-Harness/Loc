@@ -1,9 +1,9 @@
-// A closed org on node (`src/ir/plan/closed-org.ts`): the binding of the
-// middleware's closed-org read (`platform/orgs.store.ts`), and the dispatcher
-// wrapper that drops the events raised in a closed org.
+// A closed tenant on node (`src/ir/plan/closed-org.ts`): the binding of the
+// middleware's closed-tenant read (`platform/orgs.store.ts`), and the dispatcher
+// wrapper that drops the events raised in a closed tenant.
 //
 // `platform/auth/middleware.ts` asks the read (`orgIsClosed`) wherever a request
-// or a `with` block enters an org.
+// or a `with` block enters a tenant.
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, tsNamed } from "../../../generator/_imports/ts.js";
@@ -13,7 +13,7 @@ import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { orglessEventNames } from "../../../ir/plan/event-org.js";
 import type { SystemIR } from "../../../ir/types/loom-ir.js";
 
-/** The statement `createApp` binds the middleware's closed-org read with.
+/** The statement `createApp` binds the middleware's closed-tenant read with.
  *  `database` names the registry's database on a deployable with several: the
  *  asking body's transaction may be on another. */
 export function bindClosedOrgsLine(database: string | undefined): string {
@@ -24,15 +24,15 @@ export function bindClosedOrgsLine(database: string | undefined): string {
     database === undefined
       ? "(handle ?? db) as typeof db"
       : `${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(${JSON.stringify(database)}, handle)`;
-  return `  ${bind}((org, handle) => ${open}(${on}, ${scope}("is the org closed")).isClosed(org));`;
+  return `  ${bind}((org, handle) => ${open}(${on}, ${scope}("is the tenant closed")).isClosed(org));`;
 }
 
-/** `host/closed-orgs.ts`: the wrapper every delivery path runs behind. */
+/** `host/closed-tenants.ts`: the wrapper every delivery path runs behind. */
 export function renderClosedOrgDelivery(sys: SystemIR): string {
   const orgless = JSON.stringify([...orglessEventNames(sys)].sort());
   const dispatcher = TT.DomainEventDispatcher;
   return [
-    `/** The events that carry no org, whichever org raised them. */`,
+    `/** The events that carry no tenant, whichever org raised them. */`,
     `const ORGLESS_EVENTS: ReadonlySet<string> = new ${jsGlobal("Set")}(${orgless});`,
     ``,
     `/** \`inner\`, minus the events raised in a closed org: one is logged, counted`,
@@ -44,7 +44,7 @@ export function renderClosedOrgDelivery(sys: SystemIR): string {
     `    async dispatch(event) {`,
     `      const org = ORGLESS_EVENTS.has(event.type) ? null : (${T.currentEventOrigin}()?.tenant ?? null);`,
     `      if (await ${ref(tsNamed(authModule("middleware"), "orgIsClosed"))}(org, handle)) {`,
-    `        ${renderHonoStoreLogCall("deliveryDropped", 'event_type: event.type, org_context: org, reason: "org_closed"', T.requestLog)}`,
+    `        ${renderHonoStoreLogCall("deliveryDropped", 'event_type: event.type, tenant_context: org, reason: "org_closed"', T.requestLog)}`,
     `        ${T.recordDroppedDelivery}("org_closed");`,
     `        return;`,
     `      }`,

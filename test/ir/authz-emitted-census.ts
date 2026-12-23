@@ -37,7 +37,7 @@
 // `authz-emitted-census.test.ts` / `authz-emitted-census-pins.ts`.  Pure text
 // over `generateSystems` output — no boot, no docker.
 
-import { maskedReadPredicates } from "../../src/ir/enrich/mask-taint.js";
+import { maskedReadPredicates } from "../../src/ir/enrich/mask-members.js";
 import { polymorphicReadFor } from "../../src/ir/enrich/read-scope.js";
 import { resolveRoute } from "../../src/ir/plan/route-handler.js";
 import { pagedReturn } from "../../src/ir/stdlib/generics.js";
@@ -441,7 +441,7 @@ function tsClassify(label: string): ReadKind | undefined {
       "findpage",
       "history",
       "auditrows",
-      // The org gate's admission read of the registry (`platform/orgs.store.ts`
+      // The tenant gate's admission read of the registry (`platform/orgs.store.ts`
       // `orgReadable`): it must carry the registry's full read scope, exactly
       // like a by-id read.
       "orgreadable",
@@ -449,7 +449,7 @@ function tsClassify(label: string): ReadKind | undefined {
       // (`platform/memberships.store.ts` `activeRole`): the membership table
       // read through its own read scope, like a by-id read.
       "activerole",
-      // The partner read behind a cross-org emit (`platform/partners.store.ts`
+      // The partner read behind a cross-tenant emit (`platform/partners.store.ts`
       // `isPartner`): the partnership table read through its own read scope,
       // like a by-id read.
       "ispartner",
@@ -460,7 +460,7 @@ function tsClassify(label: string): ReadKind | undefined {
   // database's context asks whether the caller may read the rows, so it carries
   // the full read scope, like a by-id read.
   if (/^admits\w+$/.test(l)) return "root";
-  // Its `exists<Registry>` answers only whether an org exists, the save's own
+  // Its `exists<Registry>` answers only whether a tenant exists, the save's own
   // probe; `read-port-census.test.ts` keeps it to the tenancy registry.
   if (/^exists\w+$/.test(l)) return "write";
   if (["getbyid", "getbyidforwrite", "findbyidforwrite"].includes(l)) return "commandLoad";
@@ -993,7 +993,7 @@ function javaClassify(label: string): ReadKind | undefined {
 function pyClassify(label: string): ReadKind | undefined {
   const l = norm(label);
   if (["save", "delete", "insert", "update", "hydrate", "towire"].includes(l)) return "write";
-  // `_can_read_org` is the `x-org-context` switch gate's admission read of the
+  // `_can_read_org` is the `x-tenant-context` switch gate's admission read of the
   // registry: it must carry the registry's full read scope, like a by-id read.
   if (
     [
@@ -1346,6 +1346,11 @@ export function classifySite(variant: VariantId, site: ReadSite, agg: AggFacts):
       own: proj.own,
     };
   }
+  // The history reader selects one target's `audit_entries` rows by (kind,
+  // targetType, targetId), with no predicate of the store's own: it runs only
+  // after that target row's filtered load, which the target's sites judge.
+  if (agg.name === "AuditEntry" && /^read\w+History$/.test(site.scope))
+    return { ...site, aggregate: agg.name, kind: "helper", bypass: NO_BYPASS };
   const k = loc.classify(site.scope, site.fileLabel);
   if (k) return { ...site, aggregate: agg.name, kind: k, bypass: NO_BYPASS };
   return { ...site, aggregate: agg.name, kind: "unclassified", bypass: NO_BYPASS };
@@ -1353,7 +1358,7 @@ export function classifySite(variant: VariantId, site: ReadSite, agg: AggFacts):
 
 /** The switch gate's admission read (`orgReadable`) of a tenancy with no claim
  *  names the conjunct it drops: the registry's self-scope keys on the
- *  operating org, the value the gate is deciding, so the read passes
+ *  operating tenant, the value the gate is deciding, so the read passes
  *  `{ ignoring: ["tenancy"] }` and a membership admits the switch.  Read off
  *  the site's raw source line (the window has the scope call expanded). */
 function gateBypass(site: ClassifiedSite, files: ReadonlyMap<string, string>): BypassFact {
@@ -1587,7 +1592,7 @@ export function gateFacts(model: LoomModel): GateFact[] {
               owner: repo.aggregateName,
             });
           }
-          if (repo.historyFind?.requires) {
+          if (repo.historyFind?.requires && !isLiteralTrue(repo.historyFind.requires)) {
             out.push({
               key: `history ${repo.aggregateName}`,
               details: [`Forbidden: find ${repo.historyFind.name}`],
@@ -1817,7 +1822,7 @@ const MASK_LOCATORS: Record<VariantId, MaskLocator> = {
     partRecord: (part) => new RegExp(`\\b${esc(part)}Response(?:::|\\.)fromMasked\\b`),
     partMapper: (part) => new RegExp(`\\bstatic\\s+${esc(part)}Response\\s+fromMasked\\(`),
     rawUse: (agg) => new RegExp(`\\b${esc(agg)}Response(?:\\.from|::from)\\b(?!Masked)`),
-    snapshot: /\bvar\s+__(?:before|after)\s*=/,
+    snapshot: /\bvar\s+__(?:before|after|auditBefore\d+)\s*=/,
     historyKey: (f) => new RegExp(`snapshotValue\\([^,]+,\\s*"${esc(f)}"\\)`),
   },
   python: {
@@ -1999,6 +2004,10 @@ export function maskSweep(
         // this.toWire(root)`, `d = self.to_wire(root)`) is the one use that is
         // neither a snapshot nor an egress.
         if (maskedSpans.some(([a, b]) => at >= a && at < b)) continue;
+        // java: the audit row's constructor takes the `after` snapshot as the
+        // argument following the captured `before` one.
+        const before = text.slice(text.lastIndexOf("\n", lineStart - 2) + 1, lineStart);
+        if (/^\s*__auditBefore\d+,\s*$/.test(before)) continue;
         if (!m.snapshot.test(line)) {
           findings.push(
             `M2 ${variant} ${fact.aggregate}: raw serializer used outside an audit snapshot at ${short}:${lineOf(text, at)}: ${line.trim().slice(0, 120)}`,

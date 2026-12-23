@@ -97,7 +97,7 @@ export const NIMBUS_JOSE_JWT_VERSION = "10.9.1";
 export const JAVA_UUID_GENERATOR_VERSION = "5.2.0";
 
 /** JobRunr — durable `timerSource … cron:` scheduling (scheduling.md).
- *  We pull the CORE (`org.jobrunr:jobrunr`), not the Spring-Boot starter: the
+ *  We pull the CORE (`tenant.jobrunr:jobrunr`), not the Spring-Boot starter: the
  *  starter has no Spring-Boot-4 support yet (its autoconfig only partially
  *  activates), so `JobRunrConfig` wires the core directly.  Shipped only when a
  *  deployable owns a cron timer. */
@@ -107,7 +107,7 @@ export const JOBRUNR_VERSION = "7.5.1";
  *  uses to attach a `.smap` sidecar as a compiled class's
  *  `SourceDebugExtension` attribute (JSR-45).  Only pulled
  *  onto the BUILDSCRIPT classpath — the build script itself imports
- *  `org.objectweb.asm.*` to define the task — never onto the generated
+ *  `tenant.objectweb.asm.*` to define the task — never onto the generated
  *  app's own runtime classpath.  9.8+ is required to read Java 25 class
  *  files (major version 69); 9.10.1 is the current stable. */
 export const ASM_VERSION = "9.10.1";
@@ -120,7 +120,7 @@ const SOURCEMAP_FENCE_BEGIN = "// loom:sourcemap-begin";
 const SOURCEMAP_FENCE_END = "// loom:sourcemap-end";
 
 /** `buildscript {}` block supplying ASM's classpath to the build SCRIPT
- *  ITSELF (the task below imports `org.objectweb.asm.*` directly).  In
+ *  ITSELF (the task below imports `tenant.objectweb.asm.*` directly).  In
  *  Gradle's Kotlin DSL, `plugins {}` is extracted and applied before the
  *  rest of the script compiles, so nothing but a leading `buildscript {}`
  *  may sit above it — this is why the block is emitted at the very TOP of

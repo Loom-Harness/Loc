@@ -160,7 +160,7 @@ describe("a principal claim with no `user { }` block", () => {
     const src = `system S {
       user { id: string }
       subdomain D { context C has handlers {
-        aggregate Post { author: string }
+        aggregate Post is optimisticallyConcurrent { author: string }
         criterion Mine of Post = author == currentUser.id
       } }
     }`;

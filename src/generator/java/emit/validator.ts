@@ -43,7 +43,7 @@ import { collectWireToDomainImports, wireComponentNullable, wireToDomain } from 
 // `AbstractValidator<TCommand>` holds every rule — the single-field
 // constraints AND the cross-field `.Must(...)` predicates — run at one seam (the
 // Mediator pipeline behavior, before the handler).  The idiomatic Spring mirror
-// is Spring's own `org.springframework.validation.Validator` SPI: one validator
+// is Spring's own `tenant.springframework.validation.Validator` SPI: one validator
 // per command, all rules imperative via `errors.rejectValue(field, code, msg)`,
 // registered on the controller's `WebDataBinder` (`@InitBinder`) and triggered
 // by `@Valid @RequestBody` — surfaced as MethodArgumentNotValidException, mapped

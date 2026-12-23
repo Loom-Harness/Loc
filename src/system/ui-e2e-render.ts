@@ -3,11 +3,11 @@ import { groupedOperand, groupedOperands } from "../generator/_expr/grouping.js"
 import type {
   AggregateIR,
   BoundedContextIR,
+  DeclaredSystemIR,
   DeployableIR,
   ExprIR,
   OperationIR,
   SubdomainIR,
-  SystemIR,
   TestE2EIR,
   TestStmtIR,
   WorkflowIR,
@@ -62,7 +62,7 @@ interface RenderCtx {
 }
 
 export function renderUIE2EFile(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   modulesByName: Map<string, SubdomainIR>,
   reactDeployable: DeployableIR,
 ): string | null {

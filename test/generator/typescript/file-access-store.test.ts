@@ -12,10 +12,10 @@ const SOURCE = `system Vault {
   subdomain Core {
     tenancy using Org
     context Work has handlers {
-      aggregate Org has crud { name: string }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
       policy { write Org requires currentUser.role == hr }
 
-      aggregate Doc is tenantOwned has crud {
+      aggregate Doc is tenantOwned, optimisticallyConcurrent has crud {
         title: string
         body: File
         scan: File? mask unless currentUser.role == hr
@@ -40,7 +40,7 @@ const SOURCE = `system Vault {
 
 interface User {
   id: string;
-  operatingOrg: string;
+  operatingTenant: string;
   role: string;
   isSystem?: boolean;
   causedBy?: string;
@@ -54,14 +54,14 @@ interface Doc {
   scan: Ref | null;
 }
 
-const ann: User = { id: "ann", operatingOrg: "acme", role: "hr" };
-const bo: User = { id: "bo", operatingOrg: "acme", role: "staff" };
-const gus: User = { id: "gus", operatingOrg: "globex", role: "hr" };
+const ann: User = { id: "ann", operatingTenant: "acme", role: "hr" };
+const bo: User = { id: "bo", operatingTenant: "acme", role: "staff" };
+const gus: User = { id: "gus", operatingTenant: "globex", role: "hr" };
 
 let current: User | null = ann;
 const objects = new Map<string, string>();
 const rows = new Map<string, Doc>();
-/** The orgs a row is readable by — its own, plus any it was shared with. */
+/** The tenants a row is readable by — its own, plus any it was shared with. */
 const readers = new Map<string, string[]>();
 
 /** Stands in for the candidate query (`file-access.mjs` runs the real one): the
@@ -78,7 +78,7 @@ class DocRepository {
   readonly events = {};
   async findById(id: string): Promise<Doc | null> {
     const orgs = readers.get(id) ?? [];
-    return orgs.includes(current?.operatingOrg ?? "") ? (rows.get(id) ?? null) : null;
+    return orgs.includes(current?.operatingTenant ?? "") ? (rows.get(id) ?? null) : null;
   }
   /** The first line is the one every generated `save` starts with. */
   async save(doc: Doc): Promise<void> {
@@ -93,7 +93,7 @@ class DocRepository {
       this.events,
     );
     rows.set(doc.id, doc);
-    if (!readers.has(doc.id)) readers.set(doc.id, [current?.operatingOrg ?? ""]);
+    if (!readers.has(doc.id)) readers.set(doc.id, [current?.operatingTenant ?? ""]);
   }
   toWire(doc: Doc): Doc {
     return { ...doc };
@@ -192,7 +192,7 @@ describe("node file store", () => {
     await save(ann, "d1", key);
     expect(await download(bo, key)).toBe("bytes");
     expect(await download(gus, key)).toBeNull();
-    // A row shared with another org: the key's tenant digest is not consulted.
+    // A row shared with another tenant: the key's tenant digest is not consulted.
     readers.set("d1", ["acme", "globex"]);
     expect(await download(gus, key)).toBe("bytes");
   });
@@ -259,9 +259,9 @@ describe("node file store", () => {
 
   it("lets a reactor attach what its event's originator uploaded, in that tenant", async () => {
     const key = await upload(ann);
-    const system = (operatingOrg: string, causedBy: string): User => ({
+    const system = (operatingTenant: string, causedBy: string): User => ({
       id: "system",
-      operatingOrg,
+      operatingTenant,
       role: "",
       isSystem: true,
       causedBy,
@@ -288,7 +288,7 @@ describe("node file store, where a holder is gated or elsewhere", () => {
   it("gates a file as the row's own read does under default-deny", async () => {
     const source = SOURCE.replace(
       "policy { write Org requires currentUser.role == hr }",
-      "policy { write Org requires currentUser.role == hr\n write Doc requires currentUser.role == hr }",
+      "policy { write Org requires currentUser.role == hr\n write Doc requires currentUser.role == hr\n read Org requires false\n read Doc requires false }",
     ).replace(
       "  subdomain Core {",
       '  auth {\n    enforcement: denyByDefault\n    oidc { issuer: env("I")  clientId: env("C") }\n  }\n  subdomain Core {',

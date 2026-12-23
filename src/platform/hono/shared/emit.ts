@@ -7,7 +7,6 @@ import { historyTargets } from "../../../generator/typescript/emit/history-table
 import { renderCommandModule } from "../../../generator/typescript/emit/observe.js";
 import { attachCheckLines } from "../../../generator/typescript/file-keys.js";
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
-import { auditSensitiveFields } from "../../../ir/plan/audit-snapshot.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
 import {
   aggregateCrossOrgEmits,
@@ -31,7 +30,7 @@ import {
   raisesDurableEvents,
   routedPolymorphicRead,
 } from "../../../ir/plan/index.js";
-import { observersRead } from "../../../ir/plan/observers.js";
+import { observerAppendTargets, observersRead } from "../../../ir/plan/observers.js";
 import { principalCopy, systemPrincipalIdValue } from "../../../ir/plan/principal-copy.js";
 import { readPorts } from "../../../ir/plan/read-port.js";
 import { foreignReferences } from "../../../ir/plan/ref-scope.js";
@@ -43,8 +42,7 @@ import {
 import { principalIdType } from "../../../ir/plan/row-scope.js";
 import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
 import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../ir/plan/version-rung.js";
-import { aggHasAuditedTarget } from "../../../ir/util/audit-capability.js";
-import { historySource } from "../../../ir/util/audit-history.js";
+import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
 import { nodeHasDomainFloorMessages } from "./domain-floor.js";
@@ -82,10 +80,7 @@ import {
   tsMoneyIntegerDigits,
 } from "../../../generator/typescript/codec-spelling.js";
 import { addTsExtensionsForNodeDebug } from "../../../generator/typescript/debug-imports.js";
-import {
-  renderAuditActorModule,
-  renderAuditHistoryModule,
-} from "../../../generator/typescript/emit/audit-history.js";
+import { renderAuditHistoryModule } from "../../../generator/typescript/emit/audit-history.js";
 import {
   aggregateIsAudited,
   renderAuditStampHelper,
@@ -175,12 +170,14 @@ import {
 import { polymorphicReadFor } from "../../../ir/enrich/read-scope.js";
 import { eventsKeepOriginFrame } from "../../../ir/enrich/stream-tenancy.js";
 import { anyRouteReadsIfMatch } from "../../../ir/enrich/version-check.js";
+import { auditEntryActorTenant } from "../../../ir/plan/audit-entry-actors.js";
 import { hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
 import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
-import { handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
+import { busEntries, handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
 import { servesFiles } from "../../../ir/plan/file-columns.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
+import { linkOnlyRoutes } from "../../../ir/plan/link-tenant.js";
 import {
   hostedMembershipRole,
   type OrgAdmission,
@@ -215,8 +212,8 @@ import {
   aggregatesNeedConcurrency,
 } from "../../../ir/util/aggregate-flags.js";
 import { apiResourceBindings } from "../../../ir/util/api-resource-binding.js";
-import { contextHasAuditedTarget } from "../../../ir/util/audit-capability.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
+import { tenantContextPlan } from "../../../ir/util/current-tenant.js";
 import {
   contextDatabase,
   type DatabaseBinding,
@@ -243,7 +240,6 @@ import {
   tphConcretesOf,
 } from "../../../ir/util/inheritance.js";
 import { mergeContexts } from "../../../ir/util/merge-contexts.js";
-import { orgContextPlan } from "../../../ir/util/org-context.js";
 import { contextsHaveProvenancedField } from "../../../ir/util/prov-id.js";
 // Hono-framework builders now live in this package (P2b) — siblings.
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
@@ -1254,16 +1250,8 @@ export function generateTypeScriptForContexts(
   // read off presence at each call site) so a future build-level switch
   // can force emission for other consumers.
   const emitProvenance = contextsHaveProvenancedField(contexts);
-  // Emission is forced by presence: any `audited` command action — an
-  // `operation`, or a lifecycle `create` / `destroy` — turns on the audit
-  // SDK + per-route audit-record inserts.  Threaded as a flag (like
-  // emitProvenance) so a future build-level switch can force emission.
-  // Uses the shared IR predicate so the operation ∪ create ∪ destroy gate
-  // can't drift back to operations-only (the pre-#1503 bug).
-  const emitAudit = contexts.some(contextHasAuditedTarget);
-  // The aggregates whose audit / provenance rows this deployable writes, each
-  // against its context's schema — the tables the schema module declares.
-  const auditTargets = historyTargets(contexts, system.sys, "audit");
+  // The aggregates whose provenance rows this deployable writes, each against
+  // its context's schema — the tables the schema module declares.
   const provenanceTargets = historyTargets(contexts, system.sys, "provenance");
 
   // Multi-context Hono deployables (e.g. acme's catalogWeb spanning
@@ -1506,7 +1494,6 @@ export function generateTypeScriptForContexts(
       NODE_FILES.hostEntities,
       renderMikroEntities(merged.aggregates, merged, mikroShapeOf, {
         systemTables,
-        audit: auditTargets,
         provenance: provenanceTargets,
         // Transactional-outbox Row — the mikro twin of the drizzle
         // `_outbox` table, on the same condition the drizzle schema
@@ -1568,7 +1555,6 @@ export function generateTypeScriptForContexts(
           systemTables,
           enums: sharedEnums,
           outbox: durableEvents,
-          audit: auditTargets,
           provenance: provenanceTargets,
         }),
       ),
@@ -1607,17 +1593,6 @@ export function generateTypeScriptForContexts(
   // The typed command bus: one dispatch module and one bus per hosted context
   // whose request records have a handler.  Built ahead of the workflows file,
   // whose `send` dispatches through these entries.
-  const dispatchFiles = contexts.map((ctx) => ({
-    ctx,
-    dispatch: buildContextDispatchFile(
-      ctx,
-      contexts,
-      resourceSourceTypes,
-      usingMikro,
-      hatchHost,
-      databaseOfContext(ctx.name),
-    ),
-  }));
   // The database a sent record's context keeps its state in, on a deployable
   // with several: a send from a workflow on another database goes there by
   // itself (`sendDelivery` → `own-database`).
@@ -1626,21 +1601,54 @@ export function generateTypeScriptForContexts(
     return database === undefined ? {} : { database };
   };
   const sentRecords = new Map<string, SentRecord>();
-  for (const { ctx, dispatch } of dispatchFiles) {
-    for (const e of dispatch?.entries ?? []) {
-      const payload = ctx.payloads.find((p) => p.name === e.record);
-      sentRecords.set(`${ctx.name}.${e.record}`, {
-        module: dispatchModule(ctx.name),
-        fn: e.fn,
-        usesUser: e.usesUser,
-        fields: payload?.fields ?? [],
-        ...databaseOfRecord(ctx.name),
-        resultTs: (() => {
-          const returnType = handlerFor(ctx, e.record)?.returnType;
-          return returnType ? structuralResultTs(returnType, ctx.payloads) : undefined;
-        })(),
-      });
-    }
+  const recordEntry = (
+    ctx: EnrichedBoundedContextIR,
+    record: string,
+    fn: string,
+    usesUser: boolean,
+  ): void => {
+    const payload = ctx.payloads.find((p) => p.name === record);
+    const returnType = handlerFor(ctx, record)?.returnType;
+    sentRecords.set(`${ctx.name}.${record}`, {
+      module: dispatchModule(ctx.name),
+      fn,
+      usesUser,
+      fields: payload?.fields ?? [],
+      ...databaseOfRecord(ctx.name),
+      ...(payload?.kind === "query" ? { query: true } : {}),
+      ...(returnType ? { resultTs: structuralResultTs(returnType, ctx.payloads) } : {}),
+    });
+  };
+  // A handler sends queries, so a dispatch entry's body names other entries,
+  // and takes the caller's user when one it sends does.  Query sends form no
+  // cycle (`loom.query-send-cycle`), so the rounds settle.
+  for (const ctx of contexts)
+    for (const b of busEntries(ctx))
+      if (b.handler.form !== "workflow-create")
+        recordEntry(ctx, b.record, `dispatch${b.record}`, false);
+  const buildDispatchFiles = () =>
+    contexts.map((ctx) => ({
+      ctx,
+      dispatch: buildContextDispatchFile(
+        ctx,
+        contexts,
+        resourceSourceTypes,
+        usingMikro,
+        hatchHost,
+        databaseOfContext(ctx.name),
+        sentRecords,
+      ),
+    }));
+  let dispatchFiles = buildDispatchFiles();
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const { ctx, dispatch } of dispatchFiles)
+      for (const e of dispatch?.entries ?? []) {
+        if (sentRecords.get(`${ctx.name}.${e.record}`)?.usesUser === e.usesUser) continue;
+        recordEntry(ctx, e.record, e.fn, e.usesUser);
+        changed = true;
+      }
+    if (changed) dispatchFiles = buildDispatchFiles();
   }
   // A record whose one catcher is a workflow `create` dispatches by starting
   // the workflow: its `dispatch<Record>` lives beside the workflow routes.
@@ -1749,7 +1757,7 @@ export function generateTypeScriptForContexts(
         delivery,
         chPlan.runsBrokerConsumer,
         !!system.sys &&
-          orgContextPlan(
+          tenantContextPlan(
             system.sys,
             system.deployable.contextNames,
             tenantSourceOf(system.sys, system.deployable),
@@ -1849,9 +1857,9 @@ export function generateTypeScriptForContexts(
   }
   if (fileUpload && system) {
     const source = tenantSourceOf(system.sys, system.deployable);
-    const gate = orgContextPlan(system.sys, system.deployable.contextNames, source).gate;
+    const gate = tenantContextPlan(system.sys, system.deployable.contextNames, source).gate;
     const tenantMember = gate
-      ? "operatingOrg"
+      ? "operatingTenant"
       : source?.kind === "claim"
         ? source.claim
         : undefined;
@@ -1882,7 +1890,7 @@ export function generateTypeScriptForContexts(
   const routesApi = (ctxName: string): string => routesApiOf(layout, ctxName);
   // A deployable another deployable calls keeps the idempotency-key store.
   const keepsKeys = !!system && keepsIdempotencyStore(system.deployable, system.sys);
-  // An org of this deployable's registry can be closed.
+  // A tenant of this deployable's registry can be closed.
   const closable =
     authRequired && system
       ? hostedClosableRegistry(system.sys, system.deployable.contextNames)
@@ -1892,6 +1900,7 @@ export function generateTypeScriptForContexts(
     renderHttpIndex(merged, {
       systemTables,
       ...(databases ? { severalDatabases: true } : {}),
+      ...(system && !system.migrations?.length ? { noMigrator: true } : {}),
       ...(system && usesTestClock(system.sys)
         ? { testClock: { timerTables: claimedTimerTables(system, systemTables) } }
         : {}),
@@ -1927,7 +1936,7 @@ export function generateTypeScriptForContexts(
           ? hostedMembershipRole(system.sys, system.deployable.contextNames)
           : undefined,
       membershipDatabase: databaseOfContext(membershipRole(system.sys)?.context.name),
-      // A cross-org emit's partner check reads the partner rows where they are
+      // A cross-tenant emit's partner check reads the partner rows where they are
       // hosted; elsewhere it has none to read and refuses (fail-closed).
       partnerLink:
         authRequired && system && systemHasCrossOrgEmits(system.sys)
@@ -1999,7 +2008,7 @@ export function generateTypeScriptForContexts(
       renderIdempotencyStore(usingMikro ? "mikroorm" : "drizzle", systemTables),
     );
   }
-  // Who may enter an org a request names, where callers sign in.
+  // Who may enter a tenant a request names, where callers sign in.
   const admission =
     authRequired && system
       ? orgAdmission(
@@ -2083,8 +2092,9 @@ export function generateTypeScriptForContexts(
         const target = producer?.aggregates.find((a) => a.name === ref.target);
         return producer && target ? [{ ref, target, producer }] : [];
       });
-  // The operation emits that raise their event in another org: tagged with
-  // that org by the aggregate, checked and dispatched there by its save.
+  // The operation emits that raise their event in another tenant: tagged with
+  // that tenant by the aggregate, checked and dispatched there by its save.
+  const actorHosts = historyActorsOn(system.sys, system.deployable);
   const crossOrgOf = (agg: EnrichedAggregateIR): ReadonlySet<StmtIR> =>
     system ? aggregateCrossOrgEmits(system.sys, agg) : new Set();
   // The read port of each context another database's context reads.
@@ -2249,6 +2259,7 @@ export function generateTypeScriptForContexts(
                   databaseOfContext(ctx.name),
                   crossOrgOf(agg).size > 0,
                   attach,
+                  auditEntryActorTenant(actorHosts, agg)?.field,
                 );
       place(
         ctx.name,
@@ -2424,11 +2435,12 @@ export function generateTypeScriptForContexts(
       membershipRoleExemptRoutes(surface, system.sys),
       tenantSourceOf(system.sys, system.deployable),
       orglessEntryRoutes(surface, system.sys),
+      linkOnlyRoutes(system.sys.apis, contexts, system.sys.subdomains).map((r) => r.path),
     );
   }
   // The OTel `service.name` resource attribute default — the deployable's
   // name (compose/k8s override it via OTEL_SERVICE_NAME per service).
-  emitObservabilityFiles(out, system.deployable.name);
+  emitObservabilityFiles(out, system.deployable.name, system.deployable.persistence === "mikroorm");
   // Persist-time audit-stamp helper (node-persist-time-auditing): emitted once
   // per project when any served aggregate carries lifecycle stamps, so the
   // backend `save()` can stamp the audit columns from the ambient request
@@ -2453,48 +2465,40 @@ export function generateTypeScriptForContexts(
   // every audited aggregate; emitted whenever any served repository carries the
   // enrichment-derived history read, which is the same condition the route
   // builder gates its import on.
-  if (contexts.some((c) => servesHistoryModule(c, emitAudit))) {
+  if (contexts.some(servesHistoryModule)) {
     out.set(NODE_FILES.entityHistory, renderAuditHistoryModule());
-    // Each entry's actor, resolved from the viewed tenant's memberships when
-    // the trail is read (`src/ir/plan/history-actor.ts`).
-    const actorHosts = historyActorsOn(system.sys, system.deployable);
-    if (
-      actorHosts &&
-      contexts.some((c) => c.aggregates.some((a) => resolvesHistoryActors(actorHosts, c, a)))
-    ) {
-      out.set(
-        NODE_FILES.historyActors,
-        renderHistoryActorsModule(system.sys, actorHosts, usingMikro),
-      );
-    }
+  }
+  // Each entry's actor as the viewed tenant may see it, resolved when a trail
+  // (`src/ir/plan/history-actor.ts`) or the audit store
+  // (`src/ir/plan/audit-entry-actors.ts`) is read.
+  const servesEntries = contexts.some((c) =>
+    c.aggregates.some((a) => auditEntryActorTenant(actorHosts, a) !== undefined),
+  );
+  if (
+    actorHosts &&
+    (servesEntries ||
+      contexts.some((c) => c.aggregates.some((a) => resolvesHistoryActors(actorHosts, c, a))))
+  ) {
+    out.set(
+      NODE_FILES.historyActors,
+      renderHistoryActorsModule(system.sys, actorHosts, usingMikro, servesEntries && !usingMikro),
+    );
   }
   // The command frame and caller copy an observer reads (`command`,
   // `currentUser.copy`).
   if (
     contexts.some((c) =>
-      c.aggregates.some((a) => observersRead(a, "command") || observersRead(a, "principal-copy")),
+      c.aggregates.some(
+        (a) =>
+          observersRead(a, "command") ||
+          observersRead(a, "principal-copy") ||
+          observerAppendTargets(a).includes(AUDIT_ENTRY_AGGREGATE),
+      ),
     )
   ) {
     out.set(
       obsFile("command"),
       renderCommandModule(authRequired && principalCopy(system.sys) !== undefined),
-    );
-  }
-  // The audit row's `actor` projection — one copy for every audit write site
-  // (routes and workflow bodies alike).
-  if (emitAudit) {
-    out.set(
-      NODE_FILES.auditActor,
-      renderAuditActorModule(
-        authRequired && principalCopy(system.sys) !== undefined,
-        new Map(
-          contexts
-            .flatMap((c) => c.aggregates)
-            .filter(aggHasAuditedTarget)
-            .map((a) => [a.name, auditSensitiveFields(a)] as const)
-            .filter(([, fields]) => fields.length > 0),
-        ),
-      ),
     );
   }
   // Per-module Postgres migrations + journal — emitted whenever the system
@@ -3241,8 +3245,8 @@ function renderHonoBootMigrate(
     "  return undefined;",
     "}",
     "// Every link of the error chain, with the Postgres fields the driver",
-    "// carries (`code`, `detail`, `constraint`).  drizzle's own message is just",
-    "// `Failed query: <sql>`; the reason — e.g. `Key (number)=(T-1) is",
+    "// carries (`code`, `detail`, `constraint`).  drizzle's message is",
+    "// `Failed query: <sql>: <reason>`; the detail — e.g. `Key (number)=(T-1) is",
     "// duplicated` on a unique index over existing rows — lives on the wrapped",
     "// driver error, so the migration_failed line must walk to it.",
     "function bootMigrationError(err: unknown): string {",
@@ -3303,10 +3307,10 @@ interface ProjectEntryConfig {
   readonly inProcessDispatcherEmitted: boolean;
   /** `http/projections.ts` exports `projectionTee`. */
   readonly projectionTeeEmitted: boolean;
-  /** What admits an org other than the caller's own on this deployable, when it
+  /** What admits a tenant other than the caller's own on this deployable, when it
    *  signs callers in: boot binds the gate's reads to the db. */
   readonly orgAdmission?: OrgAdmission;
-  /** An org can be closed (`hostedClosableRegistry`): every delivery path runs
+  /** A tenant can be closed (`hostedClosableRegistry`): every delivery path runs
    *  behind `dropClosedOrgs`. */
   readonly dropsClosedOrgs: boolean;
   /** Every database, first one first, when the deployable keeps state in
@@ -3402,7 +3406,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     : oidc
       ? `\n// OIDC verifier — validates the IdP's tokens against its\n// JWKS and maps claims onto the typed User.  Configure the issuer /\n// client via the env vars the \`auth { oidc }\` block referenced.\n// \`verifier: "dev-stub"\` registers the dev stub instead: the browser\n// playground reaches no IdP.\nif (opts.verifier === "dev-stub") {\n${indentBlock(devStubRegistration)}} else {\n  ${T.registerOidcVerifier}();\n  ${T.baseLogger}.info({ event: "auth_oidc_verifier_registered" });\n}\n`
       : `\n${devStubDoc}${devStubGated}`;
-  // The org gate's reads (`src/ir/plan/org-admission.ts`), asked while the ambient
+  // The tenant gate's reads (`src/ir/plan/org-admission.ts`), asked while the ambient
   // frame holds the caller's home principal.
   const admission = cfg.orgAdmission;
   const orgsStore = (name: string): string => ref(tsNamed(NODE_MODULES.orgStore, name));
@@ -3411,22 +3415,22 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     ? ""
     : [
         "",
-        "// The org gate asks the tenancy registry whether the caller can read the",
-        "// requested org's row.",
+        "// The tenant gate asks the tenancy registry whether the caller can read the",
+        "// requested tenant's row.",
         `${middleware("registerOrgRegistry")}({`,
         usingMikro
           ? `  canRead: (org) => ${orgsStore("orgReadable")}(db, org),`
           : `  canRead: (org, handle) => ${orgsStore("orgReadable")}((handle ?? db) as typeof db, org),`,
         ...(admission.membership
           ? [
-              `  isMember: (user, org) => ${ref(tsNamed(NODE_MODULES.membershipStore, "openMemberships"))}(db, ${T.systemScope}("org gate")).isActive(user, org),`,
+              `  isMember: (user, org) => ${ref(tsNamed(NODE_MODULES.membershipStore, "openMemberships"))}(db, ${T.systemScope}("tenant gate")).isActive(user, org),`,
             ]
           : []),
         "});",
         ...(admission.recorded
           ? [
               "",
-              "// A switch to an org other than the home org writes the access record.",
+              "// A switch to a tenant other than the home tenant writes the access record.",
               `${middleware("registerAccessRecorder")}({`,
               `  record: (actor, org, reason) => ${orgsStore("openOrgs")}(db, ${T.systemScope}("access record")).recordEntry(actor, org, reason),`,
               "});",
@@ -3494,7 +3498,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     const folded = folding(base, "db", options);
     return hasRealtime ? `${T.realtimeTee}(${folded})` : folded;
   };
-  // Every path an event is delivered on drops a closed org's events.
+  // Every path an event is delivered on drops a closed tenant's events.
   const guarded = (dispatcher: string, handle?: string): string =>
     cfg.dropsClosedOrgs
       ? `${T.dropClosedOrgs}(${dispatcher}${handle === undefined ? "" : `, ${handle}`})`
@@ -3920,14 +3924,9 @@ out
 `;
 
 /** Whether `ctx` serves a history read this deployable emits: a repository
- *  with the derived history read, over `audit_records` when auditing is on
- *  or over the built-in `audit_entries` store of a change-audited aggregate.
- *  The same condition the route builder gates each read on. */
-function servesHistoryModule(ctx: EnrichedBoundedContextIR, emitAudit: boolean): boolean {
-  return ctx.repositories.some((r) => {
-    if (r.historyFind === undefined) return false;
-    if (emitAudit) return true;
-    const agg = ctx.aggregates.find((a) => a.name === r.aggregateName);
-    return agg !== undefined && historySource(agg) === "audit-entries";
-  });
+ *  with the derived history read, over the built-in `audit_entries` store of a
+ *  change-audited aggregate.  The same condition the route builder gates each
+ *  read on. */
+function servesHistoryModule(ctx: EnrichedBoundedContextIR): boolean {
+  return ctx.repositories.some((r) => r.historyFind !== undefined);
 }

@@ -45,7 +45,7 @@ import { renderGateExpr } from "../../_frontend/gate-expr.js";
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import type { LoadedPack } from "../../_packs/loader.js";
 import { ROUTER_PACKAGE } from "../../_packs/stack-runtime.js";
-import { chromeMessage, opDialogChrome, sentenceChromeName } from "../../_walker/i18n-chrome.js";
+import { chromeMessage, opDialogChrome, operationToastName } from "../../_walker/i18n-chrome.js";
 import { localizedPageTitle } from "../../_walker/i18n-emit.js";
 import { storeHookName, storeMemberLocal } from "../../_walker/js-target-helpers.js";
 import {
@@ -701,7 +701,7 @@ function renderPageGate(
 ): { import: string; binding: string; guard: string } {
   if (!requires && !usesCurrentUser) return { import: "", binding: "", guard: "" };
   // Dynamic JWT claims → the session user is loosely typed; the cast keeps
-  // chained claim access (`currentUser.org.tier`) and membership (`.includes`)
+  // chained claim access (`currentUser.tenant.tier`) and membership (`.includes`)
   // clean under the generated project's `strict` tsconfig.  `any` (not
   // `unknown`) because an `unknown` claim can't be indexed/called past one hop.
   const binding = `  const currentUser = useSession().user as Record<string, any>;`;
@@ -732,7 +732,7 @@ function renderPageGate(
  *  per used member (`const lines = useCart((s) => s.lines)`).  Field reads and
  *  action calls share the SAME Zustand selector form, so the shell binds every
  *  used member uniformly — the body / action handlers reference the bare local. */
-function renderStoreWiring(
+export function renderStoreWiring(
   usedStores: Map<string, Set<string>> | undefined,
   srcImportPrefix: string,
   /** Page-level binding names (state / params / derived).  A store member whose
@@ -881,7 +881,7 @@ function renderFormOpWiring(
     // `humanOp`.
     successMessage:
       state.successMessage ??
-      JSON.stringify(chromeMessage(sentenceChromeName("operationSucceeded", op.name))),
+      JSON.stringify(chromeMessage(operationToastName(pack.manifest.sentenceChrome, op.name))),
     onResultSuccessJs: state.onResultSuccessJs,
     onResultCatchJs: state.onResultCatchJs,
     cancelLabel: state.cancelLabel ?? chromeMessage(opDialogChrome(humanize(op.name)).dismiss),

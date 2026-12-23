@@ -82,8 +82,7 @@ Open parity gaps are tracked as GitHub issues (label `gap`).
 | Capability `filter` — relational (non-principal) | ✓ | ✓ | ✓ | ✓ | ✓ | (universal) |
 | Capability `filter` — principal (`currentUser`/tenancy) | ✓ | ✓ | ✓ | ✓ | ✓ | system-checks.ts |
 | Provenanced fields (runtime trace) | ✓ | ✓ | ✓ | ✓ | ✓ | (universal) |
-| Per-operation `audited` | ✓ | ✓ | ✓ | ✓ | ✓ | (universal) |
-| Audited **lifecycle** (`audited create`/`destroy`) | ✓ | ✓ | ✓ | ✓ | ✓ | (universal) |
+| `is changeAudited` | ✓ | ✓ (public commands only) | ✓ (public commands only) | ✓ (public commands only) | ✓ (public commands only) | [`audit.md`](audit.md) |
 | Audit/context stamping (`with audit`) | ✓ | ✓ | ✓ | ✓ | ✓ | (universal) |
 
 `(universal)` means no validator gate refuses the feature on any of the five.
@@ -1164,7 +1163,7 @@ snake_cased domain/ORM spelling, `def` → `def_`) and `pythonWireIdent(name)`
 world sees are pinned back on:
 
 ```ddd
-aggregate Thing has crud {
+aggregate Thing is optimisticallyConcurrent, has crud {
   def: string
   unique (def)
   operation class(except: int) { this.def := "x" }

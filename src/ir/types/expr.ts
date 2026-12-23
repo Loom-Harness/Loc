@@ -290,7 +290,7 @@ export type ExprIR = (
       read?: ExistsReadIR;
       /** Capabilities whose filters the quantified read drops, as a read's
        *  `ignoring` does.  Written only by derivation: the registry's member
-       *  read looks for the caller's membership in every org, past the
+       *  read looks for the caller's membership in every tenant, past the
        *  membership's tenant floor. */
       ignoring?: readonly string[];
     }
@@ -677,6 +677,8 @@ export type CallTarget =
           type: TypeIR;
         }[];
         errorStatuses: readonly number[];
+        /** A `create`: the call answers the `{ id }` envelope (RS-13). */
+        answersId?: true;
       };
     }
   | {
@@ -701,6 +703,10 @@ export type CallTarget =
           wire: string;
         }[];
         errorStatuses: readonly number[];
+        /** A link to a link-only route in a ui with a tenant switcher: the URL
+         *  carries the tab's tenant (`src/ir/plan/link-tenant.ts`).  Set in the
+         *  frontend contract. */
+        tenantLink?: true;
         /** The operation's kind (`ApiOperationIR.kind`): a read (`getById`, `find`) or a write. */
         kind: "create" | "getById" | "destroy" | "operation" | "gateProbe" | "find" | "route";
         /** The aggregate the operation belongs to; empty for an explicit `route`. */

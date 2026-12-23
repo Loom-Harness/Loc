@@ -1,5 +1,5 @@
 {
-  "title": "`allow [write] on <Registry> when \u2026` \u2014 the registry rung: the callers its `when` admits read and write every org's registry row; tenant data is read across orgs only in code, `ignoring tenantOwned` behind a permission",
+  "title": "`allow [write] on <Registry> when \u2026` \u2014 the registry rung: the callers its `when` admits read and write every tenant's registry row; tenant data is read across tenants only in code, `ignoring tenantOwned` behind a permission",
   "doc": "tenancy",
   "backends": [
     "node"
@@ -11,14 +11,14 @@
     "vanilla"
   ],
   "apiCaller": {
-    "//": "Deleting an org is not this fixture's subject: the registry rung opens reads and renames.",
+    "//": "Deleting a tenant is not this fixture's subject: the registry rung opens reads and renames.",
     "uncalled": {
       "route:DELETE /api/orgs/{id}": "destroy"
     }
   },
   "authzGate": {
     "explicitHandler GET /api/access_records/{id}": "oneSeededId",
-    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-org statement is the e2e body itself (a clerk reads only its own org, support every org's registry row). The access-record by-id read cannot be addressed by the ladder: no request creates an access record, so the one seeded id is a customer's.",
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-tenant statement is the e2e body itself (a clerk reads only its own tenant, support every tenant's registry row). The access-record by-id read cannot be addressed by the ladder: no request creates an access record, so the one seeded id is a customer's.",
     "create POST /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
@@ -40,7 +40,7 @@
     "getById GET /api/access_records/{id}": "oneSeededId"
   },
   "authzLadder": {
-    "//": "The two gates the harness principals discriminate: the permission-gated every-org handler (`ops.manage`) and the access-record read gate (role `agent`). The unauthorized principal (`visitor`, `ops.none`) is refused both.",
+    "//": "The two gates the harness principals discriminate: the permission-gated every-tenant handler (`ops.manage`) and the access-record read gate (role `agent`). The unauthorized principal (`visitor`, `ops.none`) is refused both.",
     "seed": [
       {
         "path": "/api/customers",
@@ -51,7 +51,7 @@
     ],
     "gated": [
       {
-        "label": "every org's customers, behind the permission",
+        "label": "every tenant's customers, behind the permission",
         "method": "GET",
         "path": "/api/customers/every_org"
       },

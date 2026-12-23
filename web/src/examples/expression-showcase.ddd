@@ -42,7 +42,7 @@ system ExpressionShowcase {
       // per-target `default:` degradation arm (`_walker/primitives/
       // timeline.ts`), so it is what makes the `not yet supported on
       // <framework>` sentinel reachable instead of theoretical.
-      aggregate Product audited {
+      aggregate Product is changeAudited, optimisticallyConcurrent {
         name: string
         sku: string
         note: string
@@ -69,6 +69,7 @@ system ExpressionShowcase {
         // `Timeline` on `ProductHistory` would have nothing to bind.
         operation restock(by: int) { quantity := quantity + by }
       }
+      policy { read AuditEntry requires true }
 
     }
   }

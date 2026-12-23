@@ -1,0 +1,3 @@
+{
+  "test/generator/react/generator-react.test.ts#569a8c195d :: ir-differs": {"n": 1, "why": "re-keyed: the fixture gained `has handlers` and `routes(of:)` so its frontend has routes to call; a scaffold-synthesised member chain and the spliced records lower differently from the pass"}
+}

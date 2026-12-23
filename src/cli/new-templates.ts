@@ -173,7 +173,7 @@ function blankDomain(): DomainBlock {
     api: { name: "NotesApi", source: `  api NotesApi has routes(of: Core) { }` },
     source: `  subdomain Core {
     context Notes has handlers {
-      aggregate Note has crud {
+      aggregate Note is optimisticallyConcurrent, has crud {
         title: string
         body: string
         invariant title.length > 0
@@ -198,13 +198,13 @@ function crudDomain(): DomainBlock {
     // \`pagedHandler\` exposes the named read below as a paged queryHandler,
     // ordered by the retrieval's \`sort:\` (unfold it to see the source).
     context Projects has handlers, pagedHandler(of: TasksInProject) {
-      aggregate Project has crud {
+      aggregate Project is optimisticallyConcurrent, has crud {
         name: string
         invariant name.length > 0
         derived display: string = name
       }
 
-      aggregate Task has crud {
+      aggregate Task is optimisticallyConcurrent, has crud {
         title: string
         done: bool
         project: Project id
@@ -444,10 +444,9 @@ a \`requires <expr>\` gate, or the build fails with
 - Reads need a gate too — one line per aggregate in the context's
   \`policy\` block, \`policy { read <T> requires <expr> }\`, gates every read
   of it (\`GET /api/<plural>\`, \`GET /api/<plural>/{id}\`, each find).
-  Ungated, the list and by-id reads are refused at runtime (403) and the
-  build *warns*
+  Without that line the build fails
   (\`loom.default-deny-list-ungated\` / \`loom.default-deny-by-id-ungated\`);
-  the warnings become errors in a later release.
+  \`requires false\` keeps a read closed.
 - An aggregate marked \`changeAudited\` appends every change to the built-in
   \`AuditEntry\` trail; gate the trail like any read, with a permission only
   auditors hold: \`policy { read AuditEntry requires

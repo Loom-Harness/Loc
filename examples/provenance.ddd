@@ -22,7 +22,7 @@ system OrderingSystem {
   subdomain Ordering {
     context Ordering has handlers {
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         reference: string check referenceIsRequired: reference.trim().length > 0
         quantity: int
         unitPrice: int

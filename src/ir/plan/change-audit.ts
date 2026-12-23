@@ -20,7 +20,7 @@ export const CHANGE_KIND = "change";
 
 /** Whether `append` records a change of `agg`: an `AuditEntry` of kind
  *  `change` whose `targetType` is `agg`'s name. */
-function recordsChangeOf(agg: AggregateIR, append: AppendStmtIR): boolean {
+export function recordsChangeOf(agg: AggregateIR, append: AppendStmtIR): boolean {
   if (append.aggName !== AUDIT_ENTRY_AGGREGATE) return false;
   const arg = (name: string) => append.args.find((a) => a.name === name)?.value;
   const kind = arg("kind");

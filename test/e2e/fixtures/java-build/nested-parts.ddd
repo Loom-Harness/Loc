@@ -14,9 +14,9 @@
 system NestedParts {
   subdomain D {
     context Shop has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
-        contains shipment: Shipment
+        contains shipment: Shipment?
         // Inline nested construction: build the shipment WITH its nested label +
         // stickers in one call.  The nested parts omit parentId (JPA stamps the
         // FK from the @OneToMany relationship on cascade persist).

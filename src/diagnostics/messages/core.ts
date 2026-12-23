@@ -489,24 +489,16 @@ export const messages = {
   "loom.parse-error#reserved-name": (p: { found: unknown; expected: unknown }) =>
     `'${p.found}' is a Loom keyword, so it cannot be used as a ${p.expected} here. ` +
     `Rename it — '${p.found}Ref' or a domain-specific synonym.`,
+  "loom.parse-error#ignoring-on-aggregate": () =>
+    "'ignoring' cannot sit on an aggregate: a capability applies to every row of it. Write " +
+    "the clause on the one statement that needs it — a read ('Repo.all(C) ignoring X') or a " +
+    "create ('let x = Agg.create(…) ignoring X').",
   // A declaration of a built-in library type: the model already sees the
   // built-in, so the fix is deleting the declaration, not renaming it.
   "loom.parse-error#builtin-money": (p: { found: unknown }) =>
     `'${p.found}' is a built-in type (\`valueObject Money { amount: money  currency: Currency }\`, ` +
     `\`Currency\` the ISO 4217 codes written bare, e.g. \`currency: EUR\`), so it cannot be declared. ` +
     `Delete this declaration and use the built-in.`,
-  // The ASYMMETRIC half of the reserved-word case: a keyword the grammar
-  // admits where a name is DECLARED (`LooseName`) but not where one is READ
-  // (`NameRefIdent`).  The declaration is accepted, so the author has no
-  // reason to suspect the name — and the failure lands on the USE, in an
-  // alternation whose candidate dump describes expression syntax.  Naming the
-  // asymmetry is the only thing that makes the refusal learnable; `from` works
-  // as a parameter and `to` works everywhere, so there is otherwise no rule to
-  // infer.  The set is derived from the grammar (`src/language/soft-keywords.ts`).
-  "loom.parse-error#reserved-in-expression": (p: { found: unknown }) =>
-    `'${p.found}' is a Loom keyword and cannot be READ as a name, even though it ` +
-    `is accepted where a name is DECLARED — so a parameter, field or binding ` +
-    `called '${p.found}' parses and can then never be mentioned. Rename it.`,
   // A declaration one scope off — `migration` inside `system { … }`,
   // `aggregate` straight in a `system`, `deployable` inside a `context`.  The
   // enclosing block's member loop exits, so chevrotain's own text is
@@ -528,8 +520,8 @@ export const messages = {
     `vendor settings go inside its config map: \`config: { ${p.key}: … }\`.`,
   "loom.parse-error#channel-tenant": (p: { channel: unknown }) =>
     `\`channel ${p.channel}\` takes no 'tenant' clause — a channel is a topic and names no tenant: ` +
-    `an event's org comes from the frame that emits it.  To emit into another org, write ` +
-    `\`with organizationContext.org = x { emit … }\`.`,
+    `an event's tenant comes from the frame that emits it.  To emit into another tenant, write ` +
+    `\`with currentTenant = x { emit … }\`.`,
   "loom.parse-error#misplaced-declaration": (p: {
     keyword: unknown;
     where: unknown;

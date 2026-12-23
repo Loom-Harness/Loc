@@ -56,6 +56,7 @@ import {
   terminalMatchReturns,
 } from "../../language/handler-return.js";
 import { queryNamesOf } from "../../language/repo-query-arg.js";
+import { menuValue } from "../../language/validators/value-menus.js";
 import { repositoryName, upperFirst } from "../../util/naming.js";
 import {
   namedRepoCallOp,
@@ -65,12 +66,9 @@ import {
 import { findVerb } from "../resource-verbs.js";
 import { typeKey, variantTag } from "../stdlib/unions.js";
 import type {
-  AggregateIR,
   ApplyIR,
   CommandHandlerIR,
   CreateIR,
-  DomainServiceIR,
-  DomainServiceOperationIR,
   ExprIR,
   FieldIR,
   FunctionIR,
@@ -86,11 +84,6 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { macroNameOf } from "../types/origin.js";
-import {
-  aggregateOpResolver,
-  mutatedParamNames,
-  type SaveResolver,
-} from "../util/domain-service-tier.js";
 import { lowerCallableParams } from "./callable-params.js";
 import { gatedBody } from "./header-gates.js";
 import { type HoistableRead, hoistableReads, hoistableReadsInExpr } from "./hoist-reads.js";
@@ -137,12 +130,7 @@ import {
 } from "./repo-read.js";
 import { lowerRuleMessage } from "./rule-message.js";
 
-export function lowerWorkflow(
-  wf: Workflow,
-  env: Env,
-  ctx: BoundedContext,
-  lowered?: { aggregates: AggregateIR[]; domainServices: DomainServiceIR[] },
-): WorkflowIR {
+export function lowerWorkflow(wf: Workflow, env: Env, ctx: BoundedContext): WorkflowIR {
   const aggsByName = new Map<string, Aggregate>();
   const reposByName = new Map<string, Repository>();
   const repoForAgg = new Map<string, string>(); // aggName -> repoName
@@ -154,18 +142,6 @@ export function lowerWorkflow(
       if (target?.name) repoForAgg.set(target.name, m.name);
     }
   }
-  // Save-resolver (domain-services.md rev. 4, the `mutating` tier): lets
-  // `computeSaves` see WHICH aggregate args a called `mutating` service writes,
-  // so those args persist at workflow exit.  Built from the context's already-
-  // lowered aggregates + domain services (second-pass workflow lowering); absent
-  // for legacy callers (single-context generate paths that don't pass `lowered`)
-  // — then a domain-service call simply contributes no extra saves.
-  const saveResolver: SaveResolver | undefined = lowered
-    ? {
-        resolveAggOp: aggregateOpResolver({ aggregates: lowered.aggregates }),
-        resolveServiceOp: serviceOpResolver(lowered.domainServices),
-      }
-    : undefined;
   // A workflow is a state-bearing entity (workflow-and-applier.md A2-S5f): bind
   // `this` to it so every member body (create / on / apply) resolves
   // bare names / `this.field` against the workflow's `Property` state fields.
@@ -186,11 +162,9 @@ export function lowerWorkflow(
     .map((f) => lowerFunction(f, paramEnv));
   for (const m of wf.members) {
     if (isWorkflowCreateDecl(m)) {
-      creates.push(
-        lowerWorkflowCreate(m, paramEnv, aggsByName, reposByName, repoForAgg, saveResolver),
-      );
+      creates.push(lowerWorkflowCreate(m, paramEnv, aggsByName, reposByName, repoForAgg));
     } else if (isOnDecl(m)) {
-      subscriptions.push(lowerOn(m, paramEnv, aggsByName, reposByName, repoForAgg, saveResolver));
+      subscriptions.push(lowerOn(m, paramEnv, aggsByName, reposByName, repoForAgg));
     }
     // Property / Apply handled above.
   }
@@ -205,7 +179,7 @@ export function lowerWorkflow(
     name: wf.name,
     params: primary?.params ?? [],
     transactional: !!wf.transactional,
-    isolation: wf.isolation as IsolationLevel | undefined,
+    isolation: menuValue(wf, "isolation") as IsolationLevel | undefined,
     statements: primary?.statements ?? [],
     savesAtExit: primary?.savesAtExit ?? [],
     creates,
@@ -227,15 +201,6 @@ export function lowerWorkflow(
   };
 }
 
-/** Build a `(service, op) → DomainServiceOperationIR` resolver over a context's
- *  lowered domain services. */
-function serviceOpResolver(
-  services: readonly DomainServiceIR[],
-): (service: string, op: string) => DomainServiceOperationIR | undefined {
-  const byName = new Map(services.map((s) => [s.name, s]));
-  return (service, op) => byName.get(service)?.operations.find((o) => o.name === op);
-}
-
 // Lower a `create [name](params) [by <expr>] { … }` workflow starter
 // (workflow-and-applier.md A2-S5f).  Params bind as
 // locals on the workflow `this`-env, the body lowers via
@@ -247,7 +212,6 @@ function lowerWorkflowCreate(
   aggsByName: Map<string, Aggregate>,
   reposByName: Map<string, Repository>,
   repoForAgg: Map<string, string>,
-  saveResolver?: SaveResolver,
 ): CreateIR {
   const boundParams = lowerCallableParams(c.params, baseEnv, { defaults: true });
   const params = boundParams.params;
@@ -283,7 +247,7 @@ function lowerWorkflowCreate(
   const lowered = lowerEntryBody(
     c.body,
     inner,
-    { aggsByName, reposByName, repoForAgg, saveResolver },
+    { aggsByName, reposByName, repoForAgg },
     declared,
     false,
   );
@@ -295,7 +259,7 @@ function lowerWorkflowCreate(
     params,
     ...(correlation ? { correlation } : {}),
     statements,
-    savesAtExit: computeSaves(statements, repoForAgg, undefined, saveResolver),
+    savesAtExit: computeSaves(statements, repoForAgg),
     ...(eventBinding ? { eventBinding } : {}),
     ...(eventRef ? { eventRef } : {}),
     ...(declared ? { returnType: declared } : {}),
@@ -326,20 +290,10 @@ function ctxAggRepoMaps(ctx: BoundedContext): {
   return { aggsByName, reposByName, repoForAgg };
 }
 
-function saveResolverFor(lowered?: SecondPassLowered): SaveResolver | undefined {
-  return lowered
-    ? {
-        resolveAggOp: aggregateOpResolver({ aggregates: lowered.aggregates }),
-        resolveServiceOp: serviceOpResolver(lowered.domainServices),
-      }
-    : undefined;
-}
-
-type SecondPassLowered = { aggregates: AggregateIR[]; domainServices: DomainServiceIR[] };
-
 /** `isolation(<level>)` on a command handler's header. */
 function isolationOf(h: CommandHandler): Pick<CommandHandlerIR, "isolation"> {
-  return h.isolation ? { isolation: h.isolation as IsolationLevel } : {};
+  const level = menuValue(h, "isolation");
+  return level ? { isolation: level as IsolationLevel } : {};
 }
 
 /** Lower a top-level `commandHandler name(params): T { … }` application-layer
@@ -352,10 +306,8 @@ export function lowerCommandHandler(
   h: CommandHandler,
   env: Env,
   ctx: BoundedContext,
-  lowered?: SecondPassLowered,
 ): CommandHandlerIR {
   const { aggsByName, reposByName, repoForAgg } = ctxAggRepoMaps(ctx);
-  const saveResolver = saveResolverFor(lowered);
   const boundParams = lowerCallableParams(h.params, env, { defaults: false });
   const params = boundParams.params;
   const inner = boundParams.env;
@@ -370,7 +322,7 @@ export function lowerCommandHandler(
       extern: true,
       ...(h.returnType ? { returnType: lowerType(h.returnType, env) } : {}),
       ...isolationOf(h),
-      statements: lowerExternGates(gatedBody(h), inner, ctx, lowered),
+      statements: lowerExternGates(gatedBody(h), inner, ctx),
       savesAtExit: [],
       returnTags: [],
     };
@@ -383,7 +335,7 @@ export function lowerCommandHandler(
   const { statements, returnValue, returnTags } = lowerEntryBody(
     gatedBody(h),
     inner,
-    { aggsByName, reposByName, repoForAgg, saveResolver },
+    { aggsByName, reposByName, repoForAgg },
     declared,
     true,
   );
@@ -395,7 +347,7 @@ export function lowerCommandHandler(
     ...(declared ? { returnType: declared } : {}),
     ...isolationOf(h),
     statements,
-    savesAtExit: computeSaves(statements, repoForAgg, undefined, saveResolver),
+    savesAtExit: computeSaves(statements, repoForAgg),
     ...(returnValue ? { returnValue } : {}),
     returnTags: returnTags ?? [],
     extern: false,
@@ -409,20 +361,12 @@ function lowerExternGates(
   body: readonly Statement[],
   env: Env,
   ctx: BoundedContext,
-  lowered: SecondPassLowered | undefined,
 ): WorkflowStmtIR[] {
   const { aggsByName, reposByName, repoForAgg } = ctxAggRepoMaps(ctx);
   const gates: WorkflowStmtIR[] = [];
   for (const s of body) {
     if (!isRequiresStmt(s)) continue;
-    const l = lowerWorkflowStatement(
-      s,
-      env,
-      aggsByName,
-      reposByName,
-      repoForAgg,
-      saveResolverFor(lowered),
-    );
+    const l = lowerWorkflowStatement(s, env, aggsByName, reposByName, repoForAgg);
     if (l.stmt) gates.push(l.stmt);
   }
   return gates;
@@ -432,14 +376,8 @@ function lowerExternGates(
  *  member (unfoldable-api-derivation.md, Layer 3).  Like `lowerCommandHandler`
  *  but `returnType` is required (a query always produces a response); the
  *  no-mutation contract is enforced by the IR validator, not here. */
-export function lowerQueryHandler(
-  h: QueryHandler,
-  env: Env,
-  ctx: BoundedContext,
-  lowered?: SecondPassLowered,
-): QueryHandlerIR {
+export function lowerQueryHandler(h: QueryHandler, env: Env, ctx: BoundedContext): QueryHandlerIR {
   const { aggsByName, reposByName, repoForAgg } = ctxAggRepoMaps(ctx);
-  const saveResolver = saveResolverFor(lowered);
   const boundParams = lowerCallableParams(h.params, env, { defaults: false });
   const params = boundParams.params;
   const inner = boundParams.env;
@@ -451,7 +389,7 @@ export function lowerQueryHandler(
       params,
       extern: true,
       returnType: lowerType(h.returnType, env),
-      statements: lowerExternGates(gatedBody(h), inner, ctx, lowered),
+      statements: lowerExternGates(gatedBody(h), inner, ctx),
       savesAtExit: [],
       returnTags: [],
     };
@@ -460,7 +398,7 @@ export function lowerQueryHandler(
   const { statements, returnValue, returnTags } = lowerEntryBody(
     gatedBody(h),
     inner,
-    { aggsByName, reposByName, repoForAgg, saveResolver },
+    { aggsByName, reposByName, repoForAgg },
     declared,
     true,
   );
@@ -471,7 +409,7 @@ export function lowerQueryHandler(
     params,
     returnType: declared,
     statements,
-    savesAtExit: computeSaves(statements, repoForAgg, undefined, saveResolver),
+    savesAtExit: computeSaves(statements, repoForAgg),
     ...(returnValue ? { returnValue } : {}),
     returnTags: returnTags ?? [],
     extern: false,
@@ -509,12 +447,11 @@ function lowerEntryBody(
     aggsByName: Map<string, Aggregate>;
     reposByName: Map<string, Repository>;
     repoForAgg: Map<string, string>;
-    saveResolver?: SaveResolver;
   },
   declared: TypeIR | undefined,
   handler: boolean,
 ): { statements: WorkflowStmtIR[]; returnValue?: ExprIR; returnTags?: string[] } {
-  const { aggsByName, reposByName, repoForAgg, saveResolver } = maps;
+  const { aggsByName, reposByName, repoForAgg } = maps;
   const statements: WorkflowStmtIR[] = [];
   let returnValue: ExprIR | undefined;
   let returnTags: string[] | undefined;
@@ -558,7 +495,7 @@ function lowerEntryBody(
       }
       continue;
     }
-    const l = lowerWorkflowStatement(s, inner, aggsByName, reposByName, repoForAgg, saveResolver);
+    const l = lowerWorkflowStatement(s, inner, aggsByName, reposByName, repoForAgg);
     if (l.pre) statements.push(...l.pre);
     if (guard && s === guard.ifLet && l.stmt?.kind === "if-let") {
       statements.push({ ...l.stmt, thenBody: [], savesInThen: [] });
@@ -723,7 +660,6 @@ function lowerOn(
   aggsByName: Map<string, Aggregate>,
   reposByName: Map<string, Repository>,
   repoForAgg: Map<string, string>,
-  saveResolver?: SaveResolver,
 ): OnIR {
   const eventName = o.event.ref?.name ?? o.event.$refText;
   const inner = withBodyNames(
@@ -737,14 +673,13 @@ function lowerOn(
     aggsByName,
     reposByName,
     repoForAgg,
-    saveResolver,
   );
   return {
     event: eventName,
     param: o.param,
     ...(correlation ? { correlation } : {}),
     statements,
-    savesAtExit: computeSaves(statements, repoForAgg, undefined, saveResolver),
+    savesAtExit: computeSaves(statements, repoForAgg),
   };
 }
 
@@ -782,19 +717,11 @@ function lowerWorkflowStatements(
   aggsByName: Map<string, Aggregate>,
   reposByName: Map<string, Repository>,
   repoForAgg: Map<string, string>,
-  saveResolver: SaveResolver | undefined,
   into: WorkflowStmtIR[] = [],
 ): { statements: WorkflowStmtIR[]; envAfter: Env } {
   let walkEnv = env;
   for (const s of body) {
-    const lowered = lowerWorkflowStatement(
-      s,
-      walkEnv,
-      aggsByName,
-      reposByName,
-      repoForAgg,
-      saveResolver,
-    );
+    const lowered = lowerWorkflowStatement(s, walkEnv, aggsByName, reposByName, repoForAgg);
     if (lowered.pre) into.push(...lowered.pre);
     if (lowered.stmt) into.push(lowered.stmt);
     walkEnv = lowered.envAfter;
@@ -828,23 +755,15 @@ function lowerWorkflowStatement(
   aggsByName: Map<string, Aggregate>,
   reposByName: Map<string, Repository>,
   repoForAgg: Map<string, string>,
-  saveResolver?: SaveResolver,
 ): LoweredWorkflowStmt {
   const pre: WorkflowStmtIR[] = [];
   const hoisted = hoistReads(
     hoistableReads(stmt, reposByName, queryNamesOf(env.ctx)),
     env,
-    { aggsByName, reposByName, repoForAgg, saveResolver },
+    { aggsByName, reposByName, repoForAgg },
     pre,
   );
-  const lowered = lowerWorkflowStatementInner(
-    stmt,
-    hoisted,
-    aggsByName,
-    reposByName,
-    repoForAgg,
-    saveResolver,
-  );
+  const lowered = lowerWorkflowStatementInner(stmt, hoisted, aggsByName, reposByName, repoForAgg);
   const withPre = pre.length > 0 ? { pre } : {};
   if (!lowered.stmt) return { ...lowered, ...withPre };
   return {
@@ -858,7 +777,6 @@ type BodyMaps = {
   aggsByName: Map<string, Aggregate>;
   reposByName: Map<string, Repository>;
   repoForAgg: Map<string, string>;
-  saveResolver?: SaveResolver;
 };
 
 /** Bind each read in `reads` to a fresh local, in order, through the `let`
@@ -888,7 +806,6 @@ function hoistReads(
       maps.aggsByName,
       maps.reposByName,
       maps.repoForAgg,
-      maps.saveResolver,
     );
     if (l.stmt) into.push({ ...l.stmt, origin: originFor(h.chain) });
     at = { ...l.envAfter, hoistedReads: new Map([...(at.hoistedReads ?? []), [h.chain, name]]) };
@@ -944,7 +861,6 @@ function lowerWorkflowStatementInner(
   aggsByName: Map<string, Aggregate>,
   reposByName: Map<string, Repository>,
   repoForAgg: Map<string, string>,
-  saveResolver?: SaveResolver,
 ): LoweredWorkflowStmt {
   if (isPreconditionStmt(stmt)) {
     return {
@@ -983,62 +899,36 @@ function lowerWorkflowStatementInner(
     // Refused by the AST validator (`loom.workflow-steps-later-version`); the
     // body lowers inline so a tolerant consumer of a refused document still
     // sees its statements.
-    const body = lowerWorkflowStatements(
-      stmt.body,
-      env,
-      aggsByName,
-      reposByName,
-      repoForAgg,
-      saveResolver,
-    );
+    const body = lowerWorkflowStatements(stmt.body, env, aggsByName, reposByName, repoForAgg);
     return { stmt: null, pre: body.statements, envAfter: body.envAfter };
   }
   if (isWithStmt(stmt)) {
-    // `organizationContext.org` and `currentUser` lower; the AST validator
+    // `currentTenant` and `currentUser` lower; the AST validator
     // refuses every other provider, and a `currentUser` value that is neither
     // `cause` nor a declared service principal.
     if (stmt.provider === "currentUser") {
       const name = isNameRef(stmt.value) ? stmt.value.name : "cause";
-      const body = lowerWorkflowStatements(
-        stmt.body,
-        env,
-        aggsByName,
-        reposByName,
-        repoForAgg,
-        saveResolver,
-      );
+      const body = lowerWorkflowStatements(stmt.body, env, aggsByName, reposByName, repoForAgg);
       return {
         stmt: {
           kind: "with-user",
           principal: name === "cause" ? { kind: "cause" } : { kind: "service", name },
           body: body.statements,
-          savesInScope: computeSaves(body.statements, repoForAgg, undefined, saveResolver),
+          savesInScope: computeSaves(body.statements, repoForAgg),
         },
         envAfter: env,
       };
     }
     const org = lowerExpr(stmt.value, env);
-    const body = lowerWorkflowStatements(
-      stmt.body,
-      env,
-      aggsByName,
-      reposByName,
-      repoForAgg,
-      saveResolver,
-    );
+    const body = lowerWorkflowStatements(stmt.body, env, aggsByName, reposByName, repoForAgg);
     return {
       stmt: {
-        kind: "with-org",
+        kind: "with-tenant",
         org,
         body: body.statements,
         // A block saves what it dirties at its own end, rows bound before it
-        // included: the save then runs in the block's org.
-        savesInScope: ifBranchSaves(
-          body.statements,
-          repoForAgg,
-          outerAggregate(env, aggsByName),
-          saveResolver,
-        ),
+        // included: the save then runs in the block's tenant.
+        savesInScope: ifBranchSaves(body.statements, repoForAgg, outerAggregate(env, aggsByName)),
       },
       envAfter: env,
     };
@@ -1084,18 +974,12 @@ function lowerWorkflowStatementInner(
       aggsByName,
       reposByName,
       repoForAgg,
-      saveResolver,
     );
-    const savesPerIteration = computeSaves(
-      body,
-      repoForAgg,
-      {
-        name: stmt.var,
-        aggName: varAggName,
-        repoName,
-      },
-      saveResolver,
-    );
+    const savesPerIteration = computeSaves(body, repoForAgg, {
+      name: stmt.var,
+      aggName: varAggName,
+      repoName,
+    });
     return {
       stmt: {
         kind: "for-each",
@@ -1146,7 +1030,6 @@ function lowerWorkflowStatementInner(
       aggsByName,
       reposByName,
       repoForAgg,
-      saveResolver,
     );
     const { statements: loweredElse } = lowerWorkflowStatements(
       stmt.elseBody ?? [],
@@ -1154,24 +1037,18 @@ function lowerWorkflowStatementInner(
       aggsByName,
       reposByName,
       repoForAgg,
-      saveResolver,
     );
     // A `notFound` directly in the `else` is the miss of THIS lookup, so its
     // default sentence names the lookup's aggregate (`Ticket not found`).
     const elseBody = loweredElse.map((s) =>
       s.kind === "not-found" && aggName !== "Unknown" ? { ...s, subject: aggName } : s,
     );
-    const savesInThen = computeSaves(
-      thenBody,
-      repoForAgg,
-      {
-        name: stmt.var,
-        aggName,
-        repoName: saveRepoName,
-      },
-      saveResolver,
-    );
-    const savesInElse = computeSaves(elseBody, repoForAgg, undefined, saveResolver);
+    const savesInThen = computeSaves(thenBody, repoForAgg, {
+      name: stmt.var,
+      aggName,
+      repoName: saveRepoName,
+    });
+    const savesInElse = computeSaves(elseBody, repoForAgg);
     return {
       stmt: {
         kind: "if-let",
@@ -1219,22 +1096,14 @@ function lowerWorkflowStatementInner(
     // binding it dirties — its own and the ones declared before the `if` — so
     // a row the taken branch does not touch is never written.
     const lowerBranch = (body: readonly Statement[]) =>
-      lowerWorkflowStatements(body, env, aggsByName, reposByName, repoForAgg, saveResolver)
-        .statements;
+      lowerWorkflowStatements(body, env, aggsByName, reposByName, repoForAgg).statements;
     // An optional binding counts too: an op on it un-narrowed is refused by
     // `loom.nullable-receiver`, which names that defect on its own.
     const outerAgg = outerAggregate(env, aggsByName);
     const thenBody = lowerBranch(stmt.thenBody);
     const elseBody = stmt.elseIf
       ? (() => {
-          const l = lowerWorkflowStatement(
-            stmt.elseIf,
-            env,
-            aggsByName,
-            reposByName,
-            repoForAgg,
-            saveResolver,
-          );
+          const l = lowerWorkflowStatement(stmt.elseIf, env, aggsByName, reposByName, repoForAgg);
           return [...(l.pre ?? []), ...(l.stmt ? [l.stmt] : [])];
         })()
       : lowerBranch(stmt.elseBody);
@@ -1245,8 +1114,8 @@ function lowerWorkflowStatementInner(
         source: cstText(stmt.cond),
         thenBody,
         ...(elseBody.length > 0 ? { elseBody } : {}),
-        savesInThen: ifBranchSaves(thenBody, repoForAgg, outerAgg, saveResolver),
-        savesInElse: ifBranchSaves(elseBody, repoForAgg, outerAgg, saveResolver),
+        savesInThen: ifBranchSaves(thenBody, repoForAgg, outerAgg),
+        savesInElse: ifBranchSaves(elseBody, repoForAgg, outerAgg),
       },
       envAfter: env,
     };
@@ -1277,7 +1146,6 @@ function lowerWorkflowStatementInner(
         aggsByName,
         reposByName,
         repoForAgg,
-        saveResolver,
       ).statements;
     // A subject bound to an error-carrying mutating call's result: the call's
     // mutations commit only where the result is not an error, so each such arm
@@ -1302,7 +1170,7 @@ function lowerWorkflowStatementInner(
             }
           : undefined;
       const isError = isErrorVariantTag(variantTag(varType), env);
-      const savesInArm = computeSaves(body, repoForAgg, binder, saveResolver);
+      const savesInArm = computeSaves(body, repoForAgg, binder);
       return {
         varType,
         ...(arm.binding ? { binding: arm.binding } : {}),
@@ -1324,7 +1192,7 @@ function lowerWorkflowStatementInner(
           s.kind === "not-found" && missed ? { ...s, subject: missed } : s,
         )
       : undefined;
-    const savesInElse = computeSaves(elseBody ?? [], repoForAgg, undefined, saveResolver);
+    const savesInElse = computeSaves(elseBody ?? [], repoForAgg);
     // The `else` of a guarded match commits only when every variant it covers
     // is a success; one that covers an error saves nothing for the call (an
     // `else` covering both is refused by `loom.workflow-mutation-result-unmatched`).
@@ -1403,6 +1271,7 @@ function lowerWorkflowStatementInner(
           name: stmt.name,
           aggName: factory.aggName,
           fields,
+          ...bypass,
         },
         envAfter: withLocal(env, stmt.name, "let", aggType),
         binding: { name: stmt.name, aggName: factory.aggName, repoName },
@@ -1661,12 +1530,11 @@ function lowerWorkflowStatementInner(
         binding: { name: stmt.name, aggName, repoName: repo.name },
       };
     }
-    // A mutating call bound with `let`: `let r = a.withdraw(x)` (an operation
-    // of the aggregate a local holds) or `let r = Transfer.run(…)` (a
-    // `mutating` domain-service operation).  Lowered to the call statement it
-    // is, carrying the binding, so it mutates — and saves — exactly what the
-    // bare statement does.
-    const boundCall = lowerBoundMutatingCall(stmt, env, aggsByName, repoForAgg, saveResolver);
+    // A mutating call bound with `let`: `let r = a.withdraw(x)`, an operation
+    // of the aggregate a local holds.  Lowered to the call statement it is,
+    // carrying the binding, so it mutates — and saves — exactly what the bare
+    // statement does.
+    const boundCall = lowerBoundMutatingCall(stmt, env, aggsByName, repoForAgg);
     if (boundCall) return boundCall;
     // expr-let: scalar / generic expression.  A declared type is the binding's
     // type, and the value lowers against it (literal promotion).
@@ -1686,9 +1554,18 @@ function lowerWorkflowStatementInner(
       exprIR.kind === "call" &&
       exprIR.callKind === "remote-api-op" &&
       (t.kind === "union" || t.kind === "optional");
+    // A `create` over an api answers the `{ id }` envelope, whatever record the
+    // pass names: the binding's type carries that.
+    const bound: TypeIR =
+      exprIR.kind === "call" &&
+      exprIR.callKind === "remote-api-op" &&
+      exprIR.remoteApiOp.answersId &&
+      t.kind === "entity"
+        ? { ...t, createAnswer: true }
+        : t;
     return {
-      stmt: { kind: "expr-let", name: stmt.name, type: t, expr: exprIR },
-      envAfter: withLocal(env, stmt.name, "let", t, {
+      stmt: { kind: "expr-let", name: stmt.name, type: bound, expr: exprIR },
+      envAfter: withLocal(env, stmt.name, "let", bound, {
         ...(remoteAbsenceUnion ? { absenceUnion: true } : {}),
       }),
     };
@@ -1725,15 +1602,12 @@ function lowerWorkflowStatementInner(
           envAfter: env,
         };
       }
-      // `Transfer.run(args)` — a bare orchestrator call into a `domainService`
-      // operation (domain-services.md rev. 4, the `mutating` tier).  Checked
-      // before the generic op-call path so a service name (not an in-scope
-      // local) isn't mistaken for an aggregate let-binding receiver.  Lowers to
-      // a `domain-service-call` carrying a render-ready `callKind:
-      // "domain-service"` Call (rides each backend's `render-expr`); the
-      // aggregate args a `mutating` service writes become exit-save targets,
-      // derived in `computeSaves`.  Mirrors the operation-body arm in
-      // `lower-stmt.ts`.
+      // `Policy.check(args)` — a bare call into a `domainService` operation,
+      // run for its guards.  Checked before the generic op-call path so a
+      // service name (not an in-scope local) isn't mistaken for an aggregate
+      // let-binding receiver.  Lowers to a `domain-service-call` carrying a
+      // render-ready `callKind: "domain-service"` Call (rides each backend's
+      // `render-expr`).  Mirrors the operation-body arm in `lower-stmt.ts`.
       if (!env.locals.has(lv.head)) {
         const svc = findDomainServiceByName(env, lv.head);
         if (svc) {
@@ -1913,12 +1787,11 @@ function lowerWorkflowStatementInner(
 }
 
 /** `let r = a.op(args)` over an operation of the aggregate local `a` holds →
- *  an `op-call` with a `result`; `let r = Svc.op(args)` over a `mutating`
- *  domain-service operation → a `domain-service-call` with a `result`.
- *  Anything else is not a bound mutating call (undefined).
+ *  an `op-call` with a `result`.  Anything else is not a bound mutating call
+ *  (undefined).
  *
  *  When the result type is a union with `error` variants the binding carries a
- *  `resultGuard`: the aggregates the call mutates, which a later statement
+ *  `resultGuard`: the aggregate the call mutates, which a later statement
  *  `match` over the binding saves in its non-error arms (and which
  *  `computeSaves` leaves out of every exit save). */
 function lowerBoundMutatingCall(
@@ -1926,70 +1799,39 @@ function lowerBoundMutatingCall(
   env: Env,
   aggsByName: Map<string, Aggregate>,
   repoForAgg: Map<string, string>,
-  saveResolver: SaveResolver | undefined,
 ): LoweredWorkflowStmt | undefined {
   const expr = stmt.expr;
   if (!expr || !isPostfixChain(expr) || expr.suffixes.length !== 1) return undefined;
   const suffix = expr.suffixes[0]!;
   if (!isMemberSuffix(suffix) || !suffix.call || !isNameRef(expr.head)) return undefined;
-  const head = expr.head.name;
-  const opName = suffix.member;
-  const saveOf = (name: string, aggName: string) => ({
-    name,
+  const target = expr.head.name;
+  const op = suffix.member;
+  const aggName = aggNameForLocal(env, target);
+  const agg = aggName ? aggsByName.get(aggName) : undefined;
+  if (!aggName || !agg?.members.some((m) => isOperation(m) && m.name === op)) return undefined;
+  const lowered = lowerExpr(expr, env);
+  if (lowered.kind !== "method-call") return undefined;
+  const type = stmt.type ? lowerType(stmt.type, env) : passType(expr, env);
+  const errorVariants =
+    type.kind === "union"
+      ? type.variants.map(variantTag).filter((tag) => isErrorVariantTag(tag, env))
+      : [];
+  const save = {
+    name: target,
     aggName,
     repoName: repoForAgg.get(aggName) ?? repositoryName(aggName),
-  });
-  const resultOf = (mutated: { name: string; aggName: string; repoName: string }[]) => {
-    const type = stmt.type ? lowerType(stmt.type, env) : passType(expr, env);
-    const errorVariants =
-      type.kind === "union"
-        ? type.variants.map(variantTag).filter((tag) => isErrorVariantTag(tag, env))
-        : [];
-    const resultGuard = errorVariants.length > 0 ? { saves: mutated, errorVariants } : undefined;
-    return {
-      result: { name: stmt.name, type, errorVariants },
-      envAfter: withLocal(env, stmt.name, "let", type, resultGuard ? { resultGuard } : {}),
-    };
   };
-  if (env.locals.has(head)) {
-    const aggName = aggNameForLocal(env, head);
-    const agg = aggName ? aggsByName.get(aggName) : undefined;
-    if (!aggName || !agg?.members.some((m) => isOperation(m) && m.name === opName)) {
-      return undefined;
-    }
-    const lowered = lowerExpr(expr, env);
-    if (lowered.kind !== "method-call") return undefined;
-    const { result, envAfter } = resultOf([saveOf(head, aggName)]);
-    return {
-      stmt: { kind: "op-call", target: head, aggName, op: opName, args: lowered.args, result },
-      envAfter,
-    };
-  }
-  const svc = findDomainServiceByName(env, head);
-  const svcOp = svc ? saveResolver?.resolveServiceOp(svc.name, opName) : undefined;
-  if (!svc || !svcOp || !saveResolver) return undefined;
-  const mutatedParams = mutatedParamNames(svcOp, saveResolver.resolveAggOp);
-  if (mutatedParams.size === 0) return undefined;
-  const call = lowerExpr(expr, env);
-  if (call.kind !== "call" || call.callKind !== "domain-service") return undefined;
-  const callArgs = call.args;
-  const mutated: { name: string; aggName: string; repoName: string }[] = [];
-  svcOp.params.forEach((p, i) => {
-    const arg = callArgs[i];
-    if (mutatedParams.has(p.name) && p.type.kind === "entity" && arg?.kind === "ref") {
-      mutated.push(saveOf(arg.name, p.type.name));
-    }
-  });
-  const { result, envAfter } = resultOf(mutated);
+  const resultGuard = errorVariants.length > 0 ? { saves: [save], errorVariants } : undefined;
   return {
     stmt: {
-      kind: "domain-service-call",
-      service: svc.name,
-      op: opName,
-      call,
-      result,
+      kind: "op-call",
+      target,
+      aggName,
+      op,
+      args: lowered.args,
+      result: { name: stmt.name, type, errorVariants },
     },
-    envAfter,
+    envAfter: withLocal(env, stmt.name, "let", type, resultGuard ? { resultGuard } : {}),
   };
 }
 

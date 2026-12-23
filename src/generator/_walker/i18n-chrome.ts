@@ -62,6 +62,13 @@ export const CHROME_MESSAGES: Record<string, string> = {
   // `Apps {}`'s landmark name.  The app labels inside it are the gateway's,
   // fetched at run time, so they are not this ui's to translate.
   [chromeKey("apps")]: "Apps",
+  // `OrgSwitch`'s own words.
+  [chromeKey("switchTenant")]: "Switch tenant",
+  [chromeKey("yourTenants")]: "Your tenants",
+  [chromeKey("supportAccess")]: "Support access",
+  [chromeKey("searchTenants")]: "Search tenants",
+  [chromeKey("accessReason")]: "Access reason",
+  [chromeKey("enterTenant")]: "Enter",
   [chromeKey("previous")]: "Previous",
   [chromeKey("next")]: "Next",
   [chromeKey("filter")]: "Filter",
@@ -112,6 +119,9 @@ export const CHROME_MESSAGES: Record<string, string> = {
   [chromeKey("goBack")]: "Go back",
   [chromeKey("close")]: "Close",
   [chromeKey("closeDialog")]: "Close dialog",
+  // The toast after an operation, for a pack whose sentence list asks for it
+  // in place of the per-operation `operationSucceeded`.
+  [chromeKey("operationDone")]: "Done",
   // The accessible reason on a `when`-gated operation trigger while its
   // `GET /{id}/can_<op>` probe answers `{ allowed: false }`.
   [chromeKey("opNotAllowed")]: "Not available in the current state",
@@ -485,6 +495,14 @@ function ofName(call: ExprIR & { kind: "call" }, argName: string): string | unde
   return undefined;
 }
 
+/** The chrome name of the toast after operation `op`: a pack that asks for
+ *  `operationDone` says `Done`, any other names the operation. */
+export function operationToastName(sentences: readonly string[] | undefined, op: string): string {
+  return sentences?.includes("operationDone")
+    ? "operationDone"
+    : sentenceChromeName("operationSucceeded", op);
+}
+
 /** A form call that supplies its own `onSubmit:` handler renders no default
  *  success toast, so it reads no `created` / `completed` sentence. */
 function hasCustomSubmit(call: ExprIR & { kind: "call" }): boolean {
@@ -539,6 +557,7 @@ export function sentenceChromeNamesForUi(ui: UiIR, scope?: FormSentenceScope): s
         if (opName === "") return;
         if (wants("operationSucceeded"))
           names.add(sentenceChromeName("operationSucceeded", opName));
+        if (wants("operationDone")) names.add("operationDone");
         const owner = ofName(e, "of");
         for (const agg of owner ? [aggregates.get(owner)] : aggregates.values()) {
           for (const op of agg?.operations ?? []) {
@@ -618,6 +637,14 @@ export type ChromeContribution =
 export const CHROME_BY_PRIMITIVE: Record<string, ChromeContribution> = {
   Loader: [entry("loading")],
   Apps: [entry("apps")],
+  OrgSwitch: [
+    entry("switchTenant"),
+    entry("yourTenants"),
+    entry("supportAccess"),
+    entry("searchTenants"),
+    entry("accessReason"),
+    entry("enterTenant"),
+  ],
   // Every shipped pack's grid renders the pager unconditionally; the per-column
   // filter input rides `hasFilters`, so the placeholder is contributed only when
   // a column is actually filterable — the SAME predicate the emitter gates that

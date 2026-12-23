@@ -79,7 +79,7 @@ system Demo {
         group by c.name
         select name = c.name, n = count()
       }
-      workflow Signup { create(n: string) { let c = Customer.create(name: n) } }
+      workflow Signup { create(n: string) { send CreateCustomerCommand { name: n } } }
     }
   }
   api CApi has routes(of: S)
@@ -163,7 +163,7 @@ describe("a host-state primitive inside a HEEx component is hoisted to the host 
   it("does not fire on a non-LiveView frontend, where the same body renders", async () => {
     const files = await generateSystemFiles(`
       system Demo2 {
-        subdomain S { context C has handlers { aggregate Customer has crud { name: string } } }
+        subdomain S { context C has handlers { aggregate Customer is optimisticallyConcurrent, has crud { name: string } } }
         api CApi has routes(of: S)
         ui Web {
           api C: CApi

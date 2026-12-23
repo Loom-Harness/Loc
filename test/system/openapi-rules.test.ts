@@ -1,6 +1,6 @@
 // The model's rules in the reference OpenAPI document: each operation's
 // `x-rules` (owner rulings 661, 663, 667), `403` only where a gate exists, and
-// the `x-org-context` switch only where the model reads `organizationContext`
+// the `x-tenant-context` switch only where the model reads `currentTenant`
 // (ruling 664).  These are claims about the compiler's own artefact, so they
 // are asserted on the document.
 
@@ -9,11 +9,14 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { entrySurface, httpEntries } from "../../src/ir/plan/entry-surface.js";
+import { queryProjectionRouteStatuses } from "../../src/ir/plan/read-route-status.js";
+import type { BoundedContextIR, ProjectionIR } from "../../src/ir/types/loom-ir.js";
 import { renderSystemOpenApi } from "../../src/system/openapi.js";
 import { serviceSlug } from "../../src/util/service-slug.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { systemsOf } from "../_helpers/system-view.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const CORPUS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/corpus");
@@ -42,7 +45,7 @@ const op = (doc: Doc, method: string, p: string): Op => {
 };
 
 const switchDeclared = (o: Op): boolean =>
-  (o.parameters ?? []).some((p) => p.$ref === "#/components/parameters/OrgContext");
+  (o.parameters ?? []).some((p) => p.$ref === "#/components/parameters/TenantContext");
 
 describe("x-rules on the exit fixture", () => {
   it("states the gate, the tenancy stance and the invariant of the gated operation", async () => {
@@ -103,7 +106,7 @@ describe("x-rules on the exit fixture", () => {
     expect(doc!.components.parameters).toBeUndefined();
   });
 
-  it("declares the switch, with its 403, where the model reads organizationContext", async () => {
+  it("declares the switch, with its 403, where the model reads currentTenant", async () => {
     const [doc] = await documents("org-context");
     const ops = Object.values(doc!.paths).flatMap((item) => Object.values(item));
     expect(ops.length).toBeGreaterThan(0);
@@ -121,7 +124,6 @@ const GATE_WAIVERS: Record<string, string> = {
   "inheritance-read-gates: GET /api/vehicles": "#6864",
   "inheritance-read-gates: GET /api/vehicles/{id}": "#6864",
   "read-gates: GET /api/orders/{id}/can_reopen": "#6863",
-  "read-gates: GET /api/projections/open_orders": "#6820",
 };
 
 describe("403 in every corpus document", () => {
@@ -158,9 +160,7 @@ describe("403 in every corpus document", () => {
 
 /** Gated entries whose document disagrees with the plan.  They ratchet: an
  *  entry that stops disagreeing fails until its line is removed. */
-const PLAN_GATE_WAIVERS: Record<string, string> = {
-  "read-gates: GET /api/projections/open_orders": "#6820",
-};
+const PLAN_GATE_WAIVERS: Record<string, string> = {};
 
 describe("403 and x-rules.requires follow the plan's gates", () => {
   // Every api entry the plan gives a refusing gate — a derived route's
@@ -183,7 +183,7 @@ describe("403 and x-rules.requires follow the plan's gates", () => {
       } catch {
         continue;
       }
-      for (const sys of model.systems) {
+      for (const sys of systemsOf(model)) {
         const docs = renderSystemOpenApi(sys);
         for (const d of sys.deployables) {
           const text = docs.get(serviceSlug(d.name));
@@ -210,4 +210,24 @@ describe("403 and x-rules.requires follow the plan's gates", () => {
     expectReach("gated entries on the domain rung", domain, 6);
     expect([...new Set(wrong)].sort()).toEqual(Object.keys(PLAN_GATE_WAIVERS).sort());
   }, 600_000);
+});
+
+describe("a query-time projection's error statuses", () => {
+  const ctx = { enums: [], valueObjects: [] } as unknown as BoundedContextIR;
+  const projection = (over: object): ProjectionIR =>
+    ({ params: [], query: {}, ...over }) as unknown as ProjectionIR;
+
+  it("publishes 422 for a parameterised read and no 403 for an ungated one", async () => {
+    const [doc] = await documents("projection-params");
+    const read = op(doc!, "get", "/api/projections/qualifying");
+    expect(Object.keys(read.responses)).toEqual(["200", "422"]);
+  });
+
+  it("declares 403 for a gate, 422 for a parameter, and neither otherwise", () => {
+    const gate = { query: { requires: { kind: "literal", lit: "bool", value: "true" } } };
+    const params = [{ name: "n", type: { kind: "primitive", name: "int" } }];
+    expect(queryProjectionRouteStatuses(projection({}), ctx)).toEqual([]);
+    expect(queryProjectionRouteStatuses(projection(gate), ctx)).toEqual([403]);
+    expect(queryProjectionRouteStatuses(projection({ ...gate, params }), ctx)).toEqual([403, 422]);
+  });
 });

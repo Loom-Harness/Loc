@@ -1,5 +1,5 @@
 import { cacheStoragesOf } from "../ir/plan/cache.js";
-import type { DeployableIR, SystemIR } from "../ir/types/loom-ir.js";
+import type { DeclaredSystemIR, DeployableIR } from "../ir/types/loom-ir.js";
 import { gatewaysOf } from "../ir/util/gateway.js";
 import { API_BASE_PATH } from "../util/api-base.js";
 import { emissionSink } from "../util/emission-sink.js";
@@ -41,7 +41,7 @@ import {
 //     NOTES.txt
 // ---------------------------------------------------------------------------
 
-function chartName(sys: SystemIR): string {
+function chartName(sys: DeclaredSystemIR): string {
   return kName(sys.name) || "app";
 }
 
@@ -58,7 +58,7 @@ interface HelmNames {
   readonly labels: string;
 }
 
-function helmNames(sys: SystemIR): HelmNames {
+function helmNames(sys: DeclaredSystemIR): HelmNames {
   const chart = chartName(sys);
   return {
     name: `${chart}.name`,
@@ -69,7 +69,7 @@ function helmNames(sys: SystemIR): HelmNames {
   };
 }
 
-function renderChartYaml(sys: SystemIR): string {
+function renderChartYaml(sys: DeclaredSystemIR): string {
   return [
     "apiVersion: v2",
     `name: ${chartName(sys)}`,
@@ -81,7 +81,7 @@ function renderChartYaml(sys: SystemIR): string {
   ].join("\n");
 }
 
-function renderHelpers(sys: SystemIR): string {
+function renderHelpers(sys: DeclaredSystemIR): string {
   const h = helmNames(sys);
   // Name helpers + a shared label block.  `<chart>.fullname` is
   // `<release>-<chart>`, truncated to the 63-char DNS limit.
@@ -102,7 +102,11 @@ function renderHelpers(sys: SystemIR): string {
   ].join("\n");
 }
 
-function renderValues(sys: SystemIR, workloads: WorkloadModel[], brokers: BrokerModel[]): string {
+function renderValues(
+  sys: DeclaredSystemIR,
+  workloads: WorkloadModel[],
+  brokers: BrokerModel[],
+): string {
   const lines: string[] = [];
   lines.push("# Auto-generated chart values.  Override per environment with");
   lines.push("# `--set key=value` or `-f values.prod.yaml`.");
@@ -367,7 +371,11 @@ function renderIngressTemplate(h: HelmNames, w: WorkloadModel): string {
 
 /** A gateway's Ingress: the cluster's front door over the parts it gathers,
  *  on by default since it is what the gateway declares. */
-function renderGatewayIngressTemplate(h: HelmNames, sys: SystemIR, gateway: DeployableIR): string {
+function renderGatewayIngressTemplate(
+  h: HelmNames,
+  sys: DeclaredSystemIR,
+  gateway: DeployableIR,
+): string {
   const v = `.Values.${gateway.name}`;
   const name = kName(gateway.name);
   const lines: string[] = [];
@@ -530,7 +538,7 @@ function dbKnob(envName: string): string {
   return envName === "MIGRATOR_DATABASE_URL" ? "migratorUrl" : "url";
 }
 
-function renderNotes(sys: SystemIR, workloads: WorkloadModel[]): string {
+function renderNotes(sys: DeclaredSystemIR, workloads: WorkloadModel[]): string {
   const uiWorkloads = workloads.filter((w) => w.exposesUi);
   const dbWorkloads = workloads.filter((w) => w.dbEnv.length > 0);
   const lines: string[] = [];
@@ -582,7 +590,7 @@ function gated(w: WorkloadModel, body: string): string {
  *  `WorkloadModel` (`buildWorkloads`) so it stays in lock-step with the raw
  *  manifests in `kubernetes.ts`. */
 export function renderHelmChart(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   translations?: GatewayTranslations,
 ): Map<string, string> {
   const out = emissionSink("system/helm");

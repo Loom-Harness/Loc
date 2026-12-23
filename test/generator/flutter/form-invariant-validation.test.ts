@@ -27,7 +27,7 @@ const SRC = `
 system Inv {
   api A has routes(of: D)
   subdomain D { context C has handlers {
-    aggregate Ticket has crud {
+    aggregate Ticket is optimisticallyConcurrent, has crud {
       title: string
       code: string
       priority: int

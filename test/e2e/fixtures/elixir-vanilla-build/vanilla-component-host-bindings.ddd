@@ -11,7 +11,7 @@
 system ComponentHostBindings {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string
         operation rename(n: string) { name := n }
       }
@@ -22,7 +22,7 @@ system ComponentHostBindings {
         group by c.name
         select name = c.name, n = count()
       }
-      workflow Signup { create(n: string) { let c = Customer.create(name: n) } }
+      workflow Signup { create(n: string) { send CreateCustomerCommand { name: n } } }
     }
   }
 

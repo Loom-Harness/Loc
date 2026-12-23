@@ -22,7 +22,7 @@
 system HandlerResourceOps {
   subdomain D {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         name: string
         operation retire() { emit OrderArchived { orderRef: id, name: name } }
         operation touch() { emit OrderTouched { orderRef: id, name: name } }
@@ -62,13 +62,13 @@ system HandlerResourceOps {
       workflow ReadArchived transactional {
         create(name: string) {
           salesFiles.get("orders/" + name)
-          let o = Order.create(name: "read:" + name)
+          send CreateOrderCommand { name: "read:" + name }
         }
       }
       workflow NotifyArchived transactional {
         create(name: string) {
           mail.send(name, "Order archived", "Your order " + name + " is archived.")
-          let o = Order.create(name: "mailed:" + name)
+          send CreateOrderCommand { name: "mailed:" + name }
         }
       }
 

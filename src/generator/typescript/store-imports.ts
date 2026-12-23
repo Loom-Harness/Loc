@@ -27,7 +27,7 @@ export const UNCONVERTED: readonly { readonly file: RegExp; readonly rows: strin
   { file: /^host\/query-projections\.ts$/, rows: "a query-time projection's sources" },
   { file: /^host\/workflows\.ts$/, rows: "workflow instances and the outbox" },
   { file: /(^|\/)([\w-]+\.)?routes\.ts$/, rows: "audit and provenance history" },
-  { file: /\/dispatch\.ts$/, rows: "audit and provenance history" },
+  { file: /\/dispatch\.ts$/, rows: "provenance history" },
 ];
 
 /** The tables themselves, and the barrels that join each context's. */
