@@ -8,9 +8,15 @@ system Ship {
     aggregate Shipment { orderRef: Order id  status: string }
     event OrderPlaced { order: Order id, at: datetime }
     channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: log }
+    command CreateShipment { orderRef: Order id  status: string }
+    commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+      let o = Shipment.create(orderRef: cmd.orderRef, status: cmd.status)
+      return o.id
+    }
+
     workflow OrderFulfillment {
       orderId: Order id
-      create(p: OrderPlaced) by p.order { let s = Shipment.create(orderRef: p.order, status: "Pending") }
+      create(p: OrderPlaced) by p.order { send CreateShipment { orderRef: p.order, status: "Pending" } }
     }
     test "placing transitions to Placed" {
       let o = Order.create(customerId: "c1", status: "Draft")

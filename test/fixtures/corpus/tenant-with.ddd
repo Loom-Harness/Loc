@@ -56,12 +56,12 @@ system TenantWith {
       event InvoiceQueued is tenantOwned { number: string }
       workflow noteOpened {
         on(e: InvoiceOpened) {
-          let reminder = Reminder.create(invoice: e.number, note: "opened")
+          send CreateReminderCommand { invoice: e.number, note: "opened" }
         }
       }
       workflow noteQueued {
         on(e: InvoiceQueued) {
-          let reminder = Reminder.create(invoice: e.number, note: "queued")
+          send CreateReminderCommand { invoice: e.number, note: "queued" }
         }
       }
 
@@ -73,7 +73,7 @@ system TenantWith {
           let owing = Invoice.all(Owing) ignoring tenantOwned
           for o in owing {
             with organizationContext.org = o.tenantId {
-              let reminder = Reminder.create(invoice: o.number, note: "repriced")
+              send CreateReminderCommand { invoice: o.number, note: "repriced" }
             }
           }
         }

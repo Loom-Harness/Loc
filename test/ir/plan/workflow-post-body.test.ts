@@ -1,7 +1,7 @@
 // `workflowPostBody` lists the steps a workflow command route runs after its
 // body, in the one order every backend keeps.  Pinned on corpus workflows that
 // reach each condition: an expected-failure result (commit, then the error
-// answer), a non-transactional body (no commit), its `transactional` twin, and
+// answer), a body that sends commands, its `transactional` twin, and
 // a durable `emit` captured inside the transaction.
 
 import { readFileSync } from "node:fs";
@@ -45,14 +45,10 @@ describe("workflowPostBody", () => {
     ]);
   });
 
-  it("commits only a body that runs in a transaction", async () => {
+  it("commits a body that sends commands, `transactional` or not", async () => {
     const steps = await stepsOf("workflow-end-commit");
-    expect(steps["Shop.BumpThenFail"]).toEqual(["exit-saves"]);
-    expect(steps["Shop.BumpThenFailAtomically"]).toEqual([
-      "exit-saves",
-      "commit",
-      "aggregate-events-flush",
-    ]);
+    expect(steps["Shop.BumpThenFail"]).toEqual(["commit", "aggregate-events-flush"]);
+    expect(steps["Shop.BumpThenFailAtomically"]).toEqual(["commit", "aggregate-events-flush"]);
   });
 
   it("captures a durable emit inside the transaction, before the commit", async () => {

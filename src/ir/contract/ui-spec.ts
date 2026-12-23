@@ -171,6 +171,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
         }),
       ),
       errorStatuses: keep,
+      tenantLink: keep,
       kind: keep,
       aggregate: keep,
       verb: keep,

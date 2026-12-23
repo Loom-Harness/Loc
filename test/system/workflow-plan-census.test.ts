@@ -65,7 +65,8 @@ import { fenceProblem } from "../_helpers/live-fences.js";
 //   deref-loads the same kind of callback comparing a `kind` with `"op-call"`
 //               and collecting its `.target` into a set (`names.add(st.target)`)
 //               — the hand-rolled "which loads does this body dereference" scan.
-//               → use `dereferencedLoads`.
+//               → none is needed: a `load` answers not-found for a missing row
+//               whether or not a later statement reads it.
 //   send-delivery a `sendDelivery(…)` call outside the validators, or a
 //               `.holdsTransaction` / `.transactional` read in a send renderer
 //               — a backend choosing where a send is delivered or what
@@ -1331,7 +1332,7 @@ describe("workflow-plan census: plan facts are not recomputed outside src/ir/pla
     expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
   });
 
-  it("no backend re-scans a body for dereferenced loads (use dereferencedLoads)", () => {
+  it("no backend scans a body for the loads it dereferences (every `load` answers not-found)", () => {
     const hits = violations.filter((v) => v.rule === "deref-loads");
     expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
   });

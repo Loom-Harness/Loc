@@ -57,6 +57,7 @@ export const WALKER_LAYOUT_PRIMITIVES: ReadonlySet<string> = new Set([
   // Display.
   "Loader",
   "LocaleSwitcher",
+  "OrgSwitch",
   "Apps",
   "Anchor",
   "Image",
@@ -226,6 +227,7 @@ export const WALKER_PRIMITIVE_SLOTS: ReadonlyMap<string, WalkerPrimitiveSlots> =
   ["Avatar", { max: 0 }],
   ["Loader", { max: 0 }],
   ["LocaleSwitcher", { max: 0 }],
+  ["OrgSwitch", { max: 0 }],
   ["Apps", { max: 0 }],
   ["Divider", { max: 0 }],
   // `Frame` is configured through named regions only; `NavLink` takes the one

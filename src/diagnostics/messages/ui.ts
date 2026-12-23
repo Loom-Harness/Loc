@@ -28,13 +28,25 @@ export const messages = {
     `'on ${p.name}.updated' listens for what finishes under a key, and '${p.name}' finishes none: it is a projection that folds no event, or a workflow with no state. Listen to the event that changes its source and \`refetch\` there.`,
   "loom.ui-listener-uncarried": (p: { event: unknown }) =>
     `no \`delivery: broadcast\` channel carries '${p.event}', so no browser ever receives it. Add it to a broadcast channel's \`carries:\`.`,
+  "loom.ui-org-switch-source#no-tenancy": (p: { ui: unknown }) =>
+    `ui '${p.ui}' places \`OrgSwitch\`, which switches between tenants, but the system has no ` +
+    "`tenancy using <Registry> { membership using … }` block, so there is nothing to switch between.",
+  "loom.ui-org-switch-source#operand": (p: { ui: unknown; operand: unknown; expected: unknown }) =>
+    `ui '${p.ui}': \`OrgSwitch\` needs \`${p.operand}:\` to name ${p.expected}, ` +
+    "as `<Api>.<handler>` with no parentheses.",
+  "loom.ui-org-switch-conflict": (p: { ui: unknown }) =>
+    `ui '${p.ui}' places \`OrgSwitch\` with different routes.  A ui has one switcher: give every ` +
+    "`OrgSwitch` the same `mine:` and `others:`.",
+  "loom.ui-org-switch-path-tenant": (p: { ui: unknown; deployable: unknown }) =>
+    `ui '${p.ui}' places \`OrgSwitch\`, but deployable '${p.deployable}' names the tenant in the URL ` +
+    "(`tenant: path`), which the switcher does not drive.  Use `tenant: user.<claim>` or " +
+    '`tenant: header "<name>"`.',
   "loom.ui-event-single-replica": (p: { ui: unknown; event: unknown }) =>
     `ui '${p.ui}' listens to '${p.event}', which no broadcast channel bound to a broker carries, so it reaches only the browsers connected to the replica that raised it.  With more than one replica, carry it on a \`delivery: broadcast\` channel, bind that channel to a broker storage with a \`channelSource\`, and list it in the deployable's \`channels:\`.`,
   "loom.ui-event-single-replica#notice": (p: { ui: unknown; name: unknown; deployable: unknown }) =>
     `ui '${p.ui}' listens for updates of '${p.name}', and deployable '${p.deployable}' lists no redis broadcast \`channelSource\`, so a completion notice reaches only the browsers connected to the replica that did the work.  With more than one replica, bind a \`delivery: broadcast\` channel to a redis storage with a \`channelSource\` and list it in the deployable's \`channels:\`.`,
   // ----------------------------------------------------------------------
   // src/language/validators/a11y.ts
-  // ----------------------------------------------------------------------
   "loom.a11y-missing-alt": (p: { type: unknown }) =>
     `'${p.type}' renders an image but has no text alternative. Add 'alt: "…"' describing it, or 'decorative: true' if it conveys nothing (renders alt=""). Alt text is human content Loom can't derive — a missing alt fails WCAG 1.1.1.`,
   "loom.a11y-icon-only-no-name": `Icon-only 'Button' has no accessible name — a screen reader announces the meaningless default "Button". Add visible text ('Button { "Delete", icon: "trash" }') or an accessible name ('label: "Delete"', emitted as aria-label). A control without a name fails WCAG 4.1.2.`,
@@ -49,15 +61,11 @@ export const messages = {
   }) =>
     `theme '${p.name}' colour '${p.hex}' has no readable text on it (best contrast ${p.ratio}:1, WCAG-AA needs ${p.aaNormal}:1). A control filled with it can't carry legible white or dark text — pick a colour a text colour clears AA on.`,
 
-  // ----------------------------------------------------------------------
   // src/language/validators/builder-call.ts
-  // ----------------------------------------------------------------------
   "loom.bindable-input-value-arg": (p: { type: unknown }) =>
     `'${p.type}' binds to page state via 'bind:', not 'value:'. Did you mean 'bind: …'? With 'value:' the input renders uncontrolled and the state never wires up.`,
 
-  // ----------------------------------------------------------------------
   // src/language/validators/deployable.ts
-  // ----------------------------------------------------------------------
   "loom.ui-framework-unhostable": (p: {
     name: unknown;
     platform: unknown;
@@ -110,9 +118,7 @@ export const messages = {
   }) =>
     `Deployable '${p.name}' is missing a binding for ui parameter '${p.param}: ${p.apiName}' on ui '${p.uiName}'.`,
 
-  // ----------------------------------------------------------------------
   // src/language/validators/statements.ts
-  // ----------------------------------------------------------------------
   "loom.component-prop-type": (p: {
     branch?: unknown;
     name: unknown;
