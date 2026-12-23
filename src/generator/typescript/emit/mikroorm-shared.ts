@@ -9,18 +9,11 @@
 import type { ReadOrderTerm } from "../../../ir/enrich/read-scope.js";
 import { clientSortTieBreak, singleReadOrder } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
-import type {
-  EnrichedAggregateIR,
-  FindIR,
-  RepositoryIR,
-  TypeIR,
-} from "../../../ir/types/loom-ir.js";
+import type { EnrichedAggregateIR, FindIR, RepositoryIR } from "../../../ir/types/loom-ir.js";
 import { findUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { snake } from "../../../util/naming.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { authModule } from "../layout.js";
-import { renderTsType } from "../render-expr.js";
-import { TT } from "../ts-symbols.js";
 
 /**
  * The `User` type-only import a `mask unless` aggregate's repository needs.
@@ -58,32 +51,6 @@ export const maskUserImport = (agg: EnrichedAggregateIR, repo?: RepositoryIR): s
   // rediscovering it one at a time.
   (aggregateWireMasked(agg) || (repo?.finds ?? []).some(findUsesCurrentUser)) &&
   tsImportSlot(authModule("user-types"));
-
-/** TS type for a find parameter (id params are branded; scalars pass through). */
-
-export function tsParamType(t: TypeIR): string {
-  // An absent argument is `null`: the read decides it per call.
-  if (t.kind === "optional") return `${tsParamType(t.inner)} | null`;
-  // A collection keeps its element type (`string[]`, `Ids.XId[]`); the shared
-  // TS type renderer owns the element mapping.
-  if (t.kind === "array") return renderTsType(t);
-  if (t.kind === "id") return `${TT.Ids}.${t.targetName}Id`;
-  if (t.kind === "enum") return t.name;
-  if (t.kind === "primitive") {
-    switch (t.name) {
-      case "int":
-      case "long":
-        return "number";
-      case "bool":
-        return "boolean";
-      case "datetime":
-        return "Date";
-      default:
-        return "string";
-    }
-  }
-  return "string";
-}
 
 /** `orderBy: { col: "asc", … }` — an `em.find` option over the row's own
  *  columns. */
