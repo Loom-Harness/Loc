@@ -160,7 +160,7 @@ describe("loom.flutter-async-effect-unsupported", () => {
     expect(
       await codesOf(`
 system Demo {
-  subdomain S { context C has handlers { aggregate Order has crud { customerId: string } } }
+  subdomain S { context C has handlers { aggregate Order is optimisticallyConcurrent, has crud { customerId: string } } }
   api A has routes(of: S)
   ui Web {
     api C: A

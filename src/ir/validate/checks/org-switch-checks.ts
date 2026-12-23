@@ -1,4 +1,4 @@
-// `OrgSwitch {}` — the two routes it names (`src/ir/plan/org-switch.ts`), and
+// `OrgSwitch {}` — the two routes it names (`src/ir/plan/tenant-switch.ts`), and
 // the tenant source the switcher can drive.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
@@ -31,11 +31,11 @@ export function validateOrgSwitch(sys: SystemIR, diags: LoomDiagnostic[]): void 
       faulted = true;
       diags.push({
         severity: "error",
-        code: "loom.ui-org-switch-source",
+        code: "loom.ui-tenant-switch-source",
         message:
           r.fault.code === "no-tenancy"
-            ? diagMessage("loom.ui-org-switch-source#no-tenancy", { ui: ui.name })
-            : diagMessage("loom.ui-org-switch-source#operand", {
+            ? diagMessage("loom.ui-tenant-switch-source#no-tenancy", { ui: ui.name })
+            : diagMessage("loom.ui-tenant-switch-source#operand", {
                 ui: ui.name,
                 operand: r.fault.operand,
                 expected: r.fault.expected,
@@ -46,8 +46,8 @@ export function validateOrgSwitch(sys: SystemIR, diags: LoomDiagnostic[]): void 
     if (!faulted && plans.size > 1) {
       diags.push({
         severity: "error",
-        code: "loom.ui-org-switch-conflict",
-        message: diagMessage("loom.ui-org-switch-conflict", { ui: ui.name }),
+        code: "loom.ui-tenant-switch-conflict",
+        message: diagMessage("loom.ui-tenant-switch-conflict", { ui: ui.name }),
         source,
       });
     }
@@ -59,8 +59,8 @@ export function validateOrgSwitch(sys: SystemIR, diags: LoomDiagnostic[]): void 
       if (backend && tenantSourceOf(sys, backend)?.kind === "path") {
         diags.push({
           severity: "error",
-          code: "loom.ui-org-switch-path-tenant",
-          message: diagMessage("loom.ui-org-switch-path-tenant", {
+          code: "loom.ui-tenant-switch-path-tenant",
+          message: diagMessage("loom.ui-tenant-switch-path-tenant", {
             ui: ui.name,
             deployable: backend.name,
           }),

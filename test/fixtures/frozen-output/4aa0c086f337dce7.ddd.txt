@@ -18,7 +18,7 @@ system DecimalCallReductions {
         weight: decimal
       }
 
-      aggregate Provider has crud {
+      aggregate Provider is optimisticallyConcurrent, has crud {
         name: string
         attributes: Attribute[]
 
@@ -41,7 +41,7 @@ system DecimalCallReductions {
       }
 
       // The workflow stores each reduction on a row the e2e reads back.
-      aggregate ScoreCard {
+      aggregate ScoreCard is optimisticallyConcurrent {
         provider: Provider id
         label: string
         total: decimal

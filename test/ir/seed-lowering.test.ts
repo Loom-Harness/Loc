@@ -7,7 +7,7 @@ const SRC = `
     context Catalog {
       enum Status { Draft, Active }
       valueObject Cost { amount: decimal  currency: string }
-      aggregate Product {
+      aggregate Product is optimisticallyConcurrent {
         sku: string
         price: Cost
         status: Status
@@ -55,7 +55,7 @@ describe("seed — lowering", () => {
     const loom = await buildLoomModel(`
       system S { subdomain M {
         context Catalog {
-          aggregate Product { sku: string = "x" }
+          aggregate Product is optimisticallyConcurrent { sku: string = "x" }
           seed raw {
             Product { sku: "A" }
           }
@@ -72,7 +72,7 @@ describe("seed — raw path lowering", () => {
   it("marks a `raw` block's SeedIR with path: raw", async () => {
     const loom = await buildLoomModel(`
       system S { subdomain M { context C {
-        aggregate Widget has crud { name: string }
+        aggregate Widget is optimisticallyConcurrent, has crud { name: string }
         seed reference raw { Widget { id: "w1", name: "Alpha" } }
       }}}
     `);

@@ -137,7 +137,7 @@ describe("flutter stores (Stage 5)", () => {
   it("emits no stores file for a ui that declares none", async () => {
     const files = await generateSystemFiles(`
 system Plain {
-  subdomain S { context C has handlers { aggregate A { n: string } } }
+  subdomain S { context C has handlers { aggregate A is optimisticallyConcurrent { n: string } } }
   api PlainApi has routes(of: S)
   ui App { api P: PlainApi  page Home { route: "/"  body: Stack { Heading { "hi", level: 1 } } } }
   storage loomDb { type: postgres }

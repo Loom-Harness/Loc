@@ -12,7 +12,7 @@ import { parseString } from "../_helpers/parse.js";
 const MODEL = `system Shop {
   context Sales {
     valueObject Cost { amount: int }
-    aggregate Order { total: int }
+    aggregate Order is optimisticallyConcurrent { total: int }
     enum Status { Open }
     event Placed { at: int }
     repository Orders for Order {}
@@ -26,7 +26,7 @@ const MODEL = `system Shop {
  *  is why the old `OutlineContext.pages` was permanently empty. */
 const UI_MODEL = `system Shop {
   context Sales {
-    aggregate Order { total: int }
+    aggregate Order is optimisticallyConcurrent { total: int }
   }
   ui Admin {
     component TierBadge() { body: Text { "b" } }

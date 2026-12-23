@@ -18,7 +18,7 @@ system L {
   subdomain Core {
     context Orders has handlers {
       error NotFound { resource: string }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         operation reserve(): Order or NotFound { fail NotFound { resource: code } }
       }

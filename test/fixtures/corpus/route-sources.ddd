@@ -8,7 +8,7 @@
 system RouteSources {
   subdomain Legacy {
     context Legacy has handlers {
-      aggregate Note {
+      aggregate Note is optimisticallyConcurrent {
         text: string
       }
       query Search {

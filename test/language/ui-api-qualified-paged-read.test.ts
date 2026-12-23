@@ -9,7 +9,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const SRC = (read: string) => `
   system S {
     subdomain Sub { context Sales has handlers, pagedHandler(of: InStatus) {
-      aggregate Order { status: string  customerId: string }
+      aggregate Order is optimisticallyConcurrent { status: string  customerId: string }
       criterion InStatus(status: string) of Order = this.status == status
     } }
     api SalesApi has routes(of: Sub), pagedRoute(of: InStatus)

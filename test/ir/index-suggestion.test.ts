@@ -86,7 +86,7 @@ describe("loom.index-suggestion", () => {
       system Shop {
         subdomain Sales {
           context Ordering has handlers {
-            aggregate Customer has crud { email: string  status: string }
+            aggregate Customer is optimisticallyConcurrent, has crud { email: string  status: string }
             criterion CustomersByStatus(status: string) of Customer = this.status == status
           }
         }
@@ -129,8 +129,8 @@ describe("loom.index-suggestion", () => {
         subdomain Billing {
           tenancy using Org
           context Accounts has handlers {
-            aggregate Org has crud { name: string }
-            aggregate Invoice is tenantOwned has crud { number: string }
+            aggregate Org is optimisticallyConcurrent, has crud { name: string }
+            aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud { number: string }
             criterion ForTenant(t: string) of Invoice = this.tenantId == t
             queryHandler ListForTenant(t: string): Invoice[] {
               let r = Invoice.all(ForTenant(t))
@@ -203,7 +203,7 @@ describe("loom.index-suggestion — over criteria and retrievals", () => {
       system Shop {
         subdomain Sales {
           context Catalog has handlers {
-            aggregate Product has crud { sku: string  live: bool  unique (sku) }
+            aggregate Product is optimisticallyConcurrent, has crud { sku: string  live: bool  unique (sku) }
             criterion BySku(s: string) of Product = sku == s && live
           }
         }

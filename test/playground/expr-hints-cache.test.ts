@@ -13,7 +13,7 @@ vi.mock("../../web/src/builder/system/linked-doc.js", () => ({
 
 const SRC = `system S {
   context C {
-    aggregate A {
+    aggregate A is optimisticallyConcurrent {
       total: int
       function double(): int = this.total * 2
     }

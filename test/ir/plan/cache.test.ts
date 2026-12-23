@@ -20,15 +20,15 @@ system C {
   subdomain Core {
     tenancy using Org
     context Main {
-      aggregate Org has crud { name: string }
-      aggregate Plan has crud { code: string }
-      aggregate Note is tenantOwned, auditable has crud {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Plan is optimisticallyConcurrent, has crud { code: string }
+      aggregate Note is tenantOwned, timestamped, attributed, optimisticallyConcurrent has crud {
         body: string
         secret: string mask unless currentUser.role == manager
       }
-      aggregate Doc is tenantOwned, softDeletable has crud { title: string }
-      aggregate Share is tenantOwned has crud { doc: Doc id  grantee: string }
-      aggregate Shared is tenantOwned has crud { title: string }
+      aggregate Doc is tenantOwned, softDeletable, optimisticallyConcurrent has crud { title: string }
+      aggregate Share is tenantOwned, optimisticallyConcurrent has crud { doc: Doc id  grantee: string }
+      aggregate Shared is tenantOwned, optimisticallyConcurrent has crud { title: string }
       policy {
         allow own on Note when currentUser.role == clerk
         allow on Shared as s where exists Share as x where x.grantee == currentUser.tenantId
@@ -60,10 +60,10 @@ describe("cache plan", () => {
         ?.scope.map((s) => (s.kind === "claim" ? s.claim : "*"));
     // A crossTenant aggregate with no restriction shares one answer.
     expect(scopeOf("Plan")).toEqual([]);
-    // The tenant floor reads the operating org; the rungs read role and id;
+    // The tenant floor reads the operating tenant; the rungs read role and id;
     // the mask reads role.
-    expect(scopeOf("Note")).toEqual(expect.arrayContaining(["operatingOrg", "role", "id"]));
-    expect(scopeOf("Doc")).toEqual(["operatingOrg"]);
+    expect(scopeOf("Note")).toEqual(expect.arrayContaining(["operatingTenant", "role", "id"]));
+    expect(scopeOf("Doc")).toEqual(["operatingTenant"]);
   });
 
   it("honours ttl and keyPrefix, and versions the prefix by wire shape", async () => {

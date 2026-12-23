@@ -7,18 +7,18 @@ making every push slower.
 
 > **Status (2026-09-07): the merge queue is LIVE.** The repo is public and
 > organization-owned (`Loom-Harness/Loc`), which is what GitHub gates merge
-> queues on — public org repos qualify on every plan, Free included — and the
+> queues on — public tenant repos qualify on every plan, Free included — and the
 > queue is switched on for `main`. `merge_group` runs now fire the heavy tier
 > against the rebased candidate. **What changed on this date was the repo
 > SETTING, not the ownership:** the oldest `merge_group` runs the Actions API
 > will page to are all one burst created `2026-09-07T11:59:41Z` (#2786's first
 > group), with nothing older — measure it again with
 > `list_workflow_runs --event merge_group` and walk to the last page. When the repo became
-> org-owned is NOT established here.  A transfer demonstrably happened at some
+> tenant-owned is NOT established here.  A transfer demonstrably happened at some
 > point — `git push` still prints `remote: This repository moved` and redirects
 > `lemmit/Loc` → `Loom-Harness/Loc` — but that redirect is permanent and
 > carries no date, and `created_at` survives a transfer, so neither "it moved
-> on 2026-09-07" nor "it was org-owned all along" is supportable from here.
+> on 2026-09-07" nor "it was tenant-owned all along" is supportable from here.
 > An earlier draft of this doc asserted the former; it is withdrawn rather
 > than restated in the opposite direction. The sections below that were written while
 > the queue was off are kept as the design record and marked **[historical]**.
@@ -80,8 +80,8 @@ Every heavy gate — the runtime/boot e2e suites, the deploy build — was a
 
    Measured in #2397: **all 27 path-filtered gates omitted `src/macros/**` and
    `src/util/**`**; 26 omitted `src/language/**`, 23 `src/system/**`, 19
-   `src/ir/**`. So a change to `src/macros/prelude.ts` — where the `auditable`,
-   `tenantOwned`, `versioned` and `tenantRegistry` capabilities are defined —
+   `src/ir/**`. So a change to `src/macros/prelude.ts` — where the `timestamped`,
+   `tenantOwned`, `optimisticallyConcurrent` and `tenantRegistry` capabilities are defined —
    triggered none of them, as did a change to `src/util/naming.ts` or
    `src/util/code-builder.ts`, both imported by every emitter on every backend.
 
@@ -1136,7 +1136,7 @@ the size that matches the blast radius is one label per feature family:
 | ~~`run-obs`~~ | — | **No longer bound to anything.** The five `*-obs-e2e` legs are per-PR path-scoped since wave G1; the label drives no workflow and applying it does nothing. |
 | `run-oidc` | `auth-oidc-compose-e2e` | The Hono *compose* OIDC leg only. The native legs (`hono/dotnet/java/python-oidc-e2e`) are per-PR path-scoped (the frozen ones under `run-frozen`) and no longer answer to the label; `elixir-oidc-e2e` moved to `run-frozen`. |
 | `run-frozen` | every frozen-target leg (see "Frozen-target legs") | Runs them on a PR — to prove a suspicious flow-through before re-minting. Takes effect on the `labeled` event and on every later push. |
-| `run-tenancy` | `tenancy-e2e`'s non-`flat` cells (hierarchy, the mikroorm/dapper adapter cells, org-context) | The five `flat` cells run per-PR path-scoped. The label is read on the NEXT push (`contains(labels)` on `synchronize`) and only on a PR the workflow's `paths:` match; the merge queue runs every cell regardless |
+| `run-tenancy` | `tenancy-e2e`'s non-`flat` cells (hierarchy, the mikroorm/dapper adapter cells, tenant-context) | The five `flat` cells run per-PR path-scoped. The label is read on the NEXT push (`contains(labels)` on `synchronize`) and only on a PR the workflow's `paths:` match; the merge queue runs every cell regardless |
 | ~~`run-migration-e2e`~~ | — | **No longer bound to anything (2026-10-05).** `migration-evolution-e2e` runs per-PR path-scoped and in the queue. |
 | `run-conformance` | `conformance-full` | cross-backend runtime conformance |
 | `run-channels` | `channels-e2e` | cross-deployable eventing — an earlier signal only: the merge queue runs every cell since 2026-10-05 |

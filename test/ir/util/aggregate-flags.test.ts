@@ -34,7 +34,7 @@ const agg = (over: Partial<AggregateIR> = {}): AggregateIR =>
     ...over,
   }) as unknown as AggregateIR;
 
-const versioned = agg({ capabilities: ["versioned"] } as Partial<AggregateIR>);
+const versioned = agg({ capabilities: ["optimisticallyConcurrent"] } as Partial<AggregateIR>);
 const eventSourced = agg({ persistedAs: "eventLog" } as Partial<AggregateIR>);
 const plain = agg();
 
@@ -43,7 +43,7 @@ describe("aggregatesNeedConcurrency", () => {
     expect(aggregatesNeedConcurrency([])).toBe(false);
   });
 
-  it("is false when no aggregate is versioned or event-sourced", () => {
+  it("is false when no aggregate is optimisticallyConcurrent or event-sourced", () => {
     expect(aggregatesNeedConcurrency([plain, plain])).toBe(false);
   });
 
@@ -123,8 +123,8 @@ const byName = (aggs: readonly AggregateIR[], n: string): AggregateIR => {
 describe("aggregatesCanTripReferencedDelete — BOTH halves required", () => {
   it("is true when something is REST-deletable AND something references an in-scope aggregate", async () => {
     const aggs = await aggsOf(`
-    aggregate Customer has crud { name: string }
-    aggregate Order has crud { customer: Customer id }
+    aggregate Customer is optimisticallyConcurrent, has crud { name: string }
+    aggregate Order is optimisticallyConcurrent, has crud { customer: Customer id }
    `);
     // Vacuity guard: the fixture really has a destroy route.
     expect(aggs.some((a) => canonicalDestroy(a) != null)).toBe(true);
@@ -133,8 +133,8 @@ describe("aggregatesCanTripReferencedDelete — BOTH halves required", () => {
 
   it("is false with a reference but NOTHING deletable (the destroy half)", async () => {
     const aggs = await aggsOf(`
-    aggregate Customer { name: string  create(name: string) { } }
-    aggregate Order { customer: Customer id  create(customer: Customer id) { } }
+    aggregate Customer is optimisticallyConcurrent { name: string  create(name: string) { } }
+    aggregate Order is optimisticallyConcurrent { customer: Customer id  create(customer: Customer id) { } }
    `);
     expect(aggs.every((a) => canonicalDestroy(a) == null)).toBe(true);
     expect(aggregatesCanTripReferencedDelete(aggs)).toBe(false);
@@ -142,28 +142,28 @@ describe("aggregatesCanTripReferencedDelete — BOTH halves required", () => {
 
   it("is false with a destroy but NO in-scope reference (the reference half)", async () => {
     const aggs = await aggsOf(`
-    aggregate Customer has crud { name: string }
+    aggregate Customer is optimisticallyConcurrent, has crud { name: string }
    `);
     expect(aggregatesCanTripReferencedDelete(aggs)).toBe(false);
   });
 
   it("peels optional and array wrappers — `X id?` and `X id[]` still reference", async () => {
     const opt = await aggsOf(`
-    aggregate Customer has crud { name: string }
-    aggregate Order has crud { customer: Customer id? }
+    aggregate Customer is optimisticallyConcurrent, has crud { name: string }
+    aggregate Order is optimisticallyConcurrent, has crud { customer: Customer id? }
    `);
     expect(aggregatesCanTripReferencedDelete(opt)).toBe(true);
     const arr = await aggsOf(`
-    aggregate Tag has crud { label: string }
-    aggregate Post has crud { tags: Tag id[] }
+    aggregate Tag is optimisticallyConcurrent, has crud { label: string }
+    aggregate Post is optimisticallyConcurrent, has crud { tags: Tag id[] }
    `);
     expect(aggregatesCanTripReferencedDelete(arr)).toBe(true);
   });
 
   it("an OUT-OF-SCOPE target is not a reference (its table is not in this schema)", async () => {
     const aggs = await aggsOf(`
-    aggregate Customer has crud { name: string }
-    aggregate Order has crud { customer: Customer id }
+    aggregate Customer is optimisticallyConcurrent, has crud { name: string }
+    aggregate Order is optimisticallyConcurrent, has crud { customer: Customer id }
    `);
     // Only Order in scope: its `Customer id` names a table the scope does not own.
     expect(aggregatesCanTripReferencedDelete([byName(aggs, "Order")])).toBe(false);
@@ -173,8 +173,8 @@ describe("aggregatesCanTripReferencedDelete — BOTH halves required", () => {
 describe("aggregatesCanTripDanglingReference / aggregateCanTripDanglingReference / outboundReferenceFields", () => {
   it("a top-level `X id` field to an in-scope aggregate can dangle — no destroy needed", async () => {
     const aggs = await aggsOf(`
-    aggregate Customer { name: string  create(name: string) { } }
-    aggregate Order { customer: Customer id  create(customer: Customer id) { } }
+    aggregate Customer is optimisticallyConcurrent { name: string  create(name: string) { } }
+    aggregate Order is optimisticallyConcurrent { customer: Customer id  create(customer: Customer id) { } }
    `);
     // The twin of the delete gate, NOT gated on a destroy route.
     expect(aggregatesCanTripDanglingReference(aggs)).toBe(true);
@@ -188,8 +188,8 @@ describe("aggregatesCanTripDanglingReference / aggregateCanTripDanglingReference
 
   it("a PART's `X id` field counts (the FK lives on the part's own table)", async () => {
     const aggs = await aggsOf(`
-    aggregate Product { sku: string  create(sku: string) { } }
-    aggregate Order {
+    aggregate Product is optimisticallyConcurrent { sku: string  create(sku: string) { } }
+    aggregate Order is optimisticallyConcurrent {
       contains lines: Line[]
       entity Line { product: Product id  qty: int }
       create() { }
@@ -206,7 +206,7 @@ describe("aggregatesCanTripDanglingReference / aggregateCanTripDanglingReference
 
   it("a SELF reference (`parent: Self id?`, the registry tree) counts", async () => {
     const aggs = await aggsOf(`
-    aggregate Node { name: string  parent: Node id?  create(name: string) { } }
+    aggregate Node is optimisticallyConcurrent { name: string  parent: Node id?  create(name: string) { } }
    `);
     expect(aggregatesCanTripDanglingReference(aggs)).toBe(true);
     expect(outboundReferenceFields(aggs[0]!.fields, new Set(["Node"])).map((f) => f.name)).toEqual([
@@ -216,12 +216,12 @@ describe("aggregatesCanTripDanglingReference / aggregateCanTripDanglingReference
 
   it("is false with no reference, and for a reference whose target is out of scope", async () => {
     const plainAggs = await aggsOf(`
-    aggregate Customer { name: string  create(name: string) { } }
+    aggregate Customer is optimisticallyConcurrent { name: string  create(name: string) { } }
    `);
     expect(aggregatesCanTripDanglingReference(plainAggs)).toBe(false);
     const aggs = await aggsOf(`
-    aggregate Customer { name: string  create(name: string) { } }
-    aggregate Order { customer: Customer id  create(customer: Customer id) { } }
+    aggregate Customer is optimisticallyConcurrent { name: string  create(name: string) { } }
+    aggregate Order is optimisticallyConcurrent { customer: Customer id  create(customer: Customer id) { } }
    `);
     expect(aggregatesCanTripDanglingReference([byName(aggs, "Order")])).toBe(false);
     expect(aggregateCanTripDanglingReference(byName(aggs, "Order"), new Set(["Order"]))).toBe(
@@ -231,8 +231,8 @@ describe("aggregatesCanTripDanglingReference / aggregateCanTripDanglingReference
 
   it("outboundReferenceFields keeps only the referencing fields, in declaration order", async () => {
     const aggs = await aggsOf(`
-    aggregate A { name: string  create(name: string) { } }
-    aggregate B { first: A id  note: string  second: A id?  tags: A id[]  create(first: A id) { } }
+    aggregate A is optimisticallyConcurrent { name: string  create(name: string) { } }
+    aggregate B is optimisticallyConcurrent { first: A id  note: string  second: A id?  tags: A id[]  create(first: A id) { } }
    `);
     const names = new Set(aggs.map((a) => a.name));
     expect(outboundReferenceFields(byName(aggs, "B").fields, names).map((f) => f.name)).toEqual([

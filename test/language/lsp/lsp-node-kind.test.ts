@@ -19,7 +19,7 @@ const MODEL = `system Shop {
   subdomain Sales {
     context Orders {
       enum Status { Open }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         total: int
         operation close() {}
       }

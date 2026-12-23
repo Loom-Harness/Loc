@@ -167,7 +167,7 @@ const PACK_SYSTEM = (platform: string, design: string): string =>
     ? `
 system PackPins {
   subdomain Sales { context Sales has handlers {
-    aggregate Customer { name: string  derived display: string = name }
+    aggregate Customer is optimisticallyConcurrent { name: string  derived display: string = name }
   } }
   api SalesApi has routes(of: Sales)
   ui Admin has scaffold(subdomains: [Sales], api: [SalesApi]) { }

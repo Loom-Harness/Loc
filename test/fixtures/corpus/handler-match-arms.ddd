@@ -30,7 +30,7 @@ system HandlerMatchArms {
           }
         }
       }
-      aggregate Item {
+      aggregate Item is optimisticallyConcurrent {
         code: string
         create(code: string) { code := code }
         operation quote(): Quoted or OutOfStock {

@@ -21,7 +21,7 @@
 system WorkflowTwoHandlesDocumentEventlog {
   subdomain Bank {
     context Ledger has handlers {
-      aggregate Note has crud {
+      aggregate Note is optimisticallyConcurrent, has crud {
         text: string
         hits: int
 

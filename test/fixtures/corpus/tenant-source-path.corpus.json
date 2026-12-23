@@ -1,5 +1,5 @@
 {
-  "title": "`tenant: path` — the leading path segment names the org (no home org): a member enters it, a non-member is refused, and the tenant floor reads the named org",
+  "title": "`tenant: path` — the leading path segment names the tenant (no home tenant): a member enters it, a non-member is refused, and the tenant floor reads the named tenant",
   "doc": "tenancy",
   "backends": [
     "node"

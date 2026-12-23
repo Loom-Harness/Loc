@@ -20,7 +20,7 @@ system MatchOpResult {
     context Ledger has handlers {
       error Insufficient { needed: int }
 
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         owner: string
         balance: int
         operation withdraw(amt: int): int or Insufficient {
@@ -32,9 +32,9 @@ system MatchOpResult {
         }
       }
 
-      aggregate Note has crud { text: string }
+      aggregate Note is optimisticallyConcurrent, has crud { text: string }
 
-      aggregate Receipt has crud { left: int }
+      aggregate Receipt is optimisticallyConcurrent, has crud { left: int }
 
       workflow Pay {
         create(account: Account id, amt: int) {

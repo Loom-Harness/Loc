@@ -7,7 +7,7 @@
 system FileRefs {
   subdomain Docs {
     context Attachments has handlers {
-      aggregate Attachment has crud {
+      aggregate Attachment is optimisticallyConcurrent, has crud {
         title: string
         doc: File?
         scan: File?

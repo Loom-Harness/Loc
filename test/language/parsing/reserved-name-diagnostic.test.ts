@@ -41,7 +41,7 @@ describe("`slot` is an ordinary name (#2864 § Papercuts)", () => {
       system Marketing {
         subdomain Site {
           context Pages {
-            aggregate Article { headline: string }
+            aggregate Article is optimisticallyConcurrent { headline: string }
           }
         }
         ui Web {

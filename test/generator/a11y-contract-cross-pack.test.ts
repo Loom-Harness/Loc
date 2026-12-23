@@ -44,7 +44,7 @@ const system = (pack: string, framework: string): string => `
     api ShopApi has routes(of: Catalog)
     subdomain Catalog {
       context Cat has handlers {
-        aggregate Product has crud {
+        aggregate Product is optimisticallyConcurrent, has crud {
           name: string
           operation archive() { }
         }

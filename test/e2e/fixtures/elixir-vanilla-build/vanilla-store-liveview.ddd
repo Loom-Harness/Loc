@@ -8,7 +8,7 @@
 system StoreLiveViewVanilla {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
       }
     }

@@ -63,7 +63,7 @@ import {
 } from "../../../ir/plan/server-default.js";
 import type { PayloadIR } from "../../../ir/types/loom-ir.js";
 import { bytesType } from "../../../ir/util/bytes-type.js";
-import { handlerAction } from "../../../ir/util/handler-action.js";
+import { commandedOperation, handlerAction } from "../../../ir/util/handler-action.js";
 import { bodyCreatesNeedCurrentUser } from "../../../ir/util/op-gates.js";
 import { wholeRecord } from "../../../ir/util/request-record.js";
 import { responseMaskPlan, responseWireFor } from "../../../ir/util/response-wire.js";
@@ -805,7 +805,7 @@ function emitRouteHandlerBody(
   // no principal module, so a body there is handed no principal.
   const hostPrincipal =
     hatchHost === undefined || requiresSignIn(hatchHost.deployable, hatchHost.sys);
-  // The emits of the body that raise their event across orgs.
+  // The emits of the body that raise their event across tenants.
   const tenancyHost = cacheHost?.sys ?? hatchHost?.sys;
   const routeCrossOrg = tenancyHost ? crossOrgEmits(tenancyHost, h.statements) : NO_CROSS_ORG;
   // paged-run queryHandler: `queryHandler H(...): <Agg> paged { let r =
@@ -1404,7 +1404,6 @@ function emitRouteHandlerBody(
   const announcer = handlerAnnouncer(ctx, h.statements, h.savesAtExit, {
     handle,
     handleOf,
-    repoVarByAgg,
     usingMikro,
   });
   const chunks = renderWorkflowStmtChunks(
@@ -1742,7 +1741,7 @@ function entryHandlerBody(
   cc?: RouteConcurrency,
   /** False in a deployable that resolves no caller (`requiresSignIn`). */
   principal = true,
-  /** The system's tenancy, which decides the body's cross-org emits. */
+  /** The system's tenancy, which decides the body's cross-tenant emits. */
   sys?: Pick<SystemIR, "tenancy" | "dataSources">,
 ): string[] {
   const crossOrg = sys ? crossOrgEmits(sys, h.statements) : NO_CROSS_ORG;
@@ -1773,7 +1772,6 @@ function entryHandlerBody(
   const announcer = handlerAnnouncer(ctx, h.statements, h.savesAtExit, {
     handle: "tx",
     handleOf,
-    repoVarByAgg,
     usingMikro,
   });
   const body = renderWorkflowStmtChunks(
@@ -1859,9 +1857,15 @@ function entryHandlerBody(
 function handlerEntryKey(
   h: Handler,
   ctx: EnrichedBoundedContextIR,
-): { kind: EntryKind; owner: { handler: string; operation?: string } } {
+): { kind: EntryKind; owner: { handler: string; operation?: string; commandOperation?: string } } {
   const action = handlerAction(h, ctx);
-  if (!action) return { kind: "explicitRoute", owner: { handler: h.name } };
+  if (!action) {
+    const commandOperation = commandedOperation(h, ctx);
+    return {
+      kind: "explicitRoute",
+      owner: { handler: h.name, ...(commandOperation ? { commandOperation } : {}) },
+    };
+  }
   return {
     kind: action.kind,
     owner: {

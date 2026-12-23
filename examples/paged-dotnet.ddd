@@ -5,7 +5,7 @@
 // generated-dotnet CI matrix.  The repository's implicit `all` is paged.
 subdomain Orders {
 context Orders has handlers {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     code: string
     region: string
   }
