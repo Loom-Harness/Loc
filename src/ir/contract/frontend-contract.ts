@@ -21,7 +21,7 @@
 // its own `JSON.parse(JSON.stringify(…))`.
 
 import { isBuiltinShared } from "../../util/builtin-type-names.js";
-import { snake } from "../../util/naming.js";
+import { inLanguageOf, snake } from "../../util/naming.js";
 import { PRINCIPAL_ROLE } from "../../util/principal.js";
 import { createRequestRecord } from "../plan/create-request.js";
 import { membershipRole } from "../plan/membership-role.js";
@@ -460,6 +460,13 @@ function isDerivedWireRecord(p: PayloadIR): boolean {
 }
 
 export function buildFrontendContract(
+  model: EnrichedLoomModel,
+  sys: EnrichedSystemIR,
+): FrontendContract {
+  return inLanguageOf(model, () => buildFrontendContractIn(model, sys));
+}
+
+function buildFrontendContractIn(
   model: EnrichedLoomModel,
   sys: EnrichedSystemIR,
 ): FrontendContract {

@@ -68,6 +68,7 @@ import { AUTH_BASE_PATH } from "../util/api-base.js";
 import { DEV_AUTH_ENV } from "../util/dev-claims.js";
 import { type EmissionSink, emissionSink } from "../util/emission-sink.js";
 import { type HatchFile, splitHatches } from "../util/hatch.js";
+import { inLanguageOf } from "../util/naming.js";
 import {
   resourceEnvEndpointVar,
   resourceEnvUrlVar,
@@ -268,6 +269,13 @@ export function generateSystems(model: Model, options: GenerateSystemOptions = {
  *  above is the single-document shorthand that still does its own
  *  lower + enrich. */
 export function generateSystemsFromLoom(
+  loom: EnrichedLoomModel,
+  options: GenerateSystemOptions = {},
+): SystemEmission {
+  return inLanguageOf(loom, () => generateSystemsFromLoomIn(loom, options));
+}
+
+function generateSystemsFromLoomIn(
   loom: EnrichedLoomModel,
   options: GenerateSystemOptions = {},
 ): SystemEmission {

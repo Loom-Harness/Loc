@@ -124,6 +124,7 @@ import {
 import { builtinAggregate, keepsRowsInRuntimeTable } from "../util/builtin-aggregates.js";
 import { OUTBOX_PENDING_PREDICATE } from "../util/channels.js";
 import {
+  inLanguageOf,
   legacyWorkflowStateTableName,
   snake,
   undeclaredEraTableName,
@@ -2975,6 +2976,14 @@ export function deltaRecords(d: MigrationDelta): boolean {
 }
 
 export function buildMigrations(
+  sys: EnrichedSystemIR,
+  snapshots: SnapshotStore,
+  options: BuildMigrationsOptions = {},
+): MigrationDelta[] {
+  return inLanguageOf(sys, () => buildMigrationsIn(sys, snapshots, options));
+}
+
+function buildMigrationsIn(
   sys: EnrichedSystemIR,
   snapshots: SnapshotStore,
   options: BuildMigrationsOptions = {},
