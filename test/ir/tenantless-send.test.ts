@@ -1,6 +1,6 @@
 // A send from a body with no tenant (a timer tick, a reaction to a shared
 // event) is judged by what its handler does: one limited to shared data runs
-// with no tenant, any other needs `with organizationContext.org = …`.  An
+// with no tenant, any other needs `with currentTenant = …`.  An
 // absence claim, so no booted tier can carry it.
 
 import { describe, expect, it } from "vitest";

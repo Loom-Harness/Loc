@@ -15,16 +15,16 @@ system DapperNet {
     context Orders has handlers {
       enum Status { Draft, Confirmed, Shipped }
 
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name:   string
         active: bool
       }
 
-      aggregate Tag has crud {
+      aggregate Tag is optimisticallyConcurrent, has crud {
         label: string
       }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: Customer id
         status:     Status
         total:      Money

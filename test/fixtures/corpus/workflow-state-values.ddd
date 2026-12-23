@@ -7,7 +7,7 @@ system WorkflowStateValues {
     context Sales has handlers {
       valueObject Place { row: int  shelf: string  invariant row > 0 }
       event Moved { item: Item id }
-      aggregate Item { title: string  create(title: string) { title := title }  operation rename(to: string) { title := to }  operation move() { emit Moved { item: id } } }
+      aggregate Item is optimisticallyConcurrent { title: string  create(title: string) { title := title }  operation rename(to: string) { title := to }  operation move() { emit Moved { item: id } } }
       workflow Ship {
         itemId: Item id
         total: Money

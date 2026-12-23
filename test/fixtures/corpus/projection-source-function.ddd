@@ -3,7 +3,7 @@
 system ProjectionSourceFunction {
   subdomain Shop {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         function tagged(prefix: string): string = prefix + code
         function short(): string = tagged("#")

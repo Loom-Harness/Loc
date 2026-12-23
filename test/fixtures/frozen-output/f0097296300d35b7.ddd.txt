@@ -23,7 +23,7 @@
 //     snapshots rather than storing it: the timeline says what happened, not
 //     what existed.
 //   - `version` appears in NEITHER entry, even though the entity read shows it
-//     — the `versioned` counter increments on every command, so leaving it in
+//     — the `optimisticallyConcurrent` counter increments on every command, so leaving it in
 //     would make stamp churn most of the timeline.
 //
 // The counts are asserted here; the exact bodies are pinned by the wire golden,
@@ -56,7 +56,7 @@ system AuditHistorySystem {
   }
   subdomain Ordering {
     context Ordering has handlers, getHandler(of: ByReference) {
-      aggregate Order audited is versioned, timestamped {
+      aggregate Order is changeAudited, optimisticallyConcurrent, timestamped {
         reference: string
         quantity: int
         // `status` defaults on the FIELD, not in the create body: a create-body
@@ -96,7 +96,7 @@ system AuditHistorySystem {
       // on every read of the row, and the history route resolves the entity
       // through that same read before it touches `audit_records` — so a hidden
       // row's trail is a 404, not a disclosure.
-      aggregate Memo audited is softDeletable has softDelete {
+      aggregate Memo is changeAudited, softDeletable, optimisticallyConcurrent has softDelete {
         text: string
         create(text: string) { text := text }
       }
@@ -106,11 +106,11 @@ system AuditHistorySystem {
       // `audit_records` table and history route exist for its lifecycle alone.
       // The create entry carries every field as null → value; `pay` is NOT
       // audited, so it moves the row and leaves the trail alone.
-      aggregate Invoice {
+      aggregate Invoice is changeAudited, optimisticallyConcurrent {
         total: int
         paid: bool = false
-        create(total: int) audited { total := total }
-        destroy audited { }
+        create(total: int) { total := total }
+        destroy { }
         operation pay() { paid := true }
       }
       // The history read as a handler contribution: `Repo.history(id)` binds

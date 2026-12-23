@@ -899,7 +899,7 @@ function verifyWorkflowStmt(
     case "variant-match":
     case "send":
     case "with-user":
-    case "with-org":
+    case "with-tenant":
       return;
     default: {
       const _exhaustive: never = st;
@@ -938,7 +938,7 @@ function workflowBinding(s: WorkflowStmtIR): string | undefined {
     case "if":
     case "assign":
     case "with-user":
-    case "with-org":
+    case "with-tenant":
       return undefined;
     default: {
       const _exhaustive: never = s;
@@ -1015,7 +1015,7 @@ function workflowChildBlocks(s: WorkflowStmtIR): (readonly WorkflowStmtIR[])[] {
     case "variant-match":
       return [...s.arms.map((a) => a.body), s.elseBody ?? []];
     case "with-user":
-    case "with-org":
+    case "with-tenant":
       return [s.body];
     case "precondition":
     case "requires":

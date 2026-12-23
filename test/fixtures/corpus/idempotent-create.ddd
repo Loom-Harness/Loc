@@ -21,7 +21,7 @@ system IdempotentCreate {
           }
         }
       }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         key: string
         customer: string
         note: string?

@@ -979,7 +979,7 @@ function lowerWorkflowStatementInner(
     return { stmt: null, pre: body.statements, envAfter: body.envAfter };
   }
   if (isWithStmt(stmt)) {
-    // `organizationContext.org` and `currentUser` lower; the AST validator
+    // `currentTenant` and `currentUser` lower; the AST validator
     // refuses every other provider, and a `currentUser` value that is neither
     // `cause` nor a declared service principal.
     if (stmt.provider === "currentUser") {
@@ -999,11 +999,11 @@ function lowerWorkflowStatementInner(
     const body = lowerWorkflowStatements(stmt.body, env, aggsByName, reposByName, repoForAgg);
     return {
       stmt: {
-        kind: "with-org",
+        kind: "with-tenant",
         org,
         body: body.statements,
         // A block saves what it dirties at its own end, rows bound before it
-        // included: the save then runs in the block's org.
+        // included: the save then runs in the block's tenant.
         savesInScope: ifBranchSaves(body.statements, repoForAgg, outerAggregate(env, aggsByName)),
       },
       envAfter: env,

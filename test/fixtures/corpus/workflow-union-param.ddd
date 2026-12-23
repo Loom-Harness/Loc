@@ -7,7 +7,7 @@ system WorkflowUnionParam {
       payload Add { n: int }
       payload Drop { m: int }
       payload Change = Add or Drop
-      aggregate Item { qty: int  create(qty: int) { qty := qty }  operation add(n: int) { qty := qty + n } }
+      aggregate Item is optimisticallyConcurrent { qty: int  create(qty: int) { qty := qty }  operation add(n: int) { qty := qty + n } }
       workflow Adjust {
         create(item: Item id, change: Change) {
           send AddItemCommand { id: item, n: 1 }

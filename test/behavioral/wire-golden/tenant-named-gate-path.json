@@ -251,7 +251,7 @@
             "homeOrg": null,
             "id": "<volatile:key>",
             "isSystem": false,
-            "operatingOrg": "<uuid>",
+            "operatingTenant": "<uuid>",
             "permissions": null,
             "role": "support"
           },
@@ -274,7 +274,7 @@
             "homeOrg": null,
             "id": "<volatile:key>",
             "isSystem": false,
-            "operatingOrg": "<uuid>",
+            "operatingTenant": "<uuid>",
             "permissions": null,
             "role": "support"
           },

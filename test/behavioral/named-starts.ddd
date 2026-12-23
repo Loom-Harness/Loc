@@ -12,7 +12,7 @@ system NamedStarts {
       enum Reason { Manual, Audit }
       valueObject Amount { units: int }
       error TooMany { limit: int }
-      aggregate Item has crud { name: string  qty: int
+      aggregate Item is optimisticallyConcurrent, has crud { name: string  qty: int
         operation setQty(to: int) { qty := to }
       }
       event Arrived { item: Item id }

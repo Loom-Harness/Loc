@@ -16,7 +16,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string) => `
   system S {
     subdomain D { context C has handlers {
-      aggregate Order { total: int  status: string }
+      aggregate Order is optimisticallyConcurrent { total: int  status: string }
       projection ActiveOrders { from Order as o where o.status == "active" }
     }}
   api DApi has routes(of: D)

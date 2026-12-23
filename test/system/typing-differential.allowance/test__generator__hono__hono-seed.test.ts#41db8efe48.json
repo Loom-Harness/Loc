@@ -1,3 +1,0 @@
-{
-  "test/generator/hono/hono-seed.test.ts#41db8efe48 :: unknown{no-rule}": {"n": 3, "why": "re-keyed after the window-1A merge (repository declaration removed)", "issue": "#6425"}
-}

@@ -163,7 +163,7 @@ system Helpdesk {
   auth { enforcement: opt  provider: auth0  oidc { issuer: "https://helpdesk.eu.auth0.com/"  clientId: env("OIDC_CLIENT_ID") } }
   subdomain Support {
     context Tickets has handlers {
-      aggregate Ticket has crud { subject: string }
+      aggregate Ticket is optimisticallyConcurrent, has crud { subject: string }
     }
   }
   storage primary { type: postgres }

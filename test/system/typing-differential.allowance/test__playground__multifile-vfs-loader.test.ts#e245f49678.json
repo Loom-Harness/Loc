@@ -1,0 +1,4 @@
+{
+  "test/playground/multifile-vfs-loader.test.ts#e245f49678 :: nobody-knows": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
+  "test/playground/multifile-vfs-loader.test.ts#e245f49678 :: unknown{unresolved-type}": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+}

@@ -11,7 +11,7 @@ context Sales has handlers {
 
   enum OrderStatus { Draft, Confirmed, Shipped }
 
-  aggregate Customer {
+  aggregate Customer is optimisticallyConcurrent {
     name: string
     creditLimit: decimal
     derived display: string = name
@@ -29,7 +29,7 @@ context Sales has handlers {
     }
   }
 
-  aggregate Order has crud {
+  aggregate Order is optimisticallyConcurrent, has crud {
     customerId: Customer id
     status: OrderStatus
     placedAt: datetime
@@ -870,7 +870,7 @@ the failed reaction leaves **no effects** of its own, and the backend logs one
 `reactor_failed` line (`handler`, `event_type`, `event_id`, `error`):
 
 ```ddd
-aggregate Ticket has crud {
+aggregate Ticket is optimisticallyConcurrent, has crud {
   email: string
   status: string
   operation resolve() {

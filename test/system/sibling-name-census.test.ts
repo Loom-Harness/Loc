@@ -29,9 +29,9 @@ system S {
   subdomain M {
     tenancy using Org
     context C {
-      aggregate Org { name: string }
-      aggregate Alpha is tenantOwned, softDeletable has ${macro} { title: string }
-      aggregate Beta is tenantOwned, softDeletable has ${macro} { title: string }
+      aggregate Org is optimisticallyConcurrent { name: string }
+      aggregate Alpha is tenantOwned, softDeletable, optimisticallyConcurrent has ${macro} { title: string }
+      aggregate Beta is tenantOwned, softDeletable, optimisticallyConcurrent has ${macro} { title: string }
     }
   }
 }`;

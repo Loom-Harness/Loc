@@ -3,7 +3,7 @@
 system ProvenancePatchOmitted {
   subdomain Shop {
     context Sales has handlers {
-      aggregate Quote has crud {
+      aggregate Quote is optimisticallyConcurrent, has crud {
         note: string
         price: int provenanced
         operation assess(unit: int, count: int) { price := unit * count }

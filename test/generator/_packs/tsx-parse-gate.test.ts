@@ -53,7 +53,7 @@ system X {
   subdomain S {
     context C has handlers {
       enum St { Open, Closed }
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         st: St
         weight: int
         derived display: string = "t"

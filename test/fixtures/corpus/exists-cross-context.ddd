@@ -6,7 +6,7 @@
 //   - the create gate reads `Pass` through its own repository and answers 403
 //     when the caller holds no open pass;
 //   - the `Passed` criterion compiles to one SQL EXISTS over `passes`;
-//   - both apply `Pass`'s own read scope, so another org's pass counts for
+//   - both apply `Pass`'s own read scope, so another tenant's pass counts for
 //     nobody here.
 //
 // The deployable platform is substituted per leg.
@@ -17,17 +17,17 @@ system ExistsCrossContext {
   subdomain Core {
     tenancy using Org
     context Desk has handlers {
-      aggregate Org has crud { name: string }
-      aggregate Pass is tenantOwned, has crud {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Pass is tenantOwned, optimisticallyConcurrent, has crud {
         holder: string
         topic: string
         open: bool
       }
-      // Who may found a tenant: the registry's create is the root-org create.
+      // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Org requires currentUser.role == admin }
     }
     context Docs has handlers {
-      aggregate Doc is tenantOwned {
+      aggregate Doc is tenantOwned, optimisticallyConcurrent {
         title: string
         create(title: string) requires exists Pass as p where p.holder == currentUser.id && p.open {
         }
@@ -67,7 +67,7 @@ system ExistsCrossContext {
     api.passes.create({ holder: "bob", topic: "Q4", open: false })
 
     // The create gate: ann holds an open pass, bob's is closed, and dan's
-    // pass belongs to another org.
+    // pass belongs to another tenant.
     api.docs.create({ title: "Q3" })
     api.docs.create({ title: "Q4" })
     as { id: "bob", tenantId: "acme", role: "clerk" }

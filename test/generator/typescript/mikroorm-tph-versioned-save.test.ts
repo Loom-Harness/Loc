@@ -33,15 +33,15 @@ system S {
 
 const TPH = SRC(
   `
-      abstract aggregate Vehicle is versioned { name: string }
-      aggregate Car extends Vehicle has crud, is versioned { doors: int }
-      aggregate Truck extends Vehicle has crud, is versioned { payloadKg: int }
+      abstract aggregate Vehicle is optimisticallyConcurrent { name: string }
+      aggregate Car extends Vehicle has crud, is optimisticallyConcurrent { doors: int }
+      aggregate Truck extends Vehicle has crud, is optimisticallyConcurrent { payloadKg: int }
      `,
   ", inheritanceUsing: { Vehicle: sharedTable }",
 );
 
 const PLAIN = SRC(`
-      aggregate Bike is versioned has crud { name: string }
+      aggregate Bike is optimisticallyConcurrent has crud { name: string }
      `);
 
 async function repo(src: string, agg: string): Promise<string> {

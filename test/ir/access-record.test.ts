@@ -8,7 +8,7 @@ import { parseString } from "../_helpers/parse.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // The access record is built in: a system whose registry rung lets a caller
-// switch into a foreign org carries `AccessRecord` in the registry's context,
+// switch into a foreign tenant carries `AccessRecord` in the registry's context,
 // with nothing declared.  Writing `is accessRecord` by hand is refused.
 
 const RUNG = `allow on Org when currentUser.role == support`;
@@ -57,7 +57,7 @@ async function parseCodes(source: string): Promise<string[]> {
     .filter((c) => c.startsWith("loom.access-record"));
 }
 
-describe("the access record is built in where a switch can leave the home org", () => {
+describe("the access record is built in where a switch can leave the home tenant", () => {
   it("the registry rung brings the built-in, with nothing declared", async () => {
     const sys = (await enriched(system())).systems[0]!;
     const plan = accessRecord(sys);
@@ -78,7 +78,7 @@ describe("the access record is built in where a switch can leave the home org", 
     expect(switchLeavesHomeOrg(bare)).toBe(false);
   });
 
-  it("carries the five fields, in the operating org", async () => {
+  it("carries the five fields, in the operating tenant", async () => {
     const sys = (await enriched(system())).systems[0]!;
     const fields = accessRecord(sys)!.aggregate.fields.map((f) => f.name);
     expect(fields).toEqual(["tenantId", "actor", "reason", "firstSeen", "lastSeen", "count"]);

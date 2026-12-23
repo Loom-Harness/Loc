@@ -1,9 +1,9 @@
 // ---------------------------------------------------------------------------
-// Events whose source rows not every caller of the org may read.
+// Events whose source rows not every caller of the tenant may read.
 //
 // An event raised by an aggregate with an `own` rule, or a `local` rule that
 // narrows (`when` / `where`), describes a row some signed-in users of the same
-// org must not see.  A browser push has no caller to evaluate the rule for, so
+// tenant must not see.  A browser push has no caller to evaluate the rule for, so
 // such an event reaches a browser as a notice — its name and the source's id —
 // and the page refetches through the authorised read.  A workflow's events are
 // its own: its gates decide.

@@ -1,6 +1,6 @@
 // Which tables carry the tenant read index `(tenant_id, <primary key>)`
 // (docs/tenancy.md): one whose generated reads all compare the row's tenant
-// column with the caller's org.  The migration creates the index and the ORM
+// column with the caller's tenant.  The migration creates the index and the ORM
 // schema declares it, so both ask here.
 //
 // The fact is read off the declared members, never the capability's name: the

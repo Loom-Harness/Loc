@@ -29,7 +29,7 @@ import { parseString } from "../_helpers/parse.js";
 const SRC = `system Shop {
   subdomain Sales {
     context Orders has handlers, dashboard {
-      aggregate Order { code: string  total: money  lineCount: int }
+      aggregate Order is optimisticallyConcurrent { code: string  total: money  lineCount: int }
     }
   }
   api SalesApi has routes(of: Sales)

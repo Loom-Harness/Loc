@@ -212,7 +212,7 @@ describe("loom.frontend-collection-op-unsupported — the gate", () => {
 system Demo {
   subdomain S {
     context C has handlers {
-      aggregate Customer { name: string  tier: int }
+      aggregate Customer is optimisticallyConcurrent { name: string  tier: int }
     }
   }
   api A has routes(of: S)
@@ -333,7 +333,7 @@ system Demo {
   subdomain S {
     permissions { read }
     context C has handlers {
-      aggregate Customer { name: string }
+      aggregate Customer is optimisticallyConcurrent { name: string }
     }
   }
   api A has routes(of: S)
@@ -362,7 +362,7 @@ system Demo {
   subdomain S {
     context C has handlers {
       valueObject Line { price: int }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         lines: Line[]
         derived lineCount: int = lines.count
       }

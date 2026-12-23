@@ -41,7 +41,7 @@
 system DecimalExact {
   subdomain Lab {
     context Lab has handlers {
-      aggregate Sample {
+      aggregate Sample is optimisticallyConcurrent {
         a: decimal
         b: decimal
         c: decimal

@@ -30,7 +30,7 @@ system Shop {
   subdomain Catalog {
     context Cat has handlers {
       valueObject Gadget { label: string }
-      aggregate Product has crud { name: string }
+      aggregate Product is optimisticallyConcurrent, has crud { name: string }
     }
   }
   storage db { type: postgres }

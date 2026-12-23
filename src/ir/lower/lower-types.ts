@@ -511,7 +511,7 @@ function lowerBase(t: TypeRef | TypeAtom, env?: Env): TypeIR {
   if (isIdType(base)) {
     const target = base.target?.ref;
     // `User id` — the authentication PRINCIPAL's id, not a domain aggregate.
-    // The `auditable` capability's `createdBy/updatedBy: User id` (and any
+    // The `timestamped` / `attributed` capability's `createdBy/updatedBy: User id` (and any
     // hand-written `User id`) names the principal, which has no `aggregate User`
     // declaration and thus no `UserId` strong-id class.  Lower it to the
     // principal's declared id scalar (`user { id: <type> }`) as a plain

@@ -4,7 +4,7 @@
     api SalesApi has routes(of: Sales) { httpStatus Failed -> 422 }
     subdomain Sales {
       context Ordering has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           code: string
           operation placeOrder(): Order or Failed {
             fail Failed { reason: code }

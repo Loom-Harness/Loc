@@ -85,7 +85,7 @@ const UNCORRELATED = `
 system Acme {
   subdomain Ops {
     context Fulfil has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         sku: string
       }
       workflow Fulfillment {

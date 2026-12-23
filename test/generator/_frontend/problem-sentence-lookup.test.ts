@@ -28,7 +28,7 @@ const source = (framework: string, design?: string) => `
   system Demo {
     subdomain S {
       context C has handlers {
-        aggregate Doc has crud { name: string }
+        aggregate Doc is optimisticallyConcurrent, has crud { name: string }
       }
     }
     api DemoApi has routes(of: S)

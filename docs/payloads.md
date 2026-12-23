@@ -140,7 +140,7 @@ Those two rules are the source of truth; this section only says where the choice
 shows up in a payload. One aggregate with one of each:
 
 ```ddd
-aggregate Invoice {
+aggregate Invoice is optimisticallyConcurrent {
   amount: money
   taxRate: decimal
 
@@ -257,7 +257,7 @@ The saving shape is declared on the context's `resource` binding
 (`shape: { Cart: document }`), so **editing the binding changes the list wire**:
 
 ```ddd
-aggregate Cart has crud { name: string }
+aggregate Cart is optimisticallyConcurrent, has crud { name: string }
 // resource … { for: Shopping, kind: state, use: pg }                              → GET /carts answers { items, page, pageSize, total, totalPages }
 // resource … { for: Shopping, kind: state, use: pg, shape: { Cart: document } }   → GET /carts answers [ { … }, … ]
 ```

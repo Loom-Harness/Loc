@@ -4,7 +4,7 @@ payload Contact { email: string }
 system RootRecordTwoContexts {
   subdomain Shop {
     context Sales has handlers {
-      aggregate Lead { email: string  n: int  create(email: string, n: int) { email := email  n := n } }
+      aggregate Lead is optimisticallyConcurrent { email: string  n: int  create(email: string, n: int) { email := email  n := n } }
       command CountLead { text: string }
       commandHandler CountingLead(cmd: CountLead): int {
         let parsed = cmd.text.toInt()
@@ -13,7 +13,7 @@ system RootRecordTwoContexts {
       workflow AddLead { create(contact: Contact) { send CreateLeadCommand { email: contact.email, n: 1 } } }
     }
     context Stock has handlers {
-      aggregate Vendor { email: string  n: int  create(email: string, n: int) { email := email  n := n } }
+      aggregate Vendor is optimisticallyConcurrent { email: string  n: int  create(email: string, n: int) { email := email  n := n } }
       command CountVendor { text: string }
       commandHandler CountingVendor(cmd: CountVendor): int {
         let parsed = cmd.text.toInt()

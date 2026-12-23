@@ -14,16 +14,16 @@ context's `resource` binding picks how the hierarchy maps to tables.
 ```ddd
 context Parties {
   // The abstract base: shared fields, no table/repo/routes of its own.
-  abstract aggregate Party {
+  abstract aggregate Party is optimisticallyConcurrent {
     name: string
     email: string
   }
 
   // Concrete subtypes inherit Party's fields and add their own.
-  aggregate Customer extends Party {
+  aggregate Customer extends Party is optimisticallyConcurrent {
     creditLimit: decimal
   }
-  aggregate Supplier extends Party {
+  aggregate Supplier extends Party is optimisticallyConcurrent {
     rating: int
   }
 }
@@ -77,8 +77,8 @@ detail pages show the inherited fields and getters, and an inherited `display`
 is the list's label.
 
 ```ddd
-abstract aggregate Person { name: string  invariant longEnough: name.length > 3 }
-aggregate Driver extends Person has crud { license: string }
+abstract aggregate Person is optimisticallyConcurrent { name: string  invariant longEnough: name.length > 3 }
+aggregate Driver extends Person is optimisticallyConcurrent, has crud { license: string }
 ```
 
 ```ts
@@ -104,7 +104,7 @@ concrete by its entry, an event-sourced one by derivation) — owns an ordinary 
 and no backend maps a discriminator on it:
 
 ```ddd
-abstract aggregate Asset { label: string }   // no subtypes, layout sharedTable
+abstract aggregate Asset is optimisticallyConcurrent { label: string }   // no subtypes, layout sharedTable
 ```
 
 ```sql
@@ -115,7 +115,7 @@ The first subtype that shares the table brings the discriminator, and the
 migration chain adds it; dropping the last one drops it again:
 
 ```ddd
-aggregate Lathe extends Asset has crud { spindles: int }
+aggregate Lathe extends Asset is optimisticallyConcurrent, has crud { spindles: int }
 ```
 
 ```sql
@@ -215,8 +215,8 @@ available there.
 rendered from `readScopeFor`), and the repositories state only their own `where`:
 
 ```ddd
-abstract aggregate Vehicle is tenantOwned { plate: string }
-aggregate Car extends Vehicle is tenantOwned, softDeletable has softDelete {
+abstract aggregate Vehicle is tenantOwned, optimisticallyConcurrent { plate: string }
+aggregate Car extends Vehicle is tenantOwned, softDeletable, optimisticallyConcurrent has softDelete {
   seats: int
   filter this.seats > 0
 }
@@ -311,13 +311,13 @@ Both layouts are checked at runtime, on every SQL backend, by the
 migration-evolution tier (`runUniqueIndexEvolutionGate`).
 
 ```ddd
-abstract aggregate Party {
+abstract aggregate Party is optimisticallyConcurrent {
   name: string
   email: string
   unique (email)
 }
-aggregate Customer extends Party has crud { creditLimit: decimal }
-aggregate Supplier extends Party has crud { rating: int }
+aggregate Customer extends Party is optimisticallyConcurrent, has crud { creditLimit: decimal }
+aggregate Supplier extends Party is optimisticallyConcurrent, has crud { rating: int }
 // resource … { …, inheritanceUsing: { Party: ownTable, Customer: ownTable, Supplier: ownTable } }
 ```
 ```sql
@@ -346,9 +346,9 @@ the shared table, partial on the concrete's `kind` discriminator, and named
 with it (`<table>_<kind>_<cols>_uq`):
 
 ```ddd
-abstract aggregate Machine { serial: string  unique (serial) }   // layout sharedTable
-aggregate Lathe extends Machine has crud { model: string  unique (model) }
-aggregate Press extends Machine has crud { model: string }
+abstract aggregate Machine is optimisticallyConcurrent { serial: string  unique (serial) }   // layout sharedTable
+aggregate Lathe extends Machine is optimisticallyConcurrent, has crud { model: string  unique (model) }
+aggregate Press extends Machine is optimisticallyConcurrent, has crud { model: string }
 ```
 ```sql
 CREATE UNIQUE INDEX "machines_serial_uq" ON "floor"."machines" ("serial");
@@ -394,9 +394,9 @@ capability tags (`tenantOwned` included) onto each concrete (D-INHERITED-CAPABIL
 ([above](#unique-keys-on-a-tpc-base--loomunique-tpc-not-hierarchy-wide)).
 
 ```ddd
-abstract aggregate Vehicle is softDeletable { name: string  plate: string }
-aggregate Car   extends Vehicle { seats: int }
-aggregate Truck extends Vehicle { payload: int }
+abstract aggregate Vehicle is softDeletable, optimisticallyConcurrent { name: string  plate: string }
+aggregate Car   extends Vehicle is optimisticallyConcurrent { seats: int }
+aggregate Truck extends Vehicle is optimisticallyConcurrent { payload: int }
 criterion TrucksByPlate(plate: string) of Truck = this.plate == plate
 // … let all = Truck.all(TrucksByPlate(plate)) ignoring softDeletable
 ```
@@ -432,8 +432,8 @@ translates the guard; the `AppDbContext` exposes no `DbSet<Car>` at all, so a
 read naming one does not compile.
 
 ```ddd
-abstract aggregate Vehicle is tenantOwned { plate: string }   // inheritanceUsing: { Vehicle: sharedTable } on its state binding
-aggregate Car extends Vehicle is softDeletable has softDelete { seats: int }
+abstract aggregate Vehicle is tenantOwned, optimisticallyConcurrent { plate: string }   // inheritanceUsing: { Vehicle: sharedTable } on its state binding
+aggregate Car extends Vehicle is softDeletable, optimisticallyConcurrent has softDelete { seats: int }
 criterion CarsByPlateAll(p: string) of Car = this.plate == p
 ```
 

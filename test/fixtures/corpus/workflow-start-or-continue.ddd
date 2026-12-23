@@ -3,7 +3,7 @@
 system WorkflowStartOrContinue {
   subdomain Shop {
     context Sales has handlers {
-      aggregate Item {
+      aggregate Item is optimisticallyConcurrent {
         qty: int
         create(qty: int) { qty := qty }
         operation restock(n: int) { qty := qty + n  emit Stocked { item: id, n: n } }

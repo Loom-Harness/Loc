@@ -108,7 +108,7 @@ const API_BODY = `{ ${Object.entries(OVERRIDE)
  *  can disagree:
  *
  *    `unique (name)`            → UniquenessConflict (23505 / unique_constraint)
- *    `is versioned`           → ConcurrencyConflict (optimistic lock lost)
+ *    `is optimisticallyConcurrent` → ConcurrencyConflict (optimistic lock lost)
  *    `operation … when …`       → Disallowed (state gate)
  *    `destroy` + a referencing  → ReferencedInUse (23503, FK RESTRICT) — `Line`
  *      aggregate                  exists ONLY to make the FK real
@@ -127,13 +127,13 @@ system Census {
   user { id: string  level: int }
   subdomain S {
     context S has handlers, getHandler(of: Named) {
-      aggregate Item audited is versioned {
+      aggregate Item is changeAudited, optimisticallyConcurrent {
         name: string
         qty: int
         status: string
         unique (name)
         create(name: string, qty: int, status: string) { }
-        operation bump() audited when status == "open" {
+        operation bump() when status == "open" {
           qty := qty + 1
         }
         destroy { }

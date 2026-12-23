@@ -3,7 +3,7 @@
 system EventsourcedWorkflowCommandStart {
   subdomain Shop {
     context Sales has handlers {
-      aggregate Item { code: string  create(code: string) { code := code } }
+      aggregate Item is optimisticallyConcurrent { code: string  create(code: string) { code := code } }
       valueObject Place { row: int  shelf: string  invariant row > 0 }
       event Counted { item: Item id, n: int, place: Place, cost: money }
       workflow Tally persistedAs: eventLog {

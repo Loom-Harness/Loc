@@ -30,7 +30,7 @@ system VanillaProjectionRead {
     context Orders has handlers {
       enum OrderStatus { Draft Confirmed Cancelled }
 
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         placedAt: datetime
         total: money

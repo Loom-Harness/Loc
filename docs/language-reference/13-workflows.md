@@ -340,7 +340,7 @@ The body answers once, after the `match`: lowering keeps each arm's statements i
 A plain result answers from its branches too, and so does a final `if let … else`; a branch may end in `notFound` or `fail` instead.  That makes a create idempotent with nothing but `unique`:
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   key: string
   customer: string
   unique (key)
