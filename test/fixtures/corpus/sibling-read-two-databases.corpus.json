@@ -1,0 +1,14 @@
+{
+  "inherits": "sibling-read-policy",
+  "title": "a sibling context's read when the sibling keeps its state in another database: two queries and a merge through the producer's read port, answering the one-database golden",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

@@ -3,9 +3,10 @@
 // A persisted `X id` whose target is `tenantOwned` resolves under the target's
 // read scope before the write; the plan (`src/ir/plan/ref-scope.ts`) decides
 // the scope.  A reference into another context is checked on save when the
-// deployable hosts the producer's context on the writer's storage
-// (`foreignReferences`); one it cannot reach is stored unchecked.  That is
-// reported here rather than left silent:
+// deployable hosts the producer's context (`foreignReferences`): on the
+// writer's storage by a probe, on another one through the producer's read
+// port.  One it cannot reach is stored unchecked.  That is reported here rather
+// than left silent:
 //
 //   - a tenant-scoped target: an error under `enforcement: denyByDefault`, a
 //     warning under `opt`;
