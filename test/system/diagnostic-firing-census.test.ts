@@ -2170,6 +2170,21 @@ system S {
   // An e2e body calling a verb whose ROUTE this same compilation does not emit:
   // `Product` declares no `create` (no `crud`), so no backend mounts
   // `POST /api/products` — and the emitted suite would POST there anyway.
+  "loom.e2e-frozen-history-list": withPlurals(`
+system S {
+  subdomain D { context C has handlers {
+    policy { read AuditEntry requires true }
+    aggregate Product is changeAudited has crud { sku: string }
+  } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: python, contexts: [C], dataSources: [st], serves: A, port: 4100 }
+  test e2e "t" against d {
+    let p = api.products.create({ sku: "W-1" })
+    expect(api.products.history(p).total).toBe(1)
+  }
+}`),
   "loom.e2e-unrouted-verb": withPlurals(`
 system S {
   subdomain D { context C has handlers {

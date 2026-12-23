@@ -36,6 +36,7 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { factsFor } from "../../../platform/metadata.js";
 import { nearestName } from "../../../util/edit-distance.js";
 import { lowerFirst, plural, snake } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
@@ -118,6 +119,7 @@ export function validateE2ERouteContract(
   // complaint about an already-refused call is the double-report this packet
   // exists to remove, not to add to.  The same gate covers the RESPONSE half:
   // a call with no route has no response body either.
+  warnFrozenHistoryRead(test, target, contexts, source, diags);
   const routed = new Set<string>();
   for (const call of collectMagicCalls(test.statements, "api")) {
     if (!checkApiVerb(call, contexts, apis, source, diags)) continue;
@@ -151,6 +153,38 @@ export function validateE2ERouteContract(
     for (const call of collectMagicCalls(test.statements, "ui")) {
       checkUiVerb(call, contexts, source, diags);
     }
+  }
+}
+
+/** `loom.e2e-frozen-history-list`: the test reads a row's history as the page a
+ *  handler answers, and its target is a frozen backend, which answers the whole
+ *  trail as a list.  Only a read whose answer the test uses is meant: a
+ *  refusal (`toThrow(403)`) has no body to differ in. */
+function warnFrozenHistoryRead(
+  test: TestE2EIR,
+  target: SystemIR["deployables"][number],
+  contexts: BoundedContextIR[],
+  source: string,
+  diags: LoomDiagnostic[],
+): void {
+  if (factsFor(target.platform)?.frozen !== true) return;
+  const answered = test.statements.filter((s) => s.kind !== "expect-throws");
+  for (const call of collectMagicCalls(answered, "api")) {
+    if (call.verb !== "history") continue;
+    const found = resolveAggregate(call.slug, contexts);
+    // Without a handler the read types as the list the backend answers.
+    if (!found?.ctx.queryHandlers.some((h) => h.name === `Get${found.agg.name}History`)) continue;
+    diags.push({
+      severity: "warning",
+      code: "loom.e2e-frozen-history-list",
+      source,
+      message: diagMessage("loom.e2e-frozen-history-list", {
+        slug: call.slug,
+        deployable: target.name,
+        platform: target.platform,
+      }),
+    });
+    return;
   }
 }
 
