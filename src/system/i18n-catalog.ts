@@ -10,6 +10,7 @@ import {
 } from "../generator/_walker/i18n-chrome.js";
 import { collectUiMessages } from "../generator/_walker/i18n-extract.js";
 import { walkerModelOf } from "../generator/_walker/walker-model-enriched.js";
+import { replacesShell } from "../ir/plan/page-frame.js";
 import type { BoundedContextIR, EnrichedSystemIR, UiIR } from "../ir/types/loom-ir.js";
 import { isMacroEmitted, type OriginRef, type SourceRef } from "../ir/types/origin.js";
 import { gatewayAppMessages } from "../ir/util/gateway.js";
@@ -60,7 +61,9 @@ function packChromeForUi(sys: EnrichedSystemIR, ui: UiIR): Record<string, string
     if (packFormatForBuiltin(design) === undefined) continue;
     Object.assign(
       out,
-      packChromeCatalog(loadPack(resolvePackDir(design, dep.designBaseDir)).manifest),
+      packChromeCatalog(loadPack(resolvePackDir(design, dep.designBaseDir)).manifest, {
+        ownFrame: replacesShell(ui),
+      }),
     );
   }
   return out;

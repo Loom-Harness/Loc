@@ -7,6 +7,7 @@
 // the frame does in a browser is `test/behavioral/scaffold-frame-ui.ddd`.
 
 import { describe, expect, it } from "vitest";
+import { unfoldMacro } from "../../src/api/refactor.js";
 import type { Ui } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/index.js";
 import { generateSystemFiles, parseString } from "../_helpers/index.js";
@@ -147,6 +148,23 @@ describe("the scaffolded frame", () => {
     const after = new Map(webOf(await generateSystemFiles(unfolded)));
     expect(before.length).toBeGreaterThan(0);
     for (const [path, text] of before) expect(after.get(path), path).toBe(text);
+  });
+
+  it("ejects the same regions with unfold as the expansion writes", async () => {
+    const r = await unfoldMacro(
+      system({ auth: true, tenancy: MEMBERSHIP, tenant: "tenant: user.tenantId" }),
+      "scaffold",
+      "Web",
+    );
+    if (!("edits" in r)) throw new Error(JSON.stringify(r));
+    const text = r.edits.map((e) => e.newText).join("\n");
+    expect(text).toContain(
+      "OrgSwitch { mine: SalesApi.myMemberships, others: SalesApi.searchOrgs }",
+    );
+    expect(text).toContain("component SessionMenu()");
+    // The per-aggregate pages stay behind their own macro; the menu lists them.
+    expect(text).toContain("Orders.List()");
+    expect(text).toContain("WorkflowsIndex()");
   });
 
   it("leaves an author's frame alone", async () => {

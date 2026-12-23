@@ -1,6 +1,7 @@
 import type { FrontendContract } from "../../ir/contract/frontend-contract.js";
 import type { FrontendHost } from "../../ir/contract/host.js";
 import { navLinkGates } from "../../ir/plan/nav-link-gate.js";
+import { replacesShell } from "../../ir/plan/page-frame.js";
 import { type ExprIR, type PageIR, type UiIR, uiUsesMoney } from "../../ir/types/loom-ir.js";
 import type { OriginRef } from "../../ir/types/origin.js";
 import { uiUsesChart } from "../../ir/util/chart.js";
@@ -283,7 +284,7 @@ export function generateReactFromContract(
   // translatable by its authored strings, so a string-less app never grows a
   // runtime it doesn't need and its output stays byte-identical.
   pack.setChromeI18n(i18nEnabled);
-  const packChrome = packChromeCatalog(pack.manifest);
+  const packChrome = packChromeCatalog(pack.manifest, { ownFrame: replacesShell(ui) });
   const formScope = {
     model: walkerModelOfContract(contract, contextNames, "contexts"),
     sentences: pack.manifest.sentenceChrome ?? [],

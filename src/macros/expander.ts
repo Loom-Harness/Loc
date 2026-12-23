@@ -79,7 +79,14 @@ import {
 } from "../util/principal.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../util/row-version.js";
 import { readArgBool, readArgInt, readArgRef, readArgRefs, readArgString } from "./api/_read.js";
-import type { MacroDefinition, OriginToken, ParamSpec, ParamType, RefKinds } from "./api/define.js";
+import type {
+  MacroDefinition,
+  MacroFacts,
+  OriginToken,
+  ParamSpec,
+  ParamType,
+  RefKinds,
+} from "./api/define.js";
 import {
   _withOrigin,
   emitStmt,
@@ -1055,13 +1062,7 @@ function expandOneCall(
         error: (code, message) =>
           recordDiagnostic(doc, { severity: "error", code, message, node: call, property: "name" }),
         sibling: markSibling,
-        facts: {
-          tenancyRegistry: inv.tenancyRegistry,
-          userIdType: inv.userIdType,
-          userFields: inv.userFields,
-          partnership: boundBy(inv, "partnership"),
-          membership: boundBy(inv, "membership"),
-        },
+        facts: factsOf(inv),
       }),
     );
   } catch (err) {
@@ -1832,6 +1833,22 @@ export function collectUnresolvedMacroRefs(
     });
   });
   _macroDepsByDoc.set(AstUtils.getDocument(model), { unresolved, providers });
+}
+
+function factsOf(inv: Inventory): MacroFacts {
+  return {
+    tenancyRegistry: inv.tenancyRegistry,
+    userIdType: inv.userIdType,
+    userFields: inv.userFields,
+    partnership: boundBy(inv, "partnership"),
+    membership: boundBy(inv, "membership"),
+  };
+}
+
+/** The facts an expansion over `model` hands its macros, for a caller that
+ *  re-runs one (`unfold`). */
+export function macroFacts(model: Model): MacroFacts {
+  return factsOf(buildInventory(model));
 }
 
 /** The aggregate the tenancy block's `<kind> using` entry binds, when one does. */
