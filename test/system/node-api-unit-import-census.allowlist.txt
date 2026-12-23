@@ -695,6 +695,9 @@ list-equality.ddd d/bags-api/routes.ts repository bags/bag.repository
 managed-seeds.ddd d/desk-api/routes.ts host-schema host/schema
 managed-seeds.ddd d/desk-api/routes.ts repository desk/ticket.repository
 managed-seeds.ddd d/desk-api/ticket.routes.ts repository desk/ticket.repository
+mask-gates.ddd d/people-api/emp.routes.ts repository staff/emp.repository
+mask-gates.ddd d/people-api/routes.ts host-schema host/schema
+mask-gates.ddd d/people-api/routes.ts repository staff/emp.repository
 mask-handler-results.ddd d/people-api/employee.routes.ts repository staff/employee.repository
 mask-handler-results.ddd d/people-api/routes.ts handler-impl staff/x-either-handler-impl
 mask-handler-results.ddd d/people-api/routes.ts handler-impl staff/x-first-handler-impl
