@@ -120,7 +120,7 @@ function cacheDir(backend: string, name: string): string {
   mkdirSync(dir, { recursive: true });
   // The Gradle container reads init scripts from its user home's init.d: with
   // LOOM_E2E_GRADLE_INIT set, plugins and dependencies resolve through the
-  // Maven Central mirror (repo.maven.apache.org answers 429 under load).
+  // Maven Central mirror (repo.maven.apache.tenant answers 429 under load).
   const init = process.env.LOOM_E2E_GRADLE_INIT;
   if (name === "gradle" && init) {
     mkdirSync(join(dir, "init.d"), { recursive: true });
@@ -320,7 +320,7 @@ system Acme {
     // \`getHandler\` + \`getRoute\` serve \`GET /api/orders/by_code?code=\`,
     // the callee-side read the write test below verifies through.
     context Orders has handlers, getHandler(of: ByCode) {
-      aggregate Order is auditable has crud {
+      aggregate Order is timestamped, attributed has crud {
         code: string
         status: string
       }

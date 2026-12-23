@@ -33,7 +33,7 @@ function tree(content: string): EvolutionTree {
 const MF_WORK = `subdomain Work {
   context Work has handlers {
     enum Status { Todo, Doing, Done }
-    aggregate Task has crud { title: string status: Status derived isDone: bool = status == Done }
+    aggregate Task is optimisticallyConcurrent, has crud { title: string status: Status derived isDone: bool = status == Done }
   }
 }`;
 const MF_MAIN = `import "./work.ddd"

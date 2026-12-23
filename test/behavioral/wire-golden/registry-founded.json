@@ -394,13 +394,13 @@
       "body": [
         {
           "name": "Acme",
-          "org": "<uuid>",
-          "role": "admin"
+          "role": "admin",
+          "tenant": "<uuid>"
         },
         {
           "name": "Globex",
-          "org": "<uuid>",
-          "role": "admin"
+          "role": "admin",
+          "tenant": "<uuid>"
         }
       ]
     },
@@ -552,8 +552,8 @@
       "body": [
         {
           "name": "Vandelay",
-          "org": "<uuid>",
-          "role": "admin"
+          "role": "admin",
+          "tenant": "<uuid>"
         }
       ]
     },

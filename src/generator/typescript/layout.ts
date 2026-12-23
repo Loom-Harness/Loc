@@ -78,7 +78,6 @@ export const NODE_FILES = {
   inboxStore: "platform/inbox.store.ts",
   auditStamp: "platform/audit-stamp.ts",
   entityHistory: "platform/audit/history.ts",
-  auditActor: "platform/audit/actor.ts",
   historyActors: "platform/audit/actors.ts",
   byIdCache: "platform/cache/by-id-cache.ts",
   libSchemas: "platform/lib/schemas.ts",

@@ -10,7 +10,7 @@ const src = `
     subdomain M { context C has handlers {
       enum Kind { Small, Big }
       valueObject Box { size: Kind  note: string }
-      aggregate Parcel has crud { kind: Kind  alt: Kind = Big  opt: Kind?  boxes: Box[] }
+      aggregate Parcel is optimisticallyConcurrent, has crud { kind: Kind  alt: Kind = Big  opt: Kind?  boxes: Box[] }
     } }
     api A has routes(of: M)
     ui W has scaffold(subdomains: [M], api: [A]) { }

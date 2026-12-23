@@ -24,11 +24,11 @@ const SYSTEM = `
   system P {
     subdomain S {
       context C has handlers {
-        aggregate Member has crud {
+        aggregate Member is optimisticallyConcurrent, has crud {
           handle: string
           derived display: string = handle
         }
-        aggregate Note has crud {
+        aggregate Note is optimisticallyConcurrent, has crud {
           body: string
           member: Member id
         }

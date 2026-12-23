@@ -35,8 +35,8 @@ import type {
 } from "../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { nullComparison, orientComparison } from "../../ir/util/comparison-operands.js";
+import { idColumnVsOperatingTenant, idColumnVsTenantColumn } from "../../ir/util/current-tenant.js";
 import { tableOwnerName } from "../../ir/util/inheritance.js";
-import { idColumnVsOperatingOrg, idColumnVsTenantColumn } from "../../ir/util/org-context.js";
 import { isParamTerm } from "../../ir/util/param-term.js";
 import { principalTerm } from "../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../ir/util/ref-collection.js";
@@ -300,10 +300,10 @@ export function lowerToDrizzle(
         ops.add(fn);
         return `${fn}(${l}, ${r})`;
       }
-      // An id column against the operating org compares as text (see
-      // `idColumnVsOperatingOrg`).
+      // An id column against the operating tenant compares as text (see
+      // `idColumnVsOperatingTenant`).
       {
-        const orgCmp = idColumnVsOperatingOrg(e);
+        const orgCmp = idColumnVsOperatingTenant(e);
         if (orgCmp) {
           const col = renderColumnRef(orgCmp.column);
           const org = renderValue(orgCmp.org);

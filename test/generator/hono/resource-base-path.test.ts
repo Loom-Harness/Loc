@@ -10,7 +10,7 @@ const src = `
   system S {
     subdomain M {
       context C has handlers {
-        aggregate Note has crud { title: string }
+        aggregate Note is optimisticallyConcurrent, has crud { title: string }
         workflow Look { create(q: string) { let r = crm.get("/x") } }
       }
     }

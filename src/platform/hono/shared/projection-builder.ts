@@ -116,7 +116,7 @@ export function buildProjectionsFile(
    *  which must see a fold's failure to retry and park the message. */
   consumed = false,
   /** The deployable emits the operating-scope switch gate
-   *  (`orgContextPlan(...).gate`). */
+   *  (`tenantContextPlan(...).gate`). */
   operatingScope = false,
 ): string {
   // FOLDED (materialized) projections only — the event-folded read model with a
@@ -749,7 +749,7 @@ function emitProjectionRoutes(
   );
   // Same tail as the query-projection router: an unexpected fault is logged and
   // answered as problem+json, never as hono's text/plain default.
-  out.push(`    console.error(err);`);
+  out.push(`    console.error(err instanceof Error ? err.stack : String(err));`);
   out.push(
     `    return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: trace_id });`,
   );

@@ -7,7 +7,7 @@ system DocSys {
       // has to land as that string in the embed; a create that omits the field
       // gets it, on every backend.
       enum Stage { Pending, Published }
-      aggregate Article has crud {
+      aggregate Article is optimisticallyConcurrent, has crud {
         title: string
         viewCount: int
         stage: Stage = Pending
@@ -32,7 +32,7 @@ system DocSys {
       // instance — on the by-id read, the list, and BEFORE a custom find's own
       // predicate.  (The principal-filter arm needs an authenticated fixture,
       // whose gates belong to the authz census — not carried here.)
-      aggregate Draft has crud {
+      aggregate Draft is optimisticallyConcurrent, has crud {
         title: string
         archived: bool
         filter !this.archived
@@ -47,7 +47,7 @@ system DocSys {
       valueObject Threshold { minValue: int }
       valueObject Rule { ruleKey: string  thresholds: Threshold[] }
       valueObject RuleBox { label: string  primary: Rule }
-      aggregate Policy has crud {
+      aggregate Policy is optimisticallyConcurrent, has crud {
         name: string
         rules: Rule[]
         box: RuleBox

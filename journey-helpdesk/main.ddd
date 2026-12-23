@@ -91,7 +91,7 @@ system Helpdesk {
         }
       }
 
-      aggregate Customer has crud(requires: AgentOnly) {
+      aggregate Customer is optimisticallyConcurrent, has crud(requires: AgentOnly) {
         name: string
         email: string
         company: string?
@@ -100,7 +100,7 @@ system Helpdesk {
         unique (email)
       }
 
-      aggregate Agent has crud(requires: AgentOnly) {
+      aggregate Agent is optimisticallyConcurrent, has crud(requires: AgentOnly) {
         name: string
         email: string
         active: bool = true
@@ -108,14 +108,14 @@ system Helpdesk {
         unique (email)
       }
 
-      aggregate Category has crud(requires: AgentOnly) {
+      aggregate Category is optimisticallyConcurrent, has crud(requires: AgentOnly) {
         name: string
         derived display: string = name
         unique (name)
       }
 
       // Internal notes live outside the Ticket so a row filter can hide them.
-      aggregate InternalNote {
+      aggregate InternalNote is optimisticallyConcurrent {
         ticket: Ticket id
         body: string
         author: string managed
@@ -125,7 +125,7 @@ system Helpdesk {
         }
       }
 
-      aggregate Ticket is auditable {
+      aggregate Ticket is timestamped, attributed, optimisticallyConcurrent {
         number: string
         subject: string
         description: string

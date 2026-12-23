@@ -34,7 +34,7 @@ system P {
         amount: decimal
         currency: string
       }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         total: Cost = Cost { amount: 0, currency: "USD" }
         qty: int = 0

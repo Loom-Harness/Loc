@@ -7,7 +7,6 @@ import { historyTargets } from "../../../generator/typescript/emit/history-table
 import { mikroFilterOption } from "../../../generator/typescript/emit/mikroorm-schema-filters.js";
 import { renderCommandModule } from "../../../generator/typescript/emit/observe.js";
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
-import { auditSensitiveFields } from "../../../ir/plan/audit-snapshot.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
 import {
   aggregateCrossOrgEmits,
@@ -32,7 +31,7 @@ import {
   raisesDurableEvents,
   routedPolymorphicRead,
 } from "../../../ir/plan/index.js";
-import { observersRead } from "../../../ir/plan/observers.js";
+import { observerAppendTargets, observersRead } from "../../../ir/plan/observers.js";
 import { principalCopy, systemPrincipalIdValue } from "../../../ir/plan/principal-copy.js";
 import { readPorts } from "../../../ir/plan/read-port.js";
 import { foreignReferences } from "../../../ir/plan/ref-scope.js";
@@ -44,8 +43,7 @@ import {
 import { principalIdType } from "../../../ir/plan/row-scope.js";
 import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
 import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../ir/plan/version-rung.js";
-import { aggHasAuditedTarget } from "../../../ir/util/audit-capability.js";
-import { historySource } from "../../../ir/util/audit-history.js";
+import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
 import { nodeHasDomainFloorMessages } from "./domain-floor.js";
@@ -91,10 +89,7 @@ import {
   tsMoneyIntegerDigits,
 } from "../../../generator/typescript/codec-spelling.js";
 import { addTsExtensionsForNodeDebug } from "../../../generator/typescript/debug-imports.js";
-import {
-  renderAuditActorModule,
-  renderAuditHistoryModule,
-} from "../../../generator/typescript/emit/audit-history.js";
+import { renderAuditHistoryModule } from "../../../generator/typescript/emit/audit-history.js";
 import {
   aggregateIsAudited,
   renderAuditStampHelper,
@@ -187,6 +182,7 @@ import {
 import { polymorphicReadFor } from "../../../ir/enrich/read-scope.js";
 import { eventsKeepOriginFrame } from "../../../ir/enrich/stream-tenancy.js";
 import { anyRouteReadsIfMatch } from "../../../ir/enrich/version-check.js";
+import { auditEntryActorTenant } from "../../../ir/plan/audit-entry-actors.js";
 import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { busEntries, handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
@@ -221,8 +217,8 @@ import {
   aggregatesNeedConcurrency,
 } from "../../../ir/util/aggregate-flags.js";
 import { apiResourceBindings } from "../../../ir/util/api-resource-binding.js";
-import { contextHasAuditedTarget } from "../../../ir/util/audit-capability.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
+import { tenantContextPlan } from "../../../ir/util/current-tenant.js";
 import {
   contextDatabase,
   type DatabaseBinding,
@@ -250,7 +246,6 @@ import {
   tphConcretesOf,
 } from "../../../ir/util/inheritance.js";
 import { mergeContexts } from "../../../ir/util/merge-contexts.js";
-import { orgContextPlan } from "../../../ir/util/org-context.js";
 import { contextsHaveProvenancedField } from "../../../ir/util/prov-id.js";
 // Hono-framework builders now live in this package (P2b) — siblings.
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
@@ -1257,16 +1252,8 @@ export function generateTypeScriptForContexts(
   // read off presence at each call site) so a future build-level switch
   // can force emission for other consumers.
   const emitProvenance = contextsHaveProvenancedField(contexts);
-  // Emission is forced by presence: any `audited` command action — an
-  // `operation`, or a lifecycle `create` / `destroy` — turns on the audit
-  // SDK + per-route audit-record inserts.  Threaded as a flag (like
-  // emitProvenance) so a future build-level switch can force emission.
-  // Uses the shared IR predicate so the operation ∪ create ∪ destroy gate
-  // can't drift back to operations-only (the pre-#1503 bug).
-  const emitAudit = contexts.some(contextHasAuditedTarget);
-  // The aggregates whose audit / provenance rows this deployable writes, each
-  // against its context's schema — the tables the schema module declares.
-  const auditTargets = historyTargets(contexts, system.sys, "audit");
+  // The aggregates whose provenance rows this deployable writes, each against
+  // its context's schema — the tables the schema module declares.
   const provenanceTargets = historyTargets(contexts, system.sys, "provenance");
 
   // Multi-context Hono deployables (e.g. acme's catalogWeb spanning
@@ -1509,7 +1496,6 @@ export function generateTypeScriptForContexts(
       NODE_FILES.hostEntities,
       renderMikroEntities(merged.aggregates, merged, mikroShapeOf, {
         systemTables,
-        audit: auditTargets,
         provenance: provenanceTargets,
         // Transactional-outbox Row — the mikro twin of the drizzle
         // `_outbox` table, on the same condition the drizzle schema
@@ -1571,7 +1557,6 @@ export function generateTypeScriptForContexts(
           systemTables,
           enums: sharedEnums,
           outbox: durableEvents,
-          audit: auditTargets,
           provenance: provenanceTargets,
         }),
       ),
@@ -1774,7 +1759,7 @@ export function generateTypeScriptForContexts(
         delivery,
         chPlan.runsBrokerConsumer,
         !!system.sys &&
-          orgContextPlan(
+          tenantContextPlan(
             system.sys,
             system.deployable.contextNames,
             tenantSourceOf(system.sys, system.deployable),
@@ -1877,9 +1862,9 @@ export function generateTypeScriptForContexts(
   }
   if (fileUpload && system) {
     const source = tenantSourceOf(system.sys, system.deployable);
-    const gate = orgContextPlan(system.sys, system.deployable.contextNames, source).gate;
+    const gate = tenantContextPlan(system.sys, system.deployable.contextNames, source).gate;
     const tenantMember = gate
-      ? "operatingOrg"
+      ? "operatingTenant"
       : source?.kind === "claim"
         ? source.claim
         : undefined;
@@ -1951,7 +1936,7 @@ export function generateTypeScriptForContexts(
           ? hostedMembershipRole(system.sys, system.deployable.contextNames)
           : undefined,
       membershipDatabase: databaseOfContext(membershipRole(system.sys)?.context.name),
-      // A cross-org emit's partner check reads the partner rows where they are
+      // A cross-tenant emit's partner check reads the partner rows where they are
       // hosted; elsewhere it has none to read and refuses (fail-closed).
       partnerLink:
         authRequired && system && systemHasCrossOrgEmits(system.sys)
@@ -2062,8 +2047,9 @@ export function generateTypeScriptForContexts(
         const target = producer?.aggregates.find((a) => a.name === ref.target);
         return producer && target ? [{ ref, target, producer }] : [];
       });
-  // The operation emits that raise their event in another org: tagged with
-  // that org by the aggregate, checked and dispatched there by its save.
+  // The operation emits that raise their event in another tenant: tagged with
+  // that tenant by the aggregate, checked and dispatched there by its save.
+  const actorHosts = historyActorsOn(system.sys, system.deployable);
   const crossOrgOf = (agg: EnrichedAggregateIR): ReadonlySet<StmtIR> =>
     system ? aggregateCrossOrgEmits(system.sys, agg) : new Set();
   // The read port of each context another database's context reads.
@@ -2207,6 +2193,7 @@ export function generateTypeScriptForContexts(
                   foreignProbesFor(agg, ctx),
                   databaseOfContext(ctx.name),
                   crossOrgOf(agg).size > 0,
+                  auditEntryActorTenant(actorHosts, agg)?.field,
                 );
       place(
         ctx.name,
@@ -2386,7 +2373,7 @@ export function generateTypeScriptForContexts(
   }
   // The OTel `service.name` resource attribute default — the deployable's
   // name (compose/k8s override it via OTEL_SERVICE_NAME per service).
-  emitObservabilityFiles(out, system.deployable.name);
+  emitObservabilityFiles(out, system.deployable.name, system.deployable.persistence === "mikroorm");
   // Persist-time audit-stamp helper (node-persist-time-auditing): emitted once
   // per project when any served aggregate carries lifecycle stamps, so the
   // backend `save()` can stamp the audit columns from the ambient request
@@ -2411,48 +2398,40 @@ export function generateTypeScriptForContexts(
   // every audited aggregate; emitted whenever any served repository carries the
   // enrichment-derived history read, which is the same condition the route
   // builder gates its import on.
-  if (contexts.some((c) => servesHistoryModule(c, emitAudit))) {
+  if (contexts.some(servesHistoryModule)) {
     out.set(NODE_FILES.entityHistory, renderAuditHistoryModule());
-    // Each entry's actor, resolved from the viewed tenant's memberships when
-    // the trail is read (`src/ir/plan/history-actor.ts`).
-    const actorHosts = historyActorsOn(system.sys, system.deployable);
-    if (
-      actorHosts &&
-      contexts.some((c) => c.aggregates.some((a) => resolvesHistoryActors(actorHosts, c, a)))
-    ) {
-      out.set(
-        NODE_FILES.historyActors,
-        renderHistoryActorsModule(system.sys, actorHosts, usingMikro),
-      );
-    }
+  }
+  // Each entry's actor as the viewed tenant may see it, resolved when a trail
+  // (`src/ir/plan/history-actor.ts`) or the audit store
+  // (`src/ir/plan/audit-entry-actors.ts`) is read.
+  const servesEntries = contexts.some((c) =>
+    c.aggregates.some((a) => auditEntryActorTenant(actorHosts, a) !== undefined),
+  );
+  if (
+    actorHosts &&
+    (servesEntries ||
+      contexts.some((c) => c.aggregates.some((a) => resolvesHistoryActors(actorHosts, c, a))))
+  ) {
+    out.set(
+      NODE_FILES.historyActors,
+      renderHistoryActorsModule(system.sys, actorHosts, usingMikro, servesEntries && !usingMikro),
+    );
   }
   // The command frame and caller copy an observer reads (`command`,
   // `currentUser.copy`).
   if (
     contexts.some((c) =>
-      c.aggregates.some((a) => observersRead(a, "command") || observersRead(a, "principal-copy")),
+      c.aggregates.some(
+        (a) =>
+          observersRead(a, "command") ||
+          observersRead(a, "principal-copy") ||
+          observerAppendTargets(a).includes(AUDIT_ENTRY_AGGREGATE),
+      ),
     )
   ) {
     out.set(
       obsFile("command"),
       renderCommandModule(authRequired && principalCopy(system.sys) !== undefined),
-    );
-  }
-  // The audit row's `actor` projection — one copy for every audit write site
-  // (routes and workflow bodies alike).
-  if (emitAudit) {
-    out.set(
-      NODE_FILES.auditActor,
-      renderAuditActorModule(
-        authRequired && principalCopy(system.sys) !== undefined,
-        new Map(
-          contexts
-            .flatMap((c) => c.aggregates)
-            .filter(aggHasAuditedTarget)
-            .map((a) => [a.name, auditSensitiveFields(a)] as const)
-            .filter(([, fields]) => fields.length > 0),
-        ),
-      ),
     );
   }
   // Per-module Postgres migrations + journal — emitted whenever the system
@@ -3201,8 +3180,8 @@ function renderHonoBootMigrate(
     "  return undefined;",
     "}",
     "// Every link of the error chain, with the Postgres fields the driver",
-    "// carries (`code`, `detail`, `constraint`).  drizzle's own message is just",
-    "// `Failed query: <sql>`; the reason — e.g. `Key (number)=(T-1) is",
+    "// carries (`code`, `detail`, `constraint`).  drizzle's message is",
+    "// `Failed query: <sql>: <reason>`; the detail — e.g. `Key (number)=(T-1) is",
     "// duplicated` on a unique index over existing rows — lives on the wrapped",
     "// driver error, so the migration_failed line must walk to it.",
     "function bootMigrationError(err: unknown): string {",
@@ -3270,15 +3249,15 @@ interface ProjectEntryConfig {
     readonly name: string;
     /** The quoted, schema-qualified registry table. */
     readonly tableSql: string;
-    /** The caller's active membership in an org (`activeMembershipSql`), when
+    /** The caller's active membership in a tenant (`activeMembershipSql`), when
      *  a membership admits the switch on this deployable. */
     readonly memberSql?: string;
-    /** The tenancy has no claim (every deployable names the org by header or
+    /** The tenancy has no claim (every deployable names the tenant by header or
      *  path) and this deployable checks the caller's membership: the registry's self-scope keys
-     *  on the operating org, the very value the gate decides, so the gate reads
+     *  on the operating tenant, the very value the gate decides, so the gate reads
      *  the row without it and `membershipRoleMiddleware` refuses a non-member.
      *  Without a membership this stays unset: dropping the self-scope would
-     *  admit every signed-in caller to every org. */
+     *  admit every signed-in caller to every tenant. */
     readonly claimless?: boolean;
     /** The registry is stored `shape: document`: its read scope is evaluated in
      *  its repository, so the gate reads the row through that
@@ -3289,7 +3268,7 @@ interface ProjectEntryConfig {
     readonly mikroFilters?: string;
   };
   /** The quoted, schema-qualified access-record table, when the switch gate
-   *  records a switch away from the home org: boot binds the write. */
+   *  records a switch away from the home tenant: boot binds the write. */
   readonly accessRecordTable?: string;
   /** Every database, first one first, when the deployable keeps state in
    *  more than one (`databasesOf`): one connection and one migration run
@@ -3300,7 +3279,7 @@ interface ProjectEntryConfig {
 /** The access-record table the switch gate writes — present only where the gate
  *  hosts the registry (the record lives in the registry's context). */
 function hostedAccessRecordTable(sys: SystemIR, dep: DeployableIR): string | undefined {
-  return orgContextPlan(sys, dep.contextNames, tenantSourceOf(sys, dep)).registry
+  return tenantContextPlan(sys, dep.contextNames, tenantSourceOf(sys, dep)).registry
     ? accessRecordTableSql(sys)
     : undefined;
 }
@@ -3308,7 +3287,7 @@ function hostedAccessRecordTable(sys: SystemIR, dep: DeployableIR): string | und
 /** The registry the switch gate reads on this deployable — present only when
  *  the gate is emitted and the deployable hosts the registry's context. */
 function hostedOrgRegistry(sys: SystemIR, dep: DeployableIR): ProjectEntryConfig["orgRegistry"] {
-  const plan = orgContextPlan(sys, dep.contextNames, tenantSourceOf(sys, dep));
+  const plan = tenantContextPlan(sys, dep.contextNames, tenantSourceOf(sys, dep));
   const tableSql = registryTableSql(sys);
   if (!plan.registry || !tableSql) return undefined;
   const member = membershipAdmitsSwitch(sys, dep.contextNames);
@@ -3320,7 +3299,7 @@ function hostedOrgRegistry(sys: SystemIR, dep: DeployableIR): ProjectEntryConfig
     // The registry's self-scope is dropped only where
     // `membershipRoleMiddleware` runs behind the gate and refuses a
     // non-member.  With none, the registry's own scope stands, so only a
-    // registry rung admits a named org.
+    // registry rung admits a named tenant.
     ...(sys.tenancy?.claimField === "" && hostedMembershipRole(sys, dep.contextNames)
       ? claimlessGate(sys, plan.registry.name)
       : {}),
@@ -3328,7 +3307,7 @@ function hostedOrgRegistry(sys: SystemIR, dep: DeployableIR): ProjectEntryConfig
 }
 
 /** The gate's read of a registry whose repository evaluates its read scope, as
- *  the caller: the registry's own rules admit the org.  Without a claim the
+ *  the caller: the registry's own rules admit the tenant.  Without a claim the
  *  self-scope admits none, so only a registry rung does; a membership, the
  *  other admission, reads the registry in SQL and is refused on a document
  *  (`loom.exists-unsupported`). */
@@ -3449,14 +3428,14 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     : oidc
       ? `\n// OIDC verifier — validates the IdP's tokens against its\n// JWKS and maps claims onto the typed User.  Configure the issuer /\n// client via the env vars the \`auth { oidc }\` block referenced.\n// \`verifier: "dev-stub"\` registers the dev stub instead: the browser\n// playground reaches no IdP.\nif (opts.verifier === "dev-stub") {\n${indentBlock(devStubRegistration)}} else {\n  ${T.registerOidcVerifier}();\n  ${T.baseLogger}.info({ event: "auth_oidc_verifier_registered" });\n}\n`
       : `\n${devStubDoc}${devStubGated}`;
-  // The operating-scope switch gate's registry reads (`organizationContext`).
+  // The operating-scope switch gate's registry reads (`currentTenant`).
   // `canRead` loads the requested row through the registry's read scope —
   // the ambient frame holds the caller's HOME principal while the gate runs —
-  // so the registry's own read rules decide which orgs a caller may switch
+  // so the registry's own read rules decide which tenants a caller may switch
   // into.  A
   // value that is not a uuid names no registry row; it never reaches the db.
   // The access-record write (`src/generator/_persistence/access-record-sql.ts`):
-  // one transaction holding an advisory lock on the (org, actor, reason, UTC day)
+  // one transaction holding an advisory lock on the (tenant, actor, reason, UTC day)
   // key, so two concurrent first switches of a day make one row.
   const accessRecorderRegistration: string[] = (() => {
     if (!cfg.accessRecordTable) return [];
@@ -3487,7 +3466,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         ];
     return [
       "",
-      "// A switch to an org other than the home org writes the access record.",
+      "// A switch to a tenant other than the home tenant writes the access record.",
       `${ref(tsNamed(authModule("middleware"), "registerAccessRecorder"))}({`,
       "  async record(actor, org, reason) {",
       ...body,
@@ -4007,14 +3986,9 @@ out
 `;
 
 /** Whether `ctx` serves a history read this deployable emits: a repository
- *  with the derived history read, over `audit_records` when auditing is on
- *  or over the built-in `audit_entries` store of a change-audited aggregate.
- *  The same condition the route builder gates each read on. */
-function servesHistoryModule(ctx: EnrichedBoundedContextIR, emitAudit: boolean): boolean {
-  return ctx.repositories.some((r) => {
-    if (r.historyFind === undefined) return false;
-    if (emitAudit) return true;
-    const agg = ctx.aggregates.find((a) => a.name === r.aggregateName);
-    return agg !== undefined && historySource(agg) === "audit-entries";
-  });
+ *  with the derived history read, over the built-in `audit_entries` store of a
+ *  change-audited aggregate.  The same condition the route builder gates each
+ *  read on. */
+function servesHistoryModule(ctx: EnrichedBoundedContextIR): boolean {
+  return ctx.repositories.some((r) => r.historyFind !== undefined);
 }

@@ -6,6 +6,7 @@
 // history where this says is the migration-evolution legs' runtime check.
 
 import { describe, expect, it } from "vitest";
+import { withChangeAuditAsAudited } from "../../../src/ir/plan/frozen-change-audit.js";
 import { historySchemas, keepsHistory } from "../../../src/ir/plan/history-tables.js";
 import { ChainOrderCycle, chainHistories } from "../../../src/ir/plan/migration-chains.js";
 import type { MigrationsIR } from "../../../src/ir/types/migrations-ir.js";
@@ -19,13 +20,13 @@ const SRC = `
 system S {
   subdomain Core {
     context Sales {
-      aggregate Order has crud { ref: string  operation confirm() audited { } }
+      aggregate Order is changeAudited, optimisticallyConcurrent, has crud { ref: string  operation confirm() { } }
     }
     context Billing {
-      aggregate Invoice has crud { total: int provenanced }
+      aggregate Invoice is optimisticallyConcurrent, has crud { total: int provenanced }
     }
     context Plain {
-      aggregate Note has crud { text: string }
+      aggregate Note is optimisticallyConcurrent, has crud { text: string }
     }
   }
   storage pg { type: postgres }
@@ -165,9 +166,10 @@ ${move ? `migration "${move}" { ${move === "to-b" ? "A.Note -> B.Note" : "B.Note
 });
 
 describe("history tables", () => {
-  it("each context with an audited target or a provenanced field keeps its own, in its schema", async () => {
+  it("each context with a command-audited target or a provenanced field keeps its own, in its schema", async () => {
     const sys = (await buildLoomModel(SRC)).systems[0]!;
-    const contexts = systemContexts(sys);
+    // The frozen view: a change-audited aggregate keeps `audit_records`.
+    const contexts = systemContexts(sys).map(withChangeAuditAsAudited);
     const byName = (n: string) => contexts.find((c) => c.name === n)!;
     expect(keepsHistory(byName("Sales"), "audit")).toBe(true);
     expect(keepsHistory(byName("Billing"), "audit")).toBe(false);
@@ -185,10 +187,10 @@ describe("history:multiSchema@deployable on a frozen backend", () => {
 system S {
   subdomain Core {
     context Sales {
-      aggregate Order has crud { ref: string  operation confirm() audited { } }
+      aggregate Order is changeAudited, has crud { ref: string  operation confirm() { } }
     }
     context Billing {
-      aggregate Invoice has crud { total: int  operation settle() audited { } }
+      aggregate Invoice is changeAudited, has crud { total: int  operation settle() { } }
     }
   }
   storage pg { type: postgres }
@@ -203,7 +205,8 @@ system S {
     for (const sys of (await buildLoomModel(src)).systems) {
       validateFrozenTargets(sys, diags, ["history:multiSchema@deployable"]);
     }
-    return diags;
+    // The public-actions-only warning a frozen host raises is not a refusal.
+    return diags.filter((d) => d.severity === "error");
   };
 
   it("refuses two audited context schemas on one java deployable", async () => {

@@ -29,7 +29,7 @@ const BANK = `
   system Bank {
     subdomain Accounts {
       context Banking has handlers {
-        aggregate Account has crud {
+        aggregate Account is optimisticallyConcurrent, has crud {
           balance: int
           derived display: string = "acct"
           operation deposit(amount: int) { balance := balance + amount }
@@ -38,7 +38,7 @@ const BANK = `
     }
     subdomain Marketing {
       context Promo {
-        aggregate Campaign has crud {
+        aggregate Campaign is optimisticallyConcurrent, has crud {
           name: string
           derived display: string = name
         }
@@ -142,7 +142,7 @@ const TO_THROW = `
   system Pay {
     subdomain Accounts {
       context Banking has handlers {
-        aggregate Account has crud {
+        aggregate Account is optimisticallyConcurrent, has crud {
           balance: int
           invariant balance >= 0
           derived display: string = "acct"
@@ -235,7 +235,7 @@ const SAME_INSTANT = `
   system Log {
     subdomain S {
       context C has handlers {
-        aggregate Entry has crud {
+        aggregate Entry is optimisticallyConcurrent, has crud {
           at: datetime
         }
       }

@@ -116,7 +116,7 @@ const UI_WITNESSES: Readonly<Record<RefusableUiConstruct, (framework: string) =>
       fw,
       `QueryView { of: Sales.Customer.history(id), data: entries => Timeline(entries) }`,
       "",
-      "audited has crud ",
+      "is changeAudited, has crud ",
     ),
   "form:payload-array-param@workflow-form": (fw) =>
     ownedWitness(fw, {

@@ -34,7 +34,7 @@ const V1 = `
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Order { total: int }
+      aggregate Order is optimisticallyConcurrent { total: int }
     }
   }
   storage pg { type: postgres }
@@ -51,7 +51,7 @@ const V2 = `
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Order { total: int  status: string }
+      aggregate Order is optimisticallyConcurrent { total: int  status: string }
     }
   }
   storage pg { type: postgres }

@@ -4,7 +4,7 @@
 system ProjectionRows {
   subdomain Sales {
     context Quoting has handlers {
-      aggregate Quote has crud { ref: string }
+      aggregate Quote is optimisticallyConcurrent, has crud { ref: string }
       projection Refs {
         name: string
         from Quote as q

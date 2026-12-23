@@ -8,9 +8,9 @@ system TphLines {
   subdomain Registry {
     context Parties has handlers {
       valueObject Line { sku: string  qty: int }
-      abstract aggregate Party { name: string }
-      aggregate Customer extends Party has crud { lines: Line[] }
-      aggregate Sponsor extends Party { rating: int }
+      abstract aggregate Party is optimisticallyConcurrent { name: string }
+      aggregate Customer extends Party is optimisticallyConcurrent, has crud { lines: Line[] }
+      aggregate Sponsor extends Party is optimisticallyConcurrent { rating: int }
     }
   }
   api PartiesApi has routes(of: Registry)

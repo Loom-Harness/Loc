@@ -33,7 +33,7 @@ export type PostFreezeConstruct =
   /** An `internal` / `secret` field on a value object: the live serializers
    *  leave it off every wire (`forApiRead` over the value object's fields). */
   | "member:hiddenField@valueObject"
-  | "stmt:withOrg@workflow"
+  | "stmt:withTenant@workflow"
   /** A `fail` ahead of a handler's or workflow `create`'s own answer (an `if`
    *  branch, a loop, an arm other statements follow): the body stops there,
    *  rolls back and answers the error (`isEarlyFail`,
@@ -48,11 +48,11 @@ export type PostFreezeConstruct =
   /** `isolation(<level>)` on a command handler: the handler's transaction pins
    *  the level (`bodyIsolation`, `src/ir/plan/workflow-transaction.ts`). */
   | "clause:isolation@commandHandler"
-  /** An aggregate operation raising an event in another org (an `emit`
-   *  inside its `with organizationContext.org = …` block): the save checks it
-   *  against the partner rows and keeps its org
-   *  (`aggregateCrossOrgEmits`, `src/ir/plan/cross-org-emit.ts`). */
-  | "stmt:withOrg@operation"
+  /** An aggregate operation raising an event in another tenant (an `emit`
+   *  inside its `with currentTenant = …` block): the save checks it
+   *  against the partner rows and keeps its tenant
+   *  (`aggregateCrossOrgEmits`, `src/ir/plan/cross-tenant-emit.ts`). */
+  | "stmt:withTenant@operation"
   /** A projection reading another context's aggregate under its read gate,
    *  or joining an aggregate with a `mask unless` field: the read applies the
    *  producer's read contract (`producerReadContract`, `src/ir/plan/gathered-read.ts`). */
@@ -69,7 +69,7 @@ export type PostFreezeConstruct =
    *  the hand-written code runs (`handlerHatch(…).steps`, `src/ir/plan/handler-hatch.ts`). */
   | "gate:requires@extern"
   /** A deployable whose `tenant:` source is a `header` or a `path`: the
-   *  request names its org and passes the org-switch gate with no home org
+   *  request names its tenant and passes the tenant-switch gate with no home tenant
    *  (`tenantSourceOf`, `src/ir/plan/tenant-source.ts`). */
   | "tenant:namedSource@deployable"
   /** A hand-written (`extern`) command or query handler declaring a `T or E`
@@ -132,10 +132,10 @@ export type PostFreezeConstruct =
    *  `isParamTerm`, `src/ir/util/param-term.ts`): evaluated per call. */
   | "expr:paramTerm@query"
   /** The registry rung (`allow [write] on <Registry> when …`): the callers
-   *  its `when` admits reach every org's registry row, an arm of the row scope
+   *  its `when` admits reach every tenant's registry row, an arm of the row scope
    *  that stands without the tenant floor (`src/ir/util/row-scope.ts`). */
   | "policy:registryRung@context"
-  /** A `tenantMembership` aggregate: every request into an org needs the
+  /** A `tenantMembership` aggregate: every request into a tenant needs the
    *  caller's active membership there, and `currentUser.role` is that
    *  membership's role, not a token claim (`src/ir/plan/membership-role.ts`). */
   | "read:membershipRole@principal"
@@ -144,8 +144,8 @@ export type PostFreezeConstruct =
    *  membership the token role's grants join the token's
    *  (`src/ir/plan/effective-permissions.ts`). */
   | "read:roleGrants@principal"
-  /** The registry rung's access record: a switch of the operating org to an
-   *  org other than the caller's home org needs a reason and writes the
+  /** The registry rung's access record: a switch of the operating tenant to a
+   *  tenant other than the caller's home tenant needs a reason and writes the
    *  built-in `AccessRecord` (`src/ir/plan/access-record.ts`). */
   | "aggregate:accessRecord@context"
   /** An audited aggregate's history in a system with a `tenantMembership`
@@ -168,7 +168,7 @@ export type PostFreezeConstruct =
    *  (`src/ir/util/sign-out-effect.ts`). */
   | "effect:signOut@action"
   /** The tenant switcher \`OrgSwitch {}\` in a page, component or frame
-   *  (\`src/ir/plan/org-switch.ts\`). */
+   *  (\`src/ir/plan/tenant-switch.ts\`). */
   | "primitive:OrgSwitch@body"
   /** A link from a ui with a tenant switcher to a link-only route: the URL
    *  carries the tenant in the query, which the route reads
@@ -227,7 +227,7 @@ export type PostFreezeConstruct =
    *  targets only (`src/ir/plan/ports.ts`). */
   | "decl:port@context"
   /** `unique (…) ignoring tenantOwned`: a key on tenant-owned data unique
-   *  across every org (`uniqueKeyFields`, `src/ir/plan/unique-key.ts`). */
+   *  across every tenant (`uniqueKeyFields`, `src/ir/plan/unique-key.ts`). */
   | "key:ignoringTenant@unique"
   /** A create param naming no field that the create's body reads: input only,
    *  carried on the request and never stored (`inputOnlyCreateParams`,
@@ -264,11 +264,11 @@ export type PostFreezeConstruct =
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "member:hiddenField@valueObject",
-  "stmt:withOrg@workflow",
+  "stmt:withTenant@workflow",
   "stmt:earlyFail@entry",
   "audit:nestedCall@commandHandler",
   "clause:isolation@commandHandler",
-  "stmt:withOrg@operation",
+  "stmt:withTenant@operation",
   "read:producerPolicy@projection",
   "read:maskedSource@projection",
   "aggregate:builtin@context",

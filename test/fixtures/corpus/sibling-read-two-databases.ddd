@@ -14,11 +14,11 @@ system SiblingReadTwoDatabases {
   subdomain Sales {
     tenancy using Org
     context Accounts has handlers {
-      aggregate Org { name: string }
+      aggregate Org is optimisticallyConcurrent { name: string }
     }
 
     context Customers has handlers {
-      aggregate Customer is tenantOwned {
+      aggregate Customer is tenantOwned, optimisticallyConcurrent {
         name: string
         email: string mask unless currentUser.role == manager
         create(name: string, email: string) {
@@ -28,13 +28,13 @@ system SiblingReadTwoDatabases {
         function contact(): string = email
         function greeting(): string = "Dear " + name
       }
-      aggregate Vault is tenantOwned {
+      aggregate Vault is tenantOwned, optimisticallyConcurrent {
         code: string
         create(code: string) {
           code := code
         }
       }
-      aggregate Dossier is tenantOwned {
+      aggregate Dossier is tenantOwned, optimisticallyConcurrent {
         title: string
         pages: int
         sealed: bool
@@ -52,7 +52,7 @@ system SiblingReadTwoDatabases {
     }
 
     context Orders has handlers {
-      aggregate Order is tenantOwned {
+      aggregate Order is tenantOwned, optimisticallyConcurrent {
         item: string
         customer: Customers.Customer id
         vault: Customers.Vault id?

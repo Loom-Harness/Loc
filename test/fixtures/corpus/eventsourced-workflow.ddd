@@ -3,7 +3,7 @@
 system FulfillmentSys {
   subdomain Fulfillment {
     context Fulfillment has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         status: string
         // An explicit create so the saga can be driven at runtime (the
         // eventSourced workflow below is triggered by OrderPlaced, which

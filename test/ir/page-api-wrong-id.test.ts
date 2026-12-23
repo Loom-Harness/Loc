@@ -9,8 +9,8 @@ import { parseString } from "../_helpers/parse.js";
 const src = (param: string) => `
   system S {
     subdomain M { context C has handlers {
-      aggregate A has crud { n: string }
-      aggregate Z has crud { m: string }
+      aggregate A is optimisticallyConcurrent, has crud { n: string }
+      aggregate Z is optimisticallyConcurrent, has crud { m: string }
     } }
     api Q has routes(of: M)
     ui W {

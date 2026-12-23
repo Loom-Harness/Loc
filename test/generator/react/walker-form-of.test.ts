@@ -34,7 +34,7 @@ const baseOrderSystem = (body: string) => `
   system S {
     subdomain M {
       context C has handlers {
-        aggregate Order has crud {
+        aggregate Order is optimisticallyConcurrent, has crud {
           customerId: string
           derived display: string = customerId
           quantity:   int
@@ -89,7 +89,7 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
       system S {
         subdomain M {
           context C has handlers {
-            aggregate Order has crud {
+            aggregate Order is optimisticallyConcurrent, has crud {
               customerId: string
               derived display: string = customerId
               note:       string?
@@ -122,11 +122,11 @@ language Domain { term Order { plural: Orders } }
       system S {
         subdomain M {
           context C has handlers {
-            aggregate Customer {
+            aggregate Customer is optimisticallyConcurrent {
               name: string
               derived display: string = name
             }
-            aggregate Order has crud {
+            aggregate Order is optimisticallyConcurrent, has crud {
               customerId: Customer id
               quantity:   int
             }
@@ -165,12 +165,12 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
       system S {
         subdomain M {
           context C has handlers {
-            aggregate Customer {
+            aggregate Customer is optimisticallyConcurrent {
               firstName: string
               lastName: string
               derived display: string = firstName + " " + lastName
             }
-            aggregate Order has crud {
+            aggregate Order is optimisticallyConcurrent, has crud {
               customerId: Customer id
               quantity:   int
             }
@@ -263,7 +263,7 @@ describe("CreateForm renders the create-input contract, not raw fields (S1b)", (
         user { id: guid  role: string }
         subdomain M {
           context C has handlers {
-            aggregate Order has crud {
+            aggregate Order is optimisticallyConcurrent, has crud {
               customerId: string
               createdByRole: string
               stamp onCreate { createdByRole := currentUser.role }
@@ -308,7 +308,7 @@ language Domain { term Order { plural: Orders } }
         subdomain M {
           context C has handlers {
             enum Priority { High Low }
-            aggregate Order has crud {
+            aggregate Order is optimisticallyConcurrent, has crud {
               customerId: string
               derived display: string = customerId
               quantity:   int      = 3
@@ -354,7 +354,7 @@ describe("CreateForm { of: <Aggregate> } on shadcn — scalar array", () => {
       system S {
         subdomain M {
           context C has handlers {
-            aggregate Order has crud {
+            aggregate Order is optimisticallyConcurrent, has crud {
               customerId: string
               derived display: string = customerId
               tags:       string[]

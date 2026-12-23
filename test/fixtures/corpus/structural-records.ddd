@@ -4,7 +4,7 @@
 system StructuralRecords {
   subdomain Shop {
     context Sales has handlers {
-      aggregate Order has crud { code: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
       command PartnerLine { sku: string, qty: int }
       response Line { sku: string, qty: int? }
       commandHandler Relay(line: PartnerLine): Line {

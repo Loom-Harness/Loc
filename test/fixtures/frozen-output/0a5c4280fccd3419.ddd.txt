@@ -2,7 +2,7 @@
 system Fm {
   subdomain S { context C has handlers {
     enum St { Draft, Done }
-    aggregate Task {
+    aggregate Task is optimisticallyConcurrent {
       title: string
       status: St
       function isOpen(): bool = status == Draft

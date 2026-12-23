@@ -49,7 +49,7 @@ export interface ReadPortAggregate<A extends AggregateIR = AggregateIR> {
    *  ungated. */
   gate?: ExprIR;
   /** The tenancy registry: global from any context, so a reference to it asks
-   *  only whether the org exists, under no gate and no read scope. */
+   *  only whether the tenant exists, under no gate and no read scope. */
   existsOnly?: true;
 }
 

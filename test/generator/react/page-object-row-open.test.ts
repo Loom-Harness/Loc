@@ -6,7 +6,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const src = `
   system S {
-    subdomain M { context C has handlers { aggregate Note has crud { title: string } } }
+    subdomain M { context C has handlers { aggregate Note is optimisticallyConcurrent, has crud { title: string } } }
     api A has routes(of: M)
     ui W has scaffold(subdomains: [M], api: [A]) { }
     storage db { type: postgres }

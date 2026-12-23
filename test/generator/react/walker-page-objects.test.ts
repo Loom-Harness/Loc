@@ -113,7 +113,7 @@ describe("walker-side e2e page-object emitter", () => {
       system S {
         subdomain M {
           context C has handlers {
-            aggregate Order has crud {
+            aggregate Order is optimisticallyConcurrent, has crud {
               customerId: string
               derived display: string = customerId
               quantity:   int
@@ -149,7 +149,7 @@ language Domain { term Order { plural: Orders } }
       system S {
         subdomain M {
           context C has handlers {
-            aggregate Order has crud {
+            aggregate Order is optimisticallyConcurrent, has crud {
               customerId: string
               derived display: string = customerId
             }
@@ -184,7 +184,7 @@ language Domain { term Order { plural: Orders } }
       system S {
         subdomain M {
           context C has handlers {
-            aggregate Order has crud {
+            aggregate Order is optimisticallyConcurrent, has crud {
               customerId: string
               derived display: string = customerId
             }

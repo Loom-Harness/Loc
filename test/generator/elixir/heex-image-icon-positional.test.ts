@@ -26,7 +26,7 @@ const sys = (uiBody: string): string => `
 system Demo {
   subdomain M {
     context C has handlers {
-      aggregate Doc has crud { name: string }
+      aggregate Doc is optimisticallyConcurrent, has crud { name: string }
     }
   }
   api DemoApi has routes(of: M)

@@ -8,7 +8,7 @@
 system ResourceMailerSendgrid {
   subdomain D {
     context Billing has handlers {
-      aggregate Invoice has crud { email: string }
+      aggregate Invoice is optimisticallyConcurrent, has crud { email: string }
       // workflow leg
       workflow issue {
         create(email: string) {

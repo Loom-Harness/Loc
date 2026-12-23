@@ -183,7 +183,7 @@ describe("loom.unknown-primitive-member — invented member read on a primitive"
   const uiSystem = (memberRead: string) => `
 system S {
   subdomain M { context C has handlers {
-    aggregate A has crud { attachment: File }
+    aggregate A is optimisticallyConcurrent, has crud { attachment: File }
   } }
   api Api has routes(of: M)
   ui Web {

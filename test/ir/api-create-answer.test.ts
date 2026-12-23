@@ -9,9 +9,9 @@ import { parseString } from "../_helpers/parse.js";
 
 const src = (read: string) => `
   system A {
-    subdomain Core { context Orders has handlers { aggregate Order has crud { code: string  status: string } } }
+    subdomain Core { context Orders has handlers { aggregate Order is optimisticallyConcurrent, has crud { code: string  status: string } } }
     subdomain Ship { context Shipping has handlers {
-      aggregate Shipment has crud { orderCode: string }
+      aggregate Shipment is optimisticallyConcurrent, has crud { orderCode: string }
       workflow fulfil {
         create(code: string) {
           let first = orders.createOrder({ code: code, status: "Draft" })

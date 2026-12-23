@@ -24,9 +24,9 @@ const ACME = readFileSync(path.resolve(__dirname, "../../web/src/examples/acme.d
  *  hosting its own context (a context belongs to exactly one deployable), and a
  *  React frontend scaffolding the subdomain of the backend it targets. */
 const SHOP = `system Shop {
-  subdomain Sales { context Orders has handlers { aggregate Order has crud { code: string } } }
-  subdomain Pricing { context Prices has handlers { aggregate PriceList has crud { name: string } } }
-  subdomain Catalog { context Products has handlers { aggregate Product has crud { sku: string } } }
+  subdomain Sales { context Orders has handlers { aggregate Order is optimisticallyConcurrent, has crud { code: string } } }
+  subdomain Pricing { context Prices has handlers { aggregate PriceList is optimisticallyConcurrent, has crud { name: string } } }
+  subdomain Catalog { context Products has handlers { aggregate Product is optimisticallyConcurrent, has crud { sku: string } } }
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
   resource pricesState { for: Prices, kind: state, use: primarySql }
@@ -106,12 +106,12 @@ describe("analyzeDeployables lists every frontend", () => {
     const source = `system Shop {
   subdomain Core {
     context Sales has handlers {
-      aggregate Item has crud { title: string }
+      aggregate Item is optimisticallyConcurrent, has crud { title: string }
     }
   }
   subdomain Back {
     context Stock has handlers {
-      aggregate Bin has crud { label: string }
+      aggregate Bin is optimisticallyConcurrent, has crud { label: string }
     }
   }
   ui WebApp has scaffold(subdomains: [Core]) { }
@@ -177,12 +177,12 @@ describe("analyzeDeployables names every toolchain the browser does not run", ()
     const source = `system Shop {
   subdomain Core {
     context Sales has handlers {
-      aggregate Item has crud { title: string }
+      aggregate Item is optimisticallyConcurrent, has crud { title: string }
     }
   }
   subdomain Back {
     context Stock has handlers {
-      aggregate Bin has crud { label: string }
+      aggregate Bin is optimisticallyConcurrent, has crud { label: string }
     }
   }
   ui WebApp has scaffold(subdomains: [Core]) { }

@@ -51,7 +51,7 @@ system Demo {
   subdomain S {
     context C {
       error NotFound { resource: string  code: int }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         sku: string
         operation confirm(): Order or NotFound { ${ret} }
       }

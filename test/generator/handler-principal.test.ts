@@ -183,7 +183,7 @@ system Ten {
   subdomain Sales {
     tenancy using Organization
     context Orders has handlers, getHandler(of: ByCode) {
-      aggregate Order is tenantOwned has crud { code: string }
+      aggregate Order is tenantOwned, optimisticallyConcurrent has crud { code: string }
       criterion ByCode(c: string) of Order = this.code == c
       queryHandler CodeTaken(c: string): bool {
         let o = Order.find(ByCode(c))
@@ -191,7 +191,7 @@ system Ten {
       }
     }
     context Accounts has handlers {
-      aggregate Organization { name: string }
+      aggregate Organization is optimisticallyConcurrent { name: string }
     }
   }
   api OrdersApi has routes(of: Sales), getRoute(of: ByCode)

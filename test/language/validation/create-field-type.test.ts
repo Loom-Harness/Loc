@@ -88,7 +88,7 @@ system Demo {
   subdomain S {
     context C {
       enum Status { Open, Done }
-      aggregate Task has crud {
+      aggregate Task is optimisticallyConcurrent, has crud {
         title: string
         qty: int
         status: Status

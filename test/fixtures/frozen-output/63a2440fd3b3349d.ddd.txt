@@ -3,7 +3,7 @@
     subdomain S {
       context C has handlers {
         valueObject Span { begin: string  end: string }
-        aggregate Circle has crud {
+        aggregate Circle is optimisticallyConcurrent, has crud {
           member: string
           val: string
           span: Span

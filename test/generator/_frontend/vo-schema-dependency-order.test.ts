@@ -94,10 +94,10 @@ describe("a value object nested in another is declared before its user", () => {
 system FeEnum {
   subdomain S1 { context Owner has handlers {
     published enum Grade { A, B }
-    aggregate Home has crud { g: Grade }
+    aggregate Home is optimisticallyConcurrent, has crud { g: Grade }
   } }
   subdomain S2 { context Consumer has handlers {
-    aggregate Away has crud { g: Owner.Grade }
+    aggregate Away is optimisticallyConcurrent, has crud { g: Owner.Grade }
   } }
   ui U has scaffold(subdomains: [S1, S2]) { }
   storage primary { type: postgres }
