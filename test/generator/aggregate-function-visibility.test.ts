@@ -54,7 +54,9 @@ const WHEN_GATE = (platform: string) => `system R06 {
   resource st { for: C, kind: state, use: primary }
   api SApi has routes(of: S)
   deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], port: 3000, serves: SApi }
-}`;
+}
+language Domain { term Doc { plural: Docs } }
+`;
 
 /** A workflow reusing a named rule declared on ANOTHER aggregate. */
 const CROSS_AGGREGATE = (platform: string) => `system R16 {
@@ -83,7 +85,9 @@ const CROSS_AGGREGATE = (platform: string) => `system R16 {
   resource st { for: C, kind: state, use: primary }
   api SApi has routes(of: S)
   deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], port: 3000, serves: SApi }
-}`;
+}
+language Domain { term Tech { plural: Teches } term Job { plural: Jobs } }
+`;
 
 /** Every emitted file whose path ends with one of `suffixes`, concatenated. */
 async function emitted(src: string, ...suffixes: string[]): Promise<string> {

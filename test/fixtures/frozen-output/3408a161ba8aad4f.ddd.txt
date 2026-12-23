@@ -28,3 +28,7 @@
         deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
       }
     
+
+language Domain {
+  term Order { plural: Orders }
+}

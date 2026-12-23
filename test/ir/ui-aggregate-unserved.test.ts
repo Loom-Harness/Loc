@@ -75,7 +75,9 @@ system S {
     ui: Web${opts.binding ?? ""}
     port: 3001
   }
-}`;
+}
+language Domain { term Note { plural: Notes } term Task { plural: Tasks } }
+`;
 
 async function diags(src: string) {
   const { model, errors } = await parseString(src);

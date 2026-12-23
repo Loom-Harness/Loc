@@ -40,6 +40,7 @@ import { tsxTarget } from "../../../src/generator/react/walker/tsx-target.js";
 import { svelteTarget } from "../../../src/generator/svelte/walker/svelte-target.js";
 import { vueTarget } from "../../../src/generator/vue/walker/vue-target.js";
 import type { TypeIR } from "../../../src/ir/types/loom-ir.js";
+import { setDeclaredPlurals } from "../../../src/util/naming.js";
 import { primType } from "../../_helpers/ir-builders.js";
 
 /** The site a shell hands `renderDataBindings` for one binding. */
@@ -403,6 +404,7 @@ describe("WalkerTarget — TSX and HEEx diverge per seam (anti-collapse)", () =>
   });
 
   it("bindDataAccess: TSX `all` op pluralises (`useAllCustomers`)", () => {
+    setDeclaredPlurals(new Map([["Customer", "Customers"]]));
     const detected: DetectedApiCall = {
       aggregateName: "Customer",
       operation: "all",

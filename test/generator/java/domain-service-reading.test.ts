@@ -14,6 +14,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { javaFile } from "../../_helpers/java-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system Banking {
@@ -64,7 +65,7 @@ system Banking {
 const ROOT = "api/src/main/java/com/loom/api";
 
 async function files(): Promise<Map<string, string>> {
-  return generateSystemFiles(SRC);
+  return generateSystemFiles(withPlurals(SRC));
 }
 
 describe("java generator — reading-tier domainService", () => {

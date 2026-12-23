@@ -11,3 +11,8 @@ system Fleet {
   resource st { for: Fleet, kind: state, use: primary }
   deployable d { platform: dotnet  contexts: [Fleet]  dataSources: [st]  serves: A  port: 4000 }
 }
+
+language Domain {
+  term Vehicle { plural: Vehicles }
+  term Car { plural: Cars }
+}

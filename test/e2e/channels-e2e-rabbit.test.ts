@@ -27,6 +27,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { systemTablesOf } from "../../src/ir/plan/system-tables.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import { freePort } from "./support/ports.js";
@@ -194,7 +195,7 @@ describe.skipIf(!ENABLED)(`rabbitmq queue semantics (channels-e2e, M-T4.4 slice 
 
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), `loom-channels-e2e-rb${NAME_SUFFIX}-`));
-    writeFileSync(join(dir, "sys.ddd"), FIXTURE);
+    writeFileSync(join(dir, "sys.ddd"), withPlurals(FIXTURE));
     sh(`node ${join(process.cwd(), "bin/cli.js")} generate system sys.ddd -o out`, dir);
 
     const pgOverride = process.env.LOOM_CHANNELS_PG_URL;

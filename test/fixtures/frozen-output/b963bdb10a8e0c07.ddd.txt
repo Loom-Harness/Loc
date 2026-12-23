@@ -108,4 +108,10 @@ system WorkflowTxContinuation {
     expect(api.accounts.getById(a)).toThrow(404)
   }
 }
+language Domain {
+  term Account { plural: Accounts }
+  term Note { plural: Notes }
+  term Hold { plural: Holds }
+  term Release { plural: Releases }
+}
 // loom-test-source: test/fixtures/corpus/workflow-tx-continuation.ddd

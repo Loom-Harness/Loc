@@ -66,4 +66,8 @@ system Cover {
     port: 4001
   }
 }
+language Domain {
+  term Pol { plural: Pols }
+  term Clm { plural: Clms }
+}
 // loom-test-source: test/fixtures/corpus/foreign-id-field.ddd

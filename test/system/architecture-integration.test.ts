@@ -102,6 +102,8 @@ system Acme {
     port: 3002
   }
 }
+
+language Domain { term Customer { plural: Customers } term Campaign { plural: Campaigns } }
 `;
 
 async function build(source: string) {

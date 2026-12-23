@@ -78,6 +78,7 @@ import { API_BASE_PATH } from "../../src/util/api-base.js";
 import { lowerFirst, plural, snake } from "../../src/util/naming.js";
 import { requiredGoldenCaseNames } from "../_helpers/golden-coverage.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 import { corpusSource } from "../fixtures/corpus/harness.js";
 import { CORPUS } from "../fixtures/corpus/manifest.js";
@@ -721,7 +722,7 @@ const MUT_CALLED = `${MUT_HEAD}
 const MUT_CASE = (source: string): CensusCase => ({
   key: "mutation/widget",
   file: "(inline)",
-  source,
+  source: withPlurals(source),
 });
 
 describe("api caller census — mutation proof", () => {

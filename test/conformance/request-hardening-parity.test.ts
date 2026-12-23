@@ -52,6 +52,8 @@ system Fulfil {
   resource st { for: F, kind: state, use: pg }
   deployable nodeApi { platform: node, contexts: [F], dataSources: [st], serves: FApi, port: 3000 }
 }
+
+language Domain { term Order { plural: Orders } term Shipment { plural: Shipments } }
 `;
 
 let cache: Map<string, string> | undefined;

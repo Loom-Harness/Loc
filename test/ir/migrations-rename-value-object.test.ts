@@ -27,7 +27,9 @@ const system = (field: string, deployable: string, migration = "") => `system S 
   resource st { for: People, kind: state, use: pg }
   deployable d { platform: ${platformSource(deployable)}  contexts: [People]  dataSources: [st]  serves: A  port: 4000 }
 }
-${migration}`;
+${migration}
+language Domain { term Person { plural: Persons } }
+`;
 
 const FIELD_FORM = `migration "res" { Person.home -> residence }`;
 const LEAF_FORM = `migration "res" { Person.homeRoad -> residenceRoad  Person.homeCity -> residenceCity }`;

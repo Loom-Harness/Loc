@@ -35,3 +35,7 @@ system Denials {
     auth: required
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

@@ -170,3 +170,8 @@ system MacroShop {
     expect(stillHidden.total).toBe(0)
   }
 }
+
+language Domain {
+  term Product { plural: Products }
+  term Item { plural: Items }
+}

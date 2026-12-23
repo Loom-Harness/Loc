@@ -25,6 +25,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** The static-bundle frameworks render on `platform: web`, named by the ui's
@@ -71,7 +72,7 @@ function allFiles(files: Map<string, string>): string {
 }
 
 const generate = async (framework: string): Promise<string> =>
-  allFiles(await generateSystemFiles(scaffoldReferenceSystem(framework)));
+  allFiles(await generateSystemFiles(withPlurals(scaffoldReferenceSystem(framework))));
 
 describe("IdLink — the JS/markup frontends guard an optional reference on truthiness", () => {
   // All four narrow the tested expression inside the true arm, so the link

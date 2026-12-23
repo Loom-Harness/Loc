@@ -74,3 +74,8 @@ system VoParamInvariant {
     expect(api.lots.getById(l)).toThrow(404)
   }
 }
+
+language Domain {
+  term Lot { plural: Lots }
+  term openLot { plural: openLots }
+}

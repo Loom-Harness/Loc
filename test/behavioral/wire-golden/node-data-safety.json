@@ -1,0 +1,404 @@
+{
+  "case": "node-data-safety",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/profiles",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/articles",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/articles/{id}/favorite",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/articles/{id}/favorite",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/articles/{id}",
+      "status": 200,
+      "body": {
+        "favoritedBy": [
+          "<uuid>"
+        ],
+        "id": "<volatile:key>",
+        "rowVersion": 3,
+        "title": "t"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/accounts/{id}/pay",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/accounts/{id}/pay",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/projections/totals/{id}",
+      "status": 200,
+      "body": {
+        "acct": "<uuid>",
+        "paid": "11.7500",
+        "rates": 0.75,
+        "times": 2
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/seeds",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/seeds",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/triggers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/triggers/{id}/ask",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/batches",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "name": "first",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/lines",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "batch": "<uuid>",
+            "id": "<volatile:key>",
+            "label": "a",
+            "rowVersion": 1
+          },
+          {
+            "batch": "<uuid>",
+            "id": "<volatile:key>",
+            "label": "b",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/flats",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/flats/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/flats/{id}",
+      "status": 200,
+      "body": {
+        "beds": 5,
+        "code": "F-2",
+        "id": "<volatile:key>",
+        "rent": "200.0000",
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/flats",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "beds": 5,
+            "code": "F-2",
+            "id": "<volatile:key>",
+            "rent": "200.0000",
+            "rowVersion": 2
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/units/{id}",
+      "status": 200,
+      "body": {
+        "beds": 5,
+        "code": "F-2",
+        "id": "<volatile:key>",
+        "rent": "200.0000",
+        "rowVersion": 2,
+        "type": "Flat"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/units",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "beds": 5,
+            "code": "F-2",
+            "id": "<volatile:key>",
+            "rent": "200.0000",
+            "rowVersion": 2,
+            "type": "Flat"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 21,
+      "method": "DELETE",
+      "path": "/api/flats/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/flats/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Flat {id} not found",
+        "instance": "/api/flats/{id}",
+        "params": {
+          "type": "Core.Flat"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "PATCH",
+      "path": "/api/profiles",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/profiles",
+        "instance": "/api/profiles",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/profiles",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/profiles",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/projections/totals/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Totals {id} not found",
+        "instance": "/api/projections/totals/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/triggers/{id}/ask",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Trigger {id} not found",
+        "instance": "/api/triggers/{id}/ask",
+        "params": {
+          "type": "Core.Trigger"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/triggers/{id}/ask",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Trigger {id} not found",
+        "instance": "/api/triggers/{id}/ask",
+        "params": {
+          "type": "Core.Trigger"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 29,
+      "method": "POST",
+      "path": "/api/triggers/{id}/ask",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Trigger {id} not found",
+        "instance": "/api/triggers/{id}/ask",
+        "params": {
+          "type": "Core.Trigger"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/articles/{id}/favorite",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "by is required",
+            "pointer": "/by"
+          }
+        ],
+        "instance": "/api/articles/{id}/favorite",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

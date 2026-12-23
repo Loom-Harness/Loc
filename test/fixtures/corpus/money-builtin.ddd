@@ -75,3 +75,7 @@ system MoneyBuiltin {
     expect(all.items.length).toBe(1)
   }
 }
+
+language Domain {
+  term Product { plural: Products }
+}
