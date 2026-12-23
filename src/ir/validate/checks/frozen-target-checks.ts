@@ -56,12 +56,11 @@ import {
   readsQueryProjection,
 } from "../../plan/query-projection-reads.js";
 import { scopedReferences } from "../../plan/ref-scope.js";
-import { resolveRoute, routeContext, routedStart, sentHandler } from "../../plan/route-handler.js";
+import { resolveRoute, routeContext, routedStart, sentBody } from "../../plan/route-handler.js";
 import { rowRuledEvents } from "../../plan/row-ruled-events.js";
 import { storedEventNames } from "../../plan/stored-events.js";
 import { movingTests } from "../../plan/test-clock.js";
 import { deliveryTests } from "../../plan/test-delivery.js";
-import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
 import { workflowStartFor } from "../../plan/workflow-start.js";
 import type {
@@ -557,7 +556,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         if (b.form !== "workflow") return;
         for (const send of sendsIn(b.stmts)) {
           const target = contexts.find((c) => c.name === send.context);
-          const handler = target && sentHandler(target, send.record)?.handler;
+          const handler = target && sentBody(target, send.record);
           if (!target || !handler) continue;
           let gated = false;
           for (const st of handler.statements)
@@ -675,22 +674,6 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         ? []
         : [{ what: `context '${ctx.name}' (in database '${own.name}')`, source: ctx.name }];
     },
-  },
-  "read:afterDelete@workflow": {
-    label: "a workflow body that reads an aggregate after removing one of its rows",
-    backend: (ctx, sys) =>
-      (ctx.workflows ?? []).flatMap((wf) => {
-        const read = readsAfterDelete(wf, ctx, sys);
-        return read.length === 0
-          ? []
-          : [
-              {
-                what: `workflow '${wf.name}' (reading ${quoted(read)})`,
-                source: `${ctx.name}/${wf.name}`,
-                origin: wf.origin,
-              },
-            ];
-      }),
   },
   "read:eventStream@queryHandler": {
     label: "an event-stream read (`<Repo>.events(id)`)",

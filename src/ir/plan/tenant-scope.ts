@@ -30,7 +30,7 @@ import {
   TENANT_OWNED_TENANT_ID_FIELD,
 } from "../util/tenant-stance.js";
 import { walkStmtsDeep, walkWorkflowStmtExprsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
-import { handlerFor } from "./command-bus.js";
+import { sentHandler } from "./route-handler.js";
 
 /** Why a body has no tenant. */
 export type TenantlessReason = "timer" | "cross-tenant-event";
@@ -80,10 +80,8 @@ export function sendIsTenantFree(
   entered: ReadonlySet<string> = new Set(),
 ): boolean {
   if (entered.has(record)) return true;
-  const binding = handlerFor(ctx, record);
-  if (binding?.handler.form !== "commandHandler") return false;
-  const handler = ctx.commandHandlers.find((h) => h.name === binding.handler.name);
-  if (!handler || handler.extern) return false;
+  const sent = sentHandler(ctx, record);
+  if (sent?.kind !== "command" || sent.handler.extern) return false;
   const sharedEvent = (name: string): boolean => isCrossTenantEvent(name, ctx, sys);
   const sharedAggregate = (name: string): boolean => {
     const agg = ctx.aggregates.find((a) => a.name === name);
@@ -103,7 +101,7 @@ export function sendIsTenantFree(
   const need = (ok: boolean): void => {
     if (!ok) free = false;
   };
-  for (const top of handler.statements) {
+  for (const top of sent.handler.statements) {
     walkWorkflowStmtsDeep(top, (st) => {
       switch (st.kind) {
         case "factory-let":

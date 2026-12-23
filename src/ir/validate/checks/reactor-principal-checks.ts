@@ -26,8 +26,8 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { repoOpVerb } from "../../../util/repository-contract.js";
-import { handlerFor } from "../../plan/command-bus.js";
 import { bodyGatePlan, callGates } from "../../plan/gate-ladder.js";
+import { sentBody } from "../../plan/route-handler.js";
 import {
   type BoundedContextIR,
   type ExprIR,
@@ -79,13 +79,9 @@ function asWritten(
  *  `requires`, the read gate of each row it loads, and those of the operations,
  *  creates and removes it calls. */
 function sentGates(record: string, ctx: BoundedContextIR): RequiresStmtIR[] {
-  const binding = handlerFor(ctx, record);
-  if (!binding || binding.handler.form === "workflow-create") return [];
-  const entry = binding.handler.form === "queryHandler" ? "query" : "command";
-  const { name } = binding.handler;
-  const handlers = entry === "query" ? ctx.queryHandlers : ctx.commandHandlers;
-  const statements = handlers.find((h) => h.name === name)?.statements;
-  if (!statements) return [];
+  const sent = sentBody(ctx, record);
+  if (!sent) return [];
+  const { entry, statements } = sent;
   const asUser = sentAsUser(statements);
   const plan = bodyGatePlan(statements, ctx, "request", entry);
   const gates: RequiresStmtIR[] = [];

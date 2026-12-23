@@ -88,10 +88,6 @@ export type PostFreezeConstruct =
    *  own schema (`src/ir/plan/history-tables.ts`), and a frozen backend maps
    *  one table per deployable. */
   | "history:multiSchema@deployable"
-  /** A plain (`end`) workflow body that reads an aggregate after it deleted
-   *  one of its rows: the read answers the deleted row as absent through the
-   *  body's own copies (`readsAfterDelete`, `src/ir/plan/workflow-own-reads.ts`). */
-  | "read:afterDelete@workflow"
   /** A query handler reading an event-sourced row's stored events
    *  (`Accounts.events(id)`, `src/util/event-stream.ts`): the stream read and
    *  its `<Aggregate>Event` elements render on the live targets only. */
@@ -255,7 +251,6 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "result:multiSuccess@handler",
   "result:perArmMatch@entry",
   "history:multiSchema@deployable",
-  "read:afterDelete@workflow",
   "read:eventStream@queryHandler",
   "verb:stats@queue",
   "gate:read@resource",

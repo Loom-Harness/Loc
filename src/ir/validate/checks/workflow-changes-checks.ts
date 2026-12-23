@@ -14,6 +14,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import type { EffectIR } from "../../types/effect-ir.js";
 import type { BoundedContextIR } from "../../types/loom-ir.js";
+import { type Body, eachContextBody } from "../../util/bodies.js";
 import { aggregateOpResolver } from "../../util/domain-service-tier.js";
 import { bodyEffects } from "../../util/effects.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
@@ -29,41 +30,41 @@ function changeOf(e: EffectIR): string | undefined {
   return undefined;
 }
 
+/** A workflow body as its author wrote its head. */
+function bodyName(b: Body): string | undefined {
+  if (b.kind === "workflow-create") return b.decl.name ? `create ${b.decl.name}` : "create";
+  return b.kind === "workflow-reactor" ? `on(${b.decl.event})` : undefined;
+}
+
 export function validateWorkflowChanges(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   const resolveAggOp = aggregateOpResolver(ctx);
-  for (const wf of ctx.workflows) {
-    const bodies = [
-      ...wf.creates.map((c) => ({
-        body: c.name ? `create ${c.name}` : "create",
-        statements: c.statements,
-      })),
-      ...wf.subscriptions.map((o) => ({ body: `on(${o.event})`, statements: o.statements })),
-    ];
-    for (const { body, statements } of bodies) {
-      for (const top of statements) {
-        walkWorkflowStmtsDeep(top, (st) => {
-          // An `as tenant` block shares its body's scope; the walk visits that
-          // body's statements itself.
-          if (st.kind === "with-user" || st.kind === "with-org") return;
-          for (const e of bodyEffects({ statements: [st], savesAtExit: [] }, resolveAggOp)) {
-            // A nested body's effects belong to its own statements.
-            if (e.scope.length > 0) continue;
-            const change = changeOf(e);
-            if (!change) continue;
-            diags.push({
-              severity: "error",
-              code: "loom.workflow-changes-aggregate",
-              message: diagMessage("loom.workflow-changes-aggregate", {
-                workflow: wf.name,
-                body,
-                change,
-              }),
-              source: `${ctx.name}/${wf.name}`,
-              origin: st.origin ?? wf.origin,
-            });
-          }
-        });
-      }
+  eachContextBody(ctx, {}, (b) => {
+    const wf = b.workflow;
+    const body = bodyName(b);
+    if (!wf || !body || b.form !== "workflow") return;
+    for (const top of b.stmts) {
+      walkWorkflowStmtsDeep(top, (st) => {
+        // An `as tenant` block shares its body's scope; the walk visits that
+        // body's statements itself.
+        if (st.kind === "with-user" || st.kind === "with-org") return;
+        for (const e of bodyEffects({ statements: [st], savesAtExit: [] }, resolveAggOp)) {
+          // A nested body's effects belong to its own statements.
+          if (e.scope.length > 0) continue;
+          const change = changeOf(e);
+          if (!change) continue;
+          diags.push({
+            severity: "error",
+            code: "loom.workflow-changes-aggregate",
+            message: diagMessage("loom.workflow-changes-aggregate", {
+              workflow: wf.name,
+              body,
+              change,
+            }),
+            source: `${ctx.name}/${wf.name}`,
+            origin: st.origin ?? wf.origin,
+          });
+        }
+      });
     }
-  }
+  });
 }

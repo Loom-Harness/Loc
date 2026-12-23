@@ -36,6 +36,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
+import { eachContextBody } from "../../util/bodies.js";
 import { aggregateOpResolver } from "../../util/domain-service-tier.js";
 import { bodyEffects } from "../../util/effects.js";
 import { pagedListIsSingleTable, pagedRunStmt } from "../../util/paged-run.js";
@@ -511,9 +512,9 @@ export function validateHandlerCollectionLets(
         diags.push({
           severity: "error",
           code: "loom.workflow-run-unknown-retrieval",
-          message: diagMessage("loom.workflow-run-unknown-retrieval#handler", {
-            handler: h.name,
-            aggName: st.aggName,
+          message: diagMessage("loom.workflow-run-unknown-retrieval", {
+            owner: h.name,
+            repoName: st.aggName,
             retrievalName: retrievalBaseName(st.retrievalName, st),
           }),
           source: `${ctx.name}/${h.name}`,
@@ -560,11 +561,10 @@ export function validateHandlerStatements(ctx: BoundedContextIR, diags: LoomDiag
   const aggsByName = new Map(ctx.aggregates.map((a) => [a.name, a] as const));
   const reposByName = new Map(ctx.repositories.map((r) => [r.name, r] as const));
   const eventsByName = new Map(ctx.events.map((e) => [e.name, e] as const));
-  for (const [kind, handlers] of [
-    ["commandHandler", ctx.commandHandlers ?? []],
-    ["queryHandler", ctx.queryHandlers ?? []],
-  ] as const) {
-    for (const h of handlers) {
+  eachContextBody(ctx, {}, (b) => {
+    if ((b.kind === "command-handler" || b.kind === "query-handler") && b.form === "workflow") {
+      const h = b.decl;
+      const kind = b.kind === "command-handler" ? "commandHandler" : "queryHandler";
       const found: LoomDiagnostic[] = [];
       validateWorkflowStatements(
         ctx,
@@ -575,7 +575,7 @@ export function validateHandlerStatements(ctx: BoundedContextIR, diags: LoomDiag
           transactional: false,
           params: h.params,
         },
-        h.statements,
+        [...b.stmts],
         found,
         aggsByName,
         reposByName,
@@ -596,7 +596,7 @@ export function validateHandlerStatements(ctx: BoundedContextIR, diags: LoomDiag
         ),
       );
     }
-  }
+  });
 }
 
 /** What `Agg.create(…)` takes: the create-input fields, or, on an event-sourced

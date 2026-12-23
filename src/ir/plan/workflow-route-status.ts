@@ -73,7 +73,7 @@ export function workflowRouteErrorStatuses(wf: WorkflowIR, ctx: BoundedContextIR
 
 /** The handlers of `ctx` the workflow's command body sends to, once each: a
  *  refusal or a missing row of theirs is the answer of this route. */
-function sentHandlers(wf: WorkflowIR, ctx: BoundedContextIR): RoutedHandler[] {
+export function sentHandlers(wf: WorkflowIR, ctx: BoundedContextIR): RoutedHandler[] {
   const out = new Map<string, RoutedHandler>();
   for (const send of sendsIn(wf.statements)) {
     const routed = send.context === ctx.name ? sentHandler(ctx, send.record) : undefined;

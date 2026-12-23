@@ -1,4 +1,4 @@
-// A workflow changes aggregates only through commands: a `create` / `on` body
+// D-WORKFLOW-STEPS: a workflow changes aggregates only through commands: a `create` / `on` body
 // that creates, changes or removes one itself is refused at that statement; one
 // that reads, sends, emits or keeps its own state is not.
 
