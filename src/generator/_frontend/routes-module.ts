@@ -13,6 +13,7 @@ import type { TypeIR } from "../../ir/types/loom-ir.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { AUDIT_ENTRY_TYPE } from "../../util/audit-names.js";
 import { upperFirst } from "../../util/naming.js";
+import { declareLocals } from "../_imports/ts.js";
 import { zodForResponse } from "./api-module.js";
 
 /** One route a page reads. */
@@ -113,5 +114,5 @@ export function buildRoutesApiModule(
     lines.push(`import { ${[...names].sort().join(", ")} } from "${from}";`);
   }
   lines.push("", ...body);
-  return lines.join("\n");
+  return declareLocals(lines.join("\n"), "src/api/routes.ts");
 }
