@@ -165,6 +165,7 @@ describe("correspondence — `.ddd` position → generated files (across targets
       "api/sales-api/product.routes.ts",
       "api/sales/product.repository.ts",
       "api/sales/product.ts",
+      "api/sales/product.wire.ts",
     ]);
 
     const routes = at!.files.find((f) => f.file === "api/sales-api/product.routes.ts")!;

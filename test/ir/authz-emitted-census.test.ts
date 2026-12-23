@@ -904,16 +904,16 @@ const MASK_LEAK: Record<VariantId, Edit[]> = {
 const MASK_PART_LEAK: Record<VariantId, Edit[]> = {
   node: [
     {
-      file: /employee\.repository\.ts$/,
-      from: '"people.unmask")))) __m0.note',
-      to: '"people.view")))) __m0.note',
+      file: /employee\.wire\.ts$/,
+      from: '"people.unmask")) ? e.note',
+      to: '"people.view")) ? e.note',
     },
   ],
   mikroorm: [
     {
-      file: /employee\.repository\.ts$/,
-      from: '"people.unmask")))) __m0.note',
-      to: '"people.view")))) __m0.note',
+      file: /employee\.wire\.ts$/,
+      from: '"people.unmask")) ? e.note',
+      to: '"people.view")) ? e.note',
     },
   ],
   dotnet: [

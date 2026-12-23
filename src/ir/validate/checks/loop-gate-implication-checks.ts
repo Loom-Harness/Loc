@@ -33,6 +33,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import type { BoundedContextIR, ExprIR, WorkflowStmtIR } from "../../types/loom-ir.js";
+import { eachContextBody, entryName } from "../../util/bodies.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -76,24 +77,27 @@ function unimplied(gate: ExprIR, where: ExprIR | undefined): ExprIR[] {
 }
 
 /** Every statement body of the context that runs workflow statements. */
-function bodies(ctx: BoundedContextIR): { label: string; statements: WorkflowStmtIR[] }[] {
-  return [
-    ...ctx.workflows.flatMap((wf) => [
-      ...wf.creates.map((c) => ({ label: `workflow '${wf.name}'`, statements: c.statements })),
-      ...(wf.subscriptions ?? []).map((s) => ({
-        label: `workflow '${wf.name}'`,
-        statements: s.statements,
-      })),
-    ]),
-    ...(ctx.commandHandlers ?? []).map((h) => ({
-      label: `commandHandler '${h.name}'`,
-      statements: h.statements,
-    })),
-    ...(ctx.queryHandlers ?? []).map((h) => ({
-      label: `queryHandler '${h.name}'`,
-      statements: h.statements,
-    })),
-  ];
+function bodies(ctx: BoundedContextIR): { label: string; statements: readonly WorkflowStmtIR[] }[] {
+  const out: { label: string; statements: readonly WorkflowStmtIR[] }[] = [];
+  eachContextBody(
+    ctx,
+    {
+      expr: "an expression holds no loop",
+      stmts: "aggregate, service and fold bodies cannot loop over a repository read",
+      test: "a test body answers to its own assertions",
+    },
+    (b) => {
+      if (b.form !== "workflow") return;
+      const owner =
+        b.kind === "command-handler"
+          ? "commandHandler"
+          : b.kind === "query-handler"
+            ? "queryHandler"
+            : "workflow";
+      out.push({ label: `${owner} '${entryName(b)}'`, statements: b.stmts });
+    },
+  );
+  return out;
 }
 
 export function validateLoopGateImplication(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
