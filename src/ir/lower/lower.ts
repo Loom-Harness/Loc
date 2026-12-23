@@ -1810,6 +1810,7 @@ function lowerCriterion(c: Criterion, env: Env): CriterionIR {
     params: c.params.map((p) => ({ name: p.name, type: lowerType(p.type) })),
     targetType,
     body: lowerExpr(c.body, bodyEnv),
+    origin: originFor(c),
   };
 }
 

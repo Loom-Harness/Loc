@@ -555,6 +555,11 @@ export const messages = {
   // managed`.  The property ends at the default and the modifier is read as
   // the next field's NAME, so chevrotain reports "Expecting ':'" on the line
   // below.  Say the order (`src/language/parse-errors.ts`).
+  "loom.parse-error#declared-find":
+    "There is no `find` declaration. Name the condition with `criterion <Name>(…) of <Aggregate> = …` " +
+    "and read through the aggregate in a body: `<Aggregate>.find(<Name>(…))` for one row, " +
+    "`<Aggregate>.all(<Name>(…))` for many; a `queryHandler` serves it. A `repository` block holding " +
+    "the `find` is deleted with it.",
   "loom.parse-error#access-modifier-after-default": (p: { modifier: unknown; fixed: unknown }) =>
     `The access modifier '${p.modifier}' goes before the default: \`${p.fixed}\`.`,
 } satisfies Record<string, MessageEntry>;

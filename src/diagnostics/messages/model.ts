@@ -1,4 +1,4 @@
-// The `model` family of the diagnostic-message catalog: domain modeling: aggregates, entity parts, construction, containment, collections, value objects, inheritance and server-stamped fields.
+// The `model` family of the diagnostic-message catalog: domain modeling: aggregates, construction, collections, value objects, inheritance and server-stamped fields.
 //
 // A code lives in the family that owns its first segment (`loom.<segment>-…`),
 // listed in `segments` below; `../messages.ts` merges every family into
@@ -11,14 +11,12 @@ import { didYouMean, type MessageEntry, misfitBranch } from "./_shared.js";
 /** The code first-segments this family owns. */
 export const segments = [
   "create",
-  "entity",
   "aggregate",
   "abstract",
   "polymorphic",
   "tph",
   "extends",
   "inheritance",
-  "containment",
   "valueobject",
   "unconstructible",
   "construction",
@@ -155,12 +153,6 @@ export const messages = {
   // three-part one is not, and it names the shape that does work — the natural
   // domains here (sub-task tree, bill of materials, threaded comment) are ones
   // an author will want to model some other way, not abandon.
-  "loom.containment-cycle": (p: { agg: unknown; chain: unknown; part: unknown }) =>
-    `Aggregate '${p.agg}' has a containment cycle: ${p.chain}. An aggregate is loaded as a ` +
-    `whole, so a part that contains itself (directly or through a chain) has no finite shape. ` +
-    `Model the recursion as a separate aggregate with a self-reference instead — ` +
-    `'aggregate ${p.part} { parentId: ${p.part} id? … }' is a foreign key to the same table and ` +
-    `loads one level at a time.`,
   "loom.abstract-aggregate-contains": (p: { name: unknown; member: unknown }) =>
     `Abstract aggregate '${p.name}' cannot declare 'contains ${p.member}' — an abstract ` +
     `base owns no repository and its concretes do not inherit its parts, so the part's ` +
@@ -222,15 +214,6 @@ export const messages = {
   // ----------------------------------------------------------------------
   // --- the M-T9.56 drain of `structural.ts` -------------------------------
   "loom.valueobject-contains-entity": "Value objects cannot contain entities.",
-  "loom.containment-optional-collection": (p: { name: unknown }) =>
-    `Containment '${p.name}' is both a collection and optional — an empty collection already encodes absence; drop the '?'.`,
-  "loom.containment-foreign-part": (p: { name: unknown; owner: unknown }) =>
-    `Cannot 'contain' part '${p.name}' — it belongs to aggregate '${p.owner}'. Use '${p.owner} id' for a cross-aggregate link.`,
-  "loom.containment-cycle#ast": (p: { cycle: unknown; name: unknown; target: unknown }) =>
-    `Cyclic containment in aggregate '${p.name}': ${p.cycle}. ` +
-    `'contains' is ownership, so an aggregate's parts must form a tree — a cycle can be neither loaded nor persisted ` +
-    `(every backend's eager-load walks 'contains' recursively). ` +
-    `Break the loop: drop this containment, or reference the other aggregate's root with '<Aggregate> id' instead of containing '${p.target}'.`,
   "loom.id-target-not-identity": (p: { name: unknown; kind: unknown; hint: unknown }) =>
     `'${p.name} id' names ${p.kind} '${p.name}', which has no identity — only aggregates and entity parts carry an id. ` +
     `Reference an aggregate or an entity part instead${p.hint}.`,
@@ -244,19 +227,6 @@ export const messages = {
     `Provenanced field '${p.name}' on aggregate '${p.aggName}' is never written; no trace records will be produced.`,
   "loom.provenanced-part-field": (p: { name: unknown; partName: unknown; aggName: unknown }) =>
     `Field '${p.name}' of entity '${p.partName}' cannot be provenanced: lineage is recorded only for fields of the aggregate root '${p.aggName}'. Move the field onto '${p.aggName}', or drop 'provenanced'.`,
-  "loom.entity-field-modifier": (p: {
-    name: unknown;
-    label: unknown;
-    modifier: unknown;
-    array: unknown;
-  }) =>
-    `Field '${p.name}' contains entity '${p.label}', so '${p.modifier}' does not apply — ` +
-    `it is only valid on value properties. Drop it (write 'contains ${p.name}: ${p.label}${
-      p.array
-    }' if you want the keyword explicit).`,
-  "loom.entity-field-optional-collection": (p: { name: unknown; label: unknown }) =>
-    `Field '${p.name}' contains entity '${p.label}' as both a collection and optional — ` +
-    `an empty collection already encodes absence; drop the '?'.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/member-resolution-checks.ts
@@ -295,35 +265,6 @@ export const messages = {
   // list is not the request contract — the create input is derived from the
   // aggregate's fields, where a containment already emits `<Part>Response`
   // correctly).
-  "loom.entity-part-param-unsupported": (p: {
-    name: unknown;
-    opName: unknown;
-    param: unknown;
-    part: unknown;
-    collection: unknown;
-  }) =>
-    `'${p.name}.${p.opName}' takes '${p.param}', typed on the entity part '${p.part}'. ` +
-    `A client-supplied entity part has no wire materialization on any backend: node emits an ` +
-    `uncontracted 'z.unknown()' and dotnet/java/python don't compile. Declare '${p.part}' as a ` +
-    `'valueObject' instead of an 'entity' — the value-object form IS emitted correctly` +
-    `${p.collection ? ", and a replace-the-whole-collection write is exactly value-object semantics" : ""}. ` +
-    `An entity part is identity-bearing, so passing one in raises a question the language has ` +
-    `not settled — whether the supplied parts REPLACE the collection (new ids, history ` +
-    `orphaned) or MERGE by id — which is why this is refused rather than guessed at.`,
-  "loom.entity-part-param-unsupported#macro": (p: {
-    name: unknown;
-    opName: unknown;
-    param: unknown;
-    part: unknown;
-    macro: unknown;
-    others: unknown;
-  }) =>
-    `'has ${p.macro}' on '${p.name}' writes '${p.name}.${p.opName}' over every writable field, so it ` +
-    `takes '${p.param}', typed on the entity part '${p.part}', and no backend can accept a ` +
-    `client-supplied entity part. Keep 'has ${p.macro}' and declare 'operation ${p.opName}(…)' on ` +
-    `'${p.name}' yourself: yours replaces the macro's. Give it only the fields it may change ` +
-    `(${p.others}), not the part, and change '${p.part}' rows through operations of their own that ` +
-    `take the part's values as parameters.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/types.ts
@@ -444,6 +385,10 @@ export const messages = {
     `Aggregate '${p.agg}': \`create\` parameter '${p.param}' names a \`${p.access}\` field, ` +
     `which the server owns — a client cannot supply it at creation.  Drop it from the ` +
     `parameter list (its declared default initialises it), or remove the \`${p.access}\` modifier.`,
+  "loom.create-param-not-a-field#containment": (p: { agg: unknown; param: unknown }) =>
+    `Aggregate '${p.agg}': \`create\` parameter '${p.param}' names a containment, and a ` +
+    `\`create(…)\` takes value fields only: a client cannot supply part rows. Drop it from the ` +
+    `parameter list and add the parts through an operation that takes their values as parameters.`,
   "loom.create-param-not-a-field#type": (p: { agg: unknown; param: unknown }) =>
     `Aggregate '${p.agg}': \`create\` parameter '${p.param}' does not have the type of the ` +
     `field '${p.param}' (including its \`?\`).  The parameter is that field's wire slot, so ` +

@@ -422,6 +422,27 @@ export function reservedDeclarationName(
   };
 }
 
+/**
+ * A declared read — `find byRef(r: string): Order?` — inside a block.  There is
+ * no such declaration, so the member repetition exits and chevrotain reports
+ * `find` against the block's closing brace.  Only for `find <name>(` at the
+ * start of a member; `undefined` otherwise.
+ */
+export function declaredFind(
+  err: IRecognitionException,
+  text: string,
+): RefinedParseError | undefined {
+  const token = err.token;
+  if (token?.image !== "find" || Number.isNaN(token.startOffset)) return undefined;
+  if (!err.message.startsWith("Expecting token of type '}'")) return undefined;
+  if (!/^find\s+[A-Za-z_]\w*\s*\(/.test(text.slice(token.startOffset))) return undefined;
+  return {
+    offset: token.startOffset,
+    length: token.image.length,
+    message: diagMessage("loom.parse-error#declared-find"),
+  };
+}
+
 /** The source text behind a parse result, or `undefined` when the parse
  *  produced no CST to read it from. */
 export function sourceTextOf(parseResult: ParseResult<object>): string | undefined {

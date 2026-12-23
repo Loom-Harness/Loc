@@ -88,10 +88,11 @@ export const messages = {
     declared: unknown;
   }) =>
     `Workflow '${p.workflow}': '${p.create}' declares result type '${p.declared}', which a workflow ` +
-    `route cannot answer yet. Supported: an 'X id', 'string', 'int', 'long' or 'bool', a payload ` +
-    `record, an aggregate (answered as its response), the workflow itself ('return this', its ` +
-    `instance state), or a union of these with at least one 'error' variant.  A value-object, ` +
-    `money, decimal or date/time result is not answered yet — return it inside a payload.`,
+    `route cannot answer yet. Supported on its own: an 'X id', 'string', 'int', 'long' or ` +
+    `'bool', or the workflow itself ('return this', its instance state).  A payload record or an ` +
+    `aggregate (answered as its response) is supported only as a success variant of a union ` +
+    `with an 'error' variant ('T or E').  A value-object, money, decimal or date/time result is ` +
+    `not answered yet in either form.`,
   "loom.workflow-return-type-unsupported#handler": (p: { label: unknown; declared: unknown }) =>
     `${p.label} declares result '${p.declared}', which its route cannot answer yet.  An expected-` +
     `failure result's success variants may be an 'X id', 'string', 'int', 'long' or 'bool', a ` +

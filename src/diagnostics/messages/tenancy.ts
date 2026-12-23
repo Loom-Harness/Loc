@@ -138,8 +138,9 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.tenancy-root-create-ungated": (p: { registry: unknown; create: unknown }) =>
     `'${p.registry}.${p.create}' founds a new tenant and nothing ` +
-    `gates it, so any signed-in caller could found a tenant.  Add \`requires <condition on currentUser>\` ` +
-    `to the create, or \`policy { write ${p.registry} requires … }\`.`,
+    `gates it, so any signed-in caller could found a tenant.  Gate it in the create's header ` +
+    `(\`create(…) requires <condition on currentUser> { … }\`; for a create that \`has crud\` ` +
+    `writes, \`has crud(requires: <Policy>)\`), or with \`policy { write ${p.registry} requires … }\`.`,
   "loom.tenancy-ref-unresolvable": (p: {
     owner: unknown;
     field: unknown;

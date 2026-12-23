@@ -56,6 +56,7 @@ import * as model from "./messages/model.js";
 import * as names from "./messages/names.js";
 import * as observe from "./messages/observe.js";
 import * as page from "./messages/page.js";
+import * as parts from "./messages/parts.js";
 import * as persistence from "./messages/persistence.js";
 import * as port from "./messages/port.js";
 import * as projection from "./messages/projection.js";
@@ -82,6 +83,7 @@ export const MESSAGE_FAMILIES = {
   port,
   hosted,
   model,
+  parts,
   names,
   workflow,
   transaction,
@@ -116,6 +118,7 @@ export const DIAGNOSTIC_MESSAGES = {
   ...port.messages,
   ...hosted.messages,
   ...model.messages,
+  ...parts.messages,
   ...names.messages,
   ...workflow.messages,
   ...transaction.messages,

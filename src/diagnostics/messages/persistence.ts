@@ -289,6 +289,10 @@ export const messages = {
   "loom.retrieval-where-not-queryable": (p: { name: unknown; offending: unknown }) =>
     `retrieval '${p.name}': where-clause is not queryable (${p.offending}). ` +
     `Allowed: comparisons, &&/||/!, parens, 'this.<column>' / 'this.<vo>.<sub>' refs, parameter refs, literals.`,
+  "loom.retrieval-where-not-queryable#criterion": (p: { name: unknown; offending: unknown }) =>
+    `criterion '${p.name}': a repository read runs its condition in the database, and the ` +
+    `condition is not queryable (${p.offending}). Allowed: comparisons, &&/||/!, parens, ` +
+    `'this.<column>' / 'this.<vo>.<sub>' refs, parameter refs, literals.`,
   "loom.retrieval-where-unknown-field": (p: {
     name: unknown;
     unknown: unknown;

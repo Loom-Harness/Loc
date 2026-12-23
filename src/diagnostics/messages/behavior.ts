@@ -476,9 +476,9 @@ export const messages = {
     "no state of its own, so it assigns nothing — call an operation on a loaded aggregate " +
     "(`let o = Orders.get(id)` then `o.close()`) instead.",
   "loom.iflet-bad-source": (p: { name: unknown; var: unknown }) =>
-    `workflow '${p.name}': 'if let ${p.var} = ...' must bind 'Repo.find(<Criterion>)', 'Repo.find(id)' or 'Repo.findBy(…)' (a read that answers 'T?').`,
+    `workflow '${p.name}': 'if let ${p.var} = ...' must bind '<Aggregate>.find(<Criterion>)', '<Aggregate>.find(id)' or '<Aggregate>.findBy(…)' (a read that answers 'T?'), or a 'let' binding of one of these.`,
   "loom.iflet-bad-source#handler": (p: { kind: unknown; name: unknown; var: unknown }) =>
-    `${p.kind} '${p.name}': 'if let ${p.var} = ...' must bind 'Repo.find(<Criterion>)', 'Repo.find(id)' or 'Repo.findBy(…)' (a read that answers 'T?').`,
+    `${p.kind} '${p.name}': 'if let ${p.var} = ...' must bind '<Aggregate>.find(<Criterion>)', '<Aggregate>.find(id)' or '<Aggregate>.findBy(…)' (a read that answers 'T?'), or a 'let' binding of one of these.`,
   "loom.unused-let": (p: { name: unknown; owner: unknown }) =>
     `'let ${p.name}' in ${p.owner} is never read.  Read it, or drop the binding: keep the ` +
     `right-hand side as a bare statement if it has an effect (an operation or resource call), ` +

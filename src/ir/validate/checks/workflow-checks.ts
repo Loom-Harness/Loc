@@ -186,10 +186,8 @@ export function validateWorkflows(
   for (const wf of ctx.workflows) {
     // `transactional` is the only way a workflow gets a transaction: a body
     // that must roll back as a whole says so in the source.
-    const requires = wf.transactional
-      ? undefined
-      : workflowRequiresTransaction(wf, ctx, allCtxs, sys);
-    if (requires) {
+    const requires = workflowRequiresTransaction(wf, ctx, allCtxs, sys);
+    if (requires && !wf.transactional) {
       diags.push({
         severity: "error",
         code: "loom.workflow-implicit-transaction",
@@ -278,7 +276,7 @@ export function validateWorkflows(
       foreignRepos,
       diags,
     );
-    validateWorkflowBody(ctx, wf, diags, crossContextBindings);
+    validateWorkflowBody(ctx, wf, diags, crossContextBindings, requires !== undefined);
     validateWorkflowInlineRepoCalls(ctx, wf, diags);
     validateWorkflowUnresolvedNames(ctx, wf, foreignRepos, projectionNames, declaredNames, diags);
     validateWorkflowCorrelation(ctx, wf, diags, allEvents);
@@ -1501,6 +1499,8 @@ function validateWorkflowBody(
   diags: LoomDiagnostic[],
   /** Let-bindings already reported by the cross-context gate — see its note. */
   crossContextBindings: ReadonlySet<string> = new Set(),
+  /** `workflowRequiresTransaction` names a reason for this workflow. */
+  transactionRequired = false,
 ): void {
   const aggsByName = new Map(ctx.aggregates.map((a) => [a.name, a] as const));
   const reposByName = new Map(ctx.repositories.map((r) => [r.name, r] as const));
@@ -1559,7 +1559,9 @@ function validateWorkflowBody(
     }),
   );
 
-  if (wf.transactional && !mutated && !holdsRefused) {
+  // Where the body must roll back as a whole, the keyword is required however
+  // little the body writes.
+  if (wf.transactional && !mutated && !holdsRefused && !transactionRequired) {
     diags.push({
       severity: "warning",
       code: "loom.transactional-no-effect",
