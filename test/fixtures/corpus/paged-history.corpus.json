@@ -1,0 +1,109 @@
+{
+  "title": "one row's audit trail a page at a time: a queryHandler returning `AuditEntry paged` over `X.history(id)`",
+  "doc": "audit",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "authzLadder": {
+    "//": [
+      "The pages, and the half of each guard the e2e cannot pose.",
+      "1. THE PAGES.  Five entries, two a page: page 1 and 2 full, page 3 holds the last, page 4 is empty; `total` is 5 on each.",
+      "2. THE READ GATE.  `OrderTrail` inherits `policy { read Order requires role == agent }`: 403 for the visitor, on an absent id too, before the row is looked up.",
+      "3. THE MASK.  `Slip` is ungated and `Slip.pin` is `mask unless manage`: both read 200 and one entry, whose changes list `pin` for `ops.manage` only."
+    ],
+    "seed": [
+      {
+        "path": "/api/orders",
+        "body": {
+          "code": "a",
+          "note": "first"
+        }
+      },
+      {
+        "path": "/api/orders/{id}/rename",
+        "body": {
+          "to": "b"
+        }
+      },
+      {
+        "path": "/api/orders/{id}/annotate",
+        "body": {
+          "text": "second"
+        }
+      },
+      {
+        "path": "/api/orders/{id}/rename",
+        "body": {
+          "to": "c"
+        }
+      },
+      {
+        "path": "/api/orders/{id}/rename",
+        "body": {
+          "to": "d"
+        }
+      }
+    ],
+    "gated": [
+      {
+        "label": "page 1 of two entries each",
+        "method": "GET",
+        "path": "/api/orders/{id}/trail?page=1&pageSize=2"
+      },
+      {
+        "label": "page 2 of two entries each",
+        "method": "GET",
+        "path": "/api/orders/{id}/trail?page=2&pageSize=2"
+      },
+      {
+        "label": "page 3 of two entries each",
+        "method": "GET",
+        "path": "/api/orders/{id}/trail?page=3&pageSize=2"
+      },
+      {
+        "label": "page 4 of two entries each",
+        "method": "GET",
+        "path": "/api/orders/{id}/trail?page=4&pageSize=2"
+      },
+      {
+        "label": "an ABSENT row's trail: the gate runs first",
+        "method": "GET",
+        "path": "/api/orders/00000000-0000-0000-0000-000000000000/trail",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 404
+        }
+      },
+      {
+        "label": "a masked field's change: both principals read the entry",
+        "seed": {
+          "path": "/api/slips",
+          "body": {
+            "label": "ladder",
+            "pin": "0000"
+          }
+        },
+        "method": "GET",
+        "path": "/api/slips/{id}/trail",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 200,
+          "authorized": 200
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 403,
+      "authorized": 200
+    },
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  }
+}

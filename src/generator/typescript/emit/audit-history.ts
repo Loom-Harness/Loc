@@ -50,7 +50,7 @@ import { authModule, NODE_MODULES, obsModule } from "../layout.js";
 import { renderTsExpr } from "../render-expr.js";
 import { canonicalIsoExpr } from "../repository-wire-builder.js";
 import { TT } from "../ts-symbols.js";
-import { HISTORY_ROWS_OF, historyTableOf } from "./history-tables.js";
+import { historyTableOf } from "./history-tables.js";
 
 /** Name of the per-aggregate row → wire-entry mapper emitted into the route
  *  file. */
@@ -439,30 +439,10 @@ function historyMapper(
   return lines(...body);
 }
 
-/** The history query, per persistence adapter.  Mirrors `historyInsertCall`'s
- *  drizzle/mikroorm split on the write side, so both adapters are covered in
- *  one place rather than one of them silently missing the read.
- *
- *  Ordered oldest-first: a timeline reads forwards, and `at` + the
- *  `(target_type, target_id)` index make it the natural scan order. */
-export function historySelectStatement(
-  context: string,
-  agg: EnrichedAggregateIR,
-  usingMikro: boolean,
-  /** The spellings of the drizzle schema namespace and the `and` / `eq`
-   *  operators in the importing module — the store read names them. */
-  refs: { schema: string; and: string; eq: string },
-): string[] {
-  const entries = historySource(agg) === "audit-entries";
-  const typed = entries ? ": AuditHistoryRow[]" : "";
-  // The routes module imports the names of the `audit_records` read by hand.
-  const [first, ...rest] = historyRowsExpr(context, agg, usingMikro, {
-    ...(entries ? refs : { and: "and", eq: "eq", schema: "schema" }),
-    db: "db",
-    id: "id",
-    rows: HISTORY_ROWS_OF.audit,
-  });
-  return [`const __rows${typed} = ${first}`, ...rest];
+/** One page of a history read: the offset and size as the reader spells them. */
+export interface HistoryPageSpelling {
+  readonly limit: string;
+  readonly offset: string;
 }
 
 /** How a module that reads history rows spells what the read names. */
@@ -477,15 +457,56 @@ export interface HistoryReadSpelling {
   readonly rows: string;
 }
 
+/** The table a row's history is read from and the condition that picks its
+ *  rows, as drizzle spells them. */
+function historyScope(
+  context: string,
+  agg: EnrichedAggregateIR,
+  { schema, and, eq, id }: HistoryReadSpelling,
+): { table: string; where: string } {
+  const type = JSON.stringify(agg.name);
+  if (historySource(agg) === "audit-entries") {
+    const table = `${schema}.auditEntries`;
+    return {
+      table,
+      where: `${and}(${eq}(${table}.kind, ${JSON.stringify(CHANGE_KIND)}), ${eq}(${table}.targetType, ${type}), ${eq}(${table}.targetId, ${id}))`,
+    };
+  }
+  const table = historyTableOf("audit", context, agg.name, schema);
+  return {
+    table,
+    where: `${and}(${eq}(${table}.targetType, ${type}), ${eq}(${table}.targetId, ${id}))`,
+  };
+}
+
+/** How many entries one row's history holds, as an awaited expression. */
+export function historyCountExpr(
+  context: string,
+  agg: EnrichedAggregateIR,
+  usingMikro: boolean,
+  spelling: HistoryReadSpelling,
+): string {
+  if (usingMikro)
+    return `await ${spelling.db}.count(${spelling.rows}.${context}.${agg.name}, { targetType: ${JSON.stringify(agg.name)}, targetId: ${spelling.id} })`;
+  const { table, where } = historyScope(context, agg, spelling);
+  return `await ${spelling.db}.$count(${table}, ${where})`;
+}
+
 /** The read of one row's history as an expression over several lines, the last
- *  one closing the statement. */
+ *  one closing the statement.  With `page`, one page of it: entries of the same
+ *  instant are then ordered by their id, so no entry falls between two pages or
+ *  shows on both. */
 export function historyRowsExpr(
   context: string,
   agg: EnrichedAggregateIR,
   usingMikro: boolean,
-  { schema, and, eq, db, id, rows }: HistoryReadSpelling,
+  spelling: HistoryReadSpelling,
+  page?: HistoryPageSpelling,
 ): string[] {
-  const type = JSON.stringify(agg.name);
+  const { db, id, rows } = spelling;
+  const window = (indent: string): string[] =>
+    page ? [`${indent}.limit(${page.limit})`, `${indent}.offset(${page.offset})`] : [];
+  const { table, where } = historyScope(context, agg, spelling);
   // A change-audited aggregate's history: the `change` entries of the row in
   // the context's built-in `audit_entries` table, as the rows the shared mapper
   // diffs.  The entry's `commandId` is the operation id; the store keeps no
@@ -493,30 +514,34 @@ export function historyRowsExpr(
   // (`loom.observe-persistence-unsupported` refuses MikroORM), so this read is
   // drizzle's.
   if (historySource(agg) === "audit-entries") {
-    const table = `${schema}.auditEntries`;
     return [
       "(",
       `  await ${db}`,
       `    .select()`,
       `    .from(${table})`,
-      `    .where(${and}(${eq}(${table}.kind, ${JSON.stringify(CHANGE_KIND)}), ${eq}(${table}.targetType, ${type}), ${eq}(${table}.targetId, ${id})))`,
-      `    .orderBy(${table}.at)`,
+      `    .where(${where})`,
+      `    .orderBy(${table}.at${page ? `, ${table}.id` : ""})`,
+      ...window("    "),
       `).map((r) => ({ auditId: r.id, operationId: r.commandId, action: r.action, actor: r.actor, before: r.before, after: r.after, at: r.at, correlationId: null }));`,
     ];
   }
   if (usingMikro) {
+    const options = page
+      ? `{ orderBy: { at: "asc", auditId: "asc" }, limit: ${page.limit}, offset: ${page.offset} }`
+      : `{ orderBy: { at: "asc" } }`;
     return [
-      `await ${db}.find(${rows}.${context}.${agg.name}, { targetType: ${type}, targetId: ${id} }, { orderBy: { at: "asc" } });`,
+      `await ${db}.find(${rows}.${context}.${agg.name}, { targetType: ${JSON.stringify(agg.name)}, targetId: ${id} }, ${options});`,
     ];
   }
-  const table = historyTableOf("audit", context, agg.name, schema);
-  return [
+  const lines = [
     `await ${db}`,
     `  .select()`,
     `  .from(${table})`,
-    `  .where(${and}(${eq}(${table}.targetType, ${type}), ${eq}(${table}.targetId, ${id})))`,
-    `  .orderBy(${table}.at);`,
+    `  .where(${where})`,
+    `  .orderBy(${table}.at${page ? `, ${table}.auditId` : ""})`,
+    ...window("  "),
   ];
+  return [...lines.slice(0, -1), `${lines[lines.length - 1]};`];
 }
 
 /** The exported per-aggregate history reader in the aggregate's routes module

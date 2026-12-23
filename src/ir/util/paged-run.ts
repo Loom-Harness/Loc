@@ -15,7 +15,7 @@
  *  the emitters can't disagree about the shape.  Lives in `ir/util/` because
  *  enrich, validate and generator consumers all read it. */
 
-import { pagedSortDefault } from "../stdlib/generics.js";
+import { pagedReturn, pagedSortDefault } from "../stdlib/generics.js";
 import {
   type BoundedContextIR,
   type ExprIR,
@@ -185,6 +185,19 @@ export function pagedRowRead(
     eventStreamReadStmt(h) ??
     h.statements.find((s): s is HistoryRead => s.kind === "history-let" && s.name === retName)
   );
+}
+
+/** True when a queryHandler of `ctx` answers `aggregate`'s audit trail a page
+ *  at a time. */
+export function pagesHistoryOf(
+  ctx: Pick<BoundedContextIR, "queryHandlers">,
+  aggregate: string,
+): boolean {
+  return (ctx.queryHandlers ?? []).some((h) => {
+    if (h.extern || !pagedReturn(h.returnType)) return false;
+    const read = pagedRowRead(h);
+    return read?.kind === "history-let" && read.aggName === aggregate;
+  });
 }
 
 /** True when a paged row read's body holds only what its route renders — its

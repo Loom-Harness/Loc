@@ -7,6 +7,8 @@
 //   openOrderHistory(tx).append(order, { action, operationId, before, after })
 //   openOrderHistory(tx).lineage(order)        // the drained lineage of a save
 //   openOrderHistory(db).trail(order)          // the rows, oldest first
+//   openOrderHistory(db).trailPage(order, 1, 20)  // one page of them, and the
+//                                              // total; where a handler pages it
 //
 // Every member takes the row itself, never an id.  The history of a row is as
 // visible as the row: only a caller whose repository read answered it holds one
@@ -36,6 +38,7 @@ import type {
   EnrichedAggregateIR,
 } from "../../../ir/types/loom-ir.js";
 import { aggHasAuditedTarget } from "../../../ir/util/audit-capability.js";
+import { pagesHistoryOf } from "../../../ir/util/paged-run.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import { lines } from "../../../util/code-builder.js";
 import { ref } from "../../_imports/symbol.js";
@@ -44,7 +47,13 @@ import { renderHonoStoreLogCall } from "../../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { aggregateModule, NODE_MODULES } from "../layout.js";
 import { T, TT } from "../ts-symbols.js";
-import { auditSnapshotMembers, auditTenancyMembers, historyRowsExpr } from "./audit-history.js";
+import {
+  auditSnapshotMembers,
+  auditTenancyMembers,
+  type HistoryPageSpelling,
+  historyCountExpr,
+  historyRowsExpr,
+} from "./audit-history.js";
 import { historyTableOf } from "./history-tables.js";
 
 /** What a deployable can do with an aggregate's history. */
@@ -209,29 +218,49 @@ function trailLines(
   actors: HistoryActorHosts | undefined,
 ): string[] {
   const tenant = resolvesHistoryActors(actors, ctx, agg) ? historyActorTenant(agg) : undefined;
-  const select = historyRowsExpr(ctx.name, agg, usingMikro, {
+  const spelling = {
     and: T.and,
     db: "conn",
     eq: T.eq,
     id: "String(row.id)",
     rows: T.auditRecordRowOf,
     schema: T.schema,
-  });
-  const [first, ...rest] = select;
+  };
+  const rowType = `${history("AuditHistoryRow")}[]`;
+  const select = (page?: HistoryPageSpelling): string[] => {
+    const [first, ...rest] = historyRowsExpr(ctx.name, agg, usingMikro, spelling, page);
+    return [`      const rows: ${rowType} = ${first}`, ...rest.map((l) => `      ${l}`)];
+  };
+  const resolved = tenant
+    ? `${T.resolveHistoryActors}(db, rows, ${
+        tenant.kind === "self" ? "String(row.id)" : `String(row.${tenant.field} ?? "")`
+      })`
+    : undefined;
   const tagged = auditSensitiveFields(agg).length > 0;
-  return [
-    "    /** The row's history, oldest first.",
+  const notes = [
     ...(tenant ? ["     *  Each actor is shown as the row's tenant may see them."] : []),
     ...(tagged ? ["     *  A `sensitive(…)` field is in it by name only."] : []),
+  ];
+  return [
+    "    /** The row's history, oldest first.",
+    ...notes,
     "     */",
-    `    async trail(row: ${row}): Promise<${history("AuditHistoryRow")}[]> {`,
-    `      const rows: ${history("AuditHistoryRow")}[] = ${first}`,
-    ...rest.map((l) => `      ${l}`),
-    tenant
-      ? `      return ${T.resolveHistoryActors}(db, rows, ${
-          tenant.kind === "self" ? "String(row.id)" : `String(row.${tenant.field} ?? "")`
-        });`
-      : "      return rows;",
+    `    async trail(row: ${row}): Promise<${rowType}> {`,
+    ...select(),
+    `      return ${resolved ?? "rows"};`,
     "    },",
+    ...(pagesHistoryOf(ctx, agg.name)
+      ? [
+          "    /** One page of the row's history, oldest first, and how many entries the",
+          "     *  whole of it has.",
+          ...notes,
+          "     */",
+          `    async trailPage(row: ${row}, page: number, pageSize: number): Promise<{ rows: ${rowType}; total: number }> {`,
+          `      const total = ${historyCountExpr(ctx.name, agg, usingMikro, spelling)};`,
+          ...select({ limit: "pageSize", offset: "(page - 1) * pageSize" }),
+          `      return { rows: ${resolved ? `await ${resolved}` : "rows"}, total };`,
+          "    },",
+        ]
+      : []),
   ];
 }
