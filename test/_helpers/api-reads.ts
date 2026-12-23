@@ -13,6 +13,17 @@ export function apiReads(src: string, whole: string = src): string {
   const projections = [...whole.matchAll(/^\s*projection\s+(\w+)\s*\{/gm)].map((m) => m[1]);
   for (const [, param, api] of handles as unknown as [string, string, string][]) {
     out = out
+      // A form names the api's write instead of the aggregate.
+      .replace(
+        /\b(CreateForm|DestroyForm)(\s*[({]\s*)of:\s*(\w+)/g,
+        (_m, form: string, open: string, agg: string) =>
+          `${form}${open}${api}.${form === "CreateForm" ? "create" : "destroy"}${agg}`,
+      )
+      .replace(
+        /\b(OperationForm)(\s*[({]\s*)of:\s*(\w+),\s*op:\s*(\w+)/g,
+        (_m, form: string, open: string, agg: string, op: string) =>
+          `${form}${open}${api}.${op}${agg}`,
+      )
       // A projection read, which has no operation of its own.
       .replace(
         new RegExp(`\\b${param}\\.(${projections.join("|") || "(?!)"})\\b`, "g"),

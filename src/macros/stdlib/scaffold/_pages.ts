@@ -202,7 +202,7 @@ export function pagesForAggregate(agg: Aggregate, ui: Ui, routed?: string): Page
     page({
       name: "New",
       route: `/${pluralSnake}/new`,
-      body: scaffoldNewForm(aggName),
+      body: scaffoldNewForm(aggName, api),
       menu: { hidden: boolLit(true) },
     }),
     page({

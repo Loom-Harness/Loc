@@ -37,7 +37,14 @@ import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { AUDIT_HISTORY_FIND } from "../../../util/audit-names.js";
 import { CAPABILITIES_TAG } from "../../../util/capability-tag.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
-import { camelId, opGetById, opHandler, opList, opOperation } from "../../../util/openapi-ids.js";
+import {
+  camelId,
+  opCreate,
+  opGetById,
+  opHandler,
+  opList,
+  opOperation,
+} from "../../../util/openapi-ids.js";
 import { PRINCIPAL_TYPE_NAME } from "../../../util/principal.js";
 import { PROVENANCE_VALUE_FIELD } from "../../../util/provenance-carrier.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
@@ -84,7 +91,12 @@ function labelOf(type: string, member?: string): Expression {
 }
 /** `scaffoldNewForm` — scaffolds the create page body:
  *  `Stack(Breadcrumbs, Heading "Create <agg>", Card(CreateForm(of:)))`. */
-export function scaffoldNewForm(aggName: string): Expression {
+export function scaffoldNewForm(
+  aggName: string,
+  /** The api the page writes through: the form names its create operation
+   *  (`CreateForm { SalesApi.createOrder }`). */
+  api?: string,
+): Expression {
   const slug = routeSegmentFor(aggName);
   const humanAgg = humanize(aggName);
   return callExpr("Stack", [
@@ -99,7 +111,9 @@ export function scaffoldNewForm(aggName: string): Expression {
       value: callExpr("Card", [
         {
           value: callExpr("CreateForm", [
-            { name: "of", value: nameRefExpr(aggName) },
+            api
+              ? { value: memberAccess(nameRefExpr(api), camelId(opCreate(aggName))) }
+              : { name: "of", value: nameRefExpr(aggName) },
             { name: "testid", value: stringLit(`${slug}-new`) },
           ]),
         },

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
-import { parseString } from "../../_helpers/index.js";
+import { generateSystemFilesUnchecked, parseString } from "../../_helpers/index.js";
 
 const system = (page: string, design = "shadcn") => `
 system Shop {
@@ -86,6 +86,38 @@ describe("aggregate-shaped calls on the reference pair", () => {
       (d) => d.severity === "error",
     );
     expect(errors).toEqual([]);
+  });
+
+  it("refuses a form that names its aggregate, and takes the api's operation", async () => {
+    const forms: [string, string][] = [
+      ["CreateForm { of: Order }", "CreateForm { SalesApi.createOrder }"],
+      ["DestroyForm { of: Order }", "DestroyForm { SalesApi.destroyOrder }"],
+      ["OperationForm { of: Order, op: confirm }", "OperationForm { SalesApi.confirmOrder }"],
+    ];
+    for (const [written, api] of forms) {
+      const [found] = await shaped(`body: ${written}`);
+      expect(found).toContain(`\`${api}\``);
+      expect(await shaped(`body: ${api}`)).toEqual([]);
+      expect(await shaped(`body: ${written}`, "mantine")).toEqual([]);
+    }
+  });
+
+  it("renders the api-named form as it rendered the aggregate-named one", async () => {
+    for (const [written, api] of [
+      ["CreateForm { of: Order }", "CreateForm { SalesApi.createOrder }"],
+      ["DestroyForm { of: Order }", "DestroyForm { SalesApi.destroyOrder }"],
+    ]) {
+      const page = async (body: string) =>
+        (
+          await generateSystemFilesUnchecked(
+            system(`body: ${body}`),
+            "the aggregate-named form is the comparator for the api-named one",
+          )
+        ).get("fe/src/pages/p.tsx");
+      const viaApi = await page(api!);
+      expect(viaApi).toBeDefined();
+      expect(viaApi).toBe(await page(written!));
+    }
   });
 
   it("leaves a frozen design pack as it was", async () => {

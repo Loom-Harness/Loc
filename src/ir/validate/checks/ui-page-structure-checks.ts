@@ -8,7 +8,14 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { camelId, opCreate, opGetById, opList, opOperation } from "../../../util/openapi-ids.js";
+import {
+  camelId,
+  opCreate,
+  opDestroy,
+  opGetById,
+  opList,
+  opOperation,
+} from "../../../util/openapi-ids.js";
 import {
   isWalkerPrimitive,
   WALKER_READ_PRIMITIVES,
@@ -1176,6 +1183,53 @@ function aggregateShaped(
   return null;
 }
 
+/** A form that names its aggregate or workflow instead of an api operation:
+ *  `CreateForm { of: Order }`, `DestroyForm { of: Order }`,
+ *  `OperationForm { of: Order, op: ship }`, `OperationForm { data.ship }`,
+ *  `WorkflowForm { runs: Fulfil }`. */
+function formSpelling(
+  e: Extract<ExprIR, { kind: "call" }>,
+  names: AggregateShapedNames,
+): { spelling: string; form: string } | null {
+  if (e.callKind !== "free") return null;
+  const operand = e.args.find((_, i) => !e.argNames?.[i]);
+  const viaApi = operand?.kind === "call" && operand.callKind === "page-api-op";
+  if (viaApi) return null;
+  const refName = (arg: string): string | undefined => {
+    const v = namedArg(e, arg);
+    return v?.kind === "ref" ? v.name : undefined;
+  };
+  const agg = refName("of");
+  if (e.name === "CreateForm" && agg && names.aggNames.has(agg)) {
+    return {
+      spelling: `CreateForm { of: ${agg} }`,
+      form: `CreateForm { SalesApi.${camelId(opCreate(agg))} }`,
+    };
+  }
+  if (e.name === "DestroyForm" && agg && names.aggNames.has(agg)) {
+    return {
+      spelling: `DestroyForm { of: ${agg} }`,
+      form: `DestroyForm { SalesApi.${camelId(opDestroy(agg))} }`,
+    };
+  }
+  if (e.name === "OperationForm") {
+    const op = refName("op");
+    if (agg && op) {
+      return {
+        spelling: `OperationForm { of: ${agg}, op: ${op} }`,
+        form: `OperationForm { SalesApi.${camelId(opOperation(agg, op))} }`,
+      };
+    }
+    if (operand?.kind === "member" && operand.receiver.kind === "ref") {
+      return {
+        spelling: `OperationForm { ${operand.receiver.name}.${operand.member} }`,
+        form: "OperationForm { SalesApi.<operation> }",
+      };
+    }
+  }
+  return null;
+}
+
 /** Refuse an aggregate-shaped spelling anywhere on a ui the reference pair
  *  renders: a page there calls an api's operation or route
  *  (`SalesApi.allOrder(…)`, `SalesApi.getOrderById(id: id)`), in a read
@@ -1209,6 +1263,19 @@ export function checkPageApiShaped(
         }
       }
       return;
+    }
+    const form = e.kind === "call" ? formSpelling(e, names) : null;
+    if (form && !seen.has(form.spelling)) {
+      seen.add(form.spelling);
+      diags.push({
+        severity: "error",
+        code: "loom.ui-call-api-shaped",
+        message: diagMessage("loom.ui-call-api-shaped", {
+          spelling: form.spelling,
+          form: form.form,
+        }),
+        source: where,
+      });
     }
     if (covered.has(e)) return;
     const hit = aggregateShaped(e, names);
