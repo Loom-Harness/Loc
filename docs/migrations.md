@@ -918,9 +918,12 @@ every field of the projection, and an optional one that starts empty is written
 `field = null`; values are the source's scalar fields, literals, arithmetic,
 comparisons and `? :`. A tenant-scoped fold takes
 each row's tenant from its source row, which must therefore be tenant-owned. A
-key two source rows share fails the migration. A step that cannot be honoured is
-`loom.projection-fill-invalid`. `--allow-destructive` does not answer the
-refusal; `empty` does. A chain's first generation needs no fill.
+key two source rows share fails the migration. A `mask unless` field is copied
+only into a column with the same mask; a clear column that would take it, or the
+result of a `where` over it, is refused (`loom.mask-flow`) unless the read is
+written `exposed(…)`. The same holds for a field's backfill. A step that cannot
+be honoured is `loom.projection-fill-invalid`. `--allow-destructive` does not
+answer the refusal; `empty` does. A chain's first generation needs no fill.
 
 ### Enum value renames — `Enum.Old -> New`
 

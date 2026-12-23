@@ -818,9 +818,12 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
       case "with-user":
         afterWorkflow(s.body, { ...f, judgesOther: true });
         break;
-      case "fail":
-        f.fail?.(whole(flowOf(s.value, f)));
+      case "fail": {
+        // Read even when nobody asks for the answer: it can accept or call out.
+        const answers = whole(flowOf(s.value, f));
+        f.fail?.(answers);
         break;
+      }
       case "assign":
         store(f, { exit: "state", ...landsIn(f, s.target.segments) }, flowOf(s.value, f));
         break;

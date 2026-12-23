@@ -1454,7 +1454,7 @@ in phase ⑦:
 | an operation that writes a caller-supplied value into a masked field (the generic `update` among them) | inherits the mask as a hoisted `requires` (403); on a merge-patch update it runs only when the body carries the masked key |
 | a `create` | not a sink: a new row has no stored value to overwrite |
 | the synthesized `inspect` — what `toString()` / `Inspect`, and so every log line and exception, print | redacts the field as `<redacted>`, like a `sensitive` one |
-| a value written where somebody else reads it later: an assignment, a `create`, a new part, a stamp, an `observe` body, workflow state, a folded projection's column, an event field | refused (`loom.mask-flow`) unless the field that takes it carries at least the same masks.  The caller's own `requires` does not help: it judges this caller, not the next reader |
+| a value written where somebody else reads it later: an assignment, a `create`, a new part, a stamp, an `observe` body, workflow state, a folded projection's column, an event field, and what a `migration` block copies into a new field or a folded projection | refused (`loom.mask-flow`) unless the field that takes it carries at least the same masks.  The caller's own `requires` does not help: it judges this caller, not the next reader |
 | a value that leaves the model: a mailer or another `resource`, a port, a call to another deployable's api, a `send` | refused (`loom.mask-flow`): nothing there can carry a mask |
 | a hand-written `inspect` that reads a masked field | refused (`loom.mask-flow`): every log line and exception prints it |
 | a masked state field of an event-sourced aggregate, filled from an event field without the mask | refused (`loom.mask-flow`): the event stream answers the event as declared |
@@ -1533,11 +1533,9 @@ errors over different thresholds of `cost` narrow it faster, one step per call:
 
 ```ddd
 operation offer(to: int): int or TooLow or FarTooLow {
-  return match {
-    to < cost / 2 => FarTooLow { asked: to }   // admitted: a refusal, and `asked` is the caller's own
-    to < cost     => TooLow { asked: to }
-    else          => to
-  }
+  if to < cost / 2 { fail FarTooLow { asked: to } }   // admitted: a refusal, and `asked` is the caller's own
+  if to < cost { fail TooLow { asked: to } }
+  return to
 }
 ```
 

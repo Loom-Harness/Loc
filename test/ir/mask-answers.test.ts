@@ -55,6 +55,23 @@ const query = (returns: string, body: string, header = "") =>
 const command = (returns: string, body: string) =>
   `commandHandler Q(emp: Emp id): ${returns} { let e = Emp.get(emp)  ${body} }`;
 
+describe("a declared error raised with `fail`", () => {
+  const raise = (cost: string) =>
+    command("int or TooLow", `if e.rate < 0 { fail TooLow { cost: ${cost} } }  return e.rate`);
+
+  it("is refused where a field carries the masked value", async () => {
+    expect(await found(raise("e.pay"))).toHaveLength(1);
+    expect(await found(raise("e.rate"))).toEqual([]);
+  });
+
+  it("is accepted where that field is written `exposed(…)`", async () => {
+    const { model: ast, errors } = await parseString(model(raise("exposed(e.pay)")));
+    expect(errors).toEqual([]);
+    const codes = validateLoomModel(toLoomModel(ast)).map((d) => d.code);
+    expect(codes.filter((c) => c?.startsWith("loom.mask-"))).toEqual(["loom.mask-exposed"]);
+  });
+});
+
 describe("a result computed from a masked field is refused", () => {
   it.each([
     ["the value", query("int", "return e.pay")],
