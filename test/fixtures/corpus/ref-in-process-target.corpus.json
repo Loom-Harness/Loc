@@ -32,5 +32,45 @@
     "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
     "find GET /api/orgs": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs": "sharedTenancyIdentity"
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8140",
+        "expect": "error",
+        "match": "CS1503",
+        "reason": "frozen target: the reference probe reads only a relational target"
+      },
+      "dapper": {
+        "issue": "#8140",
+        "expect": "error",
+        "match": "LocScope",
+        "reason": "frozen target: the reference probe reads only a relational target"
+      },
+      "java": {
+        "issue": "#8140",
+        "expect": "fail",
+        "tests": {
+          "a reference is admitted through the repository": "POST \\S+/api/orders → 500"
+        },
+        "reason": "frozen target: the reference probe reads only a relational target"
+      },
+      "elixir": {
+        "issue": "#8140",
+        "expect": "fail",
+        "tests": {
+          "a reference is admitted through the repository": "POST \\S+/api/orders → 500"
+        },
+        "reason": "frozen target: the reference probe reads only a relational target"
+      },
+      "python": {
+        "issue": "#8140",
+        "expect": "fail",
+        "tests": {
+          "a reference is admitted through the repository": "no route for GET /api/rates/"
+        },
+        "reason": "frozen target: an event stream's read route is mounted on node only"
+      }
+    }
   }
 }

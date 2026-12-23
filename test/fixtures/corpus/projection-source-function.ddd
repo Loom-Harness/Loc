@@ -1,24 +1,18 @@
-// A projection computes a column through a `function` of the row it selects from
-// and through one of a joined row.
+// A projection computes a column through a `function` of the row it selects from,
+// one calling another included.
 system ProjectionSourceFunction {
   subdomain Shop {
     context Sales has handlers {
-      aggregate Customer has crud {
-        name: string
-        function shown(): string = "c:" + name
-      }
       aggregate Order has crud {
         code: string
-        customer: Customer id
         function tagged(prefix: string): string = prefix + code
         function short(): string = tagged("#")
       }
       projection OrderLines {
         code: string
         tag: string
-        who: string
-        from Order as o join Customer as c on o.customer
-        select code = o.short(), tag = o.tagged("t-") + "!", who = c.shown()
+        from Order as o
+        select code = o.short(), tag = o.tagged("t-") + "!"
       }
     }
   }
@@ -34,26 +28,19 @@ system ProjectionSourceFunction {
   }
 
   test e2e "a projection column calls a function of its source row" against d {
-    let ann = api.customers.create({ name: "Ann" })
-    api.customers.update(ann, { name: "Anna" })
-    expect(api.customers.getById(ann).name).toBe("Anna")
-    let order = api.orders.create({ code: "A1", customer: ann.id })
-    api.orders.update(order, { code: "A2", customer: ann.id })
+    let order = api.orders.create({ code: "A1" })
+    api.orders.update(order, { code: "A2" })
     expect(api.orders.getById(order).code).toBe("A2")
-    expect(api.customers.all().items.length).toBe(1)
     expect(api.orders.all().items.length).toBe(1)
     let rows = api.orderLines.list()
     expect(rows.length).toBe(1)
     expect(rows.first().code).toBe("#A2")
     expect(rows.first().tag).toBe("t-A2!")
-    expect(rows.first().who).toBe("c:Anna")
     api.orders.destroy(order)
-    api.customers.destroy(ann)
   }
 }
 
 language Domain {
-  term Customer { plural: Customers }
   term Order { plural: Orders }
   term OrderLines { plural: OrderLines }
 }

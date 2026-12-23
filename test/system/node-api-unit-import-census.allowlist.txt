@@ -924,10 +924,8 @@ projection-params.ddd d/runs-api/routes.ts host-schema host/schema
 projection-params.ddd d/runs-api/routes.ts repository runs/matchResult.repository
 projection-params.ddd d/runs-api/routes.ts repository runs/run.repository
 projection-params.ddd d/runs-api/run.routes.ts repository runs/run.repository
-projection-source-function.ddd d/shop-api/customer.routes.ts repository sales/customer.repository
 projection-source-function.ddd d/shop-api/order.routes.ts repository sales/order.repository
 projection-source-function.ddd d/shop-api/routes.ts host-schema host/schema
-projection-source-function.ddd d/shop-api/routes.ts repository sales/customer.repository
 projection-source-function.ddd d/shop-api/routes.ts repository sales/order.repository
 projection-split-deployables.ddd billing/billing-api/invoice.routes.ts repository billing/invoice.repository
 projection-split-deployables.ddd billing/billing-api/routes.ts host-schema host/schema
