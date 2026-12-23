@@ -26,6 +26,7 @@ system SiblingReadTwoDatabases {
           email := email
         }
         function contact(): string = email
+        function greeting(): string = "Dear " + name
       }
       aggregate Vault is tenantOwned {
         code: string
@@ -72,6 +73,7 @@ system SiblingReadTwoDatabases {
         customerEmail: string?
         emailLength: int?
         contact: string?
+        greeting: string?
         vaultCode: string?
         dossierTitle: string?
         from Order as o
@@ -83,6 +85,7 @@ system SiblingReadTwoDatabases {
                customerEmail = c.email,
                emailLength = c.email.length,
                contact = c.contact(),
+               greeting = c.greeting(),
                vaultCode = v.code,
                dossierTitle = d.title
       }
@@ -162,6 +165,7 @@ system SiblingReadTwoDatabases {
     expect(lamp.customerEmail).toBe("ada@acme.test")
     expect(lamp.emailLength).toBe(13)
     expect(lamp.contact).toBe("ada@acme.test")
+    expect(lamp.greeting).toBe("Dear Ada")
     expect(lamp.vaultCode).toBe("V-1")
     expect(lamp.dossierTitle).toBe("open")
     expect(api.vaultCount.list().n).toBe(1)
@@ -198,6 +202,7 @@ system SiblingReadTwoDatabases {
     expect(lamp2.customerEmail).toBe(null)
     expect(lamp2.emailLength).toBe(null)
     expect(lamp2.contact).toBe(null)
+    expect(lamp2.greeting).toBe("Dear Ada")
     expect(lamp2.vaultCode).toBe(null)
     expect(api.vaultCount.list().n).toBe(0)
   }

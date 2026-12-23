@@ -4,7 +4,7 @@
 // restrictions apply.  `Flat` is soft-deletable and its sibling `Shop` is not,
 // so a deleted Flat must leave every projection (list AND count) while the Shop
 // rows stay; both are `tenantOwned`, and the cross-tenant ladder in the sidecar
-// re-reads every projection as another tenant, which must see none of them.
+// re-reads the projections as another tenant, which must see none of them.
 system ProjectionAbstractBase {
   user { id: guid  tenantId: string }
 
@@ -49,7 +49,8 @@ system ProjectionAbstractBase {
         from Unit as u
         select unit = u.id, code = u.code, rent = u.rent
       }
-      // `ignoring` reaches each concrete's read: the deleted Flat returns.
+      // `ignoring *` reaches each concrete's read: the deleted Flat returns, and so
+      // does every other tenant's row, since `*` drops the tenant floor too.
       projection UnitsEver {
         code: string
         from Unit as u ignoring *

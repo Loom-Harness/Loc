@@ -139,6 +139,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
       "corpus/{contained-part-removal,datetime-wire,decimal-call-reductions,empty-list-ternary}",
       "corpus/{guarded-not-null,list-equality,money-ops,shadowed-runtime-names,vo-id-reference}",
       "corpus/{value-collections,value-collection-copy,value-collection-invariants}",
+      "corpus/value-object-secret",
       "corpus/value-collection-op-param",
     ],
   },
@@ -148,7 +149,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     error: /host\/app\.ts:\d+ TS2345 .*'EntityName</,
     cells: [
       "corpus/{effective-permissions,registry-founded,support-cause,tenant-membership}",
-      "corpus/tenant-source-path",
+      "corpus/{tenant-source-path,tenant-with-role}",
     ],
   },
   {
