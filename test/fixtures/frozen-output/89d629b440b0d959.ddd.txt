@@ -34,9 +34,6 @@ system DomainSvc {
         operation deposit(amount: Money) {
           balance := Money { amount: balance.amount + amount.amount, currency: balance.currency }
         }
-        // The debit `Transfer` makes: a domain service may call only an
-        // operation that carries no `requires`
-        // (`loom.domain-service-gated-operation`).
         operation debit(amount: Money) {
           balance := Money { amount: balance.amount - amount.amount, currency: balance.currency }
         }
@@ -123,32 +120,23 @@ system DomainSvc {
         }
       }
 
-      // ── mutating tier ── mutates the passed-in Account args via their own ops;
-      // MoveMoney loads them, this transfers, the workflow persists at exit.
-      domainService Transfer {
-        operation run(source: Account, dest: Account, amount: Money) {
-          source.debit(amount)
-          dest.deposit(amount)
-        }
-      }
-
       workflow RegisterAccount transactional {
         create(holder: string, balance: Money) {
           precondition Registration.isHolderFree(holder)
-          let acct = Account.create(holder: holder, balance: balance)
+          send CreateAccountCommand { holder: holder, balance: balance }
         }
       }
 
       workflow MoveMoney transactional {
         create(source: Account id, dest: Account id, amount: Money) {
           let s = Account.get(source)
-          let d = Account.get(dest)
           // The cross-aggregate `function` call (see `tier` above).  Always
           // true — `tier` returns "gold" or "bronze" — so the precondition
           // never changes what this workflow does; the point is that the call
           // is EMITTED, and compiles.
           precondition s.tier(money("0")) != ""
-          Transfer.run(s, d, amount)
+          send WithdrawAccountCommand { id: source, amount: amount }
+          send DepositAccountCommand { id: dest, amount: amount }
         }
       }
     }

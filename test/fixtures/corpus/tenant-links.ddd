@@ -71,7 +71,7 @@ system TenantLinks {
       }
       workflow Notify {
         on(e: Pinged) {
-          let n = Notice.create(text: e.text)
+          send CreateNoticeCommand { text: e.text }
         }
       }
       // A bulletin an org tells a partner about: the operation raises `Told`
@@ -93,7 +93,7 @@ system TenantLinks {
       event Told is tenantOwned { text: string }
       workflow Listen {
         on(e: Told) {
-          let h = Heard.create(text: e.text)
+          send CreateHeardCommand { text: e.text }
         }
       }
       // Who may found a tenant: the registry's create is the root-org create.

@@ -455,7 +455,7 @@ describe.skipIf(!ENABLED)(
     // session client (src/auth/session.ts) + route guard
     // (src/auth/AuthGate.tsx), wraps <App/> in <AuthGate>, and sends
     // credentials.  Generated via `generate system` and the emitted `web/`
-    // React project is type-checked against the real React / Mantine types.
+    // React project is type-checked against the real React / shadcn types.
     // DEBT-01: a principal-referencing (tenancy) capability filter
     // (`filter this.tenantId == currentUser.tenantId`) AND-ed into every root
     // read via the ambient `requireCurrentUser()` accessor.  Generated via
@@ -629,6 +629,24 @@ describe.skipIf(!ENABLED)(
         } catch {
           /* ignore */
         }
+      }
+    }, 300_000);
+
+    // Two backends each own the built-in `DeadLetter`; the frontend reads one of
+    // them, and its dead-letter client must declare that backend's surface once.
+    it("system react over one of two backends that both own DeadLetter — web project type-checks", () => {
+      const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-tsc-deadletter-"));
+      try {
+        execSync(
+          `node ${cli} generate system test/e2e/fixtures/ts-build/dead-letters-two-backends.ddd -o ${outDir}`,
+          { stdio: "inherit", cwd: repoRoot },
+        );
+        const proj = path.join(outDir, "web");
+        expect(fs.existsSync(path.join(proj, "src", "api", "deadLetter.ts"))).toBe(true);
+        installGeneratedProject(proj, { timeout: 180_000 });
+        execSync(`npx tsc --noEmit`, { cwd: proj, stdio: "inherit", timeout: 120_000 });
+      } finally {
+        fs.rmSync(outDir, { recursive: true, force: true });
       }
     }, 300_000);
 

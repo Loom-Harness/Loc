@@ -52,7 +52,7 @@ system PolicyReadThroughService {
       workflow openNote {
         create(holder: string) {
           precondition Registry.isHolderFree(holder)
-          let n = Note.create(text: holder)
+          send CreateNoteCommand { text: holder }
         }
       }
     }
