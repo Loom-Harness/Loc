@@ -108,6 +108,10 @@ export interface TsRenderContext {
    *  (`src/generator/_symbols/plan.ts`) — a domain-service operation's sibling
    *  calls.  `undefined` keeps the name as written. */
   freeCall?: (name: string) => string | undefined;
+  /** Text a `this` field READ renders as, where the receiver holds a stored
+   *  column rather than the domain value (a projection fold's read-model row,
+   *  whose money and decimal columns are strings). */
+  propExpr?: (name: string) => string | undefined;
   /** Text a domain service's namespace renders as.  A test file spells it as a
    *  derived-import symbol; unset, the bare name the file already imports. */
   serviceName?: (service: string) => string;
@@ -324,7 +328,7 @@ function renderRef(e: RefExpr, ctx: TsRenderContext): string {
       // Outside (projection reads, e.g. row `r`): use the public
       // getter, which is just the bare name on the runtime instance.
       return fromOutside
-        ? `${ctx.thisName}.${escapeTargetFieldMember("ts", e.name)}`
+        ? (ctx.propExpr?.(e.name) ?? `${ctx.thisName}.${escapeTargetFieldMember("ts", e.name)}`)
         : `this._${e.name}`;
     case "this-vo-prop":
       return `${fromOutside ? ctx.thisName : "this"}.${escapeTargetFieldMember("ts", e.name)}`;
