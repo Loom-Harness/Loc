@@ -5,7 +5,7 @@
 //   const order = await orders.getById(id);          // Loaded<…>
 //   shipOrder(caller, order, "DHL");                 // checks the gate, then ships
 //   await orders.save(order);
-//   await orders.insert(newOrder(caller, { code })); // New<…>
+//   await orders.insert(newOrder(caller, { code })); // Created<…>
 //   await orders.remove(destroyOrder(caller, order)); // Removed<…>
 //
 // A store takes a marked row only, and only those functions and the stores mark
@@ -22,7 +22,7 @@ export type Actor<User> = PrincipalScope<User> | ReactionScope<User>;
 declare class LoadedMark {
   private readonly loaded: true;
 }
-declare class NewMark {
+declare class CreatedMark {
   private readonly fresh: true;
 }
 declare class RemovedMark {
@@ -32,7 +32,7 @@ declare class RemovedMark {
 /** A row a store loaded: what `save` takes. */
 export type Loaded<Row> = Row & LoadedMark;
 /** A row whose create gate has passed: what `insert` takes. */
-export type New<Row> = Row & NewMark;
+export type Created<Row> = Row & CreatedMark;
 /** A row whose destroy gate has passed: what `remove` takes, and `save` no longer. */
 export type Removed<Row> = Row & RemovedMark;
 

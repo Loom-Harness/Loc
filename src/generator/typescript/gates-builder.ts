@@ -192,7 +192,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     `/** ${A} as a body holds it: everything to read, nothing to change. */`,
     `type ${readOnly} = ${TT.ReadOnlyRow}<${A}, ${operationMembers(ops)}>;`,
     `export type ${names.loaded} = ${TT.Loaded}<${readOnly}>;`,
-    `export type ${names.fresh} = ${TT.New}<${readOnly}>;`,
+    `export type ${names.fresh} = ${TT.Created}<${readOnly}>;`,
     "",
     `export const ${names.is} = (value: unknown): value is ${names.loaded} => value instanceof ${A};`,
   );

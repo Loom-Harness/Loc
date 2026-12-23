@@ -351,6 +351,7 @@ describe("the names", () => {
       "Caller",
       "Patch",
       "Db",
+      "Created",
       "Loaded",
       "New",
       "Removed",

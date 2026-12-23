@@ -154,7 +154,7 @@ const TS_SYM = {
   Db: tsNamed(NODE_MODULES.store, "Db"),
   Actor: tsNamed(NODE_MODULES.row, "Actor"),
   Loaded: tsNamed(NODE_MODULES.row, "Loaded"),
-  New: tsNamed(NODE_MODULES.row, "New"),
+  Created: tsNamed(NODE_MODULES.row, "Created"),
   Removed: tsNamed(NODE_MODULES.row, "Removed"),
   ReadOnlyRow: tsNamed(NODE_MODULES.row, "ReadOnlyRow"),
   CreateInput: tsNamed(NODE_MODULES.row, "CreateInput"),
