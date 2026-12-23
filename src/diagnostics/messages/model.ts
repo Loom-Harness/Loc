@@ -40,9 +40,7 @@ export const segments = [
 ] as const;
 
 export const messages = {
-  // ----------------------------------------------------------------------
   // src/language/validators/builder-call.ts
-  // ----------------------------------------------------------------------
   "loom.construction-missing-field": (p: { type: unknown; length: unknown; missing: unknown }) =>
     `'${p.type}' construction is missing required field${p.length}: ${p.missing}.`,
   "loom.create-form-no-create": (p: { name: unknown }) =>
@@ -115,9 +113,7 @@ export const messages = {
     `'${p.name}' is an aggregate — construct it with '${p.name}.create(…)', not '${p.name} { … }'. ` +
     `The '{ }' builder literal is for value objects and entity parts.`,
 
-  // ----------------------------------------------------------------------
   // src/language/validators/duplicates.ts
-  // ----------------------------------------------------------------------
   "loom.member-name-collision": (p: {
     what: unknown;
     name: unknown;
@@ -129,9 +125,7 @@ export const messages = {
     `and the node, python and .NET classes put them all in one class body, where the second declaration ` +
     `hides or duplicates the first (TS2300 / CS0102). Rename one of them.`,
 
-  // ----------------------------------------------------------------------
   // src/language/validators/generics.ts
-  // ----------------------------------------------------------------------
   "loom.self-outside-capability":
     "`Self id` is only valid inside a `capability` body (it resolves to the " +
     "implementing aggregate's type). Use a concrete `<Aggregate> id` here.",
@@ -212,13 +206,11 @@ export const messages = {
   }) =>
     `Field '${p.name}' of '${p.type}' expects '${p.expected}' but got '${p.actual}'.${misfitBranch(p.branch)}`,
 
-  // --- the M-T9.56 drain of `statements.ts` -------------------------------
   "loom.member-not-callable": (p: { member: unknown }) =>
     `Member '${p.member}' is not callable — only operations and functions can be called.`,
   "loom.member-not-callable#name": (p: { name: unknown }) =>
     `'${p.name}' is not callable — only operations and functions can be called.`,
 
-  // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
   "loom.valueobject-contains-entity": "Value objects cannot contain entities.",
   "loom.containment-required-unset": (p: Unset) =>
@@ -535,6 +527,10 @@ export const messages = {
     `aggregate '${p.name}' test '${p.testName}': ${p.reason} ` +
     `Aggregate-level tests are bound to a value-object / pure-function context — they don't have a 'this' aggregate to mutate.  ` +
     `Move the operation invocation inside an aggregate operation or rewrite the test to assert via 'expect' / 'expect-throws'.`,
+  "loom.aggregate-test-context#repository": (p: Record<"name" | "testName" | "call", unknown>) =>
+    `'${p.name}' test '${p.testName}': '${p.call}' reads a repository, and a unit test has none. ` +
+    `Build the value the test needs ('<Aggregate>.create(…)'), or move the read into a context 'test' ` +
+    `(run against a store) or a 'test e2e' block.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/workflow-checks.ts
