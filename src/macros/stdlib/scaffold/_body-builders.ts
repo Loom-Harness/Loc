@@ -694,7 +694,10 @@ export function scaffoldInstanceDetails(wf: Workflow, api?: string): Expression 
  *  cards)`.  Pairs
  *  with `scaffoldOperations` on the Detail page; `apiHandle` is the ui's api
  *  param when the aggregate is served over one. */
-export function scaffoldDetails(agg: Aggregate, opts: { apiHandle?: string } = {}): Expression {
+export function scaffoldDetails(
+  agg: Aggregate,
+  opts: { apiHandle?: string; api?: string } = {},
+): Expression {
   return callExpr("Stack", scaffoldDetailsParts(agg, opts));
 }
 
