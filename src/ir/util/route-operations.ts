@@ -93,10 +93,7 @@ export function resolvedRouteOperations(
         id,
         method: route.method.toUpperCase(),
         path: `${API_BASE_PATH}${route.path}`,
-        params: [
-          ...params,
-          ...pageControls(h).filter((c) => !params.some((p) => p.name === c.name)),
-        ],
+        params,
         ...(h.returnType ? { responseType: h.returnType } : {}),
       },
     });
@@ -110,4 +107,21 @@ export function routeOperationsOf(
   contexts: readonly BoundedContextIR[],
 ): RouteOperation[] {
   return resolvedRouteOperations(routes, contexts).map((r) => r.operation);
+}
+
+/** The same operations as a page calls them: a paged handler's also takes its
+ *  route's page controls (`SalesApi.getOrderHistory(id: id, page: p)`). */
+export function pageRouteOperationsOf(
+  routes: readonly RouteIR[],
+  contexts: readonly BoundedContextIR[],
+): RouteOperation[] {
+  return resolvedRouteOperations(routes, contexts).map(({ operation, routed }) => ({
+    ...operation,
+    params: [
+      ...operation.params,
+      ...pageControls(routed.handler).filter(
+        (c) => !operation.params.some((p) => p.name === c.name),
+      ),
+    ],
+  }));
 }
