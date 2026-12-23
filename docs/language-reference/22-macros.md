@@ -338,7 +338,7 @@ commandHandler RenameProduct(cmd: RenameProductCommand) {
 
 Every handler takes one record. A record that addresses one existing aggregate (an operation, `destroy`, the get-by-id read, a permission query) carries its `id`, which the route's `{id}` binds; a create record carries the create inputs. The record is named after its handler: `<Handler>Command` for a write, `<Handler>Query` for a read.
 
-An operation whose result is an expected failure (`T or E`, a union with an `error` variant) gets a handler that answers that result: the handler declares it and returns each variant from its own arm, so the error answers its mapped status and rolls the command back (see [Expected failures](13-workflows.md#expected-failures)). An operation whose result is any other `or` union (`int or string`) is answered bare, on the tagged `type` wire; a handler answering a union with more than one non-`error` variant is refused on the frozen backends (`loom.target-frozen-unsupported`, `result:multiSuccess@handler`).
+An operation whose result is an expected failure (`T or E`, a union with an `error` variant) gets a handler that answers that result: the handler declares it and answers each variant from its own arm (`return` the success, `fail` the error), so the error answers its mapped status and rolls the command back (see [Expected failures](13-workflows.md#expected-failures)). An operation whose result is any other `or` union (`int or string`) is answered bare, on the tagged `type` wire; a handler answering a union with more than one non-`error` variant is refused on the frozen backends (`loom.target-frozen-unsupported`, `result:multiSuccess@handler`).
 
 ::: tabs macro
 == written
@@ -349,7 +349,7 @@ context Sales has handlers {
     code: string
     paid: int
     operation close(): Order or Unsettled {
-      if paid == 0 { return Unsettled { code: code } }
+      if paid == 0 { fail Unsettled { code: code } }
       code := "closed"
       return this
     }
@@ -363,7 +363,7 @@ commandHandler CloseOrder(cmd: CloseOrderCommand): Order or Unsettled {
   let r = o.close()
   match r {
     Order v => { return v }
-    Unsettled v => { return v }
+    Unsettled v => { fail v }
   }
 }
 ```

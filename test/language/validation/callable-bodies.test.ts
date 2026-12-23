@@ -46,7 +46,7 @@ describe("callable returns", () => {
   it("admits each variant of a declared union, and a narrower union", async () => {
     const ops = `
       operation w(n: int): Account or Declined {
-        if n > balance { return Declined { reason: "no" } }
+        if n > balance { fail Declined { reason: "no" } }
         return this
       }
       operation w2(n: int): Account or Declined { return w(n) }`;

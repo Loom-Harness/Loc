@@ -71,6 +71,7 @@ export function reposNeeded(
           case "op-call":
           case "resource-call":
           case "domain-service-call":
+          case "fail":
           case "not-found":
           case "send":
           // A created aggregate is saved at exit (or by its branch), so its

@@ -1,6 +1,6 @@
 // Gate for D-FAILURE-MODEL (docs/decisions).
 // `loom.unhandled-result`: an `A or E` result whose `E` is an `error` must be
-// matched, returned, or bound and read.
+// matched, or bound and read.  Returning it unmatched is `loom.return-error`.
 
 import { describe, expect, it } from "vitest";
 import { lspCodes } from "../../_helpers/diagnostics.js";
@@ -13,7 +13,7 @@ context C {
   aggregate Account has crud {
     balance: money
     operation withdraw(amt: money): Account or InsufficientCredit {
-      if amt > balance { return InsufficientCredit { available: balance } }
+      if amt > balance { fail InsufficientCredit { available: balance } }
       balance := balance - amt
       return this
     }
@@ -55,12 +55,11 @@ describe("loom.unhandled-result", () => {
 
   it.each([
     [
-      "a returned result",
-      "operation pass(amt: money): Account or InsufficientCredit { return withdraw(amt) }",
-    ],
-    [
-      "a `let` that is read",
-      "operation keep(amt: money): Account or InsufficientCredit { let r = withdraw(amt)  return r }",
+      "a result matched into an answer",
+      `operation pass(amt: money): Account or InsufficientCredit {
+        let r = withdraw(amt)
+        match r { Account a => { return this }  InsufficientCredit e => { fail e } }
+      }`,
     ],
     ["a union with no `error` variant", "operation note(amt: money) { receipt(amt) }"],
     [

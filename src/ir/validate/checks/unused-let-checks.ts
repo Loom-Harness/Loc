@@ -144,6 +144,7 @@ function unreadWorkflowLets(
         case "resource-call":
         case "domain-service-call":
         case "not-found":
+        case "fail":
           break;
         default: {
           const _exhaustive: never = s;

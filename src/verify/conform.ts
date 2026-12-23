@@ -3,7 +3,7 @@
 //
 //   - Each promise a model uses is a built-in requirement.  Its verdict comes
 //     from the probes that prove it: VERIFIED if all pass, FAILING if any
-//     fails, UNTESTED when none ran, UNPROVED when the register has no probe
+//     fails, UNTESTED when none ran or the attack sweep did not, UNPROVED when the register has no probe
 //     for it (never a failure).
 //   - A failing probe marks FAILING every user requirement whose
 //     `solution … entitles` covers the probed element (or its aggregate or
@@ -12,6 +12,8 @@
 //
 // Pure: no fs, no Langium.
 
+import { SWEEP_PROMISE, type SweepResult } from "../conformance/gate.js";
+import { type Finding, findingKey } from "../conformance/sweep.js";
 import { type ProbeSubject, requirementsForProbe } from "../ir/plan/probe-requirements.js";
 import { isProved, type PromiseId, promisesUsed } from "../ir/plan/promises.js";
 import type { LoomModel, VerificationIR } from "../ir/types/loom-ir.js";
@@ -21,7 +23,11 @@ export interface ConformProbe {
   readonly id: string;
   readonly promise?: PromiseId;
   readonly subject?: ProbeSubject;
-  readonly verdict: "pass" | "fail" | "error";
+  /** `not-run`: the attack sweep, which covers what the probes do not, did not
+   *  run on this server. */
+  readonly verdict: "pass" | "fail" | "error" | "not-run";
+  /** Why it did not run. */
+  readonly reason?: string;
 }
 
 /** Read the probe results out of a `ddd conform --json` report.  Throws on a
@@ -31,7 +37,7 @@ export function readConformReport(raw: unknown): ConformProbe[] {
   if (!Array.isArray(results)) {
     throw new Error('expected a `ddd conform --json` report with a top-level "results" array');
   }
-  return results.map((r, i) => {
+  const probes = results.map((r, i) => {
     const e = r as Partial<ConformProbe> | null;
     if (
       !e ||
@@ -42,6 +48,27 @@ export function readConformReport(raw: unknown): ConformProbe[] {
     }
     return e as ConformProbe;
   });
+  return [...probes, ...sweepResults((raw as { sweep?: SweepResult }).sweep)];
+}
+
+/** The sweep's findings as failing probes of the promise each breaks.  A sweep
+ *  that did not run leaves its promises without the evidence it would give. */
+function sweepResults(sweep: SweepResult | undefined): ConformProbe[] {
+  if (!sweep) return [];
+  if ("skipped" in sweep.run) {
+    const reason = sweep.run.skipped;
+    return [...new Set(Object.values(SWEEP_PROMISE))].map((promise) => ({
+      id: "sweep",
+      promise,
+      verdict: "not-run",
+      reason,
+    }));
+  }
+  return [...sweep.findings, ...sweep.expected].map((f: Finding) => ({
+    id: `sweep: ${findingKey(f)}`,
+    promise: SWEEP_PROMISE[f.rule],
+    verdict: "fail",
+  }));
 }
 
 /** Join `probes` (absent when no report was given) onto `v`.  Returns a new
@@ -58,18 +85,22 @@ export function joinConform(
       continue;
     }
     const own = (probes ?? []).filter((x) => x.promise === p.id);
-    const failing = own.filter((x) => x.verdict !== "pass").map((x) => x.id);
+    const ran = own.filter((x) => x.verdict !== "not-run");
+    const failing = ran.filter((x) => x.verdict !== "pass").map((x) => x.id);
+    const notRun = own.find((x) => x.verdict === "not-run")?.reason;
+    const verified = ran.length > 0 && notRun === undefined;
     promises[p.id] = {
-      verdict: failing.length > 0 ? "FAILING" : own.length > 0 ? "VERIFIED" : "UNTESTED",
-      probes: own.length,
+      verdict: failing.length > 0 ? "FAILING" : verified ? "VERIFIED" : "UNTESTED",
+      probes: ran.length,
       failingProbes: failing,
+      ...(notRun !== undefined ? { sweepNotRun: notRun } : {}),
     };
   }
 
   const requirements: VerificationIR["requirements"] = {};
   for (const [id, r] of Object.entries(v.requirements)) requirements[id] = { ...r };
   for (const probe of probes ?? []) {
-    if (probe.verdict === "pass" || !probe.subject) continue;
+    if (probe.verdict === "pass" || probe.verdict === "not-run" || !probe.subject) continue;
     for (const id of requirementsForProbe(loom, probe.subject)) {
       const r = requirements[id];
       if (!r) continue;
