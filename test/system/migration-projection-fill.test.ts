@@ -8,6 +8,7 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { printStructural } from "../../src/language/print/print-structural.js";
 import { EMPTY_CHAIN, type MigrationChain } from "../../src/system/migration-chain.js";
 import { recordPendingMigrations } from "../../src/system/migration-diff.js";
+import type { MigrationWarning } from "../../src/system/migrations-builder.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseValid } from "../_helpers/parse.js";
 
@@ -169,7 +170,7 @@ describe("a field added to a folded projection a chain already records", () => {
   });
 
   it("says which fields start at their start value", async () => {
-    const warnings: { code: string; message: string }[] = [];
+    const warnings: MigrationWarning[] = [];
     recordPendingMigrations(await buildLoomModel(model({ projection: WIDE })), await base(), {
       name: "wider",
       now: "20261222000000",
