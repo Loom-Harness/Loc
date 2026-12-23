@@ -23,8 +23,10 @@ import {
   valueCollectionsFor,
 } from "../../ir/util/value-collections.js";
 import { numericEncode } from "../_numeric/target.js";
+import { type PositionTable, renderAt, renderElementAt } from "../_type/position.js";
 import { storedValueObject } from "./emit/value-objects.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
+import { renderTsType } from "./render-expr.js";
 import { T } from "./ts-symbols.js";
 
 export function hydrateRootExpr(
@@ -167,6 +169,18 @@ export function hydrateFieldExpr(
   return hydrateValueExpr(f.name, f.type, rowVar, ctx, f.optional, forceNonNull);
 }
 
+/** Where a stored value is read back from. */
+interface ColumnRead {
+  fieldName: string;
+  rowVar: string;
+  /** The column expression, asserted present where the schema cannot say so. */
+  col: string;
+  ctx: BoundedContextIR;
+  optional: boolean;
+  forceNonNull: boolean;
+  voSubfield: boolean;
+}
+
 function hydrateValueExpr(
   fieldName: string,
   t: TypeIR,
@@ -180,108 +194,126 @@ function hydrateValueExpr(
   // guaranteed present by the `kind` filter), assert non-null on read.
   // Optional fields keep their own `== null` guard, so no bang there.
   const bang = forceNonNull && !optional ? "!" : "";
-  const colExpr = `${rowVar}.${fieldName}${bang}`;
-  if (t.kind === "optional") {
-    // A value object has NO column of its own — it flattens to leaf columns
-    // (`billing` → `billing_street`, `billing_city`), so a `row.<field>` null
-    // probe is always `undefined == null` → true and would hydrate the VO to
-    // null even when the data is present.  The valueobject arm already emits
-    // the correct first-leaf-column guard when `optional` is true, so delegate
-    // to it rather than wrapping a (wrong) `row.<field>` guard around it.
-    if (t.inner.kind === "valueobject") {
-      return hydrateValueExpr(fieldName, t.inner, rowVar, ctx, true, forceNonNull, voSubfield);
-    }
-    return `(${rowVar}.${fieldName} == null ? null : ${hydrateValueExpr(fieldName, t.inner, rowVar, ctx, true, forceNonNull, voSubfield)})`;
-  }
-  if (t.kind === "primitive") {
-    // decimal hydrates lossy through JS `number` — money does NOT
-    // (it would defeat the precision contract that justifies money's
-    // existence).  Drizzle's `numeric()` column returns a string at
-    // runtime, which `new Decimal(...)` consumes without precision
-    // loss.
-    if (t.name === "decimal") return numericEncode(TS_NUMERIC, "decimal", "repo-read", colExpr);
-    if (t.name === "money") return numericEncode(TS_NUMERIC, "money", "repo-read", colExpr);
-    // File hydrates from a JSONB column (drizzle types it `unknown`) — cast to
-    // the fixed FileRef shape the domain field declares.
-    if (t.name === "File")
-      return `(${colExpr} as { url: string; key: string; contentType: string; size: number })`;
-    return colExpr;
-  }
-  if (t.kind === "array") {
-    // A scalar collection (`money[]`, `decimal[]`, `int[]`, `string[]`, enum[])
-    // is a native Postgres ARRAY column, and drizzle hands back the ELEMENT
-    // column's own runtime type per item — so `numeric().array()` reads back as
-    // `string[]`.  Without this arm the raw strings went straight into
-    // `_rehydrate` (typed `Decimal[]`), so a `money[]` never round-tripped and
-    // every downstream `.eq`/arithmetic on an element blew up.  Map each
-    // element through the SAME conversion the scalar arm applies; element types
-    // that need none keep the bare column (byte-identical emission).
-    const mapped = arrayElementHydrate(t.element);
-    return mapped ? `(${colExpr} ?? []).map((__v) => ${mapped("__v")})` : colExpr;
-  }
-  if (t.kind === "id") {
-    return `${T.Ids}.${t.targetName}Id(${colExpr})`;
-  }
-  if (t.kind === "enum") {
-    // A VO subfield's pgEnum column already carries the literal-union type,
-    // and repositories don't import enum names for VO subfields — casting
-    // would reference an unimported type name (tsc TS2304).
-    return voSubfield ? colExpr : `${colExpr} as ${t.name}`;
-  }
-  if (t.kind === "valueobject") {
-    // Recurse per subfield: a VO-TYPED subfield flattens to doubly-prefixed
-    // columns (`offer_price_amount`), so its value reconstructs via a nested
-    // `new <Vo>(...)`.  The schema, save, and wire sides already recurse —
-    // this arm used to read a single non-existent column (`row.offer_price`),
-    // a latent tsc break on the VO-in-VO shape.
-    const vo = findValueObjectInScope(ctx, t.name);
-    // An OPTIONAL VO field makes EVERY one of its flattened leaf columns
-    // nullable in the schema, but the `== null` guard below can only narrow the
-    // ONE column it probes — so the remaining leaves stay `string | null`
-    // against a constructor wanting `string` (TS2345, once per subfield per read
-    // path).  Inside the guard's else-branch the whole VO is known present, so
-    // the other leaves carry the same non-null assertion the TPH concrete's
-    // required column already uses.  A subfield that is optional IN THE VO keeps
-    // its own null (the `optional` recursion clears `bang`), which is correct —
-    // that one really can be null with the VO present.
-    const args = (vo?.fields ?? [])
-      .map((f) =>
-        hydrateValueExpr(
-          `${fieldName}_${f.name}`,
-          f.type,
-          rowVar,
-          ctx,
-          false,
-          forceNonNull || optional,
-          true,
-        ),
-      )
-      .join(", ");
-    if (optional) {
-      const probe = absenceProbe(fieldName, t, ctx);
-      const absent =
-        probe.length === 0
-          ? `${rowVar}.${fieldName} == null`
-          : probe.map((l) => `${rowVar}.${l.prop} == null`).join(" && ");
-      return `(${absent} ? null : ${storedValueObject(vo, t.name, args)})`;
-    }
-    return storedValueObject(vo, t.name, args);
-  }
-  return colExpr;
+  const col = `${rowVar}.${fieldName}${bang}`;
+  return renderAt("columnRead", COLUMN_READ, t, {
+    fieldName,
+    rowVar,
+    col,
+    ctx,
+    optional,
+    forceNonNull,
+    voSubfield,
+  });
 }
 
-/** How ONE element of a scalar-collection column converts from its drizzle
- *  runtime value to its domain value, or null when the two already agree (the
- *  common case — `int[]` / `string[]` / `bool[]` / enum[] / `datetime[]` all
- *  arrive in their domain form).  Mirrors the primitive arm of
- *  {@link hydrateValueExpr}: `numeric` reads back as a string, which is
- *  precisely why `money` exists (lossless `Decimal`) and `decimal` does not
- *  (lossy JS `number`). */
-function arrayElementHydrate(t: TypeIR): ((v: string) => string) | null {
-  if (t.kind !== "primitive") return null;
-  if (t.name === "money") return (v) => numericEncode(TS_NUMERIC, "money", "repo-read", v);
-  if (t.name === "decimal") return (v) => numericEncode(TS_NUMERIC, "decimal", "repo-read", v);
-  return null;
+const asColumn = (_t: TypeIR, cx: ColumnRead): string => cx.col;
+/** Drizzle hands the element back in its domain form already. */
+const sameElement = (): null => null;
+
+/** How a stored field's column becomes its domain value.  An `element` entry is
+ *  the conversion of ONE item of a list column, or null where the two forms
+ *  agree: a scalar list is a native Postgres ARRAY, and drizzle hands back the
+ *  ELEMENT column's own runtime type per item. */
+const COLUMN_READ: PositionTable<"columnRead", ColumnRead, string, ((v: string) => string) | null> =
+  {
+    value: {
+      string: asColumn,
+      int: asColumn,
+      long: asColumn,
+      bool: asColumn,
+      date: asColumn,
+      datetime: asColumn,
+      guid: asColumn,
+      json: asColumn,
+      // A `numeric` column reads back as a string.  `decimal` hydrates lossy
+      // through JS `number`; `money` does NOT, which is why it exists.
+      decimal: (_t, cx) => numericEncode(TS_NUMERIC, "decimal", "repo-read", cx.col),
+      money: (_t, cx) => numericEncode(TS_NUMERIC, "money", "repo-read", cx.col),
+      // A JSONB column, which drizzle types `unknown`.
+      File: (t, cx) => `(${cx.col} as ${renderTsType(t)})`,
+      id: (t, cx) => `${T.Ids}.${t.targetName}Id(${cx.col})`,
+      // A VO subfield's pgEnum column already carries the literal-union type,
+      // and repositories don't import enum names for VO subfields — casting
+      // would reference an unimported type name (tsc TS2304).
+      enum: (t, cx) => (cx.voSubfield ? cx.col : `${cx.col} as ${t.name}`),
+      valueobject: (t, cx) => hydrateValueObject(t.name, cx),
+    },
+    element: {
+      string: sameElement,
+      int: sameElement,
+      long: sameElement,
+      bool: sameElement,
+      date: sameElement,
+      datetime: sameElement,
+      guid: sameElement,
+      json: sameElement,
+      decimal: () => (v) => numericEncode(TS_NUMERIC, "decimal", "repo-read", v),
+      money: () => (v) => numericEncode(TS_NUMERIC, "money", "repo-read", v),
+      // `jsonb().array()`: each item is `unknown`, as the plain column is.
+      File: (t) => (v) => `${v} as ${renderTsType(t)}`,
+      id: sameElement,
+      enum: sameElement,
+      valueobject: sameElement,
+    },
+    // A value object has NO column of its own — it flattens to leaf columns
+    // (`billing` → `billing_street`, `billing_city`), so probing `row.<field>`
+    // would always read absent.  Its own arm guards on its leaf columns.
+    optional: (inner, cx) =>
+      inner.kind === "valueobject"
+        ? hydrateValueExpr(
+            cx.fieldName,
+            inner,
+            cx.rowVar,
+            cx.ctx,
+            true,
+            cx.forceNonNull,
+            cx.voSubfield,
+          )
+        : `(${cx.rowVar}.${cx.fieldName} == null ? null : ${hydrateValueExpr(cx.fieldName, inner, cx.rowVar, cx.ctx, true, cx.forceNonNull, cx.voSubfield)})`,
+    list: (element, cx) => {
+      const convert = renderElementAt("columnRead", COLUMN_READ, element, cx);
+      return convert ? `(${cx.col} ?? []).map((__v) => ${convert("__v")})` : cx.col;
+    },
+  };
+
+/** A value object rebuilt from its flattened columns. */
+function hydrateValueObject(name: string, cx: ColumnRead): string {
+  const { fieldName, rowVar, ctx, optional } = cx;
+  // Recurse per subfield: a VO-TYPED subfield flattens to doubly-prefixed
+  // columns (`offer_price_amount`), so its value reconstructs via a nested
+  // `new <Vo>(...)`, as the schema, save, and wire sides do.
+  const vo = findValueObjectInScope(ctx, name);
+  // An OPTIONAL VO field makes EVERY one of its flattened leaf columns
+  // nullable in the schema, but the `== null` guard below can only narrow the
+  // ONE column it probes — so the remaining leaves stay `string | null`
+  // against a constructor wanting `string` (TS2345, once per subfield per read
+  // path).  Inside the guard's else-branch the whole VO is known present, so
+  // the other leaves carry the same non-null assertion the TPH concrete's
+  // required column already uses.  A subfield that is optional IN THE VO keeps
+  // its own null (the `optional` recursion clears `bang`), which is correct —
+  // that one really can be null with the VO present.
+  const args = (vo?.fields ?? [])
+    .map((f) =>
+      hydrateValueExpr(
+        `${fieldName}_${f.name}`,
+        f.type,
+        rowVar,
+        ctx,
+        false,
+        cx.forceNonNull || optional,
+        true,
+      ),
+    )
+    .join(", ");
+  if (optional) {
+    const probe = absenceProbe(fieldName, { kind: "valueobject", name }, ctx);
+    const absent =
+      probe.length === 0
+        ? `${rowVar}.${fieldName} == null`
+        : probe.map((l) => `${rowVar}.${l.prop} == null`).join(" && ");
+    return `(${absent} ? null : ${storedValueObject(vo, name, args)})`;
+  }
+  return storedValueObject(vo, name, args);
 }
 
 /** Variant of `hydrateRootExpr` where ALL containments
