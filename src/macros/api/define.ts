@@ -184,6 +184,8 @@ export interface MacroFacts {
   /** The membership aggregate of every tenancy the project declares, for a
    *  macro whose host is no context's (`routes` on an api). */
   memberships?: ReadonlySet<string>;
+  /** The registry of every tenancy the project declares, for such a macro. */
+  registries?: ReadonlySet<string>;
 }
 
 /** A macro registered with the compiler.  Stdlib ships these

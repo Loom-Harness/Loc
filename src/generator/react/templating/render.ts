@@ -117,6 +117,9 @@ export function renderAppShell(
         outOfShellRoutesJsx: string;
       }
     | undefined = undefined,
+  /** The ui places a tenant switcher: the root re-renders when the tab's tenant
+   *  changes, so the links that carry it follow. */
+  tenantSwitchable = false,
 ): string {
   const vm = prepareAppShellVM(
     aggs,
@@ -140,6 +143,14 @@ export function renderAppShell(
   return pack.render("app-shell", {
     hasRealtimeHandlers,
     ...vm,
+    ...(tenantSwitchable
+      ? {
+          imports: [...vm.imports, { specifier: "{ useTenantChoice }", from: "./lib/tenant" }],
+          useLocaleStatement: [vm.useLocaleStatement, "useTenantChoice();"]
+            .filter(Boolean)
+            .join("\n  "),
+        }
+      : {}),
     // The ui's frame, flattened so the template reads defined values only.
     // App.tsx imports `RouterLink` under a frame only when something renders
     // one: the default not-found page, or a link in the frames' markup.

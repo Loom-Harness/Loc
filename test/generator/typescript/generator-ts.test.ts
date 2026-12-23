@@ -719,7 +719,7 @@ language Domain { term Order { plural: Orders } }
         aggregate Order {
           sku: string
           derived display: string = sku
-          contains shipping: Address
+          contains shipping: Address?
           entity Address { street: string }
         }
       }

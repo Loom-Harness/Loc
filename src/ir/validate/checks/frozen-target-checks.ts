@@ -47,10 +47,12 @@ import { queuedAuditSubjects } from "../../plan/handler-audit.js";
 import { historyActor, resolvesHistoryActors } from "../../plan/history-actor.js";
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
 import { inputOnlyCreateParams } from "../../plan/input-only-create.js";
+import { linkOnlyRoutes } from "../../plan/link-tenant.js";
 import { projectionRowMasks } from "../../plan/mask-points.js";
 import { membershipRole } from "../../plan/membership-role.js";
 import { moneyDisplayValue, moneyOpPlan, moneySumPlan } from "../../plan/money-ops.js";
 import { hasObservers } from "../../plan/observers.js";
+import { orgSwitchCallsOf } from "../../plan/org-switch.js";
 import { pageCallsOf } from "../../plan/page-calls.js";
 import {
   authoredRoutesToScaffoldedQueryReads,
@@ -404,6 +406,38 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         source: ui.name,
         origin: h.origin,
       })),
+  },
+  "primitive:OrgSwitch@body": {
+    label: "the `OrgSwitch` tenant switcher",
+    ui: (ui) =>
+      orgSwitchCallsOf(ui).map(() => ({
+        what: `ui '${ui.name}' (\`OrgSwitch\`)`,
+        source: ui.name,
+        origin: undefined,
+      })),
+  },
+  "param:linkTenant@route": {
+    label:
+      "a link that names its tenant in the query (a tenant switcher's link to a link-only route)",
+    backend: (ctx, sys, d) => {
+      const linkOnly = new Set(
+        linkOnlyRoutes(sys.apis, [ctx], sys.subdomains).map((r) => `${r.api}.${r.operationId}`),
+      );
+      if (linkOnly.size === 0) return [];
+      const served = sys.deployables.filter((f) => f.name === d.name || f.targetName === d.name);
+      return served
+        .flatMap((f) => mountedUis(sys, f))
+        .filter(({ ui }) => orgSwitchCallsOf(ui).length > 0)
+        .flatMap(({ ui }) =>
+          pageCallsOf(ui, sys)
+            .filter((c) => linkOnly.has(`${c.api}.${c.operation}`))
+            .map((c) => ({
+              what: `ui '${ui.name}' (${c.site}, \`${c.api}.${c.operation}\`)`,
+              source: ui.name,
+              origin: undefined,
+            })),
+        );
+    },
   },
   "markup:frame@ui": {
     label:
@@ -1006,6 +1040,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     label: "an audited aggregate's history with each actor resolved from the tenant's memberships",
     backend: (ctx, sys) => {
       const plan = historyActor(sys);
+      if (!plan?.membership) return [];
       return ctx.aggregates
         .filter((a) => resolvesHistoryActors(plan, ctx, a))
         .map((a) => ({

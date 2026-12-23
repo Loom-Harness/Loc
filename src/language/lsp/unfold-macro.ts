@@ -67,9 +67,7 @@ const SIBLING_PROP = "$sibling" as const;
  *  (`ExpandContext.facts`), read off this document's declarations. */
 function factsFor(document: LangiumDocument, host: AstNode): MacroFacts {
   const model = document.parseResult?.value as Model | undefined;
-  const facts: MacroFacts = model
-    ? { ...tenancyFacts(host, declaredTenancies(model.members)) }
-    : {};
+  const facts: MacroFacts = model ? tenancyFacts(host, declaredTenancies(model.members)) : {};
   for (const node of model ? AstUtils.streamAllContents(model) : []) {
     if (isUserBlock(node)) {
       const id = node.fields.find((f) => f.name === "id");

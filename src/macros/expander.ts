@@ -1042,11 +1042,11 @@ function expandOneCall(
         error: (code, message) =>
           recordDiagnostic(doc, { severity: "error", code, message, node: call, property: "name" }),
         sibling: markSibling,
-        facts: {
-          ...tenancyFacts(host, inv.tenancies),
+        // Assigned onto, never spread: a refusing fact is a getter.
+        facts: Object.assign(tenancyFacts(host, inv.tenancies), {
           userIdType: inv.userIdType,
           userFields: inv.userFields,
-        },
+        }),
       }),
     );
   } catch (err) {
