@@ -538,7 +538,12 @@ context Catalog has handlers {
 ui Web { on Catalog.ProductNotice(e) { toast(e.text) } … }
 ```
 
-The producing replica hands the event to the broker only, and every replica, the producer included, consumes it back and writes it to its own browsers once (`channelPlan(...).streamedFromBroker`; node runs the consumer for it even when no server-side reactor listens).  Without such a binding the event reaches only the browsers connected to the replica that raised it, and the validator warns (`loom.ui-event-single-replica`).
+The producing replica hands the event to the broker only, and every replica, the producer included, consumes it back and writes it to its own browsers once (`channelPlan(...).streamedFromBroker`; node runs the consumer for it even when no server-side reactor listens). Over kafka, which hands a record to one member of a consumer group, each replica reads such a broadcast a second time in a group of its own (`<group>.browsers.<id>`) for its browsers, and the listeners' copy is not streamed (`fansOutToReplicas`).
+
+```ts
+// host/channels.ts
+await t.subscribe(b.address, `${b.group}.browsers.${randomUUID()}`, async (envelope) => publishRealtime(event));
+```  Without such a binding the event reaches only the browsers connected to the replica that raised it, and the validator warns (`loom.ui-event-single-replica`).
 
 ## Testing
 

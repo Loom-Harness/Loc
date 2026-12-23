@@ -252,6 +252,20 @@ export function channelPlan(
   };
 }
 
+/** Whether a binding's events need a second consumer per replica for its
+ *  browsers: kafka hands a record to one member of a consumer group, and the
+ *  deployable's listeners share one.  (Redis pub/sub reaches every replica.) */
+export function fansOutToReplicas(
+  binding: { transport: string; delivery: string; events: readonly string[] },
+  streamed: ReadonlySet<string>,
+): boolean {
+  return (
+    binding.transport === "kafka" &&
+    binding.delivery === "broadcast" &&
+    binding.events.some((e) => streamed.has(e))
+  );
+}
+
 /** How `event`, raised by a hosted context, leaves its transaction. */
 export function eventRoute(plan: ChannelPlan, event: string): EventRoute {
   const durable = plan.outboxEvents.has(event);

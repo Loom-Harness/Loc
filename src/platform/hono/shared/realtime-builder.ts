@@ -53,6 +53,9 @@ export function buildRealtimeFile(
   sys: Pick<SystemIR, "tenancy" | "uis"> | undefined,
   /** The deployable's replicas pass notices over a broker (`noticeBackplane`). */
   backplane = false,
+  /** Some events also reach each replica through a consumer of its own
+   *  (`fansOutToReplicas`): the listeners' copy of one is not streamed. */
+  fanOut = false,
 ): string | null {
   const types = [...realtimeEventTypes(ctx)].sort();
   const projections = readModelNotices(ctx, sys);
@@ -84,7 +87,14 @@ export function buildRealtimeFile(
     ...[...eventReadGates(ctx)].filter(([name]) => types.includes(name)),
     ...notices.filter(([, predicates]) => predicates.length > 0),
   ];
-  const admitted = gates.length === 0 ? sent : withAdmission(sent, ctx, gates, plan.tenantScoped);
+  const gated = gates.length === 0 ? sent : withAdmission(sent, ctx, gates, plan.tenantScoped);
+  // The listeners' copy of a fanned-out event carries `__streamed`.
+  const admitted = fanOut
+    ? gated.replace(
+        "publishRealtime(event);\n        await inner.dispatch(event);",
+        "if ((event as { __streamed?: boolean }).__streamed !== true) publishRealtime(event);\n        await inner.dispatch(event);",
+      )
+    : gated;
   if (notices.length === 0) return admitted;
   const announcing = withNotices(admitted, plan.tenantScoped, backplane);
   return workflows.length === 0 ? announcing : withWorkflowNotices(announcing);
