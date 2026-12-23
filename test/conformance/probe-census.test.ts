@@ -124,11 +124,13 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  exit proof (`member-model.ts`) is where those gates are driven.  Four are
  *  builtin-records-ungated's: the by-id, retry and discard gates of a
  *  `DeadLetter` and an `AuditEntry`, whose rows no request creates; its ladder
- *  refuses a caller on each.  Rules that need a caller to reach a row the
+ *  refuses a caller on each.  Eight are tenant-source's folded projection: its
+ *  tenant floor under a header source, on rows no route writes; that fixture's
+ *  `test e2e` drives both orgs.  Rules that need a caller to reach a row the
  *  `policy {}` rules close to every caller (`deny`) are the rest: policy-deny,
  *  policy-document, exists-quantifier, policy-row-rules-scaffolded,
  *  tenancy-hierarchy and shareable. */
-const NOT_PROBED_CEILING = 486;
+const NOT_PROBED_CEILING = 494;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {
