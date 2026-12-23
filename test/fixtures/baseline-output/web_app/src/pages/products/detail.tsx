@@ -1,17 +1,19 @@
 // Auto-generated.  Do not edit by hand.
-import { useParams, Link as RouterLink } from "react-router";
+import { useParams, useNavigate, Link as RouterLink } from "react-router";
 import { ProductResponse, UpdateProductRequest, type UpdateProductFormState, useUpdateProduct } from "../../api/product";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
 import { fieldErrorText } from "../../lib/field-error";
 import { FormFailure } from "../../lib/form-failure";
 import { KeyValueRow, MoneyValue } from "../../lib/format";
+import { showRefusalToast } from "../../lib/refusal-toast";
 import { zodResolver } from "../../lib/zod-resolver";
 import { Alert, Anchor, Breadcrumbs, Button, Card, Fieldset, Group, Select, Skeleton, Stack, Text, TextInput, Title } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
 import { Controller, useForm } from "react-hook-form";
 import { useProductById } from "../../api/product";
+import { useDeleteProduct } from "../../api/product";
 function openUpdateModal(mut: ReturnType<typeof useUpdateProduct>, record: ProductResponse): void {
   modals.open({
     title: t("Products.Product.op.update", "Update"),
@@ -74,7 +76,9 @@ function UpdateForm({ mut, record, onClose }: { mut: ReturnType<typeof useUpdate
 
 export default function ProductDetail() {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
   const productById = useProductById(id);
+  const deleteProduct = useDeleteProduct();
   const update = useUpdateProduct(id ?? "");
   return (
     <Stack gap="md" data-testid="products-detail">
@@ -112,6 +116,7 @@ export default function ProductDetail() {
               <Button variant="filled" onClick={() => openUpdateModal(update, productById.data!)} data-testid="products-op-update">{t("Products.Product.op.update", "Update")}</Button>
     
             </Group>
+            <Button onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Product", "Delete this product?"))) void deleteProduct.mutateAsync(id ?? "").then(() => { navigate("/products"); }, showRefusalToast); }} loading={deleteProduct.isPending} data-testid="products-destroy">{t("chrome.deleteEntity.Product", "Delete Product")}</Button>
           </Stack>
         ) }
       </>
