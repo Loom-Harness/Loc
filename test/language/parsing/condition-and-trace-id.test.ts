@@ -5,7 +5,7 @@ import { AstUtils } from "langium";
 import { describe, expect, it } from "vitest";
 import { isBinaryChain, isRequirement, isTestCase } from "../../../src/language/generated/ast.js";
 import { printExpr } from "../../../src/language/print/index.js";
-import { parseString } from "../../_helpers/parse.js";
+import { parseErrorsOf, parseString } from "../../_helpers/parse.js";
 
 const body = (statement: string) => `context C {
   valueObject P { n: int }
@@ -39,16 +39,14 @@ describe("a subtraction written without spaces", () => {
 
 describe("a trace id, in each place the grammar takes one", () => {
   it("keeps its hyphens and leading zeros", async () => {
-    const { model, errors } = await parseString(
-      `
+    const source = `
       requirement US-001 { title: "a" }
       requirement /* why */ AC-01-2 parent US-001 { title: "b" }
       solution SOL-001 for AC-01-2 { title: "s" }
       testCase TC-007 verifies AC-01-2 { title: "t" }
-      ${body("qty := qty-1").replace("operation go", 'test "x" verifies TC-007 { let k = 3-1 }  operation go')}`,
-      { validate: false },
-    );
-    expect(errors).toEqual([]);
+      ${body("qty := qty-1").replace("operation go", 'test "x" verifies TC-007 { let k = 3-1 }  operation go')}`;
+    expect(await parseErrorsOf(source)).toEqual([]);
+    const { model } = await parseString(source, { validate: false });
     const names = [...AstUtils.streamAllContents(model)]
       .filter((n) => isRequirement(n) || isTestCase(n))
       .map((n) => n.name);
