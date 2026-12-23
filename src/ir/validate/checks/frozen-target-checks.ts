@@ -57,6 +57,7 @@ import { scopedReferences } from "../../plan/ref-scope.js";
 import { resolveRoute, routeContext, routedStart } from "../../plan/route-handler.js";
 import { rowRuledEvents } from "../../plan/row-ruled-events.js";
 import { storedEventNames } from "../../plan/stored-events.js";
+import { structuralCrossings } from "../../plan/structural-crossings.js";
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
 import { workflowStartFor } from "../../plan/workflow-start.js";
@@ -606,6 +607,14 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
               },
             ];
       }),
+  },
+  "type:structuralRecord@body": {
+    label: "a record answered where another record with the same fields is named",
+    backend: (ctx) =>
+      structuralCrossings(ctx).map((c) => ({
+        what: `handler '${c.site}' (answering '${c.from}' for '${c.to}')`,
+        source: `${ctx.name}/${c.site}`,
+      })),
   },
   "read:eventStream@queryHandler": {
     label: "an event-stream read (`<Repo>.events(id)`)",

@@ -854,12 +854,25 @@ export class Elaborator {
       if (isAggregate(decl)) return Ty.record({ of: "aggregate", ref: decl });
       if (isEntityPart(decl)) return Ty.record({ of: "part", ref: decl });
       if (isEventDecl(decl)) return Ty.record({ of: "event", ref: decl });
-      if (isPayloadDecl(decl)) return Ty.record({ of: "payload", ref: decl });
+      if (isPayloadDecl(decl)) return this.payloadRecord(decl);
       if (isWorkflow(decl)) return Ty.record({ of: "workflow", ref: decl });
       if (isProjection(decl)) return Ty.record({ of: "projection", ref: decl });
       return Ty.unknown("unresolved-type");
     }
     return Ty.unknown("unresolved-type");
+  }
+
+  /** A payload-family record type.  Its field types are read lazily: two
+   *  records may name each other. */
+  private payloadRecord(decl: PayloadDecl): Ty {
+    return Ty.record({
+      of: "payload",
+      ref: decl,
+      fields: () =>
+        Object.fromEntries(
+          decl.fields.map((f) => [f.name, this.resolveType(f.type, undefined)] as const),
+        ),
+    });
   }
 
   private propertyType(p: Property, scope: Scope | undefined): Ty {
@@ -1276,7 +1289,7 @@ export class Elaborator {
     const ev = this.index.find("event", name, e);
     if (ev) return Ty.record({ of: "event", ref: ev });
     const pl = this.index.find("payload", name, e);
-    if (pl) return Ty.record({ of: "payload", ref: pl });
+    if (pl) return this.payloadRecord(pl);
     // A walker primitive or a user component builds a ui element.
     if (isWalkerPrimitive(name) || scope.frame.ui) return { kind: "slot" };
     return Ty.unknown("unresolved-name");
