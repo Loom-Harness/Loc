@@ -814,7 +814,10 @@ class Sweep {
     this.sentBy.set(caller.name, sent);
     const a = await this.host.send(caller, req);
     if (route) {
-      this.answers.set(route.label, (this.answers.get(route.label) ?? new Set()).add(a.status));
+      // A caller asking to operate in the other tenant is refused there, which
+      // says nothing about why his own request did not get through.
+      if (org === (caller.tenant ?? org))
+        this.answers.set(route.label, (this.answers.get(route.label) ?? new Set()).add(a.status));
       if (a.status === 500) this.crashed.add(route.label);
     }
     return a;
@@ -1346,7 +1349,7 @@ class Sweep {
         if (table) return encodeURIComponent(pick(ids.named(table)));
         if (!s || s.format === "uuid") return pick(ids.named(name));
         if (Array.isArray(s.enum)) return String(s.enum[0]);
-        if (s.type === "integer" || s.type === "number") return "1";
+        if (isNumeric(s)) return "1";
         return encodeURIComponent(this.textParam(route, name, ids, pick));
       })
       .join("/");
@@ -1370,9 +1373,9 @@ class Sweep {
           ? pick(ids.named(name))
           : Array.isArray(s.enum)
             ? String(s.enum[0])
-            : s.type === "integer" || s.type === "number"
+            : isNumeric(s)
               ? "1"
-              : s.type === "boolean"
+              : typeOf(s) === "boolean"
                 ? "true"
                 : this.textParam(route, name, ids, pick);
       return [`${name}=${encodeURIComponent(v)}`];
@@ -1447,7 +1450,7 @@ class Sweep {
         (stored.length > 0 ? this.files.get(pick(stored))?.ref : undefined);
       if (ref) return ref;
     }
-    const type = Array.isArray(s.type) ? (s.type as string[]).find((t) => t !== "null") : s.type;
+    const type = typeOf(s);
     if (type === "object" || s.properties) {
       const required = new Set((s.required ?? []) as string[]);
       const out: Json = {};
@@ -1536,11 +1539,12 @@ class Sweep {
       });
       for (const [key, row] of [...first, ...own.filter((r) => !first.includes(r))]) {
         const facts = this.factsOf(table, row);
-        // An event-sourced row is addressed by its stream; a row with no id by
-        // its key, less the tenant in it.
+        // An event-sourced row is addressed by its stream, less the tenant a
+        // workflow's stream key starts with; a row with no id by its key, less
+        // the tenant in it.
         const id =
           typeof row.stream_type === "string"
-            ? row.stream_id
+            ? String(row.stream_id).split(STREAM_KEY_SEPARATOR).at(-1)
             : (row.id ?? key.split("|").find((k) => k !== this.tenants[side]));
         const name = facts?.table ?? bareTable(table);
         const list = byTable.get(name) ?? [];
@@ -1660,6 +1664,20 @@ const ALPHABET = "bcdfghjklmnpqrstvwxz";
 /** A column a host with no database adds: the one tenant whose callers see the
  *  row, or absent when both do. */
 export const SEEN_BY = "__seen_by";
+
+/** Between the tenant and the instance's own key in a stream key. */
+const STREAM_KEY_SEPARATOR = "\u001f";
+
+/** A schema's type.  A server may publish a nullable one as a list, and lists
+ *  a required query number that way: `["integer", "null"]`. */
+function typeOf(s: Json): unknown {
+  return Array.isArray(s.type) ? s.type.find((t) => t !== "null") : s.type;
+}
+
+function isNumeric(s: Json): boolean {
+  const t = typeOf(s);
+  return t === "integer" || t === "number";
+}
 
 function closest(statuses: ReadonlySet<number>): Unreached {
   if (statuses.has(409)) return "wrong state";
