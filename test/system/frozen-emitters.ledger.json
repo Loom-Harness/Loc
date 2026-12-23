@@ -61,7 +61,6 @@
       "src/generator/elixir/heex-form.ts": "a015bb3d6686c7f4412e66407b9162412e3e761b547cd4684d60f4da2019d397",
       "src/generator/elixir/vanilla/api-emit.ts": "01ba0da44b0b4b846ea9a303020c40d52c7631258631b4a8cf9f49c4a06f0083",
       "src/generator/elixir/vanilla/context-emit.ts": "9523946d220ff06513d082f44fa2b528979f0c26969d49d97209a0a768a002f9",
-      "src/generator/elixir/vanilla/gate.ts": "b600e74f13e60819a361e6babe10ce5f93b8ce3cb8e63adfc67e2d13848da8b6",
       "src/generator/elixir/vanilla/openapi-emit.ts": "d43729899665e715a4c07a870bf7104f106f8ea3f4221436b8f7150f7f8ec116",
       "src/generator/elixir/vanilla/provenance-emit.ts": "1550fdd6bf3545d5370dcd611b1ebea4454e611125f1dc4f546c9742b134a610",
       "src/generator/elixir/vanilla/rest-surface.ts": "004b962de6f3d2eace98e4a2b98f47a000f697f68fb14ae2cdd4721af14faad7",
@@ -165,6 +164,16 @@
     "files": {
       "src/generator/svelte/from-contract.ts": "04e2cd64225f0c6d50e2ebe0452278cc0d6cd04b31bd7536330ca58b23d154ee",
       "src/generator/vue/from-contract.ts": "4f42373fe93ed54bd99ac315aaf993b81db7ccfc1bb79ee9e7c77a782335676f"
+    }
+  },
+  {
+    "kind": "byte-identical",
+    "why": "comment and import paths only: src/ir/enrich/mask-taint.ts split into mask-members.ts and mask-gates.ts",
+    "reviewUntil": "2027-01-22",
+    "files": {
+      "src/generator/elixir/heex-walker-core.ts": "b465b3e06bfc56842ab2a3f48ebe98b12f7350ad3416e2037d71074e037b0ff3",
+      "src/generator/elixir/vanilla/gate.ts": "cd14b493954a7c675cb9ee71a2ff48e33373dfdeb2dafbb3a37517fefa1f9c1f",
+      "src/generator/elixir/vanilla/inspect-emit.ts": "930d4e8cdea4b56bf2fd884c782d03c770df4d285723a0f51fd2e7ed07722370"
     }
   }
 ]

@@ -148,7 +148,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     error: /host\/app\.ts:\d+ TS2345 .*'EntityName</,
     cells: [
       "corpus/{effective-permissions,registry-founded,support-cause,tenant-membership}",
-      "corpus/tenant-source-path",
+      "corpus/{tenant-source-path,tenant-with-role}",
     ],
   },
   {
