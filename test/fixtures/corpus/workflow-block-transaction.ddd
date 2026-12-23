@@ -154,3 +154,14 @@ system WorkflowBlockTransaction {
     expect(api.accounts.getById(a)).toThrow(404)
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+  term Entry { plural: Entries }
+  term Pair { plural: Pairs }
+  term Settle { plural: Settles }
+  term Quote { plural: Quotes }
+  term Open { plural: Opens }
+  term Transfer { plural: Transfers }
+  term Audit { plural: Audits }
+}
