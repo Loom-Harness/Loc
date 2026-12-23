@@ -51,18 +51,17 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { isRepoWriteName } from "../../../util/repository-contract.js";
 import type {
-  AggregateIR,
   BoundedContextIR,
   DomainServiceIR,
   DomainServiceOperationIR,
   ExprIR,
-  OperationIR,
   ParamIR,
   StmtIR,
 } from "../../types/loom-ir.js";
+import { eachContextBody } from "../../util/bodies.js";
 import { aggregateOpResolver, classifyDomainServiceTier } from "../../util/domain-service-tier.js";
 import { operationGates } from "../../util/op-gates.js";
-import { walkStmtExprsDeep, walkStmtsDeep } from "../../util/walk.js";
+import { walkExprDeep, walkStmtExprsDeep, walkStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { foreignRepositoryOwners } from "./shared.js";
 
@@ -74,12 +73,17 @@ export function validateDomainServices(
   const repoNames = new Set(ctx.repositories.map((r) => r.name));
   const workflowNames = new Set(ctx.workflows.map((w) => w.name));
   const foreignRepos = foreignRepositoryOwners(ctx, allCtxs);
+  const bodies = new Map<DomainServiceOperationIR, readonly StmtIR[]>();
+  eachContextBody(ctx, {}, (b) => {
+    if (b.kind === "domain-service" && b.form === "stmts") bodies.set(b.decl, b.stmts);
+  });
   for (const svc of ctx.domainServices) {
     for (const op of svc.operations) {
-      checkOperationBody(ctx, svc, op, repoNames, workflowNames, diags);
-      checkPrincipalFree(ctx, svc, op, diags);
-      checkGatedOperationCalls(ctx, svc, op, diags);
-      checkCrossContextRepoReads(ctx, svc, op, foreignRepos, diags);
+      const stmts = bodies.get(op) ?? [];
+      checkOperationBody(ctx, svc, op, stmts, repoNames, workflowNames, diags);
+      checkPrincipalFree(ctx, svc, op, stmts, diags);
+      checkGatedOperationCalls(ctx, svc, op, stmts, diags);
+      checkCrossContextRepoReads(ctx, svc, op, stmts, foreignRepos, diags);
     }
     checkAnemic(ctx, svc, diags);
   }
@@ -93,6 +97,7 @@ function checkOperationBody(
   ctx: BoundedContextIR,
   svc: DomainServiceIR,
   op: DomainServiceOperationIR,
+  body: readonly StmtIR[],
   repoNames: ReadonlySet<string>,
   workflowNames: ReadonlySet<string>,
   diags: LoomDiagnostic[],
@@ -108,7 +113,7 @@ function checkOperationBody(
   // statement channel was short — the same asymmetry
   // `loom.function-block-impure` fixed in `structural-checks.ts`.)
   const deepBody: StmtIR[] = [];
-  for (const top of op.body) walkStmtsDeep(top, (n) => deepBody.push(n));
+  for (const top of body) walkStmtsDeep(top, (n) => deepBody.push(n));
   for (const stmt of deepBody) {
     switch (stmt.kind) {
       case "emit":
@@ -154,7 +159,7 @@ function checkOperationBody(
       }
     }
   }
-  for (const stmt of op.body) {
+  for (const stmt of body) {
     // Expression-level infra:
     //   - a repository WRITE call (`Accounts.save(x)`) — a `method-call` whose
     //     receiver names a repository and whose member is a write verb.  READS
@@ -283,6 +288,7 @@ function checkCrossContextRepoReads(
   ctx: BoundedContextIR,
   svc: DomainServiceIR,
   op: DomainServiceOperationIR,
+  body: readonly StmtIR[],
   foreignRepos: ReadonlyMap<string, string>,
   diags: LoomDiagnostic[],
 ): void {
@@ -292,7 +298,7 @@ function checkCrossContextRepoReads(
   // One diagnostic per repository, not per mention — a body reading the same
   // foreign repository twice states the same boundary problem once.
   const flagged = new Set<string>();
-  for (const stmt of op.body) {
+  for (const stmt of body) {
     forEachStmtExpr(stmt, (e) => {
       if (e.kind !== "ref" || e.refKind !== "unknown") return;
       const otherContext = foreignRepos.get(e.name);
@@ -323,11 +329,12 @@ function checkGatedOperationCalls(
   ctx: BoundedContextIR,
   svc: DomainServiceIR,
   op: DomainServiceOperationIR,
+  body: readonly StmtIR[],
   diags: LoomDiagnostic[],
 ): void {
   const resolveAggOp = aggregateOpResolver(ctx);
   const reported = new Set<string>();
-  for (const stmt of op.body) {
+  for (const stmt of body) {
     forEachStmtExpr(stmt, (e) => {
       if (e.kind !== "method-call" || e.receiverType.kind !== "entity") return;
       const aggName = e.receiverType.name;
@@ -391,26 +398,25 @@ function checkInfraCallsFromAggregates(ctx: BoundedContextIR, diags: LoomDiagnos
     });
   };
 
-  for (const agg of ctx.aggregates) {
-    for (const op of [...agg.operations, ...(agg.creates ?? []), ...(agg.destroys ?? [])]) {
-      scanAggregateOp(ctx, agg, op, flag);
-    }
-  }
-}
-
-function scanAggregateOp(
-  ctx: BoundedContextIR,
-  agg: AggregateIR,
-  op: OperationIR,
-  flag: (where: string, source: string, call: Extract<ExprIR, { kind: "call" }>) => void,
-): void {
-  const where = `aggregate '${agg.name}' operation '${op.name}'`;
-  const source = `${ctx.name}/${agg.name}.${op.name}`;
-  for (const stmt of op.statements) {
-    forEachStmtExpr(stmt, (e) => {
-      if (e.kind === "call" && e.callKind === "domain-service") flag(where, source, e);
-    });
-  }
+  eachContextBody(
+    ctx,
+    { test: "a test calls the service from the test, not from the aggregate" },
+    (b) => {
+      const agg = b.aggregate;
+      if (!agg) return;
+      const exprs: ExprIR[] = [];
+      if (b.form === "expr") walkExprDeep(b.expr, (e) => exprs.push(e));
+      else if (b.form === "stmts")
+        for (const s of b.stmts) forEachStmtExpr(s, (e) => exprs.push(e));
+      const member = b.source.slice(b.source.lastIndexOf("/") + 1);
+      const entry = b.kind === "operation" || b.kind === "create" || b.kind === "destroy";
+      const where = entry
+        ? `aggregate '${agg.name}' operation '${member}'`
+        : `aggregate '${agg.name}' ${b.kind} '${member}'`;
+      const source = entry ? `${ctx.name}/${agg.name}.${member}` : b.source;
+      for (const e of exprs) if (e.kind === "call") flag(where, source, e);
+    },
+  );
 }
 
 /** `loom.domain-service.single-aggregate` — soft warning when every
@@ -466,10 +472,11 @@ function checkPrincipalFree(
   ctx: BoundedContextIR,
   svc: DomainServiceIR,
   op: DomainServiceOperationIR,
+  body: readonly StmtIR[],
   diags: LoomDiagnostic[],
 ): void {
   let principal = false;
-  for (const stmt of op.body) {
+  for (const stmt of body) {
     walkStmtExprsDeep(stmt, (e) => {
       if (e.kind === "ref" && e.refKind === "current-user") principal = true;
     });
