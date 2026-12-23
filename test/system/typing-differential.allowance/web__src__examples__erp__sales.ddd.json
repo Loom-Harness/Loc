@@ -1,4 +1,0 @@
-{
-  "web/src/examples/erp/sales.ddd :: nobody-knows": {"n": 28, "why": "`Priority` is declared in a sibling file, so read alone the example's enum, the aggregate field and the `CreateSalesOrder` command field typed by it stay unresolved"},
-  "web/src/examples/erp/sales.ddd :: unknown{unresolved-type}": {"n": 14, "why": "`Priority` is declared in a sibling file, so read alone the example's enum, the aggregate field and the `CreateSalesOrder` command field typed by it stay unresolved"}
-}

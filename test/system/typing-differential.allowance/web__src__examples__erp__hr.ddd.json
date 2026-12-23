@@ -1,5 +1,3 @@
 {
-  "web/src/examples/erp/hr.ddd :: nobody-knows": {"n": 16, "why": "the legacy count of 8, plus the three `mask unless currentUser.role == \"hr\"` comparisons on the tagged Employee fields, whose left side reads the principal declared in main.ddd (the pass types one document at a time)"},
-  "web/src/examples/erp/hr.ddd :: unknown{unresolved-member}": {"n": 10, "why": "the legacy count of 7, plus the three `mask unless currentUser.role == \"hr\"` clauses on the tagged Employee fields: the `user { … }` block is declared in main.ddd and the pass types one document at a time, so `currentUser.role` does not resolve here"},
-  "web/src/examples/erp/hr.ddd :: unknown{unresolved-name}": {"n": 7, "why": "the legacy count of 2, plus a bare role name (`currentUser.role == hr`) in a document whose system, and so whose `roles { }` block, lives in another file: the document alone has no catalogue to resolve the name against; the project compiles with the catalogue"}
+  "web/src/examples/erp/hr.ddd :: unknown{unresolved-name}": {"n": 2, "why": "`this.tenantId` in the body of the `tenantScoped` capability: `this` is whichever aggregate the capability is applied to, so its declaration alone gives it no type"}
 }

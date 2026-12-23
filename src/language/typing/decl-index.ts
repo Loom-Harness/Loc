@@ -364,12 +364,14 @@ export class DeclIndex {
     return this.composedIndex?.routedHandler(contextSlug, handlerSlug);
   }
 
-  /** The enums declaring a value named `name`, nearest level first: the
-   *  enclosing context's enums shadow the rest as a level. */
+  /** The enums of the project declaring a value named `name`, nearest level
+   *  first, as lowering ranks them (`enumCandidatesFor`): the enclosing
+   *  context's, else the model root's in any file, else another context's. */
   enumsDeclaringValue(name: string, from: AstNode | undefined): EnumDecl[] {
     // A context's built-in enums count as its own.
     const builtins = builtinEnumsDeclaring(name, from).filter(isEnumDecl);
-    const owners = [...(this.enumValueOwners.get(name) ?? []), ...builtins];
+    const declared = [this, this.composedIndex].flatMap((i) => i?.enumValueOwners.get(name) ?? []);
+    const owners = [...declared, ...builtins];
     if (owners.length <= 1 || !from) return owners;
     const ctx = AstUtils.getContainerOfType(from, isBoundedContext);
     const local = owners.filter(
