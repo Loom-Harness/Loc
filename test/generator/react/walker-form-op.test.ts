@@ -201,7 +201,7 @@ language Domain { term Order { plural: Orders } }
 describe("bare op-form (no enclosing Modal) in a hand-written page", () => {
   it("self-registers the modal-shell imports so the emitted component compiles", async () => {
     const files = await buildAndGenerate(BARE_OPFORM_SRC);
-    const tsx = files.get("web/src/pages/order_console.tsx");
+    const tsx = files.get("web/src/pages/order-console.tsx");
     expect(tsx, "OrderConsole page is generated").toBeDefined();
     // The module-scope form component is emitted...
     expect(tsx!).toMatch(/function ConfirmForm\(/);

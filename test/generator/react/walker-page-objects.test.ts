@@ -97,7 +97,7 @@ describe("walker-side e2e page-object emitter", () => {
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
     `);
-    const po = files.get("web/e2e/pages/order_detail.ts")!;
+    const po = files.get("web/e2e/pages/order-detail.ts")!;
     expect(po).toBeDefined();
     expect(po).toMatch(/static urlFor\(orderId: string\): string/);
     expect(po).toMatch(/return `\/orders\/\$\{orderId\}`/);
@@ -132,7 +132,7 @@ describe("walker-side e2e page-object emitter", () => {
     
 language Domain { term Order { plural: Orders } }
 `);
-    const po = files.get("web/e2e/pages/create_order.ts")!;
+    const po = files.get("web/e2e/pages/create-order.ts")!;
     expect(po).toBeDefined();
     // Form-synthesised testids: <namespace>-input-<f> and -submit.
     expect(po).toMatch(/getByTestId\("orders-new-input-customerId"\)/);
@@ -166,7 +166,7 @@ language Domain { term Order { plural: Orders } }
     
 language Domain { term Order { plural: Orders } }
 `);
-    const po = files.get("web/e2e/pages/place_order.ts")!;
+    const po = files.get("web/e2e/pages/place-order.ts")!;
     expect(po).toBeDefined();
     expect(po).toMatch(/getByTestId\("place-order-input-customerId"\)/);
     expect(po).toMatch(/getByTestId\("place-order-submit"\)/);
@@ -201,8 +201,8 @@ language Domain { term Order { plural: Orders } }
     // Walker's per-page modules don't shadow.  (The scaffold-
     // archetype pages route through `inferBodyDispatch` and skip
     // the walker page-object branch by construction.)
-    expect(files.has("web/e2e/pages/order_list.ts")).toBe(false);
-    expect(files.has("web/e2e/pages/order_new.ts")).toBe(false);
-    expect(files.has("web/e2e/pages/order_detail.ts")).toBe(false);
+    expect(files.has("web/e2e/pages/order-list.ts")).toBe(false);
+    expect(files.has("web/e2e/pages/order-new.ts")).toBe(false);
+    expect(files.has("web/e2e/pages/order-detail.ts")).toBe(false);
   });
 });

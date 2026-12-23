@@ -61,7 +61,7 @@ describe("react generator", () => {
   it("emits typed React Query hooks per HTTP route", async () => {
     const files = await buildFiles("examples/acme.ddd");
     const orderApi = files.get("web_app/src/api/order.ts")!;
-    expect(orderApi).toMatch(/export function useAllOrders/);
+    expect(orderApi).toMatch(/export function useOrderList/);
     expect(orderApi).toMatch(/export function useOrderById/);
     expect(orderApi).toMatch(/export function useCreateOrder/);
     // One hook per public DSL operation.
@@ -596,7 +596,7 @@ describe("react generator", () => {
 
     it("emits a per-workflow form page with typed inputs reusing the v4 form helpers", async () => {
       const files = await buildFiles("examples/acme.ddd");
-      const page = files.get("web_app/src/pages/workflows/place_order.tsx")!;
+      const page = files.get("web_app/src/pages/workflows/place-order.tsx")!;
       // RHF + zodResolver wiring matches the aggregate-operation pattern.
       expect(page).toMatch(/import \{ Controller, useForm \} from "react-hook-form"/);
       expect(page).toMatch(/zodResolver\(PlaceOrderRequest\)/);
@@ -614,7 +614,7 @@ describe("react generator", () => {
         /<TextInput label=\{ t\("Orders\.placeOrder\.field\.quantity", "Quantity"\) \}[^>]*inputMode="numeric"/,
       );
       // useProductsOptions pulled in for the Product id Select.
-      expect(page).toMatch(/import \{ useProductsOptions \} from "\.\.\/\.\.\/api\/product"/);
+      expect(page).toMatch(/import \{ useProductOptions \} from "\.\.\/\.\.\/api\/product"/);
       // Submit button + success/error toast.
       expect(page).toMatch(/data-testid="workflow-place_order-submit"/);
       expect(page).toMatch(
@@ -632,7 +632,7 @@ describe("react generator", () => {
         /const WorkflowsIndex = React\.lazy\(\(\) => import\("\.\/pages\/workflows\/index"\)\)/,
       );
       expect(app).toMatch(
-        /const PlaceOrderWorkflowPage = React\.lazy\(\(\) => import\("\.\/pages\/workflows\/place_order"\)\)/,
+        /const PlaceOrderWorkflowPage = React\.lazy\(\(\) => import\("\.\/pages\/workflows\/place-order"\)\)/,
       );
       // Routes — index + per-workflow.
       expect(app).toMatch(/<Route path="\/workflows" element=\{<WorkflowsIndex \/>\} \/>/);
@@ -653,7 +653,7 @@ describe("react generator", () => {
   describe("DSL e2e for ui.workflows.*", () => {
     it("emits a Playwright page object per workflow", async () => {
       const files = await buildFiles("examples/acme.ddd");
-      const po = files.get("web_app/e2e/pages/workflows/place_order.ts")!;
+      const po = files.get("web_app/e2e/pages/workflows/place-order.ts")!;
       expect(po).toMatch(/export class PlaceOrderWorkflowPage/);
       // Typed `fill` accepting Partial<PlaceOrderRequest>.
       expect(po).toMatch(/async fill\(input: Partial<PlaceOrderRequest>\): Promise<this>/);
@@ -672,7 +672,7 @@ describe("react generator", () => {
       const ui = files.get("web_app/e2e/Acme.ui.spec.ts")!;
       // Page-object import.
       expect(ui).toMatch(
-        /import \{ PlaceOrderWorkflowPage \} from "\.\/pages\/workflows\/place_order"/,
+        /import \{ PlaceOrderWorkflowPage \} from "\.\/pages\/workflows\/place-order"/,
       );
       // The workflow call lowers to `await new <Cap>WorkflowPage(page).run({...})`.
       expect(ui).toMatch(/await new PlaceOrderWorkflowPage\(page\)\.run\(/);

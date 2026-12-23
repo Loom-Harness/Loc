@@ -44,7 +44,7 @@ language Domain { term Task { plural: Tasks } }
 
 const pageTsx = async (pageBody: string, repoBody = "", aggBody = ""): Promise<string> => {
   const files = await generateSystemFiles(sys(pageBody, repoBody, aggBody));
-  return files.get("web/src/pages/task_list.tsx") ?? "";
+  return files.get("web/src/pages/task-list.tsx") ?? "";
 };
 
 /** The bare spelling — the thing an author actually writes. */

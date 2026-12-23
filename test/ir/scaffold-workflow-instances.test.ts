@@ -127,7 +127,7 @@ language Domain { term Order { plural: Orders } term Fulfillment { plural: Fulfi
     expect(hasInstancesMember(list.body)).toBe(true);
     expect(hasInstancesMember(detail.body)).toBe(true);
     expect(list.emitPath).toBe("src/pages/workflows/fulfillment/instances.tsx");
-    expect(detail.emitPath).toBe("src/pages/workflows/fulfillment/instance_detail.tsx");
+    expect(detail.emitPath).toBe("src/pages/workflows/fulfillment/instance-detail.tsx");
   });
 });
 

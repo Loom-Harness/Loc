@@ -61,9 +61,9 @@ describe("node datetime wire form", () => {
   it("trims the zero fraction on required and optional datetime fields", async () => {
     const files = await generateSystemFiles(SOURCE);
     const repo = [...files].find(([p]) => p.endsWith("/widget.wire.ts"))![1];
-    expect(repo).toContain(`releasedAt: (root.releasedAt as Date)${TRIM}`);
+    expect(repo).toContain(`releasedAt: (widget.releasedAt as Date)${TRIM}`);
     expect(repo).toContain(
-      `retiredAt: (root.retiredAt == null ? null : (root.retiredAt as Date)${TRIM})`,
+      `retiredAt: (widget.retiredAt == null ? null : (widget.retiredAt as Date)${TRIM})`,
     );
     // No bare `.toISOString()` survives on the wire path — that spelling is
     // precisely the `.000Z` divergence.
@@ -164,8 +164,8 @@ describe("node datetime wire form — raw persistence rows", () => {
         // the one row through it.
         const routes = files.get("d/a/routes.ts")!;
         const dispatch = files.get("d/c/dispatch.ts")!;
-        expect(routes).toContain("r.map(orderBoardWire)");
-        expect(dispatch).toContain("return orderBoardWire(r) as unknown;");
+        expect(routes).toContain("result.map(orderBoardWire)");
+        expect(dispatch).toContain("return orderBoardWire(result) as unknown;");
         // The pre-fix spelling: the row handed over verbatim.  This is the exact
         // text that shipped `.000Z`.
         for (const src of [proj, routes, dispatch]) {
@@ -250,8 +250,8 @@ system N {
     const proj = files.get("d/host/projections.ts")!;
     expect(proj).not.toContain("wireInstant");
     // Both reads go through the wire function, which hands the row over verbatim.
-    expect(files.get("d/a/routes.ts")!).toContain("r.map(labelsWire)");
-    expect(files.get("d/c/dispatch.ts")!).toContain("return labelsWire(r) as unknown;");
+    expect(files.get("d/a/routes.ts")!).toContain("result.map(labelsWire)");
+    expect(files.get("d/c/dispatch.ts")!).toContain("return labelsWire(result) as unknown;");
     expect(proj).toContain(
       "export function labelsWire(row: LabelsRow): unknown {\n  return row;\n}",
     );
@@ -297,7 +297,7 @@ system O {
  *  evaluating the expression that encodes it and serialising as Hono's `c.json`
  *  does.  A union return is encoded in the route (the arm guarded on
  *  `handlerResult.type`, else the fallthrough); a scalar one in the handler's
- *  dispatch function (`return (<encode r>) as unknown;`). */
+ *  dispatch function (`return (<encode result>) as unknown;`). */
 function answerOf(files: Map<string, string>, opName: string, result: unknown): unknown {
   const routes = files.get("d/a/routes.ts")!;
   const dispatch = files.get("d/c/dispatch.ts")!;
@@ -313,15 +313,15 @@ function answerOf(files: Map<string, string>, opName: string, result: unknown): 
   expect(fnAt, `dispatch${Op}OrderCommand`).toBeGreaterThan(-1);
   const fn = dispatch.slice(fnAt, dispatch.indexOf("\n}\n", fnAt));
   const scalar = /return \((.*)\) as unknown;/.exec(fn);
-  if (scalar) return evaluate("r", scalar[1]!);
+  if (scalar) return evaluate("result", scalar[1]!);
   const start = routes.indexOf(`operationId: "${opName}Order"`);
   expect(start, opName).toBeGreaterThan(-1);
   const handler = routes.slice(start, routes.indexOf("\n  );", start));
-  const bodies = [...handler.matchAll(/return httpCtx\.json\((.*), 200\);/g)].map((m) => m[1]!);
+  const bodies = [...handler.matchAll(/return c\.json\((.*), 200\);/g)].map((m) => m[1]!);
   expect(bodies.length, opName).toBeGreaterThan(0);
   const guarded = [
     ...handler.matchAll(
-      /if \(handlerResult\.type === (".*?")\) \{\n((?:\s*const variant = .*;\n)?)\s*return httpCtx\.json\((.*), 200\);/g,
+      /if \(handlerResult\.type === (".*?")\) \{\n((?:\s*const variant = .*;\n)?)\s*return c\.json\((.*), 200\);/g,
     ),
   ];
   const tag = (result as { type?: string }).type;

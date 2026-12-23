@@ -3,14 +3,14 @@ import { useState } from "react";
 import { useNavigate, Link as RouterLink } from "react-router";
 import { t } from "../../i18n";
 import { Alert, Anchor, Breadcrumbs, Button, Center, Group, Paper, Skeleton, Stack, Table, Text, Title } from "@mantine/core";
-import { useAllCustomers } from "../../api/customer";
+import { useCustomerList } from "../../api/customer";
 
 export default function CustomerList() {
   const navigate = useNavigate();
   const [sortKey, setSortKey] = useState<string>("");
   const [sortDir, setSortDir] = useState<string>("");
   const [pageNum, setPageNum] = useState<number>(1);
-  const customers = useAllCustomers({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
+  const customers = useCustomerList({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
   return (
     <Stack gap="md" data-testid="customers-list">
       <Breadcrumbs>

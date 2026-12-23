@@ -2,7 +2,7 @@
 import { test, expect } from "./fixtures";
 import { ProductListPage } from "./pages/product";
 import { OrderListPage, OrderDetailPage } from "./pages/order";
-import { PlaceOrderWorkflowPage } from "./pages/workflows/place_order";
+import { PlaceOrderWorkflowPage } from "./pages/workflows/place-order";
 
 test("create then confirm an order via UI", async ({ page }) => {
   const productList = await new ProductListPage(page).goto();

@@ -141,7 +141,7 @@ describe("Architecture integration — full Acme example", () => {
 
   it("generates CustomerNew page with `useCreateCustomer()` mutation", async () => {
     const { files } = await build(ACME_EXPLICIT);
-    const newPage = files.get("web_app/src/pages/customer_new.tsx")!;
+    const newPage = files.get("web_app/src/pages/customer-new.tsx")!;
     expect(newPage).toBeDefined();
     expect(newPage).toMatch(/import \{ useCreateCustomer \} from "\.\.\/api\/customer";/);
     expect(newPage).toMatch(/const createCustomer = useCreateCustomer\(\);/);

@@ -155,7 +155,7 @@ describe("frontend ACL — wired into emitted form catch blocks (Phase 2)", () =
     const files = await buildAcme();
     const mainKey = [...files.keys()].find((k) => k.endsWith("/src/main.tsx"))!;
     const reactRoot = mainKey.slice(0, -"/src/main.tsx".length);
-    const src = files.get(`${reactRoot}/src/pages/workflows/place_order.tsx`)!;
+    const src = files.get(`${reactRoot}/src/pages/workflows/place-order.tsx`)!;
     expect(src).toMatch(
       /import \{ applyServerErrors \} from "\.\.\/\.\.\/lib\/apply-server-errors"/,
     );

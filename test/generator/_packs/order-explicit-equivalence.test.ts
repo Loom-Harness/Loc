@@ -61,8 +61,8 @@ describe("explicit Order DSL ↔ scaffold Order equivalence", () => {
       resolve(repoRoot, "test/fixtures/baseline-output/web_app/src/pages/orders/list.tsx"),
       "utf8",
     );
-    // Explicit page emits at /pages/order_list.tsx (snake of page name).
-    const explicitList = explicit.get("web/src/pages/order_list.tsx");
+    // Explicit page emits at /pages/order-list.tsx (snake of page name).
+    const explicitList = explicit.get("web/src/pages/order-list.tsx");
     expect(explicitList).toBeDefined();
     expect(scaffold).toMatch(/export default function OrderList/);
     expect(explicitList).toMatch(/export default function OrderList/);
@@ -74,7 +74,7 @@ describe("explicit Order DSL ↔ scaffold Order equivalence", () => {
       resolve(repoRoot, "test/fixtures/baseline-output/web_app/src/pages/orders/list.tsx"),
       "utf8",
     );
-    const explicitTsx = explicit.get("web/src/pages/order_list.tsx")!;
+    const explicitTsx = explicit.get("web/src/pages/order-list.tsx")!;
     const scaffoldTestids = extractTestids(scaffold);
     const explicitTestids = extractTestids(explicitTsx);
     // Core interactive testids the scaffold exposes that an e2e
@@ -89,7 +89,7 @@ describe("explicit Order DSL ↔ scaffold Order equivalence", () => {
 
   it("explicit OrderList auto-injects useAllOrders — with the SAME query bag as scaffold", async () => {
     const explicit = await generateFromFile("examples/acme-order-explicit.ddd");
-    const tsx = explicit.get("web/src/pages/order_list.tsx")!;
+    const tsx = explicit.get("web/src/pages/order-list.tsx")!;
     expect(tsx).toMatch(/import \{ useAllOrders \} from "\.\.\/api\/order"/);
     // This used to assert the PARAMLESS `useAllOrders()`, which is what an
     // explicit page emitted before a bare `Table` over a paged read was
@@ -108,7 +108,7 @@ describe("explicit Order DSL ↔ scaffold Order equivalence", () => {
       resolve(repoRoot, "test/fixtures/baseline-output/web_app/src/pages/orders/new.tsx"),
       "utf8",
     );
-    const explicitTsx = explicit.get("web/src/pages/order_new.tsx")!;
+    const explicitTsx = explicit.get("web/src/pages/order-new.tsx")!;
     expect(explicitTsx).toBeDefined();
     const scaffoldTestids = extractTestids(scaffold);
     const explicitTestids = extractTestids(explicitTsx);
@@ -130,7 +130,7 @@ describe("explicit Order DSL ↔ scaffold Order equivalence", () => {
 
   it("explicit OrderNew auto-injects useCreateOrder + zodResolver wiring", async () => {
     const explicit = await generateFromFile("examples/acme-order-explicit.ddd");
-    const tsx = explicit.get("web/src/pages/order_new.tsx")!;
+    const tsx = explicit.get("web/src/pages/order-new.tsx")!;
     expect(tsx).toMatch(/import \{ CreateOrderRequest, useCreateOrder \} from "\.\.\/api\/order"/);
     expect(tsx).toMatch(/useForm<CreateOrderRequest>/);
     expect(tsx).toMatch(/zodResolver\(CreateOrderRequest\)/);

@@ -60,7 +60,7 @@ language Domain { term Order { plural: Orders } }
 describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
   it("emits useForm + zodResolver + useCreate<Agg> mutation hook", async () => {
     const files = await buildAndGenerate(baseOrderSystem(`CreateForm { of: Order }`));
-    const tsx = files.get("web/src/pages/create_order.tsx")!;
+    const tsx = files.get("web/src/pages/create-order.tsx")!;
     expect(tsx).toBeDefined();
     expect(tsx).toMatch(/import \{[^}]*useForm[^}]*\} from "react-hook-form"/);
     expect(tsx).toMatch(/import \{ zodResolver \} from "(\.\.\/)+lib\/zod-resolver"/);
@@ -75,7 +75,7 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
 
   it("emits one input per non-optional aggregate field", async () => {
     const files = await buildAndGenerate(baseOrderSystem(`CreateForm { of: Order }`));
-    const tsx = files.get("web/src/pages/create_order.tsx")!;
+    const tsx = files.get("web/src/pages/create-order.tsx")!;
     // string → TextInput with register("customerId")
     expect(tsx).toMatch(/<TextInput[^>]*\{\.\.\.register\("customerId"\)\}/);
     // int → a numeric-keyboard text input inside a Controller, holding the
@@ -107,7 +107,7 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
     
 language Domain { term Order { plural: Orders } }
 `);
-    const tsx = files.get("web/src/pages/create_order.tsx")!;
+    const tsx = files.get("web/src/pages/create-order.tsx")!;
     expect(tsx).toBeDefined();
     expect(tsx).toMatch(/register\("customerId"\)/);
     expect(tsx).toMatch(/register\("note"\)/);
@@ -142,10 +142,10 @@ language Domain { term Order { plural: Orders } }
     
 language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
 `);
-    const tsx = files.get("web/src/pages/create_order.tsx")!;
+    const tsx = files.get("web/src/pages/create-order.tsx")!;
     expect(tsx).toBeDefined();
-    expect(tsx).toMatch(/import \{ useCustomersOptions \} from "\.\.\/api\/customer"/);
-    expect(tsx).toMatch(/const customers = useCustomersOptions\(\)/);
+    expect(tsx).toMatch(/import \{ useCustomerOptions \} from "\.\.\/api\/customer"/);
+    expect(tsx).toMatch(/const customers = useCustomerOptions\(\)/);
     // Field is a Select with options from the hook.
     expect(tsx).toMatch(/<Select[\s\S]*data=\{\(customers\.data/);
   });
@@ -185,10 +185,10 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
     
 language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
 `);
-    const tsx = files.get("web/src/pages/create_order.tsx")!;
+    const tsx = files.get("web/src/pages/create-order.tsx")!;
     expect(tsx).toBeDefined();
     // Hook is still imported and the Select is rendered.
-    expect(tsx).toMatch(/import \{ useCustomersOptions \} from "\.\.\/api\/customer"/);
+    expect(tsx).toMatch(/import \{ useCustomerOptions \} from "\.\.\/api\/customer"/);
     expect(tsx).toMatch(/<Select[\s\S]*data=\{\(customers\.data/);
     // Label binding reads the canonical wire `display` field — the
     // expression shape is opaque to the client.
@@ -199,10 +199,10 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
 
   it("default submit handler emits the scaffold's create + notify + navigate flow", async () => {
     const files = await buildAndGenerate(baseOrderSystem(`CreateForm { of: Order }`));
-    const tsx = files.get("web/src/pages/create_order.tsx")!;
-    expect(tsx).toMatch(/await create\.mutateAsync\(vals\)/);
+    const tsx = files.get("web/src/pages/create-order.tsx")!;
+    expect(tsx).toMatch(/await create\.mutateAsync\(values\)/);
     expect(tsx).toMatch(/notifications\.show\(\{ color: "green", message: "Order created" \}\)/);
-    expect(tsx).toMatch(/navigate\(`\/orders\/\$\{out\.id\}`\)/);
+    expect(tsx).toMatch(/navigate\(`\/orders\/\$\{created\.id\}`\)/);
     // Default flow needs the notifications import too.
     expect(tsx).toMatch(/import \{ notifications \} from "@mantine\/notifications"/);
   });
@@ -213,9 +213,9 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
       "`create` is the emitted form hook's name, not a name the model declares, so the " +
         "model is refused (`loom.unresolved-type`); the subject is the override's emission",
     );
-    const tsx = files.get("web/src/pages/create_order.tsx")!;
+    const tsx = files.get("web/src/pages/create-order.tsx")!;
     expect(tsx).toBeDefined();
-    expect(tsx).toMatch(/handleSubmit\(async \(vals\) => create\.mutateAsync\(vals\)\)/);
+    expect(tsx).toMatch(/handleSubmit\(async \(values\) => create\.mutateAsync\(values\)\)/);
     expect(tsx).not.toMatch(/notifications\.show/);
     expect(tsx).not.toMatch(/import \{ notifications \}/);
   });
@@ -224,7 +224,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
     const files = await buildAndGenerate(
       baseOrderSystem(`CreateForm { of: Order, testid: "place-order" }`),
     );
-    const tsx = files.get("web/src/pages/create_order.tsx")!;
+    const tsx = files.get("web/src/pages/create-order.tsx")!;
     expect(tsx).toBeDefined();
     expect(tsx).toMatch(/data-testid="place-order-input-customerId"/);
     expect(tsx).toMatch(/data-testid="place-order-input-quantity"/);
@@ -280,7 +280,7 @@ describe("CreateForm renders the create-input contract, not raw fields (S1b)", (
     
 language Domain { term Order { plural: Orders } }
 `);
-    const tsx = files.get("web/src/pages/create_order.tsx")!;
+    const tsx = files.get("web/src/pages/create-order.tsx")!;
     expect(tsx).toBeDefined();
     // The client-suppliable field renders; the server-stamped one does not —
     // it isn't in Create<Agg>Request (promoteStampTargets → managed →
@@ -324,7 +324,7 @@ language Domain { term Order { plural: Orders } }
     
 language Domain { term Order { plural: Orders } }
 `);
-    const tsx = files.get("web/src/pages/create_order.tsx")!;
+    const tsx = files.get("web/src/pages/create-order.tsx")!;
     expect(tsx).toBeDefined();
     const defaults = tsx.match(/defaultValues:\s*(\{[^}]*\})/)?.[1] ?? "";
     // Declared defaults seed the form instead of the type-zero placeholder.
@@ -366,7 +366,7 @@ describe("CreateForm { of: <Aggregate> } on shadcn — scalar array", () => {
     
 language Domain { term Order { plural: Orders } }
 `);
-    const tsx = files.get("web/src/pages/create_order.tsx")!;
+    const tsx = files.get("web/src/pages/create-order.tsx")!;
     expect(tsx).toMatch(/<Controller control=\{form\.control\} name="tags"/);
   });
 });

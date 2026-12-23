@@ -63,7 +63,7 @@ describe("a sibling-context enum renders as an enum on the frontends", () => {
     const files = await generateSystemFiles(withPlurals(src("framework: react, design: mantine")));
     for (const [page, testId] of [
       ["pages/clms/new.tsx", "clms-new-input-kind"],
-      ["pages/workflows/file_clm.tsx", "workflow-file_clm-input-kind"],
+      ["pages/workflows/file-clm.tsx", "workflow-file_clm-input-kind"],
     ] as const) {
       const tsx = bySuffix(files, page);
       expect(tsx, page).toContain('defaultValues: { kind: "Fire", title: "" }');

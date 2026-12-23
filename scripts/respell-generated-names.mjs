@@ -34,8 +34,9 @@ export const RENAMED = [
   /^[A-Z]\w*Query(Input)?$/, // a list's search schema: `ListQuery` → `OrderListQuery`
   /^[a-z]\w*_[a-z]\w*$/, // `pricing_quote` → `pricingQuote`, `order_list.tsx` → `order-list.tsx`
   /^child(Action|\d*)$/,
+  /^(aggregate|root|rootRows?|httpCtx)$/, // the record's own name: `aggregate` → `order`
   /^(referenceNotAdmitted|trustStore|mut|ConfirmOpModal)$/,
-  /^(seg|qs|qc|pd|nf|out|frac)$/, // `seg` → `pathSegment`, `qc` → `queryClient`
+  /^(seg|qs|qc|pd|nf|out|frac|vals)$/, // `seg` → `pathSegment`, `qc` → `queryClient`
   /^\w*Loom[A-Z]\w*$/, // the tool's name: `LoomRefLabel` → `RefLabel`
 ];
 
@@ -61,7 +62,12 @@ export function renamesFor(expected, received) {
     const group = seen ?? `name${groups.size}`;
     groups.set(m[0], group);
     // Only a snake_case name can be a file's, whose words take dashes.
-    const name = m[0].includes("_") ? "[A-Za-z_$][\\w$]*(?:-\\w+)*" : "[A-Za-z_$][\\w$]*";
+    // `useAllOrders` reads a list, so its new name says so.
+    const name = /^useAll[A-Z]/.test(m[0])
+      ? "use[A-Z]\\w*List"
+      : m[0].includes("_")
+        ? "[A-Za-z_$][\\w$]*(?:-\\w+)*"
+        : "[A-Za-z_$][\\w$]*";
     pattern += seen === undefined ? `(?<${group}>${name})` : `\\k<${group}>(?![\\w$])`;
     at = m.index + m[0].length;
   }
@@ -86,6 +92,12 @@ function expectedOf(expected) {
   return pattern ? new RegExp(pattern[1], pattern[2]) : expected;
 }
 
+/** The text an assertion received: `toMatch` reports it quoted. */
+export function receivedOf(actual) {
+  if (typeof actual !== "string") return undefined;
+  return /^".*"$/s.test(actual) ? actual.slice(1, -1).replace(/\\(["\\])/g, "$1") : actual;
+}
+
 const rename = (text, names) => text.replace(WORD, (w) => names.get(w) ?? w);
 
 /** Rewrites the assertion at `line` of `source`; undefined when the names are
@@ -97,6 +109,14 @@ export function respellAt(source, line, names) {
   for (let i = line - 1; i <= to; i++) lines[i] = rename(lines[i], names);
   const out = lines.join("\n");
   return out === source ? undefined : out;
+}
+
+/** `source` with one failure's names respelled; undefined when nothing there
+ *  settles them.  An assertion can receive the empty string. */
+export function respellFailure(source, { expected, received, line }) {
+  if (expected === undefined || received === undefined || line === undefined) return undefined;
+  const names = renamesFor(expected, received);
+  return names && respellAt(source, line, names);
 }
 
 /** Vitest reporter: every failed assertion with its whole received text. */
@@ -112,7 +132,7 @@ export default class {
             line: frame?.line,
             name: test.name,
             expected: e.expected instanceof RegExp ? String(e.expected) : e.expected,
-            received: typeof e.actual === "string" ? e.actual : undefined,
+            received: receivedOf(e.actual),
           });
         }
     writeFileSync(process.env.RESPELL_OUT, JSON.stringify(out));
@@ -139,8 +159,7 @@ function main(files) {
     for (const f of failures(round, dir)) {
       const where = `${relative(process.cwd(), f.file)}:${f.line}`;
       const expected = expectedOf(f.expected);
-      const names = expected && f.received && renamesFor(expected, f.received);
-      const next = names && respellAt(readFileSync(f.file, "utf8"), f.line, names);
+      const next = respellFailure(readFileSync(f.file, "utf8"), { ...f, expected });
       if (next === undefined) {
         byHand.set(`${f.file} ${f.name}`, `${where}  ${f.name}`);
         continue;
@@ -148,7 +167,7 @@ function main(files) {
       byHand.delete(`${f.file} ${f.name}`);
       writeFileSync(f.file, next);
       changed.add(f.file);
-      console.log(`${where}  ${[...names].map((n) => n.join(" → ")).join(", ")}`);
+      console.log(where);
     }
     round = [...changed];
   }

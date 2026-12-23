@@ -125,7 +125,7 @@ describe("formatter primitives", () => {
     
 language Domain { term Customer { plural: Customers } }
 `);
-    const tsx = files.get("web/src/pages/customer_link.tsx")!;
+    const tsx = files.get("web/src/pages/customer-link.tsx")!;
     expect(tsx).toBeDefined();
     expect(tsx).toMatch(/<RouterLink to=\{`\/customers\/\$\{ customerId \}`\}[^>]*>/);
     expect(tsx).toMatch(/<IdValue id=\{ customerId \} \/>/);
@@ -206,7 +206,7 @@ language Domain { term Invoice { plural: Invoices } }
     
 language Domain { term Customer { plural: Customers } }
 `);
-    const tsx = files.get("web/src/pages/customer_link.tsx")!;
+    const tsx = files.get("web/src/pages/customer-link.tsx")!;
     expect(tsx).toBeDefined();
     expect(tsx).toMatch(/<RouterLink [^>]*\bdata-testid="customer-link"/);
   });
