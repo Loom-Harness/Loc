@@ -46,7 +46,7 @@ system TestAssertions {
         operation discount(d: money) { total := total - d }
         operation sign() { precondition currentUser.email.length > 0  signedBy := currentUser.email }
         operation checkOpen(): string or Closed {
-          if status == "closed" { return Closed { reason: "already" } }
+          if status == "closed" { fail Closed { reason: "already" } }
           return "open"
         }
         operation refund() requires currentUser.permissions.contains(permissions.refund) {

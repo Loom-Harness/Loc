@@ -6,7 +6,7 @@
 // key filed under the wrong family.  A code with a brand-new first segment adds
 // that segment to the family it belongs with.
 
-import { didYouMean, type MessageEntry } from "./_shared.js";
+import { didYouMean, type MessageEntry, misfitBranch } from "./_shared.js";
 
 /** The code first-segments this family owns. */
 export const segments = ["workflow", "command", "async", "missing", "canonical"] as const;
@@ -56,7 +56,7 @@ export const messages = {
   "loom.workflow-return-not-last#match-arm": (p: { workflow: unknown; create: unknown }) =>
     `Workflow '${p.workflow}': 'return' in '${p.create}' sits inside a 'match' arm.  An arm may ` +
     `end in 'return' only when the 'match' is the body's last statement, every arm ends in ` +
-    `'return' or 'notFound', and the result declares an expected failure ('T or E').  Otherwise ` +
+    `'return', 'fail' or 'notFound', and the result declares an expected failure ('T or E').  Otherwise ` +
     `compute the result with the value form — 'let r = match x { A a => …, B b => … }' — and end ` +
     `the body with 'return r'.`,
   "loom.workflow-return-not-last#arm-local-let": (p: {
@@ -75,12 +75,13 @@ export const messages = {
     `Workflow '${p.workflow}': '${p.create}' declares a result type but its body does not end in ` +
     `'return <expr>'. Add the return, or drop the ': T' to keep the 204 No Content answer.`,
   "loom.workflow-return-type-mismatch": (p: {
+    branch?: unknown;
     workflow: unknown;
     create: unknown;
     actual: unknown;
     declared: unknown;
   }) =>
-    `Workflow '${p.workflow}': '${p.create}' returns '${p.actual}' but is declared to return '${p.declared}'.`,
+    `Workflow '${p.workflow}': '${p.create}' returns '${p.actual}' but is declared to return '${p.declared}'.${misfitBranch(p.branch)}`,
   "loom.workflow-return-type-unsupported": (p: {
     workflow: unknown;
     create: unknown;
@@ -542,8 +543,14 @@ export const messages = {
     `${p.owner}: \`send ${p.record}\` from deployable '${p.deployable}': '${p.deployable}' does not host context '${p.context}', and a command never crosses deployables.  Ask the deployable that hosts '${p.context}' through its api (a \`resource … kind: api\` call inside a reaction), or tell it through an event it listens to.`,
   "loom.workflow-unrecognised-statement": (p: { name: unknown }) =>
     `workflow '${p.name}': statement isn't a recognised workflow form.  Allowed: precondition, let (factory / repo / scalar), name.op(args), emit, own-state assignment ('field := value').`,
-  "loom.workflow-implicit-transaction": (p: { name: unknown; why: unknown }) =>
-    `workflow '${p.name}': ${p.why}, so its body has to roll back as a whole.  Declare it 'transactional': that keyword is the only way a workflow gets a transaction.`,
+  "loom.workflow-send-isolation": (p: {
+    owner: unknown;
+    record: unknown;
+    handler: unknown;
+    level: unknown;
+    joined: unknown;
+  }) =>
+    `${p.owner}: 'send ${p.record}' reaches '${p.handler}', which names 'isolation(${p.level})', but the send joins the block's transaction, which runs at ${p.joined}.  Declare the workflow 'transactional(${p.level})', or drop the handler's 'isolation'.`,
   "loom.workflow-load-array-unsupported#handler": (p: { repoName: unknown }) =>
     `'${p.repoName}.all()' in a handler body reads the whole table, and no repository emits an unbounded load to run it (the implicit 'all()' is paged).  Read the rows with '${p.repoName}.all(<Criterion>(…))'.`,
   // ----------------------------------------------------------------------

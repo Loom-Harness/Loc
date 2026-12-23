@@ -22,6 +22,7 @@ import type {
   ContractValueObject,
   FrontendContract,
 } from "../../ir/contract/frontend-contract.js";
+import { instanceFields } from "../../ir/plan/instance-view.js";
 import type { WireInvariant } from "../../ir/plan/wire-invariants.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type { BoundedContextIR, ExprIR, FieldIR, TypeIR } from "../../ir/types/loom-ir.js";
@@ -128,6 +129,14 @@ export interface WalkerWorkflow {
   readonly requestBase?: string;
 }
 
+/** One routed read of a workflow instance: the workflow, its context, and the
+ *  fields of the record it answers, in the record's order. */
+export interface WalkerInstanceRead {
+  readonly workflow: string;
+  readonly home: WalkerHome;
+  readonly fields: readonly WalkerField[];
+}
+
 /** The workflows a walk may run, keyed by name: every one of `model`'s. */
 export function walkerWorkflowsOf(model: WalkerModel): ReadonlyMap<string, WalkerWorkflow> {
   return new Map([...model.workflows].map(([name, { wf }]) => [name, wf] as const));
@@ -156,6 +165,9 @@ export interface WalkerModel {
   find(aggregate: string, name: string): WalkerFind | undefined;
   /** `<aggregate>.all` answers the `paged<T>` envelope. */
   isPagedAll(aggregate: string): boolean;
+  /** The workflow instance the api operation `operation` answers, when it is a
+   *  read of one (`instanceReadsOf`). */
+  instanceRead(operation: string): WalkerInstanceRead | undefined;
   /** The projections a client reads. */
   readonly readableProjectionSet: ReadonlySet<string>;
   /** The readable projections whose read answers a list of rows. */
@@ -190,6 +202,7 @@ export function emptyWalkerModel(): WalkerModel {
     workflows: new Map(),
     find: () => undefined,
     isPagedAll: (aggregate) => isPagedAllRead(aggregate, none),
+    instanceRead: () => undefined,
     readableProjectionSet: readableProjectionNames([]),
     listShapedProjections: listShapedProjectionNames([]),
     createRequestFields: () => [],
@@ -317,6 +330,21 @@ export function walkerModelOfContract(
     workflows,
     find,
     isPagedAll,
+    instanceRead: (operation) => {
+      for (const wf of w.workflows) {
+        const read = wf.instanceReads?.find((r) => r.operation === operation);
+        const home = homeByName.get(wf.context);
+        const record =
+          read && w.records.find((r) => r.name === read.record && r.context === wf.context);
+        if (home && record)
+          return {
+            workflow: wf.name,
+            home,
+            fields: instanceFields(record.fields, wf.instance),
+          };
+      }
+      return undefined;
+    },
     readableProjectionSet: new Set(projections.map((p) => p.name)),
     listShapedProjections: new Set(projections.filter((p) => p.many).map((p) => p.name)),
     createRequestFields: (_home, aggregate) => {

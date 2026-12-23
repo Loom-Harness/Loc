@@ -52,6 +52,19 @@ sense — today that is a workflow `create` parameter, a generic
 carrier argument, a union variant, and the per-aggregate `<Agg>Response` read
 record. They are **not** admissible as a stored aggregate field type.
 
+A record declared at the root of a file, outside every context, is one
+declaration: the contexts one deployable hosts share it without a name
+collision, while a context's own record of that name collides with it.  Two
+uses still need a record per context (`loom.hosted-type-name-collision`): a
+root-level record as a workflow `create` parameter on a deployable hosting more
+than one context, and one `T or E` result answered by handlers or workflows of
+two contexts on a frozen backend.
+
+A built-in enum or record (`ShareGranteeKind`, `Currency`) is likewise one
+declaration.  Text parsing (`s.toInt()` and its siblings) is limited to one
+context per deployable: each parsing context brings its own copy of the
+built-in parse service.
+
 ### `<Agg>Response` — the read record
 
 Every exposed aggregate and entity part has a declared `response
@@ -397,7 +410,7 @@ commandHandler Charge(account: Account id, amt: int): Account or PaymentDeclined
   let r = a.withdraw(amt)
   match r {
     int left => { return a }
-    Insufficient e => { return PaymentDeclined { available: amt - e.needed } }
+    Insufficient e => { fail PaymentDeclined { available: amt - e.needed } }
   }
 }
 ```
@@ -451,16 +464,17 @@ generated on every backend. The two surfaces differ in who selects the variant:
 
 ### Returning a `match` — one tag per arm
 
-A value `match` whose arms build different variants of the declared union is
-tagged per arm: each arm answers its own variant, and an `error` arm is the
-error path only when that arm runs.  A mutating operation decides its arm
-before it writes, so an error arm leaves no trace.
+A value `match` whose arms build different success variants of the declared
+union is tagged per arm: each arm answers its own variant.  An `error` never is
+an arm of a returned `match` (`loom.return-error`): it is answered with
+[`fail`](language-reference/06-behavior-and-statements.md#fail--the-declared-error).
 
 ```ddd
-operation decide(kind: string, notes: string): Repaired or Rejected {
+operation close(kind: string, notes: string): Repaired or Replaced or Rejected {
+  if kind == "reject" { fail Rejected { reason: title } }
   return match {
-    kind == "reject" => Rejected { reason: title },
-    else => Repaired { notes: notes }
+    kind == "repair" => Repaired { notes: notes },
+    else => Replaced { part: notes }
   }
 }
 ```
@@ -470,18 +484,12 @@ operation decide(kind: string, notes: string): Repaired or Rejected {
 if (kind === "reject") {
   return { type: "Rejected", ...(({ reason: this._title })) };
 } else {
-  return { type: "Repaired", ...(({ notes: notes })) };
+  if (kind === "repair") {
+    return { type: "Repaired", ...(({ notes: notes })) };
+  } else {
+    return { type: "Replaced", ...(({ part: notes })) };
+  }
 }
-```
-
-```elixir
-# elixir — lib/d/desk.ex
-cond do
-  kind == "reject" ->
-    {:error, "Rejected", %{reason: record.title}}
-  true ->
-    {:ok, Map.put(%{notes: notes}, :type, "Repaired")}
-end
 ```
 
 .NET and Java construct each arm's own `<Union>_<Tag>` record, Python returns

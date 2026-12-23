@@ -268,15 +268,11 @@ export function renderRecordWires(
     .map(([name, fields]) =>
       fields === "value-object"
         ? wireFunction(
-            name,
+            recordWireName(name),
             wireType({ kind: "valueobject", name }, ctx),
             wireProjectionValue("r", { kind: "valueobject", name }, ctx, false),
           )
-        : wireFunction(
-            name,
-            `{ ${fields.map((f) => memberType(f, ctx)).join("; ")} }`,
-            `{ ${fields.map((f) => `${f.name}: ${memberWire(f, ctx)}`).join(", ")} }`,
-          ),
+        : recordWireFunction(recordWireName(name), fields, ctx),
     );
   if (declared.file) {
     const file: TypeIR = { kind: "primitive", name: "File" };
@@ -293,18 +289,32 @@ export function renderRecordWires(
 }
 
 function wireFunction(name: string, type: string, body: string): string {
-  return `export function ${recordWireName(name)}(r: ${type}) {\n  return ${kit("wire")}(${body});\n}`;
+  return `export function ${name}(r: ${type}) {\n  return ${kit("wire")}(${body});\n}`;
 }
 
-/** One field of the record's in-memory type. */
-function memberType(f: FieldIR, ctx: BoundedContextIR): string {
-  const absent = f.optional || f.type.kind === "optional";
+/** One field of a value in its domain form. */
+type Member = Pick<FieldIR, "name" | "type" | "optional">;
+
+/** The serializer `name` of a value holding `fields` in their domain form. */
+export function recordWireFunction(
+  name: string,
+  fields: readonly Member[],
+  ctx: BoundedContextIR,
+): string {
+  return wireFunction(
+    name,
+    `{ ${fields.map((f) => memberType(f, ctx)).join("; ")} }`,
+    `{ ${fields.map((f) => `${f.name}: ${memberWire(f, ctx)}`).join(", ")} }`,
+  );
+}
+
+function memberType(f: Member, ctx: BoundedContextIR): string {
   const type = wireType(present(f.type), ctx);
-  return absent ? `${f.name}?: ${type} | null` : `${f.name}: ${type}`;
+  return absent(f) ? `${f.name}?: ${type} | null` : `${f.name}: ${type}`;
 }
 
 /** `renderTsType`, with every value object and enum named through its import. */
-function wireType(t: TypeIR, ctx: BoundedContextIR): string {
+export function wireType(t: TypeIR, ctx: BoundedContextIR): string {
   switch (t.kind) {
     case "valueobject":
     case "enum":
@@ -325,14 +335,17 @@ function wireType(t: TypeIR, ctx: BoundedContextIR): string {
 
 /** One record field's wire expression.  An absent field is `null`, as an
  *  aggregate's is. */
-function memberWire(f: FieldIR, ctx: BoundedContextIR): string {
+function memberWire(f: Member, ctx: BoundedContextIR): string {
   const at = `r.${f.name}`;
   const value = fieldWire(present(f.type), at, ctx);
-  return f.optional || f.type.kind === "optional" ? `${at} == null ? null : ${value}` : value;
+  return absent(f) ? `${at} == null ? null : ${value}` : value;
 }
 
 /** An optional field says so on the field, on its type, or on both. */
-function present(t: TypeIR): TypeIR {
+export function absent(f: Member): boolean {
+  return f.optional || f.type.kind === "optional";
+}
+export function present(t: TypeIR): TypeIR {
   return t.kind === "optional" ? t.inner : t;
 }
 

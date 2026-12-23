@@ -16,6 +16,8 @@
 //                                  a `transactional` workflow's body is one
 //                                  transaction: it reaches one storage, and
 //                                  every send in it is delivered now.
+//   loom.workflow-send-isolation   a handler that names its own isolation level
+//                                  is sent into a transaction at another one.
 //   loom.workflow-send-outbox-unsupported
 //                                  a send delivered through the command outbox
 //                                  (another deployable or storage) is refused
@@ -23,10 +25,11 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { handlersOf, sentRecord } from "../../plan/command-bus.js";
+import { dispatchedRecord, handlersOf, sentRecord } from "../../plan/command-bus.js";
 import { isQuerySend, querySendCycles } from "../../plan/context-reads.js";
 import { type SendIR, sendDelivery, sendStores, sendsIn } from "../../plan/workflow-sends.js";
 import { startAnswer, workflowStartOf } from "../../plan/workflow-start.js";
+import { bodyIsolation } from "../../plan/workflow-transaction.js";
 import { pagedReturn } from "../../stdlib/generics.js";
 import type {
   BoundedContextIR,
@@ -88,7 +91,10 @@ export function validateWorkflowSends(loom: EnrichedLoomModel, diags: LoomDiagno
         const owner = `workflow '${wf.name}' ${body.label}`;
         for (const send of sendsIn(body.statements))
           checkSend(send, owner, where, ctxByName, body.statements, diags);
-        if (sys) checkDelivery(body, ctx, sys, owner, where, diags);
+        if (sys) {
+          checkDelivery(body, ctx, sys, owner, where, diags);
+          checkIsolation(wf, body, ctx, sys, owner, where, ctxByName, diags);
+        }
       }
     }
   }
@@ -103,6 +109,47 @@ export function validateWorkflowSends(loom: EnrichedLoomModel, diags: LoomDiagno
       source: cycle.from,
       origin: cycle.origin,
     });
+}
+
+/** A sent handler runs in the block's open transaction, whose level cannot
+ *  change any more: a handler that names another one would silently run without
+ *  it.  A send to another database commits alone, at the handler's own level. */
+function checkIsolation(
+  wf: WorkflowIR,
+  body: Body,
+  sender: BoundedContextIR,
+  sys: SystemIR,
+  owner: string,
+  where: string,
+  ctxByName: ReadonlyMap<string, BoundedContextIR>,
+  diags: LoomDiagnostic[],
+): void {
+  const joined = bodyIsolation({ kind: "workflow", wf }, sender, sys).level;
+  for (const send of sendsIn(body.statements)) {
+    const target = ctxByName.get(send.context);
+    const handler = target?.commandHandlers.find(
+      (h) => dispatchedRecord(target, h.name)?.record === send.record,
+    );
+    if (!handler?.isolation || handler.isolation === joined) continue;
+    const joins = sys.deployables.some(
+      (d) =>
+        d.contextNames.includes(sender.name) && sendDelivery(send, sender, d, sys).kind === "now",
+    );
+    if (!joins) continue;
+    diags.push({
+      severity: "error",
+      code: "loom.workflow-send-isolation",
+      message: diagMessage("loom.workflow-send-isolation", {
+        owner,
+        record: send.record,
+        handler: handler.name,
+        level: handler.isolation,
+        joined: joined ? `'${joined}'` : "the connection's default level",
+      }),
+      source: where,
+      origin: send.origin,
+    });
+  }
 }
 
 /** Only a workflow sends a command (ruling 135): a handler changes aggregates

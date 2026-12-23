@@ -65,8 +65,8 @@ system Demo {
     const errCodes = async (ret: string) =>
       lspCodes((await parseString(errSys(ret), { validate: true })).diagnostics);
     // `bogus` is not a field of NotFound → flagged.
-    expect(await errCodes('return NotFound { resource: "x", code: 1, bogus: 2 }')).toContain(CODE);
+    expect(await errCodes('fail NotFound { resource: "x", code: 1, bogus: 2 }')).toContain(CODE);
     // all declared fields → clean.
-    expect(await errCodes('return NotFound { resource: "x", code: 1 }')).not.toContain(CODE);
+    expect(await errCodes('fail NotFound { resource: "x", code: 1 }')).not.toContain(CODE);
   });
 });

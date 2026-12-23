@@ -123,6 +123,9 @@ export const CHROME_MESSAGES: Record<string, string> = {
   // The body of a page that declares none, on the targets that draw a
   // placeholder for it (`HAND_BUILT_FORM_SENTENCES.rowsAndGuards`).
   [chromeKey("emptyPage")]: "Empty page",
+  // What an `InstanceView` shows when its read fails or answers nothing.
+  [chromeKey("instanceLoadFailed")]: "Couldn't load this record.",
+  [chromeKey("instanceMissing")]: "No record matches that id.",
 };
 
 /** The chrome names an operation dialog's two dismissing controls carry, given
@@ -649,6 +652,7 @@ export const CHROME_BY_PRIMITIVE: Record<string, ChromeContribution> = {
   // The form-built pickers spell the SAME placeholder, but they are not here —
   // a form primitive must not FLIP i18n on (see `FORM_CHROME`).
   SelectField: [entry("selectPlaceholder")],
+  InstanceView: [entry("instanceLoadFailed"), entry("instanceMissing")],
 };
 
 /** Resolve a primitive's chrome contribution against the call node that

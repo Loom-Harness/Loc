@@ -14,7 +14,8 @@ import {
   type PolicyReadRule,
   type Projection,
 } from "../generated/ast.js";
-import { envForNode, typeOf, typeToString } from "../type-system.js";
+import { envForNode, typeToString } from "../type-system.js";
+import { notBool } from "./branch-values.js";
 import { modelContents } from "./model-contents.js";
 
 /** A read-path `requires <expr>` authorization gate must type to bool, exactly
@@ -29,13 +30,17 @@ function checkGateIsBool(
   accept: ValidationAcceptor,
 ): void {
   if (!gate) return;
-  const gt = typeOf(gate, envForNode(gate));
-  if (gt.kind !== "primitive" || gt.name !== "bool") {
-    accept("error", diagMessage("loom.requires-not-bool", { actual: typeToString(gt) }), {
-      node,
-      property: "gate",
-      code: "loom.requires-not-bool",
-    });
+  const bad = notBool(gate, envForNode(gate));
+  if (bad) {
+    accept(
+      "error",
+      diagMessage("loom.requires-not-bool", { actual: typeToString(bad.type), branch: bad.branch }),
+      {
+        node,
+        property: "gate",
+        code: "loom.requires-not-bool",
+      },
+    );
   }
 }
 

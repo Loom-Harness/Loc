@@ -72,7 +72,7 @@ describe("loom.construction-missing-field (M-T6.18)", () => {
   it("flags a required field omitted from an error / record-payload return", async () => {
     const decls = `${COIN}
       error NotFound { resource: string  code: int }`;
-    const body = 'operation c(): Order or NotFound { return NotFound { resource: "x" } }';
+    const body = 'operation c(): Order or NotFound { fail NotFound { resource: "x" } }';
     expect(await codes(decls, body)).toContain(CODE);
   });
 });

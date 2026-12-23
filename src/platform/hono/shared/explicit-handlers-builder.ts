@@ -246,6 +246,7 @@ import {
   renderExprWithParams,
   repoHandles,
   sendsNeedUser,
+  transactionOpts,
 } from "./workflow-builder.js";
 import type { SentRecord } from "./workflow-send-builder.js";
 
@@ -1350,10 +1351,10 @@ function emitRouteHandlerBody(
   const writeScope = writeScopeContext(h.statements, ctx);
   const role = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command";
   const scope = handlerScope(h, role);
+  const isolation = bodyIsolation(handlerScope(h, role), ctx, tenancyHost);
   // A body that owes history rows (an audited write, a provenanced save) runs in
   // one transaction too, so the rows commit with the change.
-  const inTx =
-    bodyIsolation(handlerScope(h, role)).holdsTransaction || handlerWritesHistory(h, ctx);
+  const inTx = isolation.holdsTransaction || handlerWritesHistory(h, ctx);
   const head = out;
   out = [];
   const [handle, dispatcher] = inTx ? ["tx", "__deferred"] : ["db", "events"];
@@ -1527,7 +1528,7 @@ function emitRouteHandlerBody(
     head.push(`    const __deferred = deferredDispatcher(events);`);
     head.push(`    const __response = await ${txWrapperCall(usingMikro)}`);
     for (const l of out) head.push(l === "" ? l : `  ${l}`);
-    head.push(`    });`);
+    head.push(`    }${transactionOpts(isolation.level, usingMikro)});`);
     head.push(`    await __deferred.flush();`);
     head.push(...dispatchEmits);
     head.push(`    return __response;`);
@@ -1735,7 +1736,7 @@ function entryHandlerBody(
   /** False in a deployable that resolves no caller (`requiresSignIn`). */
   principal = true,
   /** The system's tenancy, which decides the body's cross-org emits. */
-  sys?: Pick<SystemIR, "tenancy">,
+  sys?: Pick<SystemIR, "tenancy" | "dataSources">,
   records: ReadonlyMap<string, SentRecord> = NO_RECORDS,
 ): string[] {
   const crossOrg = sys ? crossOrgEmits(sys, h.statements) : NO_CROSS_ORG;
@@ -1786,6 +1787,7 @@ function entryHandlerBody(
           principal,
           crossOrg,
           handleOf,
+          "handlerResult",
         ),
       ),
     ),
@@ -1832,7 +1834,7 @@ function entryHandlerBody(
     ),
   );
   out.push(`        if (${errorTest}) throw __rollback;`);
-  out.push(`      });`);
+  out.push(`      }${transactionOpts(bodyIsolation(scope, ctx, sys).level, usingMikro)});`);
   out.push(`    } catch (err) {`);
   out.push(`      if (err !== __rollback) throw err;`);
   out.push(`    }`);

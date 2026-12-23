@@ -39,7 +39,7 @@ ${body}
 const EARLY = `
         attempts := attempts + 1
         emit Withdrawn { amt: amt }
-        if amt > balance { return InsufficientCredit { available: balance } }
+        if amt > balance { fail InsufficientCredit { available: balance } }
         balance := balance - amt
         return this`;
 

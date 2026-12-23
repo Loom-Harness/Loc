@@ -69,7 +69,9 @@ export function readFixture(
     | "move-evolved-target-first"
     | "shared-db"
     | "stored-event-base"
-    | "stored-event-evolved",
+    | "stored-event-evolved"
+    | "projection-fill-base"
+    | "projection-fill-evolved",
 ): string {
   return fs.readFileSync(path.join(fixtureDir, `${name}.ddd`), "utf8");
 }
@@ -2407,6 +2409,64 @@ export async function runStoredEventEvolutionGate(
     expect(retyped).not.toBe(v2);
     expect(() => generate(retyped, driver.platform, tree)).toThrow(/loom\.migration-stored-event/);
     return { replayed };
+  } finally {
+    await app?.stop();
+    server?.stop();
+    fs.rmSync(tree, { recursive: true, force: true });
+  }
+}
+
+/** A folded projection added in release 2 serves the rows release 1 stored:
+ *  the fill step copies them.  Without the step `migrate add` refuses. */
+export async function runProjectionFillEvolutionGate(
+  driver: BackendDriver,
+): Promise<{ board: unknown; large: string }> {
+  const v1 = readFixture("projection-fill-base");
+  const v2 = readFixture("projection-fill-evolved");
+  const tree = fs.mkdtempSync(path.join(os.tmpdir(), "loom-mev-projection-fill-"));
+  let server: PgServer | undefined;
+  let app: BootHandle | undefined;
+  try {
+    generate(v1, driver.platform, tree);
+    const appDir = path.join(tree, "d");
+    driver.install(appDir);
+    const pg = await startPgServer();
+    server = pg;
+    resetDatabase(pg, "projectionfill");
+    const conn: PgConn = { ...pg, db: "projectionfill" };
+    const port = await freePort();
+    const base = `http://127.0.0.1:${port}`;
+    const boot = async () => {
+      const h = driver.boot(appDir, conn, port);
+      app = h;
+      await waitForReady(h.base, h.bootLog, driver.readyTimeoutMs);
+    };
+    const create = async (total: number): Promise<string> => {
+      const r = await fetch(`${base}/api/orders`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ total }),
+      });
+      expect(r.status, `seed order: ${await r.clone().text()}`).toBe(201);
+      return ((await r.json()) as { id: string }).id;
+    };
+
+    await boot();
+    const large = await create(100);
+    await create(0);
+    await app?.stop();
+
+    const unfilled = v2.replace(/migration "add-board" \{[^}]*\}\n/, "");
+    expect(unfilled).not.toBe(v2);
+    expect(() => generate(unfilled, driver.platform, tree)).toThrow(
+      /folded projection 'OrderBoard' is new/,
+    );
+
+    generate(v2, driver.platform, tree);
+    await boot();
+    const r = await fetch(`${base}/api/projections/order_board`);
+    expect(r.status).toBe(200);
+    return { board: await r.json(), large };
   } finally {
     await app?.stop();
     server?.stop();

@@ -6,7 +6,7 @@
 // key filed under the wrong family.  A code with a brand-new first segment adds
 // that segment to the family it belongs with.
 
-import { didYouMean, type MessageEntry } from "./_shared.js";
+import { didYouMean, type MessageEntry, misfitBranch } from "./_shared.js";
 
 /** The code first-segments this family owns. */
 export const segments = [
@@ -53,12 +53,13 @@ export const messages = {
     `\`${p.link}(…)\` must pass the page's ${p.count} declared parameter(s), in order and ` +
     `unnamed: (${p.expected}).`,
   "loom.link-arg-type": (p: {
+    branch?: unknown;
     link: unknown;
     param: unknown;
     actual: unknown;
     declared: unknown;
   }) =>
-    `\`${p.link}(…)\` passes ${p.actual} for parameter '${p.param}', which the page declares as ${p.declared}.`,
+    `\`${p.link}(…)\` passes ${p.actual} for parameter '${p.param}', which the page declares as ${p.declared}.${misfitBranch(p.branch)}`,
   "loom.link-navlink-target": () =>
     "`NavLink` takes one page link: `NavLink { Settings.Profile() }`, with an optional `label:`.",
   "loom.link-navlink-params": (p: { page: unknown }) =>
@@ -184,11 +185,13 @@ export const messages = {
   // src/language/validators/statements.ts
   // ----------------------------------------------------------------------
   "loom.component-prop-type": (p: {
+    branch?: unknown;
     name: unknown;
     label: unknown;
     expected: unknown;
     actual: unknown;
-  }) => `Prop '${p.name}' of ${p.label} expects '${p.expected}' but got '${p.actual}'.`,
+  }) =>
+    `Prop '${p.name}' of ${p.label} expects '${p.expected}' but got '${p.actual}'.${misfitBranch(p.branch)}`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
@@ -551,9 +554,14 @@ export const messages = {
     `404s.  Expose it: add \`pagedRoute(of: <read>)\` (or a \`route GET … -> <handler>\` ` +
     `with no path tokens) to an api the backend \`serves:\`.  (Feliz and Flutter do not ` +
     `reach these reads yet; read the aggregate's \`all\` there.)`,
+  "loom.ui-instance-view-of": (p: { site: unknown }) =>
+    `${p.site}: \`InstanceView\` shows the state of one workflow instance, so its \`of:\` names an ` +
+    `api read that answers one: \`InstanceView { of: SalesApi.getShipInstance(id: id) }\`.  That ` +
+    `read is a query handler returning \`Ship.instance(…)\`, routed by the api; \`has handlers\` ` +
+    `and \`has routes(of: …)\` write both.  Show any other read with \`QueryView\`.`,
   "loom.ui-read-api-shaped": (p: { primitive: unknown; spelling: unknown }) =>
     `\`${p.primitive} { of: ${p.spelling} }\` reads an aggregate or a workflow's instances by name, ` +
-    `which this ui's target does not render.  A page there reads an api: \`SalesApi.allOrder(…)\`, ` +
+    `which this ui's target does not render.  A page there reads an api: \`SalesApi.listOrders(…)\`, ` +
     `\`SalesApi.getOrderById(id: id)\`, or the route's handler (\`SalesApi.getOrderHistory(id: id)\`).`,
   "loom.ui-read-unresolved#unbound": (p: {
     primitive: unknown;
