@@ -127,7 +127,7 @@ describe("hono provenance_records — the SQL migration and the Drizzle schema a
   it("creates the table and the co-located column from the MigrationsIR chain alone", async () => {
     const files = await generateSystemFiles(SRC);
     const sqlFiles = [...files.keys()].filter(
-      (p) => p.startsWith("api/migrations/") && p.endsWith(".sql"),
+      (p) => p.startsWith("api/migrations/contexts/") && p.endsWith(".sql"),
     );
     // The context chain's one generation, no out-of-chain migration beside
     // it: the history table is the context's, in its schema.

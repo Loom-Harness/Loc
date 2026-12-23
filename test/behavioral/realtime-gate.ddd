@@ -1,0 +1,41 @@
+// Runtime fixture for realtime-gate.mjs: what a read gate refuses does not reach
+// the same caller through the event stream.  An aggregate's event and a
+// workflow's event, each gated, beside an ungated one.
+system RealtimeGateSys {
+  roles { agent }
+  user { id: guid  role: string }
+  subdomain Sales {
+    context Orders has handlers {
+      aggregate Order {
+        code: string
+        create(code: string) { code := code }
+        operation place() { emit OrderPlaced { order: id, code: code } }
+      }
+      aggregate Note {
+        text: string
+        create(text: string) { text := text }
+        operation touch() { emit NoteTouched { note: id, text: text } }
+      }
+      policy { read Order requires currentUser.role == agent }
+      event OrderPlaced { order: Order id  code: string }
+      event NoteTouched { note: Note id  text: string }
+      event OrderReviewed { order: Order id }
+      channel Lifecycle { carries: [OrderPlaced, NoteTouched, OrderReviewed]  delivery: broadcast  retention: ephemeral }
+      workflow Review requires currentUser.role == agent {
+        orderId: Order id
+        create(orderId: Order id) { emit OrderReviewed { order: orderId } }
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  api SalesApi has routes(of: Sales)
+  deployable d {
+    platform: node
+    contexts: [Orders]
+    dataSources: [ordersState]
+    serves: SalesApi
+    port: 4000
+    auth: required
+  }
+}

@@ -27,8 +27,9 @@
 // A value that leaves with no principal (a log line, an exception's text) is
 // the inspect sink, decided per field by `fieldRedactedInInspect`.
 
-import { carriesFieldMask } from "../enrich/mask-taint.js";
+import { carriesFieldMask, conjoinPredicates, maskedReadPredicates } from "../enrich/mask-taint.js";
 import type {
+  AggregateIR,
   EntityPartIR,
   EventIR,
   ExprIR,
@@ -63,6 +64,34 @@ export function aggregateWireMasked(agg: {
   parts?: readonly EntityPartIR[];
 }): boolean {
   return carriesFieldMask(agg);
+}
+
+/** A member of an aggregate a read of its ROW redacts, with the predicate the
+ *  caller must satisfy to see it. */
+export interface ReadMask {
+  name: string;
+  maskUnless: ExprIR;
+  /** The member is a `function`, read by calling it. */
+  call?: true;
+}
+
+/** What a read of `agg`'s row redacts, for a reader that takes members off the
+ *  row itself (a projection's join) rather than off the response record: every
+ *  masked field and every `derived` computed from one, in the record or not.  A
+ *  `function` is opaque, so on a masked aggregate each one is seen only by a
+ *  caller every mask admits.  Empty for a mask-free aggregate. */
+export function readMasks(agg: AggregateIR): ReadMask[] {
+  if (!aggregateWireMasked(agg)) return [];
+  const members = [...maskedReadPredicates(agg)].map(([name, maskUnless]) => ({
+    name,
+    maskUnless,
+  }));
+  const all = conjoinPredicates(members.map((m) => m.maskUnless));
+  if (!all) return members;
+  return [
+    ...members,
+    ...agg.functions.map((f) => ({ name: f.name, maskUnless: all, call: true as const })),
+  ];
 }
 
 /** The root fields of an aggregate's response record a `response` point

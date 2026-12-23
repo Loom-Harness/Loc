@@ -66,6 +66,8 @@ const NO_READER_ALLOWED: Readonly<Record<string, string>> = {
     "read through `foldTenancyFor` in `src/ir/enrich/fold-tenancy.ts` (an enrich helper the scan does not cover), which every backend's projection emitter and the migrations builder import",
   loweringViolations:
     "consumed in the IR by `validateLoweringViolations` (src/ir/validate/checks/lowering-checks.ts): a model carrying one is refused as `loom.ir-ill-formed` before any target runs",
+  founderRole:
+    "read by the conformance gate (src/conformance/probes.ts, outside the scanned dirs) to seat a member; the targets get the role from the founding listener the macro writes",
   timezone:
     "has a RESERVED_SURFACES row (`timer-source-timezone`), so the author is told no target honours it",
   unresolvedTypes:

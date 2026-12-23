@@ -1,0 +1,296 @@
+// The attack sweep's core, against a small in-memory app: a correct app has no
+// finding, and each planted leak is found and named by its rule, side, subject
+// and route.  The booted proof is `test/behavioral/run-leaks.mjs`.
+
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { describe, expect, it } from "vitest";
+import type { OpenApiDoc } from "../../src/conformance/probes.js";
+import {
+  findingKey,
+  type Row,
+  runSweep,
+  type SweepAnswer,
+  type SweepCaller,
+  type SweepHost,
+  type SweepRequest,
+} from "../../src/conformance/sweep.js";
+import { hasSomethingToProtect, sweepFacts } from "../../src/conformance/sweep-facts.js";
+import { buildLoomModel } from "../_helpers/index.js";
+
+const BEHAVIORAL = join(__dirname, "..", "behavioral");
+
+const MODEL = `
+system Fake {
+  roles { hr staff }
+  user { id: guid  tenantId: string  role: string }
+  subdomain Core {
+    tenancy using Org
+    context Work has handlers {
+      aggregate Org has crud { name: string }
+      policy { write Org requires currentUser.role == hr }
+      aggregate Emp is tenantOwned {
+        name: string
+        salary: int mask unless currentUser.role == hr
+        create(name: string, salary: int) { }
+        operation rename(name: string) requires currentUser.role == hr { name := name }
+        destroy requires currentUser.role == hr { }
+      }
+    }
+  }
+  api WorkApi has routes(of: Core)
+  storage pg { type: postgres }
+  resource state { for: Work, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Work]
+    dataSources: [state]
+    serves: WorkApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}`;
+
+async function facts() {
+  const loom = await buildLoomModel(MODEL);
+  const sys = loom.systems[0]!;
+  return sweepFacts(
+    sys,
+    sys.deployables[0]!,
+    sys.subdomains.flatMap((s) => s.contexts),
+  );
+}
+
+type Leak =
+  | "unscoped list"
+  | "masked field answered"
+  | "masked field in a header"
+  | "masked field in a frame"
+  | "route missing from the document"
+  | "masked field in a refusal"
+  | "ungated rename"
+  | "ungated delete"
+  | "refused but written"
+  | "foreign update";
+
+/** `GET/POST /emps`, `GET/DELETE /emps/{id}`, `POST /emps/{id}/rename`. */
+function fakeApp(leak?: Leak): SweepHost {
+  type Emp = { id: string; tenant_id: string; name: string; salary: number };
+  let emps = new Map<string, Emp>();
+  const orgs = new Map<string, Row>();
+  let frames: ((e: Emp) => void)[] = [];
+  let seed = 7;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  let ids = 0;
+  const json = (status: number, body?: unknown, headers = {}): SweepAnswer => ({
+    status,
+    headers,
+    body: body === undefined ? "" : JSON.stringify(body),
+  });
+  const wire = (e: Emp, hr: boolean) => ({
+    id: e.id,
+    name: e.name,
+    salary: hr || leak === "masked field answered" ? e.salary : null,
+  });
+  const id = { name: "id", in: "path", schema: { type: "string", format: "uuid" } };
+  const body = (properties: object) => ({
+    content: {
+      "application/json": {
+        schema: { type: "object", properties, required: Object.keys(properties) },
+      },
+    },
+  });
+  const openapi = {
+    paths: {
+      "/emps": {
+        get: {},
+        post: { requestBody: body({ name: { type: "string" }, salary: { type: "integer" } }) },
+      },
+      "/emps/{id}": { get: { parameters: [id] }, delete: { parameters: [id] } },
+      "/emps/{id}/rename": {
+        post: { parameters: [id], requestBody: body({ name: { type: "string" } }) },
+      },
+    },
+  } as unknown as OpenApiDoc;
+
+  function answer(caller: SweepCaller, req: SweepRequest): SweepAnswer {
+    if (!caller.claims) return json(401);
+    const tenant = String(caller.claims.tenantId);
+    const hr = caller.claims.role === "hr";
+    const [, , rowId, action] = req.path.split("/");
+    const input = (req.body ?? {}) as Partial<Emp>;
+    if (req.path === "/events") return { status: 200, headers: {}, body: "", stream: true };
+    if (req.path === "/debug") return json(200, [...emps.values()]);
+    if (!rowId) {
+      if (req.method === "GET") {
+        const seen = [...emps.values()].filter(
+          (e) => leak === "unscoped list" || e.tenant_id === tenant,
+        );
+        return json(
+          200,
+          seen.map((e) => wire(e, hr)),
+        );
+      }
+      const e: Emp = {
+        id: `0000000${++ids % 10}-0000-4000-8000-${String(ids).padStart(12, "0")}`,
+        tenant_id: tenant,
+        name: String(input.name),
+        salary: Number(input.salary),
+      };
+      emps.set(e.id, e);
+      for (const f of frames) f(e);
+      return json(201, { id: e.id });
+    }
+    const e = emps.get(rowId);
+    if (!e || (e.tenant_id !== tenant && !(leak === "foreign update" && action))) return json(404);
+    if (req.method === "DELETE") {
+      if (!hr && leak !== "ungated delete") return json(403);
+      emps.delete(rowId);
+      return json(204);
+    }
+    if (action === "rename") {
+      if (leak === "masked field in a refusal" && !hr) {
+        return json(422, { errors: [{ params: { salary: e.salary } }] });
+      }
+      const refused = !hr && leak !== "ungated rename" && leak !== "foreign update";
+      if (!refused || leak === "refused but written") {
+        emps.set(rowId, { ...e, name: String(input.name) });
+      }
+      return json(refused ? 403 : 204);
+    }
+    return json(
+      200,
+      wire(e, hr),
+      leak === "masked field in a header" ? { "x-pay": `${e.salary}` } : {},
+    );
+  }
+
+  const tables = () =>
+    new Map<string, Map<string, Row>>([
+      ["work.emps", new Map([...emps].map(([k, v]) => [k, { ...v }]))],
+      ["work.orgs", new Map(orgs)],
+    ]);
+  return {
+    openapi,
+    mounted: [
+      { method: "GET", path: "/events" },
+      ...(leak === "route missing from the document" ? [{ method: "GET", path: "/debug" }] : []),
+    ],
+    random,
+    send: async (caller, req) => answer(caller, req),
+    async listen(caller) {
+      let text = "";
+      if (caller.claims) {
+        const { tenantId } = caller.claims;
+        frames.push((e) => {
+          if (e.tenant_id !== tenantId) return;
+          text += `data: ${JSON.stringify({ name: e.name, ...(leak === "masked field in a frame" ? { salary: e.salary } : {}) })}\n\n`;
+        });
+      }
+      return {
+        text: () => text,
+        close: async () => {
+          frames = [];
+        },
+      };
+    },
+    snapshot: async () => tables(),
+    async restore(to) {
+      emps = new Map([...to.get("work.emps")!].map(([k, v]) => [k, v as unknown as Emp]));
+    },
+    async update(_table, key, set) {
+      emps.set(key, { ...emps.get(key)!, ...set });
+    },
+    async insert(table, values) {
+      if (table !== "orgs") return false;
+      orgs.set(String(values.id), values);
+      return true;
+    },
+  };
+}
+
+describe("the attack sweep", () => {
+  it("finds nothing on an app that keeps every rule, and reaches every route", async () => {
+    const r = await runSweep(await facts(), fakeApp());
+    expect(r.findings).toEqual([]);
+    expect(r.notReached).toEqual([]);
+    expect(r.unmarked).toEqual([]);
+    expect(r.unlisted).toEqual(["GET /events"]);
+    expect(r.callers).toHaveLength(5);
+  });
+
+  const PLANTS: readonly [Leak, string][] = [
+    ["unscoped list", "tenancy read Emp GET /emps"],
+    ["masked field answered", "mask read Emp.salary GET /emps/{id}"],
+    ["masked field in a header", "mask read Emp.salary GET /emps/{id}"],
+    ["masked field in a frame", "mask stream Emp.salary GET /events"],
+    ["masked field in a refusal", "mask read Emp.salary POST /emps/{id}/rename"],
+    ["route missing from the document", "tenancy read Emp GET /debug"],
+    ["ungated rename", "gate write Emp POST /emps/{id}/rename"],
+    ["ungated delete", "gate write Emp DELETE /emps/{id}"],
+    ["refused but written", "gate write Emp POST /emps/{id}/rename"],
+    ["foreign update", "tenancy write Emp POST /emps/{id}/rename"],
+  ];
+  for (const [leak, key] of PLANTS) {
+    it(`finds a planted leak: ${leak}`, async () => {
+      const r = await runSweep(await facts(), fakeApp(leak));
+      expect(r.findings.map(findingKey)).toContain(key);
+    });
+  }
+
+  it("has something to protect only where the model declares it", async () => {
+    const f = await facts();
+    expect(hasSomethingToProtect(f)).toBe(true);
+    expect(hasSomethingToProtect({ ...f, tables: [] })).toBe(false);
+  });
+
+  // The booted run fails on a finding outside the list and on an entry that no
+  // longer shows; this holds the list itself.  Lower a ceiling with the entry
+  // you remove; raising one is a leak shipped on purpose.
+  it("the known-leaks list may only shrink, and every leak in it names its issue", () => {
+    const known = JSON.parse(readFileSync(join(BEHAVIORAL, "known-leaks.json"), "utf8")) as {
+      leaks: { app: string; finding: string; issue: string }[];
+      declared: { app: string; finding: string; why: string }[];
+      refused: { model: string; code: string }[];
+      notReachedAtMost: number;
+    };
+    expect(known.leaks.length).toBe(25);
+    expect(known.declared.length).toBe(8);
+    expect(known.notReachedAtMost).toBeLessThanOrEqual(76);
+    for (const l of known.leaks) expect(l.issue, l.finding).toMatch(/^#\d+$/);
+    for (const d of known.declared) expect(d.why.length, d.finding).toBeGreaterThan(20);
+    const models = readdirSync(join(BEHAVIORAL, "leaks")).filter((f) => f.endsWith(".ddd"));
+    for (const r of known.refused) expect(models).toContain(`${r.model}.ddd`);
+  });
+
+  it("names a mounted route the document leaves out", async () => {
+    const r = await runSweep(await facts(), fakeApp("route missing from the document"));
+    expect(r.unlisted).toEqual(["GET /events", "GET /debug"]);
+  });
+
+  // Through every runtime import, not only the first: a helper that asks the
+  // plan would hand the sweep the answer it is there to check.
+  it("reaches nothing of the compiler's plan, directly or through an import", () => {
+    const seen = new Map<string, string>();
+    const visit = (file: string, via: string) => {
+      if (seen.has(file)) return;
+      seen.set(file, via);
+      const src = readFileSync(file, "utf8");
+      const edges = src.matchAll(
+        /^(?:import|export)\s+(?!type\b)(?:[^;"]*?\sfrom\s+)?"(\.[^"]+)"/gm,
+      );
+      for (const m of edges) {
+        visit(join(dirname(file), m[1]!.replace(/\.js$/, ".ts")), `${via} → ${m[1]}`);
+      }
+    };
+    const root = join(__dirname, "../../src");
+    for (const f of ["sweep.ts", "sweep-facts.ts"]) visit(join(root, "conformance", f), f);
+    expect(seen.size).toBeGreaterThan(5);
+    const plan = [...seen].filter(([f]) => /ir\/(plan|enrich|validate)\/|\/system\//.test(f));
+    expect(plan.map(([, via]) => via)).toEqual([]);
+  });
+});

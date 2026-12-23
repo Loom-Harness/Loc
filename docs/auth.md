@@ -333,8 +333,8 @@ export function principalCopy(user: Record<string, unknown>): Record<string, unk
 Each audit row also records `tenant_id` — the audited row's owner (a registry
 row is its own, a `tenantOwned` row its `tenantId`, null outside tenancy) —
 and `operating_org`, the org the command ran in. A `sensitive(…)` field's value
-enters the row in clear; the trail is read through `read AuditEntry`, gated by
-an auditor permission, and only the retention purge removes it. `secret` and
+enters the row in clear; the trail is refused (403) until a `policy { read
+AuditEntry requires … }` line names an auditor permission, and only the retention purge removes it. `secret` and
 `internal` fields never enter the row.
 
 A save with no user behind it is still stamped: `createdBy` / `updatedBy`
@@ -1427,6 +1427,7 @@ Phase ⑥ computes that once (`src/ir/enrich/mask-taint.ts`), and each sink eith
 | --- | --- |
 | a `derived` that reads a masked field (directly or through another derived) | redacts under the conjunction of the masks it reads — it is on the wire with `maskUnless`, so the masked serializer nulls it |
 | a read whose predicate or `sort:` reads a masked field — a `criterion` behind `getHandler` / a `queryHandler`'s, `commandHandler`'s or workflow `create`'s `<Agg>.find(C)` / `<Agg>.all(C)` / a retrieval, the same reads inside a `reading` domain service the body calls, or a capability `filter` the read runs under | inherits the mask as a leading `requires` (403), evaluated before the query: a 200-or-404 on a guessed value would be an existence oracle, and row order discloses an ordering key the same way.  Several masked fields in one read require all their masks (AND); a gate the body already leads with is not repeated |
+| a handler or operation whose result carries a value copied out of a masked field (into a record, or on its own) | refused (`loom.handler-mask-leak`), since no serializer redacts a copy.  Return the aggregate's response, hold the caller to the mask with `requires`, or mark the field `exposed` |
 | an operation that writes a caller-supplied value into a masked field (the generic `update` among them) | inherits the mask as a hoisted `requires` (403); on a merge-patch update it runs only when the body carries the masked key |
 | a `create` | not a sink: a new row has no stored value to overwrite |
 | the synthesized `inspect` — what `toString()` / `Inspect`, and so every log line and exception, print | redacts the field as `<redacted>`, like a `sensitive` one |
@@ -1434,7 +1435,7 @@ Phase ⑥ computes that once (`src/ir/enrich/mask-taint.ts`), and each sink eith
 | an event that declares its own `mask unless` field, carried by a channel bound to a broker (`channelSource`) | refused (`loom.field-mask-event-broker`): it would be published in clear, and the deployable that reads the channel applies its own rules.  `exposed` on the field accepts that.  Delivery inside one deployable is unaffected |
 | a `unique (…)` key over a masked field | refused unless the create requires the mask predicate — `loom.field-mask-unique-oracle` (a 409 answers whether a guessed value exists) |
 | a query-time projection's `join` | the mask applies at the source: for a caller the predicate refuses, every `select` that reads the field (alone or inside an expression) is `null`.  A mask on a joined aggregate's contained part is refused — `loom.field-mask-projection-source` |
-| a query-time projection's `from` source | refused — `loom.field-mask-projection-source` |
+| a query-time projection's `from` source | admitted while the projection reads no masked member (`select`, `where`, `group by`, a `join` reference, an aggregation argument, a `derived` that reads one, a helper `function` or the whole row); any such read is `loom.field-mask-projection-source`, naming the field.  A mask on a contained part refuses the source, and the frozen backends refuse a masked source |
 <!-- gate: `test/fixtures/corpus/field-mask.ddd` -->
 
 Every inherited gate is the mask predicate alone.  It reads only `currentUser`
@@ -1515,7 +1516,7 @@ on another field has the same shape:
 | `loom.field-mask-not-current-user` | the predicate references the row / a param, not just `currentUser` |
 | `loom.field-mask-principal-without-auth` | the predicate reads `currentUser` but the hosting deployable has no auth (no `auth: required` + `user {}`) — there is no principal to evaluate it against, so the field could only ever read as null; the mask-side sibling of `loom.guard-principal-without-auth` |
 | `loom.field-mask-unsupported` | no backend deployable hosts the context, so no read projection emits the redaction |
-| `loom.field-mask-projection-source` | a masked aggregate is a query-time `projection`'s `from` source, or a joined aggregate's contained part carries a mask — neither is read-masked, so it would leak |
+| `loom.field-mask-projection-source` | a query-time `projection` reads a masked member of its `from` source, or a source or joined aggregate's contained part carries a mask — neither is read-masked, so it would leak |
 | `loom.field-mask-event-channel` | an event a `channel` carries reads a masked value in its payload |
 | `loom.field-mask-event-broker` | a broker-bound channel carries an event that declares its own `mask unless` field without `exposed` |
 | `loom.applier-mask-unmasked-source` | a masked state field is folded from an unmasked event field without `exposed` |
@@ -1653,6 +1654,51 @@ The validator surfaces a friendly diagnostic for any disallowed use.
 > hook, and request middleware that stashes the resolved principal), plus
 > the OIDC authorization-code handshake when an `auth { oidc { … } }` block
 > is present.
+
+## Row rules leaving the aggregate
+
+An aggregate with an `own` rule, or a `local` rule narrowed by `when` or
+`where`, has rows some users of the same org may not read. Two paths would
+carry such a row past its rule:
+
+```ddd
+policy { allow local on Quote as q when currentUser.role == customer where q.customer == currentUser.customerId }
+ui Web {
+  on Sales.QuoteAccepted(e) { toast("A quote was accepted")  refetch(Quote) }  // allowed
+}
+```
+
+- **A browser push** of an event such an aggregate raises carries the event's
+  name and the source's id only; a ui listener reading a field of it is
+  `loom.ui-listener-row-ruled-field`. A frozen backend refuses a broadcast
+  channel carrying such an event.
+- **A folded projection** over such an event is
+  `loom.projection-row-ruled-source`. A query-time projection reads under the
+  source's rules.
+
+A workflow's events are its own: its gates decide.
+
+## Read gates on the event stream
+
+A read gate (`policy { read X requires … }`) reads the caller alone, so the node
+stream decides it for each subscriber:
+
+```ddd
+policy { read Order requires currentUser.role == agent }
+event OrderPlaced { order: Order id  code: string }
+```
+```ts
+// http/realtime.ts
+const REALTIME_ADMITS = { OrderPlaced: (user) => (user.role === "agent") };
+```
+
+- A caller the gate admits receives the frame; a caller it refuses receives
+  nothing, not even the name and id.
+- A workflow's event is decided by the workflow's instance read gate.
+- An event several gated sources raise needs all of their gates.
+- A tenant-less event of a gated source, in a system with tenants, is the
+  name-and-id notice for the callers the gate admits, and a ui listener reading
+  a field of it is `loom.ui-listener-row-ruled-field`.
 
 ## .NET (ASP.NET Core + Mediator)
 

@@ -41,20 +41,17 @@ import { describe, expect, it } from "vitest";
 /** Mutator of a pinned module global → the restorer that undoes it, or `null`
  *  when the toolchain exposes no undo for it.
  *
- *  `registerMacro` is deliberately `null`, and getting that wrong is how this
- *  file was first written: `_resetRegistryForTests` looks like its restorer and
- *  is not — it WIPES the registry, so it is a second mutator.  Treating it as a
- *  restorer made "calls `_resetRegistryForTests` in a teardown" count as
- *  disposal, which would have passed a file that emptied the shared registry on
- *  its way out and left every later file in the worker with nothing.  A
- *  `null` restorer means the site MUST carry a waiver naming a real shape. */
+ *  `registerMacro`'s restorer is the per-name `_unregisterMacroForTests`.
+ *  `_resetRegistryForTests` is NOT one: it WIPES the registry, so it is a
+ *  second mutator, and a teardown that calls it leaves every later file in the
+ *  worker with nothing. */
 const PAIRS: Record<string, string | null> = {
   registerSourceType: "_unregisterSourceTypeForTests",
   discoverSourceTypePlugins: "_unregisterSourceTypeForTests",
   bootSourceTypePlugins: "_unregisterSourceTypeForTests",
   setBackendSource: "resetBackendSource",
   setBackendVersionSource: "resetBackendVersionSource",
-  registerMacro: null,
+  registerMacro: "_unregisterMacroForTests",
 };
 
 const TEARDOWN_HOOKS = new Set(["afterEach", "afterAll"]);
@@ -68,40 +65,6 @@ interface Waiver {
 
 /** Sites whose disposal is NOT a paired restorer in a teardown.  key = "<file>:<mutator>". */
 const WAIVED: Record<string, Waiver> = {
-  "test/macro/expander-unit.test.ts:registerMacro": {
-    disposition: "additive-permanent",
-    reason:
-      "`ensure()` registers `__unitTest_*` macros behind a `lookupMacro` guard, so the " +
-      "call is idempotent across repeat imports and the names cannot collide with the " +
-      "stdlib or another file's fixtures.  Sound because no reader asserts an exact " +
-      "registry set: `registry-unit.test.ts` snapshots `allMacros()` itself and compares " +
-      "against its own snapshot, so an extra entry registered before it is carried " +
-      "through the replay rather than tripping it.",
-  },
-  "test/macro/misbehaving-macro-diagnostics.test.ts:registerMacro": {
-    disposition: "additive-permanent",
-    reason:
-      "Same `ensure()` shape, for the `loomTestMacroThatThrows` family.  These must " +
-      "outlive the file: the diagnostics under test are raised by the EXPANDER when it " +
-      "looks the macro up during a later `validate()`, so removing them in a teardown " +
-      "would make the fixtures unresolvable.",
-  },
-  "test/macro/macro-synthesised-diagnostic-range.test.ts:registerMacro": {
-    disposition: "additive-permanent",
-    reason:
-      "Registers the uniquely named `loomTestWithLateFees` once behind a `lookupMacro` " +
-      "guard, after booting the stdlib, like `misbehaving-macro-diagnostics.test.ts`.  It " +
-      "must stay registered for the `validate()` call that expands it, and no reader " +
-      "asserts an exact registry set.",
-  },
-  "test/macro/sibling-emission.test.ts:registerMacro": {
-    disposition: "additive-permanent",
-    reason:
-      "Registers the uniquely named `__unitTest_siblingNote` / `__unitTest_contextSibling` " +
-      "once behind a `lookupMacro` guard, after booting the stdlib, like " +
-      "`expander-unit.test.ts`.  They must stay registered for the parses and the unfold " +
-      "code action that expand them, and no reader asserts an exact registry set.",
-  },
   "test/macro/registry-unit.test.ts:registerMacro": {
     disposition: "snapshot-replay",
     reason:
