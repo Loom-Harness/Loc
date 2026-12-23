@@ -1,0 +1,5 @@
+{
+  "title": "a value object as the answer of an operation or a query",
+  "doc": "language",
+  "backends": ["node"]
+}

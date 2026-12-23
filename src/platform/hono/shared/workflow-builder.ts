@@ -76,6 +76,10 @@ import { renderTsStatements } from "../../../generator/typescript/render-stmt.js
 import { hydrateFieldExpr } from "../../../generator/typescript/repository-find-hydrate.js";
 import { deletesByRowVersion } from "../../../generator/typescript/repository-guarded-write.js";
 import { projectFieldEntries } from "../../../generator/typescript/repository-save-builder.js";
+import {
+  needsWireAnswer,
+  wireProjectionValue,
+} from "../../../generator/typescript/repository-wire-builder.js";
 import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
 import { refsTsSymbol, T, T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
 import { domainFloorAnswer } from "../../../generator/typescript/value-object-problem.js";
@@ -2145,7 +2149,9 @@ function emitInstanceReaders(
     : [];
   const wireRow = (row: string): string => {
     if (nested) return rawRowWireObject(row, wf.instanceWireShape ?? [], ctx);
-    const expr = rawRowWireExpr(row, instants, decimals);
+    const expr = wf.eventSourced
+      ? foldedStateWire(row, wf, ctx)
+      : rawRowWireExpr(row, instants, decimals);
     return scope && !wf.eventSourced ? `{ ...${expr}, ${scope!.field}: undefined }` : expr;
   };
   const list = wf.eventSourced
@@ -2201,6 +2207,15 @@ function emitInstanceReaders(
     `  return ${wireRow("row")} as unknown as z.infer<typeof ${SCHEMA_NAMES.instanceResponse(wf.name)}>;`,
     `}`,
   ];
+}
+
+/** The wire form of an event-sourced workflow's folded state: it holds domain
+ *  values, so each field that serializes otherwise is written out. */
+function foldedStateWire(row: string, wf: WorkflowIR, ctx: BoundedContextIR): string {
+  const encoded = (wf.instanceWireShape ?? [])
+    .filter((f) => f.source !== "id" && needsWireAnswer(f.type, ctx))
+    .map((f) => `${f.name}: ${wireProjectionValue(`${row}.${f.name}`, f.type, ctx, !!f.optional)}`);
+  return encoded.length === 0 ? row : `{ ...${row}, ${encoded.join(", ")} }`;
 }
 
 /** `read<Wf>Instances` — the instance list reader. */
