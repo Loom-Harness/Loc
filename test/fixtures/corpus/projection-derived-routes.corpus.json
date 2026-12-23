@@ -16,5 +16,35 @@
       "api.board.byKey (no such aggregate)",
       "api.board.list (no such aggregate)"
     ]
+  },
+  "authzLadder": {
+    "seed": [
+      {
+        "path": "/api/employees",
+        "body": {
+          "name": "ladder",
+          "tier": "Gold",
+          "home": {
+            "street": "Main",
+            "since": "2026-01-01T10:00:00Z",
+            "fee": "2.50",
+            "rate": 0.5
+          }
+        }
+      }
+    ],
+    "gated": [
+      {
+        "label": "hand-written route",
+        "method": "GET",
+        "path": "/api/names"
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 403,
+      "authorized": 200
+    },
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
   }
 }
