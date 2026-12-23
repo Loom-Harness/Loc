@@ -15,8 +15,7 @@ system LeakRemove {
       }
       workflow Unpublish {
         create(article: Article id) {
-          let a = Article.get(article)
-          Article.remove(a)
+          send DestroyArticleCommand { id: article }
         }
       }
     }

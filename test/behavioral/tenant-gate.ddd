@@ -1,0 +1,66 @@
+// The org switch gate on EVERY way into a deployable whose request only names its
+// org, in a system with no membership (tenant-gate.mjs).  One route of each
+// family: aggregate reads and writes, an event-sourced aggregate with its event
+// route, a history route, a workflow, a folded projection, a file upload and
+// download, and the realtime stream.  Only the registry rung admits a caller.
+system TenantGate {
+  roles { support clerk }
+  user { id: string  tenantId: string  role: string }
+
+  subdomain Core {
+    tenancy using Org
+    context Books has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Note audited is tenantOwned has crud {
+        text: string
+        attachment: File?
+        operation touch() { emit NoteTouched { note: id } }
+      }
+      event NoteTouched is tenantOwned { note: Note id }
+      channel Live { carries: NoteTouched  delivery: broadcast  retention: ephemeral }
+      projection NoteTouches keyed by note {
+        note: Note id
+        times: int
+        on(e: NoteTouched) { times := times + 1 }
+      }
+      workflow Jot {
+        create(text: string) {
+          send CreateNoteCommand { text: text }
+        }
+      }
+
+      seed default raw {
+        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+        Note { id: "00000000-0000-4000-8000-000000000011", tenantId: "00000000-0000-4000-8000-0000000000b2", text: "globex only" }
+      }
+
+      policy {
+        allow on Org when currentUser.role == support
+        allow write on Org when currentUser.role == support
+        write Org requires currentUser.role == support
+        read AccessRecord requires currentUser.role == support
+      }
+    }
+  }
+  api BooksApi has routes(of: Core)
+  storage primary { type: postgres }
+  storage disk { type: localDisk }
+  resource booksState { for: Books, kind: state, use: primary }
+  resource booksFiles { for: Books, kind: objectStore, use: disk }
+  deployable d {
+    platform: node
+    contexts: [Books]
+    dataSources: [booksState, booksFiles]
+    serves: BooksApi
+    port: 4000
+    auth: required
+    tenant: header "x-tenant"
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Note { plural: Notes }
+  term NoteTouches { plural: NoteToucheses }
+}

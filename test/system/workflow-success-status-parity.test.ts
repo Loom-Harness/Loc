@@ -38,7 +38,7 @@ system WF {
       }
       workflow placeOrder {
         create(name: string, qty: int) {
-          let o = Order.create(name: name, qty: qty)
+          send CreateOrderCommand { name: name, qty: qty }
         }
       }
     }

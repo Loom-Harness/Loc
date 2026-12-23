@@ -142,6 +142,11 @@ export const contextFiles = (context: string) => {
     aggregateWire: (a: string) => agg(a, SERIALIZER_SUFFIX),
     recordWires: `${dir}/${RECORD_WIRES}`,
     handlerImpl: (slug: string) => `${dir}/${slug}-handler-impl.ts`,
+    /** The generated types of the handler's hand-written body. */
+    handlerContract: (slug: string) => `${dir}/${slug}-handler-contract.ts`,
+    /** The record types those contracts name.  Hyphenated, so no
+     *  aggregate's file can take the name. */
+    recordTypes: `${dir}/record-types.ts`,
     ids: `${dir}/ids.ts`,
     published: `${dir}/public.ts`,
     valueObjects: `${dir}/value-objects.ts`,
@@ -151,6 +156,7 @@ export const contextFiles = (context: string) => {
     schema: `${dir}/schema.ts`,
     entities: `${dir}/entities.ts`,
     readScopes: `${dir}/read-scopes.ts`,
+    historyStore: `${dir}/history${STORE_SUFFIX}`,
     readPort: `${dir}/read-port${STORE_SUFFIX}`,
     dispatch: `${dir}/dispatch.ts`,
     bus: `${dir}/bus.ts`,
@@ -168,6 +174,8 @@ export const contextModules = (context: string) => {
     aggregateWire: (a: string) => mod(f.aggregateWire(a)),
     recordWires: mod(f.recordWires),
     handlerImpl: (slug: string) => mod(f.handlerImpl(slug)),
+    handlerContract: (slug: string) => mod(f.handlerContract(slug)),
+    recordTypes: mod(f.recordTypes),
     ids: mod(f.ids),
     published: mod(f.published),
     valueObjects: mod(f.valueObjects),

@@ -433,6 +433,40 @@ describe("the attack sweep", () => {
     }
   }
 
+  it("counts a row written by a handler a reaction sends to as the system's write", async () => {
+    // `Log` is written two sends away from the event; `Kept` only by requests.
+    const model = (body: string) => `
+      system S {
+        user { id: string  permissions: string[] }
+        subdomain D {
+          permissions { manage }
+          context C {
+            event Done { at: datetime }
+            aggregate Log { n: int  create(n: int) requires currentUser.isSystem { n := n } }
+            aggregate Kept { n: int  create(n: int) requires currentUser.permissions.contains(permissions.manage) { n := n } }
+            command Write { n: int }
+            commandHandler DoWrite(c: Write) { let l = Log.create(n: c.n) }
+            command Relay { n: int }
+            commandHandler DoRelay(c: Relay) { ${body} }
+            commandHandler Keep(n: int) { let k = Kept.create(n: n) }
+            workflow W { on(e: Done) { send Relay { n: 1 } } }
+          }
+        }
+        api A has routes(of: D) { route POST "/keep" -> C.Keep }
+        storage pg { type: postgres }
+        resource st { for: C, kind: state, use: pg }
+        deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 4000  auth: required }
+      }`;
+    const judged = async (body: string) =>
+      Object.fromEntries(
+        (await facts(model(body))).tables
+          .filter((t) => t.owner === "Log" || t.owner === "Kept")
+          .map((t) => [t.owner, !!t.writes]),
+      );
+    expect(await judged("send Write { n: c.n }")).toEqual({ Log: false, Kept: true });
+    expect(await judged("precondition c.n > 0")).toEqual({ Log: true, Kept: true });
+  });
+
   it("says so when no row names the file it uploaded", async () => {
     const r = await runSweep(await facts(FILE_MODEL), fakeFiles("upload not kept"));
     expect(r.notJudged).toContain("an uploaded file: no row names one, so none is asked for");
@@ -571,7 +605,7 @@ describe("the attack sweep", () => {
       refused: { model: string; code: string }[];
       gaps: { what: string; why: string }[];
     };
-    expect(known.leaks.length).toBe(2);
+    expect(known.leaks.length).toBe(0);
     expect(known.declared.length).toBe(8);
     for (const g of known.gaps) expect(g.why.length, g.what).toBeGreaterThan(20);
     for (const l of known.leaks) expect(l.issue, l.finding).toMatch(/^#\d+$/);
@@ -603,6 +637,33 @@ describe("the attack sweep", () => {
     };
     expect((await runSweep(f, closed)).notReached).toEqual([
       { route: "DELETE /emps/{id}", why: "refused" },
+    ]);
+  });
+
+  // A server lists a required query number's type as `["integer", "null"]`.
+  it("fills a query number whose type is a list, and no refused tenant switch hides why it failed", async () => {
+    const f = await facts();
+    const app = fakeApp();
+    const param = { name: "min", in: "query", required: true };
+    const withTop = (accepts: RegExp): SweepHost => ({
+      ...app,
+      openapi: {
+        ...app.openapi,
+        paths: {
+          ...app.openapi.paths,
+          "/top": { get: { parameters: [{ ...param, schema: { type: ["integer", "null"] } }] } },
+        },
+      } as unknown as OpenApiDoc,
+      send: async (c, q) => {
+        if (!c.claims || !q.path.startsWith("/top")) return app.send(c, q);
+        const own = !Object.keys(q.headers ?? {}).some((h) => /org/i.test(h));
+        const status = own ? (accepts.test(q.path) ? 200 : 422) : 403;
+        return { status, headers: {}, body: "[]" };
+      },
+    });
+    expect((await runSweep(f, withTop(/min=\d+$/))).notReached).toEqual([]);
+    expect((await runSweep(f, withTop(/never/))).notReached).toEqual([
+      { route: "GET /top", why: "input" },
     ]);
   });
 

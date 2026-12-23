@@ -5,10 +5,12 @@
 // `always` entry names one and every `none` entry names none is checked by the
 // sweep in `route-scope-census.test.ts`.  This file holds the readers:
 //
-//   single    no emitter decides whether a path redacts: it asks the plan
-//             (`aggregateWireMasked`, `responseMaskedFields`), never
-//             `carriesFieldMask` or a local wrapper over it, and never
-//             re-filters a response wire on `maskUnless` itself.
+//   readers   every file that reads a field's `maskUnless` is listed in
+//             `READERS` with what it does with it.  Which VALUES are hidden is
+//             the label flow's answer (`src/ir/enrich/mask-flow.ts`): a file
+//             that works it out from the masked fields and a walk of its own
+//             sees only the shapes its author thought of.  A new reader fails
+//             here until it says why it needs the predicate itself.
 //   rendered  every mask-point kind has, in `RENDERERS`, the emitter files that
 //             redact it on the five backends, or on the live backends with
 //             the post-freeze construct every frozen one refuses it under
@@ -29,7 +31,7 @@ import {
 import { expectReach } from "../_helpers/census-reach.js";
 import { REPO_ROOT } from "../_helpers/ddd-corpus.js";
 
-const SCANNED = ["src/generator", "src/platform"];
+const SCANNED = ["src/conformance", "src/generator", "src/ir", "src/platform", "src/system"];
 
 /** A deferral may not be parked further out than this. */
 const MAX_DEFERRAL_DAYS = 180;
@@ -40,14 +42,79 @@ type Waiver = { deferred: string; reviewUntil: string; blockedBy: string };
  *  with `loom.target-frozen-unsupported` under `refusedOnFrozen`. */
 type LiveRenderers = { live: readonly string[]; refusedOnFrozen: PostFreezeConstruct };
 
-/** A mask decision taken outside the plan. */
-const LOCAL_DECISION =
-  /\bcarriesFieldMask\b|\baggHasFieldMask\b|\.filter\(\s*\(?\s*(\w+)\s*\)?\s*=>\s*\1\.maskUnless\b/g;
+/** A read of a field's own mask. */
+const READS_MASK = /\.maskUnless\b|\bcarriesFieldMask\b/;
+
+/** What a file does with a field's mask. */
+type ReaderRole =
+  /** Turns declared masks into the labels, gates and points others ask for. */
+  | "flow"
+  /** Hands the declaration on: lowering, a wire record, a list of bodies. */
+  | "carries"
+  /** Renders a predicate or its nullable type; the plan or the wire record
+   *  chose the field. */
+  | "renders"
+  /** Checks or reports the declaration itself, not where a value goes. */
+  | "declaration"
+  /** Probes a generated system for the promise. */
+  | "probes";
+
+/** How many files render a predicate they read off a field.  A renderer should
+ *  be handed the predicate by the plan's mask point, so this may only shrink:
+ *  lower it with each file that stops. */
+const MAX_RENDERERS = 19;
+
+const READERS: Readonly<Record<string, ReaderRole>> = {
+  "src/conformance/probes.ts": "probes",
+  "src/conformance/sweep-facts.ts": "probes",
+  "src/generator/_payload/union-wire.ts": "renders",
+  "src/generator/dotnet/cqrs/queries.ts": "renders",
+  "src/generator/dotnet/dto-mapping.ts": "renders",
+  "src/generator/dotnet/emit/audit-history.ts": "renders",
+  "src/generator/elixir/vanilla/audit-history-emit.ts": "renders",
+  "src/generator/elixir/vanilla/openapi-emit.ts": "renders",
+  "src/generator/java/emit/audit-history.ts": "renders",
+  "src/generator/java/emit/dto.ts": "renders",
+  "src/generator/java/emit/openapi-docs.ts": "renders",
+  "src/generator/python/emit/audit-history.ts": "renders",
+  "src/generator/python/routes-builder.ts": "renders",
+  "src/generator/typescript/emit/audit-history.ts": "renders",
+  "src/generator/typescript/emit/history-actors.ts": "renders",
+  "src/generator/typescript/emit/read-port.ts": "renders",
+  "src/generator/typescript/event-stream-read.ts": "renders",
+  "src/ir/enrich/enrichments.ts": "carries",
+  "src/ir/enrich/mask-gates.ts": "flow",
+  "src/ir/enrich/mask-members.ts": "flow",
+  "src/ir/lower/lower-members.ts": "carries",
+  "src/ir/plan/cache.ts": "declaration",
+  "src/ir/plan/mask-points.ts": "flow",
+  "src/ir/plan/mask-scope.ts": "flow",
+  "src/ir/plan/mask-stores.ts": "flow",
+  "src/ir/plan/promises.ts": "declaration",
+  "src/ir/plan/repo-polymorphic.ts": "declaration",
+  "src/ir/util/audit-history.ts": "carries",
+  "src/ir/util/bodies.ts": "carries",
+  "src/ir/util/declared-response.ts": "carries",
+  "src/ir/util/model-exprs.ts": "carries",
+  "src/ir/util/response-wire.ts": "carries",
+  "src/ir/util/sortable-fields.ts": "declaration",
+  "src/ir/validate/checks/frozen-target-checks.ts": "declaration",
+  "src/ir/validate/checks/mask-sink-checks.ts": "declaration",
+  "src/ir/validate/checks/principal-guard-checks.ts": "declaration",
+  "src/ir/validate/checks/resource-op-positions.ts": "declaration",
+  "src/ir/validate/checks/sensitivity-checks.ts": "declaration",
+  "src/ir/validate/checks/storage-inheritance-checks.ts": "declaration",
+  "src/ir/validate/checks/target-capability-checks.ts": "declaration",
+  "src/ir/validate/checks/tenant-scope-checks.ts": "declaration",
+  "src/platform/hono/shared/projection-query-routes-builder.ts": "renders",
+  "src/platform/hono/shared/routes-builder.ts": "renders",
+  "src/platform/mock/shape.ts": "renders",
+  "src/system/openapi.ts": "renders",
+};
 
 /** Every mask-point kind, with the files redacting it or the deferral that
  *  owns its gap.  A deferral marks a path that leaves the service with no
- *  runtime mask: phase ⑦ refuses the masked cases
- *  (`loom.field-mask-projection-source`, `loom.field-mask-event-channel`). */
+ *  runtime mask: phase ⑦ refuses the masked cases (`loom.mask-flow`). */
 const RENDERERS: Readonly<
   Record<MaskPointKind, { readers: readonly string[] } | LiveRenderers | Waiver>
 > = {
@@ -136,19 +203,23 @@ function waiverProblem(w: Waiver, today: Date): string {
 }
 
 describe("mask-point census: the plan decides where masks apply", () => {
-  it("single: no emitter decides a mask point itself", () => {
+  it("readers: every file reading a field's mask says what for", () => {
     const files = SCANNED.flatMap(sourceFiles);
-    expectReach("emitter files", files.length, 750);
-    const problems: string[] = [];
-    for (const f of files) {
-      for (const m of code(f).matchAll(LOCAL_DECISION)) {
-        problems.push(
-          `${f}: \`${m[0]}\` decides a mask point — ask the plan (\`aggregateWireMasked\`, ` +
-            "`responseMaskedFields`)",
-        );
-      }
-    }
-    expect(problems, problems.join("\n")).toEqual([]);
+    expectReach("source files", files.length, 1200);
+    const readers = files.filter((f) => READS_MASK.test(code(f)));
+    expect(
+      readers.filter((f) => !(f in READERS)),
+      "ask the label flow or the plan (`labelOf`, `maskedMembersRead`, `responseMaskedFields`), " +
+        "or list the file in READERS with its role",
+    ).toEqual([]);
+    expect(
+      Object.values(READERS).filter((role) => role === "renders").length,
+      "a new renderer takes the predicate from the plan; a removed one lowers MAX_RENDERERS",
+    ).toBe(MAX_RENDERERS);
+    expect(
+      Object.keys(READERS).filter((f) => !readers.includes(f)),
+      "listed, but reads no mask: delete the entry",
+    ).toEqual([]);
   });
 
   it("rendered: every mask-point kind has a renderer on five backends or a live deferral", () => {

@@ -51,6 +51,8 @@ export const messages = {
   // src/language/validators/deployable.ts
   "loom.auth-ui-target-open": (p: { name: unknown; targetName: unknown }) =>
     `Frontend deployable '${p.name}' declares 'auth: ui' but its target '${p.targetName}' is not 'auth: required'; the guard has no session endpoint to probe.`,
+  "loom.auth-ui-missing": (p: { name: unknown; targetName: unknown }) =>
+    `Frontend deployable '${p.name}' has no 'auth: ui', but its target '${p.targetName}' is 'auth: required': the app renders no sign-in, so every call that needs a user answers 401. Add 'auth: ui' to '${p.name}'.`,
   "loom.auth-ui-misplaced": (p: { name: unknown }) =>
     `Deployable '${p.name}' declares 'auth: ui', which is only valid on a frontend deployable; backends use 'auth: required'.`,
 
@@ -207,22 +209,22 @@ export const messages = {
   }) =>
     `denyByDefault: find '${p.name}.${p.findName}' is reachable on an 'auth: required' deployable but '${p.aggregate}' has no read gate. Add \`policy { read ${p.aggregate} requires <expr> }\` to its context — it gates every read of '${p.aggregate}' (use \`requires true\` to allow anonymous access).`,
   // The SYNTHESISED by-id read under denyByDefault: REFUSED AT RUNTIME (403)
-  // unless the aggregate has a `policy { read X requires <expr> }` gate.  A
-  // warning: the model builds, and the generated route refuses every caller.
+  // unless the aggregate has a `policy { read X requires <expr> }` gate.  An
+  // error for an author's aggregate, a warning for a built-in's.
   "loom.default-deny-by-id-ungated": (p: { name: unknown; path: unknown }) =>
     `denyByDefault: the by-id read '${p.path}' on aggregate '${p.name}' has no read gate, ` +
-    `so it is now REFUSED AT RUNTIME (403) for every caller. To serve it, add ` +
+    `so it would be REFUSED AT RUNTIME (403) for every caller. To serve it, add ` +
     `\`policy { read ${p.name} requires <expr> }\` to its context — it gates every read of ` +
-    `'${p.name}' (use \`requires true\` to make it intentionally public), or set ` +
-    `\`enforcement: opt\`.`,
+    `'${p.name}' (\`requires true\` makes it public, \`requires false\` keeps it closed), ` +
+    `or set \`enforcement: opt\`.`,
   // The aggregate LIST read under denyByDefault: the same tier as the by-id
   // read above.
   "loom.default-deny-list-ungated": (p: { name: unknown; path: unknown }) =>
     `denyByDefault: the list read 'GET ${p.path}' on aggregate '${p.name}' has no read ` +
-    `gate, so it is now REFUSED AT RUNTIME (403) for every caller. To serve it, add ` +
+    `gate, so it would be REFUSED AT RUNTIME (403) for every caller. To serve it, add ` +
     `\`policy { read ${p.name} requires <expr> }\` to its context — it gates every read of ` +
-    `'${p.name}' (use \`requires true\` to mark it intentionally public), or set ` +
-    `\`enforcement: opt\`.`,
+    `'${p.name}' (\`requires true\` makes it public, \`requires false\` keeps it closed), ` +
+    `or set \`enforcement: opt\`.`,
   // An event-sourced `create` under denyByDefault.  A WARNING with its own code,
   // for RECOURSE (the reason the by-id read was a warning until M-T3.19 gave it
   // a surface): the author cannot gate this one — a body `requires` here is refused outright by
@@ -341,39 +343,15 @@ export const messages = {
     `belongs to the aggregate or entity field that holds the value: every response serializer ` +
     `redacts by those masks, and a \`response <Agg>Response\` record takes its masks from its ` +
     `aggregate. Mask the aggregate field instead (\`${p.field}: T mask unless …\`).`,
-  "loom.field-mask-event-channel": (p: { event: unknown; channel: unknown; field: unknown }) =>
-    `event '${p.event}' carries the \`mask unless\` field '${p.field}' and is published on ` +
-    `channel '${p.channel}' — a channel message is delivered to every subscriber unredacted (no ` +
-    `principal is in scope on the consuming side), so the masked value would leave the read ` +
-    `boundary. Emit a redacted or derived value instead (an id, a bucket, a boolean), or take the ` +
-    `event off the channel.`,
   "loom.field-mask-event-broker": (p: BrokerMask) =>
-    `event '${p.event}' declares the \`mask unless\` field '${p.field}' and is carried by channel '${p.channel}', bound to the broker '${p.storage}': the message is published there in the clear, and a deployable that reads the channel applies its own rules to it. Delivery inside one deployable is not affected. Take the event off that channel, or write \`exposed\` on the field to accept it.`,
-  "loom.field-exposed": (p: { name: unknown; field: unknown }) =>
-    `'${p.name}.${p.field}' is \`exposed\`: its value is readable in clear on a broker channel or the event stream.`,
-  "loom.field-exposed-without-mask": (p: { name: unknown; field: unknown }) =>
-    `'${p.name}.${p.field}' is \`exposed\` but has no \`mask unless\` to waive. Remove \`exposed\`.`,
+    `event '${p.event}' declares the \`mask unless\` field '${p.field}' and is carried by channel '${p.channel}', bound to the broker '${p.storage}': the message is published there in the clear, and a deployable that reads the channel applies its own rules to it. Delivery inside one deployable is not affected. Take the event off that channel, or accept it by writing the value as \`${p.field}: exposed(…)\` in every \`emit ${p.event}\`.`,
+  "loom.field-mask-event-broker#not-emitted": (p: BrokerMask) =>
+    `event '${p.event}' declares the \`mask unless\` field '${p.field}' and is carried by channel '${p.channel}', bound to the broker '${p.storage}', where it is published in the clear. No \`emit\` raises the event, so nothing can accept that. Raise it with an \`emit\` that writes \`${p.field}: exposed(…)\`, or take \`mask unless\` off the event field.`,
   "loom.field-mask-unique-oracle": (p: { name: unknown; field: unknown }) =>
     `aggregate '${p.name}' declares a \`unique\` key on the \`mask unless\` field '${p.field}', ` +
     `so its create answers 409 when a guessed value already exists — an existence oracle on a ` +
     `value the caller cannot read. Gate the create with a \`requires\` that includes the mask ` +
     `predicate, or drop the field from the key.`,
-  "loom.field-mask-projection-source": (p: { name: unknown; src: unknown; fields?: unknown }) =>
-    `projection '${p.name}' reads the \`mask unless\` field(s) '${p.fields}' of its source ` +
-    `'${p.src}', which no projection read redacts. Leave them out, or read through its routes.`,
-  "loom.field-mask-projection-source#part": (p: { name: unknown; src: unknown; via: unknown }) =>
-    `projection '${p.name}' ${p.via} aggregate '${p.src}', whose contained part has a ` +
-    `\`mask unless\` field no projection read redacts. Read it through its own routes.`,
-  "loom.field-mask-projection-source#fold": (p: {
-    name: unknown;
-    event: unknown;
-    field: unknown;
-  }) =>
-    `projection '${p.name}' folds event '${p.event}', whose emitted payload carries the ` +
-    `\`mask unless\` field '${p.field}' — a projection row is served unredacted (no mask marker, ` +
-    `no principal in scope on its read routes), so folding the masked value launders it into ` +
-    `cleartext. Emit a redacted or derived value instead (an id, a bucket, a boolean), or drop ` +
-    `the mask.`,
   "loom.audited-backend-unsupported": (p: { name: unknown; kind: unknown; names: unknown }) =>
     `aggregate '${p.name}' has 'audited' ${p.kind}(s) ${p.names}, but no backend deployable ` +
     `hosts this context, so no audit record is emitted for them. Host the context on a backend ` +

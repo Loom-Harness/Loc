@@ -7,12 +7,21 @@
 // `DIAGNOSTIC_MESSAGES`, and `test/system/diagnostic-catalog.test.ts` fails on a
 // key filed under the wrong family.
 
-import type { MessageEntry } from "./_shared.js";
+import { didYouMean, type MessageEntry } from "./_shared.js";
 
 /** The code first-segments this family owns. */
-export const segments = ["reserved", "builtin", "unchecked"] as const;
+export const segments = ["reserved", "builtin", "unchecked", "value"] as const;
 
 export const messages = {
+  "loom.value-unknown": (p: {
+    value: unknown;
+    label: unknown;
+    known: unknown;
+    suggestion?: unknown;
+  }) =>
+    `'${p.value}' is not a known \`${p.label}\` value.` +
+    didYouMean(p.suggestion) +
+    ` Known values: ${p.known}.`,
   "loom.unchecked-position": (p: { name: unknown; why: unknown }) =>
     `'unchecked' on '${p.name}' ${p.why}.  \`unchecked\` opts an \`X id\`, \`X id?\` or \`X id[]\` field of an ` +
     `aggregate or an entity part out of the existence check and the foreign key; remove it.`,
@@ -46,9 +55,9 @@ export const messages = {
   // src/language/validators/reserved-names.ts
   // ----------------------------------------------------------------------
   // The repository contract verbs are the aggregate's static read surface, so a
-  // callable of the same name would shadow `Order.get(id)`.
+  // `create` of the same name would shadow `Order.get(id)`.
   "loom.reserved-aggregate-verb": (p: { name: unknown; aggregate: unknown }) =>
-    `'${p.name}' is a read on the aggregate itself (\`${p.aggregate}.${p.name}(…)\`), so an operation or \`create\` cannot take it. Rename it.`,
+    `'${p.name}' is a read on the aggregate itself (\`${p.aggregate}.${p.name}(…)\`), so a \`create\` cannot take it. Rename it.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/reserved-member-names.ts

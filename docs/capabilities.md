@@ -206,8 +206,8 @@ not give, so no backend leaves the comparison to SQL), and the term is never
 true without a principal.  Because a capability filter is installed on every
 read of the aggregate, the synthesised `GET /<plural>/{id}` included, a
 principal term is the way to scope single-record reads by role today (the
-by-id route has no `requires` surface; see `loom.default-deny-by-id-ungated`
-in [auth.md](auth.md)).  A filtered-out row reads 404 there.
+by-id route takes its `requires` from `policy { read … }` alone; see
+[auth.md](auth.md)).  A filtered-out row reads 404 there.
 
 A typed `kind: api` call to another deployable forwards the caller's own
 credential and its `x-org-context` org switch
@@ -659,9 +659,9 @@ Pairs whose features meet at a deployable, a resource or a field, rather than on
 | an event-sourced aggregate emitting an event a broker-bound channel carries | node, dotnet (the event append and the outbox row commit separately); python, java, elixir (unwitnessed) |
 | a `timerSource` whose event rides a broker-bound channel | node (the tick is dispatched in-process); the other four (unwitnessed) |
 | a value object field whose type is a value object with an invariant | elixir (the inner invariant never runs) |
-| an event carrying a `mask unless` value on a channel | every backend (`loom.field-mask-event-channel`) |
+| an event field carrying a `mask unless` value without that mask | every backend (`loom.mask-flow`) |
 | a unique key over a `mask unless` field whose create is not gated on the mask | every backend (`loom.field-mask-unique-oracle`) |
-| an operation answering `<payload> or <error>`, served to a ui | react, vue, svelte, angular (the api client does not compile) |
+| an operation answering `<payload> or <error>`, served to a ui | vue, svelte, angular (the api client does not compile) |
 
 ```ddd
 event Opened { account: Account id, owner: string }

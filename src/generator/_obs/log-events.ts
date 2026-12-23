@@ -335,6 +335,9 @@ export const LogEvents = {
     fields: ["aggregate", "op", "error"],
   },
   internalError: { event: "internal_error", level: "error", fields: ["error", "status"] },
+  /** Boot, once: no key is set for the opaque ids of another tenant's actors in
+   *  a history, so those actors are hidden without one. */
+  historyPseudonymsOff: { event: "history_pseudonyms_off", level: "warn", fields: ["reason"] },
   /** The by-id read cache's store refused a call (`kind: cache`).  A read
    *  falls back to the database; a failed eviction leaves an entry that
    *  expires at its ttl. */

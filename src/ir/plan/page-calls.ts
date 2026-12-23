@@ -14,6 +14,7 @@ import type { ExprIR, SystemIR, UiIR } from "../types/loom-ir.js";
 import { routeReplyPlan } from "../util/routed-handler.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../util/walk.js";
 import { createRequestFields } from "./create-request.js";
+import { isOrgSwitchCall } from "./org-switch.js";
 import { resolveRoute } from "./route-handler.js";
 import { routeSuccess } from "./route-success.js";
 
@@ -69,8 +70,15 @@ function scanPageCalls(
   ): void => {
     const formOperands = new Set<ExprIR>();
     const linkOperands = new Set<ExprIR>();
+    // `OrgSwitch`'s operands name routes the switcher reads itself, with its
+    // own arguments; `org-switch-checks.ts` judges them.
+    const switchOperands = new Set<ExprIR>();
     const markOperands = (e: ExprIR): void => {
       if (e.kind !== "call") return;
+      if (isOrgSwitchCall(e)) {
+        for (const a of e.args) switchOperands.add(a);
+        return;
+      }
       if (e.name === "Anchor") {
         const i = (e.argNames ?? []).indexOf("href");
         if (i >= 0) {
@@ -84,6 +92,7 @@ function scanPageCalls(
       if (first) formOperands.add(first);
     };
     const visit = (e: ExprIR): void => {
+      if (switchOperands.has(e)) return;
       if (e.kind === "call" && e.callKind === "page-api-op") {
         out.push({
           site,

@@ -14,10 +14,8 @@ system Shop {
       }
       workflow cancelTwice transactional {
         create(src: Order id) {
-          let a = Order.get(src)
-          let b = Order.get(src)
-          a.cancel()
-          b.cancel()
+          send CancelOrderCommand { id: src }
+          send CancelOrderCommand { id: src }
         }
       }
     }
