@@ -614,43 +614,6 @@ ${opts.web ?? ""}
 ${opts.e2e ?? ""}
 }`;
 
-// A ui placing `OrgSwitch`, for its three codes.
-const orgSwitchSystem = (switcher: string, tenant: string, extra = "") => `
-system S {
-  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
-  roles { admin grants [membersManage] }
-  subdomain Core {
-    tenancy using Org { membership using Member(manage: membersManage, founderRole: admin) }
-    permissions { membersManage, found }
-    sensitivity { pii }
-    context People has handlers {
-      aggregate Org has crud { name: string }
-      aggregate Member is tenantOwned { }
-      policy { write Org requires currentUser.permissions.contains(permissions.found) }
-    }
-  }
-  api PeopleApi has routes(of: Core) { route GET "/orgs/search" send People.SearchOrgs }
-  ${extra}
-  storage primary { type: postgres }
-  resource state { for: People, kind: state, use: primary }
-  ui Web { page Home { route: "/" body: Stack { ${switcher} } } }
-  deployable d {
-    platform: node, contexts: [People], dataSources: [state], serves: PeopleApi, port: 4000
-    auth: required
-    tenant: ${tenant}
-  }
-  deployable w { platform: web, design: shadcn, targets: d, ui: Web, port: 3001, auth: ui }
-}
-language Domain {
-  term Org { plural: Orgs }
-  term Member { plural: Members }
-  term MemberErasure { plural: MemberErasures }
-  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
-  term MemberFounding { plural: MemberFoundings }
-}
-`;
-const ORG_SWITCH = "OrgSwitch { mine: PeopleApi.myMemberships, others: PeopleApi.searchOrgs }";
-
 const FIRING_FIXTURES: Record<string, string> = {
   // `toBeAbsent()` rewrites onto the receiver (`"<key>" in <obj>`), so it needs
   // a FIELD READ to name a key.  A bare let-bound name supplies none — and in
