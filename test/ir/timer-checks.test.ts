@@ -38,7 +38,7 @@ system Reaping {
       aggregate Sweep { runId: string }
       event SweepTick { sweep: Sweep id, at: datetime }
       event SweepRan  { sweep: Sweep id, at: datetime }
-      channel Ticks { carries: SweepTick }
+      channel Ticks { carries: SweepTick  retention: ephemeral }
       workflow SweepRun persistedAs: eventLog {
         sweep: Sweep id
         firedAt: datetime
@@ -93,7 +93,7 @@ describe("timerSource IR validation", () => {
         subdomain M { context C has handlers {
           aggregate A { n: string  create make() { emit Made { a: id } } }
           event Made { a: A id }
-          channel Ch { carries: Made }
+          channel Ch { carries: Made  retention: ephemeral }
           workflow W persistedAs: eventLog {
             a: A id
             on(m: Made) by m.a { emit Made { a: m.a } }
@@ -181,7 +181,7 @@ describe("timerSource IR validation", () => {
       subdomain Up { context Clock {
         aggregate Run has crud { label: string }
         event Tick { run: Run id, at: datetime }
-        ${channel ? "channel Ticks { carries: Tick }" : ""} } }
+        ${channel ? "channel Ticks { carries: Tick  retention: ephemeral }" : ""} } }
       subdomain Down { context Billing {
         aggregate Cut has crud { at: datetime }
         workflow OnTick { run: Run id  create(t: Tick) by t.run { let c = Cut.create(at: t.at) } } } }

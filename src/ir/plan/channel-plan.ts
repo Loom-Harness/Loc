@@ -54,9 +54,10 @@ export interface ChannelPlan {
   /** Events a hosted context's `retention: log | work` channel carries, plus
    *  the events {@link listenerDurableEvents} makes durable. */
   hostedDurable: ReadonlySet<string>;
-  /** Events an in-process listener consumes that no broker carries, on a
-   *  target whose listeners are durable by default
-   *  (`facts.durableListeners`).  Empty elsewhere. */
+  /** Events an in-process listener consumes that no broker carries and that
+   *  not only `retention: ephemeral` channels carry, on a target whose
+   *  listeners are durable by default (`facts.durableListeners`).  Empty
+   *  elsewhere. */
   listenerDurable: ReadonlySet<string>;
   /** Events a wired, non-hosted `retention: log | work` channel carries — the
    *  durable events this deployable can only CONSUME. */
@@ -116,12 +117,24 @@ function durableCarries(channels: readonly ChannelIR[]): Set<string> {
   return out;
 }
 
+/** Events every carrying channel of which is `retention: ephemeral`: the
+ *  model chose at-most-once for them, so their listeners, server-side ones
+ *  included, are at-most-once too.  An event no channel carries is not one,
+ *  and neither is an event some durable channel also carries — durable stays
+ *  durable (docs/target-language.md section 5). */
+function ephemeralOnlyEvents(channels: readonly ChannelIR[]): Set<string> {
+  const carried = new Set(channels.flatMap((ch) => ch.carries));
+  const durable = durableCarries(channels);
+  return new Set([...carried].filter((ev) => !durable.has(ev)));
+}
+
 /** The events delivered through the outbox for no reason but a listener: every
- *  event a hosted in-process listener consumes that no wired binding carries.
- *  A channel is about crossing deployables, not about durability, so a target
- *  whose listeners are durable (`facts.durableListeners`) retries, dedupes and
- *  parks these like a channel-carried durable event.  Empty without a system
- *  and on a target that keeps the inline at-most-once delivery. */
+ *  event a hosted in-process listener consumes that no wired binding carries
+ *  and that is not carried only by ephemeral channels ({@link
+ *  ephemeralOnlyEvents}).  A target whose listeners are durable
+ *  (`facts.durableListeners`) retries, dedupes and parks these like a
+ *  channel-carried durable event.  Empty without a system and on a target
+ *  that keeps the inline at-most-once delivery. */
 export function listenerDurableEvents(
   contexts: readonly BoundedContextIR[],
   system?: ChannelPlanSystem,
@@ -135,9 +148,12 @@ export function listenerDurableEvents(
   const brokerEvents = new Set(
     brokerChannelBindings(system.deployable, system.sys).flatMap((b) => b.events),
   );
+  const ephemeralOnly = ephemeralOnlyEvents(
+    system.sys.subdomains.flatMap((d) => d.contexts).flatMap((c) => c.channels ?? []),
+  );
   const ctxByName = new Map(contexts.map((c) => [c.name, c] as const));
   const consumed = consumedEventNames({ contextNames: [...ctxByName.keys()] }, ctxByName);
-  return new Set([...consumed].filter((ev) => !brokerEvents.has(ev)));
+  return new Set([...consumed].filter((ev) => !brokerEvents.has(ev) && !ephemeralOnly.has(ev)));
 }
 
 /** The channel plan of the deployable hosting `contexts`.  Without a system
