@@ -28,7 +28,7 @@ import type { SystemIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
 import { jsGlobal } from "../../_imports/ts.js";
 import { historyActorStatements } from "../../_persistence/history-actor-sql.js";
-import { authModule, NODE_MODULES, obsModule } from "../layout.js";
+import { authModule, obsModule } from "../layout.js";
 import { renderTsExpr } from "../render-expr.js";
 
 /** The per-project `platform/audit/actors.ts` module. */
