@@ -54,6 +54,7 @@ import { runHistoryActorChecks } from "./history-actors.mjs";
 import { runHistoryReadGateChecks } from "./history-read-gate.mjs";
 import { runHistoryStoreChecks } from "./history-store.mjs";
 import { runNestedSensitiveChecks } from "./nested-sensitive.mjs";
+import { runWorkflowStoreChecks } from "./workflow-stores.mjs";
 import { runConsumedFoldChecks } from "./consumed-fold.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
 import { runMixedDurabilityChecks } from "./mixed-durability.mjs";
@@ -788,6 +789,11 @@ if (runsCheck("history-read-gate")) {
 if (runsCheck("nested-sensitive")) {
   process.stdout.write("\n▶ nested-sensitive\n");
   const checks = await runNestedSensitiveChecks();
+// The checks of the workflow instances' and the outbox's stores
+// (workflow-stores.mjs): rendered modules no generated app emits.
+if (runsCheck("workflow-stores")) {
+  process.stdout.write("\n▶ workflow-stores\n");
+  const checks = await runWorkflowStoreChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

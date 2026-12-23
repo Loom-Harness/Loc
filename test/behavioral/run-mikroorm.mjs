@@ -43,6 +43,7 @@ import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, mountsFileRoutes,
 import { copyHatches, writeCaseSource } from "./case-source.mjs";
 import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
+import { runWorkflowStoreChecksOnMikroorm } from "./workflow-stores.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
@@ -474,6 +475,19 @@ for (const c of active) {
 
 await oidc?.stop();
 
+// The checks of the workflow instances' and the outbox's stores
+// (workflow-stores.mjs): rendered modules no generated app emits.
+let storesFailed = 0;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("workflow-stores"))) {
+  process.stdout.write("\n▶ workflow-stores  [mikroorm]\n");
+  const checks = await runWorkflowStoreChecksOnMikroorm({ databaseUrl: DATABASE_URL });
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) storesFailed = 1;
+}
+
 const wireBad = await wire.finish();
 
-process.exit(loop.finish(wireBad));
+process.exit(loop.finish(wireBad) || storesFailed);
