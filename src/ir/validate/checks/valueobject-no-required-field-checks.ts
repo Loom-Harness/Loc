@@ -21,11 +21,11 @@ import {
   requiredLeaves,
   type ValueObjectScope,
 } from "../../plan/value-object-columns.js";
-import type { EnrichedSystemIR, FieldIR } from "../../types/loom-ir.js";
+import type { EnrichedDeclaredSystemIR, FieldIR } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 export function validateValueObjectNoRequiredField(
-  sys: EnrichedSystemIR,
+  sys: EnrichedDeclaredSystemIR,
   diags: LoomDiagnostic[],
 ): void {
   for (const mod of sys.subdomains) {

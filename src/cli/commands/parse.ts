@@ -3,6 +3,7 @@ import type { Command } from "commander";
 import { validate } from "../../api/index.js";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { sharedContexts } from "../../ir/plan/event-org.js";
+import { tenancyViews } from "../../ir/util/tenancy-view.js";
 import { validateLoomModel } from "../../ir/validate/validate.js";
 import { hostValidateOptions, parseProject, readSource, withJsonStdout } from "../project.js";
 import {
@@ -82,7 +83,7 @@ async function runParse(file: string, opts: { allWarnings?: boolean } = {}) {
 
   // The org-less contexts: data every org shares (docs/tenancy.md).
   for (const sys of result.loom.systems) {
-    const shared = sharedContexts(sys);
+    const shared = [...new Set(tenancyViews(sys).flatMap((v) => sharedContexts(v)))];
     if (shared.length > 0)
       console.log(`${sys.name}: shared (org-less) contexts: ${shared.join(", ")}`);
   }

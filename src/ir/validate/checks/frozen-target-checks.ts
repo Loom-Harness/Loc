@@ -62,6 +62,7 @@ import { sendsIn } from "../../plan/workflow-sends.js";
 import { workflowStartFor } from "../../plan/workflow-start.js";
 import type {
   BoundedContextIR,
+  DeclaredSystemIR,
   DeployableIR,
   ExprIR,
   SystemIR,
@@ -86,17 +87,31 @@ import { mountedUis } from "./ui-framework-checks.js";
 const perArm = (r: EntryResult | undefined): boolean => r !== undefined && answersPerArm(r);
 
 /** How one post-freeze construct is found in a model.  A construct carries a
- *  backend detector, a ui detector, or both. */
+ *  backend detector, a ui detector, or both, or a detector over the declared
+ *  system (a fact no single tenancy's view shows). */
 export interface PostFreezeRow {
   /** The construct as the author wrote it, for the message (`` `undo` steps``). */
   readonly label: string;
   readonly backend?: (ctx: BoundedContextIR, sys: SystemIR, d: DeployableIR) => ConstructUse[];
   readonly ui?: (ui: UiIR, sys: SystemIR) => ConstructUse[];
+  readonly system?: (sys: DeclaredSystemIR) => ConstructUse[];
 }
 
 /** Where each post-freeze construct is used.  A `Record` over the union, so a
  *  construct cannot be listed without its detector. */
 export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRow>> = {
+  "tenancy:several@system": {
+    label: "several tenancies in one system",
+    system: (sys) =>
+      sys.tenancies.length < 2
+        ? []
+        : [
+            {
+              what: `system '${sys.name}' (${sys.tenancies.map((t) => `\`tenancy using ${t.registryName}\``).join(", ")})`,
+              source: sys.name,
+            },
+          ],
+  },
   "reply:route@api": {
     label: "a route's `reply { … }` block",
     backend: (ctx, sys, d) => {
@@ -887,6 +902,26 @@ function refuse(
     source: use.source,
     origin: use.origin,
   });
+}
+
+/** Refuse, on every frozen target `sys` declares, the constructs that are facts
+ *  of the whole system. */
+export function validateFrozenSystem(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
+  const backends = new Set(backendPlatformNames());
+  for (const row of Object.values(POST_FREEZE_ROWS)) {
+    const uses = row.system?.(sys) ?? [];
+    if (uses.length === 0) continue;
+    for (const d of sys.deployables) {
+      const backend = backends.has(d.platform) && factsFor(d.platform)?.frozen === true;
+      const ui = mountedUis(sys, d)
+        .map(({ fw }) => frozenUiTarget(fw, d))
+        .find((t) => t !== undefined);
+      if (!backend && ui === undefined) continue;
+      for (const use of uses)
+        if (backend) refuse(diags, row, use, d, `platform ${d.platform}`, liveBackends());
+        else refuse(diags, row, use, d, ui!, liveUiTargets());
+    }
+  }
 }
 
 /** Refuse every use of a post-freeze construct on a frozen target.  `rows`

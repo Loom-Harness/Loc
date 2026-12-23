@@ -29,6 +29,7 @@ import { findValueObjectInScope } from "../../../src/ir/util/reachable-types.js"
 import { expectReach } from "../../_helpers/census-reach.js";
 import { frontendAggregateOf } from "../../_helpers/enriched-frontend-builders.js";
 import { CONTRACT_FRAMEWORKS, trackedFrontendModels } from "../../_helpers/frontend-models.js";
+import { systemsOf } from "../../_helpers/system-view.js";
 
 interface Cell {
   file: string;
@@ -91,7 +92,7 @@ function serialize(m: FrontendAggregate, probes: readonly string[]) {
 async function cells(): Promise<Cell[]> {
   const out: Cell[] = [];
   for (const { file, model } of await trackedFrontendModels()) {
-    for (const sys of model.systems) {
+    for (const sys of systemsOf(model)) {
       if (sys.uis.length === 0) continue;
       const contract = buildFrontendContract(model, sys);
       for (const d of sys.deployables) {

@@ -11,6 +11,7 @@ import {
   systemHasCrossOrgEmits,
 } from "../../../src/ir/plan/cross-org-emit.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const model = (members: string, extra = "", deployable = "") => `
 system S {
@@ -50,7 +51,7 @@ async function codes(src: string): Promise<{ code: string; severity: string; mes
 describe("an operation's with block", () => {
   it("lowers to its emits, each carrying the block's org, and crosses orgs", async () => {
     const loom = await buildLoomModel(model(TELL));
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const agg = sys.subdomains[0]!.contexts[0]!.aggregates.find((a) => a.name === "Bulletin")!;
     const emits = [...aggregateCrossOrgEmits(sys, agg)];
     expect(emits.map((e) => e.eventName)).toEqual(["Told"]);
@@ -63,7 +64,7 @@ describe("an operation's with block", () => {
           with organizationContext.org = partner { emit PartnerLinked { partner: partner, other: partner } }
         }`);
     const loom = await buildLoomModel(src);
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const agg = sys.subdomains[0]!.contexts[0]!.aggregates.find((a) => a.name === "Bulletin")!;
     expect(aggregateCrossOrgEmits(sys, agg).size).toBe(0);
     expect((await codes(src)).map((d) => d.code)).toContain("loom.with-org-override");

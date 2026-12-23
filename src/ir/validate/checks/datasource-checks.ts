@@ -16,6 +16,7 @@ import type {
   AggregateIR,
   BoundedContextIR,
   DataSourceIR,
+  DeclaredSystemIR,
   DeployableIR,
   EnrichedAggregateIR,
   ExprIR,
@@ -50,7 +51,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // have a dataSource to point at.
 // ---------------------------------------------------------------------------
 
-export function validateDataSourceCoverage(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateDataSourceCoverage(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const ctxByName = new Map<string, BoundedContextIR>();
   for (const m of sys.subdomains) for (const c of m.contexts) ctxByName.set(c.name, c);
   const dsByName = new Map<string, DataSourceIR>();
@@ -145,7 +146,7 @@ export function validateDataSourceCoverage(sys: SystemIR, diags: LoomDiagnostic[
 // bind one Postgres storage.
 // ---------------------------------------------------------------------------
 
-export function validateSingleStoragePerType(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateSingleStoragePerType(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const dsByName = new Map<string, DataSourceIR>();
   for (const d of sys.dataSources) dsByName.set(d.name, d);
   const typeOf = new Map(sys.storages.map((s) => [s.name, s.type]));
@@ -217,7 +218,7 @@ export function validateSingleStoragePerType(sys: SystemIR, diags: LoomDiagnosti
 // context through its api or receives its events.
 // ---------------------------------------------------------------------------
 
-export function validateContextSingleHost(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateContextSingleHost(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const hosts = new Map<string, DeployableIR[]>();
   for (const dep of sys.deployables) {
     if (!platformOwnsBackend(dep.platform)) continue;
@@ -253,7 +254,10 @@ export function validateContextSingleHost(sys: SystemIR, diags: LoomDiagnostic[]
 // the wire shape, not the object).
 // ---------------------------------------------------------------------------
 
-export function validateFileFieldObjectStorage(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateFileFieldObjectStorage(
+  sys: DeclaredSystemIR,
+  diags: LoomDiagnostic[],
+): void {
   const ctxByName = new Map<string, BoundedContextIR>();
   for (const m of sys.subdomains) for (const c of m.contexts) ctxByName.set(c.name, c);
   const dsByName = new Map<string, DataSourceIR>();
@@ -758,7 +762,7 @@ function coverageGapReason(kind: string, ctx: BoundedContextIR): string | undefi
 // generated yet.
 // ---------------------------------------------------------------------------
 
-export function validateSeveralDatabases(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateSeveralDatabases(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
   const subdomainOf = subdomainLookup(sys);
   for (const dep of sys.deployables) {

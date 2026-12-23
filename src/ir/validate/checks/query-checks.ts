@@ -12,11 +12,11 @@ import { isMoneyType } from "../../plan/money-ops.js";
 import type {
   AggregateIR,
   BoundedContextIR,
+  DeclaredSystemIR,
   EnrichedAggregateIR,
   EntityPartIR,
   ExprIR,
   RefKind,
-  SystemIR,
   TypeIR,
 } from "../../types/loom-ir.js";
 import { TENANT_OWNED_CAPABILITY } from "../../util/tenant-stance.js";
@@ -524,7 +524,7 @@ export const GATE_ALLOWED_REFS: ReadonlySet<RefKind> = new Set<RefKind>([
 export function validatePolicyReadGates(
   ctx: BoundedContextIR,
   diags: LoomDiagnostic[],
-  sys?: SystemIR,
+  sys?: DeclaredSystemIR,
 ): void {
   // A `read` gate may also name a resource of this context with verbs
   // (`policy { read jobs requires … }`): it covers the resource's read verbs.

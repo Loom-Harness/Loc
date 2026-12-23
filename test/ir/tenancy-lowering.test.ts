@@ -8,6 +8,7 @@
 import { describe, expect, it } from "vitest";
 import { schemaFromModule } from "../../src/system/migrations-builder.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { theSystem } from "../_helpers/system-view.js";
 
 const TENANCY_SOURCE = `
 system Billder {
@@ -29,7 +30,7 @@ language Domain { term Invoice { plural: Invoices } term Plan { plural: Plans } 
 describe("tenancy — SystemIR lowering", () => {
   it("carries the declaration as SystemIR.tenancy { claimField, registryName }", async () => {
     const ir = await buildLoomModel(TENANCY_SOURCE);
-    expect(ir.systems[0]!.tenancy).toEqual({
+    expect(theSystem(ir).tenancy).toEqual({
       claimField: "tenantId",
       registryName: "Organization",
     });
@@ -39,7 +40,7 @@ describe("tenancy — SystemIR lowering", () => {
     const ir = await buildLoomModel(
       TENANCY_SOURCE.replace("tenant: user.tenantId", 'tenant: header "x-tenant"'),
     );
-    expect(ir.systems[0]!.tenancy).toEqual({ claimField: "", registryName: "Organization" });
+    expect(theSystem(ir).tenancy).toEqual({ claimField: "", registryName: "Organization" });
   });
 
   it("stays undefined when the system declares no tenancy", async () => {
@@ -50,7 +51,7 @@ describe("tenancy — SystemIR lowering", () => {
     
 language Domain { term Order { plural: Orders } }
 `);
-    expect(ir.systems[0]!.tenancy).toBeUndefined();
+    expect(theSystem(ir).tenancy).toBeUndefined();
   });
 });
 

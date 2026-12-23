@@ -46,11 +46,11 @@ import {
   type Aggregate,
   type BoundedContext,
   isChannel,
-  isSubdomain,
   isSystem,
   type Repository,
   type TypeRef,
 } from "./generated/ast.js";
+import { tenancyDecls, tenancyOf } from "./tenancy-scope.js";
 
 /** The capability a tenant-owned built-in mirrors. */
 const TENANT_OWNED = "tenantOwned";
@@ -64,10 +64,10 @@ export function declaresDurableChannel(ctx: BoundedContext): boolean {
   return ctx.members.some((m) => isChannel(m) && (m.retention === "log" || m.retention === "work"));
 }
 
-/** Does the system around `ctx` declare a `tenancy using` block? */
+/** Does `ctx` belong to a tenancy?  With one in the system every context does. */
 export function underTenancy(ctx: BoundedContext): boolean {
   const sys = AstUtils.getContainerOfType(ctx, isSystem);
-  return !!sys?.members.some((m) => isSubdomain(m) && m.tenancies.length > 0);
+  return tenancyOf(ctx, tenancyDecls(sys?.members ?? [])) !== undefined;
 }
 
 function typeOf(f: BuiltinField): TypeRef {

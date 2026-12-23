@@ -5,6 +5,7 @@
 // Pure IR facts, pinned here; that every backend's runner keeps each chain's
 // history where this says is the migration-evolution legs' runtime check.
 
+import { systemsOf } from "../../_helpers/system-view.js";
 import { describe, expect, it } from "vitest";
 import { historySchemas, keepsHistory } from "../../../src/ir/plan/history-tables.js";
 import { ChainOrderCycle, chainHistories } from "../../../src/ir/plan/migration-chains.js";
@@ -14,6 +15,7 @@ import { validateFrozenTargets } from "../../../src/ir/validate/checks/frozen-ta
 import { MigrationMoveCycleError } from "../../../src/system/migration-chain.js";
 import { generateSystemFiles, recordChain } from "../../_helpers/generate.js";
 import { buildLoomModel, systemContexts } from "../../_helpers/ir.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const SRC = `
 system S {
@@ -166,7 +168,7 @@ ${move ? `migration "${move}" { ${move === "to-b" ? "A.Note -> B.Note" : "B.Note
 
 describe("history tables", () => {
   it("each context with an audited target or a provenanced field keeps its own, in its schema", async () => {
-    const sys = (await buildLoomModel(SRC)).systems[0]!;
+    const sys = theSystem(await buildLoomModel(SRC));
     const contexts = systemContexts(sys);
     const byName = (n: string) => contexts.find((c) => c.name === n)!;
     expect(keepsHistory(byName("Sales"), "audit")).toBe(true);
@@ -200,7 +202,7 @@ system S {
 `;
   const refusals = async (src: string): Promise<LoomDiagnostic[]> => {
     const diags: LoomDiagnostic[] = [];
-    for (const sys of (await buildLoomModel(src)).systems) {
+    for (const sys of systemsOf(await buildLoomModel(src))) {
       validateFrozenTargets(sys, diags, ["history:multiSchema@deployable"]);
     }
     return diags;

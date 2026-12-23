@@ -22,6 +22,7 @@ import {
 import { type HarnessConfig, parseHarnessConfig } from "../../conformance/harness-contract.js";
 import { backendProbeSets } from "../../conformance/model.js";
 import type { EnrichedLoomModel } from "../../ir/types/loom-ir.js";
+import { deployableView } from "../../ir/util/tenancy-view.js";
 import { RUNTIME_HEADERS, RUNTIME_ROUTES } from "../../util/runtime-wire-names.js";
 import { loadValidProject } from "../project.js";
 import { type GateIssuer, startIssuer } from "./issuer.js";
@@ -100,7 +101,7 @@ export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Pr
       gate,
       await runSuite({
         dir: opts.suite,
-        sys,
+        sys: deployableView(sys, deployable),
         deployable,
         set,
         baseUrl: config.baseUrl,

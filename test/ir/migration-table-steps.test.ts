@@ -10,6 +10,7 @@ import { generateEvolvedSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { theSystem } from "../_helpers/system-view.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
@@ -37,7 +38,7 @@ function baselines(loom: EnrichedModel): Record<string, SchemaSnapshot> {
 async function derive(oldSrc: string, newSrc: string, opts: { allowDestructive?: boolean } = {}) {
   const base = baselines(await buildLoomModel(withPlurals(oldSrc)));
   const loom = await buildLoomModel(withPlurals(newSrc, oldSrc));
-  return contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, base), {
+  return contextDeltas(theSystem(loom), chainStore(theSystem(loom), base), {
     tableRenameIntents: loom.tableRenameIntents,
     allowDestructive: opts.allowDestructive,
   });
@@ -185,7 +186,7 @@ describe("table step — cross-context move (one module)", () => {
   it("is inert once the move is in the baseline", async () => {
     const moved = `${NOTES("B")}\nmigration "move-note" { A.Note -> B.Note }`;
     const loom = await buildLoomModel(withPlurals(moved));
-    const deltas = contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, baselines(loom)), {
+    const deltas = contextDeltas(theSystem(loom), chainStore(theSystem(loom), baselines(loom)), {
       tableRenameIntents: loom.tableRenameIntents,
     });
     expect(deltas.flatMap((d) => d.steps)).toEqual([]);

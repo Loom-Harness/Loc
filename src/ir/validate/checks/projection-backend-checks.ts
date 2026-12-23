@@ -15,7 +15,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformFamily } from "../../../language/validators/data/platform-rules.js";
 import { backendPlatformNames, factsFor } from "../../../platform/metadata.js";
 import { pagedReturn } from "../../stdlib/generics.js";
-import type { SystemIR } from "../../types/loom-ir.js";
+import type { DeclaredSystemIR, SystemIR } from "../../types/loom-ir.js";
 import { isQueryTimeProjection } from "../../types/loom-ir.js";
 import { macroNameOf } from "../../types/origin.js";
 import {
@@ -161,7 +161,7 @@ export function validateDocumentAggregationFilters(sys: SystemIR, diags: LoomDia
 const CROSS_CONTEXT_REPOSITORY_ARM_FAMILIES: ReadonlySet<string> = new Set(["java", "elixir"]);
 
 export function validateCrossContextRepositoryProjections(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   diags: LoomDiagnostic[],
 ): void {
   const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
@@ -206,7 +206,7 @@ export function validateCrossContextRepositoryProjections(
 // An `extern` handler has no body to check.
 
 /** True when a frozen backend deployable of `sys` hosts context `name`. */
-function frozenHosts(sys: SystemIR, name: string): boolean {
+function frozenHosts(sys: DeclaredSystemIR, name: string): boolean {
   const backends = new Set(backendPlatformNames());
   return sys.deployables.some(
     (d) =>
@@ -216,7 +216,10 @@ function frozenHosts(sys: SystemIR, name: string): boolean {
   );
 }
 
-export function validatePagedQueryHandlerShape(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validatePagedQueryHandlerShape(
+  sys: DeclaredSystemIR,
+  diags: LoomDiagnostic[],
+): void {
   for (const sd of sys.subdomains) {
     for (const c of sd.contexts) {
       for (const h of c.queryHandlers ?? []) {

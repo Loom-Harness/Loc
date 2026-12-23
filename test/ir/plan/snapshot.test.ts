@@ -15,6 +15,7 @@ import { snapshotMembers, snapshottedAggregates } from "../../../src/ir/plan/sna
 import type { LoomDiagnostic } from "../../../src/ir/validate/checks/diagnostic.js";
 import { validateFrozenTargets } from "../../../src/ir/validate/checks/frozen-target-checks.js";
 import { parseValid } from "../../_helpers/index.js";
+import { systemsOf } from "../../_helpers/system-view.js";
 
 const system = (platform: string, body: string): string => `
 system S {
@@ -75,7 +76,7 @@ describe("the frozen refusal", () => {
   const refused = async (platform: string) => {
     const loom = await enriched(platform, USES);
     const out: LoomDiagnostic[] = [];
-    for (const sys of loom.systems) validateFrozenTargets(sys, out);
+    for (const sys of systemsOf(loom)) validateFrozenTargets(sys, out);
     return out.filter((d) => d.message.includes("`snapshot(x)` and `changes(a, b)`"));
   };
   it("is raised on a frozen backend and not on node", async () => {

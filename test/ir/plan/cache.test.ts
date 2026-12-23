@@ -12,6 +12,7 @@ import {
   DEFAULT_CACHE_TTL_SECONDS,
 } from "../../../src/ir/plan/cache.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const SRC = `
 system C {
@@ -46,7 +47,7 @@ system C {
 
 async function plan() {
   const loom = await buildLoomModel(SRC);
-  const sys = loom.systems[0]!;
+  const sys = theSystem(loom);
   const ctx = sys.subdomains[0]!.contexts[0]!;
   return cachePlanFor(sys, ctx, sys.deployables[0]);
 }
@@ -86,7 +87,7 @@ describe("cache plan", () => {
     const loom = await buildLoomModel(
       SRC.replace(`, keyPrefix: "app", ttl: 30s`, "").replace("type: redis", "type: inMemory"),
     );
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const note = cachePlanFor(sys, sys.subdomains[0]!.contexts[0]!).cached.find(
       (c) => c.aggregate === "Note",
     )!;
@@ -124,7 +125,7 @@ describe("cached handler reads", () => {
         `    context Catalog has handlers {${HANDLERS}`,
       );
     const loom = await buildLoomModel(src);
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const ctx = sys.subdomains[0]!.contexts[0]!;
     return new Map(
       ctx.queryHandlers.map((h) => [h.name, cachedHandlerRead(sys, ctx, h, sys.deployables[0])]),

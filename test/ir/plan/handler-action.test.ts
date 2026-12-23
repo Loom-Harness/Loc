@@ -10,6 +10,7 @@ import type { BoundedContextIR, SystemIR } from "../../../src/ir/types/loom-ir.j
 import { handlerAction } from "../../../src/ir/util/handler-action.js";
 import { buildLoomModel } from "../../_helpers/index.js";
 import { withPlurals } from "../../_helpers/plurals.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const MODEL = (handlers: string) => `
 system Shop {
@@ -46,7 +47,7 @@ const AUTHORED = `
 
 async function load() {
   const loom = await buildLoomModel(withPlurals(MODEL(AUTHORED)));
-  const sys = loom.systems[0] as SystemIR;
+  const sys = theSystem(loom) as SystemIR;
   const d = sys.deployables.find((x) => x.name === "d")!;
   const contexts: BoundedContextIR[] = sys.subdomains
     .flatMap((s) => s.contexts)

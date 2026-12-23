@@ -186,7 +186,7 @@ export default defineMacro({
       // The tenancy's membership feed, org-less: the org switcher's "your
       // orgs" source.  The membership macro emits its handler.
       const holdsMembership = (ctx.members ?? []).some(
-        (m) => isAggregate(m) && m.name === facts?.membership,
+        (m) => isAggregate(m) && facts?.memberships?.has(m.name),
       );
       if (holdsMembership && !authored.has(routeSlotOf("GET", MEMBERSHIP_FEED_PATH))) {
         out.push(route("GET", MEMBERSHIP_FEED_PATH, handlerRef(ctx.name, MEMBERSHIP_FEED_HANDLER)));

@@ -15,6 +15,7 @@ import { descriptorFor } from "../../../platform/metadata.js";
 import { reactedEventNames, timerOwner, timerTickEndpoints } from "../../enrich/hosting-facts.js";
 import type {
   BoundedContextIR,
+  DeclaredSystemIR,
   StmtIR,
   SystemIR,
   TimerSourceIR,
@@ -179,7 +180,7 @@ export function validateTimerSources(sys: SystemIR, diags: LoomDiagnostic[]): vo
   }
 }
 
-function pushUnbound(ts: TimerSourceIR, sys: SystemIR, diags: LoomDiagnostic[]): void {
+function pushUnbound(ts: TimerSourceIR, sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   diags.push({
     severity: "warning",
     code: "loom.timer-source-unbound",

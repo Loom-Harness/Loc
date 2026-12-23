@@ -339,6 +339,11 @@ export interface RetrievalIR extends Sourced, Bypassing, CriterionReified {
 
 export interface BoundedContextIR extends Sourced {
   name: string;
+  /** Set when the context writes `has multitenancy`, with the registry it names
+   *  (`has multitenancy(Lab)`), unqualified, when it names one.  Which tenancy
+   *  the context belongs to is `tenancyOfContext`
+   *  (`src/ir/util/tenancy-view.ts`). */
+  joinsTenancy?: { registry?: string };
   enums: EnumIR[];
   valueObjects: ValueObjectIR[];
   events: EventIR[];

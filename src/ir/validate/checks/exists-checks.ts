@@ -33,9 +33,9 @@ import { sharesStorage } from "../../plan/gathered-read.js";
 import type {
   AggregateIR,
   BoundedContextIR,
+  DeclaredSystemIR,
   EnrichedLoomModel,
   ExprIR,
-  SystemIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
 import { inAppExists } from "../../util/in-app-exists.js";
@@ -127,7 +127,7 @@ export function validateExistsQuantifiers(loom: EnrichedLoomModel, diags: LoomDi
 function foreignLookup(
   ctx: BoundedContextIR,
   contexts: readonly BoundedContextIR[],
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
 ): (name: string) => AggregateIR | undefined {
   const hosts = sys.deployables.filter(
     (d) => d.targetName === undefined && d.contextNames.includes(ctx.name),

@@ -4,6 +4,7 @@ import { MigrationDestructiveError } from "../../src/system/migrations-builder.j
 import { canonicalSnapshot } from "../../src/system/snapshot.js";
 import { buildLoomModel, generateSystemFiles } from "../_helpers/index.js";
 import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
+import { theSystem } from "../_helpers/system-view.js";
 
 // #3229 follow-ups, on the migration builder:
 //
@@ -40,13 +41,13 @@ language Domain { term Account { plural: Accounts } }
 
 async function snapshotOf(source: string): Promise<SchemaSnapshot> {
   const loom = await buildLoomModel(source);
-  return contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, {}), {})[0]!.next;
+  return contextDeltas(theSystem(loom), chainStore(theSystem(loom), {}), {})[0]!.next;
 }
 
 async function evolve(v1: string, v2: string): Promise<readonly MigrationStep[]> {
   const base = await snapshotOf(v1);
   const loom = await buildLoomModel(v2);
-  return contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, { Banking: base }), {
+  return contextDeltas(theSystem(loom), chainStore(theSystem(loom), { Banking: base }), {
     backfillIntents: loom.backfillIntents,
     allowDestructive: false,
   })[0]!.steps;
@@ -201,7 +202,7 @@ describe("versioned on every table layout", () => {
     const machines = base.tables.find((t) => t.name === "machines")!;
     machines.columns = machines.columns.filter((c) => c.name !== "row_version");
     const loom = await buildLoomModel(tph(false));
-    const steps = contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, { Floor: base }), {
+    const steps = contextDeltas(theSystem(loom), chainStore(theSystem(loom), { Floor: base }), {
       allowDestructive: false,
     })[0]!.steps;
     const add = steps.find((s) => s.op === "addColumn" && s.column.name === "row_version");

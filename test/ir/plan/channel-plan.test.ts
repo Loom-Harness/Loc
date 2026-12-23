@@ -11,6 +11,7 @@ import {
 } from "../../../src/ir/plan/index.js";
 import type { EnrichedSystemIR } from "../../../src/ir/types/loom-ir.js";
 import { buildLoomModel } from "../../_helpers/index.js";
+import { theSystem } from "../../_helpers/system-view.js";
 import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 
 const SOURCE = `
@@ -229,8 +230,8 @@ system Acme {
       const node = await buildLoomModel(listenerSource("node"));
       const frozen = await buildLoomModel(listenerSource("dotnet"));
       const ctxOf = (m: typeof node) => m.systems[0].subdomains[0].contexts[0];
-      expect(contextHasOutbox(ctxOf(node), node.systems[0])).toBe(true);
-      expect(contextHasOutbox(ctxOf(frozen), frozen.systems[0])).toBe(false);
+      expect(contextHasOutbox(ctxOf(node), theSystem(node))).toBe(true);
+      expect(contextHasOutbox(ctxOf(frozen), theSystem(frozen))).toBe(false);
     });
   });
   // Row 962 (docs/target-language.md section 5): an event carried only by

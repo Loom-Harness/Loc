@@ -56,13 +56,13 @@ import {
   isRequiresStmt,
   isReturnStmt,
   isStringLit,
-  isTenancyBlock,
   isTernaryExpr,
   isTestE2E,
   isUi,
   isValueObject,
 } from "../generated/ast.js";
 import { isWellFormedMoneyLiteral, moneyLiteralText } from "../money-literal.js";
+import { tenancyAt, tenancyDecls } from "../tenancy-scope.js";
 import {
   absentPrimitiveMember,
   absentRecordMember,
@@ -321,7 +321,11 @@ export function checkUnknownMemberAccess(model: Model, accept: ValidationAccepto
           ms.member === PRINCIPAL_COPY_MEMBER && !!AstUtils.getContainerOfType(ms, isObserveDecl);
         const claims =
           ms.$cstNode && !observerCopy
-            ? absentUserClaim(recvType, ms.member, typingFor(chain).index.hasTenantMembership())
+            ? absentUserClaim(
+                recvType,
+                ms.member,
+                typingFor(chain).index.hasTenantMembership(chain),
+              )
             : undefined;
         if (claims) {
           const declared =
@@ -820,11 +824,8 @@ function isRowTenantId(e: Expression | undefined): boolean {
 function isRegistryIdTy(t: Ty, from: AstNode): boolean {
   const inner = t.kind === "optional" ? t.inner : t;
   if (inner.kind !== "id") return false;
-  const root = AstUtils.findRootNode(from);
-  for (const node of modelContents(root)) {
-    if (isTenancyBlock(node)) return node.registry?.$refText === inner.name;
-  }
-  return false;
+  const root = AstUtils.findRootNode(from) as Model;
+  return tenancyAt(from, tenancyDecls(root.members))?.registry === inner.name;
 }
 
 function bareOperandName(e: Expression | undefined): string | undefined {

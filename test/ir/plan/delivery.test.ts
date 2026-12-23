@@ -16,6 +16,7 @@ import { channelPlan } from "../../../src/ir/plan/index.js";
 import { systemTablesOf } from "../../../src/ir/plan/system-tables.js";
 import type { SystemIR } from "../../../src/ir/types/loom-ir.js";
 import { buildLoomModel } from "../../_helpers/index.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const TABLES = systemTablesOf({ name: "api", platform: "node" });
 
@@ -51,7 +52,7 @@ system Acme {
 
 async function setup() {
   const model = await buildLoomModel(MODEL);
-  const sys = model.systems[0] as SystemIR;
+  const sys = theSystem(model) as SystemIR;
   const contexts = sys.subdomains.flatMap((d) => d.contexts);
   const plan = channelPlan(contexts, {
     deployable: sys.deployables[0] as SystemIR["deployables"][number],

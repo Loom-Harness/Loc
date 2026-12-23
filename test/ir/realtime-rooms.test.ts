@@ -18,6 +18,7 @@ import type { BoundedContextIR, SystemIR } from "../../src/ir/types/loom-ir.js";
 import { type RealtimeRoomPlan, realtimeRoomPlan } from "../../src/ir/util/realtime-rooms.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { theSystem } from "../_helpers/system-view.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 async function diags(source: string, code: string): Promise<string[]> {
@@ -210,7 +211,7 @@ system Classify {
 async function planFor(source: string, contextName: string): Promise<RealtimeRoomPlan> {
   const { model } = await parseString(source, { validate: false });
   const ir = enrichLoomModel(lowerModel(model));
-  const sys: SystemIR = ir.systems[0]!;
+  const sys: SystemIR = theSystem(ir);
   let ctx: BoundedContextIR | undefined;
   for (const sub of sys.subdomains) {
     const hit = sub.contexts.find((c) => c.name === contextName);

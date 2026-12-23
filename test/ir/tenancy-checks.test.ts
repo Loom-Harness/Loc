@@ -16,6 +16,7 @@ import type { LoomDiagnostic } from "../../src/ir/validate/validate.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
+import { theSystem } from "../_helpers/system-view.js";
 
 const TENANCY_CODES = new Set([
   "loom.tenant-owned-without-tenancy",
@@ -180,7 +181,7 @@ describe("the plan §1 worked example", () => {
 
   it("classifyTenantStance derives the four stances (derive-don't-stamp)", async () => {
     const ir = await buildLoomModel(WORKED_EXAMPLE);
-    const sys = ir.systems[0]!;
+    const sys = theSystem(ir);
     const aggs = sys.subdomains[0]!.contexts.flatMap((c) => c.aggregates);
     const stanceOf = (name: string) =>
       classifyTenantStance(aggs.find((a) => a.name === name)!, sys);

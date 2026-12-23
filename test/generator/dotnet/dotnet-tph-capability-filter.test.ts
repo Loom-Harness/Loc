@@ -30,6 +30,7 @@ import type { Model } from "../../../src/language/generated/ast.js";
 import { plural } from "../../../src/util/naming.js";
 import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { withPlurals } from "../../_helpers/plurals.js";
+import { theSystem } from "../../_helpers/system-view.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
 async function emit(body: string): Promise<{
@@ -42,7 +43,7 @@ async function emit(body: string): Promise<{
   const doc = await helper(withPlurals(body), { validation: true });
   const loom = enrichLoomModel(lowerModel(doc.parseResult.value as Model));
   const diags = validateLoomModel(loom);
-  const sys = loom.systems[0]!;
+  const sys = theSystem(loom);
   const dep = sys.deployables.find((d) => d.platform === "dotnet")!;
   const contexts = sys.subdomains.flatMap((m) => m.contexts);
   const ns = dep.name[0]!.toUpperCase() + dep.name.slice(1);
