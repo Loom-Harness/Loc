@@ -335,14 +335,15 @@ function bodiesReached(agg: AggregateIR, op: OperationIR): StmtIR[][] {
  *  `mask unless` field (any statement depth, any path into the field).
  *  Creates are not sinks: a new row has no stored value to overwrite, and the
  *  creator chose it.  An assignment from constants or the row itself is the
- *  author's own domain logic, not the caller's input.  A called operation
- *  has no route of its own to gate, so what it writes counts for its caller
- *  (`bodiesReached`). */
+ *  author's own domain logic, not the caller's input.  A private
+ *  operation has no route to gate: what it writes counts for the operation
+ *  that calls it (`bodiesReached`). */
 function maskWriteSinks(agg: AggregateIR): MaskWriteSink[] {
   if (!carriesFieldMask(agg)) return [];
   const partsByName = new Map(agg.parts.map((p) => [p.name, p] as const));
   const out: MaskWriteSink[] = [];
   for (const op of agg.operations) {
+    if (op.visibility === "private") continue;
     const seen = new Set<string>();
     for (const statements of bodiesReached(agg, op)) {
       // A `let` bound to a contained part (`let c = comments.first()`) is a

@@ -256,6 +256,7 @@ describe("visibility taint — write sinks", () => {
   it("a caller's value handed to a private operation that writes it is gated on the caller", async () => {
     const inner = "private operation inner(v: string) { ssn := v }";
     expect(await gatesOf(`${inner} operation put(v: string) { inner(v) }`, "put")).toEqual(["ssn"]);
+    expect(await gatesOf(`${inner} operation put(v: string) { inner(v) }`, "inner")).toEqual([]);
     expect(
       await gatesOf(
         `${inner} private operation mid(v: string) { inner(v) }
