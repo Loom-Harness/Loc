@@ -58,6 +58,10 @@ export const messages = {
   "loom.ignoring-create-event-log": (p: { name: unknown; aggName: unknown }) =>
     `'${p.name}': '${p.aggName}' is stored as an event log, and a create cannot skip its ` +
     "stamps there. Remove the 'ignoring' clause.",
+  "loom.ignoring-send": (p: { record: unknown }) =>
+    `'send ${p.record} { … }' cannot take 'ignoring': the handler that runs is another unit's. ` +
+    "Carry the values as fields of the command and write 'ignoring' on that handler's create " +
+    "('let x = Agg.create(…) ignoring X').",
   "loom.ignoring-clause-placement": (p: { clause: unknown }) =>
     `'${p.clause}' sits in a position that DROPS it. A capability-filter bypass has four homes: ` +
     "a query-time projection's 'where' slot (before 'join' / 'group by' / 'select'), an inline " +

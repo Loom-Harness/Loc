@@ -65,6 +65,7 @@ import {
   isPostfixChain,
   isProjection,
   isQueryHandler,
+  isSendRhs,
   isTestBlock,
   isWorkflowCreateDecl,
   type Model,
@@ -172,6 +173,15 @@ function consumed(chain: PostfixChain): boolean {
 
 export function checkBypassPlacement(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
+    // A `send` reaches another unit's handler, so it carries values, never a
+    // clause over that handler's stamps.
+    if (isSendRhs(node) && (node.bypassAll === true || node.bypass.length > 0)) {
+      accept("error", diagMessage("loom.ignoring-send", { record: node.target.record }), {
+        node,
+        code: "loom.ignoring-send",
+      });
+      continue;
+    }
     if (!isPostfixChain(node) || !carriesIgnoring(node) || consumed(node)) continue;
     accept("error", diagMessage("loom.ignoring-clause-placement", { clause: spelling(node) }), {
       node,

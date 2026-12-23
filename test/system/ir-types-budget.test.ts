@@ -37,7 +37,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `in { … }` test line's `tenant` and `reason` (each absent when the line omits it).
   // A `fail send` test line's `context` is absent when the author writes the
   // record unqualified.
-  "aggregate.ts": 21,
+  // A stamp assignment's `capability` is absent on one an aggregate's own
+  // `stamp` block writes.
+  "aggregate.ts": 22,
 
   // Kept: the read clauses a find may lack (`requires`, `filter`,
   // `criterionRef`, `defaultSort`) and its four synthesis flags, the history
@@ -141,7 +143,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
 
   // `projection-let`'s `args` (only a parameterised query-time projection) and
   // `single` (only `P.get()`).
-  "workflow-stmt.ts": 16,
+  // A `factory-let`'s `bypassAll` / `bypassCaps` are absent on a create
+  // written without `ignoring`.
+  "workflow-stmt.ts": 18,
 };
 
 /** `name?:` property signatures anywhere in one module's text. */

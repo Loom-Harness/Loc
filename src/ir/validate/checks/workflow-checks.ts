@@ -749,14 +749,11 @@ function checkIgnoredStamps(
   if (!ignoresStamps(st)) return [];
   const at = { source: `${ctx.name}/${where.owner.name}`, origin: where.owner.origin };
   const stamping = stampingCapabilities(agg);
-  const refuse = (
-    code: "loom.ignoring-create-tenant" | "loom.ignoring-create-no-stamp",
-    cap: string,
-  ): void => {
+  const noStamp = (cap: string): void => {
     diags.push({
       severity: "error",
-      code,
-      message: diagMessage(code, {
+      code: "loom.ignoring-create-no-stamp",
+      message: diagMessage("loom.ignoring-create-no-stamp", {
         name: where.owner.name,
         aggName: agg.name,
         cap,
@@ -769,11 +766,21 @@ function checkIgnoredStamps(
     });
   };
   for (const cap of st.bypassCaps ?? []) {
-    if (cap === UNIGNORABLE_STAMP_CAPABILITY) refuse("loom.ignoring-create-tenant", cap);
-    else if (!stamping.includes(cap)) refuse("loom.ignoring-create-no-stamp", cap);
+    if (cap === UNIGNORABLE_STAMP_CAPABILITY) {
+      diags.push({
+        severity: "error",
+        code: "loom.ignoring-create-tenant",
+        message: diagMessage("loom.ignoring-create-tenant", {
+          name: where.owner.name,
+          aggName: agg.name,
+          cap,
+        }),
+        ...at,
+      });
+    } else if (!stamping.includes(cap)) noStamp(cap);
   }
   if (st.bypassAll && importedStampFields(agg, st).length === 0) {
-    refuse("loom.ignoring-create-no-stamp", "*");
+    noStamp("*");
   }
   if (agg.persistedAs === "eventLog") {
     diags.push({

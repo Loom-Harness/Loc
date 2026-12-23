@@ -59,6 +59,11 @@ system IgnoringOnCreate {
     expect(edited.createdAt).toBe("2001-02-03T04:05:06Z")
     expect(edited.updatedAt).not.toBe("2001-02-03T04:05:06Z")
     expect(edited.createdBy).toBe("import-bot")
+
+    api.entries.create({ memo: "typed in" })
+    expect(api.entries.all().items.length).toBe(3)
+    api.entries.destroy(imported)
+    expect(api.entries.all().items.length).toBe(2)
   }
 }
 

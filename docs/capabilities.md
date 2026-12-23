@@ -483,7 +483,8 @@ insert writes them instead of stamping over them:
 const e = Entry.create({ memo: cmd.memo, _imported: { createdAt: cmd.at, updatedAt: cmd.at } });
 ```
 
-A later write of the row stamps as usual. `ignoring *` skips every capability
+A later write of the row stamps as usual. A `send` takes no `ignoring`: carry
+the values on the command and write the clause on the handler's create. `ignoring *` skips every capability
 stamp except the tenant's. An aggregate's own `stamp` block belongs to no
 capability and always runs.
 
@@ -493,6 +494,7 @@ capability and always runs.
 | `loom.ignoring-create-tenant` | `ignoring tenantOwned` (create in another tenant with `with currentTenant = … { }`) |
 | `loom.ignoring-create-no-stamp` | the name stamps nothing on this aggregate |
 | `loom.ignoring-create-event-log` | the aggregate is `persistedAs: eventLog` |
+| `loom.ignoring-send` | `ignoring` is written on a `send` |
 | `loom.target-frozen-unsupported` | the context is hosted by a frozen backend |
 
 ## `precondition <event> <expr> [else <Error>]` — save-time preconditions
