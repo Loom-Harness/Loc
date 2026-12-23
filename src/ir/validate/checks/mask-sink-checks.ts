@@ -68,7 +68,7 @@ export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]
       message:
         hidden === "never"
           ? diagMessage("loom.mask-flow#lineage", { unit, via, target })
-          : diagMessage("loom.mask-flow#lineage-exposed", { unit, via, target }),
+          : diagMessage("loom.mask-flow#lineage-masked", { unit, via, target }),
       source: `${ctx.name}/${unit}`,
     });
   }

@@ -6,7 +6,8 @@
 //     value carries that value's mask; a caller it refuses gets `null` for the
 //     value and its lineage together;
 //   - `exposed(…)` accepts a value computed from a masked one, and a provenanced
-//     field written from it lists that value, never the masked input;
+//     field written from it lists that value, never the masked input; a sum
+//     over parts is computed first, since a list is recorded with every field;
 //   - a folded projection's column is redacted where its rows leave: the list
 //     and by-key routes and a query handler answering them.
 system MaskReads {
@@ -20,6 +21,14 @@ system MaskReads {
         salary: money mask unless currentUser.role == hr
         cost: money provenanced immutable mask unless currentUser.role == hr
         create(name: string, salary: money, cost: money) { name := name  salary := salary  cost := cost }
+        off: int provenanced = 0
+        contains bonuses: Bonus[]
+        entity Bonus { days: int  amount: int mask unless currentUser.role == hr }
+        operation award(days: int, amount: int) { bonuses += Bonus { days: days, amount: amount } }
+        operation tally() {
+          let days = bonuses.sum(b => b.days)
+          off := days
+        }
         operation estimate(months: int) { cost := salary * months }
         band: string provenanced = "-"
         operation grade() {
@@ -68,6 +77,8 @@ system MaskReads {
     api.employees.estimate(e, { months: 2 })
     api.employees.pay(e, { amount: 40 })
     api.employees.grade(e)
+    api.employees.award(e, { days: 3, amount: 700 })
+    api.employees.tally(e)
     let mine = api.employees.getById(e)
     expect(mine.cost.value).toBe("184000.0000")
     expect(mine.cost.lineage.inputs.where(i => i.path == "salary").first().value).toBe("92000.0000")
@@ -80,6 +91,10 @@ system MaskReads {
     let theirs = api.employees.getById(e)
     expect(theirs.salary).toBeNull()
     expect(theirs.cost).toBeNull()
+    expect(theirs.bonuses.first().amount).toBeNull()
+    expect(theirs.off.value).toBe(3)
+    expect(theirs.off.lineage.inputs.first().path).toBe("days")
+    expect(theirs.off.lineage.inputs.first().value).toBe(3)
     expect(theirs.band.value).toBe("A")
     expect(theirs.band.lineage.inputs.length).toBe(1)
     expect(theirs.band.lineage.inputs.first().path).toBe("high")
