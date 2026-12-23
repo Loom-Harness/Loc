@@ -77,29 +77,33 @@
     {
       "seq": 7,
       "method": "GET",
+      "path": "/api/rates/{id}/events",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "label": "std",
+            "occurredAt": "<timestamp>",
+            "rate": "<uuid>",
+            "type": "RateSet",
+            "version": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
       "path": "/api/locs/{id}",
       "status": 200,
       "body": {
         "id": "<volatile:key>",
         "name": "north",
         "rowVersion": 1
-      }
-    },
-    {
-      "seq": 8,
-      "method": "POST",
-      "path": "/api/orders",
-      "status": 422,
-      "body": {
-        "code": "problem.dangling-reference",
-        "detail": "The request references a record that does not exist.",
-        "instance": "/api/orders",
-        "params": {
-          "type": "Sales.Order"
-        },
-        "status": 422,
-        "title": "Unprocessable Entity",
-        "type": "about:blank"
       }
     },
     {
@@ -139,15 +143,6 @@
     {
       "seq": 11,
       "method": "POST",
-      "path": "/api/accts",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 12,
-      "method": "POST",
       "path": "/api/orders",
       "status": 422,
       "body": {
@@ -160,6 +155,15 @@
         "status": 422,
         "title": "Unprocessable Entity",
         "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/accts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
       }
     },
     {
@@ -183,13 +187,30 @@
       "seq": 14,
       "method": "POST",
       "path": "/api/orders",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/orders",
+        "params": {
+          "type": "Sales.Order"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/orders",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
       }
     },
     {
-      "seq": 15,
+      "seq": 16,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -212,7 +233,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 17,
       "method": "GET",
       "path": "/api/accts",
       "status": 200,
@@ -225,14 +246,14 @@
       ]
     },
     {
-      "seq": 17,
+      "seq": 18,
       "method": "GET",
       "path": "/api/locs",
       "status": 200,
       "body": []
     },
     {
-      "seq": 18,
+      "seq": 19,
       "method": "GET",
       "path": "/api/rates",
       "status": 200,
@@ -244,7 +265,7 @@
       ]
     },
     {
-      "seq": 19,
+      "seq": 20,
       "method": "GET",
       "path": "/api/orgs",
       "status": 200,
@@ -263,7 +284,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 21,
       "method": "GET",
       "path": "/api/orgs/{id}",
       "status": 200,
@@ -274,7 +295,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 22,
       "method": "PATCH",
       "path": "/api/accts",
       "status": 405,
@@ -288,7 +309,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 23,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -302,7 +323,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 24,
       "method": "POST",
       "path": "/api/accts",
       "status": 400,
@@ -316,7 +337,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 25,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,

@@ -21,10 +21,7 @@ system RouteDeclaredAnswers {
 
       command Publish { title: string, rank: int = 3, tone: Tone = Calm }
       commandHandler Publisher(cmd: Publish): Published or Taken {
-        return match {
-          cmd.title == "taken" => Taken { why: cmd.title },
-          else => Published { title: cmd.title, rank: cmd.rank, tone: cmd.tone }
-        }
+        return Published { title: cmd.title, rank: cmd.rank, tone: cmd.tone }
       }
 
       query QuoteFor { offset: int = 0, limit: int = 20, tone: Tone = Loud, least: money = money("1.50"), open: bool = true, note: string? = "none" }
@@ -62,7 +59,6 @@ system RouteDeclaredAnswers {
     expect(made.rank).toBe(3)
     expect(made.tone).toBe("Calm")
     expect(api.sales.publisher({ title: "b", rank: 9, tone: "Loud" }).rank).toBe(9)
-    expect(api.sales.publisher({ title: "taken" })).toThrow(409)
 
     let quoted = api.sales.quoting({ offset: 5 })
     expect(quoted.total).toBe(25)

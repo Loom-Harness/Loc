@@ -46,6 +46,7 @@ const FIXTURES = [
   "policy-row-rules-scaffolded",
   "shareable",
   "tenant-membership",
+  "ref-in-process-target",
 ] as const;
 
 import type { Backend } from "../fixtures/corpus/backends.js";
@@ -150,6 +151,8 @@ const FOREIGN_FIXTURES = [
   "unchecked-reference",
   "foreign-id-check",
   "sibling-read-policy",
+  "ref-in-process-target",
+  "seed-cross-context-order",
 ] as const;
 
 /** The corpus fixtures whose node deployable asks a read port. */

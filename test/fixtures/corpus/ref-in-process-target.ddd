@@ -64,6 +64,7 @@ system RefInProcessTarget {
     expect(api.orders.getById(order).acct).toBe(acct.id)
     expect(api.accts.getById(acct).name).toBe("main")
     expect(api.rates.getById(rate).label).toBe("std")
+    expect(api.prod.rateEvents(rate).items.length).toBe(1)
     expect(api.locs.getById(loc).name).toBe("north")
     let missing = "00000000-0000-4000-8000-00000000dead"
     expect(api.orders.create({ acct: missing, rates: [], loc: null })).toThrow(422)

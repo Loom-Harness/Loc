@@ -52,7 +52,10 @@ import {
 } from "../../../ir/plan/route-concurrency.js";
 import { resolveRoute } from "../../../ir/plan/route-handler.js";
 import { routeSuccess } from "../../../ir/plan/route-success.js";
-import { requestDefaults, serverDefaultsReadPrincipal } from "../../../ir/plan/server-default.js";
+import {
+  serverDefaultedFields,
+  serverDefaultsReadPrincipal,
+} from "../../../ir/plan/server-default.js";
 import { bytesType } from "../../../ir/util/bytes-type.js";
 import { handlerAction } from "../../../ir/util/handler-action.js";
 import { bodyCreatesNeedCurrentUser } from "../../../ir/util/op-gates.js";
@@ -436,8 +439,19 @@ function recordAnswer(
   }
 }
 
+/** The workflow instance read a handler returns, if it returns one. */
+function returnedInstanceRead(
+  h: Handler,
+): Extract<Handler["statements"][number], { kind: "instance-let" }> | undefined {
+  return h.statements.find(
+    (st): st is Extract<typeof st, { kind: "instance-let" }> =>
+      st.kind === "instance-let" && h.returnValue?.kind === "ref" && h.returnValue.name === st.name,
+  );
+}
+
 /** The schema and cast of a handler's own-spelled answer: a plain scalar or
- *  record of them as it is, any other record through `recordAnswer`. */
+ *  record of them as it is, any other record through `recordAnswer`.  A
+ *  workflow instance read answers the instance schema instead. */
 function declaredAnswer(
   h: Handler,
   ctx: EnrichedBoundedContextIR,
@@ -445,6 +459,7 @@ function declaredAnswer(
   if (h.extern || !h.returnValue || !h.returnType) return undefined;
   const scalar = scalarWire(h.returnType, ctx);
   if (scalar) return scalar;
+  if (returnedInstanceRead(h)) return undefined;
   let t: TypeIR = h.returnType;
   while (t.kind === "array" || t.kind === "optional") t = t.kind === "array" ? t.element : t.inner;
   return t.kind === "entity" ? recordAnswer(h.returnType, ctx) : undefined;
@@ -945,15 +960,13 @@ function emitRouteHandlerBody(
     if (rec) {
       // The derived request's own schema applies its constant defaults
       // (`.default(…)`), so there the door fills only the server-sourced ones.
+      const serverSourced = new Set(serverDefaultedFields(rec.fields).map((f) => f.name));
+      const atDoor = (name: string): boolean =>
+        serverSourced.has(name) ||
+        namedBody === undefined ||
+        routedParamSource(name, route, false) !== "body";
       const doorDefaults = new Map(
-        requestDefaults(rec.fields)
-          .filter(
-            (d) =>
-              d.serverSourced ||
-              namedBody === undefined ||
-              routedParamSource(d.name, route, false) !== "body",
-          )
-          .map((d) => [d.name, d.default]),
+        rec.fields.flatMap((f) => (f.default && atDoor(f.name) ? [[f.name, f.default]] : [])),
       );
       for (const f of rec.fields) addSlot(f.name, f.type, doorDefaults.has(f.name));
       materialised.push({
@@ -1007,10 +1020,7 @@ function emitRouteHandlerBody(
       : false;
   // A workflow instance read answers its instance rows: the 200 names the
   // `<Wf>InstanceResponse` the derived instance routes declare.
-  const instanceRead = h.statements.find(
-    (st): st is Extract<typeof st, { kind: "instance-let" }> =>
-      st.kind === "instance-let" && h.returnValue?.kind === "ref" && h.returnValue.name === st.name,
-  );
+  const instanceRead = returnedInstanceRead(h);
   const instanceResp = instanceRead
     ? ref(tsNamed(NODE_MODULES.workflows, SCHEMA_NAMES.instanceResponse(instanceRead.workflowName)))
     : undefined;

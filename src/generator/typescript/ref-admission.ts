@@ -19,6 +19,7 @@
 // read port (`emit/read-port.ts`) before the save transaction opens: the port
 // runs on its own database, and no transaction spans two.
 
+import { admitsByExistence } from "../../ir/plan/read-port.js";
 import {
   admittedReferences,
   type ForeignReference,
@@ -169,7 +170,7 @@ export function refPortLines(foreign: readonly ForeignProbe[] = []): string[] {
 }
 
 const throughRepository = (target: AggregateIR): boolean =>
-  byIdThroughRepository(target, hasTenantRegistry(target));
+  byIdThroughRepository(target, admitsByExistence(target));
 
 /** A probe of a target its repository reads: the ids it answers, on the save's
  *  own transaction.  A read raises no event, so it gets the dispatcher that

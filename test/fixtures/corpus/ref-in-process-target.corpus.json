@@ -1,6 +1,15 @@
 {
   "title": "a reference to an event-sourced or `shape: document` target is admitted on save through the target's repository, across contexts and inside one",
   "doc": "tenancy",
-  "backends": ["node"],
-  "note": "the frozen backends take no new rendering"
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends take no new rendering",
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the two seed rows (`Org acme`, `Org globex`): the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  }
 }
