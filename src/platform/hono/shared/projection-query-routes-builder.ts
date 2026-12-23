@@ -946,6 +946,7 @@ function emitQueryProjectionRoute(
         principalExpr: "currentUser",
       });
       body.push(`    const ${v} = currentUser !== null && (${pred});`);
+      readerUsesUser = true;
       seen.set(hiddenKey(m), v);
     }
     aliasMap.set(join.alias, {
