@@ -145,7 +145,7 @@ export const contextFiles = (context: string) => {
     schema: `${dir}/schema.ts`,
     entities: `${dir}/entities.ts`,
     readScopes: `${dir}/read-scopes.ts`,
-    readPort: `${dir}/read-port.ts`,
+    readPort: `${dir}/read-port${STORE_SUFFIX}`,
     dispatch: `${dir}/dispatch.ts`,
     bus: `${dir}/bus.ts`,
   };

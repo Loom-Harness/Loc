@@ -1,4 +1,4 @@
-// `<context>/read-port.ts` — the read port of a context whose rows a context
+// `<context>/read-port.store.ts` — the read port of a context whose rows a context
 // of another database of the same deployable reads (`src/ir/plan/read-port.ts`).
 //
 // The port lives in the producer's folder and always runs on the producer's

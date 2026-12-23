@@ -69,7 +69,7 @@ function scanTree(
   const dirOf = (name: string): string => `${slug}/${contextFiles(name).dir}`;
   const readers = projectionReaders(files.get(`${slug}/host/query-projections.ts`) ?? "");
   for (const reader of contexts) {
-    if (files.has(`${dirOf(reader.name)}/read-port.ts`)) out.ports++;
+    if (files.has(`${dirOf(reader.name)}/read-port.store.ts`)) out.ports++;
     for (const producer of contexts) {
       if (reader.database === producer.database) continue;
       out.pairs++;

@@ -523,7 +523,7 @@ before its transaction opens.  The port is generated in the producer's folder
 producer's gate and read scope inside itself:
 
 ```ts
-// customers/read-port.ts
+// customers/read-port.store.ts
 async admitsVault(ids: readonly string[]): Promise<boolean> {
   const wanted = new Set(ids);
   if (wanted.size === 0) return true;
