@@ -278,3 +278,58 @@ system S {
     expect(diagnostics.some((d) => d.code === "loom.interp-format-unknown")).toBe(true);
   });
 });
+
+describe("a `${…}` placeholder in a quoted string", () => {
+  const CODE = "loom.string-dollar-placeholder";
+
+  const model = (expr: string): string => `
+system S {
+  subdomain M { context C {
+    aggregate Order has crud {
+      qty: int
+      note: string
+      derived label: string = ${expr}
+    }
+  } }
+}
+`;
+
+  const warningsOf = async (expr: string): Promise<string[]> => {
+    const { diagnostics, errors } = await parseString(model(expr));
+    expect(errors, errors.join("\n")).toEqual([]);
+    return diagnostics
+      .filter((d) => (d.data as { code?: string } | undefined)?.code === CODE || d.code === CODE)
+      .map((d) => String(d.message));
+  };
+
+  it.each([
+    '"n ${note}"',
+    '"n ${this.note}"',
+    '"n ${note.toUpper()}"',
+    '"n ${qty + 1}"',
+    '"a \\\\\\\\${note}"',
+  ])("warns on %s", async (expr) => {
+    const found = await warningsOf(expr);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain("backtick string");
+  });
+
+  it.each([
+    // The recommended form, and the explicit spelling of the literal text.
+    "`n {note}`",
+    '"n \\${note}"',
+    // Not an expression.
+    '"n ${}"',
+    '"n ${1}"',
+    '"n ${HOME:-/tmp}"',
+    '"n $note {qty}"',
+    // Inside a backtick template `$` is ordinary text.
+    "`total: ${qty}`",
+  ])("is silent on %s", async (expr) => {
+    expect(await warningsOf(expr)).toEqual([]);
+  });
+
+  it("is silent on a regex pattern", async () => {
+    expect(await warningsOf('note.matches("^x${qty}$") ? "a" : "b"')).toEqual([]);
+  });
+});

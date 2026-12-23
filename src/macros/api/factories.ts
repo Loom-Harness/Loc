@@ -337,7 +337,6 @@ export function field(
       type,
       provenanced: opts.provenanced ?? false,
       unchecked: false,
-      exposed: false,
       ...(opts.access ? { access: opts.access } : {}),
       ...(sensitivity ? { sensitivity } : {}),
       ...(opts.default ? { default: opts.default } : {}),
@@ -725,8 +724,18 @@ export function requiresStmt(expr: Expression): RequiresStmt {
 /** A `return <expr>` statement (grammar `ReturnStmt`) — an operation /
  * handler's designed-in outcome. */
 export function returnStmt(value: Expression): ReturnStmt {
+  return answerStmt(false, value);
+}
+
+/** A `fail <expr>` statement (grammar `ReturnStmt`, `fail`) — the body answers
+ * a declared `error`. */
+export function failStmt(value: Expression): ReturnStmt {
+  return answerStmt(true, value);
+}
+
+function answerStmt(fail: boolean, value: Expression): ReturnStmt {
   const origin = currentOrigin();
-  const stmt: ReturnStmt = tag(mkReturnStmt({ $type: "ReturnStmt", value }), origin);
+  const stmt: ReturnStmt = tag(mkReturnStmt({ $type: "ReturnStmt", fail, value }), origin);
   setContainer(value, stmt, "value");
   return stmt;
 }
@@ -2150,7 +2159,10 @@ export function selfId(): IdRef {
  *  enclosing operator would otherwise rebind. */
 export function paren(inner: Expression): ParenExpr {
   const origin = currentOrigin();
-  const node: ParenExpr = tag(mkAst<ParenExpr>({ $type: "ParenExpr", inner }), origin);
+  const node: ParenExpr = tag(
+    mkAst<ParenExpr>({ $type: "ParenExpr", exposed: false, inner }),
+    origin,
+  );
   setContainer(inner, node, "inner");
   return node;
 }

@@ -28,6 +28,18 @@ export const segments = [
 
 export const messages = {
   // ----------------------------------------------------------------------
+  // src/language/validators/repository-name.ts
+  // ----------------------------------------------------------------------
+  "loom.repository-name-taken": (p: {
+    name: unknown;
+    holder: unknown;
+    aggregate: unknown;
+    ctxName: unknown;
+  }) =>
+    `${p.holder} takes the name '${p.name}', which aggregate '${p.aggregate}' of context ` +
+    `'${p.ctxName}' is read through (\`${p.aggregate}.all()\`), so '${p.aggregate}' would get ` +
+    `no repository, handlers or routes.  Rename one of the two.`,
+  // ----------------------------------------------------------------------
   // src/ir/validate/checks/save-precondition-checks.ts
   // ----------------------------------------------------------------------
   "loom.save-precondition-expr-invalid": (p: {
@@ -255,6 +267,17 @@ export const messages = {
     "correlated EXISTS needs a second alias of the same table, which no query renderer emits; " +
     "compare the row's own fields directly, quantify over a different aggregate, or test it in " +
     "an application-layer gate ('requires' / 'when'), where the read is a query of its own.",
+  "loom.exists-unsupported#ref-membership": (p: {
+    aggregate: unknown;
+    source: unknown;
+    dName: unknown;
+    platform: unknown;
+  }) =>
+    `${p.source}: 'exists ${p.aggregate}' reaches a reference-collection membership ` +
+    `('….contains(…)' over an 'X id[]' field), which deployable '${p.dName}' ` +
+    `(platform: ${p.platform}) cannot spell inside a subquery. Move the membership outside the ` +
+    "'exists', model the collection as its own aggregate and quantify over that, or host the " +
+    "context on 'platform: node'.",
   "loom.exists-unsupported#storage": (p: { aggregate: unknown; source: unknown; why: unknown }) =>
     `${p.source}: 'exists ${p.aggregate}' — ${p.why}. An EXISTS subquery reads a relational ` +
     "state table, so both the quantified aggregate and the row it filters must be stored as " +
@@ -267,6 +290,15 @@ export const messages = {
     `aggregate '${p.name}': a 'filter' capability predicate is not selectable (${p.offending}). ` +
     `Capability filters install at the query layer, so they must lower to the queryable subset: ` +
     `comparisons, &&/||/!, parens, 'this.<column>' / 'this.<vo>.<sub>' refs, 'currentUser.<field>', literals.`,
+  "loom.criterion-not-selectable#ref-membership": (p: {
+    name: unknown;
+    dName: unknown;
+    platform: unknown;
+  }) =>
+    `aggregate '${p.name}': a row filter tests membership of a reference collection ` +
+    `('….contains(…)' over an 'X id[]' field), which deployable '${p.dName}' ` +
+    `(platform: ${p.platform}) cannot spell in a row filter. Read through a 'criterion' instead, ` +
+    "model the collection as its own aggregate, or host the context on 'platform: node'.",
   "loom.criterion-not-selectable#unknown-field": (p: {
     name: unknown;
     unknown: unknown;
@@ -394,6 +426,21 @@ export const messages = {
     `timers, migration and seed ledgers). Choose a prefix that does not start with '_'.`,
   "loom.repo-unknown-read": (p: { repoName: unknown; method: unknown; suggestion?: unknown }) =>
     `repository '${p.repoName}' has no method '${p.method}'.${didYouMean(p.suggestion)}  A repository declares no reads of its own: read with get / find(id), getBy / findBy over a declared \`unique (…)\` key, or find / all over a criterion or retrieval.`,
+  "loom.repo-unknown-call": (p: {
+    receiver: unknown;
+    member: unknown;
+    agg: unknown;
+    offers: unknown;
+    instead: unknown;
+  }) =>
+    `'${p.receiver}.${p.member}(…)' names nothing: aggregate '${p.agg}' has no '${p.member}' to call by name.${p.instead}  On '${p.agg}' you can ${p.offers}.`,
+  "loom.repo-unknown-call#foreign": (p: {
+    receiver: unknown;
+    member: unknown;
+    owner: unknown;
+    ctx: unknown;
+  }) =>
+    `'${p.receiver}.${p.member}(…)' names nothing: '${p.receiver}' is an aggregate of context '${p.owner}', and a body in '${p.ctx}' reaches only its own context's aggregates. Take the value as a parameter, or move this into '${p.owner}'.`,
   "loom.history-read-placement": (p: { where: unknown }) =>
     `${p.where} reads a history with '<Repo>.history(id)', but a history read binds only with \`let\` in a queryHandler body. ` +
     `Move it into a queryHandler: \`let h = Orders.history(id)\` then \`return h\`.`,

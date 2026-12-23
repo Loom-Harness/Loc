@@ -381,7 +381,7 @@ function indentBy(s: string, pad: string): string {
  *  field.  Stamped onto the carrier as `actorId` (the who-computed slice
  *  audit / provenance read); only the id rides it, the full principal stays
  *  on `currentUser`. */
-function actorIdField(user: UserIR): string | null {
+export function actorIdField(user: UserIR): string | null {
   const field = user.fields.find((f) => f.name === "id") ?? user.fields[0];
   return field ? field.name : null;
 }
@@ -1302,10 +1302,13 @@ function renderSystemPrincipal(
     " *  the channel envelope and a tenant-scoped fold read the ambient origin, so",
     " *  an event raised on a row of another org (a write share) is recorded and",
     " *  dispatched in the row tenant's frame, as a delivery between the two orgs",
-    " *  (`deliveredInto`: the user stays behind).  Same tenant: the request's own. */",
+    " *  (`deliveredInto`: the user stays behind).  Same tenant: the request's own,",
+    " *  as for a row that names no tenant yet: a new aggregate is stamped on its",
+    " *  insert from the request, so the object the create body built still holds",
+    ' *  `""`. */',
     "export function runInRowTenant<T>(tenant: unknown, fn: () => Promise<T>): Promise<T> {",
     "  const origin = currentEventOrigin();",
-    "  if (tenant == null || (origin?.tenant ?? null) === String(tenant)) return fn();",
+    '  if (tenant == null || tenant === "" || (origin?.tenant ?? null) === String(tenant)) return fn();',
     "  return runAsEventOrigin(deliveredInto(origin, origin?.tenant ?? null, String(tenant)), fn);",
     "}",
   );

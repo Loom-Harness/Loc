@@ -31,11 +31,7 @@ import type { LoomDiagnostic } from "./checks/diagnostic.js";
 import { validateDomainServices } from "./checks/domain-service-checks.js";
 import { validateElixirMatchStatements } from "./checks/elixir-match-stmt-checks.js";
 import { validateEntityPartParams } from "./checks/entity-part-param-checks.js";
-import {
-  validateApplierMaskSources,
-  validateEventDefaults,
-  validateEventStreamReads,
-} from "./checks/event-stream-checks.js";
+import { validateEventDefaults, validateEventStreamReads } from "./checks/event-stream-checks.js";
 import { validateExistsQuantifiers } from "./checks/exists-checks.js";
 import { validateFrozenTargets } from "./checks/frozen-target-checks.js";
 import { validateGatewayParts } from "./checks/gateway-checks.js";
@@ -47,13 +43,15 @@ import { validateIndexSuggestions } from "./checks/index-suggestion-checks.js";
 import { validateLoopGateImplication } from "./checks/loop-gate-implication-checks.js";
 import {
   validateBrokerEventMasks,
-  validateExposedFields,
+  validateExposures,
   validateMaskSinks,
+  validateMigrationMasks,
   validateStateMasks,
 } from "./checks/mask-sink-checks.js";
 import { validateMemberResolution } from "./checks/member-resolution-checks.js";
 import {
   validateMigrationDataSteps,
+  validateProjectionFills,
   validateTablePrefixSupport,
   validateTableSteps,
 } from "./checks/migration-checks.js";
@@ -118,6 +116,7 @@ import {
 } from "./checks/structural-checks.js";
 import {
   backendPlatformsHostingEachContext,
+  validateAbstractProjectionSources,
   validateApiResourceBindings,
   validateAuditedOperationSupport,
   validateAuth,
@@ -228,6 +227,7 @@ export {
 export { firstNonQueryableNode } from "./checks/shared.js";
 
 import { validateCreatePosition } from "./checks/create-position-checks.js";
+import { validateInstanceViews } from "./checks/instance-view-checks.js";
 import { validateLoweringViolations } from "./checks/lowering-checks.js";
 import { validatePageCalls } from "./checks/page-call-checks.js";
 import { validateUnlinkedPages } from "./checks/page-unlinked.js";
@@ -350,6 +350,7 @@ export function validateLoomModel(
     // is refused here rather than failing on a generated page.
     validateUiReadsServed(sys, diags);
     validatePageCalls(sys, diags);
+    validateInstanceViews(sys, diags);
     validateUnlinkedPages(sys, diags);
     // Every construct × position a deployable's target cannot render, read off
     // the capability table (`src/util/target-capabilities.ts`).
@@ -377,6 +378,7 @@ export function validateLoomModel(
     validateFlutterPrimitiveSupport(sys, diags);
     validateRelayTargetNotSubscribed(sys, diags);
     validatePagedQueryHandlerShape(sys, diags);
+    validateAbstractProjectionSources(sys, diags);
     validateBaseReads(sys, diags);
     validateColumnlessProjectionSources(sys, diags);
     validateDocumentAggregationFilters(sys, diags);
@@ -470,7 +472,6 @@ export function validateLoomModel(
     validateEventStreamReads(c, diags);
     validateEventDefaults(c, diags);
     validateSnapshotCalls(c, diags);
-    validateApplierMaskSources(c, diags);
     validatePersistedTableCollisions(c, diags);
     validateReservedTableNames(c, diags);
     validateEntityPartParams(c, diags);
@@ -506,7 +507,6 @@ export function validateLoomModel(
       // `validateDomainServices` above.
       [...allContexts(loom)],
       [...loom.rootValueObjects, ...loom.rootEnums, ...loom.rootPayloads].map((d) => d.name),
-      systemOfContext.get(c),
     );
     // Explicit application-layer handlers (unfoldable-api-derivation.md, Layer 3):
     // queryHandler-read-only + commandHandler-single-aggregate layering contracts.
@@ -530,7 +530,7 @@ export function validateLoomModel(
     validateFieldDefaults(c, diags);
     validateContainmentCycles(c, diags);
     validatePermissionRefs(c, diags);
-    validateResourceOpPlacement(c, diags);
+    validateResourceOpPlacement(c, [...allContexts(loom)], diags);
     validatePortContext(c, diags);
     validateLifecycleBodyDropped(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateNamedLifecycleDropped(c, diags);
@@ -556,7 +556,7 @@ export function validateLoomModel(
     );
     validateMaskSinks(c, diags);
     validateStateMasks(c, diags);
-    validateExposedFields(c, diags);
+    validateExposures(c, systemOfContext.get(c), diags);
     validateSensitiveFlow(c, diags);
     validateAuditedOperationSupport(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
   }
@@ -574,6 +574,8 @@ export function validateLoomModel(
   // between modules stays within one database.
   validateTableSteps(loom, diags);
   validateRowRuledEvents(loom, diags);
+  validateProjectionFills(loom, diags);
+  validateMigrationMasks(loom, diags);
   // A declared migration block on a SELF-PROVISIONING persistence adapter
   // (dapper / mikroorm): both skip the phase-⑨ chain entirely, so the step
   // would silently no-op (dapper) or drop+add the column (mikroorm).

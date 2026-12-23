@@ -374,6 +374,8 @@ function stepNode(id: string, s: WorkflowStmtIR): StepNode {
       return { id, decl: `${id}["${label(`${s.service}.${s.op}()`)}"]` };
     case "not-found":
       return { id, decl: `${id}["${label("notFound")}"]` };
+    case "fail":
+      return { id, decl: `${id}["${label(`fail ${s.variantTag}`)}"]` };
     case "send":
       return { id, decl: `${id}["${label(`send ${s.record}`)}"]` };
     case "with-org":
@@ -647,6 +649,8 @@ function sequenceMessages(s: WorkflowStmtIR): SeqLine[] {
       return [call(s.service, `${s.op}()`)];
     case "not-found":
       return [note("notFound")];
+    case "fail":
+      return [note(`fail ${s.variantTag}`)];
     case "send":
       return [call(s.context, `${s.record}`)];
     case "with-org":

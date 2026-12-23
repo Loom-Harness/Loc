@@ -55,7 +55,7 @@ and tooling see [`tools.md`](tools.md).
 
 Loom keeps the *hard*-reserved set short: the words that are **not** field
 names are `apply`, `as`, `bool`, `contains`, `create`, `datetime`, `decimal`,
-`DELETE`, `derived`, `destroy`, `else`, `emit`, `entity`, `expect`, `false`,
+`DELETE`, `derived`, `destroy`, `else`, `emit`, `entity`, `expect`, `fail`, `false`,
 `File`, `find`, `for`, `from`, `function`, `GET`, `guid`, `id`, `if`, `in`,
 `int`, `invariant`, `json`, `let`, `long`, `match`, `notFound`, `now`, `null`,
 `on`, `operation`, `PATCH`, `persist`, `POST`, `precondition`, `private`,
@@ -1289,6 +1289,7 @@ Pragmatic core, similar to a subset of TypeScript / C# expressions.
 | `a ?? b` | Nullish coalescing — `a` unless it is null, else `b`.  Binds LOOSER than `\|\|` and TIGHTER than `? :`, and is RIGHT-associative (`a ?? b ?? c` is `a ?? (b ?? c)`).  It lowers to its own `coalesce` IR node and renders as each target's own coalesce, so it works on every backend and every frontend. The left operand is evaluated ONCE and the right only when the left is null on every backend (TS `(a ?? b)`, C# `(a ?? b)`, Java `Optional.ofNullable(a).orElseGet(() -> b)`, Python `[c if c is not None else b for c in (a,)][0]`, Elixir `case a do nil -> b; c -> c end`). |
 | `cond ? a : b` | Ternary (`loom.ternary-condition` / `loom.ternary-branches`). A direct null test on `cond` narrows the proven branch — see [Null narrowing](#null-narrowing). |
 | `match { cond => value, …, else => value }` | Predicate-arms expression — the first true arm wins; `else` is the fallthrough. |
+| `fail Expression` | Answers a declared `error` of an `A or E` result, new (`fail Closed { … }`) or already bound (`fail e`): the route translates it to its ProblemDetails status and the body's work is rolled back.  It ends the body wherever it stands, so it is last in its block (`loom.fail-unreachable`); the declared result must name the error (`loom.fail-undeclared`). |
 | `match subject { Variant [b] => value, …, else => value }` | Variant match over an `A or B` union or a `T?` scrutinee (a presence check), optionally binding the narrowed variant.  The subject must be a simple ref / member read, not a call — except `match await <call> { … }` in a page `action`, which awaits a remote command and matches its Result ([`actions.md`](actions.md)). |
 | `exists Agg [for write] as s where pred` | Existential quantifier over an aggregate of the same context.  In a query position (`criterion`, `retrieval` `where`, row `filter`) it compiles to a correlated SQL `EXISTS`; in a gate (a create / public operation / destroy `requires`, an operation `when`) it is a single-row read on `Agg`'s repository.  Either way it carries `Agg`'s own read scope, and `for write` adds `Agg`'s write scope.  `s` names the quantified row; `this` stays the filtered or gated row.  See [`exists`](language-reference/10-repositories-and-queries.md#exists--quantifying-over-another-aggregate). |
 | `x => expr` / `(a, b) => expr` | Lambda (a collection-op argument or a page-DSL handler value). |
@@ -1565,11 +1566,11 @@ ordinary value-object and enum emission.
 | `let name = Expression` | Local binding for the rest of the body. |
 | `let name: Type = Expression` | The same, with a declared type: the value must fit it (a bare literal promotes, a narrower number widens). |
 | `helperName(args)` / `this.op(args)` | Call a helper `function` or `private operation` of the same aggregate (`loom.call-arg-count` / `loom.call-arg-type`). |
-| `return Expression` | The designed-in outcome of an operation / handler declared with an `or`-union return type — an `error` variant maps to a ProblemDetails status, a success variant to 200.  See [`payloads.md`](payloads.md).  Also the result of a workflow `create(…): T` — last top-level statement only, answered as the `POST`'s 200 body (`loom.workflow-return-*`; [`workflow.md`](workflow.md#returning-a-result--create-t)). |
+| `return Expression` | The success an operation / handler answers (200, tagged when the declared result is an `or`-union).  Never an `error`: that is `loom.return-error`.  See [`payloads.md`](payloads.md).  Also the result of a workflow `create(…): T` — last top-level statement only, answered as the `POST`'s 200 body (`loom.workflow-return-*`; [`workflow.md`](workflow.md#returning-a-result--create-t)). |
 | `match subject { Variant [b] => { … }, else => { … } }` | Statement-form variant match — arms run statements (state writes, `navigate(...)`) rather than yield a value.  In a page `action`, `match await Agg.op(...) { Ok r => …, Err e => … }` is how a remote command is awaited and its Result handled — a remote mutating call *without* the marker is `loom.missing-effect-marker`; `loom.match-await*` gates the awaited call's shape ([`actions.md`](actions.md)). |
 | `let xs = Agg.all(R(args))` then `for x in xs { … }` | **Workflow / handler bodies only** — iterate an aggregate array, saving each element's mutations per iteration ([`workflow.md`](workflow.md)).  The iterable must be a `let`-bound `Agg.all(...)` result; iterating the call inline (`for x in Agg.all(...)`) is refused with `loom.workflow-foreach-source`. |
 | `if let x = Agg.find(C(args)) { … } else { … }` | **Workflow / handler bodies only** — bind an optional read (`find(C)`, `find(id)`, `findBy`, a `T?` find, or an optional `let` binding) and branch on presence. |
-| `if Expression { … } else { … }` | Boolean branch; `else` is optional and `else if` chains.  The condition is a full boolean expression EXCEPT that a `{`-opening form (a part / value-object construction, an object literal, a `match`) must be parenthesised — otherwise it would claim the `if`'s own body block.  **Rendered on all five backends** in every domain body.  A `return` inside a branch is an early exit: lowering moves the statements after the `if` into the branch that does not return, so every backend receives each `return` as the last statement of its block.  Refused with `loom.if-stmt-page-body-unsupported` in a `ui` body — a page expresses a condition as a VALUE (`cond ? a : b` or `match`). |
+| `if Expression { … } else { … }` | Boolean branch; `else` is optional and `else if` chains.  The condition is a full boolean expression EXCEPT that a `{`-opening form (a part / value-object construction, an object literal, a `match`) must be parenthesised — otherwise it would claim the `if`'s own body block.  **Rendered on all five backends** in every domain body.  A `return` or `fail` inside a branch is an early exit: lowering moves the statements after the `if` into the branch that does not return, so every backend receives each `return` as the last statement of its block.  Refused with `loom.if-stmt-page-body-unsupported` in a `ui` body — a page expresses a condition as a VALUE (`cond ? a : b` or `match`). |
 
 ```ddd
 operation finish(fallback: string) {
@@ -2222,7 +2223,8 @@ The validator runs after parsing and reports errors for:
   and a construction that omits a **required** field — a declared `Property` that
   is non-optional, has no `= default`, and isn't `provenanced`
   (`loom.construction-missing-field`; `contains` members auto-default to empty,
-  so they're never required).
+  so they're never required). An omitted **optional** (`T?`) field is `null`,
+  and travels on the wire as an explicit `null`; in a `command` it stays absent.
 - **Call arguments** — an operation / function call with the wrong number of
   arguments (`loom.call-arg-count`) or a wrong-typed argument
   (`loom.call-arg-type`), at both statement position (`bump(a)`, `o.bump(a)`) and

@@ -6,7 +6,7 @@
 // key filed under the wrong family.  A code with a brand-new first segment adds
 // that segment to the family it belongs with.
 
-import { didYouMean, type MessageEntry } from "./_shared.js";
+import { didYouMean, type MessageEntry, misfitBranch } from "./_shared.js";
 
 /** The code first-segments this family owns. */
 export const segments = [
@@ -203,13 +203,14 @@ export const messages = {
   "loom.this-id-in-create": (p: { name: unknown }) =>
     `Cannot read 'this.id' inside the create action on aggregate '${p.name}' — the id is not assigned until persistence, after the body runs.`,
   "loom.construction-field-type": (p: {
+    branch?: unknown;
     name: unknown;
     type: unknown;
     expected: unknown;
     actual: unknown;
-  }) => `Field '${p.name}' of '${p.type}' expects '${p.expected}' but got '${p.actual}'.`,
+  }) =>
+    `Field '${p.name}' of '${p.type}' expects '${p.expected}' but got '${p.actual}'.${misfitBranch(p.branch)}`,
 
-  // --- the M-T9.56 drain of `statements.ts` -------------------------------
   "loom.member-not-callable": (p: { member: unknown }) =>
     `Member '${p.member}' is not callable — only operations and functions can be called.`,
   "loom.member-not-callable#name": (p: { name: unknown }) =>
@@ -218,7 +219,6 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
   // ----------------------------------------------------------------------
-  // --- the M-T9.56 drain of `structural.ts` -------------------------------
   "loom.valueobject-contains-entity": "Value objects cannot contain entities.",
   "loom.containment-optional-collection": (p: { name: unknown }) =>
     `Containment '${p.name}' is both a collection and optional — an empty collection already encodes absence; drop the '?'.`,
@@ -232,12 +232,6 @@ export const messages = {
   "loom.id-target-not-identity": (p: { name: unknown; kind: unknown; hint: unknown }) =>
     `'${p.name} id' names ${p.kind} '${p.name}', which has no identity — only aggregates and entity parts carry an id. ` +
     `Reference an aggregate or an entity part instead${p.hint}.`,
-  "loom.provenanced-mask-leak": (p: { target: unknown; via: unknown; action: unknown }) =>
-    `'${p.action}' writes the provenanced field '${p.target}' from the \`mask unless\` value ` +
-    `'${p.via}', but '${p.target}' is not masked for the same callers — every read of it ` +
-    `answers the value and its lineage inputs, so a caller the mask refuses would read ` +
-    `'${p.via}' there. Put the same \`mask unless\` predicate on '${p.target}' (conjoined ` +
-    `with \`&&\` when it reads several masked values), or compute it from unmasked values.`,
   "loom.provenanced-never-written": (p: { name: unknown; aggName: unknown }) =>
     `Provenanced field '${p.name}' on aggregate '${p.aggName}' is never written; no trace records will be produced.`,
   "loom.provenanced-part-field": (p: { name: unknown; partName: unknown; aggName: unknown }) =>
@@ -313,18 +307,25 @@ export const messages = {
   // src/language/validators/types.ts
   // ----------------------------------------------------------------------
   // --- the M-T9.56 drain of `types.ts` ------------------------------------
-  "loom.property-check-not-bool": (p: { name: unknown; actual: unknown }) =>
-    `Property check on '${p.name}' must be of type 'bool', got '${p.actual}'.`,
+  "loom.property-check-not-bool": (p: { branch?: unknown; name: unknown; actual: unknown }) =>
+    `Property check on '${p.name}' must be of type 'bool', got '${p.actual}'.${misfitBranch(p.branch)}`,
   // The field and the parameter default stay TWO codes: the wording names the
   // declaration kind, and a fix-hint for one ("move it into `create`") makes no
   // sense for the other.
   "loom.property-default-type-mismatch": (p: {
+    branch?: unknown;
     name: unknown;
     actual: unknown;
     declared: unknown;
-  }) => `Default for '${p.name}' has type '${p.actual}' but the field is declared '${p.declared}'.`,
-  "loom.derived-type-mismatch": (p: { name: unknown; actual: unknown; declared: unknown }) =>
-    `Derived '${p.name}' has expression of type '${p.actual}' but declared type is '${p.declared}'.`,
+  }) =>
+    `Default for '${p.name}' has type '${p.actual}' but the field is declared '${p.declared}'.${misfitBranch(p.branch)}`,
+  "loom.derived-type-mismatch": (p: {
+    branch?: unknown;
+    name: unknown;
+    actual: unknown;
+    declared: unknown;
+  }) =>
+    `Derived '${p.name}' has expression of type '${p.actual}' but declared type is '${p.declared}'.${misfitBranch(p.branch)}`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/capability-checks.ts
@@ -523,6 +524,10 @@ export const messages = {
     `aggregate '${p.name}' test '${p.testName}': ${p.reason} ` +
     `Aggregate-level tests are bound to a value-object / pure-function context — they don't have a 'this' aggregate to mutate.  ` +
     `Move the operation invocation inside an aggregate operation or rewrite the test to assert via 'expect' / 'expect-throws'.`,
+  "loom.aggregate-test-context#repository": (p: Record<"name" | "testName" | "call", unknown>) =>
+    `'${p.name}' test '${p.testName}': '${p.call}' reads a repository, and a unit test has none. ` +
+    `Build the value the test needs ('<Aggregate>.create(…)'), or move the read into a context 'test' ` +
+    `(run against a store) or a 'test e2e' block.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/workflow-checks.ts

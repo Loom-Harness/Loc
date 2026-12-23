@@ -81,6 +81,31 @@ describe("deliveryRows", () => {
     expect(deliveryRows(plan, contexts, sys, "Noted")).toEqual([]);
   });
 
+  it("writes a channel row per listed channel, local rows unless a durable one carries it", async () => {
+    const { sys, contexts, plan } = await setup();
+    const binding = (channel: string, retention: "work" | "ephemeral") =>
+      ({
+        address: `acme.Orders.${channel}`,
+        retention,
+        events: ["OrderPlaced"],
+      }) as unknown as (typeof plan.bindings)[number];
+    const kinds = (bindings: typeof plan.bindings) =>
+      deliveryRows({ ...plan, bindings }, contexts, sys, "OrderPlaced").map((r) =>
+        r.kind === "channel" ? r.destination : "listener",
+      );
+    expect(kinds([binding("Lifecycle", "work"), binding("Pings", "ephemeral")])).toEqual([
+      "acme.Orders.Lifecycle",
+      "acme.Orders.Pings",
+    ]);
+    // The durable channel is not listed: the listeners are still durable.
+    expect(kinds([binding("Pings", "ephemeral")])).toEqual([
+      "listener",
+      "listener",
+      "listener",
+      "acme.Orders.Pings",
+    ]);
+  });
+
   it("reads the order key the listener routes by", async () => {
     const { contexts, plan } = await setup();
     const book = plan.subscriptions.find(

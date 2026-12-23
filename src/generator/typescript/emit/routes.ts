@@ -429,6 +429,9 @@ export function renderHttpIndex(
      *  request that is an org id names the org and is stripped before routing. */
     tenantPath?: boolean;
     persistence?: string;
+    /** The boot migrator ships with drizzle: `/ready` also compares the
+     *  database's tables and columns with the ones the app was built with. */
+    checkSchema?: boolean;
     /** Explicit `route <M> <p> -> <Ctx>.<Handler>` routers (A2) — mounted after
      *  the aggregate/workflow routers, before `/openapi.json`.  Empty /
      *  absent → byte-identical to the pre-A2 output. */
@@ -471,14 +474,15 @@ export function renderHttpIndex(
   // over the deployable's bound objectStore adapter.  Absent → no import, no
   // routes (byte-identical).
   const fileUpload = options.fileUpload;
-  const fileStore = fileUpload && {
-    get: ref(tsNamed(resourceModule(fileUpload.sourceType), `${fileUpload.resource}$getBytes`)),
-    put: ref(tsNamed(resourceModule(fileUpload.sourceType), `${fileUpload.resource}$putBytes`)),
+  const files = fileUpload && {
+    upload: ref(tsNamed(NODE_MODULES.filesStore, "uploadFile")),
+    download: ref(tsNamed(NODE_MODULES.filesStore, "downloadFile")),
   };
   // Persistence selection (D-REALIZATION-AXES) — the `db` handle createApp
   // threads is drizzle's `NodePgDatabase` by default, or a MikroORM
   // `EntityManager` when `persistence: mikroorm`.
   const usingMikro = options.persistence === "mikroorm";
+  const checkSchema = !usingMikro && options.checkSchema === true;
   // Abstract bases (aggregate-inheritance.md) own only the shared TPH table —
   // no domain module, repository, or routes — so they're never mounted here.
   const aggregates = ctx.aggregates.filter((a) => !a.isAbstract);
@@ -666,16 +670,14 @@ export function renderHttpIndex(
         // earns: the root \`onError\` renders an \`HTTPException\` as problem+json.
         `      throw new ${T.HTTPException}(${wireStatus("malformed-body")}, { message: ${JSON.stringify(MISSING_FILE_PART_DETAIL)} });`,
         `    }`,
-        `    const key = ${T.randomUUID}();`,
         `    const bytes = new Uint8Array(await file.arrayBuffer());`,
         `    const contentType = file.type || "application/octet-stream";`,
-        `    await ${fileStore!.put}(key, bytes, contentType);`,
-        `    return c.json({ url: "/files/" + key, key, contentType, size: bytes.byteLength }, 201);`,
+        `    return c.json(await ${files!.upload}(bytes, contentType), 201);`,
         `  });`,
-        `  // File download — streams the stored object back with its contentType.`,
+        `  // File download — only to a caller entitled to the row that holds it.`,
         `  app.get("/files/:key", async (c) => {`,
         `    const key = c.req.param("key");`,
-        `    const obj = await ${fileStore!.get}(key);`,
+        `    const obj = await ${files!.download}(db, events, key);`,
         // M-T6.39 — an absent object raises the app's ONE 404 producer instead of
         // hand-building a body.  This route is mounted on the ROOT app, which
         // carries the domain ladder below (M-T6.28), so the throw is rendered as
@@ -818,12 +820,7 @@ export function renderHttpIndex(
       tsImportSlot(NODE_MODULES.projections),
       tsImportSlot(NODE_MODULES.queryProjections),
       ...explicitRouterImports,
-      ...(fileUpload
-        ? [
-            tsImportSlot(resourceModule(fileUpload.sourceType)),
-            tsImportSlot("node:crypto", { order: ["randomUUID"], exclusive: true }),
-          ]
-        : []),
+      ...(fileUpload ? [tsImportSlot(NODE_MODULES.filesStore)] : []),
       tsImportSlot("@mikro-orm/postgresql"),
       tsImportSlot("drizzle-orm/node-postgres"),
       tsImportSlot(barrel("schema")),
@@ -911,11 +908,34 @@ export function renderHttpIndex(
       "  // db_error (error) + health_degraded (debug) so an operator can",
       "  // pin the cause without exec'ing into the pod; the 503 envelope",
       "  // still carries the message for the probe log.",
+      ...(checkSchema
+        ? [
+            "  // Also answers 503 while the database lacks what the app reads or writes:",
+            "  // an applied migration is never re-run, so an unrecorded model change would",
+            "  // otherwise serve errors behind a green probe.  Checked until it first passes.",
+            "  let schemaMatches = false;",
+          ]
+        : []),
       '  app.get("/ready", async (c) => {',
       "    try {",
       usingMikro
         ? '      await db.getConnection().execute("select 1");'
         : `      await db.execute(${T.sql}\`select 1\`);`,
+      ...(checkSchema
+        ? [
+            "      if (!schemaMatches) {",
+            options.severalDatabases
+              ? `        const dbs = ${T.DATABASES}.map(({ name }) => ${T.databaseHandle}(name));`
+              : "        const dbs = [db];",
+            `        const gaps = await ${T.schemaGaps}(dbs, ${T.schema});`,
+            "        if (gaps.length > 0) {",
+            `          ${renderHonoLogCall("dbError", 'error: `database does not match the model: ${gaps.join("; ")}. Record the change with \\`ddd migrate add\\` and redeploy.`')}`,
+            '          return c.json({ status: "not_ready", error: "database does not match the model; see the server log" }, 503);',
+            "        }",
+            "        schemaMatches = true;",
+            "      }",
+          ]
+        : []),
       `      ${renderHonoLogCall("healthOk", `checks: ["readiness", "db"]`)}`,
       '      return c.json({ status: "ready" });',
       "    } catch (err) {",

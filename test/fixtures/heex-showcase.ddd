@@ -42,7 +42,7 @@ system HeexShowcase {
 
         // The union-returning operation `match await` awaits.
         operation reserve(): Customer or OrderMissing {
-          return OrderMissing { code: name }
+          fail OrderMissing { code: name }
         }
 
         derived display: string = name

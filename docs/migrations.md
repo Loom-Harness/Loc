@@ -113,6 +113,17 @@ once, when the generation is recorded, and the chain entry records it
 (`"allowDestructive": true`); `generate system` replays the chain and takes no
 such flag.
 
+The flag accepts losing data. It does not record SQL that cannot run: a NOT NULL
+column add with no backfill and no default fails on any table with rows and
+leaves the service restarting, so it is refused with or without the flag, and the
+message spells out the block to add:
+
+```ddd
+migration "backfill-priority" { Task.priority := 0 }
+```
+
+A default on the field, or making it optional, clears it too.
+
 - **A removed context.** A context whose chain is recorded but which the model no
   longer declares derives a `dropTable` for each table its chain's head holds, and
   the same gate refuses it: `ddd diff` classes it breaking-for-data, `ddd migrate
@@ -380,7 +391,7 @@ such flag.
   `softDeletable` fill, and is the remedy for the two refused ones:
 
   ```text
-  - ADD COLUMN l.accounts.tenant_id NOT NULL (no default) — contributed by `is tenantOwned`. Loom cannot infer which tenant owns a row written before tenancy, and a wrong guess hands it to another tenant, so there is no automatic backfill. Declare what the existing rows hold in a migration block (`migration "…" { <Agg>.<field> = <value> }`), or add the capability before the table holds data.
+  - ADD COLUMN l.accounts.tenant_id NOT NULL (no default) — contributed by `is tenantOwned`. Loom cannot infer which tenant owns a row written before tenancy, and a wrong guess hands it to another tenant, so there is no automatic backfill. Declare what the existing rows hold in a migration block (`migration "…" { <Agg>.<field> := <value> }`), or add the capability before the table holds data.
   ```
 
 - **NULL → NOT NULL flips** (M-T2.3). Making an existing column required
@@ -889,6 +900,42 @@ are checked against it.
 no log holds the old shape. A published event that no log holds is under no such
 rule.
 
+### A new folded projection states its initial fill — `loom.migration-projection-fill`
+
+A folded projection sees the events raised from the deployment that adds it on.
+Added to a context whose chain is already recorded, it would start empty beside
+rows that exist, so `ddd migrate add` refuses it until a migration block says
+what it starts with:
+
+```ddd
+migration "add-board" {
+  OrderBoard := from Order as o where o.total > 0 select order = o.id, total = o.total
+}
+// or, on purpose:
+migration "add-board" { OrderBoard empty }
+```
+
+The fill is one row per source row, copied once, in the migration that creates
+the projection's table:
+
+```sql
+INSERT INTO "sales"."order_boards" ("order", "total")
+  SELECT "id", "total" FROM "sales"."orders" WHERE ("total" > 0)
+```
+
+The source is one aggregate that keeps a table of its own fields (not an event
+log, not an inheritance hierarchy), in the projection's database. `select` names
+every field of the projection, and an optional one that starts empty is written
+`field = null`; values are the source's scalar fields, literals, arithmetic,
+comparisons and `? :`. A tenant-scoped fold takes
+each row's tenant from its source row, which must therefore be tenant-owned. A
+key two source rows share fails the migration. A `mask unless` field is copied
+only into a column with the same mask; a clear column that would take it, or the
+result of a `where` over it, is refused (`loom.mask-flow`) unless the read is
+written `exposed(…)`. The same holds for a field's backfill. A step that cannot
+be honoured is `loom.projection-fill-invalid`. `--allow-destructive` does not
+answer the refusal; `empty` does. A chain's first generation needs no fill.
+
 ### Enum value renames — `Enum.Old -> New`
 
 A stored enum value is the value's **name** (`status = 'Draft'`), so renaming a
@@ -1244,6 +1291,31 @@ entries (`migrate add`); see [playground.md](playground.md).
 `migrate add` over a source plus the chains' files, on the same cores; the
 record returns the new entries rather than writing them, and refuses a
 destructive change until `allowDestructive: true` acknowledges it.
+
+**An unrecorded change does not reach a database that already ran the initial
+migration.** With no `migrations/`, a model change rewrites the initial
+migration in place; an applied migration is never run again. Two things say so:
+
+- `generate system` warns when it rewrites an existing initial migration under
+  `-o`, and names both ways on: throw the database away
+  (`docker compose down -v`), or put the model back as the database has it,
+  `migrate add initial`, apply the change, `migrate add <name>`.
+- On `platform: node` with the default Drizzle persistence, `/ready` compares
+  the database with the tables the app was built with and answers 503 while a
+  table or column is missing (or a NOT NULL column without a default is one the
+  app does not write). The log line names them:
+
+  ```ts
+  // generated host/app.ts
+  const gaps = await schemaGaps(dbs, schema);
+  if (gaps.length > 0) return c.json({ status: "not_ready", … }, 503);
+  ```
+
+`docker compose up -d --build` replaces the container rather than rolling it
+over: the previous one is gone before the new one is found not ready, so the
+stack serves the new, failing build (the compose healthcheck reports it
+unhealthy). A Kubernetes rollout keeps the old pods serving while the new ones
+fail their readiness probe.
 
 **A model with no `migrations/` has nothing recorded.** `generate system`
 then emits each chain's initial migration, derived from the model and

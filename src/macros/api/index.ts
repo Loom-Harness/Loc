@@ -88,6 +88,7 @@ export {
   errorRecord,
   eventDecl,
   existsExpr,
+  failStmt,
   field,
   forStmt,
   handlerRef,

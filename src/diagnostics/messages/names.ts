@@ -51,6 +51,14 @@ export const messages = {
     `'${p.name}' is a read on the aggregate itself (\`${p.aggregate}.${p.name}(…)\`), so an operation or \`create\` cannot take it. Rename it.`,
 
   // ----------------------------------------------------------------------
+  // src/language/validators/reserved-member-names.ts
+  // ----------------------------------------------------------------------
+  "loom.reserved-member-name": (p: { kind: unknown; name: unknown }) =>
+    `${p.kind} '${p.name}' takes the name of a member every JavaScript object already has, so ` +
+    `the generated node code would read that member where the model's value is absent.  The name ` +
+    `is refused on every target so the model stays portable; rename it.`,
+
+  // ----------------------------------------------------------------------
   // src/language/validators/reserved-type-names.ts
   // ----------------------------------------------------------------------
   "loom.reserved-type-name": (p: { keyword: unknown; name: unknown; binders: unknown }) =>

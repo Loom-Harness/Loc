@@ -1,0 +1,46 @@
+// The rows of a caller's own tenant that a rule closes to him: one every
+// colleague reads and only its creator changes, one hidden by a field of the
+// row, and one nobody changes.
+system LeakRowRules {
+  roles { hr staff }
+  user { id: guid  tenantId: string  role: string }
+
+  subdomain Core {
+    tenancy using Org
+    context Work has handlers {
+      aggregate Org has crud { name: string }
+      policy {
+        write Org requires currentUser.role == hr
+        allow local on Note
+        allow write own on Note
+        allow local on Draft as d where d.stage != "secret"
+        deny write on Seal
+      }
+      aggregate Note is tenantOwned, auditable has crud { body: string }
+      aggregate Draft is tenantOwned has crud {
+        title: string
+        stage: string
+      }
+      aggregate Seal is tenantOwned has crud { title: string }
+    }
+  }
+  api WorkApi has routes(of: Core)
+  storage pg { type: postgres }
+  resource state { for: Work, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Work]
+    dataSources: [state]
+    serves: WorkApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Note { plural: Notes }
+  term Draft { plural: Drafts }
+  term Seal { plural: Seals }
+}
