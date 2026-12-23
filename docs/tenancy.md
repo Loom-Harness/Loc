@@ -1299,8 +1299,10 @@ as the system principal with no tenant, whichever org raised the event (its
 frame, the outbox row and the channel envelope all carry no org). It reads
 every registry row, so a per-org job iterates the registry, and every
 tenant's rows under `ignoring tenantOwned`, and does tenant work — creates a tenant-owned row,
-raises a tenant event, sends — only inside a tenant scope block
-(`loom.tenantless-tenant-work`):
+raises a tenant event, sends a command — only inside a tenant scope block
+(`loom.tenantless-tenant-work`). A command whose handler touches shared data
+only, and raises shared events only, does no tenant work, so it may be sent
+without one:
 
 ```ddd
 event PlanRepriced { plan: Plan id }            // shared: carries no org
@@ -1309,7 +1311,7 @@ workflow remind {
   create(e: PlanRepriced) by e.plan {
     let owing = Invoice.all(Owing) ignoring tenantOwned
     for o in owing {
-      with organizationContext.org = o.tenantId { let reminder = Reminder.create(invoice: o.number, note: "repriced") }
+      with organizationContext.org = o.tenantId { send CreateReminderCommand { invoice: o.number, note: "repriced" } }
     }
   }
 }
@@ -1320,8 +1322,7 @@ Inside `with organizationContext.org = o.tenantId { … }` the body runs in `o`'
 ```ts
 await runInOrg(o.tenantId, { site: "Billing:1584" }, async (currentUser) => {
   void currentUser;
-  const reminder = Reminder.create(…);
-  await reminders.save(reminder);
+  await dispatchCreateReminderCommand(db, events, { invoice: o.number, note: "repriced" });
 });
 ```
 
