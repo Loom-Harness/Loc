@@ -59,10 +59,12 @@ system Billder {
   presence makes the system a tenant system.
 - **`tenant:`** — a `deployable` clause saying how a request names its tenant:
   `tenant: user.tenantId` (the token claim), `tenant: header
-  "x-tenant"` or `tenant: path "tenant"` (`GET /<tenant id>/api/notes`; the value is
-  the tenant id). A header or path value only names the tenant: it passes the same
-  switch gate as `x-tenant-context` (membership, share record, registry rung), so
-  the deployable needs `auth: required` and hosts the registry
+  "x-tenant"` or `tenant: path "org"` (`GET /<org id>/api/notes`; the value is
+  the org id). A header or path value only names the org and admits nobody by
+  itself: it passes the same switch gate as `x-org-context` (membership,
+  registry rung), so with no membership only a registry rung admits a caller,
+  and such an entry carries `x-access-reason`.  The deployable needs
+  `auth: required` and hosts the registry
   (`loom.tenancy-registry-remote-unsupported` otherwise). Such a deployable has
   no home tenant and `x-tenant-context` is not used on it; a path source serves
   tenant-less routes outside the `/<tenant id>` prefix. The contract records the
