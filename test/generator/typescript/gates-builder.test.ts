@@ -22,7 +22,7 @@ system S {
         operation reopen(): string { carrier := ""  return code }
         destroy requires currentUser.role == manager && code != "keep" { }
       }
-      aggregate Seal { category: string  create(category: string) { category := category } }
+      aggregate Seal { category: string  create(category: string) requires category != "bad" { category := category } }
       aggregate Note has crud(requires: IsAgent) {
         title: string
         size: int
@@ -111,7 +111,7 @@ describe("a hand-written handler", () => {
     const read = "const read = (rows: readonly orders.ReadOnlyOrder[]) => rows.length;";
     expect(
       verdict(`${read}
-  read([order, orders.newOrder(caller, { code: "A" }), {} as Order]);`),
+  read([order, await orders.newOrder(caller, db, { code: "A" }), {} as Order]);`),
     ).toBe("ok");
     expect(
       verdict(`${read}\n  const row = {} as orders.ReadOnlyOrder;\n  await orderStore.save(row);`),
@@ -120,19 +120,20 @@ describe("a hand-written handler", () => {
   it("compiles when it goes through the functions", () => {
     expect(
       verdict(`
-  const fresh = orders.newOrder(caller, { code: "A" });
-  orders.shipOrder(caller, fresh, "DHL");
+  const fresh = await orders.newOrder(caller, db, { code: "A" });
+  await orders.shipOrder(caller, db, fresh, "DHL");
   await orderStore.insert(fresh);
-  orders.shipOrder(caller, order, "DHL", () => {});
-  const code: string = orders.reopenOrder(order);
+  await orders.shipOrder(caller, db, order, "DHL", () => {});
+  const code: string = await orders.reopenOrder(caller, db, order);
   await orderStore.save(order);
-  await orderStore.remove(orders.destroyOrder(caller, order));
-  notes.updateNote(caller, note, { size: 3, secret: null });
-  await notes.relabelNote(db, note, code);
-  await notes.publishNote(db, note);
+  await orderStore.remove(await orders.destroyOrder(caller, db, order));
+  await notes.updateNote(caller, db, note, { size: 3, secret: null });
+  await notes.relabelNote(caller, db, note, code);
+  await notes.publishNote(caller, db, note);
   await noteStore.save(note);
-  ledgers.addLedger(caller, ledger, 3);
-  ledgers.newLedger({ owner: "o" });
+  await ledgers.addLedger(caller, db, ledger, 3);
+  await ledgers.newLedger(caller, db, { owner: "o" });
+  await orders.reopenOrder(anonymousScope(), db, order); // reads no user
   if (orders.isOrder(note as unknown)) return;`),
     ).toBe("ok");
   });
@@ -140,12 +141,16 @@ describe("a hand-written handler", () => {
   it.each([
     ["runs an operation on the row", `order.ship("DHL");`, "TS2339"],
     ["runs an ungated operation on the row", `order.reopen();`, "TS2339"],
-    ["leaves the caller out", `orders.shipOrder(order, "DHL");`, "TS2554"],
-    ["acts for nobody", `orders.shipOrder(anonymousScope(), order, "DHL");`, "TS2345"],
-    ["acts for a tenant", `orders.shipOrder(tenantScope("t", "why"), order, "DHL");`, "TS2345"],
+    ["leaves the caller out", `await orders.shipOrder(db, order, "DHL");`, "TS2554"],
+    ["acts for nobody", `await orders.shipOrder(anonymousScope(), db, order, "DHL");`, "TS2345"],
+    [
+      "acts for a tenant",
+      `await orders.shipOrder(tenantScope("t", "why"), db, order, "DHL");`,
+      "TS2345",
+    ],
     [
       "copies the caller with another role",
-      `orders.newOrder({ ...caller, user: { id: "x", role: "agent" } }, { code: "A" });`,
+      `await orders.newOrder({ ...caller, user: { id: "x", role: "agent" } }, db, { code: "A" });`,
       "TS2345",
     ],
     ["saves an unchecked new row", `await orderStore.save(Order.create({ code: "A" }));`, "TS2345"],
@@ -154,20 +159,28 @@ describe("a hand-written handler", () => {
       `await orderStore.insert(Order.create({ code: "A" }));`,
       "TS2345",
     ],
-    ["acts on an unchecked new row", `orders.reopenOrder(Order.create({ code: "A" }));`, "TS2345"],
+    [
+      "acts on an unchecked new row",
+      `await orders.reopenOrder(caller, db, Order.create({ code: "A" }));`,
+      "TS2345",
+    ],
     ["removes an unchecked row", `await orderStore.remove(order);`, "TS2345"],
     [
       "removes a row it never stored",
-      `orders.destroyOrder(caller, orders.newOrder(caller, { code: "A" }));`,
+      `await orders.destroyOrder(caller, db, await orders.newOrder(caller, db, { code: "A" }));`,
       "TS2345",
     ],
     [
       "saves a row it let go",
-      `await orderStore.save(orders.destroyOrder(caller, order));`,
+      `await orderStore.save(await orders.destroyOrder(caller, db, order));`,
       "TS2345",
     ],
     ["changes a list in place", `note.tags.push("x");`, "TS2339"],
-    ["sends a field the update lacks", `notes.updateNote(caller, note, { sise: 3 });`, "TS2353"],
+    [
+      "sends a field the update lacks",
+      `await notes.updateNote(caller, db, note, { sise: 3 });`,
+      "TS2353",
+    ],
     ["runs an event-sourced operation on the row", `ledger.add(3);`, "TS2339"],
   ])("does not compile when it %s", (_what, body, code) => {
     expect(verdict(body)).toBe(code);
@@ -178,8 +191,8 @@ describe("a hand-written handler", () => {
   it.each([
     ["narrows by the class", `if (order instanceof Order) order.ship("DHL");`],
     [
-      "forgets to await a queried gate",
-      `notes.relabelNote(db, note, "x"); await noteStore.save(note);`,
+      "forgets to await an act",
+      `orders.shipOrder(caller, db, order, "x"); await orderStore.save(order);`,
     ],
   ])("still compiles when it %s", (_what, body) => {
     expect(verdict(body)).toBe("ok");
@@ -221,18 +234,21 @@ async function run(body: string, sealed = false): Promise<unknown> {
   const { main } = load(
     "desk/x.ts",
     `import { assertSettled } from "../platform/gate";
-import { principalScope, reactionScope } from "../platform/store";
+import { anonymousScope, principalScope, reactionScope } from "../platform/store";
 import * as ledgers from "./ledger.gates";
 import * as notes from "./note.gates";
 import * as orders from "./order.gates";
+import * as seals from "./seal.gates";
 declare const asked: { count: number };
 const as = (role: string): any => principalScope({ id: role, role }, null);
 const system: any = reactionScope({ id: "", role: "", isSystem: true }, null, "test");
-const order = (code = "A"): any => orders.newOrder(system, { code });
-const note: any = notes.newNote(as("agent"), { title: "t", size: 1, tags: ["a"] });
 const db: any = {};
+const order = (code = "A"): Promise<any> => orders.newOrder(system, db, { code });
 const told = async (f: () => unknown) => { try { await f(); return "ran"; } catch (e) { return (e as Error).message.split(":")[0]; } };
-export async function main() { ${body} }`,
+export async function main() {
+  const note: any = await notes.newNote(as("agent"), db, { title: "t", size: 1, tags: ["a"] });
+  ${body}
+}`,
   );
   return (main as () => Promise<unknown>)();
 }
@@ -241,24 +257,40 @@ describe("the generated functions", () => {
   it("judge a signed-in caller's create, and let a reaction's through", async () => {
     expect(
       await run(`return [
-  await told(() => orders.newOrder(as("agent"), { code: "A" })),
-  await told(() => orders.newOrder(as("manager"), { code: "A" })),
-  await told(() => orders.newOrder(system, { code: "A" })),
+  await told(() => orders.newOrder(as("agent"), db, { code: "A" })),
+  await told(() => orders.newOrder(as("manager"), db, { code: "A" })),
+  await told(() => orders.newOrder(system, db, { code: "A" })),
 ];`),
     ).toEqual(["ran", "Forbidden", "ran"]);
   });
 
+  it("judge a create by a caller who is nobody", async () => {
+    expect(
+      await run(`return [
+  await told(() => seals.newSeal(anonymousScope(), db, { category: "bad" })),
+  await told(() => seals.newSeal(anonymousScope(), db, { category: "good" })),
+];`),
+    ).toEqual(["Forbidden", "ran"]);
+  });
+
+  it("keep a row from being saved while an act on it was not awaited", async () => {
+    expect(
+      await run(`const o = await order();
+return [await told(() => { orders.shipOrder(as("manager"), db, o, "DHL"); assertSettled(o); })];`),
+    ).toEqual(["shipOrder was not awaited before the row was saved"]);
+  });
+
   it("judge the row and the arguments as they are at the call", async () => {
     expect(
-      await run(`const o = order(), held = order("hold");
+      await run(`const o = await order(), held = await order("hold");
 return [
-  await told(() => orders.shipOrder(as("agent"), o, "DHL")), o.carrier,
-  await told(() => orders.shipOrder(as("manager"), o, "UPS")), o.carrier,
-  await told(() => orders.shipOrder(as("agent"), held, "DHL")),
-  await told(() => orders.discountOrder(as("agent"), o, 10)), o.percent,
-  await told(() => orders.discountOrder(as("agent"), o, 11)), o.percent,
-  await told(() => orders.mayDiscountOrder(as("agent"), 11)),
-  await told(() => orders.archiveOrder(system, o)), o.carrier,
+  await told(() => orders.shipOrder(as("agent"), db, o, "DHL")), o.carrier,
+  await told(() => orders.shipOrder(as("manager"), db, o, "UPS")), o.carrier,
+  await told(() => orders.shipOrder(as("agent"), db, held, "DHL")),
+  await told(() => orders.discountOrder(as("agent"), db, o, 10)), o.percent,
+  await told(() => orders.discountOrder(as("agent"), db, o, 11)), o.percent,
+  await told(() => orders.mayDiscountOrder(as("agent"), db, 11)),
+  await told(() => orders.archiveOrder(system, db, o)), o.carrier,
 ];`),
     ).toEqual([
       "ran",
@@ -278,13 +310,13 @@ return [
 
   it("run the entry's own check after the gates and before the act", async () => {
     expect(
-      await run(`const o = order();
+      await run(`const o = await order();
 const stale = () => { throw new Error("stale"); };
 return [
-  await told(() => orders.shipOrder(as("manager"), o, "DHL", stale)),
-  await told(() => orders.shipOrder(as("agent"), o, "DHL", stale)), o.carrier,
-  await told(() => orders.destroyOrder(as("agent"), o, stale)),
-  await told(() => orders.destroyOrder(as("manager"), o, stale)),
+  await told(() => orders.shipOrder(as("manager"), db, o, "DHL", stale)),
+  await told(() => orders.shipOrder(as("agent"), db, o, "DHL", stale)), o.carrier,
+  await told(() => orders.destroyOrder(as("agent"), db, o, stale)),
+  await told(() => orders.destroyOrder(as("manager"), db, o, stale)),
 ];`),
     ).toEqual(["Forbidden", "stale", "", "Forbidden", "stale"]);
   });
@@ -292,17 +324,17 @@ return [
   it("merge a patch, and judge a masked field only when it is sent", async () => {
     expect(
       await run(`return [
-  await told(() => notes.updateNote(as("agent"), note, { size: 5 })), note.title, note.size, note.tags,
-  await told(() => notes.updateNote(as("agent"), note, { size: 9, secret: "s" })), note.size,
-  await told(() => notes.updateNote(as("agent"), note, { size: 9, secret: null })), note.size,
+  await told(() => notes.updateNote(as("agent"), db, note, { size: 5 })), note.title, note.size, note.tags,
+  await told(() => notes.updateNote(as("agent"), db, note, { size: 9, secret: "s" })), note.size,
+  await told(() => notes.updateNote(as("agent"), db, note, { size: 9, secret: null })), note.size,
 ];`),
     ).toEqual(["ran", "t", 5, ["a"], "Forbidden", 5, "Forbidden", 5]);
   });
 
   it("ask the database once, for a gate and for a state rule", async () => {
     const body = `return [
-  await told(() => notes.relabelNote(db, note, "x")), note.title, asked.count,
-  await told(() => notes.publishNote(db, note)), note.size, asked.count,
+  await told(() => notes.relabelNote(as("agent"), db, note, "x")), note.title, asked.count,
+  await told(() => notes.publishNote(as("agent"), db, note)), note.size, asked.count,
 ];`;
     expect(await run(body)).toEqual(["ran", "x", 1, "ran", 100, 2]);
     expect(await run(body, true)).toEqual([
@@ -318,7 +350,7 @@ return [
   it("keep a row from being saved while a queried gate is still open", async () => {
     expect(
       await run(
-        `const early = await told(() => { notes.relabelNote(db, note, "x"); assertSettled(note); });
+        `const early = await told(() => { notes.relabelNote(as("agent"), db, note, "x"); assertSettled(note); });
 await new Promise((done) => setTimeout(done, 5));
 return [early, await told(() => assertSettled(note))];`,
         true,
@@ -328,10 +360,10 @@ return [early, await told(() => assertSettled(note))];`,
 
   it("run an event-sourced create and its operations", async () => {
     expect(
-      await run(`const l: any = ledgers.newLedger({ owner: "o" });
+      await run(`const l: any = await ledgers.newLedger(system, db, { owner: "o" });
 return [
-  await told(() => ledgers.addLedger(as("agent"), l, 100)), l.total,
-  await told(() => ledgers.addLedger(as("agent"), l, 1)), l.total,
+  await told(() => ledgers.addLedger(as("agent"), db, l, 100)), l.total,
+  await told(() => ledgers.addLedger(as("agent"), db, l, 1)), l.total,
 ];`),
     ).toEqual(["ran", 100, "Forbidden", 100]);
   });

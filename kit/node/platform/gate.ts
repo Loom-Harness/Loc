@@ -1,4 +1,5 @@
-// An act on a row whose gate has to ask the database (`requires exists …`).
+// An act on a row.  Every act is awaited: its gate may ask the database
+// (`requires exists …`), now or once the model gains such a gate.
 //
 //   await relabelNote(caller, db, note, "x");   // gatedAsync inside
 //   await notes.save(note);                     // assertSettled inside
@@ -8,8 +9,7 @@
 /** The acts still running on a row, oldest first. */
 const running = new WeakMap<object, string[]>();
 
-/** Runs an act whose gate has to ask the database.  Until it settles its row
- *  cannot be saved, so a call without `await` fails instead of storing the row
+/** Runs an act.  Until it settles its row cannot be saved, so a call without `await` fails instead of storing the row
  *  as it was.  Only a gates module may import it. */
 export function gatedAsync<Result>(
   row: object,

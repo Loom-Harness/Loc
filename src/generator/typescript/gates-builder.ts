@@ -1,12 +1,16 @@
 // The gates module of one aggregate, `<context>/<agg>.gates.ts`: the generated
 // functions a body acts on a row through (`kit/node/platform/row.ts`).
 //
-//   newOrder(caller, input)               the create gate, then the row
-//   shipOrder(caller, order, "DHL")       an operation, gated or not
-//   updateNote(caller, note, { size: 3 }) the merge-patch update
-//   destroyOrder(caller, order)           what the store's `remove` takes
-//   mayShipOrder(caller)                  the gates that read no row, for an
-//                                         entry that refuses before it loads
+//   await newOrder(caller, db, input)               the create gate, then the row
+//   await shipOrder(caller, db, order, "DHL")       an operation, gated or not
+//   await updateNote(caller, db, note, { size: 3 }) the merge-patch update
+//   await destroyOrder(caller, db, order)           what the store's `remove` takes
+//   await mayShipOrder(caller, db)                  the gates that read no row, for
+//                                                   an entry that refuses before it
+//                                                   loads
+//
+// All take the caller and the handle first and all are awaited, whether or not
+// their gate needs it today: a gate the model gains changes no call.
 //
 // The domain class keeps its signatures and never sees a principal.  A loaded
 // row carries no operation, so a body, a hand-written one included, has no other
@@ -130,7 +134,17 @@ const readsUser = (gates: readonly RequiresStmtIR[]): boolean =>
   exprsOf(gates).some(exprUsesCurrentUser);
 
 /** The names a function binds beside the operation's own parameters. */
-const FRAME = ["caller", "db", "patch", "onAllowed", "events", "writable", "input"];
+const FRAME = [
+  "caller",
+  "_caller",
+  "db",
+  "_db",
+  "patch",
+  "onAllowed",
+  "events",
+  "writable",
+  "input",
+];
 
 export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string {
   const A = agg.name;
@@ -138,7 +152,13 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
   const own = N.binding(lowerFirst(A));
   const row = FRAME.includes(own) ? `${own}Row` : own;
   const anyRow = `${row}: ${names.loaded} | ${names.fresh}`;
-  const caller = `caller: ${TT.Actor}<${TT.User}>`;
+  /** Who acts and the connection a gate's query runs over.  An act that reads
+   *  no user takes any caller, one that is nobody included.  The handle is opaque
+   *  here; the store a query opens takes it back as its own library's. */
+  const frame = (readsUser: boolean, usesCaller: boolean, usesDb: boolean): string[] => [
+    `${usesCaller ? "caller" : "_caller"}: ${readsUser ? `${TT.Actor}<${TT.User}>` : `${TT.Caller}<unknown>`}`,
+    `${usesDb ? "db" : "_db"}: ${TT.Db}`,
+  ];
   const { readOnly } = names;
   const ops = publicOperations(agg);
   const body: string[] = [];
@@ -149,9 +169,6 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
   const local = (name: string): string =>
     shadowing.has(N.binding(name)) ? `${N.binding(name)}_` : N.binding(name);
 
-  /** The connection a gate's query runs over.  Opaque here; the store the query
-   *  opens takes it back as its own library's. */
-  const handle = `db: ${TT.Db}`;
   const check = (
     g: RequiresStmtIR,
     paramExpr: (name: string) => string,
@@ -179,13 +196,13 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     params: readonly string[],
   ): void => {
     if (gates.length === 0) return;
-    const asks = queries(exprsOf(gates));
-    const sig = [...(readsUser(gates) ? [caller] : []), ...(asks ? [handle] : []), ...params];
+    const reads = readsUser(gates);
+    const sig = [...frame(reads, reads, queries(exprsOf(gates))), ...params];
     body.push(
       "",
       "/** What refuses before the row is loaded, so a refused caller cannot tell",
       " *  whether it exists.  The act checks it again. */",
-      `export ${asks ? "async " : ""}function ${name}(${sig.join(", ")}): ${asks ? "Promise<void>" : "void"} {`,
+      `export async function ${name}(${sig.join(", ")}): Promise<void> {`,
       ...gates.map((g) => `  ${check(g, local)}`),
       "}",
     );
@@ -208,7 +225,6 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       canonicalCreate(agg) ?? (agg.persistedAs === "eventLog" ? agg.creates?.[0] : undefined);
     const gates = ladderGates(createLadder(create), "requires");
     const exprs = exprsOf(gates);
-    const asks = queries(exprs);
     const passesUser = createBodyUsesCurrentUser(agg);
     // An input a request may leave out reaches the gate as null, as a row holds it.
     const optional = new Set(
@@ -218,15 +234,14 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       optional.has(name) ? `(input.${N.field(name)} ?? null)` : `input.${N.field(name)}`;
     body.push(
       "",
-      `export ${asks ? "async " : ""}function ${names.create}(${[
-        ...(gates.length > 0 || passesUser ? [caller] : []),
-        ...(asks ? [handle] : []),
+      `export async function ${names.create}(${[
+        ...frame(readsUser(gates) || passesUser, gates.length > 0 || passesUser, queries(exprs)),
         `input: ${TT.CreateInput}<typeof ${A}>`,
-      ].join(", ")}): ${asks ? `Promise<${names.fresh}>` : names.fresh} {`,
+      ].join(", ")}): Promise<${names.fresh}> {`,
       ...(gates.length > 0
         ? [
             // The one place that says a reaction's create runs no gate.
-            `  if (caller.kind === "principal") {`,
+            `  if (caller.kind !== "reaction") {`,
             ...gates.map((g) => `    ${check(g, input)}`),
             "  }",
           ]
@@ -244,7 +259,6 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     // A `when` that queries is not in the domain method, so it runs here.
     const state = op.when && queries([op.when]) ? op.when : undefined;
     const exprs = [...exprsOf(all), ...(state ? [state] : [])];
-    const asks = queries(exprs);
     const patch = isMergePatchUpdate(op);
     const passesUser = operationBodyUsesCurrentUser(op);
     const params = op.params.map((p) => `${local(p.name)}: ${renderTsType(p.type)}`);
@@ -281,9 +295,9 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     const result = op.returnType
       ? `${TT.ResultOf}<${A}, ${JSON.stringify(N.method(lowerFirst(op.name)))}>`
       : "void";
+    const reads = readsUser(all) || passesUser;
     const sig = [
-      ...(readsUser(all) || passesUser ? [caller] : []),
-      ...(asks ? [handle] : []),
+      ...frame(reads, reads, queries(exprs)),
       anyRow,
       ...(patch ? [`patch: ${own.patch}`] : params),
       ...(pauses ? ["onAllowed?: () => void"] : []),
@@ -293,14 +307,10 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       ...(pauses
         ? ["/** `onAllowed` runs between the gates and the act: an entry's version check. */"]
         : []),
-      ...(asks
-        ? [
-            `export function ${own.run}(${sig}): Promise<${result}> {`,
-            `  return ${T.gatedAsync}(${row}, ${JSON.stringify(own.run)}, async () => {`,
-            ...run.map((l) => `    ${l}`),
-            "  });",
-          ]
-        : [`export function ${own.run}(${sig}): ${result} {`, ...run.map((l) => `  ${l}`)]),
+      `export function ${own.run}(${sig}): Promise<${result}> {`,
+      `  return ${T.gatedAsync}(${row}, ${JSON.stringify(own.run)}, async () => {`,
+      ...run.map((l) => `    ${l}`),
+      "  });",
       "}",
     );
   }
@@ -309,17 +319,16 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
   if (destroy) {
     const gates = rungsOf(destroyLadder(destroy, { readsIfMatch: false }));
     const all = [...gates.early, ...gates.late];
-    const asks = queries(exprsOf(all));
+    const reads = readsUser(all);
     early(names.mayDestroy, gates.early, []);
     body.push(
       "",
       `export type ${names.removed} = ${TT.Removed}<${readOnly}>;`,
-      `export ${asks ? "async " : ""}function ${names.destroy}(${[
-        ...(readsUser(all) ? [caller] : []),
-        ...(asks ? [handle] : []),
+      `export async function ${names.destroy}(${[
+        ...frame(reads, reads, queries(exprsOf(all))),
         `${row}: ${names.loaded}`,
         ...(gates.late.length > 0 ? ["onAllowed?: () => void"] : []),
-      ].join(", ")}): ${asks ? `Promise<${names.removed}>` : names.removed} {`,
+      ].join(", ")}): Promise<${names.removed}> {`,
       ...all.map((g) => `  ${check(g, local)}`),
       ...(gates.late.length > 0 ? ["  onAllowed?.();"] : []),
       `  return ${row} as unknown as ${names.removed};`,

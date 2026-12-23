@@ -150,6 +150,7 @@ const TS_SYM = {
   Events: tsNamespace(barrel("events"), "Events"),
   EntityManager: tsNamed("@mikro-orm/postgresql", "EntityManager"),
   Db: tsNamed(NODE_MODULES.store, "Db"),
+  Caller: tsNamed(NODE_MODULES.store, "Caller"),
   Actor: tsNamed(NODE_MODULES.row, "Actor"),
   Loaded: tsNamed(NODE_MODULES.row, "Loaded"),
   New: tsNamed(NODE_MODULES.row, "New"),

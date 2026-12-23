@@ -3,10 +3,10 @@
 // that change it.
 //
 //   const order = await orders.getById(id);          // Loaded<…>
-//   shipOrder(caller, order, "DHL");                 // checks the gate, then ships
+//   await shipOrder(caller, db, order, "DHL");       // checks the gate, then ships
 //   await orders.save(order);
-//   await orders.insert(newOrder(caller, { code })); // New<…>
-//   await orders.remove(destroyOrder(caller, order)); // Removed<…>
+//   await orders.insert(await newOrder(caller, db, { code }));  // New<…>
+//   await orders.remove(await destroyOrder(caller, db, order)); // Removed<…>
 //
 // A store takes a marked row only, and only those functions and the stores mark
 // one, so an act that skipped its gate does not compile.
