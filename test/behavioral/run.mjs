@@ -275,6 +275,10 @@ export async function run() {
   ${registerRun}
   ${seedRun}${appBoot}
   ${authRegister}${appCreate}
+  // The migrated database must pass the app's own readiness check, which
+  // compares it with the tables the app was built with.  Off the recorder, so it
+  // adds no wire ordinals.
+  { const __r = await app.fetch(new Request("http://localhost:3000/ready")); if (__r.status !== 200) throw new Error("/ready answered " + __r.status + ": " + (await __r.text())); }
 
   // Recorded at the ONE dispatch chokepoint — see wire-differential.mjs.
   const dispatch = __record(async (req) => {
@@ -316,6 +320,18 @@ export async function run() {
     for (const r of await runTests(harness.tests)) out.push({ tier: "unit", ...r });
     delete globalThis.__loomUnit;
   }
+  // And it must FAIL once the database is missing what the app expects: a
+  // required column the app does not write, added after everything else ran.
+  ${channelBoot ? "" : `for (const __t of Object.values(schema)) {
+    if (!__drizzleIs(__t, __PgTable)) continue;
+    const __c = __getTableConfig(__t);
+    const __qual = (__c.schema ? '"' + __c.schema + '".' : "") + '"' + __c.name + '"';
+    try { await pglite.exec("ALTER TABLE " + __qual + " ADD COLUMN __unwritten int NOT NULL DEFAULT 0; ALTER TABLE " + __qual + " ALTER COLUMN __unwritten DROP DEFAULT;"); }
+    catch { continue; } // a typing-only table has no relation to alter
+    const __r = await createApp(db).fetch(new Request("http://localhost:3000/ready"));
+    if (__r.status !== 503) throw new Error("/ready answered " + __r.status + " over a database with a column the app cannot write on " + __qual);
+    break;
+  }`}
   } finally {${appStop}
     __releaseDispatch();
     await pglite.close?.();${extraClose}
