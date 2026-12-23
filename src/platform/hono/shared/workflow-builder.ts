@@ -2055,14 +2055,21 @@ function emitInstanceReaders(wf: WorkflowIR, usingMikro: boolean, database?: str
   const scope = workflowInstanceRowScope(wf);
   // The orgs whose rows the caller reads: their own, and no org when the
   // header gate reads token permissions alone.  The two stored markers never
-  // match a caller's org claim.
+  // match a caller's org claim.  The caller's org is the one their frame
+  // raises events in, as for the writes: the principal carries no
+  // `operatingOrg` unless something else in the system reads it.
   const none = JSON.stringify(INSTANCE_NO_TENANT);
   const unknown = JSON.stringify(INSTANCE_UNKNOWN_TENANT);
-  const orgs = scope
-    ? scope.tenantlessReadable
-      ? `  const __orgs = [${none}, ${TS.requireCurrentUser}().operatingOrg].filter((o) => o !== ${unknown});`
-      : `  const __orgs = [${TS.requireCurrentUser}().operatingOrg].filter((o) => o !== ${none} && o !== ${unknown});`
-    : undefined;
+  const own = instanceTenantExpr();
+  const orgLines = scope
+    ? [
+        // No principal, no read.
+        `  ${TS.requireCurrentUser}();`,
+        scope.tenantlessReadable
+          ? `  const __orgs = [${none}, ${own}].filter((o) => o !== ${unknown});`
+          : `  const __orgs = [${own}].filter((o) => o !== ${none} && o !== ${unknown});`,
+      ]
+    : [];
   const wireRow = (row: string): string => {
     const expr = rawRowWireExpr(row, instants);
     return scope && !wf.eventSourced ? `{ ...${expr}, ${scope!.field}: undefined }` : expr;
@@ -2105,7 +2112,6 @@ function emitInstanceReaders(wf: WorkflowIR, usingMikro: boolean, database?: str
           `  const row = rows[0];`,
           `  if (!row) return null;`,
         ];
-  const orgLines = orgs ? [orgs] : [];
   return [
     `export async function ${instancesReaderName(wf)}(${param}: ${db}): Promise<z.infer<typeof ${SCHEMA_NAMES.instanceListResponse(wf.name)}>> {`,
     ...swap,

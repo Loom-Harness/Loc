@@ -654,7 +654,8 @@ workflow Listing requires currentUser.permissions.contains(permissions.ops) {
 ```
 
 ```ts
-const __orgs = ["", requireCurrentUser().operatingOrg].filter((o) => o !== "?");
+requireCurrentUser();
+const __orgs = ["", currentEventOrigin()?.tenant ?? ""].filter((o) => o !== "?");
 const rows = await db.select().from(schema.listings)
   .where(inArray(schema.listings.tenantId, __orgs));
 ```
