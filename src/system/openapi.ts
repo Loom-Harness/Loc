@@ -1192,15 +1192,23 @@ function namedTypes(ctx: EnrichedBoundedContextIR, doc: Document): void {
     const vo = ctx.valueObjects.find((v) => v.name === name);
     if (!vo) continue;
     const before = new Set(doc.used.valueObjects);
-    doc.schemas.set(
-      name,
-      objectSchema(
-        vo.fields,
-        (n) => vo.fields.some((f) => f.name === n && f.type.kind !== "optional"),
-        "request",
-        doc.used,
-      ),
+    // One component serves requests and responses: a `secret` field is
+    // `writeOnly`, an `internal` one is in neither.
+    const fields = vo.fields.filter((f) => f.access !== "internal");
+    const schema = objectSchema(
+      fields,
+      (n) => fields.some((f) => f.name === n && f.type.kind !== "optional"),
+      "request",
+      doc.used,
     );
+    const properties = schema.properties as Record<string, Schema>;
+    for (const f of fields) {
+      if (f.access !== "secret") continue;
+      const p = properties[f.name]!;
+      properties[f.name] =
+        typeof p.$ref === "string" ? { allOf: [p], writeOnly: true } : { ...p, writeOnly: true };
+    }
+    doc.schemas.set(name, schema);
     for (const v of doc.used.valueObjects) if (!before.has(v)) queue.push(v);
   }
   for (const name of doc.used.enums) {

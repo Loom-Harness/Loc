@@ -545,6 +545,18 @@ Every field carries an access modifier governing its role across three shapes: t
 
 The synthetic `id` and the implicit `rowVersion` are `token`; a `token` field must be non-nullable (`loom.token-nullable`). `managed` fields are server-seeded in the `create` factory (`datetime` → now, `int` → `0`); `secret` and `internal` are dropped from the read projection.
 
+A value object's `secret` or `internal` field is left off the wire wherever the value object is served — responses, operation and query answers, payload records, history, projections and the published contract, where a `secret` member is `writeOnly`. `secret` stays part of create and update input. Where the field cannot be left off, the model is refused (`loom.mask-value-object-field`): an event that carries the value object, a workflow state field holding it, a call into another deployable's api that sends it, and an `internal` field on a value object a client supplies (a value object is replaced whole, so the client could neither send the field nor keep it). A frozen target serializes every field and refuses the model (`loom.target-frozen-unsupported`).
+
+```ddd
+valueObject Contact { city: string  phone: string secret }
+aggregate Account is optimisticallyConcurrent, has crud { label: string  contact: Contact }
+```
+
+```ts
+// account.wire.ts
+contact: { city: root.contact.city }
+```
+
 ### `unchecked` — a reference stored as given
 
 `X id unchecked` (also `X id? unchecked`, `X id[] unchecked`) on an aggregate or

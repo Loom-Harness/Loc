@@ -217,7 +217,7 @@ import { blankTsLiterals, dropUnusedModuleDecls } from "../../../util/ts-scan.js
 import { commandMiddlewareLines } from "./command-entry.js";
 import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
 import { referencedDeleteTest } from "./referenced-delete.js";
-import { wireSchemaRef } from "./wire-schema-decls.js";
+import { voSchemaFields, wireSchemaRef } from "./wire-schema-decls.js";
 
 // ---------------------------------------------------------------------------
 // Hono routes file with OpenAPI annotations.
@@ -684,9 +684,9 @@ export function buildRoutesFile(
       ...emitWireSchema(
         `const ${vo.name}Schema`,
         `${vo.name}`,
-        vo.fields.map((f) => ({ name: f.name, base: zodFor(f.type) })),
+        voSchemaFields(vo),
         vo.invariants,
-        new Set(vo.fields.map((f) => f.name)),
+        new Set(voSchemaFields(vo).map((f) => f.name)),
         "exact",
       ),
     );
@@ -3251,7 +3251,7 @@ export function tsMoneyEntry(k: UnionMoneyKey, recv: string): string {
   const access = `${recv}.${k.key}`;
   const wire =
     k.kind === "vo"
-      ? `{ ...${access}, ${k.fields.flatMap((f) => (f.money && tsNeedsEncode(f.money) ? [tsMoneyEntry(f.money, access)] : [])).join(", ")} }`
+      ? `{ ...${k.redacts ? `(${access} as unknown as { toJSON(): object }).toJSON()` : access}, ${k.fields.flatMap((f) => (f.money && tsNeedsEncode(f.money) ? [tsMoneyEntry(f.money, access)] : [])).join(", ")} }`
       : k.kind === "instant"
         ? tsInstantWire(access)
         : numericEncode(TS_NUMERIC, "money", "dto-map", access);
