@@ -173,27 +173,30 @@ const FLOOR_POSITIONS = [
 
 describe("keyword-as-identifier completeness (M-T5.18 Track B)", () => {
   let parse: ReturnType<typeof parseHelper>;
+  let parser: ReturnType<typeof createDddServices>["Ddd"]["parser"]["LangiumParser"];
   let coverage: Record<string, string[]>;
 
-  const parsesClean = async (src: string): Promise<boolean> => {
-    const doc = await parse(withPlurals(src));
-    return doc.parseResult.lexerErrors.length === 0 && doc.parseResult.parserErrors.length === 0;
+  // The matrix asks only whether the text parses, so it runs the parser alone:
+  // a document build per cell costs several times as much and adds nothing.
+  const parsesClean = (src: string): boolean => {
+    const result = parser.parse(withPlurals(src));
+    return result.lexerErrors.length === 0 && result.parserErrors.length === 0;
   };
 
   beforeAll(async () => {
-    parse = parseHelper(createDddServices(NodeFileSystem).Ddd);
+    const { Ddd } = createDddServices(NodeFileSystem);
+    parse = parseHelper(Ddd);
+    parser = Ddd.parser.LangiumParser;
     coverage = {};
     for (const k of grammarKeywords()) {
       const soft: string[] = [];
       for (const pos of POSITION_KEYS) {
-        if (await parsesClean(POSITIONS[pos](k))) soft.push(pos);
+        if (parsesClean(POSITIONS[pos](k))) soft.push(pos);
       }
       coverage[k] = soft;
     }
-    // Budget: ~280 keywords x 8 positions, each a full document build.  Runs
-    // in ~70s idle; the ceiling is generous because CI shards share a runner
-    // and the whole matrix lives in this one hook (a timeout here reports as
-    // "the suite failed", which is the least diagnosable failure shape).
+    // Budget: every keyword at every position, all in this one hook, so the
+    // ceiling is generous (a timeout here reports only as "the suite failed").
   }, 300_000);
 
   it("every DOMAIN_WORD_FLOOR term is a live grammar keyword", () => {
@@ -237,7 +240,7 @@ describe("keyword-as-identifier completeness (M-T5.18 Track B)", () => {
     const stmtBreaks: string[] = [];
     for (const k of slugs) {
       const src = `context C { aggregate A { name: string\n operation op() { api.${k}.go() } } }`;
-      if (!(await parsesClean(src))) stmtBreaks.push(k);
+      if (!parsesClean(src)) stmtBreaks.push(k);
     }
     expect(
       stmtBreaks,
