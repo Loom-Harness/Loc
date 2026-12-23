@@ -50,7 +50,7 @@ system WfPrimSys {
           amount: Money,
           memo: string?
         ) {
-          let acct = Account.create(holder: holder, balance: qty, active: flag, tier: tier)
+          send CreateAccountCommand { holder: holder, balance: qty, active: flag, tier: tier }
         }
       }
     }

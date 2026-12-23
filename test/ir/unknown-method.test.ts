@@ -47,10 +47,7 @@ describe("loom.unknown-method", () => {
     expect(errs[0]?.message).toContain("'zuk'");
   });
 
-  it("accepts a declared operation from the same places", async () => {
+  it("accepts a declared operation from a commandHandler", async () => {
     expect(await errors(handler(`n.rename("x")`))).toEqual([]);
-    expect(
-      await errors(wrap(`      domainService S { operation f(n: Note) { n.rename("x") } }`)),
-    ).toEqual([]);
   });
 });

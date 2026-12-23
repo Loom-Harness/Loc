@@ -109,10 +109,9 @@ system Todo {
         create(projectId: Project id) {
           let open = Task.all(OpenByPriority(projectId), page: { offset: 0, limit: 500 })
           for t in open {
-            t.complete()
+            send CompleteTaskCommand { id: t.id }
           }
-          let project = Project.get(projectId)
-          project.archive()
+          send ArchiveProjectCommand { id: projectId }
         }
       }
     }

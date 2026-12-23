@@ -6,7 +6,10 @@
 what commits when?
 
 **Decision.** A workflow SENDS a `command` (or `query`) record to the record's
-one handler: `send X { … }`, `let r = send X { … }`. Every block of a workflow
+one handler: `send X { … }`, `let r = send X { … }`. It changes aggregates in no
+other way: an operation call, `Agg.create(…)` or `Agg.remove(x)` in a workflow
+body is refused (`loom.workflow-changes-aggregate`), so a change has one home,
+the handler, whose gates run for whoever sends. Every block of a workflow
 (`create`, `on(e) by key`, `on(cmd) by key`) is one transaction: the sends into
 the workflow's own database, the state write and the outbox rows of its `emit`s
 commit together. A send is delivered now when the deployable hosts the target
@@ -29,4 +32,4 @@ The facts live once in `src/ir/plan/` and the validators are
 `src/ir/validate/checks/workflow-send-checks.ts` and the `send` arm of
 `src/language/validators/stmt-placement.ts`.
 
-**Enforced by:** `test/ir/workflow-send.test.ts`
+**Enforced by:** `test/ir/workflow-send.test.ts`, `test/ir/workflow-changes-aggregate.test.ts`

@@ -293,7 +293,7 @@ workflow Transfer transactional(serializable) { create(cmd: MoveFunds) { send De
 
 | Rule | When |
 | --- | --- |
-| A workflow changes aggregates only through commands: no load-and-mutate, no `Agg.create(…)` in a body. | coming |
+| A workflow changes aggregates only through commands: no load-and-mutate, no `Agg.create(…)` in a body (`loom.workflow-changes-aggregate`). | today |
 | A workflow is started by its start command over HTTP, by an event (`create(e: X) by e.key`), or by another workflow sending its start command (`let w = send StartX { … }`, which binds `create`'s result or a `<Workflow> id`). Command handlers and reactions start one only by event. | coming |
 | A start event for a key that already has an instance is skipped and logged. A workflow that should start or continue writes an `on` for the same event beside its `create`. | coming |
 | A `send` targets a context of its own deployable and runs now: in the block's transaction when the target is in the block's database, by itself when it is in another `kind: state` database. Queued work is an `emit` plus a reaction. Another deployable is reached through an api call or an event, never a `send`. There are no outcome arms: a failing `send` fails the block, and `let o = send …` binds the handler's result. | coming |

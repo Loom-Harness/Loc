@@ -865,6 +865,7 @@ function explicitRoutes(
 /** Each hosted workflow's command route and instance reads. */
 function workflowRoutes(
   ctx: EnrichedBoundedContextIR,
+  contexts: readonly EnrichedBoundedContextIR[],
   reqName: ReturnType<typeof requestComponentNamer>,
   doc: Document,
 ): void {
@@ -898,7 +899,7 @@ function workflowRoutes(
         responses = {
           200: { description: "OK", content: json(schemaFor(result.type, "response", doc.used)) },
         };
-      for (const st of workflowRouteErrorStatuses(wf, ctx)) responses[st] ??= problem(st);
+      for (const st of workflowRouteErrorStatuses(wf, ctx, contexts)) responses[st] ??= problem(st);
       addOperation(doc, runPath, "post", {
         tags: ["workflows"],
         operationId: camelId(opWorkflow(wf.name)),
@@ -1339,7 +1340,7 @@ function renderOpenApi(
   const reqName = requestComponentNamer(merged);
   for (const ctx of contexts) aggregateOperations(ctx, reqName, doc);
   explicitRoutes(sys, d, contexts, reqName, doc);
-  for (const ctx of contexts) workflowRoutes(ctx, reqName, doc);
+  for (const ctx of contexts) workflowRoutes(ctx, contexts, reqName, doc);
   for (const ctx of contexts) projectionRoutes(ctx, doc);
   for (const ctx of contexts) historyRoutes(ctx, doc);
   payloadSchemas(merged, doc);

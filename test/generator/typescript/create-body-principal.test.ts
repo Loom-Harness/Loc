@@ -41,7 +41,7 @@ system S {
         create(e: Kicked) by e.org {
           let os = Org.all(OrgWithId(e.org)) ignoring *
           for o in os {
-            with organizationContext.org = e.org { let s = Stamp.create(label: "first") }
+            with organizationContext.org = e.org { send CreateStampCommand { label: "first" } }
           }
         }
       }
@@ -79,11 +79,11 @@ describe("create body that reads currentUser (node)", () => {
     expect(routes).toMatch(/Org\.create\(\{[^}]*\}, currentUser\)/);
   });
 
-  it("hands a workflow create inside `with` the block's principal", async () => {
+  it("runs a workflow's send inside `with` as the block's principal", async () => {
     const files = await generateSystemFiles(SRC);
     const wf = file(files, "host/workflows.ts");
     expect(wf).toMatch(/runInOrg\([^\n]*async \(currentUser\) => \{/);
-    expect(wf).toMatch(/Stamp\.create\(\{[^}]*\}, currentUser\)/);
+    expect(file(files, "/c/dispatch.ts")).toMatch(/Stamp\.create\(\{[^}]*\}, currentUser\)/);
   });
 
   it("seeds the aggregate as the system principal", async () => {

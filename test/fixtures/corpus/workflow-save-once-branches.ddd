@@ -1,12 +1,11 @@
-// shape: a workflow body that changes a row loaded before a branch INSIDE the
-// branch — an `if let` branch, a `match` arm — and through a `mutating`
-// domain service, around ordinary calls on the same row.
+// shape: a command handler body that changes a row loaded before a branch INSIDE the
+// branch — an `if let` branch, a `match` arm — around ordinary calls on the
+// same row.
 //
 // Every backend runs those calls on the in-memory row and saves it ONCE at the
 // body's exit (RS-20): the version moves by one however many calls ran, and a
-// change made in a branch reaches the save after it.  A workflow without
-// `transactional` that fails after such a change writes nothing, because
-// nothing was written before the exit.
+// change made in a branch reaches the save after it.  A handler that fails
+// after such a change writes nothing.
 system WorkflowSaveOnceBranches {
   subdomain Bank {
     context Bank has handlers {
@@ -28,59 +27,50 @@ system WorkflowSaveOnceBranches {
         }
       }
 
-      aggregate Bonus has crud {
-        acct: Acct id
-        n: int
-      }
-      criterion ForAcct(a: Acct id) of Bonus = acct == a
-
-      domainService Transfer {
-        operation run(source: Acct, dest: Acct, n: int) {
-          source.withdraw(n)
-          dest.deposit(n)
-        }
-      }
+      criterion Named(l: string) of Acct = label == l
 
       // The row changes before, inside either branch of, and after an `if let`.
-      workflow creditBonus {
-        create(a: Acct id) {
-          let x = Acct.get(a)
-          x.deposit(1)
-          if let b = Bonus.find(ForAcct(a)) { x.deposit(b.n) } else { x.deposit(100) }
-          x.deposit(1)
-        }
+      command CreditBonus { a: Acct id  source: string }
+      commandHandler CreditBonus(cmd: CreditBonus) {
+        let x = Acct.get(cmd.a)
+        x.deposit(1)
+        if let b = Acct.find(Named(cmd.source)) { x.deposit(b.bal) } else { x.deposit(100) }
+        x.deposit(1)
       }
 
       // The row changes inside the arms of a `match` over another row's result.
-      workflow settle {
-        create(a: Acct id, payer: Acct id, n: int) {
-          let x = Acct.get(a)
-          let y = Acct.get(payer)
-          x.deposit(1)
-          let r = y.take(n)
-          match r {
-            int left => { x.deposit(left) }
-            Shortfall s => { x.deposit(1000) }
-          }
-          x.deposit(1)
+      command Settle { a: Acct id  payer: Acct id  n: int }
+      commandHandler Settle(cmd: Settle) {
+        let x = Acct.get(cmd.a)
+        let y = Acct.get(cmd.payer)
+        x.deposit(1)
+        let r = y.take(cmd.n)
+        match r {
+          int left => { x.deposit(left) }
+          Shortfall s => { x.deposit(1000) }
         }
+        x.deposit(1)
       }
 
-      // Two transfers through the service, around inline calls.
-      workflow moveTwice {
-        create(a: Acct id, b: Acct id, n: int) {
-          let s = Acct.get(a)
-          let d = Acct.get(b)
-          s.deposit(1)
-          Transfer.run(s, d, n)
-          Transfer.run(s, d, n)
-          d.deposit(1)
-        }
+      // Two transfers over the same two rows.
+      command MoveTwice { a: Acct id  b: Acct id  n: int }
+      commandHandler MoveTwice(cmd: MoveTwice) {
+        let s = Acct.get(cmd.a)
+        let d = Acct.get(cmd.b)
+        s.deposit(1)
+        s.withdraw(cmd.n)
+        d.deposit(cmd.n)
+        s.withdraw(cmd.n)
+        d.deposit(cmd.n)
+        d.deposit(1)
       }
     }
   }
 
   api BankApi has routes(of: Bank) {
+    route POST "/credit-bonus" send Bank.CreditBonus
+    route POST "/settle" send Bank.Settle
+    route POST "/move-twice" send Bank.MoveTwice
     httpStatus Shortfall -> 409
   }
   storage pg { type: postgres }
@@ -93,39 +83,39 @@ system WorkflowSaveOnceBranches {
     port: 4000
   }
 
-  test e2e "a workflow saves a row once when branches and a service change it" against d {
+  test e2e "a handler saves a row once when branches change it" against d {
     let x = api.accts.create({ label: "x", bal: 0 })
     let y = api.accts.create({ label: "y", bal: 50 })
     let v0 = api.accts.getById(x).rowVersion
 
     // `if let`: the else branch, then the branch with a bonus.
-    api.creditBonus.run({ a: x.id })
+    api.bank.creditBonus({ a: x.id, source: "bonus" })
     let afterElse = api.accts.getById(x)
     expect(afterElse.bal).toBe(102)
     expect(afterElse.rowVersion).toBe(v0 + 1)
-    api.bonuses.create({ acct: x.id, n: 10 })
-    api.creditBonus.run({ a: x.id })
+    let bonus = api.accts.create({ label: "bonus", bal: 10 })
+    api.bank.creditBonus({ a: x.id, source: "bonus" })
     let afterBonus = api.accts.getById(x)
     expect(afterBonus.bal).toBe(114)
     expect(afterBonus.rowVersion).toBe(v0 + 2)
 
     // `match`: the success arm deposits what `take` left, then the error arm.
-    api.settle.run({ a: x.id, payer: y.id, n: 20 })
+    api.bank.settle({ a: x.id, payer: y.id, n: 20 })
     let afterTake = api.accts.getById(x)
     expect(afterTake.bal).toBe(146)
     expect(afterTake.rowVersion).toBe(v0 + 3)
     expect(api.accts.getById(y).bal).toBe(30)
-    api.settle.run({ a: x.id, payer: y.id, n: 500 })
+    api.bank.settle({ a: x.id, payer: y.id, n: 500 })
     let afterShort = api.accts.getById(x)
     expect(afterShort.bal).toBe(1148)
     expect(afterShort.rowVersion).toBe(v0 + 4)
     expect(api.accts.getById(y).bal).toBe(30)
 
-    // The service twice: each row is saved once.
+    // Two transfers: each row is saved once.
     let s = api.accts.create({ label: "s", bal: 10 })
     let d = api.accts.create({ label: "d", bal: 0 })
     let sv0 = api.accts.getById(s).rowVersion
-    api.moveTwice.run({ a: s.id, b: d.id, n: 4 })
+    api.bank.moveTwice({ a: s.id, b: d.id, n: 4 })
     let sAfter = api.accts.getById(s)
     let dAfter = api.accts.getById(d)
     expect(sAfter.bal).toBe(3)
@@ -135,7 +125,7 @@ system WorkflowSaveOnceBranches {
 
     // The second transfer is refused after the first changed both rows in
     // memory: nothing is written.
-    expect(api.moveTwice.run({ a: s.id, b: d.id, n: 3 })).toThrow(422)
+    expect(api.bank.moveTwice({ a: s.id, b: d.id, n: 3 })).toThrow(422)
     expect(api.accts.getById(s).bal).toBe(3)
     expect(api.accts.getById(d).bal).toBe(9)
 
@@ -145,12 +135,7 @@ system WorkflowSaveOnceBranches {
     api.accts.withdraw(x, { n: 1 })
     expect(api.accts.take(y, { n: 10 }).value).toBe(20)
     api.accts.update(y, { label: "y", bal: 0 })
-    let bonuses = api.bonuses.all()
-    expect(bonuses.total).toBe(1)
-    let bonus = bonuses.items.first()
-    expect(api.bonuses.getById(bonus.id).n).toBe(10)
-    api.bonuses.update(bonus.id, { acct: x.id, n: 0 })
-    api.bonuses.destroy(bonus.id)
+    api.accts.destroy(bonus)
     api.accts.destroy(d)
     expect(api.accts.all().total).toBe(3)
   }
@@ -158,8 +143,4 @@ system WorkflowSaveOnceBranches {
 
 language Domain {
   term Acct { plural: Accts }
-  term Bonus { plural: Bonuses }
-  term creditBonus { plural: creditBonuses }
-  term settle { plural: settles }
-  term moveTwice { plural: moveTwices }
 }

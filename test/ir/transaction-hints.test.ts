@@ -164,7 +164,7 @@ system S {
         create(id: Orders.Order id, code: string) {
           let o = orders.getOrderById(id)
           let created = orders.createOrder({ code: code })
-          let s = Shipment.create(code: o.code)
+          send CreateShipmentCommand { code: o.code }
         }
       }
     }

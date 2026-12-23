@@ -39,7 +39,9 @@ import {
   withoutScaffoldedHandlers,
   withScaffoldedApiDerived,
 } from "../../plan/frozen-scaffold.js";
+import { callGates } from "../../plan/gate-ladder.js";
 import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
+import { queuedAuditSubjects } from "../../plan/handler-audit.js";
 import { historyActor, resolvesHistoryActors } from "../../plan/history-actor.js";
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
 import { inputOnlyCreateParams } from "../../plan/input-only-create.js";
@@ -56,12 +58,11 @@ import {
   readsQueryProjection,
 } from "../../plan/query-projection-reads.js";
 import { scopedReferences } from "../../plan/ref-scope.js";
-import { resolveRoute, routeContext, routedStart } from "../../plan/route-handler.js";
+import { resolveRoute, routeContext, routedStart, sentBody } from "../../plan/route-handler.js";
 import { rowRuledEvents } from "../../plan/row-ruled-events.js";
 import { storedEventNames } from "../../plan/stored-events.js";
 import { movingTests } from "../../plan/test-clock.js";
 import { deliveryTests } from "../../plan/test-delivery.js";
-import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
 import { workflowStartFor } from "../../plan/workflow-start.js";
 import type {
@@ -447,6 +448,22 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return [...uses.values()];
     },
   },
+  "audit:nestedCall@commandHandler": {
+    label: "an audited call inside a loop or a branch of a command handler",
+    backend: (ctx) => {
+      const uses: { what: string; source: string }[] = [];
+      eachContextBody(ctx, {}, (b) => {
+        if (b.kind !== "command-handler" || b.form !== "workflow") return;
+        const [subject] = queuedAuditSubjects(b.stmts, b.decl.savesAtExit, ctx);
+        if (subject === undefined) return;
+        uses.push({
+          what: `handler '${ctx.name}.${entryName(b)}' (on '${subject}')`,
+          source: `${ctx.name}/handler/${entryName(b)}`,
+        });
+      });
+      return uses;
+    },
+  },
   "clause:isolation@commandHandler": {
     label: "`isolation(<level>)`",
     backend: (ctx) =>
@@ -564,6 +581,40 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           ]
         : [],
   },
+  "gate:lifecycle@sentHandler": {
+    label: "a sent command whose handler creates or removes a row behind a `requires` gate",
+    backend: (ctx, sys) => {
+      const contexts = sys.subdomains.flatMap((s) => s.contexts);
+      const uses = new Map<string, ConstructUse>();
+      eachContextBody(ctx, {}, (b) => {
+        if (b.form !== "workflow") return;
+        for (const send of sendsIn(b.stmts)) {
+          const target = contexts.find((c) => c.name === send.context);
+          const handler = target && sentBody(target, send.record);
+          if (!target || !handler) continue;
+          let gated = false;
+          for (const st of handler.statements)
+            walkWorkflowStmtsDeep(st, (n) => {
+              if (n.kind === "factory-let" || n.kind === "repo-delete")
+                gated ||= callGates(n, target, "request").some(
+                  (g) =>
+                    !(
+                      g.expr.kind === "literal" &&
+                      g.expr.lit === "bool" &&
+                      g.expr.value === "true"
+                    ),
+                );
+            });
+          if (!gated) continue;
+          uses.set(handler.name, {
+            what: `handler '${target.name}.${handler.name}' (sent as '${send.record}')`,
+            source: `${target.name}/handler/${handler.name}`,
+          });
+        }
+      });
+      return [...uses.values()];
+    },
+  },
   "gate:requires@extern": {
     label: "a `requires` gate on hand-written (`extern`) code",
     backend: (ctx) => {
@@ -657,22 +708,6 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         ? []
         : [{ what: `context '${ctx.name}' (in database '${own.name}')`, source: ctx.name }];
     },
-  },
-  "read:afterDelete@workflow": {
-    label: "a workflow body that reads an aggregate after removing one of its rows",
-    backend: (ctx, sys) =>
-      (ctx.workflows ?? []).flatMap((wf) => {
-        const read = readsAfterDelete(wf, ctx, sys);
-        return read.length === 0
-          ? []
-          : [
-              {
-                what: `workflow '${wf.name}' (reading ${quoted(read)})`,
-                source: `${ctx.name}/${wf.name}`,
-                origin: wf.origin,
-              },
-            ];
-      }),
   },
   "read:eventStream@queryHandler": {
     label: "an event-stream read (`<Repo>.events(id)`)",
