@@ -19,3 +19,7 @@ system S {
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: python, contexts: [C], dataSources: [st], serves: Api, port: 3000, auth: required }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

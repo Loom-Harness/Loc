@@ -39,6 +39,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const INT32_MIN = -2147483648;
@@ -66,7 +67,7 @@ system S {
 `;
 
 async function file(platform: string, suffix: string): Promise<string> {
-  const files = await generateSystemFiles(src(platform));
+  const files = await generateSystemFiles(withPlurals(src(platform)));
   const key = [...files.keys()].find((k) => k.endsWith(suffix));
   expect(key, `${suffix} not emitted for ${platform}`).toBeDefined();
   return files.get(key as string) as string;

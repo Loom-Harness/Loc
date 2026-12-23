@@ -25,6 +25,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const GATE = "requires currentUser.role == admin";
@@ -51,7 +52,7 @@ async function fileEndingWith(
   suffix: string,
   gate = "",
 ): Promise<string> {
-  const files = await generateSystemFiles(system(platform, bare, gate));
+  const files = await generateSystemFiles(withPlurals(system(platform, bare, gate)));
   for (const [path, content] of files) if (path.endsWith(suffix)) return content;
   throw new Error(`no generated file ending with ${suffix} (platform ${platform})`);
 }

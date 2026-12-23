@@ -22,3 +22,7 @@ system S {
   resource st { for: C, kind: state, use: db }
   deployable api { platform: elixir design: coreComponents  contexts: [C]  dataSources: [st]  serves: A  ui: W  port: 8080  auth: required }
 }
+
+language Domain {
+  term Employee { plural: Employees }
+}

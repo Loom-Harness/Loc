@@ -28,3 +28,7 @@ context Shop {
     }
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

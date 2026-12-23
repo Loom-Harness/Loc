@@ -12,6 +12,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const FIXTURE = readFileSync(
@@ -29,7 +30,8 @@ const withPlatform = (p: string, ui = false) => {
       "  ui Front has scaffold(subdomains: [Care]) { }\n\n  storage primary",
     )
     .replace(
-      /\n}\s*$/,
+      // the system's own closing brace: the dictionary follows it
+      /\n}(?=\s*(?:language\s|$))/,
       "\n  deployable web { platform: web design: mantine, targets: d, ui: Front, port: 3001 }\n}\n",
     );
 };
@@ -56,7 +58,7 @@ function expectOnlyParams(schema: string, spell: (n: string) => string, label: s
 
 describe("the create request schema is the declared param list", () => {
   it("node — the zod request schema and the factory", async () => {
-    const files = await generateSystemFiles(withPlatform("node"));
+    const files = await generateSystemFiles(withPlurals(withPlatform("node")));
     const routes = file(files, "d/scheduling-api/appointment.routes.ts");
     expectOnlyParams(
       slice(
@@ -77,7 +79,7 @@ describe("the create request schema is the declared param list", () => {
   });
 
   it("react — the scaffolded create form and api client carry only the params", async () => {
-    const files = await generateSystemFiles(withPlatform("node", true));
+    const files = await generateSystemFiles(withPlurals(withPlatform("node", true)));
     const page = file(files, "web/src/pages/appointments/new.tsx");
     expect(page).not.toContain('label="Status"');
     expect(page).not.toContain("appointments-new-input-status");

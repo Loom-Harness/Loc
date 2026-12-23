@@ -163,4 +163,10 @@ system VoCrossContext {
     expect(api.shippers.getById(s)).toThrow(404)
   }
 }
+language Domain {
+  term Person { plural: Persons }
+  term Receipt { plural: Receipts }
+  term Party { plural: Parties }
+  term Shipper { plural: Shippers }
+}
 // loom-test-source: test/fixtures/corpus/vo-cross-context.ddd

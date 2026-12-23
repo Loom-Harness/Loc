@@ -97,3 +97,9 @@ system DecimalCallReductions {
     expect(api.providers.getById(spare.id)).toThrow(404)
   }
 }
+
+language Domain {
+  term Provider { plural: Providers }
+  term ScoreCard { plural: ScoreCards }
+  term scoreProvider { plural: scoreProviders }
+}

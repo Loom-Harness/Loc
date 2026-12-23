@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { generateBackendFromSource } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // ---------------------------------------------------------------------------
 // Hono/Drizzle event-sourced creation (appliers A2.2).
@@ -41,7 +42,7 @@ context Accounts {
 `;
 
 async function generate(): Promise<Map<string, string>> {
-  return generateBackendFromSource(SRC, "node");
+  return generateBackendFromSource(withPlurals(SRC), "node");
 }
 
 describe("Hono/Drizzle event-sourced creation (persistedAs: eventLog + create)", () => {
@@ -92,7 +93,8 @@ describe("Hono/Drizzle event-sourced creation (persistedAs: eventLog + create)",
   });
 
   it("flags an event-sourced aggregate with more than one create", async () => {
-    const { errors } = await parseString(`
+    const { errors } = await parseString(
+      withPlurals(`
       context Accounts {
         event Opened { account: Account id, owner: string }
         aggregate Account persistedAs: eventLog {
@@ -102,13 +104,14 @@ describe("Hono/Drizzle event-sourced creation (persistedAs: eventLog + create)",
           apply(e: Opened) { owner := e.owner }
         }
       }
-    `);
+    `),
+    );
     expect(errors.some((e) => /single canonical creator/.test(e))).toBe(true);
   });
 
   it("omits the create route for an event-sourced aggregate with no create", async () => {
     const files = await generateBackendFromSource(
-      `
+      withPlurals(`
       context Accounts {
         event Deposited { account: Account id, amount: int }
         aggregate Account persistedAs: eventLog {
@@ -117,7 +120,7 @@ describe("Hono/Drizzle event-sourced creation (persistedAs: eventLog + create)",
           apply(e: Deposited) { balance := balance + e.amount }
         }
       }
-    `,
+    `),
       "node",
     );
     const routes = [...files]

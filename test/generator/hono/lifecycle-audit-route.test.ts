@@ -12,6 +12,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // `audited` is a HOSTED capability: `validateAuditedOperationSupport` refuses
 // an audited lifecycle action that no audit-capable backend deployable hosts
@@ -36,13 +37,13 @@ const SRC = `
 `;
 
 async function routes(): Promise<string> {
-  return (await generateSystemFiles(SRC)).get("api/billing-api/invoice.routes.ts")!;
+  return (await generateSystemFiles(withPlurals(SRC))).get("api/billing-api/invoice.routes.ts")!;
 }
 
 /** The scaffolded create / destroy handlers' dispatch module, where the audit
  *  rows are staged inside the handler's transaction. */
 async function dispatch(): Promise<string> {
-  return (await generateSystemFiles(SRC)).get("api/invoicing/dispatch.ts")!;
+  return (await generateSystemFiles(withPlurals(SRC))).get("api/invoicing/dispatch.ts")!;
 }
 
 describe("hono routes — audited lifecycle actions", () => {
@@ -103,7 +104,7 @@ describe("hono routes — audited lifecycle actions", () => {
   });
 
   it("emits the audit_records table when ONLY lifecycle actions are audited", async () => {
-    const files = await generateSystemFiles(SRC);
+    const files = await generateSystemFiles(withPlurals(SRC));
     const schema = nodeFile(files, "api/db/schema.ts")!;
     expect(schema).toContain('invoicingSchema.table("audit_records"');
   });

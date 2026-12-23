@@ -54,3 +54,8 @@ system VoParamEnum {
     expect(api.quotes.getById(manual)).toThrow(404)
   }
 }
+
+language Domain {
+  term Quote { plural: Quotes }
+  term QuoteMotor { plural: QuoteMotors }
+}

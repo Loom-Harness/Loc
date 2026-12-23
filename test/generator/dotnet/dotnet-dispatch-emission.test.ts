@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { dotnetFile, dotnetHas } from "../../_helpers/dotnet-layout.js";
 import { generateFixtureBackend, generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // ---------------------------------------------------------------------------
 // .NET in-process event dispatch (channels.md) — the .NET mirror of the Hono
@@ -29,7 +30,8 @@ function generate(file: string): Promise<Map<string, string>> {
 // emitted on the deployable it implies.  The map is re-keyed to drop the
 // deployable directory, so every assertion below reads a project-relative path.
 async function generateHosted(contextSrc: string): Promise<Map<string, string>> {
-  const files = await generateSystemFiles(`
+  const files = await generateSystemFiles(
+    withPlurals(`
     system Fulfil {
       subdomain D {
         ${contextSrc}
@@ -44,7 +46,8 @@ async function generateHosted(contextSrc: string): Promise<Map<string, string>> 
       serves: none
       }
     }
-  `);
+  `),
+  );
   return new Map([...files].map(([k, v]) => [k.replace(/^api\//, ""), v]));
 }
 

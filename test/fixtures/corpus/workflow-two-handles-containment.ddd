@@ -96,3 +96,11 @@ system WorkflowTwoHandlesContainment {
     expect(gone.total).toBe(0)
   }
 }
+
+language Domain {
+  term Cart { plural: Carts }
+  term Line { plural: Lines }
+  term addViaSecond { plural: addViaSeconds }
+  term dropViaSecond { plural: dropViaSeconds }
+  term addTwice { plural: addTwices }
+}

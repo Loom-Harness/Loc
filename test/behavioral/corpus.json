@@ -4,6 +4,12 @@
     { "name": "node-data-safety", "ddd": "test/behavioral/node-data-safety.ddd", "api": true, "unit": false, "ui": false },
     { "name": "guid-input", "ddd": "test/behavioral/guid-input.ddd", "api": true, "unit": false, "ui": false },
     {
+      "name": "names-as-written",
+      "ddd": "test/behavioral/names-as-written.ddd",
+      "api": true,
+      "ui": false
+    },
+    {
       "name": "sales-system",
       "ddd": "web/src/examples/sales-system.ddd",
       "api": true,

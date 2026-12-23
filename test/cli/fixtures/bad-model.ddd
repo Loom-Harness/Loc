@@ -12,3 +12,8 @@ context Sales {
     name: string
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Customer { plural: Customers }
+}

@@ -58,3 +58,10 @@ system LeakService {
     tenant: user.tenantId
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Badge { plural: Badges }
+  term Pin { plural: Pins }
+  term Retitling { plural: Retitlings }
+}

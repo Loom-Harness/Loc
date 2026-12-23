@@ -48,3 +48,8 @@ system S {
   resource shopState { for: Shop, kind: state, use: pg }
   deployable jsvc { platform: java  contexts: [Shop]  serves: A  dataSources: [shopState]  port: 8081 }
 }
+
+language Domain {
+  term Cond { plural: Conds }
+  term claim { plural: claims }
+}

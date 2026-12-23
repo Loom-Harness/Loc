@@ -142,3 +142,9 @@ system ReactorLoopRollback {
     expect(heldRun.bin).toBe(held.id)
   }
 }
+
+language Domain {
+  term Bin { plural: Bins }
+  term Item { plural: Items }
+  term ArchiveBin { plural: ArchiveBins }
+}

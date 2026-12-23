@@ -56,3 +56,9 @@ system ChannelsBrokerMixedDurableSys {
     port: 4000
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Note { plural: Notes }
+  term noteIt { plural: noteIts }
+}
