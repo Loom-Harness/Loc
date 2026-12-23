@@ -38,7 +38,7 @@
 
 import { execFileSync } from "node:child_process";
 
-const PROJECTS = ["tsconfig.test.json", "kit/react/tsconfig.json"];
+const PROJECTS = ["tsconfig.test.json", "kit/react/tsconfig.json", "kit/node/tsconfig.json"];
 
 /** Errors from a real `tsc -p tsconfig.test.json --noEmit`, split by tree. */
 function measure() {
