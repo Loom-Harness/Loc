@@ -13,5 +13,7 @@ export const anchors: Readonly<Record<string, string>> = {
     "14-apis-storage-resources-channels.md#send--a-route-carries-a-request-record",
   "loom.route-send-handler":
     "14-apis-storage-resources-channels.md#send--a-route-carries-a-request-record",
+  "loom.route-param-undecodable":
+    "14-apis-storage-resources-channels.md#route--the-explicit-transport-binding",
   "loom.route-reply": "14-apis-storage-resources-channels.md#reply--the-wire-form-of-the-answer",
 };

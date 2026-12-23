@@ -234,6 +234,15 @@ export function checkDeployable(
         { node: d, property: "auth", code: "loom.auth-ui-target-open" },
       );
     }
+    // Without the guard there is no sign-in at all, and nothing else says why
+    // the app's calls are refused.
+    if (d.auth !== "ui" && target.auth === "required") {
+      accept(
+        "warning",
+        diagMessage("loom.auth-ui-missing", { name: d.name, targetName: target.name }),
+        { node: d, property: "name", code: "loom.auth-ui-missing" },
+      );
+    }
     if ((d.contextRefs ?? []).length > 0) {
       accept(
         "warning",

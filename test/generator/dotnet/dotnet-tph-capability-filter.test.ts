@@ -307,6 +307,13 @@ const CORPUS = join(__dirname, "../../fixtures/corpus");
 const HIERARCHY_CASES = readdirSync(CORPUS)
   .filter((f) => f.endsWith(".ddd"))
   .filter((f) => /\bextends\b/.test(readFileSync(join(CORPUS, f), "utf8")))
+  // A fixture whose sidecar records that .NET refuses it emits nothing to read.
+  .filter((f) => {
+    const sidecar = JSON.parse(
+      readFileSync(join(CORPUS, f.replace(/\.ddd$/, ".corpus.json")), "utf8"),
+    ) as { behavioural?: { xfail?: { dotnet?: { match?: string } } } };
+    return !sidecar.behavioural?.xfail?.dotnet?.match?.startsWith("loom\\.");
+  })
   .filter(declaresDotnet);
 
 /** Does the fixture's manifest row run it on .NET?  A node-only row (a model a

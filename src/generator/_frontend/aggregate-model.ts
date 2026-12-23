@@ -11,7 +11,7 @@
 
 import type { ContractInvariant, FrontendContract } from "../../ir/contract/frontend-contract.js";
 import { unionReturn } from "../../ir/stdlib/unions.js";
-import type { ExprIR, TypeIR } from "../../ir/types/loom-ir.js";
+import { type ExprIR, isPayloadDeclKind, type TypeIR } from "../../ir/types/loom-ir.js";
 import {
   collectReachableTypes,
   enumPool,
@@ -30,6 +30,12 @@ export interface FrontendField {
   readonly type: TypeIR;
   readonly optional: boolean;
   readonly default?: ExprIR;
+}
+
+/** A declared record a union return serves, by name. */
+export interface FrontendRecord {
+  readonly name: string;
+  readonly fields: readonly FrontendField[];
 }
 
 /** A value object whose `<Vo>Schema` the api module declares: its fields and
@@ -72,6 +78,9 @@ export interface FrontendAggregate {
    *  wire surface reaches, value objects in dependency order. */
   readonly enums: readonly ScopeEnum[];
   readonly valueObjects: readonly SchemaValueObject[];
+  /** The payload records its union returns serve; the module declares a
+   *  `<Name>Response` schema for each. */
+  readonly unionRecords: readonly FrontendRecord[];
   /** A response the module emits carries money. */
   readonly usesMoney: boolean;
   /** A response the module emits carries a `provenanced` field. */
@@ -163,12 +172,43 @@ export function frontendAggregateOfContract(
   };
   for (const p of a.parts ?? []) place(p, new Set());
   const entities = [name, ...(a.parts ?? [])];
+  // What the union returns serve: the payload records to declare, and every
+  // type their fields (and an error arm's inlined fields) reach.  A record's
+  // fields name no other record, so one level is the whole closure.
+  const unionRecords: FrontendRecord[] = [];
+  const unionTypes: TypeIR[] = [];
+  const recordNamed = (record: string) => {
+    const named = w.records.filter((x) => x.name === record);
+    return named.find((x) => x.context === a.context) ?? named[0];
+  };
+  const visitArm = (t: TypeIR): void => {
+    unionTypes.push(t);
+    if (t.kind === "array") {
+      visitArm(t.element);
+      return;
+    }
+    if (t.kind === "optional") {
+      visitArm(t.inner);
+      return;
+    }
+    if (t.kind !== "entity" || !isPayloadDeclKind(t.declKind)) return;
+    const r = recordNamed(t.name);
+    if (!r) return;
+    const fields = r.fields.map(field);
+    unionTypes.push(...fields.map((f) => f.type));
+    // An error arm is inlined into the union, so it needs no declaration.
+    if (t.declKind !== "error" && !unionRecords.some((x) => x.name === r.name)) {
+      unionRecords.push({ name: r.name, fields });
+    }
+  };
+  for (const v of operations.flatMap((o) => o.union ?? [])) visitArm(v);
   const responseTypes = entities.flatMap((e) => (responseOf(e)?.fields ?? []).map((f) => f.type));
   const seeds = [
     ...responseTypes,
     ...ops.flatMap((o) => o.params.map((p) => p.type)),
     ...(createRecord?.fields ?? []).map((f) => f.type),
     ...finds.flatMap((f) => f.params.map((p) => p.type)),
+    ...unionTypes,
   ];
   const pool = valueObjectPool(home);
   const reached = collectReachableTypes(seeds, pool);
@@ -193,7 +233,8 @@ export function frontendAggregateOfContract(
     valueObjects: orderValueObjectsByDependency(
       pool.filter((v) => reached.valueObjects.has(v.name)),
     ),
-    usesMoney: responseTypes.some((t) => reachesMoney(t, new Set())),
+    unionRecords,
+    usesMoney: [...responseTypes, ...unionTypes].some((t) => reachesMoney(t, new Set())),
     carriesProvenance: entities.some((e) =>
       (responseOf(e)?.fields ?? []).some((f) => f.provenanced),
     ),

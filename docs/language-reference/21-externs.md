@@ -202,16 +202,21 @@ api OrdersApi has routes(of: Sales) {
 ::: tabs backend
 == node
 ```ts
-// application/get-quote-handler-impl.ts — yours
-export async function getQuoteImpl(sku: string): Promise<string> {
-  throw new ExternHandlerError("GetQuote", "Orders",
-    new Error("extern queryHandler 'GetQuote' is not implemented — fill in src/application/get-quote-handler-impl.ts"));
+// sales/get-quote-handler-impl.ts — yours
+import { NotImplementedError } from "../kernel/errors";
+import type { GetQuoteCtx, GetQuoteRequest, GetQuoteResult } from "./get-quote-handler-contract";
+
+export async function getQuoteImpl(request: GetQuoteRequest, ctx: GetQuoteCtx): Promise<GetQuoteResult> {
+  throw new NotImplementedError("extern queryHandler 'GetQuote' is not implemented — fill in sales/get-quote-handler-impl.ts");
 }
 ```
 ```ts
-// http/ordersApi-routes.ts — the route imports and calls the impl
-const result = await getQuoteImpl(sku);
-return httpCtx.json(result as unknown, 200);
+// sales/get-quote-handler-contract.ts — generated
+export interface GetQuoteCtx {
+  repositories: { orders: OrderRepository };
+}
+export type GetQuoteRequest = { sku: string };
+export type GetQuoteResult = string;
 ```
 == dotnet
 ```csharp

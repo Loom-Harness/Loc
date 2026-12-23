@@ -1,0 +1,41 @@
+{
+  "title": "a route takes a whole record off its body, and a record's omitted optional field travels as null",
+  "doc": "payloads",
+  "backends": [
+    "node"
+  ],
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7954",
+        "expect": "error",
+        "match": "error CS0246: The type or namespace name 'Add'",
+        "reason": "a record parameter of a routed handler is never declared"
+      },
+      "dapper": {
+        "issue": "#7954",
+        "expect": "error",
+        "match": "error CS0246: The type or namespace name 'Add'",
+        "reason": "a record parameter of a routed handler is never declared"
+      },
+      "java": {
+        "issue": "#7954",
+        "expect": "error",
+        "match": "class Add",
+        "reason": "a record parameter of a routed handler is never declared"
+      },
+      "python": {
+        "issue": "#7954",
+        "expect": "error",
+        "match": "name 'Add' is not defined",
+        "reason": "a record parameter of a routed handler is never declared"
+      },
+      "elixir": {
+        "issue": "#7954",
+        "expect": "error",
+        "match": "item_controller.ex: cannot compile module",
+        "reason": "a record parameter of a routed handler is never declared"
+      }
+    }
+  }
+}
