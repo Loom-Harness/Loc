@@ -64,7 +64,6 @@ const CORPUS = [
   "test/ir/verify-lowered-corpus.test.ts",
   "test/system/tool-name-census.test.ts",
   "test/system/entry-surface-census.test.ts",
-  "test/generator/typescript/gates-corpus.test.ts",
 ];
 
 const INCLUDE = ["test/**/*.test.ts", "packages/**/*.test.ts"];

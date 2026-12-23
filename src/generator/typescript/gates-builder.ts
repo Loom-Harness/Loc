@@ -44,7 +44,7 @@ import {
   operationBodyUsesCurrentUser,
   type RequiresStmtIR,
 } from "../../ir/util/op-gates.js";
-import { enumPool } from "../../ir/util/reachable-types.js";
+import { enumPool, valueObjectPool } from "../../ir/util/reachable-types.js";
 import { gateForAnyPrincipal } from "../../ir/util/row-scope.js";
 import { lines } from "../../util/code-builder.js";
 import { lowerFirst, upperFirst } from "../../util/naming.js";
@@ -137,7 +137,7 @@ const exprsOf = (gates: readonly RequiresStmtIR[]): ExprIR[] =>
 const readsUser = (gates: readonly RequiresStmtIR[]): boolean =>
   exprsOf(gates).some(exprUsesCurrentUser);
 
-/** The names a function binds beside the operation's own parameters. */
+/** The names a function binds or calls beside the operation's own parameters. */
 const FRAME = [
   "caller",
   "_caller",
@@ -149,6 +149,9 @@ const FRAME = [
   "writable",
   "input",
   "result",
+  "gatedAsync",
+  "ForbiddenError",
+  "DisallowedError",
 ];
 
 export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string {
@@ -381,7 +384,7 @@ function modelImports(text: string, ctx: EnrichedBoundedContextIR): string[] {
     names.length > 0 ? [`import { ${names.join(", ")} } from "${module}";`] : [];
   return [
     ...from(
-      used([...ctx.valueObjects, ...enumPool(ctx)].map((d) => d.name)),
+      used([...valueObjectPool(ctx), ...enumPool(ctx)].map((d) => d.name)),
       barrel("value-objects"),
     ),
     ...from(used((ctx.domainServices ?? []).map((s) => s.name)), barrel("services")),
