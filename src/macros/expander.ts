@@ -31,6 +31,7 @@ import type { AstNode, LangiumDocument } from "langium";
 import { AstUtils, DocumentState } from "langium";
 import type { LangiumSharedServices } from "langium/lsp";
 import { diagMessage } from "../diagnostics/messages.js";
+import { composedFor } from "../language/composed-roots.js";
 import { callWord, headerCalls, hostHeader, wordedCalls } from "../language/decl-header.js";
 import {
   type Aggregate,
@@ -279,7 +280,7 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
     expanded: new WeakSet(),
     tenancyEntries: new Map(),
   };
-  const scan = (root: Model): void => {
+  const scanNames = (root: Model): void => {
     for (const node of AstUtils.streamAllContents(root)) {
       const named = node as AstNode & { name?: string };
       if (typeof named.name !== "string") continue;
@@ -298,11 +299,14 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       else if (node.$type === "RoleDecl") inv.Role.set(named.name, node);
       else if (node.$type === "Api") inv.Api.set(named.name, node);
       else if (isCapability(node)) inv.Capability.set(named.name, node);
+    }
+  };
+  // What a project states about itself (who it serves, its tenancy, its user).
+  const scanFacts = (root: Model): void => {
+    for (const node of AstUtils.streamAllContents(root)) {
       if (isDeployable(node)) {
         for (const ref of node.contextRefs) inv.servedContexts.add(ref.$refText);
       }
-    }
-    for (const node of AstUtils.streamAllContents(root)) {
       const claim = isDeployable(node) ? node.tenant?.claim?.$refText : undefined;
       if (claim && inv.tenancyClaim === undefined) inv.tenancyClaim = claim;
       if (isTenancyBlock(node)) {
@@ -323,18 +327,22 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       }
     }
   };
-  // Sibling documents first, then the local model — so a local
-  // declaration wins on a name collision.  Scanning the whole import
-  // graph lets a macro ref-list argument (e.g. `scaffold(subdomains:
-  // [Sales])`) resolve a `subdomain` declared in another file, which the
-  // implicit-system composition then folds into the one project system.
-  if (shared) {
-    for (const doc of shared.workspace.LangiumDocuments.all) {
-      const root = doc.parseResult?.value as Model | undefined;
-      if (root && root !== model) scan(root);
-    }
+  // A later scan wins a name collision: the rest of the workspace first, then
+  // the import closure, then this document.  Scanning the closure lets a macro
+  // ref-list argument (e.g. `scaffold(subdomains: [Sales])`) resolve a
+  // `subdomain` declared in another file, which the implicit-system composition
+  // then folds into the one project system.  A file outside the closure is no
+  // part of the project, so it contributes no fact: a copy of the model would
+  // otherwise apply its tenancy entries a second time.
+  const project = composedFor(model);
+  for (const doc of shared?.workspace.LangiumDocuments.all ?? []) {
+    const root = doc.parseResult?.value as Model | undefined;
+    if (root && root !== model && !project.includes(root)) scanNames(root);
   }
-  scan(model);
+  for (const root of [...project, model]) {
+    scanNames(root);
+    scanFacts(root);
+  }
   return inv;
 }
 

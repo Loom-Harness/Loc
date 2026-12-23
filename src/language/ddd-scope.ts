@@ -10,13 +10,16 @@ import {
   type LangiumCoreServices,
   type LangiumDocument,
   type LangiumDocuments,
+  MultiMapScope,
   type ReferenceInfo,
   type Scope,
   type Stream,
+  stream,
+  WorkspaceCache,
 } from "langium";
 import { apiCoveredSubdomain } from "./api-subdomain.js";
 import { builtinDocumentOf, builtinsFor } from "./builtin-libraries.js";
-import { projectNodes } from "./composed-roots.js";
+import { composedFor, projectNodes } from "./composed-roots.js";
 import {
   type Aggregate,
   type Api,
@@ -62,11 +65,35 @@ import { namedTypePosition, positionAdmits } from "./type-positions.js";
 export class DddScopeProvider extends DefaultScopeProvider {
   private readonly documents: LangiumDocuments;
   private readonly locator: AstNodeLocator;
+  private readonly projectScopes: WorkspaceCache<string, Scope>;
 
   constructor(services: LangiumCoreServices) {
     super(services);
     this.documents = services.shared.workspace.LangiumDocuments;
     this.locator = services.workspace.AstNodeLocator;
+    this.projectScopes = new WorkspaceCache(services.shared);
+  }
+
+  /** The workspace's exported declarations, nearest first: the referring
+   *  document's, then its import closure's, then every other file's.  A
+   *  workspace can hold a second declaration of a name (a copy of the model,
+   *  another project), and linking into it leaves one project holding two
+   *  declarations of one name. */
+  protected override getGlobalScope(referenceType: string, context: ReferenceInfo): Scope {
+    const root = AstUtils.findRootNode(context.container) as Model;
+    const own = root.$document?.uri.toString();
+    if (own === undefined) return super.getGlobalScope(referenceType, context);
+    return this.projectScopes.get(`${own} ${referenceType}`, () => {
+      const imported = new Set(
+        composedFor(root).map((r) => AstUtils.getDocument(r).uri.toString()),
+      );
+      const distance = (d: AstNodeDescription): number => {
+        const uri = d.documentUri.toString();
+        return uri === own ? 0 : imported.has(uri) ? 1 : 2;
+      };
+      const all = stream(this.indexManager.allElements(referenceType)).toArray();
+      return new MultiMapScope(all.sort((a, b) => distance(a) - distance(b)));
+    });
   }
 
   override getScope(context: ReferenceInfo): Scope {

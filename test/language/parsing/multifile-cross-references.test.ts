@@ -6,11 +6,12 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { EmptyFileSystem, URI } from "langium";
+import { AstUtils, EmptyFileSystem, URI } from "langium";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parseProject } from "../../../src/cli/project.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { createDddServices } from "../../../src/language/ddd-module.js";
+import { type Aggregate, isAggregate } from "../../../src/language/generated/ast.js";
 import { generateSystemFilesFromProject } from "../../_helpers/generate.js";
 
 // Events: a `timerSource for:`, an `on(e:)` reactor and fold, a `create(e:)`
@@ -303,5 +304,60 @@ describe("readers of the enclosing system node", () => {
         ),
     );
     expect(found.sort()).toEqual(Object.keys(allowed).sort());
+  });
+});
+
+// A workspace also holds files outside the project: a backup copy of the model,
+// a second version, another project that reuses the names.
+describe("a second declaration of a name outside the import closure", () => {
+  const model = `system Rent { subdomain S {
+    context Listings {
+      published enum ListingStatus { Draft, Live }
+      aggregate Listing has crud { status: ListingStatus }
+    }
+    context Sales {
+      aggregate Deal has crud { listing: Listings.Listing id  state: Listings.ListingStatus }
+    }
+  } }`;
+
+  async function buildBoth(other: string, own: string) {
+    const { shared } = createDddServices(EmptyFileSystem);
+    await shared.workspace.WorkspaceManager.initializeWorkspace([]);
+    const factory = shared.workspace.LangiumDocumentFactory;
+    // The other file is indexed first, as `broken.ddd` is before `model.ddd`.
+    const docs = [
+      factory.fromString(other, URI.parse("inmemory:///w/broken.ddd")),
+      factory.fromString(own, URI.parse("inmemory:///w/model.ddd")),
+    ];
+    for (const doc of docs) shared.workspace.LangiumDocuments.addDocument(doc);
+    await shared.workspace.DocumentBuilder.build(docs, { validation: true });
+    return docs[1]!;
+  }
+
+  it("is not what a reference of the model resolves to", async () => {
+    const own = await buildBoth(model, model);
+    const strays: string[] = [];
+    for (const node of AstUtils.streamAllContents(own.parseResult.value)) {
+      for (const { reference } of AstUtils.streamReferences(node)) {
+        const target = "ref" in reference ? reference.ref : undefined;
+        const root = target && AstUtils.findRootNode(target);
+        const uri = (root as { $document?: { uri: URI } } | undefined)?.$document?.uri;
+        if (uri?.path === "/w/broken.ddd") strays.push(reference.$refText);
+      }
+    }
+    expect(strays).toEqual([]);
+    expect((own.diagnostics ?? []).filter((d) => d.severity === 1)).toEqual([]);
+  });
+
+  it("states nothing about the model's tenancy", async () => {
+    const org = `system T { user { id: string  tenantId: string  permissions: string[] }
+      subdomain Core { context People { aggregate Org { name: string } } } }`;
+    const tenanted = org.replace("context People", "tenancy using Org context People");
+    const own = await buildBoth(tenanted, org);
+    const registry = [...AstUtils.streamAllContents(own.parseResult.value)].find(
+      (n) => isAggregate(n) && n.name === "Org",
+    ) as Aggregate;
+    // The registry marker the block writes on its registry.
+    expect(registry.members.filter((m) => m.$type === "ImplementsDecl")).toEqual([]);
   });
 });
