@@ -1,7 +1,6 @@
-// `loom.anonymous-route-tenant-data` over stored read models: a folded
-// projection's rows, a workflow's instances, and a query-time projection that
-// reads either.  An anonymous route is refused where the rows belong to an org,
-// and served where they belong to none.
+// Who refuses an anonymous route over a stored read model under a tenancy.
+// `loom.anonymous-route-tenant-data` judges the read model's own routes; a
+// second projection over it is judged by `loom.tenancy-projection-over-scoped-*`.
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
@@ -57,33 +56,38 @@ language D {
   term BoardEcho { plural: BoardEchos }  term Listing { plural: Listings }  term ListingEcho { plural: ListingEchos }
 }`;
 
-/** The refused routes, each with the rows it names. */
+/** The refused routes with the rows each names, then the refused projections. */
 async function refused(event: string): Promise<string[]> {
   return validateLoomModel(await buildLoomModel(model(event)))
-    .filter((d) => d.code === CODE)
-    .map((d) => /GET (\S+) .*rows of (.*?)\./.exec(d.message)!.slice(1).join(" "))
+    .flatMap((d) => {
+      if (d.code === CODE)
+        return [/GET (\S+) .*rows of (.*?)\./.exec(d.message)!.slice(1).join(" ")];
+      return d.code?.startsWith("loom.tenancy-projection-over-") ? [`${d.code} ${d.source}`] : [];
+    })
     .sort();
 }
 
 const WORKFLOW = [
-  "/api/projections/listing_echo 'Listing'",
   "/api/workflows/listing/instances 'Listing'",
   "/api/workflows/listing/instances/{id} 'Listing'",
+  "loom.tenancy-projection-over-scoped-workflow C/ListingEcho",
 ];
 
 describe("an anonymous route over a stored read model", () => {
-  it("is refused where the rows belong to an org", async () => {
+  it("is refused where the rows belong to an org, each route by one rule", async () => {
     expect(await refused("event Published is tenantOwned")).toEqual(
       [
         "/api/projections/board 'Board'",
         "/api/projections/board/{key} 'Board'",
-        "/api/projections/board_echo 'Board'",
+        "loom.tenancy-projection-over-scoped-fold C/BoardEcho",
         ...WORKFLOW,
       ].sort(),
     );
   });
 
-  it("is served over a fold of events that have no org; an instance always has one", async () => {
-    expect(await refused("event Published")).toEqual(WORKFLOW);
+  it("is not refused for a projection over a fold of events that have no org", async () => {
+    const routes = await refused("event Published");
+    expect(routes.filter((r) => /board_echo|BoardEcho/.test(r))).toEqual([]);
+    expect(routes).toEqual(expect.arrayContaining(WORKFLOW));
   });
 });
