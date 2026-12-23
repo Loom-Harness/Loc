@@ -118,9 +118,44 @@ export function validateProjections(ctx: BoundedContextIR, diags: LoomDiagnostic
     if (proj.correlationField !== undefined) validateKey(ctx, proj, diags);
     validateHandlers(ctx, proj, diags);
     validateQueryComprehension(ctx, proj, diags);
+    validateJoinKeys(ctx, proj, diags);
     validateWorkflowSource(ctx, proj, diags);
     validateProjectionSource(ctx, proj, diags);
   }
+}
+
+/** A `join <Agg> as x on <key>` loads rows by id, so the key is an `<Agg> id`
+ *  (`loom.projection-join-key-mismatch`). */
+function validateJoinKeys(
+  ctx: BoundedContextIR,
+  proj: ProjectionIR,
+  diags: LoomDiagnostic[],
+): void {
+  for (const j of proj.query?.joins ?? []) {
+    const type = joinKeyType(j.idRef);
+    if (!type) continue;
+    const key = type.kind === "optional" ? type.inner : type;
+    if (key.kind === "id" && key.targetName === j.aggregate) continue;
+    diags.push({
+      severity: "error",
+      code: "loom.projection-join-key-mismatch",
+      message: diagMessage("loom.projection-join-key-mismatch", {
+        name: proj.name,
+        aggregate: j.aggregate,
+        alias: j.alias,
+        type: typeLabel(type),
+      }),
+      source: `${ctx.name}/${proj.name}`,
+      origin: proj.origin,
+    });
+  }
+}
+
+/** The type of a join key, where the expression carries one. */
+function joinKeyType(e: ExprIR): TypeIR | undefined {
+  if (e.kind === "paren") return joinKeyType(e.inner);
+  if (e.kind === "member") return e.memberType;
+  return e.kind === "ref" ? e.type : undefined;
 }
 
 /** Workflow-source query-time projection gates (the projection twin of the

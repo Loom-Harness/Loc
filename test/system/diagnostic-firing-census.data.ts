@@ -219,6 +219,7 @@ export const COVERED_ELSEWHERE: readonly string[] = [
   "loom.projection-groupby-no-aggregate",
   "loom.projection-groupby-select-not-grouped",
   "loom.projection-groupby-source-invalid",
+  "loom.projection-join-key-mismatch",
   "loom.projection-key-not-id",
   "loom.projection-key-unknown",
   "loom.projection-query-and-fold-invalid",

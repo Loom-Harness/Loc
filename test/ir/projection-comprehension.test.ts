@@ -243,6 +243,36 @@ describe("projection comprehension — validation gates", () => {
     expect(codes).not.toContain("loom.projection-where-not-queryable");
   });
 
+  it.each([
+    ["a field that is not an id", "Customer", "o.lineCount"],
+    ["the id of another aggregate", "Customer", "o.id"],
+    ["an id read off an earlier join's row", "Order", "c.id"],
+  ])("refuses a join key that is %s", async (_, aggregate, key) => {
+    const codes = await projectionErrorCodes(`
+      projection Joined {
+        orderId: Order id
+        from Order as o
+        join Customer as c on o.customerId
+        join ${aggregate} as x on ${key}
+        select orderId = o.id
+      }
+    `);
+    expect(codes).toContain("loom.projection-join-key-mismatch");
+  });
+
+  it("admits one aggregate joined under two aliases", async () => {
+    const codes = await projectionErrorCodes(`
+      projection Joined {
+        orderId: Order id
+        from Order as o
+        join Customer as c on o.customerId
+        join Customer as x on c.id
+        select orderId = o.id
+      }
+    `);
+    expect(codes).not.toContain("loom.projection-join-key-mismatch");
+  });
+
   it("leaves today's folded projection untouched (no comprehension diagnostics)", async () => {
     const codes = await projectionErrorCodes(`
       projection OrderBook keyed by order {

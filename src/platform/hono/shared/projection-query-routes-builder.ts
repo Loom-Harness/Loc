@@ -981,21 +981,25 @@ function emitQueryProjectionRoute(
   // Bulk-load every `join` follow (dependency-ordered), then project.  Each
   // join binds an ALIAS (`c`) to the loaded-by-id map; a `select` reads through
   // that alias (`c.name`), rewritten to `<mapVar>.get(<idRowExpr> as string)!`.
-  const pathToMap = new Map<string, { mapVar: string; aggName: string }>();
+  // Two joins may read the same aggregate: they share its repository and each
+  // keep their own map.
+  const declared = new Set<string>();
   const joins = p.query!.joins;
   const auxes = p.query!.auxiliaries;
   for (let i = 0; i < auxes.length; i++) {
     const aux = auxes[i]!;
-    const join = joins[i];
+    const join = joins[i]!;
+    const mapVar = declared.has(aux.mapVar) ? `${aux.mapVar}_${join.alias}` : aux.mapVar;
+    declared.add(mapVar);
     // An optional join reference (`join V as v on o.vault`, `vault: V id?`)
     // is absent on some rows; only present ids are loaded.
-    const optionalRef = join?.idRef.kind === "member" && join.idRef.memberType.kind === "optional";
+    const optionalRef = join.idRef.kind === "member" && join.idRef.memberType.kind === "optional";
     const idsSource = optionalRef
-      ? `${idsSourceForAux(aux, pathToMap)}.filter((x) => x != null)`
-      : idsSourceForAux(aux, pathToMap);
-    const port = join ? joinPorts.get(join.alias) : undefined;
-    if (join && port) {
-      const read = `${aux.mapVar}Read`;
+      ? `${joinIdsSource(join.idRef, aliasMap)}.filter((x) => x != null)`
+      : joinIdsSource(join.idRef, aliasMap);
+    const port = joinPorts.get(join.alias);
+    if (port) {
+      const read = `${mapVar}Read`;
       const bindVar = `__j${aliasMap.size}`;
       body.push(
         `    const ${read} = await ${readPortRef(port.context)}.${rowsMethod(aux.aggName)}(${idsSource});`,
@@ -1006,53 +1010,54 @@ function emitQueryProjectionRoute(
         body.push(`    const ${v} = !${read}.hidden.has(${JSON.stringify(hiddenKey(m))});`);
         seen.set(hiddenKey(m), v);
       }
-      pathToMap.set(aux.path.join("."), { mapVar: `${read}.rows`, aggName: aux.aggName });
       aliasMap.set(join.alias, {
         mapVar: `${read}.rows`,
-        idRow: renderTsExpr(join.idRef, { thisName: "r" }),
+        idRow: renderProjectionSelect(join.idRef, aliasMap),
+        idAbsent: joinAbsentGuard(join.idRef, aliasMap),
         bindVar,
         seen,
       });
       continue;
     }
     const repoVar = `${N.stem(aux.aggName)}Repo`;
-    body.push(`    const ${repoVar} = new ${aux.aggName}Repository(db, events);`);
+    if (!declared.has(repoVar)) {
+      declared.add(repoVar);
+      body.push(`    const ${repoVar} = new ${aux.aggName}Repository(db, events);`);
+    }
     const load = `(await ${repoVar}.findManyByIds(${idsSource})).map((a) => [a.id as string, a])`;
     // The joined producer's read gate: a refused caller loads none of its rows,
     // so every field read through the join is empty.
-    const contract = join ? joinContracts.get(join.alias) : undefined;
+    const contract = joinContracts.get(join.alias);
     body.push(
       contract?.gate
-        ? `    const ${aux.mapVar} = new ${jsGlobal("Map")}(${renderTsExpr(contract.gate)} ? ${load} : []);`
-        : `    const ${aux.mapVar} = new ${jsGlobal("Map")}(${load});`,
+        ? `    const ${mapVar} = new ${jsGlobal("Map")}(${renderTsExpr(contract.gate)} ? ${load} : []);`
+        : `    const ${mapVar} = new ${jsGlobal("Map")}(${load});`,
     );
-    pathToMap.set(aux.path.join("."), { mapVar: aux.mapVar, aggName: aux.aggName });
-    if (join) {
-      const bindVar = `__j${aliasMap.size}`;
-      // The joined producer's masks: whether the caller sees each masked
-      // field, decided once per request (a mask predicate reads only the
-      // principal).
-      const seen = new Map<string, string>();
-      for (const m of contract?.masks ?? []) {
-        // A `function` is masked only where the projection calls it.
-        if (m.call && usedMasks([m], p, join.alias).length === 0) continue;
-        const v = `${bindVar}_${m.name}_seen`;
-        const pred = renderTsExpr(m.maskUnless, {
-          thisName: "this",
-          principalExpr: "currentUser",
-        });
-        body.push(`    const ${v} = currentUser !== null && (${pred});`);
-        seen.set(hiddenKey(m), v);
-      }
-      aliasMap.set(join.alias, {
-        mapVar: aux.mapVar,
-        idRow: renderTsExpr(join.idRef, { thisName: "r" }),
-        // One PER-ROW binding of the looked-up aggregate, so the presence test
-        // and the read share a single `Map.get` (the .NET twin's `out var __j0`).
-        bindVar,
-        seen,
+    const bindVar = `__j${aliasMap.size}`;
+    // The joined producer's masks: whether the caller sees each masked
+    // field, decided once per request (a mask predicate reads only the
+    // principal).
+    const seen = new Map<string, string>();
+    for (const m of contract?.masks ?? []) {
+      // A `function` is masked only where the projection calls it.
+      if (m.call && usedMasks([m], p, join.alias).length === 0) continue;
+      const v = `${bindVar}_${m.name}_seen`;
+      const pred = renderTsExpr(m.maskUnless, {
+        thisName: "this",
+        principalExpr: "currentUser",
       });
+      body.push(`    const ${v} = currentUser !== null && (${pred});`);
+      seen.set(hiddenKey(m), v);
     }
+    aliasMap.set(join.alias, {
+      mapVar,
+      idRow: renderProjectionSelect(join.idRef, aliasMap),
+      idAbsent: joinAbsentGuard(join.idRef, aliasMap),
+      // One PER-ROW binding of the looked-up aggregate, so the presence test
+      // and the read share a single `Map.get` (the .NET twin's `out var __j0`).
+      bindVar,
+      seen,
+    });
   }
   if ((p.query!.selects?.length ?? 0) === 0) {
     // SHORTHAND (no `select`): the row IS the source aggregate's wire shape, so
@@ -1092,7 +1097,8 @@ function emitQueryProjectionRoute(
     // arrow) — one `Map.get` per alias per row, shared by every field that
     // reads through it.  No joins → the byte-identical expression body.
     const binds = [...aliasMap.values()].map(
-      (a) => `      const ${a.bindVar} = ${a.mapVar}.get(${a.idRow} as string);`,
+      (a) =>
+        `      const ${a.bindVar} = ${a.idAbsent ? `${a.idAbsent} ? undefined : ` : ""}${a.mapVar}.get(${a.idRow} as string);`,
     );
     if (binds.length === 0) {
       body.push(`    const projected = rows.map((r) => ({\n${projectedFields},\n    }));`);
@@ -1557,6 +1563,9 @@ function groupKeyWireExpr(inner: TypeIR, expr: string): string {
 interface JoinAlias {
   mapVar: string;
   idRow: string;
+  /** When the key is read off an earlier join: the condition under which that
+   *  row, or the key on it, is not there for the caller. */
+  idAbsent: string | null;
   bindVar: string;
   /** Each masked member of the joined producer (`hiddenKey`) → the per-request
    *  flag saying whether the caller sees it. */
@@ -1611,32 +1620,19 @@ function joinAbsentGuard(expr: ExprIR, aliasMap: Map<string, JoinAlias>): string
   return conds.length === 0 ? null : conds.join(" || ");
 }
 
-/** Pick the id-source expression for an auxiliary's bulk load.
- *  Length-1 paths source from the row var (`rows.map(r => r.<f>)`);
- *  length-2+ paths source from the prior map (the auxiliary whose
- *  path is the current path's prefix).
- *
- *  `fromRow` distinguishes the projection source: a `<Proj>Row` read-model
- *  column is nullable `string | null` (not the aggregate's non-nullable branded
- *  `<Agg>Id`), so a first-hop follow off a projection row drops NULLs and
- *  re-brands each value with `Ids.<Agg>Id(...)` before `findManyByIds`.  Later
- *  hops read hydrated aggregates and already hold proper id types. */
-export function idsSourceForAux(
-  aux: { path: string[]; aggName: string; mapVar: string },
-  pathToMap: Map<string, { mapVar: string; aggName: string }>,
-  fromRow = false,
-): string {
-  if (aux.path.length === 1) {
-    if (fromRow) {
-      return `rows.map((r) => r.${aux.path[0]!}).filter((x): x is string => x !== null).map((x) => ${T.Ids}.${aux.aggName}Id(x))`;
-    }
-    return `rows.map((r) => r.${aux.path[0]!})`;
-  }
-  const prevPath = aux.path.slice(0, -1).join(".");
-  const prev = pathToMap.get(prevPath);
-  if (!prev) return `[]`;
-  const finalField = aux.path[aux.path.length - 1]!;
-  return `[...${prev.mapVar}.values()].map((a) => a.${finalField})`;
+/** Every id a join's bulk load reads: its key off the source rows, or off the
+ *  loaded rows of the earlier join it chains from. */
+function joinIdsSource(idRef: ExprIR, aliasMap: Map<string, JoinAlias>): string {
+  let from: string | undefined;
+  walkExprDeep(idRef, (e) => {
+    if (e.kind === "ref" && aliasMap.has(e.name)) from = e.name;
+  });
+  if (from === undefined) return `rows.map((r) => ${renderTsExpr(idRef, { thisName: "r" })})`;
+  const key = renderTsExpr(bindJoinAliases(idRef, aliasMap), {
+    thisName: "r",
+    matchBindings: new Map([[from, "a"]]),
+  });
+  return `[...${aliasMap.get(from)!.mapVar}.values()].map((a) => ${key})`;
 }
 
 /** Zod schema for a projection-output field's TS type.  Decimals stay as
