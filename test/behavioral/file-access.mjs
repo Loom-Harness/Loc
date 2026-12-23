@@ -8,6 +8,8 @@
 //   attach       every storage shape refuses a key the writer may not read,
 //                and stores nothing
 //   kept         a row keeps the key it holds through an update by someone else
+//   index        the lookup's own queries read an index in every table that can
+//                have one, and no file index goes unread
 //
 //   node file-access.mjs              (from test/behavioral, after `npm ci`)
 //   node file-access.mjs --mikroorm   the MikroORM build, over DATABASE_URL
@@ -37,7 +39,7 @@ const gus = { id: "gus", tenantId: "globex", role: "hr", cleared: true };
 
 /** The checks, against a booted app: `call` sends it a request, `query` runs SQL
  *  on its database. */
-async function fileAccessChecks({ call, query, persistence }) {
+async function fileAccessChecks({ call, query, persistence, lookups }) {
   const checks = [];
   const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
   try {
@@ -140,6 +142,39 @@ async function fileAccessChecks({ call, query, persistence }) {
     const gone = await send(ann, "GET", "/api/rels/" + row);
     check("kept: another writer's update keeps the row's key",
       update.status === 204 && gone.body?.title === "k2" && gone.body?.main?.key === kept.key, { update, gone });
+
+    // With table scans priced out, the plan shows what an index can answer,
+    // whatever the size of the tables.  `rels` holds a list of files, stored as
+    // `jsonb[]`: no index answers for it, so its table is read whole and its
+    // other file columns have no index either.
+    // The event log is given rows, because on a short one its primary key, which
+    // leads with the stream type, is the cheaper way in.
+    await query(`insert into work.work_events (stream_type, stream_id, version, type, data)
+      select 'Led', gen_random_uuid(), 1, 'Opened', jsonb_build_object('proof', jsonb_build_object('key', 'other-' || i))
+      from generate_series(1, 5000) i`);
+    await query("vacuum analyze work.work_events");
+    const read = new Set();
+    const whole = [];
+    await query("set enable_seqscan = off");
+    for (const lookup of lookups) {
+      const plan = (await query("explain " + lookup)).rows.map((r) => r["QUERY PLAN"]).join("\n");
+      for (const [name] of plan.matchAll(/\w+_file_idx\b/g)) read.add(name);
+      // Read whole: every row passes the filter, by whichever scan reaches them.
+      for (const node of plan.split("->")) {
+        const table = /Scan (?:using \w+ )?on (\w+)/.exec(node)?.[1];
+        if (table && /Filter: .*'key'/.test(node) && !/(Index|Recheck) Cond:/.test(node)) whole.push(table);
+      }
+    }
+    await query("reset enable_seqscan");
+    const exist = (await query("select indexname from pg_indexes where indexname like '%\\_file\\_idx'")).rows.map((r) => r.indexname);
+    const want = [
+      "docs_data_file_idx", "embs_body_file_idx", "embs_pages_file_idx", "notes_body_file_idx",
+      "pages_att_file_file_idx", "pages_scan_file_idx", "rel_atts_file_file_idx", "work_events_data_file_idx",
+    ];
+    check("index: the lookup reads one in every table but the one with a list of files",
+      J([...read].sort()) === J(want), { read: [...read].sort() });
+    check("index: the table with a list of files is the one read whole", J(whole) === J(["rels"]), { whole });
+    check("index: none goes unread", J(exist.sort()) === J(want), { exist });
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
   }
@@ -175,6 +210,15 @@ function generate(genDir, persistence) {
   return join(genDir, "api");
 }
 
+/** The queries the emitted file store finds a key's holders with, a literal in
+ *  place of the key. */
+function lookupsOf(dir) {
+  const store = readFileSync(join(dir, "host/files.store.ts"), "utf8");
+  const drizzle = [...store.matchAll(/execute\(sql`([^`]+)`\)/g)].map((m) => m[1].replaceAll("${key}", "'k'"));
+  const mikro = [...store.matchAll(/execute\(("(?:[^"\\]|\\.)*")/g)].map((m) => JSON.parse(m[1]).replaceAll("?::text", "'k'::text"));
+  return [...drizzle, ...mikro];
+}
+
 /** The checks on the drizzle build, in process over PGlite. */
 export async function runFileAccessChecks() {
   const genDir = mkdtempSync(join(tmpdir(), "loom-files-"));
@@ -186,12 +230,14 @@ export async function runFileAccessChecks() {
   try {
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, `bundle-${Date.now()}.mjs`);
-    writeFileSync(entry, entrySource(generate(genDir, "drizzle")));
+    const dir = generate(genDir, "drizzle");
+    writeFileSync(entry, entrySource(dir));
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
     const booted = await (await import(pathToFileURL(bundle).href)).boot();
     db = booted.db;
     return await fileAccessChecks({
       persistence: "drizzle",
+      lookups: lookupsOf(dir),
       call: (path, init) => booted.app.fetch(new Request(`http://x${path}`, init)),
       query: (text, params) => db.query(text, params),
     });
@@ -229,6 +275,7 @@ export async function runFileAccessChecksOnMikroorm({ databaseUrl, port }) {
     await client.connect();
     return await fileAccessChecks({
       persistence: "mikroorm",
+      lookups: lookupsOf(dir),
       call: (path, init) => fetch(`http://127.0.0.1:${port}${path}`, init),
       query: (text, params) => client.query(text, params),
     });

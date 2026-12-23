@@ -179,6 +179,7 @@ import { hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
 import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
+import { servesFiles } from "../../../ir/plan/file-columns.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import {
   hostedMembershipRole,
@@ -223,7 +224,6 @@ import {
   databasesOf,
 } from "../../../ir/util/databases.js";
 import { CONSTANT_FORBIDDEN_DETAIL } from "../../../ir/util/denial-detail.js";
-import { aggregateHasFileField } from "../../../ir/util/file-field.js";
 import {
   foreignValueTypeSeeds,
   foreignValueTypes,
@@ -1838,10 +1838,7 @@ export function generateTypeScriptForContexts(
   // (`loom.file-field-needs-object-storage`) guarantees the binding exists, so
   // a missing objectStore here means simply no File field — emit nothing.
   let fileUpload: { resource: string; sourceType: string } | undefined;
-  const hasFileField = contexts.some((ctx) =>
-    ctx.aggregates.some((agg) => aggregateHasFileField(agg)),
-  );
-  if (hasFileField) {
+  if (servesFiles(system.deployable, contexts, system.sys)) {
     const wired = new Set(system.deployable.dataSourceNames);
     const storeType = new Map(system.sys.storages.map((s) => [s.name, s.type] as const));
     const objStore = system.sys.dataSources.find(

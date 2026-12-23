@@ -437,6 +437,11 @@ every file its events recorded, also one a later event replaced, because its
 history keeps them; such a file does not go back to its uploader. It is still
 answered only while a visible field of the row shows it.
 
+Finding the rows that hold a key reads an index in every table except one with a
+`File[]` field, which is read whole
+([`migrations.md`](migrations.md#how-ir-maps-to-tables)). For many files on a
+large table, use a contained part with one `File` each.
+
 The save is where a new key is checked, before anything is written. A field keeps
 the keys it already stores, whoever saves the row; a key moved to another field is
 a new one there.

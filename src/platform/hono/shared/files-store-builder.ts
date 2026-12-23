@@ -25,15 +25,7 @@
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
-import {
-  type FilePath,
-  type FileStep,
-  filePaths,
-  filesInFields,
-  filesInParts,
-  filesInType,
-  memberNames,
-} from "../../../generator/typescript/file-keys.js";
+import { memberNames } from "../../../generator/typescript/file-keys.js";
 import {
   barrel,
   NODE_MODULES,
@@ -43,28 +35,26 @@ import {
 } from "../../../generator/typescript/layout.js";
 import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
-import { aggregateTableName, partTableName } from "../../../ir/enrich/storage-names.js";
-import { eventLogTable, foldedEventNames } from "../../../ir/plan/event-log.js";
+import { partTableName } from "../../../ir/enrich/storage-names.js";
+import {
+  type FilePath,
+  type FileStep,
+  filePaths,
+  fileTables,
+  partParentKey,
+  type StoredFile,
+} from "../../../ir/plan/file-columns.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
-import { voLeaves } from "../../../ir/plan/value-object-columns.js";
 import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
-  FieldIR,
   SystemIR,
-  TypeIR,
 } from "../../../ir/types/loom-ir.js";
 import { directParentName } from "../../../ir/util/containment-parent.js";
 import { tableOwnerName } from "../../../ir/util/inheritance.js";
 import { byIdRouteFind, isAlwaysDenyGate } from "../../../ir/util/read-gates.js";
-import {
-  effectiveSavingShape,
-  resolveContextSchema,
-  resolveDataSourceConfig,
-} from "../../../ir/util/resolve-datasource.js";
-import { isValueCollectionType, valueCollectionsFor } from "../../../ir/util/value-collections.js";
+import { resolveDataSourceConfig } from "../../../ir/util/resolve-datasource.js";
 import { lines } from "../../../util/code-builder.js";
-import { snake } from "../../../util/naming.js";
 
 export interface FilesStoreOptions {
   contexts: readonly EnrichedBoundedContextIR[];
@@ -110,161 +100,53 @@ function memberHolding(step: FileStep, below: FilePath, key: string): string {
   return step.many ? `jsonb_build_array(${inner})` : inner;
 }
 
-/** The columns of a table row `t` that store the `File`s of `fields`, each as
- *  the condition that it holds `key`.  A value object is stored as one column
- *  per leaf; a list of value objects is a child table of its own. */
-function columnConditions(
-  fields: readonly { name: string; type: TypeIR }[],
-  ctx: EnrichedBoundedContextIR,
-  key: string,
-): string[] {
-  const holds = (column: string, type: TypeIR): string[] =>
-    filesInType(type, ctx).map(({ many, below }) => {
-      const value = holding(below, key);
-      return many
-        ? `to_jsonb(t."${column}") @> jsonb_build_array(${value})`
-        : `t."${column}" @> ${value}`;
-    });
-  return fields.flatMap((f) => {
-    if (isValueCollectionType(f.type)) return [];
-    const leaves = voLeaves(f.name, f.type, ctx);
-    return leaves.length > 0
-      ? leaves.flatMap((l) => holds(l.column, l.type))
-      : holds(snake(f.name), f.type);
-  });
+/** The condition that the row `t` holds `key` in `f`. */
+function rowHolds(f: StoredFile, key: string): string {
+  const value = memberHolding({ name: f.column, many: f.many }, f.below, key);
+  const holds = (() => {
+    switch (f.as) {
+      case "json":
+        return `t."${f.column}" @> ${value}`;
+      case "json-array":
+        return `to_jsonb(t."${f.column}") @> ${value}`;
+      case "row-member":
+        return `to_jsonb(t) @> jsonb_build_object('${f.column}', ${value})`;
+    }
+  })();
+  return f.event === undefined ? holds : `t.type = '${f.event}' and ${holds}`;
 }
 
 /** The `select … as id` arms whose union is the ids of the rows of `h` that hold
- *  the key in a `File` they declare.  A candidate only: the repository read
- *  decides who sees it.  An event-sourced aggregate holds every file its events
- *  recorded, because its history keeps them. */
-function candidateSelects(h: Holder, sys: SystemIR, key: string): string[] {
-  const { agg, ctx } = h;
-  const ds = resolveDataSourceConfig(agg, ctx, sys);
-  const prefix = ds?.tablePrefix ?? "";
+ *  the key in a `File` they declare, one per table (`fileTables`).  A candidate
+ *  only: the repository read decides who sees it.  An event-sourced aggregate
+ *  holds every file its events recorded, because its history keeps them. */
+function candidateSelects({ agg, ctx }: Holder, sys: SystemIR, key: string): string[] {
+  const prefix = resolveDataSourceConfig(agg, ctx, sys)?.tablePrefix ?? "";
   const qualified = (table: string, schema: string | undefined): string =>
     `${schema ? `"${schema}".` : ""}"${prefix}${table}"`;
-  const any = (conditions: readonly string[]): string => `(${conditions.join(" or ")})`;
-  if (agg.persistedAs === "eventLog") {
-    const table = qualified(eventLogTable(ctx.name), resolveContextSchema(ctx, sys));
-    const folded = new Set(foldedEventNames(agg));
-    const recorded = ctx.events
-      .filter((e) => folded.has(e.name))
-      .flatMap((e) =>
-        filesInFields(e.fields, ctx).map(
-          (path) => `t.type = '${e.name}' and t.data @> ${holding(path, key)}`,
-        ),
-      );
-    if (recorded.length === 0) return [];
-    return [
-      `select t.stream_id as id from ${table} t where t.stream_type = '${agg.name}' and ${any(recorded)}`,
-    ];
-  }
-  const root = qualified(aggregateTableName(agg, ctx.aggregates), ds?.schema);
-  const shape = effectiveSavingShape(agg, ds);
-  if (shape === "document") {
-    const inside = h.paths.map((path) => `t.data @> ${holding(path, key)}`);
-    return [`select t.id as id from ${root} t where ${any(inside)}`];
-  }
-  if (shape === "embedded") {
-    // The root's fields are columns, and each containment is one JSON column.
-    const own = agg.fields.flatMap((f) => {
-      const leaves = voLeaves(f.name, f.type, ctx);
-      if (leaves.length === 0 && !isValueCollectionType(f.type)) {
-        return columnConditions([f], ctx, key);
-      }
-      // The migration and the row type name a root value object's columns
-      // differently, so its member is looked up in the row as one value: a
-      // column that is not there holds nothing, where naming it would fail
-      // the lookup for every holder.
-      const members =
-        leaves.length > 0
-          ? leaves.map((l) => ({ name: l.column, type: l.type }))
-          : [{ name: snake(f.name), type: f.type }];
-      return filesInFields(members as FieldIR[], ctx).map(
-        (path) => `to_jsonb(t) @> ${holding(path, key)}`,
-      );
-    });
-    const parts = filesInParts(agg, agg, ctx).map(
-      ([step, ...below]) => `t."${snake(step!.name)}" @> ${memberHolding(step!, below, key)}`,
-    );
-    const inside = [...own, ...parts];
-    return [`select t.id as id from ${root} t where ${any(inside)}`];
-  }
-  const out: string[] = [];
-  const own = columnConditions(agg.fields, ctx, key);
-  if (own.length > 0) out.push(`select t.id as id from ${root} t where ${any(own)}`);
   const owner = tableOwnerName(agg, ctx.aggregates);
-  const parentFk = (partName: string): string =>
-    `${snake(directParentName(agg, partName, owner))}_id`;
-  /** The select of the root id of the matching rows of a child table. */
-  const fromRows = (
-    table: string,
-    fk: string,
-    parentName: string,
-    conditions: readonly string[],
-  ): void => {
-    if (conditions.length === 0) return;
+  return fileTables(agg, ctx, sys).map(({ name, schema, files, rows }) => {
+    const from = `from ${qualified(name, schema)} t`;
+    const any = `(${files.map((f) => rowHolds(f, key)).join(" or ")})`;
+    if (rows.of === "root") return `select t.id as id ${from} where ${any}`;
+    if (rows.of === "stream")
+      return `select t.stream_id as id ${from} where t.stream_type = '${agg.name}' and ${any}`;
+    // Up through the parts to the column naming the root.
     const joins: string[] = [];
+    let { parent, fk } = rows;
     let alias = "t";
-    let column = fk;
-    let parent = parentName;
-    let depth = 0;
     while (parent !== owner && parent !== agg.name) {
       const part = agg.parts.find((p) => p.name === parent)!;
-      const next = `p${depth++}`;
+      const next = `p${joins.length}`;
       joins.push(
-        `join ${qualified(partTableName(part), ds?.schema)} ${next} on ${next}.id = ${alias}."${column}"`,
+        `join ${qualified(partTableName(part), schema)} ${next} on ${next}.id = ${alias}."${fk}"`,
       );
       alias = next;
-      column = parentFk(part.name);
+      fk = partParentKey(agg, part.name, ctx);
       parent = directParentName(agg, part.name, owner);
     }
-    out.push(
-      [
-        `select ${alias}."${column}" as id from ${table} t`,
-        ...joins,
-        `where ${any(conditions)}`,
-      ].join(" "),
-    );
-  };
-  // A list of value objects names its columns with no field prefix.
-  const element = (fields: readonly FieldIR[], name: string): string[] => {
-    const list = fields.find((f) => f.name === name)!.type;
-    const of = list.kind === "optional" ? list.inner : list;
-    return of.kind === "array"
-      ? voLeaves("", of.element, ctx).flatMap((l) =>
-          columnConditions([{ name: l.column, type: l.type }], ctx, key),
-        )
-      : [];
-  };
-  for (const part of agg.parts) {
-    fromRows(
-      qualified(partTableName(part), ds?.schema),
-      parentFk(part.name),
-      directParentName(agg, part.name, owner),
-      columnConditions(part.fields, ctx, key),
-    );
-  }
-  for (const vc of valueCollectionsFor(agg)) {
-    fromRows(
-      qualified(vc.childTable, ds?.schema),
-      `${snake(owner)}_id`,
-      owner,
-      element(agg.fields, vc.fieldName),
-    );
-  }
-  for (const part of agg.parts) {
-    for (const vc of valueCollectionsFor(part)) {
-      fromRows(
-        qualified(vc.childTable, ds?.schema),
-        vc.parentFk,
-        part.name,
-        element(part.fields, vc.fieldName),
-      );
-    }
-  }
-  return out;
+    return [`select ${alias}."${fk}" as id ${from}`, ...joins, `where ${any}`].join(" ");
+  });
 }
 
 export function buildFilesStore(o: FilesStoreOptions): string {

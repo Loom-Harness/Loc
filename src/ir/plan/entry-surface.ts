@@ -50,7 +50,6 @@ import { workflowEmitsCommandRoute } from "../types/queries.js";
 import { type ApiOperationIR, aggregateSegment, servedOperations } from "../util/api-surface.js";
 import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import { realtimeEventTypes } from "../util/channels.js";
-import { aggregateHasFileField } from "../util/file-field.js";
 import { type HandlerAction, handlerAction } from "../util/handler-action.js";
 import { lifecycleGates, operationGates, type RequiresStmtIR } from "../util/op-gates.js";
 import { byIdRouteFind } from "../util/read-gates.js";
@@ -62,6 +61,7 @@ import { withoutBaseReadRoutes } from "./base-reads.js";
 import { channelPlan } from "./channel-plan.js";
 import { deployableNeedsInbox } from "./consumer-inbox.js";
 import { mountedSurfaceView } from "./derived-surface.js";
+import { servesFiles } from "./file-columns.js";
 import {
   addressedReadGate,
   bodyLadder,
@@ -1010,19 +1010,6 @@ export function httpEntries(
     (e): e is Entry & { readonly trigger: Extract<EntryTrigger, { via: "http" }> } =>
       e.trigger.via === "http",
   );
-}
-
-/** The deployable mounts the file routes: it hosts an aggregate with a `File`
- *  field and binds an objectStore for its bytes. */
-function servesFiles(
-  d: DeployableIR,
-  contexts: readonly BoundedContextIR[],
-  sys: SystemIR,
-): boolean {
-  if (!contexts.some((c) => c.aggregates.some(aggregateHasFileField))) return false;
-  const wired = new Set(d.dataSourceNames);
-  const store = sys.dataSources.find((r) => wired.has(r.name) && r.kind === "objectStore");
-  return !!store && sys.storages.some((s) => s.name === store.storageName);
 }
 
 /** The apis a backend deployable serves, in declaration order. */
