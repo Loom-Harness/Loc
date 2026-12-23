@@ -236,6 +236,7 @@ export type HonoArtifactCategory =
   | "domain-test"
   | "drizzle-repository"
   | "aggregate-wire"
+  | "aggregate-gates"
   | "http-routes";
 
 /** An artifact placed per aggregate: its context, and for its routes the api
@@ -262,6 +263,8 @@ function pathForCategory(a: HonoArtifact): string {
       return ctx.repository(a.aggregateName);
     case "aggregate-wire":
       return ctx.aggregateWire(a.aggregateName);
+    case "aggregate-gates":
+      return ctx.aggregateGates(a.aggregateName);
     case "http-routes":
       if (!a.api)
         throw new Error(`context layout: routes of '${a.aggregateName}' have no api unit`);

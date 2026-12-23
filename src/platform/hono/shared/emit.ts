@@ -128,6 +128,7 @@ import {
   buildExternSubclassFile,
   externReexportFile,
 } from "../../../generator/typescript/extern-builder.js";
+import { renderGatesModule } from "../../../generator/typescript/gates-builder.js";
 import {
   apiFiles,
   apiModules,
@@ -2027,6 +2028,11 @@ export function generateTypeScriptForContexts(
       renderReadPort(port, portSources, { database, usingMikro, inProcess: readsInProcess }),
     );
   }
+  // What the gates modules are written in.
+  if (contexts.some((ctx) => ctx.aggregates.some((agg) => !agg.isAbstract))) {
+    for (const file of [NODE_FILES.row, NODE_FILES.gate, NODE_FILES.store])
+      out.set(file, kitFile("node", file));
+  }
   for (const ctx of contexts) {
     // Scaffold-once impl modules for any extern commandHandler / queryHandler.
     // No-op (byte-identical) for a context with none.
@@ -2106,6 +2112,14 @@ export function generateTypeScriptForContexts(
         "aggregate-wire",
         agg.name,
         buildAggregateWireFile(agg, ctx),
+        agg.origin,
+        construct,
+      );
+      place(
+        ctx.name,
+        "aggregate-gates",
+        agg.name,
+        renderGatesModule(agg, ctx),
         agg.origin,
         construct,
       );

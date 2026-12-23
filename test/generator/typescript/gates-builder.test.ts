@@ -1,13 +1,6 @@
-// The gates module of an aggregate (`gates-builder.ts`): what a hand-written
-// handler over it compiles to, and what its functions do when they run.  No app
-// ships the module yet, so neither the corpus nor a booted tier reaches it.
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import ts from "typescript";
 import { beforeAll, describe, expect, it } from "vitest";
-import { gateNames, renderGatesModule } from "../../../src/generator/typescript/gates-builder.js";
-import { contextFiles, nodeModuleResolver } from "../../../src/generator/typescript/layout.js";
-import { TsOutputMap } from "../../../src/generator/typescript/ts-output.js";
+import { gateNames } from "../../../src/generator/typescript/gates-builder.js";
 import { errorsIn } from "../../_helpers/generated-tsc.js";
 import { buildLoomModel, enrichedContexts, generateSystemFiles } from "../../_helpers/index.js";
 
@@ -64,22 +57,13 @@ language Domain {
   term Ledger { plural: Ledgers }
 }`;
 
-const kit = (f: string): string =>
-  readFileSync(path.resolve(__dirname, "../../../kit/node", f), "utf8");
-/** The generated app of `source` with the gates modules of its context `Desk`. */
+/** The generated app of `source`, and its context `Desk`. */
 async function gated(source: string) {
   const [files, loom] = await Promise.all([generateSystemFiles(source), buildLoomModel(source)]);
   const tree = new Map(
     [...files].flatMap(([p, t]) => (p.startsWith("d/") ? [[p.slice(2), t]] : [])),
   );
-  const ctx = enrichedContexts(loom).find((c) => c.name === "Desk")!;
-  const sink = new TsOutputMap("gates", nodeModuleResolver([ctx]));
-  for (const agg of ctx.aggregates)
-    if (!agg.isAbstract)
-      sink.set(contextFiles("Desk").aggregateGates(agg.name), renderGatesModule(agg, ctx));
-  for (const [p, t] of sink) tree.set(p, t);
-  for (const f of ["platform/row.ts", "platform/gate.ts"]) tree.set(f, kit(f));
-  return { tree, ctx };
+  return { tree, ctx: enrichedContexts(loom).find((c) => c.name === "Desk")! };
 }
 
 let app: Map<string, string>;
@@ -123,6 +107,16 @@ it("the modules compile, one whose act has two gates on the same claim included"
 });
 
 describe("a hand-written handler", () => {
+  it("hands a loaded row, a new one and a domain object to what only reads", () => {
+    const read = "const read = (rows: readonly orders.ReadOnlyOrder[]) => rows.length;";
+    expect(
+      verdict(`${read}
+  read([order, orders.newOrder(caller, { code: "A" }), {} as Order]);`),
+    ).toBe("ok");
+    expect(
+      verdict(`${read}\n  const row = {} as orders.ReadOnlyOrder;\n  await orderStore.save(row);`),
+    ).toBe("TS2345");
+  });
   it("compiles when it goes through the functions", () => {
     expect(
       verdict(`

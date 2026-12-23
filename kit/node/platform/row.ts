@@ -11,11 +11,11 @@
 // A store takes a marked row only, and only those functions and the stores mark
 // one, so an act that skipped its gate does not compile.
 
-import type { PrincipalScope, ReactionScope } from "./store";
+import type { Caller } from "./store";
 
 /** Whom a gate can judge: a `Caller` who is somebody, the system user of a
  *  reaction included. */
-export type Actor<User> = PrincipalScope<User> | ReactionScope<User>;
+export type Actor<User> = Extract<Caller<User>, { readonly user: User }>;
 
 // Private class members, as the scopes' mark is: a copied row keeps none of them.
 // No mark implies another, so a store method takes exactly its own kind.

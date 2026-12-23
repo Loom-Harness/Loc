@@ -51,6 +51,8 @@ const N = DOMAIN_NAMES.ts;
 
 /** What the module calls its exports.  A caller reads the names from here. */
 export interface GateNames {
+  /** The row without a mark: what a loaded and a new one both are. */
+  readonly readOnly: string;
   readonly loaded: string;
   readonly fresh: string;
   readonly removed: string;
@@ -82,6 +84,7 @@ export function gateNames(agg: EnrichedAggregateIR): GateNames {
     return free;
   };
   const fixed = {
+    readOnly: take(`ReadOnly${A}`),
     loaded: take(`Loaded${A}`),
     fresh: take(`New${A}`),
     removed: take(`Removed${A}`),
@@ -136,7 +139,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
   const row = FRAME.includes(own) ? `${own}Row` : own;
   const anyRow = `${row}: ${names.loaded} | ${names.fresh}`;
   const caller = `caller: ${TT.Actor}<${TT.User}>`;
-  const readOnly = `ReadOnly${A}`;
+  const { readOnly } = names;
   const ops = publicOperations(agg);
   const body: string[] = [];
 
@@ -190,7 +193,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
 
   body.push(
     `/** ${A} as a body holds it: everything to read, nothing to change. */`,
-    `type ${readOnly} = ${TT.ReadOnlyRow}<${A}, ${operationMembers(ops)}>;`,
+    `export type ${readOnly} = ${TT.ReadOnlyRow}<${A}, ${operationMembers(ops)}>;`,
     `export type ${names.loaded} = ${TT.Loaded}<${readOnly}>;`,
     `export type ${names.fresh} = ${TT.New}<${readOnly}>;`,
     "",
