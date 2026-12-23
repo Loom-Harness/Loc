@@ -6,7 +6,7 @@
 // key filed under the wrong family.  A code with a brand-new first segment adds
 // that segment to the family it belongs with.
 
-import { didYouMean, type MessageEntry } from "./_shared.js";
+import { didYouMean, type MessageEntry, misfitBranch } from "./_shared.js";
 
 /** The code first-segments this family owns. */
 export const segments = [
@@ -57,12 +57,13 @@ export const messages = {
     `\`${p.link}(…)\` must pass the page's ${p.count} declared parameter(s), in order and ` +
     `unnamed: (${p.expected}).`,
   "loom.link-arg-type": (p: {
+    branch?: unknown;
     link: unknown;
     param: unknown;
     actual: unknown;
     declared: unknown;
   }) =>
-    `\`${p.link}(…)\` passes ${p.actual} for parameter '${p.param}', which the page declares as ${p.declared}.`,
+    `\`${p.link}(…)\` passes ${p.actual} for parameter '${p.param}', which the page declares as ${p.declared}.${misfitBranch(p.branch)}`,
   "loom.link-navlink-target": () =>
     "`NavLink` takes one page link: `NavLink { Settings.Profile() }`, with an optional `label:`.",
   "loom.link-navlink-params": (p: { page: unknown }) =>
@@ -188,11 +189,13 @@ export const messages = {
   // src/language/validators/statements.ts
   // ----------------------------------------------------------------------
   "loom.component-prop-type": (p: {
+    branch?: unknown;
     name: unknown;
     label: unknown;
     expected: unknown;
     actual: unknown;
-  }) => `Prop '${p.name}' of ${p.label} expects '${p.expected}' but got '${p.actual}'.`,
+  }) =>
+    `Prop '${p.name}' of ${p.label} expects '${p.expected}' but got '${p.actual}'.${misfitBranch(p.branch)}`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
@@ -422,7 +425,7 @@ export const messages = {
     `(its 'contexts:' and a served api); drop '${p.subdomain}' from the ui's ` +
     `'scaffold(subdomains: …)' or remove the pages reading it; or host those pages in a ` +
     `separate ui on a frontend deployable whose 'targets:' serves '${p.ctx}'. One frontend ` +
-    `reading several backends is not supported yet (M-T1.35).`,
+    `reading several backends is not supported yet.`,
   "loom.ui-aggregate-unserved#self-hosted": (p: {
     uiName: unknown;
     dName: unknown;
