@@ -1553,9 +1553,18 @@ function lowerWorkflowStatementInner(
       exprIR.kind === "call" &&
       exprIR.callKind === "remote-api-op" &&
       (t.kind === "union" || t.kind === "optional");
+    // A `create` over an api answers the `{ id }` envelope, whatever record the
+    // pass names: the binding's type carries that.
+    const bound: TypeIR =
+      exprIR.kind === "call" &&
+      exprIR.callKind === "remote-api-op" &&
+      exprIR.remoteApiOp.answersId &&
+      t.kind === "entity"
+        ? { ...t, createAnswer: true }
+        : t;
     return {
-      stmt: { kind: "expr-let", name: stmt.name, type: t, expr: exprIR },
-      envAfter: withLocal(env, stmt.name, "let", t, {
+      stmt: { kind: "expr-let", name: stmt.name, type: bound, expr: exprIR },
+      envAfter: withLocal(env, stmt.name, "let", bound, {
         ...(remoteAbsenceUnion ? { absenceUnion: true } : {}),
       }),
     };

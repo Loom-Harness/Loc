@@ -184,12 +184,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
   {
     issue: "#7931",
-    what: "a repository read types an optional parameter as required",
-    error: /dispatch\.ts:\d+ TS2345 .*'OrgId \| null'/,
-    cells: ["corpus/tenant-links-sharing"],
-  },
-  {
-    issue: "#7931",
     what: "an enum list is read back as a `string[]`",
     error: /repository\.ts:\d+ TS2322 Type 'string\[\]' is not assignable to type 'Skill\[\]'/,
     cells: ["corpus/enum-collection"],
@@ -242,11 +236,5 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     what: "a form over a required `File` starts it at null",
     error: /TS2(?:322 Type '(?:null'|Control<).*\{ url|345 .*'TFieldValues')/,
     cells: ["react/{valueObjectField,workflowParam}.File.plain"],
-  },
-  {
-    issue: "#7864",
-    what: "a link on a detail or instance page is given an absent id",
-    error: /(?:detail|instances)\.tsx:\d+ TS2322 .*'undefined' is not assignable to type 'string'/,
-    cells: ["react/{valueObjectField,workflowState}.id.opt"],
   },
 ];

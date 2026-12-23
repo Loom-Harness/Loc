@@ -245,6 +245,7 @@ import {
   zodForResponseInner,
 } from "./routes-builder.js";
 import {
+  bodySends,
   collectReposForWorkflow,
   dispatchWorkflowEvents,
   entryErrorAnswer,
@@ -256,6 +257,7 @@ import {
   readRepoResolver,
   renderExprWithParams,
   repoHandles,
+  sendsNeedUser,
   transactionOpts,
 } from "./workflow-builder.js";
 import type { SentRecord } from "./workflow-send-builder.js";
@@ -797,6 +799,9 @@ function emitRouteHandlerBody(
   /** The route reaches a workflow start (`routedStart`): the body is the
    *  workflow's, run through its record's `dispatch<Record>`. */
   start?: { readonly dispatch: SentRecord; readonly whole: boolean },
+  /** The records a handler's `send` of a query dispatches.  A query commits
+   *  nothing, so it needs no database here: its dispatch takes its own. */
+  records: ReadonlyMap<string, SentRecord> = NO_RECORDS,
 ): string[] {
   // Whether the route's caller is resolved: a deployable with no sign-in emits
   // no principal module, so a body there is handed no principal.
@@ -1171,7 +1176,8 @@ function emitRouteHandlerBody(
     !start &&
     hostPrincipal &&
     (handlerNeedsCurrentUser(h, ctx) ||
-      (!h.extern && bodyCreatesNeedCurrentUser(h.statements, ctx))) &&
+      (!h.extern && bodyCreatesNeedCurrentUser(h.statements, ctx)) ||
+      sendsNeedUser(h.statements, records)) &&
     !principalAtDoor
   )
     out.push(CURRENT_USER_BIND);
@@ -1325,6 +1331,7 @@ function emitRouteHandlerBody(
         cc,
         hostPrincipal,
         tenancyHost,
+        records,
       );
       dispatchSink.push(
         dispatchFunction(ctx.name, recordParam.name, onlyParam, body, usingMikro, ENTRY_RESULT_TS),
@@ -1351,6 +1358,7 @@ function emitRouteHandlerBody(
           cc,
           hostPrincipal,
           tenancyHost,
+          records,
         ),
       );
     }
@@ -1418,7 +1426,7 @@ function emitRouteHandlerBody(
           undefined,
           writeScope,
           undefined,
-          undefined,
+          bodySends(h.statements, { handle, events: dispatcher }, records),
           false,
           undefined,
           undefined,
@@ -1636,6 +1644,8 @@ function dispatchName(record: string): string {
   return `dispatch${record}`;
 }
 
+const NO_RECORDS: ReadonlyMap<string, SentRecord> = new Map();
+
 /** One `dispatch<Record>` entry: its function text, the named record type it
  *  takes, and whether it takes the caller's user. */
 export interface DispatchBlock {
@@ -1742,6 +1752,7 @@ function entryHandlerBody(
   principal = true,
   /** The system's tenancy, which decides the body's cross-org emits. */
   sys?: Pick<SystemIR, "tenancy" | "dataSources">,
+  records: ReadonlyMap<string, SentRecord> = NO_RECORDS,
 ): string[] {
   const crossOrg = sys ? crossOrgEmits(sys, h.statements) : NO_CROSS_ORG;
   const out: string[] = [];
@@ -1787,7 +1798,7 @@ function entryHandlerBody(
           undefined,
           undefined,
           undefined,
-          undefined,
+          bodySends(h.statements, { handle: "tx", events: "__deferred" }, records),
           false,
           undefined,
           undefined,
@@ -2155,6 +2166,7 @@ export function buildExplicitRoutesFile(
                 h.params[0]!.type.name === routedStart.record,
             }
           : undefined,
+        sentRecords,
       ),
     );
   }
@@ -2344,6 +2356,7 @@ function contextDispatchBlocks(
   ctx: EnrichedBoundedContextIR,
   usingMikro: boolean,
   hatchHost: HatchHost | undefined,
+  records: ReadonlyMap<string, SentRecord>,
 ): { handler: Handler; block: DispatchBlock }[] {
   return dispatchedHandlers(ctx).map((h) => {
     const sink: DispatchBlock[] = [];
@@ -2362,6 +2375,11 @@ function contextDispatchBlocks(
       usingMikro,
       sink,
       hatchHost,
+      undefined,
+      undefined,
+      false,
+      undefined,
+      records,
     );
     const block = sink[0];
     if (sink.length !== 1 || block?.record !== dispatchedRecord(ctx, h.name)?.record) {
@@ -2382,8 +2400,9 @@ export function buildContextDispatchFile(
   hatchHost: HatchHost | undefined = undefined,
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
+  sentRecords: ReadonlyMap<string, SentRecord> = new Map(),
 ): { path: string; content: string; entries: DispatchBlock[] } | undefined {
-  const blocks = contextDispatchBlocks(ctx, usingMikro, hatchHost);
+  const blocks = contextDispatchBlocks(ctx, usingMikro, hatchHost, sentRecords);
   if (blocks.length === 0) return undefined;
   const resourceHelperByModule = new Map<string, Set<string>>();
   const apiHelpers = new Set<string>();

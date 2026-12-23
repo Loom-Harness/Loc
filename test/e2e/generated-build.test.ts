@@ -684,6 +684,54 @@ describe.skipIf(!ENABLED)(
       }
     }, 300_000);
 
+    it("system react reading list projections by operation id — web project type-checks", () => {
+      const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-tsc-projrows-"));
+      try {
+        execSync(
+          `node ${cli} generate system test/e2e/fixtures/ts-build/projection-route-reads.ddd -o ${outDir}`,
+          { stdio: "inherit", cwd: repoRoot },
+        );
+        const proj = path.join(outDir, "web");
+        expect(fs.existsSync(path.join(proj, "src", "api", "routes.ts"))).toBe(true);
+        installGeneratedProject(proj, { timeout: 180_000 });
+        execSync(`npx tsc --noEmit`, { cwd: proj, stdio: "inherit", timeout: 120_000 });
+      } finally {
+        fs.rmSync(outDir, { recursive: true, force: true });
+      }
+    }, 300_000);
+
+    it("system react with a store read in a frame region — web project type-checks", () => {
+      const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-tsc-framestore-"));
+      try {
+        execSync(
+          `node ${cli} generate system test/e2e/fixtures/ts-build/frame-store-read.ddd -o ${outDir}`,
+          { stdio: "inherit", cwd: repoRoot },
+        );
+        const proj = path.join(outDir, "web");
+        expect(fs.existsSync(path.join(proj, "src", "stores", "cart.ts"))).toBe(true);
+        installGeneratedProject(proj, { timeout: 180_000 });
+        execSync(`npx tsc --noEmit`, { cwd: proj, stdio: "inherit", timeout: 120_000 });
+      } finally {
+        fs.rmSync(outDir, { recursive: true, force: true });
+      }
+    }, 300_000);
+
+    it("system react with optional ids off a workflow row and a value object — web project type-checks", () => {
+      const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-tsc-optid-"));
+      try {
+        execSync(
+          `node ${cli} generate system test/e2e/fixtures/ts-build/optional-id-links.ddd -o ${outDir}`,
+          { stdio: "inherit", cwd: repoRoot },
+        );
+        const proj = path.join(outDir, "web");
+        expect(fs.existsSync(path.join(proj, "src", "pages", "holders", "detail.tsx"))).toBe(true);
+        installGeneratedProject(proj, { timeout: 180_000 });
+        execSync(`npx tsc --noEmit`, { cwd: proj, stdio: "inherit", timeout: 120_000 });
+      } finally {
+        fs.rmSync(outDir, { recursive: true, force: true });
+      }
+    }, 300_000);
+
     // Event sourcing (appliers A2): a `persistedAs: eventLog` aggregate emits
     // the `<agg>_events` stream table, the `_apply`/`_fromEvents` fold, the
     // record-and-fold `emit`, the shell-+emit-body `create` factory, and the
