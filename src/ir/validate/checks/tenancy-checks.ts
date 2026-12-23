@@ -1,8 +1,9 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformFamily } from "../../../language/validators/data/platform-rules.js";
-import { backendPlatformNames } from "../../../platform/metadata.js";
+import { backendPlatformNames, descriptorFor, factsFor } from "../../../platform/metadata.js";
 import { foldEventOrgs, foldTenancyVerdict } from "../../enrich/fold-tenancy.js";
 import { orglessTenantRefs } from "../../plan/event-org.js";
+import { isStatelessWorkflow } from "../../plan/workflow-stateless.js";
 import type { ExprIR, SystemIR, TypeIR } from "../../types/loom-ir.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { lifecycleGates } from "../../util/op-gates.js";
@@ -377,6 +378,26 @@ function validateFoldedProjectionTenancy(sys: SystemIR, diags: LoomDiagnostic[])
           }
           continue;
         }
+        // The same raw-table path over a workflow's instance rows applies no
+        // tenant floor either.
+        if (p.query?.sourceKind === "workflow") {
+          const home = sd.contexts.find((c) => c.name === (p.query?.sourceContext ?? ctx.name));
+          const wf = home?.workflows.find((w) => w.name === p.query?.source);
+          if (wf) {
+            diags.push({
+              severity: "error",
+              code: "loom.tenancy-projection-over-scoped-workflow",
+              message: diagMessage("loom.tenancy-projection-over-scoped-workflow", {
+                name: p.name,
+                ctxName: ctx.name,
+                source: wf.name,
+              }),
+              source: `${ctx.name}/${p.name}`,
+              origin: p.origin,
+            });
+          }
+          continue;
+        }
         if (foldTenancyVerdict(p, sys) !== "mixed") continue;
         const events = foldEventOrgs(p, sys);
         const quote = (xs: string[]): string => xs.map((x) => `'${x}'`).join(", ");
@@ -567,8 +588,43 @@ function validateTenantSources(sys: SystemIR, diags: LoomDiagnostic[]): void {
   }
 }
 
+/** Under a tenancy a live backend keys a workflow instance by (tenant, key)
+ *  and a frozen one by the key alone, and a context's hosts share one
+ *  migration chain: a context with stored instances is hosted by one kind. */
+function validateWorkflowHosts(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  if (!sys.tenancy) return;
+  for (const sd of sys.subdomains) {
+    for (const ctx of sd.contexts) {
+      const wf = ctx.workflows.find((w) => !isStatelessWorkflow(w));
+      if (!wf) continue;
+      const hosts = sys.deployables.filter(
+        (d) =>
+          d.contextNames.includes(ctx.name) &&
+          !descriptorFor(d.platform).isFrontend &&
+          !factsFor(d.platform)?.servesContractOnly,
+      );
+      const frozen = hosts.find((d) => factsFor(d.platform)?.frozen);
+      const live = hosts.find((d) => !factsFor(d.platform)?.frozen);
+      if (!frozen || !live) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.tenancy-workflow-mixed-hosts",
+        message: diagMessage("loom.tenancy-workflow-mixed-hosts", {
+          ctx: ctx.name,
+          name: wf.name,
+          live: live.name,
+          frozen: frozen.name,
+        }),
+        source: `${ctx.name}/${wf.name}`,
+        origin: wf.origin,
+      });
+    }
+  }
+}
+
 export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
   validateTenantSources(sys, diags);
+  validateWorkflowHosts(sys, diags);
   validateRootCreateGated(sys, diags);
   validateOrgContextGate(sys, diags);
   validateRegistryConstructible(sys, diags);
