@@ -473,6 +473,12 @@ bad one is a phase-⑦ error:
   hosted by different deployables: each deployable migrates its own database,
   so the target's database never held the source's tables (see
   [Databases and who migrates them](#databases-and-who-migrates-them)).
+- **`loom.migration-move-across-deployable-databases`** — a move between two
+  contexts of one deployable whose state lives in two of its databases: a move
+  is a schema change inside one database, so the target database has nothing
+  to move. Move the rows in three steps instead: add the declaration to the
+  target context as a new table, copy the rows across, and drop the old one in
+  a later release.
 
 What each target takes along:
 

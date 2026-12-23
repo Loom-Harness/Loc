@@ -478,6 +478,22 @@ describe("table step — target resolution (phase ⑦)", () => {
     ]);
   });
 
+  it("a move between contexts of one deployable on two of its databases", async () => {
+    // Q23: each storage of a deployable is a database of its own, so the
+    // target database never held the source's tables.
+    const src = SPLIT("Archive").replace(
+      "resource sb { for: B, kind: state, use: pg }",
+      "storage pg2 { type: postgres }\n  resource sb { for: B, kind: state, use: pg2 }",
+    );
+    expect(await irCodes(`${src}\nmigration "m" { A.Note -> B.Note }`)).toEqual([
+      "loom.migration-move-across-deployable-databases",
+    ]);
+  });
+
+  it("a move between contexts of one deployable on one database is accepted", async () => {
+    expect(await irCodes(`${SPLIT("Archive")}\nmigration "m" { A.Note -> B.Note }`)).toEqual([]);
+  });
+
   it("a move between contexts on two deployables of one storage", async () => {
     // One storage names the server; each deployable still has a database of
     // its own, which never held the other's tables.

@@ -1707,6 +1707,12 @@ export function generateTypeScriptForContexts(
         system.sys,
         delivery,
         (p) => databaseOfContext(owningContextOf((c) => c.projections, p.name)),
+        !!system.sys &&
+          orgContextPlan(
+            system.sys,
+            system.deployable.contextNames,
+            tenantSourceOf(system.sys, system.deployable),
+          ).gate,
       ),
     );
   }
