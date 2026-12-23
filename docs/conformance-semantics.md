@@ -1349,7 +1349,7 @@ the conforming backends, and the fix that established it.
   never just the top-level container it sits under, and never an empty array. It
   is what lets a frontend ACL (`applyServerErrors`) bind the denial to the form
   control that caused it.  A rule names a member only when it reads exactly
-  one; a rule that reads several (`spent <= budget * 2`) is about none of them,
+  one, not counting its `when` guard; a rule that reads several (`spent <= budget * 2`) is about none of them,
   so its pointer is `""`, or the value object itself (`/s`) for a value
   object's rule, on the wire rung and the domain floor alike.  Node does this;
   the frozen backends point at the first member at the wire rung.

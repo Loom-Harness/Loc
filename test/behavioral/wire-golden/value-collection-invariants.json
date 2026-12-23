@@ -69,7 +69,7 @@
           {
             "code": "problem.domain-floor",
             "message": "Business rule violated",
-            "pointer": "/conditions/{id}"
+            "pointer": "/conditions/{id}/lower"
           }
         ],
         "instance": "/api/rule_sets",
