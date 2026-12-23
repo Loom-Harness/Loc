@@ -21,7 +21,7 @@ system Shop {
           if code.length > 0 {
             return Receipt { code: code }
           } else {
-            return Rejected { reason: "empty" }
+            fail Rejected { reason: "empty" }
           }
         }
         operation two(code: string): Receipt or Paid {

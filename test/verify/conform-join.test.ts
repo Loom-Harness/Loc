@@ -56,6 +56,44 @@ describe("joinConform", () => {
     }
   });
 
+  const probed = [
+    { id: "P001", promise: "P-3", verdict: "pass" },
+    { id: "P002", promise: "P-4", verdict: "pass" },
+  ];
+
+  it("a sweep finding fails the promise it breaks", async () => {
+    const { loom, base } = await setup();
+    const f = {
+      rule: "tenancy",
+      side: "read",
+      subject: "Invoice",
+      route: "GET /x",
+      message: "",
+    };
+    const sweep = { findings: [f], expected: [], stale: [], run: { routes: 1 } };
+    const v = joinConform(loom, base, readConformReport({ results: probed, sweep }));
+    expect(v.promises!["P-1"]).toMatchObject({
+      verdict: "FAILING",
+      failingProbes: ["sweep: tenancy read Invoice GET /x"],
+    });
+  });
+
+  it("a sweep that did not run leaves its promises untested, with the reason", async () => {
+    const { loom, base } = await setup();
+    const results = [{ id: "P003", promise: "P-1", verdict: "pass" }, ...probed];
+    const sweep = { findings: [], expected: [], stale: [], run: { skipped: "members" } };
+    const v = joinConform(loom, base, readConformReport({ results, sweep }));
+    expect(v.promises!["P-1"]).toEqual({
+      verdict: "UNTESTED",
+      probes: 1,
+      failingProbes: [],
+      sweepNotRun: "members",
+    });
+    // The sweep says nothing about sign-in, so that promise keeps its verdict.
+    expect(v.promises!["P-4"]!.verdict).toBe("VERIFIED");
+    expect(renderVerificationMd(loom, v)).toContain("attack sweep not run: members");
+  });
+
   it("a failing probe fails its promise and the requirements it covers", async () => {
     const { loom, base } = await setup();
     const v = joinConform(loom, base, [

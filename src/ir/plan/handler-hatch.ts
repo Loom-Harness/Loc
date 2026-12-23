@@ -116,7 +116,7 @@ export interface HandlerHatch {
  *  resolved; `undefined` when the handler is emitted with no host (no caller). */
 export interface HatchHost {
   readonly deployable: DeployableIR;
-  readonly sys: Pick<SystemIR, "user" | "tenancy">;
+  readonly sys: Pick<SystemIR, "user" | "tenancy" | "dataSources">;
 }
 
 /** The contract of `h` in `ctx`, or `undefined` when `h` is not hand-written. */
@@ -144,7 +144,7 @@ export function handlerHatch(
     ...(record ? { record } : {}),
     steps: [
       { kind: "gates", gates },
-      { kind: "unit-of-work", transaction: bodyIsolation(handlerScope(h, role), ctx) },
+      { kind: "unit-of-work", transaction: bodyIsolation(handlerScope(h, role), ctx, host?.sys) },
       { kind: "call", declaredErrors: declaredErrorTags(h) },
       { kind: "commit" },
       { kind: "events" },

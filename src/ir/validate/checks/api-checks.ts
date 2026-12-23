@@ -103,6 +103,7 @@ function aggregatesTouched(h: CommandHandlerIR | QueryHandlerIR): Set<string> {
       case "resource-call":
       case "domain-service-call":
       case "not-found":
+      case "fail":
       case "if":
       case "send":
       case "with-user":
