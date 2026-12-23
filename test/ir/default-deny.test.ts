@@ -58,6 +58,8 @@ system Helpdesk {
   api SupportApi has routes(of: S)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080${opts.authRequired ? " auth: required" : ""} }
 }
+
+language Domain { term Ticket { plural: Tickets } }
 `;
 }
 
@@ -130,6 +132,8 @@ system Helpdesk {
   api SupportApi has routes(of: S)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
 }
+
+language Domain { term Ticket { plural: Tickets } }
 `;
   }
 
@@ -180,6 +184,8 @@ system Helpdesk {
   api SupportApi has routes(of: S)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
 }
+
+language Domain { term Ticket { plural: Tickets } }
 `;
     const open = await allDiags(src(""));
     expect(open.filter((d) => d.severity === "error")).toEqual([]);
@@ -235,6 +241,8 @@ system Helpdesk {
   api SupportApi has routes(of: S)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
 }
+
+language Domain { term Ticket { plural: Tickets } term TicketBook { plural: TicketBooks } term OpenTickets { plural: OpenTicketses } }
 `;
   }
 
@@ -317,7 +325,9 @@ ${handler}
     port: 4000
     auth: required
   }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 }
 
 describe("default-deny — route-bound explicit handlers", () => {
@@ -381,7 +391,9 @@ system P {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 4000  auth: required }
-}`;
+}
+language Domain { term Invoice { plural: Invoices } }
+`;
 }
 
 describe("default-deny — extern operations", () => {
@@ -445,6 +457,8 @@ system Ledger {
   api LedgerApi has routes(of: S)
   deployable api { platform: node contexts: [Accounts] serves: LedgerApi dataSources: [st, el] port: 8080 auth: required }
 }
+
+language Domain { term Account { plural: Accounts } }
 `;
   }
 
@@ -529,6 +543,8 @@ system Ledger {
   api LedgerApi has routes(of: S)
   deployable api { platform: node contexts: [Accounts] serves: LedgerApi dataSources: [st] port: 8080 auth: required }
 }
+
+language Domain { term Account { plural: Accounts } }
 `);
     const codes = diags.map((x) => x.code);
     expect(codes).not.toContain("loom.default-deny-es-create-ungateable");
@@ -561,6 +577,8 @@ system Helpdesk {
   api SupportApi has routes(of: S)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
 }
+
+language Domain { term Ticket { plural: Tickets } }
 `);
     const msg = errs.find((m) => m.includes("Ticket.create"))!;
     expect(msg).toContain("FIRST STATEMENT of the body");
@@ -594,7 +612,9 @@ system Shop {
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
   deployable d { platform: node contexts: [Ordering] dataSources: [st] serves: ShopApi port: 4000 auth: required }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
   it("names the ungated action, not the scaffolded handler", async () => {
     const errs = (await denyErrors(scaffolded(""))).join("\n");

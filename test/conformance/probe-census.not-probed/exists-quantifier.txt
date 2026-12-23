@@ -1,0 +1,8 @@
+d: concurrency on DELETE /api/category_shares/{id} :: no sample value for CategoryShare.grantee
+d: concurrency on GET /api/category_shares/{id} :: no sample value for CategoryShare.grantee
+d: concurrency on GET /api/racks/{id} :: a gate is outside what the generator evaluates: <exists>
+d: concurrency on POST /api/category_shares/{id}/update :: no sample value for CategoryShare.grantee
+d: merge-patch on POST /api/category_shares/{id}/update :: no sample value for CategoryShare.grantee
+d: requires on DELETE /api/racks/{id} :: a gate is outside what the generator evaluates: !<exists>
+d: requires on POST /api/racks :: a gate is outside what the generator evaluates: <exists>
+d: requires on POST /api/racks/{id}/relabel :: a gate is outside what the generator evaluates: !<exists>

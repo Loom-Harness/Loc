@@ -87,3 +87,7 @@ system VoDecimalSys {
     expect(empty.items.length).toBe(0)
   }
 }
+
+language Domain {
+  term Product { plural: Products }
+}

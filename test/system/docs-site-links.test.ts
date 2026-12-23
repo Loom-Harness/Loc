@@ -8,7 +8,7 @@
 // deploys, here in the fast tier.
 
 import { spawnSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -28,5 +28,24 @@ describe("docs site", () => {
     // Vacuity guard: the check ran over a real site.
     expect(r.stdout).toContain("checked   every relative link and anchor resolves");
     expect(r.stdout).toMatch(/rendered {2}architecture\/request-context\.md/);
+
+    // A repeated heading is numbered as GitHub numbers it (`x`, `x-1`), so no
+    // page carries one anchor twice.
+    const pages = readdirSync(out, { recursive: true, encoding: "utf8" }).filter((f) =>
+      f.endsWith(".html"),
+    );
+    const duplicated: string[] = [];
+    let numbered = 0;
+    for (const page of pages) {
+      const seen = new Set<string>();
+      const html = readFileSync(join(out, page), "utf8");
+      for (const [, id] of html.matchAll(/<h[1-6] id="([^"]*)"/g)) {
+        if (seen.has(id!)) duplicated.push(`${page}#${id}`);
+        else if (seen.has(id!.replace(/-\d+$/, ""))) numbered++;
+        seen.add(id!);
+      }
+    }
+    expect(duplicated).toEqual([]);
+    expect(numbered).toBeGreaterThan(0);
   }, 120_000);
 });

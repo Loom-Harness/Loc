@@ -57,3 +57,8 @@ system UngatedBuiltinRecords {
     expect(api.vault.trail()).toThrow(403)
   }
 }
+
+language Domain {
+  term Note { plural: Notes }
+  term Archive { plural: Archives }
+}

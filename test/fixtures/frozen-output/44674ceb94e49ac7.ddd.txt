@@ -26,3 +26,7 @@ system ClearAbsent {
     port: 4000
   }
 }
+
+language Domain {
+  term Thing { plural: Things }
+}

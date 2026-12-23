@@ -73,3 +73,7 @@ system ValueObjectEquality {
     api.persons.destroy(spare)
   }
 }
+
+language Domain {
+  term Person { plural: Persons }
+}

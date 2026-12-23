@@ -56,3 +56,8 @@ system RuleParamsScalar {
     expect(api.bookings.getById(b)).toThrow(404)
   }
 }
+
+language Domain {
+  term Booking { plural: Bookings }
+  term Hold { plural: Holds }
+}

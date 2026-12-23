@@ -93,4 +93,6 @@ language Domain {
   term Org { plural: Orgs }
   term Member { plural: Members }
   term Account { plural: Accounts }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
 }

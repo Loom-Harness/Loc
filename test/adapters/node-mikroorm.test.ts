@@ -55,7 +55,9 @@ system M {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: ${persistence} }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 describe("mikroorm persistence adapter — node/hono (Phase 5d)", () => {
   it("is registered as a real persistence adapter", () => {
@@ -120,7 +122,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: O, kind: eventLog, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: none  port: 8080 }
-}`;
+}
+language Domain { term Account { plural: Accounts } }
+`;
 
   it("accepts persistedAs: eventLog and emits the MikroORM event store", async () => {
     const { files, errors } = await emit(esSys);
@@ -167,7 +171,9 @@ system M {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]);
     const entities = files.get("api/host/entities.ts")!;
@@ -205,7 +211,9 @@ describe("mikroorm — context retrievals (DEBT-17)", () => {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
   it("no longer trips loom.mikroorm-unsupported for a retrieval", async () => {
     const { errors } = await emit(RETRIEVAL_SRC);
@@ -280,7 +288,9 @@ describe("mikroorm — widened find predicates (bare boolean / unary NOT)", () =
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
   it("lowers bare boolean / negated boolean / ||-of-booleans to FilterQuery", async () => {
     const { files, errors } = await emit(BOOL_SRC);
@@ -325,7 +335,9 @@ describe("mikroorm — `filter` capability predicates", () => {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
   it("no longer trips loom.mikroorm-unsupported for a filter capability", async () => {
     const { errors } = await emit(FILTER_SRC);
@@ -378,7 +390,9 @@ describe("mikroorm — `filter` capability predicates", () => {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]);
     const repo = files.get("api/o/order.repository.ts")!;
@@ -422,7 +436,9 @@ describe("mikroorm — principal-referencing (tenancy) `filter` predicates", () 
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080  auth: required }
-}`;
+}
+language Domain { term Account { plural: Accounts } }
+`;
 
   it("applies (not drops) the tenant scope: a default filter reading the principal when the query runs", async () => {
     const { files, errors } = await emit(PRINCIPAL_SRC);
@@ -470,7 +486,9 @@ describe("mikroorm — reference-collection associations (Id[] pivot tables)", (
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Pokemon { plural: Pokemons } term Trainer { plural: Trainers } }
+`;
 
   it("no longer trips loom.mikroorm-unsupported for an Id[] association", async () => {
     const { errors } = await emit(ASSOC_SRC);
@@ -546,7 +564,9 @@ describe("mikroorm — `seed` data", () => {
   storage pg { type: postgres }
   resource s { for: Catalog, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [Catalog]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Widget { plural: Widgets } term Gadget { plural: Gadgets } }
+`;
 
   it("no longer trips loom.mikroorm-unsupported for a seed block", async () => {
     const { errors } = await emit(SEED_SRC);
@@ -672,7 +692,9 @@ describe("mikroorm — provenanced fields + audited ops (wave 3)", () => {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
   it("emits context O's audit + provenance history row entities, in its schema", async () => {
     const { files, errors } = await emit(AP_SRC);
@@ -762,7 +784,9 @@ describe("mikroorm — aggregate inheritance (wave 2)", () => {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg, inheritanceUsing: { PaymentMethod: ${layout} } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term PaymentMethod { plural: PaymentMethods } term CreditCard { plural: CreditCards } term BankAccount { plural: BankAccounts } }
+`;
 
   it("TPH no longer trips loom.mikroorm-unsupported", async () => {
     const { errors } = await emit(inh("sharedTable"));
@@ -859,7 +883,9 @@ describe("mikroorm — contained entity parts (wave 2)", () => {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } term Address { plural: Addresses } term OrderLine { plural: OrderLines } }
+`;
 
   it("no longer trips loom.mikroorm-unsupported for single-level flat parts", async () => {
     const { errors } = await emit(CONTAINS_SRC);
@@ -909,7 +935,9 @@ describe("mikroorm — contained entity parts (wave 2)", () => {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } term Box { plural: Boxes } term Item { plural: Items } }
+`;
 
   it("no longer trips loom.mikroorm-unsupported for a part-in-part (nested)", async () => {
     const { errors } = await emit(NESTED_SRC);
@@ -978,7 +1006,9 @@ describe("mikroorm — collection-bearing contained parts", () => {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Product { plural: Products } term Order { plural: Orders } term OrderLine { plural: OrderLines } }
+`;
 
   it("no longer trips loom.mikroorm-unsupported for a collection-bearing part", async () => {
     const { errors } = await emit(COLL_SRC);
@@ -1007,7 +1037,9 @@ describe("mikroorm — shape: embedded (wave 2)", () => {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg, shape: { TagList: embedded } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term TagList { plural: TagLists } term TagItem { plural: TagItems } }
+`;
 
   it("no longer trips loom.mikroorm-unsupported for shape: embedded", async () => {
     const { errors } = await emit(EMB_SRC);
@@ -1073,7 +1105,9 @@ describe("mikroorm — shape: document (wave 3)", () => {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg, shape: { Article: document } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Article { plural: Articles } term Section { plural: Sections } }
+`;
 
   it("no longer trips loom.mikroorm-unsupported for shape: document", async () => {
     const { errors } = await emit(DOC_SRC);
@@ -1158,7 +1192,9 @@ describe("mikroorm — server-managed access fields round-trip as columns", () =
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
   it("accepts a token / internal / secret field (no loom.mikroorm-unsupported)", async () => {
     const { files, errors } = await emit(MANAGED_SRC);
@@ -1203,7 +1239,9 @@ describe("mikroorm — persist-time audit stamping", () => {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080  auth: required }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
   it("an auditable aggregate on mikroorm NO LONGER trips loom.mikroorm-unsupported", async () => {
     const { errors } = await emit(AUDIT_SRC);
@@ -1283,7 +1321,9 @@ describe("mikroorm — event-sourced intersections (in-memory fold)", () => {
   resource pl { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [sq, pl]  port: 8080   serves: none
 }
-}`;
+}
+language Domain { term Player { plural: Players } term Squad { plural: Squads } }
+`;
 
   it("no longer rejects an Id[] reference collection on an event-sourced aggregate", async () => {
     const { errors } = await emit(ES_ASSOC_SRC);
@@ -1305,7 +1345,9 @@ describe("mikroorm — event-sourced intersections (in-memory fold)", () => {
     // …and never touches a pivot table (no nativeDelete / insert of join rows).
     expect(repo).not.toContain("RosterRow");
     // The reference collection rides the wire straight off the folded aggregate.
-    expect(repo).toContain("roster: root.roster.map((a) => (a as string))");
+    expect(files.get("api/o/squad.wire.ts")!).toContain(
+      "roster: root.roster.map((a) => (a as string))",
+    );
   });
 
   const ES_PARTS_SRC = `system D {
@@ -1332,7 +1374,9 @@ describe("mikroorm — event-sourced intersections (in-memory fold)", () => {
   resource ol { for: O, kind: eventLog, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [ol]  port: 8080   serves: none
 }
-}`;
+}
+language Domain { term Order { plural: Orders } term Box { plural: Boxes } term Item { plural: Items } }
+`;
 
   it("no longer rejects nested contained parts on an event-sourced aggregate", async () => {
     const { errors } = await emit(ES_PARTS_SRC);
@@ -1383,7 +1427,9 @@ describe("mikroorm — shape: embedded + Id[] reference collections (fold)", () 
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg, shape: { Team: embedded } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Player { plural: Players } term Team { plural: Teams } term Badge { plural: Badges } }
+`;
 
   it("no longer trips loom.mikroorm-unsupported for shape: embedded with an Id[]", async () => {
     const { errors } = await emit(EMB_ASSOC_SRC);
@@ -1455,7 +1501,9 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg, inheritanceUsing: { PaymentMethod: ${layout} } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term PaymentMethod { plural: PaymentMethods } term CreditCard { plural: CreditCards } term Charge { plural: Charges } term Split { plural: Splits } term BankAccount { plural: BankAccounts } }
+`;
 
   it("TPH concrete + nested parts no longer trips loom.mikroorm-unsupported", async () => {
     const { errors } = await emit(inhParts("sharedTable"));
@@ -1521,7 +1569,9 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg, inheritanceUsing: { Doc: sharedTable } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Doc { plural: Docs } term Tag { plural: Tags } term Article { plural: Articles } }
+`;
     const { errors } = await emit(src);
     expect(
       errors.some((e) => /cannot declare 'contains tags'/.test(e)),
@@ -1551,7 +1601,9 @@ system M {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Invoice { plural: Invoices } }
+`;
 
   it("no longer throws `unsupported field kind 'array'` at generate", async () => {
     const { errors } = await emit(VC_SRC);
@@ -1603,7 +1655,9 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
   storage pg { type: postgres }
   resource wfState { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [wfState]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } term Shipment { plural: Shipments } term OrderFulfillment { plural: OrderFulfillments } }
+`;
 
   it("emits a MikroORM Row entity for the workflow correlation table", async () => {
     const { files, errors } = await emit(SAGA_SRC);
@@ -1690,7 +1744,9 @@ describe("mikroorm — a `mask unless` repository imports the User its signature
     port: 8080
     auth: required
   }
-}`;
+}
+language Domain { term Doc { plural: Docs } term Note { plural: Notes } }
+`;
 
   // The event-sourced variant cannot carry `crud` (its commands emit), so it
   // spells its own create/apply pair.
@@ -1719,7 +1775,9 @@ describe("mikroorm — a `mask unless` repository imports the User its signature
     port: 8080
     auth: required
   }
-}`;
+}
+language Domain { term Doc { plural: Docs } }
+`;
 
   const CASES: [string, string][] = [
     ["relational", masked("has crud")],

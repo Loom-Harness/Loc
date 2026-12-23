@@ -32,7 +32,9 @@ system Shop {
   deployable svc { platform: node, contexts: [Ordering], dataSources: [orderState], serves: [SalesApi], port: 3000 }
   ${ui}
   deployable fe { platform: web, design: ${design}, targets: svc, ui: Web, port: 3001 }
-}`;
+}
+language Domain { term Order { plural: Orders } term Note { plural: Notes } }
+`;
 
 const PAGES = "ui Web has pages(of: [SalesApi]) { framework: react }";
 const SCAFFOLD = "ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: react }";
@@ -57,7 +59,7 @@ describe("pages(of: [Api])", () => {
     const printed = printStructural(ui as Ui);
     // Spelling of the macro's own output (the unfolded source the author edits).
     expect(printed).toContain(
-      "SalesApi.allOrder(page: pageNum, pageSize: 10, sortKey: sortKey, sortDir: sortDir)",
+      "SalesApi.listOrders(page: pageNum, pageSize: 10, sortKey: sortKey, sortDir: sortDir)",
     );
     expect(printed).toContain("SalesApi.getOrderById(id: id)");
 

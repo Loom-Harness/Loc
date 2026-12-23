@@ -73,7 +73,7 @@ describe("create-input contract — optionals are included", () => {
       /name:\s*z\.string\(\)\.refine\(\(s: string\) => !s\.includes\("\\u0000"\)\),/,
     );
     expect(block).toMatch(/description:\s*z\.string\(\)\.nullish\(\)/);
-    expect(block).toMatch(/externalId:\s*z\.string\(\)\.nullish\(\)/);
+    expect(block).toMatch(/externalId:\s*UuidString\.nullish\(\)/);
   });
 
   it("Hono create factory accepts the optional fields", async () => {

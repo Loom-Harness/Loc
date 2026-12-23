@@ -177,3 +177,9 @@ system SeedValues {
     expect(api.racks.all().length).toBe(1)
   }
 }
+
+language Domain {
+  term Part { plural: Parts }
+  term Meetup { plural: Meetups }
+  term Rack { plural: Racks }
+}

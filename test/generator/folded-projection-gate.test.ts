@@ -24,6 +24,7 @@
 import { describe, expect, it } from "vitest";
 import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string, gate: string) => `system Shop {
@@ -49,7 +50,7 @@ const system = (platform: string, gate: string) => `system Shop {
 const GATE = "requires currentUser.role == admin ";
 
 async function fileEndingWith(platform: string, gate: string, suffix: string): Promise<string> {
-  const files = await generateSystemFiles(system(platform, gate));
+  const files = await generateSystemFiles(withPlurals(system(platform, gate)));
   {
     const text = dotnetFile(files, suffix);
     if (text !== undefined) return text;
@@ -132,7 +133,7 @@ const BACKENDS = [
 // gate and calls the reader, the by-key read is a scaffolded query handler whose
 // dispatch function gates before the reader.
 const NODE_GUARD =
-  'if (!(currentUser.role === "admin")) throw new ForbiddenError("Forbidden: projection OrderBook");';
+  'if (!((!currentUser.isSystem) && (currentUser.role === "admin"))) throw new ForbiddenError("Forbidden: projection OrderBook");';
 
 describe("folded projection `requires` gate", () => {
   it("node: gates BOTH read-model routes, each before its read", async () => {

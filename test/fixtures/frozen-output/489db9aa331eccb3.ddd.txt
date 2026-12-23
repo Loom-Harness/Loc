@@ -34,3 +34,7 @@ system L {
     port: 4000
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+}

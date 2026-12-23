@@ -45,7 +45,7 @@ system ACA {
       //  while failing at RUNTIME on Python and Elixir.)
       workflow census {
         create(label: string) {
-          let listing = orders.allOrder()
+          let listing = orders.listOrders()
           let note = match { listing.total > 0 => "SEEN", else => "EMPTY" }
           let s = Shipment.create(orderCode: label, status: note)
         }
@@ -85,5 +85,12 @@ system ACA {
     port: 4001
     auth: required
   }
+}
+language Domain {
+  term Order { plural: Orders }
+  term Shipment { plural: Shipments }
+  term fulfil { plural: fulfils }
+  term census { plural: censuses }
+  term placeOrder { plural: placeOrders }
 }
 // loom-test-source: test/fixtures/corpus/api-call-auth.ddd

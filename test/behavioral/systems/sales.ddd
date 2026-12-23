@@ -260,3 +260,10 @@ system Sales {
     expect(left.total).toBe(1)
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term Product { plural: Products }
+  term Order { plural: Orders }
+  term OrderLine { plural: OrderLines }
+}

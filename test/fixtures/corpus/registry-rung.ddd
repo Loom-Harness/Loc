@@ -120,3 +120,8 @@ system RegistryRung {
     expect(api.customers.all().total).toBe(0)
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Customer { plural: Customers }
+}

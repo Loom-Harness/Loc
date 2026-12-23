@@ -84,7 +84,9 @@ describe("shared walker migration — repo-read inside a match arm", () => {
           }
         }
       }
-    `);
+    
+language Domain { term Account { plural: Accounts } }
+`);
     const svc = allContexts(loom)[0]!.domainServices.find((s) => s.name === "Lookup")!;
     const op = svc.operations.find((o) => o.name === "pick")!;
     // Pre-migration the read-repo walker missed `match`, so this was empty and
@@ -116,7 +118,9 @@ describe("shared walker migration — files.put nested in a for-each body", () =
       deployable api { platform: node, contexts: [Sales], dataSources: [salesState, salesFiles], port: 3000, serves: none
 }
     }
-  `;
+  
+language Domain { term Order { plural: Orders } term Archive { plural: Archives } }
+`;
 
   it("derives the objectStore capability need for the nested put", async () => {
     const { model } = await parseString(SRC, { validate: false });

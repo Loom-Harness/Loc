@@ -58,6 +58,7 @@ import { describe, expect, it } from "vitest";
 import { genModel, genSpec } from "../_helpers/ddd-model-generator.js";
 import { shrinkModel, specSize } from "../_helpers/ddd-model-shrink.js";
 import { generateSystemResult } from "../_helpers/generate.js";
+import { sentinelIn } from "../_helpers/output-sentinels.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const ENABLED = process.env.LOOM_FUZZ_DEEP === "1";
@@ -77,22 +78,10 @@ const SEEDS: number[] =
     ? REPLAY
     : Array.from({ length: Number(process.env.LOOM_FUZZ_DEEP_N ?? DEFAULT_N) }, (_, i) => i + 1);
 
-const PLATFORMS = ["node", "python", "java", "dotnet", "elixir"] as const;
+/** The deep models the fast suite checks for validity. */
+const VALID_SAMPLE = 20;
 
-// ---------------------------------------------------------------------------
-// The output oracle's sentinel rule.
-//
-// REPLICATED, not imported: `test/conformance/generated-output-sentinels.test.ts`
-// keeps its regex and its allow list module-private (they are its own gate's
-// knobs, and it has no exports at all).  The rule is copied verbatim rather
-// than loosened — same vocabulary, same word boundaries, same 415 reason-phrase
-// scrub — so the two gates agree about what an unfinished-work marker is.  If
-// that test's set ever grows, this copy is the thing to update; the duplication
-// is one regex, and exporting from a `.test.ts` file to make it shared would
-// pull a whole corpus harness into this leg's import graph.
-// ---------------------------------------------------------------------------
-const SENTINEL = /\b(?:TODO|FIXME|XXX|HACK|unsupported|unimplemented)\b/i;
-const LEGIT_PHRASES = [/Unsupported Media Type/g];
+const PLATFORMS = ["node", "python", "java", "dotnet", "elixir"] as const;
 
 type Tier = "invalid" | "verify" | "crash" | "sentinel";
 
@@ -148,12 +137,11 @@ async function check(source: string, platform: string): Promise<Verdict> {
   for (const [rel, content] of files) {
     const lines = content.split("\n");
     for (let i = 0; i < lines.length; i++) {
-      const scrubbed = LEGIT_PHRASES.reduce((s, r) => s.replace(r, ""), lines[i] as string);
-      const hit = SENTINEL.exec(scrubbed);
-      if (hit === null) continue;
+      const hit = sentinelIn(lines[i] as string);
+      if (hit === undefined) continue;
       return fail(
         "sentinel",
-        `emitted '${hit[0]}' marker`,
+        `emitted '${hit}' marker`,
         `${rel}:${i + 1}  ${(lines[i] as string).trim().slice(0, 140)}`,
       );
     }
@@ -252,6 +240,20 @@ describe("deep fuzz harness", () => {
     expect(genModel(1, { deep: true })).not.toBe(genModel(2, { deep: true }));
   });
 
+  it("generates models the product accepts", async () => {
+    // A model the validators refuse tests nothing: the leg would report the
+    // generator, never the compiler.  This runs in the fast suite, so a language
+    // change that outdates the generator fails in the change that makes it.
+    const refused: string[] = [];
+    for (let seed = 1; seed <= VALID_SAMPLE; seed++) {
+      const source = genModel(seed, { deep: true }).replaceAll("__PLATFORM__", "node");
+      const verdict = await check(source, "node");
+      if (!verdict.ok && verdict.tier === "invalid")
+        refused.push(`seed ${seed}: ${verdict.detail.split("\n").slice(0, 3).join(" ")}`);
+    }
+    expect(refused, TIER_ADVICE.invalid).toEqual([]);
+  }, 60_000);
+
   it("leaves the slice-1 shape alone", () => {
     // `genModel(seed)` is `pipeline-fuzz.test.ts`'s whole corpus. If the deep
     // arm ever leaks into the default call the fast leg silently starts testing
@@ -281,8 +283,8 @@ describe("deep fuzz harness", () => {
       ".find(", // an optional-single criterion read (`if let x = Repo.find(C(v))`)
       "memo: string?",
       "  ui U {",
-      "menu {",
-      'section "Main"',
+      "frame: Frame {",
+      "NavLink {",
       "QueryView {",
       "Column {",
       "CreateForm {",

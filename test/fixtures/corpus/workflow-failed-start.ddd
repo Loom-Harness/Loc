@@ -48,3 +48,8 @@ system WorkflowFailedStart {
     expect(api.customers.getById(c)).toThrow(404)
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term Onboarding { plural: Onboardings }
+}

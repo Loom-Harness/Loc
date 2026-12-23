@@ -44,3 +44,10 @@ system S {
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: python, contexts: [C], dataSources: [st], serves: A, port: 4000 }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term Order { plural: Orders }
+  term OrderBoard { plural: OrderBoards }
+  term OrderTotals { plural: OrderTotalses }
+}

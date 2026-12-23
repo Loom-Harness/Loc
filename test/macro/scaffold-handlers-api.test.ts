@@ -51,6 +51,8 @@ const MACRO = `
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 // The equivalent fully-explicit source the scaffold expands to.  Note the
@@ -91,6 +93,8 @@ const EXPLICIT = `
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 describe("handlers + routes — expansion (operation + get-by-id)", () => {
@@ -254,6 +258,8 @@ const A32 = `
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 describe("handlers + routes — A3.2 create source kind", () => {
@@ -387,6 +393,8 @@ describe("handlers + routes — crud aggregates and repository-less aggregates",
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: node, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
   }
+
+language Domain { term Order { plural: Orders } term Item { plural: Items } }
 `;
   };
 

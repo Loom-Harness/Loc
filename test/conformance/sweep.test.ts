@@ -16,7 +16,9 @@ import {
   type SweepRequest,
 } from "../../src/conformance/sweep.js";
 import { hasSomethingToProtect, sweepFacts } from "../../src/conformance/sweep-facts.js";
+import { setDeclaredPlurals } from "../../src/util/naming.js";
 import { buildLoomModel } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const BEHAVIORAL = join(__dirname, "..", "behavioral");
 
@@ -53,7 +55,7 @@ system Fake {
 }`;
 
 async function facts() {
-  const loom = await buildLoomModel(MODEL);
+  const loom = await buildLoomModel(withPlurals(MODEL));
   const sys = loom.systems[0]!;
   return sweepFacts(
     sys,
@@ -256,15 +258,39 @@ describe("the attack sweep", () => {
       leaks: { app: string; finding: string; issue: string }[];
       declared: { app: string; finding: string; why: string }[];
       refused: { model: string; code: string }[];
-      notReachedAtMost: number;
     };
-    expect(known.leaks.length).toBe(9);
+    expect(known.leaks.length).toBe(0);
     expect(known.declared.length).toBe(8);
-    expect(known.notReachedAtMost).toBeLessThanOrEqual(76);
     for (const l of known.leaks) expect(l.issue, l.finding).toMatch(/^#\d+$/);
     for (const d of known.declared) expect(d.why.length, d.finding).toBeGreaterThan(20);
     const models = readdirSync(join(BEHAVIORAL, "leaks")).filter((f) => f.endsWith(".ddd"));
     for (const r of known.refused) expect(models).toContain(`${r.model}.ddd`);
+  });
+
+  // The app's own process never reads the model, so it has none of its plurals.
+  it("knows a table by its declaration's name without the model's plurals", async () => {
+    const f = await facts();
+    setDeclaredPlurals(new Map());
+    const r = await runSweep(f, fakeApp("unscoped list"));
+    expect(r.notReached).toEqual([]);
+    expect(r.findings.map(findingKey)).toContain("tenancy read Emp GET /emps");
+    expect(f.tables.find((t) => t.owner === "Emp")).toMatchObject({
+      table: "emps",
+      segment: "emps",
+    });
+  });
+
+  it("says which answer came closest on a route nobody got into", async () => {
+    const f = await facts();
+    const app = fakeApp();
+    const closed = {
+      ...app,
+      send: async (c: SweepCaller, q: SweepRequest) =>
+        q.method === "DELETE" ? { status: 403, headers: {}, body: "" } : app.send(c, q),
+    };
+    expect((await runSweep(f, closed)).notReached).toEqual([
+      { route: "DELETE /emps/{id}", why: "refused" },
+    ]);
   });
 
   it("names a mounted route the document leaves out", async () => {

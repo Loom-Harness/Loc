@@ -128,4 +128,7 @@ system DateCalendar {
     expect(api.terms.getById(far)).toThrow(404)
   }
 }
+language Domain {
+  term Term { plural: Terms }
+}
 // loom-test-source: test/fixtures/corpus/date-calendar.ddd

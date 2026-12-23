@@ -80,3 +80,9 @@ system ExistsCrossContext {
     expect(api.docs.passedDocs().first().title).toBe("Q3")
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Pass { plural: Passes }
+  term Doc { plural: Docs }
+}

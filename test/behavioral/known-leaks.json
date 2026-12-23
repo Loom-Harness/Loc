@@ -1,51 +1,5 @@
 {
-  "leaks": [
-    {
-      "app": "workflow-instances/d",
-      "finding": "tenancy read Order GET /api/workflows/fulfil/instances",
-      "issue": "#6284"
-    },
-    {
-      "app": "workflow-instances/d",
-      "finding": "tenancy read workflow Fulfil GET /api/workflows/fulfil/instances",
-      "issue": "#6284"
-    },
-    {
-      "app": "workflow-instances/d",
-      "finding": "tenancy read workflow Fulfil GET /api/workflows/fulfil/instances/{id}",
-      "issue": "#6284"
-    },
-    {
-      "app": "principal-copy/d",
-      "finding": "tenancy read Note GET /api/workflows/acknowledge/instances",
-      "issue": "#6284"
-    },
-    {
-      "app": "registry-founded/d",
-      "finding": "tenancy read Member GET /api/workflows/record_invite/instances",
-      "issue": "#6284"
-    },
-    {
-      "app": "rule-params/d",
-      "finding": "mask read Product.cost POST /api/products/{id}/update",
-      "issue": "#7886"
-    },
-    {
-      "app": "inline-create-gate/d",
-      "finding": "gate write Badge POST /api/workflows/badging",
-      "issue": "#7891"
-    },
-    {
-      "app": "inline-create-gate/d",
-      "finding": "gate write Grant POST /api/workflows/granting",
-      "issue": "#7891"
-    },
-    {
-      "app": "tenancy-hierarchy/d",
-      "finding": "gate write Org POST /api/workflows/sign_up_child",
-      "issue": "#7891"
-    }
-  ],
+  "leaks": [],
   "declared": [
     {
       "app": "find-bypass/d",
@@ -95,18 +49,17 @@
     },
     {
       "model": "payload-copy",
-      "code": "loom.handler-mask-leak"
+      "code": "loom.mask-flow"
     },
     {
       "model": "masked-exits",
-      "code": "loom.handler-mask-leak"
+      "code": "loom.mask-flow"
     },
     {
       "model": "service-operation-gate",
       "code": "loom.domain-service-gated-operation"
     }
   ],
-  "notReachedAtMost": 76,
   "unlisted": [
     {
       "route": "GET /api/auth/me",

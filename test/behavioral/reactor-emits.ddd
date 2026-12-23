@@ -57,3 +57,11 @@ system ReactorEmitsSys {
     port: 4000
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Invoice { plural: Invoices }
+  term Billed { plural: Billeds }
+  term PlacedBilled { plural: PlacedBilleds }
+  term ArchiveBilled { plural: ArchiveBilleds }
+}

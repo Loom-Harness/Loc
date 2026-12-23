@@ -41,3 +41,7 @@ system Shop {
     auth: required
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

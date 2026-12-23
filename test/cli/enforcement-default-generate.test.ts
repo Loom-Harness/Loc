@@ -44,6 +44,8 @@ function model(gate: string, reads = true, enforcement = ""): string {
   api SupportApi has routes(of: S)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
 }
+
+language Domain { term Ticket { plural: Tickets } }
 `;
 }
 
@@ -93,7 +95,7 @@ describe("the enforcement default on the node leg (`ddd generate system`)", () =
     const r = generate("gated-default", model("requires currentUser.role == agent "));
     expect(r.status, r.out).toBe(0);
     expect(dispatch(r.dir)).toContain(
-      'if (!(currentUser.role === "agent")) throw new ForbiddenError(',
+      'if (!((!currentUser.isSystem) && (currentUser.role === "agent"))) throw new ForbiddenError(',
     );
     // …and the generated handler maps that error to a 403 problem response.
     expect(routes(r.dir)).toContain(

@@ -29,6 +29,7 @@ import type {
   Operation,
   PayloadDecl,
   Projection,
+  ProjectionFill,
   Property,
   Repository,
   Resource,
@@ -81,6 +82,7 @@ import {
   isPayloadDecl,
   isPortDecl,
   isProjection,
+  isProjectionFill,
   isProperty,
   isQueryHandler,
   isRepository,
@@ -95,9 +97,11 @@ import {
   isStorage,
   isSubdomain,
   isSystem,
+  isTestAdvance,
   isTestBlock,
   isTestCase,
   isTestE2E,
+  isTestFailSend,
   isTestOrgContext,
   isTestPrincipal,
   isThemeBlock,
@@ -110,6 +114,7 @@ import {
 } from "../../language/generated/ast.js";
 import { lowerLanguage } from "../../language/language-terms.js";
 import { buildModelTextIndex } from "../../language/model-text.js";
+import { isSettleLine, isSettleMatch } from "../../language/settle-line.js";
 import { stdFunctions } from "../../language/stdlib.js";
 import { descriptorFor } from "../../platform/metadata.js";
 import { builtinAggregate } from "../../util/builtin-aggregates.js";
@@ -147,6 +152,7 @@ import type {
   PayloadIR,
   PermissionDeclIR,
   PortIR,
+  ProjectionFillIntentIR,
   ProjectionIR,
   QueryHandlerIR,
   RawLoomModel,
@@ -182,7 +188,12 @@ import type {
 } from "../types/loom-ir.js";
 import { DEFAULT_SOURCE_LOCALE, lit } from "../types/loom-ir.js";
 import { macroNameOf } from "../types/origin.js";
-import { type ApiOperationIR, deriveContextOperations } from "../util/api-surface.js";
+import {
+  type ApiOperationIR,
+  deriveContextOperations,
+  operationCallName,
+  routeSlot,
+} from "../util/api-surface.js";
 import { emitsRestCreate } from "../util/canonical-lifecycle.js";
 import { classifyPage, type PageKind, type PageNameCtx } from "../util/page-kind.js";
 import { type RouteOperation, routeOperationsOf } from "../util/route-operations.js";
@@ -234,6 +245,8 @@ import {
   collectSubjectTests,
   expectStmtIR,
   indexHoistedTests,
+  lowerTestAdvance,
+  lowerTestFailSend,
   lowerTestOrgContext,
   lowerTestPrincipal,
 } from "./lower-test.js";
@@ -496,6 +509,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
   const renameIntents: RenameIntentIR[] = [];
   const tableRenameIntents: TableRenameIntentIR[] = [];
   const backfillIntents: BackfillIntentIR[] = [];
+  const projectionFillIntents: ProjectionFillIntentIR[] = [];
   const sqlMigrationSteps: SqlStepIR[] = [];
   const enumValueRenameIntents: EnumValueRenameIntentIR[] = [];
   // Root-level VOs / enums have no enclosing context — pass an empty
@@ -515,7 +529,8 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
     } else if (isValueObject(m))
       rootValueObjects.push({ ...lowerValueObject(m, rootEnv), systemLevel: true });
     else if (isEnumDecl(m)) rootEnums.push({ ...lowerEnum(m), systemLevel: true });
-    else if (isPayloadDecl(m)) rootPayloads.push(lowerPayload(m, rootEnv));
+    else if (isPayloadDecl(m))
+      rootPayloads.push({ ...lowerPayload(m, rootEnv), systemLevel: true });
     else if (isComponent(m)) components.push(lowerComponent(m));
     else if (isRequirement(m)) requirements.push(lowerRequirement(m));
     else if (isLanguageDecl(m)) language.push(...lowerLanguage(m));
@@ -537,6 +552,8 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
             before: step.placement === "before",
             origin: originFor(step),
           });
+        } else if (isProjectionFill(step)) {
+          projectionFillIntents.push(lowerProjectionFill(m.name, step));
         } else if (isColumnStep(step)) {
           const owner = step.owner.ref;
           if (isEnumDecl(owner)) {
@@ -617,11 +634,34 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
     renameIntents,
     tableRenameIntents,
     backfillIntents,
+    projectionFillIntents,
     sqlMigrationSteps,
     enumValueRenameIntents,
     // Filled by `lowerProject` once the body is lowered and verified.
     unresolvedTypes: [],
     loweringViolations: [],
+  };
+}
+
+/** A projection's initial fill: the clause lowers in the source aggregate's
+ *  scope, the alias standing for the row, as a query-time projection's does. */
+function lowerProjectionFill(migration: string, step: ProjectionFill): ProjectionFillIntentIR {
+  const base = { migration, projection: step.projection, origin: originFor(step) };
+  const source = step.source?.ref;
+  const ctx = source && AstUtils.getContainerOfType(source, isBoundedContext);
+  if (!source || !ctx) return { ...base, word: step.emptyWord ?? "" };
+  const env: Env = {
+    ...inAggregate({ ctx, locals: new Map() }, source),
+    candidateAlias: step.sourceAlias,
+  };
+  return {
+    ...base,
+    fill: {
+      source: source.name,
+      sourceContext: ctx.name,
+      ...(step.filter ? { filter: lowerExpr(step.filter, env) } : {}),
+      selects: step.selects.map((s) => ({ field: s.field, value: lowerExpr(s.expr, env) })),
+    },
   };
 }
 
@@ -650,6 +690,7 @@ export function mergeLoomModels(models: RawLoomModel[]): RawLoomModel {
     renameIntents: models.flatMap((m) => m.renameIntents),
     tableRenameIntents: models.flatMap((m) => m.tableRenameIntents),
     backfillIntents: models.flatMap((m) => m.backfillIntents),
+    projectionFillIntents: models.flatMap((m) => m.projectionFillIntents),
     sqlMigrationSteps: models.flatMap((m) => m.sqlMigrationSteps),
     enumValueRenameIntents: models.flatMap((m) => m.enumValueRenameIntents),
     unresolvedTypes: models.flatMap((m) => m.unresolvedTypes),
@@ -1345,10 +1386,19 @@ function lowerE2E(block: TestE2E, env: Env, kind: "api" | "ui"): TestE2EIR {
   let curEnv = env;
   const statements: TestStmtIR[] = [];
   for (const s of inner) {
-    if (isExpectStmt(s)) {
+    if (isExpectStmt(s) && isSettleMatch(s.expr, "toPark")) {
+      // Read off the syntax: `settle` names no value to type.
+      statements.push({ kind: "expect-park" });
+    } else if (isExpectStmt(s)) {
       statements.push(expectStmtIR(lowerExpr(s.expr, curEnv), cstText(s.expr), originFor(s)));
+    } else if (isSettleLine(s)) {
+      statements.push({ kind: "settle" });
+    } else if (isTestFailSend(s)) {
+      statements.push(lowerTestFailSend(s));
     } else if (isTestOrgContext(s)) {
       statements.push(lowerTestOrgContext(s));
+    } else if (isTestAdvance(s)) {
+      statements.push(lowerTestAdvance(s));
     } else if (isTestPrincipal(s)) {
       statements.push({ kind: "principal", principal: lowerTestPrincipal(s)! });
     } else {
@@ -1446,7 +1496,7 @@ function preLowerBoundApiOperations(allMembers: readonly AstNode[]): {
       //
       // Concretely: auto-`findAll` is an ENRICHMENT, so the un-enriched set had
       // 5 operations where the emitters saw 6.  Every backend shipped an
-      // `allOrder` client method that no `.ddd` could call — `orders.allOrder()`
+      // `allOrder` client method that no `.ddd` could call — `orders.listOrders()`
       // was rejected as "not a valid verb for a api resource", because it fell
       // past the typed path into the untyped verb registry.
       //
@@ -1462,12 +1512,20 @@ function preLowerBoundApiOperations(allMembers: readonly AstNode[]): {
       enrichedContexts.push(enriched);
       ops.push(...deriveContextOperations(enriched));
     }
-    out.set(name, ops);
-    // An explicit route is named by the handler it reaches; one that claims a derived
-    // operation's id is that operation, not a second one.
-    const derived = new Set(ops.map((o) => o.id));
+    // An explicit route is named by the handler it reaches.  One at a derived
+    // operation's slot under its name is that operation, not a second one; one
+    // elsewhere takes the name, because the written route is what the api serves.
+    const derived = new Map(ops.map((o) => [operationCallName(o), o]));
     const explicit = routeOperationsOf((api.routes ?? []).map(lowerRoute), enrichedContexts).filter(
-      (o) => !derived.has(o.id),
+      (o) => {
+        const d = derived.get(o.id);
+        return !d || routeSlot(d.method, d.path) !== routeSlot(o.method, o.path);
+      },
+    );
+    const taken = new Set(explicit.map((o) => o.id));
+    out.set(
+      name,
+      ops.filter((o) => !taken.has(operationCallName(o))),
     );
     if (explicit.length > 0) routeOps.set(name, explicit);
   }
@@ -1568,11 +1626,14 @@ function lowerContext(
   // The built-in declarations a context sees lower after its own members, into
   // its own IR (`builtin-libraries.ts`).
   const builtins = new Set(builtinsFor(ctx));
+  // A built-in type or record is the same declaration in every context that
+  // sees it, so no one context owns it (`loom.hosted-type-name-collision`).
+  const originOf = (m: AstNode): { builtin?: true } => (builtins.has(m) ? { builtin: true } : {});
   for (const m of contextMembers(ctx)) {
-    if (isEnumDecl(m)) enums.push(lowerEnum(m));
-    else if (isValueObject(m)) valueObjects.push(lowerValueObject(m, env));
+    if (isEnumDecl(m)) enums.push({ ...lowerEnum(m), ...originOf(m) });
+    else if (isValueObject(m)) valueObjects.push({ ...lowerValueObject(m, env), ...originOf(m) });
     else if (isEventDecl(m)) events.push(lowerEvent(m, env));
-    else if (isPayloadDecl(m)) payloads.push(lowerPayload(m, env));
+    else if (isPayloadDecl(m)) payloads.push({ ...lowerPayload(m, env), ...originOf(m) });
     else if (isAggregate(m)) {
       const agg = lowerAggregate(
         m,

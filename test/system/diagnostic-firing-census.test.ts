@@ -9,6 +9,7 @@ import { fsDesignPackInspector } from "../../src/generator/_packs/loader-fs.js";
 import { TABLE_FILTER_FRAMEWORKS } from "../../src/ir/validate/checks/ui-collection-display-checks.js";
 import { FLUTTER_UNRENDERED_PRIMITIVES } from "../../src/util/flutter-deferred-primitives.js";
 import { expectReach } from "../_helpers/census-reach.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 import { COVERED_ELSEWHERE, UNCOVERED } from "./diagnostic-firing-census.data.js";
 
@@ -1593,6 +1594,27 @@ system S {
     }
   }
 }`,
+  // A row read across tenants and written outside a tenant block.
+  "loom.cross-tenant-write": `
+system R {
+  user { id: string  tenantId: string }
+  subdomain S {
+    tenancy using Org
+    context C has handlers {
+      aggregate Org { name: string }
+      aggregate Job is tenantOwned {
+        code: string
+        operation close() { code := "closed" }
+      }
+      criterion ByCode(c: string) of Job = this.code == c
+      commandHandler CloseAll(c: string): int {
+        let js = Job.all(ByCode(c)) ignoring tenantOwned
+        for j in js { j.close() }
+        return 1
+      }
+    }
+  }
+}`,
   "loom.crud-hard-delete": `
 system HardDelete {
   subdomain Core { context Ledger has handlers {
@@ -1651,14 +1673,19 @@ system P {
   subdomain D {
     context Orders has handlers {
       aggregate Order has crud { name: string }
-      projection InvoiceCount {
-        n: int
-        from Billing.Invoice as i
-        select n = count()
+      workflow Bill {
+        create(total: int) {
+          send Billing.OpenInvoice { total: total }
+        }
       }
     }
     context Billing has handlers {
       aggregate Invoice has crud { total: int }
+      published command OpenInvoice { total: int }
+      commandHandler OpenInvoiceHandler(cmd: OpenInvoice): Invoice id {
+        let i = Invoice.create(total: cmd.total)
+        return i.id
+      }
     }
   }
   api OrdersApi has routes(of: D)
@@ -1666,7 +1693,7 @@ system P {
   storage pg2 { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   resource st2 { for: Billing, kind: state, use: pg2 }
-  deployable api { platform: node contexts: [Orders, Billing] dataSources: [st, st2] serves: OrdersApi port: 3000 }
+  deployable api { platform: node { persistence: mikroorm } contexts: [Orders, Billing] dataSources: [st, st2] serves: OrdersApi port: 3000 }
 }`,
 
   "loom.default-deny-by-id-ungated": `
@@ -1945,7 +1972,10 @@ system P {
     workflow Dup { create(n: string) { precondition n.length > 0 } }
     workflow Dup { create(n: string) { precondition n.length > 0 } }`),
 
-  "loom.e2e-body-type-mismatch": `
+  "loom.e2e-advance-placement": principalSys({
+    ctxTest: `    test "t" { advance 1d  expect(1).toBe(1) }`,
+  }),
+  "loom.e2e-body-type-mismatch": withPlurals(`
 system S {
   subdomain D { context C has handlers {
     aggregate Widget has crud { code: string  qty: int }
@@ -1957,13 +1987,13 @@ system S {
   test e2e "t" against d {
     let w = api.widgets.create({ code: "W-1", qty: "not-a-number" })
   }
-}`,
+}`),
 
   // An e2e operation call's optional THIRD argument in a shape the renderer
   // does not read — it used to be dropped silently, so a test that MEANT to
   // send a stale `If-Match` sent none (M-T6.91).  `{ version: 1 }` is the
   // natural misspelling of `{ ifMatch: 1 }`.
-  "loom.e2e-call-options": `
+  "loom.e2e-call-options": withPlurals(`
 system S {
   subdomain D { context C has handlers {
     aggregate Note is versioned has crud { text: string }
@@ -1976,9 +2006,9 @@ system S {
     let n = api.notes.create({ text: "a" })
     api.notes.update(n, { text: "b" }, { version: 1 })
   }
-}`,
+}`),
 
-  "loom.e2e-missing-required-field": `
+  "loom.e2e-missing-required-field": withPlurals(`
 system S {
   subdomain D { context C has handlers {
     aggregate Widget has crud { code: string  qty: int }
@@ -1990,7 +2020,7 @@ system S {
   test e2e "t" against d {
     let w = api.widgets.create({ code: "W-1" })
   }
-}`,
+}`),
   "loom.e2e-principal-claim-not-carried": principalSys({
     e2e: `  test e2e "e" against d as { id: "00000000-0000-0000-0000-000000000001" } { let n = api.notes.create({ text: "a" }) }`,
   }),
@@ -2127,7 +2157,7 @@ system S {
   // The PAYLOAD half of the same file (F4).  Each body drives a verb that DOES
   // route — `Widget with crud` — so the only defect left is the one under
   // test, and the diagnostic cannot be the routing one wearing a new code.
-  "loom.e2e-unknown-body-key": `
+  "loom.e2e-unknown-body-key": withPlurals(`
 system S {
   subdomain D { context C has handlers {
     aggregate Widget has crud { code: string }
@@ -2139,9 +2169,9 @@ system S {
   test e2e "t" against d {
     let w = api.widgets.create({ kode: "W-1" })
   }
-}`,
+}`),
 
-  "loom.e2e-unknown-query-key": `
+  "loom.e2e-unknown-query-key": withPlurals(`
 system S {
   subdomain D { context C has handlers {
     aggregate Widget has crud { code: string }
@@ -2153,9 +2183,9 @@ system S {
   test e2e "t" against d {
     let ws = api.widgets.all({ pgae: 2 })
   }
-}`,
+}`),
 
-  "loom.e2e-unknown-response-field": `
+  "loom.e2e-unknown-response-field": withPlurals(`
 system S {
   subdomain D { context C has handlers {
     aggregate Widget has crud { code: string }
@@ -2169,7 +2199,7 @@ system S {
     let g = api.widgets.getById(w)
     expect(g.nonesuch).toBe("x")
   }
-}`,
+}`),
 
   // The one-level `api.<name>(…)` call shape in a `test e2e` body.  Every call
   // the harness can address is TWO-level (`api.<slug>.<method>(…)`), so this
@@ -2180,7 +2210,7 @@ system S {
   // An e2e body calling a verb whose ROUTE this same compilation does not emit:
   // `Product` declares no `create` (no `crud`), so no backend mounts
   // `POST /api/products` — and the emitted suite would POST there anyway.
-  "loom.e2e-unrouted-verb": `
+  "loom.e2e-unrouted-verb": withPlurals(`
 system S {
   subdomain D { context C has handlers {
     aggregate Product { sku: string }
@@ -2193,7 +2223,7 @@ system S {
     let p = api.products.create({ sku: "W-1" })
     expect(p.sku).toBe("W-1")
   }
-}`,
+}`),
 
   // A `let`-bound mutating domain-service call in a workflow an elixir
   // deployable emits.
@@ -2806,19 +2836,6 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] port: 8080   serves: none
 }
 }`,
-  // A masked value copied out of its aggregate into a handler's result.
-  "loom.handler-mask-leak": `
-system S {
-  user { id: string  role: string }
-  subdomain M { context C has handlers {
-    aggregate P has crud { cost: int? mask unless currentUser.role == "a" }
-    query Q { p: P id }
-    queryHandler H(q: Q): int? { let p = P.get(q.p)  return p.cost }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
-}`,
   // A handler `return` nested in a branch would not stop the statements after
   // it; only a trailing single-row guard may hold one.
   "loom.handler-return-not-last": `
@@ -3156,6 +3173,19 @@ system P {
   "loom.markup-primitive-in-collection-lambda": uiPage(
     `QueryView { of: Item.all, data: rows => Stack { rows.map(i => Card { Text { i.sku } }) } }`,
   ),
+  // A value computed from a masked field in a handler's result.
+  "loom.mask-flow": `
+system S {
+  user { id: string  role: string }
+  subdomain M { context C has handlers {
+    aggregate P has crud { cost: int? mask unless currentUser.role == "a" }
+    query Q { p: P id }
+    queryHandler H(q: Q): int? { let p = P.get(q.p)  return p.cost }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
+}`,
   "loom.mask-unless-not-bool": orderTypes("masked: string  mask unless total"),
   "loom.match-duplicate-variant": unionMatch(
     `Order o => { message := o.code }, Order p => { message := p.code }, NotFound => { message := "" }`,
@@ -4173,6 +4203,9 @@ system NoStart {
     }
   } }
 }`,
+  // A fill step naming no projection.
+  "loom.projection-fill-invalid": `migration "add-board" { Missing empty }
+${repoOnly("    aggregate Thing has crud { name: string }")}`,
   // A projection joining a context of another subdomain (row 504).
   "loom.projection-foreign-source": `
 system P {
@@ -4593,11 +4626,16 @@ system S {
     criterion ByCode(c: string) of Order = this.code == c
     retrieval Coded(c: string) of Order { where ByCode(c) }
     workflow w { create(c: string) { let xs = Order.all(Coded(c), sort: [code desc], page: { limit: 5 }) } }`),
+  // A call on an aggregate's name by a member it does not answer.
+  "loom.repo-unknown-call": repoOnly(`    aggregate Order has crud { code: string }
+    workflow w { create(id: Order id) { let o = Order.getById(id) } }`),
   // A repository read by a name no contract verb spells.
-  "loom.repo-unknown-read": repoOnly(`    aggregate Order has crud { code: string }
+  "loom.repo-unknown-read": withPlurals(
+    repoOnly(`    aggregate Order has crud { code: string }
     domainService Q {
       operation taken(c: string): bool { return Orders.findByID(c) != null }
     }`),
+  ),
   // The aggregate-side twin: a plain `operation` naming a repository — the
   // spelling that is legal in a `workflow`, where a repository IS in scope.
   // In a domain member body it lowers to an unresolved ref that all five
@@ -4621,6 +4659,13 @@ system S {
   "loom.repository-base-read": repoOnly(`    abstract aggregate Party { name: string }
     aggregate Customer extends Party { email: string }
     queryHandler Both(): Party paged { let a = Customer.all()  let r = Party.all()  return r }`),
+  // A member holding the plural an aggregate is read through.
+  "loom.repository-name-taken": `
+language L { term Thing { plural: Things } }
+system S { subdomain D { context C {
+  aggregate Thing { n: int }
+  event Things { n: int }
+} } }`,
   "loom.repository-unknown": repoOnly(`    aggregate Order has crud { code: string }
     workflow w { create(id: Order id) { let o = Orderz.get(id) } }`),
   "loom.requirement-parent-cycle": requirements(
@@ -4688,6 +4733,8 @@ testCase T12 verifies R12 { covers [ D.C.Order.ship ] }`,
 
   // `type` is the tag every emitted event carries.
   "loom.reserved-event-field": repoOnly(`    event Changed { type: string }`),
+
+  "loom.reserved-member-name": repoOnly(`    event Changed { constructor: string }`),
 
   // The parse-but-no-emit refusal.  `connection:` reaches the IR and no
   // generator reads it — the emitted compose / k8s wiring is derived
@@ -5173,6 +5220,18 @@ system S {
   ),
 
   // A write share whose record anyone in its org may create.
+  "loom.settle-fail-send-unknown": principalSys({
+    e2e: `  test e2e "e" against d { fail send Nothing }`,
+  }),
+  "loom.settle-park-subject": principalSys({
+    e2e: `  test e2e "e" against d { expect(1).toPark() }`,
+  }),
+  "loom.settle-placement": principalSys({
+    ctxTest: `    test "t" { settle  expect(1).toBe(1) }`,
+  }),
+  "loom.settle-send-verb": principalSys({
+    e2e: `  test e2e "e" against d { drop send Nothing }`,
+  }),
   "loom.share-create-ungated": `
 system S {
   roles { admin }
@@ -5376,6 +5435,17 @@ system S {
   deployable web { platform: feliz design: corporate targets: api ui: WebApp { C: api } port: 3001 }
 }`,
 
+  // A quoted string is emitted as written: `${…}` in one is another language's
+  // interpolation.
+  "loom.string-dollar-placeholder": `
+system Placeholder {
+  subdomain S { context Sales {
+    aggregate Order has crud {
+      qty: int
+      derived label: string = "qty \${qty}"
+    }
+  } }
+}`,
   "loom.sub-primitive-misplaced": `
 system S {
   subdomain Sub { context C has handlers {
@@ -5634,6 +5704,37 @@ system S {
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`,
+  // The raw-table read over a workflow's instance rows applies no tenant floor.
+  "loom.tenancy-projection-over-scoped-workflow": `
+system S {
+  roles { admin }
+  user { id: string  tenantId: string  role: string }
+  subdomain M {
+    tenancy using Org
+    context D has handlers {
+      aggregate Org has crud { name: string }
+      policy { write Org requires currentUser.role == admin }
+    }
+    context C has handlers, multitenancy {
+      aggregate P has crud { name: string  operation go() { emit Went { p: this.id } } }
+      event Went { p: P id }
+      workflow W {
+        p: P id
+        create(w: Went) by w.p { }
+      }
+      projection All {
+        p: P id
+        from W as w
+        select p = w.p
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource ds { for: D, kind: state, use: pg }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [D, C] dataSources: [ds, st] port: 8080 auth: required tenant: user.tenantId   serves: none
+}
+}`,
   // A tenantOwned row referencing a tenantOwned aggregate of another context.
   "loom.tenancy-ref-unresolvable": `
 system S {
@@ -5727,6 +5828,32 @@ system S {
     e2e: '  test e2e "t" against d { in { org: nope } }',
   }),
   // An invite that could never bind: zero days.
+  "loom.tenancy-workflow-mixed-hosts": `
+system S {
+  roles { admin }
+  user { id: string  tenantId: string  role: string }
+  subdomain M {
+    tenancy using Org
+    context D has handlers {
+      aggregate Org has crud { name: string }
+      policy { write Org requires currentUser.role == admin }
+    }
+    context C {
+      aggregate P has crud { name: string  operation go() { emit Went { p: this.id } } }
+      event Went { p: P id }
+      workflow W {
+        p: P id
+        create(w: Went) by w.p { }
+      }
+    }
+  }
+  storage db { type: postgres }
+  resource dst { for: D, kind: state, use: db }
+  resource st { for: C, kind: state, use: db }
+  deployable api { platform: node contexts: [D, C] dataSources: [dst, st] port: 8080 auth: required tenant: user.tenantId serves: none }
+  deployable other { platform: java contexts: [D, C] dataSources: [dst, st] port: 8081 auth: required tenant: user.tenantId serves: none }
+}
+language D { term Org { plural: Orgs }  term P { plural: Ps }  term W { plural: Ws } }`,
   "loom.tenant-membership-invite-ttl": `
 system S {
   user { id: string  tenantId: string  email: string? }
@@ -5847,6 +5974,9 @@ system S {
     }
   }
 }`,
+  "loom.test-duration-verb": principalSys({
+    e2e: `  test e2e "e" against d { wait 1d  let n = api.notes.create({ text: "a" }) }`,
+  }),
   "loom.test-principal-claim-type": principalSys({
     ctxTest: `    test "t" as { level: "3" } { let n = Note.create(text: "a") }`,
   }),
@@ -6384,9 +6514,10 @@ system S {
   // NOTE two sibling areas holding same-named pages is NOT this defect — that
   // is the documented silent case, and using it here made the fixture raise
   // nothing at all.
-  "loom.ui-page-slot-collision": uiPages(
-    " with scaffold(aggregates: [Order])",
-    `    area Sales {
+  "loom.ui-page-slot-collision": withPlurals(
+    uiPages(
+      " with scaffold(aggregates: [Order])",
+      `    area Sales {
       area Orders {
         page List {
           route: "/orders"
@@ -6394,6 +6525,7 @@ system S {
         }
       }
     }`,
+    ),
   ),
   // `api` and `channel` parameters share ONE namespace on a ui, which is what
   // this rule is for — hence a channel param colliding with an api param.
@@ -6933,7 +7065,7 @@ system S {
     }`),
   // An explicit persistence statement in a workflow body: the body persists at
   // its exit, so `Orders.save(o)` is refused rather than reinterpreted.
-  "loom.workflow-event-create-without-by": `system D {
+  "loom.workflow-event-create-without-by": withPlurals(`system D {
   subdomain S {
     context Sales has handlers {
       aggregate Order has crud { code: string
@@ -6964,8 +7096,9 @@ system S {
   deployable bill { platform: node, contexts: [Billing], dataSources: [s2], port: 4001, serves: none, channels: [a, b] }
   deployable idle { platform: node, contexts: [Billing], dataSources: [s2], port: 4002, serves: none, channels: [c, a] }
 }
-`,
-  "loom.workflow-explicit-save": repoOnly(`    aggregate Order has crud {
+`),
+  "loom.workflow-explicit-save": withPlurals(
+    repoOnly(`    aggregate Order has crud {
       name: string
       operation rename(n: string) { name := n }
     }
@@ -6976,6 +7109,7 @@ system S {
         Orders.save(o)
       }
     }`),
+  ),
   // The header gate runs BEFORE any instance is loaded, so only `currentUser`
   // is in scope; `stage` is a workflow STATE field and has no value to read.
   // It is lowered in the bare context env precisely so such a reference cannot
@@ -7556,6 +7690,7 @@ const DRIVEN_ELSEWHERE: Record<string, string> = {
   // declared-rename / `sql` / `--allow-destructive` releases, and the
   // widening / first-generation exemptions.
   "loom.migration-enum-narrowed": "test/system/migration-enum-value-set.test.ts",
+  "loom.migration-projection-fill": "test/system/migration-projection-fill.test.ts",
   "loom.migration-stored-event": "test/system/migration-stored-events.test.ts",
   // Phase ⑨, same reason: a declared enum value rename announces the JSON
   // places it cannot rewrite only on a generation that runs it, against a

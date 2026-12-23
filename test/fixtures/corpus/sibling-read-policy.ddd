@@ -2,18 +2,25 @@
 // read contract — its read gate, its row scope and its masks — exactly as
 // the producer's own read would (`producerReadContract`, docs/auth.md).
 //
-// `Orders` reads two aggregates of its sibling `Customers`:
+// `Orders` reads three aggregates of its sibling `Customers`:
 //   - `Customer` masks `email` unless the caller is a manager, and its
 //     `contact()` answers the masked value, so a call of it is masked too;
-//   - `Vault` is read-gated to managers (`policy { read Vault requires … }`).
-// Both are `tenantOwned`, so their tenant floor applies to the read too.
+//   - `Vault` is read-gated to managers (`policy { read Vault requires … }`);
+//   - `Dossier` has a row rule that hides the sealed ones.
+// All are `tenantOwned`, so their tenant floor applies to the read too.
 //
-// `OrderCard` joins both.  A caller the producer's gate refuses gets the order
+// `OrderCard` joins all three.  A caller the producer's gate refuses gets the order
 // rows with every field read through that join empty; a caller the mask
 // refuses gets `null` for the masked field, wherever the select reads it.
 // `VaultCount` reads `Vault` as its `from` source: a refused caller counts
-// none of its rows.  Another tenant's row never joins: the save naming it is
-// refused (the foreign-id check, `foreign-id-check`).
+// none of its rows.  `DossierPages` groups `Dossier` rows by title with a
+// parameter in its `where`, so only visible rows of the caller's tenant count.
+// Another tenant's row never joins: a save naming it in a checked reference is
+// refused (`foreign-id-check`), and one stored through an `unchecked` reference
+// (`referrer`) joins as absent.
+//
+// `sibling-read-two-databases` is the same model with `Customers` in another
+// database; it answers the same wire golden.
 system SiblingReadPolicy {
   roles { manager }
   user { id: string  tenantId: string  role: string }
@@ -40,7 +47,19 @@ system SiblingReadPolicy {
           code := code
         }
       }
+      aggregate Dossier is tenantOwned {
+        title: string
+        pages: int
+        sealed: bool
+        create(title: string, pages: int, sealed: bool) {
+          title := title
+          pages := pages
+          sealed := sealed
+        }
+        operation seal() { sealed := true }
+      }
       policy {
+        allow local on Dossier as f where !f.sealed
         read Vault requires currentUser.role == manager
       }
     }
@@ -50,11 +69,15 @@ system SiblingReadPolicy {
         item: string
         customer: Customers.Customer id
         vault: Customers.Vault id?
-        create(item: string, customer: Customers.Customer id, vault: Customers.Vault id?) {
+        dossier: Customers.Dossier id?
+        referrer: Customers.Customer id? unchecked
+        create(item: string, customer: Customers.Customer id, vault: Customers.Vault id?, dossier: Customers.Dossier id?) {
+          dossier := dossier
           item := item
           customer := customer
           vault := vault
         }
+        operation refer(by: Customers.Customer id) { referrer := by }
       }
 
       projection OrderCard {
@@ -64,15 +87,36 @@ system SiblingReadPolicy {
         emailLength: int?
         contact: string?
         vaultCode: string?
+        dossierTitle: string?
         from Order as o
         join Customers.Customer as c on o.customer
         join Customers.Vault as v on o.vault
+        join Customers.Dossier as d on o.dossier
         select item = o.item,
                customerName = c.name,
                customerEmail = c.email,
                emailLength = c.email.length,
                contact = c.contact(),
-               vaultCode = v.code
+               vaultCode = v.code,
+               dossierTitle = d.title
+      }
+
+      projection Referral {
+        item: string
+        referrerName: string?
+        from Order as o
+        join Customers.Customer as c on o.referrer
+        select item = o.item, referrerName = c.name
+      }
+
+      projection DossierPages(min: int) {
+        title: string
+        n: int
+        pages: int
+        from Customers.Dossier as d
+        where d.pages >= min
+        group by d.title
+        select title = d.title, n = count(), pages = sum(d.pages)
       }
 
       projection VaultCount {
@@ -103,11 +147,18 @@ system SiblingReadPolicy {
     // Another tenant's customer, which acme's orders may not name.
     as { id: "gina", tenantId: "globex", role: "manager" }
     let gamma = api.customers.create({ name: "Gamma", email: "g@globex.test" })
+    api.vaults.create({ code: "V-9" })
+    api.dossiers.create({ title: "open", pages: 90, sealed: false })
 
     as { id: "mona", tenantId: "acme", role: "manager" }
     let ada = api.customers.create({ name: "Ada", email: "ada@acme.test" })
     let safe = api.vaults.create({ code: "V-1" })
-    let lampOrder = api.orders.create({ item: "lamp", customer: ada.id, vault: safe.id })
+    let open = api.dossiers.create({ title: "open", pages: 3, sealed: false })
+    let closing = api.dossiers.create({ title: "closing", pages: 7, sealed: false })
+    api.dossiers.create({ title: "open", pages: 1, sealed: false })
+    let lampOrder = api.orders.create({ item: "lamp", customer: ada.id, vault: safe.id, dossier: open.id })
+    // The unchecked referrer stores another tenant's customer id.
+    api.orders.refer(lampOrder, { by: gamma.id })
     expect(api.orders.create({ item: "desk", customer: gamma.id })).toThrow(422)
     // The producer's own reads, as the manager sees them.
     expect(api.customers.getById(ada).email).toBe("ada@acme.test")
@@ -125,7 +176,27 @@ system SiblingReadPolicy {
     expect(lamp.emailLength).toBe(13)
     expect(lamp.contact).toBe("ada@acme.test")
     expect(lamp.vaultCode).toBe("V-1")
+    expect(lamp.dossierTitle).toBe("open")
     expect(api.vaultCount.list().n).toBe(1)
+
+    // The tenant floor: the row the referrer names belongs to globex.
+    expect(api.referral.list().first().referrerName).toBe(null)
+
+    // The grouped read takes its parameter, and counts acme's rows only.
+    expect(api.dossierPages.list(1).where(r => r.title == "open").first().pages).toBe(4)
+    expect(api.dossierPages.list(2).where(r => r.title == "open").first().pages).toBe(3)
+    expect(api.dossierPages.list(1).count()).toBe(2)
+
+    // The row rule: once sealed, a dossier is out of every read, the join and
+    // the group included.
+    api.dossiers.seal(closing)
+    expect(api.dossierPages.list(1).count()).toBe(1)
+    api.dossiers.seal(open)
+    expect(api.dossiers.getById(open)).toThrow(404)
+    expect(api.dossiers.all({ sort: "title", dir: "asc" }).total).toBe(1)
+    let sealedCard = api.orderCard.list().first()
+    expect(sealedCard.item).toBe("lamp")
+    expect(sealedCard.dossierTitle).toBe(null)
 
     // A clerk of the same tenant: the producer's mask hides `email` at the
     // source, so every use of it is null, and the vault's gate refuses the
@@ -143,4 +214,15 @@ system SiblingReadPolicy {
     expect(lamp2.vaultCode).toBe(null)
     expect(api.vaultCount.list().n).toBe(0)
   }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Customer { plural: Customers }
+  term Vault { plural: Vaults }
+  term Order { plural: Orders }
+  term OrderCard { plural: OrderCards }
+  term VaultCount { plural: VaultCounts }
+  term Dossier { plural: Dossiers }
+  term Referral { plural: Referrals }
 }

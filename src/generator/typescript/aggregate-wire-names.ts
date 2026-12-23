@@ -1,0 +1,19 @@
+// What the functions of an aggregate's serializer module (`aggregate-wire.ts`)
+// are called, and the references that import them.
+
+import { ref } from "../_imports/symbol.js";
+import { tsNamed } from "../_imports/ts.js";
+import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { aggregateWireModule } from "./layout.js";
+
+/** `employeeWire`. */
+export const aggregateWireName = (agg: string): string => `${DOMAIN_NAMES.ts.stem(agg)}Wire`;
+/** `employeeSnapshot`. */
+export const aggregateSnapshotName = (agg: string): string =>
+  `${DOMAIN_NAMES.ts.stem(agg)}Snapshot`;
+
+/** A reference to one of the functions above, importing it from its module. */
+export const aggregateWireRef = (agg: string): string =>
+  ref(tsNamed(aggregateWireModule(agg), aggregateWireName(agg)));
+export const aggregateSnapshotRef = (agg: string): string =>
+  ref(tsNamed(aggregateWireModule(agg), aggregateSnapshotName(agg)));

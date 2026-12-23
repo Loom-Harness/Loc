@@ -51,6 +51,7 @@ import {
 } from "./repository-find-predicate.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
 import { repoPortImportLine, repoPortName } from "./repository-port-builder.js";
+import { saveTransaction } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { inRowTenant } from "./row-tenant.js";
 import {
@@ -210,40 +211,42 @@ export function buildDocumentRepositoryFile(
           savedVersionDecl("    "),
         ]
       : []),
-    `    const existing = await this.db.select({ ${ROW_VERSION_FIELD}: schema.${tableName}.${ROW_VERSION_FIELD} }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
-    `    if (existing.length === 0) {`,
-    // The `onCreate` stamps (`auditable`, `tenantOwned`'s tenantId, a
-    // hand-written `stamp onCreate`) land HERE, on the doc payload, exactly as
-    // the relational path lands them on the row (`.values(stampInsert(row))`,
-    // emit/audit-stamp.ts).  A document aggregate has one opaque jsonb column,
-    // so the stamped fields live INSIDE `data` — but the helper is the same one,
-    // and the save is the same upsert, so the create lifecycle stamps once.
-    //
-    // The UPDATE branch lays only the `onUpdate` stamps over the blob
-    // (`stampDocumentUpdateData`): `stampUpdate` drops the create-only fields
-    // from its result, so spreading it over `data` leaves `tenantId` and the
-    // other create stamps on the values the rehydrated aggregate carries.
-    //
-    // Without this a `tenantOwned` document row was written with an EMPTY
-    // tenant and was invisible to every principal INCLUDING ITS CREATOR — the
-    // read filter is correct, and `"" === currentUser.tenantId` is false, so a
-    // 201 create was followed by a 404 on every read, update and destroy.
-    `      await this.db.insert(schema.${tableName}).values({ id: aggregate.id as string, ${audited ? `data: ${stampInsertCall(agg, "data")}` : "data"}, ${ROW_VERSION_FIELD}: 1 });`,
-    versioned && savedVersionOnInsert("      "),
-    `    } else {`,
-    ...(versioned
-      ? [
-          `      const updated = await this.db.update(schema.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: expected + 1 }).where(and(eq(schema.${tableName}.id, aggregate.id), eq(schema.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: schema.${tableName}.id });`,
-          `      if (updated.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
-          savedVersionOnUpdate("      "),
-        ]
-      : [
-          `      await this.db.update(schema.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: existing[0]!.${ROW_VERSION_FIELD} + 1 }).where(eq(schema.${tableName}.id, aggregate.id));`,
-        ]),
-    `    }`,
+    ...saveTransaction(agg, [
+      `      const existing = await tx.select({ ${ROW_VERSION_FIELD}: schema.${tableName}.${ROW_VERSION_FIELD} }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
+      `      if (existing.length === 0) {`,
+      // The `onCreate` stamps (`auditable`, `tenantOwned`'s tenantId, a
+      // hand-written `stamp onCreate`) land HERE, on the doc payload, exactly as
+      // the relational path lands them on the row (`.values(stampInsert(row))`,
+      // emit/audit-stamp.ts).  A document aggregate has one opaque jsonb column,
+      // so the stamped fields live INSIDE `data` — but the helper is the same one,
+      // and the save is the same upsert, so the create lifecycle stamps once.
+      //
+      // The UPDATE branch lays only the `onUpdate` stamps over the blob
+      // (`stampDocumentUpdateData`): `stampUpdate` drops the create-only fields
+      // from its result, so spreading it over `data` leaves `tenantId` and the
+      // other create stamps on the values the rehydrated aggregate carries.
+      //
+      // Without this a `tenantOwned` document row was written with an EMPTY
+      // tenant and was invisible to every principal INCLUDING ITS CREATOR — the
+      // read filter is correct, and `"" === currentUser.tenantId` is false, so a
+      // 201 create was followed by a 404 on every read, update and destroy.
+      `        await tx.insert(schema.${tableName}).values({ id: aggregate.id as string, ${audited ? `data: ${stampInsertCall(agg, "data")}` : "data"}, ${ROW_VERSION_FIELD}: 1 });`,
+      versioned && savedVersionOnInsert("        "),
+      `      } else {`,
+      ...(versioned
+        ? [
+            `        const updated = await tx.update(schema.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: expected + 1 }).where(and(eq(schema.${tableName}.id, aggregate.id), eq(schema.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: schema.${tableName}.id });`,
+            `        if (updated.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
+            savedVersionOnUpdate("        "),
+          ]
+        : [
+            `        await tx.update(schema.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: existing[0]!.${ROW_VERSION_FIELD} + 1 }).where(eq(schema.${tableName}.id, aggregate.id));`,
+          ]),
+      `      }`,
+    ]),
     versioned && applySavedVersion("    "),
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
-    `    for (const event of aggregate.pullEvents()) {`,
+    `    for (const event of dispatchAfterCommit) {`,
     `      ${renderHonoStoreLogCall("eventDispatched", `event_type: (event as { type: string }).type, aggregate: "${agg.name}", id: aggregate.id as string`)}`,
     `      await ${inRowTenant(agg, "this.events.dispatch(event)")};`,
     `    }`,

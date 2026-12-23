@@ -56,7 +56,9 @@ system S {
     }
   }
   deployable web { platform: web${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
-}`;
+}
+language Domain { term Note { plural: Notes } term Task { plural: Tasks } }
+`;
 
 async function lowered(src: string) {
   const { model, errors } = await parseString(src);
@@ -89,6 +91,12 @@ describe("a page's call on an api operation", () => {
     ]);
   });
 
+  it("answers the list read's emitted token with the name a caller writes", async () => {
+    const diags = validateLoomModel(await lowered(system("NotesApi.allNote()")));
+    const hit = diags.find((d) => d.code === "loom.api-call-unknown-operation");
+    expect(hit?.message).toContain("The list read is `NotesApi.listNotes(");
+  });
+
   it("refuses a positional argument, an unknown name and a missing parameter", async () => {
     expect(await codes('NotesApi.createNote("x")')).toContain("loom.api-call-argument");
     expect(await codes('NotesApi.createNote(title: "x", colour: "r")')).toEqual([
@@ -98,7 +106,7 @@ describe("a page's call on an api operation", () => {
   });
 
   it("takes the paging controls on a paged find, and only there", async () => {
-    expect(await codes('NotesApi.allNote(page: 2, pageSize: 10, sortKey: "title")')).toEqual([]);
+    expect(await codes('NotesApi.listNotes(page: 2, pageSize: 10, sortKey: "title")')).toEqual([]);
     expect(await codes('NotesApi.getNoteById(id: "n-1", page: 2)')).toEqual([
       "loom.api-call-argument",
     ]);
@@ -152,7 +160,9 @@ system S {
     }
   }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
   const problems = async (body: string) =>
     validateLoomModel(await lowered(form(body)))
       .filter((d) => d.severity === "error")
@@ -199,7 +209,9 @@ system S {
     }
   }
   deployable web { platform: web${frontend === "react" ? ", design: shadcn" : designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
   const problems = async (cond: string, frontend?: string) =>
     validateLoomModel(await lowered(page(cond, frontend)))
       .filter((d) => d.severity === "error")
@@ -249,7 +261,9 @@ system S {
     }
   }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
   const problems = async (formArgs: string) =>
     validateLoomModel(await lowered(form(formArgs)))
       .filter((d) => d.severity === "error")
@@ -314,6 +328,8 @@ describe("an explicit api route a page links to", () => {
   }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
 }
+
+language Domain { term Order { plural: Orders } }
 `
       .replace("__BODY__", body)
       .replace("framework: react", `framework: ${frontend}`)
@@ -384,7 +400,9 @@ system S {
     }
   }
   deployable web { platform: web${frontend === "react" ? ", design: shadcn" : designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
   const problems = async (body: string, frontend?: string) =>
     validateLoomModel(await lowered(page(body, frontend)))
       .filter((d) => d.severity === "error")
@@ -444,6 +462,8 @@ describe("a link to a route that binds wire names", () => {
   }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
   const link = 'Anchor { "Export", href: SalesApi.exportOrders(code: "c1", since: "2026-01-01") }';
 
@@ -511,6 +531,8 @@ describe("a page reads an explicit route", () => {
   }
   deployable web { platform: web${frontend === "react" ? ", design: shadcn" : designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
   const reasons = async (apiBody: string, body: string, frontend?: string) =>
     validateLoomModel(await lowered(model(apiBody, body, frontend)))

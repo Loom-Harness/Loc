@@ -47,7 +47,7 @@ system AC {
       //  while failing at RUNTIME on Python and Elixir.)
       workflow census {
         create(label: string) {
-          let listing = orders.allOrder()
+          let listing = orders.listOrders()
           let note = match { listing.total > 0 => "SEEN", else => "EMPTY" }
           let s = Shipment.create(orderCode: label, status: note)
         }
@@ -85,4 +85,12 @@ system AC {
     serves: ShippingApi
     port: 4001
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Shipment { plural: Shipments }
+  term fulfil { plural: fulfils }
+  term census { plural: censuses }
+  term placeOrder { plural: placeOrders }
 }

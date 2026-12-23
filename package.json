@@ -68,6 +68,7 @@
     "test:channels": "LOOM_CHANNELS_E2E=1 vitest run test/e2e/channels-e2e.test.ts",
     "test:channels-mikroorm": "LOOM_CHANNELS_E2E=1 LOOM_CHANNELS_PERSISTENCE=mikroorm vitest run test/e2e/channels-e2e.test.ts",
     "test:channels-python": "LOOM_CHANNELS_E2E_PYTHON=1 vitest run test/e2e/channels-e2e-python.test.ts",
+    "test:channels-tenant": "LOOM_CHANNELS_E2E_TENANT=1 vitest run test/e2e/channels-e2e-tenant.test.ts",
     "test:channels-rabbit": "LOOM_CHANNELS_E2E_RABBIT=1 vitest run test/e2e/channels-e2e-rabbit.test.ts",
     "test:channels-rabbit-mikroorm": "LOOM_CHANNELS_E2E_RABBIT=1 LOOM_CHANNELS_PERSISTENCE=mikroorm vitest run test/e2e/channels-e2e-rabbit.test.ts",
     "test:channels-kafka": "LOOM_CHANNELS_E2E_KAFKA=1 vitest run test/e2e/channels-e2e-kafka.test.ts",
@@ -166,7 +167,7 @@
     "test:fakes-docker": "LOOM_FAKES_DOCKER=1 vitest run test/support/fakes/"
   },
   "overrides": {
-    "hono": ">=4.12.26",
+    "hono": "$hono",
     "@vitejs/devtools-vitest": {
       "vitest": "^4.1.11"
     }
@@ -184,6 +185,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.12.1",
     "@biomejs/biome": "^2.5.0",
+    "@hono/zod-openapi": "1.6.3",
     "@isomorphic-git/lightning-fs": "^4.6.2",
     "@opentelemetry/api": "1.9.1",
     "@opentelemetry/exporter-trace-otlp-http": "0.205.0",
@@ -197,6 +199,7 @@
     "cron-parser": "5.10.2",
     "fake-indexeddb": "^6.2.5",
     "happy-dom": "^20.10.6",
+    "hono": "4.13.14",
     "intl-messageformat": "10.7.18",
     "isomorphic-git": "^1.38.5",
     "langium-cli": "~4.3.0",

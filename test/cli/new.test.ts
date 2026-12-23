@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { cliInvocation, renderStarter } from "../../src/cli/new-templates.js";
 import { frameworkFacts } from "../../src/platform/target-facts.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
@@ -87,6 +88,19 @@ describe("ddd new — scaffold matrix", () => {
   }
 });
 
+describe("ddd new --help", () => {
+  it("names every file a scaffold writes", () => {
+    const tmp = tmpdir();
+    const out = path.join(tmp, "proj");
+    expect(runCli(["new", "myApp", "-o", out]).status).toBe(0);
+    const help = runCli(["new", "--help"]).stdout.replace(/\s+/g, " ");
+    for (const file of fs.readdirSync(out)) {
+      expect(help).toContain(file === "README.md" ? "README" : file);
+    }
+    fs.rmSync(tmp, { recursive: true });
+  });
+});
+
 describe("ddd new — the crud starter's named read is on the wire", () => {
   // The starter's list read is a criterion + retrieval pair; `pagedHandler` +
   // `pagedRoute` expose it as a paged GET on every backend.
@@ -101,7 +115,7 @@ describe("ddd new — the crud starter's named read is on the wire", () => {
       });
       expect(src).toContain("pagedHandler(of: TasksInProject)");
       expect(src).toContain("pagedRoute(of: TasksInProject)");
-      const files = await generateSystemFiles(src);
+      const files = await generateSystemFiles(withPlurals(src));
       const routed = [...files.values()].some((c) =>
         c.includes("/tasks/projections/tasks_in_project"),
       );
