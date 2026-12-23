@@ -17,7 +17,6 @@ export const segments = [
   "serves",
   "api",
   "subdomain",
-  "hosted",
   "config",
   "resource",
   "queue",
@@ -329,18 +328,6 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/duplicates.ts
   // ----------------------------------------------------------------------
-  "loom.hosted-type-name-collision": (p: {
-    kind: unknown;
-    name: unknown;
-    ctxName: unknown;
-    first: unknown;
-    deployable: unknown;
-  }) =>
-    `${p.kind} '${p.name}' in context '${p.ctxName}' has the same name as the ${p.kind} of that name in context ` +
-    `'${p.first}', and both contexts are hosted by deployable '${p.deployable}'. A deployable generates one project ` +
-    `with a single domain namespace per kind, so the two would write the same file or symbol (one is dropped, or ` +
-    `generation crashes). Rename one, or host the contexts on separate deployables.`,
-
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/api-checks.ts
   // ----------------------------------------------------------------------

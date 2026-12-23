@@ -29,6 +29,7 @@ import type {
   Operation,
   PayloadDecl,
   Projection,
+  ProjectionFill,
   Property,
   Repository,
   Resource,
@@ -81,6 +82,7 @@ import {
   isPayloadDecl,
   isPortDecl,
   isProjection,
+  isProjectionFill,
   isProperty,
   isQueryHandler,
   isRepository,
@@ -150,6 +152,7 @@ import type {
   PayloadIR,
   PermissionDeclIR,
   PortIR,
+  ProjectionFillIntentIR,
   ProjectionIR,
   QueryHandlerIR,
   RawLoomModel,
@@ -506,6 +509,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
   const renameIntents: RenameIntentIR[] = [];
   const tableRenameIntents: TableRenameIntentIR[] = [];
   const backfillIntents: BackfillIntentIR[] = [];
+  const projectionFillIntents: ProjectionFillIntentIR[] = [];
   const sqlMigrationSteps: SqlStepIR[] = [];
   const enumValueRenameIntents: EnumValueRenameIntentIR[] = [];
   // Root-level VOs / enums have no enclosing context — pass an empty
@@ -525,7 +529,8 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
     } else if (isValueObject(m))
       rootValueObjects.push({ ...lowerValueObject(m, rootEnv), systemLevel: true });
     else if (isEnumDecl(m)) rootEnums.push({ ...lowerEnum(m), systemLevel: true });
-    else if (isPayloadDecl(m)) rootPayloads.push(lowerPayload(m, rootEnv));
+    else if (isPayloadDecl(m))
+      rootPayloads.push({ ...lowerPayload(m, rootEnv), systemLevel: true });
     else if (isComponent(m)) components.push(lowerComponent(m));
     else if (isRequirement(m)) requirements.push(lowerRequirement(m));
     else if (isLanguageDecl(m)) language.push(...lowerLanguage(m));
@@ -547,6 +552,8 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
             before: step.placement === "before",
             origin: originFor(step),
           });
+        } else if (isProjectionFill(step)) {
+          projectionFillIntents.push(lowerProjectionFill(m.name, step));
         } else if (isColumnStep(step)) {
           const owner = step.owner.ref;
           if (isEnumDecl(owner)) {
@@ -627,11 +634,34 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
     renameIntents,
     tableRenameIntents,
     backfillIntents,
+    projectionFillIntents,
     sqlMigrationSteps,
     enumValueRenameIntents,
     // Filled by `lowerProject` once the body is lowered and verified.
     unresolvedTypes: [],
     loweringViolations: [],
+  };
+}
+
+/** A projection's initial fill: the clause lowers in the source aggregate's
+ *  scope, the alias standing for the row, as a query-time projection's does. */
+function lowerProjectionFill(migration: string, step: ProjectionFill): ProjectionFillIntentIR {
+  const base = { migration, projection: step.projection, origin: originFor(step) };
+  const source = step.source?.ref;
+  const ctx = source && AstUtils.getContainerOfType(source, isBoundedContext);
+  if (!source || !ctx) return { ...base, word: step.emptyWord ?? "" };
+  const env: Env = {
+    ...inAggregate({ ctx, locals: new Map() }, source),
+    candidateAlias: step.sourceAlias,
+  };
+  return {
+    ...base,
+    fill: {
+      source: source.name,
+      sourceContext: ctx.name,
+      ...(step.filter ? { filter: lowerExpr(step.filter, env) } : {}),
+      selects: step.selects.map((s) => ({ field: s.field, value: lowerExpr(s.expr, env) })),
+    },
   };
 }
 
@@ -660,6 +690,7 @@ export function mergeLoomModels(models: RawLoomModel[]): RawLoomModel {
     renameIntents: models.flatMap((m) => m.renameIntents),
     tableRenameIntents: models.flatMap((m) => m.tableRenameIntents),
     backfillIntents: models.flatMap((m) => m.backfillIntents),
+    projectionFillIntents: models.flatMap((m) => m.projectionFillIntents),
     sqlMigrationSteps: models.flatMap((m) => m.sqlMigrationSteps),
     enumValueRenameIntents: models.flatMap((m) => m.enumValueRenameIntents),
     unresolvedTypes: models.flatMap((m) => m.unresolvedTypes),
@@ -1595,11 +1626,14 @@ function lowerContext(
   // The built-in declarations a context sees lower after its own members, into
   // its own IR (`builtin-libraries.ts`).
   const builtins = new Set(builtinsFor(ctx));
+  // A built-in type or record is the same declaration in every context that
+  // sees it, so no one context owns it (`loom.hosted-type-name-collision`).
+  const originOf = (m: AstNode): { builtin?: true } => (builtins.has(m) ? { builtin: true } : {});
   for (const m of contextMembers(ctx)) {
-    if (isEnumDecl(m)) enums.push(lowerEnum(m));
-    else if (isValueObject(m)) valueObjects.push(lowerValueObject(m, env));
+    if (isEnumDecl(m)) enums.push({ ...lowerEnum(m), ...originOf(m) });
+    else if (isValueObject(m)) valueObjects.push({ ...lowerValueObject(m, env), ...originOf(m) });
     else if (isEventDecl(m)) events.push(lowerEvent(m, env));
-    else if (isPayloadDecl(m)) payloads.push(lowerPayload(m, env));
+    else if (isPayloadDecl(m)) payloads.push({ ...lowerPayload(m, env), ...originOf(m) });
     else if (isAggregate(m)) {
       const agg = lowerAggregate(
         m,
