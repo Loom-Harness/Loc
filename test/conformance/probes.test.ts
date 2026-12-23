@@ -566,7 +566,11 @@ describe("a tenancy read-back asks only for what its reader may see", () => {
     return new Set(
       set.probes
         .filter((p) => p.rule.statement.startsWith("tenancy: Member tenantOwned"))
-        .flatMap((p) => p.steps.filter((s) => s.role === "check" && s.as.principal === "C"))
+        .flatMap((p) =>
+          p.steps.filter(
+            (s) => s.role === "check" && "principal" in s.as && s.as.principal === "C",
+          ),
+        )
         .flatMap((s) => s.expect.flatMap((c) => (c.kind === "json" ? [c.pointer] : []))),
     );
   };
