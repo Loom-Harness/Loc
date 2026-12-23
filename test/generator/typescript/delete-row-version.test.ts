@@ -7,9 +7,13 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
-import { withPlurals } from "../../_helpers/plurals.js";
 
-const source = (persistence: string) => `system S {
+const source = (persistence: string) => `language S {
+  term Doc { plural: Docs }
+  term Line { plural: Lines }
+  term Memo { plural: Memos }
+}
+system S {
   subdomain Docs {
     context Docs has handlers {
       aggregate Doc is versioned has crud {
@@ -39,7 +43,7 @@ const deleteBody = (repo: string): string => /async delete\([\s\S]*?\n {2}\}/.ex
 
 describe("node delete of a versioned aggregate", () => {
   it("carries the loaded version on the DELETE (drizzle)", async () => {
-    const files = await generateSystemFiles(withPlurals(source("")));
+    const files = await generateSystemFiles(source(""));
     for (const name of ["doc", "memo"]) {
       const body = deleteBody(file(files, `docs/${name}.repository.ts`));
       expect(body, name).toContain("expectedVersion?: number");
@@ -51,7 +55,7 @@ describe("node delete of a versioned aggregate", () => {
   });
 
   it("carries it in the MikroORM delete, root before children", async () => {
-    const files = await generateSystemFiles(withPlurals(source(" { persistence: mikroorm }")));
+    const files = await generateSystemFiles(source(" { persistence: mikroorm }"));
     const doc = deleteBody(file(files, "docs/doc.repository.ts"));
     expect(doc).toContain("{ rowVersion: expectedVersion }");
     expect(doc.indexOf("ConcurrencyError")).toBeLessThan(doc.indexOf("LineRow"));
