@@ -38,6 +38,7 @@ export async function scaffoldFrameProbe(open, origin) {
       .getByTestId("nav-sidebar")
       .getByRole("link")
       .evaluateAll((as) => as.map((a) => a.getAttribute("data-testid")));
+  const heading = (page) => page.getByTestId("nav-sidebar").getByText("Pages", { exact: true });
   /** The address changes before the page behind it has loaded, so this waits. */
   const isCurrent = async (page, testid) => {
     await page.getByTestId("nav-sidebar").locator(`[data-testid="${testid}"][aria-current="page"]`).waitFor();
@@ -60,10 +61,11 @@ export async function scaffoldFrameProbe(open, origin) {
   ];
 
   await session("ann", async (page) => {
-    await step("a clerk: the menu omits the gated page", async () => {
+    await step("a clerk: the menu omits the gated page and its heading", async () => {
       await page.goto(`${origin}/`);
-      await page.getByTestId("nav-about").waitFor();
-      same(await links(page), [...ungated, "nav-about"]);
+      await page.getByTestId("nav-notes").waitFor();
+      same(await links(page), ungated);
+      if (await heading(page).count()) throw new Error("the heading over no link is shown");
     });
     await step("the banner names the system and offers the tenant switch and sign-out", async () => {
       const banner = page.getByRole("banner");
@@ -102,7 +104,8 @@ export async function scaffoldFrameProbe(open, origin) {
     await step("an admin: the gated page is in the menu", async () => {
       await page.goto(`${origin}/`);
       await page.getByTestId("nav-board").waitFor();
-      same(await links(page), [...ungated, "nav-board", "nav-about"]);
+      same(await links(page), [...ungated, "nav-board"]);
+      await heading(page).waitFor();
     });
   });
   return why;

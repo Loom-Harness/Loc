@@ -4,7 +4,7 @@
 // aggregates, the workflows and the ui's own pages, and a banner with the
 // tenant switch (the tenancy binds a membership), the locale switch and
 // sign-out.  `Board` is gated, so its link is there only for a caller who
-// passes.  `scaffold-frame-ui.mjs` opens the BUILT app.
+// passes, and so is its section's heading.  `scaffold-frame-ui.mjs` opens the BUILT app.
 // React with the `shadcn` pack only: a frozen target keeps its generated shell.
 system ScaffoldFrameUi {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
@@ -52,10 +52,6 @@ system ScaffoldFrameUi {
       title: "Notes board"
       requires currentUser.permissions.contains(permissions.found)
       body: Text { "The board" }
-    }
-    page About {
-      route: "/about"
-      body: Text { "About this desk" }
     }
   }
   deployable api {
