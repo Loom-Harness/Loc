@@ -19,6 +19,7 @@ import { errorVariantResponse, wireStatusResolver } from "../util/wire-policy.js
 import { commandCreateEntryResult, commandCreateResult } from "../util/workflow-command-route.js";
 import { callGates } from "./gate-ladder.js";
 import { UPSTREAM_FAILED } from "./ports.js";
+import { RATE_LIMITED_STATUS } from "./rate-limit.js";
 import { referencedDeleteAnswer, workflowReachesDelete } from "./referenced-delete.js";
 import { bodyCallsUpstream } from "./upstream-answer.js";
 
@@ -63,8 +64,15 @@ export function workflowRouteErrorStatuses(wf: WorkflowIR, ctx: BoundedContextIR
   // A failed port call or mail answers 502 on a live backend.
   const upstream =
     ctx.readsBeforeWrites && bodyCallsUpstream(wf.statements) ? [UPSTREAM_FAILED.status] : [];
+  const limited = wf.creates.some((c) => c.rateLimit) ? [RATE_LIMITED_STATUS] : [];
   return [
-    ...new Set([...base, ...referenced, ...upstream, ...workflowEntryErrorStatuses(wf, ctx)]),
+    ...new Set([
+      ...base,
+      ...referenced,
+      ...upstream,
+      ...limited,
+      ...workflowEntryErrorStatuses(wf, ctx),
+    ]),
   ].sort((a, b) => a - b);
 }
 

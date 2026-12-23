@@ -45,6 +45,11 @@ import {
   storedEventShapes,
 } from "../ir/plan/stored-events.js";
 import {
+  keepsRateLimits,
+  RATE_LIMIT_COLUMNS,
+  RATE_LIMIT_PRIMARY_KEY,
+} from "../ir/plan/rate-limit.js";
+import {
   FROZEN_SYSTEM_TABLES,
   type SystemTables,
   systemTablesOfHost,
@@ -244,6 +249,9 @@ export function schemaFromModule(
   /** Whether a workflow body the deployable hosts sends to another of its
    *  databases (`keepsSendResults`): its chain then keeps `_send_result`. */
   keepsSendResultTable = false,
+  /** Whether the chain's deployable counts `rateLimited` calls
+   *  (`keepsRateLimits`): its chain then keeps `_rate_limit`. */
+  keepsRateLimitTable = false,
 ): SchemaSnapshot {
   const tables: TableShape[] = [];
   const withContext = include !== "runtime";
@@ -498,6 +506,8 @@ export function schemaFromModule(
   // schema.
   if (withRuntime && keepsSendResultTable)
     tables.push(sendResultTableShape(module.name, systemTables));
+  if (withRuntime && keepsRateLimitTable)
+    tables.push(rateLimitTableShape(module.name, systemTables));
   // `every:` timer single-fire (decision D-TIMER-SINGLE-FIRE): one claim row
   // per timer, advanced once per period by whichever replica claims it first.
   // Machinery, not domain — no context schema.
@@ -698,6 +708,23 @@ function sendResultTableShape(ownerModule: string, t: SystemTables): TableShape 
       ...(c.default === undefined ? {} : { default: c.default }),
     })),
     primaryKey: [...SEND_RESULT_PRIMARY_KEY],
+    foreignKeys: [],
+    indexes: [],
+  };
+}
+
+/** The `rateLimited` counters: one row per (bucket, key, window). */
+function rateLimitTableShape(ownerModule: string, t: SystemTables): TableShape {
+  return {
+    name: t.name.rateLimit,
+    ...(t.schema === undefined ? {} : { schema: t.schema }),
+    ownerModule,
+    columns: RATE_LIMIT_COLUMNS.map((c) => ({
+      name: c.name,
+      type: { kind: c.type } as ColumnType,
+      nullable: c.nullable,
+    })),
+    primaryKey: [...RATE_LIMIT_PRIMARY_KEY],
     foreignKeys: [],
     indexes: [],
   };
@@ -3205,6 +3232,10 @@ export function buildMigrations(
     const d = sys.deployables.find((x) => x.name === host);
     return d !== undefined && keepsIdempotencyStore(d, sys);
   };
+  const keepsRateLimitHost = (host: string | undefined): boolean => {
+    const d = sys.deployables.find((x) => x.name === host);
+    return d !== undefined && keepsRateLimits(d, sys);
+  };
   const keepsSendResultHost = (host: string | undefined): boolean => {
     const d = sys.deployables.find((x) => x.name === host);
     return d !== undefined && keepsSendResults(d, sys);
@@ -3259,6 +3290,7 @@ export function buildMigrations(
         systemTablesOfHost(sys, u.host),
         crossContextRefs,
         u.kind === "deployable" && keepsSendResultHost(u.host),
+        u.kind === "deployable" && keepsRateLimitHost(u.host),
       ),
     );
   }

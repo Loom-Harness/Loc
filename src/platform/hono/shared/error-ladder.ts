@@ -9,16 +9,21 @@
 // conflict arm.  The log lines name the aggregate only when the router serves
 // exactly one.
 
+import { hasDomainFloorAnswer } from "../../../generator/_i18n/domain-floor.js";
+import { ref } from "../../../generator/_imports/symbol.js";
+import { tsNamed } from "../../../generator/_imports/ts.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
 import {
   PG_FOREIGN_KEY_VIOLATION,
   PG_UNIQUE_VIOLATION,
 } from "../../../generator/_persistence/pg-sqlstate.js";
+import { NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
 import { domainFloorAnswer } from "../../../generator/typescript/value-object-problem.js";
 import { aggregateCanConflict } from "../../../ir/enrich/version-check.js";
 import { UPSTREAM_FAILED } from "../../../ir/plan/ports.js";
+import { RATE_LIMITED_PROBLEM_CODE, RATE_LIMITED_STATUS } from "../../../ir/plan/rate-limit.js";
 import { referencedDeleteAnswer } from "../../../ir/plan/referenced-delete.js";
 import { contextsCallUpstream } from "../../../ir/plan/upstream-answer.js";
 import type {
@@ -27,7 +32,13 @@ import type {
   CommandHandlerIR,
   QueryHandlerIR,
 } from "../../../ir/types/loom-ir.js";
-import { wireCode, wireFixedDetail, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
+import {
+  reasonPhrase,
+  wireCode,
+  wireFixedDetail,
+  wireStatus,
+  wireTitle,
+} from "../../../ir/util/wire-policy.js";
 import { writesCanTripDanglingReference } from "./dangling-reference.js";
 import { nodeHasDomainFloorAnswer } from "./domain-floor.js";
 import { referencedDeleteArmLines } from "./referenced-delete.js";
@@ -49,6 +60,20 @@ export interface ErrorLadderScope {
   /** The router serves a command handler that reaches a delete, so it
    *  answers the still-referenced refusal (`ReferencedInUseError`). */
   readonly referencedDelete?: boolean;
+  /** The router serves a `rateLimited` handler or create, so it answers 429. */
+  readonly rateLimited?: boolean;
+}
+
+/** The 429 arm: `Retry-After` carries the seconds left in the window. */
+export function rateLimitArmLines(named: string): string[] {
+  const error = ref(tsNamed(NODE_MODULES.rateLimitStore, "RateLimitedError"));
+  return [
+    `    if (err instanceof ${error}) {`,
+    `      ${renderHonoLogCall("disallowed", `${named}message: err.message, status: ${RATE_LIMITED_STATUS}`)}`,
+    `      c.header("retry-after", String(err.retryAfter));`,
+    `      return problem(${RATE_LIMITED_STATUS}, ${JSON.stringify(reasonPhrase(RATE_LIMITED_STATUS))}, err.message, ${JSON.stringify(RATE_LIMITED_PROBLEM_CODE)});`,
+    `    }`,
+  ];
 }
 
 /** Whether a router whose routes reach these aggregates' operations and these
@@ -105,6 +130,7 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
   if (callsUpstream) statuses.add(UPSTREAM_FAILED.status);
   const referenced = referencedDeleteAnswer({ structuralErrorStatuses: structuralMap });
   if (scope.referencedDelete) statuses.add(referenced.status);
+  if (scope.rateLimited) statuses.add(RATE_LIMITED_STATUS);
   const union = [...statuses].sort((a, b) => a - b).join(" | ");
   const pgCode = (code: string): string =>
     `err && typeof err === "object" && (((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === ${JSON.stringify(code)})`;
@@ -155,6 +181,7 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
   // A handler's delete hit a row another row still names: the request door's
   // still-referenced refusal, answered as the derived destroy route answers it.
   if (scope.referencedDelete) lines.push(...referencedDeleteArmLines(referenced, named));
+  if (scope.rateLimited) lines.push(...rateLimitArmLines(named));
   // A foreign_key_violation reaching the shared handler is a DANGLING
   // reference: a well-formed id for a row that is not there, refused on
   // semantic grounds as the domain floor.  The still-referenced DELETE trips

@@ -27,6 +27,7 @@ import { resolveErrorStatus } from "../../util/error-defaults.js";
 import { lowerFirst, snake } from "../../util/naming.js";
 import { routedGates } from "../plan/gate-ladder.js";
 import { UPSTREAM_FAILED } from "../plan/ports.js";
+import { RATE_LIMITED_STATUS } from "../plan/rate-limit.js";
 import { bodyReachesDelete, referencedDeleteAnswer } from "../plan/referenced-delete.js";
 import { routeConcurrency } from "../plan/route-concurrency.js";
 import { resolveRoute, routeHandler } from "../plan/route-handler.js";
@@ -429,6 +430,7 @@ export function routedErrorStatuses(
     ...(routeConcurrency(route, ctx, h)?.readsIfMatch ? [wireStatus("version-conflict")] : []),
     ...(routeTakesRawBody(route) ? [RAW_BODY_TOO_LARGE] : []),
     ...(ctx.readsBeforeWrites && bodyCallsUpstream(h.statements) ? [UPSTREAM_FAILED.status] : []),
+    ...(h.rateLimit ? [RATE_LIMITED_STATUS] : []),
   ];
   return [...new Set(statuses)].sort((a, b) => a - b);
 }
