@@ -49,7 +49,7 @@ import { refType, tsNamed } from "../../_imports/ts.js";
 import { authModule, NODE_MODULES, obsModule } from "../layout.js";
 import { renderTsExpr } from "../render-expr.js";
 import { canonicalIsoExpr } from "../repository-wire-builder.js";
-import { TT } from "../ts-symbols.js";
+import { T, TT } from "../ts-symbols.js";
 import { historyRowOf, historyTableOf } from "./history-tables.js";
 
 /** Name of the per-aggregate row → wire-entry mapper emitted into the route
@@ -296,6 +296,11 @@ export function renderAuditHistoryModule(): string {
   );
 }
 
+/** A reference to a name of the entity-history module; a capitalised one is a
+ *  type. */
+const historyRef = (n: string): string =>
+  (/^[A-Z]/.test(n) ? refType : ref)(tsNamed(NODE_MODULES.entityHistory, n));
+
 /** The per-aggregate `row → AuditEntry` mapper, with the masking pass folded
  *  in.  Unmasked diff fields run through one loop; each masked field gets its
  *  own predicate-guarded block, so a caller who fails the predicate sees no
@@ -306,9 +311,9 @@ export function renderHistoryEntryMapper(
 ): string {
   return historyMapper(payloads, agg, {
     head: `function ${historyMapperName(agg)}`,
-    returns: ": AuditEntry",
+    returns: `: ${TT.AuditEntry}`,
     user: `import("${authModule("user-types")}").User`,
-    name: (n) => n,
+    name: historyRef,
     result: (entry) => entry,
   });
 }
@@ -321,12 +326,11 @@ export function renderHistoryWire(
   payloads: readonly PayloadIR[],
   agg: EnrichedAggregateIR,
 ): string {
-  const history = (n: string) => tsNamed(NODE_MODULES.entityHistory, n);
   return historyMapper(payloads, agg, {
     head: `export function ${historyWireName(agg)}`,
     returns: "",
     user: TT.User,
-    name: (n) => (/^[A-Z]/.test(n) ? refType(history(n)) : ref(history(n))),
+    name: historyRef,
     result: (entry) => `${ref(tsNamed(NODE_MODULES.wire, "wire"))}(${entry})`,
   });
 }
@@ -449,22 +453,19 @@ export function historySelectStatement(
   context: string,
   agg: EnrichedAggregateIR,
   usingMikro: boolean,
-  /** The spellings of the drizzle schema namespace and the `and` / `eq`
-   *  operators in the importing module — the store read names them. */
-  refs: { schema: string; and: string; eq: string },
 ): string[] {
-  if (historySource(agg) === "audit-entries") return auditEntriesSelect(agg, refs);
+  if (historySource(agg) === "audit-entries") return auditEntriesSelect(agg);
   if (usingMikro) {
     return [
       `const __rows = await db.find(${historyRowOf("audit", context, agg.name)}, { targetType: ${JSON.stringify(agg.name)}, targetId: id }, { orderBy: { at: "asc" } });`,
     ];
   }
-  const table = historyTableOf("audit", context, agg.name, "schema");
+  const table = historyTableOf("audit", context, agg.name, T.schema);
   return [
     `const __rows = await db`,
     `  .select()`,
     `  .from(${table})`,
-    `  .where(and(eq(${table}.targetType, ${JSON.stringify(agg.name)}), eq(${table}.targetId, id)))`,
+    `  .where(${T.and}(${T.eq}(${table}.targetType, ${JSON.stringify(agg.name)}), ${T.eq}(${table}.targetId, id)))`,
     `  .orderBy(${table}.at);`,
   ];
 }
@@ -475,14 +476,11 @@ export function historySelectStatement(
  *  store keeps no correlation id.  Observers render on the drizzle save only
  *  (`loom.observe-persistence-unsupported` refuses MikroORM), so this read is
  *  drizzle's. */
-function auditEntriesSelect(
-  agg: EnrichedAggregateIR,
-  refs: { schema: string; and: string; eq: string },
-): string[] {
-  const table = `${refs.schema}.auditEntries`;
-  const { and, eq } = refs;
+function auditEntriesSelect(agg: EnrichedAggregateIR): string[] {
+  const table = `${T.schema}.auditEntries`;
+  const { and, eq } = T;
   return [
-    `const __rows: AuditHistoryRow[] = (`,
+    `const __rows: ${historyRef("AuditHistoryRow")}[] = (`,
     `  await db`,
     `    .select()`,
     `    .from(${table})`,

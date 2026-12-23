@@ -9,6 +9,7 @@
 // response; a command changes nothing.
 // ---------------------------------------------------------------------------
 
+import { tsDeclSlot } from "../../generator/_imports/ts.js";
 import { requestComponentNamer } from "../../generator/_openapi/request-component-names.js";
 import {
   camelId,
@@ -88,6 +89,7 @@ import {
   routedProblemResponseLines,
 } from "../hono/shared/explicit-handlers-builder.js";
 import { emitWireSchema, zodFor, zodForResponse } from "../hono/shared/routes-builder.js";
+import { PROVENANCE_LINEAGE_DECL } from "../hono/shared/wire-schema-decls.js";
 import {
   emitInstanceResponseSchemas,
   zodForWorkflowParam,
@@ -218,6 +220,7 @@ function routerFile(
     `import { type MockStore${runtime.map((n) => `, ${n}`).join("")} } from "./mock-runtime";`,
     ...[...imports].map(([m, names]) => `import { ${[...names].sort().join(", ")} } from "${m}";`),
     "",
+    tsDeclSlot([PROVENANCE_LINEAGE_DECL], [""]),
     full,
     "",
   );

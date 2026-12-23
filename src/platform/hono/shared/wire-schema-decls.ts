@@ -60,3 +60,19 @@ export function valueObjectSchemaDecls(
     ),
   }));
 }
+
+const PROVENANCE_LINEAGE = "ProvenanceLineage";
+
+/** A reference to the lineage schema a provenanced field's carrier names. */
+export function provenanceLineageRef(): string {
+  return ref(tsLocal(PROVENANCE_LINEAGE));
+}
+
+/** Its declaration.  A concrete object schema: `z.unknown()` would collapse
+ *  zod-openapi's response `_data` type to `never`. */
+export const PROVENANCE_LINEAGE_DECL: TsDeclaration = {
+  name: PROVENANCE_LINEAGE,
+  lines: [
+    `const ${PROVENANCE_LINEAGE} = z.object({ snapshotId: z.string(), target: z.object({ type: z.string(), field: z.string() }), inputs: z.array(z.object({ path: z.string(), value: z.unknown() })), computedValue: z.unknown() }).openapi("${PROVENANCE_LINEAGE}");`,
+  ],
+};

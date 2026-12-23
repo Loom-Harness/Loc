@@ -3,6 +3,7 @@ import type { BoundedContextIR } from "../../../ir/types/loom-ir.js";
 import type { SystemIR } from "../../../ir/types/system.js";
 import { resolveContextSchema } from "../../../ir/util/resolve-datasource.js";
 import { upperFirst } from "../../../util/naming.js";
+import { T } from "../ts-symbols.js";
 
 // The node backend's audit and provenance history tables.
 //
@@ -134,5 +135,6 @@ export function historyTableOf(
 /** A writer's or reader's reference to the MikroORM row entity of `context`'s
  *  aggregate `aggregate`. */
 export function historyRowOf(kind: HistoryKind, context: string, aggregate: string): string {
-  return `${HISTORY_ROWS_OF[kind]}.${context}.${aggregate}`;
+  const lookup = { audit: T.auditRecordRowOf, provenance: T.provenanceRecordRowOf }[kind];
+  return `${lookup}.${context}.${aggregate}`;
 }

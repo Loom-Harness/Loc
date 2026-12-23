@@ -19,6 +19,7 @@ const ROOT = path.resolve(__dirname, "../..");
 
 const DECLARED_BY_USE = [
   "src/platform/hono/shared/projection-builder.ts",
+  "src/platform/hono/shared/routes-builder.ts",
   "src/platform/mock/aggregate-routes.ts",
 ];
 
