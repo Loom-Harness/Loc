@@ -28,8 +28,6 @@ system MockedCatalog {
   ui Backoffice has scaffold(subdomains: [Catalog], api: [CatalogApi]) {
   }
 
-  api CatalogApi has routes(of: Catalog)
-
   // The api's contract, answered from generated rows.
   deployable catalogApi {
     platform: mock
