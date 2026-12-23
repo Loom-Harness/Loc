@@ -303,10 +303,13 @@ such flag.
   constant value, the safe sequence with a real `UPDATE` for an expression, no
   flag needed either way), the field carries a **scalar-literal
   default** (below), or `migrate add` passes `--allow-destructive`.
-  Under the flag it is rewritten into the safe sequence with a
-  `-- TODO backfill …` comment in place of the `UPDATE`: add the column
-  *nullable* → TODO → `SET NOT NULL` (`alterColumnNullable`). Fill in the
-  backfill before applying to real data.
+  Under the flag the column is added *nullable* and then set `NOT NULL`
+  (`alterColumnNullable`) with no `UPDATE` between, which fails on a table that
+  holds rows, so `migrate add` warns with `loom.migration-not-null-unfilled`.
+  The generated file is rendered from the recorded entry, so a hand edit to it
+  is overwritten: when the table may hold rows, run `ddd migrate remove`,
+  declare the backfill (`migration "…" { Product.barcode = "" }`) and record
+  again without the flag. A `NULL → NOT NULL` flip warns the same way.
 - **The first TPH subtype's `kind`.** A `sharedTable` base with no shared-table
   subtype owns a plain table with no `kind` column ([inheritance](inheritance.md#storage-strategies)).
   When the first subtype arrives, `kind TEXT NOT NULL` is added with no flag and

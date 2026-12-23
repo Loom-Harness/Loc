@@ -32,6 +32,7 @@ import {
 import {
   MigrationDestructiveError,
   MigrationShapeChangeError,
+  type MigrationWarning,
 } from "../system/migrations-builder.js";
 import { utcVersionNow } from "../util/migration-naming.js";
 import { loadMigratableSource } from "./evolve.js";
@@ -238,10 +239,12 @@ export function recordMigrationModels(
   const read = readChain(chainFiles);
   if ("error" in read) return refused(read.error);
   try {
+    const warnings: MigrationWarning[] = [];
     const entries = recordPendingMigrations(loom, read.chain, {
       name: options.name,
       now: options.now ?? utcVersionNow(),
       allowDestructive: options.allowDestructive,
+      warnings,
     });
     return {
       ok: true,
@@ -251,7 +254,14 @@ export function recordMigrationModels(
         content: serializeEntry(e),
       })),
       needsAcknowledgement: false,
-      diagnostics: [],
+      diagnostics: warnings
+        .filter((w) => w.severity !== "suggestion")
+        .map((w) => ({
+          code: w.code,
+          severity: "warning",
+          phase: "ir-validate",
+          message: w.message,
+        })),
     };
   } catch (err) {
     if (err instanceof MigrationChainError) {

@@ -310,6 +310,20 @@ describe("agent-tool catalog", () => {
       expect(entry.steps.map((st: { op: string }) => st.op)).toEqual(["dropColumn"]);
     });
 
+    it("warns when an acknowledged required column has no backfill", async () => {
+      const chain = asChain(await record({ source: shop("reference: string"), name: "initial" }));
+      const report = await record({
+        source: shop("reference: string\n    barcode: string"),
+        migrations: chain,
+        name: "add-barcode",
+        allowDestructive: true,
+      });
+      expect(report.ok).toBe(true);
+      expect(report.diagnostics.map((d) => [d.code, d.severity])).toEqual([
+        ["loom.migration-not-null-unfilled", "warning"],
+      ]);
+    });
+
     it("refuses a bad or taken name, a chain that does not read, and a source with no system", async () => {
       const v1 = shop("reference: string");
       const chain = asChain(await record({ source: v1, name: "initial" }));

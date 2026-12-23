@@ -1921,8 +1921,8 @@ export class MigrationDestructiveError extends Error {
         `with no flag needed:  migration "…" { <Agg>.<field> = <value> }\n` +
         `Otherwise record it with \`ddd migrate add <name> <file.ddd> --allow-destructive\`. ` +
         `Column/table drops are irreversible; a NOT NULL column add without a default fails ` +
-        `on a populated table — under --allow-destructive it is emitted as the safe ` +
-        `add-nullable / backfill-TODO / SET NOT NULL sequence instead.`,
+        `on a populated table, and under --allow-destructive (add nullable, then SET NOT NULL) ` +
+        `it still does: the flag fills no rows.`,
     );
     this.name = "MigrationDestructiveError";
   }
@@ -2144,7 +2144,7 @@ export function applyDestructivePolicy(
     module: string;
     backfills?: readonly ResolvedBackfill[];
     /** Sink for the advisory diagnostics this pass GUESSES rather than gates —
-     *  today only `loom.migration-rename-inferred`.  Optional: a caller that
+     *  `loom.migration-rename-inferred` and `loom.migration-not-null-unfilled`.  Optional: a caller that
      *  omits it keeps the pass's return value byte-identical, which is what
      *  lets every existing unit test stay unchanged. */
     warnings?: MigrationWarning[];
@@ -2595,18 +2595,26 @@ export function applyDestructivePolicy(
   }
   if (destructive.length === 0) return woven;
 
-  // --allow-destructive: rewrite each blocking NOT-NULL add into the safe
-  // three-step sequence and prefix each unbackfilled flip with the TODO
-  // marker; drops pass through unchanged.
+  // --allow-destructive: rewrite each blocking NOT-NULL add into the
+  // three-step sequence and mark it and each unbackfilled flip with a comment;
+  // drops pass through unchanged.  Nothing fills the rows such a column
+  // already has, and the rendered file is re-rendered from the recorded entry,
+  // so the remedy is announced while the entry can still be recorded again.
+  const unfilled = (schema: string | undefined, table: string, column: string): MigrationStep => {
+    const target = `${qualifiedName(schema, table)}.${column}`;
+    opts.warnings?.push({
+      code: "loom.migration-not-null-unfilled",
+      module: opts.module,
+      message: diagMessage("loom.migration-not-null-unfilled", { module: opts.module, target }),
+    });
+    return {
+      op: "sqlComment",
+      comment: `no backfill declared for ${target}: SET NOT NULL fails while a stored row holds NULL`,
+    };
+  };
   return woven.flatMap((s): MigrationStep[] => {
     if (s.op === "alterColumnNullable" && !s.nullable && !safeFlips.has(s)) {
-      return [
-        {
-          op: "sqlComment",
-          comment: `TODO backfill ${qualifiedName(s.schema, s.table)}.${s.name} before it is set NOT NULL (a migration-block backfill makes this non-destructive: <Agg>.<field> = <value>)`,
-        },
-        s,
-      ];
+      return [unfilled(s.schema, s.table, s.name), s];
     }
     if (!isBlockingNotNullAdd(s) || s.op !== "addColumn" || addsFirstDiscriminator(s)) return [s];
     const nullableCol: ColumnShape = { ...s.column, nullable: true };
@@ -2615,10 +2623,7 @@ export function applyDestructivePolicy(
       : { op: "addColumn", table: s.table, schema: s.schema, column: nullableCol };
     return [
       add,
-      {
-        op: "sqlComment",
-        comment: `TODO backfill ${qualifiedName(s.schema, s.table)}.${s.column.name} before it is set NOT NULL`,
-      },
+      unfilled(s.schema, s.table, s.column.name),
       {
         op: "alterColumnNullable",
         table: s.table,
@@ -2842,7 +2847,7 @@ export interface BuildMigrationsOptions {
   /** When true, destructive deltas (dropColumn / dropTable, and NOT-NULL
    *  column adds without a default on a previously-existing table) are
    *  ALLOWED — a NOT-NULL add is rewritten into the safe
-   *  add-nullable / backfill-TODO / SET NOT NULL sequence, and drops pass
+   *  add-nullable / SET NOT NULL sequence, and drops pass
    *  through.  When false (the default), any such step raises a
    *  {@link MigrationDestructiveError} naming the offending steps so the
    *  operator makes the call deliberately (the CLI `--allow-destructive`

@@ -44,6 +44,8 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.migration-name-invalid": "../mcp.md#the-loom_-tool-catalog",
   "loom.migration-unique-on-existing-table":
     "../migrations.md#a-unique-index-on-a-populated-table--loommigration-unique-on-existing-table",
+  "loom.migration-not-null-unfilled":
+    "../migrations.md#destructive-changes--the---allow-destructive-gate",
   "loom.migration-stored-event":
     "../migrations.md#a-stored-event-changes-only-compatibly--loommigration-stored-event",
   "loom.migration-enum-narrowed":

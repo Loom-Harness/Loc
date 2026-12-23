@@ -1629,7 +1629,7 @@ describe("A8.3 — destructive-change gate", () => {
     ).toThrow(/migration-destructive|destructive/i);
   });
 
-  it("--allow-destructive rewrites the NOT-NULL add into add-nullable + backfill-TODO + SET NOT NULL", () => {
+  it("--allow-destructive rewrites the NOT-NULL add into add-nullable + SET NOT NULL and warns", () => {
     const prev = { schemaVersion: 1 as const, tables: [tbl("orders", [idCol])] };
     const next = {
       schemaVersion: 1 as const,
@@ -1640,16 +1640,21 @@ describe("A8.3 — destructive-change gate", () => {
         ]),
       ],
     };
+    const warnings: MigrationWarning[] = [];
     const steps = applyDestructivePolicy(diffSchema(prev, next), prev, {
       allowDestructive: true,
       module: "M",
+      warnings,
     });
+    // Nothing fills the stored rows, so recording it says so.
+    expect(warnings.map((w) => w.code)).toEqual(["loom.migration-not-null-unfilled"]);
+    expect(warnings[0]!.message).toContain("orders.status");
     expect(steps.map((s) => s.op)).toEqual(["addColumn", "sqlComment", "alterColumnNullable"]);
     const add = steps[0]!;
     expect(add.op === "addColumn" && add.column.nullable).toBe(true);
     const setNotNull = steps[2]!;
     expect(setNotNull.op === "alterColumnNullable" && setNotNull.nullable).toBe(false);
-    expect(renderPgStep(steps[1]!)).toMatch(/^-- TODO backfill orders\.status/);
+    expect(renderPgStep(steps[1]!)).toMatch(/^-- no backfill declared for orders\.status/);
   });
 
   it("exempts first-run (Initial) migrations — nothing pre-exists to destroy", () => {
@@ -1949,7 +1954,7 @@ describe("applyDestructivePolicy — NULL→NOT-NULL flips (M-T2.3)", () => {
     expect(out[0]).toMatchObject({ outsideTransaction: true, setNotNull: true });
   });
 
-  it("under --allow-destructive an unbackfilled flip carries the TODO marker", () => {
+  it("under --allow-destructive an unbackfilled flip carries the marker comment", () => {
     const out = applyDestructivePolicy([flip], emptyBaseline, {
       allowDestructive: true,
       module: "Sales",
@@ -2808,7 +2813,7 @@ system P {
 // `status: string = "pending"` used to emit `"status" TEXT NOT NULL` with no
 // DEFAULT anywhere, so the obvious way to add a required column to a live table
 // tripped the destructive gate: the author had to pass --allow-destructive and
-// hand-fill the `-- TODO backfill` comment, or restate the same value in a
+// hand-fill the backfill, or restate the same value in a
 // `migration "…" { A.status := "pending" }` block.
 //
 // D-3 rejects a persistent column default — it would be a second source of
@@ -2878,7 +2883,7 @@ ${extra}
     ]);
   });
 
-  it("the add is NOT destructive — no --allow-destructive, no TODO backfill", async () => {
+  it("the add is NOT destructive — no --allow-destructive, no missing backfill", async () => {
     const prev = await snapOf(BASE);
     const raw = diffSchema(prev, await snapOf(EVOLVED));
     expect(() =>

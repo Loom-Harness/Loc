@@ -1025,7 +1025,7 @@ export async function runChildlessTphEvolutionGate(): Promise<void> {
 //   ALTER TABLE "ord"."orders" ADD COLUMN "status" TEXT NOT NULL;
 //
 // which Postgres rejects on any populated table.  The author had to pass
-// --allow-destructive and fill in a `-- TODO backfill` comment by hand, or
+// --allow-destructive and fill in the backfill by hand, or
 // restate the value in a `migration "…" { Order.status := "pending" }` block.
 //
 // D-3 rejects a persistent column default — a second source of truth for a
@@ -1434,8 +1434,8 @@ export async function runFieldDefaultEvolutionGate(): Promise<void> {
     );
     // The model default stays in the database (#6489): nothing drops it again.
     expect(deltaSql).not.toContain("DROP DEFAULT");
-    // No hand-holding: the author wrote no backfill and got no TODO.
-    expect(deltaSql).not.toContain("TODO backfill");
+    // No hand-holding: the author wrote no backfill and got no comment.
+    expect(deltaSql).not.toContain("no backfill declared");
 
     // (b) It applies to the POPULATED database, and the pre-existing row comes
     // out holding the declared value.
