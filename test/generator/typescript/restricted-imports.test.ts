@@ -14,6 +14,10 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const write = (file: string, text: string) => () => new TsOutputMap("t").set(file, `${text}\n`);
 const refused = /only a store module/;
+const corpus = (name: string): string =>
+  fs
+    .readFileSync(path.resolve(__dirname, `../../fixtures/corpus/${name}.ddd`), "utf8")
+    .replaceAll("__PLATFORM__", "node");
 
 describe("the table", () => {
   // What each rule guards, and a module of every kind it admits.
@@ -52,8 +56,76 @@ describe("the table", () => {
   });
 });
 
+describe("a restricted name", () => {
+  it.each([
+    ['import { wire } from "../platform/wire.js";'],
+    ['import { wire } from "../platform/wire.ts";'],
+    ["import { wire } from '../platform/wire';"],
+    ['import {\n  wire,\n} from "../platform/wire";'],
+    ['import { wire as w } from "../platform/wire";'],
+    ['import * as kit from "../platform/wire";'],
+    ['import { wire } from "./../platform/./wire";'],
+    ['const { wire } = await import("../platform/wire");'],
+    ["const { wire } = await import(`../platform/wire`);"],
+    ['const { wire } = require("../platform/wire");'],
+    ['import kit = require("../platform/wire");'],
+    ['export { wire } from "../platform/wire";'],
+    ['export * from "../platform/wire";'],
+  ])("arrives by no other spelling: %s", (line) => {
+    expect(write("sales/bus.ts", line)).toThrow(/only a serializer module/);
+  });
+
+  it("arrives by no path the scan cannot read", () => {
+    expect(write("sales/bus.ts", "const m = await import(path);")).toThrow(/path is computed/);
+    expect(write("sales/bus.ts", "const m = require(path);")).toThrow(/path is computed/);
+  });
+
+  it("has no alias in the generated project: no tsconfig path, no package of its own", async () => {
+    const files = await generateSystemFiles(corpus("multitenancy"));
+    const json = (name: string) =>
+      [...files].filter(([p]) => p.endsWith(`/${name}`)).map(([, t]) => JSON.parse(t));
+    const configs = json("tsconfig.json").filter((c) => c.compilerOptions?.erasableSyntaxOnly);
+    expect(configs.length).toBeGreaterThan(0);
+    for (const { compilerOptions: o, extends: base } of configs)
+      expect([o.paths, o.baseUrl, o.rootDirs, base]).toEqual([
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+      ]);
+    for (const p of json("package.json"))
+      expect([p.imports, p.exports, p.workspaces]).toEqual([undefined, undefined, undefined]);
+  });
+
+  it.each([
+    ["re-exports it", 'export { wire } from "../platform/wire";'],
+    ["re-exports everything", 'export * from "../platform/wire";'],
+    ["re-exports the namespace", 'export * as kit from "../platform/wire";'],
+    ["exports what it imported", 'import { wire } from "../platform/wire";\nexport { wire };'],
+    ["exports it renamed", 'import { wire as w } from "../platform/wire";\nexport { w as mark };'],
+    ["exports the namespace", 'import * as kit from "../platform/wire";\nexport { kit };'],
+    ["exports it as default", 'import { wire } from "../platform/wire";\nexport default wire;'],
+    ["exports an alias", 'import { wire } from "../platform/wire";\nexport const mark = wire;'],
+  ])("is not handed on by a module that may import it: %s", (_what, text) => {
+    expect(write("sales/order.wire.ts", text)).toThrow(/hands '.*' from 'platform\/wire' on/);
+  });
+
+  it("may be used, and its results exported, by a module that may import it", () => {
+    const text =
+      'import { wire } from "../platform/wire";\nexport const row = wire({ a: 1 });\nexport { type Wire } from "../platform/wire";';
+    expect(write("sales/order.wire.ts", text)).not.toThrow();
+  });
+
+  it("is a table: handed on by the barrels of the tables only", () => {
+    const line = 'export * from "../sales/schema";';
+    expect(write("host/schema.ts", line)).not.toThrow();
+    for (const file of ["sales/order.repository.ts", "host/index.ts", "host/workflows.ts"])
+      expect(write(file, line), file).toThrow(/hands '\*' from 'sales\/schema' on/);
+  });
+});
+
 describe("the database handle", () => {
-  const opened = `export const x = ${ref(tsNamed("~/platform/store", "sqlOf"))};`;
+  const opened = `const x = ${ref(tsNamed("~/platform/store", "sqlOf"))};`;
 
   it("is opened by a store", () => {
     expect(write("sales/totals.store.ts", opened)).not.toThrow();
@@ -74,7 +146,7 @@ describe("the database handle", () => {
 });
 
 describe("an act whose gate queries", () => {
-  const run = `export const x = ${ref(tsNamed("~/platform/gate", "gatedAsync"))};`;
+  const run = `const x = ${ref(tsNamed("~/platform/gate", "gatedAsync"))};`;
 
   it("is started by a gates module only; a store may ask whether it settled", () => {
     expect(write("sales/order.gates.ts", run)).not.toThrow();
@@ -97,7 +169,9 @@ describe("the tables", () => {
       'const s = await import("./schema");',
     ]) {
       expect(write("sales/bus.ts", line), line).toThrow(refused);
-      expect(write("sales/order.repository.ts", line), line).not.toThrow();
+      // A store may import a table and never hands one on.
+      if (!line.startsWith("export"))
+        expect(write("sales/order.repository.ts", line), line).not.toThrow();
     }
   });
 
@@ -108,10 +182,6 @@ describe("the tables", () => {
 });
 
 describe("the modules not converted yet", async () => {
-  const corpus = (name: string): string =>
-    fs
-      .readFileSync(path.resolve(__dirname, `../../fixtures/corpus/${name}.ddd`), "utf8")
-      .replaceAll("__PLATFORM__", "node");
   // Between them these apps need every entry.
   const apps = await Promise.all(
     ["multitenancy", "tenant-links", "projection-aggregation", "audited"].map((name) =>
