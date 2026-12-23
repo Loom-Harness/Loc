@@ -1370,11 +1370,7 @@ export class Elaborator {
     const synthesised = this.synth(of, scope);
     // `<Api>.<operationId>(…)`: the operation's own response, a paged list
     // read as its rows with the page metadata kept.
-    if (
-      isPostfixChain(of) &&
-      isNameRef(of.head) &&
-      this.uiApiNamed(of.head.name, of) !== undefined
-    ) {
+    if (isPostfixChain(of) && this.uiOperation(of, scope) !== undefined) {
       if (synthesised.kind === "generic" && synthesised.ctor === "paged")
         return { kind: "array", element: synthesised.arg, pagedMeta: true };
       return synthesised.kind === "unknown" ? undefined : synthesised;
@@ -1388,6 +1384,17 @@ export class Elaborator {
   private uiApiNamed(name: string, node: AstNode): Api | undefined {
     if (!AstUtils.getContainerOfType(node, isUi)) return undefined;
     return this.index.apis.find((a) => a.name === name);
+  }
+
+  /** The response of the operation `<Api>.<operation>` names, called or as a
+   *  form's operand, or undefined when `e` names none.  A ui's `api` binding
+   *  may take the api's own name (`api SalesApi: SalesApi`), so this is asked
+   *  ahead of the binding's read path (`SalesApi.Order.all`). */
+  private uiOperation(e: PostfixChain, scope: Scope): Ty | undefined {
+    const first = e.suffixes[0];
+    if (!isNameRef(e.head) || !first || !isMemberSuffix(first)) return undefined;
+    const api = this.uiApiNamed(e.head.name, e);
+    return api ? this.apiOperationType(api, String(first.member), scope) : undefined;
   }
 
   private apiParamNamed(name: string, node: AstNode): boolean {
@@ -1939,7 +1946,8 @@ export class Elaborator {
       this.index.find("aggregate", name, node) ||
       this.index.find("projection", name, node) ||
       this.index.find("workflow", name, node);
-    if (scope.frame.ui && readHead) {
+    const operation = scope.frame.ui ? this.uiOperation(e, scope) : undefined;
+    if (scope.frame.ui && readHead && !operation) {
       // The read consumes its path segments, which are not member accesses on
       // a value — up to a query-handle property stacked on it (`.data`,
       // `.isLoading`), which the walker renders on the handle itself.
@@ -1968,33 +1976,29 @@ export class Elaborator {
     // `SalesApi.shipOrder(…)` in a page: an operation of a bound api, answering
     // its response.  An operation the api does not expose stays untyped, and
     // the validator names it.
-    if (scope.frame.ui && ms.call) {
-      const api = this.uiApiNamed(name, node);
-      const op = api ? this.apiOperationType(api, String(ms.member), scope) : undefined;
-      if (op) {
-        this.types.set(node, Ty.unknown("not-a-value"));
-        this.synthArgs(ms.args, scope);
-        // A read's handle properties (`.data`, `.isLoading`, `.error`) stay on
-        // the read, as they do on an aggregate-shaped read.
-        const prop = e.suffixes[1];
-        if (isMemberSuffix(prop) && !prop.call && QUERY_HANDLE_PROPS.has(String(prop.member))) {
-          const rows =
-            op.kind === "generic" && op.ctor === "paged"
-              ? ({ kind: "array", element: op.arg, pagedMeta: true } as Ty)
-              : op;
-          const name = String(prop.member);
-          const t: Ty =
-            name === "data"
-              ? rows
-              : name.startsWith("is")
-                ? Ty.prim("bool")
-                : name === "error"
-                  ? Ty.opt(Ty.prim("string"))
-                  : Ty.unknown("no-rule");
-          return { t, consumed: 2 };
-        }
-        return { t: op, consumed: 1 };
+    if (operation && ms.call) {
+      this.types.set(node, Ty.unknown("not-a-value"));
+      this.synthArgs(ms.args, scope);
+      // A read's handle properties (`.data`, `.isLoading`, `.error`) stay on
+      // the read, as they do on an aggregate-shaped read.
+      const prop = e.suffixes[1];
+      if (isMemberSuffix(prop) && !prop.call && QUERY_HANDLE_PROPS.has(String(prop.member))) {
+        const rows =
+          operation.kind === "generic" && operation.ctor === "paged"
+            ? ({ kind: "array", element: operation.arg, pagedMeta: true } as Ty)
+            : operation;
+        const name = String(prop.member);
+        const t: Ty =
+          name === "data"
+            ? rows
+            : name.startsWith("is")
+              ? Ty.prim("bool")
+              : name === "error"
+                ? Ty.opt(Ty.prim("string"))
+                : Ty.unknown("no-rule");
+        return { t, consumed: 2 };
       }
+      return { t: operation, consumed: 1 };
     }
     // `Sales.permissions.x` — another subdomain's permission (row 373).
     if (!ms.call && ms.member === "permissions" && !scope.lookup(name)) {
