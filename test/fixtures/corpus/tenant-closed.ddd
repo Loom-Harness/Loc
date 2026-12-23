@@ -1,0 +1,123 @@
+// Closing an org (docs/tenancy.md → "Closing an org"): a `softDeletable`
+// registry's soft-deleted row is a closed org.  Every request that would run in
+// it answers 403, whether the org comes from the token claim, the switch header
+// or a `with` block, and delivery drops the events it still had in flight.
+//
+// `close` emits `OrgClosing` in the org it closes, so its delivery always finds
+// the org closed: the listener must not run.  `ping` emits the same event and
+// leaves the org open: the listener must run, which shows that the drop is the
+// closing's and not a listener that never fires.  `Notice` is shared data, so a
+// caller of another org can read what the listener wrote.
+//
+// The seeded rows give each scenario an org of its own to close.
+system TenantClosed {
+  user { id: string  tenantId: string  role: string }
+  roles { admin }
+
+  subdomain Core {
+    tenancy using Org
+    context Billing has handlers {
+      aggregate Org is softDeletable has crud(updateOnly: true) {
+        name: string
+        operation close() {
+          isDeleted := true
+          deletedAt := now()
+          emit OrgClosing { org: this.id }
+        }
+        operation ping() {
+          emit OrgClosing { org: this.id }
+        }
+      }
+      event OrgClosing is tenantOwned { org: Org id }
+
+      aggregate Invoice is tenantOwned has crud {
+        number: string
+      }
+      aggregate Notice has crud {
+        org: string
+      }
+
+      workflow notify {
+        org: Org id
+        create(e: OrgClosing) by e.org {
+          let notice = Notice.create(org: currentUser.tenantId)
+        }
+      }
+
+      command BillOrg { org: string, number: string }
+      commandHandler BillOrgHandler(cmd: BillOrg): int {
+        with organizationContext.org = cmd.org {
+          let invoice = Invoice.create(number: cmd.number)
+        }
+        return 1
+      }
+
+      seed default raw {
+        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme", isDeleted: false }
+        Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex", isDeleted: false }
+        Org initech { id: "00000000-0000-4000-8000-0000000000c3", name: "Initech", isDeleted: false }
+      }
+
+      policy {
+        write Org requires currentUser.role == admin
+      }
+    }
+  }
+  api CoreApi has routes(of: Core) {
+    route POST "/bill-org" send Billing.BillOrg
+  }
+  storage primary { type: postgres }
+  resource billingState { for: Billing, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Billing]
+    dataSources: [billingState]
+    serves: CoreApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a closed org refuses every request of its callers and leaves other orgs alone" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "admin" }
+    let i = api.invoices.create({ number: "A-1" })
+    expect(api.invoices.getById(i).number).toBe("A-1")
+    api.orgs.close("00000000-0000-4000-8000-0000000000a1")
+    expect(api.invoices.getById(i)).toThrow(403)
+    expect(api.invoices.all()).toThrow(403)
+    expect(api.invoices.create({ number: "A-2" })).toThrow(403)
+    expect(api.orgs.all()).toThrow(403)
+    expect(api.notices.all()).toThrow(403)
+    as { id: "gil", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "admin" }
+    let g = api.invoices.create({ number: "G-1" })
+    expect(api.invoices.getById(g).number).toBe("G-1")
+  }
+
+  test e2e "a with block does not enter a closed org" against d {
+    as { id: "gil", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "admin" }
+    expect(api.billing.billOrgHandler({ org: "00000000-0000-4000-8000-0000000000c3", number: "W-1" })).toBe(1)
+    as { id: "ian", tenantId: "00000000-0000-4000-8000-0000000000c3", role: "admin" }
+    expect(api.invoices.all().total).toBe(1)
+    api.orgs.close("00000000-0000-4000-8000-0000000000c3")
+    as { id: "gil", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "admin" }
+    expect(api.billing.billOrgHandler({ org: "00000000-0000-4000-8000-0000000000c3", number: "W-2" })).toThrow(403)
+  }
+
+  test e2e "delivery drops a closed org's events" against d {
+    as { id: "ian", tenantId: "00000000-0000-4000-8000-0000000000c3", role: "admin" }
+    api.orgs.ping("00000000-0000-4000-8000-0000000000c3")
+    settle
+    expect(api.notices.all().total).toBe(1)
+    api.orgs.close("00000000-0000-4000-8000-0000000000c3")
+    settle
+    as { id: "gil", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "admin" }
+    expect(api.notices.all().total).toBe(1)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Invoice { plural: Invoices }
+  term Notice { plural: Notices }
+  term notify { plural: notifies }
+}

@@ -1,0 +1,7 @@
+{
+  "title": "Closing an org: a soft-deleted registry row answers 403 for every entry into the org, and delivery drops its events",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ]
+}

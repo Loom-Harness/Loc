@@ -68,6 +68,13 @@ export const messages = {
     `deployable '${p.deployable}' takes its org from a header or path but does not host the tenant ` +
     `registry '${p.registry}': resolving an org through another deployable is not supported.  Host the ` +
     `registry's context here, or take the org from the token claim.`,
+  "loom.tenancy-registry-remote-unsupported#closable": (p: {
+    deployable: unknown;
+    registry: unknown;
+  }) =>
+    `deployable '${p.deployable}' serves tenant data but does not host the tenant registry ` +
+    `'${p.registry}', which is \`softDeletable\`: it could not see that an org was closed and would go on ` +
+    `serving it.  Host the registry's context here, or drop \`is softDeletable\` from '${p.registry}'.`,
   "loom.cross-tenant-write": (p: { where: unknown; what: unknown; row: unknown }) =>
     `'${p.what}' in ${p.where} writes '${p.row}', which was read with \`ignoring tenantOwned\` and may ` +
     `belong to any tenant.  The clause widens the read only.  Write it inside that row's tenant: ` +

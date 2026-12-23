@@ -29,6 +29,7 @@ import { QUEUE_STATS_VERB } from "../../../util/queue-stats.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
 import { carriesFieldMask } from "../../enrich/mask-taint.js";
 import { switchLeavesHomeOrg } from "../../plan/access-record.js";
+import { closableRegistry, servesClosableTenancy } from "../../plan/closed-org.js";
 import { operationCrossOrgEmits } from "../../plan/cross-org-emit.js";
 import {
   effectivePermissions,
@@ -499,6 +500,21 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
             },
           ]
         : [],
+  },
+  "registry:closable@deployable": {
+    label: "a `softDeletable` tenant registry (closing an org)",
+    backend: (ctx, sys, d) => {
+      const plan = closableRegistry(sys);
+      return plan && d.contextNames[0] === ctx.name && servesClosableTenancy(sys, d.contextNames)
+        ? [
+            {
+              what: `tenant registry '${plan.aggregate.name}' (\`is softDeletable\`)`,
+              source: `${plan.context.name}/${plan.aggregate.name}`,
+              origin: plan.aggregate.origin,
+            },
+          ]
+        : [];
+    },
   },
   "gate:requires@extern": {
     label: "a `requires` gate on hand-written (`extern`) code",
