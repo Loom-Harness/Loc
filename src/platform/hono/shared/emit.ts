@@ -6,6 +6,7 @@ import {
 import { historyTargets } from "../../../generator/typescript/emit/history-tables.js";
 import { mikroFilterOption } from "../../../generator/typescript/emit/mikroorm-schema-filters.js";
 import { renderCommandModule } from "../../../generator/typescript/emit/observe.js";
+import { attachCheckLines } from "../../../generator/typescript/file-keys.js";
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
 import { auditSensitiveFields } from "../../../ir/plan/audit-snapshot.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
@@ -1859,7 +1860,7 @@ export function generateTypeScriptForContexts(
       : source?.kind === "claim"
         ? source.claim
         : undefined;
-    out.set(
+    writeStore(
       NODE_FILES.filesStore,
       buildFilesStore({
         contexts,
@@ -2134,6 +2135,9 @@ export function generateTypeScriptForContexts(
         construct,
       );
       const shape = effectiveSavingShape(agg, resolveDataSource(agg));
+      const attach = fileUpload
+        ? attachCheckLines(agg, ctx, usingMikro ? "this.em" : "this.db")
+        : [];
       const repoContent = usingMikro
         ? // mikroorm: event-sourced aggregates use the EntityManager event
           // store (appliers, MikroORM edition); `shape: document` folds the
@@ -2146,17 +2150,19 @@ export function generateTypeScriptForContexts(
               ctx,
               raisesDurableEvents(ctx, chPlan),
               databaseOfContext(ctx.name),
+              attach,
             )
           : shape === "document"
-            ? renderMikroDocumentRepository(agg, repo, ctx, databaseOfContext(ctx.name))
+            ? renderMikroDocumentRepository(agg, repo, ctx, databaseOfContext(ctx.name), attach)
             : shape === "embedded"
-              ? renderMikroEmbeddedRepository(agg, repo, ctx, databaseOfContext(ctx.name))
+              ? renderMikroEmbeddedRepository(agg, repo, ctx, databaseOfContext(ctx.name), attach)
               : renderMikroRepository(
                   agg,
                   repo,
                   ctx,
                   foreignProbesFor(agg, ctx),
                   databaseOfContext(ctx.name),
+                  attach,
                 )
         : agg.persistedAs === "eventLog"
           ? buildEventSourcedRepositoryFile(
@@ -2166,11 +2172,26 @@ export function generateTypeScriptForContexts(
               emitTrace,
               raisesDurableEvents(ctx, chPlan),
               databaseOfContext(ctx.name),
+              attach,
             )
           : shape === "document"
-            ? buildDocumentRepositoryFile(agg, repo, ctx, emitTrace, databaseOfContext(ctx.name))
+            ? buildDocumentRepositoryFile(
+                agg,
+                repo,
+                ctx,
+                emitTrace,
+                databaseOfContext(ctx.name),
+                attach,
+              )
             : shape === "embedded"
-              ? buildEmbeddedRepositoryFile(agg, repo, ctx, emitTrace, databaseOfContext(ctx.name))
+              ? buildEmbeddedRepositoryFile(
+                  agg,
+                  repo,
+                  ctx,
+                  emitTrace,
+                  databaseOfContext(ctx.name),
+                  attach,
+                )
               : buildRepositoryFile(
                   agg,
                   repo,
@@ -2179,6 +2200,7 @@ export function generateTypeScriptForContexts(
                   foreignProbesFor(agg, ctx),
                   databaseOfContext(ctx.name),
                   crossOrgOf(agg).size > 0,
+                  attach,
                 );
       place(
         ctx.name,

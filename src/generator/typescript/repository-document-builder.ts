@@ -90,6 +90,8 @@ export function buildDocumentRepositoryFile(
   _emitTrace = false,
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
+  /** What the save checks before anything else (`attachCheckLines`). */
+  attach: readonly string[] = [],
 ): string {
   const tableName = N.stem(plural(agg.name));
   const idVar = `${TT.Ids}.${agg.name}Id`;
@@ -204,6 +206,7 @@ export function buildDocumentRepositoryFile(
     versioned
       ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
       : `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    ...attach,
     `    const data = ${N.stem(agg.name)}ToDoc(aggregate);`,
     ...(versioned
       ? [

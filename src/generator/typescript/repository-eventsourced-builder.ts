@@ -84,6 +84,8 @@ export function buildEventSourcedRepositoryFile(
   durableOverride?: boolean,
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
+  /** What the save checks before anything else (`attachCheckLines`). */
+  attach: readonly string[] = [],
 ): string {
   const idVar = `${TT.Ids}.${agg.name}Id`;
   // The single per-context event log (event-log-architecture.md); this
@@ -193,6 +195,7 @@ export function buildEventSourcedRepositoryFile(
     `  }`,
     "",
     `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    ...attach,
     `    const pending = aggregate.pullEvents();`,
     ...(durable ? [`    let dispatchAfterCommit = pending;`] : []),
     ...(durable && tenancy ? [`    const origin = ${T.currentEventOrigin}();`] : []),

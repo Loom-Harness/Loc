@@ -137,6 +137,8 @@ export function renderMikroEmbeddedRepository(
   ctx: EnrichedBoundedContextIR,
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
+  /** What the save checks before anything else (`attachCheckLines`). */
+  attach: readonly string[] = [],
 ): string {
   const row = rowClassOf(agg.name);
   const idVar = `${TT.Ids}.${agg.name}Id`;
@@ -413,6 +415,7 @@ export function renderMikroEmbeddedRepository(
       : versioned
         ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
         : `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    ...attach,
     versioned && savedVersionDecl("    "),
     ...mikroSaveTxLines(
       guarded
