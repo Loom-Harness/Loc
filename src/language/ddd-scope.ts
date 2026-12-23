@@ -16,6 +16,7 @@ import {
 } from "langium";
 import { apiCoveredSubdomain } from "./api-subdomain.js";
 import { builtinDocumentOf, builtinsFor } from "./builtin-libraries.js";
+import { projectNodes } from "./composed-roots.js";
 import {
   type Aggregate,
   type Api,
@@ -183,8 +184,8 @@ export class DddScopeProvider extends DefaultScopeProvider {
       if (!ctx) return EMPTY_SCOPE;
       return this.createScopeForNodes(ctx.members.filter(isEventDecl));
     }
-    // `tenancy using <Registry>` — the claim resolves against the
-    // enclosing system's `user { … }` block fields, and ONLY in that position
+    // `tenancy using <Registry>` — the claim resolves against the project's
+    // `user { … }` block fields, and ONLY in that position
     // (the same targeted-scoping trick that keeps EventDecl/PayloadDecl visible
     // only in workflow create params): user fields are not globally
     // exported, so without this arm the cross-ref could never link — and with
@@ -195,50 +196,34 @@ export class DddScopeProvider extends DefaultScopeProvider {
       (context.container.$type === "TenancyDecl" || context.container.$type === "TenantSource") &&
       context.property === "claim"
     ) {
-      const system = AstUtils.getContainerOfType(context.container, isSystem);
-      const userBlock = system?.members.find(isUserBlock);
+      const userBlock = projectNodes(context.container).filter(isUserBlock).head();
       if (!userBlock) return EMPTY_SCOPE;
       return this.createScopeForNodes(userBlock.fields);
     }
     // `channelSource cs { for: Lifecycle, … }` — the `for:` channel resolves to
-    // a channel of any context in the workspace.  Channels are context members
+    // a channel of any context of the project.  Channels are context members
     // and never exported globally, and a channelSource is system-scope
     // infrastructure that may bind a channel of any context — including one
-    // declared in another file of the same system.
+    // declared in another file.
     if (context.container.$type === "ChannelSource" && context.property === "channel") {
-      const channels = Array.from(this.indexManager.allElements("BoundedContext")).flatMap((d) => {
-        const ctx = this.nodeOf(d);
-        return ctx && isBoundedContext(ctx) ? ctx.members.filter(isChannel) : [];
-      });
-      return this.createScopeForNodes(channels);
+      return this.createScopeForNodes(projectNodes(context.container).filter(isChannel));
     }
-    // `timerSource sweep { for: SweepTick, … }` — the `for:` event resolves to
-    // any event declared anywhere in the enclosing system.  Events are not
-    // globally exported (the same reason the tenancy/workflow arms above exist),
-    // so without this arm a system-scope timerSource could never link to a
-    // context-nested tick event.  System-wide, because a timerSource is
-    // infrastructure that may fire an event from any context it hosts.
-    if (context.container.$type === "TimerSource" && context.property === "event") {
-      const system = AstUtils.getContainerOfType(context.container, isSystem);
-      if (!system) return EMPTY_SCOPE;
-      return this.createScopeForNodes(AstUtils.streamAllContents(system).filter(isEventDecl));
-    }
-    // Reactor / projection-fold event subscriptions — `on(e: OrderPlaced)` in a
-    // workflow or projection resolves system-wide, not context-local (M-T4.4
-    // channels.md cross-context choreography: a Shipping reactor
-    // consumes Orders' OrderPlaced).  Same targeted-scope shape as the
-    // timerSource arm above: events stay unexported globally, so the widening
-    // applies ONLY in these two subscription positions.  Within one deployable
-    // the in-process dispatcher already merges hosted contexts' channels ∪
-    // workflows (`deriveEventSubscriptions`); across deployables delivery
-    // needs a broker binding — gated by `loom.channel-consumer-unwired`.
+    // An event subscription — `on(e: OrderPlaced)` in a workflow or a
+    // projection fold, and `timerSource sweep { for: SweepTick }` — resolves to
+    // an event of any context of the project: a Shipping reactor consumes
+    // Orders' OrderPlaced, and a timerSource may fire an event of any context it
+    // hosts.  Events are not globally exported, so the widening applies ONLY in
+    // these positions.  Within one deployable the in-process dispatcher merges
+    // hosted contexts' channels and workflows (`deriveEventSubscriptions`);
+    // across deployables delivery needs a broker binding, gated by
+    // `loom.channel-consumer-unwired`.
     if (
-      (context.container.$type === "OnDecl" || context.container.$type === "ProjectionOn") &&
+      (context.container.$type === "TimerSource" ||
+        context.container.$type === "OnDecl" ||
+        context.container.$type === "ProjectionOn") &&
       context.property === "event"
     ) {
-      const system = AstUtils.getContainerOfType(context.container, isSystem);
-      if (!system) return super.getScope(context); // context-local fallback outside a system
-      return this.createScopeForNodes(AstUtils.streamAllContents(system).filter(isEventDecl));
+      return this.createScopeForNodes(projectNodes(context.container).filter(isEventDecl));
     }
     // `menu { link Orders.List }` (the refused legacy block) — a page link resolves within the enclosing
     // ui, by BOTH the page's bare name (`Home`, a unique top-level page) AND its
@@ -296,21 +281,17 @@ export class DddScopeProvider extends DefaultScopeProvider {
         )
       : super.getScope(context);
     // Event-triggered `create(e: X)` is a subscription position like `on(e: X)`
-    // — its event resolves system-wide (M-T4.4 cross-deployable choreography:
-    // a Shipping starter reacts to Orders' event received over a wired broker
-    // channel).  Events aren't globally exported, so widen here with the same
-    // targeted-arm shape as the OnDecl/ProjectionOn/timerSource arms; the
-    // local (same-document) declaration still wins via the default scope.
-    // Payloads (command params) and union variants deliberately stay
-    // context-local — the widening gates on the create-param position
-    // itself, not the broader `allowTransport`.
-    const systemEventDescs = (): AstNodeDescription[] => {
+    // — its event may be any context's.  Events aren't globally exported, so
+    // widen here as the subscription arm in `ownScope` does.  Payloads (command
+    // params) and union variants deliberately stay context-local — the widening
+    // gates on the create-param position itself, not the broader
+    // `allowTransport`.
+    const projectEventDescs = (): AstNodeDescription[] => {
       if (!inWorkflowCreateParam(context.container)) return [];
-      const system = AstUtils.getContainerOfType(context.container, isSystem);
-      if (!system) return [];
-      return [...AstUtils.streamAllContents(system).filter(isEventDecl)].map((e) =>
-        this.descriptions.createDescription(e, e.name),
-      );
+      return projectNodes(context.container)
+        .filter(isEventDecl)
+        .map((e) => this.descriptions.createDescription(e, e.name))
+        .toArray();
     };
     if (!aggregate) {
       // Outside an aggregate (operation-param-on-page, event field, workflow
@@ -329,7 +310,7 @@ export class DddScopeProvider extends DefaultScopeProvider {
       );
       // Behind the filtered scope, so what it already offers stays the winner
       // for a bare name; `Context.Event` picks among all of them.
-      const extra = systemEventDescs();
+      const extra = projectEventDescs();
       return extra.length > 0
         ? this.createScope(Array.from(filtered.getAllElements()), this.createScope(extra))
         : filtered;
@@ -615,9 +596,8 @@ function uiBoundContextPayloads(ui: Ui): PayloadDecl[] {
     if (api) apis.push(api);
   }
   // A page that names an api directly (`SalesApi.shipOrder`, `onResult: r => match r { … }`)
-  // reaches every api of its system.
-  const system = AstUtils.getContainerOfType(ui, isSystem);
-  for (const m of system?.members ?? []) if (isApi(m) && !apis.includes(m)) apis.push(m);
+  // reaches every api of the project.
+  for (const m of projectNodes(ui).filter(isApi)) if (!apis.includes(m)) apis.push(m);
   for (const api of apis) {
     const subdomain = apiCoveredSubdomain(api);
     if (!subdomain) continue;

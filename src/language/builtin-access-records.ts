@@ -15,19 +15,12 @@
 // code never does (`loom.builtin-readonly`), and the author writes only the
 // read gate (`policy { read AccessRecord requires … }`).
 
-import { AstUtils } from "langium";
-import {
-  type BoundedContext,
-  isAggregate,
-  isPolicyDecl,
-  isSubdomain,
-  isSystem,
-} from "./generated/ast.js";
+import { projectSystemMembers } from "./composed-roots.js";
+import { type BoundedContext, isAggregate, isPolicyDecl, isSubdomain } from "./generated/ast.js";
 
 /** The tenancy registry's name, as the `tenancy using` block spells it. */
 function registryName(ctx: BoundedContext): string | undefined {
-  const sys = AstUtils.getContainerOfType(ctx, isSystem);
-  for (const m of sys?.members ?? []) {
+  for (const m of projectSystemMembers(ctx)) {
     if (!isSubdomain(m)) continue;
     const name = m.tenancies[0]?.registry?.$refText;
     if (name) return name;
