@@ -260,12 +260,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
   {
     issue: "#7864",
-    what: "the projections client names a schema it does not declare",
-    error: /src\/api\/projections\.ts:\d+ TS2304 Cannot find name '\w+Schema'/,
-    cells: ["react/queryProjection.{vo,voMoney,voNest}.*", "react/queryProjection.enum.list"],
-  },
-  {
-    issue: "#7864",
     what: "a form over a required `File` starts it at null",
     error: /TS2(?:322 Type '(?:null'|Control<).*\{ url|345 .*'TFieldValues')/,
     cells: ["react/{valueObjectField,workflowParam}.File.plain"],
