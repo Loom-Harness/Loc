@@ -9,7 +9,7 @@
 // A projection whose rows carry a tenant (`foldTenancyFor`) takes a scope in
 // both, so a caller that does not say whose rows it means does not compile; one
 // whose rows carry none takes neither.  Reads compare the scope's `tenant`, the
-// org the caller works in; the caller names it once, in `openProjectionStore`.
+// org the caller works in, which `callerScope` names.
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsNamed } from "../../../generator/_imports/ts.js";
@@ -33,7 +33,7 @@ import type { EnrichedBoundedContextIR, ExprIR, ProjectionIR } from "../../../ir
 import { isMaterializedProjection } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
 import { plural } from "../../../util/naming.js";
-import { PRINCIPAL_OPERATING_ORG } from "../../../util/principal.js";
+import { callerScope } from "./caller-scope.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -41,11 +41,9 @@ const openName = (p: { name: string }): string => `open${N.type(p.name)}`;
 const foldName = (p: { name: string }): string => `foldInto${N.type(p.name)}`;
 const storeRef = (name: string): string => ref(tsNamed(NODE_MODULES.projectionStore, name));
 
-/** `open<P>(db, principalScope(<user>, <its org>))`: the rows of `p` that `user`
- *  may read.  With the operating-scope switch gate on, the org is the one the
- *  request works in, as every `tenantOwned` table's filter reads it; a header or
- *  path tenant has no claim at all.  Without the gate the claim's org is the
- *  only one.  A projection whose rows carry no tenant opens without a scope. */
+/** `open<P>(db, <caller>)`: the rows of `p` that `user` may read, in the tenant
+ *  it works in (`callerScope`).  A projection whose rows carry no tenant opens
+ *  without a scope. */
 export function openProjectionStore(
   p: ProjectionIR,
   db: string,
@@ -54,8 +52,12 @@ export function openProjectionStore(
 ): string {
   const tenancy = foldTenancyFor(p);
   if (!tenancy) return `${storeRef(openName(p))}(${db})`;
-  const org = operatingScope ? PRINCIPAL_OPERATING_ORG : tenancy.claim;
-  return `${storeRef(openName(p))}(${db}, ${TS.principalScope}(${user}, String(${user}.${org})))`;
+  const caller = callerScope({
+    kind: "principal",
+    user,
+    tenant: { claim: tenancy.claim, operatingScope },
+  });
+  return `${storeRef(openName(p))}(${db}, ${caller})`;
 }
 
 /** The head of a fold's write, up to its key: `foldInto<P>(db, <whose row>, `. */
