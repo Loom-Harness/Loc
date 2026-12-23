@@ -272,7 +272,6 @@ const FILE_RULES = {
   ],
   "test/behavioral/wire-golden/effective-permissions.json": [[/"org":/g, '"tenant":']],
   "test/behavioral/wire-golden/tenant-links-sharing.json": [[/"org":/g, '"tenant":']],
-  "test/behavioral/wire-golden/registry-founded.json": [[/"org":/g, '"tenant":']],
   "test/macro/registry-founding.test.ts": [[/(OrgFounded \{(?:\\n)? *)org: /g, "$1tenant: "]],
 };
 const RENAMES = [
