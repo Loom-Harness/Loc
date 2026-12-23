@@ -23,11 +23,21 @@ system R {
       seen: int
       create(e: Debited) by e.acct { seen := 1 }
     }
+    command DebitAcct { id: Acct id  amount: money }
+    commandHandler DebitAcct(cmd: DebitAcct) {
+      let o = Acct.get(cmd.id)
+      o.debit(cmd.amount)
+    }
+    command CreateTransfer { reference: string  source: Acct id }
+    commandHandler CreateTransfer(cmd: CreateTransfer): Transfer id {
+      let o = Transfer.create(reference: cmd.reference, source: cmd.source)
+      return o.id
+    }
+
     workflow pay transactional {
       create(src: Acct id, reference: string) {
-        let s = Acct.get(src)
-        s.debit(money("10"))
-        let t = Transfer.create(reference: reference, source: src)
+        send DebitAcct { id: src, amount: money("10") }
+        send CreateTransfer { reference: reference, source: src }
       }
     }
   } }

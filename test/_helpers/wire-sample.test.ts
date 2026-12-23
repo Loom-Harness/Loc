@@ -51,7 +51,7 @@ system S {
       id: "00000000-0000-4000-8000-000000000001",
       title: "sample",
       status: "Draft",
-      price: "sample",
+      price: "1.00",
       ratio: 1,
       count: 1,
       ok: false,
