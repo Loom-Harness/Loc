@@ -557,6 +557,41 @@ aggregate Account is optimisticallyConcurrent, has crud { label: string  contact
 contact: { city: root.contact.city }
 ```
 
+### What `internal` and `secret` promise
+
+| | `internal` | `secret` |
+|---|---|---|
+| The field itself | in no response | in no response |
+| A value computed from it (a `derived`, a projection column, a handler's answer) | served like any other value | refused (`loom.mask-flow`) unless it is written `exposed(…)` |
+| A copy in another field, an event, a `resource`, a port or a `send` | allowed | only into another `secret` field of an aggregate, an entity part or a value object; otherwise `exposed(…)` |
+| A read that filters by it | allowed | refused unless the predicate is written `exposed(…)`, since the answer tells whether a guess is right; a sort by it is always refused |
+| The lineage of a served `provenanced` field | refused | refused |
+| `inspect`, and so log lines and exception text | shown | `<redacted>` |
+
+`internal` says "not under its own name". `secret` says "never disclosed", so a comparison counts as well: `hash == guess` answers a guess. A rule may still compare one. Whether a call is refused, and with which declared error, may depend on a secret; the `params` of the refusal leave the value out.
+
+```ddd
+aggregate Invite is optimisticallyConcurrent, has crud {
+  email: string
+  tokenHash: string secret
+  operation redeem(hash: string) { precondition tokenHash == hash }
+  unique (tokenHash)
+}
+criterion Holding(hash: string) of Invite = exposed(tokenHash == hash)
+queryHandler ByToken(hash: string): string {
+  let found = Invite.find(Holding(hash))
+  return found == null ? "none" : found.email
+}
+```
+
+```ts
+// invite.ts, invite.repository.ts
+get inspect(): string { return "Invite(" + /* … */ "tokenHash: " + "<redacted>" + /* … */ ")"; }
+const holdingCriterion = (hash: string) => eq(schema.invites.tokenHash, hash);
+```
+
+Accept a filter only where a guess is hopeless: the hash of a long random token, never a four-digit code. For a read by key, `exposed(…)` goes around the key's value: `Invite.findBy(tokenHash: exposed(hash))`. Each `exposed(…)` warns on every build (`loom.mask-exposed`). A served `derived` over a secret is refused where a masked one would be redacted, because no caller could ever see it; make it a `function` when only the model needs it.
+
 ### `unchecked` — a reference stored as given
 
 `X id unchecked` (also `X id? unchecked`, `X id[] unchecked`) on an aggregate or
@@ -823,7 +858,7 @@ A **performance** index (non-unique) is not a domain fact — it lives on the st
 
 ## `sensitive(...)`
 
-`sensitive(tag1, tag2, …)` tags a field with one or more data-category classifications. Tags are bare identifiers, opaque to the compiler — `pii`, `phi`, `cred`, `audit` are conventional but any identifier that is not a Loom keyword is accepted (`audited` is a keyword, so `sensitive(audited)` is refused). The downstream effect today: the field is **redacted in the aggregate's `inspect` / `ToString()` debug form** (so it never lands in logs, exceptions, or debugger watches). It is orthogonal to access — combine `sensitive(...) secret` for a field that is both write-only and log-redacted.
+`sensitive(tag1, tag2, …)` tags a field with one or more data-category classifications. Tags are bare identifiers, opaque to the compiler — `pii`, `phi`, `cred`, `audit` are conventional but any identifier that is not a Loom keyword is accepted (`audited` is a keyword, so `sensitive(audited)` is refused). The downstream effect today: the field is **redacted in the aggregate's `inspect` / `ToString()` debug form** (so it never lands in logs, exceptions, or debugger watches). A `mask unless` and a `secret` field are redacted there too. On node, a `--trace` line that reports a written value prints `<redacted>` for each of the three, and for a value object or part that holds one. It is orthogonal to access — combine `sensitive(...) secret` for a field that is both write-only and log-redacted.
 
 ```ddd
 context Orders {

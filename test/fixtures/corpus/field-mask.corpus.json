@@ -4,10 +4,13 @@
   "backends": "ALL",
   "note": "the CROSSING is the point: an audited op renders the masked projection twice into one method body, which is where a fixed principal-variable name collides (.NET CS0128)",
   "authzGate": {
-    "//": "The audit-history read projects the same masked shape (`historyFind` copies the list read's gate at enrichment), so it inherits the mask.",
+    "//": "The history shows its values under the gate of `read AuditEntry`, not under the mask.",
     "find GET /api/employees": "maskIsNotAStatus",
     "getById GET /api/employees/{id}": "maskIsNotAStatus",
-    "history GET /api/employees/{id}/history": "maskIsNotAStatus"
+    "explicitHandler GET /api/audit_entries": "trailGate",
+    "explicitHandler GET /api/audit_entries/{id}": "trailGate",
+    "find GET /api/audit_entries": "trailGate",
+    "getById GET /api/audit_entries/{id}": "trailGate"
   },
   "authzLadder": {
     "//": [
@@ -76,6 +79,16 @@
         "label": "mask read gate — a read ordered by a masked field is refused",
         "method": "GET",
         "path": "/api/ranking?grade=1",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "a row's history, gated by `policy { read AuditEntry … }`",
+        "method": "GET",
+        "path": "/api/employees/{id}/history",
         "arms": {
           "anonymous": null,
           "unauthorized": 403,

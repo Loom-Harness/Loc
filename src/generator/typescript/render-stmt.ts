@@ -45,6 +45,8 @@ export interface TraceCtx {
   emitTrace: boolean;
   aggregate: string;
   op: string;
+  /** The members whose value a trace line leaves out (`unprintedMembers`). */
+  unprinted?: ReadonlySet<string>;
   /** True when rendering a body on an event-sourced (`persistedAs: eventLog`)
    *  aggregate.  An `emit` then both records the event AND folds it into
    *  state via `this._apply(ev)` so the in-memory aggregate stays consistent
@@ -461,9 +463,10 @@ function withValueComputed(base: string, target: PathIR, traceCtx: TraceCtx): st
   if (!traceCtx.emitTrace) return base;
   if (target.segments.length !== 1) return base;
   const field = target.segments[0];
+  const value = traceCtx.unprinted?.has(field!) ? '"<redacted>"' : renderPath(target);
   return [
     base,
-    `${INDENT}requestLog().trace({ event: "value_computed", aggregate: "${traceCtx.aggregate}", field: "${field}", value: ${renderPath(target)} });`,
+    `${INDENT}requestLog().trace({ event: "value_computed", aggregate: "${traceCtx.aggregate}", field: "${field}", value: ${value} });`,
   ].join("\n");
 }
 
