@@ -130,10 +130,12 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  exit proof (`member-model.ts`) is where those gates are driven.  Four are
  *  builtin-records-ungated's: the by-id, retry and discard gates of a
  *  `DeadLetter` and an `AuditEntry`, whose rows no request creates; its ladder
- *  refuses a caller on each.  Two are mask-reads' `band`, a masked `derived`
+ *  refuses a caller on each.  Eight are tenant-source's folded projection: its
+ *  tenant floor under a header source, on rows no route writes; that fixture's
+ *  `test e2e` drives both orgs.  Two are mask-reads' `band`, a masked `derived`
  *  on the by-id and list reads: the planner does not evaluate a `derived`, and
  *  that fixture's `test e2e` reads it as both roles. */
-const NOT_PROBED_CEILING = 476;
+const NOT_PROBED_CEILING = 484;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {
