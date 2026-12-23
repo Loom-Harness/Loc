@@ -45,10 +45,6 @@ export const messages = {
     `Workflow '${p.workflow}': '${p.create}' is event-triggered ('by …'), so nothing calls it and ` +
     `there is no one to receive a result. Drop the ': T' and the 'return' — only a command-triggered ` +
     `'create(…)' answers its caller.`,
-  "loom.workflow-return-no-caller#unrouted": (p: { workflow: unknown; create: unknown }) =>
-    `Workflow '${p.workflow}': 'create ${p.create}(…)' declares a result, but it is not the create ` +
-    `the workflow's POST route serves (that is the unnamed command-triggered 'create(…)'), so no ` +
-    `caller receives it. Move the ': T' and 'return' to the unnamed create, or drop them.`,
   "loom.workflow-return-not-last": (p: { workflow: unknown; create: unknown }) =>
     `Workflow '${p.workflow}': 'return' in '${p.create}' must be the last top-level statement of the ` +
     `body. The result is answered after every step (and the transaction) completes, so an earlier or ` +
@@ -211,6 +207,27 @@ export const messages = {
     `workflow '${p.name}' declares no state field, so ${p.label} has no instance to ` +
     `correlate with. Drop the 'by' clause, or declare an id-shaped state field to make the ` +
     `workflow stateful.`,
+  "loom.workflow-create-event-param": (p: {
+    name: unknown;
+    create: unknown;
+    param: unknown;
+    event: unknown;
+  }) =>
+    `workflow '${p.name}': '${p.create}' takes the event '${p.event}' as parameter ` +
+    `'${p.param}' with no 'by' clause, so it is not subscribed to the event: it would be an ` +
+    `HTTP command whose body any caller can forge. Add the correlation: ` +
+    `'create(${p.param}: ${p.event}) by ${p.param}.<field>', naming the id field of ` +
+    `'${p.event}' that keys the workflow.`,
+  "loom.workflow-create-event-param#not-sole": (p: {
+    name: unknown;
+    create: unknown;
+    param: unknown;
+    event: unknown;
+  }) =>
+    `workflow '${p.name}': '${p.create}' routes by 'by' and takes the event '${p.event}' as ` +
+    `'${p.param}', but the event is not its sole, plain parameter, so nothing subscribes and ` +
+    `the starter never runs. Write 'create(${p.param}: ${p.event}) by ${p.param}.<field>' with ` +
+    `no other parameter.`,
   "loom.workflow-create-correlation-unsupplied": (p: {
     name: unknown;
     corr: unknown;
@@ -528,6 +545,11 @@ export const messages = {
     joined: unknown;
   }) =>
     `${p.owner}: 'send ${p.record}' reaches '${p.handler}', which names 'isolation(${p.level})', but the send joins the block's transaction, which runs at ${p.joined}.  Declare the workflow 'transactional(${p.level})', or drop the handler's 'isolation'.`,
+  "loom.workflow-load-array-unsupported#domain-service": (p: {
+    where: unknown;
+    repoName: unknown;
+  }) =>
+    `'${p.repoName}.all(…)' in ${p.where} without a criterion reads the whole table, and no repository emits an unbounded load to run it (the implicit 'all()' is paged).  Read the rows with '${p.repoName}.all(<Criterion>(…))'.`,
   "loom.workflow-load-array-unsupported#handler": (p: { repoName: unknown }) =>
     `'${p.repoName}.all()' in a handler body reads the whole table, and no repository emits an unbounded load to run it (the implicit 'all()' is paged).  Read the rows with '${p.repoName}.all(<Criterion>(…))'.`,
   // ----------------------------------------------------------------------

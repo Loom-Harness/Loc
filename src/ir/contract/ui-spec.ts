@@ -312,7 +312,11 @@ const stmtRule: Rule = union<StmtIR>("StmtIR", {
     variantTag: keep,
     variantShape: keep,
     armVariants: list(
-      record<ReturnVariantIR>("ReturnVariantIR", { variantTag: keep, variantShape: keep }),
+      record<ReturnVariantIR>("ReturnVariantIR", {
+        variantTag: keep,
+        variantShape: keep,
+        arms: keep,
+      }),
     ),
     origin: drop,
   },

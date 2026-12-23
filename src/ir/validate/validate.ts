@@ -209,8 +209,8 @@ import { validateValueObjectNoRequiredField } from "./checks/valueobject-no-requ
 import { validateWithOrg } from "./checks/with-org-checks.js";
 import { validateWorkflowChanges } from "./checks/workflow-changes-checks.js";
 import {
+  validateBareListReads,
   validateEventChannelAmbiguous,
-  validateHandlerCollectionLets,
   validateHandlerCreateCalls,
   validateHandlerInlineRepoCalls,
   validateHandlerStatements,
@@ -520,7 +520,7 @@ export function validateLoomModel(
     // cannot hoist into a `let` (the workflow bodies get it inside
     // `validateWorkflows`).
     validateHandlerInlineRepoCalls(c, diags);
-    validateHandlerCollectionLets(c, diags);
+    validateBareListReads(c, diags);
     validateHandlerCreateCalls(c, diags);
     validateHandlerStatements(c, diags);
     validateHandlerUnionAnswer(c, diags);

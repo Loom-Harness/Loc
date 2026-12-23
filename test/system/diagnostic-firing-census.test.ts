@@ -6983,6 +6983,16 @@ system EsNoKey {
       status: string
       create(oid: Order id) { status := "Pending" }
     }`),
+  "loom.workflow-create-event-param": `
+system S {
+  subdomain D { context Ops {
+    aggregate Order { ref: string }
+    event OrderPaid { order: Order id }
+    workflow Settle {
+      create(paid: OrderPaid) { let o = Order.get(paid.order) }
+    }
+  } }
+}`,
   // A factory call that is not its own `let` has no save to lower to.
   "loom.workflow-create-position": repoOnly(`    aggregate Order has crud {
       name: string

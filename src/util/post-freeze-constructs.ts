@@ -83,6 +83,10 @@ export type PostFreezeConstruct =
    *  variants of a `T or E` result: each arm answers its own tag
    *  (`EntryResultLeaf.cond`, `src/ir/util/entry-result.ts`). */
   | "result:perArmMatch@entry"
+  /** A returned `match` of a union result with another `match` — written, or a
+   *  union-typed value re-dispatched — in one of its arms
+   *  (`ReturnVariantIR.arms`, `EntryResultLeaf.nested`). */
+  | "result:nestedMatch@return"
   /** One deployable writing the audit (or provenance) history of contexts in
    *  more than one schema: each context keeps its own history table in its
    *  own schema (`src/ir/plan/history-tables.ts`), and a frozen backend maps
@@ -240,7 +244,10 @@ export type PostFreezeConstruct =
   /** `mask unless` on a folded projection's column: the projection's rows are
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */
-  | "mask:projectionRow@projection";
+  | "mask:projectionRow@projection"
+  /** A named command `create` beside the workflow's own start, routed at
+   *  `/workflows/<workflow>/<name>` (`commandStarts`). */
+  | "route:namedStart@workflow";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -258,6 +265,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "result:declaredError@externHandler",
   "result:multiSuccess@handler",
   "result:perArmMatch@entry",
+  "result:nestedMatch@return",
   "history:multiSchema@deployable",
   "read:eventStream@queryHandler",
   "verb:stats@queue",
@@ -297,6 +305,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "mask:projectionRow@projection",
   "stmt:advance@e2e",
   "stmt:settle@e2e",
+  "route:namedStart@workflow",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

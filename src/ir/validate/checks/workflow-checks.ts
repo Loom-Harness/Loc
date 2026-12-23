@@ -9,6 +9,7 @@ import { lowerFirst } from "../../../util/naming.js";
 import {
   REPOSITORY_CONTRACT,
   repoOpVerb,
+  repoVerbMethod,
   retrievalBaseName,
 } from "../../../util/repository-contract.js";
 import {
@@ -46,7 +47,7 @@ import {
   walkWorkflowStmtExprsDeep,
   walkWorkflowStmtsDeep,
 } from "../../util/walk.js";
-import { emitsCommandRoute } from "../../util/workflow-command-route.js";
+import { commandStarts } from "../../util/workflow-command-route.js";
 import {
   commandCreateCorrelationParam,
   facadeCreate,
@@ -202,24 +203,6 @@ export function validateWorkflows(
         origin: wf.origin,
       });
     }
-    // `create(…): T` on a COMMAND create the POST route does not serve (a named
-    // create beside the unnamed one): its result has no caller.  The
-    // event-triggered twin is refused at phase ④ (`checkWorkflowCreateReturn`),
-    // where the `by` clause is visible; which create the route serves is the
-    // facade rule, an IR fact.
-    const routed = facadeCreate(wf);
-    for (const c of wf.creates) {
-      if (!c.returnType || c.triggerKind !== "command" || c === routed) continue;
-      diags.push({
-        severity: "error",
-        code: "loom.workflow-return-no-caller",
-        message: diagMessage("loom.workflow-return-no-caller#unrouted", {
-          workflow: wf.name,
-          create: c.name ?? "create",
-        }),
-        source: `${ctx.name}/${wf.name}`,
-      });
-    }
     // `create(…): <Wf>` / `<Wf> or E` answers the workflow's instance state —
     // the row the instance-read route serves, keyed by the correlation field.
     // An uncorrelated workflow persists no such row, so there is nothing to
@@ -253,7 +236,10 @@ export function validateWorkflows(
     validateWorkflowInlineRepoCalls(ctx, wf, diags);
     validateWorkflowUnresolvedNames(ctx, wf, foreignRepos, projectionNames, declaredNames, diags);
     validateWorkflowCorrelation(ctx, wf, diags, allEvents);
-    validateWorkflowOwnStateAddressable(ctx, wf, diags);
+    // Each command start runs its own create against the instance row.
+    for (const start of commandStarts(wf)) {
+      validateWorkflowOwnStateAddressable(ctx, start.wf, diags);
+    }
     validateWorkflowEffectVocabulary(ctx, wf, diags);
     validateWorkflowCreates(wf, diags, ctx.name);
     validateWorkflowFunctions(wf, diags, ctx.name);
@@ -485,23 +471,25 @@ export function validateHandlerInlineRepoCalls(
   validateInlineRepoReads(ctx, bodies, diags);
 }
 
-/** `loom.workflow-load-array-unsupported` over a context's command / query
- *  handler bodies: a `let` over a bare repository list read (`let xs =
- *  Repo.all()`) reads the whole table, and no repository emits an unbounded
- *  load to run it (the implicit relational `all()` is paged).  The rows of a
- *  list come from `Repo.all(<Criterion>(…))`, which runs a retrieval every
- *  backend emits.  The one admitted bare read is the run a `paged` query
- *  handler returns: it pages through the aggregate's own list read, so it
- *  never loads the table (`loom.paged-query-handler-shape` owns its shape).
- *  A bare read over an event-log or document-shape aggregate is admitted too:
- *  those aggregates list in memory, with no SQL page to bound. */
-export function validateHandlerCollectionLets(
-  ctx: BoundedContextIR,
-  diags: LoomDiagnostic[],
-): void {
-  const handlers = [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])];
+/** `loom.workflow-load-array-unsupported` over every body that can bind a bare
+ *  repository list read outside a workflow: command / query handlers (a
+ *  `repo-let` statement) and `domainService` operations (a `repo-read` call).
+ *  `Repo.all()` with no criterion reads the whole table, and no repository
+ *  emits an unbounded load to run it (the implicit relational `all()` is
+ *  paged).  The rows of a list come from `Repo.all(<Criterion>(…))`, which runs
+ *  a retrieval every backend emits.
+ *
+ *  Admitted: the run a `paged` query handler returns, which pages through the
+ *  aggregate's own list read (`loom.paged-query-handler-shape` owns its shape);
+ *  and a read over an event-log or document-shape aggregate, which lists in
+ *  memory with no SQL page to bound. */
+export function validateBareListReads(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  const pagedInSql = (aggName: string): boolean => {
+    const agg = ctx.aggregates.find((a) => a.name === aggName);
+    return !agg || pagedListIsSingleTable(agg);
+  };
   const retrievals = new Set(ctx.retrievals.map((r) => r.name));
-  for (const h of handlers) {
+  for (const h of [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]) {
     // `all(<Ref>)` whose reference is no criterion lowers to a run of a
     // retrieval of that name; an undeclared one has no repository method.
     for (const top of h.statements) {
@@ -524,10 +512,7 @@ export function validateHandlerCollectionLets(
     for (const top of h.statements) {
       walkWorkflowStmtsDeep(top, (st) => {
         if (st.kind !== "repo-let" || st.op !== "select-many" || st === pagedRun) return;
-        // An event-log or document-shape aggregate lists in memory, so its bare read is
-        // bounded by what the repository already loads for the derived list.
-        const agg = ctx.aggregates.find((a) => a.name === st.aggName);
-        if (agg && !pagedListIsSingleTable(agg)) return;
+        if (!pagedInSql(st.aggName)) return;
         diags.push({
           severity: "error",
           code: "loom.workflow-load-array-unsupported",
@@ -535,10 +520,41 @@ export function validateHandlerCollectionLets(
             repoName: st.repoName,
           }),
           source: `${ctx.name}/${h.name}`,
+          ...(h.origin ? { origin: h.origin } : {}),
         });
       });
     }
   }
+  eachContextBody(ctx, {}, (b) => {
+    if (b.kind !== "domain-service" || b.form !== "stmts") return;
+    const op = b.decl;
+    const svc = b.source.split("/")[1];
+    for (const top of b.stmts) {
+      walkStmtExprsDeep(top, (e) => {
+        if (e.kind !== "call" || e.callKind !== "repo-read") return;
+        const read = e.repoRead;
+        // A read with a `retrievalName` runs that retrieval; a declared find
+        // keeps its own name.
+        if (
+          read.op !== "select-many" ||
+          read.method !== repoVerbMethod("all") ||
+          read.retrievalName
+        )
+          return;
+        if (!pagedInSql(read.aggregate)) return;
+        diags.push({
+          severity: "error",
+          code: "loom.workflow-load-array-unsupported",
+          message: diagMessage("loom.workflow-load-array-unsupported#domain-service", {
+            where: `domainService '${svc}' operation '${op.name}'`,
+            repoName: read.repo,
+          }),
+          source: `${ctx.name}/${svc}.${op.name}`,
+          ...(op.origin ? { origin: op.origin } : {}),
+        });
+      });
+    }
+  });
 }
 
 /** The statement checks a command / query handler body shares with a workflow
@@ -989,6 +1005,40 @@ function validateWorkflowCreates(wf: WorkflowIR, diags: LoomDiagnostic[], ctxNam
     });
   }
 
+  // An event-typed parameter is legal in one shape only: the sole parameter of
+  // a `by`-routed create, which subscribes to the event.  Without `by` the
+  // create is a command: its route takes the event as the request body, so any
+  // caller can forge it and the real event never starts anything.  With `by`
+  // beside other parameters nothing subscribes and no route is emitted.
+  for (const c of creates) {
+    const param = c.params.find((p) => eventTypeName(p.type) !== undefined);
+    if (!param) continue;
+    if (c.triggerKind === "event" && c.eventRef && c.params.length === 1) continue;
+    const event = eventTypeName(param.type);
+    const create = c.name ?? "create";
+    const name = param.name;
+    diags.push({
+      severity: "error",
+      code: "loom.workflow-create-event-param",
+      message:
+        c.triggerKind === "command"
+          ? diagMessage("loom.workflow-create-event-param", {
+              name: wf.name,
+              create,
+              param: name,
+              event,
+            })
+          : diagMessage("loom.workflow-create-event-param#not-sole", {
+              name: wf.name,
+              create,
+              param: name,
+              event,
+            }),
+      source: src,
+      origin: wf.origin,
+    });
+  }
+
   // rule 22 — no two creates share a name.
   const nameCounts = new Map<string, number>();
   for (const c of creates) {
@@ -1032,6 +1082,13 @@ function validateWorkflowCreates(wf: WorkflowIR, diags: LoomDiagnostic[], ctxNam
       });
     }
   }
+}
+
+/** The event a parameter type carries, looking through `?` and `[]`. */
+function eventTypeName(t: TypeIR): string | undefined {
+  if (t.kind === "optional") return eventTypeName(t.inner);
+  if (t.kind === "array") return eventTypeName(t.element);
+  return t.kind === "entity" && t.declKind === "event" ? t.name : undefined;
 }
 
 /** The resolved type a `by <expr>` correlation expression yields — a member
@@ -1259,7 +1316,6 @@ function validateWorkflowOwnStateAddressable(
   const idFields = stateFields.filter((f) => f.type.kind === "id");
   if (idFields.length !== 1) return; // 0: see above.  >1: `correlation-field-ambiguous`.
   if (wf.eventSourced) return; // folded from a stream; no mutable row to key.
-  if (!emitsCommandRoute(wf)) return; // event-triggered facade: routed by `by`.
   if (commandCreateCorrelationParam(wf)) return; // addressable — the emitters key on it.
 
   const corr = idFields[0].name;

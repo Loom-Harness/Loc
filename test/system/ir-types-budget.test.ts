@@ -45,7 +45,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // whole level), a row rule's `crossTenant` mark (absent = a share), an event's
   // `crossTenant` mark (absent = a tenant event), a channel's key, a
   // union payload's variants, a monomorphized payload's carrier, a domain
-  // service op's return, a retrieval's criterion, the `declaredPublished`
+  // service op's return and its `origin` (absent on a synthesised op), a retrieval's criterion, the `declaredPublished`
   // mark on an event, enum, value object and record (absent = internal to its
   // context), the shared `Bypassing`
   // stance, `readsDefaultDenied`, `readsBeforeWrites` (absent on a frozen
@@ -54,7 +54,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `label` (absent on an unlabelled row), and the marks of a declaration that
   // belongs to no one context: a payload's `systemLevel` and the `builtin` of an
   // enum, value object and payload (absent on a context's own declaration).
-  "context.ts": 31,
+  "context.ts": 32,
 
   // Kept: a binding's per-kind knobs (absent = not declared, which the
   // capability check tells apart from a declared knob), a frontend's target /
@@ -99,7 +99,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // Kept: an operation `emit`'s `inOrg`, absent on every emit outside a
   // `with organizationContext.org = …` block (the event is raised in the
   // operation's own org).
-  "stmt.ts": 10,
+  // A returned match arm's `arms`: present only where the arm's value is itself
+  // a `match`.
+  "stmt.ts": 11,
 
   // Kept: the declared-or-absent system blocks (`user`, `auth`, `tenancy`,
   // `theme`, the service principals — absent keeps a system that declares
