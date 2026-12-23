@@ -35,6 +35,7 @@ import {
   stampImportLine,
   stampInsertCall,
 } from "./emit/audit-stamp.js";
+import { storedValueObject } from "./emit/value-objects.js";
 import { inMemoryRunMethod, type RunLocals } from "./in-memory-run.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
@@ -822,7 +823,10 @@ export function deserializeField(
   if (t.kind === "valueobject") {
     const vo = findValueObjectInScope(ctx, t.name);
     if (!vo) return accessor;
-    return `new ${vo.name}(${vo.fields.map((vf) => deserializeField(vf.type, `${accessor}.${vf.name}`, ctx)).join(", ")})`;
+    const args = vo.fields
+      .map((vf) => deserializeField(vf.type, `${accessor}.${vf.name}`, ctx))
+      .join(", ");
+    return storedValueObject(vo, vo.name, args);
   }
   if (t.kind === "array") {
     if (t.element.kind === "id") {

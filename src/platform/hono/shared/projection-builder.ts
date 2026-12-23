@@ -15,12 +15,13 @@ import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import {
   needsWireProjection,
   RAW_INSTANT_FN,
+  rawDecimalFields,
   rawInstantFields,
   rawRowWireExpr,
   rawRowWireObject,
   renderRawInstantHelper,
 } from "../../../generator/typescript/raw-row-wire.js";
-import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
+import { renderTsExpr, type TsRenderContext } from "../../../generator/typescript/render-expr.js";
 import { refsTsSymbol, T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
 import {
@@ -528,7 +529,9 @@ function emitFoldHandler(
   ];
   const apply = (handle: string, indent: string): string[] => [
     `${indent}const state = (await load${T}(${handle}, __key${cols ? ", __tenant" : ""})) ?? ${allocate};`,
-    ...foldSteps(p, h).map((step) => `${indent}${renderFoldStep(step, ctxDecls).trimStart()}`),
+    ...foldSteps(p, h).map(
+      (step) => `${indent}${renderFoldStep(step, foldContext(p), ctxDecls).trimStart()}`,
+    ),
     `${indent}await save${T}(${handle}, state);`,
   ];
   if (consumerKey === undefined) {
@@ -592,13 +595,31 @@ function tsRowSeed(sd: FoldRowSeed): string {
 }
 
 /** One fold step (`foldSteps`) as TypeScript against the loaded row `state`. */
+/** The fold's render context: a state field read in an expression is the
+ *  domain value, decoded from the column representation `toColumn` stores. */
+function foldContext(p: ProjectionIR): TsRenderContext {
+  const types = new Map(p.stateFields.map((f) => [f.name, f.type] as const));
+  return {
+    thisName: "state",
+    propExpr: (name) => {
+      const t = types.get(name);
+      const prim = unwrapOptional(t);
+      if (prim?.kind !== "primitive" || (prim.name !== "money" && prim.name !== "decimal"))
+        return undefined;
+      const column = `state.${name}`;
+      const value = numericEncode(TS_NUMERIC, prim.name, "repo-read", `${column} ?? 0`);
+      return t?.kind === "optional" ? `(${column} == null ? null : ${value})` : value;
+    },
+  };
+}
+
 function renderFoldStep(
   step: FoldStep,
+  ctx: TsRenderContext,
   /** The hosting context — needed only to resolve a value-object field's leaf
    *  columns (`ir/plan/value-object-columns.ts`); absent leaves every field on its single prop. */
   voFields?: EnrichedBoundedContextIR,
 ): string {
-  const ctx = { thisName: "state" } as const;
   switch (step.kind) {
     case "set": {
       const field = step.field;
@@ -836,6 +857,7 @@ function emitProjectionReaders(
   const rowClass = mikroProjectionRowClass(p);
   const corr = p.correlationField;
   const instants = rawInstantFields(p.wireShape);
+  const decimals = rawDecimalFields(p.wireShape);
   const tenancy = foldTenancyFor(p);
   const rungs = foldReadRungs(p.name, ctx);
   const mikroScope = mikroFoldScope(tenancy, rungs, operatingScope);
@@ -880,9 +902,9 @@ function emitProjectionReaders(
   // A masked row is copied before it is redacted, never nulled in place.
   const wire = nest
     ? rawRowWireObject("row", p.wireShape ?? [], ctx)
-    : masks.length > 0 && instants.length === 0
+    : masks.length > 0 && instants.length === 0 && decimals.length === 0
       ? "{ ...row }"
-      : rawRowWireExpr("row", instants);
+      : rawRowWireExpr("row", instants, decimals);
   return [
     rowAlias,
     "",
@@ -1001,7 +1023,10 @@ function emitProjectionRoutes(
     // through `toJSON`'s padded `.000` fraction.  A datetime-free projection
     // keeps the verbatim `rows` expression.
     const rowsExpr =
-      nest || instants.length > 0 || projectionRowMasks(p).length > 0
+      nest ||
+      instants.length > 0 ||
+      rawDecimalFields(p.wireShape).length > 0 ||
+      projectionRowMasks(p).length > 0
         ? `rows.map(${projectionWireName(p)})`
         : "rows";
     out.push(
