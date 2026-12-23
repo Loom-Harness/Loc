@@ -30,7 +30,7 @@ system ExternHandlerContracts {
       projection Totals keyed by order {
         order: Order id
         count: int
-        on(c: Counted) { count := count + 1 }
+        on(c: Counted) { count := 1 }
       }
 
       queryHandler AsPayload(sku: string): Summary extern;

@@ -97,7 +97,7 @@ import {
   envForPart,
   isInfallibleConversion,
 } from "./_shared.js";
-import { misfit, notBool } from "./branch-values.js";
+import { type Misfit, misfit, notBool } from "./branch-values.js";
 import { modelContents } from "./model-contents.js";
 import { checkConstructionArgTypes, checkExprCallArgs } from "./statements.js";
 
@@ -702,11 +702,11 @@ function checkCollectionCall(
     }
     const expected: Ty =
       param.kind === "int" ? T.prim("int") : param.kind === "string" ? T.prim("string") : element;
-    const bad =
+    const bad: Misfit | undefined =
       param.kind === "lambda"
         ? isLambda(arg.value)
           ? undefined
-          : { type: typeOf(arg.value, env) }
+          : { node: arg.value, type: typeOf(arg.value, env) }
         : misfit(
             arg.value,
             env,
@@ -724,7 +724,7 @@ function checkCollectionCall(
         actual: typeToString(bad.type),
         signature: renderCollectionSignature(op),
         expected: param.kind === "lambda" ? "a lambda" : typeToString(expected),
-        ...("branch" in bad ? { branch: bad.branch } : {}),
+        branch: bad.branch,
       }),
       arg,
     );
