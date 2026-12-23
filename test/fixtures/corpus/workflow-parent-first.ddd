@@ -70,3 +70,10 @@ system WorkflowParentFirst {
     expect(api.seeds.getById(seed.id).label).toBe("z")
   }
 }
+
+language Domain {
+  term Batch { plural: Batches }
+  term Seed { plural: Seeds }
+  term Line { plural: Lines }
+  term fanOut { plural: fanOuts }
+}

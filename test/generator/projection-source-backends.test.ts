@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { uncheckedInt } from "../_helpers/unchecked-int.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -37,7 +38,7 @@ const src = (platform: string, select = "orderId = t.orderId, total = t.total") 
 `;
 
 async function allFiles(platform: string, select?: string): Promise<string> {
-  const files = await generateSystemFiles(src(platform, select));
+  const files = await generateSystemFiles(withPlurals(src(platform, select)));
   return [...files.values()].join("\n \n");
 }
 

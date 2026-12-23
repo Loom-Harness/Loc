@@ -120,3 +120,12 @@ system WorkflowSendStart {
     api.accounts.destroy(a)
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+  term Tab { plural: Tabs }
+  term Hold { plural: Holds }
+  term Opener { plural: Openers }
+  term Holder { plural: Holders }
+  term OpenThenFail { plural: OpenThenFails }
+}

@@ -17,7 +17,6 @@ export const segments = [
   "policy",
   "auth",
   "requires",
-  "mask",
   "sensitive",
   "sensitivity",
   "user",
@@ -142,8 +141,6 @@ export const messages = {
   // src/language/validators/types.ts
   // ----------------------------------------------------------------------
   // --- the M-T9.56 drain of `types.ts` ------------------------------------
-  "loom.mask-unless-not-bool": (p: { name: unknown; actual: unknown }) =>
-    `'mask unless' on '${p.name}' must be of type 'bool', got '${p.actual}'.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/query-checks.ts

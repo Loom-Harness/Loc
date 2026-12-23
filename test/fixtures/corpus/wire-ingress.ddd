@@ -89,3 +89,7 @@ system WireIngress {
     expect(api.products.getById(p)).toThrow(404)
   }
 }
+
+language Domain {
+  term Product { plural: Products }
+}

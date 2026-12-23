@@ -62,6 +62,8 @@ const SYS = `
       expect(open.code).toBe("B")
     }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 const e2eOf = async (src: string): Promise<string> =>
@@ -155,7 +157,9 @@ describe("e2e `destroy` — the canonical DELETE route", () => {
           api.orders.destroy(a)
         }
       }
-    `;
+    
+language Domain { term Order { plural: Orders } }
+`;
     expect([...(await derivedRoutes(named))].filter((r) => r.startsWith("delete "))).toEqual([]);
     const { model } = await parseString(named, { validate: false });
     const diags = validateLoomModel(enrichLoomModel(lowerModel(model)));

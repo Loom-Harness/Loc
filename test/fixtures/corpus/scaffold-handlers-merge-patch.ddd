@@ -65,3 +65,7 @@ system ScaffoldHandlersMergePatch {
     expect(api.tickets.all().total).toBe(0)
   }
 }
+
+language Domain {
+  term Ticket { plural: Tickets }
+}

@@ -52,6 +52,8 @@ const displaySystem = (target: string): string => `
     deployable api { platform: node, contexts: [Projects], dataSources: [appState], port: 3000, serves: none }
     deployable web { platform: ${platformOf(target)}${designClauseFor(target)}, targets: api, ui: WebApp, port: 3001 }
   }
+
+language Domain { term Project { plural: Projects } term Task { plural: Tasks } }
 `;
 
 /** No `display` on `Customer` — so no `X id` FIELD may point at it from a
@@ -76,6 +78,8 @@ const noDisplaySystem = (target: string): string => `
     deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none }
     deployable web { platform: ${platformOf(target)}${designClauseFor(target)}, targets: api, ui: WebApp, port: 3001 }
   }
+
+language Domain { term Customer { plural: Customers } }
 `;
 
 interface Case {

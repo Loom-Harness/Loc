@@ -64,4 +64,8 @@ system Desk {
     auth: required
   }
 }
+language Domain {
+  term Agent { plural: Agents }
+  term Payment { plural: Payments }
+}
 // loom-test-source: test/fixtures/corpus/auth-id-claim-foreign.ddd

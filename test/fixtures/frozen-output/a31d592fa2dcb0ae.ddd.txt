@@ -91,4 +91,7 @@ system HandlerPagedRun {
     expect(api.ordering.pagedOrders().total).toBe(2)
   }
 }
+language Domain {
+  term Order { plural: Orders }
+}
 // loom-test-source: test/fixtures/corpus/handler-paged-run.ddd

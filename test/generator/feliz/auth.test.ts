@@ -8,6 +8,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const AUTH = `
 system Secure {
@@ -40,11 +41,11 @@ system Secure {
 const NO_AUTH = AUTH.replace(" auth: required", "").replace(" auth: ui", "");
 
 async function appFs(source: string): Promise<string> {
-  const files = await generateSystemFiles(source);
+  const files = await generateSystemFiles(withPlurals(source));
   return [...files.entries()].find(([p]) => p.endsWith("src/App.fs"))![1];
 }
 async function fsproj(source: string): Promise<string> {
-  const files = await generateSystemFiles(source);
+  const files = await generateSystemFiles(withPlurals(source));
   return [...files.entries()].find(([p]) => p.endsWith("App.fsproj"))![1];
 }
 
@@ -108,7 +109,7 @@ describe("feliz auth gate", () => {
   });
 
   it("validates cleanly through validateLoomModel", async () => {
-    const { errors } = await parseString(AUTH, { validate: true });
+    const { errors } = await parseString(withPlurals(AUTH), { validate: true });
     expect(errors).toEqual([]);
   });
 });

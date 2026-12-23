@@ -22,3 +22,7 @@ system Shop {
   resource ordersState { for: Ordering, kind: state, use: pg }
   deployable api { platform: dotnet, contexts: [Ordering], dataSources: [ordersState], port: 8080, serves: none }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

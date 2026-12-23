@@ -171,3 +171,9 @@ system ChangeAuditedSys {
     expect(api.orders.trail()).toThrow(403)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Restock { plural: Restocks }
+  term Echo { plural: Echos }
+}

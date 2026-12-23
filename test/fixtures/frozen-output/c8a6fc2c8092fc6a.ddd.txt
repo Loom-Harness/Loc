@@ -44,3 +44,10 @@ system EmbSys {
     port: 8000
   }
 }
+
+language Domain {
+  term Tag { plural: Tags }
+  term Order { plural: Orders }
+  term LineItem { plural: LineItems }
+  term Memo { plural: Memos }
+}

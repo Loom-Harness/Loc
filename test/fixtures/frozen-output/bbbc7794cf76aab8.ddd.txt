@@ -20,3 +20,7 @@ system Fixture {
     serves: FixtureApi
   }
 }
+
+language Domain {
+  term Doc { plural: Docs }
+}

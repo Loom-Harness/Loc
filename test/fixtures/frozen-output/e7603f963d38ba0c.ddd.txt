@@ -101,3 +101,11 @@ system WorkflowSaveOnceRelations {
     api.tags.destroy(a)
   }
 }
+
+language Domain {
+  term Tag { plural: Tags }
+  term Post { plural: Posts }
+  term Note { plural: Notes }
+  term curate { plural: curates }
+  term prune { plural: prunes }
+}

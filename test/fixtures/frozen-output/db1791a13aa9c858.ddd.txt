@@ -100,4 +100,8 @@ system EsWorkflowBody {
     expect(api.orders.getById(spare)).toThrow(404)
   }
 }
+language Domain {
+  term Order { plural: Orders }
+  term Billing { plural: Billings }
+}
 // loom-test-source: test/fixtures/corpus/eventsourced-workflow-body.ddd

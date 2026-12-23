@@ -75,4 +75,9 @@ system SymbolCollisions {
     port: 4000
   }
 }
+language Domain {
+  term ServiceProvider { plural: ServiceProviders }
+  term RaiseIfPresent { plural: RaiseIfPresents }
+  term ThenIfPresent { plural: ThenIfPresents }
+}
 // loom-test-source: test/fixtures/corpus/domain-symbol-collisions.ddd

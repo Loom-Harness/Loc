@@ -25,3 +25,7 @@ system Files {
   deployable api { platform: node contexts: [Ctx] dataSources: [st, fs] serves: FApi port: 3000 }
   deployable mobile { platform: flutter targets: api ui: App { F: api } port: 3006 }
 }
+
+language Domain {
+  term Doc { plural: Docs }
+}

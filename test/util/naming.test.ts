@@ -9,6 +9,7 @@ import {
   indent,
   lowerFirst,
   plural,
+  setDeclaredPlurals,
   snake,
   upperFirst,
 } from "../../src/util/naming.js";
@@ -43,25 +44,27 @@ describe("naming — snake", () => {
   });
 });
 
-describe("naming — plural (conservative rules)", () => {
-  it("y → ies only when not preceded by a vowel", () => {
-    expect(plural("category")).toBe("categories");
-    expect(plural("currency")).toBe("currencies");
-    expect(plural("day")).toBe("days");
-    expect(plural("key")).toBe("keys");
+describe("naming — plural", () => {
+  it("answers a name as written when the dictionary has no term for it", () => {
+    for (const name of ["category", "day", "Box", "church", "order"]) {
+      expect(plural(name)).toBe(name);
+    }
   });
 
-  it("s / x / z / ch / sh → +es", () => {
-    expect(plural("bus")).toBe("buses");
-    expect(plural("box")).toBe("boxes");
-    expect(plural("buzz")).toBe("buzzes");
-    expect(plural("church")).toBe("churches");
-    expect(plural("dish")).toBe("dishes");
-  });
-
-  it("default → +s", () => {
-    expect(plural("order")).toBe("orders");
-    expect(plural("product")).toBe("products");
+  it("answers the declared plural, never an inflected one", () => {
+    setDeclaredPlurals(
+      new Map([
+        ["Person", "People"],
+        ["Category", "Categories"],
+      ]),
+    );
+    try {
+      expect(plural("Person")).toBe("People");
+      expect(plural("category")).toBe("categories");
+      expect(plural("Product")).toBe("Product");
+    } finally {
+      setDeclaredPlurals(new Map());
+    }
   });
 });
 

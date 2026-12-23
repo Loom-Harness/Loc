@@ -13,6 +13,7 @@ import {
 import { routeHandler } from "../../../src/ir/plan/route-handler.js";
 import { walkWorkflowStmtsDeep } from "../../../src/ir/util/walk.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SOURCE = (touchBody: string): string => `system S {
   subdomain Notes {
@@ -44,7 +45,7 @@ const SOURCE = (touchBody: string): string => `system S {
 }`;
 
 async function load() {
-  const loom = await buildLoomModel(SOURCE('n.rename("x")'));
+  const loom = await buildLoomModel(withPlurals(SOURCE('n.rename("x")')));
   const ctx = enrichedContexts(loom)[0]!;
   return { loom, ctx };
 }

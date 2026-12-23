@@ -54,3 +54,8 @@ system CriterionMatchAll {
     expect(api.items.getById(b)).toThrow(404)
   }
 }
+
+language Domain {
+  term Item { plural: Items }
+  term bumpAll { plural: bumpAlls }
+}

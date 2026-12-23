@@ -10,6 +10,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { javaDocumentedRoutes } from "../_helpers/java-openapi-annotations.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string) => `
@@ -28,7 +29,7 @@ system S {
 `;
 
 async function fileEndingWith(platform: string, suffix: string): Promise<string> {
-  const files = await generateSystemFiles(src(platform));
+  const files = await generateSystemFiles(withPlurals(src(platform)));
   const key = [...files.keys()].find((k) => k.endsWith(suffix));
   expect(key, `${suffix} not emitted`).toBeDefined();
   return files.get(key!)!;
@@ -42,7 +43,7 @@ describe("routed read — the OpenAPI contract every backend declares", () => {
   });
 
   it("java: the contract customizer pins the 200 body and the error set", async () => {
-    const files = await generateSystemFiles(src("java"));
+    const files = await generateSystemFiles(withPlurals(src("java")));
     const route = javaDocumentedRoutes(files).get("get /api/orders/by_code");
     expect(route).toBeDefined();
     expect(route?.errors).toEqual([404, 422]);

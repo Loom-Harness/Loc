@@ -22,6 +22,8 @@ system Billder {
   }
   deployable api { platform: node, contexts: [Invoicing], port: 3000, auth: required, tenant: user.tenantId, serves: none }
 }
+
+language Domain { term Invoice { plural: Invoices } term Plan { plural: Plans } term Organization { plural: Organizations } }
 `;
 
 describe("tenancy — SystemIR lowering", () => {
@@ -45,7 +47,9 @@ describe("tenancy — SystemIR lowering", () => {
       system D { subdomain M { context C {
         aggregate Order { subject: string }
       }}}
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     expect(ir.systems[0]!.tenancy).toBeUndefined();
   });
 });
@@ -69,7 +73,9 @@ describe("event capabilities — EventIR lowering", () => {
           }
         }
       }
-    `);
+    
+language Domain { term Org { plural: Orgs } term Invoice { plural: Invoices } term Plan { plural: Plans } }
+`);
     const ctx = (n: string) => ir.systems[0]!.subdomains[0]!.contexts.find((c) => c.name === n)!;
     const ev = (c: string, n: string) => ctx(c).events.find((e) => e.name === n)!;
     expect(ev("Billing", "Issued").capabilities).toEqual(["tenantOwned"]);

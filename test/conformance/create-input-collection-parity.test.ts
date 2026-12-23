@@ -58,7 +58,9 @@ const FIXTURE = (platform: string) => `system S {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
-}`;
+}
+language Domain { term Voyage { plural: Voyages } }
+`;
 
 async function voyage() {
   const model = await buildLoomModel(FIXTURE("node"));
