@@ -1376,6 +1376,10 @@ system P {
     "",
     "      entity Part { n: int }\n      contains parts: Part[]?",
   ),
+  "loom.containment-required-unset": aggShape(
+    "",
+    "      n: int\n      entity Part { n: int }\n      contains part: Part",
+  ),
   "loom.convert-aggregate-no-display": orderTypes("derived self: string = string(this)"),
   "loom.convert-non-primitive": orderTypes("derived bad: string = string(tag)"),
   "loom.convert-pair-invalid": orderTypes("derived bad: decimal = decimal(name)"),

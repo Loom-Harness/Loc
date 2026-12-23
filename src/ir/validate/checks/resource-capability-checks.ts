@@ -14,11 +14,17 @@ import {
 } from "../../../util/source-types.js";
 import { principalLessApiCalls } from "../../enrich/hosting-facts.js";
 import type {
+  AggregateIR,
   ConfigEntryIR,
   ConfigValueIR,
+  EnrichedAggregateIR,
   EnrichedSystemIR,
+  FieldIR,
   SystemIR,
 } from "../../types/loom-ir.js";
+import { isRefCollectionType } from "../../util/ref-collection.js";
+import { effectiveSavingShape } from "../../util/resolve-datasource.js";
+import { isValueCollectionType } from "../../util/value-collections.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 /** Returns a human-readable reason a dataSource of `kind` covers
@@ -183,13 +189,18 @@ function validateManualIndexes(
   // the binding's context.  `index: Project.name` names the entity explicitly,
   // so the column resolves against THAT entity, not any table that has the name.
   const fieldsByEntity = new Map<string, Set<string>>();
+  // The fields of each entity that are stored in no column of its table, with
+  // the reason an `index:` on them cannot be honoured.
+  const columnless = new Map<string, Map<string, { why: string; alone: boolean }>>();
   for (const sub of sys.subdomains) {
     for (const ctx of sub.contexts) {
       if (ctx.name !== r.contextName) continue;
       for (const agg of ctx.aggregates) {
         fieldsByEntity.set(agg.name, new Set(agg.fields.map((f) => f.name)));
+        columnless.set(agg.name, columnlessFields(agg, agg.fields));
         for (const part of agg.parts) {
           fieldsByEntity.set(part.name, new Set(part.fields.map((f) => f.name)));
+          columnless.set(part.name, columnlessFields(agg, part.fields));
         }
       }
     }
@@ -222,9 +233,50 @@ function validateManualIndexes(
           }),
           source: `${sys.name}/${label}`,
         });
+        continue;
+      }
+      const none = columnless.get(spec.entity)?.get(col);
+      if (none && !(none.alone && spec.columns.length === 1)) {
+        diags.push({
+          severity: "error",
+          code: "loom.resource-index-unknown-column",
+          message: diagMessage("loom.resource-index-unknown-column#no-column", {
+            label,
+            entity: spec.entity,
+            col,
+            why: none.why,
+          }),
+          source: `${sys.name}/${label}`,
+        });
       }
     }
   }
+}
+
+/** `alone`: an index on that one field is already there (a reference
+ *  collection's join table is keyed and indexed), so it is accepted and adds
+ *  nothing. */
+function columnlessFields(
+  agg: AggregateIR,
+  fields: readonly FieldIR[],
+): Map<string, { why: string; alone: boolean }> {
+  const out = new Map<string, { why: string; alone: boolean }>();
+  for (const f of fields) {
+    if (effectiveSavingShape(agg as EnrichedAggregateIR) === "document") {
+      out.set(f.name, {
+        why: "a `shape: document` aggregate has no column per field",
+        alone: false,
+      });
+    } else if (isValueCollectionType(f.type)) {
+      out.set(f.name, { why: "a value-object list lives in its own table", alone: false });
+    } else if (isRefCollectionType(f.type.kind === "optional" ? f.type.inner : f.type)) {
+      out.set(f.name, {
+        why: "a reference list lives in its join table, which is already indexed, so it cannot be part of a composite index",
+        alone: true,
+      });
+    }
+  }
+  return out;
 }
 
 function checkConfigBlock(

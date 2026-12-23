@@ -233,6 +233,7 @@ import { validateLoweringViolations } from "./checks/lowering-checks.js";
 import { validateOrgSwitch } from "./checks/org-switch-checks.js";
 import { validatePageCalls } from "./checks/page-call-checks.js";
 import { validateUnlinkedPages } from "./checks/page-unlinked.js";
+import { validateRequiredContainments } from "./checks/required-containment-checks.js";
 import { validateUnresolvedTypes } from "./checks/unresolved-type-checks.js";
 
 // ---------------------------------------------------------------------------
@@ -620,6 +621,7 @@ export function validateLoomModel(
   validateIfStatementPlacement(loom, diags);
   validateElixirMatchStatements(loom, diags);
   validateElixirBoundMutatingCalls(loom, diags);
+  validateRequiredContainments(loom, diags);
   validateCreatePosition(loom, diags);
   // Last: it speaks only when no check above refused the model.
   validateUnresolvedTypes(loom, diags);

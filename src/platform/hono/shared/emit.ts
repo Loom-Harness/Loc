@@ -1875,6 +1875,7 @@ export function generateTypeScriptForContexts(
     renderHttpIndex(merged, {
       systemTables,
       ...(databases ? { severalDatabases: true } : {}),
+      ...(system && !system.migrations?.length ? { noMigrator: true } : {}),
       ...(system && usesTestClock(system.sys)
         ? { testClock: { timerTables: claimedTimerTables(system, systemTables) } }
         : {}),

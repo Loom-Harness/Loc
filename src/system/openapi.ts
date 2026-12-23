@@ -211,7 +211,10 @@ function schemaFor(t: TypeIR, dir: Direction, used: Used): Schema {
   const bytes = bytesType(t);
   if (bytes) return bytes.optional ? nullable(BYTES_JSON) : BYTES_JSON;
   const info = wireTypeInfo(t, dir === "response" ? "response" : "request");
-  if (info.isNullable) return nullable(schemaFor(peelNullable(t), dir, used));
+  if (info.isNullable) {
+    const s = schemaFor(peelNullable(t), dir, used);
+    return used.live && typeof s.$ref === "string" ? { anyOf: [s, { type: "null" }] } : nullable(s);
+  }
   if (info.isCollection) return { type: "array", items: schemaFor(peelCollection(t), dir, used) };
   switch (info.refKind) {
     case "primitive":
@@ -252,7 +255,7 @@ function primitiveSchema(name: string, dir: Direction, used: Used): Schema {
     case "decimal":
       return { type: "number" };
     case "money":
-      return { type: "string" };
+      return used.live ? { type: "string", format: "decimal" } : { type: "string" };
     case "string":
       return { type: "string" };
     case "bool":
@@ -335,6 +338,10 @@ interface Used {
   entities: Set<string>;
   payloads: Set<string>;
   audit: boolean;
+  /** The reference of a live backend says what its server does: an absent named
+   *  value is `$ref` or `null` (`docs/decisions/D-ABSENCE-MODEL.md`), and
+   *  money is a `decimal` string.  A frozen backend's reference is unchanged. */
+  live: boolean;
   /** The deployable's server refuses a `guid` input that is no uuid, and says
    *  `format: uuid` for it (a frozen backend does neither). */
   uuidGuids: boolean;
@@ -1303,6 +1310,7 @@ function renderOpenApi(
       entities: new Set(),
       payloads: new Set(),
       audit: false,
+      live: factsFor(d.platform)?.frozen !== true,
       uuidGuids: factsFor(d.platform)?.frozen === false,
     },
   };
