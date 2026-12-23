@@ -124,7 +124,7 @@
   "test/generator/feliz/no-js-isms.test.ts#c1322fa09a :: ir-differs": {"n": 29, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
   "test/generator/feliz/no-js-isms.test.ts#d700c55ce5 :: ir-differs": {"n": 4, "why": "the document's text changed when `scaffold(...)` named its api (or a test model was reformatted for it), so its count moved to this key; scaffold-synthesised page chains and route calls have no source text"},
   "test/generator/feliz/table-controls.test.ts#bb6974bbb0 :: ir-differs": {"n": 1, "why": "the document's text changed when `scaffold(...)` named its api (or a test model was reformatted for it), so its count moved to this key; scaffold-synthesised page chains and route calls have no source text"},
-  "test/generator/feliz/workflow-instance-model-fields.test.ts#7443fde3fb :: ir-differs": {"n": 2, "why": "re-keyed after the window-1A merge"},
+  "test/generator/feliz/workflow-instance-model-fields.test.ts#2d18983d25 :: ir-differs": {"n": 2, "why": "re-keyed after the window-1A merge"},
   "test/generator/field-error-aria.test.ts#b7f6bb0ce7 :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge"},
   "test/generator/flutter/action-navigate.test.ts#818ca3df4f :: ir-differs": {"n": 4, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
   "test/generator/flutter/action.test.ts#85fc5f553f :: ir-differs": {"n": 8, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
