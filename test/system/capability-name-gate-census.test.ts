@@ -128,6 +128,18 @@ const WAIVERS: Readonly<Record<string, Waiver>> = {
     "The tenant-less body check",
   ),
   "src/ir/plan/unique-key.ts#uniqueKeyPerOrg#hasTenantOwned": tenantOwned("The per-org unique key"),
+  "src/generator/typescript/ref-admission.ts#refAdmissionLines#hasTenantRegistry": tenantOwned(
+    "The reference admission scope",
+  ),
+  "src/generator/typescript/ref-admission.ts#foreignGateLines#hasTenantRegistry": tenantOwned(
+    "The foreign reference gate",
+  ),
+  "src/generator/typescript/ref-admission.ts#mikroRefAdmissionLines#hasTenantRegistry": tenantOwned(
+    "The MikroORM reference admission",
+  ),
+  "src/ir/plan/cross-tenant-writes.ts#readsAcrossTenants#hasTenantOwned": tenantOwned(
+    "The cross-tenant write plan",
+  ),
   // -- tenantMembership -----------------------------------------------------
   "src/ir/plan/membership-role.ts#membershipRole#membershipAggregateOf": {
     deferred:

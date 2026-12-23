@@ -795,6 +795,21 @@ function lowerWorkflowStatements(
   return { statements: into, envAfter: walkEnv };
 }
 
+/** The aggregate a binding declared before a block holds, or `undefined` for a
+ *  name that is not an aggregate binding in scope.  An optional binding counts
+ *  too: an op on it un-narrowed is refused by `loom.nullable-receiver`, which
+ *  names that defect on its own. */
+function outerAggregate(
+  env: Env,
+  aggsByName: ReadonlyMap<string, unknown>,
+): (name: string) => string | undefined {
+  return (name) => {
+    const local = env.locals.get(name)?.type;
+    const t = local?.kind === "optional" ? local.inner : local;
+    return t?.kind === "entity" && aggsByName.has(t.name) ? t.name : undefined;
+  };
+}
+
 /** Lower one workflow statement, then stamp its `.ddd` (or macro-call)
  *  origin onto the result — the chokepoint every workflow statement passes
  *  through, including nested `for-each`/`if-let` bodies (they recurse back
@@ -999,7 +1014,14 @@ function lowerWorkflowStatementInner(
         kind: "with-org",
         org,
         body: body.statements,
-        savesInScope: computeSaves(body.statements, repoForAgg, undefined, saveResolver),
+        // A block saves what it dirties at its own end, rows bound before it
+        // included: the save then runs in the block's org.
+        savesInScope: ifBranchSaves(
+          body.statements,
+          repoForAgg,
+          outerAggregate(env, aggsByName),
+          saveResolver,
+        ),
       },
       envAfter: env,
     };
@@ -1184,11 +1206,7 @@ function lowerWorkflowStatementInner(
         .statements;
     // An optional binding counts too: an op on it un-narrowed is refused by
     // `loom.nullable-receiver`, which names that defect on its own.
-    const outerAgg = (name: string): string | undefined => {
-      const local = env.locals.get(name)?.type;
-      const t = local?.kind === "optional" ? local.inner : local;
-      return t?.kind === "entity" && aggsByName.has(t.name) ? t.name : undefined;
-    };
+    const outerAgg = outerAggregate(env, aggsByName);
     const thenBody = lowerBranch(stmt.thenBody);
     const elseBody = stmt.elseIf
       ? (() => {

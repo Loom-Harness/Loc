@@ -1,0 +1,81 @@
+// A retrieval over a tenant-scoped event-sourced aggregate honours its
+// `ignoring` clause (docs/tenancy.md): `Repo.all(C) ignoring tenantOwned`
+// reads every tenant's streams, and the same read without the clause keeps the
+// caller's own.  The stream has no state columns, so the runner filters the
+// folded aggregates and the tenancy lives in the load.  The deployable
+// platform is substituted per leg.
+system EsTenantBypass {
+  user { id: string  tenantId: string }
+
+  subdomain Sales {
+    tenancy using Organization
+    context Orders has handlers {
+      event Placed is tenantOwned { order: Order id, code: string }
+      aggregate Order persistedAs: eventLog is tenantOwned {
+        code: string
+        create(code: string) { emit Placed { order: id, code: code } }
+        apply(e: Placed) { code := e.code }
+      }
+      criterion ByCode(c: string) of Order = this.code == c
+
+      queryHandler MyOrders(c: string): Order[] {
+        let xs = Order.all(ByCode(c))
+        return xs
+      }
+      queryHandler AllTenantsOrders(c: string): Order[] {
+        let xs = Order.all(ByCode(c)) ignoring tenantOwned
+        return xs
+      }
+      queryHandler FirstOfAnyTenant(c: string): Order {
+        if let x = Order.find(ByCode(c)) ignoring tenantOwned {
+          return x
+        } else {
+          notFound "not_found"
+        }
+      }
+    }
+    context Accounts has handlers {
+      aggregate Organization {
+        name: string
+      }
+    }
+  }
+
+  api OrdersApi has routes(of: Sales) {
+    route GET "/orders/mine" -> Orders.MyOrders
+    route GET "/orders/all_tenants" -> Orders.AllTenantsOrders
+    route GET "/orders/first_of_any" -> Orders.FirstOfAnyTenant
+  }
+
+  storage pg { type: postgres }
+  resource ordersLog { for: Orders, kind: eventLog, use: pg }
+  resource accountsState { for: Accounts, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Orders, Accounts]
+    dataSources: [ordersLog, accountsState]
+    serves: OrdersApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a bypassing retrieval reads every tenant's streams" against d {
+    as { id: "alice", tenantId: "acme" }
+    let a = api.orders.create({ code: "DUP" })
+    as { id: "bob", tenantId: "globex" }
+    let b = api.orders.create({ code: "DUP" })
+
+    expect(api.orders.myOrders("DUP").length).toBe(1)
+    expect(api.orders.allTenantsOrders("DUP").length).toBe(2)
+    as { id: "alice", tenantId: "acme" }
+    expect(api.orders.myOrders("DUP").length).toBe(1)
+    expect(api.orders.allTenantsOrders("DUP").length).toBe(2)
+    expect(api.orders.firstOfAnyTenant("DUP").code).toBe("DUP")
+    // A read with no clause still hides another tenant's row.
+    expect(api.orders.getById(b)).toThrow(404)
+    expect(api.orders.all().length).toBe(1)
+    expect(api.orders.orderEvents(a).total).toBe(1)
+    expect(api.orders.orderEvents(b)).toThrow(404)
+  }
+}

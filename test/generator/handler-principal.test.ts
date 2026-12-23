@@ -109,7 +109,9 @@ describe("a routed handler that reads currentUser binds it", () => {
     const routes = fileEndingWith(await generateSystemFiles(handWritten("node")), "api/routes.ts");
     // Gated handler + return-expression handler each bind it; the plain one does not.
     expect(routes.split(bind).length - 1).toBe(2);
-    expect(routes).toContain('if (!(currentUser.role === "agent")) throw new ForbiddenError(');
+    expect(routes).toContain(
+      'if (!((!currentUser.isSystem) && (currentUser.role === "agent"))) throw new ForbiddenError(',
+    );
     const plain = fileEndingWith(
       await generateSystemFiles(handWritten("node", false)),
       "api/routes.ts",
