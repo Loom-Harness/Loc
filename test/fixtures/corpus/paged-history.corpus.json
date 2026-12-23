@@ -72,6 +72,21 @@
         "path": "/api/orders/{id}/trail?page=4&pageSize=2"
       },
       {
+        "label": "the whole trail behind the same gate",
+        "method": "GET",
+        "path": "/api/orders/{id}/history"
+      },
+      {
+        "label": "the list behind the same gate",
+        "method": "GET",
+        "path": "/api/orders"
+      },
+      {
+        "label": "the row's by-id read behind the same gate",
+        "method": "GET",
+        "path": "/api/orders/{id}"
+      },
+      {
         "label": "an ABSENT row's trail: the gate runs first",
         "method": "GET",
         "path": "/api/orders/00000000-0000-0000-0000-000000000000/trail",
@@ -105,5 +120,10 @@
       "authorized": 200
     },
     "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  },
+  "authzGate": {
+    "getById GET /api/slips/{id}": "maskIsNotAStatus",
+    "find GET /api/slips": "maskIsNotAStatus",
+    "history GET /api/slips/{id}/history": "maskIsNotAStatus"
   }
 }
