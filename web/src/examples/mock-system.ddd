@@ -13,7 +13,7 @@
 
 system MockedCatalog {
   subdomain Catalog {
-    context Catalog {
+    context Catalog has handlers {
       aggregate Product has crud {
         sku: string check skuIsTooLong: sku.length <= 64
         name: string check nameIsRequired: name.trim().length > 0
@@ -26,12 +26,14 @@ system MockedCatalog {
   ui Backoffice has scaffold(subdomains: [Catalog]) {
   }
 
+  api CatalogApi has routes(of: Catalog)
+
   // The api's contract, answered from generated rows.
   deployable catalogApi {
     platform: mock
     contexts: [Catalog]
     port: 3000
-  serves: none
+    serves: CatalogApi
   }
 
   deployable backoffice {
