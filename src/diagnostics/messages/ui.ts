@@ -103,9 +103,7 @@ export const messages = {
     "belongs to it.  Put `notFound:` on the ui's frame.",
   "loom.ui-event-single-replica": (p: { ui: unknown; event: unknown }) =>
     `ui '${p.ui}' listens to '${p.event}', which no broadcast channel bound to a broker carries, so it reaches only the browsers connected to the replica that raised it.  With more than one replica, carry it on a \`delivery: broadcast\` channel, bind that channel to a broker storage with a \`channelSource\`, and list it in the deployable's \`channels:\`.`,
-  // ----------------------------------------------------------------------
   // src/language/validators/a11y.ts
-  // ----------------------------------------------------------------------
   "loom.a11y-missing-alt": (p: { type: unknown }) =>
     `'${p.type}' renders an image but has no text alternative. Add 'alt: "…"' describing it, or 'decorative: true' if it conveys nothing (renders alt=""). Alt text is human content Loom can't derive — a missing alt fails WCAG 1.1.1.`,
   "loom.a11y-icon-only-no-name": `Icon-only 'Button' has no accessible name — a screen reader announces the meaningless default "Button". Add visible text ('Button { "Delete", icon: "trash" }') or an accessible name ('label: "Delete"', emitted as aria-label). A control without a name fails WCAG 4.1.2.`,
@@ -120,15 +118,11 @@ export const messages = {
   }) =>
     `theme '${p.name}' colour '${p.hex}' has no readable text on it (best contrast ${p.ratio}:1, WCAG-AA needs ${p.aaNormal}:1). A control filled with it can't carry legible white or dark text — pick a colour a text colour clears AA on.`,
 
-  // ----------------------------------------------------------------------
   // src/language/validators/builder-call.ts
-  // ----------------------------------------------------------------------
   "loom.bindable-input-value-arg": (p: { type: unknown }) =>
     `'${p.type}' binds to page state via 'bind:', not 'value:'. Did you mean 'bind: …'? With 'value:' the input renders uncontrolled and the state never wires up.`,
 
-  // ----------------------------------------------------------------------
   // src/language/validators/deployable.ts
-  // ----------------------------------------------------------------------
   "loom.ui-framework-unhostable": (p: {
     name: unknown;
     platform: unknown;
@@ -181,9 +175,7 @@ export const messages = {
   }) =>
     `Deployable '${p.name}' is missing a binding for ui parameter '${p.param}: ${p.apiName}' on ui '${p.uiName}'.`,
 
-  // ----------------------------------------------------------------------
   // src/language/validators/statements.ts
-  // ----------------------------------------------------------------------
   "loom.component-prop-type": (p: {
     branch?: unknown;
     name: unknown;
@@ -193,7 +185,6 @@ export const messages = {
   }) =>
     `Prop '${p.name}' of ${p.label} expects '${p.expected}' but got '${p.actual}'.${misfitBranch(p.branch)}`,
 
-  // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
   // ----------------------------------------------------------------------
   // --- the M-T9.56 drain of `structural.ts` -------------------------------
