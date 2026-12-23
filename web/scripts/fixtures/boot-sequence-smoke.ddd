@@ -43,8 +43,8 @@ system BootSmoke {
       event ProductAnnounced { product: Product id, sku: string }
       event Pulsed { beat: Beat id, at: datetime }
 
-      channel Listings { carries: ProductAnnounced }
-      channel Pulses { carries: Pulsed }
+      channel Listings { carries: ProductAnnounced  retention: ephemeral }
+      channel Pulses { carries: Pulsed  retention: ephemeral }
 
       workflow Notify {
         product: Product id
@@ -80,4 +80,12 @@ system BootSmoke {
 
   timerSource pulse { for: Pulsed, every: 1s }
   timerSource beat { for: Pulsed, cron: "0 3 * * *" }
+}
+
+language Domain {
+  term Product { plural: Products }
+  term Notice { plural: Notices }
+  term Beat { plural: Beats }
+  term Notify { plural: Notifies }
+  term Pulse { plural: Pulses }
 }

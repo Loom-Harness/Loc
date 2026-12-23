@@ -131,6 +131,7 @@ describe("print-structural round-trip — payload / channel / inheritance / axes
       event OrderPlaced { at: datetime }
       channel OrderEvents {
         carries: OrderPlaced
+        retention: ephemeral
       }
     }
   }

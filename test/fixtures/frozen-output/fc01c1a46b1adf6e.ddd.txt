@@ -87,4 +87,7 @@ system NullSafeFilters {
     expect(api.tickets.getById(one)).toThrow(404)
   }
 }
+language Domain {
+  term Ticket { plural: Tickets }
+}
 // loom-test-source: test/fixtures/corpus/null-safe-filters.ddd

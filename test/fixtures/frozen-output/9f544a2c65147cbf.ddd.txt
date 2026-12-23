@@ -35,3 +35,9 @@ system LocalsSys {
     port: 4000
   }
 }
+
+language Domain {
+  term Ticket { plural: Tickets }
+  term Calm { plural: Calms }
+  term Probe { plural: Probes }
+}

@@ -56,3 +56,8 @@ system WorkflowOpTwiceEmitting {
     api.bins.destroy(spare.id)
   }
 }
+
+language Domain {
+  term Bin { plural: Bins }
+  term drain { plural: drains }
+}

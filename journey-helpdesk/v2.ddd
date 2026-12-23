@@ -36,7 +36,7 @@ system Helpdesk {
       aggregate SlaSweep {
         at: datetime
       }
-      channel Ticks { carries: SlaTick }
+      channel Ticks { carries: SlaTick  retention: ephemeral }
 
       criterion Overdue(at: datetime) of Ticket = status != Resolved && status != Closed && breached == false
       retrieval OverdueTickets(at: datetime) of Ticket = Overdue(at)
@@ -231,4 +231,15 @@ migration "opened-at-becomes-created-at" {
   Ticket.updatedAt := createdAt
   Ticket.createdBy := "system"
   Ticket.updatedBy := "system"
+}
+
+language Domain {
+  term SlaSweep { plural: SlaSweeps }
+  term slaWatch { plural: slaWatches }
+  term openTicket { plural: openTickets }
+  term notifyResolved { plural: notifyResolveds }
+  term Customer { plural: Customers }
+  term Agent { plural: Agents }
+  term Ticket { plural: Tickets }
+  term Comment { plural: Comments }
 }

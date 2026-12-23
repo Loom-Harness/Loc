@@ -301,3 +301,13 @@ system ProjectionGroupBySys {
     expect(noCustomers.total).toBe(0)
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term Order { plural: Orders }
+  term SalesByStatus { plural: SalesByStatuses }
+  term OrdersByStatus { plural: OrdersByStatuses }
+  term RevenueByDay { plural: RevenueByDays }
+  term VolumeByCustomerAndStatus { plural: VolumeByCustomerAndStatuses }
+  term OrdersByTotal { plural: OrdersByTotals }
+}

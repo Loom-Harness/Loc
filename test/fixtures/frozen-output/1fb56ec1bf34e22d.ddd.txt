@@ -19,3 +19,7 @@
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
     deployable web { platform: flutter, targets: api, ui: Web { Ops: api }, port: 3006 }
   }
+
+language Domain {
+  term Doc { plural: Docs }
+}

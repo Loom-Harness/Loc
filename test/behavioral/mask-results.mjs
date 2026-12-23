@@ -70,6 +70,12 @@ export async function run() {
     const whole = await send("GET", "/api/whole/" + id);
     check("response: a returned aggregate is redacted",
       whole.status === 200 && JSON.parse(whole.body).cost === null, whole);
+
+    const row = "/api/products/" + id;
+    const seen = await send("GET", row, undefined, holder);
+    const hidden = await send("GET", row);
+    check("derived: a value computed from it through a function is redacted with it",
+      JSON.parse(seen.body).band === "premium" && JSON.parse(hidden.body).band === null, { seen, hidden });
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
   } finally {

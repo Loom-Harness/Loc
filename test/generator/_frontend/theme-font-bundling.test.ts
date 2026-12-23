@@ -20,6 +20,7 @@ import {
   fontTokensHonoured,
   type ThemeFontToken,
 } from "../../../src/util/theme-fonts.js";
+import { forReferencePair } from "../../_helpers/api-reads.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { type ThemeCase, themeCases, themedFixture, uiFiles } from "../../_helpers/theme.js";
 
@@ -71,7 +72,10 @@ describe("theme font bundling", () => {
     async (_name, c) => {
       const tokens = fontTokensHonoured(c.design);
       const theme = Object.fromEntries(tokens.map((t) => [t, NAMED[t]]));
-      const files = uiFiles(c, await generateSystemFiles(themedFixture(c, theme)));
+      const files = uiFiles(
+        c,
+        await generateSystemFiles(forReferencePair(themedFixture(c, theme))),
+      );
       const pkg = packageJson(c, files);
       // Every claim is collected and asserted once: the list names what is missing.
       const missing: string[] = [];
@@ -110,7 +114,10 @@ describe("theme font bundling", () => {
         fontTokensHonoured(c.design).map((t) => [t, "system-ui, Inter, sans-serif"]),
       );
       for (const theme of [{}, generic]) {
-        const files = uiFiles(c, await generateSystemFiles(themedFixture(c, theme)));
+        const files = uiFiles(
+          c,
+          await generateSystemFiles(forReferencePair(themedFixture(c, theme))),
+        );
         // Absence: no file names a Fontsource package, and the LiveView image
         // copies no font files.
         const leaks = [...files]

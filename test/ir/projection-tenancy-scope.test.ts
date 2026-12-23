@@ -38,7 +38,7 @@ system R {
         owner: string
         operation pay(amount: int) { emit Paid { acct: id, amount: amount } }
       }
-      channel Ev { carries: Paid }
+      channel Ev { carries: Paid  retention: ephemeral }
       projection Totals keyed by acct {
         acct: Acct id
         paid: int

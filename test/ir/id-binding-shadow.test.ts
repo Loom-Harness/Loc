@@ -87,6 +87,8 @@ context Work {
     }
   }
 }
+
+language Domain { term WorkOrder { plural: WorkOrders } }
 `);
     const wf = model.contexts
       .flatMap((c) => c.workflows ?? [])
@@ -110,6 +112,8 @@ context Work {
     operation record(id: string) { trace := id }
   }
 }
+
+language Domain { term WorkOrder { plural: WorkOrders } }
 `);
     const agg = model.contexts.flatMap((c) => c.aggregates).find((a) => a.name === "WorkOrder");
     const op = agg?.operations.find((o) => o.name === "record");
@@ -128,6 +132,8 @@ context Work {
     operation mark() { trace := string(id) }
   }
 }
+
+language Domain { term WorkOrder { plural: WorkOrders } }
 `);
     const agg = model.contexts.flatMap((c) => c.aggregates).find((a) => a.name === "WorkOrder");
     const op = agg?.operations.find((o) => o.name === "mark");
@@ -145,6 +151,8 @@ context Work {
     operation retitle(title: string) { trace := title }
   }
 }
+
+language Domain { term WorkOrder { plural: WorkOrders } }
 `);
     const agg = model.contexts.flatMap((c) => c.aggregates).find((a) => a.name === "WorkOrder");
     const op = agg?.operations.find((o) => o.name === "retitle");
@@ -174,6 +182,8 @@ context Work {
     apply(id: Closed) { trace := id.label }
   }
 }
+
+language Domain { term WorkOrder { plural: WorkOrders } }
 `);
     const agg = model.contexts.flatMap((c) => c.aggregates).find((a) => a.name === "WorkOrder");
     const nodes = everyNode(agg?.appliers ?? []);
@@ -209,6 +219,8 @@ system FindShadow {
   api WorkApi has routes(of: Ops)
   deployable honoApi { platform: node contexts: [Work] dataSources: [workState] serves: WorkApi port: 3000 }
 }
+
+language Domain { term WorkOrder { plural: WorkOrders } }
 `);
     const repo = files.get("hono_api/work/workOrder.repository.ts");
     expect(repo).toBeDefined();
@@ -245,6 +257,8 @@ system IdShadow {
   api WorkApi has routes(of: Ops)
   deployable honoApi    { platform: node   contexts: [Work] dataSources: [workState] serves: WorkApi port: 3000 }
 }
+
+language Domain { term WorkOrder { plural: WorkOrders } }
 `;
 
 /** How each backend spells an implicit-receiver access — the rendering of the

@@ -204,3 +204,7 @@ system TemporalShop {
     expect(afterDestroy.total).toBe(1)
   }
 }
+
+language Domain {
+  term Invoice { plural: Invoices }
+}

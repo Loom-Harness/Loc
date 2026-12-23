@@ -77,3 +77,7 @@ system ResourceVerbs {
     api.notes.destroy(n)
   }
 }
+
+language Domain {
+  term Note { plural: Notes }
+}

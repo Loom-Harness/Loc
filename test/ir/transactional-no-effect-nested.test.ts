@@ -38,6 +38,8 @@ system Tx {
   deployable api { platform: node, contexts: [Jobs], dataSources: [appState], port: 8000, serves: none
 }
 }
+
+language Domain { term Job { plural: Jobs } }
 `;
 
 async function diagnose(loopBody: string) {

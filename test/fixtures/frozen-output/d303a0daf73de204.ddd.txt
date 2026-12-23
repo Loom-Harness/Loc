@@ -34,3 +34,8 @@ system Broker {
   serves: none
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term notify { plural: notifies }
+}

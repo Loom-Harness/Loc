@@ -53,3 +53,10 @@ system Repro {
   resource st { for: Shop, kind: state, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [Shop]  dataSources: [st]  serves: A  port: 8080 }
 }
+
+language Domain {
+  term Item { plural: Items }
+  term Part { plural: Parts }
+  term Property { plural: Properties }
+  term Follow { plural: Follows }
+}

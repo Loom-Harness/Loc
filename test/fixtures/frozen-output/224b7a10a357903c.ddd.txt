@@ -11,3 +11,8 @@ system Shop {
   resource fleetState { for: Fleet, kind: state, use: pg }
   deployable d { platform: python  contexts: [Fleet]  serves: FleetApi  dataSources: [fleetState]  port: 4000 }
 }
+
+language Domain {
+  term A { plural: As }
+  term Route { plural: Routes }
+}

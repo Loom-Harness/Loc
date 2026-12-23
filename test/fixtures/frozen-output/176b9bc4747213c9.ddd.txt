@@ -17,3 +17,8 @@ system Ports {
   resource dState { for: Docking, kind: state, use: primary }
   deployable d { platform: java contexts: [Docking] dataSources: [dState] serves: DockingApi port: 4000 }
 }
+
+language Domain {
+  term Ship { plural: Ships }
+  term Dock { plural: Docks }
+}

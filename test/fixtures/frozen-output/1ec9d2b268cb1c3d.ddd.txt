@@ -151,4 +151,7 @@ system FieldOps {
     expect(api.work_orders.getById(own)).toThrow(404)
   }
 }
+language Domain {
+  term WorkOrder { plural: WorkOrders }
+}
 // loom-test-source: test/fixtures/corpus/principal-read-filter.ddd

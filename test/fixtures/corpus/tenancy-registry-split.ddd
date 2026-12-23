@@ -51,3 +51,8 @@ system TenancyRegistrySplit {
     port: 3001
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Product { plural: Products }
+}

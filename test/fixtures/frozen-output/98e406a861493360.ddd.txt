@@ -41,3 +41,8 @@ system PyServices {
     port: 8000
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term Cart { plural: Carts }
+}

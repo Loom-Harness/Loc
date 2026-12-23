@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { withPlurals } from "../_helpers/plurals.js";
 
 // ---------------------------------------------------------------------------
 // `ddd diff` on a context move that changes an aggregate's tenancy, run through
@@ -25,7 +26,8 @@ const cli = path.join(path.resolve(here, "..", ".."), "bin", "cli.js");
 /** A tenancy system with a shared `Leases` context and a multitenant
  *  `Ledgers` context; `secondDb` puts `Ledgers` on a second storage of the
  *  same deployable. */
-const model = (leases: string, ledgers: string, migration = "", secondDb = false) => `${migration}
+const model = (leases: string, ledgers: string, migration = "", secondDb = false) =>
+  withPlurals(`${migration}
 system Mv {
   roles { admin }
   user { id: string  tenantId: string  role: string }
@@ -59,7 +61,7 @@ system Mv {
     tenant: user.tenantId
   }
 }
-`;
+`);
 
 const LEASE = "aggregate Lease has crud { code: string }";
 const ENTRY = "aggregate Entry has crud { code: string }";

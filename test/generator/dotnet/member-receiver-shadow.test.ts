@@ -217,6 +217,8 @@ system S {
   resource st { for: Probes, kind: state, use: pg }
   deployable api { platform: dotnet${persistence} contexts: [Probes] dataSources: [st] port: 3000  serves: none }
 }
+
+language Domain { term Probe { plural: Probes } }
 `;
   /** A bare (unqualified) use of `name` as a static receiver. */
   const bareUse = (name: string) => new RegExp(`(?<![\\w.:])${name}\\.[A-Z]`);

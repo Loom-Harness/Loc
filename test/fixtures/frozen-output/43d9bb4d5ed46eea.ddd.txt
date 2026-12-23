@@ -179,3 +179,11 @@ system ContainedPartRemoval {
     expect(oneTag.items.length).toBe(1)
   }
 }
+
+language Domain {
+  term Tag { plural: Tags }
+  term Cart { plural: Carts }
+  term Line { plural: Lines }
+  term Note { plural: Notes }
+  term dropVia { plural: dropVias }
+}

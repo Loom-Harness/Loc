@@ -53,6 +53,8 @@ system KwE2e {
     expect(class.title).toHaveText("Ada")
   }
 }
+
+language Domain { term Ticket { plural: Tickets } }
 `;
 
 const RAW_RESERVED =

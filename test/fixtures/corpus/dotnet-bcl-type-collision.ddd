@@ -51,3 +51,8 @@ system BclCollision {
     port: 4000
   }
 }
+
+language Domain {
+  term Task { plural: Tasks }
+  term Queue { plural: Queues }
+}
