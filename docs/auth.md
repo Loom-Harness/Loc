@@ -41,7 +41,7 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   take their gate from one derivation (`src/ir/util/read-gates.ts`) that each
   backend's route emitter consults.  `requires true` is the explicit public
   escape; the tenancy filter and `mask unless` still apply on top of the gate.
-  Spell the list return type the way the warning does: the injected read is
+  Spell the list return type the way the diagnostic does: the injected read is
   `T paged` (the `Paged<T>` envelope) on every aggregate whose rows page, and a
   declared `all` answers exactly the type it names — `T[]` is a bare JSON array,
   so writing it to add a gate changes the response shape every client parses.
@@ -185,10 +185,12 @@ policy { read Order requires currentUser.role == clerk }
 …or set `enforcement: opt` on the `auth` block (nothing is denied by
 default, so the reads serve every authenticated caller).
 
-Each ungated read raises a **warning** that names the policy line to write —
+Each ungated read is an **error** that names the policy line to write —
 `loom.default-deny-list-ungated` for the list read and
-`loom.default-deny-by-id-ungated` for the by-id read — and the generated route
-refuses every caller (403).
+`loom.default-deny-by-id-ungated` for the by-id read.  `requires false` keeps a
+read closed on purpose.  The reads of a built-in (`AccessRecord`, `AuditEntry`)
+raise the same codes as **warnings**: a built-in is refused until a `policy`
+line gates it, under every enforcement.
 
 ### Read gates live in the policy block
 
