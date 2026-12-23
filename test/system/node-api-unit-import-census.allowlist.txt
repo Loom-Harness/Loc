@@ -723,6 +723,9 @@ nullable-load.ddd d/a/order.routes.ts repository shop/order.repository
 nullable-load.ddd d/a/routes.ts host-schema host/schema
 nullable-load.ddd d/a/routes.ts repository shop/note.repository
 nullable-load.ddd d/a/routes.ts repository shop/order.repository
+numeric-filters.ddd d/shop-api/item.routes.ts repository shop/item.repository
+numeric-filters.ddd d/shop-api/routes.ts host-schema host/schema
+numeric-filters.ddd d/shop-api/routes.ts repository shop/item.repository
 numeric-operands.ddd d/sales-api/order.routes.ts repository sales/order.repository
 numeric-operands.ddd d/sales-api/routes.ts host-schema host/schema
 numeric-operands.ddd d/sales-api/routes.ts repository sales/order.repository
