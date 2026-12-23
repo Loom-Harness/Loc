@@ -7,11 +7,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
-import {
-  carriesFieldMask,
-  maskLaunderingEvents,
-  partDerivedNestedMaskReads,
-} from "../../enrich/mask-taint.js";
+import { carriesFieldMask, partDerivedNestedMaskReads } from "../../enrich/mask-taint.js";
 import { type GatheredSource, gatheredRead } from "../../plan/gathered-read.js";
 import { maskedProjectionSourceReads } from "../../plan/projection-mask-reads.js";
 import type { BoundedContextIR, EnrichedLoomModel, SystemIR } from "../../types/loom-ir.js";
@@ -173,23 +169,6 @@ export function validateProvenancedStorage(
 //     `elixir` (vanilla Phoenix) makes `serialize/1` redact (reading the principal
 //     from the process dictionary the Auth plug stashes), moving the raw map to
 //     `serialize_unmasked/1` for audit snapshots.
-// ---------------------------------------------------------------------------
-// `mask unless` LAUNDERING through `emit` (M-T3.15 B0).
-//
-// The query-time bound below refuses a projection that READS a masked
-// aggregate.  A FOLDED projection reaches the same value by a different road:
-// the aggregate emits an event carrying the masked field's value, and the
-// projection folds that payload into its own row — which every backend serves
-// unredacted (a projection row carries no mask marker and no principal is in
-// scope on its read routes).  A fold is the ordinary way to build a read model,
-// so it is the cheapest of the three bypasses, not the most exotic.
-//
-// The taint is computed per masked aggregate: an `emit`ted event field whose
-// value expression reads a `mask unless` field — directly (`salary`,
-// `this.salary`), through a `derived` that reads one, or through a `let` bound
-// to either — marks the EVENT as carrying masked data.  A projection folding
-// such an event is refused with the same code as the read bypass.
-// ---------------------------------------------------------------------------
 
 export function validateFieldMask(
   ctx: BoundedContextIR,
@@ -264,7 +243,6 @@ export function validateFieldMask(
   // the join (`loom.target-frozen-unsupported`).  A mask on a joined
   // aggregate's contained part has no join-level redaction, so that join is
   // refused like a source.
-  const launderingEvents = maskLaunderingEvents(ctx);
   for (const proj of ctx.projections) {
     const read = gatheredRead(proj, ctx, { contexts });
     // A `from` source may carry a mask when the projection reads none of the
@@ -304,24 +282,6 @@ export function validateFieldMask(
           name: proj.name,
           src: joined.aggregate.name,
           via: "joins",
-        }),
-        source: `${ctx.name}/projection/${proj.name}`,
-        origin: proj.origin,
-      });
-      continue;
-    }
-    // A FOLD launders the same value through the event bus: `emit Raised {
-    // newSalary: salary }` carries the masked column into a projection row
-    // that every backend serves in the clear.  Same rule, same code.
-    const laundered = proj.handlers.find((h) => launderingEvents.has(h.event));
-    if (laundered) {
-      diags.push({
-        severity: "error",
-        code: "loom.field-mask-projection-source",
-        message: diagMessage("loom.field-mask-projection-source#fold", {
-          name: proj.name,
-          event: laundered.event,
-          field: launderingEvents.get(laundered.event),
         }),
         source: `${ctx.name}/projection/${proj.name}`,
         origin: proj.origin,
