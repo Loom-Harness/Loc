@@ -39,9 +39,7 @@ export const segments = [
 ] as const;
 
 export const messages = {
-  // ----------------------------------------------------------------------
   // src/language/validators/builder-call.ts
-  // ----------------------------------------------------------------------
   "loom.construction-missing-field": (p: { type: unknown; length: unknown; missing: unknown }) =>
     `'${p.type}' construction is missing required field${p.length}: ${p.missing}.`,
   "loom.create-form-no-create": (p: { name: unknown }) =>
@@ -114,9 +112,7 @@ export const messages = {
     `'${p.name}' is an aggregate — construct it with '${p.name}.create(…)', not '${p.name} { … }'. ` +
     `The '{ }' builder literal is for value objects and entity parts.`,
 
-  // ----------------------------------------------------------------------
   // src/language/validators/duplicates.ts
-  // ----------------------------------------------------------------------
   "loom.member-name-collision": (p: {
     what: unknown;
     name: unknown;
@@ -128,9 +124,7 @@ export const messages = {
     `and the node, python and .NET classes put them all in one class body, where the second declaration ` +
     `hides or duplicates the first (TS2300 / CS0102). Rename one of them.`,
 
-  // ----------------------------------------------------------------------
   // src/language/validators/generics.ts
-  // ----------------------------------------------------------------------
   "loom.self-outside-capability":
     "`Self id` is only valid inside a `capability` body (it resolves to the " +
     "implementing aggregate's type). Use a concrete `<Aggregate> id` here.",

@@ -32,11 +32,9 @@ export const messages = {
   "loom.ui-listener-uncarried": (p: { event: unknown }) =>
     `no \`delivery: broadcast\` channel carries '${p.event}', so no browser ever receives it. Add it to a broadcast channel's \`carries:\`.`,
   "loom.ui-org-switch-source#no-tenancy": (p: { ui: unknown }) =>
-    `ui '${p.ui}' places \`OrgSwitch\`, which switches between tenants, but the system has no ` +
-    "`tenancy using <Registry> { membership using … }` block, so there is nothing to switch between.",
+    `ui '${p.ui}' places \`OrgSwitch\`, which switches between tenants, but the system has no \`tenancy using <Registry> { membership using … }\` block, so there is nothing to switch between.`,
   "loom.ui-org-switch-source#operand": (p: { ui: unknown; operand: unknown; expected: unknown }) =>
-    `ui '${p.ui}': \`OrgSwitch\` needs \`${p.operand}:\` to name ${p.expected}, ` +
-    "as `<Api>.<handler>` with no parentheses.",
+    `ui '${p.ui}': \`OrgSwitch\` needs \`${p.operand}:\` to name ${p.expected}, as \`<Api>.<handler>\` with no parentheses.`,
   "loom.ui-org-switch-conflict": (p: { ui: unknown }) =>
     `ui '${p.ui}' places \`OrgSwitch\` with different routes.  A ui has one switcher: give every ` +
     "`OrgSwitch` the same `mine:` and `others:`.",
