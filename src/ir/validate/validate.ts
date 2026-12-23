@@ -226,10 +226,10 @@ export {
 export { firstNonQueryableNode } from "./checks/shared.js";
 
 import { validateCreatePosition } from "./checks/create-position-checks.js";
-import { validateRequiredContainments } from "./checks/required-containment-checks.js";
 import { validateLoweringViolations } from "./checks/lowering-checks.js";
 import { validatePageCalls } from "./checks/page-call-checks.js";
 import { validateUnlinkedPages } from "./checks/page-unlinked.js";
+import { validateRequiredContainments } from "./checks/required-containment-checks.js";
 import { validateUnresolvedTypes } from "./checks/unresolved-type-checks.js";
 
 // ---------------------------------------------------------------------------
