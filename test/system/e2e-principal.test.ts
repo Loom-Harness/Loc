@@ -46,7 +46,9 @@ system H {
   test e2e "the env principal" against d {
     let t = api.tickets.create({ title: "printer", note: "pw", status: "open" })
   }
-}`;
+}
+language Domain { term Ticket { plural: Tickets } }
+`;
 
 const suite = async (src: string): Promise<string> => {
   const files = await generateSystemFiles(src);

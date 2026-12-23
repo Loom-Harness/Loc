@@ -16,6 +16,7 @@ import { describe, expect, it } from "vitest";
 import { renderPgStep } from "../../src/generator/sql-pg.js";
 import { recordChain } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const sys = (aggregates: string, migration = "") => `
 system Shop {
@@ -38,7 +39,10 @@ const tpc = (base: string, laptop: string) => `
 
 /** The SQL of the generation recorded for the LAST source. */
 async function lastGenerationSql(sources: string[]): Promise<string[]> {
-  const chain = await recordChain(sources, { allowDestructive: false });
+  const chain = await recordChain(
+    sources.map((s) => withPlurals(s)),
+    { allowDestructive: false },
+  );
   return chain.entries.at(-1)!.steps.map(renderPgStep);
 }
 
@@ -73,7 +77,9 @@ describe("backfill on a TPC base fans out to every concrete table", () => {
 
 describe("the concrete spelling of an inherited field names the base", () => {
   const diagnostics = async (src: string) =>
-    (await parseString(src)).diagnostics.filter((d) => d.code === "loom.backfill-unknown-field");
+    (await parseString(withPlurals(src))).diagnostics.filter(
+      (d) => d.code === "loom.backfill-unknown-field",
+    );
 
   it("TPC: `Phone.owner` points at `Asset.owner`", async () => {
     const found = await diagnostics(

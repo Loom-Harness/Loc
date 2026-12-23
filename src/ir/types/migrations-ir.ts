@@ -194,6 +194,12 @@ export interface CheckShape {
 
 export interface TableShape {
   name: string;
+  /** The declaration this table is named after — an aggregate, part, workflow
+   *  or projection — when the name is spelled from one.  The diff reads it to
+   *  find the table a declaration had before its name or plural changed.
+   *  Absent on join, child and runtime tables, and on a baseline recorded
+   *  without it. */
+  declaration?: string;
   /** Postgres schema the table lives in — the owning bounded context's
    *  schema (`snake(context.name)` by default, or the dataSource's
    *  explicit `schema:` override).  `undefined` means the unqualified

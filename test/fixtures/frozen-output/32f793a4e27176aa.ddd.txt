@@ -25,3 +25,7 @@ system ShopSystem {
     serves: [ShopApi]
   }
 }
+
+language Domain {
+  term Item { plural: Items }
+}

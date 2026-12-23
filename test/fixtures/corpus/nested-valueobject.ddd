@@ -128,3 +128,7 @@ system NestedValueObject {
     port: 4000
   }
 }
+
+language Domain {
+  term Person { plural: Persons }
+}

@@ -49,6 +49,7 @@ import * as core from "./messages/core.js";
 import * as eventing from "./messages/eventing.js";
 import * as frontends from "./messages/frontends.js";
 import * as lifecycle from "./messages/lifecycle.js";
+import * as mask from "./messages/mask.js";
 import * as migration from "./messages/migration.js";
 import * as model from "./messages/model.js";
 import * as names from "./messages/names.js";
@@ -93,6 +94,7 @@ export const MESSAGE_FAMILIES = {
   projection,
   removed,
   roles,
+  mask,
   migration,
   snapshot,
   routes,
@@ -125,6 +127,7 @@ export const DIAGNOSTIC_MESSAGES = {
   ...projection.messages,
   ...removed.messages,
   ...roles.messages,
+  ...mask.messages,
   ...migration.messages,
   ...snapshot.messages,
   ...routes.messages,

@@ -34,7 +34,9 @@ system S {
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 async function enriched(platform = "node") {
   const { model } = await parseString(SYS(platform), { validate: false });
@@ -115,7 +117,9 @@ system S {
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg${layout} }
   deployable d { platform: ${platformSource(platform)}  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 async function shapeDiags(src: string) {
   const { model } = await parseString(src, { validate: false });

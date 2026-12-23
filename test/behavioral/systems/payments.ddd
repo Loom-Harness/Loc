@@ -144,3 +144,9 @@ system Payments {
     expect(noAccounts.total).toBe(0)
   }
 }
+
+language Domain {
+  term PaymentMethod { plural: PaymentMethods }
+  term CreditCard { plural: CreditCards }
+  term BankAccount { plural: BankAccounts }
+}

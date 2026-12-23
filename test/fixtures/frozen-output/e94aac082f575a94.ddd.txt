@@ -151,3 +151,9 @@ system ProjectionDocumentAggregation {
     expect(rowsAfter.count()).toBe(2)
   }
 }
+
+language Domain {
+  term Article { plural: Articles }
+  term ArticleVolume { plural: ArticleVolumes }
+  term ArticleTitles { plural: ArticleTitleses }
+}

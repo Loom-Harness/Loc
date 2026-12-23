@@ -53,3 +53,10 @@ system LintResidue {
     port: 8000
   }
 }
+
+language Domain {
+  term Tech { plural: Teches }
+  term Job { plural: Jobs }
+  term WorkOrder { plural: WorkOrders }
+  term assign { plural: assigns }
+}

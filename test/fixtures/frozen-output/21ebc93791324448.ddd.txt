@@ -44,4 +44,7 @@ system ExternHandlerSys {
     expect(api.orders.getById("00000000-0000-4000-8000-000000000001")).toThrow(404)
   }
 }
+language Domain {
+  term Order { plural: Orders }
+}
 // loom-test-source: test/fixtures/corpus/extern-handlers.ddd

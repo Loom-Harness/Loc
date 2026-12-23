@@ -89,7 +89,17 @@ system Perms {
     let r = api.memberErasures.create({ user: "fay" })
     as { id: "ada", tenantId: "acme", permissions: [] }
     expect(api.members.getById(f).status).toBe("erased")
-    expect(api.memberEraseEverywhere.instances().count()).toBe(1)
-    api.memberEraseEverywhere.instance(r)
+    // The fan-out workflow has no header gate and a shared event starts it: its
+    // instance has no org, so nobody reads it.
+    expect(api.memberEraseEverywhere.instances().count()).toBe(0)
+    expect(api.memberEraseEverywhere.instance(r)).toThrow(404)
   }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term Order { plural: Orders }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
 }

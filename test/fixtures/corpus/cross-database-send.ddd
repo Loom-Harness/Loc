@@ -78,3 +78,10 @@ system CrossDatabaseSend {
     api.bills.destroy(b)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term OpenOnly { plural: OpenOnlies }
+  term Checkout { plural: Checkouts }
+  term Bill { plural: Bills }
+}

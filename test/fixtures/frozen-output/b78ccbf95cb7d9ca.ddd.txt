@@ -51,3 +51,7 @@ system Ports {
     port: 4000
   }
 }
+
+language Domain {
+  term Dock { plural: Docks }
+}

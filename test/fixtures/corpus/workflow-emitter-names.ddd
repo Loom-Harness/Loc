@@ -124,3 +124,15 @@ system WorkflowEmitterNames {
     port: 4000
   }
 }
+
+language Domain {
+  term Tag { plural: Tags }
+  term Bucket { plural: Buckets }
+  term Order { plural: Orders }
+  term Seen { plural: Seens }
+  term Second { plural: Seconds }
+  term Watch { plural: Watches }
+  term Bill { plural: Bills }
+  term Tally { plural: Tallies }
+  term Fetch { plural: Fetches }
+}

@@ -60,3 +60,8 @@ system SharedDb {
     port: 4001
   }
 }
+
+language Domain {
+  term Product { plural: Products }
+  term Invoice { plural: Invoices }
+}

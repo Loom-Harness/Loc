@@ -55,3 +55,12 @@ system S {
     tenant: user.tenantId
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term SalesTotals { plural: SalesTotalses }
+  term OrderVolume { plural: OrderVolumes }
+  term SalesByStatus { plural: SalesByStatuses }
+  term AllTimeVolume { plural: AllTimeVolumes }
+  term Organization { plural: Organizations }
+}

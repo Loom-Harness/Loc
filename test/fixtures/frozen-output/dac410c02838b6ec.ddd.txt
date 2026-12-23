@@ -89,3 +89,7 @@ system Crew {
     expect(api.teches.getById(t)).toThrow(404)
   }
 }
+
+language Domain {
+  term Tech { plural: Teches }
+}

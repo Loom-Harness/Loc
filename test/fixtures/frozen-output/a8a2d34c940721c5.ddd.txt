@@ -20,3 +20,7 @@
         }
       }
     
+
+language Domain {
+  term Wallet { plural: Wallets }
+}

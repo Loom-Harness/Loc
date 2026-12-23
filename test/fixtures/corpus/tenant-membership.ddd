@@ -101,8 +101,10 @@ system Mem {
     let rg = api.members.getById(g)
     expect(rg.status).toBe("erased")
     expect(rg.email).toBe(null)
-    expect(api.memberEraseEverywhere.instances().count()).toBe(1)
-    api.memberEraseEverywhere.instance(api.memberErasures.all().items.first().id)
+    // The fan-out workflow has no header gate and a shared event starts it: its
+    // instance has no org, so nobody reads it.
+    expect(api.memberEraseEverywhere.instances().count()).toBe(0)
+    expect(api.memberEraseEverywhere.instance(api.memberErasures.all().items.first().id)).toThrow(404)
   }
 
   test e2e "a member's profile is masked for a caller the reader rule refuses" against d {
@@ -272,4 +274,13 @@ system Mem {
     as { id: "gus", tenantId: "acme", email: "gus@x.test" }
     expect(api.docs.getById(doc).title).toBe("Plan")
   }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term Doc { plural: Docs }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+  term DocShare { plural: DocShares }
 }

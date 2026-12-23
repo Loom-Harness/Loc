@@ -116,4 +116,11 @@ system AdmittedTypeNames {
     port: 4000
   }
 }
+language Domain {
+  term Order { plural: Orders }
+  term WaitForDatabaseAsync { plural: WaitForDatabaseAsyncs }
+  term Line { plural: Lines }
+  term Queue { plural: Queues }
+  term Ledger { plural: Ledgers }
+}
 // loom-test-source: test/fixtures/corpus/admitted-type-names.ddd

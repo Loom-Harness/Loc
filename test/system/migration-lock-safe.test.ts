@@ -40,6 +40,8 @@ const shop = (platform: string, v2: boolean, backfill = "Order.priority := 1") =
   deployable api { platform: ${platformSource(platform)}, contexts: [Store], dataSources: [storeState], port: 3000, serves: none }
 }
 ${v2 ? `migration "priority" { ${backfill} }` : ""}
+
+language Domain { term Order { plural: Orders } }
 `;
 
 const lastSteps = async (sources: string[]): Promise<MigrationStep[]> =>

@@ -74,4 +74,9 @@ system ReferencedDeleteScaffolded {
     port: 4000
   }
 }
+language Domain {
+  term Rack { plural: Racks }
+  term Book { plural: Books }
+  term Clearing { plural: Clearings }
+}
 // loom-test-source: test/fixtures/corpus/referenced-delete-scaffolded.ddd

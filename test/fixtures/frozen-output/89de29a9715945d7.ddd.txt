@@ -24,3 +24,8 @@ system EsRC {
   resource fleetLog { for: Fleet, kind: eventLog, use: pg }
   deployable api { platform: elixir design: coreComponents, contexts: [Fleet], dataSources: [fleetState, fleetLog], serves: FleetApi, port: 4000 }
 }
+
+language Domain {
+  term Ship { plural: Ships }
+  term Sailor { plural: Sailors }
+}

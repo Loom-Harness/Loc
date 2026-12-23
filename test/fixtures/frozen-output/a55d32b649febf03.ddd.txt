@@ -37,3 +37,7 @@ system Acme {
     auth: required
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+}

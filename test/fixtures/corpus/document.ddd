@@ -157,3 +157,10 @@ system DocSys {
     expect(api.policies.all().length).toBe(0)
   }
 }
+
+language Domain {
+  term Article { plural: Articles }
+  term Section { plural: Sections }
+  term Draft { plural: Drafts }
+  term Policy { plural: Policies }
+}

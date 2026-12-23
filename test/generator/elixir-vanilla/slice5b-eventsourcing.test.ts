@@ -5,6 +5,7 @@ import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 import { uncheckedInt } from "../../_helpers/unchecked-int.js";
 
 // ---------------------------------------------------------------------------
@@ -60,7 +61,7 @@ system L {
 `;
 
 async function diagnostics() {
-  const { model } = await parseString(source(), { validate: false });
+  const { model } = await parseString(withPlurals(source()), { validate: false });
   return validateLoomModel(enrichLoomModel(lowerModel(model)));
 }
 
@@ -74,7 +75,7 @@ describe("vanilla — Slice P4.1 event-sourcing gate", () => {
 });
 
 describe("vanilla — Slice P4.2 event-sourcing emit", () => {
-  const files = () => generateSystemFiles(source());
+  const files = () => generateSystemFiles(withPlurals(source()));
   const get = (m: Map<string, string>, suffix: string) =>
     m.get([...m.keys()].find((k) => k.endsWith(suffix))!)!;
 
@@ -214,7 +215,7 @@ system L {
   }
 }
 `;
-    const f = await generateSystemFiles(esCamel);
+    const f = await generateSystemFiles(withPlurals(esCamel));
     const ctl = get(f, "/account_controller.ex");
     // wireShape-driven serialize: camelCase JSON key, snake struct-field read.
     expect(ctl).toContain('"currentBalance" => record.current_balance');

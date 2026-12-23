@@ -37,3 +37,7 @@ system Fixture {
     serves: FixtureApi
   }
 }
+
+language Domain {
+  term Invoice { plural: Invoices }
+}

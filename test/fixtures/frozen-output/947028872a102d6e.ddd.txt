@@ -33,3 +33,8 @@ system Probe {
   resource oState { for: O, kind: state, use: pg }
   deployable d { platform: java  contexts: [O]  serves: A  dataSources: [oState]  port: 8080 }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Line { plural: Lines }
+}

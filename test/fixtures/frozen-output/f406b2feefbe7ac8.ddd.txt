@@ -24,3 +24,8 @@ system WfGate {
   api A has routes(of: S)
   deployable d { platform: elixir design: coreComponents contexts: [C] serves: A dataSources: [st] port: 4000 auth: required }
 }
+
+language Domain {
+  term Ticket { plural: Tickets }
+  term Sweep { plural: Sweeps }
+}
