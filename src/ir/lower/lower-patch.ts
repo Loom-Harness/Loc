@@ -14,6 +14,7 @@ import type {
   AggregateIR,
   CommandHandlerIR,
   ExprIR,
+  FieldIR,
   OperationIR,
   PayloadIR,
   StmtIR,
@@ -58,6 +59,25 @@ export function rowPatchCall(
   };
 }
 
+/** A field the aggregate or an `extends` base declares.  Lowered fields are
+ *  own-only until enrichment merges the chain. */
+function chainField(
+  aggregates: readonly AggregateIR[],
+  agg: AggregateIR,
+  name: string,
+): FieldIR | undefined {
+  const seen = new Set<AggregateIR>();
+  let cur: AggregateIR | undefined = agg;
+  while (cur && !seen.has(cur)) {
+    seen.add(cur);
+    const own = cur.fields.find((f) => f.name === name);
+    if (own) return own;
+    const base: string | undefined = cur.extendsAggregate;
+    cur = aggregates.find((a) => a.name === base);
+  }
+  return undefined;
+}
+
 /** Add to each aggregate the `patch<Command>` operations its handlers call. */
 export function addPatchOperations(
   aggregates: AggregateIR[],
@@ -72,7 +92,7 @@ export function addPatchOperations(
         const record = payloads.find((p) => operationName(p.name) === st.op);
         if (!agg || !record || agg.operations.some((o) => o.name === st.op)) return;
         const params = record.fields.flatMap((f) => {
-          const field = agg.fields.find((x) => x.name === f.name);
+          const field = chainField(aggregates, agg, f.name);
           return field && !namesTheRow(f, agg.name) ? [{ name: f.name, type: field.type }] : [];
         });
         const operation: OperationIR = {

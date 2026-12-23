@@ -52,6 +52,7 @@ import {
 } from "../../language/generated/ast.js";
 import { handlerReturnGuard, terminalMatchReturns } from "../../language/handler-return.js";
 import { queryNamesOf } from "../../language/repo-query-arg.js";
+import { aggregateChainProperty } from "../../language/type-system.js";
 import { repositoryName, upperFirst } from "../../util/naming.js";
 import {
   namedRepoCallOp,
@@ -1994,9 +1995,8 @@ function rowPatchStmt(
     kind: "command",
     fields: decl.fields.map((f) => ({ name: f.name, type: lowerType(f.type, env) })),
   } as PayloadIR;
-  const properties = new Set(agg.members.filter(isProperty).map((p) => p.name));
   return rowPatchCall(aggName, args, record, (name) =>
-    properties.has(name) ? UNTYPED : undefined,
+    aggregateChainProperty(agg, name) ? UNTYPED : undefined,
   );
 }
 

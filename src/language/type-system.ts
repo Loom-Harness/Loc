@@ -25,6 +25,7 @@ import type {
   PolicyDecl,
   PostfixChain,
   PostfixSuffix,
+  Property,
   TypeRef,
   ValueObject,
 } from "./generated/ast.js";
@@ -504,6 +505,20 @@ function aggregateChainHasMember(agg: Aggregate, name: string): boolean {
     cur = cur.superType?.ref;
   }
   return false;
+}
+
+/** The property `name` of an aggregate, its own or one an `extends` base
+ *  declares (the nearest declaration wins). */
+export function aggregateChainProperty(agg: Aggregate, name: string): Property | undefined {
+  const seen = new Set<Aggregate>();
+  let cur: Aggregate | undefined = agg;
+  while (cur && !seen.has(cur)) {
+    seen.add(cur);
+    const own = cur.members.find((m): m is Property => isProperty(m) && m.name === name);
+    if (own) return own;
+    cur = cur.superType?.ref;
+  }
+  return undefined;
 }
 
 // Collection-op catalogue moved to src/util/collection-ops.ts (pure data

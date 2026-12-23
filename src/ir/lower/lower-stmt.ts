@@ -31,6 +31,7 @@ import {
   isWithStmt,
 } from "../../language/generated/ast.js";
 import { isPatchStmt } from "../../language/patch-stmt.js";
+import { aggregateChainProperty } from "../../language/type-system.js";
 import { findVerb } from "../resource-verbs.js";
 import { typeKey, variantTag as unionVariantTag } from "../stdlib/unions.js";
 import type { ExprIR, PathIR, ReturnVariantIR, StmtIR, TypeIR } from "../types/loom-ir.js";
@@ -105,8 +106,8 @@ function lowerPatch(stmt: AssignOrCallStmt, env: Env): StmtIR[] {
   return stmt.target.args.flatMap((arg): StmtIR[] => {
     const value = arg.value;
     if (!isNameRef(value)) return [];
-    const field = agg?.members.find((m) => isProperty(m) && m.name === value.name);
-    if (!field || !isProperty(field)) return [];
+    const field = agg && aggregateChainProperty(agg, value.name);
+    if (!field) return [];
     const path: PathIR = { segments: [field.name] };
     const ir: StmtIR = {
       kind: "assign",

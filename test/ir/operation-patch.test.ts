@@ -115,3 +115,30 @@ describe("n.patch(cmd)", () => {
     }
   });
 });
+
+describe("patch on a subtype", () => {
+  const src = model(
+    "",
+    `      abstract aggregate Instrument { holder: string }
+      aggregate Card extends Instrument {
+        last4: string
+        operation update(holder: string, last4: string) { patch(holder, last4) }
+      }
+      command Rename { card: Card id, holder: string? }
+      commandHandler Rename(cmd: Rename) { let c = Card.get(cmd.card)  c.patch(cmd) }`,
+  );
+
+  it("names the fields its base declares, in 'update' and in 'n.patch(cmd)'", async () => {
+    expect(await codes(src)).toEqual([]);
+    const files = await generateSystemFiles(src);
+    const card = [...files].find(([k]) => k.endsWith("t/card.ts"))?.[1] ?? "";
+    // Spelling of the write itself: a dropped argument lowers to nothing and
+    // still compiles.
+    expect(card).toContain(
+      "public update(holder: string, last4: string): void {\n    this._holder = holder;",
+    );
+    expect(card).toContain(
+      "public patchRename(holder: string): void {\n    this._holder = holder;",
+    );
+  });
+});

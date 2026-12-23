@@ -58,7 +58,6 @@ import {
   isPostfixChain,
   isPreconditionStmt,
   isProjection,
-  isProperty,
   isRequiresStmt,
   isRetrieval,
   isSavePrecondition,
@@ -71,6 +70,7 @@ import {
 } from "../generated/ast.js";
 import { isPatchOperation, isPatchStmt } from "../patch-stmt.js";
 import {
+  aggregateChainProperty,
   type Env,
   envForNode,
   findFunction,
@@ -969,8 +969,8 @@ function checkRowPatch(row: Ty, lv: LValue, env: Env, accept: ValidationAcceptor
   }
   for (const [name, type] of recordFieldTypes(record)) {
     if (name === "id" || (type.kind === "id" && type.name === agg.name)) continue;
-    const field = agg.members.find((m) => isProperty(m) && m.name === name);
-    if (!field || !isProperty(field)) {
+    const field = aggregateChainProperty(agg, name);
+    if (!field) {
       refuse(`field '${name}' of '${record.name}' names no field of '${agg.name}'`);
       continue;
     }
@@ -1374,8 +1374,8 @@ function checkPatch(
     const name = value.name;
     if (named.has(name)) refuse(`'${name}' is named twice`, arg);
     named.add(name);
-    const field = agg.members.find((m) => isProperty(m) && m.name === name);
-    if (!field || !isProperty(field)) {
+    const field = aggregateChainProperty(agg, name);
+    if (!field) {
       refuse(`'${agg.name}' has no field '${name}'`, arg);
     } else if (field.access && UNPATCHABLE.has(field.access)) {
       refuse(`'${name}' is ${field.access}, which no update writes`, arg);
