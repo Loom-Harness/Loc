@@ -197,6 +197,10 @@ export type PostFreezeConstruct =
    *  its join points, in the save's transaction (`observersOf`,
    *  `src/ir/plan/observers.ts`). */
   | "member:observe@aggregate"
+  /** An `observe onRead | onDisclose` member, on a context or an aggregate: its
+   *  body runs before an answer is sent (`readObserversAt`,
+   *  `src/ir/plan/read-observers.ts`). */
+  | "member:observeRead@context"
   /** A call on an api operation from a page or component
    *  (`SalesApi.shipOrder(…)`, `src/ir/plan/page-calls.ts`): the call is
    *  resolved against the api's routed operations and rendered through the
@@ -297,6 +301,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "route:workflowStart@api",
   "expr:snapshot@body",
   "member:observe@aggregate",
+  "member:observeRead@context",
   "call:apiOperation@page",
   "primitive:InstanceView@body",
   "call:actionArgs@page",

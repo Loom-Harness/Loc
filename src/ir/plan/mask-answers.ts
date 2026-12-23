@@ -131,7 +131,13 @@ function answerOf(b: Body, scope: BodyScope): { unit: string; flow: AnswerFlow }
 /** Every masked value a routed body of `ctx` answers in clear, once per body,
  *  exit and field. */
 export function maskedAnswers(ctx: BoundedContextIR): MaskedAnswer[] {
-  const scope = maskScope(ctx);
+  return labelledAnswers(ctx, maskScope(ctx));
+}
+
+/** Every value `scope` labels that a routed body of `ctx` answers as a value of
+ *  its own, apart from the row it stands in.  A row the body answers whole is
+ *  its serializer's and is not listed. */
+export function labelledAnswers(ctx: BoundedContextIR, scope: BodyScope): MaskedAnswer[] {
   const out: MaskedAnswer[] = [];
   eachContextBody(ctx, EXCEPT, (b) => {
     const answer = answerOf(b, scope);

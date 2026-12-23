@@ -79,6 +79,11 @@ import {
   validateReactorGates,
   validateTimerTenantReads,
 } from "./checks/reactor-principal-checks.js";
+import {
+  validateDisclosures,
+  validateReadObservers,
+  validateSubjectFields,
+} from "./checks/read-observe-checks.js";
 import { validateMemberRepositoryAccess } from "./checks/repo-access-checks.js";
 import { validateReservedFieldNames } from "./checks/reserved-field-name-checks.js";
 import { validateReservedSurfaces } from "./checks/reserved-surfaces.js";
@@ -551,6 +556,8 @@ export function validateLoomModel(
     validateSavePreconditions(c, loom, diags);
     validateAppendOnlyWrites(c, diags);
     validateObservers(c, loom, systemOfContext.get(c), diags);
+    validateReadObservers(c, loom, systemOfContext.get(c), diags);
+    validateSubjectFields(c, diags);
     validatePersistedCollectionPositions(c, diags, systemOfContext.get(c));
     validateInheritanceStorage(
       c,
@@ -599,6 +606,7 @@ export function validateLoomModel(
   validateValueObjectAccess(loom, diags);
   validateSensitiveCommandResults(loom, diags);
   validateSensitivityCatalogue(loom, diags);
+  validateDisclosures(loom, diags);
   // Explicit transport bindings (unfoldable-api-derivation.md, Layer 4): every
   // `route ... -> Context.Handler` target must resolve.  Whole-model (routes are
   // system-level, their targets cross-context).

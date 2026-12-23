@@ -61,6 +61,7 @@ import {
   isScaffoldedQueryRead,
   readsQueryProjection,
 } from "../../plan/query-projection-reads.js";
+import { declaredReadObservers } from "../../plan/read-observers.js";
 import { scopedReferences } from "../../plan/ref-scope.js";
 import { resolveRoute, routeContext, routedStart, sentBody } from "../../plan/route-handler.js";
 import { rowRuledEvents } from "../../plan/row-ruled-events.js";
@@ -380,6 +381,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         source: `${ctx.name}/${a.name}`,
         origin: a.origin,
       })),
+  },
+  "member:observeRead@context": {
+    label: "an `observe onRead | onDisclose` member (`is readAudited`, `is disclosureAudited`)",
+    backend: (ctx) =>
+      declaredReadObservers(ctx)
+        .slice(0, 1)
+        .map(({ observer, aggregate }) => ({
+          what: aggregate ? `aggregate '${aggregate.name}'` : `context '${ctx.name}'`,
+          source: aggregate ? `${ctx.name}/${aggregate.name}` : ctx.name,
+          origin: observer.origin ?? aggregate?.origin ?? ctx.origin,
+        })),
   },
   "call:apiOperation@page": {
     label: "a page's call on an api operation (`SalesApi.shipOrder(…)`)",

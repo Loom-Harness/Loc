@@ -27,10 +27,10 @@ type Hides = (f: FieldIR) => ExprIR | undefined;
 /** The scope of `ctx`'s bodies.  `forOthers` asks for a value somebody else
  *  reads later: an event's and a projection row's masks count there, where a
  *  row the present caller is answered has them applied already.  `hides` follows
- *  another property than the mask. */
+ *  another property than the mask.  `unwaived` reads through `exposed(…)`. */
 export function maskScope(
   ctx: BoundedContextIR,
-  opts: { forOthers?: true; hides?: Hides } = {},
+  opts: { forOthers?: true; hides?: Hides; unwaived?: true } = {},
 ): MaskScope {
   const hides: Hides = opts.hides ?? ((f) => f.maskUnless);
   const aggregates = new Map(ctx.aggregates.map((a) => [a.name, a] as const));
@@ -51,7 +51,9 @@ export function maskScope(
   const errors = new Set(ctx.payloads.filter((p) => p.kind === "error").map((p) => p.name));
   const known = new Map<string, Label>();
 
+  const unwaived = opts.unwaived ? { unwaived: true as const } : {};
   const scope: MaskScope = {
+    ...unwaived,
     fieldOf: (owner, field) => written.get(owner)?.fields.find((f) => f.name === field),
     memberLabel(owner, member) {
       const holder = owner === undefined ? undefined : read.get(owner);
@@ -68,6 +70,7 @@ export function maskScope(
         : labelOf(holder.derived?.find((d) => d.name === member)?.expr, {
             memberLabel: (o, m) => scope.memberLabel(o ?? holder.name, m),
             functionOf: (o, n) => scope.functionOf(o ?? holder.name, n),
+            ...unwaived,
           });
       known.set(key, label);
       return label;

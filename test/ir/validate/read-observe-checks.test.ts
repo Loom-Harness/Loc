@@ -1,0 +1,208 @@
+// `observe onRead | onDisclose`: where it may stand, what its body may read,
+// what must be nameable before it can be recorded, and that every backend
+// refuses it until one renders it.
+
+import { describe, expect, it } from "vitest";
+import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
+import { lowerModel } from "../../../src/ir/lower/lower.js";
+import { readObserversAt } from "../../../src/ir/plan/read-observers.js";
+import { allContexts, type BoundedContextIR } from "../../../src/ir/types/loom-ir.js";
+import { validateLoomModel } from "../../../src/ir/validate/validate.js";
+import { parseString } from "../../_helpers/parse.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
+
+const MASK = "mask unless currentUser.role == medic";
+const RECORD = `AuditEntry.create(kind: read, targetType: served.shape, targetId: served.id,
+  action: command.name, commandId: command.id, fields: served.fields, at: now())`;
+
+interface Parts {
+  ctx?: string;
+  visit?: string;
+  notes?: string;
+  members?: string;
+  context?: string;
+  platform?: string;
+}
+
+const model = (p: Parts = {}): string => `
+system Clinic {
+  roles { medic, auditor }
+  user { id: string  role: string }
+  subdomain Care {
+    sensitivity { pii, phi }
+    context Wards ${p.ctx ?? ""} has handlers {
+      policy { read AuditEntry requires currentUser.role == auditor }
+      aggregate Patient has crud { name: string }
+      aggregate Doctor has crud { name: string }
+      aggregate Visit ${p.visit ?? ""} has crud {
+        patient: Patient id
+        doctor: Doctor id
+        notes: string ${p.notes ?? "sensitive(phi) of patient"} ${MASK}
+        ${p.members ?? ""}
+      }
+      ${p.context ?? ""}
+    }
+  }
+  api A has routes(of: Care)
+  storage pg { type: postgres }
+  resource st { for: Wards, kind: state, use: pg }
+  deployable d { platform: ${platformSource(p.platform ?? "node")}  contexts: [Wards]  dataSources: [st]  serves: A  port: 4000  auth: required }
+}
+language Domain { term Patient { plural: Patients } term Doctor { plural: Doctors } term Visit { plural: Visits } }`;
+
+/** Every error, `<code>` or `<code>: <message>`. */
+async function errors(p: Parts): Promise<{ code: string; message: string }[]> {
+  const parsed = await parseString(model(p));
+  if (parsed.errors.length > 0)
+    return parsed.doc
+      .diagnostics!.filter((d) => d.severity === 1)
+      .map((d) => ({ code: String(d.code ?? ""), message: d.message }));
+  return validateLoomModel(enrichLoomModel(lowerModel(parsed.model)))
+    .filter((d) => d.severity === "error")
+    .map((d) => ({ code: d.code ?? "", message: d.message }));
+}
+const codes = async (p: Parts): Promise<string[]> => (await errors(p)).map((e) => e.code);
+
+const UNRENDERED = "loom.observe-read-unsupported";
+
+async function wards(p: Parts): Promise<BoundedContextIR> {
+  const { model: ast, errors: bad } = await parseString(model(p));
+  expect(bad).toEqual([]);
+  return allContexts(enrichLoomModel(lowerModel(ast)))[0]!;
+}
+
+describe("read observers", () => {
+  it("a sound model meets only the refusal of the backend that would not run it", async () => {
+    expect(await codes({ visit: "is readAudited" })).toEqual([UNRENDERED]);
+    expect(await codes({ ctx: "is disclosureAudited" })).toEqual([UNRENDERED]);
+    expect(await codes({ members: `observe onRead when served.id != "x" { ${RECORD} }` })).toEqual([
+      UNRENDERED,
+    ]);
+    expect(await codes({ members: `observe onDisclose(phi) { ${RECORD} }` })).toEqual([UNRENDERED]);
+    expect(await codes({})).toEqual([]);
+  });
+
+  it("every frozen backend refuses one", async () => {
+    for (const platform of ["dotnet", "java", "python", "elixir"])
+      expect(await codes({ visit: "is readAudited", platform }), platform).toContain(
+        "loom.target-frozen-unsupported",
+      );
+  });
+
+  it("a response's join points stand apart from a save's", async () => {
+    expect(await codes({ members: `observe onRead, onUpdate { ${RECORD} }` })).toContain(
+      "loom.observe-mixed-join-points",
+    );
+    for (const on of ["onRead(phi)", "onRead, onDisclose(phi)", "onUpdate(phi)"])
+      expect(await codes({ members: `observe ${on} { ${RECORD} }` }), on).toContain(
+        "loom.observe-tags-misplaced",
+      );
+    expect(await codes({ members: `observe onDisclose(cred) { ${RECORD} }` })).toContain(
+      "loom.sensitive-tag-unknown",
+    );
+  });
+
+  it("a body reads the served row and no other", async () => {
+    const reading = (expr: string, on = "onRead") =>
+      codes({ members: `observe ${on} when ${expr} { ${RECORD} }` });
+    for (const e of [`this.notes == "x"`, `notes == "x"`, `persisted.notes == "x"`])
+      expect(
+        (await reading(e)).filter((c) => c !== UNRENDERED),
+        e,
+      ).not.toEqual([]);
+    expect(await reading(`served.subjectId == "x"`)).toContain("loom.observe-read-body");
+    expect(await reading(`served.subjectId == "x"`, "onDisclose")).toEqual([UNRENDERED]);
+  });
+
+  it("a body appends only where any observer may", async () => {
+    expect(await codes({ members: `observe onRead { Doctor.create(name: "x") }` })).toContain(
+      "loom.observe-body-effect",
+    );
+  });
+});
+
+describe("whose data was disclosed", () => {
+  const UNRESOLVED = "loom.disclosure-subject-unresolved";
+
+  it("must be written where the row references others, and only where it is recorded", async () => {
+    const bare = "sensitive(phi)";
+    expect(await codes({ ctx: "is disclosureAudited", notes: bare })).toContain(UNRESOLVED);
+    expect(await codes({ visit: "is readAudited", notes: bare })).toContain(UNRESOLVED);
+    expect(await codes({ notes: bare })).toEqual([]);
+    expect(await codes({ members: `observe onRead { ${RECORD} }`, notes: bare })).toEqual([
+      UNRENDERED,
+    ]);
+  });
+
+  it("is asked of the fields an `onDisclose(…)` list chooses", async () => {
+    const on = (tag: string) =>
+      codes({ members: `observe onDisclose(${tag}) { ${RECORD} }`, notes: "sensitive(phi)" });
+    expect(await on("phi")).toContain(UNRESOLVED);
+    expect(await on("pii")).toEqual([UNRENDERED]);
+  });
+
+  it("names a reference of the row, observed or not", async () => {
+    for (const f of ["notes", "nobody"])
+      expect(await codes({ notes: `sensitive(phi) of ${f}` }), f).toContain(
+        "loom.disclosure-subject-field",
+      );
+  });
+});
+
+describe("a disclosure no record can name", () => {
+  const UNNAMED = "loom.disclosure-unnamed";
+  const ctx = "is disclosureAudited";
+
+  it("a column of a grouped projection, the grouping key included", async () => {
+    const over = (query: string) => `projection P { k: string?  n: int  from Visit as v ${query} }`;
+    const key = over("group by v.notes select k = v.notes, n = count()");
+    const total = over("select k = max(exposed(v.notes)), n = count()");
+    for (const context of [key, total]) {
+      const found = (await errors({ ctx, context })).filter((e) => e.code === UNNAMED);
+      expect(found.map((e) => e.message.split(" answers ")[0])).toEqual(["Projection P"]);
+      expect(await codes({ context })).not.toContain(UNNAMED);
+    }
+  });
+
+  it("a copy in a handler's answer, exposed or behind the mask's own gate", async () => {
+    const handler = (gate: string, value: string) => `
+      response Note { text: string }
+      queryHandler NoteOf(id: Visit id): Note ${gate} {
+        let v = Visits.get(id)
+        return Note { text: ${value} }
+      }`;
+    const copies: [string, string][] = [
+      ["", "exposed(v.notes)"],
+      ["requires currentUser.role == medic", "v.notes"],
+    ];
+    for (const [gate, value] of copies) {
+      expect(await codes({ ctx, context: handler(gate, value) }), value).toContain(UNNAMED);
+      expect(await codes({ context: handler(gate, value) }), value).toEqual([]);
+    }
+  });
+});
+
+describe("which observers a served row meets", () => {
+  const count = async (p: Parts, name: string, event: "read" | "disclose", kind = "aggregate") =>
+    readObserversAt(await wards(p), { kind: kind as "aggregate", name }, event).length;
+
+  it("the context's reach every shape, an aggregate's only its own rows", async () => {
+    const ctx = { ctx: "is disclosureAudited" };
+    expect(await count(ctx, "Patient", "disclose")).toBe(1);
+    expect(await count(ctx, "Anything", "disclose", "projection")).toBe(1);
+    expect(await count(ctx, "Anything", "disclose", "workflow")).toBe(1);
+    const own = { visit: "is readAudited" };
+    expect(await count(own, "Visit", "read")).toBe(1);
+    expect(await count(own, "Patient", "read")).toBe(0);
+  });
+
+  it("the same observer from both levels runs once", async () => {
+    const both = { ctx: "is disclosureAudited", visit: "is readAudited" };
+    expect(await count(both, "Visit", "disclose")).toBe(1);
+    expect(await count(both, "Visit", "read")).toBe(1);
+  });
+
+  it("a built-in store fires none, so reading the trail adds nothing to it", async () => {
+    expect(await count({ ctx: "is readAudited" }, "AuditEntry", "read")).toBe(0);
+  });
+});

@@ -41,7 +41,13 @@ import type {
 import { responseWireFor } from "../util/response-wire.js";
 import { ruleParamRefs } from "../util/rule-params.js";
 
-export type MaskPoint =
+export type MaskPoint = MaskPlace & {
+  /** The query-time projection the rows are read through: what its `select`
+   *  takes is all that leaves of them. */
+  readonly through?: { readonly context: string; readonly projection: string };
+};
+
+type MaskPlace =
   | {
       readonly kind: "response" | "history" | "projectionSource" | "projectionJoin";
       readonly context: string;
