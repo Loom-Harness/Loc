@@ -54,13 +54,7 @@ and tooling see [`tools.md`](tools.md).
 #### Keywords — hard vs. soft
 
 Loom keeps the *hard*-reserved set short: the words that are **not** field
-names are `apply`, `as`, `bool`, `contains`, `create`, `datetime`, `decimal`,
-`DELETE`, `derived`, `destroy`, `else`, `emit`, `entity`, `expect`, `fail`, `false`,
-`File`, `find`, `for`, `from`, `function`, `GET`, `guid`, `id`, `if`, `in`,
-`int`, `invariant`, `json`, `let`, `long`, `match`, `notFound`, `now`, `null`,
-`on`, `operation`, `PATCH`, `persist`, `POST`, `precondition`, `private`,
-`PUT`, `requires`, `return`, `Self`, `string`, `test`, `this`, `true`,
-`unique`, `unless`, `when`, `where`, `with`.  Every other word keyword —
+names are `apply`, `as`, `AuditEntry`, `bool`, `datetime`, `decimal`, `DELETE`, `derived`, `else`, `emit`, `entity`, `expect`, `fail`, `false`, `File`, `for`, `function`, `GET`, `guid`, `id`, `if`, `in`, `int`, `invariant`, `json`, `let`, `long`, `match`, `now`, `null`, `on`, `operation`, `PATCH`, `persist`, `POST`, `precondition`, `private`, `PUT`, `requires`, `return`, `Self`, `string`, `test`, `this`, `true`, `unique`, `unless`, `when`, `with`.  Every other word keyword —
 declaration heads (`system`, `subdomain`, `deployable`, `storage`, `api`,
 `ui`, `import`, `extends`, `abstract`, `extern`, `audited`, `mask`,
 `route`, …) included — is **soft**: reserved only where its own rule begins
@@ -84,28 +78,12 @@ only as the arms of a `match` on a `send`.  The full set is in
 
 Everything else that acts as a keyword *somewhere* is a **soft keyword** —
 reserved only where its own rule begins, and admitted as an ordinary
-identifier elsewhere.  The grammar factors the shared set into one rule,
-`CommonSoftKeywords` (`state`, `kind`, `payload`, `command`, `query`,
-`response`, `error`, `paged`, `or`, `money`,
-`parent`, `title`, `body`, `sort`, `select`, `join`, `key`, `group`, `filter`,
-`stamp`, `store`, `schema`, `slot`, `ttl`, `use`, `write`, `migration`,
-`tenancy`, `immutable` / `managed` / `token` / `internal` / `secret`, …), composed
-into every *value* position: a field name (`Property.name`), a parameter /
-argument / clause name (`LooseName`), a bare reference in an expression
-(`NameRefIdent`), an assignment target (`LValueIdent`) and a member name
-after `.`.  Each of those rules adds a few position-specific extras — for
-example `await` is admissible as a **field** / parameter name but not as a
-bare expression ref (it is the `match await` marker there); `api`, `route`,
-`component`, `targets`, `framework`, `design`,
-`ui`, `page` … are admissible as parameter / argument names and expression
-refs and, being soft, field names too.  `of`, `allow`, `deny`, `local`, `deep`,
-`global`, `policy` and `persistence` are in the shared set, so `aggregate Claim { policy:
-Policy id }` parses.  `slot` is in the set too: its only hard position is
-the `component` element-param type, exactly the shape `money` and `action`
-already had, so `valueObject Berth { slot: int }` parses now.  The source of truth is the rule set in
-`src/language/ddd.langium`, pinned by
-`test/language/parsing/keyword-identifier-completeness.test.ts` and
-`test/language/parsing/reserved-field-name-widening.test.ts`.
+identifier elsewhere.  One name rule covers every declared name and every read
+of it (`operation find()` and `filter: string` are both legal), and the value
+of a closed menu (`kind:`, `framework:`, `isolationLevel:`, …) is an ordinary
+word the validator checks, not a keyword.  The rule and its three one-word
+exceptions are in
+[chapter 1](language-reference/01-lexical-structure.md#soft-keywords).
 
 ```ddd
 context Orders {
@@ -2223,7 +2201,8 @@ The validator runs after parsing and reports errors for:
   and a construction that omits a **required** field — a declared `Property` that
   is non-optional, has no `= default`, and isn't `provenanced`
   (`loom.construction-missing-field`; `contains` members auto-default to empty,
-  so they're never required).
+  so they're never required). An omitted **optional** (`T?`) field is `null`,
+  and travels on the wire as an explicit `null`; in a `command` it stays absent.
 - **Call arguments** — an operation / function call with the wrong number of
   arguments (`loom.call-arg-count`) or a wrong-typed argument
   (`loom.call-arg-type`), at both statement position (`bump(a)`, `o.bump(a)`) and

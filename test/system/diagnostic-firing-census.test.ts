@@ -7,6 +7,7 @@ import { type ToolkitOptions, validate } from "../../src/api/index.js";
 import { codeOfMessageKey, DIAGNOSTIC_MESSAGES } from "../../src/diagnostics/messages.js";
 import { fsDesignPackInspector } from "../../src/generator/_packs/loader-fs.js";
 import { TABLE_FILTER_FRAMEWORKS } from "../../src/ir/validate/checks/ui-collection-display-checks.js";
+import { VALUE_MENUS } from "../../src/language/validators/value-menus.js";
 import { FLUTTER_UNRENDERED_PRIMITIVES } from "../../src/util/flutter-deferred-primitives.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { withPlurals } from "../_helpers/plurals.js";
@@ -919,26 +920,6 @@ system S {
       apply(e: Opened) { touch() }
     }
    `),
-  // A masked state field folded from an event field that carries no mask.
-  "loom.applier-mask-unmasked-source": `
-system S {
-  user { id: string  permissions: string[] }
-  subdomain Sub {
-    permissions { audit }
-    context C has handlers {
-      event Deposited is tenantOwned { account: Account id, amount: int }
-      aggregate Account persistedAs: eventLog {
-        balance: int mask unless currentUser.permissions.contains(permissions.audit)
-        create open(amount: int) { emit Deposited { account: id, amount: amount } }
-        apply(e: Deposited) { balance := e.amount }
-      }
-    }
-  }
-  api A has routes(of: Sub)
-  storage pg { type: postgres }
-  resource log { for: C, kind: eventLog, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [log], serves: A, port: 4000 }
-}`,
   // An `emit` in a CONTEXT integration test: no backend's integration-test
   // renderer has an arm for it, and before #3133 every one crashed generate.
   // A `return` in an applier: a fold yields nothing, and the Phoenix fold
@@ -1041,6 +1022,14 @@ system S {
   subdomain Sub { context C has handlers {
     aggregate Thing has crud { name: string }
   } }
+}`,
+  "loom.auth-ui-missing": `
+system P {
+  user { id: string }
+  subdomain D { context Orders { aggregate Order { total: int } } }
+  ui W { }
+  deployable api { platform: node contexts: [Orders] auth: required port: 3000 serves: none }
+  deployable web { platform: web design: mantine targets: api ui: W port: 3001 }
 }`,
   "loom.bare-statement-invalid": orderOps("operation p() { name }"),
   // A property block's clauses come in any order; a repeated or absent one is
@@ -2416,20 +2405,6 @@ system S {
   // pipeline) were missing from the rule entirely: feliz crashed codegen with a
   // raw `Error`, flutter emitted a placeholder app at exit 0.
   "loom.feliz-deployable-missing-ui": spaMissingUi("feliz"),
-  "loom.field-exposed": `
-system S {
-  user { id: string  role: string }
-  subdomain M { context C has handlers {
-    aggregate P has crud { ssn: string exposed mask unless currentUser.role == "hr" }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
-}`,
-  "loom.field-exposed-without-mask": `
-context C {
-  aggregate P { ssn: string exposed }
-}`,
   // An event's own masked field on a channel bound to a broker: published in
   // the clear, so refused.
   "loom.field-mask-event-broker": `
@@ -2450,25 +2425,6 @@ system S {
   resource st { for: C, kind: state, use: pg }
   channelSource outBus { for: Out, use: bus }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A channels: [outBus] port: 8080 auth: required }
-}`,
-  // A masked value emitted on an event a channel publishes: every subscriber
-  // would receive it in the clear.
-  "loom.field-mask-event-channel": `
-system S {
-  roles { hr }
-  user { id: string  role: string }
-  subdomain M { context C has handlers {
-    aggregate P has crud {
-      ssn: string mask unless currentUser.role == hr
-      operation ping() { emit Pinged { p: id, ssn: ssn } }
-    }
-    event Pinged is tenantOwned { p: P id  ssn: string }
-    channel Out { carries: Pinged  retention: ephemeral }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
-}
 }`,
   // A part `derived` reading a nested part's masked member: the part's own
   // projection knows only its own masks.
@@ -3119,6 +3075,35 @@ system P {
   "loom.markup-primitive-in-collection-lambda": uiPage(
     `QueryView { of: Item.all, data: rows => Stack { rows.map(i => Card { Text { i.sku } }) } }`,
   ),
+  // One masked write accepted where it is made.
+  "loom.mask-exposed": `
+system S {
+  user { id: string  role: string }
+  subdomain M { context C has handlers {
+    aggregate P has crud {
+      cost: int mask unless currentUser.role == "a"
+      note: int
+      operation copy() { note := exposed(cost) }
+    }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
+}`,
+  "loom.mask-exposed-nothing": `
+system S {
+  user { id: string  role: string }
+  subdomain M { context C has handlers {
+    aggregate P has crud {
+      cost: int mask unless currentUser.role == "a"
+      note: int
+      operation copy() { note := exposed(note) }
+    }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
+}`,
   // A value computed from a masked field in a handler's result.
   "loom.mask-flow": `
 system S {
@@ -4038,6 +4023,24 @@ system S {
   deployable d { platform: node, contexts: [Billing], dataSources: [st], serves: A, port: 4000 }
 }`,
   "loom.precondition-not-bool": orderOps("operation p() { precondition name }"),
+  // A projection over an abstract aggregate no concrete extends: it has no
+  // polymorphic read, so there is no repository to read it through.
+  "loom.projection-abstract-source-unsupported": `
+system S {
+  subdomain Sales { context Orders has handlers {
+    abstract aggregate Unit { code: string }
+    projection Codes {
+      code: string
+      from Unit as u
+      select code = u.code
+    }
+  } }
+  api Api has routes(of: Sales)
+  storage pg { type: postgres }
+  resource st { for: Orders, kind: state, use: pg, inheritanceUsing: { Unit: sharedTable } }
+  deployable d { platform: node contexts: [Orders] dataSources: [st] serves: Api port: 3000 }
+}`,
+
   // A running total over an optional field with nothing to start from.
   "loom.projection-accumulate-optional": `
 system AccumOptional {
@@ -4305,24 +4308,6 @@ system P {
   "loom.provenanced-backend-unsupported": repoOnly(`    aggregate Order has crud {
       total: int provenanced
     }`),
-  // A provenanced field written from a masked value answers that value, and its
-  // lineage inputs, to every reader of the field.
-  "loom.provenanced-mask-leak": `
-system S {
-  roles { hr }
-  user { id: string  role: string }
-  subdomain M { context C has handlers {
-    aggregate P has crud {
-      salary: money mask unless currentUser.role == hr
-      cost: money provenanced immutable
-      operation estimate(months: int) { cost := salary * months }
-    }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
-}
-}`,
   // `provenanced` on an entity part's field: lineage lives on the root only.
   "loom.provenanced-part-field": `
 system S {
@@ -4894,6 +4879,21 @@ system S {
     "    } }\n" +
     "}",
 
+  // A route reads an event off a public request body.
+  "loom.route-param-undecodable": `
+system S {
+  subdomain M { context C has handlers {
+    aggregate P has crud { name: string }
+    event Renamed { p: P id }
+    queryHandler OnRenamed(e: Renamed): string extern;
+  } }
+  api A has routes(of: M) {
+    route POST "/e" -> C.OnRenamed
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 8080 }
+}`,
   // A reply block on a route whose handler returns no declared record.
   "loom.route-reply": `
 system S {
@@ -6798,6 +6798,15 @@ system Reserved {
   user { id: guid  isSystem: bool }
   subdomain S { context C { aggregate A has crud { name: string } } }
 }`,
+  "loom.value-unknown": `
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Thing has crud { name: string }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: stat, use: pg }
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
+}`,
   // V7 — a value-object field read straight into a text slot.
   "loom.valueobject-in-text-slot": uiPage(
     `QueryView { of: Item.all, data: rows => For { each: rows, i => Text { i.place } } }`,
@@ -7459,7 +7468,7 @@ const UNREACHABLE_PINS: Record<string, string> = {
 // the pin's reason is re-evaluated on every run:
 //
 //   "covers-every-frontend" — the set covers every `framework:` the grammar
-//                             admits.  Latent until a new framework lands.
+//                             value menu admits.  Latent until a new one lands.
 //   "empty"                 — the gate fires only for members of SET, and SET
 //                             has none.  Latent until something is added.
 //
@@ -7470,18 +7479,12 @@ const UNREACHABLE_PINS: Record<string, string> = {
 // it cannot fire at all.  Every entry below was read for a second arm first.
 // ---------------------------------------------------------------------------
 
-/** Every `framework:` an author can write, read off the GRAMMAR rather than
- *  listed here — the grammar is what decides which frontends exist, so a
- *  seventh one lands in this roster the moment its alternative is added and
- *  any "covers every frontend" pin below turns red until it is ported. */
-const FRONTEND_FRAMEWORKS: readonly string[] = (() => {
-  const grammar = readFileSync(
-    join(dirname(fileURLToPath(import.meta.url)), "../../src/language/ddd.langium"),
-    "utf8",
-  );
-  const rule = /Framework returns string:\s*([^;]+);/.exec(grammar)?.[1] ?? "";
-  return [...rule.matchAll(/'([A-Za-z]+)'/g)].map((m) => m[1]!);
-})();
+/** Every `framework:` an author can write, read off the value menu the
+ *  validator checks rather than listed here — the menu is what decides which
+ *  frontends exist, so a seventh one lands in this roster the moment it is
+ *  added and any "covers every frontend" pin below turns red until it is
+ *  ported. */
+const FRONTEND_FRAMEWORKS: readonly string[] = VALUE_MENUS.Ui.framework.values;
 
 const LATENT_GATES: ReadonlyArray<{
   code: string;
@@ -7709,7 +7712,7 @@ describe("diagnostic firing census", () => {
     // The guard against a vacuous pass: the frontend roster is scraped out of the grammar, so
     // a rule rename would empty it and make every `covers-every-frontend` pin
     // pass without checking anything.
-    it("the frontend roster is scraped from the grammar and complete", () => {
+    it("the frontend roster is read from the value menu and complete", () => {
       expectReach("frontend frameworks", FRONTEND_FRAMEWORKS.length, 7);
       expect(FRONTEND_FRAMEWORKS).toContain("react");
       expect(FRONTEND_FRAMEWORKS).toContain("phoenixLiveView");
@@ -7727,7 +7730,7 @@ describe("diagnostic firing census", () => {
       const missing = FRONTEND_FRAMEWORKS.filter((f) => !gate.set.has(f));
       expect(
         missing,
-        `${gate.setName} no longer covers every \`framework:\` the grammar admits (missing ` +
+        `${gate.setName} no longer covers every \`framework:\` the value menu admits (missing ` +
           `${missing.join(", ")}), so ${gate.code} is reachable again — either port the ` +
           `feature on those frontends or replace its pin with a FIRING_FIXTURES entry`,
       ).toEqual([]);

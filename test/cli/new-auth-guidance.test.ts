@@ -27,12 +27,14 @@ const starter = renderStarter({ ...opts, template: "crud" });
 /** The ```ddd fences of the README, in order. */
 const fences = [...readme.matchAll(/```ddd\n([\s\S]*?)```/g)].map((m) => m[1] ?? "");
 
-/** The crud starter with `blocks` pasted at the top of `system { … }` and the
- *  backend deployable marked `auth: required`, as the README instructs. */
+/** The crud starter with `blocks` pasted at the top of `system { … }`, the
+ *  backend deployable marked `auth: required` and the frontend `auth: ui`, as
+ *  the README instructs. */
 function withAuth(blocks: string): string {
   const out = starter
     .replace(/(system \w+ \{\n)/, `$1${blocks}\n`)
-    .replace(/(deployable api \{\n[^}]*?port: \d+)/, "$1,\n    auth: required");
+    .replace(/(deployable api \{\n[^}]*?port: \d+)/, "$1,\n    auth: required")
+    .replace(/(deployable webApp \{\n)/, "$1    auth: ui,\n");
   expect(out).toMatch(/port: \d+,\n {4}auth: required\n/);
   return out;
 }
