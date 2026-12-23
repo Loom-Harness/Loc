@@ -188,18 +188,17 @@ system Helpdesk {
 language Domain { term Ticket { plural: Tickets } }
 `;
     const open = await allDiags(src(""));
-    expect(open.filter((d) => d.severity === "error")).toEqual([]);
-    const warnings = open.filter((d) => d.severity === "warning");
+    const errors = open.filter((d) => d.severity === "error");
     expect(
-      warnings
+      errors
         .map((d) => d.code)
         .filter((c) => c.startsWith("loom.default-deny"))
         .sort(),
     ).toEqual(["loom.default-deny-by-id-ungated", "loom.default-deny-list-ungated"]);
-    const list = warnings.find((d) => d.code === "loom.default-deny-list-ungated")!;
+    const list = errors.find((d) => d.code === "loom.default-deny-list-ungated")!;
     expect(list.message).toContain("/api/tickets");
     expect(list.message).toContain("policy { read Ticket requires <expr> }");
-    const byId = warnings.find((d) => d.code === "loom.default-deny-by-id-ungated")!;
+    const byId = errors.find((d) => d.code === "loom.default-deny-by-id-ungated")!;
     expect(byId.message).toContain("/api/tickets/{id}");
     expect(byId.message).toContain("policy { read Ticket requires <expr> }");
     // Gated (here: the explicit public escape), both are satisfied.

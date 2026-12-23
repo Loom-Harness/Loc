@@ -111,6 +111,10 @@ describe.skipIf(!ENABLED)(
       // Drizzle `and(...)` chain across repository finds + a view read. Pins that
       // the bypassed/`*`/normal read variants all type-check.
       "test/e2e/fixtures/ts-build/filter-bypass.ddd",
+      // A routed paged read over `currentUser` (criterion, retrieval, a claim
+      // as a criterion argument): the route binds the principal and passes it
+      // to the paged find.
+      "test/e2e/fixtures/ts-build/paged-principal.ddd",
       // money-inside-VO: Decimal/moneySchema imports key on the VO-registry-
       // aware deep money check (S9 follow-through) — pins the previously
       // ungated latent tsc break + the emitted field-wise VO equals().

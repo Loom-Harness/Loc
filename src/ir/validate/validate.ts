@@ -46,6 +46,7 @@ import {
   validateExposures,
   validateMaskSinks,
   validateMigrationMasks,
+  validateProjectionMaskReads,
   validateStateMasks,
 } from "./checks/mask-sink-checks.js";
 import { validateMemberResolution } from "./checks/member-resolution-checks.js";
@@ -557,13 +558,9 @@ export function validateLoomModel(
     );
     validateEventSourcedStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateProvenancedStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
-    validateFieldMask(
-      c,
-      diags,
-      backendPlatformsByContext.get(c.name) ?? new Set(),
-      systemOfContext.get(c)?.subdomains.flatMap((sd) => sd.contexts),
-    );
+    validateFieldMask(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateMaskSinks(c, diags);
+    validateProjectionMaskReads(c, systemOfContext.get(c), diags);
     validateStateMasks(c, diags);
     validateExposures(c, systemOfContext.get(c), diags);
     validateSensitiveFlow(c, diags);
