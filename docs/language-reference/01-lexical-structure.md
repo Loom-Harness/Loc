@@ -35,7 +35,7 @@ No generated tab: comments are discarded at the lexer, so no platform emits anyt
 
 `ID` is `/[_a-zA-Z][\w_]*/` — a letter or underscore, then letters, digits, or underscores. Case-sensitive: `Order` and `order` are distinct. There is no separate Unicode-identifier rule; identifiers are ASCII-word.
 
-One neighbour to know about: `TRACE_ID` (`/[A-Za-z][A-Za-z0-9]*(-[A-Za-z0-9]+)*-[0-9]+/` — `US-001`, `AC-12`, the ids of `requirement` / `testCase` / `verifies`) is declared before `ID` for longest-match priority. It must end in `-<digits>`, so ordinary identifiers fall through to `ID`; the only collision is an **unspaced** subtraction ending in a number (`x-1`), which lexes as one trace id. House style spaces binary operators (`x - 1`).
+One neighbour to know about: `TRACE_ID` (`/[A-Za-z][A-Za-z0-9]*(-[A-Za-z0-9]+)*-[0-9]+/` — `US-001`, `AC-12`) is matched only where a trace id stands: the ids after `requirement`, `parent`, `solution`, `for`, `testCase` and `verifies`. Everywhere else the same characters are a subtraction, so `qty-1` means `qty - 1`. House style spaces binary operators.
 
 ```ddd
 context Orders {
