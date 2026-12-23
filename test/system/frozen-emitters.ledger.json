@@ -124,8 +124,7 @@
     "why": "#7712: the synthesised repository is named by the shared repositoryName (plural, else <Agg>Repository); output is unchanged for declared plurals (frozen-output lock). Supersedes the ReadRepo rename entry for these two files.",
     "reviewUntil": "2027-01-21",
     "files": {
-      "src/generator/python/explicit-handlers-emit.ts": "2d19a5aef1adf54a63bc00e2b18ae85d543941c141b9c9e4e6121c5371a76e99",
-      "src/generator/python/workflows-builder.ts": "d4442e45a9db79470ec6fdeed546487c14784e75ee7acff47bfb02276770cf72"
+      "src/generator/python/explicit-handlers-emit.ts": "2d19a5aef1adf54a63bc00e2b18ae85d543941c141b9c9e4e6121c5371a76e99"
     }
   },
   {
@@ -144,6 +143,20 @@
       "src/generator/dotnet/query-projection-emit.ts": "c15ef576255b1d15cd9851bfe57c8dd742fcead5bfdc1974da0849fe7e6a4e7e",
       "src/generator/java/emit/query-projection-reads.ts": "1c628c7dfcb078c1ebc7f29b90c7aedbd2e82916a25ff46f0db0ccb4fda5d5db",
       "src/generator/python/query-projections-builder.ts": "ca3c859c76523632343f89dd6cf0090ca4a9e4b81307faac0b179aea78e9a5fc"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "the mutating tier of a domainService is refused (loom.domain-service-changes-aggregate), so the frozen emitters lose its rendering; the live-let fact counts the workflow's own answer, so python keeps a returned send bound",
+    "reviewUntil": "2027-01-22",
+    "files": {
+      "src/generator/dotnet/workflow-emit.ts": "452e22f6308076bcffba9733a5192f064b6ee5348e2a4353d7584d148ef7566f",
+      "src/generator/elixir/domain-service-emit.ts": "55dbeb3189eb84460c015a7279550660991b9a32bbeca0a4f5a3d402af311355",
+      "src/generator/elixir/render-expr.ts": "0701aaba72d00ad1531cb7295fdeb48671d01fd174d367b7a00b78a065e0f6e4",
+      "src/generator/elixir/vanilla/save-plan.ts": "6d8a5d6323a9334b48f887b94af3d6f019e5f41f8d1122d8e43cb7db8d9579f1",
+      "src/generator/elixir/vanilla/workflow-execution-emit.ts": "17a2d688c6e1f1952d730acbe583be00455930084b3b04d8413b62caf2c09bf8",
+      "src/generator/java/emit/workflow.ts": "3b2f39303d57c9734e3bd528c5ed1b9de3351082cc7e274419d90d47582fc814",
+      "src/generator/python/workflows-builder.ts": "76b3635c451ca691507ba33d40daa41f9f806011fed555473b6ae64725a5e590"
     }
   }
 ]

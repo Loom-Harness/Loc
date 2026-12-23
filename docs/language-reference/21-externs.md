@@ -175,13 +175,12 @@ await repo.save(aggregate);
 
 ### Calling an extern from a workflow
 
-A workflow invokes an extern op like any other public operation; the op-call is a plain `order.confirm()` on every backend and the method runs preconditions → hook → invariants internally. Parameterized externs pass their domain-typed args straight through (`order.flag(score)`).
+A workflow reaches an extern op like any other public operation, through the command it sends; the handler's op-call is a plain `o.confirm()` on every backend and the method runs preconditions → hook → invariants internally. Parameterized externs pass their domain-typed args straight through (`o.flag(cmd.score)`).
 
 ```ddd
 workflow confirmOrder {
   create(orderId: Order id) {
-    let order = Order.get(orderId)
-    order.confirm()              // confirm() is extern — the aggregate runs the dance
+    send ConfirmOrderCommand { id: orderId }   // confirm() is extern — the aggregate runs the dance
   }
 }
 ```

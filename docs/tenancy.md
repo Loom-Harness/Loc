@@ -1074,7 +1074,7 @@ commandHandler PingHandler(cmd: Ping): int {
   return 1
 }
 workflow Notify {
-  on(e: Pinged) { let n = Notice.create(text: e.text) }   // runs in `cmd.to`
+  on(e: Pinged) { send CreateNoticeCommand { text: e.text } }   // runs in `cmd.to`
 }
 ```
 

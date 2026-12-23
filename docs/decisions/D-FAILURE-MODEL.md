@@ -105,11 +105,10 @@ no event; the route translates the error exactly as an operation route does.
 ```ddd
 workflow Pay {
   create(account: Account id, amt: int): Receipt or PaymentDeclined {
-    let a = Account.get(account)
-    let r = a.withdraw(amt)
+    let r = send WithdrawAccountCommand { id: account, amt: amt }
     match r {
       int left => { return Receipt { left: left } }
-      Insufficient e => { let n = Note.create(text: "declined")  return PaymentDeclined { available: amt - e.needed } }
+      Insufficient e => { send CreateNoteCommand { text: "declined" }  fail PaymentDeclined { available: amt - e.needed } }
     }
   }
 }

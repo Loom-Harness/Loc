@@ -135,14 +135,14 @@ end
 
 A `private operation` is invoked from another op as a bare call — `recompute()` lowers to `this.recompute()` (TS/.NET/Java), `self._recompute()` (Python) and, on Elixir, to `record = __op_recompute(record)` against a module-local `defp __op_recompute/1` carrying the callee's body as a PURE struct transform (the caller's persist tail writes the columns it assigned). The public twin `recompute_order/2` is not used for this: it persists, and calling it mid-operation would commit a partial write inside the caller's optimistic-lock window. **One narrow refusal on Elixir:** a private operation whose body reads `currentUser` is rejected with `loom.vanilla-op-call-actor` — the helper takes no actor and the caller binds `current_user` only when its own body reads the principal, so the generated project would not compile. Move the `currentUser` read up into the routed operation.
 
-**No repository is in scope.** An operation is a single-aggregate state transition over state that is already loaded, so a body may not read another aggregate — `precondition Technician.get(assignTo).skills.contains(requiredSkill)` is `loom.repository-access-outside-workflow`. The rule covers every body that renders into domain code (`operation`, `create` / `destroy` and their `when` guards, `invariant`, `derived`, and `function` in both body forms), and it covers an aggregate of any context, not just this one. Loading another aggregate belongs to a [workflow](13-workflows.md), which owns the transaction and the loads — read there and pass the value in as a parameter:
+**No repository is in scope.** An operation is a single-aggregate state transition over state that is already loaded, so a body may not read another aggregate — `precondition Technician.get(assignTo).skills.contains(requiredSkill)` is `loom.repository-access-outside-workflow`. The rule covers every body that renders into domain code (`operation`, `create` / `destroy` and their `when` guards, `invariant`, `derived`, and `function` in both body forms), and it covers an aggregate of any context, not just this one. Loading another aggregate belongs to a [workflow](13-workflows.md), which owns the transaction and the loads — read there and pass the value in the command:
 
 ```ddd
 workflow assignJob {
   create(jobId: Job id, techId: Technician id) {
     let tech = Technician.get(techId)
     let job = Job.get(jobId)
-    job.assign(techId, tech.skills.contains(job.requiredSkill))
+    send AssignJobCommand { id: jobId, assignTo: techId, skilled: tech.skills.contains(job.requiredSkill) }
   }
 }
 ```
@@ -1353,7 +1353,7 @@ Pick by *what the body must be allowed to touch*, not by what feels natural to w
 | aggregate `apply` (`persistedAs: eventLog` only) | Pure fold of one emitted event into state | `this`; assignments and `let` only | None — runs when events are appended and replayed | No | No | No | `apply(e: OrderPlaced) { status := Status.Placed }` |
 | `function` (aggregate / entity / workflow / value object) | Reusable pure calculation | No | None | No | No | No | `function isDraft(): bool = status == Status.Draft` |
 | `domainService` `operation` | Cross-aggregate calculation or decision | Nothing (it may read) | None | No | No | No | `operation withTax(base: int): int { return base + base.divTrunc(5) }` |
-| workflow `create` | Use-case that spans aggregates | Via aggregate operations (`:=` is rejected in the body) | Per save; one DB transaction with `transactional`; an event-triggered `create(e: X)` is one transaction | `POST /api/workflows/<wf>…` | Yes, anywhere; an effect inside a transaction gets the `loom.effect-in-transaction` suggestion | Yes (orchestration-level `emit`) | `create(target: Order id) by target { … }` |
+| workflow `create` | Use-case that spans aggregates | Its own state; aggregates only through the commands it sends (`loom.workflow-changes-aggregate`) | One transaction over the whole block | `POST /api/workflows/<wf>…` | Yes, anywhere; an effect inside a transaction gets the `loom.effect-in-transaction` suggestion | Yes (orchestration-level `emit`) | `create(target: Order id) by target { … }` |
 | workflow `on(e: Event)` | React to an event (saga step) | As `create` | One transaction over the whole reaction | No — driven by the event | As `create` | Yes | `on(paid: PaymentReceived) by paid.order { … }` |
 | `commandHandler` | One-aggregate use-case without a workflow | One aggregate (`loom.command-handler-multi-aggregate`); save is implied | One transaction over the whole body | Only through an explicit `api { route … -> Ctx.Name }` | Yes; an effect gets the `loom.effect-in-transaction` suggestion | Yes | `commandHandler PlaceExistingOrder(orderId: Order id): Order { … }` |
 | `queryHandler` | One-aggregate read with a typed result | No (`loom.query-handler-saves`) | None | Only through an explicit `route` | Yes | No | `queryHandler GetOrder(orderId: Order id): Order { … }` |
@@ -1388,8 +1388,7 @@ system Shop {
       workflow checkout transactional {
         orderId: Order id
         create(target: Order id) by target {
-          let o = Order.get(target)
-          o.place()
+          send PlaceOrderCommand { id: target }
         }
       }
 

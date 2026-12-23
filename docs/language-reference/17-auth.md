@@ -1007,8 +1007,7 @@ aggregate Order {
 workflow closeOrder {
   orderRef: Order id
   create(e: Shipped) by e.order {
-    let o = Order.get(e.order)
-    o.finish()                       // gate evaluated against the system principal
+    send FinishOrderCommand { id: e.order }   // its handler's gate runs against the system principal
   }
 }
 ```
@@ -1016,31 +1015,36 @@ workflow closeOrder {
 ::: tabs backend
 == node
 ```ts
-// host/workflows.ts
+// host/workflows.ts — the reaction binds the principal its sends run as
 export async function closeOrderStartShipped(db, events, e: Events.Shipped): Promise<void> {
   const currentUser = systemPrincipal();          // auth/middleware.ts
   // …
-  if (!((currentUser.isSystem === true) || (currentUser.permissions).includes("d.close")))
-    throw new ForbiddenError("Forbidden: currentUser.isSystem || currentUser.permissions.contains(permissions.close)");
-  o.finish();
+  await dispatchFinishOrderCommand(db, events, { id: e.order }, currentUser);
 }
+// ord/dispatch.ts — the handler evaluates the gate
+if (!((currentUser.isSystem === true) || (currentUser.permissions).includes("d.close")))
+  throw new ForbiddenError("Forbidden: currentUser.isSystem || currentUser.permissions.contains(permissions.close)");
+o.finish();
 ```
 == dotnet
 ```csharp
 // <Context>/Application/Workflows/CloseOrderStartShippedHandler.cs
 var currentUser = global::Api.Auth.User.SystemPrincipal(RequestContext.Current?.CurrentUser);
+// <Context>/Application/Orders/Commands/FinishOrderHandler.cs
 if (!(currentUser.IsSystem || (currentUser.Permissions).Contains("d.close"))) throw new ForbiddenException("…");
 ```
 == java
 ```java
 // <context>/application/OrdDispatcher.java — @EventListener, on the publishing thread
 var currentUser = User.systemPrincipal(CurrentUserAccessor.currentOrNull());
+// <context>/application/OrderService.java
 if (!(currentUser.isSystem() || currentUser.permissions().contains("d.close"))) throw new ForbiddenException("…");
 ```
 == python
 ```python
 # app/host/dispatch.py
 current_user = system_principal()          # app/platform/auth/user.py
+# app/<context>/service.py
 if not (current_user.is_system or "d.close" in current_user.permissions):
     raise ForbiddenError("…")
 ```
@@ -1183,7 +1187,7 @@ workflow nightly {
   create(t: NightTick) by t.run {
     let owing = Invoice.all(Owing) ignoring tenantOwned
     for o in owing {
-      with organizationContext.org = o.tenantId { let reminder = Reminder.create(invoice: o.number) }
+      with organizationContext.org = o.tenantId { send CreateReminderCommand { invoice: o.number } }
     }
   }
 }

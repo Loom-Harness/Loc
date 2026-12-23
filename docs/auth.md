@@ -946,23 +946,22 @@ write path; bypassing authorization is something a call site has to say in a wor
 that shows up in review.  `delete_<agg>` splits the same way for a workflow
 `destroy` step.
 
-**A create in a workflow.**  A workflow changes aggregates on behalf of its
-caller.  On node, a command-started workflow `create` runs each
-`Agg.create(…)`'s `requires` and `policy { write X }` against the caller who
-started it, 403 before anything is stored, from the same plan function a command
-handler uses (`callGates`); the workflow's own `requires` authorizes who starts
-it and does not stand in for the create's.  A start a `send` dispatches runs as
-the sender's principal.  A reactor, event-start or timer body runs no create
-gate.
-
-**A `remove` in a workflow.**  On node, a workflow or reactor body
-that writes `Repo.remove(x)` runs the aggregate's `destroy` gates ahead of the
-delete, a reactor's against the system principal, and `remove` on an aggregate
-with no `destroy` is `loom.workflow-remove-without-destroy`.  A command-started
+**A create or destroy reached from a workflow.**  A workflow changes aggregates
+through the commands it sends, so the gate is the handler's: a handler that runs
+`Agg.create(…)` or `Agg.remove(x)` evaluates the aggregate's `requires` and
+`policy { write X }` for whoever sent the command, 403 before anything is stored
+(`callGates`).  A command-started workflow sends as its caller; a reaction, an
+event start and a timer send as the system principal, so a gate they must pass
+names `currentUser.isSystem`.  The workflow's own `requires` authorizes who
+starts it and does not stand in for a handler's.  `remove` on an aggregate with
+no `destroy` is `loom.workflow-remove-without-destroy`.  A command-started
 workflow `create` also refuses whoever `policy { read X requires … }` refuses
 before it loads an `X`: a leading `requires` that enrichment adds
-(`src/ir/enrich/policy-read-gates.ts`), so node, .NET, Java, Python and Elixir
-render the read gate.  The destroy gate on a `remove` is rendered by node only.
+(`src/ir/enrich/policy-read-gates.ts`).
+
+The frozen backends run no lifecycle gate in a sent handler, so a workflow that
+sends a command whose handler creates or removes a row behind a `requires` is
+refused there (`loom.target-frozen-unsupported`, `gate:lifecycle@sentHandler`).
 
 **An event-sourced lifecycle guard: supported on `elixir`, refused on the other
 four.**  Placement decides it, so this is a per-backend fact rather than a
