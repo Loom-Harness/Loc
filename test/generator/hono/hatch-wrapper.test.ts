@@ -40,7 +40,9 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 const file = (files: Map<string, string>, re: RegExp): string => {
   const hit = [...files.entries()].find(([p]) => re.test(p));
@@ -107,6 +109,32 @@ describe("node hand-written handler wrapper", () => {
     expect(stub).toContain("throw new NotImplementedError(");
   });
 
+  it("a query handler's ctx carries no emit", async () => {
+    // Absence, which no booted tier observes: a query raises no event, so
+    // neither its contract nor the object the wrapper passes has `emit`.
+    const files = await generateSystemFiles(SRC);
+    const stub = file(files, /\/c\/get-quote-handler-impl\.ts$/);
+    expect(stub).toContain("export interface GetQuoteCtx");
+    expect(stub).not.toContain("emit(");
+    const dispatch = file(files, /\/c\/dispatch\.ts$/);
+    const quote = dispatch.slice(dispatch.indexOf("export async function dispatchQuote("));
+    expect(quote).not.toContain("emit: (event)");
+    expect(dispatch).toContain("emit: (event)");
+  });
+
+  it("names the stub file once and the path it is written at", async () => {
+    // Spelling with no wire effect: a name already ending in `Handler` is not
+    // doubled, and the stub's message names the file it lives in.
+    const files = await generateSystemFiles(
+      SRC.replace("commandHandler Bump(", "commandHandler BumpHandler(").replace(
+        "C.Bump",
+        "C.BumpHandler",
+      ),
+    );
+    const stub = file(files, /\/c\/bump-handler-impl\.ts$/);
+    expect(stub).toContain("is not implemented — fill in c/bump-handler-impl.ts");
+  });
+
   it("renders a gate in the plan's gate list before the call", async () => {
     const { model } = await parseString(SRC, { validate: false });
     const ctx = enrichLoomModel(lowerModel(model)).systems[0]!.subdomains[0]!.contexts[0]!;
@@ -163,7 +191,9 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
-}`);
+}
+language Domain { term Order { plural: Orders } }
+`);
     const impl = file(files, /import-handler-impl\.ts$/);
     expect(impl).toContain("export interface Row { name: string; qty: number }");
     expect(impl).toContain("request: { rows: Row[] }");

@@ -7,7 +7,7 @@
 // resolves reads against from the ENCLOSING context's members alone, so the
 // receiver never lowers to a `repo-read` Call — it stays a `ref` with
 // `refKind: "unknown"`.  Consequences, all silent before the gate:
-// `classifyDomainServiceTier` calls the op `pure`, `readPortsForOperation`
+// `classifyDomainServiceTier` calls the op `pure`, `readReposForOperation`
 // derives no port so no backend threads a repository handle in, and every
 // backend renders the unresolved receiver VERBATIM.
 //
@@ -29,6 +29,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFilesUnchecked } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -105,7 +106,7 @@ describe("domainService cross-context read — the emission the gate stands in f
     it(`${platform} emits a dangling identifier for the cross-context receiver`, async () => {
       const out = bySuffix(
         await generateSystemFilesUnchecked(
-          SRC(platform),
+          withPlurals(SRC(platform)),
           "the dangling cross-context emission loom.domain-service-cross-context-read stands in front of is the subject; the gate rejects this model by design",
         ),
         file,
@@ -121,7 +122,7 @@ describe("domainService cross-context read — the emission the gate stands in f
   }
 
   it("phase ⑦ rejects the model, so none of that emission is reachable", async () => {
-    const { model, errors } = await parseString(SRC("node"));
+    const { model, errors } = await parseString(withPlurals(SRC("node")));
     expect(errors).toEqual([]); // phases ① + ④ are clean — this was the SILENT part
     const diags = validateLoomModel(enrichLoomModel(lowerModel(model)));
     const hit = diags.find((d) => d.code === "loom.domain-service-cross-context-read");
@@ -132,7 +133,7 @@ describe("domainService cross-context read — the emission the gate stands in f
 
   it("the gate is platform-independent — it fires for every backend's system", async () => {
     for (const { platform } of BACKENDS) {
-      const { model } = await parseString(SRC(platform));
+      const { model } = await parseString(withPlurals(SRC(platform)));
       const diags = validateLoomModel(enrichLoomModel(lowerModel(model)));
       expect(
         diags.filter((d) => d.code === "loom.domain-service-cross-context-read"),

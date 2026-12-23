@@ -310,3 +310,30 @@ describe("flake budget — which legs are monitored", () => {
     expect(nightly!.triggers.crons.length).toBeGreaterThan(0);
   });
 });
+
+describe("nightly snapshot", () => {
+  it("counts re-runs per merged PR from run_attempt", () => {
+    const r = budget.rerunsPerMergedPr([
+      { number: 1, runs: [{ run_attempt: 1 }, { run_attempt: 3 }] },
+      { number: 2, runs: [{ run_attempt: 1 }] },
+      { number: 3, runs: [{}] },
+    ]);
+    expect(r.totalReruns).toBe(2);
+    expect(r.prs).toBe(3);
+    expect(r.perMergedPr).toBeCloseTo(2 / 3);
+    expect(budget.rerunsPerMergedPr([]).perMergedPr).toBeNull();
+  });
+
+  it("carries each leg's first-attempt and final pass rate", () => {
+    const report = {
+      generatedAt: "2026-12-21T00:00:00Z",
+      repo: "o/r",
+      window: 20,
+      legs: [{ file: "a.yml", status: "ok", considered: 10, passRate: 0.9, finalPassRate: 1 }],
+    };
+    const snap = budget.buildSnapshot(report, budget.rerunsPerMergedPr([]));
+    expect(snap.legs).toEqual([
+      { file: "a.yml", status: "ok", runs: 10, firstAttemptPassRate: 0.9, finalPassRate: 1 },
+    ]);
+  });
+});

@@ -10,10 +10,11 @@ import { describe, expect, it } from "vitest";
 import { isExpression, type Model } from "../../../src/language/generated/ast.js";
 import { tyKey, typingSession } from "../../../src/language/typing/index.js";
 import { parseString } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
 async function typeOfText(src: string, text: string): Promise<string> {
-  const model = (await parseString(src, { validate: false })).model as Model;
+  const model = (await parseString(withPlurals(src), { validate: false })).model as Model;
   const s = typingSession([model]);
   for (const n of AstUtils.streamAst(model)) {
     if (isExpression(n) && n.$cstNode?.text === text) {

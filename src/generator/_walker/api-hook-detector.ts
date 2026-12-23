@@ -36,7 +36,8 @@
 // via its walker context for ref-propagation side-effects).
 // ---------------------------------------------------------------------------
 
-import type { ExprIR } from "../../ir/types/loom-ir.js";
+import { type ExprIR, lit } from "../../ir/types/loom-ir.js";
+import { PAGING_CONTROLS } from "../../util/paging-controls.js";
 
 /** A framework-agnostic detected api call.  Produced by
  *  `tryDetectApiHook` from an `ExprIR` that matches one of the
@@ -64,8 +65,10 @@ export interface DetectedApiCall {
    *                            the bare `<Projection>`);
    *                            `aggregateName` carries the projection name and
    *                            `operation` is `read` — a projection read takes
-   *                            no operation, since the projection IS the row. */
-  kind: "aggregate" | "workflow-instance" | "projection";
+   *                            no operation, since the projection IS the row.
+   *    `"route"`             — Pattern J on an explicit route; `aggregateName` carries the
+   *                            operation id and `operation` is `read`. */
+  kind: "aggregate" | "workflow-instance" | "projection" | "route";
   /** The instance an operation call acts on, when the call names it
    *  (`SalesApi.shipOrder(id: o.id, …)`); absent when the page's route id
    *  does.  `args` then holds the operation's own parameters only. */
@@ -112,6 +115,19 @@ export function tryDetectApiHook(
   // positional order the aggregate-rooted read hooks take.
   if (expr.kind === "call" && expr.callKind === "page-api-op") {
     const op = expr.pageApiOp;
+    const names = expr.argNames ?? [];
+    const argOf = (name: string): ExprIR | undefined => {
+      const i = names.indexOf(name);
+      return i >= 0 ? expr.args[i] : undefined;
+    };
+    if (op.kind === "route") {
+      // An explicit GET route a page reads: its slots in the route's parameter order.
+      const args = op.params.flatMap((p) => {
+        const a = argOf(p.name);
+        return a ? [a] : [];
+      });
+      return { aggregateName: op.operationId, operation: "read", args, kind: "route" };
+    }
     if (
       op.kind !== "getById" &&
       op.kind !== "find" &&
@@ -120,11 +136,6 @@ export function tryDetectApiHook(
     ) {
       return null;
     }
-    const names = expr.argNames ?? [];
-    const argOf = (name: string): ExprIR | undefined => {
-      const i = names.indexOf(name);
-      return i >= 0 ? expr.args[i] : undefined;
-    };
     if (op.kind === "operation") {
       const instanceId = argOf("id");
       const args = op.params.flatMap((p) => {
@@ -143,6 +154,20 @@ export function tryDetectApiHook(
       const a = argOf(p.name);
       return a ? [a] : [];
     });
+    // A paged find's controls follow its own parameters, positionally, the way
+    // the aggregate-rooted read takes them; once one is named, an omitted one
+    // takes its default so the later ones keep their place.
+    if (op.paged && PAGING_CONTROLS.some((n) => argOf(n))) {
+      const defaults: ExprIR[] = [
+        lit("int", "1"),
+        lit("int", "20"),
+        lit("string", "id"),
+        lit("string", "asc"),
+      ];
+      PAGING_CONTROLS.forEach((n, i) => {
+        args.push(argOf(n) ?? (defaults[i] as ExprIR));
+      });
+    }
     return { aggregateName: op.aggregate, operation: op.verb, args, kind: "aggregate" };
   }
   // Pattern A: member(member(ref:apiParam, agg), op)

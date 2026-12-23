@@ -19,8 +19,7 @@ system Grants {
         title: string
         open: bool immutable = true
 
-        operation close() {
-          requires currentUser.permissions.contains(ordersClose)
+        operation close() requires currentUser.permissions.contains(ordersClose) {
           open := false
         }
       }
@@ -56,4 +55,8 @@ system Grants {
     let o = api.orders.create({ title: "Chair" })
     expect(api.orders.close(o)).toThrow(403)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

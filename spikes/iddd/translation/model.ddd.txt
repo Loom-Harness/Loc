@@ -73,8 +73,7 @@ system SaaSOvation {
         // Tenant(...) constructor.  Founding a tenant must be gated
         // (loom.tenancy-root-create-ungated); `requires` is only legal as a
         // body statement of a create, not as a header clause.
-        create(name: string, description: string) {
-          requires currentUser.role == platformAdmin
+        create(name: string, description: string) requires currentUser.role == platformAdmin {
           emit TenantProvisioned { tenant: id }
         }
 
@@ -1248,7 +1247,7 @@ system SaaSOvation {
       // a requested discussion that Collaboration never confirmed is failed
       // after a timeout.  (Upstream also retries N times before timing out.)
       event DiscussionTimeoutTick is tenantOwned { at: datetime }
-      channel Ticks { carries: DiscussionTimeoutTick }
+      channel Ticks { carries: DiscussionTimeoutTick  retention: ephemeral }
       criterion DiscussionInitiationTimedOut(before: datetime) of Product =
         this.discussion.availability == Requested && this.discussionInitiatedAt != null && this.discussionInitiatedAt < before
       retrieval TimedOutDiscussions(before: datetime) of Product { where: DiscussionInitiationTimedOut(before) }
@@ -1503,4 +1502,53 @@ system SaaSOvation {
     port: 4003
     auth: required
   }
+}
+
+language Domain {
+  term Tenant { plural: Tenants }
+  term RegistrationInvitation { plural: RegistrationInvitations }
+  term User { plural: Users }
+  term Group { plural: Groups }
+  term Role { plural: Roles }
+  term provisionGroup { plural: provisionGroups }
+  term provisionRole { plural: provisionRoles }
+  term registerUser { plural: registerUsers }
+  term assignUserToRole { plural: assignUserToRoles }
+  term unassignUserFromRole { plural: unassignUserFromRoles }
+  term addUserToGroup { plural: addUserToGroups }
+  term removeUserFromGroup { plural: removeUserFromGroups }
+  term provisionTenant { plural: provisionTenants }
+  term Member { plural: Members }
+  term ProductOwner { plural: ProductOwners }
+  term TeamMember { plural: TeamMembers }
+  term Team { plural: Teams }
+  term TeamMemberEnabler { plural: TeamMemberEnablers }
+  term TeamMemberDisabler { plural: TeamMemberDisablers }
+  term TeamMemberNameChanged { plural: TeamMemberNameChangeds }
+  term TeamMemberEmailChanged { plural: TeamMemberEmailChangeds }
+  term Product { plural: Products }
+  term ProductBacklogItem { plural: ProductBacklogItems }
+  term BacklogItem { plural: BacklogItems }
+  term Task { plural: Tasks }
+  term EstimationLogEntry { plural: EstimationLogEntries }
+  term Release { plural: Releases }
+  term ScheduledBacklogItem { plural: ScheduledBacklogItems }
+  term Sprint { plural: Sprints }
+  term CommittedBacklogItem { plural: CommittedBacklogItems }
+  term planBacklogItem { plural: planBacklogItems }
+  term scheduleRelease { plural: scheduleReleases }
+  term scheduleSprint { plural: scheduleSprints }
+  term scheduleBacklogItemForRelease { plural: scheduleBacklogItemForReleases }
+  term commitBacklogItemToSprint { plural: commitBacklogItemToSprints }
+  term uncommitBacklogItemFromSprint { plural: uncommitBacklogItemFromSprints }
+  term ProductDiscussionRequestedListener { plural: ProductDiscussionRequestedListeners }
+  term DiscussionTimeoutSweep { plural: DiscussionTimeoutSweeps }
+  term DiscussionStartedListener { plural: DiscussionStartedListeners }
+  term Forum { plural: Forums }
+  term Discussion { plural: Discussions }
+  term Post { plural: Posts }
+  term startDiscussion { plural: startDiscussions }
+  term postToDiscussion { plural: postToDiscussions }
+  term moderatePost { plural: moderatePosts }
+  term ExclusiveDiscussionCreation { plural: ExclusiveDiscussionCreations }
 }

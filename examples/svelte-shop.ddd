@@ -74,7 +74,7 @@ system SvelteShop {
                 }
             }
 
-            event OrderConfirmed { order: Order id, at: datetime }
+            published event OrderConfirmed { order: Order id, at: datetime }
 
             channel Lifecycle {
                 carries: OrderConfirmed
@@ -89,11 +89,10 @@ system SvelteShop {
     storage primarySql { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primarySql }
 
-    ui WebApp has scaffold(subdomains: [Sales]) {
+    ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
         framework: svelte
         api Sales: SalesApi
-        channel Live: Orders.Lifecycle
-        on Live.OrderConfirmed(e) { toast("Order " + e.order + " confirmed") }
+        on Orders.OrderConfirmed(e) { toast("Order " + e.order + " confirmed") }
 
         component WelcomeCard(name: string) {
             body: Card { "Welcome", Stack { Text { name }, Slot {} } }
@@ -172,4 +171,11 @@ system SvelteShop {
         let read = ui.customers.getById(c)
         expect(read.name).toHaveText("Ada")
     }
+}
+
+language Domain {
+  term Customer { plural: Customers }
+  term Order { plural: Orders }
+  term RevenueSnapshot { plural: RevenueSnapshots }
+  term placeOrder { plural: placeOrders }
 }

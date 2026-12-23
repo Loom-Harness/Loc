@@ -8,6 +8,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 import { installGeneratedProject } from "./npm-install.js";
 
 export type OpenApiDoc = {
@@ -31,7 +32,7 @@ export async function withHonoProject<T>(
 ): Promise<T> {
   const root = mkdtempSync(join(tmpdir(), "loom-hono-openapi-"));
   try {
-    const files = await generateSystemFiles(source);
+    const files = await generateSystemFiles(withPlurals(source));
     // The node deployable is the directory that carries the generated `host/app.ts`.
     const prefix = [...files.keys()]
       .find((p) => p.endsWith("/host/app.ts"))
@@ -127,8 +128,7 @@ system Helpdesk {
     context C has handlers {
       aggregate Ticket has crud {
         subject: string
-        operation close() {
-          requires currentUser.role == agent
+        operation close() requires currentUser.role == agent {
         }
       }
     }

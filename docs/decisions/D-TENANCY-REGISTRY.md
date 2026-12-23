@@ -1,6 +1,6 @@
 # D-TENANCY-REGISTRY — registry named in `tenancy using X` + a `tenantRegistry` capability
 
-**Status:** PINNED — **amended by D-TENANCY-FLAT** (owner ruling, 2026-11-09): the capability provides no `dataKey` and no path stamp, and `parent` is an ordinary mutable field: a move is an author-written operation.
+**Status:** PINNED — **amended by D-TENANCY-FLAT** (owner ruling, 2026-11-09): the capability provides no `dataKey` and no path stamp, and `parent` is an ordinary mutable field: a move is an author-written operation. The `tenancy using` block writes the marker on its registry, and a hand-written `is tenantRegistry` is refused (`loom.tenant-registry-authored`).
 
 **Problem.** The tenant registry (the `Organization`/`Tenant` aggregate) can't be
 plain tenant-scoped (it is created before its own tenant context exists, and is
@@ -22,4 +22,4 @@ moves are an offline migration).
 **Affects.** `multi-tenancy-design-note.md` R1/R5; `typed-capabilities.md` (the
 `tenantRegistry` worked case).
 
-**Enforced by:** `test/ir/tenancy-checks.test.ts`, `test/system/tenant-registry-flat.test.ts`
+**Enforced by:** `test/ir/tenancy-checks.test.ts`, `test/system/tenant-registry-flat.test.ts`, `test/macro/registry-marker.test.ts`

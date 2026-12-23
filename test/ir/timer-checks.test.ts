@@ -1,9 +1,10 @@
-// timerSource — IR lowering + IR-level validation (scheduling.md, M-T4.1).
+// timerSource — IR lowering + IR-level validation (scheduling.md).
 //
 // Lowering normalises the cadence to the discriminated `TimerCadenceIR` and
 // resolves the for-event's context; the IR checks cover the cross-cutting
-// semantics the AST cadence validator can't: infra-emitted event shape,
-// single-fire state requirement, and the dead-config unbound warning.
+// semantics the AST cadence validator can't: infra-emitted event shape, an
+// org-less tick, single-fire state requirement, and the dead-config unbound
+// warning.
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
@@ -15,6 +16,7 @@ import { buildLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
 
 const TIMER_CODES = new Set([
+  "loom.timer-event-org",
   "loom.timer-event-shape",
   "loom.timer-needs-state",
   "loom.timer-source-unbound",
@@ -36,7 +38,7 @@ system Reaping {
       aggregate Sweep { runId: string }
       event SweepTick { sweep: Sweep id, at: datetime }
       event SweepRan  { sweep: Sweep id, at: datetime }
-      channel Ticks { carries: SweepTick }
+      channel Ticks { carries: SweepTick  retention: ephemeral }
       workflow SweepRun persistedAs: eventLog {
         sweep: Sweep id
         firedAt: datetime
@@ -91,7 +93,7 @@ describe("timerSource IR validation", () => {
         subdomain M { context C has handlers {
           aggregate A { n: string  create make() { emit Made { a: id } } }
           event Made { a: A id }
-          channel Ch { carries: Made }
+          channel Ch { carries: Made  retention: ephemeral }
           workflow W persistedAs: eventLog {
             a: A id
             on(m: Made) by m.a { emit Made { a: m.a } }
@@ -109,6 +111,39 @@ describe("timerSource IR validation", () => {
     expect(diags.some((d) => d.code === "loom.timer-event-shape" && d.severity === "error")).toBe(
       true,
     );
+  });
+
+  // The for-event is refused wherever it is emitted, not only in an aggregate
+  // operation or a workflow. Past the handler and the observer, another check
+  // refuses the `emit` too.
+  const EMIT = "emit SweepTick { sweep: id, at: now() }";
+  const inContext = (member: string) =>
+    VALID.replace("      event SweepTick", `      ${member}\n      event SweepTick`);
+  const inAggregate = (member: string) =>
+    VALID.replace(
+      "aggregate Sweep { runId: string }",
+      `aggregate Sweep { runId: string ${member} }`,
+    );
+  it.each([
+    ["a commandHandler", inContext(`commandHandler Fire(id: Sweep id) { ${EMIT} }`)],
+    ["an observer", inAggregate(`observe onCreate { ${EMIT} }`)],
+    ["a queryHandler", inContext(`queryHandler Peek(id: Sweep id): int { ${EMIT} return 1 }`)],
+    [
+      "a domainService",
+      inContext(
+        "domainService Sv { operation fire(sweep: Sweep id) { emit SweepTick { sweep: sweep, at: now() } } }",
+      ),
+    ],
+    ["a function", inAggregate(`function f(): int { ${EMIT} return 1 }`)],
+    ["an applier", inAggregate(`apply(r: SweepRan) { ${EMIT} }`)],
+    [
+      "a projection fold",
+      inContext(
+        "projection Seen { sweep: Sweep id  on(r: SweepRan) by r.sweep { emit SweepTick { sweep: r.sweep, at: r.at } } }",
+      ),
+    ],
+  ])("loom.timer-event-shape: rejects a for-event emitted by %s", async (_who, src) => {
+    expect((await timerDiags(src)).map((d) => d.code)).toContain("loom.timer-event-shape");
   });
 
   it("loom.timer-event-shape: warns when the tick has no `at: datetime`", async () => {
@@ -141,7 +176,7 @@ describe("timerSource IR validation", () => {
         }}
         storage pg { type: postgres }
         api Api has routes(of: M)
-        ui Web has scaffold(subdomains: [M]) { }
+        ui Web has scaffold(subdomains: [M], api: [Api]) { }
         deployable web { platform: web design: mantine, targets: Api, serves: Web, port: 3000 }
         timerSource t { for: Tick, cron: "*/5 * * * *" }
       }
@@ -179,7 +214,7 @@ describe("timerSource IR validation", () => {
       subdomain Up { context Clock {
         aggregate Run has crud { label: string }
         event Tick { run: Run id, at: datetime }
-        ${channel ? "channel Ticks { carries: Tick }" : ""} } }
+        ${channel ? "channel Ticks { carries: Tick  retention: ephemeral }" : ""} } }
       subdomain Down { context Billing {
         aggregate Cut has crud { at: datetime }
         workflow OnTick { run: Run id  create(t: Tick) by t.run { let c = Cut.create(at: t.at) } } } }
@@ -220,5 +255,51 @@ describe("timerSource IR validation", () => {
     expect(await timerDiags(src)).toEqual([]);
     // sanity: allContexts still resolves (guards a vacuous pass)
     expect(allContexts(await buildLoomModel(src)).length).toBeGreaterThan(0);
+  });
+
+  // Under tenancy: a tick that carries an org, written on the event or applied
+  // by its context's `has multitenancy`, against an org-less one.
+  const tenantTick = (ctxHas: string, eventIs: string) => `
+    system S {
+      user { id: guid  tenantId: string }
+      subdomain M {
+        tenancy using Org
+        context R has handlers { aggregate Org has crud { name: string } }
+        context C ${ctxHas} {
+          aggregate Run { n: string }
+          event Tick ${eventIs} { run: Run id, at: datetime }
+          workflow OnTick { run: Run id  create(t: Tick) by t.run { } }
+        }
+      }
+      storage pg { type: postgres }
+      resource st { for: C, kind: state, use: pg }
+      resource rt { for: R, kind: state, use: pg }
+      api Api has routes(of: M)
+      deployable d { platform: node, contexts: [C, R], dataSources: [st, rt], serves: Api, port: 4000, tenant: user.tenantId }
+      timerSource t { for: Tick, every: 30s }
+    }
+  `;
+
+  it("loom.timer-event-org: a timer's tick that carries an org is refused, naming the fix", async () => {
+    const diags = await timerDiags(tenantTick("has handlers", "is tenantOwned"));
+    const org = diags.filter((d) => d.code === "loom.timer-event-org");
+    expect(org).toHaveLength(1);
+    expect(org[0].severity).toBe("error");
+    expect(org[0].message).toBe(
+      "timerSource 't' fires 'Tick', which carries an org (`is tenantOwned`, written or applied by its " +
+        "context's `has multitenancy`), but a timer fires with no org.  Declare the tick org-less — no " +
+        "`is tenantOwned`, in a context without `has multitenancy` — and enter each org in its reaction " +
+        "with `with organizationContext.org = … { … }`.",
+    );
+  });
+
+  it("loom.timer-event-org: a tick in a `has multitenancy` context carries an org too", async () => {
+    const diags = await timerDiags(tenantTick("has handlers, multitenancy", ""));
+    expect(diags.filter((d) => d.code === "loom.timer-event-org")).toHaveLength(1);
+  });
+
+  it("loom.timer-event-org: silent on an org-less tick", async () => {
+    const diags = await timerDiags(tenantTick("has handlers", ""));
+    expect(diags.filter((d) => d.code === "loom.timer-event-org")).toEqual([]);
   });
 });

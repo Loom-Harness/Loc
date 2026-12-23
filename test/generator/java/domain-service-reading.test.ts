@@ -3,17 +3,18 @@
 // Slice 1).  A service whose body runs read-only repository queries
 // (`Accounts.find(AccountsByHolder(holder))`, lowered to a `repo-read` Call) becomes a Spring
 // `@Service` bean with one constructor-injected `<Aggregate>Repository` per
-// read-port; the read methods carry `@Transactional(readOnly = true)` and the
+// read-repo; the read methods carry `@Transactional(readOnly = true)` and the
 // `repo-read` arm renders against the injected field
 // (`accountsRepository.runFindAllByAccountsByHolder(holder)`).  The orchestrating workflow
 // constructor-injects the service bean and calls it as an INSTANCE call
-// (`registration.isEmailAvailable(source)`).  A PURE service (no read-ports)
+// (`registration.isEmailAvailable(source)`).  A PURE service (no read-repos)
 // stays the static utility class — BYTE-IDENTICAL to the pre-rev.4 shell.
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { javaFile } from "../../_helpers/java-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system Banking {
@@ -64,7 +65,7 @@ system Banking {
 const ROOT = "api/src/main/java/com/loom/api";
 
 async function files(): Promise<Map<string, string>> {
-  return generateSystemFiles(SRC);
+  return generateSystemFiles(withPlurals(SRC));
 }
 
 describe("java generator — reading-tier domainService", () => {
@@ -73,7 +74,7 @@ describe("java generator — reading-tier domainService", () => {
     expect(svc).toBeDefined();
     expect(svc!).toContain("@Service");
     expect(svc!).toContain("public class Registration {");
-    // Constructor-injected repository, one per read-port.
+    // Constructor-injected repository, one per read-repo.
     expect(svc!).toContain("private final AccountRepository accountsRepository;");
     expect(svc!).toContain("public Registration(AccountRepository accountsRepository) {");
     expect(svc!).toContain("this.accountsRepository = accountsRepository;");

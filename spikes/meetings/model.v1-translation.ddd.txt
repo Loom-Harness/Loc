@@ -128,8 +128,7 @@ system MyMeetings {
         // body has already emitted the event (which would carry null), so the
         // proposer is a create input pinned to the caller.
         stamp onCreate { proposalDate := now() }
-        create(name: string, description: string, location: GroupLocation, proposalMember: Member id) {
-          requires proposalMember == currentUser.memberId
+        create(name: string, description: string, location: GroupLocation, proposalMember: Member id) requires proposalMember == currentUser.memberId {
           emit MeetingGroupProposed {
             proposal: id, name: name, description: description,
             proposalMember: proposalMember, proposalDate: proposalDate,
@@ -160,8 +159,7 @@ system MyMeetings {
         stamp onCreate { createDate := now() }
         // No `create` declared: only the AcceptProposal reactor constructs one.
 
-        operation editGeneralAttributes(name: string, description: string, location: GroupLocation) {
-          requires exists MeetingGroupMember as gm where gm.group == this.id && gm.member == currentUser.memberId && gm.isActive && gm.role == Organizer
+        operation editGeneralAttributes(name: string, description: string, location: GroupLocation) requires exists MeetingGroupMember as gm where gm.group == this.id && gm.member == currentUser.memberId && gm.isActive && gm.role == Organizer {
           this.name := name
           this.description := description
           this.location := location
@@ -186,9 +184,7 @@ system MyMeetings {
 
         // JoinToGroup: the caller joins as a plain member.
         // MeetingGroupMemberCannotBeAddedTwiceRule: a cross-row check-then-act gate.
-        create(group: MeetingGroup id, member: Member id) {
-          requires member == currentUser.memberId
-          requires !exists MeetingGroupMember as x where x.group == group && x.member == member && x.isActive
+        create(group: MeetingGroup id, member: Member id) requires member == currentUser.memberId requires !exists MeetingGroupMember as x where x.group == group && x.member == member && x.isActive {
           emit NewMeetingGroupMemberJoined { group: group, member: member, role: Member }
         }
 
@@ -198,8 +194,7 @@ system MyMeetings {
         }
 
         // NotActualGroupMemberCannotLeaveGroupRule: only an active membership leaves.
-        operation leave() when isActive {
-          requires member == currentUser.memberId
+        operation leave() requires member == currentUser.memberId when isActive {
           isActive := false
           leaveDate := now()
           emit MeetingGroupMemberLeftGroup { group: group, member: member }
@@ -288,8 +283,7 @@ system MyMeetings {
         // without a declared create; the gate keeps the route closed to clients
         // (the createMeeting workflow is the creator).
         create(meetingGroup: MeetingGroup id, title: string, term: MeetingTerm, description: string,
-               location: MeetingLocation, limits: MeetingLimits, rsvpTerm: Term, eventFee: Money?, creator: Member id) {
-          requires currentUser.isSystem
+               location: MeetingLocation, limits: MeetingLimits, rsvpTerm: Term, eventFee: Money?, creator: Member id) requires currentUser.isSystem {
         }
 
         // Upstream CreateNew adds every host (or the creator) as a Host attendee.
@@ -303,9 +297,7 @@ system MyMeetings {
           emit MeetingAttendeeAdded { meeting: id, attendee: m, role: Host, guestsNumber: 0 }
         }
 
-        operation seatHost(m: Member id) when notStarted() {
-          requires creator == currentUser.memberId
-          requires exists MeetingGroupMember as gm where gm.group == this.meetingGroup && gm.member == m && gm.isActive
+        operation seatHost(m: Member id) requires creator == currentUser.memberId requires exists MeetingGroupMember as gm where gm.group == this.meetingGroup && gm.member == m && gm.isActive when notStarted() {
           precondition hostCannotBeSeatedTwice: !isActiveAttendee(m)
           attendees += MeetingAttendee {
             attendee: m, decisionDate: now(), role: Host, guestsNumber: 0,
@@ -330,9 +322,8 @@ system MyMeetings {
           emit MeetingMainAttributesChanged { meeting: id }
         }
 
-        operation addAttendee(guestsNumber: int) when notStarted() {
+        operation addAttendee(guestsNumber: int) requires exists MeetingGroupMember as gm where gm.group == this.meetingGroup && gm.member == currentUser.memberId && gm.isActive when notStarted() {
           // MeetingAttendeeMustBeAMemberOfGroupRule (answers 403)
-          requires exists MeetingGroupMember as gm where gm.group == this.meetingGroup && gm.member == currentUser.memberId && gm.isActive
           precondition attendeeCanBeAddedOnlyInRsvpTerm: effectiveRsvpTerm.isInTerm(now())
           precondition memberCannotBeAnAttendeeOfMeetingMoreThanOnce: !isActiveAttendee(currentUser.memberId)
           precondition meetingGuestsNumberIsAboveLimit: !(limits.guestsLimit > 0 && limits.guestsLimit < guestsNumber)
@@ -379,8 +370,7 @@ system MyMeetings {
           }
         }
 
-        operation signUpMemberToWaitlist() when notStarted() {
-          requires exists MeetingGroupMember as gm where gm.group == this.meetingGroup && gm.member == currentUser.memberId && gm.isActive
+        operation signUpMemberToWaitlist() requires exists MeetingGroupMember as gm where gm.group == this.meetingGroup && gm.member == currentUser.memberId && gm.isActive when notStarted() {
           precondition waitlistSignUpOnlyInRsvpTerm: effectiveRsvpTerm.isInTerm(now())
           precondition memberCannotBeMoreThanOnceOnMeetingWaitlist: !isActiveOnWaitlist(currentUser.memberId)
           waitlist += MeetingWaitlistMember { member: currentUser.memberId, signUpDate: now(), isSignedOff: false, isMovedToAttendees: false }
@@ -405,9 +395,8 @@ system MyMeetings {
           notAttendees += MeetingNotAttendee { member: n.member, decisionDate: n.decisionDate, decisionChanged: true, decisionChangeDate: now() }
         }
 
-        operation setHostRole(newHost: Member id) when notStarted() {
+        operation setHostRole(newHost: Member id) requires isActiveHost(currentUser.memberId) || (exists MeetingGroupMember as gm where gm.group == this.meetingGroup && gm.member == currentUser.memberId && gm.isActive && gm.role == Organizer) when notStarted() {
           // OnlyMeetingOrGroupOrganizerCanSetMeetingMemberRolesRule
-          requires isActiveHost(currentUser.memberId) || (exists MeetingGroupMember as gm where gm.group == this.meetingGroup && gm.member == currentUser.memberId && gm.isActive && gm.role == Organizer)
           precondition onlyMeetingAttendeeCanHaveChangedRole: isActiveAttendee(newHost)
           let a = attendees.where(x => x.attendee == newHost && !x.decisionChanged).first
           attendees -= a
@@ -418,8 +407,7 @@ system MyMeetings {
           emit NewMeetingHostSet { meeting: id, host: newHost }
         }
 
-        operation setAttendeeRole(member: Member id) when notStarted() {
-          requires isActiveHost(currentUser.memberId) || (exists MeetingGroupMember as gm where gm.group == this.meetingGroup && gm.member == currentUser.memberId && gm.isActive && gm.role == Organizer)
+        operation setAttendeeRole(member: Member id) requires isActiveHost(currentUser.memberId) || (exists MeetingGroupMember as gm where gm.group == this.meetingGroup && gm.member == currentUser.memberId && gm.isActive && gm.role == Organizer) when notStarted() {
           precondition onlyMeetingAttendeeCanBeSetAsAttendee: isActiveAttendee(member)
           let a = attendees.where(x => x.attendee == member && !x.decisionChanged).first
           precondition memberCannotHaveSetAttendeeRoleMoreThanOnce: a.role != Attendee
@@ -472,17 +460,15 @@ system MyMeetings {
         isCommentingEnabled: bool managed = true
         unique (meeting)
         // Created by the createMeeting workflow (upstream: MeetingCreated handler).
-        operation enableCommenting() {
+        operation enableCommenting() requires exists MeetingGroupMember as gm where gm.group == this.meetingGroup && gm.member == currentUser.memberId && gm.isActive && gm.role == Organizer {
           // MeetingCommentingCanBeEnabledOnlyByGroupOrganizerRule
-          requires exists MeetingGroupMember as gm where gm.group == this.meetingGroup && gm.member == currentUser.memberId && gm.isActive && gm.role == Organizer
           if !isCommentingEnabled {
             isCommentingEnabled := true
             emit MeetingCommentingEnabled { meeting: meeting }
           }
         }
-        operation disableCommenting() {
+        operation disableCommenting() requires exists MeetingGroupMember as gm where gm.group == this.meetingGroup && gm.member == currentUser.memberId && gm.isActive && gm.role == Organizer {
           // MeetingCommentingCanBeDisabledOnlyByGroupOrganizerRule
-          requires exists MeetingGroupMember as gm where gm.group == this.meetingGroup && gm.member == currentUser.memberId && gm.isActive && gm.role == Organizer
           if isCommentingEnabled {
             isCommentingEnabled := false
             emit MeetingCommentingDisabled { meeting: meeting }
@@ -510,30 +496,23 @@ system MyMeetings {
         // AddMeetingComment / AddMeetingCommentReply.  The group id is carried
         // redundantly so the gates can reach the membership row; the first gate
         // proves it matches the meeting.
-        create(meeting: Meeting id, meetingGroup: MeetingGroup id, author: Member id, inReplyTo: MeetingComment id?, comment: string) {
-          requires author == currentUser.memberId
-          requires exists Meeting as m where m.id == meeting && m.meetingGroup == meetingGroup
+        create(meeting: Meeting id, meetingGroup: MeetingGroup id, author: Member id, inReplyTo: MeetingComment id?, comment: string) requires author == currentUser.memberId requires exists Meeting as m where m.id == meeting && m.meetingGroup == meetingGroup requires exists MeetingGroupMember as gm where gm.group == meetingGroup && gm.member == currentUser.memberId && gm.isActive requires exists MeetingCommentingConfiguration as c where c.meeting == meeting && c.isCommentingEnabled {
           // CommentCanBeAddedOnlyByMeetingGroupMemberRule
-          requires exists MeetingGroupMember as gm where gm.group == meetingGroup && gm.member == currentUser.memberId && gm.isActive
           // CommentCanBeCreatedOnlyIfCommentingForMeetingEnabledRule (answers 403, not 409)
-          requires exists MeetingCommentingConfiguration as c where c.meeting == meeting && c.isCommentingEnabled
           emit MeetingCommentAdded { comment: id, meeting: meeting, text: comment }
         }
 
-        operation edit(editedComment: string) when exists MeetingCommentingConfiguration as c where c.meeting == this.meeting && c.isCommentingEnabled {
+        operation edit(editedComment: string) requires author == currentUser.memberId when exists MeetingCommentingConfiguration as c where c.meeting == this.meeting && c.isCommentingEnabled {
           // MeetingCommentCanBeEditedOnlyByAuthorRule
-          requires author == currentUser.memberId
           precondition editedCommentTextMustBeProvided: editedComment.trim().length > 0
           comment := editedComment
           editDate := now()
           emit MeetingCommentEdited { comment: id, text: editedComment }
         }
 
-        operation remove(reason: string?) {
+        operation remove(reason: string?) requires author == currentUser.memberId || (exists MeetingGroupMember as gm where gm.group == this.meetingGroup && gm.member == currentUser.memberId && gm.isActive && gm.role == Organizer) requires reason == null || reason == "" || (exists MeetingGroupMember as gm where gm.group == this.meetingGroup && gm.member == currentUser.memberId && gm.isActive && gm.role == Organizer) {
           // MeetingCommentCanBeRemovedOnlyByAuthorOrGroupOrganizerRule
-          requires author == currentUser.memberId || (exists MeetingGroupMember as gm where gm.group == this.meetingGroup && gm.member == currentUser.memberId && gm.isActive && gm.role == Organizer)
           // RemovingReasonCanBeProvidedOnlyByGroupOrganizerRule
-          requires reason == null || reason == "" || (exists MeetingGroupMember as gm where gm.group == this.meetingGroup && gm.member == currentUser.memberId && gm.isActive && gm.role == Organizer)
           isRemoved := true
           removedByReason := reason ?? ""
           emit MeetingCommentRemoved { comment: id }
@@ -547,15 +526,11 @@ system MyMeetings {
         member: Member id immutable
         // CommentCannotBeLikedByTheSameMemberMoreThanOnceRule — native set-level rule (409).
         unique (comment, member)
-        create(comment: MeetingComment id, meetingGroup: MeetingGroup id, member: Member id) {
-          requires member == currentUser.memberId
-          requires exists MeetingComment as c where c.id == comment && c.meetingGroup == meetingGroup
+        create(comment: MeetingComment id, meetingGroup: MeetingGroup id, member: Member id) requires member == currentUser.memberId requires exists MeetingComment as c where c.id == comment && c.meetingGroup == meetingGroup requires exists MeetingGroupMember as gm where gm.group == meetingGroup && gm.member == currentUser.memberId && gm.isActive {
           // CommentCanBeLikedOnlyByMeetingGroupMemberRule
-          requires exists MeetingGroupMember as gm where gm.group == meetingGroup && gm.member == currentUser.memberId && gm.isActive
           emit MeetingCommentLiked { comment: comment, member: member }
         }
-        destroy {
-          requires member == currentUser.memberId
+        destroy requires member == currentUser.memberId {
         }
       }
 
@@ -566,8 +541,7 @@ system MyMeetings {
         expirationDate: datetime
         // Upstream keys the row by the member id; Loom ids are always generated.
         unique (member)
-        create(member: Member id, expirationDate: datetime) {
-          requires currentUser.isSystem
+        create(member: Member id, expirationDate: datetime) requires currentUser.isSystem {
           emit MemberSubscriptionExpirationDateChanged { member: member, expirationDate: expirationDate }
         }
         operation changeExpirationDate(d: datetime) requires currentUser.isSystem {
@@ -726,7 +700,7 @@ system MyMeetings {
         member: Meetings.Member id immutable
         derived display: string = `payer of {member}`
         unique (member)
-        create(member: Meetings.Member id) { requires currentUser.isSystem }
+        create(member: Meetings.Member id) requires currentUser.isSystem { }
       }
 
       // Upstream is event-sourced (SqlStreamStore); Loom's eventLog matches.
@@ -821,4 +795,29 @@ system MyMeetings {
     design: shadcn
     port: 3001
   }
+}
+
+language Domain {
+  term Member { plural: Members }
+  term MeetingGroupProposal { plural: MeetingGroupProposals }
+  term MeetingGroup { plural: MeetingGroups }
+  term MeetingGroupMember { plural: MeetingGroupMembers }
+  term Meeting { plural: Meetings }
+  term MeetingAttendee { plural: MeetingAttendees }
+  term MeetingNotAttendee { plural: MeetingNotAttendees }
+  term MeetingWaitlistMember { plural: MeetingWaitlistMembers }
+  term MeetingCommentingConfiguration { plural: MeetingCommentingConfigurations }
+  term MeetingComment { plural: MeetingComments }
+  term MeetingMemberCommentLike { plural: MeetingMemberCommentLikes }
+  term MemberSubscription { plural: MemberSubscriptions }
+  term AcceptProposal { plural: AcceptProposals }
+  term createMeeting { plural: createMeetings }
+  term SubscriptionExpiryChanged { plural: SubscriptionExpiryChangeds }
+  term PropagateSubscriptionToGroups { plural: PropagateSubscriptionToGroupses }
+  term AdminMeetingGroupProposal { plural: AdminMeetingGroupProposals }
+  term RequestVerification { plural: RequestVerifications }
+  term Payer { plural: Payers }
+  term Subscription { plural: Subscriptions }
+  term RegisterPayer { plural: RegisterPayers }
+  term PublishSubscriptionExpiry { plural: PublishSubscriptionExpiries }
 }

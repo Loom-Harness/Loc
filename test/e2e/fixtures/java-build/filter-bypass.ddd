@@ -53,3 +53,7 @@ system BypassShop {
     port: 8080
   }
 }
+
+language Domain {
+  term Product { plural: Products }
+}

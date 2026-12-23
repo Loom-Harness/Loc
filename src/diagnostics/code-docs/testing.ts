@@ -7,6 +7,7 @@
 export const anchors: Readonly<Record<string, string>> = {
   "loom.cached-subject-invalid": "18-testing.md#cache-status--tobecached",
   // --- src/language/validators/match.ts (M-T9.56 drain) --------------------
+  "loom.matcher-type-mismatch": "18-testing.md#matchers--the-expectactualmatcher-vocabulary",
   "loom.matcher-arity": "18-testing.md#matchers--the-expectactualmatcher-vocabulary",
   "loom.expect-requires-matcher": "18-testing.md#matchers--the-expectactualmatcher-vocabulary",
   "loom.matcher-e2e-only": "18-testing.md#matchers--the-expectactualmatcher-vocabulary",
@@ -22,6 +23,9 @@ export const anchors: Readonly<Record<string, string>> = {
 
   // --- src/language/validators/traceability.ts (M-T9.56 drain) ------------
   "loom.requirement-property-unknown": "19-requirements-traceability.md#requirement",
+  "loom.language-term-property-unknown": "24-language-dictionary.md#term",
+  "loom.language-term-duplicate": "24-language-dictionary.md#term",
+  "loom.language-term-value-invalid": "24-language-dictionary.md#term",
   "loom.requirement-property-duplicate": "19-requirements-traceability.md#requirement",
   "loom.requirement-property-missing": "19-requirements-traceability.md#requirement",
   "loom.requirement-type-invalid": "19-requirements-traceability.md#requirement",

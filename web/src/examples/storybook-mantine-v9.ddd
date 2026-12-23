@@ -171,7 +171,7 @@ system Storybook {
   }
 
   // Hono backend — runs in the playground's runtime worker.
-  ui WebApp has scaffold(subdomains: [Stories]) {
+  ui WebApp has scaffold(subdomains: [Stories], api: [StoriesApi]) {
   }
 
   storage primary { type: postgres }
@@ -194,4 +194,19 @@ system Storybook {
     port: 3001
     design: "mantine@v9"
   }
+}
+
+language Domain {
+  term Article { plural: Articles }
+  term Counter { plural: Counters }
+  term Price { plural: Prices }
+  term Toggle { plural: Toggles }
+  term StatusItem { plural: StatusItems }
+  term Owner { plural: Owners }
+  term Project { plural: Projects }
+  term Catalog { plural: Catalogs }
+  term Entry { plural: Entries }
+  term Task { plural: Tasks }
+  term placeOrder { plural: placeOrders }
+  term renameOwner { plural: renameOwners }
 }

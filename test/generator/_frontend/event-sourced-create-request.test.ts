@@ -16,6 +16,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 import { designClauseFor, platformSource } from "../../fixtures/corpus/backends.js";
 
 /** Evaluate the emitted `CreateAccountRequest` with the repo's zod. */
@@ -51,14 +52,14 @@ system L {
   api A has routes(of: S)
   storage db { type: postgres }
   resource log { for: Ledger, kind: eventLog, use: db }
-  ui W has scaffold(subdomains: [S]) { ${isWeb(frontend) ? `framework: ${frontend} ` : ""}api S: A }
+  ui W has scaffold(subdomains: [S], api: [A]) { ${isWeb(frontend) ? `framework: ${frontend} ` : ""}api S: A }
   deployable api { platform: ${platformSource(backend)} contexts: [Ledger] dataSources: [log] serves: A ${frontend === "liveview" ? "ui: W { S: api } " : ""}port: 3000 }
   ${frontend === "liveview" ? "" : `deployable web { platform: ${isWeb(frontend) ? "web" : frontend}${designClauseFor(frontend)} targets: api ui: W { S: api } port: 3001 }`}
 }`;
 
 describe("an event-sourced create request is the create action's params", () => {
   it.each(["react", "vue"])("%s: CreateAccountRequest takes owner, not balance", async (fe) => {
-    const files = await generateSystemFiles(source(fe));
+    const files = await generateSystemFiles(withPlurals(source(fe)));
     const api = files.get("web/src/api/account.ts");
     expect(api, "web/src/api/account.ts").toBeDefined();
     const schema = createRequestSchema(api!);
@@ -77,7 +78,7 @@ describe("an event-sourced create request is the create action's params", () => 
     ["flutter", "node", /'balance'|_balanceController/],
     ["liveview", "elixir", /accounts-new-input-balance/],
   ] as const)("%s: no create form or page object asks for balance", async (fe, be, balanceInput) => {
-    const files = await generateSystemFiles(source(fe, be));
+    const files = await generateSystemFiles(withPlurals(source(fe, be)));
     const owner = fe === "flutter" ? /'owner'|_ownerController/ : /accounts-new-input-owner/;
     const forms = [...files].filter(([p]) => /new|App\.fs|forms\.dart|e2e\/pages/.test(p));
     expect(

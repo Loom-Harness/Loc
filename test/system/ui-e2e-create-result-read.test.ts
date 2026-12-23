@@ -4,11 +4,12 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 /** `loom.locator-matcher-receiver` messages — an IR-phase gate since M-T5.42
  *  V15 (it used to be re-derived from syntax in `validators/match.ts`). */
 async function locatorErrors(source: string): Promise<string[]> {
-  const { model } = await parseString(source, { validate: false });
+  const { model } = await parseString(withPlurals(source), { validate: false });
   return validateLoomModel(enrichLoomModel(lowerModel(model)))
     .filter((d) => d.code === "loom.locator-matcher-receiver")
     .map((d) => d.message);
@@ -51,7 +52,7 @@ system Shop {
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
-  ui WebApp has scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
     api Sales: SalesApi
   }
   deployable api {
@@ -77,7 +78,9 @@ ${assertions}
 
 describe("ui e2e — a create result is a readable row", () => {
   it("lowers a field read on a create-result local to the same detail-page locator `getById` produces", async () => {
-    const files = await generateSystemFiles(src(`    expect(ord.status).toHaveText("Draft")`));
+    const files = await generateSystemFiles(
+      withPlurals(src(`    expect(ord.status).toHaveText("Draft")`)),
+    );
     const spec = files.get("web/e2e/Shop.ui.spec.ts")!;
     expect(spec).toContain(
       'await expect((await new OrderDetailPage(page, ord.id).goto()).field("status")).toHaveText("Draft");',
@@ -87,7 +90,9 @@ describe("ui e2e — a create result is a readable row", () => {
   });
 
   it("lowers a contained-collection read on a create-result local to the rows locator", async () => {
-    const files = await generateSystemFiles(src(`    expect(ord.lines).toHaveCount(0)`));
+    const files = await generateSystemFiles(
+      withPlurals(src(`    expect(ord.lines).toHaveCount(0)`)),
+    );
     const spec = files.get("web/e2e/Shop.ui.spec.ts")!;
     expect(spec).toContain(
       "await expect((await new OrderDetailPage(page, ord.id).goto()).linesRows()).toHaveCount(0);",

@@ -45,6 +45,7 @@ import { lowerModel, mergeLoomModels } from "../../src/ir/lower/lower.js";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends } from "../_helpers/generate.js";
 import { parseValid } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 /** `Cost` lives in `context Alpha`; `Payment` in `context Beta` references it.
  *  One backend, generated once per backend platform, plus every JSX frontend. */
@@ -67,11 +68,11 @@ system Shared {
   resource alphaState { for: Alpha, kind: state, use: pg }
   resource betaState  { for: Beta,  kind: state, use: pg }
   deployable apiNet  { platform: dotnet, contexts: [Alpha, Beta], dataSources: [alphaState, betaState], serves: [LeftApi, RightApi], port: 8080 }
-  ui WebReact  has scaffold(subdomains: [Left, Right]) { framework: react   api Left: LeftApi  api Right: RightApi }
-  ui WebVue    has scaffold(subdomains: [Left, Right]) { framework: vue     api Left: LeftApi  api Right: RightApi }
-  ui WebSvelte has scaffold(subdomains: [Left, Right]) { framework: svelte  api Left: LeftApi  api Right: RightApi }
-  ui WebNg     has scaffold(subdomains: [Left, Right]) { framework: angular api Left: LeftApi  api Right: RightApi }
-  ui WebFl     has scaffold(subdomains: [Left, Right]) { framework: flutter api Left: LeftApi  api Right: RightApi }
+  ui WebReact  has scaffold(subdomains: [Left, Right], api: [LeftApi]) { framework: react   api Left: LeftApi  api Right: RightApi }
+  ui WebVue    has scaffold(subdomains: [Left, Right], api: [LeftApi]) { framework: vue     api Left: LeftApi  api Right: RightApi }
+  ui WebSvelte has scaffold(subdomains: [Left, Right], api: [LeftApi]) { framework: svelte  api Left: LeftApi  api Right: RightApi }
+  ui WebNg     has scaffold(subdomains: [Left, Right], api: [LeftApi]) { framework: angular api Left: LeftApi  api Right: RightApi }
+  ui WebFl     has scaffold(subdomains: [Left, Right], api: [LeftApi]) { framework: flutter api Left: LeftApi  api Right: RightApi }
   deployable webReact  { platform: web design: mantine, targets: apiNet, ui: WebReact  { Left: apiNet, Right: apiNet }, port: 3001 }
   deployable webVue    { platform: web design: vuetify, targets: apiNet, ui: WebVue    { Left: apiNet, Right: apiNet }, port: 3002 }
   deployable webSvelte { platform: web design: shadcnSvelte, targets: apiNet, ui: WebSvelte { Left: apiNet, Right: apiNet }, port: 3003 }
@@ -101,7 +102,7 @@ system Shared {
 let cached: Map<string, string> | undefined;
 async function files(): Promise<Map<string, string>> {
   if (!cached) {
-    cached = await generateSystemFilesOnBackends(src, "apiNet", {
+    cached = await generateSystemFilesOnBackends(withPlurals(src), "apiNet", {
       dotnet: "apiNet",
       java: "apiJava",
       node: "apiNode",
@@ -187,7 +188,7 @@ describe("the ambient decl index reaches into `subdomain > context`", () => {
   // `contexts`, so every declaration under `subdomain > context` was invisible
   // and the param type collapsed to `string`.
   const irFor = async (source: string) => {
-    const model = await parseValid(source);
+    const model = await parseValid(withPlurals(source));
     return enrichLoomModel(mergeLoomModels([lowerModel(model)]));
   };
 

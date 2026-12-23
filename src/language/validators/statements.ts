@@ -31,6 +31,7 @@ import type {
   Store,
 } from "../generated/ast.js";
 import {
+  type DomainService,
   isActionDecl,
   isAssignOrCallStmt,
   isCallSuffix,
@@ -63,6 +64,7 @@ import {
   isTestBlock,
   isThisRef,
   isUi,
+  isWorkflow,
 } from "../generated/ast.js";
 import {
   type Env,
@@ -157,23 +159,25 @@ export function checkOperation(op: Operation, agg: Aggregate, accept: Validation
   // `this` resource.  Unlike `when`, params ARE in scope (an authz decision is
   // routinely arg-aware).  It types to bool exactly like an in-body `requires`
   // statement (which is what it lowers to); a non-bool gate is rejected here.
-  if (op.gate) {
-    const gt = typeOf(op.gate, env);
+  op.gates.forEach((gate, index) => {
+    const gt = typeOf(gate, env);
     if (gt.kind !== "primitive" || gt.name !== "bool") {
       accept("error", diagMessage("loom.requires-not-bool", { actual: typeToString(gt) }), {
         node: op,
-        property: "gate",
+        property: "gates",
+        index,
         code: "loom.requires-not-bool",
       });
     }
-    if (op.private) {
+    if (op.private && index === 0) {
       accept("warning", diagMessage("loom.requires-private-operation", { name: op.name }), {
         node: op,
-        property: "gate",
+        property: "gates",
+        index,
         code: "loom.requires-private-operation",
       });
     }
-  }
+  });
 
   for (const stmt of op.body) {
     env = checkStatement(stmt, agg, op, env, accept);
@@ -188,6 +192,17 @@ function checkActionBody(node: Create | Destroy, agg: Aggregate, accept: Validat
   const bindings = new Map<string, { type: Ty; origin: AstNode }>();
   for (const p of node.params) bindings.set(p.name, { type: paramType(p), origin: p });
   let env: Env = makeEnv(envForAggregate(agg), bindings, { aggregate: agg });
+  node.gates.forEach((gate, index) => {
+    const gt = typeOf(gate, env);
+    if (gt.kind !== "primitive" || gt.name !== "bool") {
+      accept("error", diagMessage("loom.requires-not-bool", { actual: typeToString(gt) }), {
+        node,
+        property: "gates",
+        index,
+        code: "loom.requires-not-bool",
+      });
+    }
+  });
   for (const stmt of node.body) {
     env = checkStatement(stmt, agg, node, env, accept);
   }
@@ -589,13 +604,25 @@ function domainServiceOperation(
   service: string,
   op: string,
 ): DomainServiceOperation | undefined {
-  const root = AstUtils.findRootNode(node);
-  for (const n of AstUtils.streamAst(root)) {
-    if (isDomainService(n) && n.name === service) {
-      return n.operations.find((o) => o.name === op);
+  return domainServicesOf(AstUtils.findRootNode(node))
+    .get(service)
+    ?.operations.find((o) => o.name === op);
+}
+
+/** A document's domain services by name, the first declaration winning.
+ *  Indexed once per document: every member call of the model asks. */
+const domainServicesByRoot = new WeakMap<AstNode, ReadonlyMap<string, DomainService>>();
+function domainServicesOf(root: AstNode): ReadonlyMap<string, DomainService> {
+  let index = domainServicesByRoot.get(root);
+  if (!index) {
+    const built = new Map<string, DomainService>();
+    for (const n of AstUtils.streamAst(root)) {
+      if (isDomainService(n) && !built.has(n.name)) built.set(n.name, n);
     }
+    domainServicesByRoot.set(root, built);
+    index = built;
   }
-  return undefined;
+  return index;
 }
 
 /** Arg-type + construction-value checking at the EXPRESSION
@@ -628,7 +655,7 @@ export function checkPredicateSlotArgs(model: Model, accept: ValidationAcceptor)
       visit((node as PolicyDecl).body);
       for (const r of (node as PolicyDecl).rules) visit(r.gate);
     } else if (isOperation(node)) {
-      visit((node as Operation).gate);
+      for (const g of (node as Operation).gates) visit(g);
       visit((node as Operation).when);
     } else if (isSavePrecondition(node)) {
       // A save-time precondition is a declaration site too, typed against
@@ -936,10 +963,31 @@ export function checkTestBodyCallArgs(model: Model, accept: ValidationAcceptor):
       checkExprCallArgs(stmt, envForNode(stmt), accept, admitTestLiteral);
       if (isAssignOrCallStmt(stmt) && !stmt.op) {
         const lv = stmt.target;
-        if (lv.call && lv.tail.length >= 1) checkLocalMemberCallStmt(lv, accept, admitTestLiteral);
+        if (lv.call && lv.tail.length >= 1) {
+          checkTestCalleeExists(lv, accept);
+          checkLocalMemberCallStmt(lv, accept, admitTestLiteral);
+        }
       }
     }
   }
+}
+
+/** `o.explode()` on an aggregate local of a `test` body must name a member:
+ *  the statement renders verbatim into the compiled test. */
+function checkTestCalleeExists(lv: LValue, accept: ValidationAcceptor): void {
+  const head = envForNode(lv).resolve(lv.head);
+  if (!head) return;
+  let recv: Ty = head.type;
+  for (const seg of lv.tail.slice(0, -1)) recv = stepInto(recv, seg);
+  if (recv.kind === "optional") recv = recv.inner;
+  if (recv.kind !== "record" || (recv.shape.of !== "aggregate" && recv.shape.of !== "part")) return;
+  const member = lv.tail[lv.tail.length - 1]!;
+  if (stepIntoNode(recv, member) || stepInto(recv, member).kind !== "unknown") return;
+  accept(
+    "error",
+    diagMessage("loom.unresolved-member#on-type", { member, recv: typeToString(recv) }),
+    { node: lv, code: "loom.unresolved-member" },
+  );
 }
 
 /** Bare operation/function-call STATEMENTS
@@ -1010,9 +1058,14 @@ export function checkEmit(stmt: EmitStmt, env: Env, accept: ValidationAcceptor):
       );
     }
   }
-  for (const [name] of declared) {
-    if (!seen.has(name)) {
-      accept("warning", diagMessage("loom.emit-field-missing", { name }), {
+  // A workflow body's omission is reported once, by
+  // `loom.workflow-emit-missing-field`.
+  const inWorkflow = AstUtils.getContainerOfType(stmt, isWorkflow) !== undefined;
+  for (const [name, type] of declared) {
+    // An optional field left out is filled with `null` at lowering; a required
+    // one has no value to construct the event with.
+    if (!seen.has(name) && type.kind !== "optional" && !inWorkflow) {
+      accept("error", diagMessage("loom.emit-field-missing", { name }), {
         node: stmt,
         property: "event",
         code: "loom.emit-field-missing",

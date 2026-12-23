@@ -43,7 +43,7 @@ system TphRef {
 
 
       event InvoiceRaised { invoice: Invoice id, customer: Customer id }
-      channel Bus { carries: InvoiceRaised }
+      channel Bus { carries: InvoiceRaised  retention: ephemeral }
 
       // The construct that makes the two identity types MEET: a reactor that
       // loads the concrete through its repository using the referring
@@ -74,4 +74,12 @@ system TphRef {
     serves: PartiesApi
     port: 8080
   }
+}
+
+language Domain {
+  term Party { plural: Parties }
+  term Customer { plural: Customers }
+  term Vendor { plural: Vendors }
+  term Invoice { plural: Invoices }
+  term Dunning { plural: Dunnings }
 }

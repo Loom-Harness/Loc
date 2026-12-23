@@ -32,7 +32,7 @@ const spa = (framework: string): string => {
   const selfHosted = framework === "feliz" || framework === "flutter";
   return `
   system Fable {${DOMAIN}
-    ui Web has scaffold(subdomains: [S]) {
+    ui Web has scaffold(subdomains: [S], api: [DemoApi]) {
       ${selfHosted ? "" : `framework: ${framework}`}
       api Ops: DemoApi
     }

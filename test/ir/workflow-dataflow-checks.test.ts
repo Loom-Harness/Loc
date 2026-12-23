@@ -46,7 +46,9 @@ const src = (body: string) => `
         ${body}
       }
     }
-  }}}`;
+  }}}
+language Domain { term Order { plural: Orders } term Widget { plural: Widgets } term W { plural: Ws } }
+`;
 
 /** All workflow-* diagnostic codes the IR validator emits for `body`. */
 async function codes(body: string): Promise<string[]> {

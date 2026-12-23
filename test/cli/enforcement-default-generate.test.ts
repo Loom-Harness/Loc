@@ -34,7 +34,7 @@ function model(gate: string, reads = true, enforcement = ""): string {
     context Tickets has handlers {
       aggregate Ticket {
         open: bool
-        operation close() { ${gate}open := false }
+        operation close() ${gate}{ open := false }
       }
       ${reads ? "policy { read Ticket requires true }" : ""}
     }
@@ -44,6 +44,8 @@ function model(gate: string, reads = true, enforcement = ""): string {
   api SupportApi has routes(of: S)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
 }
+
+language Domain { term Ticket { plural: Tickets } }
 `;
 }
 
@@ -90,7 +92,7 @@ describe("the enforcement default on the node leg (`ddd generate system`)", () =
   });
 
   it("generates a GATED route under the default, and the node route denies with 403", () => {
-    const r = generate("gated-default", model("requires currentUser.role == agent\n        "));
+    const r = generate("gated-default", model("requires currentUser.role == agent "));
     expect(r.status, r.out).toBe(0);
     expect(dispatch(r.dir)).toContain(
       'if (!(currentUser.role === "agent")) throw new ForbiddenError(',

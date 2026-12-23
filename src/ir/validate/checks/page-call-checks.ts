@@ -10,8 +10,13 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
-import { formResultSitesOf } from "../../plan/form-result.js";
-import { callParameters, pageCallsOf, pageLinksOf } from "../../plan/page-calls.js";
+import { formResultSitesOf, unmatchedApiFormsOf } from "../../plan/form-result.js";
+import {
+  callParameters,
+  pageCallsOf,
+  pageLinksOf,
+  routeReadRefusal,
+} from "../../plan/page-calls.js";
 import type { SystemIR } from "../../types/loom-ir.js";
 import { routeOperationsOf } from "../../util/route-operations.js";
 import { apisServedBy } from "../../util/routed-handler.js";
@@ -95,7 +100,17 @@ export function validatePageCalls(sys: SystemIR, diags: LoomDiagnostic[]): void 
         }
         continue;
       }
-      if (op.kind === "route" && (!c.linkOperand || op.method !== "GET")) {
+      // A link reaches any GET route; a read (`QueryView`, `use`, `match
+      // await`) only one that answers a JSON body.
+      const refusal =
+        op.kind !== "route"
+          ? undefined
+          : c.linkOperand
+            ? op.method !== "GET"
+              ? "method"
+              : undefined
+            : routeReadRefusal(op, sys);
+      if (refusal) {
         once({
           severity: "error",
           code: "loom.api-call-argument",
@@ -103,6 +118,7 @@ export function validatePageCalls(sys: SystemIR, diags: LoomDiagnostic[]): void 
             site: c.site,
             api: c.api,
             operation: c.operation,
+            reason: refusal,
           }),
           source: `${ui.name}/${c.site}`,
         });
@@ -184,6 +200,21 @@ export function validatePageCalls(sys: SystemIR, diags: LoomDiagnostic[]): void 
           source: `${ui.name}/${c.site}`,
         });
       }
+    }
+    // A form over an api write that answers `T or E` matches the result.
+    for (const f of unmatchedApiFormsOf(ui, sys)) {
+      once({
+        severity: "error",
+        code: "loom.unhandled-result",
+        message: diagMessage("loom.unhandled-result#form", {
+          site: f.site,
+          api: f.api,
+          operation: f.operation,
+          type: f.result,
+          errors: f.errors.join(", "),
+        }),
+        source: `${ui.name}/${f.site}`,
+      });
     }
     // A write is matched: its result is read by `match await`, never dropped.
     for (const host of [

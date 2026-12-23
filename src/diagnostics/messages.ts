@@ -49,12 +49,14 @@ import * as core from "./messages/core.js";
 import * as eventing from "./messages/eventing.js";
 import * as frontends from "./messages/frontends.js";
 import * as lifecycle from "./messages/lifecycle.js";
+import * as mask from "./messages/mask.js";
 import * as migration from "./messages/migration.js";
 import * as model from "./messages/model.js";
 import * as names from "./messages/names.js";
 import * as observe from "./messages/observe.js";
 import * as page from "./messages/page.js";
 import * as persistence from "./messages/persistence.js";
+import * as port from "./messages/port.js";
 import * as projection from "./messages/projection.js";
 import * as removed from "./messages/removed.js";
 import * as roles from "./messages/roles.js";
@@ -76,6 +78,7 @@ export const MESSAGE_FAMILIES = {
   behavior,
   types,
   bytes,
+  port,
   model,
   names,
   workflow,
@@ -91,6 +94,7 @@ export const MESSAGE_FAMILIES = {
   projection,
   removed,
   roles,
+  mask,
   migration,
   snapshot,
   routes,
@@ -107,6 +111,7 @@ export const DIAGNOSTIC_MESSAGES = {
   ...behavior.messages,
   ...types.messages,
   ...bytes.messages,
+  ...port.messages,
   ...model.messages,
   ...names.messages,
   ...workflow.messages,
@@ -122,6 +127,7 @@ export const DIAGNOSTIC_MESSAGES = {
   ...projection.messages,
   ...removed.messages,
   ...roles.messages,
+  ...mask.messages,
   ...migration.messages,
   ...snapshot.messages,
   ...routes.messages,

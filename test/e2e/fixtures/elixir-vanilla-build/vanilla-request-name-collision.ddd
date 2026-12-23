@@ -70,3 +70,9 @@ system Dispatch {
     port: 4000
   }
 }
+
+language Domain {
+  term WorkOrder { plural: WorkOrders }
+  term scheduleWorkOrder { plural: scheduleWorkOrders }
+  term createWorkOrder { plural: createWorkOrders }
+}

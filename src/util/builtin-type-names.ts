@@ -30,7 +30,7 @@ export const BUILTIN_TYPE_KEYWORDS = ["File", "AuditEntry", "bytes"] as const;
 export const PARSE_DECLARATION_NAMES = ["ParseTarget", "ParseFailure", "TextParser"] as const;
 
 /** The grantee-kind enum every `<X>Share` aggregate's `granteeKind` field is
- *  typed by — seen by a context holding an aggregate `has shareable`. */
+ *  typed by — seen by a context holding an aggregate `has sharing`. */
 export const SHARE_GRANTEE_KIND = "ShareGranteeKind";
 
 /** `ShareGranteeKind`'s values: an org, an org and every org below it, or one
@@ -72,6 +72,12 @@ export const AUDIT_KIND = "AuditKind";
 /** `AuditKind`'s values: a change to a row, a read of one, a disclosure of one. */
 export const AUDIT_KINDS = ["change", "read", "disclosure"] as const;
 
+/** The access record: the built-in aggregate a switch of the operating org into
+ *  a foreign org writes, its ambient repository and its read record. */
+export const ACCESS_RECORD = "AccessRecord";
+export const ACCESS_RECORDS = "AccessRecords";
+export const ACCESS_RECORD_RESPONSE = "AccessRecordResponse";
+
 /** The built-in aggregates' declarations: each aggregate, its repository, its
  *  response record and the enums its fields name. */
 export const BUILTIN_AGGREGATE_DECLARATION_NAMES = [
@@ -82,6 +88,9 @@ export const BUILTIN_AGGREGATE_DECLARATION_NAMES = [
   AUDIT_ENTRIES,
   AUDIT_ENTRY_RESPONSE,
   AUDIT_KIND,
+  ACCESS_RECORD,
+  ACCESS_RECORDS,
+  ACCESS_RECORD_RESPONSE,
 ] as const;
 
 /** Built-in declarations that are not types in position. */

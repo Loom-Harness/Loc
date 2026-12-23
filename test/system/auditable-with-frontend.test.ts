@@ -38,13 +38,15 @@ system AuditUi {
   subdomain Shop { context Shop has handlers {
     aggregate Widget is auditable has crud { code: string }
   } }
-  ui Console has scaffold(subdomains: [Shop]) { ${own ? "" : `framework: ${frontend}`} }
+  ui Console has scaffold(subdomains: [Shop], api: [ShopApi]) { ${own ? "" : `framework: ${frontend}`} }
   api ShopApi has routes(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
   deployable api { platform: node  contexts: [Shop]  dataSources: [shopState]  serves: ShopApi  port: 3000  auth: required }
   deployable web { platform: ${own ? frontend : "web"}${designClauseFor(frontend)}  targets: api  ui: Console  port: 3001 }
 }
+
+language Domain { term Widget { plural: Widgets } }
 `;
 };
 
@@ -55,13 +57,15 @@ system AuditUi {
   subdomain Shop { context Shop has handlers {
     aggregate Widget is auditable has crud { code: string }
   } }
-  ui Console has scaffold(subdomains: [Shop]) { }
+  ui Console has scaffold(subdomains: [Shop], api: [ShopApi]) { }
   api ShopApi has routes(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
   deployable api { platform: node  contexts: [Shop]  dataSources: [shopState]  serves: ShopApi  port: 3000 }
   deployable web { platform: web design: mantine  targets: api  ui: Console  port: 3001 }
 }
+
+language Domain { term Widget { plural: Widgets } }
 `;
 
 /** A model that really DOES declare `aggregate User` — but without the
@@ -73,13 +77,15 @@ system Refs {
     aggregate User has crud { email: string }
     aggregate Widget has crud { code: string  owner: User id }
   } }
-  ui Console has scaffold(subdomains: [Shop]) { }
+  ui Console has scaffold(subdomains: [Shop], api: [ShopApi]) { }
   api ShopApi has routes(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
   deployable api { platform: node  contexts: [Shop]  dataSources: [shopState]  serves: ShopApi  port: 3000 }
   deployable web { platform: web design: mantine  targets: api  ui: Console  port: 3001 }
 }
+
+language Domain { term User { plural: Users } term Widget { plural: Widgets } }
 `;
 
 async function errorsOf(source: string): Promise<{ code?: string; message: string }[]> {
@@ -147,13 +153,15 @@ system HandWritten {
   subdomain Shop { context Shop has handlers {
     aggregate Widget has crud { code: string  owner: User id }
   } }
-  ui Console has scaffold(subdomains: [Shop]) { }
+  ui Console has scaffold(subdomains: [Shop], api: [ShopApi]) { }
   api ShopApi has routes(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
   deployable api { platform: node  contexts: [Shop]  dataSources: [shopState]  serves: ShopApi  port: 3000 }
   deployable web { platform: web design: mantine  targets: api  ui: Console  port: 3001 }
 }
+
+language Domain { term Widget { plural: Widgets } }
 `);
     expect(errors.length).toBeGreaterThan(0);
     // `owner: User id` is a TYPE position, so the refusal reads as

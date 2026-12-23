@@ -14,7 +14,7 @@ const system = (platform: string, membership = true): string => `
 system Mem {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
   subdomain Core {
-    tenancy using Org
+    tenancy using Org${membership ? " { membership using Member(manage: membersManage, profileReaders: Readers) }" : ""}
     permissions { membersManage }
     sensitivity { pii }
     context People has handlers {
@@ -22,7 +22,7 @@ system Mem {
       ${
         membership
           ? `policy Readers(): bool = currentUser.email != null
-      aggregate Member is tenantOwned has tenantMembership(manage: membersManage, profileReaders: Readers) { }`
+      aggregate Member is tenantOwned { }`
           : ""
       }
       aggregate Account audited is tenantOwned has crud { label: string }

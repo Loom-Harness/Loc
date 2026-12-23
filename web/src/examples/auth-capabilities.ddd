@@ -14,7 +14,7 @@
 //   • subdomain `permissions { ... }` → typed `permissions.<name>`.
 //   • `requires <expr>` authorization gate (HTTP 403) vs `precondition`
 //     domain gate (HTTP 400).
-//   • row-level visibility: a repository find and a view filtered by
+//   • row-level visibility: criteria filtered by
 //     `currentUser`.
 //   • the `audit` + `softDelete` capability macros (context) paired with
 //     `auditable` + `softDeletable` (aggregate) — the canonical
@@ -72,23 +72,21 @@ system Helpdesk {
 
         // `requires` (403) gates the caller; `precondition` (400) gates
         // the state.  currentUser + permissions.<name> resolve here.
-        operation close() {
-          requires currentUser.role == agent
-                || currentUser.permissions.contains(permissions.ticketsClose)
+        operation close() requires currentUser.role == agent
+                || currentUser.permissions.contains(permissions.ticketsClose) {
           precondition ticketMustNotBeClosed: status != Closed
           status := Closed
         }
 
-        operation reassign(to: string) {
-          requires currentUser.role == agent
-                || currentUser.permissions.contains(permissions.ticketsReassign)
+        operation reassign(to: string) requires currentUser.role == agent
+                || currentUser.permissions.contains(permissions.ticketsReassign) {
           precondition closedTicketCannotBeReassigned: status != Closed
           assignee := to
         }
       }
 
-      // Row-level visibility: both the find and the view scope their
-      // result to the requesting user via `currentUser` (slice 1C).
+      // Row-level visibility: both criteria scope their result to the
+      // requesting user via `currentUser`.
       criterion TicketsMine of Ticket = assignee == currentUser.id
       criterion TicketsOpenInTenant of Ticket = tenantId == currentUser.tenantId && status == Open
     }
@@ -106,4 +104,8 @@ system Helpdesk {
     auth: required
     serves: SupportApi
   }
+}
+
+language Domain {
+  term Ticket { plural: Tickets }
 }

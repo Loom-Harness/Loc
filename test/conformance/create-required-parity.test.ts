@@ -63,6 +63,8 @@ system DefaultParity {
     port: 4000
   }
 }
+
+language Domain { term Thing { plural: Things } }
 `;
 
 /** The one field with no default of any kind — every other field is omittable

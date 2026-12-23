@@ -77,8 +77,8 @@ system Debug2 {
   resource ordersState { for: Orders, kind: state, use: pg }
   resource billingState { for: Billing, kind: state, use: pg }
   api OrdersApi has routes(of: Sales)
-  ui SalesUi has scaffold(subdomains: [Sales]) { }
-  ui FinanceUi has scaffold(subdomains: [Finance]) { }
+  ui SalesUi has scaffold(subdomains: [Sales], api: [OrdersApi]) { }
+  ui FinanceUi has scaffold(subdomains: [Finance], api: [OrdersApi]) { }
   deployable pyApi      { platform: python contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 8000 }
   deployable phoenixApi { platform: elixir design: coreComponents contexts: [Billing] dataSources: [billingState] ui: FinanceUi port: 4000   serves: none
 }

@@ -9,7 +9,7 @@ system W {
       dueAt: datetime managed
       function slaHours(): int = match { priority == High => 4, else => 72 }
       stamp onCreate { dueAt := now() + hours(slaHours()) }
-      create(subject: string, priority: Priority) { requires true }
+      create(subject: string, priority: Priority) requires true { }
       operation escalate() { priority := High  emit TicketEscalated { ticket: id } }
     }
     policy { read Ticket requires true }
@@ -52,4 +52,14 @@ system W {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: python, contexts: [C], dataSources: [st], serves: A, port: 3020, auth: required }
+}
+
+language Domain {
+  term Ticket { plural: Tickets }
+  term Note { plural: Notes }
+  term Tag { plural: Tags }
+  term Pin { plural: Pins }
+  term openTicket { plural: openTickets }
+  term escalateTicket { plural: escalateTickets }
+  term noteOnEscalation { plural: noteOnEscalations }
 }

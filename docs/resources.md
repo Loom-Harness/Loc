@@ -168,7 +168,7 @@ resource mail  { for: Sales, kind: mailer,      use: mailServer }
 // inside `context Sales { … }` — a workflow's body lives in a member
 workflow archiveOrder {
   create(orderId: Orders.Order id) {
-    let order = Orders.get(orderId)
+    let order = Order.get(orderId)
     let prev = files.get("orders/" + order.id)        // objectStore
     files.put("orders/" + order.id, { id: order.id }) // json payload
     jobs.enqueue({ event: "archived", id: order.id }) // queue
@@ -297,8 +297,8 @@ the commit; a reaction's effect repeats when its event is redelivered, so make
 it safe to repeat.
 
 A `queryHandler` runs no transaction, but it is a read: an effect call in it
-happens on every read. That is the advisory **`loom.effect-in-query`**; the
-call usually belongs in a `commandHandler`.
+would happen on every read. The compiler refuses it with the error
+**`loom.effect-in-query`**; make the call in a `commandHandler` or a reaction.
 
 ### Interface selection
 
@@ -494,7 +494,7 @@ container per service; scaling either by hand (editing the manifest,
 keeping one instance there is the operator's job.
 
 The node read, for `Item is tenantOwned` and a `cost` masked unless
-`currentUser.role == "manager"`:
+`currentUser.role == manager`:
 
 ```ts
 // <api>/item.routes.ts — GET /{id}

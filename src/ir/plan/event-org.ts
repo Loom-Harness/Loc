@@ -37,6 +37,21 @@ export function aggregateIsOrgless(
   return classifyTenantStance(agg, sys) === "crossTenant";
 }
 
+/** The events of `sys` that carry no org, by name.  A reaction to one runs as
+ *  the system principal with no org, whichever org raised it (docs/tenancy.md
+ *  → "Tenant-less bodies"), so every target's dispatcher and outbox capture
+ *  read this set.  Empty without tenancy. */
+export function orglessEventNames(sys: SystemIR): ReadonlySet<string> {
+  if (!sys.tenancy) return new Set();
+  return new Set(
+    sys.subdomains.flatMap((sd) =>
+      sd.contexts.flatMap((c) =>
+        c.events.filter((e) => eventOrg(sys, e) === "none").map((e) => e.name),
+      ),
+    ),
+  );
+}
+
 /** The contexts that hold only org-less data under `sys`, by name: every
  *  aggregate is `crossTenant` or the registry, and every event is org-less.
  *  Empty without tenancy (there is no org to share across). */

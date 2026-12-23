@@ -26,6 +26,7 @@ import {
   isBoundedContext,
   isComponent,
   isLayout,
+  isMacroCall,
   isMemberSuffix,
   isNameRef,
   isPage,
@@ -49,6 +50,21 @@ function checkTenancyBlocks(system: System, accept: ValidationAcceptor): void {
   for (const sub of system.members.filter(isSubdomain))
     for (const ctx of sub.contexts.filter(isBoundedContext))
       for (const m of ctx.members) if (isAggregate(m)) aggregates.set(m.name, sub);
+  // One tenant registry per system: each subdomain's first block beyond the
+  // system's first names a second registry.
+  const firsts = system.members.filter(isSubdomain).flatMap((sub) => sub.tenancies.slice(0, 1));
+  for (const block of firsts.slice(1)) {
+    accept(
+      "error",
+      diagMessage("loom.tenancy-registry-duplicate", {
+        name: system.name,
+        length: firsts.length,
+        registries: firsts.map((b) => `'${b.registry?.$refText ?? "?"}'`).join(", "),
+        registryName: firsts[0]?.registry?.$refText ?? "?",
+      }),
+      { node: block, property: "registry", code: "loom.tenancy-registry-duplicate" },
+    );
+  }
   for (const sub of system.members.filter(isSubdomain)) {
     for (const block of sub.tenancies.slice(1)) {
       accept("error", diagMessage("loom.tenancy-block-duplicate", { name: sub.name }), {
@@ -99,8 +115,42 @@ function checkTenancyBlocks(system: System, accept: ValidationAcceptor): void {
   }
 }
 
+/** `has multitenancy(<Registry>)` names the tenancy a context joins, bare
+ *  (`Lab`) or qualified by its subdomain (`Directory.Lab`).  No other call
+ *  takes a positional name. */
+function checkTenancyJoins(system: System, accept: ValidationAcceptor): void {
+  const registries = new Set<string>();
+  for (const sub of system.members.filter(isSubdomain)) {
+    for (const block of sub.tenancies) {
+      const registry = block.registry?.$refText;
+      if (registry) registries.add(registry).add(`${sub.name}.${registry}`);
+    }
+  }
+  for (const call of AstUtils.streamAllContents(system).filter(isMacroCall)) {
+    if (!call.registry) continue;
+    if (call.name !== "multitenancy") {
+      accept(
+        "error",
+        diagMessage("loom.macro-positional-arg", { name: call.name, value: call.registry }),
+        { node: call, property: "registry", code: "loom.macro-positional-arg" },
+      );
+    } else if (!registries.has(call.registry)) {
+      const known = [...registries].filter((r) => !r.includes("."));
+      accept(
+        "error",
+        diagMessage("loom.tenancy-join-unknown", {
+          registry: call.registry,
+          known: known.length > 0 ? known.map((r) => `'${r}'`).join(", ") : "none",
+        }),
+        { node: call, property: "registry", code: "loom.tenancy-join-unknown" },
+      );
+    }
+  }
+}
+
 export function checkTenancyDecls(system: System, accept: ValidationAcceptor): void {
   checkTenancyBlocks(system, accept);
+  checkTenancyJoins(system, accept);
 }
 
 // ---------------------------------------------------------------------------

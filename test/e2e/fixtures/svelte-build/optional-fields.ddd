@@ -75,7 +75,7 @@ system OptFields {
 
   api TrackingApi has routes(of: Core)
 
-  ui WebApp has scaffold(subdomains: [Core]) {
+  ui WebApp has scaffold(subdomains: [Core], api: [TrackingApi]) {
     framework: svelte
     api Tracking: TrackingApi
   }
@@ -100,4 +100,8 @@ system OptFields {
     ui: WebApp { Tracking: api }
     port: 3001
   }
+}
+
+language Domain {
+  term Project { plural: Projects }
 }

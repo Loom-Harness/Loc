@@ -14,7 +14,7 @@ three-tier capability ladder (`mutating` ⊇ `reading` ⊇ `pure`):
 | Tier | The body may… | Callable from |
 |---|---|---|
 | **pure** | params only; branch, `let`, `match`, call other pure services | **anywhere** (aggregate ops, views, workflows, services) |
-| **reading** | the above **+ read-only repository queries** (`Repo.get/find/getBy/findBy/all`) | application orchestrators only |
+| **reading** | the above **+ read-only aggregate reads** (`Agg.get/find/getBy/findBy/all`) | application orchestrators only |
 | **mutating** | the above **+ call mutating operations on the aggregates passed in** (`src.withdraw(amount)`) | application orchestrators only |
 
 In every tier the **application orchestrator** (a `workflow`) loads the
@@ -45,7 +45,7 @@ context Pricing {
   domainService Registration {
     // reading — a read-only repository query
     operation isHolderFree(holder: string): bool {
-      return Accounts.findBy(holder: holder) == null
+      return Account.findBy(holder: holder) == null
     }
   }
 }
@@ -98,8 +98,8 @@ passed-in aggregates → orchestrator persists*. Persistence is the workflow's
 ```ddd
 workflow MoveMoney transactional {
   create(source: Account id, dest: Account id, amount: Money) {
-    let src = Accounts.get(source)            // orchestrator LOADS
-    let dst = Accounts.get(dest)
+    let src = Account.get(source)            // orchestrator LOADS
+    let dst = Account.get(dest)
     Transfer.run(src, dst, amount)            // service MUTATES src,dst; they auto-save at exit
   }
 }
@@ -115,8 +115,8 @@ written alone.
 ```ddd
 workflow Move transactional {
   create(s: Account id, d: Account id, amt: int) {
-    let src = Accounts.get(s)
-    let dst = Accounts.get(d)
+    let src = Account.get(s)
+    let dst = Account.get(d)
     let moved = Transfer.run(src, dst, amt)   // run(…): int
     precondition moved > 0
   }
@@ -148,6 +148,7 @@ inlined clause by clause.
 | A `this`-rooted write (`:=` / `+=` / `-=`) — there is no `this` | `loom.domain-service-no-mutation` |
 | A repository **write** (`remove`, and the refused `save`/`insert`/`update`/`add`/`commit`) | `loom.domain-service-no-repo-write` |
 | Start a workflow in the same context | `loom.domain-service-no-workflow-start` |
+| Calling an aggregate operation that carries a `requires` (its own, a `policy { write X }` rule or a mask's write gate) — the gate runs at the call site and a service cannot run it; call the operation from the workflow or handler | `loom.domain-service-gated-operation` |
 | A read of `currentUser` / `organizationContext` — a stateless service is never handed the principal; gate in the caller, or pass the value in | `loom.domain-service-no-principal` |
 | Calling a **reading**/**mutating** service from an aggregate op / view body | `loom.domain-service-infra-call-from-aggregate` |
 | A **resource-op** (`files.put(…)`, `mail.send(…)`, …) — outbound I/O belongs to the orchestrator | `loom.resource-op-outside-workflow` |
@@ -188,8 +189,8 @@ models both sanctioned crossings, and both sit in the **application layer**
    model depends on the reader: a `projection` is a read model served through
    its GET endpoint and pages (a workflow cannot load it — no repository;
    `loom.workflow-unknown-name`), while a workflow reads a local **replica
-   aggregate**, fed by a correlated `create(e: <Event>) by …` starter, through
-   its own repository (`let r = Replicas.find(ForKey(k))` — see
+   aggregate**, fed by a correlated `create(e: <Event>) by …` starter, by its
+   own name (`let r = Replica.find(ForKey(k))` — see
    [`workflow.md`](workflow.md)).
 
 Either way the callable surface of a context is its api (commands and queries
@@ -213,15 +214,15 @@ v1 floor); the **reading**/**mutating** tiers diverge by idiom:
 
 | Backend | Pure | Reading (read handle) | Mutating (persistence) |
 |---|---|---|---|
-| **TS / Hono** | `export namespace Pricing` | read-port **parameter** (`accounts: AccountRepository`) | orchestrator `repository.save(arg, tx)` in `db.transaction` |
+| **TS / Hono** | `export namespace Pricing` | read-repository **parameter** (`accounts: AccountRepository`) | orchestrator `repository.save(arg, tx)` in `db.transaction` |
 | **.NET / EF** | `public static class` | **DI'd** service (`sealed class` + injected `IAccountRepository`, `AsNoTracking`) | tracked entities flush at `SaveChangesAsync` |
 | **Java / Spring** | static utility class | **`@Service` bean** (`@Transactional(readOnly = true)`) | managed entities flush at `@Transactional` |
-| **Python / FastAPI** | bare module functions | read-port **parameter** (`accounts`/`session`) | session UoW `commit()` |
+| **Python / FastAPI** | bare module functions | read-repository **parameter** (`accounts`/`session`) | session UoW `commit()` |
 | **Elixir / Phoenix** | `App.Domain.Services.Pricing` module | a **context function** (ambient `Repo`) | inlines into the workflow's `with`-chain; each mutated arg routes to its context mutating fn (`Repo.update`), atomic via `Repo.transaction` |
 
 All three tiers ship on all five backends
 (`src/generator/{typescript,dotnet,java,python,elixir}/…/domain-service*`,
-the shared `src/ir/util/domain-service-{tier,read-ports}.ts`, and the
+the shared `src/ir/util/domain-service-{tier,read-repos}.ts`, and the
 `computeSaves` mutated-arg derivation in `src/ir/lower/lower-members.ts`).
 
 ## Companion: `function` block body

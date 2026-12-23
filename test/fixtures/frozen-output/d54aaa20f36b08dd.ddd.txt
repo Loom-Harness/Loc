@@ -7,9 +7,8 @@ system L {
       aggregate Item has crud {
         sku: string
         quantity: int
-        operation adjust(delta: int): Item or NotFound {
+        operation adjust(delta: int): Item or NotFound requires quantity + delta >= 0 {
           precondition delta != 0
-          requires quantity + delta >= 0
           quantity := quantity + delta
           emit Adjusted { sku: sku, delta: delta }
         }
@@ -27,4 +26,8 @@ system L {
     serves: A
     port: 4000
   }
+}
+
+language Domain {
+  term Item { plural: Items }
 }

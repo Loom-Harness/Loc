@@ -73,9 +73,10 @@ export interface AggregateIR extends Sourced {
   contextFilterOrigins: (string | undefined)[];
   /** The WRITE-scope predicate an INSTANCE mutation's command load must
    *  satisfy, on top of the read filter the load already reuses on every
-   *  backend.  Set by enrichment only for a `policy { deny write on X }`
-   *  carve-out (the always-false `buildDenyFilter` sentinel); `undefined`
-   *  keeps the mutation seam identical to a read. */
+   *  backend.  Set by enrichment for a `policy { deny write on X }` carve-out
+   *  (the always-false `buildDenyFilter` sentinel), a policy-composed write
+   *  scope, and the registry's member read (a write keeps the operating org's
+   *  row); `undefined` keeps the mutation seam identical to a read. */
   writeScopeFilter?: ExprIR;
   /** The tenancy restriction exactly as `tenantOwned` (or the registry
    *  self-scope) declared it — the Floor of the row-scope law

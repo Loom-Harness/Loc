@@ -27,6 +27,7 @@ import type {
   FunctionDecl,
   I18nBlock,
   Invariant,
+  LanguageDecl,
   Layout,
   LayoutNamedSlot,
   MenuBlock,
@@ -215,6 +216,10 @@ export function printStructural(node: AstNode): string {
       return printApi(node as Api);
     case "Storage":
       return printStorage(node as Storage);
+    case "Adapter":
+      return printAdapter(node as import("../generated/ast.js").Adapter);
+    case "AdapterParam":
+      return printAdapterParam(node as import("../generated/ast.js").AdapterParam);
     case "Resource":
       return printDataSource(node as import("../generated/ast.js").Resource);
     case "Layout":
@@ -247,6 +252,8 @@ export function printStructural(node: AstNode): string {
       return printProjection(node as import("../generated/ast.js").Projection);
     case "Migration":
       return printMigration(node as import("../generated/ast.js").Migration);
+    case "LanguageDecl":
+      return printLanguage(node as LanguageDecl);
     case "Requirement":
       return printRequirement(node as Requirement);
     case "Solution":
@@ -327,6 +334,10 @@ export function printStructural(node: AstNode): string {
       return printDomainServiceOperation(
         node as import("../generated/ast.js").DomainServiceOperation,
       );
+    case "PortDecl":
+      return printPortDecl(node as import("../generated/ast.js").PortDecl);
+    case "PortOperation":
+      return printPortOperation(node as import("../generated/ast.js").PortOperation);
     case "Retrieval":
       return printRetrieval(node as import("../generated/ast.js").Retrieval);
     case "Seed":
@@ -573,6 +584,9 @@ function printDeployable(node: Deployable): string {
   if (node.dataSourceRefs.length > 0) {
     items.push(`dataSources: [${node.dataSourceRefs.map((r) => r.$refText).join(", ")}]`);
   }
+  if (node.adapters.length > 0) {
+    items.push(`adapters: [${node.adapters.map((r) => r.$refText).join(", ")}]`);
+  }
   if (node.channelRefs.length > 0) {
     items.push(`channels: [${node.channelRefs.map((r) => r.$refText).join(", ")}]`);
   }
@@ -645,7 +659,7 @@ function printUiApiParam(node: UiApiParam): string {
 }
 
 function printUiChannelParam(node: import("../generated/ast.js").UiChannelParam): string {
-  return `channel ${node.name}: ${node.context.$refText}.${node.channel.$refText}`;
+  return `channel ${node.name}: ${node.context}.${node.channel}`;
 }
 
 function printUiFunction(node: import("../generated/ast.js").UiFunction): string {
@@ -654,7 +668,7 @@ function printUiFunction(node: import("../generated/ast.js").UiFunction): string
 }
 
 function printUiNotification(node: import("../generated/ast.js").UiNotification): string {
-  return block(`on ${node.param.$refText}.${node.event.$refText}(${node.bind})`, () =>
+  return block(`on ${node.context.$refText}.${node.event.$refText}(${node.bind})`, () =>
     node.body.map(printStmt),
   );
 }
@@ -923,11 +937,21 @@ function isAppliedCapability(m: { $type: string; $cstNode?: unknown }): boolean 
   return m.$type === "ImplementsDecl" && !m.$cstNode;
 }
 
+/** The registry marker: only the `tenancy using <Registry>` block writes it, and
+ *  an authored one is refused, so the printed text leaves it to the block. */
+const BLOCK_WRITTEN_CAPABILITY = "tenantRegistry";
+
 function appliedCapabilities(host: {
   members: readonly { $type: string; $cstNode?: unknown }[];
 }): string[] {
   return host.members.flatMap((m) =>
-    isAppliedCapability(m) && "cap" in m && typeof m.cap === "string" && m.cap ? [m.cap] : [],
+    isAppliedCapability(m) &&
+    "cap" in m &&
+    typeof m.cap === "string" &&
+    m.cap &&
+    m.cap !== BLOCK_WRITTEN_CAPABILITY
+      ? [m.cap]
+      : [],
   );
 }
 
@@ -945,7 +969,7 @@ function printHeader(
 }
 
 function printMacroCall(c: import("../generated/ast.js").MacroCall): string {
-  const args = (c.args ?? []).map(printMacroArg);
+  const args = c.registry ? [c.registry] : (c.args ?? []).map(printMacroArg);
   if (args.length === 0 && c.$cstNode?.text?.endsWith("()")) {
     return `${c.name}()`;
   }
@@ -1074,6 +1098,31 @@ function printDomainServiceOperation(
   );
 }
 
+/** `adapter <Name>(<settings>) for <Ctx>.<Port> { use: <storage> }`. */
+function printAdapter(node: import("../generated/ast.js").Adapter): string {
+  const params = node.params.length > 0 ? `(${node.params.map(printAdapterParam).join(", ")})` : "";
+  const use = node.use ? ` { use: ${node.use.$refText} }` : "";
+  return `adapter ${node.name}${params} for ${node.port.$refText}${use}`;
+}
+
+/** One adapter setting: `<name>: <type>[ secret]`. */
+function printAdapterParam(node: import("../generated/ast.js").AdapterParam): string {
+  return `${node.name}: ${printTypeRef(node.type)}${node.secret ? " secret" : ""}`;
+}
+
+/** `port <Name> { read … effect … }` — an outside system's operations
+ *  (target-language.md §10). */
+function printPortDecl(node: import("../generated/ast.js").PortDecl): string {
+  return block(`port ${node.name}`, () => node.operations.map(printPortOperation));
+}
+
+/** One `read|effect <name>(<params>)[: <ret>]` of a port — no body. */
+function printPortOperation(node: import("../generated/ast.js").PortOperation): string {
+  const params = node.params.map(printParameter).join(", ");
+  const ret = node.returnType ? `: ${printTypeRef(node.returnType)}` : "";
+  return `${node.kind} ${node.name}(${params})${ret}`;
+}
+
 /** `retrieval <Name>[(<params>)] of <T>` — single-line `= <where>` when no
  *  `sort`/`loads`, otherwise the `{ where … sort: … loads: … }` block. */
 function printRetrieval(node: import("../generated/ast.js").Retrieval): string {
@@ -1197,6 +1246,7 @@ function printProperty(node: Property): string {
     node.sensitivity && node.sensitivity.tags.length > 0
       ? ` sensitive(${node.sensitivity.tags.join(", ")})`
       : "";
+  const exposed = node.exposed ? " exposed" : "";
   const access = node.access ? ` ${node.access}` : "";
   // `= <expr>` default clause — grammar places it after the access modifier
   // and before `check` (ddd.langium Property rule), so the expression can't
@@ -1207,7 +1257,7 @@ function printProperty(node: Property): string {
     : "";
   // `mask unless <expr>` — the read mask, grammar-last (after `check`).
   const mask = node.maskUnless ? ` mask unless ${printExpr(node.maskUnless)}` : "";
-  return `${node.name}: ${printTypeRef(node.type)}${provenanced}${sensitivity}${access}${def}${check}${mask}`;
+  return `${node.name}: ${printTypeRef(node.type)}${provenanced}${exposed}${sensitivity}${access}${def}${check}${mask}`;
 }
 
 function printContainment(node: Containment): string {
@@ -1264,10 +1314,10 @@ function callableSig(node: { extern?: boolean; audited?: boolean }): string {
 }
 
 function callableGates(node: {
-  gate?: import("../generated/ast.js").Expression;
+  gates: readonly import("../generated/ast.js").Expression[];
   when?: import("../generated/ast.js").Expression;
 }): string {
-  const gate = node.gate ? ` requires ${printExpr(node.gate)}` : "";
+  const gate = node.gates.map((g) => ` requires ${printExpr(g)}`).join("");
   const when = node.when ? ` when ${printExpr(node.when)}` : "";
   return `${gate}${when}`;
 }
@@ -1297,27 +1347,28 @@ function printOperation(node: Operation): string {
   );
 }
 
-// `commandHandler name(params)[: T] [extern] { … } | ;` application-layer
-// context member (unfoldable-api-derivation.md, Layer 3).  Return type is
-// optional.  An `extern` handler is bodyless (`;`) or carries a gates-only body
-// — the impl is a scaffold-once user file the generated dispatch calls.
+// `commandHandler name(params)[: T] [requires …] [extern] { … } | ;`
+// application-layer context member (unfoldable-api-derivation.md, Layer 3).
+// Return type is optional; the gates precede `extern`.  An `extern` handler is
+// bodyless (`;`) — the impl is a scaffold-once user file the generated
+// dispatch calls.
 function printCommandHandler(node: import("../generated/ast.js").CommandHandler): string {
   const params = node.params.map(printParameter).join(", ");
   const ret = node.returnType ? `: ${printTypeRef(node.returnType)}` : "";
   const sig = callableSig(node);
-  const head = `${callableLead(node)}commandHandler ${node.name}(${params})${ret}${sig}${callableGates(node)}`;
+  const head = `${callableLead(node)}commandHandler ${node.name}(${params})${ret}${callableGates(node)}${sig}`;
   return node.extern && node.body.length === 0
     ? `${head};`
     : block(head, () => node.body.map(printStmt));
 }
 
-// `queryHandler name(params): T [extern] { … } | ;` application-layer context
-// member (unfoldable-api-derivation.md, Layer 3).  Return type is required.  An
-// `extern` handler is bodyless (`;`) or carries a gates-only body.
+// `queryHandler name(params): T [requires …] [extern] { … } | ;`
+// application-layer context member (unfoldable-api-derivation.md, Layer 3).
+// Return type is required.  An `extern` handler is bodyless (`;`).
 function printQueryHandler(node: import("../generated/ast.js").QueryHandler): string {
   const params = node.params.map(printParameter).join(", ");
   const sig = callableSig(node);
-  const head = `${callableLead(node)}queryHandler ${node.name}(${params}): ${printTypeRef(node.returnType)}${sig}${callableGates(node)}`;
+  const head = `${callableLead(node)}queryHandler ${node.name}(${params}): ${printTypeRef(node.returnType)}${callableGates(node)}${sig}`;
   return node.extern && node.body.length === 0
     ? `${head};`
     : block(head, () => node.body.map(printStmt));
@@ -1399,6 +1450,14 @@ function printMigration(node: import("../generated/ast.js").Migration): string {
         ? `${s.owner.$refText}.${s.field} := ${printExpr(s.value)}`
         : `${s.owner.$refText}.${s.field} -> ${s.renamedTo}`;
     }),
+  );
+}
+
+function printLanguage(node: LanguageDecl): string {
+  return block(`language ${node.name}`, () =>
+    node.terms.map((t) =>
+      block(`term ${t.name}`, () => t.props.map((p) => `${p.name}: ${printExpr(p.value)}`)),
+    ),
   );
 }
 

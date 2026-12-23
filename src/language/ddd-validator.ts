@@ -90,6 +90,7 @@ import {
   checkPayloads,
   checkPermissionImplies,
   checkPolicyFns,
+  checkPortOperationKinds,
   checkPredicateSlotArgs,
   checkPrimitiveConversions,
   checkProjectSingletons,
@@ -100,6 +101,7 @@ import {
   checkRemovedForms,
   checkRepoKeyLookups,
   checkRepoVerbs,
+  checkRequiresPlacement,
   checkReservedAggregateVerbs,
   checkReservedBuiltinNames,
   checkReservedTypeNames,
@@ -471,6 +473,8 @@ export class DddValidator {
     // The `extern` ↔ body pairing on commandHandler / queryHandler
     // (loom.extern-handler-has-body / loom.handler-missing-body).
     guard("handler-bodies", model, () => checkHandlerBodies(model, accept));
+    // A gate lives in the declaration header (loom.requires-in-body).
+    guard("requires-placement", model, () => checkRequiresPlacement(model, accept));
     // Every callable's `return`s against its declared result type, and the
     // expression checks for the bodies the aggregate statement walk never visits.
     guard("callable-bodies", model, () => checkCallableBodies(model, accept));
@@ -479,6 +483,8 @@ export class DddValidator {
     // An `A or E` result dropped by a call statement or an unread `let`
     // (loom.unhandled-result).
     guard("unhandled-results", model, () => checkUnhandledResults(model, accept));
+    // A port operation is `read` or `effect` (loom.port-op-kind).
+    guard("port-op-kinds", model, () => checkPortOperationKinds(model, accept));
     // Unresolved bare-identifier heads (`total := amout`, `let x = amout`):
     // a `NameRef` is not a cross-reference, so an unresolvable head types as
     // `T.unknown` and every downstream gate suppresses on it — the finding-1

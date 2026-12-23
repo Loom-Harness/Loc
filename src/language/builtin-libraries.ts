@@ -5,7 +5,7 @@
 //                    — seen by a context that calls a parse method
 //                      (`builtin-parse.ts`)
 //   LoomSharing      enum ShareGranteeKind { Org, User }
-//                    — seen by a context holding an aggregate `has shareable`
+//                    — seen by a context holding an aggregate `has sharing`
 //                      (the `<X>Share` aggregates that macro emits type their
 //                      `granteeKind` by it)
 //   LoomMoney        enum Currency { <ISO 4217> }, valueObject Money
@@ -15,6 +15,11 @@
 //                    response DeadLetterResponse — seen by a context that
 //                    declares a durable channel; tenant-owned under a
 //                    tenancy (`builtin-dead-letters.ts`)
+//   LoomAccessRecords aggregate AccessRecord, repository AccessRecords,
+//                    response AccessRecordResponse — seen by the tenancy
+//                    registry's context where the registry rung lets a caller
+//                    switch into a foreign org; tenant-owned
+//                    (`builtin-access-records.ts`)
 //   LoomAuditEntries enum AuditKind, aggregate AuditEntry (append-only),
 //                    repository AuditEntries, response AuditEntryResponse —
 //                    seen by a context that names the audit store; tenant-owned
@@ -31,13 +36,15 @@
 
 import { type AstNode, AstUtils, type LangiumDocument, URI } from "langium";
 import { mkAst } from "../macros/api/_mk.js";
+import { _withOrigin } from "../macros/api/factories-internals.js";
 import { enumDecl } from "../macros/api/index.js";
-import { DEAD_LETTER_AGGREGATE } from "../util/builtin-aggregates.js";
+import { ACCESS_RECORD_AGGREGATE, DEAD_LETTER_AGGREGATE } from "../util/builtin-aggregates.js";
 import {
   RESERVED_BUILTIN_NAMES,
   SHARE_GRANTEE_KIND,
   SHARE_GRANTEE_KINDS,
 } from "../util/builtin-type-names.js";
+import { recordsAccess } from "./builtin-access-records.js";
 import { auditStoreMembers, usesAuditStore } from "./builtin-audit-entries.js";
 import {
   builtinAggregateMembers,
@@ -70,8 +77,8 @@ interface LibrarySpec {
 const builtinDocument = (path: string): LangiumDocument =>
   ({ uri: URI.parse(`builtin:///loom/${path}`) }) as LangiumDocument;
 
-/** The `shareable` macro's name, as a context's aggregates spell it. */
-const SHAREABLE = "shareable";
+/** The `sharing` macro's name, as a context's aggregates spell it. */
+const SHARING = "sharing";
 
 const SPECS: readonly LibrarySpec[] = [
   {
@@ -86,7 +93,7 @@ const SPECS: readonly LibrarySpec[] = [
     members: () => [enumDecl(SHARE_GRANTEE_KIND, SHARE_GRANTEE_KINDS)],
     usedBy: (ctx) =>
       (ctx.members ?? []).some(
-        (m) => isAggregate(m) && headerCalls(m.header).some((c) => c.name === SHAREABLE),
+        (m) => isAggregate(m) && headerCalls(m.header).some((c) => c.name === SHARING),
       ),
   },
   {
@@ -119,6 +126,12 @@ const SPECS: readonly LibrarySpec[] = [
     members: () => auditStoreMembers(true),
     usedBy: (ctx) => usesAuditStore(ctx) && underTenancy(ctx),
   },
+  {
+    name: "LoomAccessRecords",
+    document: builtinDocument("access-records.ddd"),
+    members: () => builtinAggregateMembers(ACCESS_RECORD_AGGREGATE, true),
+    usedBy: recordsAccess,
+  },
 ];
 
 interface Library {
@@ -129,18 +142,22 @@ interface Library {
 let libraries: readonly Library[] | undefined;
 
 /** Every library, built once.  Each sits in a model of its own, so its bodies
- *  type against each other and nothing else. */
+ *  type against each other and nothing else.  The first use may come from inside
+ *  a macro expansion; the declarations belong to no model, so they are built
+ *  with no macro origin, or every later model would be traced to that call. */
 function allLibraries(): readonly Library[] {
   if (libraries) return libraries;
-  libraries = SPECS.map((spec) => {
-    const ctx = mkAst<BoundedContext>({
-      $type: "BoundedContext",
-      name: spec.name,
-      members: spec.members() as BoundedContext["members"],
-    });
-    const root = mkAst<Model>({ $type: "Model", members: [ctx] } as never);
-    return { spec, ctx: wire(root).members[0] as BoundedContext };
-  });
+  libraries = _withOrigin(undefined, () =>
+    SPECS.map((spec) => {
+      const ctx = mkAst<BoundedContext>({
+        $type: "BoundedContext",
+        name: spec.name,
+        members: spec.members() as BoundedContext["members"],
+      });
+      const root = mkAst<Model>({ $type: "Model", members: [ctx] } as never);
+      return { spec, ctx: wire(root).members[0] as BoundedContext };
+    }),
+  );
   return libraries;
 }
 

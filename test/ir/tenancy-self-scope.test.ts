@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
-import type { AggregateIR, LoomModel } from "../../src/ir/types/loom-ir.js";
+import type { AggregateIR, ExprIR, LoomModel } from "../../src/ir/types/loom-ir.js";
 import {
   guidFromStringSelfScope,
   guidFromStringTenancyClaim,
@@ -18,6 +18,12 @@ import {
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { buildLoomModel, reEnrich } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
+
+/** The own-org comparison of a registry slot: on a live host the slot is
+ *  `<own> || <system read>` (#7368 Q14), on a frozen one the comparison alone. */
+function ownOf(pred: ExprIR): ExprIR {
+  return pred.kind === "binary" && pred.op === "||" ? pred.left : pred;
+}
 
 function findAgg(ir: LoomModel, name: string): AggregateIR {
   for (const s of ir.systems) {
@@ -54,7 +60,7 @@ describe("registry self-scope filter (enrichment derivation)", () => {
     expect(org.contextFilters).toHaveLength(1);
     expect(org.contextFilterOrigins).toEqual([TENANCY_SELF_SCOPE_ORIGIN]);
     expect(org.contextFilterRefs).toEqual([undefined]);
-    const pred = org.contextFilters![0]!;
+    const pred = ownOf(org.contextFilters![0]!);
     // The exact resolved shape every backend's principal-filter path consumes.
     expect(pred).toMatchObject({
       kind: "binary",
@@ -146,11 +152,30 @@ describe("registry self-scope filter (enrichment derivation)", () => {
     const ir = await buildLoomModel(TENANCY_SRC.replace("tenantId: string", "tenantId: guid"));
     const org = findAgg(ir, "Organization");
     expect(org.contextFilters).toHaveLength(1);
-    const pred = org.contextFilters![0]!;
+    const pred = ownOf(org.contextFilters![0]!);
     expect(pred).toMatchObject({
       kind: "binary",
       right: { member: "tenantId", memberType: { kind: "primitive", name: "guid" } },
     });
+  });
+
+  it("lets the system principal with no org read every row, on a live host only", async () => {
+    const live = findAgg(await buildLoomModel(TENANCY_SRC), "Organization").contextFilters![0]!;
+    expect(live).toMatchObject({
+      kind: "binary",
+      op: "||",
+      right: {
+        kind: "binary",
+        op: "&&",
+        left: { left: { member: "isSystem" } },
+        right: { left: { member: "tenantId" }, right: { kind: "literal", value: "" } },
+      },
+    });
+    const frozen = findAgg(
+      await buildLoomModel(TENANCY_SRC.replace("platform: node", "platform: dotnet")),
+      "Organization",
+    ).contextFilters![0]!;
+    expect(frozen).toMatchObject({ kind: "binary", op: "==" });
   });
 });
 
@@ -172,9 +197,9 @@ describe("guidFromStringSelfScope", () => {
   it("matches the derived self-scope under a guid registry id + string claim", async () => {
     const { model } = await parseString(TENANCY_SRC, { validate: false });
     const reg = findAgg(enrichLoomModel(lowerModel(model)), "Organization");
-    const pred = (reg.contextFilters ?? [])[
-      reg.contextFilterOrigins.indexOf(TENANCY_SELF_SCOPE_ORIGIN)
-    ]!;
+    const pred = ownOf(
+      (reg.contextFilters ?? [])[reg.contextFilterOrigins.indexOf(TENANCY_SELF_SCOPE_ORIGIN)]!,
+    );
     expect(guidFromStringSelfScope(pred)).toEqual({ claim: "tenantId", idOnLeft: true });
   });
 

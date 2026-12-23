@@ -87,6 +87,13 @@ export const ROWS_B: Record<string, SlotRow> = {
     resolves: "loom.unknown-macro",
     fixture: fx(thing("aggregate Thing has nopeMacro { name: string }"), "nopeMacro"),
   },
+  "MacroCall.registry": {
+    resolves: "loom.tenancy-join-unknown",
+    fixture: fx(
+      `system S { user { id: string  tenantId: string } subdomain D { tenancy using Org context R { aggregate Org { name: string } } context C has multitenancy(Missing) { aggregate T { name: string } } } }`,
+      "Missing",
+    ),
+  },
   "MacroArg.name": {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(thing("aggregate Thing has crud(nope: 1) { name: string }"), "nope"),
@@ -214,6 +221,10 @@ system S {
 }`,
       "nope",
     ),
+  },
+  "PortOperation.kind": {
+    resolves: "loom.port-op-kind",
+    fixture: fx(thing(undefined, "    port Gateway { fetch quote(amount: int): int }"), "fetch"),
   },
   "PolicyReadRule.effect": {
     resolves: "loom.policy-unknown-rule",

@@ -59,18 +59,24 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // and a gateway's `gathers` / `apps` (absent on every other deployable, and
   // `apps` on a gateway that lists none), and a subdomain's `sensitivityTags`
   // (absent when it declares no `sensitivity` catalogue), and a deployable's
-  // `tenant` source (absent when it declares no `tenant:` clause).
-  "deployment.ts": 22,
+  // `tenant` source (absent when it declares no `tenant:` clause) and its
+  // `adapterNames` (absent when it binds no adapter, so a model without ports
+  // lowers to the IR it always did).
+  "deployment.ts": 23,
 
-  // `exists` carries `forWrite` (only on `for write`) and `read` (only in an
-  // in-app gate position; a query-position quantifier has no read); a `paren`
-  // carries `can` only where a permission query `can o.op()` lowered to it.
-  "expr.ts": 37,
+  // `exists` carries `forWrite` (only on `for write`), `read` (only in an
+  // in-app gate position; a query-position quantifier has no read) and
+  // `ignoring` (only on the registry's derived member read); a `paren`
+  // carries `can` only where a permission query `can o.op()` lowered to it; a
+  // page's api call carries `paged` only on a list read that answers one page and
+  // `responseType` only on an explicit route.
+  "expr.ts": 40,
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
   // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`
   // is absent on every key but `unique (…) ignoring tenantOwned`.
-  "members.ts": 14,
+  // `FieldIR.exposed` is set only where the author wrote the opt-out.
+  "members.ts": 15,
 
   // `UnresolvedTypeSite`/`LoweringViolation` carry `origin` through `Sourced`.
   // Kept: the table move's two contexts (qualified form only), an enum rename's
@@ -83,20 +89,28 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
 
   "queries.ts": 0,
 
-  "stmt.ts": 9,
+  // Kept: an operation `emit`'s `inOrg`, absent on every emit outside a
+  // `with organizationContext.org = …` block (the event is raised in the
+  // operation's own org).
+  "stmt.ts": 10,
 
   // Kept: the declared-or-absent system blocks (`user`, `auth`, `tenancy`,
   // `theme`, the service principals — absent keeps a system that declares
   // none byte-identical), each theme token (absent = the design pack's default), the OIDC
   // endpoints a preset may leave unset, the auth preset name, the principal's
   // tenancy registry, the tenancy block's two bindings (a block may bind
-  // neither, and a system may declare no block), a timer's inert clauses, and a storage's instance /
-  // connection (absent = derived by the orchestrator).
-  "system.ts": 30,
+  // neither, and a system may declare no block) and the membership entry's
+  // `inviteTtl:` (absent = the default lifetime) and `founderRole:` (absent =
+  // a founded org invites nobody), a timer's inert clauses, and a storage's instance /
+  // connection (absent = derived by the orchestrator), the system's
+  // `adapters` (absent when it declares none) and an adapter's `use:` storage
+  // (absent when it reaches no `restApi`).
+  "system.ts": 34,
 
   // A requirement's long-form body: every key but `type` and `title` is
   // optional in the source.
   "traceability.ts": 12,
+  "language.ts": 2,
 
   // `TypeIR.primitive.max`: present only on a `bytes(max: N)`.
   // Kept: `unchecked` on the `id` arm is absent on a checked reference.

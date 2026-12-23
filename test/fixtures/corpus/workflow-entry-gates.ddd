@@ -1,0 +1,160 @@
+// A workflow body is not a way round the gates its aggregate's own routes run.
+//
+//   * `Repo.remove(x)` is the aggregate's `destroy`: its `requires` runs in the
+//     body, ahead of the delete — the principal-only rung and the row-reading
+//     one — for a command-started workflow and for a reactor, which runs as the
+//     system principal.
+//   * a command-started workflow that loads an aggregate under
+//     `policy { read X requires … }` refuses whoever that route refuses, before
+//     the load, so a missing id answers 403 too.
+//
+// The `test e2e` principal is the role `agent` (`id` `u1`).
+system WorkflowEntryGates {
+  roles { agent manager }
+  user { id: string  role: string }
+  auth {
+    enforcement: opt
+    oidc {
+      issuer: env("OIDC_ISSUER")
+      clientId: env("OIDC_CLIENT_ID")
+    }
+    claims: { role: "realm_access.roles" }
+  }
+
+  subdomain Ops {
+    context Desk has handlers {
+      // Only a manager deletes.
+      aggregate Ledger {
+        label: string
+        create(label: string) { }
+        destroy requires currentUser.role == manager { }
+      }
+
+      // Deletable by an agent, unless the row says otherwise.
+      aggregate Draft {
+        label: string
+        create(label: string) { }
+        destroy requires currentUser.role == agent && label != "keep" { }
+      }
+
+      // Only a manager reads; anyone an agent can reach writes.
+      aggregate Vault {
+        code: string
+        create(code: string) { }
+        operation touch() { code := "touched" }
+      }
+
+      // Anyone but an agent deletes it; a reactor's system principal holds no
+      // role, so it may.
+      aggregate Ticket {
+        label: string
+        state: string = "open"
+        create(label: string) { }
+        destroy requires currentUser.role != agent { }
+        operation close() {
+          emit TicketClosed { ticket: id }
+        }
+      }
+
+      event TicketClosed { ticket: Ticket id }
+
+      policy {
+        read Vault requires currentUser.role == manager
+      }
+
+      workflow PurgeLedger {
+        create(id: Ledger id) {
+          let row = Ledger.get(id)
+          Ledger.remove(row)
+        }
+      }
+
+      workflow DropDraft {
+        create(id: Draft id) {
+          let row = Draft.get(id)
+          Draft.remove(row)
+        }
+      }
+
+      workflow PokeVault {
+        create(id: Vault id) {
+          let v = Vault.get(id)
+          v.touch()
+        }
+      }
+
+      workflow Sweep {
+        ticketId: Ticket id
+        create(e: TicketClosed) by e.ticket {
+          let row = Ticket.get(e.ticket)
+          Ticket.remove(row)
+        }
+      }
+    }
+  }
+
+  test e2e "a workflow remove runs the destroy gate" against d {
+    let ledger = api.ledgers.create({ label: "L" })
+    // The derived route refuses the agent, and so does the workflow.
+    expect(api.ledgers.destroy(ledger)).toThrow(403)
+    expect(api.purgeLedger.run({ id: ledger.id })).toThrow(403)
+    expect(api.ledgers.getById(ledger).label).toBe("L")
+
+    // A row-reading gate: refused on the row it protects, admitted elsewhere.
+    let kept = api.drafts.create({ label: "keep" })
+    expect(api.dropDraft.run({ id: kept.id })).toThrow(403)
+    expect(api.drafts.getById(kept).label).toBe("keep")
+    let gone = api.drafts.create({ label: "drop" })
+    api.dropDraft.run({ id: gone.id })
+    expect(api.drafts.getById(gone)).toThrow(404)
+    let plain = api.drafts.create({ label: "plain" })
+    api.drafts.destroy(plain)
+    expect(api.drafts.all().total).toBe(1)
+    expect(api.ledgers.all().total).toBe(1)
+  }
+
+  test e2e "a command workflow refuses whom the read policy refuses" against d {
+    let v = api.vaults.create({ code: "V" })
+    expect(api.vaults.getById(v)).toThrow(403)
+    expect(api.pokeVault.run({ id: v.id })).toThrow(403)
+    // The gate runs before the load, so a missing id answers the same.
+    expect(api.pokeVault.run({ id: "00000000-0000-4000-8000-0000000000d1" })).toThrow(403)
+    // The derived read and write refuse the same caller.
+    expect(api.vaults.all()).toThrow(403)
+    expect(api.vaults.touch(v, {})).toThrow(403)
+  }
+
+  test e2e "a reactor remove is judged as the system principal" against d {
+    let t = api.tickets.create({ label: "T" })
+    // The agent may not delete a ticket; the reactor may.
+    expect(api.tickets.destroy(t)).toThrow(403)
+    api.tickets.close(t, {})
+    expect(api.tickets.getById(t)).toThrow(404)
+    expect(api.tickets.all().total).toBe(0)
+    expect(api.sweep.instances().count()).toBe(1)
+    api.sweep.instance(t)
+  }
+
+  api DeskApi has routes(of: Ops)
+  storage pg { type: postgres }
+  resource deskState { for: Desk, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Desk]
+    dataSources: [deskState]
+    serves: DeskApi
+    auth: required
+    port: 4000
+  }
+}
+
+language Domain {
+  term Ledger { plural: Ledgers }
+  term Draft { plural: Drafts }
+  term Vault { plural: Vaults }
+  term Ticket { plural: Tickets }
+  term PurgeLedger { plural: PurgeLedgers }
+  term DropDraft { plural: DropDrafts }
+  term PokeVault { plural: PokeVaults }
+  term Sweep { plural: Sweeps }
+}

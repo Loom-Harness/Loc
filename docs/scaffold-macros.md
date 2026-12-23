@@ -1,4 +1,4 @@
-# Macros — `scaffold`, `crud`, `softDelete`, `shareable`
+# Macros — `scaffold`, `crud`, `softDelete`, `sharing`
 
 Macros are compile-time `has <name>(...)` header items that splice
 declarations into the host AST before lowering.  They expand to
@@ -14,8 +14,8 @@ The stdlib ships three families:
   `update(...)` operation, and `destroy {}` terminator to an aggregate.
 - **Cross-cutting capabilities** — `softDelete` /
   `softDeleteByDefault`.  Add soft-delete behaviour via
-  the [capability surface](capabilities.md).  (Audit is no longer a
-  macro — it ships as the builtin `capability auditable`; see below.)
+  the [capability surface](capabilities.md).  (Audit is the builtin
+  `capability auditable`, not a macro; see below.)
 
 Macros are applied with `has <macro>(<args>)` on the host
 declaration:
@@ -53,6 +53,73 @@ per-element composers, which fan out to leaf macros.
 
 | `dashboard` | `context` | One singleton query-time `projection` per aggregate — a row count plus a sum per numeric/money field, aggregated in SQL. |
 
+### `api:` — the api a scaffold reads through
+
+On the React/shadcn ui, `scaffold(...)` names the api its pages call, and there is no lookup of one: a
+`scaffold` without `api:` is `loom.scaffold-api-required`. `scaffoldSubdomain`, `scaffoldContext`,
+`scaffoldAggregate` and `scaffoldWorkflow` take the same argument (a list of apis; each aggregate reads through the one that routes its context), so `unfold` keeps it at every level.
+Another target takes the argument and keeps its aggregate-shaped reads.
+
+```ddd
+ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: react }
+```
+
+```ddd
+QueryView { of: SalesApi.getOrderById(id: id), single: true, … }
+QueryView { of: SalesApi.getOrderHistory(id: id), … }     // `has handlers`, audited aggregate
+QueryView { of: SalesApi.listFulfillmentInstances(), … }  // `has handlers`, observable workflow
+```
+
+`node scripts/codemod-scaffold-api.mjs <file>…` adds `api:` to existing headers: the api the ui binds
+(`api D: DeskApi`), else the first api of the system.
+
+### `pages(of: [Api])` — pages built from the apis a ui calls
+
+On the React/shadcn ui, `pages(of: [...])` takes apis. Every aggregate an api routes (the contexts of the
+subdomain its `has routes(of: S)` names, plus the context of each explicit route) gets its `area` with
+List, New and Detail, and the ui gets one Home. The reads are the api's operations, so `unfold` prints
+them as calls the reach check sees:
+
+```ddd
+ui Web has pages(of: [SalesApi]) { framework: react }
+```
+
+```ddd
+QueryView { of: SalesApi.allOrder(page: pageNum, pageSize: 10, sortKey: sortKey, sortDir: sortDir), … }
+QueryView { of: SalesApi.getOrderById(id: id), single: true, … }
+```
+
+Each operation form on the Detail page names the api's write, and a `when`-gated write's trigger states
+its gate as the api's probe:
+
+```ddd
+Modal(
+  OperationForm(SalesApi.shipOrder, testid: "orders-op-ship"),
+  title: label(Order.ship),
+  trigger: Button(label(Order.ship), emphasis: "primary", testid: "orders-op-ship", disabled: !can SalesApi.shipOrder(id))
+)
+```
+
+```tsx
+const orderCanShip = useCanShipOrder(id);
+<ShipOpModal mut={ ship } disabled={ (!orderCanShip.data?.allowed) } disabledReason={ … } />
+```
+
+A write that answers `T or E` gets its result arms written out, a toast per variant:
+
+```ddd
+OperationForm(SalesApi.shipOrder, onResult: r => match r {
+  Order => toast("Ship succeeded"),
+  Rejected => toast("Ship failed: Rejected")
+}, testid: "orders-op-ship")
+```
+
+Inside the record's `QueryView`, the form acts on that record and opens on its current values, as
+`OperationForm(data.ship)` does. The trigger stays disabled until the probe answers. The pages render what
+`scaffold` renders over the same subdomain, apart from that gate. The create form, the removal actions,
+the history section and the Home tiles keep their `scaffold` spelling; workflow pages are not built. A
+frozen ui refuses the api calls (`loom.target-frozen-unsupported`).
+
 `scaffoldAggregate` and `scaffoldWorkflow` are the
 **leaves** — they don't invoke other macros.  Everything else is a
 composer that delegates via `invokeMacro`.
@@ -70,8 +137,8 @@ aggregate Ticket is auditable {
   customer: Customer id
   derived display: string = number + " " + subject
   derived isOpen: bool = status != Resolved && status != Closed
-  operation assign(agent: Agent id) when isOpen { requires currentUser.role == agent … }
-  operation close() when isOpen { requires currentUser.role == agent || currentUser.customerId == customer … }
+  operation assign(agent: Agent id) requires currentUser.role == agent when (isOpen) { … }
+  operation close() requires currentUser.role == agent || currentUser.customerId == customer when (isOpen) { … }
 }
 policy { read Ticket requires currentUser.role == agent }
 ```
@@ -152,7 +219,7 @@ Notes:
 - **It carries the aggregate's read gate.** A totals row discloses the
   aggregate's data, so each emitted projection (totals and per-day series)
   copies the context's `policy { read <Agg> requires … }` gate onto its header
-  — `projection OrderTotals requires currentUser.role == "clerk" { … }` — and
+  — `projection OrderTotals requires currentUser.role == clerk { … }` — and
   every backend answers 403 before the query.  With no such rule the projection
   is ungated; under `enforcement: denyByDefault` that is refused
   (`loom.default-deny-ungated`, naming the policy rule to add).
@@ -168,19 +235,14 @@ Notes:
   aggregate (neither has a state table, so not even `COUNT(*)` has anything to
   count), and a `shape: document` aggregate. The document case is the
   interesting one — its table *is* `(id, data, version)`, so a bare `rowCount`
-  tile is a real query on four of the five backends, and the macro used to keep
-  exactly that tile. It no longer does, because that lone tile costs more than
-  it is worth:
+  tile is a real query on every backend, yet the macro skips it, because that
+  lone tile costs more than it is worth:
   - the moment the aggregate carries a read-filtering capability
     (`tenantOwned`, `softDeletable`, any `filter`) the tile is refused by
     `loom.projection-document-source-capability-filtered` — the filter
-    predicates name `tenant_id` / `is_deleted`, which the triple has not — and
-    before that gate existed it was a **silent cross-tenant count** on .NET/EF,
-    which registers no `HasQueryFilter` for a document aggregate;
-  - (`platform: java` used to refuse it too — its JPQL needed a JPA entity a
-    document aggregate never gets.  Since M-T4.2 java runs that read natively
-    against the `(id, data, version)` table, so this is no longer a
-    per-backend reason.)
+    predicates name `tenant_id` / `is_deleted`, which the triple has not (on
+    .NET/EF, which registers no `HasQueryFilter` for a document aggregate, it
+    would be a **silent cross-tenant count**).
 
   A scaffold whose default output fails `ddd parse` is worse than one tile
   short, so the skip lives in the macro. A row count over a document aggregate
@@ -195,7 +257,7 @@ Notes:
 
 A `criterion` or `retrieval` is a domain declaration with no route of its own.
 This pair is how one reaches a client: `pagedHandler` (target `context`) emits
-a paged `queryHandler` over `Repo.all(<read>)`, and `pagedRoute` (target
+a paged `queryHandler` over `<Agg>.all(<read>)`, and `pagedRoute` (target
 `api`) emits the `GET /<plural>/projections/<read>` route bound to it. `of:` takes
 either kind, and the macro reads the argument's kind. Over a retrieval, the
 `sort:` is the page's default order. The handler takes one query record,
@@ -213,9 +275,8 @@ expands to (unfold ejects exactly this):
 
 ```ddd
 query ListTaskByTasksInProjectQuery { p: Project id }
-queryHandler ListTaskByTasksInProject(query: ListTaskByTasksInProjectQuery): Task paged {
-  requires Members()
-  let r = Tasks.all(TasksInProject(query.p))
+queryHandler ListTaskByTasksInProject(query: ListTaskByTasksInProjectQuery): Task paged requires Members() {
+  let r = Task.all(TasksInProject(query.p))
   return r
 }
 route GET "/tasks/projections/tasks_in_project" send Projects.ListTaskByTasksInProjectQuery
@@ -227,8 +288,7 @@ The generated route and backend are in
 
 ### `getHandler` / `getRoute` — one row on the wire
 
-The single-row twin of the pair above, and the route a repository `find`
-declaration gave before `find` was removed ([D-FINDDECL-REMOVED](decisions/D-FINDDECL-REMOVED.md)).  `getHandler` (target `context`) emits a
+The single-row twin of the pair above ([D-FINDDECL-REMOVED](decisions/D-FINDDECL-REMOVED.md)).  `getHandler` (target `context`) emits a
 `queryHandler` that answers one row or 404; `getRoute` (target `api`)
 mounts it on the URL a find of the same name had — `GET /<aggs>/<read>`, its
 params on the query string — so a client of the find keeps its URL, query
@@ -253,8 +313,7 @@ expands to (unfold ejects exactly this):
 
 ```ddd
 query GetOrderByCodeQuery { code: string }
-queryHandler GetOrderByCode(query: GetOrderByCodeQuery): Order {
-  requires Clerks()
+queryHandler GetOrderByCode(query: GetOrderByCodeQuery): Order requires Clerks() {
   if let x = Order.find(ByCode(query.code)) {
     return x
   } else {
@@ -263,7 +322,7 @@ queryHandler GetOrderByCode(query: GetOrderByCodeQuery): Order {
 }
 query GetItemBySkuQuery { sku: string }
 queryHandler GetItemBySku(query: GetItemBySkuQuery): Item {
-  let x = Items.getBy(sku: query.sku)
+  let x = Item.getBy(sku: query.sku)
   return x
 }
 route GET "/orders/by_code" send Shop.GetOrderByCodeQuery   // GET /api/orders/by_code?code=…
@@ -271,9 +330,8 @@ route GET "/items/by_sku" send Shop.GetItemBySkuQuery       // GET /api/items/by
 ```
 
 The path is the aggregate's collection route plus the read's snake-cased name
-(`ByCode` → `by_code`; a key `(sku)` reads `by_sku`), so naming the criterion
-after the find (`find byCode` → `criterion ByCode`) keeps its URL.  The miss
-answers the find-absence `detail` (`"not_found"`) a find's route answered.  The
+(`ByCode` → `by_code`; a key `(sku)` reads `by_sku`).  The miss answers the
+`detail` `"not_found"`.  The
 `scaffold-get` / `scaffold-get-find` corpus pair runs the same requests through
 both on every backend (`scaffold-get-find` is the
 find original rewritten as a criterion; its golden was recorded from the finds), and
@@ -393,7 +451,7 @@ ordinary query handlers, and `routes` routes them at the paths the derived
 surface serves them on, so the explicit route owns the slot:
 
 ```ddd
-// an audited aggregate `Order` with repository `Orders`
+// an audited aggregate `Order`
 query GetOrderHistoryQuery { id: Order id }
 queryHandler GetOrderHistory(query: GetOrderHistoryQuery): AuditEntry[] {
   let h = Order.history(query.id)
@@ -440,9 +498,9 @@ event, `handlers` writes the stream read and `routes` routes it at
 `/<collection>/{id}/events`:
 
 ```ddd
-// an event-sourced aggregate `Account` with repository `Accounts`
+// an event-sourced aggregate `Account`
 queryHandler AccountEvents(id: Account id): AccountEvent paged {
-  let e = Accounts.events(id)
+  let e = Account.events(id)
   return e
 }
 
@@ -562,10 +620,9 @@ aggregate Order {
 ```
 
 These surface on a backend as the `POST` (create), `POST /{id}/update`,
-and `DELETE` routes — alongside the `GET /{id}` and `findAll` the
-repository always emits.  A `repository` without `crud` gets only
-the read side (`get` + `all`); `crud` is what adds the
-write side.
+and `DELETE` routes — alongside the `GET /{id}` and list reads every
+aggregate has.  An aggregate without `crud` gets only the read side
+(`get` + `all`); `crud` is what adds the write side.
 
 Which fields become parameters is decided per-surface (see the access
 modifier matrix in [`language.md`](language.md)):
@@ -702,7 +759,7 @@ aggregate Product has crud(requires: CatalogManager) {
   sku: string
 
   // A hand-written member still carries its own gate, as always.
-  operation view() { requires true }
+  operation view() requires true { }
 }
 ```
 
@@ -710,18 +767,15 @@ Source-equivalent — the macro splices exactly the statement you would
 have hand-written, first in each body:
 
 ```ddd
-create(sku: string) {
-  requires CatalogManager()
+create(sku: string) requires CatalogManager() {
   sku := sku
 }
 
-operation update(sku: string) {
-  requires CatalogManager()
+operation update(sku: string) requires CatalogManager() {
   sku := sku
 }
 
-destroy {
-  requires CatalogManager()
+destroy requires CatalogManager() {
 }
 ```
 
@@ -837,18 +891,18 @@ aggregate Order is softDeletable has softDelete(requires: RecordsManager) { … 
 context Sales has softDeleteByDefault(requires: RecordsManager) { … }
 ```
 
-## `shareable` — row sharing, emitted beside the aggregate
+## `sharing` — row sharing, emitted beside the aggregate
 
-`has shareable` on a `tenantOwned` aggregate X emits its share surface as
+`has sharing` on a `tenantOwned` aggregate X emits its share surface as
 **siblings** of X, into X's context, and tags X `shareable` (what
 `allow share on X` names). Every emitted name carries X. A plain share names
-one person of the row's org; `shareable(partners: P)` adds an org grantee,
+one person of the row's org; `sharing(partners: P)` adds an org grantee,
 typed by the stdlib's grantee-kind enum `ShareGranteeKind`
 ([`stdlib.md`](stdlib.md#reserved-built-in-names)), so no expansion emits it:
 
 ```ddd
 context Catalog {
-  aggregate Category is tenantOwned has shareable { name: string }
+  aggregate Category is tenantOwned has sharing { name: string }
 }
 ```
 The unfold adds, beside `Category` (abridged — the share aggregate's `create`
@@ -869,7 +923,7 @@ policy CategorySharedWithMe(x: Category): bool =
   exists CategoryShare as s where s.category == x.id && CategoryGranteeIsMe(s)
 ```
 
-`unfold` keeps the `has shareable` (the tag stays) and prints only what the
+`unfold` keeps the `has sharing` (the tag stays) and prints only what the
 context does not already declare. The semantics are in
 [`auth.md`](auth.md#sharing--shareable).
 

@@ -126,3 +126,86 @@ describe("the bundled Keycloak's demo tenant exists (#26)", () => {
     );
   });
 });
+
+// A role catalogue adds one verified dev user per role, registration, and —
+// under a tenancy membership — the invite each of those users binds on first
+// sign-in.  No booted tier signs into the bundled realm with a seeded invite, so
+// the two halves that must agree (the realm user's e-mail, the seeded row's)
+// are pinned here.
+const MEMBERSHIP = `
+system Desk {
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  auth { enforcement: opt  oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") } }
+  roles { admin grants [membersManage]  clerk }
+  subdomain Core {
+    tenancy using Org { membership using Member(manage: membersManage) }
+    permissions { membersManage  found }
+    sensitivity { pii }
+    context People has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Member is tenantOwned { }
+      policy { write Org requires currentUser.permissions.contains(permissions.found) }
+    }
+  }
+  api PeopleApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource state { for: People, kind: state, use: primary }
+  deployable d {
+    platform: ${platformSource("node")}
+    contexts: [People]
+    dataSources: [state]
+    serves: PeopleApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}`;
+
+describe("the dev realm under a role catalogue", () => {
+  it("seeds a verified user per role, allows registration, and invites each user", async () => {
+    const files = await generateSystemFiles(MEMBERSHIP);
+    const realm = JSON.parse(files.get("keycloak/realm.json")!) as {
+      registrationAllowed?: boolean;
+      users: { username: string; email: string; emailVerified: boolean }[];
+      clients: {
+        protocolMappers: { name: string; protocolMapper: string; config: Record<string, string> }[];
+      }[];
+    };
+    expect(realm.registrationAllowed).toBe(true);
+    const roleUsers = realm.users.filter((u) => u.username.startsWith("demo-role-"));
+    expect(roleUsers.map((u) => [u.username, u.email, u.emailVerified])).toEqual([
+      ["demo-role-admin", "demo-role-admin@example.com", true],
+      ["demo-role-clerk", "demo-role-clerk@example.com", true],
+    ]);
+    const verified = realm.clients[0]!.protocolMappers.find(
+      (m) => m.name === "claim-emailVerified",
+    )!;
+    expect(verified.protocolMapper).toBe("oidc-usermodel-property-mapper");
+    expect(verified.config["jsonType.label"]).toBe("boolean");
+    const all = [...files.values()].join("\n");
+    for (const role of ["admin", "clerk"]) {
+      expect(all).toMatch(
+        new RegExp(
+          `'${DEMO_TENANT_ID}', '${role}', '${role}', 'demo-role-${role}@example.com', now\\(\\), 'invited'`,
+        ),
+      );
+    }
+  });
+});
+
+describe("a person who registers in the dev realm", () => {
+  it("gets the claims the verifier requires from the default group", async () => {
+    const files = await generateSystemFiles(
+      MEMBERSHIP.replace("tenantId: string  ", "tenantId: string  role: string  "),
+    );
+    const realm = JSON.parse(files.get("keycloak/realm.json")!) as {
+      groups?: { name: string; attributes: Record<string, string[]> }[];
+      defaultGroups?: string[];
+    };
+    expect(realm.defaultGroups).toEqual(["/registered"]);
+    // Every required claim, and no authority: `none` is in no catalogue.
+    expect(realm.groups).toEqual([
+      { name: "registered", attributes: { tenantId: [DEMO_TENANT_ID], role: ["none"] } },
+    ]);
+  });
+});

@@ -16,7 +16,11 @@ name: Flake budget (per-leg pass rates)
 # comments across every gate; this files one issue PER LEG carrying that leg's
 # rate, which is the thing you can actually assign, fix, and close.
 #
-# Read-only against Actions; writes nothing but issues.
+# Each run also writes a snapshot (per-leg first-attempt / final pass rate plus
+# re-runs per merged PR over the last week) and uploads it as the
+# `flake-snapshot` artifact; nothing is committed from CI.
+#
+# Read-only against Actions; writes nothing but issues and the artifact.
 
 on:
   schedule:
@@ -27,6 +31,7 @@ on:
 permissions:
   actions: read
   issues: write
+  pull-requests: read
 
 concurrency:
   group: flake-budget
@@ -49,7 +54,15 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-        run: node scripts/flake-budget.mjs --out flake-budget.json --markdown flake-budget.md
+        run: node scripts/flake-budget.mjs --out flake-budget.json --markdown flake-budget.md --snapshot flake-snapshot.json
+
+      - name: Upload the nightly snapshot
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: flake-snapshot
+          path: flake-snapshot.json
+          retention-days: 90
 
       - name: Publish the report to the job summary
         run: cat flake-budget.md >> "$GITHUB_STEP_SUMMARY"

@@ -56,13 +56,13 @@ export const messages = {
   // `src/language/callable-sites.ts`); this is only its wording.  Before
   // M-T5.21 these were bare parse errors with nothing to say why.
   "loom.callable-modifier-not-allowed-here#lifecycle": (p: { feature: unknown; label: unknown }) =>
-    `'${p.feature}' is not allowed on ${p.label}. A lifecycle action has no LOADED instance to gate: the framework allocates (create) or removes (destroy) around the body, so a 'when' canCommand predicate has nothing to evaluate and a 'requires' gate belongs on the route that reaches it. 'audited' is the one modifier a lifecycle action carries. Drop the modifier, or move the rule to the operation that owns the state.`,
+    `'${p.feature}' is not allowed on ${p.label}. A lifecycle action has no LOADED instance to gate: the framework allocates (create) or removes (destroy) around the body, so a 'when' canCommand predicate has nothing to evaluate. A lifecycle action carries 'audited' and a header 'requires' gate. Drop the modifier, or move the rule to the operation that owns the state.`,
   "loom.callable-modifier-not-allowed-here#applier": (p: { feature: unknown; label: unknown }) =>
     `'${p.feature}' is not allowed on ${p.label}. An applier is a PURE FOLD replayed from the event log — it must produce the same state on every replay — so nothing that can refuse the fold ('requires' / 'when'), hand it to a hand-written module ('extern') or write a second record ('audited') belongs on it. The command that emitted the event is where those rules go.`,
   "loom.callable-modifier-not-allowed-here#function": (p: { feature: unknown; label: unknown }) =>
     `'${p.feature}' is not allowed on ${p.label}. A 'function' is a pure helper over its parameters: no receiver to gate, no route to authorize, no persistence to audit. Put the rule on the operation that calls it.`,
   "loom.callable-modifier-not-allowed-here#handler": (p: { feature: unknown; label: unknown }) =>
-    `'${p.feature}' is not allowed on ${p.label}. A handler is dispatched by the API layer, not routed per instance, so it carries only 'extern' (the bodyless, user-implemented form). Gate the aggregate operation the handler calls instead.`,
+    `'${p.feature}' is not allowed on ${p.label}. A handler is dispatched by the API layer, not routed per instance, so it carries only 'extern' (the bodyless, user-implemented form) and a header 'requires' gate; a 'when' has no loaded instance to evaluate.`,
   "loom.callable-modifier-not-allowed-here#domain-service": (p: {
     feature: unknown;
     label: unknown;
@@ -246,6 +246,15 @@ export const messages = {
   "loom.unhandled-result": (p: { call: unknown; type: unknown; errors: unknown }) =>
     `'${p.call}' returns '${p.type}' and its ${p.errors} case is discarded. ` +
     `Match it, return it from a caller whose declared result admits it, or bind it with 'let' and use it.`,
+  "loom.unhandled-result#form": (p: {
+    site: unknown;
+    api: unknown;
+    operation: unknown;
+    type: unknown;
+    errors: unknown;
+  }) =>
+    `${p.site}: the OperationForm over '${p.api}.${p.operation}' drops its ${p.errors} case: the write returns '${p.type}'. ` +
+    `Match it in the form: 'onResult: r => match r { <Variant> v => toast(…) }', one arm per variant.`,
   "loom.unhandled-result#unread-let": (p: { name: unknown; type: unknown; errors: unknown }) =>
     `'let ${p.name}' holds a '${p.type}' that is never read, so its ${p.errors} case is discarded. ` +
     `Match it, return it, or use it.`,
@@ -311,6 +320,8 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/domain-service-checks.ts
   // ----------------------------------------------------------------------
+  "loom.domain-service-gated-operation": (p: { where: unknown; call: unknown; gate: unknown }) =>
+    `${p.where} calls '${p.call}', which is gated by \`requires ${p.gate}\`.  An operation's gate runs where it is called, and a domain service is never handed the caller's principal, so the change would skip it.  Call '${p.call}' from the workflow or handler itself, or move the rule out of the operation and onto every caller.`,
   "loom.domain-service-no-principal": (p: { where: unknown }) =>
     `A stateless domain service is never handed the caller's principal, so the read of \`currentUser\` in ${p.where} has nothing to read.  Gate in the operation or workflow that calls the service, or pass the value the calculation needs as a parameter.`,
   "loom.domain-service-no-emit": (p: { where: unknown; eventName: unknown }) =>
@@ -352,14 +363,14 @@ export const messages = {
   // branch that used to emit a `def` whose body was a RUNTIME `raise` — code
   // that compiles, ships, and fails on first call.  Structurally unreachable:
   // `lowerDomainService` resolves a service's repository reads against
-  // `env.ctx.members` alone, so a read-port can never name a foreign
+  // `env.ctx.members` alone, so a read-repo can never name a foreign
   // repository, and the shape that motivated the branch is refused at phase ⑦
   // by the code above.
   "loom.domain-service-cross-context-read#elixir-emit-invariant": (p: {
     operation: unknown;
     ports: unknown;
   }) =>
-    `internal: elixir domain-service operation '${p.operation}' has read-ports outside its own context (${p.ports}). Lowering cannot produce that shape, and the IR validator's cross-context-read gate refuses the body that would want it — reaching here means a hand-built IR bypassed both.`,
+    `internal: elixir domain-service operation '${p.operation}' has read-repos outside its own context (${p.ports}). Lowering cannot produce that shape, and the IR validator's cross-context-read gate refuses the body that would want it — reaching here means a hand-built IR bypassed both.`,
   "loom.domain-service-single-aggregate": (p: { name: unknown }) =>
     `domainService '${p.name}': every operation takes a single aggregate parameter — consider declaring the behaviour as an 'operation' on that aggregate instead of a domain service.`,
 
@@ -425,6 +436,24 @@ export const messages = {
     `unresolved receiver '${p.name}'. A method-call receiver must resolve to a page/component ` +
     `parameter, state / derived value, lambda binding, or a declared api handle ` +
     `(\`api <Handle>: <Api>\`). Declare the handle, or fix the reference.`,
+
+  "loom.method-call-unresolved-receiver#handle-member": (p: {
+    receiver: unknown;
+    member: unknown;
+    name: unknown;
+    bad: unknown;
+  }) =>
+    `method call \`${p.receiver}.${p.member}(…)\` reads '${p.bad}' off the api handle ` +
+    `'${p.name}', which names no aggregate, projection or workflow. Check the spelling.`,
+  "loom.method-call-unresolved-receiver#workflow-off-handle": (p: {
+    receiver: unknown;
+    member: unknown;
+    name: unknown;
+    bad: unknown;
+  }) =>
+    `method call \`${p.receiver}.${p.member}(…)\` reads the workflow '${p.bad}' ` +
+    `straight off the api handle '${p.name}'. A workflow is reached through \`workflows\`: ` +
+    `write \`${p.name}.workflows.${p.bad}.${p.member}(…)\`.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/workflow-checks.ts

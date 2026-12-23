@@ -97,7 +97,7 @@
     {
       "seq": 9,
       "method": "GET",
-      "path": "/api/members/mine",
+      "path": "/api/me/memberships",
       "status": 200,
       "body": [
         {

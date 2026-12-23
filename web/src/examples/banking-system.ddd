@@ -170,7 +170,7 @@ system BankingSystem {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Banking]) {
+  ui WebApp has scaffold(subdomains: [Banking], api: [BankingApi]) {
   }
 
   storage primary { type: postgres }
@@ -206,4 +206,11 @@ testCase TC-002 verifies AC-002 {
     Banking.Banking.Account.withdraw,
     Banking.Banking.Account.freeze
   ]
+}
+
+language Domain {
+  term Customer { plural: Customers }
+  term Account { plural: Accounts }
+  term AccountTransaction { plural: AccountTransactions }
+  term transferFunds { plural: transferFundses }
 }

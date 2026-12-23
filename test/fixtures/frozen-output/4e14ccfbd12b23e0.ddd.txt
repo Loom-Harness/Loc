@@ -45,4 +45,7 @@ system ChannelsBrokerKafkaSys {
     api.orders.place(b)
   }
 }
+language Domain {
+  term Order { plural: Orders }
+}
 // loom-test-source: test/fixtures/corpus/channels-broker-kafka.ddd

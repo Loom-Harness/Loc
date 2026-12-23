@@ -17,6 +17,7 @@
 // Each addition is appended to the fixture's text, never edited into it, so
 // the committed fixture stays the one the corpus legs run.
 
+import { withPlurals } from "../_helpers/plurals.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 
 const AUTH = `
@@ -37,8 +38,7 @@ const BILLING_ADDITIONS = `
       aggregate Ticket is tenantOwned {
         subject: string
         create(subject: string) { }
-        destroy {
-          requires currentUser.role == agent
+        destroy requires currentUser.role == agent {
         }
       }
       policy {
@@ -54,8 +54,10 @@ export function exitGateSource(): string {
   if (!base.includes(user) || !base.includes(billing)) {
     throw new Error("tenancy-gated changed shape: update test/conformance/exit-model.ts");
   }
-  return base
-    .replace("roles { agent }", "roles { agent clerk }")
-    .replace(user, user + AUTH)
-    .replace(billing, billing + BILLING_ADDITIONS);
+  return withPlurals(
+    base
+      .replace("roles { agent }", "roles { agent clerk }")
+      .replace(user, user + AUTH)
+      .replace(billing, billing + BILLING_ADDITIONS),
+  );
 }

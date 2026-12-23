@@ -19,7 +19,7 @@ system LeakShapes {
     context Store has handlers {
       enum OrderStatus { Draft Confirmed }
 
-      aggregate Organization is tenantRegistry has crud {
+      aggregate Organization has crud {
         name: string
       }
 
@@ -94,4 +94,12 @@ system LeakShapes {
     tenant: user.tenantId
     port: 8080
   }
+}
+
+language Domain {
+  term Organization { plural: Organizations }
+  term Secret { plural: Secrets }
+  term Order { plural: Orders }
+  term OrderVolume { plural: OrderVolumes }
+  term RevenueByStatus { plural: RevenueByStatuses }
 }

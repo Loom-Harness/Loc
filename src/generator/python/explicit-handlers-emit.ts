@@ -47,7 +47,7 @@ import {
   handlerScope,
   liveLetNames,
   reposNeeded,
-  serviceReadPorts,
+  serviceReadRepos,
 } from "../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import { handlerMergePatchRecords, routedRequestSlot } from "../../ir/plan/request-slot.js";
@@ -92,7 +92,7 @@ import { writeScopeContext } from "../../ir/util/write-scope-guards.js";
 import { walkExpr } from "../../ir/validate/checks/shared.js";
 import { lines } from "../../util/code-builder.js";
 import { hatchStub } from "../../util/hatch.js";
-import { plural, pythonWireIdent, pythonWireNeedsAlias, snake } from "../../util/naming.js";
+import { pythonWireIdent, pythonWireNeedsAlias, repositoryName, snake } from "../../util/naming.js";
 import { FIND_ABSENT_DETAIL } from "../../util/repository-contract.js";
 import { ROW_VERSION_COLUMN } from "../../util/row-version.js";
 import { PY_IMPORTS, pyRef } from "../_imports/python.js";
@@ -146,7 +146,7 @@ import {
   type SentRecordResolver,
   workflowBodies,
 } from "./workflow-send-emit.js";
-import { pyReadPortResolver, pyWorkflowStmtTarget } from "./workflows-builder.js";
+import { pyReadRepoResolver, pyWorkflowStmtTarget } from "./workflows-builder.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
 
@@ -333,7 +333,7 @@ function renderPyExternDispatch(
     rctx: {
       thisName: "self",
       recordParamNames: recordParamNames(h, ctx),
-      readPortArgs: pyReadPortResolver(ctx),
+      readRepoArgs: pyReadRepoResolver(ctx),
     },
   });
   const rec = dispatchRecord(h, ctx);
@@ -541,7 +541,7 @@ function renderHandlerModule(
   // (byte-identical to the flat-param form) — and the body's `cmd.<field>`
   // resolves to the flat field local via `recordParamNames` on the render ctx.
   const records = recordParamNames(h, ctx);
-  // Read-port wiring (domain-services.md rev. 4, M-T5.14's python arm).  A
+  // Read-repo wiring (domain-services.md rev. 4, M-T5.14's python arm).  A
   // `reading`-tier domain-service operation declares one repository parameter
   // per repo it reads, and the ORCHESTRATOR supplies the handle.  A `workflow`
   // is not the only orchestrator: an explicit `commandHandler`/`queryHandler`
@@ -549,12 +549,12 @@ function renderHandlerModule(
   // rendered port-less and un-awaited (`free = is_holder_free(holder)` against
   // an `async def is_holder_free(accounts, holder)`), arity-short by exactly the
   // number of ports.  Resolver, port collection and the shared
-  // `readPortsForOperation` derivation are the workflow builder's, not a second
+  // `readReposForOperation` derivation are the workflow builder's, not a second
   // copy.  A PURE service call has zero ports → byte-identical.
   const rctx: PyRenderContext = {
     thisName: "self",
     recordParamNames: records,
-    readPortArgs: pyReadPortResolver(ctx),
+    readRepoArgs: pyReadRepoResolver(ctx),
   };
   const params = [
     `session: ${H.AsyncSession}`,
@@ -571,7 +571,7 @@ function renderHandlerModule(
   // touches, read only through a service port, still needs constructing here.
   // Appended after the handler's own repos, de-duplicated by repo name, so a
   // port-less handler stays byte-identical.
-  for (const port of serviceReadPorts(h.statements, [], ctx)) {
+  for (const port of serviceReadRepos(h.statements, [], ctx)) {
     if (!repos.has(port.repo)) repos.set(port.repo, port.aggregate);
   }
   const dispatcherExpr = dispatcherFor(hasDispatch);
@@ -613,7 +613,7 @@ function renderHandlerModule(
       // The return aggregate was never loaded (e.g. a freshly created entity):
       // construct a repo purely to project it, keyed by its plural name.
       if (!projectRepoHandle) {
-        const repoName = plural(info.base);
+        const repoName = repositoryName(info.base);
         projectRepoHandle = DOMAIN_NAMES.python.binding(repoName);
         repos.set(repoName, info.base);
       }
@@ -623,7 +623,7 @@ function renderHandlerModule(
   if (er) {
     for (const arm of er.arms) {
       if (arm.kind === "aggregate" && ![...repos.values()].includes(arm.name)) {
-        repos.set(plural(arm.name), arm.name);
+        repos.set(repositoryName(arm.name), arm.name);
       }
     }
   }
@@ -749,7 +749,7 @@ function renderHandlerModule(
             "handler_result",
             (agg) =>
               DOMAIN_NAMES.python.binding(
-                [...repos].find(([, a]) => a === agg)?.[0] ?? plural(agg),
+                [...repos].find(([, a]) => a === agg)?.[0] ?? repositoryName(agg),
               ),
           ),
           ...(savepoint

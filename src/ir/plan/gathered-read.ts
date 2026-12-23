@@ -27,10 +27,10 @@ import type {
   ExprIR,
   ProjectionIR,
   SystemIR,
-  WireField,
 } from "../types/loom-ir.js";
 import { byIdRouteFind } from "../util/read-gates.js";
-import { aggregateWireMasked, responseMaskedFields } from "./mask-points.js";
+import { walkExprDeep } from "../util/walk.js";
+import { type ReadMask, readMasks } from "./mask-points.js";
 import { type ReadScope, rowScopeRestrictions } from "./row-scope.js";
 
 type Ctx = Pick<BoundedContextIR, "name" | "aggregates">;
@@ -91,7 +91,7 @@ export type ReadRelation = "own" | "sibling" | "otherSubdomain";
 /** How the generated code reaches a source's rows: one SQL query over a shared
  *  storage, the producer's read port within one deployable, or the producer's
  *  API from another deployable. */
-export type ReadForm = "sql" | "readPort" | "api";
+export type ReadForm = "sql" | "readRepo" | "api";
 
 /** One aggregate a projection reads, with what a read of it must apply. */
 export interface GatheredSource {
@@ -110,8 +110,9 @@ export interface GatheredSource {
   gate?: ExprIR;
   /** The producer's row scope: TPH discriminator, then every filter. */
   scope: ReadScope;
-  /** The producer's response fields a read redacts (`mask unless`). */
-  masks: WireField[];
+  /** The producer's members a read redacts (`mask unless`), whether or not
+   *  its response record carries them: a projection reads the row itself. */
+  masks: ReadMask[];
 }
 
 /** Where a read is gathered from: every context in the system with its
@@ -169,9 +170,7 @@ export function gatheredRead<C extends BoundedContextIR>(
       ...(form ? { form } : {}),
       ...(gate ? { gate } : {}),
       scope: rowScopeRestrictions(agg, ctx.aggregates),
-      // Only a masked aggregate has fields to redact; an unmasked one may have
-      // no response record at all (a context no deployable hosts).
-      masks: aggregateWireMasked(agg) ? responseMaskedFields(agg, ctx.payloads) : [],
+      masks: readMasks(agg),
     });
   };
   if (q.source && q.sourceKind !== "workflow" && q.sourceKind !== "projection") {
@@ -197,7 +196,7 @@ function formOf(reader: string, producer: string, scope: GatherScope<Ctx>): Read
   if (!d) return undefined;
   if (reader === producer) return "sql";
   if (!d.dep.contextNames.includes(producer)) return "api";
-  return sharesStorage(d.dep, d.sys, reader, producer) === true ? "sql" : "readPort";
+  return sharesStorage(d.dep, d.sys, reader, producer) === true ? "sql" : "readRepo";
 }
 
 /** What a reader renders on one source it reads: the producer's read
@@ -216,7 +215,7 @@ function formOf(reader: string, producer: string, scope: GatherScope<Ctx>): Read
  *  which a reader reaches by reading through it. */
 export interface ProducerReadContract {
   gate?: ExprIR;
-  masks: WireField[];
+  masks: ReadMask[];
 }
 
 export function producerReadContract(s: GatheredSource): ProducerReadContract {
@@ -231,6 +230,37 @@ export function producerReadContract(s: GatheredSource): ProducerReadContract {
 export function appliesProducerPolicy(s: GatheredSource): boolean {
   const c = producerReadContract(s);
   return c.gate !== undefined || c.masks.length > 0;
+}
+
+/** One member a reader takes off a joined row. */
+export interface JoinedMember {
+  name: string;
+  /** A `function` of the aggregate, read by calling it. */
+  call: boolean;
+}
+
+/** The members projection `p` reads off the row it joins as `alias`: in its
+ *  `select`s, and in the reference of a later join that follows this one. */
+export function joinedMembers(p: ProjectionIR, alias: string): JoinedMember[] {
+  const out = new Map<string, JoinedMember>();
+  const exprs = [
+    ...(p.query?.selects ?? []).map((s) => s.expr),
+    ...(p.query?.joins ?? []).map((j) => j.idRef),
+  ];
+  for (const e of exprs) {
+    walkExprDeep(e, (n) => {
+      if (n.kind !== "member" && n.kind !== "method-call") return;
+      if (n.receiver.kind !== "ref" || n.receiver.name !== alias) return;
+      const call = n.kind === "method-call";
+      out.set(`${n.member}${call ? "()" : ""}`, { name: n.member, call });
+    });
+  }
+  return [...out.values()];
+}
+
+/** Whether mask `m` covers member `r`. */
+export function maskCovers(m: ReadMask, r: JoinedMember): boolean {
+  return m.name === r.name && (m.call === true) === r.call;
 }
 
 /** The subdomain lookup over `sys`, for `GatherScope.subdomainOf`. */

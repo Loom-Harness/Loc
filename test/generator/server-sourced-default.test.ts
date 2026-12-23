@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 // Server-sourced create defaults (`now()` / `currentUser.*`) are applied by the
 // server: the field is wire-optional and every backend's create path coalesces
@@ -26,7 +27,7 @@ const SYS = (field: string, design: string, extra = "") => `
     resource st { for: Sales, kind: state, use: db }
     deployable api { platform: node contexts: [Sales] dataSources: [st] serves: SalesApi port: 3000${extra ? " auth: required" : ""} }
     deployable web { platform: web targets: api ui: WebApp { Sales: api } design: "${design}" port: 3001 }
-    ui WebApp has scaffold(aggregates: [Order]) { api Sales: SalesApi }
+    ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) { api Sales: SalesApi }
   }
 `;
 
@@ -39,7 +40,7 @@ describe("server-sourced create defaults: no defaults endpoint, no fetch", () =>
   for (const design of ["shadcn@v4", "mantine@v9", "mui@v7", "chakra@v3"]) {
     for (const [field, extra] of DEFAULTS) {
       it(`${design}, \`${field}\``, async () => {
-        const files = await generateSystemFiles(SYS(field, design, extra));
+        const files = await generateSystemFiles(withPlurals(SYS(field, design, extra)));
         const routes = findBySuffix(files, "order.routes.ts");
         const api = findBySuffix(files, "api/order.ts");
         const newPage = findBySuffix(files, "orders/new.tsx");

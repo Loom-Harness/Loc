@@ -55,3 +55,8 @@ system DapperTenant {
     tenant: user.tenantId
   }
 }
+
+language Domain {
+  term Invoice { plural: Invoices }
+  term Organization { plural: Organizations }
+}

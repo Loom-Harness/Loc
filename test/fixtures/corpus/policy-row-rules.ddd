@@ -44,8 +44,7 @@ system PolicyRowRules {
         category: Category id
         grantee: string
         write: bool
-        create(category: Category id, grantee: string, write: bool) {
-          requires exists Category for write as c where c.id == category
+        create(category: Category id, grantee: string, write: bool) requires exists Category for write as c where c.id == category {
           category := category
           grantee := grantee
           write := write
@@ -266,4 +265,12 @@ system PolicyRowRules {
     expect(api.notes.all().total).toBe(0)
     expect(api.notes.getById(draft)).toThrow(404)
   }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Category { plural: Categories }
+  term CategoryShare { plural: CategoryShares }
+  term Product { plural: Products }
+  term Note { plural: Notes }
 }

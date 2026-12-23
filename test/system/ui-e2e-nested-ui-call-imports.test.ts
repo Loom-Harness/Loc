@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const src = (body: string): string => `
 system Shop {
@@ -19,7 +20,7 @@ system Shop {
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
-  ui WebApp has scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
     api Sales: SalesApi
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
@@ -31,7 +32,7 @@ ${body}
 `;
 
 async function specText(body: string): Promise<string> {
-  const files = await generateSystemFiles(src(body));
+  const files = await generateSystemFiles(withPlurals(src(body)));
   let out = "";
   for (const [p, c] of files) if (/\.spec\.ts$/.test(p) && /nested/i.test(c)) out += c;
   return out;

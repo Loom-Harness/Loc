@@ -27,7 +27,9 @@ import {
 } from "../../../util/post-freeze-constructs.js";
 import { QUEUE_STATS_VERB } from "../../../util/queue-stats.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
-import { accessRecord } from "../../plan/access-record.js";
+import { carriesFieldMask } from "../../enrich/mask-taint.js";
+import { switchLeavesHomeOrg } from "../../plan/access-record.js";
+import { operationCrossOrgEmits } from "../../plan/cross-org-emit.js";
 import {
   effectivePermissions,
   isPrincipalPermissionsRead,
@@ -40,6 +42,8 @@ import {
 import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
 import { historyActor, resolvesHistoryActors } from "../../plan/history-actor.js";
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
+import { inputOnlyCreateParams } from "../../plan/input-only-create.js";
+import { projectionRowMasks } from "../../plan/mask-points.js";
 import { membershipRole } from "../../plan/membership-role.js";
 import { moneyDisplayValue, moneyOpPlan, moneySumPlan } from "../../plan/money-ops.js";
 import { hasObservers } from "../../plan/observers.js";
@@ -51,6 +55,8 @@ import {
 } from "../../plan/query-projection-reads.js";
 import { scopedReferences } from "../../plan/ref-scope.js";
 import { resolveRoute, routeContext, routedStart } from "../../plan/route-handler.js";
+import { rowRuledEvents } from "../../plan/row-ruled-events.js";
+import { storedEventNames } from "../../plan/stored-events.js";
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
 import { workflowStartFor } from "../../plan/workflow-start.js";
@@ -62,9 +68,11 @@ import type {
   UiIR,
 } from "../../types/loom-ir.js";
 import { bytesType } from "../../util/bytes-type.js";
+import { realtimeEventTypes } from "../../util/channels.js";
 import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
+import { registryContextName } from "../../util/org-context.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
@@ -139,6 +147,43 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
             origin: a.origin,
           })),
       ),
+  },
+  "param:inputOnly@create": {
+    label: "an input-only create param (named by no field, read by the create's body)",
+    backend: (ctx) =>
+      ctx.aggregates.flatMap((a) =>
+        inputOnlyCreateParams(a).map((p) => ({
+          what: `'${ctx.name}.${a.name}.create' param '${p.name}'`,
+          source: `${ctx.name}/${a.name}`,
+          origin: a.origin,
+        })),
+      ),
+  },
+  "realtime:rowRuledNotice@channel": {
+    label: "a browser notice for a row-ruled source's event (a broadcast channel carries it)",
+    backend: (ctx) => {
+      const carried = realtimeEventTypes(ctx);
+      return [...rowRuledEvents(ctx).keys()]
+        .filter((name) => carried.has(name))
+        .map((name) => ({ what: `'${ctx.name}.${name}'`, source: `${ctx.name}/${name}` }));
+    },
+  },
+  "default:storedEvent@replay": {
+    label: "a default on a stored event's field",
+    backend: (ctx) => {
+      const stored = new Set(storedEventNames(ctx));
+      return ctx.events
+        .filter((e) => stored.has(e.name))
+        .flatMap((e) =>
+          e.fields
+            .filter((f) => f.default)
+            .map((f) => ({
+              what: `'${ctx.name}.${e.name}.${f.name}'`,
+              source: `${ctx.name}/${e.name}`,
+              origin: f.origin ?? e.origin,
+            })),
+        );
+    },
   },
   "ref:unchecked@aggregate": {
     label: "an `unchecked` reference",
@@ -326,6 +371,19 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
+  "stmt:withOrg@operation": {
+    label: "events an operation raises in another org",
+    backend: (ctx, sys) =>
+      ctx.aggregates.flatMap((agg) =>
+        agg.operations
+          .filter((op) => operationCrossOrgEmits(sys, op.statements).size > 0)
+          .map((op) => ({
+            what: `operation '${agg.name}.${op.name}'`,
+            source: `${ctx.name}/${agg.name}.${op.name}`,
+            origin: op.origin ?? agg.origin,
+          })),
+      ),
+  },
   "read:producerPolicy@projection": {
     label: "another context's read gate or a joined aggregate's masks",
     backend: (ctx, sys, d) => {
@@ -348,6 +406,36 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       }
       return uses;
     },
+  },
+  "read:maskedSource@projection": {
+    label: "a projection over a masked aggregate",
+    backend: (ctx, sys) => {
+      const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
+      return (ctx.projections ?? []).flatMap((p) =>
+        gatheredRead(p, ctx, { contexts }).some(
+          (r) => r.role === "from" && carriesFieldMask(r.aggregate),
+        )
+          ? [
+              {
+                what: `projection '${ctx.name}.${p.name}'`,
+                source: `${ctx.name}/projection/${p.name}`,
+                origin: p.origin,
+              },
+            ]
+          : [],
+      );
+    },
+  },
+  "mask:projectionRow@projection": {
+    label: "`mask unless` on a projection column",
+    backend: (ctx) =>
+      ctx.projections
+        .filter((p) => projectionRowMasks(p).length > 0)
+        .map((p) => ({
+          what: `projection '${ctx.name}.${p.name}'`,
+          source: `${ctx.name}/projection/${p.name}`,
+          origin: p.origin,
+        })),
   },
   "aggregate:builtin@context": {
     label: "the built-in aggregates (`DeadLetter`, `AuditEntry`)",
@@ -542,6 +630,14 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
+  "decl:port@context": {
+    label: "a `port`",
+    backend: (ctx) =>
+      ctx.ports.map((p) => ({
+        what: `port '${ctx.name}.${p.name}'`,
+        source: `${ctx.name}/${p.name}`,
+      })),
+  },
   "verb:stats@queue": {
     label: "a queue's `stats()`",
     backend: (ctx) => {
@@ -712,14 +808,16 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
   },
   "aggregate:accessRecord@context": {
     label: "an access record (a reason for a switch outside the top org, and the record it writes)",
+    // The registry rung lets a caller switch into a foreign org, and every such
+    // switch writes the built-in `AccessRecord`, which only a live backend serves.
     backend: (ctx, sys) => {
-      const plan = accessRecord(sys);
-      if (plan === undefined || plan.context.name !== ctx.name) return [];
+      if (ctx.name !== registryContextName(sys) || !switchLeavesHomeOrg(sys)) return [];
+      const registry = sys.tenancy?.registryName as string;
       return [
         {
-          what: `aggregate '${plan.aggregate.name}'`,
-          source: `${ctx.name}/${plan.aggregate.name}`,
-          origin: plan.aggregate.origin,
+          what: `the registry rung on '${registry}' (it writes the built-in AccessRecord)`,
+          source: `${ctx.name}/${registry}`,
+          origin: ctx.aggregates.find((a) => a.name === registry)?.origin,
         },
       ];
     },

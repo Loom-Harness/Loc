@@ -11,13 +11,14 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.audited-no-command": "22-macros.md#audit--the-built-in-capability-auditable",
 
   // --- src/language/validators/types.ts (M-T9.56 drain) --------------------
-  "loom.mask-unless-not-bool":
-    "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
   "loom.field-mask-principal-without-auth":
     "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
   "loom.field-mask-event-channel":
     "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
   "loom.field-mask-event-broker":
+    "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
+  "loom.field-exposed": "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
+  "loom.field-exposed-without-mask":
     "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
   "loom.field-mask-on-part": "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
   "loom.field-mask-on-value-object":
@@ -32,7 +33,7 @@ export const anchors: Readonly<Record<string, string>> = {
     "06-behavior-and-statements.md#guards--requires-403-vs-when-409-vs-precondition-422",
   "loom.requires-private-operation":
     "06-behavior-and-statements.md#guards--requires-403-vs-when-409-vs-precondition-422",
-  "loom.requires-not-leading":
+  "loom.requires-in-body":
     "06-behavior-and-statements.md#guards--requires-403-vs-when-409-vs-precondition-422",
   "loom.audited-private-operation": "22-macros.md#audit--the-built-in-capability-auditable",
 

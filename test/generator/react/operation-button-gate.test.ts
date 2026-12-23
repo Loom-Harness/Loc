@@ -36,12 +36,8 @@ system Helpdesk {
       aggregate Order has crud {
         customerId: string
         status: string
-        operation confirm() {
-          ${opts.confirmRequires}
-        }
-        operation cancel() {
-          ${opts.cancelRequires ?? ""}
-        }
+        operation confirm() ${opts.confirmRequires} { }
+        operation cancel() ${opts.cancelRequires ?? ""} { }
         derived display: string = customerId
       }
     }
@@ -57,7 +53,7 @@ system Helpdesk {
     port: 8080
     auth: required
   }
-  ui WebApp has scaffold(aggregates: [Order]) {
+  ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) {
     api Sales: SalesApi
     page OrderConsole {
       route: "/console/:id"
@@ -171,7 +167,7 @@ system Helpdesk {
       aggregate Order has crud {
         customerId: string
         status: string
-        operation confirm() { requires currentUser.role == manager }
+        operation confirm() requires currentUser.role == manager { }
         operation cancel() { }
         derived display: string = customerId
       }
@@ -181,7 +177,7 @@ system Helpdesk {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api { platform: node contexts: [Sales] serves: SalesApi dataSources: [salesState] port: 8080 auth: required }
-  ui WebApp has scaffold(aggregates: [Order]) {
+  ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) {
     api Sales: SalesApi
     component OrderActions(order: Order) {
       body: Toolbar { Action { order.confirm }, Action { order.cancel } }

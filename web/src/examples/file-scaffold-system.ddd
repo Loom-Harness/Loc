@@ -15,7 +15,7 @@ system FileScaffold {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Media]) { }
+  ui WebApp has scaffold(subdomains: [Media], api: [DocsApi]) { }
 
   api DocsApi has routes(of: Media)
   storage primary { type: postgres }
@@ -36,4 +36,8 @@ system FileScaffold {
     targets: api
     hosts: WebApp
   }
+}
+
+language Domain {
+  term Attachment { plural: Attachments }
 }

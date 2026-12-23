@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const DDD = `
 system SortShop {
@@ -31,14 +32,14 @@ system SortShop {
   api SalesApi has routes(of: Sales)
   storage db { type: postgres }
   resource st { for: Orders, kind: state, use: db }
-  ui WebApp has scaffold(subdomains: [Sales]) { api Sales: SalesApi }
+  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) { api Sales: SalesApi }
   deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 8080, auth: required }
   deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3000 }
 }`;
 
 describe("scaffold list sortable columns = server sort whitelist (F4)", () => {
   it("marks exactly the columns the server's `?sort=` enum accepts", async () => {
-    const files = await generateSystemFiles(DDD);
+    const files = await generateSystemFiles(withPlurals(DDD));
     const serverEnum = [...files.values()]
       .map((c) => c.match(/sort: z\.enum\(\[([^\]]*)\]\)/))
       .find((m) => m)?.[1];

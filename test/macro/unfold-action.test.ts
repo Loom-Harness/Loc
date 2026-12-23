@@ -88,6 +88,8 @@ context Sales {
     subject: string
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
     const unfolded = await unfold(source, "softDelete");
     // The softDelete macro call is gone; the capability remains:
@@ -105,6 +107,8 @@ context Sales {
     subject: string
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
     const unfolded = await unfold(source, "softDelete");
     const reparseResult = await validate(unfolded);
@@ -130,6 +134,8 @@ system Demo {
   }
   ui Admin has scaffold(subdomains: [Sales]) { }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
     const unfolded = await unfold(source, "scaffold");
     // The composer call is gone, replaced by the per-module child:
@@ -161,6 +167,8 @@ system Demo {
   }
   ui Admin has scaffold(subdomains: [Sales]) { }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
     let result = await unfold(source, "scaffold");
     expect(result).toMatch(/has scaffoldSubdomain\(of: Sales\)/);
@@ -201,6 +209,8 @@ context Sales has softDeleteByDefault {
     name: string
   }
 }
+
+language Domain { term Order { plural: Orders } term Customer { plural: Customers } }
 `;
     const unfolded = await unfold(source, "softDeleteByDefault");
     expect(unfolded).not.toMatch(/has softDeleteByDefault/);
@@ -227,6 +237,8 @@ context Sales has softDeleteByDefault {
     subject: string
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
     let result = await unfold(source, "softDeleteByDefault");
     expect(result).toMatch(/aggregate Order has softDelete/);
@@ -255,6 +267,8 @@ system D {
     }
   }
 }
+
+language Domain { term Invoice { plural: Invoices } term Org { plural: Orgs } }
 `;
     const unfolded = await unfold(source, "tenantOwned", "Unfold capability");
     // The clause is gone; the members materialized as source:
@@ -305,6 +319,8 @@ context Sales {
     subject: string
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
     const unfolded = await unfold(source, "softDeletable", "Unfold capability");
     expect(unfolded).toMatch(/has softDelete \{/);
@@ -329,6 +345,8 @@ context Sales {
     }
   }
 }
+
+language Domain { term Order { plural: Orders } term Sweep { plural: Sweeps } }
 `;
     await expect(unfold(source, "softDeletable", "Unfold capability")).rejects.toThrow(
       /no unfold action/,
@@ -350,6 +368,8 @@ context Sales {
   }
 }
 capability tenantOwned { archived: bool }
+
+language Domain { term Order { plural: Orders } }
 `;
     const unfolded = await unfold(source, "tenantOwned", "Unfold capability");
     expect(unfolded).toMatch(/archived: bool/);
@@ -364,11 +384,13 @@ context Sales has pagedHandler(of: TopInRegion, requires: Staff) {
   criterion InRegion(rgn: string) of Order = region == rgn
   retrieval TopInRegion(rgn: string) of Order { where InRegion(rgn)  sort: [rank desc] }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
     const unfolded = await unfold(source, "pagedHandler");
     expect(unfolded).not.toContain("pagedHandler");
     expect(unfolded).toMatch(
-      /queryHandler ListOrderByTopInRegion\(query: ListOrderByTopInRegionQuery\): Order paged \{\s*requires Staff\(\)\s*let r = Orders\.all\(TopInRegion\(query\.rgn\)\)\s*return r\s*\}/,
+      /queryHandler ListOrderByTopInRegion\(query: ListOrderByTopInRegionQuery\): Order paged requires Staff\(\) \{\s*let r = Orders\.all\(TopInRegion\(query\.rgn\)\)\s*return r\s*\}/,
     );
     const reparse = await validate(unfolded);
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
@@ -381,11 +403,13 @@ context Shop has getHandler(of: ByCode, requires: Staff) {
   policy Staff(): bool = true
   criterion ByCode(code: string) of Order = this.code == code
 }
+
+language Domain { term Order { plural: Orders } }
 `;
     const unfolded = await unfold(source, "getHandler");
     expect(unfolded).not.toContain("getHandler");
     expect(unfolded).toMatch(
-      /query GetOrderByCodeQuery \{\s*code: string\s*\}\s*queryHandler GetOrderByCode\(query: GetOrderByCodeQuery\): Order \{\s*requires Staff\(\)\s*if let x = Orders\.find\(ByCode\(query\.code\)\) \{\s*return x\s*\} else \{\s*notFound "not_found"\s*\}\s*\}/,
+      /query GetOrderByCodeQuery \{\s*code: string\s*\}\s*queryHandler GetOrderByCode\(query: GetOrderByCodeQuery\): Order requires Staff\(\) \{\s*if let x = Orders\.find\(ByCode\(query\.code\)\) \{\s*return x\s*\} else \{\s*notFound "not_found"\s*\}\s*\}/,
     );
     const reparse = await validate(unfolded);
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
@@ -399,6 +423,8 @@ context Shop has getHandler(of: Item, key: "sku") {
     unique (sku)
   }
 }
+
+language Domain { term Item { plural: Items } }
 `;
     const unfolded = await unfold(source, "getHandler");
     expect(unfolded).not.toContain("getHandler");
@@ -409,7 +435,7 @@ context Shop has getHandler(of: Item, key: "sku") {
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
   });
 
-  it("unfolds `has shareable` into the share surface, keeping the marker", async () => {
+  it("unfolds `has sharing` into the share surface, keeping the marker", async () => {
     const source = `
 system S {
   roles { manager }
@@ -417,20 +443,22 @@ system S {
   subdomain M {
     tenancy using Org
     context C {
-      aggregate Org is tenantRegistry has crud { name: string }
-      aggregate Doc is tenantOwned has shareable, crud {
+      aggregate Org has crud { name: string }
+      aggregate Doc is tenantOwned has sharing, crud {
         title: string
       }
       policy { allow share on Doc when currentUser.role == manager }
     }
   }
-}`;
+}
+language Domain { term Org { plural: Orgs } term Doc { plural: Docs } }
+`;
     // A fresh workspace: an earlier case in this file declares its own
     // `capability tenantOwned`, which a shared workspace would resolve here.
     const fresh = createDddServices(NodeFileSystem);
     const freshValidate = validationHelper(fresh.Ddd);
     const first = await freshValidate(source);
-    const pos0 = positionOf(source, "shareable");
+    const pos0 = positionOf(source, "sharing, crud");
     const acts = (await fresh.Ddd.lsp.CodeActionProvider!.getCodeActions(first.document, {
       textDocument: { uri: first.document.textDocument.uri },
       range: { start: pos0, end: pos0 },
@@ -447,7 +475,7 @@ system S {
       "policy DocSharedWithMe(x: Doc): bool = exists DocShare as s where",
       "allow read on DocShare as s where DocGranteeIsMe(s)",
       "allow write on Doc as x where",
-      "aggregate Doc is tenantOwned has shareable, crud {",
+      "aggregate Doc is tenantOwned has sharing, crud {",
     ])
       expect(out).toContain(line);
     // A plain share names one person: no grantee kind, no org (D4).
@@ -458,7 +486,7 @@ system S {
     const again = await freshValidate(out);
     const errors = again.diagnostics.filter((d) => d.severity === 1);
     expect(errors.map((d) => d.message)).toEqual([]);
-    const pos = positionOf(out, "shareable");
+    const pos = positionOf(out, "sharing, crud");
     const actions = (await fresh.Ddd.lsp.CodeActionProvider!.getCodeActions(again.document, {
       textDocument: { uri: again.document.textDocument.uri },
       range: { start: pos, end: pos },
@@ -474,6 +502,8 @@ context Sales {
     subject: string
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
     const result = await validate(source);
     const document = result.document;

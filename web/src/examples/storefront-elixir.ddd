@@ -143,7 +143,7 @@ system StorefrontPhoenix {
 
   api StorefrontApi has routes(of: Storefront)
 
-  ui WebApp has scaffold(subdomains: [Storefront]) {
+  ui WebApp has scaffold(subdomains: [Storefront], api: [StorefrontApi]) {
   }
 
   storage primary { type: postgres }
@@ -158,4 +158,13 @@ system StorefrontPhoenix {
     ui: WebApp
     port: 4000
   }
+}
+
+language Domain {
+  term Customer { plural: Customers }
+  term Product { plural: Products }
+  term Wallet { plural: Wallets }
+  term Order { plural: Orders }
+  term OrderLine { plural: OrderLines }
+  term checkout { plural: checkouts }
 }

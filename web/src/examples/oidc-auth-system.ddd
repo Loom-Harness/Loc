@@ -40,7 +40,7 @@ system Desk {
     permissions { closeNotes }
 
     context Notes has handlers {
-      aggregate Org is tenantRegistry has crud {
+      aggregate Org has crud {
         name: string check orgNameIsRequired: name.trim().length > 0
         derived display: string = name
       }
@@ -49,8 +49,7 @@ system Desk {
         body: string check noteBodyIsRequired: body.trim().length > 0
         open: bool immutable
 
-        operation close() {
-          requires currentUser.permissions.contains(permissions.closeNotes)
+        operation close() requires currentUser.permissions.contains(permissions.closeNotes) {
           open := false
         }
       }
@@ -63,7 +62,7 @@ system Desk {
   resource noteState { for: Notes, kind: state, use: primary }
   api DeskApi has routes(of: Support)
 
-  ui DeskWeb has scaffold(subdomains: [Support]) {
+  ui DeskWeb has scaffold(subdomains: [Support], api: [DeskApi]) {
   }
 
   deployable api {
@@ -84,4 +83,9 @@ system Desk {
     port: 3001
     auth: ui
   }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Note { plural: Notes }
 }

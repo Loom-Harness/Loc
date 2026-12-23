@@ -49,6 +49,7 @@ import type {
   ValueObject,
 } from "../../language/generated/ast.js";
 import {
+  isAdapter,
   isAggregate,
   isApi,
   isApply,
@@ -72,10 +73,13 @@ import {
   isFunctionDecl,
   isI18nBlock,
   isInvariant,
+  isLanguageDecl,
   isMigration,
+  isNameRef,
   isObjectLit,
   isOperation,
   isPayloadDecl,
+  isPortDecl,
   isProjection,
   isProperty,
   isQueryHandler,
@@ -104,6 +108,7 @@ import {
   isWorkflow,
   type TestBlock,
 } from "../../language/generated/ast.js";
+import { lowerLanguage } from "../../language/language-terms.js";
 import { buildModelTextIndex } from "../../language/model-text.js";
 import { stdFunctions } from "../../language/stdlib.js";
 import { descriptorFor } from "../../platform/metadata.js";
@@ -136,10 +141,12 @@ import type {
   ExprIR,
   FieldIR,
   I18nIR,
+  LanguageTermIR,
   LoadPlanIR,
   LoadSegmentIR,
   PayloadIR,
   PermissionDeclIR,
+  PortIR,
   ProjectionIR,
   QueryHandlerIR,
   RawLoomModel,
@@ -219,6 +226,7 @@ import {
 } from "./lower-members.js";
 import { lowerRoles, subdomainPermissions } from "./lower-permissions.js";
 import { lowerPolicyRules } from "./lower-policy.js";
+import { lowerAdapter, lowerPort } from "./lower-port.js";
 import { lowerProjection } from "./lower-projection.js";
 import { lowerRequirement, lowerSolution, lowerTestCase } from "./lower-requirements.js";
 import { lowerStatement } from "./lower-stmt.js";
@@ -482,6 +490,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
   const rootPayloads: PayloadIR[] = [];
   const components: ComponentIR[] = [];
   const requirements: RequirementIR[] = [];
+  const language: LanguageTermIR[] = [];
   const solutions: SolutionIR[] = [];
   const testCases: TestCaseIR[] = [];
   const renameIntents: RenameIntentIR[] = [];
@@ -509,6 +518,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
     else if (isPayloadDecl(m)) rootPayloads.push(lowerPayload(m, rootEnv));
     else if (isComponent(m)) components.push(lowerComponent(m));
     else if (isRequirement(m)) requirements.push(lowerRequirement(m));
+    else if (isLanguageDecl(m)) language.push(...lowerLanguage(m));
     else if (isSolution(m)) solutions.push(lowerSolution(m));
     else if (isTestCase(m)) testCases.push(lowerTestCase(m));
     else if (isMigration(m)) {
@@ -601,6 +611,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
     rootPayloads,
     components,
     requirements,
+    language,
     solutions,
     testCases,
     renameIntents,
@@ -633,6 +644,7 @@ export function mergeLoomModels(models: RawLoomModel[]): RawLoomModel {
     rootPayloads: models.flatMap((m) => m.rootPayloads),
     components: models.flatMap((m) => m.components),
     requirements: models.flatMap((m) => m.requirements),
+    language: models.flatMap((m) => m.language),
     solutions: models.flatMap((m) => m.solutions),
     testCases: models.flatMap((m) => m.testCases),
     renameIntents: models.flatMap((m) => m.renameIntents),
@@ -776,6 +788,14 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
         const bound = entry.binding?.name;
         if (bound && (entry.kind === "membership" || entry.kind === "partnership")) {
           tenancy.bindings = { ...tenancy.bindings, [entry.kind]: bound };
+        }
+        const ttl = entry.binding?.args.find((a) => a.name === "inviteTtl")?.value;
+        if (entry.kind === "membership" && ttl?.$type === "MacroArgInt") {
+          tenancy.inviteTtlDays = ttl.int;
+        }
+        const founder = entry.binding?.args.find((a) => a.name === "founderRole")?.value;
+        if (entry.kind === "membership" && founder?.$type === "MacroArgRef") {
+          tenancy.founderRole = founder.ref;
         }
       }
     }
@@ -998,6 +1018,7 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
         ...(ts.overlap ? { overlap: true } : {}),
       }),
     );
+  const adapters = members.filter(isAdapter).map((a) => lowerAdapter(a, { locals: new Map() }));
   const built: SystemIR = {
     name: sys.name,
     subdomains,
@@ -1016,6 +1037,7 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
     dataSources,
     channelSources,
     timerSources,
+    ...(adapters.length > 0 ? { adapters } : {}),
   };
   // Scaffold post-passes.  A page's kind (`<Agg>` list/new/detail, `<Wf>`
   // form/instances, `<View>`, the singleton dashboards, or `custom`) is derived
@@ -1388,12 +1410,19 @@ function preLowerBoundApiOperations(allMembers: readonly AstNode[]): {
       }
       // An api a ui page names as a call receiver (`SalesApi.shipOrder(…)`),
       // in an expression or at the head of a statement.
+      // The source text finds a call at the head of a statement; the AST walk
+      // finds the calls on pages a macro wrote (`has pages(of: [SalesApi])`),
+      // which have no source text of their own.
       if (isUi(m)) {
         const text = m.$cstNode?.text ?? "";
         for (const api of apiDecls.values()) {
           if (!boundApis.has(api.name) && new RegExp(`\\b${api.name}\\s*\\.`).test(text)) {
             boundApis.set(api.name, api);
           }
+        }
+        for (const n of AstUtils.streamAllContents(m)) {
+          const api = isNameRef(n) ? apiDecls.get(n.name) : undefined;
+          if (api && !boundApis.has(api.name)) boundApis.set(api.name, api);
         }
       }
       if ("members" in m && Array.isArray((m as { members?: unknown }).members)) {
@@ -1525,6 +1554,7 @@ function lowerContext(
   const queryHandlers: QueryHandlerIR[] = [];
   const criteria: CriterionIR[] = [];
   const domainServices: DomainServiceIR[] = [];
+  const ports: PortIR[] = [];
   const channels: ChannelIR[] = [];
   const projections: ProjectionIR[] = [];
   const retrievals: RetrievalIR[] = [];
@@ -1560,6 +1590,7 @@ function lowerContext(
       );
     } else if (isRepository(m)) repositories.push(lowerRepository(m));
     else if (isDomainService(m)) domainServices.push(lowerDomainService(m, env));
+    else if (isPortDecl(m)) ports.push(lowerPort(m, env));
     else if (isCriterion(m)) criteria.push(lowerCriterion(m, env));
     else if (isChannel(m)) channels.push(lowerChannel(m));
     else if (isProjection(m)) projections.push(lowerProjection(m, env));
@@ -1620,6 +1651,7 @@ function lowerContext(
     queryHandlers,
     criteria,
     domainServices,
+    ports,
     channels,
     projections,
     retrievals,
@@ -1637,14 +1669,15 @@ function lowerContext(
 }
 
 /** Lower a `channel <Name> { carries: … }` declaration (channels.md)
- *  to its IR record.  Structural only — no expressions.  Knob defaults
- *  reproduce today's in-process broadcast/ephemeral dispatch. */
+ *  to its IR record.  Structural only — no expressions.  `delivery`
+ *  defaults to broadcast; `retention` has no default. */
 function lowerChannel(c: Channel): ChannelIR {
   return {
     name: c.name,
     carries: c.carries.map((r) => r.$refText).filter((n) => n.length > 0),
     delivery: (c.delivery as ChannelIR["delivery"]) ?? "broadcast",
-    retention: (c.retention as ChannelIR["retention"]) ?? "ephemeral",
+    // Required (`loom.channel-retention-missing` stops the pipeline without it).
+    retention: c.retention as ChannelIR["retention"],
     ...(c.key ? { key: c.key } : {}),
   };
 }
@@ -1837,13 +1870,11 @@ function eventCapabilities(e: EventDecl): string[] {
 function lowerEvent(e: EventDecl, env: Env): EventIR {
   return {
     name: e.name,
-    // An event field takes no default; its `mask unless` lowers in the context
-    // env, so `currentUser` / `permissions.<name>` resolve, and every read that
-    // answers the event's stored payload redacts it (`eventPayloadMasks`).
-    fields: e.fields.map((f) => {
-      const lowered = lowerField(f);
-      return f.maskUnless ? { ...lowered, maskUnless: lowerExpr(f.maskUnless, env) } : lowered;
-    }),
+    // A field lowers in the context env: its default is what a stored payload
+    // lacking the field reads, and `mask unless` resolves `currentUser` /
+    // `permissions.<name>` for every read that answers the stored payload
+    // (`eventPayloadMasks`).
+    fields: e.fields.map((f) => lowerField(f, env)),
     ...(eventCapabilities(e).length > 0 ? { capabilities: eventCapabilities(e) } : {}),
     ...(e.published ? { declaredPublished: true as const } : {}),
     origin: originFor(e),

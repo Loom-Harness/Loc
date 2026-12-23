@@ -49,22 +49,18 @@ system Sharing {
         // A create gate over the create's own arguments: a rack is opened
         // only for a category shared with the caller (a revoked share is out
         // of `CategoryShare`'s read scope, so it opens nothing).
-        create(label: string, category: Category id) {
-          requires exists CategoryShare as s where s.category == category && s.grantee == currentUser.id
+        create(label: string, category: Category id) requires exists CategoryShare as s where s.category == category && s.grantee == currentUser.id {
         }
         // An operation `when` (409) over the loaded row, and a `requires`
         // (403) quantifying over the row's OWN aggregate with an argument:
         // no OTHER rack of the category carries the new label.
-        operation relabel(to: string) when exists CategoryShare as s where s.category == this.category {
-          requires !exists Rack as o where o.label == to && o.category == this.category && o.id != this.id
+        operation relabel(to: string) requires !exists Rack as o where o.label == to && o.category == this.category && o.id != this.id when exists CategoryShare as s where s.category == this.category {
           label := to
         }
         // `for write`: a sealed category keeps its racks, but `Seal` is
         // write-denied, so no seal is WRITABLE and the gate passes even
         // while one is readable.  Without `for write` it would refuse.
-        destroy {
-          requires !exists Seal for write as z where z.category == this.category
-          requires exists Seal as z where z.category == this.category
+        destroy requires !exists Seal for write as z where z.category == this.category requires exists Seal as z where z.category == this.category {
         }
       }
       aggregate Seal has crud {
@@ -200,5 +196,12 @@ system Sharing {
     expect(api.seals.all().total).toBe(1)
     expect(api.racks.all().total).toBe(1)
   }
+}
+language Domain {
+  term Category { plural: Categories }
+  term CategoryShare { plural: CategoryShares }
+  term Product { plural: Products }
+  term Rack { plural: Racks }
+  term Seal { plural: Seals }
 }
 // loom-test-source: test/fixtures/corpus/exists-quantifier.ddd

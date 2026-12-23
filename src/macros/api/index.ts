@@ -79,6 +79,7 @@ export {
   create,
   createInputProperties,
   criterionDecl,
+  declaredProperties,
   derivedProp,
   destroy,
   emitStmt,
@@ -93,6 +94,7 @@ export {
   httpStatus,
   idRef,
   ifLetStmt,
+  ifStmt,
   ignoring,
   invariant,
   letStmt,
@@ -158,4 +160,5 @@ export {
   type StateFieldSpec,
   stringLit,
   ternaryExpr,
+  variantMatch,
 } from "./ui-factories.js";

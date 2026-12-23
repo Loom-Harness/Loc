@@ -50,7 +50,7 @@ system MaskShape {
     context Cms has handlers {
       aggregate Article ${header} {
         title: string
-        secretNote: string mask unless currentUser.permissions.contains(permissions.unmask)
+        secretNote: string exposed mask unless currentUser.permissions.contains(permissions.unmask)
         viewCount: int = 0
         ${extra}
       }
@@ -200,7 +200,9 @@ describe("F2 — `mask unless` reaches the non-relational repository builders", 
     // hand every document repository a method referencing a `User` import it
     // has no other reason to carry (and the Biome unused-import gate on
     // emitted code would fail).
-    const files = await generateSystemFiles(DOCUMENT_SRC.replace(/ mask unless [^\n]+/, ""));
+    const files = await generateSystemFiles(
+      DOCUMENT_SRC.replace(/ exposed mask unless [^\n]+/, ""),
+    );
     const repo = repoFileOf(files, "article");
     expect(repo).not.toContain("toWireMasked");
     expect(repo).not.toContain("auth/user-types");
@@ -212,8 +214,11 @@ describe("F2 — `mask unless` reaches the non-relational repository builders", 
     // feature exists to prevent — so execute the emitted pair.
     const files = await generateSystemFiles(DOCUMENT_SRC);
     const repo = repoFileOf(files, "article");
+    const module = [...files].find(([p]) => p.endsWith("/article.wire.ts"))![1];
+    // The kit's marks return their argument; the file's imports are types or those.
+    const functions = module.slice(module.indexOf("export function")).replace(/^export /gm, "");
     const Klass = evalTs(
-      `return class R {\n${methodText(repo, "toWire")}\n${methodText(repo, "toWireMasked")}\n}`,
+      `const wire = (v) => v, snapshot = wire;\n${functions}\nreturn class R {\n${methodText(repo, "toWire")}\n${methodText(repo, "toWireMasked")}\n}`,
     ) as new () => {
       toWire(r: unknown): unknown;
       toWireMasked(r: unknown, u: unknown): Record<string, unknown>;

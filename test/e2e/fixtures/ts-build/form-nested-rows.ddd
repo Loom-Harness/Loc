@@ -1,0 +1,26 @@
+// A form row whose value object nests another: the "Add" button seeds the whole
+// nested shape, and the emitted React project type-checks (LOOM_TS_BUILD).
+system NestedRows {
+  subdomain Sales {
+    context Quoting has handlers {
+      enum Kind { Flat, Percent }
+      valueObject Amount { value: money  currency: string  kind: Kind  units: int }
+      valueObject Discount { pct: decimal  cap: Amount  live: bool }
+      aggregate Quote has crud {
+        ref: string
+        discounts: Discount[]
+        operation setDiscounts(ds: Discount[]) { discounts := ds }
+      }
+    }
+  }
+  api SalesApi has routes(of: Sales)
+  ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { }
+  storage db { type: postgres }
+  resource state { for: Quoting, kind: state, use: db }
+  deployable api { platform: node  contexts: [Quoting]  dataSources: [state]  serves: SalesApi  port: 3000 }
+  deployable web { platform: web  targets: api  ui: Web  port: 3001  design: shadcn }
+}
+
+language Domain {
+  term Quote { plural: Quotes }
+}

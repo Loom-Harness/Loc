@@ -22,7 +22,7 @@ ImportStmt:
     'import' path=STRING ';'?;
 
 ModelMember:
-    System | Subdomain | BoundedContext | ValueObject | EnumDecl | PayloadDecl | Requirement | Solution | TestCase | Component
+    System | Subdomain | BoundedContext | ValueObject | EnumDecl | PayloadDecl | Requirement | Solution | TestCase | Component | LanguageDecl
     // Top-level (ambient) helper `function`: a pure, expression-form function
     // visible workspace-wide, like a root `valueobject` / `enum`.  It inlines
     // at every call site during lowering (no emitted function), so it needs no
@@ -144,7 +144,7 @@ TableRename:
     | (fromTable=ID '->' to=ID);
 
 SystemMember:
-    Subdomain | Deployable | BoundedContext | TestE2E | UserBlock | ServicePrincipal | RolesBlock | AuthBlock | TenancyDecl | ThemeBlock | Ui | Api | Storage | Resource | ChannelSource | TimerSource | Layout | Capability | FunctionDecl | I18nBlock;
+    Subdomain | Deployable | BoundedContext | TestE2E | UserBlock | ServicePrincipal | RolesBlock | AuthBlock | TenancyDecl | ThemeBlock | Ui | Api | Storage | Resource | ChannelSource | TimerSource | Layout | Capability | FunctionDecl | I18nBlock | Adapter;
 
 // System-level i18n settings.  `source` names the language the `.ddd` text is
 // written in (a BCP-47 tag); it defaults to `en` when the block is absent.  At
@@ -411,6 +411,9 @@ Deployable:
             // (c) every aggregate's required kind has a matching dataSource for
             // its hosting context.
           | ('dataSources' ':' '[' dataSourceRefs+=[Resource:LooseName] (',' dataSourceRefs+=[Resource:LooseName])* ','? ']' ','?)
+            // The hand-written adapter bound to each port of the hosted
+            // contexts, one per port (target-language.md §10).
+          | ('adapters' ':' '[' adapters+=[Adapter:ID] (',' adapters+=[Adapter:ID])* ','? ']' ','?)
             // The deployable's channelSource bindings — the messaging twin of
             // `dataSources:` (channels.md §"Surface — transport binding",
             // M-T4.4).  Each ref points at a system-level `channelSource`
@@ -815,6 +818,20 @@ Storage:
         )*
     '}';
 
+// A hand-written adapter for a port (target-language.md §10).  Its settings
+// are header parameters read from environment variables with derived names
+// (`STRIPE_GATEWAY_API_KEY`), and `use:` optionally hands it a storage's
+// client and base URL.  Always hand-written, so it carries no `extern`.
+//
+//   adapter StripeGateway(apiKey: string secret, region: string?) for Billing.PaymentGateway { use: stripeApi }
+Adapter:
+    'adapter' name=ID ('(' (params+=AdapterParam (',' params+=AdapterParam)* ','?)? ')')?
+    'for' port=[PortDecl:ContextQualifiedName]
+    ('{' ('use' ':' use=[Storage:LooseName] ','?)? '}')?;
+
+AdapterParam:
+    name=LooseName ':' type=TypeRef (secret?='secret')?;
+
 // Generic vendor-parameter map.  Keys are validated per sourceType against
 // the registry's config schema in IR validation; no per-vendor clause
 // keywords are introduced.  Every value is a string: no sourceType declares
@@ -846,16 +863,13 @@ ConnectionSource:
 UiApiParam:
     'api' name=ID ':' apiRef=[Api:ID];
 
-// ---- channel subscription (ui surface) --------------------------
+// ---- removed: the ui channel parameter --------------------------------
 //
-//   channel Orders: Sales.Lifecycle
-//
-// Subscribes this UI to a context's `delivery: broadcast` channel.
-// The wire format (SSE vs WebSocket) is an infra fact derived from
-// the frontend's platform — never stated here; the scope provider
-// resolves `channel` within the named context.
+// A ui listens to published events directly (`on Sales.OrderPlaced(e)`).
+// The old `channel Orders: Sales.Lifecycle` member still parses, so
+// `loom.removed-ui-channel` can name the replacement.
 UiChannelParam:
-    'channel' name=ID ':' context=[BoundedContext:ID] '.' channel=[Channel:ID];
+    'channel' name=ID ':' context=LooseName '.' channel=LooseName;
 
 // Frontend logic escape hatch:
 //
@@ -876,12 +890,13 @@ UiFunction:
 //
 //   on Orders.OrderShipped(e) { toast("Order " + e.order + " shipped") }
 //
-// Renders the event itself (toast / feed / badge) when it arrives on
-// the subscribed channel's realtime wire.  Restricts the body to
+// `Orders` is a bounded context and `OrderShipped` one of its `published`
+// events.  The handler renders the event as it arrives on the realtime
+// wire.  Restricts the body to
 // `toast(<expr>)` calls (validator rule `loom.ui-handler-statement-unknown`).
 // A live READ needs no marker — an ordinary cached query auto-freshens.
 UiNotification:
-    'on' param=[UiChannelParam:ID] '.' event=[EventDecl:ID]
+    'on' context=[BoundedContext:ID] '.' event=[EventDecl:ID]
         '(' bind=ID ')' '{' body+=AssignOrCallStmt* '}';
 
 // ---- page ---------------------------------------------------------------
@@ -1084,6 +1099,16 @@ MenuLinkProp:
 // code.
 // ---------------------------------------------------------------------------
 
+// Ubiquitous-language dictionary: `language Sales { term Person { plural: People
+// description: "…" } }`.  Terms carry the declared plural every generated
+// identifier and route path uses (no rule-based inflection).  Property keys
+// ride the permissive `RequirementProp` bag; the validator owns the key set.
+LanguageDecl:
+    'language' name=ID '{' (terms+=LanguageTerm)* '}';
+
+LanguageTerm:
+    'term' name=ID '{' (props+=RequirementProp ','?)* '}';
+
 Requirement:
     'requirement' name=TraceId ('parent' parent=[Requirement:TraceId])? '{'
         (props+=RequirementProp ','?)*
@@ -1107,7 +1132,7 @@ RequirementProp:
 // explicitly; every other key flows through the ordinary ID alternative
 // and never becomes a keyword.
 RequirementPropKey returns string:
-    ID | 'type' | 'title' | 'description' | 'source';
+    ID | 'type' | 'title' | 'description' | 'source' | 'plural';
 
 // Ticket-style identifier for traceability artefacts — `US-001`,
 // `AC-001`, `SOL-001`, `TC-001`.  Backed by the `TRACE_ID` terminal
@@ -1167,7 +1192,7 @@ type Targetable =
   | EventDecl | PayloadDecl | Repository | Retrieval | Create | Destroy | Operation
   | Property | Containment | DerivedProp | Invariant | PreconditionStmt | FunctionDecl
   | PolicyDecl | PermissionDecl | CommandHandler | QueryHandler | Projection | Criterion
-  | DomainService | DomainServiceOperation | Channel | ChannelSource | Storage | Resource
+  | DomainService | DomainServiceOperation | PortDecl | PortOperation | Adapter | Channel | ChannelSource | Storage | Resource
   | Store | StateField | TimerSource | Workflow | WorkflowCreateDecl
   | Deployable | Api | Ui | Area | Page | Component | ActionDecl | UiFunction | Layout
   | LayoutNamedSlot | Capability | UserField;
@@ -1189,7 +1214,7 @@ ContextName returns string:
 
 ContextMember:
     EnumDecl | ValueObject | Aggregate | EventDecl | PayloadDecl | Repository | Workflow
-    | Seed | Criterion | Retrieval | FilterDecl | StampDecl | SavePrecondition | ObserveDecl | ImplementsDecl | Channel | DomainService
+    | Seed | Criterion | Retrieval | FilterDecl | StampDecl | SavePrecondition | ObserveDecl | ImplementsDecl | Channel | DomainService | PortDecl
     | Projection | PolicyDecl | CommandHandler | QueryHandler
     // A unit `test` hoisted out of its aggregate, sitting beside it in the
     // context.  Requires a `for <Aggregate>` head naming its home.
@@ -1208,8 +1233,8 @@ ContextMember:
 // handler).  Layering contracts (queryHandler must not save; a
 // commandHandler may touch only one aggregate) are enforced by the IR
 // validator, not the grammar.
-// An `extern` handler (`commandHandler H(c: C): R extern;`) declares the
-// signature (params + return contract) but hands the implementation to a
+// An `extern` handler (`commandHandler H(c: C): R requires g extern;`) declares
+// the signature (params, header gates, return contract) but hands the implementation to a
 // scaffold-once, user-owned impl file the generated dispatch calls (one
 // external-service call around one aggregate).  `'{' … '}' | ';'` is the discriminator (distinct tokens — the
 // AST stays non-recursive, mirroring FunctionDecl's `'=' | '{'`); the
@@ -1218,12 +1243,12 @@ ContextMember:
 // grammar.
 CommandHandler:
     CallableLeadModifiers 'commandHandler' name=ID '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
-        (':' returnType=TypeRef)? CallableSigModifiers CallableGates
+        (':' returnType=TypeRef)? CallableGates CallableSigModifiers
         ( '{' body+=Statement* '}' | ';' );
 
 QueryHandler:
     CallableLeadModifiers 'queryHandler' name=ID '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
-        ':' returnType=TypeRef CallableSigModifiers CallableGates
+        ':' returnType=TypeRef CallableGates CallableSigModifiers
         ( '{' body+=Statement* '}' | ';' );
 
 EnumDecl:
@@ -1383,8 +1408,14 @@ WordedItem returns HeaderItem:
 BareItem returns HeaderItem:
     call=MacroCall;
 
+// A call takes named args, or one positional registry name —
+// `has multitenancy(Lab)`, `has multitenancy(Directory.Lab)`.  Only
+// `multitenancy` reads it (`loom.macro-positional-arg`).
 MacroCall:
-    name=ID ('(' (args+=MacroArg (',' args+=MacroArg)* ','?)? ')')?;
+    name=ID ('(' (registry=MacroRegistryName | (args+=MacroArg (',' args+=MacroArg)* ','?))? ')')?;
+
+MacroRegistryName returns string:
+    ID ('.' ID)?;
 
 // Arg names accept the same soft-keyword set as LooseName so
 // macros may use `modules:`, `aggregates:`, etc. as parameter
@@ -2152,6 +2183,27 @@ DomainService:
         (operations+=DomainServiceOperation | tests+=TestBlock)*
     '}';
 
+// A port: an outside system a context reaches through a hand-written adapter
+// (target-language.md §10).  Each operation is a `read` (no outside effect)
+// or an `effect`; it has no body.  A body calls it with the port as receiver
+// (`PaymentGateway.charge(token: t, amount: a)`), lowered to a Call with
+// `callKind: "port-op"`.  `port: 3000` on a deployable is a different
+// position: `port` opens a context member only here.
+//
+//   port PaymentGateway {
+//     effect charge(token: string, amount: money): ChargeRef or CardDeclined
+//     read   verify(payload: string, signature: string): bool
+//   }
+PortDecl:
+    'port' name=ID '{' operations+=PortOperation* '}';
+
+// The kind is a plain identifier, not a keyword, so `read` and `effect` stay
+// free as names everywhere else; a kind other than `read` or `effect` is
+// `loom.port-op-kind`.
+PortOperation:
+    kind=ID name=(ID | 'write' | 'exists' | 'bytes' | 'unchecked') '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
+    (':' returnType=TypeRef)?;
+
 // Statement body ONLY (no `= Expression` shorthand — deferred).
 // Reuses the existing `Parameter` / `TypeRef` / `Statement` rules; the
 // `TypeRef` already parses `or`-unions (`Money or CouponExpired`).  Does
@@ -2241,7 +2293,10 @@ fragment PropertyTail:
     // forbid.)
     // `unchecked` (on an `X id` / `X id?` / `X id[]` field) opts the reference
     // out of the save-time existence check and the database foreign key.
+    // `exposed` (on a `mask unless` field) accepts that the value is readable in
+    // clear along a path the mask cannot follow; it warns on every build.
     ( provenanced?='provenanced'
+      | exposed?='exposed'
       | unchecked?='unchecked'
       | sensitivity=SensitivityClause
       | access=FieldAccess
@@ -2345,8 +2400,17 @@ fragment CallableLeadModifiers:
 fragment CallableSigModifiers:
     (extern?='extern')? (audited?='audited')?;
 
+// A callable's gates live in its header (D-HEADER-GATES): one `requires` clause
+// per gate, in the order they run, then the `when` state gate.  Each clause
+// lowers to its own leading `requires`, so `requires a requires b` keeps two
+// separate 403 checks.  A `requires` statement in an operation body, or before
+// the first binding of a handler / workflow body, is an error
+// (`loom.requires-in-body`).  A gate is a `CondExpr`, as an `if` condition is:
+// the declaration's body block follows it, and a full `Expression` would read
+// `requires currentUser.role == admin { … }` as a builder call `admin { … }`.
+// A `??` or ternary gate is parenthesised.
 fragment CallableGates:
-    ('requires' gate=Expression)? ('when' when=Expression)?;
+    ('requires' gates+=CondExpr)* ('when' when=Expression)?;
 
 // A pure helper over its parameters.  Two body forms:
 //   `= Expression`        — expression form; SQL-inlinable like a `criterion`.
@@ -2472,20 +2536,20 @@ CommonSoftKeywords returns string:
 // repository `all(…)` sort slot on `PostfixSuffix`, never an ordinary named
 // argument whose value is a list (`[code]` would parse both ways).
 SoftKeywordsExceptSort returns string:
-      'abstract' | 'action' | 'against' | 'aggregates' | 'allow' | 'angular' | 'app' | 'apps' | 'at' | 'attachment'
+      'abstract' | 'action' | 'adapter' | 'adapters' | 'against' | 'aggregates' | 'allow' | 'angular' | 'app' | 'apps' | 'at' | 'attachment'
       | 'api' | 'area' | 'asc' | 'audience' | 'audited' | 'auth' | 'bind'
       | 'body' | 'bytes' | 'broadcast' | 'by' | 'cache' | 'can' | 'canonical' | 'capability' | 'carries' | 'channel'
       | 'channels' | 'channelSource' | 'check' | 'claims' | 'clientId' | 'clientSecret'
       | 'command' | 'commandHandler' | 'component' | 'config' | 'connection' | 'context' | 'contexts'
       | 'cookie' | 'covers' | 'criterion' | 'cron' | 'crossTenant'
       | 'dataSources' | 'date' | 'delivery' | 'deny' | 'denyByDefault' | 'deployable' | 'desc' | 'description'
-      | 'design' | 'document' | 'domainService' | 'dotnet' | 'e2e' | 'elixir'
+      | 'design' | 'document' | 'domainService' | 'dotnet' | 'e2e' | 'elixir' | 'exposed'
       | 'embedded' | 'enforcement' | 'entitles' | 'env' | 'ephemeral' | 'error' | 'event'
       | 'eventLog' | 'eventSourced' | 'every' | 'exists' | 'extern' | 'favicon' | 'feliz' | 'filter'
       | 'flutter' | 'footer' | 'form' | 'frame' | 'framework' | 'gateway' | 'gathers' | 'grants' | 'group' | 'has' | 'header' | 'hosts' | 'httpStatus'
       | 'i18n' | 'immutable' | 'implements' | 'implies' | 'index' | 'inheritanceUsing' | 'instance'
       | 'internal' | 'is' | 'isolationLevel' | 'issuer' | 'java' | 'join' | 'jwt' | 'key' | 'keyed'
-      | 'keyPrefix' | 'kind' | 'label' | 'layout' | 'link' | 'literal' | 'loads' | 'local' | 'log'
+      | 'keyPrefix' | 'kind' | 'label' | 'language' | 'layout' | 'link' | 'literal' | 'loads' | 'local' | 'log'
       | 'mailer' | 'main' | 'managed' | 'mask' | 'menu' | 'migration' | 'mock'
       | 'modules' | 'money' | 'node' | 'none' | 'objectStore' | 'observe' | 'of' | 'ogImage' | 'oidc'
       | 'onCreate' | 'onDelete' | 'onUpdate' | 'opt' | 'or' | 'origins' | 'overlap' | 'own' | 'ownTable' | 'paged' | 'parent'
@@ -2498,7 +2562,7 @@ SoftKeywordsExceptSort returns string:
       | 'send' | 'sensitive' | 'sensitivity' | 'serializable' | 'serves' | 'service' | 'sessions' | 'share'
       | 'shape' | 'sharedTable' | 'sidebar' | 'slot' | 'snapshot'
       | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'storage' | 'store' | 'subframe'
-      | 'subdomain' | 'svelte' | 'tablePrefix' | 'targets' | 'tenancy' | 'tenant' | 'testCase' | 'theme' | 'timerSource'
+      | 'subdomain' | 'svelte' | 'tablePrefix' | 'targets' | 'term' | 'tenancy' | 'tenant' | 'testCase' | 'theme' | 'timerSource'
       | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'ui' | 'unchecked' | 'urlStyle' | 'use' | 'user' | 'using'
       | 'valueobject' | 'valueObject' | 'verifies' | 'views' | 'vue' | 'work' | 'workflow' | 'workflows' | 'write'
       | 'enum' | 'import' | 'extends' | 'system' | 'repository' | 'aggregate' | 'web'
@@ -3102,7 +3166,14 @@ CondPrimaryExpr infers Expression:
     | NowExpr
     | ThisRef
     | IdRef
+    | CondExistsExpr
     | NameRef;
+
+// `exists … where <cond>` in a condition position: the predicate is a
+// `CondExpr`, so a header gate `requires exists X as x where x.a == b { … }`
+// keeps its body block.  Same AST node as `ExistsExpr`.
+CondExistsExpr infers Expression:
+    {infer ExistsExpr} 'exists' aggregate=[Aggregate:ID] (forWrite?='for' 'write')? 'as' binding=ID 'where' where=CondExpr;
 
 PostfixSuffix:
       {infer MemberSuffix} '.' member=MemberName

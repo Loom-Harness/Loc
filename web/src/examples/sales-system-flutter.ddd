@@ -155,7 +155,7 @@ system SalesSystem {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
   }
 
   storage primary { type: postgres }
@@ -229,4 +229,12 @@ testCase TC-001 verifies AC-001 {
 testCase TC-002 verifies AC-002 {
   title: "Adding a line to a confirmed order is rejected"
   covers [ Sales.Sales.Order.addLine ]
+}
+
+language Domain {
+  term Customer { plural: Customers }
+  term Product { plural: Products }
+  term Order { plural: Orders }
+  term OrderLine { plural: OrderLines }
+  term placeOrder { plural: placeOrders }
 }

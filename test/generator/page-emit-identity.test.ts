@@ -11,7 +11,7 @@
 // wrote, or collided with a same-named page in another area.
 //
 // No `.ddd` in the repo hand-authored an `area { … }` block (every area came
-// from `has scaffold(...)`, which only emits flat single-level ones), so the
+// from `has scaffold(..., api: [SalesApi])`, which only emits flat single-level ones), so the
 // whole family shipped uncovered.  These are the regression pins; the compile
 // half lives in the per-PR frontend build gates, which now see a nested area
 // through `web/src/examples/dashboard-system.ddd`.
@@ -150,7 +150,7 @@ describe("D2 — the App shell imports where the conventional page really landed
         api SalesApi has routes(of: Sales)
         storage pg { type: postgres }
         resource ordersState { for: Orders, kind: state, use: pg }
-        ui WebApp has scaffold(aggregates: [Order]) {
+        ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) {
           api Sales: SalesApi
           area Sales {
             area Orders {

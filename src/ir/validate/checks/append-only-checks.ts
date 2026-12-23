@@ -6,6 +6,8 @@ import type {
   OperationIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
+import { eachContextBody, entryName } from "../../util/bodies.js";
+import { canonicalDestroy } from "../../util/canonical-lifecycle.js";
 import { isMutatingOperation } from "../../util/domain-service-tier.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -29,17 +31,21 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 
 type Push = (message: string, origin: AggregateIR["origin"], source: string) => void;
 
-/** The statement lists of every workflow and handler body of `ctx`, each
+/** The statement lists of every body that can hold a `<Repo>.remove`, each
  *  paired with the name the diagnostic cites. */
 function writerBodies(ctx: BoundedContextIR): { name: string; stmts: readonly WorkflowStmtIR[] }[] {
   const out: { name: string; stmts: readonly WorkflowStmtIR[] }[] = [];
-  for (const wf of ctx.workflows) {
-    for (const c of wf.creates) out.push({ name: wf.name, stmts: c.statements });
-    for (const s of wf.subscriptions) out.push({ name: wf.name, stmts: s.statements });
-  }
-  for (const h of [...ctx.commandHandlers, ...ctx.queryHandlers]) {
-    if (!h.extern) out.push({ name: h.name, stmts: h.statements });
-  }
+  eachContextBody(
+    ctx,
+    {
+      expr: "an expression cannot remove a row",
+      stmts: "aggregate, service and fold bodies hold no repository to remove through",
+      test: "a test writes only its own fixture rows",
+    },
+    (b) => {
+      if (b.form === "workflow") out.push({ name: entryName(b), stmts: b.stmts });
+    },
+  );
   return out;
 }
 
@@ -74,6 +80,7 @@ export function validateAppendOnlyWrites(ctx: BoundedContextIR, diags: LoomDiagn
       }
     }
   }
+  validateRemoveHasDestroy(ctx, refusedDelete, diags);
   if (refusedDelete.size === 0) return;
   for (const body of writerBodies(ctx)) {
     for (const top of body.stmts) {
@@ -84,6 +91,36 @@ export function validateAppendOnlyWrites(ctx: BoundedContextIR, diags: LoomDiagn
           s.origin,
           `${ctx.name}/${body.name}`,
         );
+      });
+    }
+  }
+}
+
+/** `<Repo>.remove(x)` is the aggregate's `destroy` called from a body: an
+ *  aggregate that declares no canonical `destroy` has no delete to run (its
+ *  repository emits no `delete`, and no gate admits one). */
+function validateRemoveHasDestroy(
+  ctx: BoundedContextIR,
+  /** Aggregates whose delete is already refused (`loom.append-only-write`). */
+  refused: ReadonlySet<string>,
+  diags: LoomDiagnostic[],
+): void {
+  for (const body of writerBodies(ctx)) {
+    for (const top of body.stmts) {
+      walkWorkflowStmtsDeep(top, (s) => {
+        if (s.kind !== "repo-delete" || refused.has(s.aggName)) return;
+        const agg = ctx.aggregates.find((a) => a.name === s.aggName);
+        if (!agg || canonicalDestroy(agg)) return;
+        diags.push({
+          severity: "error",
+          code: "loom.workflow-remove-without-destroy",
+          message: diagMessage("loom.workflow-remove-without-destroy", {
+            aggregate: s.aggName,
+            body: body.name,
+          }),
+          source: `${ctx.name}/${body.name}`,
+          origin: s.origin,
+        });
       });
     }
   }

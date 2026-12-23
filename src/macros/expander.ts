@@ -37,6 +37,7 @@ import {
   type Api,
   type BoundedContext,
   type Capability,
+  type Create as CreateDecl,
   type EventDecl,
   isAggregate,
   isApi,
@@ -66,19 +67,36 @@ import {
   type TypeRef,
   type Ui,
 } from "../language/generated/ast.js";
+import { lowerLanguage } from "../language/language-terms.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
-import { snake } from "../util/naming.js";
-import { ORG_CONTEXT_ACCESSOR, ORG_CONTEXT_ORG } from "../util/principal.js";
+import { setDeclaredPlurals, snake } from "../util/naming.js";
+import { PLANNED_MACRO_NAMES } from "../util/planned-builtin-names.js";
+import {
+  ACCESS_RECORD_CAPABILITY,
+  ORG_CONTEXT_ACCESSOR,
+  ORG_CONTEXT_ORG,
+} from "../util/principal.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../util/row-version.js";
 import { readArgBool, readArgInt, readArgRef, readArgRefs, readArgString } from "./api/_read.js";
 import type { MacroDefinition, OriginToken, ParamSpec, ParamType, RefKinds } from "./api/define.js";
-import { _withOrigin } from "./api/factories.js";
+import {
+  _withOrigin,
+  emitStmt,
+  eventDecl,
+  field,
+  idRef,
+  nameRef,
+  param,
+  primType,
+  selfId,
+} from "./api/factories.js";
 import { builtinCapabilities } from "./prelude.js";
 import { allMacros, lookupMacro } from "./registry.js";
 import { aggregateRepositories, rewriteAggregateReads } from "./stdlib/aggregate-repositories.js";
 import { autoPagePagedTables } from "./stdlib/auto-paged-table.js";
 import { eventStreamUnions } from "./stdlib/event-stream-union.js";
 import { queueStatsRecords } from "./stdlib/queue-stats-record.js";
+import { writeRegistrySearch } from "./stdlib/registry-search.js";
 import { contractRecords } from "./stdlib/scaffold/_contracts-shared.js";
 
 // The deep-clone reference rebuilder `copyAstNode` expects — the
@@ -131,6 +149,9 @@ const RETIRED_MACRO_NAMES: Readonly<Record<string, string>> = {
   scaffoldGetApi: "getRoute",
   scaffoldPagedApi: "pagedRoute",
   scaffoldDashboard: "dashboard",
+  shareable: "sharing",
+  scaffoldDisclosures: "disclosuresHandler",
+  scaffoldDisclosuresApi: "disclosuresRoute",
 };
 
 const _diagnosticsByDoc = new WeakMap<LangiumDocument, ExpansionDiagnostic[]>();
@@ -202,6 +223,10 @@ interface Inventory {
   /** Declared permissions (`permissions { ordersRead }`) keyed by name — the
    *  `manage:` target of `tenantMembership` and `partnership`. */
   Permission: Map<string, AstNode>;
+  /** The `roles { … }` catalogue's role names. */
+  Role: Map<string, AstNode>;
+  /** Api declarations keyed by name — the `of:` target of the ui's `pages`. */
+  Api: Map<string, AstNode>;
   /** Typed capability declarations (typed-capabilities.md) keyed by name.
    * A `with <cap>` clause resolves against this when no macro matches. */
   Capability: Map<string, Capability>;
@@ -238,6 +263,8 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
     Retrieval: new Map(),
     Policy: new Map(),
     Permission: new Map(),
+    Role: new Map(),
+    Api: new Map(),
     Capability: new Map(),
     servedContexts: new Set(),
     expanded: new WeakSet(),
@@ -259,6 +286,8 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       // `policy X(): bool = …` from the read-ladder `policy X { … }`.
       else if (isPolicyDecl(node) && node.returnType) inv.Policy.set(named.name, node);
       else if (node.$type === "PermissionDecl") inv.Permission.set(named.name, node);
+      else if (node.$type === "RoleDecl") inv.Role.set(named.name, node);
+      else if (node.$type === "Api") inv.Api.set(named.name, node);
       else if (isCapability(node)) inv.Capability.set(named.name, node);
       if (isDeployable(node)) {
         for (const ref of node.contextRefs) inv.servedContexts.add(ref.$refText);
@@ -304,7 +333,24 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
 // Walk + expand
 // ---------------------------------------------------------------------------
 
+function installDeclaredPlurals(model: Model, shared?: LangiumSharedServices): void {
+  const models = new Set<Model>([model]);
+  for (const d of shared?.workspace.LangiumDocuments.all ?? []) {
+    const root = d.parseResult.value as Model | undefined;
+    if (root?.$type === "Model") models.add(root);
+  }
+  const terms = [...models].flatMap((m) =>
+    m.members.flatMap((decl) => (decl.$type === "LanguageDecl" ? lowerLanguage(decl) : [])),
+  );
+  setDeclaredPlurals(
+    new Map(terms.flatMap((t) => (t.plural ? [[t.name, t.plural] as const] : []))),
+  );
+}
+
 function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedServices): void {
+  // Macros name handlers and routes through `plural()`, so the workspace's
+  // `language` dictionaries are installed before any of them runs.
+  installDeclaredPlurals(model, shared);
   // Inventory shared across all macro expansions in this pass —
   // O(N) AST walk once, instead of once per ref-list arg.  Workspace-aware
   // so a macro ref-list can name a declaration in a sibling file.
@@ -326,16 +372,21 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
         node,
         property: "name",
       });
+    } else if (isCapability(node) && PLANNED_MACRO_NAMES.has(node.name)) {
+      recordDiagnostic(doc, {
+        severity: "error",
+        code: "loom.capability-shadowed-by-macro",
+        message: diagMessage("loom.capability-shadowed-by-macro#planned", { name: node.name }),
+        node,
+        property: "name",
+      });
     }
   }
   void shared;
   // Every aggregate is read through its own name: give each one its repository
   // node and respell the reads, before any macro looks for a repository.
   if (!hasSyntaxErrors(doc)) {
-    for (const ctx of [...AstUtils.streamAllContents(model)].filter(isBoundedContext)) {
-      const repos = aggregateRepositories(ctx);
-      if (repos.length > 0) spliceIntoTarget(ctx, repos);
-    }
+    spliceAggregateRepositories(model);
     rewriteAggregateReads(model);
   }
   const buildRef = buildCapabilityRef;
@@ -348,6 +399,10 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
     else if (isApi(node)) expandHost(node, "api", doc, inv, buildRef);
     else if (isEventDecl(node)) checkEventHeader(node, doc, inv);
   }
+  // An aggregate the first sweep spliced in (a `<X>Share` of `has sharing`) is
+  // read through its own name like any other, and a `late` macro serves only
+  // the aggregates that have their repository.
+  if (!hasSyntaxErrors(doc)) spliceAggregateRepositories(model);
   // Second sweep: `late` macros (they read the finished aggregate surface of
   // their scope), now that every aggregate's own `with` clause has spliced.
   for (const node of [...AstUtils.streamAllContents(model)]) {
@@ -374,10 +429,7 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
   }
   // Aggregates a macro spliced in (siblings) are read through their own name too.
   if (!hasSyntaxErrors(doc)) {
-    for (const ctx of [...AstUtils.streamAllContents(model)].filter(isBoundedContext)) {
-      const repos = aggregateRepositories(ctx);
-      if (repos.length > 0) spliceIntoTarget(ctx, repos);
-    }
+    spliceAggregateRepositories(model);
     rewriteAggregateReads(model);
   }
   void isSystem; // imported for symmetry with future system-level macros
@@ -387,6 +439,14 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
   // scaffold emits — otherwise it renders the backend's default first page with
   // no pager and no way to reach the rest.  See `stdlib/auto-paged-table.ts`.
   autoPagePagedTables(model);
+}
+
+/** Give every aggregate that has none its repository node. */
+function spliceAggregateRepositories(model: Model): void {
+  for (const ctx of [...AstUtils.streamAllContents(model)].filter(isBoundedContext)) {
+    const repos = aggregateRepositories(ctx);
+    if (repos.length > 0) spliceIntoTarget(ctx, repos);
+  }
 }
 
 /** A deployable's `contexts: [...]` exposes every aggregate of every context it
@@ -500,6 +560,18 @@ function expandHost(
       }
     }
   }
+  // The `tenancy using <Registry>` block writes `is tenantRegistry` on its
+  // registry, as a capability application with no source text.  It is the one
+  // way to mark the registry: an authored application is refused
+  // (`loom.tenant-registry-authored`), and `unfold` does not print the marker,
+  // since the block writes it again.
+  if (kind === "aggregate" && (host as Aggregate).name === inv.tenancyRegistry) {
+    writeRegistryMarker(host as Aggregate);
+    if (boundBy(inv, "membership")) {
+      writeFounding(host as Aggregate);
+      writeRegistrySearch(host as Aggregate);
+    }
+  }
   // A capability application a macro emitted on its host (`applyCapability`, an
   // `ImplementsDecl` member with no source text) — the same application as an
   // `is <Cap>` item (typed-capabilities.md); `implements <Cap>` written in
@@ -511,6 +583,10 @@ function expandHost(
     const members = [...((host as { members?: AstNode[] }).members ?? [])];
     for (const m of members) {
       if (!isImplementsDecl(m) || !m.cap) continue;
+      if (m.cap === REGISTRY_MARKER && m.$cstNode) {
+        refuseAuthoredRegistryMarker(host, m, "cap", doc);
+        continue;
+      }
       const capDecl = inv.Capability.get(m.cap);
       if (capDecl) {
         expandCapability(capDecl, host, kind, m, doc, buildRef, inv);
@@ -537,6 +613,100 @@ function expandHost(
   // not see `rowVersion` in members, so `apiReadFields` re-derives it explicitly
   // for the read contract (the same default-on rule, keyed on `persistedAs`).
   if (kind === "aggregate") applyDefaultVersioning(host as Aggregate, doc, inv, buildRef);
+}
+
+/** The capability the `tenancy using <Registry>` block writes on its registry. */
+const REGISTRY_MARKER = "tenantRegistry";
+
+/** Append `is tenantRegistry` to the registry's members.  An authored
+ *  application is refused and not applied, so the block's is the only one. */
+function writeRegistryMarker(agg: Aggregate): void {
+  const marker = {
+    $type: "ImplementsDecl",
+    cap: REGISTRY_MARKER,
+    $container: agg,
+    $containerProperty: "members",
+    $containerIndex: agg.members.length,
+  };
+  (agg.members as unknown[]).push(marker);
+}
+
+/** Refuse a hand-written `tenantRegistry`: the `tenancy using <Registry>` block
+ *  names the registry and writes the marker on it, so an authored one is either
+ *  redundant (on the registry) or wrong (anywhere else). */
+function refuseAuthoredRegistryMarker(
+  host: { name?: string },
+  node: AstNode,
+  property: string,
+  doc: LangiumDocument,
+): void {
+  recordDiagnostic(doc, {
+    severity: "error",
+    code: "loom.tenant-registry-authored",
+    message: diagMessage("loom.tenant-registry-authored", { name: host.name ?? "" }),
+    node,
+    property,
+  });
+}
+
+/** The create param that carries the founder's e-mail into `<Registry>Founded`. */
+const FOUNDING_OWNER = "owner";
+
+/** Where the tenancy binds a membership, the registry announces each org it
+ *  founds: `published event <Registry>Founded { org: <Registry> id, owner:
+ *  string? }` beside it, and its canonical create takes the founder's e-mail
+ *  as the input-only param `owner` and raises the event with no org (the
+ *  registry's context holds no tenant data).  The membership's founding
+ *  listener reads it.  A declared event of that name, or a create that already
+ *  takes `owner` (the text `unfold` ejects), is the author's and is kept. */
+function writeFounding(agg: Aggregate): void {
+  const ctx = agg.$container;
+  if (!isBoundedContext(ctx)) return;
+  const event = `${agg.name}Founded`;
+  if (!ctx.members.some((m) => isEventDecl(m) && m.name === event)) {
+    const pii = subdomainDeclaresTag(ctx, "pii");
+    const decl = eventDecl(event, [
+      field("org", idRef(agg.name)),
+      field(FOUNDING_OWNER, primType("string", { optional: true }), {
+        ...(pii ? { sensitive: ["pii"] } : {}),
+      }),
+    ]);
+    (decl as { published: boolean }).published = true;
+    Object.assign(decl, {
+      $container: ctx,
+      $containerProperty: "members",
+      $containerIndex: ctx.members.length,
+    });
+    (ctx.members as unknown[]).push(decl);
+  }
+  const create = agg.members.find(
+    (m): m is CreateDecl => m.$type === "Create" && !(m as CreateDecl).name,
+  );
+  if (!create || create.params.some((p) => p.name === FOUNDING_OWNER)) return;
+  const owner = param(FOUNDING_OWNER, primType("string", { optional: true }));
+  Object.assign(owner, {
+    $container: create,
+    $containerProperty: "params",
+    $containerIndex: create.params.length,
+  });
+  create.params.push(owner);
+  const raise = emitStmt(event, [
+    { name: "org", value: selfId() },
+    { name: FOUNDING_OWNER, value: nameRef(FOUNDING_OWNER) },
+  ]);
+  Object.assign(raise, {
+    $container: create,
+    $containerProperty: "body",
+    $containerIndex: create.body.length,
+  });
+  create.body.push(raise);
+}
+
+/** True when the context's subdomain catalogue (`sensitivity { … }`) declares
+ *  `tag`: a field of its contexts may carry only the tags it declares. */
+function subdomainDeclaresTag(ctx: BoundedContext, tag: string): boolean {
+  const sub = ctx.$container;
+  return isSubdomain(sub) && sub.sensitivity.some((c) => c.tags.includes(tag));
 }
 
 /** Make an aggregate optimistically versioned by default.  Splices the
@@ -689,6 +859,10 @@ function expandOneCall(
     // collision; `loom.capability-shadowed-by-macro` refuses the colliding
     // declaration, so the collision never passes quietly.
     const cap = word === "has" ? undefined : inv.Capability.get(name);
+    if (cap && name === REGISTRY_MARKER) {
+      refuseAuthoredRegistryMarker(host, call, "name", doc);
+      return;
+    }
     const mismatch =
       word === "is" && !cap && lookupMacro(name)
         ? "macro"
@@ -727,10 +901,15 @@ function expandOneCall(
       return;
     }
     if (word === "is") {
+      // The access record is a built-in the switch gate writes; an authored
+      // aggregate carrying it would hold fields nothing fills.
+      const builtin = name === ACCESS_RECORD_CAPABILITY;
       recordDiagnostic(doc, {
         severity: "error",
-        code: "loom.unknown-capability",
-        message: diagMessage("loom.unknown-capability", { cap: name }),
+        code: builtin ? "loom.access-record-builtin" : "loom.unknown-capability",
+        message: builtin
+          ? diagMessage("loom.access-record-builtin", { name: host.name ?? "" })
+          : diagMessage("loom.unknown-capability", { cap: name }),
         node: call,
         property: "name",
       });
@@ -875,7 +1054,7 @@ function expandOneCall(
           userIdType: inv.userIdType,
           userFields: inv.userFields,
           partnership: boundBy(inv, "partnership"),
-          membership: membershipAggregate(inv),
+          membership: boundBy(inv, "membership"),
         },
       }),
     );
@@ -903,9 +1082,10 @@ function expandOneCall(
     if (isSibling(item)) siblings.push(item);
     else flat.push(item);
   }
-  // A marker macro records its name the way the same-named capability would,
-  // at the same point in the `with` list, so the tag order is unchanged.
-  if (macro.marker && hostKind === "aggregate") tagCapability(host as Aggregate, name);
+  // A marker macro records its tag the way the same-named capability would,
+  // at the same point in the header, so the tag order is unchanged.
+  if (macro.marker && hostKind === "aggregate")
+    tagCapability(host as Aggregate, typeof macro.marker === "string" ? macro.marker : name);
   spliceMembers(host, hostKind, flat, call, doc);
   if (siblings.length > 0) spliceSiblings(host, siblings, call, doc, inv, buildRef);
 }
@@ -1637,17 +1817,6 @@ export function collectUnresolvedMacroRefs(
 function boundBy(inv: Inventory, kind: string): string | undefined {
   for (const [name, entries] of inv.tenancyEntries) {
     if (entries.some((e) => e.kind === kind)) return name;
-  }
-  return undefined;
-}
-
-/** The membership aggregate: the one the tenancy block's `membership using`
- *  entry binds, else the one carrying `tenantMembership` by hand. */
-function membershipAggregate(inv: Inventory): string | undefined {
-  const bound = boundBy(inv, "membership");
-  if (bound) return bound;
-  for (const [name, agg] of inv.Aggregate) {
-    if (headerCalls(hostHeader(agg)).some((c) => c.name === "tenantMembership")) return name;
   }
   return undefined;
 }

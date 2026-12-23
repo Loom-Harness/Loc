@@ -254,7 +254,7 @@ system PokemonWorld {
         port: 8080
     }
 
-    ui Trainerdex has scaffold(subdomains: [Roster, Combat]) {
+    ui Trainerdex has scaffold(subdomains: [Roster, Combat], api: [RosterApi]) {
         api Roster: RosterApi
         api Combat: CombatApi
     }
@@ -327,4 +327,12 @@ system PokemonWorld {
         expect(read.status).toBe("ChallengerWon")
         expect(read.rounds.length).toBe(1)
     }
+}
+
+language Domain {
+  term Pokemon { plural: Pokemons }
+  term Trainer { plural: Trainers }
+  term Battle { plural: Battles }
+  term BattleRound { plural: BattleRounds }
+  term Gym { plural: Gyms }
 }

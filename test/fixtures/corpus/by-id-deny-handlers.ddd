@@ -34,24 +34,22 @@ system ByIdDenyHandlers {
     context Store has handlers {
       aggregate Secret {
         body: string
-        create(body: string) { requires currentUser.role == agent }
+        create(body: string) requires currentUser.role == agent { }
       }
 
       aggregate Note {
         text: string
-        create(text: string) { requires currentUser.role == agent }
+        create(text: string) requires currentUser.role == agent { }
       }
 
       policy { read Note requires currentUser.role == agent }
 
-      queryHandler FetchSecret(id: Secret id): Secret {
-        requires currentUser.role == agent
+      queryHandler FetchSecret(id: Secret id): Secret requires currentUser.role == agent {
         let o = Secret.get(id)
         return o
       }
 
-      queryHandler FetchNote(id: Note id): Note {
-        requires currentUser.role == agent
+      queryHandler FetchNote(id: Note id): Note requires currentUser.role == agent {
         let o = Note.get(id)
         return o
       }
@@ -92,4 +90,9 @@ system ByIdDenyHandlers {
     port: 4000
     auth: required
   }
+}
+
+language Domain {
+  term Secret { plural: Secrets }
+  term Note { plural: Notes }
 }

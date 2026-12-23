@@ -42,7 +42,7 @@ system Helpdesk {
     auth: required
   }
 
-  ui WebApp has scaffold(subdomains: [Support]) { }
+  ui WebApp has scaffold(subdomains: [Support], api: [SupportApi]) { }
   deployable web {
     platform: web
     design: mantine
@@ -51,4 +51,8 @@ system Helpdesk {
     port: 3001
     auth: ui
   }
+}
+
+language Domain {
+  term Ticket { plural: Tickets }
 }

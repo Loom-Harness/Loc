@@ -19,6 +19,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system S {
@@ -60,7 +61,7 @@ system S {
 let cache: string | undefined;
 async function routes(): Promise<string> {
   if (cache === undefined) {
-    const files = await generateSystemFiles(SRC);
+    const files = await generateSystemFiles(withPlurals(SRC));
     const k = [...files.keys()].find((key) => key.endsWith("/a/routes.ts"));
     expect(k, "a-routes.ts not emitted").toBeDefined();
     cache = files.get(k!)!;
@@ -76,7 +77,7 @@ function handlerBody(src: string, operationId: string): string {
 }
 
 describe("node/Hono handler → reading domain service", () => {
-  it("the reading call gets its read-port handle, ahead of the user args", async () => {
+  it("the reading call gets its read-repo handle, ahead of the user args", async () => {
     const body = handlerBody(await routes(), "holderFree");
     expect(body).toContain("Registration.isHolderFree(accounts, holder)");
   });

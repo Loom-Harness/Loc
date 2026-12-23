@@ -44,7 +44,7 @@ system SubformShowcase {
 
   api ShopApi has routes(of: Sales)
 
-  ui WebApp has scaffold(aggregates: [Order]) {
+  ui WebApp has scaffold(aggregates: [Order], api: [ShopApi]) {
     api Shop: ShopApi
 
     page Home {
@@ -71,4 +71,8 @@ system SubformShowcase {
     ui: WebApp { Shop: api }
     port: 3001
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

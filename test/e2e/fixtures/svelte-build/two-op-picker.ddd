@@ -51,7 +51,7 @@ system Freight {
 
   api ShippingApi has routes(of: Core)
 
-  ui WebApp has scaffold(subdomains: [Core]) {
+  ui WebApp has scaffold(subdomains: [Core], api: [ShippingApi]) {
     framework: svelte
     api Shipping: ShippingApi
   }
@@ -74,4 +74,10 @@ system Freight {
     ui: WebApp { Shipping: api }
     port: 3001
   }
+}
+
+language Domain {
+  term Location { plural: Locations }
+  term Voyage { plural: Voyages }
+  term Cargo { plural: Cargos }
 }

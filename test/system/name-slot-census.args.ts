@@ -44,17 +44,17 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
       "zzzNotAParam",
     ),
   },
-  scaffoldDisclosures: {
+  disclosuresHandler: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C has handlers, scaffoldDisclosures(of: T, zzzNotAParam: 1) { aggregate T has crud { name: string } } }  }`,
+      `system S { subdomain D { context C has handlers, disclosuresHandler(of: T, zzzNotAParam: 1) { aggregate T has crud { name: string } } }  }`,
       "zzzNotAParam",
     ),
   },
-  scaffoldDisclosuresApi: {
+  disclosuresRoute: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C has handlers { aggregate T has crud { name: string } } } api A has scaffoldDisclosuresApi(of: T, zzzNotAParam: 1) }`,
+      `system S { subdomain D { context C has handlers { aggregate T has crud { name: string } } } api A has disclosuresRoute(of: T, zzzNotAParam: 1) }`,
       "zzzNotAParam",
     ),
   },
@@ -93,6 +93,13 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
       "zzzNotAParam",
     ),
   },
+  pages: {
+    resolves: "loom.macro-arg-unknown",
+    fixture: fx(
+      `system S { subdomain D { context C has handlers { aggregate T has crud { name: string } } } api A has routes(of: D) ui U has pages(of: [A], zzzNotAParam: 1) { } }`,
+      "zzzNotAParam",
+    ),
+  },
   scaffoldSubdomain: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
@@ -107,10 +114,10 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
       "zzzNotAParam",
     ),
   },
-  shareable: {
+  sharing: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C has handlers { aggregate T has shareable(zzzNotAParam: 1) { name: string } } }  }`,
+      `system S { subdomain D { context C has handlers { aggregate T has sharing(zzzNotAParam: 1) { name: string } } }  }`,
       "zzzNotAParam",
     ),
   },
@@ -187,21 +194,14 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
   tenantOwned: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { user { id: guid  tenantId: string  role: string } subdomain M { tenancy using Org context C { aggregate Org is tenantRegistry has crud { name: string } aggregate Note is tenantOwned(zzzNotAParam: 1) has crud { text: string } policy { write Org requires currentUser.tenantId == "root" } } } }`,
+      `system S { user { id: guid  tenantId: string  role: string } subdomain M { tenancy using Org context C { aggregate Org has crud { name: string } aggregate Note is tenantOwned(zzzNotAParam: 1) has crud { text: string } policy { write Org requires currentUser.tenantId == "root" } } } }`,
       "zzzNotAParam",
     ),
   },
   tenantRegistry: {
-    resolves: "loom.macro-arg-unknown",
+    resolves: "loom.tenant-registry-authored",
     fixture: fx(
       `system S { user { id: guid  tenantId: string  role: string } subdomain M { tenancy using Org context C { aggregate Org is tenantRegistry(zzzNotAParam: 1) has crud { name: string } aggregate Note is tenantOwned has crud { text: string } policy { write Org requires currentUser.tenantId == "root" } } } }`,
-      "zzzNotAParam",
-    ),
-  },
-  accessRecord: {
-    resolves: "loom.macro-arg-unknown",
-    fixture: fx(
-      `system S { user { id: guid  tenantId: string  role: string } subdomain M { tenancy using Org context C { aggregate Org is tenantRegistry has crud { name: string } aggregate Note is tenantOwned has crud { text: string } aggregate AccessLog is tenantOwned, accessRecord(zzzNotAParam: 1) { } policy { write Org requires currentUser.tenantId == "root" } } } }`,
       "zzzNotAParam",
     ),
   },

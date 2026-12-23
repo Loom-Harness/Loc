@@ -233,8 +233,7 @@ system EShop {
         function hasToken(token: string): bool = paymentMethods.any(p => p.paymentToken == token)
 
         // Buyer.VerifyOrAddPaymentMethod
-        operation verifyOrAddPaymentMethod(alias: string, paymentToken: string, order: Order id) {
-          requires currentUser.isSystem
+        operation verifyOrAddPaymentMethod(alias: string, paymentToken: string, order: Order id) requires currentUser.isSystem {
           if hasToken(paymentToken) {
             let existing = paymentMethods.where(p => p.paymentToken == paymentToken).first()
             emit BuyerAndPaymentMethodVerified { buyer: id, paymentMethod: existing.id, order: order }
@@ -275,8 +274,7 @@ system EShop {
         // paymentToken only to raise OrderStartedDomainEvent; a create
         // parameter must be a stored field (loom.create-param-not-a-field), so
         // the PlaceOrder workflow raises OrderStarted instead.
-        create(address: Address, orderDate: datetime) {
-          requires currentUser.isSystem || currentUser.id != ""
+        create(address: Address, orderDate: datetime) requires currentUser.isSystem || currentUser.id != "" {
         }
 
         // Order.AddOrderItem — a repeated product merges into its line.
@@ -306,16 +304,14 @@ system EShop {
                                                                pictureUrl: i.pictureUrl, units: i.units })
         }
 
-        operation setPaymentMethodVerified(buyer: Buyer id, paymentMethod: PaymentMethod id) {
-          requires currentUser.isSystem
+        operation setPaymentMethodVerified(buyer: Buyer id, paymentMethod: PaymentMethod id) requires currentUser.isSystem {
           this.buyer := buyer
           this.paymentMethod := paymentMethod
         }
 
         // The Set*Status methods below are silent no-ops in the wrong state,
         // exactly as upstream.
-        operation setAwaitingValidationStatus() {
-          requires currentUser.isSystem
+        operation setAwaitingValidationStatus() requires currentUser.isSystem {
           if orderStatus == Submitted {
             emit OrderStatusChangedToAwaitingValidationDomain {
               order: id, items: orderItems.map(i => OrderStockItem { productId: i.productId, units: i.units })
@@ -324,8 +320,7 @@ system EShop {
           }
         }
 
-        operation setStockConfirmedStatus() {
-          requires currentUser.isSystem
+        operation setStockConfirmedStatus() requires currentUser.isSystem {
           if orderStatus == AwaitingValidation {
             emit OrderStatusChangedToStockConfirmedDomain { order: id }
             orderStatus := StockConfirmed
@@ -333,8 +328,7 @@ system EShop {
           }
         }
 
-        operation setPaidStatus() {
-          requires currentUser.isSystem
+        operation setPaidStatus() requires currentUser.isSystem {
           if orderStatus == StockConfirmed {
             emit OrderStatusChangedToPaidDomain {
               order: id, items: orderItems.map(i => OrderStockItem { productId: i.productId, units: i.units })
@@ -359,8 +353,7 @@ system EShop {
         }
 
         // Raises no event upstream either.
-        operation setCancelledStatusWhenStockIsRejected(rejected: Catalog.CatalogItem id[]) {
-          requires currentUser.isSystem
+        operation setCancelledStatusWhenStockIsRejected(rejected: Catalog.CatalogItem id[]) requires currentUser.isSystem {
           if orderStatus == AwaitingValidation {
             orderStatus := Cancelled
             let names = orderItems.where(i => rejected.contains(i.productId)).map(i => i.productName).join(", ")
@@ -668,11 +661,9 @@ system EShop {
           pictureUrl: string?
           invariant quantityPositive: quantity >= 1
         }
-        create(buyerId: string) {
-          requires currentUser.id == buyerId
+        create(buyerId: string) requires currentUser.id == buyerId {
         }
-        operation setItems(items: BasketLine[]) {
-          requires currentUser.id == buyerId
+        operation setItems(items: BasketLine[]) requires currentUser.id == buyerId {
           precondition quantitiesValid: items.all(l => l.quantity >= 1)
           this.items := items.map(l => BasketItem { productId: l.productId, productName: l.productName,
                                                     unitPrice: l.unitPrice, oldUnitPrice: l.oldUnitPrice,
@@ -869,4 +860,44 @@ system EShop {
     api Catalog: CatalogApi
   }
   deployable webapp { platform: web design: shadcn targets: catalog ui: CatalogAdmin { Catalog: catalog } port: 5100 }
+}
+
+language Domain {
+  term CatalogBrand { plural: CatalogBrands }
+  term CatalogType { plural: CatalogTypes }
+  term CatalogItem { plural: CatalogItems }
+  term ItemsPerBrand { plural: ItemsPerBrands }
+  term ItemsPerType { plural: ItemsPerTypes }
+  term ValidateStock { plural: ValidateStocks }
+  term RemoveStockOnPaid { plural: RemoveStockOnPaids }
+  term Buyer { plural: Buyers }
+  term PaymentMethod { plural: PaymentMethods }
+  term Order { plural: Orders }
+  term OrderItem { plural: OrderItems }
+  term ClientRequest { plural: ClientRequests }
+  term OrderSummaries { plural: OrderSummarieses }
+  term PlaceOrder { plural: PlaceOrders }
+  term CancelOrderFlow { plural: CancelOrderFlows }
+  term ShipOrderFlow { plural: ShipOrderFlows }
+  term VerifyBuyer { plural: VerifyBuyers }
+  term AttachBuyer { plural: AttachBuyers }
+  term PublishAwaitingValidation { plural: PublishAwaitingValidations }
+  term PublishStockConfirmed { plural: PublishStockConfirmeds }
+  term PublishPaid { plural: PublishPaids }
+  term PublishShipped { plural: PublishShippeds }
+  term PublishCancelled { plural: PublishCancelleds }
+  term GracePeriodManager { plural: GracePeriodManagers }
+  term OnGracePeriodConfirmed { plural: OnGracePeriodConfirmeds }
+  term OnStockConfirmed { plural: OnStockConfirmeds }
+  term OnStockRejected { plural: OnStockRejecteds }
+  term OnPaymentSucceeded { plural: OnPaymentSucceededs }
+  term OnPaymentFailed { plural: OnPaymentFaileds }
+  term Charge { plural: Charges }
+  term CustomerBasket { plural: CustomerBaskets }
+  term BasketItem { plural: BasketItems }
+  term ClearBasket { plural: ClearBaskets }
+  term WebhookSubscription { plural: WebhookSubscriptions }
+  term OnOrderPaid { plural: OnOrderPaids }
+  term OnOrderShipped { plural: OnOrderShippeds }
+  term OnPriceChanged { plural: OnPriceChangeds }
 }

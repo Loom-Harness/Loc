@@ -1,3 +1,4 @@
+import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -9,11 +10,12 @@ import type {
 } from "../../ir/types/loom-ir.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import type { WireMaskPlan } from "../../ir/util/response-wire.js";
-import { responseMaskPlan, responseWireFor } from "../../ir/util/response-wire.js";
+import { responseWireFor } from "../../ir/util/response-wire.js";
 import { lines } from "../../util/code-builder.js";
 import { numericEncode } from "../_numeric/target.js";
 import { provenancedEntries } from "../_payload/provenanced-wire.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { aggregateSnapshotRef, aggregateWireRef } from "./aggregate-wire-names.js";
 import { tsInstantWire } from "./codec-spelling.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
 import { tsProvSibling } from "./prov-names.js";
@@ -22,37 +24,32 @@ import { TT } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
 
-export function toWireMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string {
-  return lines(
-    `  toWire(root: ${agg.name}): unknown {`,
-    `    return ${wireProjectionEntity(agg, "root", ctx)};`,
-    `  }`,
-  );
+/** The repository's serializer methods are one-line calls to the aggregate's
+ *  serializer module (`aggregate-wire.ts`), kept for the exits that still go
+ *  through a repository.  Both answer `unknown`, which the kit's `answer()`
+ *  refuses, so an exit that goes through the door cannot be fed by them. */
+export function toWireMethod(agg: EnrichedAggregateIR, _ctx: EnrichedBoundedContextIR): string {
+  const project = aggregateWireMasked(agg)
+    ? aggregateSnapshotRef(agg.name)
+    : aggregateWireRef(agg.name);
+  return lines(`  toWire(root: ${agg.name}): unknown {`, `    return ${project}(root);`, `  }`);
 }
 
-/** `toWireMasked(root, currentUser)` — the response serializer for an aggregate
- *  with `mask unless` fields.  Projects the full wire DTO via `toWire`, then
- *  REDACTS each masked field to `null` unless the caller's `currentUser`
- *  satisfies the field's predicate (an unauthenticated `currentUser === null`
- *  always redacts — fail-closed).  Internal (non-response) `toWire` uses are
- *  left unmasked; only response boundaries route through this.  Emitted only
- *  when `aggregateWireMasked(agg)` — a mask-free aggregate stays byte-identical. */
-export function toWireMaskedMethod(agg: AggregateIR, payloads: readonly PayloadIR[]): string {
-  const plan = responseMaskPlan(payloads, agg, agg.parts);
-  const body: string[] = [
+/** `toWireMasked(root, currentUser)`: the response serializer of an aggregate
+ *  with `mask unless` fields.  A null `currentUser` reads every mask as refused. */
+export function toWireMaskedMethod(agg: AggregateIR, _payloads: readonly PayloadIR[]): string {
+  return lines(
     `  toWireMasked(root: ${agg.name}, currentUser: ${TT.User} | null): unknown {`,
-    `    const wire = this.toWire(root) as Record<string, unknown>;`,
-  ];
-  if (plan) body.push(...redactWire(plan, "wire", "    ", { n: 0 }));
-  body.push(`    return wire;`, `  }`);
-  return lines(...body);
+    `    return ${aggregateWireRef(agg.name)}(root, currentUser);`,
+    `  }`,
+  );
 }
 
 /** The statements nulling every masked member `plan` names on the wire object
  *  `target`, descending into each contained part (an element of a collection,
  *  or a single containment when present).  `toWire` builds fresh objects, so
  *  the redaction mutates them in place. */
-function redactWire(
+export function redactWire(
   plan: WireMaskPlan,
   target: string,
   indent: string,
@@ -81,11 +78,33 @@ function redactWire(
   return out;
 }
 
+export interface ProjectionOptions {
+  /** The masks to apply: a masked member reads `null` for a caller its predicate
+   *  refuses, an unauthenticated one included.  `currentUser` is in scope. */
+  readonly plan?: WireMaskPlan;
+  /** Spells a part's class in a type position; its bare name by default. */
+  readonly partType?: (name: string) => string;
+}
+
+/** `value`, or `null` for a caller the mask on `name` refuses. */
+function maskedValue(name: string, value: string, plan: WireMaskPlan | undefined): string {
+  const field = plan?.fields.find((f) => f.name === name);
+  if (!field) return value;
+  const pred = renderTsExpr(field.pred, { thisName: "this", principalExpr: "currentUser" });
+  return `currentUser !== null && (${pred}) ? ${value} : null`;
+}
+
 export function wireProjectionEntity(
   ent: AggregateIR | EntityPartIR,
   varExpr: string,
   ctx: BoundedContextIR,
+  opts: ProjectionOptions = {},
 ): string {
+  const nested = (name: string): ProjectionOptions => {
+    const inner = opts.plan?.nested.find((c) => c.name === name)?.plan;
+    const { plan: _outer, ...rest } = opts;
+    return inner ? { ...rest, plan: inner } : rest;
+  };
   // The rows of the declared response record — the read contract the route's
   // response schema and every other backend's DTO render too.  Each row names
   // a readable member of `ent` (`loom.payload-response-field`), so projecting
@@ -108,20 +127,20 @@ export function wireProjectionEntity(
       if (!partIR) continue;
       if (wf.type.kind === "array") {
         parts.push(
-          `${wf.name}: ${varExpr}.${N.prop(wf.name)}.map((e: ${partIR.name}) => (${wireProjectionEntity(partIR, "e", ctx)}))`,
+          `${wf.name}: ${varExpr}.${N.prop(wf.name)}.map((e: ${opts.partType?.(partIR.name) ?? partIR.name}) => (${wireProjectionEntity(partIR, "e", ctx, nested(wf.name))}))`,
         );
       } else if (wf.optional) {
         // Optional single containment — guard the null branch (matches the
         // `<field>?: ...` wire field and the response schema's `.nullable()`).
         parts.push(
-          `${wf.name}: ${varExpr}.${N.prop(wf.name)} == null ? null : ${wireProjectionEntity(partIR, `${varExpr}.${N.prop(wf.name)}`, ctx)}`,
+          `${wf.name}: ${varExpr}.${N.prop(wf.name)} == null ? null : ${wireProjectionEntity(partIR, `${varExpr}.${N.prop(wf.name)}`, ctx, nested(wf.name))}`,
         );
       } else {
         // Required single containment is non-null on the wire (parity with the
         // .NET `= default!` owned entity).  The domain getter is typed
         // `Part | null`, so assert before projecting to satisfy strict tsc.
         parts.push(
-          `${wf.name}: ${wireProjectionEntity(partIR, `${varExpr}.${N.prop(wf.name)}!`, ctx)}`,
+          `${wf.name}: ${wireProjectionEntity(partIR, `${varExpr}.${N.prop(wf.name)}!`, ctx, nested(wf.name))}`,
         );
       }
       continue;
@@ -129,7 +148,7 @@ export function wireProjectionEntity(
     // property or derived — both reach the value via the same getter
     // on the domain class.
     parts.push(
-      `${wf.name}: ${wireProjectionValue(`${varExpr}.${N.prop(wf.name)}`, wf.type, ctx, wf.optional)}`,
+      `${wf.name}: ${maskedValue(wf.name, wireProjectionValue(`${varExpr}.${N.prop(wf.name)}`, wf.type, ctx, wf.optional), opts.plan)}`,
     );
   }
   // (M-T6.12) No trailing `<field>_provenance` key any more: the lineage rides

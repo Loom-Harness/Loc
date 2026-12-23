@@ -13,7 +13,7 @@ system TenancyRegistrySplit {
   subdomain Net {
     tenancy using Org
     context Orgs has handlers {
-      aggregate Org is tenantRegistry has crud {
+      aggregate Org has crud {
         name: string
       }
       // Who may found a tenant: the registry's create is the root-org create.
@@ -50,5 +50,9 @@ system TenancyRegistrySplit {
     tenant: user.tenantId
     port: 3001
   }
+}
+language Domain {
+  term Org { plural: Orgs }
+  term Product { plural: Products }
 }
 // loom-test-source: test/fixtures/corpus/tenancy-registry-split.ddd

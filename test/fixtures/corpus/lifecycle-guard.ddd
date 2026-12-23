@@ -55,13 +55,11 @@ system LifecycleGuard {
         invariant shipmentReferenceNeedsAt: reference.length >= 3
 
         // Principal-only guard: no `this` exists yet.
-        create(reference: string) {
-          requires currentUser.permissions.contains(permissions.manage)
+        create(reference: string) requires currentUser.permissions.contains(permissions.manage) {
         }
 
         // Principal AND row: the loaded aggregate is the receiver.
-        destroy {
-          requires currentUser.permissions.contains(permissions.manage) && quantity == 0
+        destroy requires currentUser.permissions.contains(permissions.manage) && quantity == 0 {
         }
 
         operation restock(by: int) {
@@ -99,8 +97,7 @@ system LifecycleGuard {
         }
 
         // Principal-ONLY destroy guard: the gate never reads the loaded row.
-        destroy {
-          requires currentUser.permissions.contains(permissions.manage)
+        destroy requires currentUser.permissions.contains(permissions.manage) {
         }
       }
 
@@ -223,4 +220,10 @@ system LifecycleGuard {
     // to evaluate against.
     auth: required
   }
+}
+
+language Domain {
+  term Shipment { plural: Shipments }
+  term Crate { plural: Crates }
+  term Receiving { plural: Receivings }
 }

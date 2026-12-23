@@ -12,6 +12,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 type Framework = "react" | "vue" | "svelte" | "angular" | "feliz" | "flutter";
@@ -37,19 +38,17 @@ const DOMAIN = `
       a6: string?
       derived display: string = number + " " + subject
       derived isOpen: bool = status != Closed
-      create(number: string, subject: string, customer: Customer id) { requires currentUser.role == agent }
-      operation retitle(subject: string) when isOpen {
-        requires currentUser.role == agent
+      create(number: string, subject: string, customer: Customer id) requires currentUser.role == agent { }
+      operation retitle(subject: string) requires currentUser.role == agent when isOpen {
         this.subject := subject
       }
-      operation close() when isOpen {
-        requires currentUser.role == agent || currentUser.customerId == customer
+      operation close() requires currentUser.role == agent || currentUser.customerId == customer when isOpen {
         status := Closed
       }
     }
     aggregate Tag {
       weight: int
-      operation bump() { requires true  weight := weight + 1 }
+      operation bump() requires true { weight := weight + 1 }
     }
     criterion TicketsUnassigned of Ticket = status == Open
     criterion TicketsMine of Ticket = customer == currentUser.customerId
@@ -59,7 +58,7 @@ const DOMAIN = `
   api A has routes(of: Sup)
   storage db { type: postgres }
   resource st { for: T, kind: state, use: db }
-  ui W has scaffold(subdomains: [Sup]) { api X: A }`;
+  ui W has scaffold(subdomains: [Sup], api: [A]) { api X: A }`;
 
 /** The static-bundle frameworks render on `platform: web`, named by the ui's
  *  `framework:`; feliz and flutter are their own platforms. */
@@ -93,7 +92,7 @@ function file(files: Map<string, string>, path: string): string {
 
 describe("scaffolded List columns (U1)", () => {
   it("links each row by its label, drops the id column and the audit bookkeeping, caps the columns", async () => {
-    const files = await generateSystemFiles(spa("react"));
+    const files = await generateSystemFiles(withPlurals(spa("react")));
     const list = file(files, "web/src/pages/tickets/list.tsx");
     // The label cell is the Detail link.
     expect(list).toContain(
@@ -119,7 +118,7 @@ describe("scaffolded List columns (U1)", () => {
   });
 
   it("keeps the id column when the aggregate has no natural label", async () => {
-    const files = await generateSystemFiles(spa("react"));
+    const files = await generateSystemFiles(withPlurals(spa("react")));
     const list = file(files, "web/src/pages/tags/list.tsx");
     expect(list).toContain("<IdValue id={ row.id } />");
   });
@@ -127,7 +126,7 @@ describe("scaffolded List columns (U1)", () => {
 
 describe("Detail shows derived values (U2)", () => {
   it("renders each scalar derived read-only after the stored fields", async () => {
-    const files = await generateSystemFiles(spa("react"));
+    const files = await generateSystemFiles(withPlurals(spa("react")));
     const detail = file(files, "web/src/pages/tickets/detail.tsx");
     expect(detail).toContain(
       'data-testid="tickets-detail-display"><Text>{ticketById.data.display}</Text>',
@@ -143,7 +142,7 @@ describe("phoenix computes derived values off the loaded struct (U1/U2)", () => 
   // `derived` — `@data.is_open` would raise KeyError.  The walker inlines the
   // same expression the controller's `serialize/1` writes into the wire.
   it("Detail and the List label render the derived expression, never a struct key", async () => {
-    const files = await generateSystemFiles(PHOENIX);
+    const files = await generateSystemFiles(withPlurals(PHOENIX));
     const detail = file(files, "app/lib/app_web/live/ticket_detail_live.ex");
     expect(detail).toContain('<%= (@data.number <> " " <> @data.subject) %>');
     expect(detail).toContain('<%= if (@data.status != :Closed), do: "Yes", else: "No" %>');
@@ -158,7 +157,7 @@ describe("phoenix computes derived values off the loaded struct (U1/U2)", () => 
 
 describe("Home cards honour the List gate (U4)", () => {
   it("offers a card only for a List every principal may open", async () => {
-    const files = await generateSystemFiles(spa("react"));
+    const files = await generateSystemFiles(withPlurals(spa("react")));
     const home = file(files, "web/src/pages/home.tsx");
     expect(home).toContain('to="/customers"');
     expect(home).not.toContain('to="/tickets"');
@@ -200,7 +199,7 @@ describe("operation triggers honour a currentUser-only `requires` (U7)", () => {
   ];
   for (const [fw, path, gated] of cases) {
     it(`${fw}: hides the agent-only trigger, keeps the instance-gated one`, async () => {
-      const src = file(await generateSystemFiles(spa(fw)), path);
+      const src = file(await generateSystemFiles(withPlurals(spa(fw))), path);
       expect(src).toMatch(gated);
       // `close` reads `customer` (an instance field) — not client-evaluable, so
       // its trigger is not wrapped in a session gate.
@@ -210,7 +209,7 @@ describe("operation triggers honour a currentUser-only `requires` (U7)", () => {
 
   it("phoenix: wraps the agent-only trigger and its dialog in the session check", async () => {
     const live = file(
-      await generateSystemFiles(PHOENIX),
+      await generateSystemFiles(withPlurals(PHOENIX)),
       "app/lib/app_web/live/ticket_detail_live.ex",
     );
     expect(live).toMatch(

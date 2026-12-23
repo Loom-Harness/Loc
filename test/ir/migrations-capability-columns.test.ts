@@ -27,12 +27,14 @@ system Bank {
   subdomain Banking {
     ${opts.tenancy ? "tenancy using Org" : ""}
     context Accounts {
-      ${opts.tenancy ? "aggregate Org is tenantRegistry has crud { name: string }\n     " : ""}
+      ${opts.tenancy ? "aggregate Org has crud { name: string }\n     " : ""}
       aggregate Account ${accountWith} { number: string }
     }
   }
   deployable api { platform: node, contexts: [Accounts], port: 3000${opts.tenancy ? ", auth: required, tenant: user.tenantId" : opts.auth ? ", auth: required" : ""}, serves: none }
 }
+
+language Domain { term Account { plural: Accounts } }
 `;
 }
 
@@ -146,6 +148,8 @@ system Shop {
   resource st { for: Floor, kind: state, use: pg, inheritanceUsing: { Machine: sharedTable } }
   deployable api { platform: elixir design: coreComponents, contexts: [Floor], dataSources: [st], serves: FloorApi, port: 4000 }
 }
+
+language Domain { term Machine { plural: Machines } term Lathe { plural: Lathes } term Press { plural: Presses } }
 `;
 
 describe("a TPH concrete's own `unique (…)`", () => {

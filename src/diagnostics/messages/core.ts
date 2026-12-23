@@ -234,6 +234,14 @@ export const messages = {
     `'${p.record}' as its wire record, which carries fields only — no frontend can call ` +
     `'${p.member}()' on it.  Expose the value as a \`derived\` field (derived fields ship on ` +
     `the wire), or compute it in the ui from the record's fields.`,
+  "loom.unknown-method": (p: {
+    member: unknown;
+    shape: unknown;
+    known: unknown;
+    suggestion?: unknown;
+  }) =>
+    `'${p.shape}' has no method '${p.member}'.${didYouMean(p.suggestion)} ` +
+    `Methods on '${p.shape}': ${p.known || "none"}.`,
   "loom.unknown-user-claim": (p: { member: unknown; claims: unknown }) =>
     `'${p.member}' is not a claim on the principal. 'currentUser' carries exactly the fields declared in the system's 'user { }' block (${p.claims}), plus the built-in 'isSystem'. Declare it ('${p.member}: <type>' inside 'user { }') or fix the spelling — an undeclared claim reaches the generated backend verbatim, whose 'UserClaims' shape is built from that same block, and breaks its own compile.`,
   "loom.unknown-user-claim#no-user-block": (p: { member: unknown }) =>
@@ -358,6 +366,8 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.unknown-capability": (p: { cap: unknown }) =>
     `Unknown capability '${p.cap}': declare \`capability ${p.cap} { … }\`, or name one of the built-in capabilities after \`is\`.`,
+  "loom.macro-positional-arg": (p: { name: unknown; value: unknown }) =>
+    `\`${p.name}(${p.value})\`: '${p.name}' takes named arguments only (\`${p.name}(<name>: ${p.value})\`). Only \`has multitenancy(<Registry>)\` takes a bare name.`,
   "loom.macro-word-mismatch#macro": (p: { name: unknown }) =>
     `'${p.name}' is a macro, not a capability: write \`has ${p.name}\`.`,
   "loom.macro-word-mismatch#capability": (p: { name: unknown }) =>
@@ -401,6 +411,12 @@ export const messages = {
   }) =>
     `handlers cannot emit ${p.target} in context '${p.context}': the name '${p.name}' is already declared there (${p.kind} '${p.name}'). ` +
     `A scaffold never takes over an authored name, and never skips one silently. Rename the ${p.kind}, or drop handlers.`,
+  "loom.scaffold-api-required": (p: { ui: unknown; hint: unknown }) =>
+    `ui '${p.ui}' scaffolds pages that read through an api, but its \`scaffold(...)\` names none. ` +
+    `The compiler does not pick one for you: write \`has scaffold(subdomains: [Sales], api: [SalesApi])\`. ${p.hint}`,
+  "loom.scaffold-api-unrouted": (p: { ui: unknown; name: unknown; hint: unknown }) =>
+    `ui '${p.ui}' scaffolds '${p.name}', but none of the apis its \`scaffold(...)\` lists routes the context it belongs to, ` +
+    `so its pages would read it by name, which this ui's target does not render. ${p.hint}`,
   "loom.macro-arg-duplicate": (p: { name: unknown; macroName: unknown }) =>
     `Duplicate argument '${p.name}' in call to macro '${p.macroName}'.`,
   "loom.macro-arg-unknown": (p: { name: unknown; macroName: unknown; spec: unknown }) =>
@@ -510,6 +526,10 @@ export const messages = {
   }) =>
     `'${p.key}' is not a clause of \`storage ${p.storage}\` (it takes ${p.clauses}) — ` +
     `vendor settings go inside its config map: \`config: { ${p.key}: … }\`.`,
+  "loom.parse-error#channel-tenant": (p: { channel: unknown }) =>
+    `\`channel ${p.channel}\` takes no 'tenant' clause — a channel is a topic and names no tenant: ` +
+    `an event's org comes from the frame that emits it.  To emit into another org, write ` +
+    `\`with organizationContext.org = x { emit … }\`.`,
   "loom.parse-error#misplaced-declaration": (p: {
     keyword: unknown;
     where: unknown;

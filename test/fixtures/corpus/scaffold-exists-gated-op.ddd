@@ -17,8 +17,7 @@ system ScaffoldExistsGatedOp {
         label: string
         category: Category id
         create(label: string, category: Category id) {}
-        operation relabel(to: string) {
-          requires !exists Seal as z where z.category == this.category
+        operation relabel(to: string) requires !exists Seal as z where z.category == this.category {
           label := to
         }
       }
@@ -70,4 +69,11 @@ system ScaffoldExistsGatedOp {
     let spare = api.categories.create({ name: "Spare" })
     api.categories.destroy(spare.id)
   }
+}
+
+language Domain {
+  term Category { plural: Categories }
+  term Seal { plural: Seals }
+  term Rack { plural: Racks }
+  term Relabeler { plural: Relabelers }
 }

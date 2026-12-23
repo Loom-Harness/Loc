@@ -66,9 +66,8 @@ system Tasks {
       // create — proving the bound local compiles under
       // `--warnings-as-errors` (a bare unbound ref would not).
       workflow guardedCreate transactional {
-        create(initialTitle: string) {
+        create(initialTitle: string) requires true {
           precondition initialTitle.length > 0
-          requires true
           let normalised = initialTitle
           let t = Task.create(title: normalised, done: false, labels: ["init"])
           t.markDone()
@@ -196,4 +195,17 @@ system Tasks {
     serves: TrackerApi
     port: 4000
   }
+}
+
+language Domain {
+  term Task { plural: Tasks }
+  term markAllDone { plural: markAllDones }
+  term createAndComplete { plural: createAndCompletes }
+  term guardedCreate { plural: guardedCreates }
+  term completeExisting { plural: completeExistings }
+  term finishExisting { plural: finishExistings }
+  term archiveTask { plural: archiveTasks }
+  term finalizeBatch { plural: finalizeBatches }
+  term finalizeBatchEmitting { plural: finalizeBatchEmittings }
+  term findOrCreate { plural: findOrCreates }
 }

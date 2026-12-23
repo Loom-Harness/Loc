@@ -64,7 +64,7 @@ system HandlerTriad {
       }
 
       // D (wave C2, M-T5.14): a handler calling a DOMAIN SERVICE.  The handle a
-      // `reading` op needs is per-backend — leading read-port params on
+      // `reading` op needs is per-backend — leading read-repo params on
       // node/python, an injected object on dotnet/java, nothing at all on elixir
       // (the ambient `Repo`, because the op is a context function there) — and
       // every WORKFLOW emitter wired its own shape while the explicit-handler
@@ -93,7 +93,7 @@ system HandlerTriad {
         operation anyReplacing(oid: Order id): bool {
           // The read is BOUND first: a repository read used as a member
           // receiver is refused by `loom.domain-service-read-unsupported`
-          // (the read-port derivation only recognises a read that is the whole
+          // (the read-repo derivation only recognises a read that is the whole
           // expression).  This fixture takes the supported spelling on purpose
           // — its subject is the handler's handle, not that gate.
           let hits = Order.all(OrdersById(oid))
@@ -160,7 +160,7 @@ system HandlerTriad {
     // D, pure tier — a handler calling a `domainService` op with no read port.
     expect(api.sales.doubled(21)).toBe(42)
     // D, reading tier — the same crossing where the handle is per-backend
-    // (leading read-port params on node/python, an injected object on
+    // (leading read-repo params on node/python, an injected object on
     // dotnet/java, the ambient Repo on elixir).  Emptiness makes it false.
     expect(api.sales.reachable("22222222-2222-4222-8222-222222222222")).toBe(false)
 
@@ -173,5 +173,8 @@ system HandlerTriad {
     let rows = api.sales.listOrdersById("33333333-3333-4333-8333-333333333333")
     expect(rows.length).toBe(0)
   }
+}
+language Domain {
+  term Order { plural: Orders }
 }
 // loom-test-source: test/fixtures/corpus/handler-triad.ddd

@@ -14,7 +14,7 @@ system S {
   subdomain M {
     tenancy using Org
     context C {
-      aggregate Org is tenantRegistry has crud { name: string  steward: string? }
+      aggregate Org has crud { name: string  steward: string? }
       aggregate Doc is tenantOwned has crud { title: string  reader: string }
       ${members}
       policy { ${policy} }
@@ -30,8 +30,7 @@ const SHARE =
   "aggregate DocShare is tenantOwned has crud { doc: Doc id  grantee: string  write: bool }";
 const GUARDED_SHARE = `aggregate DocShare is tenantOwned has crud(updateOnly: true) {
   doc: Doc id  grantee: string  write: bool
-  create(doc: Doc id, grantee: string, write: bool) {
-    requires exists Doc for write as x where x.id == doc
+  create(doc: Doc id, grantee: string, write: bool) requires exists Doc for write as x where x.id == doc {
     doc := doc  grantee := grantee  write := write
   }
   destroy { }
@@ -130,10 +129,7 @@ describe("widening is a share record or the registry rung (rows 997, 1004)", () 
     expect(doc[0]).toMatch(
       /^loom.policy-cross-tenant-unanchored .*without an `exists` over a share record/,
     );
-    const org = await errors(
-      "aggregate AccessRecord is tenantOwned, accessRecord { }",
-      "allow read on Org as o where o.steward == currentUser.tenantId",
-    );
+    const org = await errors("", "allow read on Org as o where o.steward == currentUser.tenantId");
     expect(org).toHaveLength(1);
     expect(org[0]).toMatch(/^loom.policy-cross-tenant-unanchored .*the registry rung/);
   });

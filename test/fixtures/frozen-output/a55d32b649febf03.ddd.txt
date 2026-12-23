@@ -6,7 +6,7 @@ system Acme {
       aggregate Customer {
         name: string
         status: string
-        operation confirm() { requires status == "draft"  status := "confirmed" }
+        operation confirm() requires status == "draft" {  status := "confirmed" }
         operation cancel() { status := "cancelled" }
       }
     }
@@ -36,4 +36,8 @@ system Acme {
     port: 4000
     auth: required
   }
+}
+
+language Domain {
+  term Customer { plural: Customers }
 }

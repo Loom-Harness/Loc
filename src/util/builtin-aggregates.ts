@@ -16,6 +16,9 @@
 // Pure data, zero dependencies beyond the name lists.
 
 import {
+  ACCESS_RECORD,
+  ACCESS_RECORD_RESPONSE,
+  ACCESS_RECORDS,
   AUDIT_ENTRIES,
   AUDIT_ENTRY_AGGREGATE,
   AUDIT_ENTRY_RESPONSE,
@@ -89,6 +92,9 @@ export type BuiltinStore =
       readonly indexes: readonly (readonly string[])[];
     };
 
+/** Every built-in is refused (403) until a `policy` line gates it, whatever the
+ *  system's `enforcement:`: reads until a `read <Name> requires …`, operations
+ *  until a `write <Name> requires …`. */
 export interface BuiltinAggregate {
   readonly name: string;
   /** The ambient repository a handler reads it through. */
@@ -284,8 +290,65 @@ export const AUDIT_STORE: BuiltinAggregate = {
   operations: [],
 };
 
+/** The access record: what a switch of the operating org into an org other
+ *  than the caller's home org leaves behind, in the operating org's own
+ *  `access_records` table.  One row per actor, reason and UTC day: the switch
+ *  gate inserts the day's first row and moves `lastSeen` and `count` on every
+ *  repeat. */
+export const ACCESS_RECORD_AGGREGATE: BuiltinAggregate = {
+  name: ACCESS_RECORD,
+  repository: ACCESS_RECORDS,
+  response: ACCESS_RECORD_RESPONSE,
+  seenBy:
+    "the tenancy registry's context, where the registry rung (`allow on <Registry> when …`) lets a caller switch into a foreign org",
+  store: { kind: "context", indexes: [["actor", "reason"]] },
+  capabilities: [],
+  fields: [
+    {
+      name: "actor",
+      type: "string",
+      optional: false,
+      column: "actor",
+      doc: "the principal id of the caller who switched",
+    },
+    {
+      name: "reason",
+      type: "string",
+      optional: false,
+      column: "reason",
+      doc: "the access reason the caller gave (`x-access-reason`)",
+    },
+    {
+      name: "firstSeen",
+      type: "datetime",
+      optional: false,
+      column: "first_seen",
+      doc: "the day's first switch for this actor and reason",
+    },
+    {
+      name: "lastSeen",
+      type: "datetime",
+      optional: false,
+      column: "last_seen",
+      doc: "the day's latest switch for this actor and reason",
+    },
+    {
+      name: "count",
+      type: "int",
+      optional: false,
+      column: "count",
+      doc: "the switches that day for this actor and reason",
+    },
+  ],
+  operations: [],
+};
+
 /** Every built-in aggregate, in a stable order. */
-export const BUILTIN_AGGREGATES: readonly BuiltinAggregate[] = [DEAD_LETTER_AGGREGATE, AUDIT_STORE];
+export const BUILTIN_AGGREGATES: readonly BuiltinAggregate[] = [
+  DEAD_LETTER_AGGREGATE,
+  AUDIT_STORE,
+  ACCESS_RECORD_AGGREGATE,
+];
 
 /** The descriptor of the built-in aggregate whose rows live in a runtime table
  *  (`store.kind === "outbox"`): a view over that table rather than a table of
@@ -295,6 +358,16 @@ export function runtimeTableStore(
 ): Extract<BuiltinStore, { kind: "outbox" }> | undefined {
   const store = builtinAggregate(name)?.store;
   return store?.kind === "outbox" ? store : undefined;
+}
+
+/** Whether `agg` keeps its rows in a runtime table (a built-in over the
+ *  outbox): it derives no table of its own.  The migration builder and the
+ *  persisted-table check both ask this, so they list the same tables. */
+export function keepsRowsInRuntimeTable(agg: {
+  readonly name: string;
+  readonly builtin?: boolean;
+}): boolean {
+  return agg.builtin === true && runtimeTableStore(agg.name) !== undefined;
 }
 
 /** The built-in aggregate named `name`, if it is one. */

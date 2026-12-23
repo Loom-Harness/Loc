@@ -66,10 +66,10 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
     expect(repo).not.toContain("schema.carts.customerId");
   });
 
-  it("reuses the unchanged toWire (wire contract independent of saving shape)", () => {
-    const repo = nodeFile(files, "db/repositories/cart-repository.ts")!;
-    expect(repo).toContain("toWire(root: Cart): unknown {");
-    expect(repo).toContain(
+  it("serializes as any other shape does (wire contract independent of saving shape)", () => {
+    const wire = [...files].find(([p]) => p.endsWith("/cart.wire.ts"))![1];
+    expect(wire).toContain("export function cartWire(root: Cart)");
+    expect(wire).toContain(
       "total: { amount: root.total.amount.toFixed(4, Decimal.ROUND_HALF_EVEN), currency: root.total.currency as string }",
     );
   });
@@ -213,7 +213,7 @@ describe("document save() applies the onCreate stamps", () => {
     expect(src).toContain('import { stampInsertThing } from "../platform/audit-stamp";');
     // The insert carries the stamped payload…
     expect(src).toMatch(
-      /\.insert\(schema\.things\)\.values\(\{[^}]*data: stampInsertThing\(data\)/,
+      /\.insert\(schema\.things\)\.values\(\{[^}]*data: aggregate\._applyInsertStamps\(stampInsertThing\(data\)\)/,
     );
   });
 

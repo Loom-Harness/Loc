@@ -30,3 +30,9 @@ context Orders has handlers {
     serves: FixtureApi
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term Order { plural: Orders }
+  term OrderBook { plural: OrderBooks }
+}

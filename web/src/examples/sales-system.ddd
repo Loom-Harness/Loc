@@ -154,7 +154,7 @@ system SalesSystem {
 
   // Hono backend — runs in the playground's runtime worker
   // (PGlite under the hood).
-  ui WebApp has scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
   }
 
   storage primary { type: postgres }
@@ -307,4 +307,12 @@ testCase TC-003 verifies AC-003 {
     Sales.Sales.Order.confirm,
     Sales.Sales.placeOrder
   ]
+}
+
+language Domain {
+  term Customer { plural: Customers }
+  term Product { plural: Products }
+  term Order { plural: Orders }
+  term OrderLine { plural: OrderLines }
+  term placeOrder { plural: placeOrders }
 }

@@ -79,8 +79,9 @@ function catalogedSources(): string[] {
   // A stdlib macro's `warn(...)` text (`loom.scaffold-name-taken`) renders from
   // the catalog at the macro, not from the expander.
   out.push(path.join("src", "macros", "stdlib", "scaffold", "_handlers-shared.ts"));
-  // `shareable`'s `error(...)` refusal (`loom.shareable-no-tenancy`) likewise.
-  out.push(path.join("src", "macros", "stdlib", "shareable", "shareable.ts"));
+  out.push(path.join("src", "macros", "stdlib", "scaffold", "_pages.ts"));
+  // `sharing`'s `error(...)` refusal (`loom.shareable-no-tenancy`) likewise.
+  out.push(path.join("src", "macros", "stdlib", "sharing", "sharing.ts"));
   // `tenantMembership`'s refusals (`loom.tenant-membership-*`) render from the catalog at the macro.
   out.push(path.join("src", "macros", "stdlib", "tenantMembership", "tenantMembership.ts"));
   // `partnership`'s refusals (`loom.partnership-*`) likewise.
@@ -137,6 +138,7 @@ function catalogedSources(): string[] {
   out.push(path.join("src", "language", "parse-errors.ts"));
   out.push(path.join("src", "language", "misplaced-declaration.ts"));
   out.push(path.join("src", "language", "storage-config-key.ts"));
+  out.push(path.join("src", "language", "channel-tenant-clause.ts"));
   // Phase ⑨ — the migration derivation's own refusals (F-018).  Like the
   // `_expr/target.ts` entry above, these are THROWN errors whose `code` is a
   // class property, not `accept()`/object-literal sites, so only the orphan

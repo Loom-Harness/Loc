@@ -10,7 +10,7 @@ system TenantSourcePath {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
 
   subdomain Core {
-    tenancy using Org
+    tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader) }
     permissions { membersManage }
     sensitivity { pii }
     context People has handlers {
@@ -23,7 +23,7 @@ system TenantSourcePath {
       }
 
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member is tenantOwned has tenantMembership(manage: membersManage, profileReaders: MemberProfileReader) { }
+      aggregate Member is tenantOwned { }
 
 
       seed default raw {
@@ -72,4 +72,12 @@ system TenantSourcePath {
     in { org: globex }
     expect(api.notes.getById(n)).toThrow(404)
   }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Note { plural: Notes }
+  term Member { plural: Members }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
 }

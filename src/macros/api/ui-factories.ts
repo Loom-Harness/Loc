@@ -35,6 +35,7 @@ import type {
   TernaryExpr,
   TypeRef,
   UiMember,
+  VariantArm,
 } from "../../language/generated/ast.js";
 import {
   mkArea,
@@ -63,7 +64,9 @@ import {
   mkStringLit,
   mkTernaryExpr,
   mkTypeRef,
+  mkVariantArm,
 } from "./_mk.js";
+import { typeAtom } from "./factories.js";
 import { _currentOrigin, _setContainer, _tag } from "./factories-internals.js";
 
 // ---------------------------------------------------------------------------
@@ -198,6 +201,37 @@ export function matchExpr(
     _setContainer(a, node, "arms", i);
   });
   if (elseExpr) _setContainer(elseExpr, node, "elseExpr");
+  return node;
+}
+
+/** A variant `match <subject> { <Variant> <binding> => value, … }` expression
+ * (e.g. an `OperationForm`'s `onResult: r => match r { Order o => toast("…") }`):
+ * one arm per variant of the subject's union. */
+export function variantMatch(
+  subject: Expression,
+  arms: ReadonlyArray<{ variant: TypeRef; binding?: string; value: Expression }>,
+): MatchExpr {
+  const origin = _currentOrigin();
+  const varArms: VariantArm[] = arms.map((a) => {
+    const varType = typeAtom(a.variant);
+    const arm = _tag(
+      mkVariantArm({
+        $type: "VariantArm",
+        varType,
+        value: a.value,
+        ...(a.binding !== undefined ? { binding: a.binding } : {}),
+      }),
+      origin,
+    );
+    _setContainer(varType, arm, "varType");
+    _setContainer(a.value, arm, "value");
+    return arm;
+  });
+  const node = _tag(mkMatchExpr({ $type: "MatchExpr", subject, arms: [], varArms }), origin);
+  _setContainer(subject, node, "subject");
+  varArms.forEach((a, i) => {
+    _setContainer(a, node, "varArms", i);
+  });
   return node;
 }
 

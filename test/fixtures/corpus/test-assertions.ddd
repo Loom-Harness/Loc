@@ -49,8 +49,7 @@ system TestAssertions {
           if status == "closed" { return Closed { reason: "already" } }
           return "open"
         }
-        operation refund() {
-          requires currentUser.permissions.contains(permissions.refund)
+        operation refund() requires currentUser.permissions.contains(permissions.refund) {
           status := "refunded"
         }
 
@@ -143,4 +142,9 @@ system TestAssertions {
     auth: required
     port: 4000
   }
+}
+
+language Domain {
+  term Customer { plural: Customers }
+  term Order { plural: Orders }
 }

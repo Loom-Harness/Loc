@@ -121,4 +121,9 @@ system FulfillmentSys {
     expect(api.archiveTracker.instances().count()).toBe(1)
   }
 }
+language Domain {
+  term Order { plural: Orders }
+  term OrderFulfillment { plural: OrderFulfillments }
+  term ArchiveTracker { plural: ArchiveTrackers }
+}
 // loom-test-source: test/fixtures/corpus/eventsourced-workflow.ddd

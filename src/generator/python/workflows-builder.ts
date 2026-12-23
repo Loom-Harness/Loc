@@ -9,9 +9,9 @@ import {
   observableWorkflows,
   refsRead,
   reposNeeded,
-  serviceOpReadPorts,
-  serviceReadPorts,
-  withReadPortRepos,
+  serviceOpReadRepos,
+  serviceReadRepos,
+  withReadRepoRepos,
   workflowNeedsCurrentUser,
   workflowPostBody,
   workflowRouteErrorStatuses,
@@ -39,7 +39,7 @@ import {
 import { workflowBodyUsesOwnState } from "../../ir/util/workflow-own-state.js";
 import { type WriteScopeContext, writeScopeContext } from "../../ir/util/write-scope-guards.js";
 import { type LinesPart, lines } from "../../util/code-builder.js";
-import { plural, pythonWireIdent, snake, workflowFnSnake } from "../../util/naming.js";
+import { pythonWireIdent, repositoryName, snake, workflowFnSnake } from "../../util/naming.js";
 import { workflowPreconditionThrowArgs } from "../_i18n/domain-floor.js";
 import { PY_IMPORTS, pyRef } from "../_imports/python.js";
 import { spellMarkers } from "../_imports/symbol.js";
@@ -294,22 +294,22 @@ function reposFor(wf: WorkflowIR): RepoNeed[] {
   return reposNeeded([wf.statements], wf.savesAtExit);
 }
 
-// --- read-port wiring (domain-services.md rev. 4) -----------------
+// --- read-repo wiring (domain-services.md rev. 4) -----------------
 //
-// A `reading`-tier domain-service operation declares one read-port repository
+// A `reading`-tier domain-service operation declares one read-repo repository
 // parameter per repo it reads; the orchestrating caller constructs each repo
 // handle and passes it ahead of the user args.  Both the call-site prepend
-// (`pyReadPortResolver`) and the repo construction (`mergeReadPortRepos`, over
-// `serviceReadPorts`) consume the SAME shared `readPortsForOperation`
+// (`pyReadRepoResolver`) and the repo construction (`mergeReadRepoRepos`, over
+// `serviceReadRepos`) consume the SAME shared `readReposForOperation`
 // derivation, so they stay in lockstep.  A PURE service call has zero ports →
 // no handle, no `await` → byte-identical.
 //
 // A `workflow` is not the only orchestrator that can call a reading service —
 // an explicit `commandHandler`/`queryHandler` can too, and
-// `explicit-handlers-emit.ts` reads the same resolver and `serviceReadPorts`
+// `explicit-handlers-emit.ts` reads the same resolver and `serviceReadRepos`
 // rather than growing a second derivation.
 
-/** Build the read-port resolver for a `reading`-tier domain-service call.
+/** Build the read-repo resolver for a `reading`-tier domain-service call.
  *  Given a `<service>.<op>` call, returns the repository handle var names
  *  (`snake(repo)` — the var the caller constructs) to prepend, in first-read
  *  order.  A pure service op has no ports → `[]` → byte-identical.
@@ -320,24 +320,24 @@ function reposFor(wf: WorkflowIR): RepoNeed[] {
  *  M-T5.14's python arm (`free = is_holder_free(holder)` against an
  *  `is_holder_free(accounts, holder)` declaration: ruff F821 on the missing
  *  import, and arity-short even with one). */
-export function pyReadPortResolver(
+export function pyReadRepoResolver(
   ctx: EnrichedBoundedContextIR,
 ): (service: string, op: string) => string[] {
   return (service, op) =>
-    serviceOpReadPorts(ctx, service, op).map((p) => DOMAIN_NAMES.python.binding(p.repo));
+    serviceOpReadRepos(ctx, service, op).map((p) => DOMAIN_NAMES.python.binding(p.repo));
 }
 
-/** Merge a workflow's directly-used repos with the read-port repos its
+/** Merge a workflow's directly-used repos with the read-repo repos its
  *  `reading`-tier domain-service calls require, de-duplicated by repository
  *  name (a repo the workflow already constructs is not added twice).  Service
  *  ports append after the workflow's own repos so a port-only project stays a
  *  pure extension. */
-function mergeReadPortRepos(
+function mergeReadRepoRepos(
   own: RepoNeed[],
   wf: WorkflowIR,
   ctx: EnrichedBoundedContextIR,
 ): RepoNeed[] {
-  return withReadPortRepos(own, serviceReadPorts(wf.statements, [], ctx));
+  return withReadRepoRepos(own, serviceReadRepos(wf.statements, [], ctx));
 }
 
 /** Whether a `match` arm (or any arm of `st` — a binding name is scoped to
@@ -540,13 +540,13 @@ function workflowRoute(
       .join(", ");
     out.push(`        self = ${SIMPLE_NAMESPACE}(${initKwargs})`);
   }
-  // Read-port repos (domain-services.md rev. 4): a `reading`-tier
+  // Read-repo repos (domain-services.md rev. 4): a `reading`-tier
   // domain-service call the workflow makes needs a live repository handle, so
   // the workflow constructs `<Agg>Repository(session, …)` for those repos even
-  // when its own body never reads them — `mergeReadPortRepos` folds the service
+  // when its own body never reads them — `mergeReadRepoRepos` folds the service
   // ports into the workflow's repo set, de-duplicated by repo name.  A pure
   // service call adds no ports → byte-identical.
-  const repos = mergeReadPortRepos(reposFor(wf), wf, ctx);
+  const repos = mergeReadRepoRepos(reposFor(wf), wf, ctx);
   for (const r of repos) {
     out.push(
       `        ${DOMAIN_NAMES.python.binding(r.repoName)} = ${repoClassRef(r.aggName)}(session, ${dispatcherExpr})`,
@@ -576,14 +576,14 @@ function workflowRoute(
   // re-indenting the rendered lines afterwards.
   const stmtChunks = renderWorkflowStmtChunks(
     wf.statements,
-    // Thread the read-port resolver so a `reading`-tier domain-service call in
+    // Thread the read-repo resolver so a `reading`-tier domain-service call in
     // the body is supplied its repository handle(s) ahead of the user args
     // (domain-services.md rev. 4).  PURE service calls resolve to
     // `[]` → byte-identical.
     pyWorkflowStmtTarget(
       {
         thisName: corrParam ? "state" : "self",
-        readPortArgs: pyReadPortResolver(ctx),
+        readRepoArgs: pyReadRepoResolver(ctx),
       },
       ctx,
       liveLetNames(wf.statements, wf.savesAtExit),
@@ -611,7 +611,7 @@ function workflowRoute(
   }
   const resultCtx = {
     thisName: corrParam ? "state" : "self",
-    readPortArgs: pyReadPortResolver(ctx),
+    readRepoArgs: pyReadRepoResolver(ctx),
   };
   // The steps after the body, in the plan's order (`workflowPostBody`).  The
   // request's session is committed by `TransactionMiddleware` once the route
@@ -641,7 +641,7 @@ function workflowRoute(
           "workflow_result",
           (agg) =>
             DOMAIN_NAMES.python.binding(
-              repos.find((r) => r.aggName === agg)?.repoName ?? plural(agg),
+              repos.find((r) => r.aggName === agg)?.repoName ?? repositoryName(agg),
             ),
           (f) => instanceFieldValue("state", f),
           wf.instanceWireShape ?? [],

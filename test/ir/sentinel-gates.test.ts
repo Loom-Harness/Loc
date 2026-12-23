@@ -100,7 +100,7 @@ system ScaffoldRoute {
   api OpsApi has routes(of: Work)
   storage pg { type: postgres }
   resource st { for: Ops, kind: state, use: pg }
-  ui Console has scaffold(aggregates: [Job]) {
+  ui Console has scaffold(aggregates: [Job], api: [OpsApi]) {
     page Dashboard { route: "${customRoute}" body: Stack { Heading { "D", level: 1 } } }
 ${extra}
   }

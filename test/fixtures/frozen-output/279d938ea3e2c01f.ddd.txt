@@ -22,18 +22,15 @@ system AbsentClaim {
         customer: string
         approved: bool
         // Only the quote's own customer approves it.
-        operation approve() {
-          requires currentUser.customerId == customer
+        operation approve() requires currentUser.customerId == customer {
           approved := true
         }
         // Any caller that carries a customer claim may flag it.
-        operation claim() {
-          requires currentUser.customerId != null
+        operation claim() requires currentUser.customerId != null {
           approved := false
         }
         // Any caller that carries a region list may route it.
-        operation dispatch() {
-          requires currentUser.regions != null
+        operation dispatch() requires currentUser.regions != null {
           approved := false
         }
       }
@@ -82,4 +79,8 @@ system AbsentClaim {
     api.quotes.destroy(q)
     expect(api.quotes.all().total).toBe(0)
   }
+}
+
+language Domain {
+  term Quote { plural: Quotes }
 }

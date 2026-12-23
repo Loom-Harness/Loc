@@ -14,7 +14,7 @@ const SRC = `
     subdomain Platform {
       tenancy using Organization
       context Accounts has handlers {
-        aggregate Organization is tenantRegistry {
+        aggregate Organization {
           name: string
         }
       }

@@ -61,3 +61,7 @@ system SortOrderUi {
     port: 3001
   }
 }
+
+language Domain {
+  term Card { plural: Cards }
+}

@@ -29,34 +29,34 @@ function posAt(source: string, needle: string, from = 0): Position {
 }
 
 const SRC = `
-capability tenantRegistry { parent: Self id? }
+capability regionTree { parent: Self id? }
 system D { subdomain M { context C {
-  aggregate Org is tenantRegistry { name: string }
-  aggregate Region is tenantRegistry { label: string }
+  aggregate Org is regionTree { name: string }
+  aggregate Region is regionTree { label: string }
 }}}
 `;
 
 describe("capability LSP navigation (typed-capabilities.md Phase 5)", () => {
-  it("go-to-definition: `is tenantRegistry` → the capability declaration", async () => {
+  it("go-to-definition: `is regionTree` → the capability declaration", async () => {
     const Ddd = freshServices();
     const { document } = await validationHelper(Ddd)(SRC);
     const uri = document.textDocument.uri;
-    const pos = posAt(SRC, "tenantRegistry", SRC.indexOf("is tenantRegistry"));
+    const pos = posAt(SRC, "regionTree", SRC.indexOf("is regionTree"));
     const links = await Ddd.lsp.DefinitionProvider!.getDefinition(document, {
       textDocument: { uri },
       position: pos,
     });
     expect(links?.length).toBe(1);
     // The target's selection range points at the declaration's name line.
-    const declLine = SRC.slice(0, SRC.indexOf("capability tenantRegistry")).split("\n").length - 1;
+    const declLine = SRC.slice(0, SRC.indexOf("capability regionTree")).split("\n").length - 1;
     expect(links![0]!.targetSelectionRange.start.line).toBe(declLine);
   });
 
-  it("go-to-definition: `is tenantRegistry` → the capability declaration", async () => {
+  it("go-to-definition: `is regionTree` → the capability declaration", async () => {
     const Ddd = freshServices();
     const { document } = await validationHelper(Ddd)(SRC);
     const uri = document.textDocument.uri;
-    const pos = posAt(SRC, "tenantRegistry", SRC.indexOf("is tenantRegistry"));
+    const pos = posAt(SRC, "regionTree", SRC.indexOf("is regionTree"));
     const links = await Ddd.lsp.DefinitionProvider!.getDefinition(document, {
       textDocument: { uri },
       position: pos,
@@ -68,13 +68,13 @@ describe("capability LSP navigation (typed-capabilities.md Phase 5)", () => {
     const Ddd = freshServices();
     const { document } = await validationHelper(Ddd)(SRC);
     const uri = document.textDocument.uri;
-    const pos = posAt(SRC, "tenantRegistry"); // first occurrence = the declaration
+    const pos = posAt(SRC, "regionTree"); // first occurrence = the declaration
     const refs = await Ddd.lsp.ReferencesProvider!.findReferences(document, {
       textDocument: { uri },
       position: pos,
       context: { includeDeclaration: false },
     });
-    // The `is tenantRegistry` and `is tenantRegistry` use sites.
+    // The `is regionTree` and `is regionTree` use sites.
     expect(refs.length).toBe(2);
   });
 

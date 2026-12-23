@@ -40,3 +40,7 @@ system HSF {
     design: "dracula"
   }
 }
+
+language Domain {
+  term Product { plural: Products }
+}

@@ -17,7 +17,7 @@
 //   M3  seeded AST edit               — random, nightly (not yet implemented)
 //
 // The invariant asserted over the variants lives in
-// `test/conformance/corpus-mutation.test.ts`: a variant is either REJECTED with
+// `test/conformance/corpus-mutation-gate.ts`: a variant is either REJECTED with
 // a `loom.*` diagnostic, or it generates cleanly on every backend the feature
 // declares.  Anything in between — accepted, emitted, and broken — is the class
 // this catalog exists to find.

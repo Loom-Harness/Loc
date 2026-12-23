@@ -30,7 +30,7 @@ system ShopArity {
     }
   }
   api ShopApi has routes(of: Sales)
-  ui Web has scaffold(aggregates: [Order, Invoice]) {
+  ui Web has scaffold(aggregates: [Order, Invoice], api: [ShopApi]) {
     api Shop: ShopApi
   }
   storage primary { type: postgres }
@@ -44,4 +44,10 @@ system ShopArity {
     ui: Web { Shop: api }
     port: 4000
   }
+}
+
+language Domain {
+  term Sale { plural: Sales }
+  term Order { plural: Orders }
+  term Invoice { plural: Invoices }
 }

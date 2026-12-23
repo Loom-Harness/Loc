@@ -25,7 +25,9 @@ async function diags(body: string) {
       workflow Onboarding { create(c: Customer) { let z = 1 } }
       ${body}
     }
-  `);
+  
+language Domain { term Customer { plural: Customers } term Cart { plural: Carts } term Onboarding { plural: Onboardings } }
+`);
   expect(errors).toEqual([]);
   return validateLoomModel(enrichLoomModel(lowerModel(model)));
 }
@@ -235,7 +237,7 @@ describe("IR validator — domainService no-infra contract", () => {
 // `lowerDomainService` indexes the repositories it resolves reads against from
 // `env.ctx.members` alone, so a body naming ANOTHER context's repository never
 // lowers to a `repo-read`: the receiver stays a `ref` with
-// `refKind: "unknown"`, the tier classifier calls the op `pure`, no read-port
+// `refKind: "unknown"`, the tier classifier calls the op `pure`, no read-repo
 // is derived, and all five backends render the unresolved name verbatim
 // (TS2304 / CS0103 / "cannot find symbol" / NameError / "undefined variable" —
 // see the emitted-output half in
@@ -260,7 +262,9 @@ async function crossDiags(orderingBody: string) {
         }
       }
     }
-  `);
+  
+language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
+`);
   expect(errors).toEqual([]);
   return validateLoomModel(enrichLoomModel(lowerModel(model)));
 }

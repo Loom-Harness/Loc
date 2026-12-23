@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { cliInvocation, renderStarter } from "../../src/cli/new-templates.js";
 import { frameworkFacts } from "../../src/platform/target-facts.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
@@ -96,12 +97,12 @@ describe("ddd new — the crud starter's named read is on the wire", () => {
         name: "myApp",
         template: "crud",
         platform,
-        design: platform === "elixir" ? "coreComponents" : "mantine",
+        design: platform === "elixir" ? "coreComponents" : "shadcn",
         invocation: "ddd",
       });
       expect(src).toContain("pagedHandler(of: TasksInProject)");
       expect(src).toContain("pagedRoute(of: TasksInProject)");
-      const files = await generateSystemFiles(src);
+      const files = await generateSystemFiles(withPlurals(src));
       const routed = [...files.values()].some((c) =>
         c.includes("/tasks/projections/tasks_in_project"),
       );
@@ -111,13 +112,13 @@ describe("ddd new — the crud starter's named read is on the wire", () => {
 });
 
 describe("ddd new — platform/frontend wiring", () => {
-  it("node scaffolds a separate React frontend (default mantine)", () => {
+  it("node scaffolds a separate React frontend (default shadcn)", () => {
     const tmp = tmpdir();
     const out = path.join(tmp, "p");
     runCli(["new", "app", "-o", out]); // node is the default platform
     const src = fs.readFileSync(path.join(out, "main.ddd"), "utf8");
     expect(src).toContain("platform: web");
-    expect(src).toContain("design: mantine");
+    expect(src).toContain("design: shadcn");
     fs.rmSync(tmp, { recursive: true });
   });
 

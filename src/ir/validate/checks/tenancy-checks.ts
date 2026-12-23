@@ -46,71 +46,6 @@ function typeName(t: TypeIR): string {
   return t.kind === "primitive" ? t.name : t.kind;
 }
 
-/** Structural checks for the `tenantRegistry` marker capability (tenancy.md):
- *  it is opted into only under a system with a tenancy, exactly one aggregate
- *  carries it, and that aggregate is the `of <Registry>` target. */
-function validateTenantRegistry(sys: SystemIR, diags: LoomDiagnostic[]): void {
-  const registries: { ctx: string; agg: string }[] = [];
-  for (const mod of sys.subdomains) {
-    for (const ctx of mod.contexts) {
-      for (const agg of ctx.aggregates) {
-        if (hasTenantRegistry(agg)) registries.push({ ctx: ctx.name, agg: agg.name });
-      }
-    }
-  }
-  if (registries.length === 0) return;
-
-  // The tree has no meaning without a tenancy that names
-  // the registry — fail-closed.
-  if (!sys.tenancy) {
-    for (const r of registries) {
-      diags.push({
-        severity: "error",
-        code: "loom.tenant-registry-without-tenancy",
-        message: diagMessage("loom.tenant-registry-without-tenancy", {
-          agg: r.agg,
-          name: sys.name,
-        }),
-        source: `${r.ctx}/${r.agg}`,
-      });
-    }
-    return;
-  }
-
-  // Exactly one registry aggregate — 'tenantRegistry' is the singular registry marker.
-  if (registries.length > 1) {
-    for (const r of registries) {
-      diags.push({
-        severity: "error",
-        code: "loom.tenancy-registry-duplicate",
-        message: diagMessage("loom.tenancy-registry-duplicate", {
-          name: sys.name,
-          length: registries.length,
-          registries: registries.map((x) => `'${x.agg}'`).join(", "),
-          registryName: sys.tenancy.registryName,
-        }),
-        source: `${r.ctx}/${r.agg}`,
-      });
-    }
-    return;
-  }
-
-  // The one registry must BE the `of <Registry>` target — the marker sits on
-  // the aggregate the tenancy claim keys into, nowhere else.
-  const only = registries[0];
-  if (only && only.agg !== sys.tenancy.registryName) {
-    diags.push({
-      severity: "error",
-      code: "loom.tenancy-registry-not-target",
-      message: diagMessage("loom.tenancy-registry-not-target", {
-        agg: only.agg,
-        registryName: sys.tenancy.registryName,
-      }),
-      source: `${only.ctx}/${only.agg}`,
-    });
-  }
-}
-
 /** A `when` condition's identity for the duplicate check: two level rules for
  *  one aggregate are ambiguous only when they admit the same callers. */
 function whenKey(when: ExprIR | undefined): string {
@@ -636,7 +571,6 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
   validateTenantSources(sys, diags);
   validateRootCreateGated(sys, diags);
   validateOrgContextGate(sys, diags);
-  validateTenantRegistry(sys, diags);
   validateRegistryConstructible(sys, diags);
   validatePolicyReadLevels(sys, diags);
   validatePolicyWriteLevels(sys, diags);

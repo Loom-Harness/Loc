@@ -1,7 +1,6 @@
 import type { DesignPackInspector } from "../../util/design-pack-defects.js";
 import type { BoundedContextIR, EnrichedLoomModel, SystemIR } from "../types/loom-ir.js";
 import { allContexts } from "../types/loom-ir.js";
-import { validateAccessRecord } from "./checks/access-record-checks.js";
 import { validateAggregateConstructible } from "./checks/aggregate-constructible-checks.js";
 import { validateAnonymousRoutes } from "./checks/anonymous-route-checks.js";
 import {
@@ -14,6 +13,7 @@ import {
   validateUnservedApis,
 } from "./checks/api-checks.js";
 import { validateAppendOnlyWrites } from "./checks/append-only-checks.js";
+import { validateBaseReads } from "./checks/base-read-checks.js";
 import {
   validateApplierBodies,
   validatePartConstructionOwner,
@@ -32,6 +32,7 @@ import { validateElixirMatchStatements } from "./checks/elixir-match-stmt-checks
 import { validateEntityPartParams } from "./checks/entity-part-param-checks.js";
 import {
   validateApplierMaskSources,
+  validateEventDefaults,
   validateEventStreamReads,
 } from "./checks/event-stream-checks.js";
 import { validateExistsQuantifiers } from "./checks/exists-checks.js";
@@ -43,7 +44,12 @@ import { validateHostedTypeNames } from "./checks/hosted-type-name-checks.js";
 import { validateIfStatementPlacement } from "./checks/if-stmt-checks.js";
 import { validateIndexSuggestions } from "./checks/index-suggestion-checks.js";
 import { validateLoopGateImplication } from "./checks/loop-gate-implication-checks.js";
-import { validateBrokerEventMasks, validateMaskSinks } from "./checks/mask-sink-checks.js";
+import {
+  validateBrokerEventMasks,
+  validateExposedFields,
+  validateMaskSinks,
+  validateStateMasks,
+} from "./checks/mask-sink-checks.js";
 import { validateMemberResolution } from "./checks/member-resolution-checks.js";
 import {
   validateMigrationDataSteps,
@@ -56,6 +62,7 @@ import { validateOptionalBindings } from "./checks/optional-binding-checks.js";
 import { validateOrglessGates } from "./checks/orgless-gate-checks.js";
 import { validatePagedParamNames } from "./checks/paged-param-checks.js";
 import { validatePersistedCollectionPositions } from "./checks/persisted-collection-checks.js";
+import { validatePortBindings, validatePortContext } from "./checks/port-checks.js";
 import { validateProjections } from "./checks/projection-checks.js";
 import { validateProjectionForeignSources } from "./checks/projection-foreign-source-checks.js";
 import {
@@ -72,15 +79,16 @@ import {
   validateTimerTenantReads,
 } from "./checks/reactor-principal-checks.js";
 import { validateMemberRepositoryAccess } from "./checks/repo-access-checks.js";
-import { validateRequiresPlacement } from "./checks/requires-placement-checks.js";
 import { validateReservedFieldNames } from "./checks/reserved-field-name-checks.js";
 import { validateReservedSurfaces } from "./checks/reserved-surfaces.js";
 import { validateResourceOpPlacement } from "./checks/resource-op-positions.js";
 import { validateResourceReadGates } from "./checks/resource-read-gate-checks.js";
 import { validateResponseRecords } from "./checks/response-record-checks.js";
+import { validateRowRuledEvents } from "./checks/row-ruled-event-checks.js";
 import { validateSavePreconditions } from "./checks/save-precondition-checks.js";
 import { validateSensitiveFlow } from "./checks/sensitive-flow-checks.js";
 import {
+  validateSensitiveCommandResults,
   validateSensitiveServed,
   validateSensitivityCatalogue,
 } from "./checks/sensitivity-checks.js";
@@ -200,6 +208,7 @@ import { validateWithOrg } from "./checks/with-org-checks.js";
 import {
   validateEventChannelAmbiguous,
   validateHandlerCollectionLets,
+  validateHandlerCreateCalls,
   validateHandlerInlineRepoCalls,
   validateWorkflows,
 } from "./checks/workflow-checks.js";
@@ -216,8 +225,10 @@ export {
 } from "./checks/diagnostic.js";
 export { firstNonQueryableNode } from "./checks/shared.js";
 
+import { validateCreatePosition } from "./checks/create-position-checks.js";
 import { validateLoweringViolations } from "./checks/lowering-checks.js";
 import { validatePageCalls } from "./checks/page-call-checks.js";
+import { validateUnlinkedPages } from "./checks/page-unlinked.js";
 import { validateUnresolvedTypes } from "./checks/unresolved-type-checks.js";
 
 // ---------------------------------------------------------------------------
@@ -336,6 +347,7 @@ export function validateLoomModel(
     // is refused here rather than failing on a generated page.
     validateUiReadsServed(sys, diags);
     validatePageCalls(sys, diags);
+    validateUnlinkedPages(sys, diags);
     // Every construct × position a deployable's target cannot render, read off
     // the capability table (`src/util/target-capabilities.ts`).
     validateTargetCapabilities(sys, diags);
@@ -362,6 +374,7 @@ export function validateLoomModel(
     validateFlutterPrimitiveSupport(sys, diags);
     validateRelayTargetNotSubscribed(sys, diags);
     validatePagedQueryHandlerShape(sys, diags);
+    validateBaseReads(sys, diags);
     validateColumnlessProjectionSources(sys, diags);
     validateDocumentAggregationFilters(sys, diags);
     validateCrossContextRepositoryProjections(sys, diags);
@@ -385,7 +398,6 @@ export function validateLoomModel(
     validateTenantScopes(sys, diags);
     validateWithOrg(sys, diags);
     // The switch outside the caller's top org leaves an access record.
-    validateAccessRecord(sys, diags);
     // Advisory index-suggestion lint (uniqueness-and-indexes.md §11,
     // D-INDEX-SUGGEST) — WARNING-severity `loom.index-suggestion` for a
     // query-filtered column with no covering index.  Never auto-derives; rides
@@ -399,20 +411,19 @@ export function validateLoomModel(
     // through `update`.  Points at `immutable` (and `managed` for the create
     // half), which leave the operation free to assign it.
     validateUpdateGateSuggestions(sys, diags);
-    // `loom.requires-not-leading`: a `requires` past the leading run that
-    // reads no row and no local, so it could sit on the gate ladder but runs
-    // in the domain method after the load, `If-Match` and `when`.
-    validateRequiresPlacement(sys, diags);
     // Advisory `loom.loop-gate-not-implied`: a loop over a list read calls a
     // `when`-gated operation whose gate the read's predicate does not carry.
     for (const mod of sys.subdomains) {
       for (const ctx of mod.contexts) validateLoopGateImplication(ctx, diags);
     }
-    // Advisories `loom.effect-in-transaction` / `loom.effect-in-query` (an
-    // outside effect inside a database transaction or a query handler).
+    // Advisory `loom.effect-in-transaction` (an outside effect inside a
+    // database transaction) and error `loom.effect-in-query` (one in a query
+    // handler).
     for (const mod of sys.subdomains) {
       for (const ctx of mod.contexts) validateTransactionHints(ctx, diags);
     }
+    // `loom.port-unbound`: a hosted port with no adapter in `adapters:`.
+    validatePortBindings(sys, diags);
     // Advisory `loom.crud-hard-delete`: a `softDeletable` aggregate whose
     // `crud`-synthesised `destroy` is a hard DELETE (documented; the remedy
     // is `crud(updateOnly: true)` + `softDelete`).  Same advisory channel.
@@ -454,6 +465,7 @@ export function validateLoomModel(
     validateUnknownRepositoryReads(c, diags);
     validateHistoryReads(c, diags);
     validateEventStreamReads(c, diags);
+    validateEventDefaults(c, diags);
     validateSnapshotCalls(c, diags);
     validateApplierMaskSources(c, diags);
     validatePersistedTableCollisions(c, diags);
@@ -503,6 +515,7 @@ export function validateLoomModel(
     // `validateWorkflows`).
     validateHandlerInlineRepoCalls(c, diags);
     validateHandlerCollectionLets(c, diags);
+    validateHandlerCreateCalls(c, diags);
     validateOptionalBindings(c, diags);
     // Ruling D1: a reactor's gates are evaluated against the system principal;
     // warn on one it can never satisfy.
@@ -512,6 +525,7 @@ export function validateLoomModel(
     validateContainmentCycles(c, diags);
     validatePermissionRefs(c, diags);
     validateResourceOpPlacement(c, diags);
+    validatePortContext(c, diags);
     validateLifecycleBodyDropped(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateNamedLifecycleDropped(c, diags);
     validateUnmappedErrorStatuses(c, diags);
@@ -535,6 +549,8 @@ export function validateLoomModel(
       systemOfContext.get(c)?.subdomains.flatMap((sd) => sd.contexts),
     );
     validateMaskSinks(c, diags);
+    validateStateMasks(c, diags);
+    validateExposedFields(c, diags);
     validateSensitiveFlow(c, diags);
     validateAuditedOperationSupport(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
   }
@@ -551,6 +567,7 @@ export function validateLoomModel(
   // Migration table steps: the target resolves, unambiguously, and a move
   // between modules stays within one database.
   validateTableSteps(loom, diags);
+  validateRowRuledEvents(loom, diags);
   // A declared migration block on a SELF-PROVISIONING persistence adapter
   // (dapper / mikroorm): both skip the phase-⑨ chain entirely, so the step
   // would silently no-op (dapper) or drop+add the column (mikroorm).
@@ -564,6 +581,7 @@ export function validateLoomModel(
   // nothing else — the response DTO serves the value in cleartext.  Say so at
   // the declaration until the wire masking lands (M-T3.8 phases 2-4).
   validateSensitiveServed(loom, diags);
+  validateSensitiveCommandResults(loom, diags);
   validateSensitivityCatalogue(loom, diags);
   // Explicit transport bindings (unfoldable-api-derivation.md, Layer 4): every
   // `route ... -> Context.Handler` target must resolve.  Whole-model (routes are
@@ -593,6 +611,7 @@ export function validateLoomModel(
   validateIfStatementPlacement(loom, diags);
   validateElixirMatchStatements(loom, diags);
   validateElixirBoundMutatingCalls(loom, diags);
+  validateCreatePosition(loom, diags);
   // Last: it speaks only when no check above refused the model.
   validateUnresolvedTypes(loom, diags);
   validateLoweringViolations(loom, diags);

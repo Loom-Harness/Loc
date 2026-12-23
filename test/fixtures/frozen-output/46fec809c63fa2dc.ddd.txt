@@ -53,4 +53,7 @@ system ServerDefaultsScaffolded {
     auth: required
   }
 }
+language Domain {
+  term Ticket { plural: Tickets }
+}
 // loom-test-source: test/fixtures/corpus/server-defaults-scaffolded.ddd

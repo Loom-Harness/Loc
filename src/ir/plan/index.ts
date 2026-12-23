@@ -137,7 +137,6 @@ export {
   type HoistedGate,
   ladderGates,
   mergePatchUpdateLadder,
-  misplacedGates,
   operationLadder,
   probeUndecided,
   READ_FIRST_GATE_ORDER,
@@ -199,6 +198,22 @@ export {
 } from "./observers.js";
 export { lookupOp } from "./operation-lookup.js";
 export { type CallParameter, callParameters, type PageApiCall, pageCallsOf } from "./page-calls.js";
+export {
+  type AdapterSetting,
+  adapterBaseUrl,
+  adapterSettings,
+  bodyPorts,
+  type OutsideCall,
+  outsideCallClass,
+  PORT_CALL_TIMEOUT_MS,
+  PORT_EFFECT_KEY_BASES,
+  type PortBinding,
+  portBinding,
+  portCallOf,
+  portContract,
+  portEffectStep,
+  UPSTREAM_FAILED,
+} from "./ports.js";
 export { type ProbeSubject, requirementsForProbe } from "./probe-requirements.js";
 export {
   assignsFoldKey,
@@ -273,6 +288,7 @@ export {
   type RouteSuccess,
   routeSuccess,
 } from "./route-success.js";
+export { type RoutedOperation, routedOperations } from "./routed-operations.js";
 export {
   alwaysRefusedError,
   hasSavePreconditions,
@@ -283,13 +299,13 @@ export {
   savePreconditionTokenFields,
 } from "./save-preconditions.js";
 export {
-  domainServiceReadPorts,
-  type ReadPort,
-  serviceOpReadPorts,
-  serviceReadPorts,
+  domainServiceReadRepos,
+  type ReadRepo,
+  serviceOpReadRepos,
+  serviceReadRepos,
   servicesCalled,
-  withReadPortRepos,
-} from "./service-read-ports.js";
+  withReadRepoRepos,
+} from "./service-read-repos.js";
 export {
   type SnapshotMember,
   type SnapshotMemberForm,
@@ -334,6 +350,7 @@ export {
   deferredCreates,
   type ParentFirstSaves,
   parentFirstSaves,
+  savesOwedAtExit,
   withParentFirstSaves,
 } from "./workflow-parent-saves.js";
 export {
@@ -379,6 +396,7 @@ export {
   esStarterSharesEvent,
   type SubscriptionHandler,
   subscriptionHandler,
+  subscriptionOrdinal,
 } from "./workflow-subscriptions.js";
 export {
   type BodyIsolation,

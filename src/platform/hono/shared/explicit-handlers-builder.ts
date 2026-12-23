@@ -22,21 +22,25 @@ import {
 } from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
+import { redactWire } from "../../../generator/typescript/repository-wire-builder.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
 import { type CachedHandlerRead, cachedHandlerRead } from "../../../ir/plan/cache.js";
 import { crossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
+import { EFFECT_KEY_HEADER } from "../../../ir/plan/effect-key.js";
 import { type EntryKind, requiresSignIn } from "../../../ir/plan/entry-surface.js";
 import { type BodyEntry, bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
 import { handlerWritesHistory } from "../../../ir/plan/handler-audit.js";
 import { type HatchHost, handlerHatch } from "../../../ir/plan/handler-hatch.js";
 import {
   bodyIsolation,
+  bodyPorts,
   byIdLoadScope,
   handlerNeedsCurrentUser,
   handlerScope,
   type ResourceCalls,
   resourceCalls,
+  savesOwedAtExit,
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { handlersDeleteRows } from "../../../ir/plan/referenced-delete.js";
@@ -55,6 +59,7 @@ import {
 import { bytesType } from "../../../ir/util/bytes-type.js";
 import { handlerAction } from "../../../ir/util/handler-action.js";
 import { bodyCreatesNeedCurrentUser } from "../../../ir/util/op-gates.js";
+import { responseMaskPlan, responseWireFor } from "../../../ir/util/response-wire.js";
 import {
   reasonPhrase,
   successPhrase,
@@ -212,7 +217,7 @@ import {
 } from "../../../ir/util/routed-handler.js";
 import { workflowEmits } from "../../../ir/util/walk.js";
 import { writeScopeContext } from "../../../ir/util/write-scope-guards.js";
-import { plural, snake } from "../../../util/naming.js";
+import { repositoryName, snake } from "../../../util/naming.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import {
   emitWireSchema,
@@ -233,10 +238,12 @@ import {
   entryErrorAnswer,
   entryResultLines,
   honoWorkflowStmtTarget,
-  mergeHandlerReadPortRepos,
+  maskedAggregates,
+  mergeHandlerReadRepoRepos,
   NO_CROSS_ORG,
-  readPortResolver,
+  readRepoResolver,
   renderExprWithParams,
+  repoHandles,
 } from "./workflow-builder.js";
 import type { SentRecord } from "./workflow-send-builder.js";
 
@@ -262,11 +269,16 @@ type Handler = CommandHandlerIR | QueryHandlerIR;
 // still wires up identically (metadata + param coercion), but instead of a
 // rendered workflow body it calls a scaffold-once, user-owned impl module the
 // user fills in.  The impl path/name is DETERMINISTIC and stable forever
-// (renames would orphan user code): `src/application/<kebab>-handler-impl.ts`
+// (renames would orphan user code): `<context>/<kebab>-handler-impl.ts`
 // exporting `<camelName>Impl`.
 
-/** Kebab basename of a handler impl file (`PlaceOrder` → `place-order`). */
-const handlerKebab = (name: string): string => snake(name).replace(/_/g, "-");
+/** Kebab basename of a handler impl file (`PlaceOrder` → `place-order`).  A
+ *  name that already ends in `Handler` keeps one: the file adds the suffix
+ *  (`ChargeInvoiceHandler` → `charge-invoice`, so `charge-invoice-handler-impl.ts`). */
+const handlerKebab = (name: string): string => {
+  const stem = name.length > "Handler".length ? name.replace(/Handler$/, "") : name;
+  return snake(stem).replace(/_/g, "-");
+};
 /** The system and deployable a route is served on. */
 export interface CacheHost {
   readonly sys: SystemIR;
@@ -401,6 +413,69 @@ function returnEntity(
   return owning
     ? { agg: owning.name, isCollection: info.isCollection, respName: `${info.base}Response` }
     : undefined;
+}
+
+/** The statements turning what an `extern` body returned (`v`) into the
+ *  response body, or undefined when the result holds no aggregate.  The body
+ *  hands back domain objects, whose state is private and unmasked, so each
+ *  aggregate in the result goes out through its repository's `toWire` /
+ *  `toWireMasked`, as a bodied handler's does.  A union's aggregate variant is
+ *  the tagged record the body built: only the response record's fields go out,
+ *  redacted by the same mask plan. */
+function externProjection(
+  h: Handler,
+  ctx: EnrichedBoundedContextIR,
+): ((v: string) => string[]) | undefined {
+  const rt = h.returnType;
+  if (!rt) return undefined;
+  if (rt.kind === "union") {
+    const arms = ctx.aggregates.filter((a) =>
+      rt.variants.some((t) => t.kind === "entity" && t.name === a.name),
+    );
+    if (arms.length === 0) return undefined;
+    return (v) =>
+      arms.flatMap((agg) => {
+        const plan = responseMaskPlan(ctx.payloads, agg, agg.parts);
+        const keys = responseWireFor(ctx.payloads, agg).map((f) => `${f.name}: __arm.${f.name}`);
+        const id = keys.some((k) => k.startsWith("id:")) ? [] : ["id: __arm.id"];
+        return [
+          `    if (${v}.type === ${JSON.stringify(agg.name)}) {`,
+          `      const __arm = ${v} as Record<string, unknown>;`,
+          `      const __wire: Record<string, unknown> = { ${[...id, ...keys].join(", ")} };`,
+          ...(plan
+            ? [
+                `      const currentUser = ${T.requireCurrentUser}();`,
+                ...redactWire(plan, "__wire", "      ", { n: 0 }),
+              ]
+            : []),
+          `      ${v} = { type: ${JSON.stringify(agg.name)}, ...__wire };`,
+          `    }`,
+        ];
+      });
+  }
+  const paged = pagedReturn(rt);
+  const found = paged
+    ? ctx.aggregates.find((a) => paged.arg.kind === "entity" && a.name === paged.arg.name)
+    : ctx.aggregates.find((a) => a.name === returnEntity(h, ctx)?.agg);
+  if (!found) return undefined;
+  const repo = `__out${found.name}`;
+  const method = aggregateWireMasked(found) ? "toWireMasked" : "toWire";
+  const wire = (x: string): string =>
+    `${repo}.${method}(${x} as Parameters<typeof ${repo}.${method}>[0]${
+      method === "toWireMasked" ? `, ${T.requireCurrentUser}()` : ""
+    })`;
+  const collection = !paged && returnEntity(h, ctx)!.isCollection;
+  return (v) => [
+    `    const ${repo} = new ${found.name}Repository(db, events);`,
+    ...(paged
+      ? [
+          `    const __page = ${v} as { items: unknown[] };`,
+          `    ${v} = { ...__page, items: __page.items.map((__e) => ${wire("__e")}) };`,
+        ]
+      : collection
+        ? [`    ${v} = (${v} as unknown[]).map((__e) => ${wire("__e")});`]
+        : [`    ${v} = ${v} == null ? ${v} : ${wire(v)};`]),
+  ];
 }
 
 /** The part or aggregate entities a response-side type names, each with the
@@ -966,6 +1041,14 @@ function emitRouteHandlerBody(
   }
   out.push(`  }),`);
   out.push(`  async (httpCtx) => {`);
+  // A port effect is keyed under the request's Idempotency-Key, else this
+  // execution (`PORT_EFFECT_KEY_BASES`).  A hand-written body's calls are not
+  // known, so a body whose `ctx` carries ports is keyed whenever it runs.
+  const keyed = h.extern
+    ? (handlerHatch(h, ctx, hatchHost)?.ctx.ports.length ?? 0) > 0
+    : bodyPorts(h.statements, [h.returnValue]).some((p) => p.kind === "effect");
+  if (keyed)
+    out.push(`    ${T.beginPortKeys}(httpCtx.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}));`);
   if (pathSlots.length > 0) out.push(`    const params = httpCtx.req.valid("param");`);
   if (formBody) out.push(`    const __form = httpCtx.req.valid("form");`);
   if (querySlots.length > 0) out.push(`    const __query = httpCtx.req.valid("query");`);
@@ -1103,11 +1186,13 @@ function emitRouteHandlerBody(
     out.push(`);`);
     return out;
   }
-  // Extern handler: no DSL body — no workflow statements, no wire projection.
-  // The generated wrapper (`handlerHatch`: gates, unit of work, call, commit,
-  // events) runs the scaffold-once user impl as `(request, ctx)`.  The impl owns
-  // the return shape, so it serialises as-is.  The one catcher of a declared
-  // record is that record's `dispatch<Record>` entry, and the route calls it.
+  // Extern handler: no DSL body — no workflow statements.  The generated
+  // wrapper (`handlerHatch`: gates, unit of work, call, commit, events) runs
+  // the scaffold-once user impl as `(request, ctx)`.  An aggregate in the
+  // result goes out through its repository's wire projection
+  // (`externProjection`); anything else serialises as the impl returned it.
+  // The one catcher of a declared record is that record's `dispatch<Record>`
+  // entry, and the route calls it.
   if (h.extern) {
     const hatch = handlerHatch(h, ctx, hatchHost)!;
     const only = materialised.length === 1 ? materialised[0] : undefined;
@@ -1123,6 +1208,7 @@ function emitRouteHandlerBody(
       success: { status: success.status, idObject: success.body === "id-object" },
       errorAnswer: dispatched ? "dispatch" : "route",
       successAnswer: (v) => entrySuccessAnswer(h, ctx, v),
+      project: externProjection(h, ctx),
     });
     if (dispatched && only?.kind === "record" && record?.kind === "entity") {
       dispatchSink.push(dispatchFunction(ctx.name, record.name, only, wrapper, usingMikro));
@@ -1162,7 +1248,7 @@ function emitRouteHandlerBody(
   // routes).  `getById` throws AggregateNotFoundError → 404 via onError, so a
   // load needs no explicit guard.
   // A handler orchestrates `reading`-tier domain services exactly as a workflow
-  // does, so it must construct the read-port repositories those services take —
+  // does, so it must construct the read-repo repositories those services take —
   // even when its own body never reads them directly.  It did not, and it also
   // rendered its `return` expression without the port resolver, so
   // `return Registration.isHolderFree(holder)` emitted an arity-short,
@@ -1186,13 +1272,14 @@ function emitRouteHandlerBody(
     out.push(`    const __cc: ${CONCURRENCY_CARRIER_TS} = ${ifMatch};`);
   }
   const bodyStart = out.length;
-  const repos = mergeHandlerReadPortRepos(
+  const repos = mergeHandlerReadRepoRepos(
     collectReposForWorkflow(h),
     h.statements,
     hasReturn && h.returnValue ? [h.returnValue] : [],
     ctx,
   );
-  const repoVarByAgg = new Map(repos.map((r) => [r.aggName, DOMAIN_NAMES.ts.stem(r.repoName)]));
+  const handleOf = repoHandles([h.statements], h.params);
+  const repoVarByAgg = new Map(repos.map((r) => [r.aggName, handleOf(r.repoName)]));
   if (er) {
     const onlyParam = materialised.length === 1 ? materialised[0] : undefined;
     const recordParam = onlyParam?.kind === "record" ? h.params[0]!.type : undefined;
@@ -1269,7 +1356,7 @@ function emitRouteHandlerBody(
   const dispatchEmits = hasEmit ? [dispatchWorkflowEvents("    ", routeCrossOrg.size > 0)] : [];
   for (const r of repos) {
     out.push(
-      `    const ${DOMAIN_NAMES.ts.stem(r.repoName)} = new ${r.aggName}Repository(${handle}, ${dispatcher});`,
+      `    const ${handleOf(r.repoName)} = new ${r.aggName}Repository(${handle}, ${dispatcher});`,
     );
   }
   // A handler that returns a domain aggregate projects it to its wire shape via
@@ -1281,13 +1368,13 @@ function emitRouteHandlerBody(
   if (ret) {
     retRepoVar = repoVarByAgg.get(ret.agg);
     if (!retRepoVar) {
-      retRepoVar = DOMAIN_NAMES.ts.stem(plural(ret.agg));
+      retRepoVar = handleOf(repositoryName(ret.agg));
       out.push(`    const ${retRepoVar} = new ${ret.agg}Repository(${handle}, ${dispatcher});`);
     }
   }
   // Load → mutate → save body, rendered through the shared Hono workflow stmt
   // target (handlers carry no `this` state, so the default `thisName` is inert).
-  const readPortArgs = readPortResolver(ctx);
+  const readRepoArgs = readRepoResolver(ctx, handleOf);
   const historyScope = { handle, repoVarByAgg, usingMikro };
   const announcer = handlerAnnouncer(ctx, h.savesAtExit, historyScope);
   const chunks = renderWorkflowStmtChunks(
@@ -1313,10 +1400,12 @@ function emitRouteHandlerBody(
           handle,
           hostPrincipal,
           routeCrossOrg,
+          handleOf,
         ),
       ),
     ),
     "    ",
+    h.savesAtExit,
   );
   chunks.forEach((chunk, i) => {
     out.push(...chunk);
@@ -1324,7 +1413,7 @@ function emitRouteHandlerBody(
       out.push(
         ...concurrencyLines(cc, {
           loaded: DOMAIN_NAMES.ts.binding(cc.loadedVar),
-          id: renderExprWithParams(cc.idArg, paramExprs, "this", readPortArgs),
+          id: renderExprWithParams(cc.idArg, paramExprs, "this", readRepoArgs),
           viaDispatch: !!dispatchesRecord,
           sendsETag: !!routeCc,
           pad: "    ",
@@ -1334,18 +1423,17 @@ function emitRouteHandlerBody(
   });
   out.push(
     ...exitSaveLines(
-      h.savesAtExit,
+      savesOwedAtExit(h.statements, h.savesAtExit),
       h.statements,
       "    ",
       announcer,
       historyScope,
       ctx,
-      (save) =>
-        `await ${DOMAIN_NAMES.ts.stem(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
+      (save) => `await ${handleOf(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
     ),
   );
   if (hasReturn) {
-    const retExpr = renderExprWithParams(h.returnValue!, paramExprs, "this", readPortArgs);
+    const retExpr = renderExprWithParams(h.returnValue!, paramExprs, "this", readRepoArgs);
     // A domain entity/part return projects to its wire shape via the owning
     // repo's `toWire(...)`; a collection maps each element.  A single-entity
     // return additionally casts to the typed 200's inferred schema (the
@@ -1644,10 +1732,11 @@ function entryHandlerBody(
   const all = [...repos];
   for (const arm of er.arms) {
     if (arm.kind === "aggregate" && !all.some((r) => r.aggName === arm.name)) {
-      all.push({ aggName: arm.name, repoName: plural(arm.name) });
+      all.push({ aggName: arm.name, repoName: repositoryName(arm.name) });
     }
   }
-  const repoVarByAgg = new Map(all.map((r) => [r.aggName, DOMAIN_NAMES.ts.stem(r.repoName)]));
+  const handleOf = repoHandles([h.statements], h.params);
+  const repoVarByAgg = new Map(all.map((r) => [r.aggName, handleOf(r.repoName)]));
   const hasEmit = workflowEmits(h.statements).length > 0;
   out.push(`    let handlerResult!: { type: string } & Record<string, unknown>;`);
   out.push(`    const __rollback = new Error("expected failure");`);
@@ -1656,11 +1745,9 @@ function entryHandlerBody(
   out.push(`    try {`);
   out.push(`      await db.${usingMikro ? "transactional" : "transaction"}(async (tx) => {`);
   for (const r of all) {
-    out.push(
-      `        const ${DOMAIN_NAMES.ts.stem(r.repoName)} = new ${r.aggName}Repository(tx, __deferred);`,
-    );
+    out.push(`        const ${handleOf(r.repoName)} = new ${r.aggName}Repository(tx, __deferred);`);
   }
-  const readPortArgs = readPortResolver(ctx);
+  const readRepoArgs = readRepoResolver(ctx, handleOf);
   const scope = handlerScope(
     h,
     (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command",
@@ -1687,17 +1774,19 @@ function entryHandlerBody(
           undefined,
           principal,
           crossOrg,
+          handleOf,
         ),
       ),
     ),
     "        ",
+    h.savesAtExit,
   ).flatMap((chunk, i) =>
     cc && i === cc.loadIndex
       ? [
           ...chunk,
           ...concurrencyLines(cc, {
             loaded: DOMAIN_NAMES.ts.binding(cc.loadedVar),
-            id: renderExprWithParams(cc.idArg, paramExprs, "this", readPortArgs),
+            id: renderExprWithParams(cc.idArg, paramExprs, "this", readRepoArgs),
             viaDispatch: mode === "dispatch",
             sendsETag: false,
             pad: "        ",
@@ -1708,14 +1797,13 @@ function entryHandlerBody(
   out.push(...body);
   out.push(
     ...exitSaveLines(
-      h.savesAtExit,
+      savesOwedAtExit(h.statements, h.savesAtExit),
       h.statements,
       "        ",
       announcer,
       historyScope,
       ctx,
-      (save) =>
-        `await ${DOMAIN_NAMES.ts.stem(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
+      (save) => `await ${handleOf(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
     ),
   );
   const errorTest = entryErrorTags(er)
@@ -1724,10 +1812,11 @@ function entryHandlerBody(
   out.push(
     ...entryResultLines(
       er,
-      (e) => renderExprWithParams(e, paramExprs, "this", readPortArgs),
+      (e) => renderExprWithParams(e, paramExprs, "this", readRepoArgs),
       repoVarByAgg,
       "{}",
       "        ",
+      maskedAggregates(ctx),
       "handlerResult",
     ),
   );
@@ -2530,7 +2619,7 @@ function renderExternHandlerImpl(
   const kind = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR)
     ? "queryHandler"
     : "commandHandler";
-  const throwMsg = `extern ${kind} '${h.name}' is not implemented — fill in src/${externImplFilePath(ctx.name, h.name)}`;
+  const throwMsg = `extern ${kind} '${h.name}' is not implemented — fill in ${externImplFilePath(ctx.name, h.name)}`;
   // Import scan: blank string literals, then look for whole-word references so
   // the header only imports the domain types the signature actually names.
   // `renderTsType` namespaces ids (`Ids.<Agg>Id`), leaves entities / value
@@ -2558,14 +2647,13 @@ function renderExternHandlerImpl(
 // regeneration never overwrites it, so your implementation survives.
 // Replace the \`throw\` with the extern handler's real logic
 // (the one external-service call this handler wraps).  \`ctx\` is what the
-// generated wrapper gives it: the context's repositories inside the handler's
-// unit of work, \`emit\` for its events, and the caller.
+// generated wrapper gives it; its interface below lists what it reaches.
 ${imports.join("\n")}
 
 ${contract.decl}
 
 ${sig} {
-  throw new NotImplementedError(${JSON.stringify(throwMsg)});
+  throw new ${T.NotImplementedError}(${JSON.stringify(throwMsg)});
 }
 `;
 }

@@ -52,3 +52,8 @@ system Catalog {
   api CatalogApi has routes(of: Catalog)
   deployable catalog { platform: node, contexts: [Catalog], dataSources: [catalogState], serves: CatalogApi }
 }
+
+language Domain {
+  term Widget { plural: Widgets }
+  term Gadget { plural: Gadgets }
+}

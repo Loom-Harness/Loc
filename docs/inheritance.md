@@ -36,10 +36,9 @@ resource partiesState {
 ```
 
 - **`abstract aggregate <Name>`** — a base that is never instantiated directly.
-  It owns no table, repository, controller, or routes. It may declare fields
+  It owns no table, controller, or routes. It may declare fields
   (and derived getters); it may **not** declare lifecycle behaviour
-  (`create` / `operation`) or a `repository` (`loom.abstract-aggregate-behavior`,
-  `loom.abstract-repository`).
+  (`create` / `operation`, `loom.abstract-aggregate-behavior`).
 - **`aggregate <X> extends <Base>`** — a concrete subtype. `<Base>` must be an
   `abstract aggregate` in the same context (`loom.extends-non-abstract`,
   `loom.extends-self`).
@@ -110,7 +109,7 @@ is destructive (its rows lose their type), so it needs `--allow-destructive`.
 ### Polymorphic reads (`find all <Base>`)
 
 Both strategies provide a polymorphic read home that returns the union of all
-concrete subtypes. The abstract base owns no repository, so the reader is emitted
+concrete subtypes. The abstract base has no rows of its own, so the reader is emitted
 per backend as infrastructure.
 
 The contract is **one native read**: every row comes back as
@@ -132,7 +131,9 @@ Authorization rides the base read the way it rides each concrete's own. Before
 it loads, the base read checks every concrete's list-read gate (a `requires`, a
 `policy { read … }` line, or the `denyByDefault` one) and answers **403** if the
 caller fails any of them — the same pre-load, no-existence-oracle 403 the
-concrete's own route answers, on the list and the by-id read alike. A concrete's
+concrete's own route answers, on the list and the by-id read alike. A caller who
+may read only one subtype therefore gets 403 from the base read, not a list of
+that subtype's rows. A concrete's
 `mask unless` fields are redacted per row through that concrete's own masked
 serializer, under the caller's principal, and row `filter`s still drop rows (404
 by id). The gates are `polymorphicReadGates` and the masked concretes
@@ -140,6 +141,11 @@ by id). The gates are `polymorphicReadGates` and the masked concretes
 (`src/ir/plan/repo-polymorphic.ts`); the operations a routed base serves are
 `polymorphicReadOperations` there, and the e2e DSL's `api.<base>.all()` and
 `api.<base>.getById(id)` (TPH only) resolve against them.
+
+In a model the base read is a `queryHandler` whose whole body is the one read,
+`Party.all()` or `Party.get(id)`, routed at `GET /<bases>` or
+`GET /<bases>/{id}`; `routes(of:)` writes it, and the base reader above serves
+it. Any other read of a base is `loom.repository-base-read`.
 
 A concrete's own list read, `GET /api/<concretes>`, pages like any relational
 aggregate under TPH (one `kind`-scoped query over the shared table). Under TPC it
@@ -349,8 +355,8 @@ the 409 and the cross-concrete 201 on all five SQL backends.
 | `loom.extends-self` | an aggregate `extends` itself |
 | `loom.inheritance-modifier-misplaced` | an `inheritanceUsing:` entry for an aggregate that is neither an abstract base nor a subtype |
 | `loom.abstract-aggregate-behavior` | an abstract base declares `create` / `operation` lifecycle behaviour |
+| `loom.repository-base-read` | a read of an abstract base that is not a one-read `queryHandler` at the base's own route (see [Polymorphic reads](#polymorphic-reads-find-all-base)) |
 | `loom.abstract-aggregate-contains` | an abstract base declares `contains` — the base owns no repository and concretes do not inherit its parts, so the part's table would have no reader and no writer. Declare the containment on each concrete instead |
-| `loom.abstract-repository` | a `repository` targets an abstract base |
 | `loom.polymorphic-id-ref-unsupported` | a `<Base> id` reference to an `ownTable` (TPC) base |
 | `loom.unique-tpc-not-hierarchy-wide` | **warning** — an `ownTable` (TPC) base with two or more concretes declares `unique (…)`. Each concrete table enforces the key on its own, but nothing spans the sibling tables (see [below](#unique-keys-on-a-tpc-base--loomunique-tpc-not-hierarchy-wide)) |
 | `loom.es-tph-forced-own-table` | a document / embedded concrete under a TPH base must carry an `ownTable` entry (D-EMBEDDED-TPH); an event-sourced concrete is `ownTable` by derivation |
@@ -369,7 +375,7 @@ abstract aggregate Vehicle is softDeletable { name: string  plate: string }
 aggregate Car   extends Vehicle { seats: int }
 aggregate Truck extends Vehicle { payload: int }
 criterion TrucksByPlate(plate: string) of Truck = this.plate == plate
-// … let all = Trucks.all(TrucksByPlate(plate)) ignoring softDeletable
+// … let all = Truck.all(TrucksByPlate(plate)) ignoring softDeletable
 ```
 
 ```ts
@@ -403,7 +409,7 @@ translates the guard; the `AppDbContext` exposes no `DbSet<Car>` at all, so a
 read naming one does not compile.
 
 ```ddd
-abstract aggregate Vehicle inheritanceUsing: sharedTable is tenantOwned { plate: string }
+abstract aggregate Vehicle is tenantOwned { plate: string }   // inheritanceUsing: { Vehicle: sharedTable } on its state binding
 aggregate Car extends Vehicle is softDeletable has softDelete { seats: int }
 criterion CarsByPlateAll(p: string) of Car = this.plate == p
 ```
@@ -427,13 +433,12 @@ standalone entity type with filters of its own.
 ## Deferred (gated, not emitted)
 
 - **Mixed strategy (proposal Pattern 3)** — a per-concrete `inheritanceUsing: { <Agg>: ownTable }` entry
-  override of a TPH base, and the `UNION ALL` `find all <Base>` it would require,
+  override of a TPH base, and the `UNION ALL` polymorphic read it would require,
   are rejected (`loom.tph-own-override-unsupported`,
   `loom.polymorphic-id-ref-mixed-strategy`).
-- **`contains` on a TPH concrete (proposal Pattern 4)** — now **supported**: the
+- **`contains` on a TPH concrete (proposal Pattern 4)** — **supported**: the
   part emits its own table FK'd to the shared base table (TPT-via-`contains`,
-  since a TPH concrete's id is the shared-table row id); `loom.tph-contains-unsupported`
-  is no longer emitted. TPC concretes are unaffected — each is a standalone table
+  since a TPH concrete's id is the shared-table row id). TPC concretes are unaffected — each is a standalone table
   and its parts join normally.
 - **TPH on React** — N/A; the frontend consumes the concrete wire shapes, it
   does not own storage. TPH ships on node/Hono (`kind` column), .NET (EF Core

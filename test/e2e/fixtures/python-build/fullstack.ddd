@@ -13,7 +13,7 @@ system PyFullstack {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Sales]) { }
+  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) { }
 
   api SalesApi has routes(of: Sales)
 
@@ -29,4 +29,8 @@ system PyFullstack {
     ui: WebApp
     port: 8000
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

@@ -41,6 +41,8 @@ system Bank {
   deployable api { platform: node, contexts: [Accounts], port: 3000, serves: none }
 }
 ${migration}
+
+language Domain { term Account { plural: Accounts } }
 `;
 }
 
@@ -225,6 +227,8 @@ system Bank {
   }
   deployable api { platform: node, contexts: [Accounts], port: 3000, serves: none }
 }
+
+language Domain { term Org { plural: Orgs } term Account { plural: Accounts } }
 `;
 }
 

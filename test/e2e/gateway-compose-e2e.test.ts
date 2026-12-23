@@ -44,6 +44,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const ENABLED = process.env.LOOM_GATEWAY_E2E === "1";
 const PROJECT = "loomgateway";
@@ -56,12 +57,12 @@ system Gw {
   subdomain Catalog { context Catalog has handlers {
     aggregate Product has crud { sku: string }
   } }
-  ui Back has scaffold(subdomains: [Catalog]) { page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
-  ui Shop has scaffold(subdomains: [Catalog]) { framework: vue page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
-  ui Kiosk has scaffold(subdomains: [Catalog]) { framework: svelte page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
-  ui Ops has scaffold(subdomains: [Catalog]) { framework: angular page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
-  ui Fz has scaffold(subdomains: [Catalog]) { framework: feliz page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
-  ui Mob has scaffold(subdomains: [Catalog]) { framework: flutter page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
+  ui Back has scaffold(subdomains: [Catalog], api: [CatalogApi]) { page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
+  ui Shop has scaffold(subdomains: [Catalog], api: [CatalogApi]) { framework: vue page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
+  ui Kiosk has scaffold(subdomains: [Catalog], api: [CatalogApi]) { framework: svelte page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
+  ui Ops has scaffold(subdomains: [Catalog], api: [CatalogApi]) { framework: angular page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
+  ui Fz has scaffold(subdomains: [Catalog], api: [CatalogApi]) { framework: feliz page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
+  ui Mob has scaffold(subdomains: [Catalog], api: [CatalogApi]) { framework: flutter page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   api CatalogApi has routes(of: Catalog)
@@ -172,7 +173,7 @@ describe.skipIf(!ENABLED)("gateway — one origin over the parts it gathers", ()
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), "loom-gateway-"));
     out = join(dir, "out");
-    writeFileSync(join(dir, "sys.ddd"), FIXTURE);
+    writeFileSync(join(dir, "sys.ddd"), withPlurals(FIXTURE));
     execSync(`node ${join(process.cwd(), "bin/cli.js")} generate system sys.ddd -o out`, {
       cwd: dir,
       stdio: "pipe",

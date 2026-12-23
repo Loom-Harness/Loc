@@ -31,24 +31,21 @@ system Helpdesk {
       aggregate Ticket has crud {
         subject: string
         open: bool
-        operation close() {
-          requires currentUser.role == agent
+        operation close() requires currentUser.role == agent {
           open := false
         }
         // An ABSENT optional claim is null, so this gate refuses a token
         // without `agentId`: `!= null` lowers to `!== null` on node, which an
         // `undefined` would pass.  The ladder's `unauthorized` token carries no
         // `agentId` at all; the authorized one does.
-        operation take() {
-          requires currentUser.agentId != null
+        operation take() requires currentUser.agentId != null {
           open := true
         }
         // A MALFORMED identifier claim is null, so this gate refuses a token
         // whose `assignee` is not a UUID — passed through raw it is non-null.
         // The ladder's `unauthorized` token carries `assignee: "not-a-uuid"`;
         // the authorized one carries a UUID.
-        operation assign() {
-          requires currentUser.assignee != null
+        operation assign() requires currentUser.assignee != null {
           open := true
         }
         // Claims the gates above never read.  `id` defaults to the token's
@@ -56,16 +53,13 @@ system Helpdesk {
         // non-string array claim NO token carries, so it must read as the
         // empty list rather than null (`triage` ANDs the role so the ladder's
         // unauthorized principal is refused there too).
-        operation escalate() {
-          requires currentUser.id == "00000000-0000-0000-0000-000000000000"
+        operation escalate() requires currentUser.id == "00000000-0000-0000-0000-000000000000" {
           open := true
         }
-        operation reassign() {
-          requires currentUser.permissions.contains(close)
+        operation reassign() requires currentUser.permissions.contains(close) {
           open := true
         }
-        operation triage() {
-          requires currentUser.levels.count == 0 && currentUser.role == agent
+        operation triage() requires currentUser.levels.count == 0 && currentUser.role == agent {
           open := true
         }
       }
@@ -148,5 +142,8 @@ system Helpdesk {
     expect(empty.items.length).toBe(0)
     expect(empty.total).toBe(0)
   }
+}
+language Domain {
+  term Ticket { plural: Tickets }
 }
 // loom-test-source: test/fixtures/corpus/auth-oidc.ddd

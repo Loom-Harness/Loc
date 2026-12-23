@@ -24,21 +24,80 @@ import type {
   SeedIR,
   SystemIR,
 } from "../types/loom-ir.js";
-import { DEMO_TENANT_DATASET, DEMO_TENANT_ID, demoTenantClaim } from "../util/demo-tenant.js";
+import {
+  DEMO_TENANT_DATASET,
+  DEMO_TENANT_ID,
+  demoRoleEmail,
+  demoTenantClaim,
+} from "../util/demo-tenant.js";
+import { membershipAggregateOf } from "../util/membership-aggregate.js";
+import { catalogueRoleNames } from "../util/role-names.js";
 
 export function applyDemoTenantSeed(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
   if (!demoTenantClaim(sys) || !sys.tenancy) return m;
   const registryName = sys.tenancy.registryName;
-  if (!m.contexts.some((c) => c.aggregates.some((a) => a.name === registryName))) return m;
   return {
     ...m,
-    contexts: m.contexts.map((c) => {
+    contexts: m.contexts.map((ctx) => {
+      const c = withDemoInvites(ctx, sys);
       const registry = c.aggregates.find((a) => a.name === registryName);
       if (!registry || !registryOnPostgres(c.name, sys)) return c;
       const seed = demoTenantSeed(registry);
       return seed ? { ...c, seeds: [...c.seeds, { ...seed, context: c.name }] } : c;
     }),
   };
+}
+
+/** One pending invite per catalogue role into the demo tenant, on the context
+ *  that holds the membership aggregate: the dev realm's `demo-role-<role>` user
+ *  binds it on first sign-in.  Added only when the aggregate needs nothing
+ *  beyond what the invite fills. */
+function withDemoInvites(
+  c: EnrichedSubdomainIR["contexts"][number],
+  sys: SystemIR,
+): EnrichedSubdomainIR["contexts"][number] {
+  const membership = membershipAggregateOf(sys);
+  const roles = catalogueRoleNames(sys);
+  if (!membership || membership.context.name !== c.name || roles.length === 0) return c;
+  if (!registryOnPostgres(c.name, sys)) return c;
+  const agg = c.aggregates.find((a) => a.name === membership.aggregate.name);
+  const filled = new Set([
+    "role",
+    "name",
+    "email",
+    "invitedAt",
+    "status",
+    "tenantId",
+    "rowVersion",
+  ]);
+  if (
+    !agg ||
+    agg.fields.some((f) => !f.optional && f.type.kind !== "optional" && !filled.has(f.name))
+  )
+    return c;
+  const status = agg.fields.find((f) => f.name === "status")?.type;
+  if (status?.kind !== "enum") return c;
+  const rows = roles.map((r, i) => ({
+    aggregate: agg.name,
+    fields: [
+      { name: "id", value: lit("string", demoInviteId(i)) },
+      { name: "tenantId", value: lit("string", DEMO_TENANT_ID) },
+      { name: "role", value: lit("string", r) },
+      { name: "name", value: lit("string", r) },
+      { name: "email", value: lit("string", demoRoleEmail(r)) },
+      { name: "invitedAt", value: lit("now", "now") },
+      { name: "status", value: lit("string", "invited") },
+    ],
+  }));
+  return {
+    ...c,
+    seeds: [...c.seeds, { dataset: DEMO_TENANT_DATASET, path: "raw", rows, context: c.name }],
+  };
+}
+
+/** A fixed, obviously synthetic id per seeded invite. */
+function demoInviteId(i: number): string {
+  return `00000000-0000-4000-8000-0000000de${String(i + 1).padStart(3, "0")}`;
 }
 
 /** The registry context's `state` dataSource is backed by Postgres — the raw

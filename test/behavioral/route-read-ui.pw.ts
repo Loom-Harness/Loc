@@ -1,0 +1,37 @@
+// A page that reads an api route renders what the route answers.
+//
+// Copied into the GENERATED frontend's `e2e/` dir by `route-read-ui.mjs` (as
+// `route-read-ui.spec.ts`) and run against the one-origin stack.  The fixture
+// is `route-read-ui.ddd`: the Detail page's History section reads
+// `DeskApi.getTicketHistory(id: id)` and Home reads `DeskApi.getTicketTotals()`.
+//
+// Hand-authored because the page objects the `test e2e` DSL emits cover an
+// aggregate's operations, not what a page renders from a route.
+
+import { expect, test } from "./fixtures";
+
+test("the Detail page renders the history its route answers", async ({ page }) => {
+  const created = await page.request.post("/api/tickets", { data: { title: "Printer" } });
+  expect(created.ok()).toBe(true);
+  const id = (await created.json()).id as string;
+  expect((await page.request.post(`/api/tickets/${id}/close`, { data: {} })).ok()).toBe(true);
+
+  const asked: string[] = [];
+  page.on("request", (r) => {
+    if (/\/history$/.test(r.url())) asked.push(r.url());
+  });
+  await page.goto(`/tickets/${id}`);
+  await expect(page.getByTestId("tickets-detail-history-timeline")).toBeVisible();
+  // The page reads the route at its path, once the id is known.
+  expect(asked.length).toBeGreaterThan(0);
+  expect(asked.every((u) => u.includes(`/tickets/${id}/history`))).toBe(true);
+});
+
+test("Home renders the KPI row its route answers", async ({ page }) => {
+  const created = await page.request.post("/api/tickets", { data: { title: "Scanner" } });
+  expect(created.ok()).toBe(true);
+  // The tests share one database, so the row count is whatever the list answers.
+  const total = (await (await page.request.get("/api/tickets")).json()).total as number;
+  await page.goto("/");
+  await expect(page.getByTestId("ticket-totals")).toContainText(`Tickets${total}`);
+});

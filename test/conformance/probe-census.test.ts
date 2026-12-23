@@ -28,6 +28,7 @@ import {
 import { ENTRY_KINDS, entrySurface, httpEntries } from "../../src/ir/plan/entry-surface.js";
 import { GATE_STEPS } from "../../src/ir/plan/gate-ladder.js";
 import { expectReach } from "../_helpers/census-reach.js";
+import { diffLineFiles, writeLineFiles } from "../_helpers/line-files.js";
 import { loadFixture, probesOf } from "./_load.js";
 
 const CORPUS = join(__dirname, "..", "fixtures", "corpus");
@@ -37,8 +38,13 @@ const CORPUS = join(__dirname, "..", "fixtures", "corpus");
 const UNPROBED_ON_KIND: Record<string, string> = {
   "workflowStart/mask":
     "a workflow's answer is its own return value; masks are probed on the reads (#6380)",
+  "workflowStart/invariant":
+    "a workflow body's `requires` (its own, a read gate, a `remove`'s destroy gate) is not probed by the gate; the fixture's `test e2e` and `authzLadder` drive it",
   "explicitRoute/mask":
     "a handler's answer is its own return value; masks are probed on the reads (#6380)",
+  "operation/mask":
+    "an operation answering its own aggregate redacts it; masks are probed on the reads (#6380), " +
+    "and `mask-handler-results` drives the operation's answer",
   "gateProbe/requires":
     "a `can_<op>` probe folds its gates into `{ allowed }`; covered by the operation's own probe",
   "projectionList/tenancy-floor":
@@ -66,46 +72,12 @@ const RULE_KINDS: readonly RuleKind[] = [
   "merge-patch",
 ];
 
-/** The most rules the corpus sweep may leave not probed.  Lower it when a
- *  change derives more; raising it is a reviewed act.  Three of them are
- *  principal-copy's masked reads: its masked `phone` is written by an
- *  operation, never by the create, so the planner has no row to read it on;
- *  that fixture's `test e2e` and ladder carry the mask instead.  Twenty are
- *  tenant-membership's: under `tenantMembership` the role comes from the
- *  caller's membership row, never a claim, so no claim values satisfy a role
- *  gate, and its registry gate, its row-owner `leave` gate and its
- *  operation-only `email` fall outside the planner as well.  Four each are
- *  access-record's, org-context's and registry-rung's (the registry rung needs an
- *  access record): the switch gate writes the access-record
- *  aggregate, which has no create to seed a row through.  One is
- *  scaffold-exists-gated-op's `relabel` gate: it reads another aggregate's
- *  table through `exists`, so the planner has no value to satisfy it.  Two
- *  are audit-entry-store's by-id read, and two change-audited's (the by-id read and its `read AuditEntry` gate): the built-in
- *  `AuditEntry` store has no create route, so the planner has no row to seed;
- *  audit-entry-store's ladder carries the gate on a missing id instead, and
- *  change-audited's `test e2e` reads the rows its observers append.  Twenty-five
- *  are effective-permissions', for tenant-membership's reasons: its permission
- *  gates are met by a membership role's grants, never by claim values, and the
- *  planner seeds no membership; its `test e2e` drives each gate from both sides.
- *  Fifteen more are the membership's invite, `changeRole` and `revoke` gates
- *  across those fixtures: they admit a holder of the manage permission, which
- *  only a membership role grants.
- *  Six are exists-cross-context's: `Doc`'s create gate and its `Passed`
- *  criterion read `Pass` through `exists`, so, as with `relabel`, the planner
- *  has no value to satisfy them; that fixture's `test e2e` drives both arms.
- *  Ten are tenant-links-sharing's `DocShare` surface, as `shareable`'s are: its
- *  create and revoke gates read rows through `exists` and its grantee
- *  invariants admit no value the planner derives; that fixture's `test e2e`
- *  drives the share through a link, an unlink and a re-link.
- *  Six are tenant-membership's `DocShare` surface likewise: its create also
- *  reads the grantee's membership row through `exists`, and that fixture's
- *  `test e2e` drives both arms.  One hundred and fifty-six
- *  are the two `tenant: header` / `tenant: path` fixtures' (tenant-source,
- *  tenant-source-path): the deployable names its org per request and the caller
- *  has no home org, so every family but sign-in needs an org the gate cannot yet
- *  enter by membership; each is reported with that reason.  Their membership's
- *  invite, `changeRole` and `revoke` gates count in each of those families too. */
-const NOT_PROBED_CEILING = 381;
+/** The rules the generator cannot derive, one file per fixture and one sorted
+ *  line per rule with its reason.  A file per fixture, so that changes to
+ *  different fixtures never conflict.  The files are exact: a new rule, a
+ *  drained one and a changed reason each fail until the file says so.  Rewrite
+ *  them with `LOOM_NOT_PROBED_UPDATE=1`. */
+const NOT_PROBED = join(__dirname, "probe-census.not-probed");
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {
@@ -157,7 +129,7 @@ describe("probe census over the corpus", async () => {
   const reached = new Set<RuleKind>();
   const disagreements = new Set<string>();
   const usedWaivers = new Set<string>();
-  let notProbed = 0;
+  const notProbed = new Map<string, string[]>();
   let probes = 0;
   const errors: string[] = [];
   for (const f of fixtures) {
@@ -171,7 +143,12 @@ describe("probe census over the corpus", async () => {
       try {
         const set = probesOf(loaded, b.d.name);
         probes += set.probes.length;
-        notProbed += set.notProbed.length;
+        for (const n of set.notProbed) {
+          const rule = n.rule.kind === "entry" ? n.rule.statement : JSON.stringify(n.rule);
+          const lines = notProbed.get(f) ?? [];
+          notProbed.set(f, lines);
+          lines.push(`${b.d.name}: ${rule} :: ${n.reason.replaceAll("\n", " ")}`);
+        }
         for (const p of set.probes) reached.add(p.rule.kind);
       } catch (err) {
         errors.push(`${f}/${b.d.name}: ${err instanceof Error ? err.stack : String(err)}`);
@@ -217,7 +194,11 @@ describe("probe census over the corpus", async () => {
     expect(Object.keys(UNPROBED_ON_KIND).filter((k) => !usedWaivers.has(k))).toEqual([]);
   });
 
-  it("keeps the rules it cannot derive under the ceiling", () => {
-    expect(notProbed).toBeLessThanOrEqual(NOT_PROBED_CEILING);
+  it("lists every rule it cannot derive, per fixture", () => {
+    const actual = new Map(
+      [...notProbed].map(([f, lines]) => [`${f}.txt`, `${lines.sort().join("\n")}\n`]),
+    );
+    if (process.env.LOOM_NOT_PROBED_UPDATE) writeLineFiles(NOT_PROBED, actual);
+    expect(diffLineFiles(NOT_PROBED, actual)).toEqual([]);
   });
 });

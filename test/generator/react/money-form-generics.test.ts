@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // ---------------------------------------------------------------------------
 // M-T9.24 F1b — a scaffolded form over a bare `money` field failed `tsc`.
@@ -37,7 +38,7 @@ system MoneyForm {
     }
   }
   api OpsApi has routes(of: Ops)
-  ui Web has scaffold(subdomains: [Ops]) {
+  ui Web has scaffold(subdomains: [Ops], api: [OpsApi]) {
     api ops: OpsApi
     page Issue {
       route: "/issue"
@@ -63,7 +64,7 @@ system MoneyForm {
 `;
 
 async function build(totalType: string, design?: string): Promise<Map<string, string>> {
-  return generateSystemFiles(system(totalType, design));
+  return generateSystemFiles(withPlurals(system(totalType, design)));
 }
 
 describe("money forms use RHF's three-generic useForm", () => {

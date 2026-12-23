@@ -9,7 +9,6 @@
 // conflict arm.  The log lines name the aggregate only when the router serves
 // exactly one.
 
-import { hasDomainFloorAnswer } from "../../../generator/_i18n/domain-floor.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
 import {
   PG_FOREIGN_KEY_VIOLATION,
@@ -19,6 +18,7 @@ import { savePreconditionArmLines } from "../../../generator/typescript/save-pre
 import { T } from "../../../generator/typescript/ts-symbols.js";
 import { domainFloorAnswer } from "../../../generator/typescript/value-object-problem.js";
 import { aggregateCanConflict } from "../../../ir/enrich/version-check.js";
+import { UPSTREAM_FAILED } from "../../../ir/plan/ports.js";
 import { referencedDeleteAnswer } from "../../../ir/plan/referenced-delete.js";
 import type {
   AggregateIR,
@@ -28,6 +28,7 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { wireCode, wireFixedDetail, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
 import { writesCanTripDanglingReference } from "./dangling-reference.js";
+import { nodeHasDomainFloorAnswer } from "./domain-floor.js";
 import { referencedDeleteArmLines } from "./referenced-delete.js";
 
 type StructuralStatuses = BoundedContextIR["structuralErrorStatuses"];
@@ -75,7 +76,7 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
   );
   const hasUniqueKeys = aggregates.some((a) => (a.uniqueKeys?.length ?? 0) > 0);
   const canConflict = aggregates.some((a) => aggregateCanConflict(a));
-  const floorAnswer = contexts.some(hasDomainFloorAnswer);
+  const floorAnswer = contexts.some(nodeHasDomainFloorAnswer);
 
   const disallowedStatus = wireStatus("state-gate", structuralMap);
   const uniquenessStatus = wireStatus("unique-conflict", structuralMap);
@@ -98,6 +99,9 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
   if (hasUniqueKeys) statuses.add(uniquenessStatus);
   if (canConflict) statuses.add(concurrencyStatus);
   if (scope.externBody) statuses.add(notImplementedStatus);
+  // A port call that failed in a way its operation does not declare.
+  const callsPorts = contexts.some((c) => (c.ports?.length ?? 0) > 0);
+  if (callsPorts) statuses.add(UPSTREAM_FAILED.status);
   const referenced = referencedDeleteAnswer({ structuralErrorStatuses: structuralMap });
   if (scope.referencedDelete) statuses.add(referenced.status);
   const union = [...statuses].sort((a, b) => a - b).join(" | ");
@@ -200,12 +204,20 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
   // implementation is absent (501), not a server fault.  The message names the
   // file to fill in and goes to the log only.
   if (scope.externBody) {
-    lines.push(`    if (err instanceof NotImplementedError) {`);
+    lines.push(`    if (err instanceof ${T.NotImplementedError}) {`);
     lines.push(
       `      ${renderHonoLogCall("internalError", `error: err.message, status: ${notImplementedStatus}`)}`,
     );
     lines.push(
       `      return problem(${notImplementedStatus}, ${JSON.stringify(wireTitle("not-implemented"))}, ${JSON.stringify(wireFixedDetail("not-implemented"))}, ${JSON.stringify(wireCode("not-implemented"))});`,
+    );
+    lines.push(`    }`);
+  }
+  // A port call that threw or timed out (`callPort` logged it): 502.
+  if (callsPorts) {
+    lines.push(`    if (err instanceof ${T.UpstreamFailed}) {`);
+    lines.push(
+      `      return problem(${UPSTREAM_FAILED.status}, ${JSON.stringify(UPSTREAM_FAILED.title)}, ${JSON.stringify(UPSTREAM_FAILED.detail)}, ${JSON.stringify(UPSTREAM_FAILED.code)});`,
     );
     lines.push(`    }`);
   }

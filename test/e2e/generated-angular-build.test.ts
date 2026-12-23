@@ -3,6 +3,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "vitest";
+import { withPlurals } from "../_helpers/plurals.js";
 import { withoutRefusedThemeTokens } from "../_helpers/theme.js";
 import {
   assertExternUserModulesUnchanged,
@@ -143,7 +144,7 @@ const SCAFFOLD: Case = {
           }
         }
       }
-      ui WebApp has scaffold(subdomains: [Sales]) { framework: angular }
+      ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: angular }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
       api SalesApi has routes(of: Sales)
@@ -587,7 +588,7 @@ const HISTORY: Case = {
           }
         }
       }
-      ui WebApp has scaffold(subdomains: [Sales]) { framework: angular }
+      ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: angular }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
       api SalesApi has routes(of: Sales)
@@ -650,7 +651,7 @@ const OPTIONAL: Case = {
         }
       }
       api TrackingApi has routes(of: Core)
-      ui WebApp has scaffold(subdomains: [Core]) {
+      ui WebApp has scaffold(subdomains: [Core], api: [TrackingApi]) {
         framework: angular
         api Tracking: TrackingApi
       }
@@ -709,7 +710,7 @@ const NESTED_VO: Case = {
         }
       }
       api PlacesApi has routes(of: Core)
-      ui WebApp has scaffold(subdomains: [Core]) {
+      ui WebApp has scaffold(subdomains: [Core], api: [PlacesApi]) {
         framework: angular
         api Places: PlacesApi
       }
@@ -876,7 +877,7 @@ const OPTIONAL_VO_ENUM_REF: Case = {
         }
       }
       api CoverApi has routes(of: Cover)
-      ui WebApp has scaffold(subdomains: [Cover]) { framework: angular }
+      ui WebApp has scaffold(subdomains: [Cover], api: [CoverApi]) { framework: angular }
       storage primary { type: postgres }
       resource coverState { for: Cover, kind: state, use: primary }
       deployable api { platform: node, contexts: [Cover], dataSources: [coverState], serves: CoverApi, port: 3000 }
@@ -983,7 +984,7 @@ describe.skipIf(!ENABLED)("generated Angular project compiles + bundles (ng buil
         const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-angular-build-"));
         try {
           const dddPath = path.join(outDir, "_case.ddd");
-          fs.writeFileSync(dddPath, injectDesign(source, pack));
+          fs.writeFileSync(dddPath, withPlurals(injectDesign(source, pack)));
           const projectDir = path.join(outDir, angularDir);
           const userHashes = seedExternUserModules(projectDir, userModules ?? {});
           await sh(

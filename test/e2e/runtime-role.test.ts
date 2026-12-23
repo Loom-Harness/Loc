@@ -63,9 +63,13 @@ interface Booted {
   server: PgServer;
 }
 
-/** Generate `fixture` for node, boot it as the runtime role against a fresh
- *  database (the role is made the way the compose db-init makes it), and hand
- *  the booted server to `body`. */
+/** A corpus fixture, as `withRuntimeRole` takes it. */
+const corpus = (name: string): string => `../../../fixtures/corpus/${name}`;
+
+/** Generate `fixture` (a path relative to the migration-evolution fixtures,
+ *  as `readFixtureFile` reads it) for node, boot it as the runtime role against
+ *  a fresh database (the role is made the way the compose db-init makes it),
+ *  and hand the booted server to `body`. */
 async function withRuntimeRole(fixture: string, body: (b: Booted) => Promise<void>): Promise<void> {
   const tree = fs.mkdtempSync(path.join(os.tmpdir(), "loom-runtime-role-"));
   const appDir = path.join(tree, "d");
@@ -75,10 +79,13 @@ async function withRuntimeRole(fixture: string, body: (b: Booted) => Promise<voi
     resetDatabase(server, "d");
     const owner = urlFor(server, server.user, server.password, "d");
     const pg0 = urlFor(server, server.user, server.password, "postgres");
+    // Roles are cluster-wide: on a shared server (LOOM_MIGRATION_PG_URL) the
+    // previous case's role outlives its dropped database.
+    expect(run(pg0, `DROP ROLE IF EXISTS ${ROLE}`).ok).toBe(true);
     expect(run(pg0, `CREATE ROLE ${ROLE} LOGIN PASSWORD '${ROLE}'`).ok).toBe(true);
     expect(run(pg0, `GRANT CONNECT ON DATABASE d TO ${ROLE}`).ok).toBe(true);
 
-    generate(readFixtureFile(`../../../fixtures/corpus/${fixture}`), "node", tree);
+    generate(readFixtureFile(fixture), "node", tree);
     installGeneratedProject(appDir, { timeout: 180_000 });
 
     const port = await freePort();
@@ -113,38 +120,41 @@ describe.skipIf(!ENABLED)(
   "runtime-role gate over the generated node backend (LOOM_RUNTIME_ROLE_E2E=1)",
   () => {
     it("refuses UPDATE/DELETE on an append-only table as the runtime role; an owner is not bound", async () => {
-      await withRuntimeRole("append-only.ddd", async ({ owner, asRuntime, base, server }) => {
-        // The runtime role owns nothing.
-        expect(run(owner, `SELECT tableowner FROM pg_tables WHERE tablename = 'entries'`).out).toBe(
-          server.user,
-        );
+      await withRuntimeRole(
+        corpus("append-only.ddd"),
+        async ({ owner, asRuntime, base, server }) => {
+          // The runtime role owns nothing.
+          expect(
+            run(owner, `SELECT tableowner FROM pg_tables WHERE tablename = 'entries'`).out,
+          ).toBe(server.user);
 
-        // A row written through the running server (as the runtime role).
-        const res = await fetch(`${base}/api/entries`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ memo: "opening", amount: 100 }),
-        });
-        expect(res.status).toBeLessThan(300);
+          // A row written through the running server (as the runtime role).
+          const res = await fetch(`${base}/api/entries`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ memo: "opening", amount: 100 }),
+          });
+          expect(res.status).toBeLessThan(300);
 
-        expect(run(asRuntime, `SELECT count(*) FROM ledger.entries`).out).toBe("1");
-        const upd = run(asRuntime, `UPDATE ledger.entries SET memo = 'changed'`);
-        expect(upd.ok, upd.out).toBe(false);
-        expect(upd.out).toMatch(/permission denied for table entries/);
-        const del = run(asRuntime, `DELETE FROM ledger.entries`);
-        expect(del.ok, del.out).toBe(false);
-        expect(del.out).toMatch(/permission denied for table entries/);
-        expect(run(owner, `SELECT memo FROM ledger.entries`).out).toBe("opening");
+          expect(run(asRuntime, `SELECT count(*) FROM ledger.entries`).out).toBe("1");
+          const upd = run(asRuntime, `UPDATE ledger.entries SET memo = 'changed'`);
+          expect(upd.ok, upd.out).toBe(false);
+          expect(upd.out).toMatch(/permission denied for table entries/);
+          const del = run(asRuntime, `DELETE FROM ledger.entries`);
+          expect(del.ok, del.out).toBe(false);
+          expect(del.out).toMatch(/permission denied for table entries/);
+          expect(run(owner, `SELECT memo FROM ledger.entries`).out).toBe("opening");
 
-        // Control: ownership lifts the REVOKE, so the refusal above is the role split.
-        expect(run(owner, `ALTER TABLE ledger.entries OWNER TO ${ROLE}`).ok).toBe(true);
-        const owned = run(asRuntime, `UPDATE ledger.entries SET memo = 'changed'`);
-        expect(owned.ok, owned.out).toBe(true);
-      });
+          // Control: ownership lifts the REVOKE, so the refusal above is the role split.
+          expect(run(owner, `ALTER TABLE ledger.entries OWNER TO ${ROLE}`).ok).toBe(true);
+          const owned = run(asRuntime, `UPDATE ledger.entries SET memo = 'changed'`);
+          expect(owned.ok, owned.out).toBe(true);
+        },
+      );
     }, 480_000);
 
     it("the built-in AuditEntry store is insert-only for the runtime role", async () => {
-      await withRuntimeRole("change-audited.ddd", async ({ owner, asRuntime }) => {
+      await withRuntimeRole(corpus("change-audited.ddd"), async ({ owner, asRuntime }) => {
         const table = "orders.audit_entries";
         expect(run(asRuntime, `SELECT count(*) FROM ${table}`).ok).toBe(true);
         for (const verb of ["INSERT", "SELECT"]) {
@@ -164,6 +174,25 @@ describe.skipIf(!ENABLED)(
         expect(run(owner, `ALTER TABLE ${table} OWNER TO ${ROLE}`).ok).toBe(true);
         const owned = run(asRuntime, `UPDATE ${table} SET action = 'x'`);
         expect(owned.ok, owned.out).toBe(true);
+      });
+    }, 480_000);
+
+    it("a cron timer's watermark is the runtime role's to read and write, with no chain in the system schema", async () => {
+      await withRuntimeRole("../runtime-role/cron-timer.ddd", async ({ owner, asRuntime }) => {
+        // No migration chain lands in the deployable's own schema: the
+        // watermark is created there at boot, by the scheduler, as the owner.
+        expect(
+          run(
+            owner,
+            `SELECT string_agg(table_name, ',') FROM information_schema.tables WHERE table_schema = 'd'`,
+          ).out,
+        ).toBe("__timer_runs");
+        // The first boot records the baseline watermark AS the runtime role.
+        const seen = run(asRuntime, `SELECT timer FROM d.__timer_runs`);
+        expect(seen.ok, seen.out).toBe(true);
+        expect(seen.out).toBe("timer_sweep");
+        const upd = run(asRuntime, `UPDATE d.__timer_runs SET last_fired_at = now()`);
+        expect(upd.ok, upd.out).toBe(true);
       });
     }, 480_000);
   },

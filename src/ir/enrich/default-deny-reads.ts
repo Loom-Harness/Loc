@@ -1,5 +1,7 @@
-// Phase ⑥ — the compiler-derived reads fail CLOSED under `denyByDefault`
-// (mission M-T3.19).
+// Phase ⑥ — the compiler-derived reads fail CLOSED under `denyByDefault`,
+// and a built-in aggregate's reads and operations fail closed under
+// every enforcement: reads until a `read` line gates them, operations until a
+// `write` line does.
 //
 // Every concrete aggregate serves a list read (`GET /<aggs>`, backed by the
 // repository find `all` — usually the one `ensureFindAll` injects) and a by-id
@@ -24,26 +26,46 @@
 import type { EnrichedSubdomainIR, QueryHandlerIR, SystemIR } from "../types/loom-ir.js";
 import { type HandlerActionContext, handlerAction } from "../util/handler-action.js";
 import { DEFAULT_DENY_GATE, defaultDenyGuardedContexts } from "../util/read-gates.js";
+import { applyPolicyWriteGates } from "./policy-write-gates.js";
 
 export function applyDefaultDenyReads(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
   const guarded = defaultDenyGuardedContexts(sys);
-  if (guarded.size === 0) return m;
   return {
     ...m,
     contexts: m.contexts.map((c) => {
-      if (!guarded.has(c.name)) return c;
-      const repositories = c.repositories.map((r) => ({
-        ...r,
-        readsDefaultDenied: true,
-        finds: r.finds.map((f) =>
-          f.name === "all" && !f.requires
-            ? { ...f, requires: DEFAULT_DENY_GATE(), defaultDenied: true }
-            : f,
-        ),
-      }));
+      // A built-in is refused until a `policy` line gates it, whatever the
+      // enforcement.
+      const builtins = new Set(c.aggregates.filter((a) => a.builtin).map((a) => a.name));
+      const denies = (aggregateName: string): boolean =>
+        guarded.has(c.name) || builtins.has(aggregateName);
+      if (!c.repositories.some((r) => denies(r.aggregateName))) return c;
+      // An author's `write` line is already on the operations; a built-in
+      // without one takes the deny gate on each of them.
+      const written = new Set(c.policyWriteGates?.map((g) => g.aggregate));
+      const unwritten = [...builtins]
+        .filter((name) => !written.has(name))
+        .map((aggregate) => ({
+          aggregate,
+          gate: DEFAULT_DENY_GATE(),
+          source: `write ${aggregate}`,
+        }));
+      const repositories = c.repositories.map((r) =>
+        denies(r.aggregateName)
+          ? {
+              ...r,
+              readsDefaultDenied: true as const,
+              finds: r.finds.map((f) =>
+                f.name === "all" && !f.requires
+                  ? { ...f, requires: DEFAULT_DENY_GATE(), defaultDenied: true }
+                  : f,
+              ),
+            }
+          : r,
+      );
       const ctx = { aggregates: c.aggregates, repositories };
       return {
         ...c,
+        aggregates: applyPolicyWriteGates(c.aggregates, unwritten),
         repositories,
         queryHandlers: c.queryHandlers.map((h) => withListDenyGate(h, ctx)),
       };

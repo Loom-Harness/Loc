@@ -109,6 +109,9 @@ const ALLOWLIST = new Set<string>([
   "SendStmt",
   "SendTarget",
   "StepStmt",
+  // The removed ui `channel` parameter parses only to be refused
+  // (`loom.removed-ui-channel`).
+  "UiChannelParam",
   // `as tenant o { … }` is the removed spelling of the `with` block: it parses
   // only so the error lands on the keyword, and a model that writes it is
   // refused (`loom.removed-as-tenant`), so showcase.ddd cannot.
@@ -247,6 +250,14 @@ const ALLOWLIST = new Set<string>([
   // (`loom.target-frozen-unsupported`), and showcase.ddd must generate on all
   // five; covered on node by test/fixtures/corpus/observe-write.ddd.
   "ObserveDecl",
+  // A `port`, its operations and the `adapter` bound to it render on the
+  // reference backend only (a frozen one refuses them as
+  // `loom.target-frozen-unsupported`), and showcase.ddd must generate on all
+  // five; covered on node by test/fixtures/corpus/ports.ddd.
+  "PortDecl",
+  "PortOperation",
+  "Adapter",
+  "AdapterParam",
 ]);
 
 async function buildShowcase(): Promise<LangiumDocument<Model>> {

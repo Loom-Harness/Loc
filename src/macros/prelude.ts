@@ -21,10 +21,15 @@
 // `auditable` collapses the former `auditable` (fields) + `audit` (stamps) macro
 // pair into one co-located declaration.
 
-import type { Capability, CapabilityMember, Expression } from "../language/generated/ast.js";
+import type {
+  Capability,
+  CapabilityMember,
+  Expression,
+  TypeRef,
+} from "../language/generated/ast.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../util/builtin-type-names.js";
 import { COMMAND_NAME, PRINCIPAL_COPY_MEMBER } from "../util/observe-ambient.js";
-import { ACCESS_RECORD_FIELDS as F, PRINCIPAL_TYPE_NAME } from "../util/principal.js";
+import { PRINCIPAL_REF_MARK, PRINCIPAL_TYPE_NAME } from "../util/principal.js";
 import { ROW_VERSION_FIELD } from "../util/row-version.js";
 import { SNAPSHOT_FN, TYPE_NAME_FN } from "../util/snapshot-names.js";
 import {
@@ -61,6 +66,14 @@ function capability(name: string, members: CapabilityMember[]): Capability {
   return cap;
 }
 
+/** `User id` naming the authentication principal, also in a context that
+ *  declares an `aggregate User` (see {@link PRINCIPAL_REF_MARK}). */
+function principalIdRef(): TypeRef {
+  const ref = idRef(PRINCIPAL_TYPE_NAME);
+  Object.assign(ref.base, { [PRINCIPAL_REF_MARK]: true });
+  return ref;
+}
+
 /** `capability auditable { createdAt/updatedAt/createdBy/updatedBy (managed) +
  * onCreate/onUpdate stamps }` — the typed successor to the former
  * `auditable` (fields) + `audit` (stamps) macro pair. */
@@ -68,8 +81,8 @@ function buildAuditable(): Capability {
   return capability("auditable", [
     field("createdAt", primType("datetime"), { access: "managed" }),
     field("updatedAt", primType("datetime"), { access: "managed" }),
-    field("createdBy", idRef(PRINCIPAL_TYPE_NAME), { access: "managed" }),
-    field("updatedBy", idRef(PRINCIPAL_TYPE_NAME), { access: "managed" }),
+    field("createdBy", principalIdRef(), { access: "managed" }),
+    field("updatedBy", principalIdRef(), { access: "managed" }),
     ...contextStamp({
       onCreate: [
         { field: "createdAt", value: nowExpr() },
@@ -145,26 +158,6 @@ function buildTenantOwned(): Capability {
  * `of` target, only under a system with a tenancy). */
 function buildTenantRegistry(): Capability {
   return capability("tenantRegistry", [] as CapabilityMember[]);
-}
-
-/** `capability accessRecord { actor, reason, firstSeen, lastSeen, count }` — the
- * record of a switch of the operating org to an org other than the caller's
- * home org.  One row per actor, reason and UTC day: a repeat switch the
- * same day for the same reason moves `lastSeen` and adds one to `count`.  The
- * switch gate writes the rows; every field is `managed`, so no client input
- * carries one.  The host is also `tenantOwned`, which makes the operating org the
- * row's tenant (`loom.access-record-not-tenant-owned` otherwise). */
-function buildAccessRecord(): Capability {
-  return capability("accessRecord", [
-    field(F.actor, idRef(PRINCIPAL_TYPE_NAME), { access: "managed" }),
-    field(F.reason, primType("string"), { access: "managed" }),
-    field(F.firstSeen, primType("datetime"), { access: "managed" }),
-    field(F.lastSeen, primType("datetime"), { access: "managed" }),
-    field(F.count, primType("int"), { access: "managed", default: intLit(1) }),
-    // The gate writes the rows by SQL; the stamp is what a row built through the
-    // model gets, so the aggregate stays constructible.
-    ...contextStamp({ onCreate: [{ field: F.actor, value: nameRef("currentUser") }] }),
-  ] as CapabilityMember[]);
 }
 
 /** `capability versioned { rowVersion: int token = 1 }` — the
@@ -272,7 +265,6 @@ export function builtinCapabilities(): Map<string, Capability> {
       ["tenantRegistry", buildTenantRegistry()],
       ["versioned", buildVersioned()],
       ["appendOnly", buildAppendOnly()],
-      ["accessRecord", buildAccessRecord()],
       ["changeAudited", buildChangeAudited()],
     ]);
   }

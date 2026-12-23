@@ -114,6 +114,7 @@ import {
   type QueryParamMismatchKind,
   servesDerivedRoute,
 } from "../../../ir/plan/index.js";
+import { inputOnlyCreateParams } from "../../../ir/plan/input-only-create.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { observerAppendTargets } from "../../../ir/plan/observers.js";
 import { historyRouteStatuses } from "../../../ir/plan/read-route-status.js";
@@ -220,6 +221,7 @@ import { blankTsLiterals, dropUnusedModuleDecls } from "../../../util/ts-scan.js
 import { commandMiddlewareLines } from "./command-entry.js";
 import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
 import { referencedDeleteTest } from "./referenced-delete.js";
+import { wireSchemaRef } from "./wire-schema-decls.js";
 
 // ---------------------------------------------------------------------------
 // Hono routes file with OpenAPI annotations.
@@ -776,12 +778,20 @@ export function buildRoutesFile(
     default?: import("../../../ir/types/loom-ir.js").ExprIR;
   }[] = esCreate
     ? esCreate.params.map((p) => ({ name: p.name, type: p.type, optional: false }))
-    : createInputFields(agg).map((f) => ({
-        name: f.name,
-        type: f.type,
-        optional: !!f.optional,
-        default: wireCreateDefault(f),
-      }));
+    : [
+        ...createInputFields(agg).map((f) => ({
+          name: f.name,
+          type: f.type,
+          optional: !!f.optional,
+          default: wireCreateDefault(f),
+        })),
+        // An input-only create param rides the request into the create body.
+        ...inputOnlyCreateParams(agg).map((p) => ({
+          name: p.name,
+          type: p.type,
+          optional: p.type.kind === "optional",
+        })),
+      ];
   // The create fields the door fills per request from a server-sourced default
   // (`now()` / `currentUser.*`): wire-optional, coalesced at the factory call.
   const serverDefaulted = new Map(
@@ -2080,7 +2090,9 @@ function hostReturnProjection(
   const isHost = (t: TypeIR) => t.kind === "entity" && t.name === agg.name;
   // Read back after the save: the saved row carries the version the save
   // advanced to, which the in-memory aggregate does not.
-  const saved = `${repo}.toWire(await ${repo}.getById(${aggregate}.id))`;
+  // The answer is a response body, so a masked aggregate goes out redacted
+  // (`__maskUser`, bound by `maskUserBind` ahead of it).
+  const saved = wireResp(agg, repo, `await ${repo}.getById(${aggregate}.id)`);
   if (rt && isHost(rt)) return saved;
   if (rt?.kind === "union" && rt.variants.some(isHost)) {
     const tag = JSON.stringify(agg.name);
@@ -2330,6 +2342,9 @@ function emitReturningOperationRoute(
   out.push(`    },`);
   out.push(`  }),`);
   out.push(`  async (c) => {`);
+  // An operation that answers its own aggregate redacts it for this caller.
+  if (hostReturnProjection(agg, op, "result", "repo", "aggregate") !== "result")
+    out.push(...maskUserBind(agg, "    "));
   out.push(`    const { id } = c.req.valid("param");`);
   // See the create route: a foreign Content-Type SKIPS the zod body validator,
   // so the refusal has to be explicit (schemathesis F1).
@@ -2836,7 +2851,7 @@ const QUERY_PRIMITIVE: Record<WirePrimitive, string> = {
   int: `z.coerce.number(${queryMismatch("integer")}).int(${queryMismatch("integer")})${INT32}`,
   long: `z.coerce.number(${queryMismatch("integer")}).int(${queryMismatch("integer")})${LONG_SAFE}`,
   decimal: `z.coerce.number(${queryMismatch("decimal")})`,
-  money: "moneySchema",
+  money: T.moneySchema,
   // A query string is the same Postgres `text` a body string is, so it gets
   // the same NUL guard — without it a `%00` reached the driver as a 500.
   string: `z.string()${NO_NUL}`,
@@ -2854,7 +2869,7 @@ export const BODY_PRIMITIVE: Record<WirePrimitive, string> = {
   int: `z.number().int()${INT32}`,
   long: `z.number().int()${LONG_SAFE}`,
   decimal: "z.number()",
-  money: "moneySchema",
+  money: T.moneySchema,
   string: "z.string()",
   bool: "z.boolean()",
   datetime: BODY_DATETIME,
@@ -2876,7 +2891,10 @@ const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
   datetime: "z.string()",
   date: "z.string()",
   guid: "z.string()",
-  json: "z.unknown()",
+  // `z.unknown()` alone accepts `undefined`, so zod-openapi publishes the
+  // field as optional; a required `json` field is required on the wire, as
+  // the reference contract says.  An optional one adds `.nullish()` back.
+  json: "z.unknown().nonoptional()",
   File: FILE_REF_ZOD,
   // The entry schema the history route serves (`audit/history.ts`).
   AuditEntry: T.AuditEntryResponse,
@@ -2982,7 +3000,7 @@ export function zodFor(t: TypeIR, context: "create-body" | "body" | "query" = "b
       return T.UuidString;
     case "enum":
     case "valueObject":
-      return `${info.base}Schema`;
+      return wireSchemaRef(info.base);
     case "entity":
       return "z.unknown()";
     case "provenanced":
@@ -3015,7 +3033,7 @@ export function zodForResponseInner(t: TypeIR): string {
       return "z.string()";
     case "enum":
     case "valueObject":
-      return `${info.base}Schema`;
+      return wireSchemaRef(info.base);
     case "entity":
       return `${info.base}Response`;
     case "provenanced":
@@ -3107,6 +3125,8 @@ function* aggSchemaSeeds(
 ): Generator<TypeIR> {
   for (const f of agg.fields) yield f.type;
   for (const d of agg.derived) yield d.type;
+  // An event-sourced create's body is its own parameters, not the state fields.
+  for (const c of agg.creates ?? []) for (const p of c.params) yield p.type;
   for (const op of agg.operations) {
     for (const p of op.params) yield p.type;
     // A value object named only inside an `or`-union return's variant.

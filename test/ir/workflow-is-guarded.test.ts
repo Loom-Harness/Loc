@@ -27,6 +27,8 @@ const model = (body: string) => `
     deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, auth: required, serves: none
 }
   }
+
+language Domain { term Job { plural: Jobs } term W { plural: Ws } }
 `;
 
 async function guarded(body: string): Promise<boolean> {
@@ -41,7 +43,7 @@ async function guarded(body: string): Promise<boolean> {
 describe("workflowIsGuarded", () => {
   it("sees a top-level requires", async () => {
     expect(
-      await guarded(`requires currentUser.role == admin\n let j = Jobs.get(job)\n j.touch()`),
+      await guarded(`let j = Jobs.get(job)\n requires currentUser.role == admin\n j.touch()`),
     ).toBe(true);
   });
 

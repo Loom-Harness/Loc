@@ -24,6 +24,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -50,6 +51,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -115,6 +117,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -141,6 +144,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -215,6 +219,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -275,6 +280,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               },
@@ -292,6 +298,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -545,6 +552,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -697,6 +705,7 @@
             "platform": "node",
             "persistence": "memory",
             "servesNone": true,
+            "adapters": [],
             "apps": [],
             "channelRefs": [],
             "contextRefs": [],
@@ -737,6 +746,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -771,6 +781,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -804,6 +815,7 @@
             "audited": false,
             "body": [],
             "extern": false,
+            "gates": [],
             "private": false
           }
         ]
@@ -956,6 +968,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -1115,6 +1128,7 @@
                           "ctors": [],
                           "optional": false
                         },
+                        "exposed": false,
                         "provenanced": false,
                         "unchecked": false
                       },
@@ -1185,6 +1199,7 @@
                           "ctors": [],
                           "optional": false
                         },
+                        "exposed": false,
                         "provenanced": false,
                         "unchecked": false
                       }
@@ -1231,6 +1246,7 @@
               }
             },
             "servesNone": true,
+            "adapters": [],
             "apps": [],
             "channelRefs": [],
             "dataSourceRefs": [],
@@ -1270,6 +1286,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -1405,6 +1422,7 @@
                     }
                   ]
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               },
@@ -1429,6 +1447,7 @@
                   ]
                 },
                 "provenanced": true,
+                "exposed": false,
                 "unchecked": false
               },
               {
@@ -1476,6 +1495,7 @@
                     }
                   ]
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               },
@@ -1493,43 +1513,46 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               },
               {
                 "$type": "Operation",
                 "name": "ship",
-                "gate": {
-                  "$type": "BinaryChain",
-                  "head": {
-                    "$type": "PostfixChain",
+                "gates": [
+                  {
+                    "$type": "BinaryChain",
                     "head": {
-                      "$type": "NameRef",
-                      "name": "currentUser"
+                      "$type": "PostfixChain",
+                      "head": {
+                        "$type": "NameRef",
+                        "name": "currentUser"
+                      },
+                      "suffixes": [
+                        {
+                          "$type": "MemberSuffix",
+                          "member": "id",
+                          "args": [],
+                          "call": false,
+                          "sort": [],
+                          "sorted": false
+                        }
+                      ],
+                      "bypass": [],
+                      "bypassAll": false
                     },
-                    "suffixes": [
-                      {
-                        "$type": "MemberSuffix",
-                        "member": "id",
-                        "args": [],
-                        "call": false,
-                        "sort": [],
-                        "sorted": false
-                      }
+                    "ops": [
+                      "=="
                     ],
-                    "bypass": [],
-                    "bypassAll": false
-                  },
-                  "ops": [
-                    "=="
-                  ],
-                  "rest": [
-                    {
-                      "$type": "StringLit",
-                      "value": "x"
-                    }
-                  ]
-                },
+                    "rest": [
+                      {
+                        "$type": "StringLit",
+                        "value": "x"
+                      }
+                    ]
+                  }
+                ],
                 "body": [
                   {
                     "$type": "EmitStmt",
@@ -1631,6 +1654,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -1645,7 +1669,8 @@
               {
                 "$ref": "Shipped"
               }
-            ]
+            ],
+            "retention": "ephemeral"
           },
           {
             "$type": "Projection",
@@ -1665,6 +1690,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -1781,6 +1807,7 @@
                     }
                   ]
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               },
@@ -1805,6 +1832,7 @@
                   ]
                 },
                 "provenanced": true,
+                "exposed": false,
                 "unchecked": false
               },
               {
@@ -1852,6 +1880,7 @@
                     }
                   ]
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               },
@@ -1869,43 +1898,46 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               },
               {
                 "$type": "Operation",
                 "name": "ship",
-                "gate": {
-                  "$type": "BinaryChain",
-                  "head": {
-                    "$type": "PostfixChain",
+                "gates": [
+                  {
+                    "$type": "BinaryChain",
                     "head": {
-                      "$type": "NameRef",
-                      "name": "currentUser"
+                      "$type": "PostfixChain",
+                      "head": {
+                        "$type": "NameRef",
+                        "name": "currentUser"
+                      },
+                      "suffixes": [
+                        {
+                          "$type": "MemberSuffix",
+                          "member": "id",
+                          "args": [],
+                          "call": false,
+                          "sort": [],
+                          "sorted": false
+                        }
+                      ],
+                      "bypass": [],
+                      "bypassAll": false
                     },
-                    "suffixes": [
-                      {
-                        "$type": "MemberSuffix",
-                        "member": "id",
-                        "args": [],
-                        "call": false,
-                        "sort": [],
-                        "sorted": false
-                      }
+                    "ops": [
+                      "=="
                     ],
-                    "bypass": [],
-                    "bypassAll": false
-                  },
-                  "ops": [
-                    "=="
-                  ],
-                  "rest": [
-                    {
-                      "$type": "StringLit",
-                      "value": "x"
-                    }
-                  ]
-                },
+                    "rest": [
+                      {
+                        "$type": "StringLit",
+                        "value": "x"
+                      }
+                    ]
+                  }
+                ],
                 "body": [
                   {
                     "$type": "EmitStmt",
@@ -2007,6 +2039,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -2021,7 +2054,8 @@
               {
                 "$ref": "Shipped"
               }
-            ]
+            ],
+            "retention": "ephemeral"
           },
           {
             "$type": "Projection",
@@ -2041,6 +2075,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -2157,6 +2192,7 @@
                     }
                   ]
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               },
@@ -2181,6 +2217,7 @@
                   ]
                 },
                 "provenanced": true,
+                "exposed": false,
                 "unchecked": false
               },
               {
@@ -2228,6 +2265,7 @@
                     }
                   ]
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               },
@@ -2245,43 +2283,46 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               },
               {
                 "$type": "Operation",
                 "name": "ship",
-                "gate": {
-                  "$type": "BinaryChain",
-                  "head": {
-                    "$type": "PostfixChain",
+                "gates": [
+                  {
+                    "$type": "BinaryChain",
                     "head": {
-                      "$type": "NameRef",
-                      "name": "currentUser"
+                      "$type": "PostfixChain",
+                      "head": {
+                        "$type": "NameRef",
+                        "name": "currentUser"
+                      },
+                      "suffixes": [
+                        {
+                          "$type": "MemberSuffix",
+                          "member": "id",
+                          "args": [],
+                          "call": false,
+                          "sort": [],
+                          "sorted": false
+                        }
+                      ],
+                      "bypass": [],
+                      "bypassAll": false
                     },
-                    "suffixes": [
-                      {
-                        "$type": "MemberSuffix",
-                        "member": "id",
-                        "args": [],
-                        "call": false,
-                        "sort": [],
-                        "sorted": false
-                      }
+                    "ops": [
+                      "=="
                     ],
-                    "bypass": [],
-                    "bypassAll": false
-                  },
-                  "ops": [
-                    "=="
-                  ],
-                  "rest": [
-                    {
-                      "$type": "StringLit",
-                      "value": "x"
-                    }
-                  ]
-                },
+                    "rest": [
+                      {
+                        "$type": "StringLit",
+                        "value": "x"
+                      }
+                    ]
+                  }
+                ],
                 "body": [
                   {
                     "$type": "EmitStmt",
@@ -2383,6 +2424,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -2397,7 +2439,8 @@
               {
                 "$ref": "Shipped"
               }
-            ]
+            ],
+            "retention": "ephemeral"
           },
           {
             "$type": "Projection",
@@ -2417,6 +2460,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -2533,6 +2577,7 @@
                     }
                   ]
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               },
@@ -2557,6 +2602,7 @@
                   ]
                 },
                 "provenanced": true,
+                "exposed": false,
                 "unchecked": false
               },
               {
@@ -2604,6 +2650,7 @@
                     }
                   ]
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               },
@@ -2621,43 +2668,46 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               },
               {
                 "$type": "Operation",
                 "name": "ship",
-                "gate": {
-                  "$type": "BinaryChain",
-                  "head": {
-                    "$type": "PostfixChain",
+                "gates": [
+                  {
+                    "$type": "BinaryChain",
                     "head": {
-                      "$type": "NameRef",
-                      "name": "currentUser"
+                      "$type": "PostfixChain",
+                      "head": {
+                        "$type": "NameRef",
+                        "name": "currentUser"
+                      },
+                      "suffixes": [
+                        {
+                          "$type": "MemberSuffix",
+                          "member": "id",
+                          "args": [],
+                          "call": false,
+                          "sort": [],
+                          "sorted": false
+                        }
+                      ],
+                      "bypass": [],
+                      "bypassAll": false
                     },
-                    "suffixes": [
-                      {
-                        "$type": "MemberSuffix",
-                        "member": "id",
-                        "args": [],
-                        "call": false,
-                        "sort": [],
-                        "sorted": false
-                      }
+                    "ops": [
+                      "=="
                     ],
-                    "bypass": [],
-                    "bypassAll": false
-                  },
-                  "ops": [
-                    "=="
-                  ],
-                  "rest": [
-                    {
-                      "$type": "StringLit",
-                      "value": "x"
-                    }
-                  ]
-                },
+                    "rest": [
+                      {
+                        "$type": "StringLit",
+                        "value": "x"
+                      }
+                    ]
+                  }
+                ],
                 "body": [
                   {
                     "$type": "EmitStmt",
@@ -2759,6 +2809,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -2773,7 +2824,8 @@
               {
                 "$ref": "Shipped"
               }
-            ]
+            ],
+            "retention": "ephemeral"
           },
           {
             "$type": "Projection",
@@ -2793,6 +2845,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -2909,6 +2962,7 @@
                     }
                   ]
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               },
@@ -2933,6 +2987,7 @@
                   ]
                 },
                 "provenanced": true,
+                "exposed": false,
                 "unchecked": false
               },
               {
@@ -2980,6 +3035,7 @@
                     }
                   ]
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               },
@@ -2997,43 +3053,46 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               },
               {
                 "$type": "Operation",
                 "name": "ship",
-                "gate": {
-                  "$type": "BinaryChain",
-                  "head": {
-                    "$type": "PostfixChain",
+                "gates": [
+                  {
+                    "$type": "BinaryChain",
                     "head": {
-                      "$type": "NameRef",
-                      "name": "currentUser"
+                      "$type": "PostfixChain",
+                      "head": {
+                        "$type": "NameRef",
+                        "name": "currentUser"
+                      },
+                      "suffixes": [
+                        {
+                          "$type": "MemberSuffix",
+                          "member": "id",
+                          "args": [],
+                          "call": false,
+                          "sort": [],
+                          "sorted": false
+                        }
+                      ],
+                      "bypass": [],
+                      "bypassAll": false
                     },
-                    "suffixes": [
-                      {
-                        "$type": "MemberSuffix",
-                        "member": "id",
-                        "args": [],
-                        "call": false,
-                        "sort": [],
-                        "sorted": false
-                      }
+                    "ops": [
+                      "=="
                     ],
-                    "bypass": [],
-                    "bypassAll": false
-                  },
-                  "ops": [
-                    "=="
-                  ],
-                  "rest": [
-                    {
-                      "$type": "StringLit",
-                      "value": "x"
-                    }
-                  ]
-                },
+                    "rest": [
+                      {
+                        "$type": "StringLit",
+                        "value": "x"
+                      }
+                    ]
+                  }
+                ],
                 "body": [
                   {
                     "$type": "EmitStmt",
@@ -3135,6 +3194,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -3149,7 +3209,8 @@
               {
                 "$ref": "Shipped"
               }
-            ]
+            ],
+            "retention": "ephemeral"
           },
           {
             "$type": "Projection",
@@ -3169,6 +3230,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -3285,6 +3347,7 @@
                     }
                   ]
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               },
@@ -3309,6 +3372,7 @@
                   ]
                 },
                 "provenanced": true,
+                "exposed": false,
                 "unchecked": false
               },
               {
@@ -3356,6 +3420,7 @@
                     }
                   ]
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               },
@@ -3373,43 +3438,46 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               },
               {
                 "$type": "Operation",
                 "name": "ship",
-                "gate": {
-                  "$type": "BinaryChain",
-                  "head": {
-                    "$type": "PostfixChain",
+                "gates": [
+                  {
+                    "$type": "BinaryChain",
                     "head": {
-                      "$type": "NameRef",
-                      "name": "currentUser"
+                      "$type": "PostfixChain",
+                      "head": {
+                        "$type": "NameRef",
+                        "name": "currentUser"
+                      },
+                      "suffixes": [
+                        {
+                          "$type": "MemberSuffix",
+                          "member": "id",
+                          "args": [],
+                          "call": false,
+                          "sort": [],
+                          "sorted": false
+                        }
+                      ],
+                      "bypass": [],
+                      "bypassAll": false
                     },
-                    "suffixes": [
-                      {
-                        "$type": "MemberSuffix",
-                        "member": "id",
-                        "args": [],
-                        "call": false,
-                        "sort": [],
-                        "sorted": false
-                      }
+                    "ops": [
+                      "=="
                     ],
-                    "bypass": [],
-                    "bypassAll": false
-                  },
-                  "ops": [
-                    "=="
-                  ],
-                  "rest": [
-                    {
-                      "$type": "StringLit",
-                      "value": "x"
-                    }
-                  ]
-                },
+                    "rest": [
+                      {
+                        "$type": "StringLit",
+                        "value": "x"
+                      }
+                    ]
+                  }
+                ],
                 "body": [
                   {
                     "$type": "EmitStmt",
@@ -3511,6 +3579,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -3525,7 +3594,8 @@
               {
                 "$ref": "Shipped"
               }
-            ]
+            ],
+            "retention": "ephemeral"
           },
           {
             "$type": "Projection",
@@ -3545,6 +3615,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -3661,6 +3732,7 @@
                     }
                   ]
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               },
@@ -3685,6 +3757,7 @@
                   ]
                 },
                 "provenanced": true,
+                "exposed": false,
                 "unchecked": false
               },
               {
@@ -3732,6 +3805,7 @@
                     }
                   ]
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               },
@@ -3749,43 +3823,46 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               },
               {
                 "$type": "Operation",
                 "name": "ship",
-                "gate": {
-                  "$type": "BinaryChain",
-                  "head": {
-                    "$type": "PostfixChain",
+                "gates": [
+                  {
+                    "$type": "BinaryChain",
                     "head": {
-                      "$type": "NameRef",
-                      "name": "currentUser"
+                      "$type": "PostfixChain",
+                      "head": {
+                        "$type": "NameRef",
+                        "name": "currentUser"
+                      },
+                      "suffixes": [
+                        {
+                          "$type": "MemberSuffix",
+                          "member": "id",
+                          "args": [],
+                          "call": false,
+                          "sort": [],
+                          "sorted": false
+                        }
+                      ],
+                      "bypass": [],
+                      "bypassAll": false
                     },
-                    "suffixes": [
-                      {
-                        "$type": "MemberSuffix",
-                        "member": "id",
-                        "args": [],
-                        "call": false,
-                        "sort": [],
-                        "sorted": false
-                      }
+                    "ops": [
+                      "=="
                     ],
-                    "bypass": [],
-                    "bypassAll": false
-                  },
-                  "ops": [
-                    "=="
-                  ],
-                  "rest": [
-                    {
-                      "$type": "StringLit",
-                      "value": "x"
-                    }
-                  ]
-                },
+                    "rest": [
+                      {
+                        "$type": "StringLit",
+                        "value": "x"
+                      }
+                    ]
+                  }
+                ],
                 "body": [
                   {
                     "$type": "EmitStmt",
@@ -3887,6 +3964,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -3901,7 +3979,8 @@
               {
                 "$ref": "Shipped"
               }
-            ]
+            ],
+            "retention": "ephemeral"
           },
           {
             "$type": "Projection",
@@ -3921,6 +4000,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -4037,6 +4117,7 @@
                     }
                   ]
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               },
@@ -4061,6 +4142,7 @@
                   ]
                 },
                 "provenanced": true,
+                "exposed": false,
                 "unchecked": false
               },
               {
@@ -4108,6 +4190,7 @@
                     }
                   ]
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               },
@@ -4125,43 +4208,46 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               },
               {
                 "$type": "Operation",
                 "name": "ship",
-                "gate": {
-                  "$type": "BinaryChain",
-                  "head": {
-                    "$type": "PostfixChain",
+                "gates": [
+                  {
+                    "$type": "BinaryChain",
                     "head": {
-                      "$type": "NameRef",
-                      "name": "currentUser"
+                      "$type": "PostfixChain",
+                      "head": {
+                        "$type": "NameRef",
+                        "name": "currentUser"
+                      },
+                      "suffixes": [
+                        {
+                          "$type": "MemberSuffix",
+                          "member": "id",
+                          "args": [],
+                          "call": false,
+                          "sort": [],
+                          "sorted": false
+                        }
+                      ],
+                      "bypass": [],
+                      "bypassAll": false
                     },
-                    "suffixes": [
-                      {
-                        "$type": "MemberSuffix",
-                        "member": "id",
-                        "args": [],
-                        "call": false,
-                        "sort": [],
-                        "sorted": false
-                      }
+                    "ops": [
+                      "=="
                     ],
-                    "bypass": [],
-                    "bypassAll": false
-                  },
-                  "ops": [
-                    "=="
-                  ],
-                  "rest": [
-                    {
-                      "$type": "StringLit",
-                      "value": "x"
-                    }
-                  ]
-                },
+                    "rest": [
+                      {
+                        "$type": "StringLit",
+                        "value": "x"
+                      }
+                    ]
+                  }
+                ],
                 "body": [
                   {
                     "$type": "EmitStmt",
@@ -4263,6 +4349,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -4277,7 +4364,8 @@
               {
                 "$ref": "Shipped"
               }
-            ]
+            ],
+            "retention": "ephemeral"
           },
           {
             "$type": "Projection",
@@ -4297,6 +4385,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -4382,6 +4471,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -4416,6 +4506,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -4449,6 +4540,7 @@
             "audited": false,
             "body": [],
             "extern": false,
+            "gates": [],
             "private": false
           }
         ]
@@ -4607,6 +4699,7 @@
             ],
             "port": 3000,
             "servesNone": true,
+            "adapters": [],
             "apps": [],
             "channelRefs": [],
             "dataSourceRefs": [],
@@ -4629,6 +4722,7 @@
               }
             },
             "port": 3001,
+            "adapters": [],
             "apps": [],
             "channelRefs": [],
             "contextRefs": [],
@@ -4670,6 +4764,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -4704,6 +4799,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -4737,6 +4833,7 @@
             "audited": false,
             "body": [],
             "extern": false,
+            "gates": [],
             "private": false
           }
         ]
@@ -4895,6 +4992,7 @@
             ],
             "port": 3000,
             "servesNone": true,
+            "adapters": [],
             "apps": [],
             "channelRefs": [],
             "dataSourceRefs": [],
@@ -4917,6 +5015,7 @@
               }
             },
             "port": 3001,
+            "adapters": [],
             "apps": [],
             "channelRefs": [],
             "contextRefs": [],
@@ -4958,6 +5057,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -4992,6 +5092,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -5025,6 +5126,7 @@
             "audited": false,
             "body": [],
             "extern": false,
+            "gates": [],
             "private": false
           }
         ]
@@ -5183,6 +5285,7 @@
             ],
             "port": 3000,
             "servesNone": true,
+            "adapters": [],
             "apps": [],
             "channelRefs": [],
             "dataSourceRefs": [],
@@ -5205,6 +5308,7 @@
               }
             },
             "port": 3001,
+            "adapters": [],
             "apps": [],
             "channelRefs": [],
             "contextRefs": [],
@@ -5246,6 +5350,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -5280,6 +5385,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -5313,6 +5419,7 @@
             "audited": false,
             "body": [],
             "extern": false,
+            "gates": [],
             "private": false
           }
         ]
@@ -5471,6 +5578,7 @@
             ],
             "port": 3000,
             "servesNone": true,
+            "adapters": [],
             "apps": [],
             "channelRefs": [],
             "dataSourceRefs": [],
@@ -5493,6 +5601,7 @@
               }
             },
             "port": 3001,
+            "adapters": [],
             "apps": [],
             "channelRefs": [],
             "contextRefs": [],
@@ -5534,6 +5643,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -5568,6 +5678,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -5601,6 +5712,7 @@
             "audited": false,
             "body": [],
             "extern": false,
+            "gates": [],
             "private": false
           }
         ]
@@ -5759,6 +5871,7 @@
             ],
             "port": 3000,
             "servesNone": true,
+            "adapters": [],
             "apps": [],
             "channelRefs": [],
             "dataSourceRefs": [],
@@ -5781,6 +5894,7 @@
               }
             },
             "port": 3001,
+            "adapters": [],
             "apps": [],
             "channelRefs": [],
             "contextRefs": [],
@@ -5846,6 +5960,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -5874,6 +5989,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -5900,6 +6016,7 @@
             "name": "site",
             "platform": "web",
             "port": 3002,
+            "adapters": [],
             "apps": [],
             "channelRefs": [],
             "contextRefs": [],
@@ -5964,6 +6081,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -5992,6 +6110,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -6018,6 +6137,7 @@
             "name": "site",
             "platform": "web",
             "port": 3002,
+            "adapters": [],
             "apps": [],
             "channelRefs": [],
             "contextRefs": [],
@@ -6082,6 +6202,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -6110,6 +6231,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -6136,6 +6258,7 @@
             "name": "site",
             "platform": "web",
             "port": 3002,
+            "adapters": [],
             "apps": [],
             "channelRefs": [],
             "contextRefs": [],
@@ -6200,6 +6323,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -6228,6 +6352,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -6254,6 +6379,7 @@
             "name": "site",
             "platform": "web",
             "port": 3002,
+            "adapters": [],
             "apps": [],
             "channelRefs": [],
             "contextRefs": [],
@@ -6318,6 +6444,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -6346,6 +6473,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -6372,6 +6500,7 @@
             "name": "site",
             "platform": "web",
             "port": 3002,
+            "adapters": [],
             "apps": [],
             "channelRefs": [],
             "contextRefs": [],
@@ -6436,6 +6565,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -6464,6 +6594,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -6490,6 +6621,7 @@
             "name": "site",
             "platform": "web",
             "port": 3002,
+            "adapters": [],
             "apps": [],
             "channelRefs": [],
             "contextRefs": [],
@@ -6554,6 +6686,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -6582,6 +6715,7 @@
                   "ctors": [],
                   "optional": false
                 },
+                "exposed": false,
                 "provenanced": false,
                 "unchecked": false
               }
@@ -6608,6 +6742,7 @@
             "name": "site",
             "platform": "web",
             "port": 3002,
+            "adapters": [],
             "apps": [],
             "channelRefs": [],
             "contextRefs": [],

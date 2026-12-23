@@ -22,6 +22,7 @@ import {
 } from "../../../ir/plan/history-actor.js";
 import type { SystemIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
+import { jsGlobal } from "../../_imports/ts.js";
 import { historyActorStatements } from "../../_persistence/history-actor-sql.js";
 import { authModule, NODE_MODULES, obsModule } from "../layout.js";
 import { renderTsExpr } from "../render-expr.js";
@@ -130,7 +131,7 @@ export function renderHistoryActorsModule(
     "  tenant: string,",
     "): Promise<AuditEntry[]> {",
     "  const actors = entries.map((e) => copyOf(e.actor));",
-    "  const ids = [...new Set(actors.flatMap((a) => (a ? [a.id] : [])))];",
+    `  const ids = [...new ${jsGlobal("Set")}(actors.flatMap((a) => (a ? [a.id] : [])))];`,
     "  if (ids.length === 0) return entries;",
     "  const currentUser = (requestContext()?.currentUser ?? null) as User | null;",
     "",
@@ -143,14 +144,15 @@ export function renderHistoryActorsModule(
     '    if (!prev || (r.status === "active" && prev.status !== "active")) members.set(id, r);',
     "  }",
     "",
-    "  // The actors whose home org is not the tenant.",
+    "  // The actors whose home org is not the tenant.  The system principal of a",
+    "  // delivery between orgs names the sending org there: it is no person.",
     "  const foreign = new Set<string>();",
-    "  for (const a of actors) if (a?.homeOrg && a.homeOrg !== tenant) foreign.add(a.homeOrg);",
+    "  for (const a of actors) if (a?.homeOrg && a.isSystem !== true && a.homeOrg !== tenant) foreign.add(a.homeOrg);",
     "",
     ...(st.access
       ? [
           "  // The access records of the foreign actors in this tenant, oldest first.",
-          "  const foreignIds = [...new Set(actors.flatMap((a) => (a?.homeOrg && foreign.has(a.homeOrg) ? [a.id] : [])))];",
+          `  const foreignIds = [...new ${jsGlobal("Set")}(actors.flatMap((a) => (a?.homeOrg && a.isSystem !== true && foreign.has(a.homeOrg) ? [a.id] : [])))];`,
           "  const access: { actor: string; reason: string; at: number }[] = [];",
           "  if (foreignIds.length > 0) {",
           "    for (const r of await run(db, ACCESS, [tenant, foreignIds])) {",
@@ -187,7 +189,7 @@ export function renderHistoryActorsModule(
     mask ? `      const shown = currentUser !== null && (${mask});` : "      const shown = true;",
     `      return { ...e, actor: { ...a, kind: ${J(K.member)}, name: shown ? String(m.name) : null } };`,
     "    }",
-    "    if (a.homeOrg !== null && foreign.has(a.homeOrg)) {",
+    "    if (a.homeOrg !== null && a.isSystem !== true && foreign.has(a.homeOrg)) {",
     "      return {",
     "        ...e,",
     "        actor: {",

@@ -66,7 +66,6 @@ import {
   lifecycleGates,
   operationGates,
   type RequiresStmtIR,
-  splitLeadingGates,
 } from "../util/op-gates.js";
 import { BY_ID_FIND_NAME, byIdRouteFind } from "../util/read-gates.js";
 import { mapExprChildren, walkExprDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
@@ -307,26 +306,6 @@ export function readLadderGates(ladder: readonly ReadCheck[]): PolymorphicReadGa
   return ladder.flatMap((c) => (c.step === "requires" ? [c.gate] : []));
 }
 
-/** The `requires` statements of `op` that sit outside its ladder although
- *  nothing before them can change their answer: top-level statements past the
- *  leading run that read no row and no `let`.  Each runs in the domain method,
- *  after the load, `If-Match` and `when`; moved into the leading run, it keeps
- *  its meaning and runs on the ladder (`loom.requires-not-leading`). */
-export function misplacedGates(op: OperationIR): RequiresStmtIR[] {
-  return splitLeadingGates(op.statements).body.filter(
-    (s): s is RequiresStmtIR =>
-      s.kind === "requires" && s.maskWriteOf === undefined && !gateReadsRow(s) && !readsLet(s),
-  );
-}
-
-function readsLet(g: RequiresStmtIR): boolean {
-  let reads = false;
-  walkExprDeep(g.expr, (e) => {
-    if (e.kind === "ref" && e.refKind === "let") reads = true;
-  });
-  return reads;
-}
-
 /** One `requires` check a domain unit test runs at an operation call. */
 export interface UnitGateCheck {
   /** The gate's predicate, bound to the call: `this` and its fields read the
@@ -501,10 +480,11 @@ export function rungsOrdered(rungs: readonly EntryRung[]): boolean {
  *  - `request` — a command or query handler: the body a route (or a `send`)
  *    dispatches, so the caller of the handler is the caller the aggregate's
  *    `requires` gates authorize;
- *  - `in-process` — a workflow or reactor body: the aggregate is changed by
- *    the system on the domain's behalf, so its lifecycle gates do not apply.
- *    An operation's gates still do (a workflow calls the operation the caller
- *    asked for, and the hoist must not drop the check). */
+ *  - `in-process` — a workflow or reactor body: a create runs no lifecycle
+ *    gate (the domain creates on its own behalf), while an operation's gates
+ *    and a destroy's do (a workflow changes or removes the row the caller, or
+ *    the system principal, asked it to, and the hoist must not drop the
+ *    check). */
 export type CallDoor = "request" | "in-process";
 
 /** What a request-door body answers: a `queryHandler` serves a read, the twin
@@ -581,7 +561,7 @@ function callAggregate(
  *  - `let o = Agg.create(…)` → the canonical create's gates at the request
  *    door, as `POST /api/<aggs>` runs them (an event-sourced create's gates
  *    run in its creation fold, not at the caller);
- *  - `Repo.remove(o)` → the canonical destroy's gates at the request door, as
+ *  - `Repo.remove(o)` → the canonical destroy's gates at either door, as
  *    `DELETE /{id}` runs them: the row-independent rung, then the row-reading
  *    one.
  *
@@ -605,7 +585,8 @@ export function callGates(
       return ladderGates(createLadder(canonicalCreate(agg)), "requires");
     }
     case "repo-delete": {
-      if (door !== "request") return [];
+      // A delete is a write at either door: a workflow or reactor body that
+      // removes a row removes it for whoever the body runs as.
       const ladder = destroyLadder(canonicalDestroy(callAggregate(ctx, stmt)), {
         readsIfMatch: false,
       });

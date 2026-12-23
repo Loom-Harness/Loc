@@ -2,10 +2,10 @@
 // TS / Hono backend — wave CR1 packet CR1-d
 // (`https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/new-plan/waves/handoffs/wave-cr1-d.md` §4).
 //
-// THE DEFECT.  A `reading`-tier `domainService` operation takes one read-port
+// THE DEFECT.  A `reading`-tier `domainService` operation takes one read-repo
 // parameter per repository it reads, and the orchestrating workflow has to
 // CONSTRUCT that repository and pass the handle at the call site.  The Hono
-// collector that finds those calls (`serviceReadPorts`, in
+// collector that finds those calls (`serviceReadRepos`, in
 // `src/platform/hono/shared/workflow-builder.ts`) used to ride two HAND-ROLLED
 // child enumerations over `WorkflowStmtIR` / `ExprIR` instead of
 // `src/ir/util/walk.ts`, and both had holes:
@@ -42,6 +42,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 /**
  * Four workflows, one per slot the collector has to reach, each calling a
@@ -153,7 +154,7 @@ const SRC = `
  *  orchestrator — the path `ddd generate system` runs, so phases ①/④ are
  *  asserted as well as ⑤/⑥/⑦. */
 async function workflowsModule(): Promise<string> {
-  const files = await generateSystemFiles(SRC);
+  const files = await generateSystemFiles(withPlurals(SRC));
   const key = [...files.keys()].find((k) => k.endsWith("/host/workflows.ts"));
   expect(key, "host/workflows.ts not emitted").toBeDefined();
   return files.get(key as string) as string;
@@ -175,7 +176,7 @@ function handlerBody(wf: string, workflowName: string): string {
 }
 
 /**
- * The read-port handle is BOUND in this handler, not merely mentioned in it.
+ * The read-repo handle is BOUND in this handler, not merely mentioned in it.
  *
  * Checks three things, in the order that fails most informatively:
  *   1. the handle is used at the call site at all (the feature works);
@@ -190,7 +191,7 @@ function expectBoundBeforeUse(wf: string, workflowName: string, handle: string, 
   const body = handlerBody(wf, workflowName);
   expect(
     body,
-    `${workflowName}: read-port handle '${handle}' never reaches the call site`,
+    `${workflowName}: read-repo handle '${handle}' never reaches the call site`,
   ).toContain(`${handle}, holder)`);
   expect(
     body,
@@ -203,7 +204,7 @@ function expectBoundBeforeUse(wf: string, workflowName: string, handle: string, 
   );
 }
 
-describe("typescript generator — workflow read-port derivation reaches every IR slot", () => {
+describe("typescript generator — workflow read-repo derivation reaches every IR slot", () => {
   it("derives the port for a service call in a `match` arm", async () => {
     const wf = await workflowsModule();
     expectBoundBeforeUse(wf, "MatchArm", "blocklists", "BlocklistRepository");

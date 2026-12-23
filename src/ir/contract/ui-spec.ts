@@ -32,7 +32,6 @@ import type {
   SubframeIR,
   TypeIR,
   UiApiParamIR,
-  UiChannelParamIR,
   UiFunctionIR,
   UiIR,
   UiNotificationIR,
@@ -174,9 +173,12 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
       kind: keep,
       aggregate: keep,
       verb: keep,
+      responseType: typeRule,
       bare: keep,
+      paged: keep,
     }),
     serviceRef: deny("a domain-service call never ships to a frontend"),
+    portRef: deny("a port call never ships to a frontend"),
     repoRead: deny(DOMAIN_READ),
     storeAction: record<StoreAction>("StoreAction", { store: keep, action: keep }),
     origin: drop,
@@ -370,16 +372,9 @@ export const uiRule = record<UiIR>("UiIR", {
     }),
   ),
   apiParams: list(record<UiApiParamIR>("UiApiParamIR", { name: keep, apiName: keep })),
-  channelParams: list(
-    record<UiChannelParamIR>("UiChannelParamIR", {
-      name: keep,
-      contextName: keep,
-      channelName: keep,
-    }),
-  ),
   notifications: list(
     record<UiNotificationIR>("UiNotificationIR", {
-      paramName: keep,
+      contextName: keep,
       eventType: keep,
       bind: keep,
       toasts: exprs,

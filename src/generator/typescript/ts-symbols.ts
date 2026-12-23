@@ -20,6 +20,7 @@ import {
   NODE_MODULES,
   obsModule,
   outboxModule,
+  resourceModule,
   schedulerModule,
 } from "./layout.js";
 
@@ -45,6 +46,7 @@ const TS_SYM = {
   requireCurrentUser: tsNamed(authModule("middleware"), "requireCurrentUser"),
   EventOrigin: tsNamed(authModule("middleware"), "EventOrigin"),
   runAsEventOrigin: tsNamed(authModule("middleware"), "runAsEventOrigin"),
+  orglessOrigin: tsNamed(authModule("middleware"), "orglessOrigin"),
   systemPrincipalFor: tsNamed(authModule("middleware"), "systemPrincipalFor"),
   runInRowTenant: tsNamed(authModule("middleware"), "runInRowTenant"),
   withOpenApiSecurity: tsNamed(authModule("openapi-security"), "withOpenApiSecurity"),
@@ -120,13 +122,22 @@ const TS_SYM = {
   AggregateNotFoundError: tsNamed(NODE_MODULES.errors, "AggregateNotFoundError"),
   ConcurrencyError: tsNamed(NODE_MODULES.errors, "ConcurrencyError"),
   SavePreconditionError: tsNamed(NODE_MODULES.errors, "SavePreconditionError"),
+  NotImplementedError: tsNamed(NODE_MODULES.errors, "NotImplementedError"),
   ReferencedInUseError: tsNamed(NODE_MODULES.errors, "ReferencedInUseError"),
   ValueObjectInvariantError: tsNamed(NODE_MODULES.errors, "ValueObjectInvariantError"),
   DisallowedError: tsNamed(NODE_MODULES.errors, "DisallowedError"),
   ForbiddenError: tsNamed(NODE_MODULES.errors, "ForbiddenError"),
   ExternHandlerError: tsNamed(NODE_MODULES.errors, "ExternHandlerError"),
+  callPort: tsNamed(resourceModule("ports"), "callPort"),
+  ports: tsNamed(resourceModule("ports"), "ports"),
+  beginPortKeys: tsNamed(resourceModule("ports"), "beginPortKeys"),
+  portCalls: tsNamed(resourceModule("ports"), "portCalls"),
+  currentKeyBase: tsNamed(resourceModule("ports"), "currentKeyBase"),
+  UpstreamFailed: tsNamed(resourceModule("port-kit"), "UpstreamFailed"),
+  PortCallsOf: tsNamed(resourceModule("port-kit"), "PortCallsOf"),
   ProblemDetails: tsNamed(NODE_MODULES.problemDetails, "ProblemDetails"),
   UuidString: tsNamed(NODE_MODULES.problemDetails, "UuidString"),
+  moneySchema: tsNamed(NODE_MODULES.libSchemas, "moneySchema"),
   EntityManager: tsNamed("@mikro-orm/postgresql", "EntityManager"),
 } as const;
 

@@ -34,3 +34,7 @@ system S {
   }
   deployable web { platform: feliz design: corporate  targets: api  ui: Web { N: api }  port: 3001 }
 }
+
+language Domain {
+  term Note { plural: Notes }
+}

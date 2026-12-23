@@ -20,9 +20,10 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { diagText } from "../_helpers/diagnostics.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 async function irErrors(source: string, code: string): Promise<string[]> {
-  const { model } = await parseString(source, { validate: false });
+  const { model } = await parseString(withPlurals(source), { validate: false });
   return validateLoomModel(enrichLoomModel(lowerModel(model)))
     .filter((d) => d.severity === "error" && d.code === code)
     .map(diagText);
@@ -30,7 +31,7 @@ async function irErrors(source: string, code: string): Promise<string[]> {
 
 /** Langium-side (AST) diagnostics for a source, by code. */
 async function astErrors(source: string, code: string): Promise<string[]> {
-  const { doc } = await parseString(source);
+  const { doc } = await parseString(withPlurals(source));
   return (doc.diagnostics ?? []).filter((d) => d.severity === 1 && d.code === code).map(diagText);
 }
 
@@ -122,7 +123,7 @@ describe("loom.ui-page-path-collision", () => {
       `
       system Clash {
         ${PRELUDE}
-        ui WebApp has scaffold(workflows: [ship]) {
+        ui WebApp has scaffold(workflows: [ship], api: [SalesApi]) {
           api Sales: SalesApi
           area Workflows {
             page Ship {
@@ -179,7 +180,7 @@ describe("loom.ui-page-slot-collision", () => {
       `
       system Slot {
         ${PRELUDE}
-        ui WebApp has scaffold(aggregates: [Order]) {
+        ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) {
           api Sales: SalesApi
           area Sales {
             area Orders {
@@ -208,7 +209,7 @@ describe("loom.ui-page-slot-collision", () => {
       `
       system Ok {
         ${PRELUDE}
-        ui WebApp has scaffold(aggregates: [Order]) {
+        ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) {
           api Sales: SalesApi
           area Orders {
             page List {
@@ -238,7 +239,7 @@ describe("loom.ui-page-slot-collision", () => {
         api ShopApi has routes(of: Sales)
         storage pg { type: postgres }
         resource ordersState { for: Orders, kind: state, use: pg }
-        ui App has scaffold(aggregates: [Product, Customer]) { api Shop: ShopApi }
+        ui App has scaffold(aggregates: [Product, Customer], api: [ShopApi]) { api Shop: ShopApi }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: ShopApi, port: 3000 }
         deployable web { platform: web design: mantine, targets: api, ui: App { Shop: api }, port: 3001 }
       }

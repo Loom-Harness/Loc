@@ -1,7 +1,7 @@
-import { descriptorFor } from "../../platform/metadata.js";
+import { descriptorFor, factsFor } from "../../platform/metadata.js";
 import { defaultErrorStatus, STRUCTURAL_CONFLICT_ERRORS } from "../../util/error-defaults.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
-import { plural, snake } from "../../util/naming.js";
+import { plural, repositoryName, setDeclaredPlurals, snake } from "../../util/naming.js";
 import { PRINCIPAL_OPERATING_ORG } from "../../util/principal.js";
 import { isKeyLookupOp, retrievalBaseName } from "../../util/repository-contract.js";
 import { defaultInterfaceFor } from "../../util/source-types.js";
@@ -68,12 +68,16 @@ import { explicitRouteSlot } from "../util/api-surface.js";
 import { aggServesHistory, buildHistoryFind } from "../util/audit-history.js";
 import { declaredResponseFor } from "../util/declared-response.js";
 import { isTpcConcrete, isTphConcrete } from "../util/inheritance.js";
+import { membershipAggregateOf } from "../util/membership-aggregate.js";
 import { nullSafeFilter } from "../util/null-safe-filter.js";
 import { pagedRunFindName, pagedRunReadsList, pagedRunStmt } from "../util/paged-run.js";
 import { responseWireFor } from "../util/response-wire.js";
+import { composeRowScope, rowScope, tenancySlot } from "../util/row-scope.js";
 import {
   buildDenyFilter,
+  buildRegistryMemberRead,
   buildRegistrySelfScopeFilter,
+  buildRegistrySystemRead,
   isDenyFilter,
   TENANCY_SELF_SCOPE_ORIGIN,
   tenancyClaimBinding,
@@ -85,7 +89,12 @@ import {
   walkWorkflowStmtExprsDeep,
   walkWorkflowStmtsDeep,
 } from "../util/walk.js";
-import { liveHostedContexts, withBuiltinsWhereLive } from "./builtin-hosting.js";
+import { applyBaseReadGates } from "./base-read-gates.js";
+import {
+  liveHostedContexts,
+  withBuiltinsWhereLive,
+  withoutDroppedBuiltinRoutes,
+} from "./builtin-hosting.js";
 import { type BypassRead, synthesizeBypassReadFinds } from "./bypass-read-finds.js";
 import { applyDefaultDenyReads } from "./default-deny-reads.js";
 import { applyDemoTenantSeed } from "./demo-tenant.js";
@@ -105,6 +114,7 @@ import {
   applyHandlerProjectionReadGates,
   applyHandlerReadGates,
   applyPolicyReadGates,
+  applyWorkflowReadGates,
 } from "./policy-read-gates.js";
 import { applyPolicyScopes } from "./policy-scopes.js";
 import { applyPolicyWriteGates } from "./policy-write-gates.js";
@@ -140,6 +150,11 @@ import { applyShareGates } from "./share-gates.js";
 // ---------------------------------------------------------------------------
 
 export function enrichLoomModel(loom: RawLoomModel): EnrichedLoomModel {
+  // The merged model carries every file's dictionary; install it before any
+  // emitter names an aggregate's plural.
+  setDeclaredPlurals(
+    new Map(loom.language.flatMap((t) => (t.plural ? [[t.name, t.plural] as const] : []))),
+  );
   // Root-level VOs / enums are visible from every context as an
   // implicit shared kernel (see docs/multi-file-source.md).  We fold
   // them into each context's effective VO / enum list so every
@@ -169,6 +184,7 @@ export function enrichLoomModel(loom: RawLoomModel): EnrichedLoomModel {
     rootPayloads,
     components: loom.components,
     requirements: loom.requirements,
+    language: loom.language,
     solutions: loom.solutions,
     testCases: loom.testCases,
     renameIntents: loom.renameIntents,
@@ -309,13 +325,17 @@ function enrichSystem(
     // Level rules (`own`, `when`) and row rules compose each aggregate's read
     // and write scope (`policy-scopes.ts`); deny then ANDs on top, so it wins.
     .map((m) => applyPolicyScopes(m, sys))
+    .map((m) => applyRegistryMemberRead(m, sys))
     .map((m) => applyPolicyDenies(m))
     // The bundled dev Keycloak's demo tenant gets a first-boot registry row
     // whose id is the demo user's tenancy claim (#26).  See `demo-tenant.ts`.
     .map((m) => applyDemoTenantSeed(m, sys))
     // M-T3.19: under denyByDefault the undeclared list / by-id reads of a
     // context served by an `auth: required` backend fail closed (403).
-    .map((m) => applyDefaultDenyReads(m, sys));
+    .map((m) => applyDefaultDenyReads(m, sys))
+    // A handler reading an abstract base passes each subtype's list gate, so it
+    // takes the gates the passes above put on their finds.
+    .map((m) => ({ ...m, contexts: m.contexts.map(applyBaseReadGates) }));
   // `exists … for write` takes the write scope composed above, and an in-app
   // `exists` its synthesized repository read (`exists-reads.ts`), over the
   // whole system: the quantified aggregate may sit in another context.
@@ -347,6 +367,11 @@ function enrichSystem(
   // the existing pages unchanged).
   return {
     ...sys,
+    apis: withoutDroppedBuiltinRoutes(
+      sys.apis,
+      sys.subdomains.flatMap((m) => m.contexts),
+      live,
+    ),
     subdomains: subdomainsWithOwner,
     deployables,
     needs,
@@ -551,14 +576,101 @@ function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): Enriched
         // Incompatible claim type: derive nothing — IR validation rejects
         // the model (`loom.tenancy-claim-type-mismatch`).
         if (tenancy.claimField && tenancyClaimBinding(claimType) === "mismatch") return agg;
+        // The system principal in a frame with no org reads (and writes) every
+        // registry row (#7368 Q14); it renders where every host of the registry
+        // is a live target, so a frozen host keeps the scope it was locked with.
+        const selfScope = (r: typeof agg, ctxName: string): ExprIR => {
+          const own = buildRegistrySelfScopeFilter(r, member, claimType);
+          const hosts = sys.deployables.filter((d) => d.contextNames.includes(ctxName));
+          const live =
+            hosts.length > 0 && hosts.every((d) => factsFor(d.platform)?.frozen === false);
+          if (!live) return own;
+          return {
+            kind: "binary",
+            op: "||",
+            left: own,
+            right: buildRegistrySystemRead(member, claimType),
+            leftType: { kind: "primitive", name: "bool" },
+            rightType: { kind: "primitive", name: "bool" },
+            resultType: { kind: "primitive", name: "bool" },
+          };
+        };
         return {
           ...agg,
-          contextFilters: [
-            ...agg.contextFilters,
-            buildRegistrySelfScopeFilter(agg, member, claimType),
-          ],
+          contextFilters: [...agg.contextFilters, selfScope(agg, ctx.name)],
           contextFilterRefs: [...agg.contextFilterRefs, undefined],
           contextFilterOrigins: [...agg.contextFilterOrigins, TENANCY_SELF_SCOPE_ORIGIN],
+        };
+      }),
+    })),
+  };
+}
+
+/** With a membership, a caller also READS the registry row of every org they
+ *  hold an active membership in, from any operating org (#7368 Q12): the
+ *  registry's tenancy slot gains `|| exists <Member> …`
+ *  (`buildRegistryMemberRead`).  A write still loads only the operating org's
+ *  row (or one the write rung admits): the write scope is the slot as it stood
+ *  before the widening, so a gate reading `currentUser.role` reads the role in
+ *  that row's org (Q8).  Runs after the policy composition, which leaves the
+ *  slot holding the floor and any rung, and before `deny`, whose write
+ *  sentinel it keeps. */
+function applyRegistryMemberRead(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
+  const registry = sys.tenancy?.registryName;
+  const membership = membershipAggregateOf(sys)?.aggregate;
+  if (!registry || !membership) return m;
+  const principalId: TypeIR = sys.user?.fields.find((f) => f.name === "id")?.type ?? {
+    kind: "primitive",
+    name: "string",
+  };
+  const bool: TypeIR = { kind: "primitive", name: "bool" };
+  return {
+    ...m,
+    contexts: m.contexts.map((ctx) => ({
+      ...ctx,
+      aggregates: ctx.aggregates.map((agg) => {
+        if (agg.name !== registry) return agg;
+        const slot = tenancySlot(agg);
+        const prior = slot === undefined ? undefined : agg.contextFilters[slot];
+        if (slot === undefined || prior === undefined) return agg;
+        // Already widened (second enrichment pass) — keep byte-identical.
+        let widened = false;
+        walkExprDeep(prior, (x) => {
+          if (x.kind === "exists" && x.ignoring !== undefined) widened = true;
+        });
+        if (widened) return agg;
+        const or = (left: ExprIR, right: ExprIR): ExprIR => ({
+          kind: "binary",
+          op: "||",
+          left,
+          right,
+          leftType: bool,
+          rightType: bool,
+          resultType: bool,
+        });
+        const member = membership && buildRegistryMemberRead(agg, membership, principalId);
+        if (!member) return agg;
+        const filters = [...agg.contextFilters];
+        if (agg.tenancyFloor !== undefined) {
+          // A policy-shaped registry: the member read widens the floor the row
+          // scope composes from, so the read composite is the fact's rendering
+          // of the widened floor; the write composite keeps the bare floor
+          // (`rowScope` strips the widening for a write).
+          const widened = { ...agg, tenancyFloor: or(agg.tenancyFloor, member) };
+          const policy = {
+            policyReadLevels: ctx.policyReadLevels ?? [],
+            policyWriteLevels: ctx.policyWriteLevels ?? [],
+            policyRowRules: ctx.policyRowRules ?? [],
+            policyDenies: ctx.policyDenies ?? [],
+          };
+          filters[slot] = composeRowScope(rowScope(widened, "read", policy, principalId))!;
+          return { ...widened, contextFilters: filters };
+        }
+        filters[slot] = or(prior, member);
+        return {
+          ...agg,
+          contextFilters: filters,
+          writeScopeFilter: agg.writeScopeFilter ?? prior,
         };
       }),
     })),
@@ -826,7 +938,17 @@ export function enrichContext(
           // history then copies.
           ensureHistoryFind(
             aggregates,
-            applyPolicyReadGates(ensureFindAll(aggregates, ctx.repositories), ctx.policyReadGates),
+            applyPolicyReadGates(
+              // An abstract base's repository node types and lowers its reads
+              // and ends here: its subtypes' own repositories answer them.
+              ensureFindAll(
+                aggregates,
+                ctx.repositories.filter(
+                  (r) => !aggregates.some((a) => a.isAbstract && a.name === r.aggregateName),
+                ),
+              ),
+              ctx.policyReadGates,
+            ),
             ctx.payloads,
           ),
           ctx.queryHandlers,
@@ -930,7 +1052,10 @@ export function enrichContext(
       finds: r.finds.map((f) => (f.filter ? { ...f, filter: nullSafeFilter(f.filter) } : f)),
     })),
     payloads,
-    workflows: applyMaskWorkflowGates(workflows, maskScope),
+    workflows: applyMaskWorkflowGates(
+      applyWorkflowReadGates(workflows, ctx.policyReadGates),
+      maskScope,
+    ),
     projections: projections.map((p) =>
       p.query?.filter ? { ...p, query: { ...p.query, filter: nullSafeFilter(p.query.filter) } } : p,
     ),
@@ -1355,6 +1480,9 @@ function enrichProjection(
       optional: f.optional,
       source: "property",
       access: f.access ?? "editable",
+      // The row's read contract: a masked column is null for a caller the
+      // mask refuses, so every consumer of the shape types it nullable.
+      ...(f.maskUnless ? { maskUnless: f.maskUnless } : {}),
     });
   }
   return { ...proj, wireShape };
@@ -2091,7 +2219,7 @@ function ensureFindAll(
     if (agg.isAbstract) continue;
     let repo = out.find((r) => r.aggregateName === agg.name);
     if (!repo) {
-      repo = { name: `${agg.name}s`, aggregateName: agg.name, finds: [] };
+      repo = { name: repositoryName(agg.name), aggregateName: agg.name, finds: [] };
       out.push(repo);
     }
     if (!repo.finds.some((f) => f.name === "all")) {

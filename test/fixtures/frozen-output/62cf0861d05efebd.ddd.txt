@@ -11,7 +11,7 @@ system Shop {
     context Orders has handlers {
       aggregate Order {
         status: string
-        operation confirm() { requires currentUser.role == manager  status := "confirmed" }
+        operation confirm() requires currentUser.role == manager {  status := "confirmed" }
         operation cancel() { status := "cancelled" }
       }
     }
@@ -35,4 +35,8 @@ system Shop {
     }
   }
   deployable web { platform: web design: angularMaterial targets: api ui: WebApp { Sales: api } port: 3004 auth: ui }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

@@ -67,3 +67,8 @@ system ChannelsBrokerWorkflowSys {
     api.orders.place(first.id)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term draftOrder { plural: draftOrders }
+}

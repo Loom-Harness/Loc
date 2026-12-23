@@ -30,8 +30,7 @@ system ServicePrincipal {
         title: string
         archived: bool immutable = false
 
-        operation archive() {
-          requires currentUser.permissions.contains(ordersArchive)
+        operation archive() requires currentUser.permissions.contains(ordersArchive) {
           archived := true
         }
       }
@@ -89,4 +88,9 @@ system ServicePrincipal {
     expect(api.sales.sweepAsJanitor({ order: o.id })).toBe(1)
     expect(api.orders.getById(o).archived).toBe(true)
   }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Order { plural: Orders }
 }

@@ -17,6 +17,7 @@
     }
   },
   "authzGate": {
+    "explicitHandler GET /api/access_records/{id}": "oneSeededId",
     "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-org statement is the e2e body itself (a clerk reads only its own org, support every org's registry row). The access-record by-id read cannot be addressed by the ladder: no request creates an access record, so the one seeded id is a customer's.",
     "create POST /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
@@ -36,8 +37,7 @@
     "explicitHandler DELETE /api/customers/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
     "explicitHandler GET /api/customers": "sharedTenancyIdentity",
-    "getById GET /api/access_records/{id}": "oneSeededId",
-    "explicitHandler GET /api/access_records/{id}": "oneSeededId"
+    "getById GET /api/access_records/{id}": "oneSeededId"
   },
   "authzLadder": {
     "//": "The two gates the harness principals discriminate: the permission-gated every-org handler (`ops.manage`) and the access-record read gate (role `agent`). The unauthorized principal (`visitor`, `ops.none`) is refused both.",
@@ -59,6 +59,11 @@
         "label": "access-record list read",
         "method": "GET",
         "path": "/api/access_records"
+      },
+      {
+        "label": "access-record handler read",
+        "method": "GET",
+        "path": "/api/access"
       }
     ],
     "arms": {

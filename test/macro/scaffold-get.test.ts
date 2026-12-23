@@ -46,6 +46,8 @@ const SYS = (platform: string, ctxMacro: string, apiMacro: string, body = "", ro
     resource st { for: Sales, kind: state, use: pg }
     deployable api { platform: ${platformSource(platform)}, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 5001 }
   }
+
+language Domain { term Order { plural: Orders } term Item { plural: Items } }
 `;
 
 const MACRO = (platform: string): string =>
@@ -61,8 +63,7 @@ const HAND = (platform: string): string =>
     "",
     "",
     `query GetOrderByCodeQuery { code: string }
-        queryHandler GetOrderByCode(query: GetOrderByCodeQuery): Order {
-          requires Staff()
+        queryHandler GetOrderByCode(query: GetOrderByCodeQuery): Order requires Staff() {
           if let x = Order.find(ByCode(query.code)) {
             return x
           } else {
@@ -100,7 +101,7 @@ describe("getHandler — the expanded source", () => {
   it("splices the guarded criterion read and the unique-key read", async () => {
     const printed = printStructural((await parsed(MACRO("node"))).ctx);
     expect(printed).toMatch(
-      /queryHandler GetOrderByCode\(query: GetOrderByCodeQuery\): Order \{\s*requires Staff\(\)\s*if let x = Orders\.find\(ByCode\(query\.code\)\) \{\s*return x\s*\} else \{\s*notFound "not_found"\s*\}\s*\}/,
+      /queryHandler GetOrderByCode\(query: GetOrderByCodeQuery\): Order requires Staff\(\) \{\s*if let x = Orders\.find\(ByCode\(query\.code\)\) \{\s*return x\s*\} else \{\s*notFound "not_found"\s*\}\s*\}/,
     );
     expect(printed).toMatch(
       /queryHandler GetItemBySku\(query: GetItemBySkuQuery\): Item \{\s*let x = Items\.getBy\(sku: query\.sku\)\s*return x\s*\}/,
@@ -194,7 +195,7 @@ describe("getHandler — the aggregate's read gate", () => {
   it("leaves the read gate to enrichment: only `requires:` is spliced", async () => {
     const printed = printStructural((await parsed(GATED("node"))).ctx);
     expect(printed).toMatch(
-      /queryHandler GetOrderByCode\(query: GetOrderByCodeQuery\): Order \{\s*requires Staff\(\)\s*if let x/,
+      /queryHandler GetOrderByCode\(query: GetOrderByCodeQuery\): Order requires Staff\(\) \{\s*if let x/,
     );
     // The ungated aggregate's read carries no gate.
     expect(printed).toMatch(

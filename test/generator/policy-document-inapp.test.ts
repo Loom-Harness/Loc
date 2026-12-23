@@ -55,7 +55,7 @@ const system = (platform: string) => `
         }
       }
       context R has handlers {
-        aggregate Org is tenantRegistry has crud {
+        aggregate Org has crud {
           name: string
         }
         policy { write Org requires currentUser.role == admin }

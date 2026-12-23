@@ -34,7 +34,7 @@ import {
 } from "../../_channels/bindings.js";
 import { CHANNEL_CONSUMER, CHANNEL_RECONNECT } from "../../_channels/delivery-policy.js";
 import { decodeField, type WireValueObjectFields } from "../../_channels/wire-codec.js";
-import { tsImportSlot } from "../../_imports/ts.js";
+import { jsGlobal, tsImportSlot } from "../../_imports/ts.js";
 import { freshName, TS_RUNTIME } from "../../_symbols/plan.js";
 import { tsEnvelopeInstant } from "../codec-spelling.js";
 import { authModule, barrel, obsModule } from "../layout.js";
@@ -77,8 +77,15 @@ export function renderChannelsModule(
    *  that origin (`auth/middleware.ts` `runAsEventOrigin`), so a reactor in
    *  this deployable runs in the tenant that raised the event elsewhere. */
   carriesOrigin = false,
+  /** The org-less (shared) events (`orglessEventNames`): their envelope names
+   *  no org, so the consumer's reaction runs tenant-less. */
+  orgless: ReadonlySet<string> = new Set(),
 ): string {
   const topo = topologyOf(bindings);
+  const sharedCarried = carriedEvents
+    .map((e) => e.name)
+    .filter((n) => orgless.has(n))
+    .sort();
   const vos: WireValueObjectFields = new Map(valueObjects.map((v) => [v.name, v.fields] as const));
   const unique = uniqueBindings(bindings);
   const hasRedis = unique.some((b) => b.transport === "redis");
@@ -293,6 +300,12 @@ export function renderChannelsModule(
             `  const pub = new ${T.Redis}(url, { lazyConnect: false, maxRetriesPerRequest: 3, enableOfflineQueue: false });`,
             `  const sub = new ${T.Redis}(url, { lazyConnect: false, maxRetriesPerRequest: 3 });`,
             "  const handlers = new Map<string, Set<(e: LoomEventEnvelope) => Promise<void>>>();",
+            "  // A publisher that has not yet connected is the boot race, not an outage:",
+            "  // a publish waits (bounded) for the first connection, and fails fast after.",
+            "  const connected = new Promise<void>((resolve) => {",
+            '    pub.once("ready", () => resolve());',
+            "    setTimeout(resolve, 5000).unref();",
+            "  });",
             '  sub.on("message", (address: string, message: string) => {',
             "    const set = handlers.get(address);",
             "    if (!set) return;",
@@ -316,12 +329,13 @@ export function renderChannelsModule(
             "  });",
             "  return {",
             "    async publish(address, envelope) {",
+            "      await connected;",
             "      await pub.publish(address, JSON.stringify(envelope));",
             "    },",
             "    async subscribe(address, _group, handler) {",
             "      let set = handlers.get(address);",
             "      if (!set) {",
-            "        set = new Set();",
+            `        set = new ${jsGlobal("Set")}();`,
             "        handlers.set(address, set);",
             "        await sub.subscribe(address);",
             "      }",
@@ -743,7 +757,13 @@ export function renderChannelsModule(
       `    time: ${tsEnvelopeInstant("new Date()")},`,
       '    datacontenttype: "application/json",',
       `    ${DELIVERY_ENVELOPE.attr.channel}: address,`,
-      ...(carriesOrigin ? [`    ...originAttributes(${T.currentEventOrigin}()),`] : []),
+      ...(carriesOrigin
+        ? [
+            sharedCarried.length === 0
+              ? `    ...originAttributes(${T.currentEventOrigin}()),`
+              : `    ...originAttributes(${JSON.stringify(sharedCarried)}.includes(type) ? ${T.orglessOrigin}(${T.currentEventOrigin}()) : ${T.currentEventOrigin}()),`,
+          ]
+        : []),
       ...(hasKafka
         ? [
             `    ...(keyValue === undefined || keyValue === null ? {} : { ${DELIVERY_ENVELOPE.attr.partitionKey}: String(keyValue) }),`,
@@ -788,7 +808,7 @@ export function renderChannelsModule(
       "export async function closeChannelTransports(",
       "  transports: Map<string, ChannelTransport>,",
       "): Promise<void> {",
-      "  await Promise.allSettled([...new Set(transports.values())].map((t) => t.close()));",
+      `  await Promise.allSettled([...new ${jsGlobal("Set")}(transports.values())].map((t) => t.close()));`,
       "}",
       "",
       "function transportForAddress(",
@@ -984,7 +1004,7 @@ export function renderChannelsModule(
       "  }",
       "  return async () => {",
       "    for (const u of unsubs) u();",
-      "    await Promise.allSettled([...new Set(transports.values())].map((t) => t.close()));",
+      `    await Promise.allSettled([...new ${jsGlobal("Set")}(transports.values())].map((t) => t.close()));`,
       "  };",
       "}",
     ) + "\n"

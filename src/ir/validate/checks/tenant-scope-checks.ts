@@ -14,7 +14,8 @@
 //                                   platform places: its timer, a `crossTenant`
 //                                   aggregate, a reaction to a `crossTenant`
 //                                   event
-//   loom.cross-tenant-event-ui      a ui listens to a `crossTenant` event
+//   loom.cross-tenant-event-ui      a ui listens to an org-less event that is not
+//                                   `published`, or that carries a masked field
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import {
@@ -209,26 +210,36 @@ function checkCrossTenantRaises(
   }
 }
 
-/** No ui listens to a `crossTenant` event: tenants see only the per-tenant
- *  events it fans out into. */
+/** A ui may listen to an org-less event: its channel is `delivery:
+ *  broadcast`, so one message reaches every signed-in browser.  The event is
+ *  then seen by every org, so it carries no masked field: no caller-specific
+ *  redaction applies to a broadcast. */
 function checkUiListeners(sys: SystemIR, diags: LoomDiagnostic[]): void {
-  const crossTenant = new Set(
+  if (sys.tenancy === undefined) return;
+  const orgless = new Map(
     sys.subdomains.flatMap((s) =>
       s.contexts.flatMap((c) =>
-        c.events
-          .filter((e) => sys.tenancy !== undefined && eventOrg(sys, e) === "none")
-          .map((e) => e.name),
+        c.events.filter((e) => eventOrg(sys, e) === "none").map((e) => [e.name, e] as const),
       ),
     ),
   );
-  if (crossTenant.size === 0) return;
+  if (orgless.size === 0) return;
   for (const ui of sys.uis ?? []) {
+    const seen = new Set<string>();
     for (const n of ui.notifications ?? []) {
-      if (!crossTenant.has(n.eventType)) continue;
+      const ev = orgless.get(n.eventType);
+      if (!ev || seen.has(ev.name)) continue;
+      seen.add(ev.name);
+      const masked = ev.fields.find((f) => f.maskUnless !== undefined);
+      if (!masked) continue;
       diags.push({
         severity: "error",
         code: "loom.cross-tenant-event-ui",
-        message: diagMessage("loom.cross-tenant-event-ui", { ui: ui.name, event: n.eventType }),
+        message: diagMessage("loom.cross-tenant-event-ui#masked", {
+          ui: ui.name,
+          event: ev.name,
+          field: masked.name,
+        }),
         source: `${sys.name}/${ui.name}`,
       });
     }

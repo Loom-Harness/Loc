@@ -13,8 +13,9 @@ const NOT_TARGETS: Record<string, string> = {
   // Bindings: a name local to a body or a signature.
   LetStmt: "a local binding",
   Parameter: "a callable's parameter",
+  AdapterParam: "an adapter's setting, read from its environment variable",
   UiApiParam: "a ui's handle on an api — a binding, not a declaration",
-  UiChannelParam: "a ui's handle on a channel — a binding, not a declaration",
+  UiChannelParam: "the removed ui channel parameter, parsed only to be refused",
   UiParamBinding: "a page argument binding",
   // Syntax that spells a name it does not declare.
   NameRef: "a use of a name",
@@ -34,6 +35,8 @@ const NOT_TARGETS: Record<string, string> = {
   // A handle local to its page: named by the page body, not addressed from outside.
   UseProp: "a page-local `use` handle, read by name inside its own page",
   // Property-bag keys.
+  LanguageDecl: "a language dictionary, referenced by its terms",
+  LanguageTerm: "a dictionary term, matched to an aggregate by name",
   RequirementProp: "a requirement property key",
   ThemeProp: "a theme property key",
   MenuLinkProp: "a menu link property key",

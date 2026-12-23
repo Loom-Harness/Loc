@@ -50,7 +50,7 @@ system DotnetDocTenancy {
       }
 
       // The tenant registry, opted into the tree.
-      aggregate Org is tenantRegistry has crud {
+      aggregate Org has crud {
         name: string
       }
 
@@ -76,4 +76,11 @@ system DotnetDocTenancy {
     auth: required
     tenant: user.tenantId
   }
+}
+
+language Domain {
+  term Note { plural: Notes }
+  term Tag { plural: Tags }
+  term Ledger { plural: Ledgers }
+  term Org { plural: Orgs }
 }

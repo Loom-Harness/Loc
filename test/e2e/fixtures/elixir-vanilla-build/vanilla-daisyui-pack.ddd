@@ -35,7 +35,7 @@ system DaisyuiPack {
   }
   api SalesApi has routes(of: Sales)
   api ShoppingApi has routes(of: Shopping)
-  ui SalesAdmin has scaffold(subdomains: [Sales]) { }
+  ui SalesAdmin has scaffold(subdomains: [Sales], api: [SalesApi]) { }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   resource shoppingState { for: Shopping, kind: state, use: primary, shape: { Wishlist: embedded } }
@@ -48,4 +48,10 @@ system DaisyuiPack {
     ui: SalesAdmin
     port: 4000
   }
+}
+
+language Domain {
+  term Customer { plural: Customers }
+  term Wishlist { plural: Wishlists }
+  term WishItem { plural: WishItems }
 }

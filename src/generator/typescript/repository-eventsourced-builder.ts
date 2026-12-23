@@ -28,6 +28,7 @@ import {
 import { eventLogRunMethods } from "./in-memory-run.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 import { ownHandle } from "./own-handle.js";
+import { renderTsExpr } from "./render-expr.js";
 import {
   blobGetByIdLines,
   deserializeField,
@@ -111,7 +112,7 @@ export function buildEventSourcedRepositoryFile(
   const durable = durableOverride ?? hasDurableEvents(ctx);
   const recordCall = "this.events.recordDurable?.(pending, tx)";
   const captureCall = tenancy
-    ? `((origin?.tenant ?? null) === aggregate.tenantId ? ${recordCall} : ${T.runAsEventOrigin}({ tenant: aggregate.tenantId, causedBy: origin?.causedBy ?? null }, async () => ${recordCall}))`
+    ? `((origin?.tenant ?? null) === aggregate.tenantId ? ${recordCall} : ${T.runInRowTenant}(aggregate.tenantId, async () => ${recordCall}))`
     : recordCall;
   const scoped = aggregateHasStreamScope(agg, ctx);
   const streamScope = drizzleStreamScopeCall(agg, ctx);
@@ -266,7 +267,7 @@ export function buildEventSourcedRepositoryFile(
           `    if ((origin?.tenant ?? null) === aggregate.tenantId) {`,
           `      await dispatchAll();`,
           `    } else {`,
-          `      await ${T.runAsEventOrigin}({ tenant: aggregate.tenantId, causedBy: origin?.causedBy ?? null }, dispatchAll);`,
+          `      await ${T.runInRowTenant}(aggregate.tenantId, dispatchAll);`,
           `    }`,
         ]
       : [
@@ -487,7 +488,13 @@ export function rowToEventFn(events: EventIR[], ctx: EnrichedBoundedContextIR): 
   const arms = events.flatMap((e) => {
     const entries = [
       `type: ${JSON.stringify(e.name)}`,
-      ...e.fields.map((f) => `${f.name}: ${deserializeField(f.type, `d.${f.name}`, ctx)}`),
+      ...e.fields.map((f) => {
+        const read = deserializeField(f.type, `d.${f.name}`, ctx);
+        // A payload logged before the field existed reads its default.
+        return f.default
+          ? `${f.name}: d.${f.name} === undefined ? ${renderTsExpr(f.default, { thisName: "this" })} : ${read}`
+          : `${f.name}: ${read}`;
+      }),
     ];
     const dType = e.fields.map((f) => `${f.name}: ${docFieldType(f.type, ctx)}`).join("; ");
     return [

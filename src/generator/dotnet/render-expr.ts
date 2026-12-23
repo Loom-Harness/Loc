@@ -127,12 +127,12 @@ export interface CsRenderContext {
    *  in the caller's own expressions.  Unset everywhere the parameters really
    *  are in scope. */
   paramExpr?: (name: string) => string | undefined;
-  /** Read-port handle resolver for a `reading`-tier domain-service body
+  /** Read-repo handle resolver for a `reading`-tier domain-service body
    *  (domain-services.md rev. 4).  A `repo-read` Call
    *  (`Accounts.byHolder(holder)`, lowered to `callKind: "repo-read"`) renders
    *  against the repository the service has INJECTED — on .NET / EF a `reading`
    *  service is a DI'd `sealed class` whose ctor takes one `I<Aggregate>Repository`
-   *  per read-port, stored as `_<repo>`.  Given the `repoRead.repo` name
+   *  per read-repo, stored as `_<repo>`.  Given the `repoRead.repo` name
    *  (`Accounts`), this returns the field expression to read through
    *  (`_accounts`).  Only the service-body render context sets it; unset
    *  everywhere else (a `repo-read` reaching a non-service context is a
@@ -1567,6 +1567,9 @@ function renderCall(args: string[], e: CallExpr, ctx: CsRenderContext): string {
     // into a backend domain expression.  Plain call keeps the switch total.
     case "page-api-op":
     // A page api call — frontend-only; never lowered into a backend domain expression.
+    case "port-op":
+    // A port call — refused on this target (`loom.target-frozen-unsupported`); the
+    // plain-call fall-through keeps the switch total.
     case "store-action":
     // `<Store>.<action>()` call (Stage 5) — frontend-only; plain-call fall-through.
     case "free":

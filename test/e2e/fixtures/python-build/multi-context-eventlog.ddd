@@ -33,3 +33,9 @@ system MC {
   resource betaLog { for: Beta, kind: eventLog, use: pg }
   deployable api { platform: python contexts: [Alpha, Beta] serves: A dataSources: [alphaState, betaLog] port: 8080 }
 }
+
+language Domain {
+  term Widget { plural: Widgets }
+  term Job { plural: Jobs }
+  term Counter { plural: Counters }
+}

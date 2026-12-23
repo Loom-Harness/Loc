@@ -37,6 +37,12 @@ import {
   migrationChains,
 } from "../ir/plan/migration-chains.js";
 import {
+  eventCompatibility,
+  movedStoredEvents,
+  recordedStoredEvents,
+  storedEventShapes,
+} from "../ir/plan/stored-events.js";
+import {
   FROZEN_SYSTEM_TABLES,
   type SystemTables,
   systemTablesOfHost,
@@ -115,11 +121,12 @@ import {
   AUDIT_RECORDS_PK,
   AUDIT_RECORDS_TABLE,
 } from "../util/audit-records-table.js";
-import { builtinAggregate, runtimeTableStore } from "../util/builtin-aggregates.js";
+import { builtinAggregate, keepsRowsInRuntimeTable } from "../util/builtin-aggregates.js";
 import { OUTBOX_PENDING_PREDICATE } from "../util/channels.js";
 import {
   legacyWorkflowStateTableName,
   snake,
+  undeclaredEraTableName,
   uniqueIndexName,
   upperFirst,
   workflowStateTableName,
@@ -505,11 +512,54 @@ export function schemaFromModule(
     });
   }
   for (const t of tables) t.indexes = withoutIndexesImpliedByUnique(t.indexes);
+  if (withContext) stampDeclarations(module, tables);
   // The snapshot stays alphabetical (a stable, diff-friendly record);
   // `diffSchema` reorders the emitted `createTable` steps by FK
   // dependency so the SQL applies cleanly.
   tables.sort((a, b) => a.name.localeCompare(b.name));
   return { schemaVersion: 1, tables: tables.map((t) => withEnumMembers(t, enumLookup)) };
+}
+
+/** Record on each table the declaration it is named after. */
+function stampDeclarations(module: EnrichedSubdomainIR, tables: TableShape[]): void {
+  const named = new Map<string, string>();
+  for (const ctx of module.contexts) {
+    for (const agg of ctx.aggregates) {
+      if (!isTphConcrete(agg, ctx.aggregates)) named.set(tableNameFor(agg.name), agg.name);
+      for (const part of agg.parts) named.set(partTableName(part), part.name);
+    }
+    for (const wf of ctx.workflows) {
+      if (hasStateRow(wf)) named.set(workflowStateTableName(wf.name), wf.name);
+    }
+    for (const proj of ctx.projections) {
+      if (isMaterializedProjection(proj)) named.set(projectionTableName(proj), proj.name);
+    }
+  }
+  for (const t of tables) {
+    const declaration = named.get(t.name);
+    if (declaration !== undefined && !t.valueCollection) t.declaration = declaration;
+  }
+}
+
+/** A declaration that keeps its name but changes plural keeps its rows: the
+ *  table the baseline records for it is renamed to the one it has now. */
+function respelledTableRenames(
+  baseline: SchemaSnapshot | null,
+  next: SchemaSnapshot,
+): ResolvedTableRename[] {
+  if (!baseline) return [];
+  const held = new Set(baseline.tables.map((t) => qkey(t.schema, t.name)));
+  const live = new Set(next.tables.map((t) => qkey(t.schema, t.name)));
+  return next.tables.flatMap((t) => {
+    if (t.declaration === undefined || held.has(qkey(t.schema, t.name))) return [];
+    const was = baseline.tables.find(
+      (b) =>
+        b.declaration === t.declaration &&
+        b.schema === t.schema &&
+        !live.has(qkey(b.schema, b.name)),
+    );
+    return was ? [{ from: was.name, to: t.name, schema: t.schema }] : [];
+  });
 }
 
 /** Append the co-located provenance lineage columns to an aggregate's ROOT
@@ -1816,6 +1866,36 @@ function enumMemberComment(c: EnumMemberChange): MigrationStep {
 // Destructive-change gate (audit finding 19).
 // ---------------------------------------------------------------------------
 
+/** For each dropped table that a created one replaces under another plural,
+ *  the term that keeps it.  Only a baseline without recorded declarations gets
+ *  here: with them the change is a rename. */
+function pluralChangeHints(
+  offending: readonly MigrationStep[],
+  created: readonly TableShape[],
+): string {
+  return offending
+    .flatMap((s) => {
+      if (s.op !== "dropTable") return [];
+      const next = created.find(
+        (t) =>
+          t.schema === s.schema &&
+          t.declaration !== undefined &&
+          undeclaredEraTableName(snake(t.declaration)) === s.name,
+      );
+      if (!next) return [];
+      const name = next.declaration!;
+      return [
+        `\n${diagMessage("loom.migration-destructive#plural-changed", {
+          from: s.name,
+          to: next.name,
+          name: upperFirst(name),
+          plural: undeclaredEraTableName(upperFirst(name)),
+        })}`,
+      ];
+    })
+    .join("");
+}
+
 /** Raised when a delta migration contains a destructive change and
  *  `ddd migrate add` was not given `--allow-destructive`.  Destructive =
  *  `dropColumn` / `dropTable` (irreversible data loss) or a NOT-NULL
@@ -1827,6 +1907,8 @@ export class MigrationDestructiveError extends Error {
   constructor(
     readonly module: string,
     readonly offending: readonly MigrationStep[],
+    /** The tables the same delta creates. */
+    created: readonly TableShape[] = [],
   ) {
     super(
       `migration for module "${module}" contains ${offending.length} destructive change(s):\n` +
@@ -1834,6 +1916,7 @@ export class MigrationDestructiveError extends Error {
         (offending.some((s) => s.op === "dropTable")
           ? `\n${diagMessage("loom.migration-destructive#table-dropped")}`
           : "") +
+        pluralChangeHints(offending, created) +
         `\nA migration-block backfill step makes a NOT NULL add or flip non-destructive ` +
         `with no flag needed:  migration "…" { <Agg>.<field> = <value> }\n` +
         `Otherwise record it with \`ddd migrate add <name> <file.ddd> --allow-destructive\`. ` +
@@ -1842,6 +1925,23 @@ export class MigrationDestructiveError extends Error {
         `add-nullable / backfill-TODO / SET NOT NULL sequence instead.`,
     );
     this.name = "MigrationDestructiveError";
+  }
+}
+
+/** Raised when a generation changes a stored event so that payloads already in
+ *  the log no longer read (`eventCompatibility`).  Breaking-for-data: a
+ *  {@link MigrationDestructiveError}, so `ddd diff` classifies it and
+ *  `--allow-destructive` acknowledges it (the author asserting no stored row
+ *  holds the old shape). */
+class MigrationStoredEventError extends MigrationDestructiveError {
+  override readonly code = "loom.migration-stored-event";
+  constructor(module: string, violations: readonly string[]) {
+    super(module, []);
+    this.message = diagMessage("loom.migration-stored-event", {
+      module,
+      changes: violations.map((v) => `  - ${v}`).join("\n"),
+    });
+    this.name = "MigrationStoredEventError";
   }
 }
 
@@ -2487,7 +2587,11 @@ export function applyDestructivePolicy(
     if (renamePairs.length > 0) {
       throw new MigrationAmbiguousRenameError(opts.module, destructive, renamePairs);
     }
-    throw new MigrationDestructiveError(opts.module, destructive);
+    throw new MigrationDestructiveError(
+      opts.module,
+      destructive,
+      woven.flatMap((s) => (s.op === "createTable" ? [s.table] : [])),
+    );
   }
   if (destructive.length === 0) return woven;
 
@@ -2860,6 +2964,16 @@ export class MigrationSqlScopeError extends Error {
  *  a `MigrationsIR` without its `version`. */
 export type MigrationDelta = Omit<MigrationsIR, "version">;
 
+/** Whether a derivation has something the chain must record: a schema step, or
+ *  a change to the stored events' shapes (no DDL, but the next generation's
+ *  compatibility check reads it). */
+export function deltaRecords(d: MigrationDelta): boolean {
+  return (
+    d.steps.length > 0 ||
+    JSON.stringify(d.baseline?.storedEvents ?? []) !== JSON.stringify(d.next.storedEvents ?? [])
+  );
+}
+
 export function buildMigrations(
   sys: EnrichedSystemIR,
   snapshots: SnapshotStore,
@@ -3035,6 +3149,14 @@ export function buildMigrations(
     contexts: sysContexts,
     inBaseline: (schema, name) => chains.some((u) => holds(baselineOf.get(keyOf(u)), schema, name)),
     inNext: (schema, name) => chains.some((u) => holds(nextOf.get(keyOf(u)), schema, name)),
+    recorded: (declaration, spellings) => {
+      const tables = chains.flatMap((u) => baselineOf.get(keyOf(u))?.tables ?? []);
+      return (
+        tables.find((t) => t.declaration === declaration)?.name ??
+        spellings.find((s) => tables.some((t) => t.name === s)) ??
+        spellings[0]!
+      );
+    },
   };
   const tableStepPlans = new Map(
     chains.map((u) => [
@@ -3092,6 +3214,17 @@ export function buildMigrations(
       (routedFixups.get(home) ?? routedFixups.set(home, []).get(home)!).push(f);
     }
   }
+  // Each context's recorded stored events, after this generation's table
+  // steps carried the moved streams with them.
+  const storedBefore = movedStoredEvents(
+    allSystemContexts,
+    new Map(
+      chains
+        .filter((u) => u.kind === "context")
+        .map((u) => [u.name, baselineOf.get(keyOf(u))?.storedEvents ?? []]),
+    ),
+    options.tableRenameIntents ?? [],
+  );
   for (const unit of chains) {
     const key = keyOf(unit);
     const m = intentView(unit);
@@ -3201,6 +3334,7 @@ export function buildMigrations(
       ...tableRenamePlan.tableRenames,
       ...reshapeTableRenames,
       ...namingFixTableRenames(m, next),
+      ...respelledTableRenames(diffBaseline, next),
     ]);
     const policy = (allow: boolean, warnings: MigrationWarning[] | undefined) =>
       applyDestructivePolicy(rawSteps, diffBaseline, {
@@ -3379,8 +3513,23 @@ export function buildMigrations(
         ...enumKeys,
       ]),
     ];
-    const stamped: SchemaSnapshot =
-      appliedOut.length > 0 ? { ...next, appliedDataMigrations: appliedOut } : next;
+    // Stored events: the log's rows are never rewritten, so a shape under
+    // which an old payload no longer reads is breaking-for-data.
+    const storedNow =
+      unit.kind === "context" ? unit.module.contexts.flatMap(storedEventShapes) : [];
+    const storedWas = (unit.kind === "context" && storedBefore.get(unit.name)) || [];
+    const unreadable = eventCompatibility(storedWas, storedNow);
+    if (unreadable.length > 0 && !moduleAllowDestructive) {
+      const refusal = new MigrationStoredEventError(m.name, unreadable);
+      if (!options.destructiveRefusals) throw refusal;
+      options.destructiveRefusals.push(refusal);
+    }
+    const stored = recordedStoredEvents(storedWas, storedNow);
+    const stamped: SchemaSnapshot = {
+      ...next,
+      ...(appliedOut.length > 0 ? { appliedDataMigrations: appliedOut } : {}),
+      ...(stored.length > 0 ? { storedEvents: stored } : {}),
+    };
     out.push({
       chain: unit.kind,
       module: unit.name,
@@ -3679,6 +3828,10 @@ interface TableStepEnv {
   inBaseline: (schema: string | undefined, name: string) => boolean;
   /** True when some module's next schema declares the relation. */
   inNext: (schema: string | undefined, name: string) => boolean;
+  /** The table some baseline records for a declaration that has since been
+   *  renamed: the one stamped with its name, else the first of `spellings`
+   *  a baseline holds, else the first of `spellings`. */
+  recorded: (declaration: string, spellings: readonly string[]) => string;
 }
 
 /** One ledgered data fix-up a table step implies.  `before` places it ahead
@@ -3690,6 +3843,11 @@ interface TableStepFixup {
   sql: string;
   before?: boolean;
   withSource?: { schema: string | undefined; name: string };
+}
+
+/** How the table of a declaration that is gone from the model may be spelled. */
+function oldSpellings(name: string): string[] {
+  return [tableNameFor(name), undeclaredEraTableName(snake(name))];
 }
 
 /** Resolve a module's table steps to a `renameTable` plan + the FK-column
@@ -3789,14 +3947,17 @@ function resolveTableRenames(
           continue;
         }
         if (!wf.correlationField) continue; // no state table
-        const from = workflowStateTableName(ri.from);
+        const from = env.recorded(ri.from, [
+          workflowStateTableName(ri.from),
+          undeclaredEraTableName(snake(ri.from)),
+        ]);
         const to = workflowStateTableName(ri.to);
         push(from, to, newSchema, isMove ? { fromSchema: oldSchemaFor(from) } : undefined);
       } else {
         const proj = ctx.projections.find((p) => p.name === ri.to)!;
         if (!isMaterializedProjection(proj)) continue; // query-time: no table
-        // The old name has no node any more: spell it by name.
-        const from = tableNameFor(ri.from);
+        // The old name has no node any more: read the chain.
+        const from = env.recorded(ri.from, oldSpellings(ri.from));
         const to = projectionTableName(proj);
         push(from, to, newSchema, isMove ? { fromSchema: oldSchemaFor(from) } : undefined);
       }
@@ -3842,7 +4003,12 @@ function resolveTableRenames(
 
     // Root table — plural, so computed directly (irregular plurals like
     // `category → categories` don't survive a bare prefix substitution).
-    push(tableNameFor(ri.from), aggregateTableName(agg, ctx.aggregates), schema, move);
+    push(
+      env.recorded(ri.from, oldSpellings(ri.from)),
+      aggregateTableName(agg, ctx.aggregates),
+      schema,
+      move,
+    );
 
     // Value-object collection child tables owned by the ROOT (`field: VO[]`)
     // and association join tables (`Target id[]`): table and owner FK both
@@ -4024,8 +4190,7 @@ function collectAggregatePairs(module: EnrichedSubdomainIR): AggCtxPair[] {
   for (const ctx of ctxs) {
     const aggs = [...ctx.aggregates].sort((a, b) => a.name.localeCompare(b.name));
     // A built-in's rows live in a runtime table: it derives no table.
-    for (const agg of aggs)
-      if (!(agg.builtin && runtimeTableStore(agg.name))) acc.push({ agg, ctx });
+    for (const agg of aggs) if (!keepsRowsInRuntimeTable(agg)) acc.push({ agg, ctx });
   }
   return acc;
 }

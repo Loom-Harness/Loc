@@ -6,7 +6,7 @@ system W {
     aggregate Ticket is auditable {
       subject: string
       priority: Priority
-      create(subject: string, priority: Priority) { requires true }
+      create(subject: string, priority: Priority) requires true { }
     }
     policy { read Ticket requires true }
     aggregate Tag {
@@ -38,4 +38,12 @@ system W {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: elixir design: coreComponents, contexts: [C], dataSources: [st], port: 4000, auth: required, serves: none }
+}
+
+language Domain {
+  term Ticket { plural: Tickets }
+  term Tag { plural: Tags }
+  term openTicket { plural: openTickets }
+  term openMany { plural: openManies }
+  term tagIt { plural: tagIts }
 }

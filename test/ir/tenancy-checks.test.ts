@@ -21,9 +21,7 @@ const TENANCY_CODES = new Set([
   "loom.tenant-owned-without-tenancy",
   "loom.tenancy-registry-marked",
   "loom.tenant-owned-claim-type",
-  "loom.tenant-registry-without-tenancy",
   "loom.tenancy-registry-duplicate",
-  "loom.tenancy-registry-not-target",
 ]);
 
 async function tenancyDiags(source: string): Promise<LoomDiagnostic[]> {
@@ -231,22 +229,21 @@ describe("loom.tenant-owned-claim-type (1b-tail)", () => {
 });
 
 // ---------------------------------------------------------------------------
-// tenantRegistry tree capability.
-// The registry opts into the tree (`parent: Self id?`) by
-// carrying `is tenantRegistry`.  These structural checks verify the
-// facts field-presence can't: only under a `tenancy by` system, exactly one
-// aggregate, and on the `of <Registry>` target.
+// The tenantRegistry marker.  The `tenancy using <Registry>` block writes it on
+// its registry; an authored one is refused by the expander
+// (`loom.tenant-registry-authored`, test/macro/registry-marker.test.ts), so the
+// IR carries it on the block's registry only.
 // ---------------------------------------------------------------------------
 
-describe("tenantRegistry structural checks", () => {
-  it("accepts the registry (the `of` target) carrying `is tenantRegistry`", async () => {
+describe("tenantRegistry marker", () => {
+  it("accepts the registry the block marks", async () => {
     const diags = await tenancyDiags(`
       system Billder {
         user { id: guid  tenantId: string }
         subdomain Platform {
           tenancy using Organization
           context Accounts {
-            aggregate Organization is tenantRegistry {
+            aggregate Organization {
               name: string
             }
           }
@@ -256,62 +253,19 @@ describe("tenantRegistry structural checks", () => {
     expect(diags).toEqual([]);
   });
 
-  it("errors when `is tenantRegistry` has no `tenancy by` line", async () => {
-    const diags = await tenancyDiags(`
+  it("marks no aggregate without a tenancy block", async () => {
+    const ir = await buildLoomModel(`
       system Billder {
         subdomain Platform {
           context Accounts {
-            aggregate Organization is tenantRegistry {
+            aggregate Organization {
               name: string
             }
           }
         }
       }
     `);
-    expect(diags.map((d) => [d.code, d.source])).toEqual([
-      ["loom.tenant-registry-without-tenancy", "Accounts/Organization"],
-    ]);
-  });
-
-  it("errors when two aggregates implement tenantRegistry", async () => {
-    const diags = await tenancyDiags(`
-      system Billder {
-        user { id: guid  tenantId: string }
-        subdomain Platform {
-          tenancy using Organization
-          context Accounts {
-            aggregate Organization is tenantRegistry {
-              name: string
-            }
-            aggregate Division is tenantRegistry {
-              name: string
-            }
-          }
-        }
-      }
-    `);
-    expect(diags.filter((d) => d.code === "loom.tenancy-registry-duplicate")).toHaveLength(2);
-  });
-
-  it("errors when a NON-registry aggregate is tenantRegistry", async () => {
-    const diags = await tenancyDiags(`
-      system Billder {
-        user { id: guid  tenantId: string }
-        subdomain Platform {
-          tenancy using Organization
-          context Accounts {
-            aggregate Organization { name: string }
-            aggregate Division is tenantRegistry {
-              name: string
-            }
-          }
-        }
-      }
-    `);
-    // Division is also unmarked (no stance), so `loom.tenancy-stance-unmarked`
-    // fires alongside — assert the registry-target code specifically.
-    expect(diags.filter((d) => d.code === "loom.tenancy-registry-not-target")).toMatchObject([
-      { code: "loom.tenancy-registry-not-target", source: "Accounts/Division" },
-    ]);
+    const caps = ir.systems[0]!.subdomains[0]!.contexts[0]!.aggregates[0]!.capabilities;
+    expect(caps).not.toContain("tenantRegistry");
   });
 });

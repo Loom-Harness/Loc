@@ -33,8 +33,7 @@ system Shop {
       workflow Fulfilment${opts.gate ?? ""} {
         ${opts.stateless ? "" : "orderId: Order id"}
         stage: string
-        create start(order: Order id) {
-          requires currentUser.role == clerk
+        create start(order: Order id) requires currentUser.role == clerk {
           ${opts.stateless ? "" : "orderId := order"}
           stage := "started"
         }

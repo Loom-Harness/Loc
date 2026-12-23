@@ -34,7 +34,7 @@ system Sales {
 
   api SalesApi has routes(of: Sales)
 
-  ui SalesAdmin has scaffold(subdomains: [Sales]) {
+  ui SalesAdmin has scaffold(subdomains: [Sales], api: [SalesApi]) {
     api Sales: SalesApi
   }
 
@@ -50,4 +50,8 @@ system Sales {
     ui: SalesAdmin { Sales: phoenixApp }
     port: 4000
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

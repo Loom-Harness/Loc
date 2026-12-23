@@ -247,10 +247,9 @@ const OWNED_WITNESSES: Readonly<Record<OwnedUiConstruct, (framework: string) => 
     }),
   "handler:live-event@ui": (fw) =>
     ownedWitness(fw, {
-      contextExtra: `event Placed is tenantOwned { customer: Customer id, at: datetime }
+      contextExtra: `published event Placed is tenantOwned { customer: Customer id, at: datetime }
       channel Lifecycle { carries: Placed  delivery: broadcast  retention: ephemeral }`,
-      uiExtra: `channel Live: Orders.Lifecycle
-    on Live.Placed(e) { toast("placed") }`,
+      uiExtra: `on Orders.Placed(e) { toast("placed") }`,
     }),
   "auth:ui-guard@deployable": (fw) => {
     // A LiveView ui reaches the `auth: ui` gate only as a bundle served by a
@@ -377,8 +376,7 @@ system W {
       event Opened is tenantOwned { thing: Thing id, label: string }
       aggregate Thing persistedAs: eventLog {
         label: string
-        create open(label: string) {
-          requires currentUser.role == agent
+        create open(label: string) requires currentUser.role == agent {
           emit Opened { thing: id, label: label }
         }
         apply(e: Opened) { label := e.label }
@@ -406,7 +404,7 @@ system W {
         hits: int = 0
         operation touch() { hits := hits + 1 }
       }
-      aggregate Org is tenantRegistry has crud { name: string }
+      aggregate Org has crud { name: string }
       criterion AnyLedger of Ledger = hits >= 0
       workflow touchLedgers transactional {
         create() {
@@ -432,8 +430,8 @@ system W {
   subdomain Core {
     tenancy using Org
     context Main has handlers {
-      aggregate Org is tenantRegistry has crud { name: string }
-      aggregate Doc is tenantOwned has shareable, crud { title: string }
+      aggregate Org has crud { name: string }
+      aggregate Doc is tenantOwned has sharing, crud { title: string }
       policy { allow share on Doc when currentUser.role == manager }
       policy { write Org requires currentUser.role == admin }
     }
@@ -515,8 +513,8 @@ system W {
   subdomain Core {
     tenancy using Org
     context A has handlers {
-      aggregate Org is tenantRegistry has crud { name: string }
-      aggregate Doc is tenantOwned has shareable, crud { title: string }
+      aggregate Org has crud { name: string }
+      aggregate Doc is tenantOwned has sharing, crud { title: string }
       policy { write Org requires currentUser.role == admin }
     }
     context B has handlers {
@@ -670,7 +668,7 @@ system M {
     maskSinkWitness(
       platform,
       "operation ping() { emit Pinged { p: id, ssn: ssn } }",
-      "event Pinged is tenantOwned { p: P id  ssn: string }\n    channel Out { carries: Pinged }",
+      "event Pinged is tenantOwned { p: P id  ssn: string }\n    channel Out { carries: Pinged  retention: ephemeral }",
     ),
   "unique:masked-field@aggregate": (platform) => maskSinkWitness(platform, "unique (ssn)"),
   "invariant:nested-valueobject@valueobject": (platform) =>
@@ -778,8 +776,7 @@ system S {
           text := "b"
           recompute()
         }
-        private operation recompute() {
-          requires currentUser.role == admin
+        private operation recompute() requires currentUser.role == admin {
           text := "r"
         }`,
       true,

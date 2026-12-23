@@ -29,8 +29,7 @@ system ExistsCrossContext {
     context Docs has handlers {
       aggregate Doc is tenantOwned {
         title: string
-        create(title: string) {
-          requires exists Pass as p where p.holder == currentUser.id && p.open
+        create(title: string) requires exists Pass as p where p.holder == currentUser.id && p.open {
         }
       }
       criterion Passed of Doc = exists Pass as p where p.topic == this.title && p.open
@@ -80,4 +79,10 @@ system ExistsCrossContext {
     expect(api.docs.passedDocs().count()).toBe(1)
     expect(api.docs.passedDocs().first().title).toBe("Q3")
   }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Pass { plural: Passes }
+  term Doc { plural: Docs }
 }

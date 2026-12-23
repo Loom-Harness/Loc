@@ -28,11 +28,17 @@
 //     room from the verified principal at connect (never a client-supplied
 //     value); an unauthenticated connection joins no room.
 
+import { ref } from "../../../generator/_imports/symbol.js";
+import { jsGlobal, tsNamed } from "../../../generator/_imports/ts.js";
 import { barrel, obsModule } from "../../../generator/typescript/layout.js";
+import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
+import { TT } from "../../../generator/typescript/ts-symbols.js";
 import { DELIVERY_ENVELOPE as D } from "../../../ir/plan/delivery.js";
 import { realtimeFrameOmittedFields } from "../../../ir/plan/mask-points.js";
-import type { EnrichedBoundedContextIR, SystemIR } from "../../../ir/types/loom-ir.js";
+import { eventReadGates, noticeEvents } from "../../../ir/plan/row-ruled-events.js";
+import type { EnrichedBoundedContextIR, ExprIR, SystemIR } from "../../../ir/types/loom-ir.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
+import { enumPool } from "../../../ir/util/reachable-types.js";
 import { type RealtimeRoomPlan, realtimeRoomPlan } from "../../../ir/util/realtime-rooms.js";
 
 export function buildRealtimeFile(
@@ -44,13 +50,80 @@ export function buildRealtimeFile(
   const typeList = types.map((t) => JSON.stringify(t)).join(", ");
   const plan = realtimeRoomPlan(ctx, sys);
   const redacted = realtimeFrameOmittedFields(ctx, new Set(types));
+  // A row-ruled source's event, and a tenant-less one of a gated source, is a
+  // notice: its name and the source's id.
+  for (const [name, ids] of noticeEvents(ctx, sys)) {
+    const event = ctx.events.find((e) => e.name === name);
+    if (!event || !types.includes(name)) continue;
+    const drop = event.fields.map((f) => f.name).filter((f) => !ids.includes(f));
+    if (drop.length > 0) redacted[name] = drop;
+  }
   // A context with no tenant-owned aggregate keeps the v1 broadcast wire
   // byte-for-byte (fixture-gated) — rooms buy nothing when there is no
   // tenant key to scope by.
   const built = plan.tenantScoped
     ? buildRoomScopedRealtime(typeList, plan)
     : buildBroadcastRealtime(typeList);
-  return Object.keys(redacted).length === 0 ? built : withRedaction(built, redacted);
+  const sent = Object.keys(redacted).length === 0 ? built : withRedaction(built, redacted);
+  const gates = [...eventReadGates(ctx)].filter(([name]) => types.includes(name));
+  return gates.length === 0 ? sent : withAdmission(sent, ctx, gates, plan.tenantScoped);
+}
+
+/** A read-gated source's events reach only the subscribers its gate admits —
+ *  decided at each connection's write, over the principal it connected with.  A
+ *  refused caller gets no frame at all: the id alone says the row exists. */
+function withAdmission(
+  source: string,
+  ctx: EnrichedBoundedContextIR,
+  gates: readonly (readonly [string, readonly ExprIR[]])[],
+  tenantScoped: boolean,
+): string {
+  const table = gates
+    .map(([name, predicates]) => {
+      const all = predicates
+        .map((p) => `(${renderTsExpr(p, { thisName: "this", principalExpr: "user" })})`)
+        .join(" && ");
+      return `  ${name}: (user) => ${all},`;
+    })
+    .join("\n");
+  // An enum a gate names is imported through its symbol.
+  const table2 = enumPool(ctx).reduce(
+    (text, e) =>
+      text.replace(
+        new RegExp(`\\b${e.name}\\.`, "g"),
+        `${ref(tsNamed(barrel("value-objects"), e.name))}.`,
+      ),
+    table,
+  );
+  const helper = `/** Who may receive the events of a read-gated source (\`policy { read X
+ *  requires … }\`, a workflow's instance read gate).  An event not listed here
+ *  reaches every subscriber. */
+const REALTIME_ADMITS: Readonly<Record<string, (user: ${TT.User}) => boolean>> = {
+${table2}
+};
+
+function realtimeAdmits(type: string, user: ${TT.User} | undefined): boolean {
+  const gate = REALTIME_ADMITS[type];
+  return gate === undefined || (user !== undefined && gate(user));
+}
+
+`;
+  const write = tenantScoped ? "(frame) => {\n" : "(event) => {\n";
+  const frame = tenantScoped ? "frame" : "event";
+  // The room wire already reads the principal; the broadcast one reads it here.
+  const principal = tenantScoped
+    ? ""
+    : `      const principal = (c as unknown as { get(k: "currentUser"): ${TT.User} | undefined }).get(
+        "currentUser",
+      );\n`;
+  const user = tenantScoped ? `principal as ${TT.User} | undefined` : "principal";
+  return source
+    .replace("type Subscriber =", () => `${helper}type Subscriber =`)
+    .replace(
+      `      const sub: Subscriber = ${write}`,
+      () =>
+        `${principal}      const sub: Subscriber = ${write}        if (!realtimeAdmits(${frame}.type, ${user})) return;\n`,
+    );
 }
 
 /** Route every SSE write through `realtimeWire`, which drops the redacted
@@ -95,7 +168,7 @@ import type { DomainEventDispatcher } from "${barrel("events")}";
 import type * as Events from "${barrel("events")}";
 
 /** Events carried by a broadcast channel — the UI-observable set. */
-export const REALTIME_EVENT_TYPES: ReadonlySet<string> = new Set([${typeList}]);
+export const REALTIME_EVENT_TYPES: ReadonlySet<string> = new ${jsGlobal("Set")}([${typeList}]);
 
 type Subscriber = (event: Events.DomainEvent) => void;
 const subscribers = new Set<Subscriber>();
@@ -197,12 +270,12 @@ import type * as Events from "${barrel("events")}";
 import { requestContext } from "${obsModule("als")}";
 
 /** Events carried by a broadcast channel — the UI-observable set. */
-export const REALTIME_EVENT_TYPES: ReadonlySet<string> = new Set([${typeList}]);
+export const REALTIME_EVENT_TYPES: ReadonlySet<string> = new ${jsGlobal("Set")}([${typeList}]);
 
 /** Events this tenant-owned context routes to the emitter's tenant room only,
  *  never broadcast cross-tenant — everything it carries except the events
  *  provably about \`crossTenant\` (shared) data. */
-const TENANT_SCOPED_EVENT_TYPES: ReadonlySet<string> = new Set([${tenantList}]);
+const TENANT_SCOPED_EVENT_TYPES: ReadonlySet<string> = new ${jsGlobal("Set")}([${tenantList}]);
 
 /** Id-reference (\`<Agg> id\`) fields kept when a tenant-scoped event can't be
  *  tenant-routed (dispatched with no ambient request — outbox relay drain /
@@ -239,7 +312,7 @@ const rooms = new Map<string, Set<Subscriber>>();
 function roomFor(tenant: string): Set<Subscriber> {
   let room = rooms.get(tenant);
   if (!room) {
-    room = new Set();
+    room = new ${jsGlobal("Set")}();
     rooms.set(tenant, room);
   }
   return room;

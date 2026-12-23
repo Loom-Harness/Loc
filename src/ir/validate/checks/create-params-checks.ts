@@ -4,6 +4,7 @@ import {
   forCreateInput,
   isRequiredCreateInput,
 } from "../../enrich/wire-projection.js";
+import { inputOnlyCreateParams } from "../../plan/input-only-create.js";
 import type {
   BoundedContextIR,
   EnrichedAggregateIR,
@@ -37,7 +38,9 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 //   1. A param that names no client-suppliable field — no such field, or one
 //      the server owns (`managed` / `internal` / `token`), or one whose type
 //      differs from the param's.  The param is the wire slot of a FIELD; a
-//      free-standing param has nowhere to land.
+//      free-standing param has nowhere to land, unless the create's body reads
+//      it: then it is input only (`src/ir/plan/input-only-create.ts`), carried
+//      on the request and never stored.
 //   2. A field the list leaves out that the factory cannot initialise: a
 //      required one (non-nullable, no default, not a `bool` / collection), or
 //      one whose default is not a compile-time constant (`now()`,
@@ -77,9 +80,11 @@ export function validateDeclaredCreateParams(ctx: BoundedContextIR, diags: LoomD
     if (!declared || !create) continue;
     const source = `${ctx.name}/aggregate ${agg.name}.create`;
     const suppliable = new Map(forCreateInput(agg.fields).map((f) => [f.name, f] as const));
+    const inputOnly = new Set(inputOnlyCreateParams(agg).map((p) => p.name));
 
     for (const p of create.params) {
       const field = suppliable.get(p.name);
+      if (!field && inputOnly.has(p.name)) continue;
       if (!field) {
         const owned = agg.fields.find((f) => f.name === p.name);
         diags.push({

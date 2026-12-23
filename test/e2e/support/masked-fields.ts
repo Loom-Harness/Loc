@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 /**
  * The `masked-fields` build case shared by the frontend build harnesses.
  *
@@ -23,7 +24,7 @@ export function maskedFieldsSource(framework: MaskedFieldsFramework): string {
   const frameworkLine = framework === "react" ? "" : `framework: ${framework}`;
   // The web deployable names a pack of the ui's framework (`design:` is required).
   const design = DESIGN_FOR[framework];
-  return `
+  return withPlurals(`
 system Ledgers {
   roles { auditor }
   user { id: string  role: string }
@@ -36,8 +37,7 @@ system Ledgers {
         score: int provenanced immutable mask unless currentUser.role == auditor
         derived total: money = amount + amount
         derived display: string = title
-        operation rescore(n: int) {
-          requires currentUser.role == auditor
+        operation rescore(n: int) requires currentUser.role == auditor {
           score := n
         }
       }
@@ -45,10 +45,10 @@ system Ledgers {
   }
   storage db { type: postgres }
   resource ledgerState { for: Accounts, kind: state, use: db }
-  ui Web has scaffold(subdomains: [Books]) { ${frameworkLine} }
+  ui Web has scaffold(subdomains: [Books], api: [BooksApi]) { ${frameworkLine} }
   api BooksApi has routes(of: Books)
   deployable api { platform: node, contexts: [Accounts], dataSources: [ledgerState], serves: BooksApi, port: 3000, auth: required }
   deployable web { platform: web design: ${design}, targets: api, ui: Web, port: 3001 }
 }
-`;
+`);
 }

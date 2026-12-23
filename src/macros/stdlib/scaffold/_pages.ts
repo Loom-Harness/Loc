@@ -5,10 +5,25 @@
 // shapes.  Keeping them in one place means the per-archetype leaf
 // macros and the top-level composer share one source of truth.
 
+import { AstUtils } from "langium";
+import { diagMessage } from "../../../diagnostics/messages.js";
 import { declaredShapeOf } from "../../../language/binding-layout.js";
+import { headerCalls } from "../../../language/decl-header.js";
+import { type Api, isDeployable } from "../../../language/generated/ast.js";
+import { apiContexts } from "../../../language/scaffold-api.js";
+import { hostReadsThroughApis } from "../../../platform/reads-through-apis.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
+import { camelId, opHandler } from "../../../util/openapi-ids.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import type { Aggregate, Area, Expression, Page, Ui, Workflow } from "../../api/index.js";
+import type {
+  Aggregate,
+  Area,
+  BoundedContext,
+  Expression,
+  Page,
+  Ui,
+  Workflow,
+} from "../../api/index.js";
 import { area, boolLit, callExpr, modelTextExpr, page, stringLit } from "../../api/index.js";
 import {
   listReadGateForAggregate,
@@ -23,6 +38,11 @@ import {
   scaffoldWorkflowsIndex,
 } from "./_body-builders.js";
 import { dashboardFieldsFor, summableFields } from "./_dashboard-shared.js";
+import {
+  instanceReadTargets,
+  isCorrelationCandidate,
+  queryProjectionReadTargets,
+} from "./_handlers-shared.js";
 import { cloneGateInliningPolicies } from "./_policy-inline.js";
 
 /** The ui's first api handle (`api <name>: <Api>`), or `undefined` when the ui
@@ -36,6 +56,61 @@ function firstApiHandle(ui: Ui): string | undefined {
   return undefined;
 }
 
+/** Whether the ui is rendered by the reference pair (React on the shadcn pack) in every deployable
+ *  that hosts it: page calls on an api render there only, so a scaffold on any other target keeps
+ *  its aggregate-shaped reads. */
+function uiReadsThroughApis(ui: Ui): boolean {
+  const hosts = AstUtils.streamAllContents(AstUtils.findRootNode(ui))
+    .filter(isDeployable)
+    .filter((d) =>
+      [d.uiCompose?.ref, d.uiSugar?.ref, ...d.hosts].some((r) => r?.$refText === ui.name),
+    )
+    .toArray();
+  return (
+    hosts.length > 0 &&
+    hosts.every((d) =>
+      hostReadsThroughApis({
+        platform: d.platform ?? "",
+        framework: ui.framework,
+        design: d.design,
+      }),
+    )
+  );
+}
+
+/** The api a `scaffold(...)` reads through: the one it names (`api: SalesApi`), on the reference
+ *  pair (React on the shadcn pack).  Another target takes the argument and keeps its
+ *  aggregate-shaped reads.  On the reference pair a missing `api:` is refused through `error`
+ *  (when given), which only the top-level `scaffold` passes, so the refusal is raised once. */
+export function scaffoldApiOf(
+  ui: Ui,
+  apis: readonly Api[],
+  ctx?: BoundedContext,
+  error?: (code: `loom.${string}`, message: string) => void,
+  /** The aggregate asking, named in the refusal when no listed api routes its context. */
+  subject?: string,
+  unrouted?: (code: `loom.${string}`, message: string) => void,
+  /** What the refusal tells the author to write (`apiSuggestion`). */
+  hint = "",
+): string | undefined {
+  if (!uiReadsThroughApis(ui)) return undefined;
+  if (apis.length === 0) {
+    error?.(
+      "loom.scaffold-api-required",
+      diagMessage("loom.scaffold-api-required", { ui: ui.name, hint }),
+    );
+    return undefined;
+  }
+  const routing = ctx ? apis.find((a) => apiContexts(a).includes(ctx))?.name : undefined;
+  if (ctx && routing === undefined) {
+    unrouted?.(
+      "loom.scaffold-api-unrouted",
+      diagMessage("loom.scaffold-api-unrouted", { ui: ui.name, name: subject ?? ctx.name, hint }),
+    );
+  }
+  return routing;
+}
+
 /** Group an aggregate's List/New/Detail pages under a per-aggregate `area`
  *  named after its plural (`area Orders { … }` → `src/pages/orders/…`).  The
  *  scaffold returns this instead of loose pages so the generated page tree
@@ -44,8 +119,8 @@ function firstApiHandle(ui: Ui): string | undefined {
  *  (`src/pages/orders/list.tsx`).  The emitted component / module identifiers
  *  are the aggregate-qualified `OrderList` form via `pageEmitName`.  See
  *  https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/unfoldable-page-scaffolding.md. */
-export function areaForAggregate(agg: Aggregate, ui: Ui): Area {
-  return area(plural(agg.name), pagesForAggregate(agg, ui));
+export function areaForAggregate(agg: Aggregate, ui: Ui, api?: string): Area {
+  return area(plural(agg.name), pagesForAggregate(agg, ui, api));
 }
 
 /** Whether the aggregate's `all` read is the paged `Paged<T>` findAll (M-T2.6)
@@ -79,10 +154,13 @@ export function aggregateHasPagedFindAll(agg: Aggregate): boolean {
   );
 }
 
-export function pagesForAggregate(agg: Aggregate, ui: Ui): Page[] {
+/** `api`, when set, is the api the pages read through (`pages(of: [SalesApi])`):
+ *  the list and the record are read as that api's operations. */
+export function pagesForAggregate(agg: Aggregate, ui: Ui, routed?: string): Page[] {
+  const api = routed;
   const pluralSnake = routeSegmentFor(agg.name);
   const aggName = agg.name;
-  const apiHandle = firstApiHandle(ui);
+  const apiHandle = api ? undefined : firstApiHandle(ui);
   // The `policy { read T requires … }` gate guards `GET /<aggs>` — the very
   // read this List page makes.  Same reasoning as the workflow-instance pages:
   // the nav link's visibility is rendered from the PAGE's gate, so without this
@@ -100,6 +178,7 @@ export function pagesForAggregate(agg: Aggregate, ui: Ui): Page[] {
       // unfoldable source (no IR-phase sentinel expansion).
       body: scaffoldList(aggName, list.columns, {
         apiHandle,
+        api,
         paged: aggregateHasPagedFindAll(agg),
         label: list.label,
       }),
@@ -136,7 +215,7 @@ export function pagesForAggregate(agg: Aggregate, ui: Ui): Page[] {
       // the loaded record and a `this.<field>` param default seeds from it.  The
       // outer Stack testid (`<plural>-detail`) anchors the e2e page-objects.
       body: callExpr("Stack", [
-        ...scaffoldDetailsParts(agg, { apiHandle, withOperations: true }),
+        ...scaffoldDetailsParts(agg, { apiHandle, api, withOperations: true }),
         { name: "testid", value: stringLit(`${pluralSnake}-detail`) },
       ]),
       menu: { hidden: boolLit(true) },
@@ -180,14 +259,7 @@ export function workflowIsObservable(wf: Workflow): boolean {
   const props = wf.members.filter(
     (m): m is Extract<Workflow["members"][number], { $type: "Property" }> => m.$type === "Property",
   );
-  // Match the IR's `instanceWireShape` gate, which counts state fields whose
-  // lowered type kind is exactly `id`.  An optional `X id?` lowers to
-  // `{kind:"optional", inner:{kind:"id"}}` (kind `optional`, not `id`), so it
-  // is NOT a correlation field there — exclude it here too, or the scaffold
-  // emits instance pages hitting an endpoint the IR never generated.
-  const idProps = props.filter(
-    (p) => p.type.base.$type === "IdType" && !p.type.array && !p.type.optional,
-  );
+  const idProps = props.filter(isCorrelationCandidate);
   return idProps.length === 1;
 }
 
@@ -196,7 +268,15 @@ export function workflowIsObservable(wf: Workflow): boolean {
  *  are born from triggers, not a form).  Mirrors `pagesForAggregate`'s
  *  List/Detail; the bodies are built by `scaffoldInstanceList` /
  *  `scaffoldInstanceDetails` in `_body-builders.ts`. */
-export function pagesForWorkflowInstances(wf: Workflow): Page[] {
+export function pagesForWorkflowInstances(wf: Workflow, routed?: string): Page[] {
+  // `has handlers` writes `List<W>Instances` / `Get<W>Instance`; the pages read them as the api's
+  // routes when a routing api exists.
+  const ctx = wf.$container as BoundedContext | undefined;
+  const handled =
+    ctx !== undefined &&
+    headerCalls(ctx.header).some((c) => c.name === "handlers") &&
+    instanceReadTargets(ctx).some((t) => t.workflow === wf);
+  const api = handled ? routed : undefined;
   const slug = snake(wf.name);
   const wfName = wf.name;
   // The workflow's HEADER gate guards `GET /workflows/<wf>/instances[/{id}]`
@@ -218,7 +298,7 @@ export function pagesForWorkflowInstances(wf: Workflow): Page[] {
       name: `${upperFirst(wfName)}InstancesList`,
       route: `/workflows/${slug}/instances`,
       requires: gate(),
-      body: scaffoldInstanceList(wf),
+      body: scaffoldInstanceList(wf, api),
       menu: {
         section: stringLit("Workflows"),
         label: stringLit(`${humanize(wfName)} Instances`),
@@ -228,7 +308,7 @@ export function pagesForWorkflowInstances(wf: Workflow): Page[] {
       name: `${upperFirst(wfName)}InstanceDetail`,
       route: `/workflows/${slug}/instances/:id`,
       requires: gate(),
-      body: scaffoldInstanceDetails(wf),
+      body: scaffoldInstanceDetails(wf, api),
       menu: { hidden: boolLit(true) },
     }),
   ];
@@ -253,6 +333,8 @@ export function homePage(
    *  page byte-identical. */
   aggregates: readonly Aggregate[] = [],
   ui?: Ui,
+  /** The api each aggregate's pages read through (`pages(of: [SalesApi])`). */
+  apiFor?: (agg: Aggregate) => string | undefined,
 ): Page {
   const apiHandle = ui ? firstApiHandle(ui) : undefined;
   const kpis = aggregates.flatMap((agg) => {
@@ -263,7 +345,8 @@ export function homePage(
     const moneyFields = summableFields(agg)
       .filter((f) => f.primitive === "money")
       .map((f) => `${f.name}Sum`);
-    return [{ aggregate: agg.name, apiHandle, ...found, moneyFields }];
+    const route = projectionRouteFor(agg, found.projection, apiFor?.(agg));
+    return [{ aggregate: agg.name, apiHandle, ...(route ? { route } : {}), ...found, moneyFields }];
   });
   return page({
     name: "Home",
@@ -289,6 +372,21 @@ export function homePage(
     }),
     menu: { hidden: boolLit(true) },
   });
+}
+
+/** The api operation that reads an aggregate's dashboard projection, when the page reads
+ *  through an api and the context's `has handlers` writes the projection's `Get<P>` read. */
+function projectionRouteFor(
+  agg: Aggregate,
+  projection: string,
+  api: string | undefined,
+): { api: string; operationId: string } | undefined {
+  const ctx = agg.$container as BoundedContext | undefined;
+  if (!api || !ctx || !headerCalls(ctx.header).some((c) => c.name === "handlers")) return undefined;
+  const target = queryProjectionReadTargets(ctx).find(
+    (t) => t.projection.name === projection && t.shape === "one" && t.params.length === 0,
+  );
+  return target ? { api, operationId: camelId(opHandler(target.handler)) } : undefined;
 }
 
 export function workflowsIndexPage(workflows: readonly Workflow[]): Page {

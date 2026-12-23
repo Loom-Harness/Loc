@@ -1,5 +1,5 @@
 // Stage 4 — the SaaS turn. Same domain, now multi-tenant + authenticated.
-// New surface: a `user {}` JWT claim shape, `tenancy by ... of <Registry>`,
+// New surface: a `user {}` JWT claim shape, `tenancy using <Registry>` + `tenant: user.<claim>`,
 // the built-in capabilities `tenantOwned` / `auditable` / `softDeletable` /
 // `versioned` (+ the `softDelete` operation macro), a `permissions {}`
 // catalogue, `requires` authorization gates (403) distinct from
@@ -57,9 +57,8 @@ system Todo {
         invariant name.length > 0
         derived display: string = name
 
-        operation archive() {
-          requires currentUser.role == admin
-                || currentUser.permissions.contains(permissions.projectsArchive)
+        operation archive() requires currentUser.role == admin
+                || currentUser.permissions.contains(permissions.projectsArchive) {
           precondition archived == false
           archived := true
           emit ProjectArchived { project: id, at: now() }
@@ -80,9 +79,8 @@ system Todo {
         derived display: string = title
         derived active: bool = status != Done
 
-        operation complete() {
-          requires currentUser.role == admin
-                || currentUser.permissions.contains(permissions.tasksComplete)
+        operation complete() requires currentUser.role == admin
+                || currentUser.permissions.contains(permissions.tasksComplete) {
           precondition status != Done
           status := Done
           emit TaskCompleted { task: id, at: now() }
@@ -110,7 +108,7 @@ system Todo {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Core]) { }
+  ui WebApp has scaffold(subdomains: [Core], api: [CoreApi]) { }
 
   storage primary { type: postgres }
   resource appState { for: Work, kind: state, use: primary,
@@ -135,4 +133,10 @@ system Todo {
     design: mantine,
     auth: ui
   }
+}
+
+language Domain {
+  term Organization { plural: Organizations }
+  term Project { plural: Projects }
+  term Task { plural: Tasks }
 }

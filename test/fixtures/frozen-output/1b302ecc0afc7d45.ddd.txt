@@ -13,7 +13,7 @@ system Acme {
         }
       }
       published event OrderPlaced { order: Order id, at: datetime, total: money }
-      channel Lifecycle { carries: OrderPlaced }
+      channel Lifecycle { carries: OrderPlaced  retention: ephemeral }
     }
   }
   subdomain Fulfilment {
@@ -37,4 +37,10 @@ system Acme {
   channelSource lifecycleBus { for: Lifecycle, use: bus }
   deployable salesApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] channels: [lifecycleBus] port: 3000  serves: none }
   deployable shipApi  { platform: elixir design: coreComponents contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001  serves: none }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Shipment { plural: Shipments }
+  term Fulfil { plural: Fulfils }
 }

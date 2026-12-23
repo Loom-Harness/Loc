@@ -17,7 +17,7 @@
         }
       }
       context R has handlers {
-        aggregate Org is tenantRegistry has crud { name: string }
+        aggregate Org has crud { name: string }
         policy { write Org requires currentUser.role == admin }
       }
     }
@@ -35,3 +35,9 @@
       tenant: user.tenantId
     }
   }
+
+language Domain {
+  term Thing { plural: Things }
+  term Note { plural: Notes }
+  term Org { plural: Orgs }
+}

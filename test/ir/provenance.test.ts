@@ -61,6 +61,8 @@ ${body}
   api MApi has routes(of: M)
   deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
+
+language Domain { term Cart { plural: Carts } }
 `;
 
 describe("provenanced — grammar", () => {
@@ -108,6 +110,8 @@ system S { subdomain M { context C has handlers {
     operation noop() { }
   }
 } } api MApi has routes(of: M) deployable api { platform: node, contexts: [C], port: 3000, serves: MApi } }
+
+language Domain { term Cart { plural: Carts } }
 `;
 
     it("parses when `provenanced` precedes sensitivity, access, and a default", async () => {
@@ -167,6 +171,8 @@ system S { subdomain M { context C has handlers {
   }
   criterion CartsByLabel(label: string) of Cart = this.label == label
 } } api MApi has routes(of: M) deployable api { platform: node, contexts: [C], port: 3000, serves: MApi } }
+
+language Domain { term Cart { plural: Carts } }
 `;
     const { warnings } = await parseModel(src);
     expect(warnings.some((w) => /Provenanced field 'total'.*never written/.test(w))).toBe(true);
@@ -268,10 +274,10 @@ describe("provenanced — TypeScript emission", () => {
       // The history table is the context's, in its schema and its chain.
       expect(initial("c")).toContain('CREATE TABLE "c"."provenance_records" (');
       expect(initial("c")).toContain('"snapshot_id" TEXT NOT NULL');
-      // No out-of-chain migration beside it, and no deployable chain: the
-      // deployable has no runtime table.
+      // No out-of-chain migration beside it: the deployable chain holds only
+      // the deployable's runtime tables.
       const sqlFiles = [...files.keys()]
-        .filter((k) => k.startsWith("api/migrations/") && k.endsWith(".sql"))
+        .filter((k) => k.startsWith("api/migrations/contexts/") && k.endsWith(".sql"))
         .sort();
       expect(sqlFiles).toHaveLength(1);
       const journal = JSON.parse(files.get("api/migrations/contexts/C/meta/_journal.json")!);
@@ -317,7 +323,7 @@ describe("provenanced — TypeScript emission", () => {
       const src = SYSTEM("").replace("total: int provenanced", "total: int");
       const files = await generateSystemFiles(src);
       const sql = [...files.entries()].filter(([k]) =>
-        /^api\/migrations\/[^/]+\/[^/]+\/[^/]+\.sql$/.test(k),
+        /^api\/migrations\/contexts\/[^/]+\/[^/]+\.sql$/.test(k),
       );
       expect(sql).toHaveLength(1);
       expect(sql[0]![1]).not.toContain("provenance");
@@ -382,10 +388,12 @@ describe("provenanced — TypeScript emission", () => {
       'total: z.object({ value: z.number().int().openapi({ format: "int32" }), lineage: ProvenanceLineage.nullable() }),',
     );
     expect(routes).not.toContain("total_provenance: ProvenanceLineage");
-    // `toWire` folds the domain's split pair (value property + co-located
+    // The serializer folds the domain's split pair (value property + co-located
     // lineage getter) into that one carrier.
     const repo = files.get("api/c/cart.repository.ts")!;
-    expect(repo).toContain("total: { value: root.total, lineage: root.total_provenance ?? null }");
+    expect(files.get("api/c/cart.wire.ts")!).toContain(
+      "total: { value: root.total, lineage: root.total_provenance ?? null }",
+    );
     // The PERSISTENCE row still writes the two columns apart — storage is
     // unchanged by the wire fold.
     expect(repo).toContain("total_provenance: aggregate.total_provenance");
@@ -485,6 +493,8 @@ system S {
   api MApi has routes(of: M)
   deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
+
+language Domain { term Cart { plural: Carts } }
 `;
 
 describe("provenanced — workflow capture", () => {
@@ -554,6 +564,8 @@ system S {
   api MApi has routes(of: M)
   deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
+
+language Domain { term Order { plural: Orders } term Shipment { plural: Shipments } term Fulfillment { plural: Fulfillments } }
 `;
 
 describe("provenanced — reactor capture", () => {

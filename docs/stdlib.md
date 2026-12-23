@@ -17,10 +17,8 @@ surrounding expression-language reference.
 ## Layer 0 — scalar intrinsics
 
 Built-in operations on a scalar receiver.  A `queryable` op may appear in a
-`find … where` predicate (and criterion / capability filters); a
-non-queryable one in that position is rejected — `loom.find-where-not-queryable`
-on a repository find, `loom.criterion-not-selectable` on a criterion or
-capability `filter` — rather than silently degrading.
+criterion or capability `filter` predicate; a non-queryable one there is
+rejected (`loom.criterion-not-selectable`) rather than silently degrading.
 
 `startsWith` is the one BOOL-returning queryable op, so it stands alone as a
 whole predicate (`filter this.code.startsWith(p)`) instead of feeding a
@@ -151,7 +149,7 @@ arithmetic, and `money` is a `Decimal` object on the JS frontends and
 Phoenix but a native scalar on Feliz and Flutter; `first` / `firstOrNull`
 differ on emptiness and on the optional type; `distinct` / `contains` need
 value equality, which Flutter's generated models do not define.  For those,
-compute the value in a repository `find`, an aggregate `derived`, or a
+compute the value in an aggregate `derived` or a
 `projection` read model and bind the result in the page.  See
 [`page-metamodel.md` §8.1](page-metamodel.md).
 
@@ -205,8 +203,8 @@ language: an authored declaration with one of them is refused with
 - Built-in types: `File`, `AuditEntry`, `bytes`, `ParseError`.
 - Built-in declarations: `ParseTarget`, `ParseFailure`, `TextParser` (the text parse service, seen by a
   context that parses text) and `ShareGranteeKind` (`enum { Org, User }`,
-  a share's grantee kind, seen by a context holding an aggregate `has shareable`).
-- Built-in aggregates: `DeadLetter`, `DeadLetters`, `DeadLetterResponse`, `AuditEntry`, `AuditEntries`, `AuditEntryResponse`, `AuditKind` (each aggregate, its
+  a share's grantee kind, seen by a context holding an aggregate `has sharing`).
+- Built-in aggregates: `DeadLetter`, `DeadLetters`, `DeadLetterResponse`, `AuditEntry`, `AuditEntries`, `AuditEntryResponse`, `AuditKind`, `AccessRecord`, `AccessRecords`, `AccessRecordResponse` (each aggregate, its
   repository and its response record; see below).
 - Money: `Money`, `Currency` (see below).
 
@@ -214,6 +212,7 @@ language: an authored declaration with one of them is refused with
 
 An amount with its currency, seen by a context that names either:
 
+<!-- ddd-fence: skip — intentional: shows the library the toolchain provides, which a model cannot declare -->
 ```ddd
 enum Currency { <the ISO 4217 codes> }   // written bare: `currency: EUR`
 valueObject Money { amount: money  currency: Currency }
@@ -261,9 +260,9 @@ their effects are the runtime's.  Its id stands only in a request: a command,
 query or response record, or a handler, workflow-create, page or component
 parameter (`loom.builtin-position`).
 
-It is gated like any aggregate: `policy { read X requires … }` gates its list and
-by-id reads, `policy { write X requires … }` its operations, and an ungated one
-falls under `enforcement: denyByDefault`.  Under a tenancy it is
+It is gated like any aggregate, and it is refused (403) until it is: `policy
+{ read X requires … }` opens its list and by-id reads, `policy { write X requires
+… }` its operations, whatever the system's `enforcement:`.  Under a tenancy it is
 tenant-owned: a caller sees the rows of the org it operates in.  It is served
 when its context is, read in a handler through its repository, and rendered on
 `platform: node`; a frozen backend refuses a model that names it
@@ -307,6 +306,20 @@ Seen by a context that names `AuditEntry` or `AuditEntries`; read through `Audit
 | `at` | `datetime` | when the line was written |
 
 Its rows live in a table of the context's own (`audit_entries`), written once: every update and delete is refused (`Immutable`, 409).
+
+### `AccessRecord`
+
+Seen by the tenancy registry's context, where the registry rung (`allow on <Registry> when …`) lets a caller switch into a foreign org; read through `AccessRecords`, answered as `AccessRecordResponse`.
+
+| Field | Type | |
+|---|---|---|
+| `actor` | `string` | the principal id of the caller who switched |
+| `reason` | `string` | the access reason the caller gave (`x-access-reason`) |
+| `firstSeen` | `datetime` | the day's first switch for this actor and reason |
+| `lastSeen` | `datetime` | the day's latest switch for this actor and reason |
+| `count` | `int` | the switches that day for this actor and reason |
+
+Its rows live in a table of the context's own (`access_records`).
 
 ## Layer 1 — the ambient prelude
 

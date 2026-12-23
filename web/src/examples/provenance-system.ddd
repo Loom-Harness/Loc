@@ -54,7 +54,7 @@ system OrderingSystem {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Ordering]) {
+  ui WebApp has scaffold(subdomains: [Ordering], api: [OrderingApi]) {
   }
 
   storage primary { type: postgres }
@@ -67,4 +67,8 @@ system OrderingSystem {
     serves: OrderingApi
   }
   deployable webApp { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

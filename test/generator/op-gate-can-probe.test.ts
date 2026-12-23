@@ -16,6 +16,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 // A `web` deployable renders the framework its ui names; feliz and flutter are
@@ -38,12 +39,12 @@ system Library {
     }
   }
   api CoreApi has routes(of: Core)
-  ui WebApp has scaffold(subdomains: [Core]) {
+  ui WebApp has scaffold(subdomains: [Core], api: [CoreApi]) {
     ${frameworkClause(target)}
   }
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Projects], dataSources: [appState], port: 3000, serves: none }
+  deployable api { platform: node, contexts: [Projects], dataSources: [appState], port: 3000, serves: CoreApi }
   deployable web { platform: ${platformOf(target)}, targets: api, ui: WebApp, port: 3001${design ? `, design: ${design}` : designClauseFor(platformOf(target))} }
 }
 `;
@@ -74,7 +75,11 @@ const CASES: Case[] = [
     target: "react",
     design,
     client: "/can_complete`",
-    disabled: "disabled={ canComplete.data?.allowed === false } disabledReason=",
+    // The reference pair's scaffold asks the probe through the api (`can SalesApi.completeTask(id)`).
+    disabled:
+      design === "shadcn"
+        ? "disabled={ (!taskCanComplete.data?.allowed) } disabledReason="
+        : "disabled={ canComplete.data?.allowed === false } disabledReason=",
     ungated: /canRename|can_rename/,
   })),
   ...["shadcnVue", "vuetify"].map((design) => ({
@@ -121,7 +126,7 @@ const CASES: Case[] = [
  *  half and its trigger half land in different files on every frontend).  The
  *  page objects are excluded: they name the op testids, not the probe. */
 async function webSources(c: Case): Promise<string> {
-  const files = await generateSystemFiles(MODEL(c.target, c.design));
+  const files = await generateSystemFiles(withPlurals(MODEL(c.target, c.design)));
   const src = [...files.entries()]
     .filter(([p]) => p.startsWith("web/") && !p.includes("/e2e/"))
     .filter(([p]) => /\.(tsx?|vue|svelte|fs|dart)$/.test(p))
@@ -212,7 +217,7 @@ const ACTION_CASES: { target: string; disabled: string; ungated: RegExp }[] = [
 describe("a `when`-gated `Action` button disables on its can_<op> probe", () => {
   for (const c of ACTION_CASES) {
     it(c.target, async () => {
-      const files = await generateSystemFiles(ACTION_MODEL(c.target));
+      const files = await generateSystemFiles(withPlurals(ACTION_MODEL(c.target)));
       const src = [...files.entries()]
         .filter(([p]) => p.startsWith("web/") && !p.includes("/e2e/"))
         .filter(([p]) => /\.(tsx?|vue|svelte|fs|dart)$/.test(p))
@@ -232,7 +237,7 @@ describe("a `when`-gated `Action` button disables on its can_<op> probe", () => 
 // `MaybeRefOrGetter` and read it through `toValue` when they run.
 describe("vue: an `Action` over an async record binds its hooks to a getter id", () => {
   it("hoists the op + probe hooks with a getter, read by toValue at run time", async () => {
-    const files = await generateSystemFiles(ACTION_MODEL("vue"));
+    const files = await generateSystemFiles(withPlurals(ACTION_MODEL("vue")));
     const page = [...files.entries()].find(([p]) => p.endsWith("pages/task_view.vue"))?.[1];
     const api = [...files.entries()].find(([p]) => p.endsWith("src/api/task.ts"))?.[1];
     expect(page).toContain('reactive(useCompleteTask(() => taskById.data?.id ?? ""))');

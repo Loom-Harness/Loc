@@ -53,6 +53,7 @@ export type CallKind =
   | "page-api-op" // a TYPED call on an api declaration from a page/component body (`SalesApi.shipOrder(…)`)
   | "repo-read" // a read-only repository query in a `reading` domain-service body (domain-services.md rev. 4)
   | "domain-service" // a member call on a `domainService` (domain-services.md)
+  | "port-op" // an operation on a `port`, the port as receiver (`PaymentGateway.charge(…)`)
   | "action" // a bare call to a SIBLING page/component `action` (Proposal A Stage 1)
   | "store-action" // a `<Store>.<action>(…)` call from a page/component/store body (Stage 5)
   | "free"; // unresolved free call
@@ -287,6 +288,11 @@ export type ExprIR = (
       where: ExprIR;
       forWrite?: true;
       read?: ExistsReadIR;
+      /** Capabilities whose filters the quantified read drops, as a read's
+       *  `ignoring` does.  Written only by derivation: the registry's member
+       *  read looks for the caller's membership in every org, past the
+       *  membership's tenant floor. */
+      ignoring?: readonly string[];
     }
   | {
       kind: "paren";
@@ -698,9 +704,14 @@ export type CallTarget =
         /** What the operation is called on its aggregate: `create`, `byId`, `delete`, the
          *  operation's own name, or the find's name (`all` for the list). */
         verb: string;
+        /** What an explicit `route` answers: its handler's return type.  Absent on every other kind. */
+        responseType?: TypeIR;
         /** The operation is NAMED, not called (`OperationForm { SalesApi.shipOrder }`): the form
          *  supplies its arguments, so `args` is empty and the argument check does not apply. */
         bare?: true;
+        /** A `find` that answers one page of rows (`paged<T>`): the call also takes the paging
+         *  controls (`pagingControls`, `ir/plan/page-calls.ts`). */
+        paged?: true;
       };
     }
   | {
@@ -709,6 +720,13 @@ export type CallTarget =
        *  Structured (not overloaded onto flat `name`) so backends render the call without
        *  re-resolving the receiver. */
       serviceRef: { service: string; op: string };
+    }
+  | {
+      callKind: "port-op";
+      /** The resolved port, its context, the operation invoked and whether it is a `read` or an
+       *  `effect` (target-language.md §10).  Backends render the call against the bound adapter
+       *  without re-resolving the receiver. */
+      portRef: PortRefIR;
     }
   | {
       callKind: "repo-read";
@@ -755,4 +773,13 @@ export interface ExistsReadIR {
   find: string;
   /** One argument per find parameter, in the gate's own scope. */
   args: ExprIR[];
+}
+
+/** A resolved call target on a `port`: the declaring context, the port, the operation, and
+ *  whether the operation is a `read` (no outside effect) or an `effect`. */
+export interface PortRefIR {
+  context: string;
+  port: string;
+  op: string;
+  kind: "read" | "effect";
 }

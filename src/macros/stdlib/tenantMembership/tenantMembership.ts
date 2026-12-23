@@ -1,5 +1,8 @@
-// `tenantMembership` — what `is tenantOwned has tenantMembership(manage: P,
-// profileReaders: R)` on aggregate H unfolds to.  H is one person's membership
+// `tenantMembership` — what the tenancy block's `membership using H(manage: P,
+// profileReaders: R, founderRole: F, inviteTtl: D)` entry writes on aggregate H,
+// which is tenant data (`is tenantOwned`, or in a `has multitenancy` context).
+// Applying it by hand is refused: membership is a binding of the tenancy, and
+// the role lookup reads the block.  H is one person's membership
 // of one tenant: the same user holds a row in each tenant they belong to, so
 // "erase this user" is a fan-out across tenants.
 //
@@ -27,17 +30,23 @@
 //
 // As siblings of H, in its context:
 //   enum HStatus { invited active left revoked erased }
-//   event HInvited is tenantOwned { member, email, role } — the hook an author
-//     sends mail from; it carries the invited row's org
+//   published event HInvited is tenantOwned { member, email, role } — the hook
+//     an author sends mail from; it carries the invited row's org, and it is
+//     published so a listener in another context (the registry's, say) can
+//     take it
 //   aggregate HErasure — shared data: the data subject's request to erase
 //     every membership they hold; its create emits HUserErased
 //   event HUserErased — shared (no org)
 //   repository <Hs> for H
 //   criterion HOfUser(u) of H = user == u
 //   criterion ActiveHOfUser(u) of H = user == u && status == HStatus.active
-//   queryHandler ListMyHs(): H[] — the caller's own active memberships in
-//     every tenant (`ignoring tenantOwned`: the org switcher's feed); the
-//     author routes it from an api, `route GET "/…" -> Ctx.ListMyHs`
+//   queryHandler MyMemberships(): H[] — the caller's own active memberships in
+//     every tenant (`ignoring tenantOwned`: the org switcher's feed); `routes`
+//     mounts it org-less, `route GET "/me/memberships" -> Ctx.MyMemberships`
+//   workflow HFounding — with `founderRole: F`, on <Registry>Founded: unless
+//     the org names no owner, `H.create(email: e.owner, role: F)` inside `with
+//     organizationContext.org = e.org { … }`, so the founder's invite is a row
+//     of the new org
 //   workflow HEraseEverywhere — on HUserErased, reads every membership of that
 //     user across tenants (`ignoring tenantOwned`) and runs `erase()` on each
 //     inside `with organizationContext.org = m.tenantId { … }`, the row's own tenant
@@ -48,11 +57,13 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { headerCalls } from "../../../language/decl-header.js";
-import { plural } from "../../../util/naming.js";
+import { type Aggregate, isBoundedContext } from "../../../language/generated/ast.js";
+import { repositoryName } from "../../../util/naming.js";
 import {
   INVITE_EMAIL_CLAIM,
+  INVITE_TTL_DAYS,
   INVITE_VERIFIED_CLAIM,
-  membershipFeedHandlerName,
+  MEMBERSHIP_FEED_HANDLER,
 } from "../../../util/principal.js";
 import type { AggregateMember, ContextMember, Expression, TypeRef } from "../../api/index.js";
 import {
@@ -73,6 +84,7 @@ import {
   field,
   forStmt,
   idRef,
+  ifStmt,
   ignoring,
   intLit,
   letStmt,
@@ -104,11 +116,12 @@ function names(host: string) {
     invited: `${host}Invited`,
     erasure: `${host}Erasure`,
     erased: `${host}UserErased`,
-    repository: plural(host),
+    repository: repositoryName(host),
     criterion: `${host}OfUser`,
     activeCriterion: `Active${host}OfUser`,
-    feed: membershipFeedHandlerName(host),
+    feed: MEMBERSHIP_FEED_HANDLER,
     workflow: `${host}EraseEverywhere`,
+    founding: `${host}Founding`,
   };
 }
 
@@ -122,6 +135,15 @@ const userType = (t: TypeRef | undefined, optional = false): TypeRef => {
 /** The aggregate-body page size of the fan-out read: far above any one
  *  user's membership count, and a bound rather than "all rows". */
 const FAN_OUT_LIMIT = 1000;
+
+/** H is tenant data: `is tenantOwned` on H, or a `has multitenancy` context. */
+function isTenantData(host: Aggregate): boolean {
+  if (headerCalls(host.header).some((c) => c.name === "tenantOwned")) return true;
+  const context = host.$container;
+  return (
+    isBoundedContext(context) && headerCalls(context.header).some((c) => c.name === "multitenancy")
+  );
+}
 
 /** `aggregate H is tenantOwned has tenantMembership(manage: P, profileReaders: R)`:
  *  emits the membership surface.  A marker: H keeps the `tenantMembership`
@@ -139,6 +161,10 @@ export default defineMacro({
      *  member's `name` and `email`; spliced as `mask unless <Policy>()`.
      *  Absent, nobody reads them. */
     profileReaders: { kind: "ref", of: "Policy", optional: true },
+    /** The catalogue role an org's founding owner is invited with. */
+    founderRole: { kind: "ref", of: "Role", optional: true },
+    /** Days a pending membership stays bindable (read by `membership-role.ts`). */
+    inviteTtl: { kind: "int", default: INVITE_TTL_DAYS },
   },
   description:
     "Tenant membership: invite by e-mail, the member fields and operations, and the erase-everywhere fan-out across tenants.",
@@ -153,7 +179,20 @@ export default defineMacro({
         diagMessage("loom.tenant-membership-no-tenancy", { name: host.name }),
         "loom.tenant-membership-no-tenancy",
       );
-    if (!headerCalls(host.header).some((c) => c.name === "tenantOwned"))
+    if (ctx.facts.membership !== host.name)
+      return refuse(
+        diagMessage("loom.tenant-membership-not-bound", {
+          name: host.name,
+          registry: ctx.facts.tenancyRegistry,
+        }),
+        "loom.tenant-membership-not-bound",
+      );
+    if ((ctx.args.inviteTtl as number) < 1)
+      return refuse(
+        diagMessage("loom.tenant-membership-invite-ttl", { name: host.name }),
+        "loom.tenant-membership-invite-ttl",
+      );
+    if (!isTenantData(host))
       return refuse(
         diagMessage("loom.tenant-membership-not-tenant-owned", { name: host.name }),
         "loom.tenant-membership-not-tenant-owned",
@@ -285,7 +324,7 @@ export default defineMacro({
           field("email", primType("string"), { sensitive: ["pii"] }),
           field("role", primType("string")),
         ],
-        { is: ["tenantOwned"] },
+        { is: ["tenantOwned"], published: true },
       ),
       aggregate(n.erasure, [
         field("user", userType(uid)),
@@ -371,6 +410,36 @@ export default defineMacro({
         ),
       ]),
     ];
+    const founderRole = (ctx.args.founderRole as { name?: string } | undefined)?.name;
+    if (founderRole) {
+      const event = `${ctx.facts.tenancyRegistry}Founded`;
+      const founded = (member: string): Expression => memberAccess(nameRef("e"), member);
+      siblings.push(
+        workflowDecl(n.founding, [
+          field("org", idRef(ctx.facts.tenancyRegistry)),
+          workflowCreate(
+            [param("e", namedType(event))],
+            [
+              ifStmt(binaryExpr(founded("owner"), "!=", nullLit()), [
+                withStmt("organizationContext.org", founded("org"), [
+                  letStmt(
+                    "invite",
+                    memberAccess(nameRef(host.name), "create", {
+                      call: true,
+                      namedArgs: [
+                        { name: "email", value: founded("owner") },
+                        { name: "role", value: nameRef(founderRole) },
+                      ],
+                    }),
+                  ),
+                ]),
+              ]),
+            ],
+            { correlation: founded("org") },
+          ),
+        ]),
+      );
+    }
     return [...members, ...siblings.map((s) => ctx.sibling!(s))];
   },
 });

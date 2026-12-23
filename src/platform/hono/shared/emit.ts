@@ -9,9 +9,14 @@ import { renderCommandModule } from "../../../generator/typescript/emit/observe.
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
 import { auditSensitiveFields } from "../../../ir/plan/audit-snapshot.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
-import { hostedPartnerLink, systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
+import {
+  aggregateCrossOrgEmits,
+  hostedPartnerLink,
+  systemHasCrossOrgEmits,
+} from "../../../ir/plan/cross-org-emit.js";
 import { deliveryRows } from "../../../ir/plan/delivery.js";
 import { keepsIdempotencyStore } from "../../../ir/plan/effect-key.js";
+import { orglessEventNames } from "../../../ir/plan/event-org.js";
 import { gatheredRead, subdomainLookup } from "../../../ir/plan/gathered-read.js";
 import {
   bodyIsolation,
@@ -41,6 +46,7 @@ import { aggHasAuditedTarget } from "../../../ir/util/audit-capability.js";
 import { historySource } from "../../../ir/util/audit-history.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
+import { nodeHasDomainFloorMessages } from "./domain-floor.js";
 // This orchestrator (project assembly: which files, framework wiring,
 // package.json/Dockerfile) is backend-specific, so it lives with the
 // Hono platform surface and drives the shared neutral emitter library
@@ -53,9 +59,8 @@ import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
 import type { EmitCtx, StyleAdapter } from "../../../generator/_adapters/index.js";
 import { UUID_PATTERN } from "../../../generator/_auth/claim-decode.js";
 import { DEV_AUTH_DISABLED_LOG, DEV_AUTH_ENV } from "../../../generator/_auth/dev-claims.js";
-import { hasDomainFloorMessages } from "../../../generator/_i18n/domain-floor.js";
 import { ref, spellMarkers } from "../../../generator/_imports/symbol.js";
-import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { jsGlobal, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { kitFile } from "../../../generator/_kit/kit.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { BOOT_DB_RETRY } from "../../../generator/_obs/boot-db-retry.js";
@@ -70,6 +75,7 @@ import { registryTableSql } from "../../../generator/_persistence/registry-table
 import { searchPathSchemas } from "../../../generator/_persistence/search-path.js";
 import { TS_RUNTIME } from "../../../generator/_symbols/plan.js";
 import type { SourceMapRecorder } from "../../../generator/_trace/sourcemap.js";
+import { buildAggregateWireFile } from "../../../generator/typescript/aggregate-wire.js";
 import {
   buildBaseReaderFile,
   buildBaseRoutesFile,
@@ -193,6 +199,7 @@ import {
   isMaterializedProjection,
   isQueryTimeProjection,
   type RepositoryIR,
+  type StmtIR,
   type SystemIR,
   type TimerSourceIR,
   type UserIR,
@@ -276,6 +283,7 @@ import { UUID_WIRE_REGEX_LITERAL } from "../../../util/uuid-wire.js";
 import { emitApiClientModule } from "./adapters/api-client.js";
 import { DRIZZLE_CONNECTION_SETUP } from "./adapters/drizzle-persistence.js";
 import { layeredStyleAdapter } from "./adapters/layered-style.js";
+import { emitPortsRuntime } from "./adapters/ports-runtime.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
 import { emitAuthFiles } from "./auth-emit.js";
 import { asModule, renderContextBarrels, withReexports } from "./context-barrels.js";
@@ -722,11 +730,11 @@ interface ZodIssueLike {
 }
 
 /** The zod issue codes that mean the JSON value has the wrong type or shape. */
-const TYPE_MISMATCH_ISSUES: ReadonlySet<string> = new Set(["invalid_type", "invalid_value", "invalid_union", "unrecognized_keys"]);
+const TYPE_MISMATCH_ISSUES: ReadonlySet<string> = new ${jsGlobal("Set")}(["invalid_type", "invalid_value", "invalid_union", "unrecognized_keys"]);
 
 /** The ruled sentences a query/path value that does not parse as its declared
  *  type answers with — set on the query schemas, read back here as the code. */
-const QUERY_MISMATCH_MESSAGES: ReadonlySet<string> = new Set(${JSON.stringify(Object.values(QUERY_PARAM_MISMATCH_MESSAGES))});
+const QUERY_MISMATCH_MESSAGES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(Object.values(QUERY_PARAM_MISMATCH_MESSAGES))});
 
 /** The value at \`path\` in the request input, or undefined. */
 function valueAt(input: unknown, path: ReadonlyArray<PropertyKey>): unknown {
@@ -891,7 +899,7 @@ export function frameworkProblemBody(status: number, detail: string, instance: s
 const AGGREGATE_TYPES: ReadonlyMap<string, string> = new Map<string, string>([${routeTypes.map(([seg, type]) => `\n  [${JSON.stringify(seg)}, ${JSON.stringify(type)}],`).join("")}${routeTypes.length > 0 ? "\n" : ""}]);
 
 /** The codes of the refusals that concern one aggregate. */
-const TYPED_CODES: ReadonlySet<string> = new Set([${typedCodes.join(", ")}]);
+const TYPED_CODES: ReadonlySet<string> = new ${jsGlobal("Set")}([${typedCodes.join(", ")}]);
 
 /** A refusal body's \`params\` member: the values given, else — for a refusal
  *  that concerns one aggregate — the identity key of the aggregate the request
@@ -1352,7 +1360,7 @@ export function generateTypeScriptForContexts(
   // it, so a project without one stays byte-identical.  The domain-floor code
   // carriage (M-T1.11 (c)) rides on a named aggregate rule the same way.
   const emitVoInvariant = hasValueObjectInvariants(merged);
-  const emitDomainFloorCodes = hasDomainFloorMessages(merged);
+  const emitDomainFloorCodes = nodeHasDomainFloorMessages(merged);
   out.set(
     NODE_FILES.errors,
     errorsTs(
@@ -1381,6 +1389,7 @@ export function generateTypeScriptForContexts(
       servesReply(system),
     ),
   );
+  out.set(NODE_FILES.wire, kitFile("node", NODE_FILES.wire));
   if (emitProvenance) out.set(NODE_FILES.provenance, PROVENANCE_TS);
   // Per-aggregate dataSource lookup — feeds `pgSchema(...)` /
   // `<schema>.table(...)` / `tablePrefix` routing in `renderSchema`.
@@ -1700,6 +1709,12 @@ export function generateTypeScriptForContexts(
         system.sys,
         delivery,
         (p) => databaseOfContext(owningContextOf((c) => c.projections, p.name)),
+        !!system.sys &&
+          orgContextPlan(
+            system.sys,
+            system.deployable.contextNames,
+            tenantSourceOf(system.sys, system.deployable),
+          ).gate,
       ),
     );
   }
@@ -1933,6 +1948,10 @@ export function generateTypeScriptForContexts(
         const target = producer?.aggregates.find((a) => a.name === ref.target);
         return producer && target ? [{ ref, target, producer }] : [];
       });
+  // The operation emits that raise their event in another org: tagged with
+  // that org by the aggregate, checked and dispatched there by its save.
+  const crossOrgOf = (agg: EnrichedAggregateIR): ReadonlySet<StmtIR> =>
+    system ? aggregateCrossOrgEmits(system.sys, agg) : new Set();
   for (const ctx of contexts) {
     // Scaffold-once impl modules for any extern commandHandler / queryHandler.
     // No-op (byte-identical) for a context with none.
@@ -1948,7 +1967,14 @@ export function generateTypeScriptForContexts(
       // Only collected when a recorder is actually threaded in — a
       // no-sourcemap run pays no per-statement bookkeeping cost.
       const opFragments: OpFragment[] | undefined = sourcemap ? [] : undefined;
-      const aggContent = renderAggregate(agg, ctx, emitProvenance, emitTrace, opFragments);
+      const aggContent = renderAggregate(
+        agg,
+        ctx,
+        emitProvenance,
+        emitTrace,
+        opFragments,
+        crossOrgOf(agg),
+      );
       // Extern operations (docs/extern.md): the aggregate is emitted as an
       // abstract `<Agg>Base` (`<agg>.base.ts`, generated) plus the user's
       // concrete `<Agg>` subclass (`<agg>.extern.ts`, a hatch file) that
@@ -2000,6 +2026,14 @@ export function generateTypeScriptForContexts(
       // round-trip via `_create`; `embedded` → queryable root columns +
       // containments in jsonb columns; `relational` (default) → the
       // normalised table-per-entity hydrate.
+      place(
+        ctx.name,
+        "aggregate-wire",
+        agg.name,
+        buildAggregateWireFile(agg, ctx),
+        agg.origin,
+        construct,
+      );
       const shape = effectiveSavingShape(agg, resolveDataSource(agg));
       const repoContent = usingMikro
         ? // mikroorm: event-sourced aggregates use the EntityManager event
@@ -2045,6 +2079,7 @@ export function generateTypeScriptForContexts(
                   emitTrace,
                   foreignProbesFor(agg, ctx),
                   databaseOfContext(ctx.name),
+                  crossOrgOf(agg).size > 0,
                 );
       place(
         ctx.name,
@@ -2371,6 +2406,12 @@ export function generateTypeScriptForContexts(
   if (apiClient.length > 0) {
     out.set(resourceFile("api-clients"), `${apiClient.join("\n")}\n`);
   }
+  // Ports (target-language.md §10): the port interfaces, the bound adapters,
+  // `callPort` and the boot-time settings check; imported at boot so a missing
+  // setting stops the process before it serves.
+  const portFiles = emitPortsRuntime(system.sys, system.deployable, contexts);
+  for (const [path, content] of portFiles) out.set(path, content);
+  if (portFiles.size > 0) resourceImports.push(`import "${resourceModule("ports")}";`);
 
   // TimerSource scheduling (scheduling.md, M-T4.1).  A timer's emit owner is
   // DERIVED: the deployable whose subdomain `migrationsOwner` owns the
@@ -2407,7 +2448,13 @@ export function generateTypeScriptForContexts(
   if (hasChannels) {
     out.set(
       NODE_FILES.channels,
-      renderChannelsModule(channelBindings, merged.events, valueObjectPool(merged), authRequired),
+      renderChannelsModule(
+        channelBindings,
+        merged.events,
+        valueObjectPool(merged),
+        authRequired,
+        orglessEventNames(system.sys),
+      ),
     );
   }
   // A broker consumer runs when a hosted reactor, event-triggered create or
@@ -2427,7 +2474,9 @@ export function generateTypeScriptForContexts(
       (ts) => brokerBoundChannelsCarrying(system.sys, system.deployable, ts.event).length > 0,
     );
 
-  const projectUsesMoney = contexts.some(contextUsesMoney);
+  // A typed api client reading a callee's money imports the schema helper too.
+  const projectUsesMoney =
+    contexts.some(contextUsesMoney) || apiClient.some((l) => l.includes('from "../lib/schemas"'));
   // `decimal.js` is also the exact-`decimal` arithmetic runtime (RS-37): a
   // money-free project whose domain computes a `decimal` imports it too.  The
   // dependency follows the invariant that matters — an emitted module imports
@@ -2977,7 +3026,7 @@ function renderHonoBootMigrate(
     "// A database that is not reachable YET (refused / DNS / starting up) is",
     `// retried up to ${maxAttempts} attempts with capped exponential backoff, so a`,
     "// late db no longer kills the container on first boot.",
-    "const BOOT_DB_RETRYABLE = new Set([",
+    `const BOOT_DB_RETRYABLE = new ${jsGlobal("Set")}([`,
     '  "ECONNREFUSED",',
     '  "ECONNRESET",',
     '  "ENOTFOUND",',
@@ -3276,7 +3325,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         const table = lowerFirst(plural(reg.name));
         const canRead = usingMikro
           ? `(await db.fork().findOne(${ref(tsNamed(barrel("entities"), `${reg.name}Row`))}, { id: org }${reg.mikroFilters ? `, { ${reg.mikroFilters} }` : ""})) !== null`
-          : `(await db.select({ id: ${T.schema}.${table}.id }).from(${T.schema}.${table}).where(${T.and}(${T.eq}(${T.schema}.${table}.id, org), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName({ name: reg.name })))}(${reg.claimless ? '{ ignoring: ["tenancy"] }' : ""}))).limit(1)).length > 0`;
+          : `(await ((handle ?? db) as typeof db).select({ id: ${T.schema}.${table}.id }).from(${T.schema}.${table}).where(${T.and}(${T.eq}(${T.schema}.${table}.id, org), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName({ name: reg.name })))}(${reg.claimless ? '{ ignoring: ["tenancy"] }' : ""}))).limit(1)).length > 0`;
         return [
           "",
           "// The operating-scope switch gate reads the tenancy registry: `canRead`",
@@ -3284,7 +3333,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
           "// ambient frame holds the caller's HOME principal).",
           `const ORG_ID = /${UUID_PATTERN}/i;`,
           `${ref(tsNamed(authModule("middleware"), "registerOrgRegistry"))}({`,
-          "  async canRead(org) {",
+          `  async canRead(org${usingMikro ? "" : ", handle"}) {`,
           "    if (!ORG_ID.test(org)) return false;",
           `    return ${canRead};`,
           "  },",
@@ -3312,8 +3361,8 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   const inProcessChain = (handle: string): string =>
     withInProcess
       ? hasRealtime
-        ? `${T.realtimeTee}(${folding(`${T.createInProcessDispatcher}(${handle})`, handle)})`
-        : folding(`${T.createInProcessDispatcher}(${handle})`, handle)
+        ? `${T.realtimeTee}(${folding(`${inProcessOpts(handle)}`, handle)})`
+        : folding(`${inProcessOpts(handle)}`, handle)
       : hasRealtime
         ? `${T.realtimeTee}(${folding(`${T.NoopDomainEventDispatcher}`, handle)})`
         : folding(`${T.NoopDomainEventDispatcher}`, handle);
@@ -3334,6 +3383,28 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   // mikroorm relay (the drizzle relay builds its own chain per handle).
   const readsInProcessEvents =
     !withInProcess || hasChannelConsumers || hasTimers || (outboxRelay && usingMikro);
+  // A reactor's own events leave it as a command's do: published to their
+  // channel, captured in the outbox, streamed and folded.
+  const raises =
+    withInProcess && (outboxRelay || hasChannels || hasRealtime || projectionTeeEmitted);
+  const raisedOn = (handle: string): string => (raises ? `raise: raisedOn(${handle})` : "");
+  const inProcessOpts = (handle: string, extra = ""): string => {
+    const opts = [extra, raisedOn(handle)].filter((o) => o !== "").join(", ");
+    return `${T.createInProcessDispatcher}(${handle}${opts === "" ? "" : `, { ${opts} }`})`;
+  };
+  const raisedChain = (): string => {
+    const local = hasRealtime
+      ? `${T.realtimeTee}(${folding("self", "handle")})`
+      : folding("self", "handle");
+    const captured = outboxRelay ? `${T.createOutboxDispatcher}(handle, ${local})` : local;
+    return hasChannels ? `${T.channelPublishTee}(channelTransports, ${captured})` : captured;
+  };
+  const raisedDecl = raises
+    ? `// What a reactor raises goes out the way a command's events do.
+const raisedOn = (handle: typeof db) => (self: ${TT.DomainEventDispatcher}) =>
+  ${raisedChain()};
+`
+    : "";
   const wiring = !needsDispatcher
     ? "const app = createApp(db);\n"
     : `${
@@ -3347,13 +3418,13 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
           : `// In-process event dispatcher — shared with the timer scheduler
 // (scheduling.md): tick events dispatch through the same routing sagas use.
 `
-      }${readsInProcessEvents ? "const inProcessEvents = " : ""}${
+      }${raisedDecl}${readsInProcessEvents ? "const inProcessEvents = " : ""}${
         !readsInProcessEvents
           ? ""
           : withInProcess
             ? hasRealtime
-              ? `${T.realtimeTee}(${folding(`${T.createInProcessDispatcher}(db)`)})`
-              : folding(`${T.createInProcessDispatcher}(db)`)
+              ? `${T.realtimeTee}(${folding(inProcessOpts("db"))})`
+              : folding(inProcessOpts("db"))
             : hasRealtime
               ? `${T.realtimeTee}(${folding(`${T.NoopDomainEventDispatcher}`)})`
               : folding(`${T.NoopDomainEventDispatcher}`)
@@ -3368,8 +3439,8 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
             }
 const requestEvents = ${
               hasRealtime
-                ? `${T.realtimeTee}(${folding(`${T.createInProcessDispatcher}(db, { isolateReactorFailures: true })`)})`
-                : folding(`${T.createInProcessDispatcher}(db, { isolateReactorFailures: true })`)
+                ? `${T.realtimeTee}(${folding(inProcessOpts("db", "isolateReactorFailures: true"))})`
+                : folding(inProcessOpts("db", "isolateReactorFailures: true"))
             };
 `
           : ""

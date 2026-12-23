@@ -22,6 +22,7 @@
 // its row, not editing an assertion.
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 const backend = `
@@ -42,7 +43,7 @@ system OccDemo {
     }
   }
 ${backend}
-  ui Web has scaffold(subdomains: [S]) {
+  ui Web has scaffold(subdomains: [S], api: [CApi]) {
     framework: ${framework}
     api S: CApi
   }
@@ -72,7 +73,7 @@ const SENDS: Record<string, { file: RegExp; call: RegExp }> = {
 
 describe("If-Match: the generated client sends the precondition it promises", () => {
   it.each(Object.keys(SENDS))("%s", async (framework) => {
-    const files = await generateSystemFiles(model(framework));
+    const files = await generateSystemFiles(withPlurals(model(framework)));
     const { file, call } = SENDS[framework]!;
     const matching = [...files].filter(([p]) => file.test(p));
     expect(
@@ -91,9 +92,11 @@ describe("If-Match: the generated client sends the precondition it promises", ()
     // change .NET's behaviour — it reads If-Match in request-context middleware,
     // so the header would guard writes the other four leave unguarded.
     const files = await generateSystemFiles(
-      model("react").replace(
-        "        body: string\n",
-        "        body: string\n        operation touch() { title := title }\n",
+      withPlurals(
+        model("react").replace(
+          "        body: string\n",
+          "        body: string\n        operation touch() { title := title }\n",
+        ),
       ),
     );
     const mod = [...files].find(([p]) => /src\/api\/doc\.ts$/.test(p))![1];
@@ -115,7 +118,7 @@ describe("If-Match: the generated client sends the precondition it promises", ()
     // emitted correctly.  The defect is the seam between two files, so the
     // assertion has to span it — per frontend, because which template a host
     // renders is exactly the fact that varies.
-    const files = await generateSystemFiles(model(framework));
+    const files = await generateSystemFiles(withPlurals(model(framework)));
     const importers = [...files].filter(([, t]) =>
       /import \{[^}]*\bifMatch\b[^}]*\} from "\.\/client"/.test(t),
     );
@@ -143,7 +146,7 @@ describe("If-Match: the generated client sends the precondition it promises", ()
     // quoted form precisely because this is what the client sends — the two
     // halves of F-023 have to agree on one spelling or the fix is worse than
     // the gap.
-    const files = await generateSystemFiles(model("react"));
+    const files = await generateSystemFiles(withPlurals(model("react")));
     const client = [...files].find(([p]) => /src\/api\/client\.ts$/.test(p))![1];
     // `ifMatch` lives in the shared client for every frontend, versioned or not.
     expect(client).toMatch(/export const ifMatch = \(/);
@@ -184,7 +187,7 @@ ${backend}
 
 describe("If-Match: the self-hosted frontends send the loaded version", () => {
   it("feliz: the update api fn quotes the version, and the submit arm passes the loaded one", async () => {
-    const files = await generateSystemFiles(selfHosted("feliz"));
+    const files = await generateSystemFiles(withPlurals(selfHosted("feliz")));
     const app = [...files].find(([p]) => p.endsWith("src/App.fs"))![1];
     expect(app).toContain(
       "let updateDoc (id: string) (ifMatch: string option) (form: UpdateDocOpForm)",
@@ -200,7 +203,7 @@ describe("If-Match: the self-hosted frontends send the loaded version", () => {
   }, 90_000);
 
   it("flutter: the update form sends If-Match, and the detail page hands it the loaded version", async () => {
-    const files = await generateSystemFiles(selfHosted("flutter"));
+    const files = await generateSystemFiles(withPlurals(selfHosted("flutter")));
     const forms = [...files].find(([p]) => p.endsWith("lib/forms.dart"))![1];
     expect(forms).toContain("  final int? expectedVersion;");
     expect(forms).toContain(
@@ -223,11 +226,11 @@ describe("If-Match: the self-hosted frontends send the loaded version", () => {
         "        body: string\n",
         "        body: string\n        operation rename(t: string) { title := t }\n",
       );
-    const feliz = await generateSystemFiles(withRename("feliz"));
+    const feliz = await generateSystemFiles(withPlurals(withRename("feliz")));
     const app = [...feliz].find(([p]) => p.endsWith("src/App.fs"))![1];
     expect(app).toContain("let renameDoc (id: string) (form: RenameDocOpForm)");
     expect(app).toContain("(Api.renameDoc id) model.RenameDocOpForm");
-    const flutter = await generateSystemFiles(withRename("flutter"));
+    const flutter = await generateSystemFiles(withPlurals(withRename("flutter")));
     const forms = [...flutter].find(([p]) => p.endsWith("lib/forms.dart"))![1];
     expect(forms).toContain("const RenameDocForm({super.key, required this.id});");
     const detail = [...flutter].find(([p]) => p.endsWith("lib/pages/doc_detail_page.dart"))![1];

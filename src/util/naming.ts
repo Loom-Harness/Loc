@@ -1,3 +1,11 @@
+import {
+  ACCESS_RECORD,
+  ACCESS_RECORDS,
+  AUDIT_ENTRIES,
+  AUDIT_ENTRY_AGGREGATE,
+  DEAD_LETTER,
+  DEAD_LETTERS,
+} from "./builtin-type-names.js";
 import { escapePythonBuiltin, escapeTargetIdent } from "./target-identifiers.js";
 
 /** Uppercase the first character only — the rest is left untouched.
@@ -23,12 +31,62 @@ export function snake(input: string): string {
     .toLowerCase();
 }
 
+/** The plurals of the aggregates the compiler declares itself. */
+const BUILTIN_PLURALS: ReadonlyMap<string, string> = new Map([
+  [DEAD_LETTER, DEAD_LETTERS],
+  [AUDIT_ENTRY_AGGREGATE, AUDIT_ENTRIES],
+  [ACCESS_RECORD, ACCESS_RECORDS],
+]);
+
+let declaredPlurals: ReadonlyMap<string, string> = new Map(
+  [...BUILTIN_PLURALS].map(([term, value]) => [term.toLowerCase(), value] as const),
+);
+
+/** A name's dictionary key: casing and word breaks do not distinguish terms,
+ *  so `URLAlias`, `urlAlias` and `url_alias` read one declaration. */
+function termKey(name: string): string {
+  return name.replace(/_/g, "").toLowerCase();
+}
+
+/** Installs the plurals a model's `language` dictionary declares (term name →
+ *  plural, spelled as written).  Called before any macro or emitter runs; the
+ *  registry is process-wide because `plural` has hundreds of call sites with
+ *  no model in hand. */
+export function setDeclaredPlurals(terms: ReadonlyMap<string, string>): void {
+  declaredPlurals = new Map(
+    [...BUILTIN_PLURALS, ...terms].map(([term, value]) => [termKey(term), value] as const),
+  );
+}
+
+/** The plural a name is exposed under: the declared one, else the name as
+ *  written.  Nothing is inflected by rule. */
 export function plural(input: string): string {
-  if (input.endsWith("y") && !/[aeiou]y$/.test(input)) {
-    return input.slice(0, -1) + "ies";
+  const key = termKey(input);
+  const declared = declaredPlurals.get(key);
+  if (declared === undefined) return input;
+  // A plural that extends its name keeps the caller's spelling of the name.
+  if (declared.toLowerCase().startsWith(key)) {
+    const ending = declared.slice(key.length);
+    return input + (input.includes("_") ? ending.toLowerCase() : ending);
   }
-  if (/(s|x|z|ch|sh)$/.test(input)) return input + "es";
-  return input + "s";
+  if (input.includes("_")) return snake(declared);
+  return /^[a-z]/.test(input) ? lowerFirst(declared) : upperFirst(declared);
+}
+
+/** The regular English plural of a snake_case table stem.  Names nothing: the
+ *  migration diff uses it to recognise a table that was recorded before plurals
+ *  were declared, when the baseline does not say which declaration it holds. */
+export function undeclaredEraTableName(stem: string): string {
+  if (/[^aeiou]y$|^y$/.test(stem)) return `${stem.slice(0, -1)}ies`;
+  return /(s|x|z|ch|sh)$/.test(stem) ? `${stem}es` : `${stem}s`;
+}
+
+/** The name of the repository synthesised for an aggregate that declares none:
+ *  its plural, or `<Aggregate>Repository` when the plural is the aggregate's own
+ *  name — the repository is a second name in the context. */
+export function repositoryName(aggregate: string): string {
+  const name = plural(aggregate);
+  return name === aggregate ? `${aggregate}Repository` : name;
 }
 
 /** The deterministic name of the DB unique index a `unique (…)` key derives:

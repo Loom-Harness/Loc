@@ -29,6 +29,26 @@
     "paramName",
     "stateField"
   ],
+  "adapter": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
+  "adapters": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "against": [
     "fieldName",
     "fieldNameAfterField",
@@ -763,6 +783,15 @@
     "stateField"
   ],
   "expect": [],
+  "exposed": [
+    "fieldName",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "extends": [
     "fieldName",
     "fieldNameAfterField",
@@ -1175,6 +1204,16 @@
     "stateField"
   ],
   "label": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
+  "language": [
     "fieldName",
     "fieldNameAfterField",
     "lValue",
@@ -2275,6 +2314,16 @@
     "stateField"
   ],
   "tenant": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
+  "term": [
     "fieldName",
     "fieldNameAfterField",
     "lValue",

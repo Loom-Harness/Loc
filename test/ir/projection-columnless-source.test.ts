@@ -224,7 +224,7 @@ system S {
   subdomain Sales {
     tenancy using Tenant
     context Orders has handlers {
-      aggregate Tenant is tenantRegistry has crud { slug: string }
+      aggregate Tenant has crud { slug: string }
       aggregate Order is tenantOwned has crud { code: string  total: int }
       projection OrderVolume {
         orders: int

@@ -40,6 +40,7 @@ import {
   isPayloadDecl,
   isPreconditionStmt,
   isPrimitiveType,
+  isProjection,
   isProperty,
   isReturnStmt,
   isUnique,
@@ -322,13 +323,21 @@ export function checkContext(ctx: BoundedContext, accept: ValidationAcceptor): v
     if (isAggregate(member)) checkAggregate(member, accept);
     else if (isValueObject(member)) checkValueObject(member, accept);
     else if (isWorkflow(member)) checkWorkflow(member, accept);
+    if (isWorkflow(member) || isProjection(member)) checkStateMaskTypes(member.members, accept);
+  }
+}
+
+/** The `mask unless` of a projection / workflow state field is a `bool` like
+ *  an aggregate field's. */
+function checkStateMaskTypes(members: readonly AstNode[], accept: ValidationAcceptor): void {
+  for (const m of members) {
+    if (isProperty(m) && m.maskUnless) checkPropertyMask(m, envForNode(m), accept);
   }
 }
 
 // `on(e: Event) [by <expr>] { … }` reactor discipline
-// (workflow-and-applier.md).  Each inbound event routes to exactly one reactor,
-// so two `on(...)` members for the same event type are almost certainly a
-// mistake.  Until the `by` correlation clause is type-checked against the
+// (workflow-and-applier.md).  Two `on(...)` members for one event type both run
+// for each such event, so they are almost certainly a mistake.  Until the `by` correlation clause is type-checked against the
 // workflow's correlation field (a later slice), this is a warning rather than
 // an error — intentional alternates distinguished only by `by` are still
 // allowed.  Mirrors the applier "one applier per event type" rule above.
@@ -355,15 +364,17 @@ function checkWorkflow(wf: Workflow, accept: ValidationAcceptor): void {
   // `envForNode` resolves the enclosing create params.
   for (const m of wf.members) {
     if (!isWorkflowCreateDecl(m)) continue;
-    if (!m.gate) continue;
-    const gt = typeOf(m.gate, envForNode(m.gate));
-    if (gt.kind !== "primitive" || gt.name !== "bool") {
-      accept("error", diagMessage("loom.requires-not-bool", { actual: typeToString(gt) }), {
-        node: m,
-        property: "gate",
-        code: "loom.requires-not-bool",
-      });
-    }
+    m.gates.forEach((gate, index) => {
+      const gt = typeOf(gate, envForNode(gate));
+      if (gt.kind !== "primitive" || gt.name !== "bool") {
+        accept("error", diagMessage("loom.requires-not-bool", { actual: typeToString(gt) }), {
+          node: m,
+          property: "gates",
+          index,
+          code: "loom.requires-not-bool",
+        });
+      }
+    });
   }
 
   // M-T6.18 gap #3 — a workflow's create / on / apply bodies and its

@@ -26,12 +26,14 @@ import { anchors as bytes } from "./code-docs/bytes.js";
 import { anchors as core } from "./code-docs/core.js";
 import { anchors as eventing } from "./code-docs/eventing.js";
 import { anchors as frontends } from "./code-docs/frontends.js";
+import { anchors as mask } from "./code-docs/mask.js";
 import { anchors as migration } from "./code-docs/migration.js";
 import { anchors as model } from "./code-docs/model.js";
 import { anchors as names } from "./code-docs/names.js";
 import { anchors as observe } from "./code-docs/observe.js";
 import { anchors as page } from "./code-docs/page.js";
 import { anchors as persistence } from "./code-docs/persistence.js";
+import { anchors as port } from "./code-docs/port.js";
 import { anchors as projection } from "./code-docs/projection.js";
 import { anchors as removed } from "./code-docs/removed.js";
 import { anchors as roles } from "./code-docs/roles.js";
@@ -70,6 +72,7 @@ export const CODE_DOCS_FAMILIES = {
   behavior,
   types,
   bytes,
+  port,
   model,
   names,
   workflow,
@@ -84,6 +87,7 @@ export const CODE_DOCS_FAMILIES = {
   tenancy,
   persistence,
   projection,
+  mask,
   migration,
   snapshot,
   routes,
@@ -112,6 +116,7 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...behavior,
   ...types,
   ...bytes,
+  ...port,
   ...model,
   ...names,
   ...workflow,
@@ -126,6 +131,7 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...tenancy,
   ...persistence,
   ...projection,
+  ...mask,
   ...migration,
   ...snapshot,
   ...routes,

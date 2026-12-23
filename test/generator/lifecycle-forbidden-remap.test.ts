@@ -28,6 +28,7 @@
 import { describe, expect, it } from "vitest";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** The ONLY guarded routes are the canonical `create` and `destroy`; `bump` is
@@ -43,11 +44,9 @@ system Gated {
       aggregate Order {
         quantity: int
 
-        create(quantity: int) {
-          requires currentUser.permissions.contains(permissions.manage)
+        create(quantity: int) requires currentUser.permissions.contains(permissions.manage) {
         }
-        destroy {
-          requires currentUser.permissions.contains(permissions.manage)
+        destroy requires currentUser.permissions.contains(permissions.manage) {
         }
         operation bump() { quantity := quantity + 1 }
       }
@@ -118,7 +117,7 @@ const SPELLINGS: Record<string, Spelling> = {
 const PLATFORMS = Object.keys(SPELLINGS);
 
 async function emit(platform: string, apiBody: string): Promise<Map<string, string>> {
-  return await generateSystemFiles(SOURCE(platform, apiBody));
+  return await generateSystemFiles(withPlurals(SOURCE(platform, apiBody)));
 }
 
 function pick(files: Map<string, string>, suffix: string): string {

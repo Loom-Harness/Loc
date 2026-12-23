@@ -51,3 +51,7 @@ system Shop {
   resource st { for: Ordering, kind: state, use: db }
   deployable api { platform: node contexts: [Ordering] serves: ShopApi dataSources: [st] port: 8080 }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

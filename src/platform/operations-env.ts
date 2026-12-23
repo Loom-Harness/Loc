@@ -14,6 +14,7 @@ import {
 } from "../generator/_channels/bindings.js";
 import { OTEL_ENDPOINT_ENV, OTEL_SERVICE_NAME_ENV } from "../generator/_obs/tracing.js";
 import { cacheStoragesOf } from "../ir/plan/cache.js";
+import { adapterBaseUrl, adapterSettings, portBinding } from "../ir/plan/ports.js";
 import { apiResourceBindings } from "../ir/util/api-resource-binding.js";
 import {
   resourceEnvBase,
@@ -76,6 +77,22 @@ function resourceEnv({ deployable, sys }: EnvContractArgs): EnvRequirement[] {
     if (!storage || (transports.has(storage.name) && !isCache)) continue;
     if (resourceSidecarUrl(storage.type, storage.name) === undefined) continue;
     out.push({ name: resourceEnvUrlVar(r.name), need: "deploy" });
+  }
+  return out;
+}
+
+/** The settings of the adapters the deployable binds (target-language.md §10):
+ *  each read from its derived variable at boot, which a required one stops
+ *  without; plus the `<STORAGE>_URL` an adapter's `use:` storage reads. */
+function adapterEnv({ deployable, sys }: EnvContractArgs): EnvRequirement[] {
+  const out: EnvRequirement[] = [];
+  for (const b of portBinding(sys, deployable)) {
+    if (b.adapters.length !== 1) continue;
+    const a = b.adapters[0]!;
+    for (const s of adapterSettings(a))
+      out.push({ name: s.env, need: s.optional ? "optional" : "boot" });
+    const url = adapterBaseUrl(a, sys);
+    if (url) out.push({ name: url.env, need: "optional" });
   }
   return out;
 }
@@ -150,6 +167,7 @@ export function backendEnvContract(
     ...oidcEnv(args),
     ...resourceEnv(args),
     ...resourceKnobs(args),
+    ...adapterEnv(args),
     ...knobs,
   ]) {
     if (!byName.has(e.name)) byName.set(e.name, e);

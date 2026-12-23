@@ -12,6 +12,8 @@ import { didYouMean, type MessageEntry } from "./_shared.js";
 export const segments = ["projection", "query", "read", "paged", "instance"] as const;
 
 export const messages = {
+  "loom.projection-row-ruled-source": (p: { name: unknown; event: unknown }) =>
+    `folded projection '${p.name}' folds '${p.event}', whose source has a row rule: the projection's rows carry no rule, so a user the source excludes would read them. Use a query-time projection (\`from … select\`), which reads under the source's rules.`,
   // A workflow's instance rows, read like a projection's.
   "loom.instance-read-placement": (p: { where: unknown }) =>
     `${p.where} reads a workflow's instances with '<Workflow>.instances()' / '<Workflow>.instance(key)', but an instance read binds only with \`let\` in a queryHandler body. ` +
@@ -148,6 +150,18 @@ export const messages = {
     `projection '${p.name}' declares row fields but no 'select' to fill them, so every ` +
     `row would be empty. Add a 'select <field> = <expr>, …', or drop the fields for the ` +
     `shorthand form (the row then mirrors the '${p.source}' source's wire shape).`,
+  "loom.projection-mask-invalid#query": (p: { name: unknown; field: unknown }) =>
+    `projection '${p.name}' field '${p.field}' declares \`mask unless\` on a query-time ` +
+    `projection, whose read does not apply a field mask. Mask the source aggregate's field, ` +
+    `or gate the projection with \`requires\`.`,
+  "loom.projection-mask-invalid#key": (p: { name: unknown; field: unknown }) =>
+    `projection '${p.name}' declares \`mask unless\` on its key '${p.field}' — the key is ` +
+    `how a row is addressed, so it cannot be hidden from a caller who reads the row. Mask ` +
+    `another column, or gate the projection with \`requires\`.`,
+  "loom.projection-mask-invalid#source": (p: { name: unknown; src: unknown }) =>
+    `projection '${p.name}' reads the rows of projection '${p.src}', which has a ` +
+    `\`mask unless\` column this read does not redact. Read '${p.src}' through its own ` +
+    `routes, or drop the mask.`,
   "loom.projection-groupby-missing": (p: {
     name: unknown;
     aggregating: unknown;

@@ -60,7 +60,7 @@ system EsTenancy {
       }
     }
     context Registry has handlers {
-      aggregate Org is tenantRegistry has crud {
+      aggregate Org has crud {
         name: string
       }
       // Who may found a tenant: the registry's create is the root-org create.
@@ -84,4 +84,11 @@ system EsTenancy {
     auth: required
     tenant: user.tenantId
   }
+}
+
+language Domain {
+  term Ledger { plural: Ledgers }
+  term Book { plural: Books }
+  term Tracking { plural: Trackings }
+  term Org { plural: Orgs }
 }

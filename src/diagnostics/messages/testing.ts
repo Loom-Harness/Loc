@@ -3,8 +3,7 @@
 // A code lives in the family that owns its first segment (`loom.<segment>-…`),
 // listed in `segments` below; `../messages.ts` merges every family into
 // `DIAGNOSTIC_MESSAGES`, and `test/system/diagnostic-catalog.test.ts` fails on a
-// key filed under the wrong family.  A code with a brand-new first segment adds
-// that segment to the family it belongs with.
+// key filed under the wrong family (a new first segment is added to `segments`).
 
 import { RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
 import { didYouMean, type MessageEntry } from "./_shared.js";
@@ -14,6 +13,7 @@ export const segments = [
   "e2e",
   "test",
   "requirement",
+  "language",
   "expect",
   "matcher",
   "tothrow",
@@ -25,6 +25,8 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  "loom.matcher-type-mismatch": (p: Record<"actual" | "type" | "matcher", unknown>) =>
+    `'expect(${p.actual}).${p.matcher}(…)' cannot hold: '${p.actual}' is '${p.type}', which the matcher's argument or ordering does not fit (an enum case is written by name).`,
   "loom.locator-matcher-receiver": (p: { matcher: unknown; actual: unknown }) =>
     `'${p.matcher}' asserts against a DOM element, so 'expect(...)' must be given a field ` +
     "read on a row the test has on screen — bind one with `let <row> = " +
@@ -107,7 +109,6 @@ export const messages = {
     "absent form at all). Use `toBeNull()` here \u2014 Loom has ONE absence value, and in-process " +
     "that is the whole of it. To pin the WIRE spelling, move the assertion to a `test e2e` " +
     "block, where `toBeAbsent()` and `toBeNull()` are two different claims.",
-
   // ----------------------------------------------------------------------
   // src/language/validators/stmt-placement.ts
   // ----------------------------------------------------------------------
@@ -178,6 +179,13 @@ export const messages = {
   // cycle.  The menus are DERIVED from the same sets the checks test against.
   "loom.requirement-property-unknown": (p: { name: unknown; known: unknown }) =>
     `Unknown requirement property '${p.name}'; expected one of ${p.known}.`,
+  // The `language { term … }` dictionary (src/language/validators/traceability.ts).
+  "loom.language-term-property-unknown": (p: { name: unknown; known: unknown }) =>
+    `Unknown term property '${p.name}'; expected one of ${p.known}.`,
+  "loom.language-term-duplicate": (p: { name: unknown }) =>
+    `Term '${p.name}' is declared more than once in the language dictionary.`,
+  "loom.language-term-value-invalid": (p: { name: unknown }) =>
+    `Term property '${p.name}' must be ${p.name === "plural" ? "a bare name such as People" : "a string"}.`,
   "loom.requirement-property-duplicate": (p: { name: unknown }) =>
     `Duplicate requirement property '${p.name}'.`,
   "loom.requirement-type-invalid": (p: { known: unknown }) =>

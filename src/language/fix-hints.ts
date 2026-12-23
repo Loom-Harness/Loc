@@ -29,23 +29,30 @@
 // Pure language-layer: AST + CST + addressOf only; no `ir/` edge.
 // ---------------------------------------------------------------------------
 
-import { type AstNode, AstUtils, type LangiumDocument } from "langium";
+import { type AstNode, AstUtils, GrammarUtils, type LangiumDocument } from "langium";
 import type { Diagnostic } from "vscode-languageserver-types";
 import type { JsonFixHint } from "../diagnostics/contract.js";
 import {
   type Aggregate,
   isAggregate,
   isDeployable,
+  isMacroArgRefList,
+  isMacroCall,
   isProperty,
+  isRequiresStmt,
   isSystem,
   isTestBlock,
   isUi,
   isValueObject,
   isWorkflow,
+  type MacroCall,
   type Property,
+  type RequiresStmt,
+  type Statement,
   type Workflow,
 } from "./generated/ast.js";
 import { addressOf, isAddressable } from "./print/outline.js";
+import { apisRouting, scaffoldedContexts } from "./scaffold-api.js";
 
 /** The tightest ADDRESSABLE declaration enclosing `node` — the unit a
  *  member-level patch replaces.
@@ -188,6 +195,98 @@ function missingUiFix(
 function headerInsertSafe(decl: Aggregate | Workflow): boolean {
   if (isAggregate(decl)) return decl.header === undefined;
   return !decl.transactional && decl.gate === undefined;
+}
+
+/** Splice `text` into the ui that holds `call` at absolute offset `at`, as a `replace` of the ui. */
+function spliceUi(
+  call: MacroCall,
+  at: number,
+  text: string,
+  summary: string,
+): JsonFixHint | undefined {
+  const ui = AstUtils.getContainerOfType(call, isUi);
+  const cst = ui?.$cstNode;
+  if (!ui || !cst) return undefined;
+  const rel = at - cst.offset;
+  if (rel < 0 || rel > cst.text.length) return undefined;
+  return replaceNode(ui, cst.text.slice(0, rel) + text + cst.text.slice(rel), summary);
+}
+
+/** `loom.scaffold-api-required`: `api: [...]` naming the api that routes each scaffolded context
+ *  (a `choose` when exactly one context has several).  The compiler only suggests it. */
+function scaffoldApiRequiredFix(
+  _d: Diagnostic,
+  _doc: LangiumDocument,
+  node: AstNode,
+): JsonFixHint | undefined {
+  const call = AstUtils.getContainerOfType(node, isMacroCall);
+  const end = call?.$cstNode?.end;
+  if (!call || end === undefined) return undefined;
+  const root = AstUtils.findRootNode(call);
+  const contexts = scaffoldedContexts(call);
+  const chosen: string[] = [];
+  let ambiguous: string[] | undefined;
+  for (const ctx of contexts) {
+    const apis = apisRouting(root, ctx).map((a) => a.name);
+    if (apis.length === 0) return undefined;
+    if (apis.length === 1) {
+      if (!chosen.includes(apis[0]!)) chosen.push(apis[0]!);
+    } else if (ambiguous === undefined) ambiguous = apis;
+    else return undefined;
+  }
+  const insertion = (names: readonly string[]): string =>
+    `${call.args.length > 0 ? ", " : ""}api: [${names.join(", ")}]`;
+  const at = end - 1;
+  if (!ambiguous) {
+    if (chosen.length === 0) return undefined;
+    return spliceUi(call, at, insertion(chosen), `Name the api: api: [${chosen.join(", ")}].`);
+  }
+  const options = ambiguous.flatMap((name) => {
+    const names = [...chosen, name];
+    const patch = spliceUi(call, at, insertion(names), `api: [${names.join(", ")}]`);
+    return patch && "patch" in patch
+      ? [{ summary: `api: [${names.join(", ")}]`, patch: patch.patch }]
+      : [];
+  });
+  return options.length > 0
+    ? { kind: "choose", summary: "Name the api that routes the scaffolded contexts.", options }
+    : undefined;
+}
+
+/** `loom.scaffold-api-unrouted`: add to `api: [...]` the api that routes the context no listed api
+ *  does (a `choose` when several do). */
+function scaffoldApiUnroutedFix(
+  _d: Diagnostic,
+  _doc: LangiumDocument,
+  node: AstNode,
+): JsonFixHint | undefined {
+  const call = AstUtils.getContainerOfType(node, isMacroCall);
+  const list = call?.args.find((a) => a.name === "api")?.value;
+  const listEnd = list && isMacroArgRefList(list) ? list.$cstNode?.end : undefined;
+  if (!call || !list || !isMacroArgRefList(list) || listEnd === undefined) return undefined;
+  const root = AstUtils.findRootNode(call);
+  const listed = new Set(list.refs);
+  const candidates = new Set<string>();
+  for (const ctx of scaffoldedContexts(call)) {
+    const routing = apisRouting(root, ctx).map((a) => a.name);
+    if (routing.some((n) => listed.has(n))) continue;
+    if (routing.length === 0) return undefined;
+    for (const n of routing) candidates.add(n);
+    if (routing.length > 1) {
+      const options = routing.flatMap((name) => {
+        const patch = spliceUi(call, listEnd - 1, `, ${name}`, `Add ${name} to api.`);
+        return patch && "patch" in patch
+          ? [{ summary: `Add ${name} to api`, patch: patch.patch }]
+          : [];
+      });
+      return options.length > 0
+        ? { kind: "choose", summary: "Add an api that routes the unrouted context.", options }
+        : undefined;
+    }
+  }
+  if (candidates.size === 0) return undefined;
+  const names = [...candidates];
+  return spliceUi(call, listEnd - 1, `, ${names.join(", ")}`, `Add ${names.join(", ")} to api.`);
 }
 
 type FixHintProvider = (
@@ -394,6 +493,63 @@ const PROVIDERS: Record<string, FixHintProvider> = {
   // the previous "positional, can't auto-fix" note was stale.  One provider,
   // shared across the four per-platform codes.
   "loom.web-deployable-missing-ui": missingUiFix,
+
+  // A `scaffold(...)` on the reference pair that names no api, or whose listed apis route none of
+  // an aggregate's context: `api: [...]` gains the api(s) that route the scaffolded contexts.
+  "loom.scaffold-api-required": scaffoldApiRequiredFix,
+  "loom.scaffold-api-unrouted": scaffoldApiUnroutedFix,
+
+  // A leading body `requires` run → header clauses, one per statement, in
+  // order (`requires a requires b`): each clause lowers to the same leading
+  // `requires` it was.  Placed before `when` and, on an extern handler whose
+  // body held only its gates, before `extern` (the body becomes `;`).  A
+  // `requires` past the leading run has no header spelling that keeps its
+  // meaning, so it gets no fix.
+  "loom.requires-in-body": (_d, _doc, node) => {
+    if (!isRequiresStmt(node)) return undefined;
+    const decl = node.$container as AstNode & { body?: Statement[]; extern?: boolean };
+    const body = decl.body;
+    if (!Array.isArray(body) || !decl.$cstNode) return undefined;
+    let lead = 0;
+    while (lead < body.length && isRequiresStmt(body[lead])) lead++;
+    if (body.indexOf(node) < 0 || body.indexOf(node) >= lead) return undefined;
+    const base = decl.$cstNode.offset;
+    const text = decl.$cstNode.text;
+    const own = (w: string) => GrammarUtils.findNodeForKeyword(decl.$cstNode, w);
+    const clauses = body
+      .slice(0, lead)
+      .map((r) => ` requires ${(r as RequiresStmt).expr.$cstNode?.text ?? ""}`)
+      .join("");
+    const open = own("{");
+    let next: string;
+    if (decl.extern && lead === body.length && own("extern") && open) {
+      const at = own("extern")!.offset - base;
+      const brace = text.slice(0, open.offset - base).trimEnd().length;
+      next = `${text.slice(0, at).trimEnd()}${clauses} ${text.slice(at, brace)};`;
+    } else {
+      const at = (own("when") ?? open)?.offset;
+      if (at === undefined) return undefined;
+      const cut = text.slice(0, at - base).trimEnd().length;
+      let rest = text.slice(at - base);
+      // drop the moved statements, each with its line
+      for (const r of body.slice(0, lead).reverse()) {
+        const cst = r.$cstNode;
+        if (!cst) return undefined;
+        const s0 = cst.offset - at;
+        const e0 = cst.end - at;
+        const lineStart = rest.lastIndexOf("\n", s0 - 1) + 1;
+        const wholeLine = /^[ \t]*$/.test(rest.slice(lineStart, s0)) && rest[e0] === "\n";
+        rest = wholeLine ? rest.slice(0, lineStart) + rest.slice(e0 + 1) : cutOut(rest, s0, e0);
+      }
+      next = `${text.slice(0, cut)}${clauses} ${rest}`;
+    }
+    const host = enclosingMember(decl);
+    if (!host?.$cstNode) return undefined;
+    const h = host.$cstNode;
+    const source =
+      h.text.slice(0, base - h.offset) + next + h.text.slice(base - h.offset + text.length);
+    return replaceNode(host, source, "Move the gate into the declaration header.");
+  },
 };
 
 /** Every `loom.*` code that carries a repair.  Exported so the coverage ratchet

@@ -182,7 +182,7 @@ describe("DddHoverProvider", () => {
       text: `
         system S {
           ui WebApp {
-            component DetailView(<|>heading: slot) {
+            component DetailCard(<|>heading: slot) {
               body: Stack { heading }
             }
           }

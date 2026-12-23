@@ -12,9 +12,13 @@
 // renamed or escaped.  A context named `permissions` is refused under the same
 // code for language ambiguity (`Ctx.permissions.x`).  The table and its
 // completeness gates live in `src/util/reserved-type-names.ts`.
+//
+// `loom.reserved-event-field` is the member-level case: an event field named
+// like the tag every emitted event carries.
 
 import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import { PLANNED_TYPE_NAMES } from "../../util/planned-builtin-names.js";
 import { reservedContextName, reservedTypeName } from "../../util/reserved-type-names.js";
 import {
   isAggregate,
@@ -28,6 +32,11 @@ import {
   type Model,
 } from "../generated/ast.js";
 import { modelContents } from "./model-contents.js";
+
+/** The member every emitted event carries its own name in: the discriminant of
+ *  the `DomainEvent` union and of the event's wire form.  A field of that name
+ *  would be a second member of it. */
+const EVENT_TAG = "type";
 
 /** The declaration kinds that become a generated type, by the keyword that
  *  declares them (a payload reports its own `command` / `query` / … kind). */
@@ -55,10 +64,28 @@ export function checkReservedTypeNames(model: Model, accept: ValidationAcceptor)
       }
       continue;
     }
+    if (isEventDecl(node)) {
+      for (const field of node.fields) {
+        if (field.name !== EVENT_TAG) continue;
+        accept("error", diagMessage("loom.reserved-event-field", { event: node.name }), {
+          node: field,
+          property: "name",
+          code: "loom.reserved-event-field",
+        });
+      }
+    }
     const keyword = typeKeyword(node);
     if (keyword === undefined) continue;
     const name = (node as { name?: unknown }).name;
     if (typeof name !== "string") continue;
+    if (PLANNED_TYPE_NAMES.has(name)) {
+      accept("error", diagMessage("loom.reserved-type-name#planned", { keyword, name }), {
+        node,
+        property: "name",
+        code: "loom.reserved-type-name",
+      });
+      continue;
+    }
     const entry = reservedTypeName(name);
     if (!entry) continue;
     accept(

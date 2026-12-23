@@ -484,7 +484,7 @@ It crosses only a route's request door, so it stands only as a field of a `comma
 
 ```ddd
 command Attach { blob: bytes(max: 8) }
-commandHandler MeasureAttachment(cmd: Attach): int extern { requires true }
+commandHandler MeasureAttachment(cmd: Attach): int requires true extern;
 // api: route POST "/attachments" send Billing.Attach
 ```
 
@@ -784,6 +784,8 @@ Primitives other than `bytes`, `X id`, enums, value objects and same-aggregate p
 | A function return | `loom.union-position` | `loom.union-position` | `loom.transport-type-position` | `loom.generic-position` | `loom.slot-out-of-position` | `loom.action-out-of-position` | `loom.audit-entry-position` | `loom.event-stream-position` | `loom.bytes-position` |
 | A workflow `create` parameter | `loom.union-position` | ✓ | ✓ | `loom.generic-position` | `loom.slot-out-of-position` | `loom.action-out-of-position` | `loom.audit-entry-position` | `loom.event-stream-position` | `loom.bytes-position` |
 | A workflow `create` result | ✓ with an `error` variant | `loom.union-position` | ✓ | `loom.generic-position` | `loom.slot-out-of-position` | `loom.action-out-of-position` | `loom.audit-entry-position` | `loom.event-stream-position` | `loom.bytes-position` |
+| A port operation parameter | `loom.union-position` | `loom.union-position` | ✓ | `loom.generic-position` | `loom.slot-out-of-position` | `loom.action-out-of-position` | `loom.audit-entry-position` | `loom.event-stream-position` | ✓ |
+| A port operation return | ✓ | `loom.union-position` | ✓ | `loom.generic-position` | `loom.slot-out-of-position` | `loom.action-out-of-position` | `loom.audit-entry-position` | `loom.event-stream-position` | ✓ |
 | A commandHandler parameter | `loom.union-position` | ✓ | ✓ | `loom.generic-position` | `loom.slot-out-of-position` | `loom.action-out-of-position` | `loom.audit-entry-position` | `loom.event-stream-position` | `loom.bytes-position` |
 | A commandHandler return | ✓ | `loom.union-position` | ✓ | `loom.generic-position` | `loom.slot-out-of-position` | `loom.action-out-of-position` | `loom.audit-entry-position` | `loom.event-stream-position` | `loom.bytes-position` |
 | A queryHandler parameter | `loom.union-position` | ✓ | ✓ | `loom.generic-position` | `loom.slot-out-of-position` | `loom.action-out-of-position` | `loom.audit-entry-position` | `loom.event-stream-position` | `loom.bytes-position` |
@@ -803,7 +805,7 @@ paged(T)    → { items: T[]; page: int; pageSize: int; total: int; totalPages: 
 ```
 
 ```ddd
-queryHandler ListOrders(region: string): Order paged { let r = Orders.all(InRegion(region))  return r }
+queryHandler ListOrders(region: string): Order paged { let r = Order.all(InRegion(region))  return r }
 ```
 
 > A carrier appears in a transport position — a `queryHandler` return or a payload field.  Repository reads are the contract verbs ([Repositories & queries](10-repositories-and-queries.md#reads-go-through-the-aggregate)); the implicit list read `all` is `T paged`.

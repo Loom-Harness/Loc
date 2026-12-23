@@ -17,7 +17,6 @@ export const segments = [
   "policy",
   "auth",
   "requires",
-  "mask",
   "sensitive",
   "sensitivity",
   "user",
@@ -33,9 +32,7 @@ export const segments = [
 type BrokerMask = { event: unknown; field: unknown; channel: unknown; storage: unknown };
 
 export const messages = {
-  // ----------------------------------------------------------------------
   // src/language/validators/auth.ts
-  // ----------------------------------------------------------------------
   "loom.auth-without-user":
     "auth block requires a `user { … }` block to define the identity shape.",
   "loom.auth-unknown-provider": (p: { provider: unknown; knownProviders: unknown }) =>
@@ -51,17 +48,13 @@ export const messages = {
   "loom.auth-oidc-no-audience":
     'oidc declares no `audience:`, so the generated verifier skips the `aud` check — ANY token the issuer minted, for ANY client of that issuer, is accepted. Declare `audience: env("OIDC_AUDIENCE")` (or a literal) in the `oidc { … }` block, or leave it undeclared and set OIDC_AUDIENCE in the deploy environment — all five backends read that variable. Silence this by declaring one either way.',
 
-  // ----------------------------------------------------------------------
   // src/language/validators/deployable.ts
-  // ----------------------------------------------------------------------
   "loom.auth-ui-target-open": (p: { name: unknown; targetName: unknown }) =>
     `Frontend deployable '${p.name}' declares 'auth: ui' but its target '${p.targetName}' is not 'auth: required'; the guard has no session endpoint to probe.`,
   "loom.auth-ui-misplaced": (p: { name: unknown }) =>
     `Deployable '${p.name}' declares 'auth: ui', which is only valid on a frontend deployable; backends use 'auth: required'.`,
 
-  // ----------------------------------------------------------------------
   // src/language/validators/i18n-strings.ts
-  // ----------------------------------------------------------------------
   "loom.user-visible-concat": (p: { type: unknown }) =>
     `String concatenation in a user-visible '${p.type}' slot won't translate to languages with different word order, plural rules, or formatting. ` +
     'Use a backtick template interpolation — e.g. `Order {order.id}` rather than "Order " + order.id.',
@@ -118,9 +111,12 @@ export const messages = {
   // one sentence is exactly what the catalog exists to end.
   "loom.requires-not-bool": (p: { actual: unknown }) =>
     `'requires' must be of type 'bool', got '${p.actual}'.`,
-  // src/ir/validate/checks/requires-placement-checks.ts
-  "loom.requires-not-leading": (p: { aggregate: unknown; op: unknown; gate: unknown }) =>
-    `'requires ${p.gate}' in ${p.aggregate}.${p.op} follows another statement, so it runs in the domain method after the row loads, after the 'If-Match' check and after 'when': a caller it refuses sees 404 or 409 before its 403. It reads no field and no local, so move it above the first statement (or into the operation header) to run it before the load.`,
+  // src/language/validators/requires-placement.ts
+  "loom.requires-in-body": (p: { decl: unknown; gate: unknown }) =>
+    `'requires ${p.gate}' is a gate, and a gate is written in the declaration header: ` +
+    `${p.decl}(…) requires ${p.gate} { … }. It runs before the load, before 'when' and before the body, ` +
+    `which is the order the header reads in. In a handler or workflow body a 'requires' is legal after a ` +
+    `binding ('let', 'if let', 'for'), where it gates on what the body loaded.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
@@ -145,8 +141,6 @@ export const messages = {
   // src/language/validators/types.ts
   // ----------------------------------------------------------------------
   // --- the M-T9.56 drain of `types.ts` ------------------------------------
-  "loom.mask-unless-not-bool": (p: { name: unknown; actual: unknown }) =>
-    `'mask unless' on '${p.name}' must be of type 'bool', got '${p.actual}'.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/query-checks.ts
@@ -355,16 +349,22 @@ export const messages = {
     `boundary. Emit a redacted or derived value instead (an id, a bucket, a boolean), or take the ` +
     `event off the channel.`,
   "loom.field-mask-event-broker": (p: BrokerMask) =>
-    `event '${p.event}' declares the \`mask unless\` field '${p.field}' and is carried by channel '${p.channel}', bound to the broker '${p.storage}': the message is published there in the clear, and a deployable that reads the channel applies its own rules to it. Delivery inside one deployable is not affected.`,
+    `event '${p.event}' declares the \`mask unless\` field '${p.field}' and is carried by channel '${p.channel}', bound to the broker '${p.storage}': the message is published there in the clear, and a deployable that reads the channel applies its own rules to it. Delivery inside one deployable is not affected. Take the event off that channel, or write \`exposed\` on the field to accept it.`,
+  "loom.field-exposed": (p: { name: unknown; field: unknown }) =>
+    `'${p.name}.${p.field}' is \`exposed\`: its value is readable in clear on a broker channel or the event stream.`,
+  "loom.field-exposed-without-mask": (p: { name: unknown; field: unknown }) =>
+    `'${p.name}.${p.field}' is \`exposed\` but has no \`mask unless\` to waive. Remove \`exposed\`.`,
   "loom.field-mask-unique-oracle": (p: { name: unknown; field: unknown }) =>
     `aggregate '${p.name}' declares a \`unique\` key on the \`mask unless\` field '${p.field}', ` +
     `so its create answers 409 when a guessed value already exists — an existence oracle on a ` +
     `value the caller cannot read. Gate the create with a \`requires\` that includes the mask ` +
     `predicate, or drop the field from the key.`,
-  "loom.field-mask-projection-source": (p: { name: unknown; src: unknown; via?: unknown }) =>
-    `projection '${p.name}' ${p.via === "join" ? "joins" : "sources from"} aggregate '${p.src}', ` +
-    `${p.via === "join" ? "whose contained part has" : "which has"} a \`mask unless\` field no ` +
-    `projection read redacts. Read the aggregate through its own routes, or drop the mask.`,
+  "loom.field-mask-projection-source": (p: { name: unknown; src: unknown; fields?: unknown }) =>
+    `projection '${p.name}' reads the \`mask unless\` field(s) '${p.fields}' of its source ` +
+    `'${p.src}', which no projection read redacts. Leave them out, or read through its routes.`,
+  "loom.field-mask-projection-source#part": (p: { name: unknown; src: unknown; via: unknown }) =>
+    `projection '${p.name}' ${p.via} aggregate '${p.src}', whose contained part has a ` +
+    `\`mask unless\` field no projection read redacts. Read it through its own routes.`,
   "loom.field-mask-projection-source#fold": (p: {
     name: unknown;
     event: unknown;
@@ -511,7 +511,7 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.policy-share-not-shareable": (p: { source: unknown; aggregate: unknown }) =>
     `\`${p.source}\`: '${p.aggregate}' is not \`shareable\` — there is no share to gate.  ` +
-    `Add \`has shareable\` to '${p.aggregate}', or drop the rule.`,
+    `Add \`has sharing\` to '${p.aggregate}', or drop the rule.`,
   "loom.policy-row-not-queryable": (p: { source: unknown; why: unknown }) =>
     `\`${p.source}\`: the row predicate is compiled into every read of the aggregate, so it ` +
     `must be queryable — ${p.why}.  Use field comparisons, \`exists <Aggregate> as s where …\` ` +

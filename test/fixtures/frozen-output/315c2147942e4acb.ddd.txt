@@ -7,14 +7,12 @@ system S {
         title: string
         count: int
         // Guarded NAMED (mutating scalar) op.
-        operation bump(by: int) {
-          requires by > 0
+        operation bump(by: int) requires by > 0 {
           precondition count >= 0
           count := count + by
         }
         // Guarded RETURNING op.
-        operation summary(): string or NotFound {
-          requires title != ""
+        operation summary(): string or NotFound requires title != "" {
           return title
         }
         // Guard-free NAMED op — must stay byte-identical (no with/ensure).
@@ -35,4 +33,8 @@ system S {
     serves: A
     port: 4000
   }
+}
+
+language Domain {
+  term Note { plural: Notes }
 }

@@ -5,9 +5,12 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.command-sensitive-result":
+    "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
   "loom.workflow-load-array-unsupported": "13-workflows.md#body-vocabulary",
   "loom.workflow-cross-context-repository": "13-workflows.md#body-vocabulary",
+  "loom.workflow-remove-without-destroy": "13-workflows.md#body-vocabulary",
   "loom.workflow-private-operation": "13-workflows.md#body-vocabulary",
   "loom.workflow-unrecognised-statement": "13-workflows.md#body-vocabulary",
   "loom.workflow-steps-later-version": "13-workflows.md#send",
@@ -36,6 +39,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.workflow-implicit-transaction": "13-workflows.md#transactional--isolation",
   "loom.workflow-correlation-required": "13-workflows.md#workflow--state",
   "loom.workflow-create-correlation-unsupplied": "13-workflows.md#workflow--state",
+  "loom.workflow-create-position": "13-workflows.md#body-vocabulary",
   "loom.workflow-uncorrelated-state-write": "13-workflows.md#workflow--state",
   "loom.workflow-explicit-save": "13-workflows.md#body-vocabulary",
   "loom.workflow-uncorrelated-state-read": "13-workflows.md#workflow--state",
@@ -48,4 +52,6 @@ export const anchors: Readonly<Record<string, string>> = {
   // section that spells the one supported shape.
   "loom.async-effect-subject-unsupported":
     "15-ui-pages-structure.md#effect-markers-and-match-await",
+  "loom.workflow-state-mask":
+    "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
 };

@@ -5,7 +5,7 @@
 // `list.elements`, lambda `block` bodies, `match` arms, half the
 // `WorkflowStmtIR` kinds), and a missed child is a silent traversal dead-zone:
 // a `currentUser` hidden in a `match` arm never threads the auth param; a
-// `repo-read` inside a for-each body never derives a read-port; a `files.put`
+// `repo-read` inside a for-each body never derives a read-repo; a `files.put`
 // nested in a loop never trips its capability gate.  Hence one seam.
 //
 // `walk{Expr,Stmt,WorkflowStmt}Children` are SHALLOW,
@@ -175,6 +175,7 @@ export function walkStmtChildren(
       visit(s.value);
       break;
     case "emit":
+      if (s.inOrg) visit(s.inOrg);
       for (const f of s.fields) visit(f.value);
       break;
     case "append":
@@ -400,7 +401,11 @@ export function mapStmtChildExprs(s: StmtIR, f: (child: ExprIR) => ExprIR): Stmt
     case "return":
       return { ...s, value: f(s.value) };
     case "emit":
-      return { ...s, fields: s.fields.map((fl) => ({ ...fl, value: f(fl.value) })) };
+      return {
+        ...s,
+        ...(s.inOrg ? { inOrg: f(s.inOrg) } : {}),
+        fields: s.fields.map((fl) => ({ ...fl, value: f(fl.value) })),
+      };
     case "append":
       return { ...s, args: s.args.map((a) => ({ ...a, value: f(a.value) })) };
     case "call":

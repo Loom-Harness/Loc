@@ -94,7 +94,7 @@ system InheritanceSystem {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Wallet]) {
+  ui WebApp has scaffold(subdomains: [Wallet], api: [WalletApi]) {
   }
 
   storage primary { type: postgres }
@@ -108,4 +108,11 @@ system InheritanceSystem {
     serves: WalletApi
   }
   deployable webApp { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+}
+
+language Domain {
+  term PaymentMethod { plural: PaymentMethods }
+  term CreditCard { plural: CreditCards }
+  term BankAccount { plural: BankAccounts }
+  term LoyaltyAccount { plural: LoyaltyAccounts }
 }

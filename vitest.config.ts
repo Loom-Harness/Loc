@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
+import WeightedShardSequencer from "./test/_helpers/weighted-shard-sequencer.ts";
 
 // ── Why the suite is split into projects ─────────────────────────────────────
 //
@@ -39,9 +40,11 @@ import { defineConfig } from "vitest/config";
 // ~1,260 of the 1,889 files — so it pays for test-only and island edits
 // (src/cli, src/trace, src/verify, src/api), not for the common case.
 
-/** Files that `vi.mock()` a src module — keep per-file isolation. */
+/** Files that `vi.mock()` a src module, or need a fresh module graph — keep
+ *  per-file isolation. */
 const MOCKED = [
   "test/e2e/support/mix-workspace.test.ts",
+  "test/language/builtin-library-origin.test.ts",
   "test/language/validation/validator-fault-isolation.test.ts",
   "test/platform/pack-render-reachability.test.ts",
   "test/playground/expr-hints-cache.test.ts",
@@ -50,7 +53,7 @@ const MOCKED = [
 
 /** Whole-corpus censuses (>30 s each) — their own CI job. */
 const CORPUS = [
-  "test/conformance/corpus-mutation.test.ts",
+  ...Array.from({ length: 6 }, (_, i) => `test/conformance/corpus-mutation-${i + 1}of6.test.ts`),
   "test/conformance/corpus-storage-names.test.ts",
   "test/language/print/print-roundtrip.test.ts",
   "test/system/emitted-unbound-identifiers.test.ts",
@@ -108,6 +111,9 @@ export default defineConfig({
   test: {
     exclude: EXCLUDE,
     testTimeout: 30_000,
+    // `--shard=i/N` places files by measured cost (test/_helpers/shard-weights.json),
+    // not by path hash, so no shard collects the slow files.
+    sequence: { sequencer: WeightedShardSequencer },
     // A generated backend with no `auth { oidc }` block authenticates through
     // the dev stub, which answers only when DEV_AUTH=1 (every request is
     // 401 otherwise).  The runtime legs boot such backends as child processes

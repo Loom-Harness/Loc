@@ -8,7 +8,7 @@ system GateShop {
         name:   string
         price:  money
         active: bool
-        operation activate() { requires currentUser.role == admin  active := true }
+        operation activate() requires currentUser.role == admin {  active := true }
       }
     }
   }
@@ -40,4 +40,8 @@ system GateShop {
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 auth: required }
   deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 auth: ui }
+}
+
+language Domain {
+  term Product { plural: Products }
 }

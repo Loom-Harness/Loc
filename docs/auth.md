@@ -1,26 +1,12 @@
 # Auth, `currentUser`, and permissions
 
-Loom systems can declare a strongly-typed JWT claim shape at system
-scope and opt deployables in to JWT-decode middleware per request.
-Modules can declare a typed permission catalogue used to gate
-command entry from inside operation / workflow bodies.  Repository
-finds can reference `currentUser` to scope query
-results to the requester.
-
-Shipped over four slices:
-
-- **Slice 1A** — `user { ... }` + `currentUser` magic identifier +
-  per-deployable `auth: required` middleware + verifier hook.
-- **Slice 1B** — per-subdomain `permissions { ... }` block +
-  `permissions.<name>` magic identifier resolving to a stable
-  `<subdomain>.<name>` runtime string + the `.contains(x)` collection
-  op for ergonomic claim membership checks.
-- **Slice 1C** — `currentUser` admissible inside repository find
-  `where` filters; the renderer threads the resolved user
-  through as a closure-captured parameter on the generated method.
-- **Slice 2**  — `requires <expr>` statement: a declarative
-  authorization gate that maps to HTTP 403, distinct from
-  `precondition` (which maps to 422 — RS-15).
+Loom systems declare a strongly-typed JWT claim shape at system scope
+(`user { … }`) and opt deployables in to JWT-decode middleware per request
+(`auth: required`).  Subdomains declare a typed permission catalogue
+(`permissions { … }`) and the system a role catalogue (`roles { … }`);
+`requires <expr>` gates a command or read with HTTP 403, distinct from
+`precondition` (which maps to 422 — RS-15), and `currentUser` may appear in
+criterion and row-rule predicates to scope query results to the requester.
 
 **Default-deny enforcement is the language default**: an
 `auth { … }` block that writes no `enforcement:` is in
@@ -35,13 +21,13 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
 
 - public aggregate **operations, creates, and destroys** (each carries
   `requires` in its body);
-- **workflows** — every command-triggered `create … {}` starter and named
-  `handle …(){}` continuation (event-triggered creates and `on(...)`
+- **workflows** — every command-triggered `create … {}` starter, named
+  (`create approve(…)`) or not (event-triggered creates and `on(...)`
   reactors are not client-reachable, so they are excluded);
 - **every read of an aggregate** — the list read `GET /api/<plural>`, the
-  single-record read `GET /api/<plural>/{id}`, each repository `find`'s route,
+  single-record read `GET /api/<plural>/{id}`, each criterion read's route,
   the audit history read, and every routed `queryHandler` / `commandHandler`
-  whose body reads the aggregate through its repository (`get` / `find` /
+  whose body reads the aggregate through its own name (`get` / `find` /
   `getBy` / `findBy` / `all`) — gated by ONE line in the context's `policy`
   block (see [Read gates](#read-gates)):
 
@@ -60,7 +46,7 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   declared `all` answers exactly the type it names — `T[]` is a bare JSON array,
   so writing it to add a gate changes the response shape every client parses.
   Role separation within a tenant can also be written as a row `filter` that
-  tests the principal (`filter currentUser.role == "agent" || this.customer ==
+  tests the principal (`filter currentUser.role == agent || this.customer ==
   currentUser.customerId`); a filtered-out row reads 404 on the by-id route, like
   a foreign tenant's.  See [capabilities.md § Principal terms](capabilities.md#principal-terms).
   A row `filter` may also follow a relation held by another aggregate with
@@ -94,7 +80,7 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   `operation` / `workflow` and keep the canonical `create` off the client, or
   host the aggregate on a deployable whose whole api is restricted.  Gating the
   event-sourced create route *in place* means hoisting the gate out of `_init`
-  to each backend's own chokepoint — mission M-T3.16.
+  to each backend's own chokepoint.
 - **`projection`s — both kinds** — the same optional `requires` gate, declared
   on the projection HEADER (`projection X keyed by k requires <expr> { … }`,
   after `keyed by`, like every other gate in the language), evaluated against
@@ -128,10 +114,6 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   `denyByDefault`, the scaffolded projection is refused
   (`loom.default-deny-ungated`) with a hint to write it.
 
-  A folded projection used to be unable to carry a gate at all: the keyword
-  lived inside the query-clause fragment, which a folded projection has none
-  of, and `loom.projection-gate-without-source` rejected the combination.  Both
-  halves are fixed and that diagnostic is gone.
 - **workflow INSTANCE reads** — `GET /workflows/<wf>/instances` and
   `.../instances/{id}` publish every instance's correlation id and state, so an
   observable workflow (one with a correlation field) carries the same optional
@@ -141,8 +123,7 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   workflow Fulfilment requires currentUser.role == supervisor {
     orderId: Order id
     stage: string
-    create start(order: Order id) {
-      requires currentUser.role == clerk
+    create start(order: Order id) requires currentUser.role == clerk {
       …
     }
   }
@@ -212,17 +193,11 @@ Two reads of one aggregate that must answer to different principals
 belong on different aggregates (or behind an exposure gate:
 `pagedHandler(requires:)`, a route / handler `requires`).
 
-A natural-key read (`Orders.getBy(code: c)` / `Orders.findBy(…)`,
+A natural-key read (`Order.getBy(code: c)` / `Order.findBy(…)`,
 [D-REPO-KEY-LOOKUP](decisions/D-REPO-KEY-LOOKUP.md)) has no route of its own, so the policy read
 gate never sits on it: it runs inside a body, and that body's exposure gate (a
 routed handler's `requires`, a workflow `create`'s `requires`) decides who
 reaches it.
-
-What's intentionally **not** here yet:
-
-- Workflow bodies calling currentUser-bound finds — the validator
-  currently rejects this with a pointer at `getById` or moving the
-  call out to the route layer.
 
 ## Surface
 
@@ -289,6 +264,8 @@ system Acme {
 
 ### The principal under tenancy
 
+> **Target (coming).** The operating tenant is `currentTenant` and the switch header `x-tenant-context` ([`target-language.md`](target-language.md) section 8). A member's role comes from the membership row, a service principal is a member of every tenant by its declaration, a pending membership binds only on a verified e-mail (`email_verified`), and one `roles { }` catalogue serves the whole system.
+
 In a tenant system (a `tenancy using <Registry>` block, with each backend
 deployable naming its claim by `tenant: user.<claim>`) the principal is
 exactly its declared `user { … }` claims; the tenancy claim is the caller's
@@ -333,7 +310,9 @@ org) and `operatingOrg` the org the request operated in; `isSystem` and
 `causedBy` are the system principal's. A slot the model does not declare is
 `null`, so the shape never varies. No other claim is copied: a custom claim
 (`email`, `nickname`) never reaches a record. The system principal's copy
-carries the all-zero system id, its operating org, and `causedBy`.
+carries the all-zero system id, its operating org, and `causedBy`. A delivery
+between orgs carries only the system and the sending org: there `causedBy` is
+null and `homeOrg` names the org the event was sent from.
 
 ```ddd
 user { id: string  tenantId: string  role: string  permissions: string[]  nickname: string? }
@@ -344,7 +323,7 @@ user { id: string  tenantId: string  role: string  permissions: string[]  nickna
 export function principalCopy(user: Record<string, unknown>): Record<string, unknown> {
   if (user.isSystem === true) {
     return { id: "00000000-0000-0000-0000-000000000000", role: null, permissions: null,
-      homeOrg: null, operatingOrg: user.operatingOrg ?? null, isSystem: true, causedBy: user.causedBy ?? null };
+      homeOrg: user.sentFrom ?? null, operatingOrg: user.operatingOrg ?? null, isSystem: true, causedBy: user.causedBy ?? null };
   }
   return { id: user.id ?? null, role: user.role ?? null, permissions: user.permissions ?? null,
     homeOrg: user.tenantId ?? null, operatingOrg: user.operatingOrg ?? null, isSystem: false, causedBy: null };
@@ -354,8 +333,8 @@ export function principalCopy(user: Record<string, unknown>): Record<string, unk
 Each audit row also records `tenant_id` — the audited row's owner (a registry
 row is its own, a `tenantOwned` row its `tenantId`, null outside tenancy) —
 and `operating_org`, the org the command ran in. A `sensitive(…)` field's value
-enters the row in clear; the trail is read through `read AuditEntry`, gated by
-an auditor permission, and only the retention purge removes it. `secret` and
+enters the row in clear; the trail is refused (403) until a `policy { read
+AuditEntry requires … }` line names an auditor permission, and only the retention purge removes it. `secret` and
 `internal` fields never enter the row.
 
 A save with no user behind it is still stamped: `createdBy` / `updatedBy`
@@ -387,12 +366,13 @@ A role's `grants` are permissions. Which permissions `currentUser.permissions` h
 | --- | --- | --- |
 | Request, the caller is a member of the operating org | the membership row's role | that role's grants |
 | Request admitted without a membership (registry rung, tenant-less route such as the registry create, the own-memberships feed or `/api/auth/me` when the caller holds none) | none | the token's `permissions` |
-| `with currentTenant = x { … }`, member of `x` | the role in `x` | that role's grants |
-| `with currentTenant = x { … }`, not a member of `x` | none | the token's `permissions` |
+| `with organizationContext.org = x { … }`, member of `x` | the role in `x` | that role's grants |
+| `with organizationContext.org = x { … }`, not a member of `x` | none | the token's `permissions` |
 | System without a membership aggregate | the token's `role` claim | the token's `permissions` plus that role's grants |
 | System principal (listener, timer) | none; `isSystem` is true | unchanged: only gates that admit `isSystem` pass |
 | `with currentUser = Janitor { … }` (a service principal) | its declared role | that role's grants |
 | `with currentUser = cause { … }` | the causing user's membership role in the frame's org | that role's grants |
+| `with currentUser = cause { … }`, the cause no member there but still admitted by the registry rule | none | the cause's token permissions (a cause the rule no longer admits fails the block) |
 
 Inside an org, a member's role grants **replace** the token's permissions: an ordinary user's token carries none, and a platform operator's token permissions do not follow them into an org where they hold a membership. A role outside the catalogue grants nothing. The session probe reports the same effective set, so a client gate (`clientGates` in the Frontend Contract) reads what the server checks; a gate that reads `currentUser.isSystem` is never shipped to a client.
 
@@ -404,7 +384,7 @@ roles {
 }
 user { id: string  tenantId: string  permissions: string[] }
 // …
-operation close() { requires currentUser.permissions.contains(ordersClose)  open := false }
+operation close() requires currentUser.permissions.contains(ordersClose) { open := false }
 ```
 
 ```ts
@@ -453,10 +433,9 @@ appears.  Backends never see a separate `Permission` type; the
 runtime is `string[].includes(string)` either side of the wire.
 
 Multiple `permissions { ... }` blocks in the same subdomain merge
-their declarations.  Cross-subdomain references aren't supported in
-slice 1B — referencing a permission declared in another subdomain
-shows up as the same "no permission named 'X'" diagnostic as a
-typo.
+their declarations.  A permission of another subdomain is named
+qualified (`Sales.permissions.ordersRead`); an undeclared name is the
+"no permission named 'X'" diagnostic.
 
 #### `implies` — permission grant hierarchy (authorization.md §6)
 
@@ -506,7 +485,7 @@ mission; the stable formula is the seam that mission plugs into.
 
 ### `.contains(x)` on arrays
 
-Slice 1B introduces `.contains(x)` as a collection op (joining
+`.contains(x)` is a collection op (beside
 `count`, `sum`, `all`, `any`, `where`, `first`, `firstOrNull`):
 
 | Backend | Renders to |
@@ -523,9 +502,8 @@ needs.
 
 ### Row-level visibility
 
-`currentUser` is admissible inside a `criterion` body (and a
-single-row find's `where`); the renderer reads the resolved User
-inside the generated repository method:
+`currentUser` is admissible inside a `criterion` body; the renderer
+reads the resolved User inside the generated read:
 
 ```ddd
 criterion OrdersMine of Order = customerId == currentUser.customerId
@@ -533,7 +511,7 @@ criterion OrdersMine of Order = customerId == currentUser.customerId
 
 What gets emitted:
 
-A `queryHandler` runs it with `Orders.all(OrdersMine())`:
+A `queryHandler` runs it with `Order.all(OrdersMine())`:
 
 ```ts
 // <context>/order.repository.ts (Hono)
@@ -550,10 +528,6 @@ into a closure-captured value — Drizzle parametrises it into the
 SQL bind, EF lifts it via Linq-to-Entities — so no string
 interpolation hits the SQL surface.
 
-Slice 1C does **not** yet support workflow bodies calling such
-reads; the validator points users at `getById` (with an explicit
-id parameter) or asks them to call the user-aware read from the
-route layer.
 
 ### `requires` clauses
 
@@ -564,9 +538,8 @@ separate so domain validity (state) and authorization (caller)
 don't share an error class:
 
 ```ddd
-operation cancel() {
-  requires currentUser.role == manager
-        || currentUser.permissions.contains(permissions.ordersCancel)
+operation cancel() requires currentUser.role == manager
+        || currentUser.permissions.contains(permissions.ordersCancel) {
   precondition status != "cancelled"
   status := Cancelled
 }
@@ -609,8 +582,8 @@ A caller refused at step 3 gets 403 for an existing id, a missing id, a stale
 about the row.  A row outside the read scope answers 404, never 403.
 
 ```ddd
-operation reopen() when !open {
-  requires currentUser.role == agent   // step 3: before the load
+// requires: step 3, before the load; when: step 6, after it
+operation reopen() requires currentUser.role == agent when !open {
   open := true
 }
 ```
@@ -681,8 +654,7 @@ carrying `crud`, there is another route: the synthesised generic
 ```ddd
 aggregate Claim has crud {
   status: ClaimStatus                    // ← editable by default
-  operation approve() {
-    requires currentUser.permissions.contains(permissions.claimsApprove)
+  operation approve() requires currentUser.permissions.contains(permissions.claimsApprove) {
     precondition status == UnderReview
     status := Approved
   }
@@ -723,10 +695,11 @@ warning says so for the `when`/`precondition` shapes.
 
 #### Header `requires` clause (authorization.md §11.3)
 
-The gate can also ride the **declaration header** — the write-side twin of the
-policy `read X requires` gate.  It relocates the authorization decision out of the
-body onto the signature, and is exactly equivalent to a first-body `requires`
-statement (same 403, same pre-body evaluation, same scope):
+The gate rides the **declaration header** — the write-side twin of the policy
+`read X requires` gate — on an `operation`, `create`, `destroy`,
+`commandHandler`, `queryHandler` and workflow `create`.  One clause per gate, in
+the order they run (`requires a requires b`); an `extern` handler writes them
+before `extern` (`commandHandler H(cmd: C) requires g extern;`):
 
 ```ddd
 // header form — reads as part of the signature
@@ -741,19 +714,17 @@ workflow Fulfil {
 }
 ```
 
-On an operation it sits after the return type and before `when`; it is evaluated
-**post-load** (against the loaded `this` instance), so it may reference the
-resource, the operation params, and `currentUser`.  A header gate and a first-body
-`requires` are the same thing by the time a backend sees them — lowering prepends
-the header form to the body as a synthetic `requires` statement — so both emit the
-identical guard.
+On an operation it sits after the return type and before `when`; it may reference
+the resource, the operation params, and `currentUser`.  Lowering prepends each
+clause to the body as a `requires` statement, so a backend sees a leading run of
+gates.
 
 #### Where the guard lands
 
 The gate is **not** domain logic, and it is not emitted into the aggregate.  A
 `precondition` (→ 422) says the aggregate is in an invalid state; a `requires`
 (→ 403) says the *caller* may not issue the command.  The second is an
-application-layer decision, so the **leading run** of `requires` statements is
+application-layer decision, so the header gates (the leading run of `requires` statements) are
 hoisted out of the entity and evaluated by whatever calls it — the HTTP handler,
 or a workflow's / explicit handler's inline op-call:
 
@@ -784,7 +755,7 @@ under any verifier.
 
 | Verifier | 403 `detail` | `code` | Server log `forbidden` line |
 |---|---|---|---|
-| any (dev stub, `auth { oidc … }`, or none) | `Forbidden` | `problem.forbidden` | `Forbidden: currentUser.role == "manager" && reason != ""` |
+| any (dev stub, `auth { oidc … }`, or none) | `Forbidden` | `problem.forbidden` | `Forbidden: currentUser.role == manager && reason != ""` |
 
 So a caller learns that it was forbidden, not which predicate it failed; the
 developer wiring claims reads the predicate from the server log. The constant
@@ -804,13 +775,12 @@ Consequences worth knowing:
 - `requires` is evaluated **before** `when`, so an unauthorized caller gets 403
   and never learns whether the operation would have been allowed in the row's
   current state.
-- A `requires` that is **not** in the leading run (one that appears after a
-  mutation or a `let` it depends on) stays in the body and still throws from the
-  domain — hoisting it would change *when* it evaluates, not just where it lives.
-  It runs after the load, the `If-Match` check and `when`, outside the
-  [gate order](#gate-order).  When such a gate reads no field and no `let`, nothing before it
-  can change its answer, so the compiler warns (`loom.requires-not-leading`):
-  move it into the leading run to put it on the ladder.
+- A gate is written only in the header.  A `requires` statement in an
+  operation, `create` or `destroy` body is an error (`loom.requires-in-body`),
+  and so is one before the first binding of a handler or workflow `create`
+  body; the quick fix moves it into the header.  After a binding (`let`,
+  `if let`, `for`) a handler or workflow body may still say `requires`: it gates
+  on what the body loaded, and runs where it is written.
 
 The gate reaches the caller by one of two routes. **Node, .NET, Java, and
 Python** hoist it out of the aggregate method to the caller — the route handler / command
@@ -828,7 +798,7 @@ re-emitted per call site:
 ```elixir
 # lib/<app>/<context>.ex — the context function owns the gate
 def close_ticket(%App.C.Ticket{} = record, params, current_user \\ nil) do
-  with :ok <- ensure(current_user.role == "agent", {:forbidden, "Forbidden: currentUser.role == \"agent\""}) do
+  with :ok <- ensure(current_user.role == "agent", {:forbidden, "Forbidden: currentUser.role == agent"}) do
     ...
   end
 end
@@ -852,8 +822,7 @@ No surrounding `== …` / `&& …` is needed to satisfy the `bool` requirement:
 Default-deny is the language default for an `auth { … }` block
 (see the note at the top).  Under an explicit `enforcement: opt` a
 deployable on `auth: required` still serves any operation that
-doesn't declare a `requires` gate — Slice 2's original behaviour, and
-the language default until M-T3.1.
+doesn't declare a `requires` gate.
 
 #### The canonical `create` / `destroy` gate
 
@@ -866,12 +835,10 @@ aggregate Shipment {
   reference: string
   quantity: int = 0
 
-  create(reference: string) {
-    requires currentUser.permissions.contains(permissions.manage)
+  create(reference: string) requires currentUser.permissions.contains(permissions.manage) {
   }
 
-  destroy {
-    requires currentUser.permissions.contains(permissions.manage) && quantity == 0
+  destroy requires currentUser.permissions.contains(permissions.manage) && quantity == 0 {
   }
 }
 ```
@@ -968,6 +935,15 @@ underneath it would make Phoenix enforce a rule the other four do not, and would
 fail closed for every principal-less internal caller (a timer, a seed, a saga).
 `delete_<agg>` splits the same way for a workflow `destroy` step.
 
+**A `remove` is different from a create.**  On node, a workflow or reactor body
+that writes `Repo.remove(x)` runs the aggregate's `destroy` gates ahead of the
+delete, a reactor's against the system principal, and `remove` on an aggregate
+with no `destroy` is `loom.workflow-remove-without-destroy`.  A command-started
+workflow `create` also refuses whoever `policy { read X requires … }` refuses
+before it loads an `X`: a leading `requires` that enrichment adds
+(`src/ir/enrich/policy-read-gates.ts`), so node, .NET, Java, Python and Elixir
+render the read gate.  The destroy gate on a `remove` is rendered by node only.
+
 **An event-sourced lifecycle guard: supported on `elixir`, refused on the other
 four.**  Placement decides it, so this is a per-backend fact rather than a
 property of event sourcing.  Phoenix hoists a lifecycle gate to the **context
@@ -1028,9 +1004,8 @@ subdomain Sales {
     aggregate Order {
       amount: money
       status: OrderStatus
-      operation approve() {
-        requires CanApprove(amount)   // ← argument bound to the parameter
-        requires IsManager()
+      // `CanApprove(amount)`: the argument is bound to the policy's parameter
+      operation approve() requires CanApprove(amount) requires IsManager() {
         status := OrderStatus.Approved
       }
     }
@@ -1144,8 +1119,8 @@ language reference ([§17](language-reference/17-auth.md#row-rules-when-and-own)
 
 ### Sharing — `shareable`
 
-`has shareable` on a `tenantOwned` aggregate shares individual rows with people
-of their org. `shareable` is a marker macro that emits plain Loom beside X
+`has sharing` on a `tenantOwned` aggregate shares individual rows with people
+of their org. `sharing` is a marker macro that emits plain Loom beside X
 ([capability vs macro](capabilities.md#relationship-to-macros)) — a `<X>Share` aggregate (one person
 grantee; a `write` flag; `revoke()`),
 its `<X>Shared` / `<X>Unshared` events, the `<X>GranteeIsMe` / `<X>SharedWithMe`
@@ -1153,7 +1128,7 @@ policy functions and the row rules that open X to its grantees — and
 `allow share on X [when …]` decides who may create or revoke a share:
 
 ```ddd
-aggregate Category is tenantOwned has shareable, crud { name: string }
+aggregate Category is tenantOwned has sharing, crud { name: string }
 policy { allow share on Category when currentUser.role == manager }
 ```
 
@@ -1170,7 +1145,7 @@ WHERE c.tenant_id = $org
 A plain share never takes a row out of its org: a share naming a person of
 another org opens nothing there, and with `tenantMembership` a person grantee
 must be an active member of the sharing org (403). Sharing with another org is
-`shareable(partners: P)` ([tenancy.md](tenancy.md#sharing-between-partner-orgs)).
+`sharing(partners: P)` ([tenancy.md](tenancy.md#sharing-between-partner-orgs)).
 
 A grant opens the row, not its fields: `mask unless` still redacts by the
 grantee's own principal. The full surface, the routes and the diagnostics are
@@ -1207,7 +1182,7 @@ policy {
 
 **Every mutation re-checks the write scope, whatever loaded the row.** A workflow
 command or `commandHandler` can hold a row no write-scope load produced — one
-`Repo.all(<criterion>)` returned, a `find`, a loop variable. Before such a body
+`<Agg>.all(<criterion>)` returned, a `find`, a loop variable. Before such a body
 mutates (an operation call, a `mutating` domain-service call) or removes a row it
 holds, it re-loads that row through the same write-scope load the op route uses.
 A row outside the caller's write scope — `deny write` — fails the **whole** body with the op route's 404, and the body runs
@@ -1228,7 +1203,7 @@ event's own fields.
 ```ddd
 workflow touchLedgers {
   create() {
-    let rows = Ledgers.all(AnyLedger, page: { offset: 0, limit: 50 })
+    let rows = Ledger.all(AnyLedger, page: { offset: 0, limit: 50 })
     for l in rows { l.touch() }      // under `deny write on Ledger` → 404, nothing changes
   }
 }
@@ -1277,11 +1252,6 @@ carve-out dominates any allow on the same target. Unlike `allow`, deny is **not*
 
 A lone `deny` with no matching `allow` is **not** flagged — aggregates are readable
 by default, so a carve-out with no prior grant is meaningful.
-
-**Not yet shipped (Phase 4.x follow-ups):** the `policy {}`-block field rules
-(`field f { mask unless … }` / `deny read` nested in a read block), `data {}`
-row-attribute clauses, and per-operation / `Workflow` point gates — the larger
-slices the aggregate-level deny-wins primitive lays the plumbing for.
 
 ### Field masking — `mask unless` (read redaction)
 
@@ -1455,21 +1425,42 @@ Phase ⑥ computes that once (`src/ir/enrich/mask-taint.ts`), and each sink eith
 
 | Sink | What happens |
 | --- | --- |
-| a `derived` that reads a masked field (directly or through another derived) | redacts under the conjunction of the masks it reads — it is on the wire with `maskUnless`, so the masked serializer nulls it |
-| a read whose predicate reads a masked field — a `criterion` behind `getHandler` / a `queryHandler`'s, `commandHandler`'s or workflow `create`'s `Repo.find(C)` / `Repo.all(C)` / a retrieval, the same reads inside a `reading` domain service the body calls, or a capability `filter` the read runs under | inherits the mask as a leading `requires` (403), evaluated before the query: a 200-or-404 on a guessed value would be an existence oracle.  Several masked fields in one predicate require all their masks (AND); a gate the body already leads with is not repeated |
+| a `derived` that reads a masked field (directly, through another derived, or through a `function` it calls) | redacts under the conjunction of the masks it reads — it is on the wire with `maskUnless`, so the masked serializer nulls it |
+| a read whose predicate or `sort:` reads a masked field — a `criterion` behind `getHandler` / a `queryHandler`'s, `commandHandler`'s or workflow `create`'s `<Agg>.find(C)` / `<Agg>.all(C)` / a retrieval, the same reads inside a `reading` domain service the body calls, or a capability `filter` the read runs under | inherits the mask as a leading `requires` (403), evaluated before the query: a 200-or-404 on a guessed value would be an existence oracle, and row order discloses an ordering key the same way.  Several masked fields in one read require all their masks (AND); a gate the body already leads with is not repeated |
+| a handler, workflow or operation result computed from a masked field: the value, a comparison or sum of it, a record field that holds it, a value chosen by a branch on it, a declared error's field | refused (`loom.mask-flow`), since no serializer redacts it.  Return the aggregate's response, hold the caller to the mask with `requires` or a branch on it (`match { currentUser.role == hr => e.pay else => null }`), or mark the field `exposed`.  The value is followed through `let`, functions, domain services and called operations |
+| an argument computed from a masked field, passed to an operation whose named rule reads it | refused (`loom.mask-flow`): the rule's refusal would answer it in `params` |
 | an operation that writes a caller-supplied value into a masked field (the generic `update` among them) | inherits the mask as a hoisted `requires` (403); on a merge-patch update it runs only when the body carries the masked key |
 | a `create` | not a sink: a new row has no stored value to overwrite |
 | the synthesized `inspect` — what `toString()` / `Inspect`, and so every log line and exception, print | redacts the field as `<redacted>`, like a `sensitive` one |
 | an event whose payload reads a masked value, carried on a `channel` | refused — `loom.field-mask-event-channel` (a subscriber receives the message with no principal in scope); a folded projection of it is refused by `loom.field-mask-projection-source` |
-| an event that declares its own `mask unless` field, carried by a channel bound to a broker (`channelSource`) | warned — `loom.field-mask-event-broker`: published in the clear; the deployable that reads the channel applies its own rules. Delivery inside one deployable is unaffected |
+| an event that declares its own `mask unless` field, carried by a channel bound to a broker (`channelSource`) | refused (`loom.field-mask-event-broker`): it would be published in clear, and the deployable that reads the channel applies its own rules.  `exposed` on the field accepts that.  Delivery inside one deployable is unaffected |
 | a `unique (…)` key over a masked field | refused unless the create requires the mask predicate — `loom.field-mask-unique-oracle` (a 409 answers whether a guessed value exists) |
 | a query-time projection's `join` | the mask applies at the source: for a caller the predicate refuses, every `select` that reads the field (alone or inside an expression) is `null`.  A mask on a joined aggregate's contained part is refused — `loom.field-mask-projection-source` |
-| a query-time projection's `from` source | refused — `loom.field-mask-projection-source` |
+| a query-time projection's `from` source | admitted while the projection reads no masked member (`select`, `where`, `group by`, a `join` reference, an aggregation argument, a `derived` that reads one, a helper `function` or the whole row); any such read is `loom.field-mask-projection-source`, naming the field.  A mask on a contained part refuses the source, and the frozen backends refuse a masked source |
 <!-- gate: `test/fixtures/corpus/field-mask.ddd` -->
 
 Every inherited gate is the mask predicate alone.  It reads only `currentUser`
 (`loom.field-mask-not-current-user`), never the row or the value the caller
 sent, so a right guess at the hidden value and a wrong one get the same answer.
+
+**What a mask does not promise: that the value cannot be inferred.**  Whether a
+call is refused, and with which declared error, may depend on a masked value;
+nothing else in an answer may.  A caller who may set `price` finds a masked
+`cost` through `invariant price >= cost` by trying prices, and several declared
+errors over different thresholds of `cost` narrow it faster, one step per call:
+
+```ddd
+operation offer(to: int): int or TooLow or FarTooLow {
+  return match {
+    to < cost / 2 => FarTooLow { asked: to }   // admitted: a refusal, and `asked` is the caller's own
+    to < cost     => TooLow { asked: to }
+    else          => to
+  }
+}
+```
+
+Refusing such rules would stop every caller the mask refuses from writing the
+row.  Where the value must not be inferable, gate the operation on the mask.
 
 ```ddd
 aggregate Driver has crud {
@@ -1543,11 +1534,15 @@ on another field has the same shape:
 | Diagnostic | When |
 | --- | --- |
 | `loom.field-mask-not-current-user` | the predicate references the row / a param, not just `currentUser` |
+| `loom.mask-flow` | a result, or an argument a rule names in its refusal, was computed from a masked field the caller is not held to |
 | `loom.field-mask-principal-without-auth` | the predicate reads `currentUser` but the hosting deployable has no auth (no `auth: required` + `user {}`) — there is no principal to evaluate it against, so the field could only ever read as null; the mask-side sibling of `loom.guard-principal-without-auth` |
 | `loom.field-mask-unsupported` | no backend deployable hosts the context, so no read projection emits the redaction |
-| `loom.field-mask-projection-source` | a masked aggregate is a query-time `projection`'s `from` source, or a joined aggregate's contained part carries a mask — neither is read-masked, so it would leak |
+| `loom.field-mask-projection-source` | a query-time `projection` reads a masked member of its `from` source, or a source or joined aggregate's contained part carries a mask — neither is read-masked, so it would leak |
 | `loom.field-mask-event-channel` | an event a `channel` carries reads a masked value in its payload |
-| `loom.field-mask-event-broker` (warning) | a broker-bound channel carries an event that declares its own `mask unless` field |
+| `loom.field-mask-event-broker` | a broker-bound channel carries an event that declares its own `mask unless` field without `exposed` |
+| `loom.applier-mask-unmasked-source` | a masked state field is folded from an unmasked event field without `exposed` |
+| `loom.field-exposed` (warning) | a field is `exposed` |
+| `loom.field-exposed-without-mask` | a field is `exposed` but has no `mask unless` |
 | `loom.field-mask-unique-oracle` | a `unique` key includes a masked field and the create does not require the mask predicate |
 | *(AST)* `'mask unless' … must be of type 'bool'` | the predicate is not a bool |
 
@@ -1568,7 +1563,7 @@ by-id `GET /<plural>/{id}`, each declared find's route, the audit history read
 (`GET /<plural>/{id}/history`), and the scaffolded List page (client-side, so
 its nav entry hides for a refused principal).  It also covers a hand-written
 routed `queryHandler` / `commandHandler` whose body reads the aggregate through
-its repository (`get` / `find` / `getBy` / `findBy` / `all`, at any nesting
+its own name (`get` / `find` / `getBy` / `findBy` / `all`, at any nesting
 depth): enrichment prepends the gate to the handler body as a leading
 `requires` — one per distinct gated aggregate the body reads, in first-read
 order (`applyHandlerReadGates`, `src/ir/enrich/policy-read-gates.ts`), so it
@@ -1602,7 +1597,7 @@ On Hono, for example, the generated handler throws `ForbiddenError` (→ RFC-780
 
 ```ts
 // generated Hono route for `GET /orders/{id}` under
-// `policy { read Order requires currentUser.role == "agent" }`
+// `policy { read Order requires currentUser.role == agent }`
 const currentUser = c.get("currentUser");
 if (!(currentUser.role === "agent")) throw new ForbiddenError("Forbidden: find byId");
 ```
@@ -1680,6 +1675,51 @@ The validator surfaces a friendly diagnostic for any disallowed use.
 > hook, and request middleware that stashes the resolved principal), plus
 > the OIDC authorization-code handshake when an `auth { oidc { … } }` block
 > is present.
+
+## Row rules leaving the aggregate
+
+An aggregate with an `own` rule, or a `local` rule narrowed by `when` or
+`where`, has rows some users of the same org may not read. Two paths would
+carry such a row past its rule:
+
+```ddd
+policy { allow local on Quote as q when currentUser.role == customer where q.customer == currentUser.customerId }
+ui Web {
+  on Sales.QuoteAccepted(e) { toast("A quote was accepted")  refetch(Quote) }  // allowed
+}
+```
+
+- **A browser push** of an event such an aggregate raises carries the event's
+  name and the source's id only; a ui listener reading a field of it is
+  `loom.ui-listener-row-ruled-field`. A frozen backend refuses a broadcast
+  channel carrying such an event.
+- **A folded projection** over such an event is
+  `loom.projection-row-ruled-source`. A query-time projection reads under the
+  source's rules.
+
+A workflow's events are its own: its gates decide.
+
+## Read gates on the event stream
+
+A read gate (`policy { read X requires … }`) reads the caller alone, so the node
+stream decides it for each subscriber:
+
+```ddd
+policy { read Order requires currentUser.role == agent }
+event OrderPlaced { order: Order id  code: string }
+```
+```ts
+// http/realtime.ts
+const REALTIME_ADMITS = { OrderPlaced: (user) => (user.role === "agent") };
+```
+
+- A caller the gate admits receives the frame; a caller it refuses receives
+  nothing, not even the name and id.
+- A workflow's event is decided by the workflow's instance read gate.
+- An event several gated sources raise needs all of their gates.
+- A tenant-less event of a gated source, in a system with tenants, is the
+  name-and-id notice for the callers the gate admits, and a ui listener reading
+  a field of it is `loom.ui-listener-row-ruled-field`.
 
 ## .NET (ASP.NET Core + Mediator)
 
@@ -1780,7 +1820,7 @@ plain null test, so the value an absent claim maps to decides the gate.
 ```ddd
 user { id: string  role: string  permissions: string[]  agentId: string? }
 // …
-operation take() { requires currentUser.agentId != null }
+operation take() requires currentUser.agentId != null { }
 ```
 
 ```ts
@@ -1811,7 +1851,7 @@ function toUser(payload: JWTPayload): UserClaims | null {
 ```ddd
 user { id: string  role: string  permissions: string[]  assignee: Ticket id? }
 // …
-operation assign() { requires currentUser.assignee != null }
+operation assign() requires currentUser.assignee != null { }
 ```
 
 ```ts
@@ -1858,6 +1898,26 @@ const ISSUER = process.env.OIDC_ISSUER ?? "https://shop.eu.auth0.com/";
 The realm seeds a `demo` / `demo` user carrying one value per declared `user`
 claim. To sign in to the real provider locally instead, set `OIDC_ISSUER` (and
 `OIDC_CLIENT_ID`) on the backend service.
+
+A system with a role catalogue (`roles { … }`) also gets one verified user per
+role, `demo-role-<role>` (password the same), so every role-gated operation is
+callable out of the box, and lets a new person register. A registered user
+takes the claims the verifier requires (the demo tenant, a `role` outside the
+catalogue) from the realm's default group. `emailVerified` is
+then read from the realm's own verified flag, so a registered user binds an
+invite only once an admin marks the e-mail verified. Under a tenancy with a
+`membership using` entry, the demo tenant also holds a pending invite per role
+for that user's e-mail; the first sign-in binds it.
+
+```ddd
+roles { admin grants [membersManage]  clerk }
+subdomain Core { tenancy using Org { membership using Member(manage: membersManage) } … }
+```
+
+```json
+// keycloak/realm.json (users), and the matching seed row in `loomDemoTenant`
+{ "username": "demo-role-clerk", "email": "demo-role-clerk@example.com", "emailVerified": true }
+```
 
 **The generated e2e suite mints its own token.** When a backend is
 `auth: required`, every test first asks the bundled realm for a token by
@@ -2506,7 +2566,6 @@ fails closed (an anonymous caller gets 401 there).
 | `currentUser` in an invariant / derived / function body | Validation error: "currentUser is only available in per-request handlers." |
 | Two permissions with the same name in one subdomain | Validation error: "subdomain 'S': permission 'X' is declared more than once." |
 | `permissions.X` referencing an undeclared name (or used outside any subdomain) | Validation error: "permissions.X: no permission named 'X' is declared in this subdomain's 'permissions { ... }' block." |
-| Workflow body calls a currentUser-bound repository find | Validation error: "references a currentUser-bound find, which workflows don't yet pass the user into."  Use `getById` or move the call to the route layer. |
 | `auth: required` + a `user { … }` block but no `auth { oidc }` | `loom.auth-dev-login-only` (**warning**): "auth: required without auth { oidc }: development login only" — the generated verifier is the [dev stub](#dev-stub-verifier-x-dev-claims). |
 
 A missing verifier never stops startup: the generated one registers

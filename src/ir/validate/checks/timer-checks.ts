@@ -1,10 +1,11 @@
 // -------------------------------------------------------------------------
-// Timer-source checks (scheduling.md, M-T4.1) — `timerSource` fires a plain
+// Timer-source checks (scheduling.md) — `timerSource` fires a plain
 // event on a wall-clock cadence, which workflows react to via the existing
 // `on`/`create … by` triggers.  These gates keep the "time as an event source"
 // model safe: the for-event must be a dedicated infrastructure tick (not a
 // domain event some aggregate also emits), the owning deployable must bind a
 // relational `state` resource (the single-fire advisory lock needs Postgres),
+// the for-event carries no org (a timer fires in none),
 // exactly one cadence field is set and is well-formed, and something actually
 // reacts to the tick.
 // -------------------------------------------------------------------------
@@ -12,41 +13,35 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
 import { reactedEventNames, timerOwner, timerTickEndpoints } from "../../enrich/hosting-facts.js";
-import type {
-  BoundedContextIR,
-  StmtIR,
-  SystemIR,
-  TimerSourceIR,
-  WorkflowStmtIR,
-} from "../../types/loom-ir.js";
-import { walkStmtChildren, workflowEmits } from "../../util/walk.js";
+import type { BoundedContextIR, SystemIR, TimerSourceIR } from "../../types/loom-ir.js";
+import { eachContextBody } from "../../util/bodies.js";
+import { eventOrg } from "../../util/tenant-stance.js";
+import { walkStmtsDeep, workflowEmits } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
-/** Every event name that appears as an `emit` operand anywhere in a context —
- *  aggregate operation/create/destroy bodies and workflow bodies.  A timer's
- *  for-event must NOT be in this set (it is infrastructure-emitted only). */
+/** Every event name that appears as an `emit` operand in any body of a
+ *  context.  A timer's for-event must NOT be in this set (it is
+ *  infrastructure-emitted only). */
 function collectEmittedEvents(ctx: BoundedContextIR): Set<string> {
   const out = new Set<string>();
-  const scanStmt = (s: StmtIR): void => {
-    if (s.kind === "emit") out.add(s.eventName);
-    walkStmtChildren(
-      s,
-      () => {},
-      (child) => scanStmt(child),
-    );
-  };
-  const scanWf = (stmts: readonly WorkflowStmtIR[]): void => {
-    for (const e of workflowEmits(stmts)) out.add(e.eventName);
-  };
-  for (const agg of ctx.aggregates) {
-    const ops = [...agg.operations, ...(agg.creates ?? []), ...(agg.destroys ?? [])];
-    for (const op of ops) for (const s of op.statements) scanStmt(s);
-  }
-  for (const wf of ctx.workflows ?? []) {
-    for (const c of wf.creates) scanWf(c.statements);
-    for (const on of wf.subscriptions ?? []) scanWf(on.statements);
-    scanWf(wf.statements);
-  }
+  eachContextBody(
+    ctx,
+    {
+      expr: "an expression cannot emit",
+      test: "a test body runs under the test runner, never in the deployed app",
+    },
+    (b) => {
+      if (b.form === "stmts") {
+        for (const top of b.stmts) {
+          walkStmtsDeep(top, (s) => {
+            if (s.kind === "emit") out.add(s.eventName);
+          });
+        }
+      } else if (b.form === "workflow") {
+        for (const e of workflowEmits(b.stmts)) out.add(e.eventName);
+      }
+    },
+  );
   return out;
 }
 
@@ -79,6 +74,18 @@ export function validateTimerSources(sys: SystemIR, diags: LoomDiagnostic[]): vo
             event: ts.event,
             ctxName: ctx.name,
           }),
+          source: sys.name,
+        });
+      }
+      // ── loom.timer-event-org ──────────────────────────────────────────────
+      // A timer fires with no org, so its tick carries none: an event that
+      // carries an org would be raised with no org to carry.  A reaction
+      // enters each org with `with organizationContext.org = … { … }`.
+      if (eventOrg(sys, eventDecl) === "org") {
+        diags.push({
+          severity: "error",
+          code: "loom.timer-event-org",
+          message: diagMessage("loom.timer-event-org", { name: ts.name, event: ts.event }),
           source: sys.name,
         });
       }

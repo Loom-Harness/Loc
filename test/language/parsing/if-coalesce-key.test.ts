@@ -92,7 +92,8 @@ describe("F1 — `key` is a soft keyword", () => {
     channel Orders {
       carries: Placed,
       delivery: queue,
-      key: orderId
+      key: orderId,
+      retention: ephemeral
     }`),
     );
     expect(errors).toEqual([]);

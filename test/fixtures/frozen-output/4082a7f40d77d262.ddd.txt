@@ -12,9 +12,8 @@ system Tasks {
       }
 
       workflow guardedCreate transactional {
-        create(initialTitle: string) {
+        create(initialTitle: string) requires true {
           precondition initialTitle.length > 0
-          requires true
           let normalised = initialTitle
           let t = Task.create(title: normalised, done: false)
           t.markDone()
@@ -33,4 +32,9 @@ system Tasks {
     serves: TrackerApi
     port: 4000
   }
+}
+
+language Domain {
+  term Task { plural: Tasks }
+  term guardedCreate { plural: guardedCreates }
 }

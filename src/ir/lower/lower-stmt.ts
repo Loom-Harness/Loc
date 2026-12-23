@@ -25,6 +25,7 @@ import {
   isProperty,
   isRequiresStmt,
   isReturnStmt,
+  isWithStmt,
 } from "../../language/generated/ast.js";
 import { findVerb } from "../resource-verbs.js";
 import { typeKey, variantTag as unionVariantTag } from "../stdlib/unions.js";
@@ -64,11 +65,29 @@ export function lowerStatements(stmts: readonly Statement[], env: Env): StmtIR[]
   const out: StmtIR[] = [];
   let scope = env;
   for (const s of stmts) {
-    const lowered = lowerStatement(s, scope);
-    out.push(lowered.stmt);
+    const lowered = lowerBodyStatement(s, scope);
+    out.push(...lowered.stmts);
     scope = lowered.envAfter;
   }
   return out;
+}
+
+/** Lower one statement of an operation body to the statements it stands for.
+ *  A `with organizationContext.org = <org> { … }` block around emits (the one
+ *  `with` an aggregate operation admits, `loom.with-operation`) stands for
+ *  its emits, each raised in `<org>`: the block has no other effect in a
+ *  domain method, which reads no repository and saves nothing.  Every other
+ *  statement lowers to itself. */
+export function lowerBodyStatement(stmt: Statement, env: Env): { stmts: StmtIR[]; envAfter: Env } {
+  if (isWithStmt(stmt) && stmt.provider === "organizationContext.org") {
+    const inOrg = lowerExpr(stmt.value, env);
+    const stmts = lowerStatements(stmt.body, env).map((s) =>
+      s.kind === "emit" ? { ...s, inOrg } : s,
+    );
+    return { stmts, envAfter: env };
+  }
+  const lowered = lowerStatement(stmt, env);
+  return { stmts: [lowered.stmt], envAfter: lowered.envAfter };
 }
 
 /** Lower one statement, then stamp its `.ddd` (or macro-call) origin onto

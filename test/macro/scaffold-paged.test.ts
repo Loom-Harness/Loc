@@ -44,6 +44,8 @@ const SRC = `
     resource st { for: Sales, kind: state, use: pg }
     deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 5001 }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 // The hand-written twin — the same paged queryHandler + route written out — used
@@ -71,6 +73,8 @@ const EXPLICIT = `
     resource st { for: Sales, kind: state, use: pg }
     deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 5001 }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 async function parsedContext(): Promise<BoundedContext> {
@@ -184,6 +188,8 @@ const RETRIEVAL_SRC = (platform: string, ctxMacro: string, apiMacro: string, bod
     resource st { for: Sales, kind: state, use: pg }
     deployable api { platform: ${platformSource(platform)}, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 5001, auth: required }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 const MACRO_FORM = (platform: string): string =>
   RETRIEVAL_SRC(
@@ -197,8 +203,7 @@ const HAND_FORM = (platform: string): string =>
     "",
     "",
     `query ListOrderByTopInRegionQuery { rgn: string }
-        queryHandler ListOrderByTopInRegion(query: ListOrderByTopInRegionQuery): Order paged {
-          requires Staff()
+        queryHandler ListOrderByTopInRegion(query: ListOrderByTopInRegionQuery): Order paged requires Staff() {
           let r = Order.all(TopInRegion(query.rgn))
           return r
         }`,
@@ -235,13 +240,13 @@ describe("pagedHandler — over a retrieval, gated by `requires:`", () => {
     expect(errors).toEqual([]);
   });
 
-  it("splices the gate as the handler's first statement, then the retrieval run", async () => {
+  it("splices the gate into the handler header, then the retrieval run", async () => {
     const { model } = await parseString(MACRO_FORM("node"), { validate: false });
     const ctx = [...AstUtils.streamAllContents(model)]
       .filter(isBoundedContext)
       .find((c) => c.name === "Sales") as BoundedContext;
     expect(printStructural(ctx)).toMatch(
-      /queryHandler ListOrderByTopInRegion\(query: ListOrderByTopInRegionQuery\): Order paged \{\s*requires Staff\(\)\s*let r = Orders\.all\(TopInRegion\(query\.rgn\)\)\s*return r/,
+      /queryHandler ListOrderByTopInRegion\(query: ListOrderByTopInRegionQuery\): Order paged requires Staff\(\) \{\s*let r = Orders\.all\(TopInRegion\(query\.rgn\)\)\s*return r/,
     );
   });
 

@@ -18,6 +18,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const SOURCE = (framework: "angular" | "svelte" | "react" | "vue", design: string) => `
   system OptFields {
@@ -40,7 +41,7 @@ const SOURCE = (framework: "angular" | "svelte" | "react" | "vue", design: strin
       }
     }
     api TrackingApi has routes(of: Core)
-    ui WebApp has scaffold(subdomains: [Core]) {
+    ui WebApp has scaffold(subdomains: [Core], api: [TrackingApi]) {
       framework: ${framework}
       api Tracking: TrackingApi
     }
@@ -70,7 +71,7 @@ describe.each([
   "primeng",
   "spartanNg",
 ])("angular optional fields — %s", (design) => {
-  const files = () => generateSystemFiles(SOURCE("angular", design));
+  const files = () => generateSystemFiles(withPlurals(SOURCE("angular", design)));
 
   it("null-chains an optional value object's leaf reads on the detail page", async () => {
     const detail = (await files()).get("web/src/app/pages/project-detail.component.ts")!;
@@ -126,14 +127,14 @@ describe.each([
   // on every record without a budget — and once #2749 made the generated
   // `build` script run tsc/vue-tsc first, a build failure too.
   it("null-chains an optional value object's leaf reads", async () => {
-    const detail = (await generateSystemFiles(SOURCE(framework, design))).get(page)!;
+    const detail = (await generateSystemFiles(withPlurals(SOURCE(framework, design)))).get(page)!;
     expect(detail).toContain("budget?.amount");
     expect(detail).not.toMatch(/data\.budget\.(amount|currency)/);
   });
 });
 
 describe.each(["shadcnSvelte", "flowbite"])("svelte optional fields — %s", (design) => {
-  const files = () => generateSystemFiles(SOURCE("svelte", design));
+  const files = () => generateSystemFiles(withPlurals(SOURCE("svelte", design)));
 
   it("null-chains an optional value object's leaf reads on the detail page", async () => {
     const detail = (await files()).get("web/src/routes/(app)/projects/[id]/+page.svelte")!;

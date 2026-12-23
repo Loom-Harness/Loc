@@ -57,15 +57,13 @@ subdomain People {
 
       // `requires` (403, gates the caller) vs `precondition` (400, gates
       // the state).  currentUser + permissions.<name> resolve here.
-      operation promote(newSalary: money) {
-        requires currentUser.role == hr
-              || currentUser.permissions.contains(permissions.employeesManage)
+      operation promote(newSalary: money) requires currentUser.role == hr
+              || currentUser.permissions.contains(permissions.employeesManage) {
         precondition onlyActiveEmployeesCanBePromoted: status == Active
         precondition newSalaryMustExceedCurrentSalary: newSalary > salary
         salary := newSalary
       }
-      operation terminate() {
-        requires currentUser.role == hr
+      operation terminate() requires currentUser.role == hr {
         precondition employeeCannotAlreadyBeTerminated: status != Terminated
         status := Terminated
       }
@@ -81,4 +79,9 @@ subdomain People {
     criterion EmployeesByDepartment(departmentRef: Department id) of Employee = this.departmentRef == departmentRef
     criterion DepartmentsInMyTenant of Department = tenantId == currentUser.tenantId
   }
+}
+
+language Domain {
+  term Department { plural: Departments }
+  term Employee { plural: Employees }
 }

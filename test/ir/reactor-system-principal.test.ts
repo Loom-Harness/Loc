@@ -41,8 +41,7 @@ system S {
         code: string
         done: bool
         derived display: string = code
-        operation finish() {
-          requires ${gate}
+        operation finish() requires ${gate} {
           done := true
         }
       }
@@ -64,7 +63,9 @@ system S {
   storage primary { type: postgres }
   resource st { for: Ord, kind: state, use: primary }
   deployable api { platform: node, contexts: [Ord], dataSources: [st], port: 3000, auth: required, serves: none }
-}`;
+}
+language Domain { term Order { plural: Orders } term Box { plural: Boxes } }
+`;
 
 const CLAIMS_GATE = "currentUser.permissions.contains(permissions.close)";
 
@@ -149,7 +150,8 @@ describe("currentUser.isSystem — the language surface", () => {
   });
 });
 
-/** A timer tick drives an event starter that reads a tenant-owned aggregate. */
+/** A timer tick (org-less: a timer fires with no org) drives an event starter
+ *  that reads a tenant-owned aggregate. */
 const timer = (read: "scoped" | "anyTenant" | "findScoped" | "findAnyTenant") => `
 system Sweeper {
   user { id: guid  tenantId: string }
@@ -157,7 +159,7 @@ system Sweeper {
     tenancy using Organization
     context Jobs {
       aggregate Sweep { runId: string }
-      event SweepTick is tenantOwned { sweep: Sweep id, at: datetime }
+      event SweepTick { sweep: Sweep id, at: datetime }
       aggregate Job is tenantOwned has crud {
         code: string
         done: bool
@@ -188,7 +190,9 @@ system Sweeper {
   resource acc { for: Accounts, kind: state, use: pg }
   deployable api { platform: node, contexts: [Jobs, Accounts], dataSources: [js, acc], port: 4000, auth: required, tenant: user.tenantId, serves: none }
   timerSource nightly { for: SweepTick, cron: "0 3 * * *" }
-}`;
+}
+language Domain { term Sweep { plural: Sweeps } term Job { plural: Jobs } term Organization { plural: Organizations } }
+`;
 
 describe("loom.timer-tenant-read (ruling D1)", () => {
   it("refuses a tenant-scoped read from a timer-driven reactor", async () => {
@@ -214,8 +218,8 @@ describe("loom.timer-tenant-read (ruling D1)", () => {
         }`,
       )
       .replace(
-        "event SweepTick is tenantOwned { sweep: Sweep id, at: datetime }",
-        "event SweepTick is tenantOwned { sweep: Sweep id, job: Job id, at: datetime }",
+        "event SweepTick { sweep: Sweep id, at: datetime }",
+        "event SweepTick { sweep: Sweep id, job: Job id, at: datetime }",
       );
     const { ir } = await diags(src);
     const hit = ir.filter((d) => d.code === "loom.timer-tenant-read");

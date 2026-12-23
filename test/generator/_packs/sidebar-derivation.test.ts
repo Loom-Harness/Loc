@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SYSTEM = `
   system S {
@@ -15,7 +16,7 @@ const SYSTEM = `
     api A has routes(of: M)
     storage db { type: postgres }
     resource st { for: C, kind: state, use: db }
-    ui WebApp has scaffold(aggregates: [Order]) {
+    ui WebApp has scaffold(aggregates: [Order], api: [A]) {
       api Sales: A
       page Reports {
         route: "/reports"
@@ -36,7 +37,7 @@ const SYSTEM = `
 
 describe("the default sidebar", () => {
   it("groups the scaffolded list pages and hides the create / detail pages", async () => {
-    const files = await generateSystemFiles(SYSTEM);
+    const files = await generateSystemFiles(withPlurals(SYSTEM));
     const appTsx = files.get("web/src/App.tsx")!;
     expect(appTsx).toBeDefined();
     expect(appTsx).toMatch(/data-testid="nav-orders"/);
@@ -45,7 +46,7 @@ describe("the default sidebar", () => {
   });
 
   it("merges a hand-written page into a derived Pages section, labelled by its title", async () => {
-    const files = await generateSystemFiles(SYSTEM);
+    const files = await generateSystemFiles(withPlurals(SYSTEM));
     const appTsx = files.get("web/src/App.tsx")!;
     expect(appTsx).toContain("Pages</div>");
     expect(appTsx).toMatch(/Daily Stats/);

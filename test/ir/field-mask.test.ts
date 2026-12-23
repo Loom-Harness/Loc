@@ -72,31 +72,72 @@ describe("field mask — IR gates", () => {
     expect(codes).not.toContain("loom.field-mask-not-current-user");
   });
 
-  it("rejects a masked aggregate as a query-time projection source (would leak)", async () => {
-    const src = `system S {
+  // A masked aggregate is a `from` source only while the projection reads no
+  // masked member.  One refused case per position that can read one.
+  const sourceSystem = (projection: string, plat = "node") => `system S {
   roles { admin }
   user { id: string  role: string  permissions: string[] }
   subdomain M {
     permissions { unmask }
     context C {
+      aggregate Q has crud { name: string }
       aggregate P has crud {
         name: string
+        other: Q id mask unless currentUser.permissions.contains(permissions.unmask)
         salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
+        derived doubled: decimal = salary + salary
+        function pay(): decimal = salary
       }
-      projection Earners {
-        from P as p
-        select who = p.name
-      }
+      criterion Rich of P = this.salary > 10
+      ${projection}
     }
   }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required   serves: none
-}
+  deployable api { platform: ${plat}, contexts: [C], dataSources: [st], port: 8080, auth: required, serves: none }
 }`;
-    const { model } = await parseString(src, { validate: false });
-    const codes = validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code ?? "");
-    expect(codes).toContain("loom.field-mask-projection-source");
+  async function sourceDiags(projection: string, plat?: string) {
+    const { model } = await parseString(sourceSystem(projection, plat), { validate: false });
+    return validateLoomModel(enrichLoomModel(lowerModel(model))).filter(
+      (d) => d.severity === "error",
+    );
+  }
+
+  it.each([
+    ["select", "projection R { a: decimal  from P as p  select a = p.salary }"],
+    ["a derived in select", "projection R { a: decimal  from P as p  select a = p.doubled }"],
+    ["where", "projection R { n: string  from P as p where p.salary > 10  select n = p.name }"],
+    ["a criterion", "projection R { n: string  from P where Rich  select n = name }"],
+    ["group by", "projection R { n: int  from P as p group by p.salary  select n = count() }"],
+    [
+      "an aggregation argument",
+      "projection R { t: decimal  from P as p  select t = sum(p.salary) }",
+    ],
+    [
+      "a join reference",
+      "projection R { n: string  from P as p  join Q as q on p.other  select n = q.name }",
+    ],
+    ["the whole row (no select)", "projection R { from P as p }"],
+    ["a function of the row", "projection R { a: decimal  from P as p  select a = p.pay() }"],
+  ])("refuses a masked source read through %s, naming the field", async (_position, projection) => {
+    const found = (await sourceDiags(projection)).filter(
+      (d) => d.code === "loom.field-mask-projection-source",
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toMatch(/'(salary|other|doubled)/);
+  });
+
+  it("admits a masked source the projection reads no masked member of", async () => {
+    const clean =
+      'projection R { n: string  c: int  from P as p where p.name != "" group by p.name  select n = p.name, c = count() }';
+    expect(await sourceDiags(clean)).toEqual([]);
+  });
+
+  it("refuses the admitted source on a frozen backend", async () => {
+    const clean = "projection R { n: string  from P as p  select n = p.name }";
+    expect((await sourceDiags(clean, "dotnet")).map((d) => d.code)).toContain(
+      "loom.target-frozen-unsupported",
+    );
   });
 
   // A JOINED aggregate's root masks are the producer's read contract: the
@@ -258,5 +299,129 @@ describe("field mask — IR gates", () => {
     // ban every read model built off a masked aggregate.
     const ds = await foldDiags("who: id, newSalary: amount");
     expect(ds.map((d) => d.code ?? "")).not.toContain("loom.field-mask-projection-source");
+  });
+});
+
+// A `provenanced` field records what it read and answers both on every read,
+// so it has to be masked for the callers of each masked value it reads.
+describe("field mask — provenance sink", () => {
+  const model = (costClause: string, body: string, extra = "") => `system S {
+  roles { admin hr }
+  user { id: string  role: string }
+  subdomain M {
+    context C {
+      aggregate P has crud {
+        salary: money mask unless currentUser.role == hr
+        bonus: money
+        cost: money provenanced immutable ${costClause}
+        ${extra}
+        operation estimate(months: int) { ${body} }
+      }
+    }
+  }
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required serves: none }
+}`;
+  const leaks = async (src: string): Promise<boolean> => {
+    const { model: ast } = await parseString(src, { validate: false });
+    return validateLoomModel(enrichLoomModel(lowerModel(ast))).some(
+      (d) => d.code === "loom.provenanced-mask-leak",
+    );
+  };
+  const hr = "mask unless currentUser.role == hr";
+
+  it.each([
+    ["a direct read", "cost := salary * months", ""],
+    ["through a let", "let s = salary  cost := s * months", ""],
+    ["through a derived", "cost := doubled * months", "derived doubled: money = salary * 2"],
+    ["through a function", "cost := rate() * months", "function rate(): money = salary * 2"],
+  ])("refuses %s into an unmasked provenanced field", async (_n, body, extra) => {
+    expect(await leaks(model("", body, extra))).toBe(true);
+  });
+
+  it("refuses a target masked for a different set of callers", async () => {
+    expect(
+      await leaks(model("mask unless currentUser.role == admin", "cost := salary * months")),
+    ).toBe(true);
+  });
+
+  it("admits a target that carries the source's predicate", async () => {
+    expect(await leaks(model(hr, "cost := salary * months"))).toBe(false);
+    expect(await leaks(model(`${hr} && currentUser.id == "u"`, "cost := salary * months"))).toBe(
+      false,
+    );
+  });
+
+  it("admits a write that reads no masked value", async () => {
+    expect(await leaks(model("", "cost := bonus * months"))).toBe(false);
+  });
+});
+
+// A mask on a projection column is honoured by the projection's own reads; on
+// a workflow state field no read applies it, so it is refused.
+describe("field mask — projection and workflow state", () => {
+  const model = (member: string, plat = "node") => `system S {
+  roles { admin }
+  user { id: string  role: string }
+  subdomain M {
+    context C {
+      aggregate P has crud { name: string  operation go() { emit Went { p: this.id } } }
+      event Went { p: P id }
+      ${member}
+    }
+  }
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable api { platform: ${platformSource(plat)} contexts: [C] dataSources: [st] port: 8080 auth: required serves: none }
+}`;
+  const column = (mask: string) => `projection Seen keyed by p {
+        p: P id
+        n: int ${mask}
+        on(w: Went) { n := n + 1 }
+      }`;
+  const codes = async (src: string): Promise<string[]> => {
+    const { model: ast } = await parseString(src, { validate: false });
+    return validateLoomModel(enrichLoomModel(lowerModel(ast)))
+      .filter((d) => d.severity === "error")
+      .map((d) => d.code ?? "");
+  };
+  const masked = column("mask unless currentUser.role == admin");
+
+  it("admits a masked projection column on node and types it nullable on the wire", async () => {
+    expect(await codes(model(masked))).toEqual([]);
+    const { model: ast } = await parseString(model(masked), { validate: false });
+    const proj = enrichLoomModel(lowerModel(ast)).systems[0]!.subdomains[0]!.contexts[0]!
+      .projections[0]!;
+    expect(proj.wireShape!.find((w) => w.name === "n")!.maskUnless).toBeDefined();
+  });
+
+  it.each(["dotnet", "python", "java", "elixir"])("%s refuses it (frozen)", async (plat) => {
+    expect(await codes(model(masked, plat))).toContain("loom.target-frozen-unsupported");
+  });
+
+  it("holds the predicate to the caller, like an aggregate field's", async () => {
+    expect(await codes(model(column("mask unless n > 1")))).toContain(
+      "loom.field-mask-not-current-user",
+    );
+  });
+
+  it("refuses a query-time projection over the masked rows", async () => {
+    const over = `${masked}
+      projection Copy {
+        n: int
+        from Seen as s
+        select n = s.n
+      }`;
+    expect(await codes(model(over))).toContain("loom.projection-mask-invalid");
+  });
+
+  it("refuses a mask on workflow state", async () => {
+    const wf = `workflow W {
+        p: P id
+        note: int mask unless currentUser.role == admin
+        create(w: Went) by w.p { note := 1 }
+      }`;
+    expect(await codes(model(wf))).toContain("loom.workflow-state-mask");
   });
 });

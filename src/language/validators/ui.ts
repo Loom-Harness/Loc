@@ -2,6 +2,7 @@
 
 import { AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import { PLANNED_UI_PRIMITIVES } from "../../util/planned-builtin-names.js";
 import { apiCoveredSubdomain, apiCoveredSubdomainName } from "../api-subdomain.js";
 import type {
   ActionDecl,
@@ -17,13 +18,13 @@ import type {
   ThemeBlock,
   Ui,
   UiApiParam,
-  UiChannelParam,
   UiMember,
   UiNotification,
 } from "../generated/ast.js";
 import {
   isActionDecl,
   isAggregate,
+  isChannel,
   isComponent,
   isMemberSuffix,
   isNameRef,
@@ -88,6 +89,12 @@ export function checkComponent(model: Model, accept: ValidationAcceptor): void {
     // D-PAGE-PRIMITIVE-SHADOW.
     if (isWalkerPrimitive(comp.name)) {
       accept("error", diagMessage("loom.component-shadows-stdlib", { name: comp.name }), {
+        node: comp,
+        property: "name",
+        code: "loom.component-shadows-stdlib",
+      });
+    } else if (PLANNED_UI_PRIMITIVES.has(comp.name)) {
+      accept("error", diagMessage("loom.component-shadows-stdlib#planned", { name: comp.name }), {
         node: comp,
         property: "name",
         code: "loom.component-shadows-stdlib",
@@ -331,40 +338,6 @@ export function checkUi(ui: Ui, sys: System, accept: ValidationAcceptor): void {
     }
   }
 
-  // UI channel parameter checks (channels.md Part I, ui surface).
-  //   - Param names unique within the ui (shared namespace with api
-  //     params — `channel Sales: …` next to `api Sales: …` would make
-  //     `on Sales.X` ambiguous to a reader even though the cross-ref
-  //     type disambiguates).
-  //   - The subscribed channel must be `delivery: broadcast` — `queue`
-  //     is competing-consumer work distribution, never UI-observable.
-  const channelParamSeen = new Map<string, UiChannelParam>();
-  for (const m of ui.members) {
-    if (m.$type !== "UiChannelParam") continue;
-    const prior = channelParamSeen.get(m.name) ?? apiParamSeen.get(m.name);
-    if (prior) {
-      accept("error", diagMessage("loom.ui-param-duplicate", { name: ui.name, param: m.name }), {
-        node: m,
-        property: "name",
-        code: "loom.ui-param-duplicate",
-      });
-    } else {
-      channelParamSeen.set(m.name, m);
-    }
-    const ch = m.channel?.ref;
-    if (ch && (ch.delivery ?? "broadcast") !== "broadcast") {
-      accept(
-        "error",
-        diagMessage("loom.ui-channel-not-broadcast", {
-          name: ui.name,
-          chName: ch.name,
-          delivery: ch.delivery,
-        }),
-        { node: m, property: "channel", code: "loom.ui-channel-not-broadcast" },
-      );
-    }
-  }
-
   // Extern frontend functions (extern-function-hook-escape-hatch.md §3):
   //   - a name may not shadow a walker-stdlib primitive (the body
   //     dispatcher would route the call to the primitive, silently
@@ -425,7 +398,44 @@ export function checkStore(store: Store, accept: ValidationAcceptor): void {
   }
 }
 
-/** `on <param>.<Event>(e) { … }` live-event handler (channels.md Part I).
+/** A ui is outside every context, so it hears only `published` events — and,
+ *  for now, only those a `delivery: broadcast` channel carries, which is what
+ *  puts an event on the browser's stream. */
+function checkListenedEvent(n: UiNotification, accept: ValidationAcceptor): void {
+  const event = n.event?.ref;
+  const ctx = n.context?.ref;
+  if (!event || !ctx) return;
+  if (!event.published) {
+    accept(
+      "error",
+      diagMessage("loom.ui-listener-internal-event", { event: `${ctx.name}.${event.name}` }),
+      {
+        node: n,
+        property: "event",
+        code: "loom.ui-listener-internal-event",
+      },
+    );
+  }
+  const carried = ctx.members.some(
+    (m) =>
+      isChannel(m) &&
+      (m.delivery ?? "broadcast") === "broadcast" &&
+      m.carries.some((c) => c.ref === event),
+  );
+  if (!carried) {
+    accept(
+      "error",
+      diagMessage("loom.ui-listener-uncarried", { event: `${ctx.name}.${event.name}` }),
+      {
+        node: n,
+        property: "event",
+        code: "loom.ui-listener-uncarried",
+      },
+    );
+  }
+}
+
+/** `on <Context>.<Event>(e) { … }` live-event handler (channels.md Part I).
  *  A handler body admits two actions:
  *
  *   - `toast(<one message expression>)` — a message notification.
@@ -448,7 +458,8 @@ export function checkUiNotification(n: UiNotification, ui: Ui, accept: Validatio
   for (const node of modelContents(AstUtils.findRootNode(ui))) {
     if (isAggregate(node)) aggregateNames.add(node.name);
   }
-  const where = `'on ${n.param?.$refText}.${n.event?.$refText}' handler`;
+  const where = `'on ${n.context?.$refText}.${n.event?.$refText}' handler`;
+  checkListenedEvent(n, accept);
   for (const stmt of n.body) {
     const isBareCall = !stmt.op && stmt.target.call === true && stmt.target.tail.length === 0;
     const head = stmt.target.head;

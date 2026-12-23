@@ -39,6 +39,7 @@ import {
   opCreate,
   opDestroy,
   opGetById,
+  opHandler,
   opList,
   opOperation,
 } from "../../util/openapi-ids.js";
@@ -219,6 +220,17 @@ function isFrameBanner(lit: AstNode): boolean {
     (entry as { name?: string }).name === "banner" &&
     entry.$container?.$type === "BuilderCall" &&
     (entry.$container as { type?: string }).type === "Frame"
+  );
+}
+
+/** A paged repository read's `page: { offset, limit }` argument
+ *  (`Orders.all(Recent, page: { offset: 0, limit: 100 })`). */
+function isPageArg(lit: AstNode, names: readonly string[]): boolean {
+  const arg = lit.$container;
+  return (
+    arg?.$type === "CallArg" &&
+    (arg as { name?: string }).name === "page" &&
+    names.every((n) => n === "offset" || n === "limit")
   );
 }
 
@@ -434,9 +446,21 @@ export class Elaborator {
         }
         const member = lv.tail.length > 0 ? lv.tail[lv.tail.length - 1]! : lv.head;
         const call = { $type: "MemberSuffix", member, call: true, args: [] } as never;
+        // `PaymentGateway.charge(…)` as a statement answers the operation's
+        // declared result, so a dropped `T or E` is caught like any other.
+        const port = lv.tail.length === 1 ? this.index.find("port", lv.head, lv) : undefined;
+        const portOp = port?.operations.find((o) => o.name === member);
+        // So does `<DomainService>.<op>(…)`: neither head is a value, so the
+        // operation is read off its declaration.
+        const service = lv.tail.length === 1 ? this.index.find("service", lv.head, lv) : undefined;
+        const calleeOp = portOp ?? service?.operations.find((o) => o.name === member);
         this.lvalueCallResults.set(
           lv,
-          this.afterSuffixInner(steps[steps.length - 1]!, call, inner),
+          calleeOp
+            ? calleeOp.returnType
+              ? this.resolveType(calleeOp.returnType, inner)
+              : Ty.never
+            : this.afterSuffixInner(steps[steps.length - 1]!, call, inner),
         );
       }
     }
@@ -937,6 +961,8 @@ export class Elaborator {
       for (const f of e.fields) fields[f.name] = this.synth(f.value, scope);
       // A frame's `banner: { start: …, end: … }` is a fixed record of slots.
       if (isFrameBanner(e)) return Ty.record({ of: "fields", name: "banner", fields });
+      if (isPageArg(e, Object.keys(fields)))
+        return Ty.record({ of: "fields", name: "page", fields });
       return Ty.unknown("no-rule");
     }
     if (isBuilderCall(e)) return this.synthBuilder(e, scope);
@@ -1033,6 +1059,7 @@ export class Elaborator {
       "projection",
       "repository",
       "service",
+      "port",
       "criterion",
       "retrieval",
     ] as const;
@@ -1673,6 +1700,12 @@ export class Elaborator {
           }
         }
       }
+
+      // A handler the api routes (`SalesApi.getOrderHistory(id: id)`): its declared return type.
+      for (const h of ctx.members) {
+        if (isQueryHandler(h) && h.returnType && opId === camelId(opHandler(h.name)))
+          return this.resolveType(h.returnType, scope);
+      }
     }
     return undefined;
   }
@@ -2091,6 +2124,18 @@ export class Elaborator {
       if (svc) {
         this.synthArgs(ms.args, scope);
         const op = svc.operations.find((o) => o.name === ms.member);
+        if (!op) return { t: Ty.unknown("unresolved-member"), consumed: 1 };
+        return {
+          t: op.returnType ? this.resolveType(op.returnType, scope) : Ty.never,
+          consumed: 1,
+        };
+      }
+      // `PaymentGateway.charge(…)` — a port operation answers its declared
+      // result; one with no `: T` answers nothing.
+      const port = this.index.find("port", name, node);
+      if (port) {
+        this.synthArgs(ms.args, scope);
+        const op = port.operations.find((o) => o.name === ms.member);
         if (!op) return { t: Ty.unknown("unresolved-member"), consumed: 1 };
         return {
           t: op.returnType ? this.resolveType(op.returnType, scope) : Ty.never,

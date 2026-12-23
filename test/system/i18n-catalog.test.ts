@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const UI_SYSTEM = `
   system Shop {
@@ -15,7 +16,7 @@ const UI_SYSTEM = `
       }
     }
     api SalesApi has routes(of: Sales)
-    ui Web has scaffold(aggregates: [Order]) {
+    ui Web has scaffold(aggregates: [Order], api: [SalesApi]) {
       api Sales: SalesApi
       page Home { route: "/" body: Heading { "Storefront" } }
     }
@@ -60,7 +61,7 @@ const BACKEND_ONLY = `
 
 describe("contracts/messages.en.json catalog artifact", () => {
   it("is emitted with the scaffold's user-visible chrome", async () => {
-    const files = await generateSystemFiles(UI_SYSTEM);
+    const files = await generateSystemFiles(withPlurals(UI_SYSTEM));
     const raw = files.get("contracts/messages.en.json");
     expect(raw).toBeDefined();
     const catalog = JSON.parse(raw!) as Record<string, string>;
@@ -92,7 +93,7 @@ describe("contracts/messages.en.json catalog artifact", () => {
   });
 
   it("is a flat, key-sorted JSON object with a trailing newline", async () => {
-    const files = await generateSystemFiles(UI_SYSTEM);
+    const files = await generateSystemFiles(withPlurals(UI_SYSTEM));
     const raw = files.get("contracts/messages.en.json")!;
     expect(raw.endsWith("}\n")).toBe(true);
     const keys = Object.keys(JSON.parse(raw) as Record<string, string>);
@@ -103,7 +104,7 @@ describe("contracts/messages.en.json catalog artifact", () => {
   });
 
   it("is present and empty for a backend-only system", async () => {
-    const files = await generateSystemFiles(BACKEND_ONLY);
+    const files = await generateSystemFiles(withPlurals(BACKEND_ONLY));
     const raw = files.get("contracts/messages.en.json");
     expect(raw).toBeDefined();
     expect(JSON.parse(raw!)).toEqual({});

@@ -7,9 +7,13 @@
 // and the built-in `auditable` capability references the principal id as
 // `User id` — both go through this single name so a reference to the principal
 // stays distinguishable from a (hypothetical) domain aggregate of the same name.
-import { plural } from "./naming.js";
 
 export const PRINCIPAL_TYPE_NAME = "User";
+
+/** The mark a synthesised `User id` carries when it names the principal
+ *  whatever the context declares (the prelude's `auditable`): by name alone it
+ *  would read as `aggregate User`'s id in a context that has one. */
+export const PRINCIPAL_REF_MARK = "loomPrincipalRef";
 
 /** The built-in principal member `currentUser.isSystem` (ruling D1,
  *  `docs/decisions.md` D-REACTOR-SYSTEM-PRINCIPAL).  `false` for every request
@@ -47,11 +51,16 @@ export function macroCreateNarrows(macroName: string | undefined): boolean {
 export const INVITE_EMAIL_CLAIM = "email";
 export const INVITE_VERIFIED_CLAIM = "emailVerified";
 
-/** The name of the query handler `tenantMembership` emits on host `host`: the
- *  caller's own active memberships in every tenant. */
-export function membershipFeedHandlerName(host: string): string {
-  return `ListMy${plural(host)}`;
-}
+/** Days a pending membership stays bindable when the `membership using` entry
+ *  writes no `inviteTtl:`. */
+export const INVITE_TTL_DAYS = 14;
+
+/** The query handler `tenantMembership` emits: the caller's own active
+ *  memberships in every tenant, the org switcher's "your orgs" source. */
+export const MEMBERSHIP_FEED_HANDLER = "MyMemberships";
+
+/** The org-less path `routes` mounts the membership feed on. */
+export const MEMBERSHIP_FEED_PATH = "/me/memberships";
 
 /** The system principal's runtime-only `causedBy` slot — the id of the user
  *  whose request raised the event a reactor runs for (null for a timer tick).
@@ -98,7 +107,7 @@ export const ORG_CONTEXT_HEADER = "x-org-context";
 
 /** The request header that gives the reason for an operating-org switch to an
  *  org other than the caller's home org.  Required there when the system
- *  has an `accessRecord` aggregate, which the switch then writes to. */
+ *  carries the built-in `AccessRecord`, which the switch then writes to. */
 export const ACCESS_REASON_HEADER = "x-access-reason";
 
 /** The internal header a `tenant: path` deployable carries the path's org id in, after
@@ -108,9 +117,9 @@ export const TENANT_PATH_HEADER = "x-org-from-path";
 /** The longest reason, in characters after trimming; a longer one is refused. */
 export const ACCESS_REASON_MAX_LENGTH = 200;
 
-/** The prelude capability that makes an aggregate the system's access record:
- *  one row per actor, reason and UTC day for each switch away from the home org
- *  (`src/ir/plan/access-record.ts`). */
+/** The retired capability name `is accessRecord`: the access record is the
+ *  built-in `AccessRecord` (`src/util/builtin-aggregates.ts`), and an aggregate
+ *  that names it is refused (`loom.access-record-builtin`). */
 export const ACCESS_RECORD_CAPABILITY = "accessRecord";
 
 /** The access record's fields, in declaration order.  The row's tenant is the

@@ -1,9 +1,9 @@
-// A user holds one membership row per tenant they belong to.  `tenantMembership`
-// unfolds to the member fields and operations, the invite by e-mail, the
-// cross-tenant erasure request and the workflow that blanks every membership of
-// the erased user, each inside that row's own tenant.  The member's name and
-// email are masked from callers the authored `MemberProfileReader` policy
-// refuses.
+// A user holds one membership row per tenant they belong to.  The tenancy
+// block's `membership using Member(…)` entry unfolds to the member fields and
+// operations, the invite by e-mail, the cross-tenant erasure request and the
+// workflow that blanks every membership of the erased user, each inside that
+// row's own tenant.  The member's name and email are masked from callers the
+// authored `MemberProfileReader` policy refuses.
 //
 // A member joins by invite: an admin holding `membersManage` (the `admin` role's
 // grant) invites an e-mail with a role, and the invitee's first request whose
@@ -37,7 +37,7 @@ system Mem {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
 
   subdomain Core {
-    tenancy using Org
+    tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader) }
     sensitivity { pii }
     permissions { membersManage }
     context People has handlers {
@@ -46,14 +46,13 @@ system Mem {
       }
 
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member audited is tenantOwned has tenantMembership(manage: membersManage, profileReaders: MemberProfileReader) {
-        operation rename(to: string) {
-          requires currentUser.role == admin
+      aggregate Member audited is tenantOwned {
+        operation rename(to: string) requires currentUser.role == admin {
           name := to
         }
       }
 
-      aggregate Doc is tenantOwned, auditable has shareable, crud {
+      aggregate Doc is tenantOwned, auditable has sharing, crud {
         title: string
       }
       policy {
@@ -74,9 +73,7 @@ system Mem {
       }
     }
   }
-  api MemApi has routes(of: Core) {
-    route GET "/members/mine" -> People.ListMyMembers
-  }
+  api MemApi has routes(of: Core)
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }
   deployable d {
@@ -121,7 +118,7 @@ system Mem {
     let h = api.members.create({ email: "Hana@X.test", role: "clerk" })
     expect(api.members.getById(h).status).toBe("invited")
     as { id: "hana", tenantId: "globex", email: "hana@x.test", emailVerified: true }
-    let mine = api.people.listMyMembers()
+    let mine = api.people.myMemberships()
     expect(mine.count()).toBe(1)
     expect(mine.first().org).toBe("acme")
     expect(mine.first().role).toBe("clerk")
@@ -135,7 +132,7 @@ system Mem {
     let i = api.members.create({ email: "ivy@x.test", role: "clerk" })
     as { id: "ivy", tenantId: "acme", email: "ivy@x.test", emailVerified: false }
     expect(api.members.getById(i)).toThrow(403)
-    expect(api.people.listMyMembers().count()).toBe(0)
+    expect(api.people.myMemberships().count()).toBe(0)
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
     expect(api.members.getById(i).status).toBe("invited")
   }
@@ -163,7 +160,7 @@ system Mem {
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
     let a = api.members.create({ email: "dave@x.test", role: "clerk" })
     as { id: "dave", tenantId: "acme", email: "dave@x.test", emailVerified: true }
-    expect(api.people.listMyMembers().count()).toBe(1)
+    expect(api.people.myMemberships().count()).toBe(1)
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
     expect(api.members.leave(a)).toThrow(403)
     as { id: "dave", tenantId: "acme", email: "dave@x.test", emailVerified: true }
@@ -208,13 +205,13 @@ system Mem {
     as { id: "bob", tenantId: "initech", email: "bob@x.test", emailVerified: true }
     api.members.leave(l)
     as { id: "bob", tenantId: "acme", email: "bob@x.test", emailVerified: true }
-    let mine = api.people.listMyMembers()
+    let mine = api.people.myMemberships()
     expect(mine.count()).toBe(2)
     expect(mine.where(m => m.org == "acme").first().role).toBe("clerk")
     expect(mine.where(m => m.org == "globex").first().role).toBe("owner")
     expect(mine.where(m => m.org == "initech").count()).toBe(0)
     as { id: "eve", tenantId: "acme", email: "eve@x.test", emailVerified: true }
-    let hers = api.people.listMyMembers()
+    let hers = api.people.myMemberships()
     expect(hers.count()).toBe(1)
     expect(hers.first().role).toBe("owner")
   }
@@ -224,7 +221,7 @@ system Mem {
     api.members.create({ email: "nina@x.test", role: "clerk" })
     as { id: "nina", tenantId: "acme", email: "nina@x.test", emailVerified: true }
     expect(api.members.all()).toThrow(403)
-    let mine = api.people.listMyMembers()
+    let mine = api.people.myMemberships()
     expect(mine.count()).toBe(1)
     expect(mine.first().org).toBe("globex")
   }
@@ -260,7 +257,7 @@ system Mem {
     let doc = api.docs.create({ title: "Plan" })
     // Each invitee's first verified request binds their row.
     as { id: "gus", tenantId: "acme", email: "gus@x.test", emailVerified: true }
-    expect(api.people.listMyMembers().count()).toBe(1)
+    expect(api.people.myMemberships().count()).toBe(1)
     as { id: "lou", tenantId: "acme", email: "lou@x.test", emailVerified: true }
     api.members.leave(l)
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
@@ -275,4 +272,13 @@ system Mem {
     as { id: "gus", tenantId: "acme", email: "gus@x.test" }
     expect(api.docs.getById(doc).title).toBe("Plan")
   }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term Doc { plural: Docs }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+  term DocShare { plural: DocShares }
 }

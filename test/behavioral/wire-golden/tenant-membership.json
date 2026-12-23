@@ -174,7 +174,7 @@
     {
       "seq": 13,
       "method": "GET",
-      "path": "/api/members/mine",
+      "path": "/api/me/memberships",
       "status": 200,
       "body": [
         {
@@ -250,7 +250,7 @@
     {
       "seq": 18,
       "method": "GET",
-      "path": "/api/members/mine",
+      "path": "/api/me/memberships",
       "status": 200,
       "body": []
     },
@@ -395,7 +395,7 @@
     {
       "seq": 31,
       "method": "GET",
-      "path": "/api/members/mine",
+      "path": "/api/me/memberships",
       "status": 200,
       "body": [
         {
@@ -632,7 +632,7 @@
     {
       "seq": 52,
       "method": "GET",
-      "path": "/api/members/mine",
+      "path": "/api/me/memberships",
       "status": 200,
       "body": [
         {
@@ -662,7 +662,7 @@
     {
       "seq": 53,
       "method": "GET",
-      "path": "/api/members/mine",
+      "path": "/api/me/memberships",
       "status": 200,
       "body": [
         {
@@ -704,7 +704,7 @@
     {
       "seq": 56,
       "method": "GET",
-      "path": "/api/members/mine",
+      "path": "/api/me/memberships",
       "status": 200,
       "body": [
         {
@@ -766,7 +766,7 @@
               "field": "role"
             },
             {
-              "after": "",
+              "after": "acme",
               "before": null,
               "field": "org"
             },
@@ -843,7 +843,7 @@
               "field": "role"
             },
             {
-              "after": "",
+              "after": "acme",
               "before": null,
               "field": "org"
             }
@@ -913,7 +913,7 @@
               "field": "role"
             },
             {
-              "after": "",
+              "after": "acme",
               "before": null,
               "field": "org"
             },
@@ -1023,7 +1023,7 @@
     {
       "seq": 69,
       "method": "GET",
-      "path": "/api/members/mine",
+      "path": "/api/me/memberships",
       "status": 200,
       "body": [
         {

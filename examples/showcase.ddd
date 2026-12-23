@@ -20,6 +20,13 @@ function isBlank(s: string): bool = s.trim().length == 0
 // ---------------------------------------------------------------------------
 // Traceability artifacts (sit above the model).
 // ---------------------------------------------------------------------------
+language Ubiquitous {
+  term Person {
+    plural: People
+    description: "Someone who places or receives orders."
+  }
+}
+
 requirement US-001 {
     type: UserStory
     title: "An engineer can register a project and run a pipeline"
@@ -123,7 +130,7 @@ system DevPlatform {
                 derived label: string = value + " (slug)"
             }
 
-            event ProjectArchived { project: Project id, at: datetime }
+            published event ProjectArchived { project: Project id, at: datetime }
             event ProjectArchivedRecorded { project: Project id, count: int }
             event ArchivalReset { project: Project id }
             // Infrastructure tick (scheduling.md) — fired by the `catalogSweep`
@@ -134,7 +141,7 @@ system DevPlatform {
             event CatalogSweepTick { project: Project id, at: datetime }
 
             // Channel — the event-transport contract carrying a context's events.
-            channel ProjectEvents { carries: [ProjectArchived, CatalogSweepTick] }
+            channel ProjectEvents { carries: [ProjectArchived, CatalogSweepTick], retention: log }
 
             // Payload family (PayloadDecl record forms) — the four sugar
             // keywords carry intent over the same record shape.
@@ -221,14 +228,12 @@ system DevPlatform {
 
                 function badge(): string = !active ? "off" : "on"
 
-                operation rename(newName: string) {
-                    requires currentUser.role == admin
+                operation rename(newName: string) requires currentUser.role == admin {
                     precondition newNameIsRequired: newName.length > 0
                     name := newName
                 }
 
-                operation archive() {
-                    requires currentUser.role == admin
+                operation archive() requires currentUser.role == admin {
                     precondition onlyActiveProjectsCanBeArchived: active == true
                     active := false
                     emit ProjectArchived { project: id, at: now() }
@@ -288,8 +293,7 @@ system DevPlatform {
             // conformance-parity runtime-authorization test exercises this
             // with the bundled Keycloak's demo user (roles: user/agent).
             workflow registerProject {
-              create(name: string, visibility: Visibility) {
-                requires currentUser.permissions.contains(permissions.manageProjects)
+              create(name: string, visibility: Visibility) requires currentUser.permissions.contains(permissions.manageProjects) {
                   precondition nameIsRequired: name.length > 0
                   let proj = Project.create(
                       name: name,
@@ -319,6 +323,8 @@ system DevPlatform {
             workflow scanProjects {
               create(needle: string) {
                   let matched = Project.all(ByActiveName(needle), page: { offset: 0, limit: 100 })
+                  // A body `requires` after a binding gates on what the body read.
+                  requires matched.count <= 100
                   for p in matched {
                       p.addPipeline("scan")
                   }
@@ -406,8 +412,7 @@ system DevPlatform {
 
                 function passed(): bool = buildState == Passed
 
-                operation promote(env: string) {
-                    requires currentUser.role == admin
+                operation promote(env: string) requires currentUser.role == admin {
                     precondition onlyPassedBuildsCanBePromoted: passed()
                     total := total + 1
                     emit BuildPromoted { build: id, env: env, at: now() }
@@ -429,8 +434,7 @@ system DevPlatform {
 
             // Transactional workflow with explicit isolation level.
             workflow promoteToProduction transactional(serializable) {
-              create(buildId: Build id) {
-                requires currentUser.role == admin
+              create(buildId: Build id) requires currentUser.role == admin {
                   let b = Build.get(buildId)
                   b.promote("production")
               }
@@ -513,8 +517,7 @@ system DevPlatform {
         }
 
         // Live channel param + notification (UiChannelParam + UiNotification).
-        channel Live: Catalog.ProjectEvents
-        on Live.ProjectArchived(e) { toast("A project was archived") }
+        on Catalog.ProjectArchived(e) { toast("A project was archived") }
 
         // Extern UI function (UiFunction).
         function initials(name: string): string extern from "./helpers"
@@ -699,6 +702,19 @@ system DevPlatform {
             body: Stack { Heading { "Projects", level: 2 }, QueryView { of: Projects.Project.all, loading: Skeleton { count: 5 }, error: Alert { "Couldn't load projects" }, empty: Empty { "No rows." }, data: rows => Paper { Table { Column { "Name", o => Text { o.name } }, Column { "Description", o => Text { o.description } }, Column { "Visibility", o => EnumBadge { o.visibility } }, Column { "Active", o => Text { o.active ? "Yes" : "No" } }, Column { "Sequence", o => Text { o.sequence } }, Column { "External Id", o => Text { o.externalId } }, Column { "Budget", o => Text { o.budget } }, Column { "Created At", o => DateDisplay { o.createdAt } }, rows: rows, striped: true, highlight: true, sticky: true, keyExpr: "idx" } } }, testid: "projects-browse" }
         }
 
+        // Build lookup — the way into `BuildDesk`: this ui reads no builds, so
+        // the build is opened by its id.
+        page BuildLookup {
+            route: "/builds/lookup"
+            title: "Open a build"
+            state { buildId: string = "" }
+            body: Stack {
+                Field { "Build id", bind: buildId },
+                Anchor { "Edit build", to: "/builds/" + buildId + "/edit" },
+                testid: "builds-lookup"
+            }
+        }
+
         // Kitchen-sink page — the remaining walker primitives + the page
         // metadata props (description / ogImage / canonical) + Sticky.
         page Kitchen {
@@ -759,7 +775,7 @@ system DevPlatform {
     }
 
     // ----- UI 3: scaffold-only (sugar binding target, no api params) -----
-    ui Admin has scaffold(subdomains: [Accounts]) {
+    ui Admin has scaffold(subdomains: [Accounts], api: [AccountsApi]) {
     }
 
     // ----- DataSources: per-(context, kind) bindings to physical storages -----
@@ -1021,4 +1037,18 @@ migration "2026-07-build-columns" {
     // migration runners' search_path does not include context schemas.
     // See docs/migrations.md §Data migrations.
     sql "UPDATE builds.builds SET total = 0 WHERE total IS NULL"
+}
+
+language Domain {
+  term Project { plural: Projects }
+  term Pipeline { plural: Pipelines }
+  term registerProject { plural: registerProjects }
+  term resolveProject { plural: resolveProjects }
+  term scanProjects { plural: scanProjectses }
+  term ArchivalTracker { plural: ArchivalTrackers }
+  term touchActive { plural: touchActives }
+  term Build { plural: Builds }
+  term promoteToProduction { plural: promoteToProductions }
+  term Engineer { plural: Engineers }
+  term Squad { plural: Squads }
 }

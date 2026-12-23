@@ -9,6 +9,7 @@
     "package-json": "package-json.hbs",
     "tsconfig": "tsconfig.hbs",
     "vite-config": "vite-config.hbs",
+    "dockerfile": "dockerfile.hbs",
     "globals-css": "globals-css.hbs",
     "lib-utils": "lib-utils.hbs",
     "format-helpers": "format-helpers.hbs",
@@ -104,6 +105,7 @@
     "primitive-file-upload": "primitive-file-upload.hbs"
   },
   "sentenceChrome": ["addItem", "operationSucceeded", "created", "completed"],
+  "crashPanel": true,
   "chrome": {
     "signOut": "Sign out",
     "arrayUnsupported": "(arrays not yet supported in forms)",

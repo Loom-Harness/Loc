@@ -65,13 +65,13 @@ class FakeDecimal {
 }
 const D = (s: string) => new FakeDecimal(s);
 
-/** The body of `toWire(root: Invoice): unknown { … }`, brace-balanced.  Fails
+/** The body of `invoiceWire(root: Invoice) { … }`, brace-balanced.  Fails
  *  loudly if the method moves or is renamed — better than a gate that quietly
  *  stops reaching the thing it names. */
 function extractToWire(file: string): string {
-  const head = "toWire(root: Invoice): unknown {";
+  const head = "invoiceWire(root: Invoice) {";
   const at = file.indexOf(head);
-  if (at < 0) throw new Error("toWire(root: Invoice) not found in the emitted repository");
+  if (at < 0) throw new Error("invoiceWire(root: Invoice) not found in the emitted serializer");
   let depth = 0;
   for (let i = at + head.length - 1; i < file.length; i++) {
     if (file[i] === "{") depth++;
@@ -93,12 +93,17 @@ describe("node per-row wire encoder — RS-12 (money) / RS-24 (decimal)", () => 
       if (!key) throw new Error(`${suffix} not emitted`);
       return files.get(key) as string;
     };
-    const body = extractToWire(get("/invoice.repository.ts"));
+    const body = extractToWire(get("/invoice.wire.ts"));
     const js = ts.transpileModule(`export function toWire(root: any): unknown ${body}`, {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
     }).outputText;
     const exports: { toWire?: ToWire } = {};
-    new Function("exports", "Decimal", js)(exports, { ROUND_HALF_EVEN: 6 });
+    // The kit's `wire` marks a type and returns its argument.
+    new Function("exports", "Decimal", "wire", js)(
+      exports,
+      { ROUND_HALF_EVEN: 6 },
+      (v: unknown) => v,
+    );
     if (!exports.toWire) throw new Error("transpiled toWire did not export");
     toWire = exports.toWire;
 

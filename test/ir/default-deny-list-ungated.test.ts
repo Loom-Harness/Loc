@@ -13,11 +13,12 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { type LoomDiagnostic, validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const CODE = "loom.default-deny-list-ungated";
 
 async function diagnose(source: string): Promise<LoomDiagnostic[]> {
-  const { model } = await parseString(source, { validate: false });
+  const { model } = await parseString(withPlurals(source), { validate: false });
   return validateLoomModel(enrichLoomModel(lowerModel(model)));
 }
 
@@ -31,7 +32,7 @@ system S {
   subdomain D { context Vault has handlers {
     aggregate Secret {
       body: string
-      create() { requires currentUser.role == admin }
+      create() requires currentUser.role == admin { }
       operation reveal() requires currentUser.role == admin { body := body }
     }
     ${opts.repo ?? ""}
@@ -62,7 +63,7 @@ describe("loom.default-deny-list-ungated — the ungated list read is reported",
   });
 
   it("stamps the synthesised DENY gate on the ungated list read (runtime 403)", async () => {
-    const { model } = await parseString(vault({ enforcement: "denyByDefault" }), {
+    const { model } = await parseString(withPlurals(vault({ enforcement: "denyByDefault" })), {
       validate: false,
     });
     const repo = enrichLoomModel(

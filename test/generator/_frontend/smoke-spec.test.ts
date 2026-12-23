@@ -42,7 +42,7 @@ system Shop {
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
   deployable api { platform: node contexts: [Orders] serves: SalesApi dataSources: [st] port: 8080 }
-  ui WebApp has scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
     api Sales: SalesApi
     area Ops {
       page Dashboard { route: "/ops/dashboard" body: Heading { "Ops" } }
@@ -51,6 +51,8 @@ system Shop {
   }
   deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3001 }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 async function loadUi(): Promise<UiIR> {
@@ -77,7 +79,6 @@ const uiOf = (pages: Partial<PageIR>[]): UiIR =>
     components: [],
     stores: [],
     apiParams: [],
-    channelParams: [],
     notifications: [],
     functions: [],
   }) as UiIR;

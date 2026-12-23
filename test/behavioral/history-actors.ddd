@@ -22,19 +22,18 @@ system HistoryActors {
   user Janitor { role: janitor }
 
   subdomain Core {
-    tenancy using Org
+    tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader) }
     sensitivity { pii }
     permissions { membersManage }
     context People has handlers {
-      aggregate Org is tenantRegistry {
+      aggregate Org {
         name: string
         create(name: string) { name := name }
       }
 
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member is tenantOwned has tenantMembership(manage: membersManage, profileReaders: MemberProfileReader) {
-        operation rename(to: string) {
-          requires currentUser.role == admin
+      aggregate Member is tenantOwned {
+        operation rename(to: string) requires currentUser.role == admin {
           name := to
         }
       }
@@ -50,7 +49,6 @@ system HistoryActors {
         }
         return 1
       }
-      aggregate AccessRecord is tenantOwned, accessRecord { }
 
 
       seed default raw {
@@ -89,4 +87,12 @@ system HistoryActors {
     auth: required
     tenant: user.tenantId
   }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term Account { plural: Accounts }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
 }

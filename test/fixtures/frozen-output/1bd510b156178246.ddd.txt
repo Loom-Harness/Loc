@@ -13,3 +13,7 @@ system S {
   resource st { for: Work, kind: state, use: pg }
   deployable api { platform: dotnet contexts: [Work] dataSources: [st] port: 3000  serves: none }
 }
+
+language Domain {
+  term Event { plural: Events }
+}

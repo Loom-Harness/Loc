@@ -69,10 +69,6 @@ on:
       - 'test/e2e/migration-evolution-elixir.test.ts'
       - 'test/e2e/support/migration-evolution-harness.ts'
       - 'test/e2e/fixtures/migration-evolution/**'
-      # The frozen-output lock: a re-mint PR runs the frozen cells (scripts/ci-cells.mjs).
-      - 'test/system/frozen-output/**'
-      - 'test/fixtures/frozen-output/**'
-      - 'test/_helpers/frozen-output-lock.ts'
       - '.github/workflows/migration-evolution-e2e.yml'
   workflow_dispatch:
   merge_group:
@@ -90,7 +86,7 @@ concurrency:
 
 jobs:
   # Cell selection: the node cells keep this workflow's tier; every frozen-backend
-  # cell runs only when the frozen-scope decision says so (lock re-mint, `run-frozen`,
+  # cell runs only when the frozen-scope decision says so (`run-frozen`,
   # nightly, dispatch) -- never in the merge queue.  scripts/ci-cells.mjs;
   # docs/ci-gating.md -> "Frozen-target legs".
   cells:

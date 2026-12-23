@@ -1,10 +1,7 @@
 import { OUTBOX_RELAY } from "../../../generator/_channels/delivery-policy.js";
-import {
-  hasDomainFloorAnswer,
-  workflowPreconditionThrowArgs,
-} from "../../../generator/_i18n/domain-floor.js";
+import { workflowPreconditionThrowArgs } from "../../../generator/_i18n/domain-floor.js";
 import { ref } from "../../../generator/_imports/symbol.js";
-import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { jsGlobal, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { numericKindOf } from "../../../generator/_numeric/codec.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoLogCall, renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
@@ -83,8 +80,10 @@ import {
 import { crossOrgEmits, systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
 import { apiCallSteps, EFFECT_KEY_HEADER } from "../../../ir/plan/effect-key.js";
+import { orglessEventNames } from "../../../ir/plan/event-org.js";
 import {
   type BodyGatePlan,
+  bodyCallGatesUseCurrentUser,
   bodyGatePlan,
   type HoistedGate,
   instanceLadder,
@@ -93,6 +92,7 @@ import {
 import {
   type ByIdLoadScope,
   bodyIsolation,
+  bodyPorts,
   byIdLoadScope,
   callsAuditedOp,
   commandCreateReturnsSelf,
@@ -112,18 +112,21 @@ import {
   requiredStateFields,
   resourceCalls,
   type SendIR,
+  savesOwedAtExit,
   sendPrincipal,
   sendsIn,
-  serviceOpReadPorts,
-  serviceReadPorts,
+  serviceOpReadRepos,
+  serviceReadRepos,
   stateZero,
   subscriptionHandler,
-  withReadPortRepos,
+  subscriptionOrdinal,
+  withReadRepoRepos,
   workflowConsumerKey,
   workflowNeedsCurrentUser,
   workflowRouteErrorStatuses,
   workflowWritePoint,
 } from "../../../ir/plan/index.js";
+import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { workflowInstanceRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import {
   referencedDeleteAnswer,
@@ -131,12 +134,14 @@ import {
 } from "../../../ir/plan/referenced-delete.js";
 import { mergePatchArgs, patchGatePresenceArg } from "../../../ir/plan/request-slot.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
+import { namesBound } from "../../../ir/plan/workflow-names.js";
 import { workflowRequestParams, workflowStartRecord } from "../../../ir/plan/workflow-request.js";
 import {
   type StartAnswer,
   startAnswer,
   type WorkflowStart,
 } from "../../../ir/plan/workflow-start.js";
+import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import { isScalarVariant, variantTag } from "../../../ir/stdlib/unions.js";
 import {
   type BoundedContextIR,
@@ -203,15 +208,17 @@ import {
   OUTBOX_RETENTION_DEFAULT_DAYS,
   OUTBOX_RETENTION_ENV,
 } from "../../../util/channels.js";
-import { plural, snake, workflowFnCamel } from "../../../util/naming.js";
+import { plural, repositoryName, snake, workflowFnCamel } from "../../../util/naming.js";
 import {
   REPOSITORY_CONTRACT,
+  type RepoOp,
   repoOpVerb,
   repoVerbMethod,
 } from "../../../util/repository-contract.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { commandMiddlewareLines, commandNameIn } from "./command-entry.js";
 import { writesCanTripDanglingReference } from "./dangling-reference.js";
+import { nodeHasDomainFloorAnswer } from "./domain-floor.js";
 import { projectionRowReaderName, projectionRowsReaderName } from "./projection-builder.js";
 import { queryProjectionReaderName } from "./projection-query-routes-builder.js";
 import { referencedDeleteArmLines } from "./referenced-delete.js";
@@ -389,6 +396,7 @@ export function startUsesUser(
   const wf = start.body;
   return (
     workflowNeedsCurrentUser(wf, ctx) ||
+    bodyCallGatesUseCurrentUser(wf.statements, ctx, "in-process") ||
     bodyCreatesNeedCurrentUser(wf.statements, ctx) ||
     sendsNeedUser(wf.statements, records)
   );
@@ -865,7 +873,7 @@ export function buildWorkflowsFile(
     `    if (err instanceof ${T.DisallowedError}) return problem(${wfDisallowedStatus}, ${JSON.stringify(wireTitle("state-gate"))}, err.message, ${JSON.stringify(wireCode("state-gate"))});`,
   );
   body.push(
-    `    if (err instanceof ${T.DomainError}) return ${domainFloorAnswer(hasDomainFloorAnswer(ctx), wfDomainStatus, wireTitle("domain-floor", ctx.structuralErrorStatuses), `problem(${wfDomainStatus}, ${JSON.stringify(wireTitle("domain-floor", ctx.structuralErrorStatuses))}, err.message, err.problemCode)`)};`,
+    `    if (err instanceof ${T.DomainError}) return ${domainFloorAnswer(nodeHasDomainFloorAnswer(ctx), wfDomainStatus, wireTitle("domain-floor", ctx.structuralErrorStatuses), `problem(${wfDomainStatus}, ${JSON.stringify(wireTitle("domain-floor", ctx.structuralErrorStatuses))}, err.message, err.problemCode)`)};`,
   );
   body.push(
     `    if (err instanceof ${T.AggregateNotFoundError}) return problem(${wfNotFoundStatus}, ${JSON.stringify(wireTitle("not-found", ctx.structuralErrorStatuses))}, err.message, ${JSON.stringify(wireCode("not-found"))});`,
@@ -1495,6 +1503,7 @@ function emitWorkflowRoute(
   // itself never names it.
   if (
     workflowNeedsCurrentUser(wf, ctx) ||
+    bodyCallGatesUseCurrentUser(wf.statements, ctx, "in-process") ||
     bodyCreatesNeedCurrentUser(wf.statements, ctx) ||
     sendsNeedUser(wf.statements, records)
   ) {
@@ -1506,11 +1515,12 @@ function emitWorkflowRoute(
   }
   // Repos used by this workflow.  Construct on the request `db` for
   // non-transactional; deferred construction inside the tx callback
-  // for transactional.  Includes the read-port repos any `reading`-tier
+  // for transactional.  Includes the read-repo repos any `reading`-tier
   // domain-service call needs (domain-services.md rev. 4): the workflow
   // constructs `new <Agg>Repository(...)` for them so the service is handed a
   // live handle even when the workflow body never reads that repo itself.
-  const reposNeeded = mergeReadPortRepos(collectReposForWorkflow(wf), wf, ctx);
+  const reposNeeded = mergeReadRepoRepos(collectReposForWorkflow(wf), wf, ctx);
+  const handleOf = repoHandles([wf.statements], wf.params);
   // A body that re-checks a held row's write scope runs in one transaction,
   // so a row outside the scope fails the whole command and rolls back the
   // rows it already changed.
@@ -1547,9 +1557,7 @@ function emitWorkflowRoute(
   const wrapsFrame = provSaves.length > 0 || auditsOps || hasNestedProvSave(ctx, wf.statements);
   // aggregate name → its repo variable, so an inline audited op-call can take
   // the before/after wire snapshots through the repo (`repo.toWire(agg)`).
-  const repoVarByAgg = new Map(
-    reposNeeded.map((r) => [r.aggName, DOMAIN_NAMES.ts.stem(r.repoName)]),
-  );
+  const repoVarByAgg = new Map(reposNeeded.map((r) => [r.aggName, handleOf(r.repoName)]));
   const bi = wrapsFrame ? "      " : "    ";
   // The result is computed where the body's lets are in scope (inside the
   // transaction / child frame callbacks) and answered after they complete — so
@@ -1561,12 +1569,12 @@ function emitWorkflowRoute(
     );
   }
   const renderValue = (e: ExprIR) =>
-    renderExprWithParams(e, paramExprs, wfThis, readPortResolver(ctx));
+    renderExprWithParams(e, paramExprs, wfThis, readRepoResolver(ctx, handleOf));
   const selfRow = rawRowWireExpr("state", rawInstantFields(wf.instanceWireShape));
   const resultAssign = (ind: string): string[] =>
     er
       ? [
-          ...entryResultLines(er, renderValue, repoVarByAgg, selfRow, ind),
+          ...entryResultLines(er, renderValue, repoVarByAgg, selfRow, ind, maskedAggregates(ctx)),
           // An error rolls the whole command back: leave the transaction by
           // throwing the request's rollback marker.
           `${ind}if (${entryErrorTest(er)}) throw __rollback;`,
@@ -1683,7 +1691,7 @@ function emitWorkflowRoute(
       st.saves.map((save) =>
         endTx
           ? `${ind}await new ${save.aggName}Repository(tx, __deferred).save(${DOMAIN_NAMES.ts.binding(save.name)});`
-          : `${ind}await ${DOMAIN_NAMES.ts.stem(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
+          : `${ind}await ${handleOf(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
       ),
     auditFlush: () => [
       `${ind}for (const __audit of ${AUDIT_AFTER_SAVE}) await __audit(${endTx ? "tx" : ""});`,
@@ -1739,7 +1747,7 @@ function emitWorkflowRoute(
   const ownCopies = ownCopyAggregates(wf, ctx);
   const ownCopyRepos = new Map<string, string>();
   for (const r of reposNeeded) {
-    const stem = DOMAIN_NAMES.ts.stem(r.repoName);
+    const stem = handleOf(r.repoName);
     if (inTx) {
       out.push(`${bodyInd}const ${stem} = new ${r.aggName}Repository(tx, __deferred);`);
     } else if (ownCopies.has(r.aggName)) {
@@ -1770,6 +1778,7 @@ function emitWorkflowRoute(
       undefined,
       true,
       routeCrossOrg,
+      handleOf,
     ),
     bodyInd,
     wf.savesAtExit,
@@ -1840,6 +1849,7 @@ function taggedEntryValue(
   rendered: string,
   repoVarByAgg: ReadonlyMap<string, string>,
   selfRow: string,
+  masked: ReadonlySet<string>,
 ): string {
   const tag = JSON.stringify(leaf.arm.tag);
   switch (leaf.arm.kind) {
@@ -1852,16 +1862,27 @@ function taggedEntryValue(
       return `{ type: ${tag}, ...(${rendered} as Record<string, unknown>) }`;
     case "aggregate": {
       const repo =
-        repoVarByAgg.get(leaf.arm.name) ?? `${DOMAIN_NAMES.ts.stem(plural(leaf.arm.name))}`;
+        repoVarByAgg.get(leaf.arm.name) ?? `${DOMAIN_NAMES.ts.stem(repositoryName(leaf.arm.name))}`;
       // Read back after the body's saves: the saved row carries the version
       // the save advanced to, which the in-memory aggregate does not.  The id
       // is re-branded: a bound union arm of an operation's result carries the
       // aggregate's wire projection, whose id is a plain string.
-      return `{ type: ${tag}, ...(${repo}.toWire(await ${repo}.getById(${T.Ids}.${leaf.arm.name}Id(String(${rendered}.id)))) as Record<string, unknown>) }`;
+      // It is the response body, so a masked aggregate goes out redacted for
+      // the ambient caller.
+      const read = `await ${repo}.getById(${T.Ids}.${leaf.arm.name}Id(String(${rendered}.id)))`;
+      const wire = masked.has(leaf.arm.name)
+        ? `${repo}.toWireMasked(${read}, ${TS.requireCurrentUser}())`
+        : `${repo}.toWire(${read})`;
+      return `{ type: ${tag}, ...(${wire} as Record<string, unknown>) }`;
     }
     case "workflow":
       return `{ type: ${tag}, ...(${selfRow} as Record<string, unknown>) }`;
   }
+}
+
+/** The aggregates of `ctx` whose response wire redacts. */
+export function maskedAggregates(ctx: BoundedContextIR): ReadonlySet<string> {
+  return new Set(ctx.aggregates.filter(aggregateWireMasked).map((a) => a.name));
 }
 
 /** Assign `workflowResult` from an expected-failure result's leaves: the tail
@@ -1874,10 +1895,12 @@ export function entryResultLines(
   repoVarByAgg: ReadonlyMap<string, string>,
   selfRow: string,
   ind: string,
+  /** The aggregates whose wire carries a mask (`aggregateWireMasked`). */
+  masked: ReadonlySet<string>,
   target = "workflowResult",
 ): string[] {
   const assign = (leaf: EntryResultLeaf, pad: string) =>
-    `${pad}${target} = ${taggedEntryValue(leaf, render(leaf.value), repoVarByAgg, selfRow)};`;
+    `${pad}${target} = ${taggedEntryValue(leaf, render(leaf.value), repoVarByAgg, selfRow, masked)};`;
   const m = er.match;
   if (answersPerArm(er)) {
     // A predicate `match`: the first true condition answers its own variant.
@@ -2167,14 +2190,23 @@ function bindSystemPrincipal(
   records: ReadonlyMap<string, SentRecord>,
 ): string[] {
   return reactorNeedsPrincipal(statements, ctx) ||
+    bodyCallGatesUseCurrentUser(statements, ctx, "in-process") ||
     bodyCreatesNeedCurrentUser(statements, ctx) ||
     sendsNeedUser(statements, records)
     ? [principalBinding({ reaction: true }, "  ")]
     : [];
 }
 
-function handlerName(workflow: string, trigger: "on" | "create", event: string): string {
-  return `${DOMAIN_NAMES.ts.stem(workflow)}${trigger === "on" ? "On" : "Start"}${DOMAIN_NAMES.ts.type(event)}`;
+function handlerName(
+  workflow: string,
+  trigger: "on" | "create",
+  event: string,
+  /** Its position among the workflow's handlers of the same trigger and event
+   *  (`subscriptionOrdinal`); the first is unsuffixed. */
+  ordinal = 0,
+): string {
+  const suffix = ordinal > 0 ? String(ordinal + 1) : "";
+  return `${DOMAIN_NAMES.ts.stem(workflow)}${trigger === "on" ? "On" : "Start"}${DOMAIN_NAMES.ts.type(event)}${suffix}`;
 }
 
 /** Emit the in-process subscription handlers + the `createInProcessDispatcher`
@@ -2243,10 +2275,10 @@ function emitSubscriptionHandlers(
   for (const sub of subs) {
     const wf = ctx.workflows.find((w) => w.name === sub.workflow);
     if (!wf) continue;
-    const handler = subscriptionHandler(wf, sub);
+    const handler = subscriptionHandler(wf, sub, subscriptionOrdinal(sub, subs, true));
     if (!handler) continue;
     const { statements, saves, correlation } = handler;
-    const fn = handlerName(sub.workflow, sub.trigger, sub.event);
+    const fn = handlerName(sub.workflow, sub.trigger, sub.event, subscriptionOrdinal(sub, subs));
     const isolation = bodyIsolation({ kind: "reaction", wf }, ctx, sys).level;
     out.push(
       ...(wf.eventSourced
@@ -2306,14 +2338,7 @@ function emitSubscriptionHandlers(
       trigger: { via: "event", event: sub.event },
     });
     if (command !== undefined) commands.set(fn, command);
-    const row = (delivery.get(sub.event) ?? []).find(
-      (r) =>
-        r.subscription !== undefined &&
-        r.subscription.projection === undefined &&
-        r.subscription.workflow === sub.workflow &&
-        r.subscription.trigger === sub.trigger &&
-        r.subscription.param === sub.param,
-    );
+    const row = (delivery.get(sub.event) ?? []).find((r) => r.subscription === sub);
     if (row) destinations.set(fn, row.destination);
   }
   out.push(
@@ -2321,8 +2346,13 @@ function emitSubscriptionHandlers(
       byEvent,
       usingMikro,
       delivery.size > 0 ? destinations : undefined,
-      usingMikro && carriesOrigin,
+      // Every reactor the dispatcher runs inline runs as the system principal.
+      // On drizzle a durable event reaches it only from the relay, which
+      // already opened that frame; an event carried only by ephemeral
+      // channels is dispatched inline and needs its own.
+      carriesOrigin ? (event) => usingMikro || !durable.has(event) : () => false,
       commands,
+      carriesOrigin && sys !== undefined ? orglessEventNames(sys) : new Set(),
     ),
   );
   if (durable.size > 0) {
@@ -2435,9 +2465,16 @@ function emitOutboxMachinery(
   // key when the deployable carries auth (ruling D1).  An event raised across
   // orgs keeps the origin it was raised with (`crossOrgEmits`).
   const crossOrg = carriesOrigin && sys !== undefined && systemHasCrossOrgEmits(sys);
-  const originOf = crossOrg
+  const raised = crossOrg
     ? `${ref(tsNamed(authModule("middleware"), "raisedOrigin"))}(event)`
     : "currentEventOrigin()";
+  // An org-less event carries no org: its relayed reaction runs tenant-less.
+  const orgless = carriesOrigin && sys !== undefined ? orglessEventNames(sys) : new Set<string>();
+  const shared = [...durable].filter((t) => orgless.has(t)).sort();
+  const originOf =
+    shared.length === 0
+      ? raised
+      : `(${JSON.stringify(shared)}.includes(event.type) ? ${ref(tsNamed(authModule("middleware"), "orglessOrigin"))}(${raised}) : ${raised})`;
   const captured = carriesOrigin
     ? `{ ...event, ${DELIVERY_ENVELOPE.originKey}: ${originOf} }`
     : "event";
@@ -2476,7 +2513,7 @@ function emitOutboxMachinery(
     "",
   );
   out.push(
-    `export const DURABLE_EVENT_TYPES: ReadonlySet<string> = new Set([${types.join(", ")}]);`,
+    `export const DURABLE_EVENT_TYPES: ReadonlySet<string> = new ${jsGlobal("Set")}([${types.join(", ")}]);`,
   );
   out.push(``);
   out.push(...emitOutboxRetention());
@@ -3233,6 +3270,7 @@ function emitHandlerFn(
   out.push(`  ${paramName}: Events.${eventName},`);
   out.push(`): Promise<void> {`);
   out.push(...bindSystemPrincipal(statements, ctx, records));
+  out.push(...portKeyLines(statements, paramName));
   // The reaction's calls to other deployables, and its sends to another
   // database, are keyed under the id of the message that started it, so a
   // redelivery repeats the same keys (`EFFECT_KEY_BASES`).
@@ -3290,16 +3328,13 @@ function emitHandlerFn(
   });
   const auditsOps = callsAuditedOp(ctx, statements);
   const wrapsFrame = provSaves.length > 0 || auditsOps || hasNestedProvSave(ctx, statements);
-  const reactorRepos = collectReposFromStmts(statements, saves);
-  const repoVarByAgg = new Map(
-    reactorRepos.map((r) => [r.aggName, DOMAIN_NAMES.ts.stem(r.repoName)]),
-  );
+  const reactorRepos = collectReposFromStmts(statements, saves, ctx);
+  const handleOf = repoHandles([statements], [{ name: paramName }]);
+  const repoVarByAgg = new Map(reactorRepos.map((r) => [r.aggName, handleOf(r.repoName)]));
   const bi = wrapsFrame ? "    " : "  ";
   if (wrapsFrame) out.push(`  await runInChildContext(async () => {`);
   for (const r of reactorRepos) {
-    out.push(
-      `${bi}const ${DOMAIN_NAMES.ts.stem(r.repoName)} = new ${r.aggName}Repository(db, events);`,
-    );
+    out.push(`${bi}const ${handleOf(r.repoName)} = new ${r.aggName}Repository(db, events);`);
   }
   const stmtChunks = renderWorkflowStmtChunks(
     statements,
@@ -3319,8 +3354,10 @@ function emitHandlerFn(
       undefined,
       true,
       bodyCrossOrg,
+      handleOf,
     ),
     bi,
+    saves,
   );
   const audits = auditAfterSaveLines(stmtChunks.flat(), bi);
   out.push(...audits.head);
@@ -3334,12 +3371,21 @@ function emitHandlerFn(
       });
     }
   }
-  for (const save of saves)
-    out.push(
-      `${bi}await ${DOMAIN_NAMES.ts.stem(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
-    );
+  // A created parent a later loop writes under is saved ahead of it, with its
+  // lineage; only what is still owed follows the body.
+  const owed = new Set(savesOwedAtExit(statements, saves).map((s) => s.name));
+  for (const save of saves.filter((s) => owed.has(s.name)))
+    out.push(`${bi}await ${handleOf(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`);
   out.push(...audits.tail);
-  out.push(...renderProvFlush(provSaves, bi, "db", usingMikro, historyContextOf));
+  out.push(
+    ...renderProvFlush(
+      provSaves.filter((s) => owed.has(s.name)),
+      bi,
+      "db",
+      usingMikro,
+      historyContextOf,
+    ),
+  );
   if (wrapsFrame) out.push(`  });`);
   if (persisted) out.push(`  await save${DOMAIN_NAMES.ts.type(wf.name)}(db, state);`);
   // A reactor runs inside its consumer-claim transaction: a durable emit's
@@ -3426,6 +3472,7 @@ function emitEventSourcedHandlerFn(
   out.push(`  ${paramName}: Events.${eventName},`);
   out.push(`): Promise<void> {`);
   out.push(...bindSystemPrincipal(statements, ctx, records));
+  out.push(...portKeyLines(statements, paramName));
   // The reaction's calls to other deployables, and its sends to another
   // database, are keyed under the id of the message that started it, so a
   // redelivery repeats the same keys (`EFFECT_KEY_BASES`).
@@ -3482,16 +3529,13 @@ function emitEventSourcedHandlerFn(
   });
   const auditsOps = callsAuditedOp(ctx, statements);
   const wrapsFrame = provSaves.length > 0 || auditsOps || hasNestedProvSave(ctx, statements);
-  const reactorRepos = collectReposFromStmts(statements, saves);
-  const repoVarByAgg = new Map(
-    reactorRepos.map((r) => [r.aggName, DOMAIN_NAMES.ts.stem(r.repoName)]),
-  );
+  const reactorRepos = collectReposFromStmts(statements, saves, ctx);
+  const handleOf = repoHandles([statements], [{ name: paramName }]);
+  const repoVarByAgg = new Map(reactorRepos.map((r) => [r.aggName, handleOf(r.repoName)]));
   const bi = wrapsFrame ? "    " : "  ";
   if (wrapsFrame) out.push(`  await runInChildContext(async () => {`);
   for (const r of reactorRepos) {
-    out.push(
-      `${bi}const ${DOMAIN_NAMES.ts.stem(r.repoName)} = new ${r.aggName}Repository(db, events);`,
-    );
+    out.push(`${bi}const ${handleOf(r.repoName)} = new ${r.aggName}Repository(db, events);`);
   }
   const stmtChunks = renderWorkflowStmtChunks(
     statements,
@@ -3511,8 +3555,10 @@ function emitEventSourcedHandlerFn(
       undefined,
       true,
       bodyCrossOrg,
+      handleOf,
     ),
     bi,
+    saves,
   );
   const audits = auditAfterSaveLines(stmtChunks.flat(), bi);
   out.push(...audits.head);
@@ -3526,12 +3572,21 @@ function emitEventSourcedHandlerFn(
       });
     }
   }
-  for (const save of saves)
-    out.push(
-      `${bi}await ${DOMAIN_NAMES.ts.stem(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
-    );
+  // A created parent a later loop writes under is saved ahead of it, with its
+  // lineage; only what is still owed follows the body.
+  const owed = new Set(savesOwedAtExit(statements, saves).map((s) => s.name));
+  for (const save of saves.filter((s) => owed.has(s.name)))
+    out.push(`${bi}await ${handleOf(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`);
   out.push(...audits.tail);
-  out.push(...renderProvFlush(provSaves, bi, "db", usingMikro, historyContextOf));
+  out.push(
+    ...renderProvFlush(
+      provSaves.filter((s) => owed.has(s.name)),
+      bi,
+      "db",
+      usingMikro,
+      historyContextOf,
+    ),
+  );
   if (wrapsFrame) out.push(`  });`);
   // Append the workflow's OWN events (the ones it folds) to its stream,
   // gap-free; every emitted event (own + choreography) is then re-published.
@@ -3612,14 +3667,21 @@ function emitDispatcherFactory(
    *  event names its row's destination and runs only that handler; an inline
    *  dispatch names none and runs every handler. */
   destinations?: ReadonlyMap<string, string>,
-  /** An inline reactor runs in a frame of its own whose principal is the
-   *  system principal of the dispatching request (ruling D1), as a relayed
-   *  delivery does: audit and history rows it writes name the system
-   *  principal `causedBy` the caller, never the caller. */
-  systemFrame = false,
+  /** Whether a reactor to `event` runs in a frame of its own whose principal
+   *  is the system principal of the dispatching frame (ruling D1), as a
+   *  relayed delivery does: audit and history rows it writes name the system
+   *  principal `causedBy` the caller, never the caller.  The dispatching
+   *  frame of an event raised in another org is the org it was raised in
+   *  (`runAsRaised` at the dispatch site), so the reactor runs there, with
+   *  no user. */
+  systemFrame: (event: string) => boolean = () => false,
   /** The command each handler runs in, by handler name; a handler absent
    *  from it runs in none. */
   commands: ReadonlyMap<string, string> = new Map(),
+  /** The org-less (shared) events: a reaction to one runs in a frame of its
+   *  own whose principal is the system principal with no org
+   *  (docs/tenancy.md → "Tenant-less bodies"), whichever org raised it. */
+  orgless: ReadonlySet<string> = new Set(),
 ): string[] {
   const out: string[] = [];
   // Reactor failure isolation (H-28, workflow.md § "Reactor failures").  The
@@ -3637,6 +3699,11 @@ function emitDispatcherFactory(
   out.push(`export interface InProcessDispatchOptions {`);
   out.push(`  /** Log + swallow a reactor's failure instead of rethrowing it. */`);
   out.push(`  isolateReactorFailures?: boolean;`);
+  // Declared with no handler too: boot passes it to every factory.
+  out.push(`  /** The dispatcher a reactor raises its own events through, over this one:`);
+  out.push(`   *  the boot script's captures them in the outbox and publishes them.`);
+  out.push(`   *  Absent, they are delivered in-process. */`);
+  out.push(`  raise?: (self: ${TT.DomainEventDispatcher}) => ${TT.DomainEventDispatcher};`);
   out.push(`}`);
   out.push(``);
   if (hasHandlers) {
@@ -3669,6 +3736,7 @@ function emitDispatcherFactory(
   out.push(`      switch (event.type) {`);
   for (const [event, fns] of byEvent) {
     out.push(`        case "${event}": {`);
+    out.push(`          const raised = opts.raise?.(dispatcher) ?? dispatcher;`);
     if (destinations)
       out.push(
         `          const __destination = (event as { ${DELIVERY_ENVELOPE.destinationKey}?: string }).${DELIVERY_ENVELOPE.destinationKey};`,
@@ -3677,11 +3745,14 @@ function emitDispatcherFactory(
       const command = commands.get(fn);
       const call =
         command === undefined
-          ? `${fn}(db, dispatcher, event)`
-          : `${ref(tsNamed(obsModule("command"), "runCommand"))}(${JSON.stringify(command)}, () => ${fn}(db, dispatcher, event))`;
-      const run = `await runReactor(opts, "${fn}", event, () => ${
-        systemFrame ? `runAsEventOrigin(currentEventOrigin(), () => ${call})` : call
-      });`;
+          ? `${fn}(db, raised, event)`
+          : `${ref(tsNamed(obsModule("command"), "runCommand"))}(${JSON.stringify(command)}, () => ${fn}(db, raised, event))`;
+      const frame = orgless.has(event)
+        ? `runAsEventOrigin(${ref(tsNamed(authModule("middleware"), "orglessOrigin"))}(currentEventOrigin()), () => ${call})`
+        : systemFrame(event)
+          ? `runAsEventOrigin(currentEventOrigin(), () => ${call})`
+          : call;
+      const run = `await runReactor(opts, "${fn}", event, () => ${frame});`;
       if (!destinations) {
         out.push(`          ${run}`);
         continue;
@@ -3712,8 +3783,11 @@ function emitDispatcherFactory(
 function collectReposFromStmts(
   statements: WorkflowStmtIR[],
   saves: { name: string; aggName: string; repoName: string }[],
+  ctx: BoundedContextIR,
 ): { repoName: string; aggName: string }[] {
-  return reposNeeded([statements], saves);
+  // A reactor body calls `reading` domain services like any other, so it
+  // constructs their read ports too.
+  return mergeHandlerReadRepoRepos(reposNeeded([statements], saves), statements, [], ctx);
 }
 
 // The Hono leaf table for the shared workflow statement spine
@@ -3757,7 +3831,7 @@ function ownCopiesHelperLines(): string[] {
     `      return { ...v, items: own((v as { items: unknown[] }).items) };`,
     `    return v;`,
     `  };`,
-    `  const byId = new Set(${JSON.stringify(byId.map((c) => c.method))});`,
+    `  const byId = new ${jsGlobal("Set")}(${JSON.stringify(byId.map((c) => c.method))});`,
     `  const view: T & { keep(row: { id: unknown }): void; forget(id: unknown): void } = new Proxy(repo, {`,
     `    get(target, prop, receiver) {`,
     `      if (prop === "keep") return (row: { id: unknown }) => void rows.set(String(row.id), row);`,
@@ -3810,6 +3884,31 @@ export function dispatchWorkflowEvents(indent: string, crossOrg: boolean): strin
     : `${indent}for (const ev of workflowEvents) await events.dispatch(ev);`;
 }
 
+/** The repository method a body's `repo-let` calls.  A whole-collection read
+ *  lowers to `findAll`, which the document, embedded and event-sourced
+ *  repositories declare; a relational repository declares only its `all` find,
+ *  so an unpaged one is called by that name. */
+function listReadMethod(
+  ctx: BoundedContextIR,
+  st: {
+    readonly op: RepoOp;
+    readonly method: string;
+    readonly repoName: string;
+    readonly aggName: string;
+  },
+): string {
+  // A `select-many` binding is the bare `all()` read; every other read names
+  // its own method.
+  if (st.op !== "select-many") return st.method;
+  const agg = ctx.aggregates.find((a) => a.name === st.aggName);
+  if (!agg || agg.persistedAs === "eventLog" || (agg.savingShape ?? "relational") !== "relational")
+    return st.method;
+  const all = ctx.repositories
+    .find((r) => r.name === st.repoName)
+    ?.finds.find((f) => f.name === "all");
+  return all && !pagedReturn(all.returnType) ? all.name : st.method;
+}
+
 export function honoWorkflowStmtTarget(
   ctx: BoundedContextIR,
   /** Where each call gate of the body runs (`bodyGatePlan`): at the call, or
@@ -3857,16 +3956,18 @@ export function honoWorkflowStmtTarget(
   principal = true,
   /** The body's emits that raise their event across orgs (`crossOrgEmits`). */
   crossOrg: ReadonlySet<WorkflowStmtIR> = NO_CROSS_ORG,
+  /** The variable each repository is held in (`repoHandles`). */
+  handleOf: RepoHandle = stemHandle,
 ): LiveWorkflowStmtTarget {
-  // Read-port wiring (domain-services.md rev. 4): a `reading`-tier
+  // Read-repo wiring (domain-services.md rev. 4): a `reading`-tier
   // domain-service call is supplied its repository handle(s) ahead of the user
   // args.  The handle var is the repository stem — the SAME var the workflow
   // constructs for that repo (`collectReposForWorkflow` includes service ports),
   // so a service reading `Accounts` is passed the workflow's `accounts` repo.
   // PURE services resolve to `[]` → byte-identical.
-  const readPortArgs = readPortResolver(ctx);
+  const readRepoArgs = readRepoResolver(ctx, handleOf);
   const renderArg = (e: ExprIR): string =>
-    renderExprWithParams(e, paramExprs, thisName, readPortArgs);
+    renderExprWithParams(e, paramExprs, thisName, readRepoArgs);
   // A gate refuses with 403: `this` is the aggregate the call changes, and a
   // parameter is the argument the call passes for it.  On a merge patch, a
   // mask write gate runs only when the request carries the masked key:
@@ -3984,8 +4085,7 @@ export function honoWorkflowStmtTarget(
     saves: readonly { name: string; repoName: string; aggName: string }[],
   ): string[] => [
     ...saves.map(
-      (sv) =>
-        `${pad}await ${DOMAIN_NAMES.ts.stem(sv.repoName)}.save(${DOMAIN_NAMES.ts.binding(sv.name)});`,
+      (sv) => `${pad}await ${handleOf(sv.repoName)}.save(${DOMAIN_NAMES.ts.binding(sv.name)});`,
     ),
     ...(provDbHandle
       ? renderProvFlush(
@@ -4025,7 +4125,7 @@ export function honoWorkflowStmtTarget(
       // delivery and dispatch that run after the block has closed.
       const mw = (name: string) => ref(tsNamed(authModule("middleware"), name));
       return [
-        `${indent}if (!(await ${mw("crossOrgAllowed")}(${existsHandle ?? "db"}))) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.eventName} crosses to an org that is not a partner of the sending org`)});`,
+        `${indent}if (!(await ${mw("crossOrgAllowed")}(${existsHandle ?? "db"}, ${JSON.stringify(st.eventName)}))) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.eventName} crosses to an org that is not a partner of the sending org`)});`,
         `${indent}workflowEvents.push(${mw("raiseInFrame")}<Events.DomainEvent>({ ${fieldList} }));`,
       ];
     },
@@ -4052,12 +4152,12 @@ export function honoWorkflowStmtTarget(
       // over the same source does.
       if (st.op === "select-one" && st.retrievalName) {
         return [
-          `${indent}const ${DOMAIN_NAMES.ts.binding(st.name)} = ${firstRowOf(st.repoName, st.retrievalName, st.args.map(renderArg))};`,
+          `${indent}const ${DOMAIN_NAMES.ts.binding(st.name)} = ${firstRowOf(handleOf(st.repoName), st.retrievalName, st.args.map(renderArg))};`,
         ];
       }
       const args = st.args.map(renderArg).join(", ");
       const name = DOMAIN_NAMES.ts.binding(st.name);
-      const repo = DOMAIN_NAMES.ts.stem(st.repoName);
+      const repo = handleOf(st.repoName);
       // A read-scope by-id load is the optional read plus its own not-found,
       // as the derived by-id route reads; the write-scope one is `getById`.
       const load =
@@ -4066,7 +4166,7 @@ export function honoWorkflowStmtTarget(
               `${indent}const ${name} = await ${repo}.${repoVerbMethod(repoOpVerb("load-optional", "id"))}(${args});`,
               `${indent}if (!${name}) ${tsNotFoundThrow(st.aggName, args)}`,
             ]
-          : [`${indent}const ${name} = await ${repo}.${st.method}(${args});`];
+          : [`${indent}const ${name} = await ${repo}.${listReadMethod(ctx, st)}(${args});`];
       // A by-id load runs its read gates and the row-independent gates of the
       // calls on its row before it, and their row-reading gates right after it
       // (`gates`), as the derived route's ladder does.
@@ -4192,7 +4292,7 @@ export function honoWorkflowStmtTarget(
       }
       return [
         ...callGateLines(st, indent, entity),
-        `${indent}await ${DOMAIN_NAMES.ts.stem(st.repoName)}.delete(${entity}.id);`,
+        `${indent}await ${handleOf(st.repoName)}.delete(${entity}.id);`,
       ];
     },
     exprLet: (st, indent) => [
@@ -4215,7 +4315,7 @@ export function honoWorkflowStmtTarget(
         args.push(`{ ${parts.join(", ")} }`);
       }
       return [
-        `${indent}const ${DOMAIN_NAMES.ts.binding(st.name)} = await ${DOMAIN_NAMES.ts.stem(st.repoName)}.run${DOMAIN_NAMES.ts.type(st.retrievalName)}(${args.join(", ")});`,
+        `${indent}const ${DOMAIN_NAMES.ts.binding(st.name)} = await ${handleOf(st.repoName)}.run${DOMAIN_NAMES.ts.type(st.retrievalName)}(${args.join(", ")});`,
       ];
     },
     forEach: (st, indent, bodyLines) => {
@@ -4242,7 +4342,7 @@ export function honoWorkflowStmtTarget(
       // narrows an optional binding already in scope.
       const inner = `${indent}  `;
       const args = st.retrievalArgs.map(renderArg);
-      const repoVar = DOMAIN_NAMES.ts.stem(st.repoName);
+      const repoVar = handleOf(st.repoName);
       const lookup =
         st.op === "bound"
           ? args.join(", ")
@@ -4250,7 +4350,7 @@ export function honoWorkflowStmtTarget(
             ? `await ${repoVar}.${st.findMethod}(${args.join(", ")})`
             : st.op === "load-optional"
               ? `await ${repoVar}.findById(${args.join(", ")})`
-              : firstRowOf(st.repoName, st.retrievalName, args);
+              : firstRowOf(handleOf(st.repoName), st.retrievalName, args);
       const thenSaves = blockSaves(inner, st.savesInThen);
       const elseSaves = blockSaves(inner, st.savesInElse);
       // A by-id source runs its read gates before the read (`gates`).
@@ -4312,7 +4412,8 @@ export function honoWorkflowStmtTarget(
         `${indent}  void currentUser;`,
         ...bodyLines,
         ...blockSaves(`${indent}  `, st.savesInScope),
-        `${indent}});`,
+        // The cause's lookups read through the body's own transaction.
+        `${indent}}${st.principal.kind === "cause" ? `, ${existsHandle ?? "db"}` : ""});`,
       ];
     },
     if: (st, indent, thenLines, elseLines) => {
@@ -4391,7 +4492,7 @@ export function honoWorkflowStmtTarget(
     resourceCall: (st, indent) => [`${indent}${renderArg(st.call)};`],
     // Bare `Transfer.run(src, dst, amount)` domain-service call
     // (domain-services.md rev. 4, the `mutating` tier).  `renderArg` produces
-    // the backend call (read-port-aware; `(await …)` for a reading service);
+    // the backend call (read-repo-aware; `(await …)` for a reading service);
     // emit as a statement (`const r = …` when bound).  The mutated aggregate
     // args persist via the workflow's exit-saves (`savesAtExit`), emitted after
     // the body — or, for a guarded result, at the end of the `match` arms
@@ -4419,7 +4520,7 @@ export function honoWorkflowStmtTarget(
               `${indent}const ${user} = (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser") ?? null;`,
             ]
           : []),
-        `${indent}const ${name} = await ${reader}(${historyReaderArgs(ctx.payloads, agg, "db", DOMAIN_NAMES.ts.stem(st.repoName), renderArg(st.id), user)});`,
+        `${indent}const ${name} = await ${reader}(${historyReaderArgs(ctx.payloads, agg, "db", handleOf(st.repoName), renderArg(st.id), user)});`,
         `${indent}if (!${name}) ${tsNotFoundThrow(agg.name, renderArg(st.id))}`,
       ];
     },
@@ -4490,7 +4591,7 @@ export function honoWorkflowStmtTarget(
           writeScope: {
             cx: writeScope,
             guard: (g, indent) => [
-              `${indent}await ${DOMAIN_NAMES.ts.stem(g.repoName)}.getById(${DOMAIN_NAMES.ts.binding(g.name)}.id);`,
+              `${indent}await ${handleOf(g.repoName)}.getById(${DOMAIN_NAMES.ts.binding(g.name)}.id);`,
             ],
           },
         }
@@ -4498,10 +4599,31 @@ export function honoWorkflowStmtTarget(
   };
 }
 
+/** The variable a body holds a repository in: the repository stem, unless the
+ *  body binds that name itself (`let buckets = Bucket.all(…)`), which would
+ *  redeclare it. */
+export type RepoHandle = (repoName: string) => string;
+
+export function repoHandles(
+  bodies: readonly (readonly WorkflowStmtIR[])[],
+  params: readonly { name: string }[] = [],
+): RepoHandle {
+  const taken = new Set(
+    [...namesBound(bodies), ...params.map((p) => p.name)].map((n) => DOMAIN_NAMES.ts.binding(n)),
+  );
+  return (repoName) => {
+    let handle = DOMAIN_NAMES.ts.stem(repoName);
+    while (taken.has(handle)) handle = `${handle}Repo`;
+    return handle;
+  };
+}
+
+const stemHandle: RepoHandle = (repoName) => DOMAIN_NAMES.ts.stem(repoName);
+
 /** The first row of a criterion retrieval run, or `null` — the single-result
  *  read behind `Repo.find(<Criterion>)` in a `let` and an `if let`. */
-function firstRowOf(repoName: string, retrievalName: string, args: readonly string[]): string {
-  return `(await ${DOMAIN_NAMES.ts.stem(repoName)}.run${DOMAIN_NAMES.ts.type(retrievalName)}(${[...args, "{ limit: 1 }"].join(", ")}))[0] ?? null`;
+function firstRowOf(repo: string, retrievalName: string, args: readonly string[]): string {
+  return `(await ${repo}.run${DOMAIN_NAMES.ts.type(retrievalName)}(${[...args, "{ limit: 1 }"].join(", ")}))[0] ?? null`;
 }
 
 /** A keyed listener's routing key as TypeScript: the `by <expr>` value, or
@@ -4516,10 +4638,10 @@ export function renderExprWithParams(
   e: ExprIR,
   paramExprs: Map<string, string>,
   thisName = "this",
-  /** Resolver for the read-port handle args a `reading`-tier domain-service
+  /** Resolver for the read-repo handle args a `reading`-tier domain-service
    *  call takes (domain-services.md rev. 4); threaded onto the TS render
    *  context.  Undefined ⇒ no prepend (pure-service / non-workflow callers). */
-  readPortArgs?: (service: string, op: string) => string[],
+  readRepoArgs?: (service: string, op: string) => string[],
 ): string {
   // Workflow params are local consts now; ExprIR `ref` nodes for them
   // already carry refKind="param" and the bare name.  renderTsExpr
@@ -4531,42 +4653,44 @@ export function renderExprWithParams(
   // dispatcher handler passes the loaded state-row local so
   // `this.<field>` renders as `state.field` (persisted correlation).
   void paramExprs;
-  return renderTsExpr(e, { thisName, readPortArgs });
+  return renderTsExpr(e, { thisName, readRepoArgs });
 }
 
-/** Build the read-port resolver for a workflow's `reading`-tier domain-service
+/** Build the read-repo resolver for a workflow's `reading`-tier domain-service
  *  calls (domain-services.md rev. 4).  Given a `<service>.<op>` call,
  *  returns the repository handle var names (the repository stem) to prepend — the
- *  read-ports the service operation consumes (derived from its body), in order.
+ *  read-repos the service operation consumes (derived from its body), in order.
  *  A pure service op has no ports, so the resolver returns `[]` and the call
  *  renders byte-identically. */
-export function readPortResolver(ctx: BoundedContextIR): (service: string, op: string) => string[] {
-  return (service, op) =>
-    serviceOpReadPorts(ctx, service, op).map((p) => DOMAIN_NAMES.ts.stem(p.repo));
+export function readRepoResolver(
+  ctx: BoundedContextIR,
+  handleOf: RepoHandle = stemHandle,
+): (service: string, op: string) => string[] {
+  return (service, op) => serviceOpReadRepos(ctx, service, op).map((p) => handleOf(p.repo));
 }
 
-/** Merge a workflow's directly-used repos with the read-port repos its
+/** Merge a workflow's directly-used repos with the read-repo repos its
  *  `reading`-tier domain-service calls require, de-duplicated by repository
  *  name (a repo the workflow already constructs is not added twice).  Service
  *  ports append after the workflow's own repos so a port-only project stays a
  *  pure extension. */
-function mergeReadPortRepos(
+function mergeReadRepoRepos(
   own: { repoName: string; aggName: string }[],
   wf: WorkflowIR,
   ctx: BoundedContextIR,
 ): { repoName: string; aggName: string }[] {
-  return withReadPortRepos(own, serviceReadPorts(wf.statements, [], ctx));
+  return withReadRepoRepos(own, serviceReadRepos(wf.statements, [], ctx));
 }
 
-/** The statements-and-expressions form of {@link mergeReadPortRepos}, for the
+/** The statements-and-expressions form of {@link mergeReadRepoRepos}, for the
  *  explicit-handler builder. */
-export function mergeHandlerReadPortRepos(
+export function mergeHandlerReadRepoRepos(
   own: { repoName: string; aggName: string }[],
   statements: WorkflowStmtIR[],
   extraExprs: readonly ExprIR[],
   ctx: BoundedContextIR,
 ): { repoName: string; aggName: string }[] {
-  return withReadPortRepos(own, serviceReadPorts(statements, extraExprs, ctx));
+  return withReadRepoRepos(own, serviceReadRepos(statements, extraExprs, ctx));
 }
 
 export function collectReposForWorkflow(wf: {
@@ -4677,6 +4801,18 @@ function* workflowSchemaSeeds(ctx: BoundedContextIR): Generator<TypeIR> {
   for (const pl of requestPayloads(ctx)) {
     for (const f of pl.fields) yield f.type;
   }
+  // A workflow's declared result publishes its variants' fields in the same
+  // file (`opUnionResponses`), a value object among them.
+  for (const wf of ctx.workflows) {
+    const t = emitsCommandRoute(wf) ? commandCreateResult(wf)?.type : undefined;
+    if (!t) continue;
+    yield t;
+    for (const v of t.kind === "union" ? t.variants : [t]) {
+      if (v.kind !== "entity") continue;
+      const pl = ctx.payloads.find((p) => p.name === v.name);
+      for (const f of pl?.fields ?? []) yield f.type;
+    }
+  }
 }
 
 /** The record payloads a workflow's request body names: the ones a flat record
@@ -4703,4 +4839,14 @@ function collectUsedValueObjects(ctx: BoundedContextIR) {
 function collectUsedEnums(ctx: BoundedContextIR) {
   const { enums } = collectReachableTypes(workflowSchemaSeeds(ctx), valueObjectPool(ctx));
   return enumPool(ctx).filter((e) => enums.has(e.name));
+}
+
+/** A reaction whose body calls a port effect keys it under the id of the
+ *  message that started it (`PORT_EFFECT_KEY_BASES`), so a redelivery sends
+ *  the same keys in the same order. */
+function portKeyLines(statements: readonly WorkflowStmtIR[], paramName: string): string[] {
+  if (!bodyPorts(statements).some((p) => p.kind === "effect")) return [];
+  return [
+    `  ${T.beginPortKeys}((${paramName} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey});`,
+  ];
 }

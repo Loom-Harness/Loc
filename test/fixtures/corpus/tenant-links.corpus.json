@@ -1,5 +1,5 @@
 {
-  "title": "`partnership using Partner(manage: P)` — an admin links and unlinks two orgs, a row in each; each org reads its own partners; an event raised in another org passes only between partners and reacts there",
+  "title": "`partnership using Partner(manage: P)` — an admin links and unlinks two orgs, a row in each; each org reads its own partners; an event raised in another org passes only between partners and reacts there; an operation's event raised in another org passes the same check on its save",
   "doc": "tenancy",
   "backends": [
     "node"
@@ -22,7 +22,15 @@
       "createNotice": "create",
       "getNoticeById": "getById",
       "destroyNotice": "destroy",
-      "updateNotice": "crudishUpdate"
+      "updateNotice": "crudishUpdate",
+      "destroyBulletin": "destroy",
+      "updateBulletin": "crudishUpdate",
+      "createHeard": "create",
+      "getHeardById": "getById",
+      "destroyHeard": "destroy",
+      "updateHeard": "crudishUpdate",
+      "createSighting": "create",
+      "getSightingById": "getById"
     }
   },
   "authzLadder": {
@@ -71,13 +79,27 @@
     "getById GET /api/notices/{id}": "sharedTenancyIdentity",
     "destroy DELETE /api/notices/{id}": "sharedTenancyIdentity",
     "operation POST /api/notices/{id}/update": "sharedTenancyIdentity",
-    "find GET /api/notices": "sharedTenancyIdentity"
+    "find GET /api/notices": "sharedTenancyIdentity",
+    "create POST /api/bulletins": "sharedTenancyIdentity",
+    "getById GET /api/bulletins/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/bulletins/{id}": "sharedTenancyIdentity",
+    "operation POST /api/bulletins/{id}/tell": "sharedTenancyIdentity",
+    "operation POST /api/bulletins/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/bulletins": "sharedTenancyIdentity",
+    "create POST /api/heards": "sharedTenancyIdentity",
+    "getById GET /api/heards/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/heards/{id}": "sharedTenancyIdentity",
+    "operation POST /api/heards/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/heards": "sharedTenancyIdentity",
+    "create POST /api/sightings": "sharedTenancyIdentity",
+    "getById GET /api/sightings/{id}": "sharedTenancyIdentity",
+    "find GET /api/sightings": "sharedTenancyIdentity"
   },
   "typing": {
     "unknown{no-rule}": {
-      "n": 7,
-      "why": "the five raw seed rows (#6425) and the two `page: { offset, limit }` object literals of the unlink handler's paged reads (#5931): the pass has no rule for either",
-      "issue": "#5931"
+      "n": 5,
+      "why": "the 5 seed rows: the pass has no rule for a seed row",
+      "issue": "#6425"
     }
   }
 }

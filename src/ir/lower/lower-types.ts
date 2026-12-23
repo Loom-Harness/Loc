@@ -16,6 +16,7 @@ import type {
   Model,
   Operation,
   PayloadDecl,
+  PortDecl,
   PostfixChain,
   Projection,
   Repository,
@@ -41,6 +42,7 @@ import {
   isNameRef,
   isOperation,
   isPayloadDecl,
+  isPortDecl,
   isPrimitiveType,
   isProjection,
   isProperty,
@@ -50,7 +52,7 @@ import {
   isWorkflow,
 } from "../../language/generated/ast.js";
 import { printExpr } from "../../language/print/index.js";
-import { PRINCIPAL_TYPE_NAME } from "../../util/principal.js";
+import { PRINCIPAL_REF_MARK, PRINCIPAL_TYPE_NAME } from "../../util/principal.js";
 import { canonicalUnion } from "../stdlib/unions.js";
 import type {
   DataSourceKind,
@@ -455,6 +457,16 @@ export function findDomainServiceByName(env: Env, name: string): DomainService |
   return ambientDeclIndex.domainServices.get(name);
 }
 
+/** The `port` of this name declared in the body's own context.  A port belongs
+ *  to one context, and only that context's bodies call it. */
+export function findPortByName(env: Env, name: string): PortDecl | undefined {
+  if (!env.ctx) return undefined;
+  for (const m of contextMembers(env.ctx)) {
+    if (isPortDecl(m) && m.name === name) return m;
+  }
+  return undefined;
+}
+
 export function lowerType(t: TypeRef | undefined, env?: Env): TypeIR {
   if (!t) return { kind: "primitive", name: "string" };
   const head = lowerAtom(t, env);
@@ -504,12 +516,14 @@ function lowerBase(t: TypeRef | TypeAtom, env?: Env): TypeIR {
     // unresolved ref reaches here, and only when the context declares no
     // aggregate of that name: a macro-built `User id` has no `$refNode`, so it
     // stays unresolved even when an `aggregate User` is in scope, and then it
-    // names that aggregate.
+    // names that aggregate — unless it is marked as the principal's
+    // (`auditable`'s `createdBy`/`updatedBy`), which it stays either way.
     if (
-      !target &&
       env?.user &&
       base.target?.$refText === PRINCIPAL_TYPE_NAME &&
-      !(env.ctx?.members ?? []).some((m) => isAggregate(m) && m.name === PRINCIPAL_TYPE_NAME)
+      (PRINCIPAL_REF_MARK in base ||
+        (!target &&
+          !(env.ctx?.members ?? []).some((m) => isAggregate(m) && m.name === PRINCIPAL_TYPE_NAME)))
     ) {
       const principalId = env.user.fields.find((f) => f.name === "id")?.type;
       if (principalId) return principalId;
@@ -598,7 +612,7 @@ function entityDeclKindOf(
 
 export function findEntityByName(env: Env, name: string): Aggregate | EntityPart | undefined {
   if (env.ctx) {
-    for (const m of env.ctx.members) {
+    for (const m of contextMembers(env.ctx)) {
       if (isAggregate(m)) {
         if (m.name === name) return m;
         for (const inner of m.members) {
@@ -714,11 +728,24 @@ export function findEventByName(env: Env, name: string): EventDecl | undefined {
   // (checked above), else walk the enclosing system's other contexts.
   let node: AstNode | undefined = env.ctx.$container;
   while (node && !isSystem(node)) node = node.$container;
-  if (!node) return undefined;
-  for (const found of AstUtils.streamAllContents(node).filter(isEventDecl)) {
-    if (found.name === name) return found;
+  return node ? systemEvents(node).get(name) : undefined;
+}
+
+/** Every event of a system by name, the first declaration winning.  Indexed
+ *  once per system: a type reference that names no local declaration asks, and
+ *  walking the whole tree each time dominates lowering a large model. */
+const eventsBySystem = new WeakMap<AstNode, ReadonlyMap<string, EventDecl>>();
+function systemEvents(system: AstNode): ReadonlyMap<string, EventDecl> {
+  let index = eventsBySystem.get(system);
+  if (!index) {
+    const built = new Map<string, EventDecl>();
+    for (const found of AstUtils.streamAllContents(system).filter(isEventDecl)) {
+      if (!built.has(found.name)) built.set(found.name, found);
+    }
+    eventsBySystem.set(system, built);
+    index = built;
   }
-  return undefined;
+  return index;
 }
 
 /** Look up a context-level `payload` declaration (payload / command / query /

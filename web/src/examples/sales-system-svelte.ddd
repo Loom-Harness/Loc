@@ -133,7 +133,7 @@ system SalesSystem {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
     framework: svelte
   }
 
@@ -219,4 +219,12 @@ testCase TC-003 verifies AC-003 {
     Sales.Sales.Order.confirm,
     Sales.Sales.placeOrder
   ]
+}
+
+language Domain {
+  term Customer { plural: Customers }
+  term Product { plural: Products }
+  term Order { plural: Orders }
+  term OrderLine { plural: OrderLines }
+  term placeOrder { plural: placeOrders }
 }

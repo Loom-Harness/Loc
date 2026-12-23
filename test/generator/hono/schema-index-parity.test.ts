@@ -9,6 +9,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system Acme {
@@ -57,7 +58,7 @@ function migrationIndexNames(files: Map<string, string>): Set<string> {
 
 describe("hono drizzle schema — index set matches the migrations", () => {
   it("declares only indexes a migration creates, and every root FK index", async () => {
-    const files = await generateSystemFiles(SRC);
+    const files = await generateSystemFiles(withPlurals(SRC));
     const schema = nodeFile(files, "api/db/schema.ts");
     expect(schema, "the drizzle schema").toBeDefined();
     const migrated = migrationIndexNames(files);
@@ -79,7 +80,9 @@ describe("hono drizzle schema — index set matches the migrations", () => {
 
   it("the EF model's HasIndex set is the same FK set on dotnet", async () => {
     const files = await generateSystemFiles(
-      SRC.replace("platform: node", "platform: dotnet").replace("port: 3001", "port: 5000"),
+      withPlurals(
+        SRC.replace("platform: node", "platform: dotnet").replace("port: 3001", "port: 5000"),
+      ),
     );
     const cfg = [...files.entries()].find(([p]) => p.endsWith("EmployeeConfiguration.cs"))?.[1];
     expect(cfg, "EmployeeConfiguration.cs").toBeDefined();
@@ -98,7 +101,7 @@ system Acme {
         placedAt: datetime
         contains lines: Line[]
         entity Line { team: Team id  qty: int }
-        create() { requires true }
+        create() requires true { }
       }
     }
   }
@@ -120,7 +123,7 @@ system Acme {
 
 describe("hono drizzle schema — part FK and manual indexes", () => {
   it("declares exactly the migration's index set", async () => {
-    const files = await generateSystemFiles(SRC_EXTRA);
+    const files = await generateSystemFiles(withPlurals(SRC_EXTRA));
     const schema = [...files].find(([path]) => path.endsWith("/staff/schema.ts"))?.[1];
     expect(schema, "the drizzle schema").toBeDefined();
     const migrated = migrationIndexNames(files);

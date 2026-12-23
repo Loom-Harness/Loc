@@ -212,7 +212,7 @@ system StorefrontSystem {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Storefront]) {
+  ui WebApp has scaffold(subdomains: [Storefront], api: [StorefrontApi]) {
   }
 
   // A criterion has no route of its own: the two owner-scoped reads the e2e
@@ -427,4 +427,13 @@ testCase TC-002 verifies AC-002 {
     Storefront.Storefront.Wallet.topUp,
     Storefront.Storefront.Wallet.debit
   ]
+}
+
+language Domain {
+  term Customer { plural: Customers }
+  term Product { plural: Products }
+  term Wallet { plural: Wallets }
+  term Order { plural: Orders }
+  term OrderLine { plural: OrderLines }
+  term checkout { plural: checkouts }
 }

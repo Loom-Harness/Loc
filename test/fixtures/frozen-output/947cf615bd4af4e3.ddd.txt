@@ -53,4 +53,8 @@ system Claims {
     port: 4000
   }
 }
+language Domain {
+  term Clm { plural: Clms }
+  term Ledger { plural: Ledgers }
+}
 // loom-test-source: test/fixtures/corpus/context-named-like-app.ddd

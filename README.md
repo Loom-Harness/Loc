@@ -156,7 +156,7 @@ system Acme {
   api CatalogApi has routes(of: Catalog)
   deployable api { platform: node, contexts: [Orders, Products], dataSources: [orderState, productState], port: 3000, serves: [SalesApi, CatalogApi] }
 
-  ui WebApp has scaffold(subdomains: [Sales, Catalog]) { }
+  ui WebApp has pages(of: [SalesApi, CatalogApi]) { }
 
   // React frontend targets any backend; design pack swappable.
   deployable webApp {
@@ -176,6 +176,12 @@ system Acme {
     expect(read.status).toBe("Confirmed")
     expect(read.lines.length).toBe(1)
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term OrderLine { plural: OrderLines }
+  term Product { plural: Products }
 }
 ```
 
@@ -277,8 +283,8 @@ test runs against whichever runtime you point it at.
 
 | Example | Highlights |
 | --- | --- |
-| [`sales.ddd`](examples/sales.ddd) | DDD basics &mdash; `Order` aggregate with `OrderLine` parts, built-in `Money` value object, `OrderStatus` enum, `OrderConfirmed` event, `Orders` repository with an `OrdersByCustomer` criterion, test blocks. |
-| [`banking.ddd`](examples/banking.ddd) | Optional fields, multiple aggregates with cross-references via `X id`, richer `where`-filter on a repository find. |
+| [`sales.ddd`](examples/sales.ddd) | DDD basics &mdash; `Order` aggregate with `OrderLine` parts, built-in `Money` value object, `OrderStatus` enum, `OrderConfirmed` event, an `OrdersByCustomer` criterion read through `Order.all(…)`, test blocks. |
+| [`banking.ddd`](examples/banking.ddd) | Optional fields, multiple aggregates with cross-references via `X id`, richer criterion filters over the aggregates' reads. |
 | [`inventory.ddd`](examples/inventory.ddd) | Nested parts, explicit `ids guid` override on an aggregate. |
 | [`money-primitive.ddd`](examples/money-primitive.ddd) | The `Money` primitive and how decimal arithmetic is preserved across backends. |
 | [`provenance.ddd`](examples/provenance.ddd) | `provenanced` fields + the runtime trace SDK for explaining business decisions. |

@@ -6,7 +6,7 @@
 // repositories it reads, and makes the ORCHESTRATOR supply it.  The handle's
 // shape is per-backend and that is the whole reason this stayed broken:
 //
-//   node / python  leading read-port PARAMETERS (`isHolderFree(accounts, holder)`)
+//   node / python  leading read-repo PARAMETERS (`isHolderFree(accounts, holder)`)
 //   dotnet / java  the service is an injected OBJECT that holds its own repos
 //                  (`_registration.IsHolderFreeAsync(...)` / `registration.isHolderFree(...)`)
 //   elixir         no handle at all — the reading op is a CONTEXT FUNCTION, so
@@ -98,6 +98,8 @@ system RP {
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
 }
+
+language Domain { term Account { plural: Accounts } term Ledger { plural: Ledgers } }
 `;
 
 interface Expectation {

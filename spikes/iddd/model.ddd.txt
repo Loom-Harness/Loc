@@ -106,8 +106,7 @@ system SaaSOvation {
         // Tenant(...) constructor.  Founding a tenant must be gated
         // (loom.tenancy-root-create-ungated); `requires` is only legal as a
         // body statement of a create, not as a header clause.
-        create(name: string, description: string) {
-          requires currentUser.permissions.contains(permissions.administerPlatform)
+        create(name: string, description: string) requires currentUser.permissions.contains(permissions.administerPlatform) {
           emit TenantProvisioned { tenant: id }
         }
 
@@ -370,8 +369,7 @@ system SaaSOvation {
       }
 
       workflow provisionGroup {
-        create(tenant: Tenant id, name: string, description: string): Group id {
-          requires currentUser.permissions.contains(permissions.administerTenant)
+        create(tenant: Tenant id, name: string, description: string): Group id requires currentUser.permissions.contains(permissions.administerTenant) {
           let t = Tenant.get(tenant)
           precondition groupTenantIsNotActive: t.active
           let g = Group.create(name: name, description: description)
@@ -382,8 +380,7 @@ system SaaSOvation {
 
       // Tenant.provisionRole: "Tenant is not active."
       workflow provisionRole {
-        create(tenant: Tenant id, name: string, description: string, supportsNesting: bool): Role id {
-          requires currentUser.permissions.contains(permissions.administerTenant)
+        create(tenant: Tenant id, name: string, description: string, supportsNesting: bool): Role id requires currentUser.permissions.contains(permissions.administerTenant) {
           let t = Tenant.get(tenant)
           precondition roleTenantIsNotActive: t.active
           let r = Role.create(name: name, description: description, supportsNesting: supportsNesting)
@@ -398,8 +395,8 @@ system SaaSOvation {
       // here it is a refusal.  The new User is stamped with the CALLER's
       // tenant, not `tenant` — see FINDINGS (tenancy).
       workflow registerUser {
-        create(tenant: Tenant id, invitation: string, username: string, enablement: Enablement, name: FullName, contactInformation: ContactInformation): User id {
-          requires currentUser.id != ""   // self-service: any signed-in caller holding a valid invitation
+        // self-service: any signed-in caller holding a valid invitation
+        create(tenant: Tenant id, invitation: string, username: string, enablement: Enablement, name: FullName, contactInformation: ContactInformation): User id requires currentUser.id != "" {
           let t = Tenant.get(tenant)
           precondition registrationTenantIsNotActive: t.active
           precondition registrationNotAvailable: t.isRegistrationAvailableThrough(invitation, now())
@@ -410,8 +407,7 @@ system SaaSOvation {
 
       // Role.assignUser(User) / Group.addUser(User): "User is not enabled."
       workflow assignUserToRole {
-        create(role: Role id, user: User id) {
-          requires currentUser.permissions.contains(permissions.administerTenant)
+        create(role: Role id, user: User id) requires currentUser.permissions.contains(permissions.administerTenant) {
           let r = Role.get(role)
           let u = User.get(user)
           precondition roleUserIsNotEnabled: u.isEnabled(now())
@@ -420,8 +416,7 @@ system SaaSOvation {
       }
 
       workflow unassignUserFromRole {
-        create(role: Role id, user: User id) {
-          requires currentUser.permissions.contains(permissions.administerTenant)
+        create(role: Role id, user: User id) requires currentUser.permissions.contains(permissions.administerTenant) {
           let r = Role.get(role)
           let u = User.get(user)
           r.unassignUser(u.username)
@@ -429,8 +424,7 @@ system SaaSOvation {
       }
 
       workflow addUserToGroup {
-        create(group: Group id, user: User id) {
-          requires currentUser.permissions.contains(permissions.administerTenant)
+        create(group: Group id, user: User id) requires currentUser.permissions.contains(permissions.administerTenant) {
           let g = Group.get(group)
           let u = User.get(user)
           precondition groupUserIsNotEnabled: u.isEnabled(now())
@@ -439,8 +433,7 @@ system SaaSOvation {
       }
 
       workflow removeUserFromGroup {
-        create(group: Group id, user: User id) {
-          requires currentUser.permissions.contains(permissions.administerTenant)
+        create(group: Group id, user: User id) requires currentUser.permissions.contains(permissions.administerTenant) {
           let g = Group.get(group)
           let u = User.get(user)
           g.removeUser(u.username)
@@ -462,8 +455,7 @@ system SaaSOvation {
       // offer+consume an "init" invitation, register "admin" INSIDE the new
       // tenant, provision the Administrator role and assign the admin.
       workflow provisionTenant {
-        create(name: string, description: string, adminName: FullName, contact: ContactInformation): Tenant id {
-          requires currentUser.permissions.contains(permissions.administerPlatform)
+        create(name: string, description: string, adminName: FullName, contact: ContactInformation): Tenant id requires currentUser.permissions.contains(permissions.administerPlatform) {
           let t = Tenant.create(name: name, description: description)
           // The admin User and Role must belong to the NEW tenant `t.id`,
           // but tenantOwned stamps tenantId from the CALLER's claim, and
@@ -1247,8 +1239,7 @@ system SaaSOvation {
       }
 
       workflow planBacklogItem {
-        create(product: Product id, summary: string, category: string, type: BacklogItemType, storyPoints: StoryPoints): BacklogItem id {
-          requires currentUser.permissions.contains(permissions.scrumProductOwner)
+        create(product: Product id, summary: string, category: string, type: BacklogItemType, storyPoints: StoryPoints): BacklogItem id requires currentUser.permissions.contains(permissions.scrumProductOwner) {
           let p = Product.get(product)
           let item = BacklogItem.create(
             product: product, summary: summary, category: category, type: type,
@@ -1260,8 +1251,7 @@ system SaaSOvation {
       }
 
       workflow scheduleRelease {
-        create(product: Product id, name: string, description: string, begins: datetime, ends: datetime): Release id {
-          requires currentUser.permissions.contains(permissions.scrumProductOwner)
+        create(product: Product id, name: string, description: string, begins: datetime, ends: datetime): Release id requires currentUser.permissions.contains(permissions.scrumProductOwner) {
           let p = Product.get(product)
           let r = Release.create(product: product, name: name, description: description, begins: begins, ends: ends)
           emit ProductReleaseScheduled { product: product, release: r.id, name: name, description: description, begins: begins, ends: ends }
@@ -1270,8 +1260,7 @@ system SaaSOvation {
       }
 
       workflow scheduleSprint {
-        create(product: Product id, name: string, goals: string, begins: datetime, ends: datetime): Sprint id {
-          requires currentUser.permissions.contains(permissions.scrumProductOwner)
+        create(product: Product id, name: string, goals: string, begins: datetime, ends: datetime): Sprint id requires currentUser.permissions.contains(permissions.scrumProductOwner) {
           let p = Product.get(product)
           let s = Sprint.create(product: product, name: name, goals: goals, begins: begins, ends: ends)
           emit ProductSprintScheduled { product: product, sprint: s.id, name: name, goals: goals, begins: begins, ends: ends }
@@ -1281,8 +1270,7 @@ system SaaSOvation {
 
       // BacklogItem.scheduleFor(release) + Release.schedule(item).
       workflow scheduleBacklogItemForRelease transactional {
-        create(item: BacklogItem id, release: Release id) {
-          requires currentUser.permissions.contains(permissions.scrumProductOwner)
+        create(item: BacklogItem id, release: Release id) requires currentUser.permissions.contains(permissions.scrumProductOwner) {
           let b = BacklogItem.get(item)
           let r = Release.get(release)
           precondition releaseMustBeOfSameProduct: r.product == b.product
@@ -1293,8 +1281,7 @@ system SaaSOvation {
 
       // BacklogItem.commitTo(sprint) + Sprint.commit(item).
       workflow commitBacklogItemToSprint transactional {
-        create(item: BacklogItem id, sprint: Sprint id) {
-          requires currentUser.permissions.contains(permissions.scrumTeamMember)
+        create(item: BacklogItem id, sprint: Sprint id) requires currentUser.permissions.contains(permissions.scrumTeamMember) {
           let b = BacklogItem.get(item)
           let s = Sprint.get(sprint)
           precondition sprintMustBeOfSameProduct: s.product == b.product
@@ -1305,8 +1292,7 @@ system SaaSOvation {
 
       // Sprint.uncommit(item) + BacklogItem.uncommitFromSprint().
       workflow uncommitBacklogItemFromSprint transactional {
-        create(item: BacklogItem id, sprint: Sprint id) {
-          requires currentUser.permissions.contains(permissions.scrumTeamMember)
+        create(item: BacklogItem id, sprint: Sprint id) requires currentUser.permissions.contains(permissions.scrumTeamMember) {
           let b = BacklogItem.get(item)
           let s = Sprint.get(sprint)
           precondition uncommitSprintMustBeOfSameProduct: s.product == b.product
@@ -1338,7 +1324,7 @@ system SaaSOvation {
       // a requested discussion that Collaboration never confirmed is failed
       // after a timeout.  (Upstream also retries N times before timing out.)
       event DiscussionTimeoutTick is tenantOwned { at: datetime }
-      channel Ticks { carries: DiscussionTimeoutTick }
+      channel Ticks { carries: DiscussionTimeoutTick  retention: ephemeral }
       criterion DiscussionInitiationTimedOut(before: datetime) of Product =
         this.discussion.availability == Requested && this.discussionInitiatedAt != null && this.discussionInitiatedAt < before
       retrieval TimedOutDiscussions(before: datetime) of Product { where: DiscussionInitiationTimedOut(before) }
@@ -1409,26 +1395,21 @@ system SaaSOvation {
           precondition forumDescriptionRequired: description.trim().length > 0
           emit ForumStarted { forum: id, creator: creator, moderator: moderator, subject: subject, description: description, exclusiveOwner: exclusiveOwner }
         }
-        operation assignModerator(moderator: Collaborator) when !closed {
-          requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate)
+        operation assignModerator(moderator: Collaborator) requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate) when !closed {
           emit ForumModeratorChanged { forum: id, moderator: moderator }
         }
-        operation changeDescription(description: string) when !closed {
-          requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate)
+        operation changeDescription(description: string) requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate) when !closed {
           precondition changedDescriptionRequired: description.trim().length > 0
           emit ForumDescriptionChanged { forum: id, description: description }
         }
-        operation changeSubject(subject: string) when !closed {
-          requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate)
+        operation changeSubject(subject: string) requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate) when !closed {
           precondition changedSubjectRequired: subject.trim().length > 0
           emit ForumSubjectChanged { forum: id, subject: subject }
         }
-        operation close() when !closed {
-          requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate)
+        operation close() requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate) when !closed {
           emit ForumClosed { forum: id }
         }
-        operation reopen() when closed {
-          requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate)
+        operation reopen() requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate) when closed {
           emit ForumReopened { forum: id }
         }
 
@@ -1465,12 +1446,10 @@ system SaaSOvation {
           precondition discussionSubjectRequired: subject.trim().length > 0
           emit DiscussionStarted { discussion: id, forum: forum, author: author, subject: subject, exclusiveOwner: exclusiveOwner }
         }
-        operation close() when !closed {
-          requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate)
+        operation close() requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate) when !closed {
           emit DiscussionClosed { discussion: id }
         }
-        operation reopen() when closed {
-          requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate)
+        operation reopen() requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate) when closed {
           emit DiscussionReopened { discussion: id }
         }
 
@@ -1505,8 +1484,7 @@ system SaaSOvation {
         }
         // alterPostContent is `protected` upstream: only Forum.moderatePost
         // calls it.  Loom has no package-private operation; see moderatePost.
-        operation alterPostContent(subject: string, bodyText: string) {
-          requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate)
+        operation alterPostContent(subject: string, bodyText: string) requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate) {
           precondition alteredSubjectRequired: subject.trim().length > 0
           precondition alteredBodyRequired: bodyText.trim().length > 0
           emit PostContentAltered { post: id, subject: subject, bodyText: bodyText, occurredOn: now() }
@@ -1547,8 +1525,7 @@ system SaaSOvation {
       }
 
       workflow startDiscussion {
-        create(forum: Forum id, author: Collaborator, subject: string): Discussion id {
-          requires currentUser.permissions.contains(permissions.collaborate)
+        create(forum: Forum id, author: Collaborator, subject: string): Discussion id requires currentUser.permissions.contains(permissions.collaborate) {
           let f = Forum.get(forum)
           precondition forumIsClosed: !f.closed
           // startDiscussion(...) delegates to startDiscussionFor(..., null).
@@ -1559,8 +1536,7 @@ system SaaSOvation {
 
       // Discussion.post(...): "Discussion is closed" is NOT checked upstream.
       workflow postToDiscussion {
-        create(discussion: Discussion id, replyTo: Post id?, author: Collaborator, subject: string, bodyText: string): Post id {
-          requires currentUser.permissions.contains(permissions.collaborate)
+        create(discussion: Discussion id, replyTo: Post id?, author: Collaborator, subject: string, bodyText: string): Post id requires currentUser.permissions.contains(permissions.collaborate) {
           let d = Discussion.get(discussion)
           let p = Post.create(forum: d.forum, discussion: string(discussion), replyTo: replyTo != null ? string(replyTo) : null, author: author, subject: subject, bodyText: bodyText)
           return p.id
@@ -1569,8 +1545,7 @@ system SaaSOvation {
 
       // Forum.moderatePost(post, moderator, subject, body).
       workflow moderatePost {
-        create(forum: Forum id, post: Post id, moderator: Collaborator, subject: string, bodyText: string) {
-          requires currentUser.permissions.contains(permissions.moderate)
+        create(forum: Forum id, post: Post id, moderator: Collaborator, subject: string, bodyText: string) requires currentUser.permissions.contains(permissions.moderate) {
           let f = Forum.get(forum)
           let p = Post.get(post)
           precondition forumIsClosedForModeration: !f.closed
@@ -1643,4 +1618,54 @@ system SaaSOvation {
     port: 4003
     auth: required
   }
+}
+
+language Domain {
+  term Tenant { plural: Tenants }
+  term RegistrationInvitation { plural: RegistrationInvitations }
+  term User { plural: Users }
+  term Group { plural: Groups }
+  term Role { plural: Roles }
+  term provisionGroup { plural: provisionGroups }
+  term provisionRole { plural: provisionRoles }
+  term registerUser { plural: registerUsers }
+  term assignUserToRole { plural: assignUserToRoles }
+  term unassignUserFromRole { plural: unassignUserFromRoles }
+  term addUserToGroup { plural: addUserToGroups }
+  term removeUserFromGroup { plural: removeUserFromGroups }
+  term provisionTenant { plural: provisionTenants }
+  term Member { plural: Members }
+  term ProductOwner { plural: ProductOwners }
+  term TeamMember { plural: TeamMembers }
+  term Team { plural: Teams }
+  term TeamMemberEnabler { plural: TeamMemberEnablers }
+  term TeamMemberDisabler { plural: TeamMemberDisablers }
+  term TeamMemberNameChanged { plural: TeamMemberNameChangeds }
+  term TeamMemberEmailChanged { plural: TeamMemberEmailChangeds }
+  term Product { plural: Products }
+  term ProductBacklogItem { plural: ProductBacklogItems }
+  term BacklogItem { plural: BacklogItems }
+  term Task { plural: Tasks }
+  term EstimationLogEntry { plural: EstimationLogEntries }
+  term Release { plural: Releases }
+  term ScheduledBacklogItem { plural: ScheduledBacklogItems }
+  term Sprint { plural: Sprints }
+  term CommittedBacklogItem { plural: CommittedBacklogItems }
+  term planBacklogItem { plural: planBacklogItems }
+  term scheduleRelease { plural: scheduleReleases }
+  term scheduleSprint { plural: scheduleSprints }
+  term scheduleBacklogItemForRelease { plural: scheduleBacklogItemForReleases }
+  term commitBacklogItemToSprint { plural: commitBacklogItemToSprints }
+  term uncommitBacklogItemFromSprint { plural: uncommitBacklogItemFromSprints }
+  term ProductDiscussionRequestedListener { plural: ProductDiscussionRequestedListeners }
+  term DiscussionTimeoutSweep { plural: DiscussionTimeoutSweeps }
+  term DiscussionStartedListener { plural: DiscussionStartedListeners }
+  term Forum { plural: Forums }
+  term Discussion { plural: Discussions }
+  term Post { plural: Posts }
+  term DiscussionStartedRelay { plural: DiscussionStartedRelays }
+  term startDiscussion { plural: startDiscussions }
+  term postToDiscussion { plural: postToDiscussions }
+  term moderatePost { plural: moderatePosts }
+  term ExclusiveDiscussionCreation { plural: ExclusiveDiscussionCreations }
 }

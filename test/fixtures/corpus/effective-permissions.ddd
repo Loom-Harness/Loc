@@ -17,7 +17,7 @@ system Perms {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
 
   subdomain Shop {
-    tenancy using Org
+    tenancy using Org { membership using Member(manage: membersAdd, profileReaders: ProfileReader) }
     sensitivity { pii }
     permissions { ordersClose  ordersRead  membersAdd }
     context Sales has handlers {
@@ -26,14 +26,13 @@ system Perms {
       }
 
       policy ProfileReader(): bool = currentUser.permissions.contains(membersAdd)
-      aggregate Member is tenantOwned has tenantMembership(manage: membersAdd, profileReaders: ProfileReader) { }
+      aggregate Member is tenantOwned { }
 
       aggregate Order is tenantOwned has crud {
         title: string
         open: bool immutable = true
 
-        operation close() {
-          requires currentUser.permissions.contains(ordersClose)
+        operation close() requires currentUser.permissions.contains(ordersClose) {
           open := false
         }
       }
@@ -47,9 +46,7 @@ system Perms {
       }
     }
   }
-  api PermsApi has routes(of: Shop) {
-    route GET "/members/mine" -> Sales.ListMyMembers
-  }
+  api PermsApi has routes(of: Shop)
   storage primary { type: postgres }
   resource state { for: Sales, kind: state, use: primary }
   deployable d {
@@ -82,7 +79,7 @@ system Perms {
     as { id: "ada", tenantId: "acme", permissions: [] }
     api.members.create({ email: "zoe@x.test", role: "clerk" })
     as { id: "zoe", tenantId: "acme", email: "zoe@x.test", emailVerified: true, permissions: [] }
-    expect(api.sales.listMyMembers().first().role).toBe("clerk")
+    expect(api.sales.myMemberships().first().role).toBe("clerk")
   }
 
   test e2e "the erasure fan-out runs as the system principal" against d {
@@ -95,4 +92,12 @@ system Perms {
     expect(api.memberEraseEverywhere.instances().count()).toBe(1)
     api.memberEraseEverywhere.instance(r)
   }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term Order { plural: Orders }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
 }

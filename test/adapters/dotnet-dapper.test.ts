@@ -73,7 +73,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: dotnet { persistence: ${deployable} }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 describe("dapper persistence adapter — dotnet (Phase 5c)", () => {
   it("is registered as a real persistence adapter", () => {
@@ -172,7 +174,9 @@ system D {
   resource s { for: O, kind: eventLog, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  port: 8080   serves: none
 }
-}`;
+}
+language Domain { term Account { plural: Accounts } }
+`;
 
   it("accepts persistedAs: eventLog and emits the Dapper event store", async () => {
     const { files, errors } = await emit(esSys);
@@ -219,7 +223,9 @@ system D {
   resource s { for: O, kind: eventLog, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  port: 8080   serves: none
 }
-}`;
+}
+language Domain { term Account { plural: Accounts } term LedgerLine { plural: LedgerLines } }
+`;
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]); // the event-sourced-containment gate is lifted
     const repo = inlineDapperScope(
@@ -257,7 +263,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Tag { plural: Tags } term Order { plural: Orders } }
+`;
 
   it("emits the join table, bulk loader, and save sync", async () => {
     const { files, errors } = await emit(SRC);
@@ -301,7 +309,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Tag { plural: Tags } term Order { plural: Orders } }
+`;
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]); // no longer rejected by the find-predicate gate
     const repo = inlineDapperScope(
@@ -346,7 +356,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Customer { plural: Customers } }
+`;
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]); // the dapper seed gate is lifted
     const seed = dotnetFile(files, "api/Infrastructure/Persistence/Seed.cs")!;
@@ -391,7 +403,9 @@ system D {
         storage pg { type: postgres }
         resource s { for: O, kind: state, use: pg }
         deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-      }`;
+      }
+language Domain { term Order { plural: Orders } term W { plural: Ws } }
+`;
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]); // the workflow-subscription gate is lifted
     // The persistence-neutral saga handler injects ISagaStateStore<WState>;
@@ -436,7 +450,9 @@ system D {
         storage pg { type: postgres }
         resource s { for: O, kind: state, use: pg }
         deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-      }`;
+      }
+language Domain { term Order { plural: Orders } term W { plural: Ws } }
+`;
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]);
     // Dapper outbox dispatcher + relay — raw Npgsql, no AppDbContext / EF.
@@ -486,7 +502,9 @@ system D {
         resource s { for: O, kind: state, use: pg }
         resource wf { for: O, kind: eventLog, use: pg }
         deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s, wf]  serves: A  port: 8080 }
-      }`;
+      }
+language Domain { term Order { plural: Orders } term W { plural: Ws } }
+`;
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]);
     const ports = dotnetFile(files, "api/Infrastructure/Persistence/DapperPersistencePorts.cs")!;
@@ -523,7 +541,9 @@ system D {
           }
         } }
         storage pg { type: postgres }  resource s { for: O, kind: state, use: pg, shape: { Cart: embedded } }
-        deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 } }`;
+        deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 } }
+language Domain { term Cart { plural: Carts } term Box { plural: Boxes } term Item { plural: Items } }
+`;
     const { errors, files } = await emit(src);
     expect(errors).toEqual([]);
     // The containment column serialises each part's ToSnapshot; the nested
@@ -568,7 +588,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } term LineItem { plural: LineItems } term ShipInfo { plural: ShipInfos } }
+`;
 
   it("emits child tables + a HydrateAsync load/save/delete graph", async () => {
     const { files, errors } = await emit(PARTS);
@@ -634,7 +656,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } term Box { plural: Boxes } term Item { plural: Items } term Tag { plural: Tags } }
+`;
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]); // the part-in-part gate is lifted for the relational shape
     const schema = dapperDdl(files);
@@ -689,7 +713,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Tag { plural: Tags } term Order { plural: Orders } term LineItem { plural: LineItems } }
+`;
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]); // the contains+association gate is lifted
     const repo = inlineDapperScope(
@@ -747,7 +773,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } term LineItem { plural: LineItems } }
+`;
     const { errors } = await emit(src);
     expect(errors).toEqual([]); // the part-collection-field gate is lifted
   });
@@ -772,7 +800,9 @@ system D {
     }
   } }
   storage pg { type: postgres }  resource s { for: O, kind: state, use: pg }
-  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 } }`;
+  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 } }
+language Domain { term Order { plural: Orders } term LineItem { plural: LineItems } term Tag { plural: Tags } }
+`;
     const { files, errors } = await emit(src);
     // No "impossible storage shape" gate — the inferred containment is valid.
     expect(errors).toEqual([]);
@@ -817,7 +847,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg, shape: { Cart: document } }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Cart { plural: Carts } term CartLine { plural: CartLines } }
+`;
 
   it("no longer rejects shape: document; emits a (id, data, row_version) blob table + JSONB repository", async () => {
     const { files, errors } = await emit(DOC);
@@ -893,7 +925,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg, shape: { Cart: embedded } }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Cart { plural: Carts } term CartLine { plural: CartLines } term Coupon { plural: Coupons } }
+`;
 
   it("no longer rejects shape: embedded; folds containments into JSONB columns (no child tables)", async () => {
     const { files, errors } = await emit(EMB);
@@ -958,7 +992,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: ownTable } }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [Parties]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } term Vendor { plural: Vendors } }
+`;
 
   it("no longer rejects TPC inheritance; each concrete gets a standalone merged-field table", async () => {
     const { files, errors } = await emit(TPC);
@@ -1008,7 +1044,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [Parties]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Tag { plural: Tags } term Party { plural: Parties } term Customer { plural: Customers } term Note { plural: Notes } }
+`;
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]); // the TPH-with-contains gate is lifted
     const schema = dapperDdl(files);
@@ -1067,7 +1105,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [Parties]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } term Vendor { plural: Vendors } }
+`;
 
   it("no longer rejects TPH; emits one shared kind-discriminated table", async () => {
     const { files, errors } = await emit(TPH);
@@ -1225,7 +1265,9 @@ system D {
     platform: dotnet { persistence: dapper }
     contexts: [O]  dataSources: [s]  serves: A  port: 8080  auth: required tenant: user.tenantId
   }
-}`;
+}
+language Domain { term Invoice { plural: Invoices } term Org { plural: Orgs } }
+`;
 
   it("no longer rejects principal stamps/filters; binds them from the ambient principal", async () => {
     const { files, errors } = await emit(AUTH_SRC);
@@ -1298,7 +1340,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
   it("no longer rejects provenanced fields; round-trips the co-located column + flushes history", async () => {
     const { files, errors } = await emit(PROV_SRC);
@@ -1356,7 +1400,9 @@ system D {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Customer { plural: Customers } }
+`;
 
   it("no longer rejects retrievals; emits Run<Name>Async as parameterised SQL", async () => {
     const { files, errors } = await emit(SRC);
@@ -1402,7 +1448,7 @@ system H {
     tenancy using Org
     context O has handlers {
       aggregate Account is tenantOwned has crud { balance: int }
-      aggregate Org is tenantRegistry has crud {
+      aggregate Org has crud {
         name: string
       }
       policy { allow local on Account }
@@ -1412,7 +1458,9 @@ system H {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080  auth: required tenant: user.tenantId }
-}`;
+}
+language Domain { term Account { plural: Accounts } term Org { plural: Orgs } }
+`;
 
   // The flat tenant floor is a raw-SQL fragment naming a principal parameter;
   // the fragment and its binding are the pair that can disagree silently — a

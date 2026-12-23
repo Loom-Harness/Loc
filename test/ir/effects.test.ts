@@ -29,6 +29,7 @@ import {
   repoVerbEffect,
 } from "../../src/util/repository-contract.js";
 import { parseString } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 function src(members: string): string {
   return `
@@ -37,6 +38,7 @@ function src(members: string): string {
         name: string
         count: int
         operation bump() { count := count + 1 }
+        destroy { }
       }
       event Bumped { item: Item id }
       criterion Busy of Item = count > 10
@@ -91,7 +93,7 @@ function render(e: EffectIR): string {
 /** The first body in the context: a workflow's first create, else the first
  *  command handler. */
 async function firstBody(members: string): Promise<EffectBodyIR> {
-  const { model } = await parseString(src(members), { validate: false });
+  const { model } = await parseString(withPlurals(src(members)), { validate: false });
   const ctx = allContexts(lowerModel(model))[0]!;
   const body = ctx.workflows[0]?.creates[0] ?? ctx.commandHandlers?.[0];
   if (!body) throw new Error("fixture declares no workflow create or command handler");
@@ -105,7 +107,7 @@ async function expectEffects(members: string, expected: string[]): Promise<void>
 /** Like {@link expectEffects}, with the callees' declared effects resolved
  *  against the fixture's context. */
 async function expectResolvedEffects(members: string, expected: string[]): Promise<void> {
-  const { model } = await parseString(src(members), { validate: false });
+  const { model } = await parseString(withPlurals(src(members)), { validate: false });
   const ctx = allContexts(lowerModel(model))[0]!;
   const body = ctx.workflows[0]?.creates[0] ?? ctx.commandHandlers?.[0];
   if (!body) throw new Error("fixture declares no workflow create or command handler");
@@ -113,10 +115,14 @@ async function expectResolvedEffects(members: string, expected: string[]): Promi
 }
 
 /** AST + IR diagnostic codes for the fixture. */
-const IR_BACKSTOPS = new Set(["loom.unresolved-type", "loom.ir-ill-formed"]);
+const IR_BACKSTOPS = new Set([
+  "loom.unresolved-type",
+  "loom.ir-ill-formed",
+  "loom.workflow-create-position",
+]);
 
 async function codes(members: string): Promise<string[]> {
-  const { model, diagnostics } = await parseString(src(members), { validate: true });
+  const { model, diagnostics } = await parseString(withPlurals(src(members)), { validate: true });
   const ast = diagnostics
     .filter((d) => d.severity === 1)
     .map((d) => String(d.code ?? (d.data as { code?: string } | undefined)?.code ?? ""));
@@ -588,8 +594,10 @@ describe("workflow factory calls: positional and named are one create", () => {
   ] as const) {
     it(`refuses \`${call}\` with ${code}`, async () => {
       const { diagnostics } = await parseString(
-        src(`${POLL}
+        withPlurals(
+          src(`${POLL}
       workflow W { create(n: string) { let x = ${call} } }`),
+        ),
         { validate: true },
       );
       const hit = diagnostics.filter((d) => d.code === code);

@@ -1,0 +1,47 @@
+// A folded projection over a tenant's events: its rows are read by that tenant only.
+system LeakFold {
+  roles { hr staff }
+  user { id: guid  tenantId: string  role: string }
+
+  subdomain Core {
+    tenancy using Org
+    context Work has handlers {
+      aggregate Org has crud { name: string }
+      policy { write Org requires currentUser.role == hr }
+      aggregate Bill is tenantOwned has crud {
+        code: string
+        operation pay(amount: int) { emit Paid { bill: id, code: code, amount: amount } }
+      }
+      event Paid is tenantOwned { bill: Bill id  code: string  amount: int }
+      projection Payments keyed by bill {
+        bill: Bill id
+        code: string
+        total: int = 0
+        on(p: Paid) {
+          code := p.code
+          total := total + p.amount
+        }
+      }
+    }
+  }
+  api WorkApi has routes(of: Core) {
+
+  }
+  storage pg { type: postgres }
+  resource state { for: Work, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Work]
+    dataSources: [state]
+    serves: WorkApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Bill { plural: Bills }
+  term Payments { plural: Paymentses }
+}

@@ -10,13 +10,10 @@ import { printStructural } from "../../src/language/print/print-structural.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseRaw } from "../_helpers/parse.js";
 
-/** \`founded\` adds the rule that says who may found a tenant, and the access
- *  record the registry rung needs — a model that validates needs them; one
- *  that only lowers does not. */
+/** \`founded\` adds the rule that says who may found a tenant — a model that
+ *  validates needs it; one that only lowers does not. */
 const FOUNDED = `
-      policy { write Org requires currentUser.role == admin }
-      aggregate AccessRecord is tenantOwned, accessRecord { }
-      policy { read AccessRecord requires currentUser.role == admin }`;
+      policy { write Org requires currentUser.role == admin }`;
 const system = (policy: string, founded = false) => `
 system S {
   roles { admin boss }
@@ -24,7 +21,7 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org is tenantRegistry has crud { name: string }
+      aggregate Org has crud { name: string }
       aggregate Doc is tenantOwned, auditable has crud { title: string  open: bool }
       policy { ${policy} }${founded ? FOUNDED : ""}
     }
@@ -109,7 +106,7 @@ system S {
       aggregate Org { name: string }
       aggregate Doc is tenantOwned {
         title: string
-        create(title: string) { requires currentUser.role == admin  title := title }
+        create(title: string) requires currentUser.role == admin { title := title }
         destroy { }
       }
       policy { read Doc requires true  read Org requires true  ${policy} }

@@ -51,6 +51,12 @@ export type StmtIR = (
       kind: "emit";
       eventName: string;
       fields: { name: string; value: ExprIR }[];
+      /** The org the event is raised in, when the emit sits in an aggregate
+       *  operation's `with organizationContext.org = <org> { … }` block
+       *  (docs/tenancy.md → "Events between orgs").  Every emit of one block
+       *  shares the one lowered `<org>` node.  Absent: the event is raised in
+       *  the operation's own frame. */
+      inOrg?: ExprIR;
     }
   | {
       kind: "call";

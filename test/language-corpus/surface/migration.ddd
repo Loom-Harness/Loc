@@ -1,0 +1,34 @@
+// Surface fixture: the `migration` block and every step kind — the raw `sql`
+// step (after and `before` the structural DDL), the column rename and
+// backfill, and the table rename in place and across contexts.
+version 0
+
+system Ledger {
+  context Sales {
+    aggregate Order {
+      quantity: int
+      status: string
+      rank: int
+    }
+    aggregate PurchaseNote { text: string }
+  }
+  context Archive {
+    aggregate Memo { text: string }
+  }
+}
+
+migration "evolve-orders" {
+  sql before "DELETE FROM sales.orders WHERE quantity < 0"
+  Order.qty -> quantity
+  Order.status := "pending"
+  Order.rank := quantity + 1
+  Note -> PurchaseNote
+  Sales.Draft -> Archive.Memo
+  sql "UPDATE sales.orders SET rank = 0 WHERE rank IS NULL"
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term PurchaseNote { plural: PurchaseNotes }
+  term Memo { plural: Memos }
+}

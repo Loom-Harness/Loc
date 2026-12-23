@@ -14,6 +14,7 @@ import {
 import {
   applyDestructivePolicy,
   buildMigrations,
+  deltaRecords,
   describeMigration,
   diffSchema,
   type MigrationDelta,
@@ -28,7 +29,7 @@ import {
   type OpenApiDiff,
   type OpenApiDocument,
 } from "./openapi-diff.js";
-import { memorySnapshotStore, type SnapshotStore } from "./snapshot.js";
+import { canonicalSnapshot, memorySnapshotStore, type SnapshotStore } from "./snapshot.js";
 
 // ---------------------------------------------------------------------------
 // What a model change implies for the schema and the wire contract — the one
@@ -269,7 +270,9 @@ export function migrationStatus(loom: EnrichedLoomModel, chain: MigrationChain):
       chain: d.chain,
       module: d.module,
       ...(head ? { head: { version: head.version, name: head.name } } : {}),
-      unrecordedSteps: d.steps.length,
+      // A stored-event shape change writes no step and still has to be
+      // recorded, so it counts as one.
+      unrecordedSteps: d.steps.length || (deltaRecords(d) ? 1 : 0),
       destructive: messages.length > 0,
       ...(messages.length > 0 ? { destructiveMessage: messages.join("\n") } : {}),
     };
@@ -307,6 +310,57 @@ export function evolveSystem(
   curSys: EnrichedSystemIR,
   baseSys: EnrichedSystemIR | null,
   chainHeads: SnapshotStore | null,
+): SystemEvolution {
+  return evolveAgainst(
+    loom,
+    curSys,
+    baseSys,
+    chainHeads,
+    baseSys ? renderSystemOpenApi(baseSys) : null,
+  );
+}
+
+/** The reference artefacts of one system, as a frozen corpus stores them:
+ *  each backend deployable's reference OpenAPI document (by deployable slug)
+ *  and each migration chain's schema (by chain key). */
+export interface SystemReferences {
+  contracts: Record<string, string>;
+  schema: Record<string, SchemaSnapshot>;
+}
+
+/** Render `sys`'s reference artefacts.  Neither needs a backend: both are
+ *  derived from the model. */
+export function renderSystemReferences(sys: EnrichedSystemIR): SystemReferences {
+  const schema: Record<string, SchemaSnapshot> = {};
+  for (const bm of buildMigrations(sys, memorySnapshotStore())) {
+    schema[chainKey(bm.chain, bm.module)] = canonicalSnapshot(bm.next);
+  }
+  return { contracts: Object.fromEntries(renderSystemOpenApi(sys)), schema };
+}
+
+/** Diff `curSys` against stored reference artefacts with the classifier
+ *  `ddd diff` uses: the schema through the destructive migration gate, the
+ *  contracts through the OpenAPI classifier. */
+export function evolveAgainstReferences(
+  loom: EnrichedLoomModel,
+  curSys: EnrichedSystemIR,
+  refs: SystemReferences,
+): SystemEvolution {
+  return evolveAgainst(
+    loom,
+    curSys,
+    null,
+    memorySnapshotStore(refs.schema),
+    new Map(Object.entries(refs.contracts)),
+  );
+}
+
+function evolveAgainst(
+  loom: EnrichedLoomModel,
+  curSys: EnrichedSystemIR,
+  baseSys: EnrichedSystemIR | null,
+  chainHeads: SnapshotStore | null,
+  baseContracts: ReadonlyMap<string, string> | null,
 ): SystemEvolution {
   let store = chainHeads;
   if (!store) {
@@ -350,7 +404,7 @@ export function evolveSystem(
     const text = refusalText(r);
     destructive.set(r.module, prior ? `${prior}\n${text}` : text);
   }
-  const wire = baseSys ? diffSystemContracts(baseSys, curSys) : null;
+  const wire = baseContracts ? diffContracts(baseContracts, renderSystemOpenApi(curSys)) : null;
   return {
     deltas,
     destructive,
@@ -362,9 +416,10 @@ export function evolveSystem(
 /** The reference OpenAPI documents of every backend deployable, classified
  *  change by change.  A deployable only one side has reads as every one of
  *  its operations removed or added. */
-function diffSystemContracts(baseSys: EnrichedSystemIR, curSys: EnrichedSystemIR): OpenApiDiff {
-  const before = renderSystemOpenApi(baseSys);
-  const after = renderSystemOpenApi(curSys);
+function diffContracts(
+  before: ReadonlyMap<string, string>,
+  after: ReadonlyMap<string, string>,
+): OpenApiDiff {
   const slugs = [...new Set([...before.keys(), ...after.keys()])].sort();
   const read = (text: string | undefined): OpenApiDocument => (text ? JSON.parse(text) : {});
   const changes: OpenApiChange[] = [];

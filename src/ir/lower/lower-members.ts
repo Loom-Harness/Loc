@@ -35,7 +35,7 @@ import {
 // Re-exported so this leaf and its `lower-workflow` sibling share the one
 // conservative plural rule set (`y→ies`, `s/x/z/ch/sh→es`, else `+s`) from
 // `util/naming` rather than a hand-copied twin.
-import { plural } from "../../util/naming.js";
+import { plural, repositoryName } from "../../util/naming.js";
 import type {
   ApplyIR,
   ContainmentIR,
@@ -58,8 +58,9 @@ import { isGuardedCall } from "../util/effects.js";
 import { blockAlwaysReturns, normalizeEarlyReturns } from "../util/if-normal-form.js";
 import { walkWorkflowStmtChildren } from "../util/walk.js";
 import { lowerCallableParams } from "./callable-params.js";
+import { gatedBody } from "./header-gates.js";
 import { lowerExpr, lowerExprInContext, retargetEnumValue } from "./lower-expr.js";
-import { lowerStatement, returnVariantOf } from "./lower-stmt.js";
+import { lowerBodyStatement, lowerStatement, returnVariantOf } from "./lower-stmt.js";
 import { cstText, type Env, inPart, lowerType, markUnchecked, withLocal } from "./lower-types.js";
 import { originFor } from "./origin.js";
 import { lowerRuleMessage } from "./rule-message.js";
@@ -144,6 +145,7 @@ export function lowerField(p: Property, env?: Env): FieldIR {
     ...(declared ? { access: declared, accessSource: "declared" as const } : {}),
     ...(defaultExpr ? { default: defaultExpr } : {}),
     ...(maskUnless ? { maskUnless } : {}),
+    ...(p.exposed ? { exposed: true } : {}),
     origin: originFor(p),
   };
 }
@@ -338,18 +340,20 @@ export function lowerOperation(op: Operation, outer: Env): OperationIR {
   // currentUser + resource).  Unlike `when`, params ARE in scope (an authz
   // check is routinely arg-aware), and `this` resolves against the loaded
   // aggregate (post-load evaluation, before mutations run).
-  if (op.gate) {
+  if (op.gates.length > 0) {
     let gateEnv = env;
     for (const p of op.params) {
       gateEnv = withLocal(gateEnv, p.name, "param", lowerType(p.type, env));
     }
     ir.statements = [
-      {
-        kind: "requires",
-        expr: lowerExpr(op.gate, gateEnv),
-        source: cstText(op.gate),
-        origin: originFor(op),
-      },
+      ...op.gates.map(
+        (g): StmtIR => ({
+          kind: "requires",
+          expr: lowerExpr(g, gateEnv),
+          source: cstText(g),
+          origin: originFor(op),
+        }),
+      ),
       ...ir.statements,
     ];
   }
@@ -372,7 +376,7 @@ export function lowerCreate(c: Create, env: Env): OperationIR {
       name: c.name ?? "create",
       canonical: c.name == null,
       params: c.params,
-      body: c.body,
+      body: gatedBody(c),
       visibility: "public",
       extern: false,
       audited: c.audited ?? false,
@@ -390,7 +394,7 @@ export function lowerDestroy(d: Destroy, env: Env): OperationIR {
       name: d.name ?? "destroy",
       canonical: d.name == null,
       params: d.params,
-      body: d.body,
+      body: gatedBody(d),
       visibility: "public",
       extern: false,
       audited: d.audited ?? false,
@@ -452,8 +456,8 @@ function lowerActionBody(spec: ActionSpec, env: Env): OperationIR {
   }
   const stmts: StmtIR[] = [];
   for (const s of spec.body) {
-    const result = lowerStatement(s, inner);
-    stmts.push(result.stmt);
+    const result = lowerBodyStatement(s, inner);
+    stmts.push(...result.stmts);
     inner = result.envAfter;
   }
   const tail = fallThroughReturn(spec, stmts);
@@ -576,7 +580,7 @@ export function computeSaves(
   }
   for (const st of statements) {
     if (st.kind === "factory-let") {
-      const repoName = repoForAgg.get(st.aggName) ?? plural(st.aggName);
+      const repoName = repoForAgg.get(st.aggName) ?? repositoryName(st.aggName);
       saves.push({ name: st.name, aggName: st.aggName, repoName });
     } else if (
       st.kind === "repo-let" &&
@@ -606,7 +610,7 @@ export function ifBranchSaves(
   for (const name of new Set([...opCallTargets, ...serviceMutated])) {
     const aggName = outerAgg(name);
     if (!aggName || saves.some((s) => s.name === name)) continue;
-    saves.push({ name, aggName, repoName: repoForAgg.get(aggName) ?? plural(aggName) });
+    saves.push({ name, aggName, repoName: repoForAgg.get(aggName) ?? repositoryName(aggName) });
   }
   return saves;
 }

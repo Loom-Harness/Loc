@@ -52,7 +52,7 @@ import {
 } from "../../language/generated/ast.js";
 import { handlerReturnGuard, terminalMatchReturns } from "../../language/handler-return.js";
 import { queryNamesOf } from "../../language/repo-query-arg.js";
-import { upperFirst } from "../../util/naming.js";
+import { repositoryName, upperFirst } from "../../util/naming.js";
 import {
   namedRepoCallOp,
   repoVerbEffect,
@@ -87,6 +87,7 @@ import {
   type SaveResolver,
 } from "../util/domain-service-tier.js";
 import { lowerCallableParams } from "./callable-params.js";
+import { gatedBody } from "./header-gates.js";
 import { type HoistableRead, hoistableReads, hoistableReadsInExpr } from "./hoist-reads.js";
 import { resolveBypass } from "./lower-capabilities.js";
 import {
@@ -97,6 +98,7 @@ import {
   lowerExpr,
   lowerExprAsDeclared,
   lowerExprInContext,
+  lowerPortCall,
   passType,
 } from "./lower-expr.js";
 import {
@@ -105,7 +107,6 @@ import {
   lowerApply,
   lowerField,
   lowerFunction,
-  plural,
 } from "./lower-members.js";
 import { lowerSendFields, lowerSendResult, sendContext } from "./lower-send.js";
 import { emitEventOf, matchStmtHasElse } from "./lower-stmt.js";
@@ -267,9 +268,11 @@ function lowerWorkflowCreate(
   // instance) and prepended, reusing the workflow renderer's `requires`→403
   // (`ensure(_, :forbidden)` / `ForbiddenError`) path with no new emitter.
   const gateEnv = inner;
-  const statements: WorkflowStmtIR[] = c.gate
-    ? [{ kind: "requires", expr: lowerExpr(c.gate, gateEnv), source: cstText(c.gate) }]
-    : [];
+  const statements: WorkflowStmtIR[] = c.gates.map((g) => ({
+    kind: "requires",
+    expr: lowerExpr(g, gateEnv),
+    source: cstText(g),
+  }));
   // A terminal `return <expr>` (the `create(…): T` result) is held apart as
   // `returnValue`, exactly as `lowerHandlerBody` does for a commandHandler —
   // the workflow statement vocabulary has no `return` arm.  Placement (last,
@@ -360,7 +363,7 @@ export function lowerCommandHandler(
       params,
       extern: true,
       ...(h.returnType ? { returnType: lowerType(h.returnType, env) } : {}),
-      statements: lowerExternGates(h.body, inner, ctx, lowered),
+      statements: lowerExternGates(gatedBody(h), inner, ctx, lowered),
       savesAtExit: [],
       returnTags: [],
     };
@@ -371,7 +374,7 @@ export function lowerCommandHandler(
   // value), so a return left in `statements` lowers to the `__bad__` sentinel.
   const declared = h.returnType ? lowerType(h.returnType, env) : undefined;
   const { statements, returnValue, returnTags } = lowerEntryBody(
-    h.body,
+    gatedBody(h),
     inner,
     { aggsByName, reposByName, repoForAgg, saveResolver },
     declared,
@@ -440,14 +443,14 @@ export function lowerQueryHandler(
       params,
       extern: true,
       returnType: lowerType(h.returnType, env),
-      statements: lowerExternGates(h.body, inner, ctx, lowered),
+      statements: lowerExternGates(gatedBody(h), inner, ctx, lowered),
       savesAtExit: [],
       returnTags: [],
     };
   }
   const declared = lowerType(h.returnType, env);
   const { statements, returnValue, returnTags } = lowerEntryBody(
-    h.body,
+    gatedBody(h),
     inner,
     { aggsByName, reposByName, repoForAgg, saveResolver },
     declared,
@@ -1025,7 +1028,7 @@ function lowerWorkflowStatementInner(
     const iterableType = passType(stmt.iterable, env);
     const elementType = iterableType.kind === "array" ? iterableType.element : undefined;
     const varAggName = elementType?.kind === "entity" ? elementType.name : "Unknown";
-    const repoName = repoForAgg.get(varAggName) ?? plural(varAggName);
+    const repoName = repoForAgg.get(varAggName) ?? repositoryName(varAggName);
     // Bind the loop var to the element type so body op-calls resolve `o`'s
     // aggregate; fall back to the (possibly Unknown) entity type when the
     // iterable didn't infer to an array (the validator surfaces that).
@@ -1095,7 +1098,7 @@ function lowerWorkflowStatementInner(
     const repo = findCall?.repo ?? keyFind?.repo ?? anyRepoCall?.repo;
     const aggName = repo?.aggregate?.ref?.name ?? boundLocal?.aggName ?? "Unknown";
     const repoName = repo?.name ?? (boundLocal ? (repoForAgg.get(aggName) ?? "") : "");
-    const saveRepoName = repoForAgg.get(aggName) ?? plural(aggName);
+    const saveRepoName = repoForAgg.get(aggName) ?? repositoryName(aggName);
     const varType: TypeIR = { kind: "entity", name: aggName, declKind: "aggregate" };
     const { statements: thenBody } = lowerWorkflowStatements(
       stmt.thenBody,
@@ -1256,7 +1259,7 @@ function lowerWorkflowStatementInner(
           ? {
               name: arm.binding,
               aggName: varType.name,
-              repoName: repoForAgg.get(varType.name) ?? plural(varType.name),
+              repoName: repoForAgg.get(varType.name) ?? repositoryName(varType.name),
             }
           : undefined;
       const isError = isErrorVariantTag(variantTag(varType), env);
@@ -1332,7 +1335,7 @@ function lowerWorkflowStatementInner(
     // factory-let: `Agg.create(…)`
     const factory = matchFactoryCall(expr, aggsByName);
     if (factory) {
-      const repoName = repoForAgg.get(factory.aggName) ?? plural(factory.aggName);
+      const repoName = repoForAgg.get(factory.aggName) ?? repositoryName(factory.aggName);
       // Per-field target type, so a bare numeric literal flowing into a
       // money/decimal/long-typed create input is promoted to the precise
       // typed literal (`threshold: 0` → `lit("decimal", "0")`) — the same
@@ -1713,6 +1716,19 @@ function lowerWorkflowStatementInner(
           };
         }
       }
+      // `PaymentGateway.notify(ref: r)` — a port operation written as a
+      // statement, its result (if any) discarded.  An outside call, like a
+      // bare resource verb, so it rides the same statement.
+      if (!env.locals.has(lv.head)) {
+        const port = lowerPortCall(
+          env,
+          lv.head,
+          lv.tail[0]!,
+          (lv.args ?? []).map((a) => lowerExpr(a.value, env)),
+          (lv.args ?? []).map((a) => a.name || undefined),
+        );
+        if (port) return { stmt: { kind: "resource-call", call: port }, envAfter: env };
+      }
       // `<Repo>.remove(o)` — a repository DELETE
       // (destroy) call written as a bare handler statement.  Recognised BEFORE
       // the generic op-call fallback so a repo head naming a write verb isn't
@@ -1881,7 +1897,7 @@ function lowerBoundMutatingCall(
   const saveOf = (name: string, aggName: string) => ({
     name,
     aggName,
-    repoName: repoForAgg.get(aggName) ?? plural(aggName),
+    repoName: repoForAgg.get(aggName) ?? repositoryName(aggName),
   });
   const resultOf = (mutated: { name: string; aggName: string; repoName: string }[]) => {
     const type = stmt.type ? lowerType(stmt.type, env) : passType(expr, env);

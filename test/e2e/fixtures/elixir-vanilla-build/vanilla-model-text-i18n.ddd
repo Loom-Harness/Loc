@@ -51,7 +51,7 @@ system Crud {
 
   api TasksApi has routes(of: Core), pagedRoute(of: TasksInProject) { }
 
-  ui WebApp has scaffold(subdomains: [Core]) {
+  ui WebApp has scaffold(subdomains: [Core], api: [TasksApi]) {
   }
 
   storage primary { type: postgres }
@@ -66,4 +66,9 @@ system Crud {
     port: 4000,
     design: coreComponents
   }
+}
+
+language Domain {
+  term Project { plural: Projects }
+  term Task { plural: Tasks }
 }

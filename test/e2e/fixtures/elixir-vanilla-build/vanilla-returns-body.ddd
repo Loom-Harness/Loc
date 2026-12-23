@@ -19,9 +19,8 @@ system Inventory {
         quantity: int
 
         // Returns the (mutated) Item on success, NotFound on a guard miss.
-        operation adjust(delta: int): Item or NotFound {
+        operation adjust(delta: int): Item or NotFound requires quantity + delta >= 0 {
           precondition delta != 0
-          requires quantity + delta >= 0
           quantity := quantity + delta
           emit Adjusted { sku: sku, delta: delta }
         }
@@ -41,4 +40,8 @@ system Inventory {
     serves: StockApi
     port: 4000
   }
+}
+
+language Domain {
+  term Item { plural: Items }
 }

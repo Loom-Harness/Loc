@@ -39,7 +39,7 @@ system BrokerChannels {
       published event ProductAnnounced { product: Product id, sku: string }
       published event ProductListed { product: Product id, sku: string }
       published event ProductLogged { product: Product id, sku: string }
-      channel Announcements { carries: ProductAnnounced }
+      channel Announcements { carries: ProductAnnounced  retention: ephemeral }
       channel Listings { carries: ProductListed  delivery: queue  retention: ephemeral }
       channel History { carries: ProductLogged  delivery: queue  retention: work }
 
@@ -122,4 +122,12 @@ system BrokerChannels {
     port: 3002
     serves: CatalogApi
   }
+}
+
+language Domain {
+  term Product { plural: Products }
+  term Sighting { plural: Sightings }
+  term Announced { plural: Announceds }
+  term Listed { plural: Listeds }
+  term Logged { plural: Loggeds }
 }

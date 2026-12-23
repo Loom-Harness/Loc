@@ -24,7 +24,7 @@ system Reaping {
       event SweepRan  { sweep: Sweep id, at: datetime }
 
       // The dispatcher is channel-routed, so the tick is carried like any event.
-      channel Ticks { carries: SweepTick }
+      channel Ticks { carries: SweepTick  retention: ephemeral }
 
       // React with the EXISTING event-triggered create — one saga instance per
       // tick, correlated by the tick's id.  Zero new workflow grammar.
@@ -51,4 +51,9 @@ system Reaping {
   // ── System scope — infrastructure binding, mirrors channelSource. ──
   // Cadence lives HERE, swappable per environment.
   timerSource sweep { for: SweepTick, cron: "*/5 * * * *" }   // every 5 min — standard cron
+}
+
+language Domain {
+  term Sweep { plural: Sweeps }
+  term SweepRun { plural: SweepRuns }
 }

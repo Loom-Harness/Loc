@@ -35,7 +35,9 @@ system Shop {
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
   deployable api { platform: ${platformSource(platform)} contexts: [Shop] dataSources: [st] serves: OApi port: 4000 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 const fileEndingWith = (files: Map<string, string>, suffix: string): string => {
   if (suffix.endsWith(".py")) {

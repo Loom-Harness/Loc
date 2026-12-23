@@ -33,7 +33,7 @@ const SYSTEM = `
           member: Member id
         }
         event Pinged { member: Member id }
-        channel Ch { carries: Pinged }
+        channel Ch { carries: Pinged  retention: ephemeral }
 
         workflow W {
           memberId: Member id

@@ -21,8 +21,7 @@ system Gatekeeper {
       aggregate Job {
         title: string
         status: string
-        operation approve() {
-          requires currentUser.role == admin
+        operation approve() requires currentUser.role == admin {
           status := "approved"
         }
       }
@@ -72,4 +71,8 @@ system Gatekeeper {
     port: 3001
     auth: ui
   }
+}
+
+language Domain {
+  term Job { plural: Jobs }
 }

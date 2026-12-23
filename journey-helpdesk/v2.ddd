@@ -36,7 +36,7 @@ system Helpdesk {
       aggregate SlaSweep {
         at: datetime
       }
-      channel Ticks { carries: SlaTick }
+      channel Ticks { carries: SlaTick  retention: ephemeral }
 
       criterion Overdue(at: datetime) of Ticket = status != Resolved && status != Closed && breached == false
       retrieval OverdueTickets(at: datetime) of Ticket = Overdue(at)
@@ -55,8 +55,7 @@ system Helpdesk {
       // customer id comes from the verified principal, not the request.
       workflow openTicket requires currentUser.role == agent {
         ticket: Ticket id
-        create(number: string, subject: string, description: string, priority: Priority, customer: Customer id) {
-          requires currentUser.customerId == customer
+        create(number: string, subject: string, description: string, priority: Priority, customer: Customer id) requires currentUser.customerId == customer {
           let t = Ticket.create(number: number, subject: subject, description: description, priority: priority, customer: customer)
           emit TicketOpened { ticket: t.id, priority: priority, at: now() }
         }
@@ -117,12 +116,10 @@ system Helpdesk {
         derived overdue: bool = isOpen && now() > dueAt
         invariant resolvedAt != null when status == Resolved
 
-        create(number: string, subject: string, description: string, priority: Priority, customer: Customer id) {
-          requires currentUser.role == agent
+        create(number: string, subject: string, description: string, priority: Priority, customer: Customer id) requires currentUser.role == agent {
         }
 
-        operation assign(to: Agent id) when isOpen {
-          requires currentUser.role == agent
+        operation assign(to: Agent id) requires currentUser.role == agent when isOpen {
           assignee := to
           if status == Open {
             status := InProgress
@@ -130,43 +127,36 @@ system Helpdesk {
           emit TicketAssigned { ticket: id, agent: to }
         }
 
-        operation comment(body: string, internal: bool) when status != Closed {
-          requires currentUser.role == agent || (currentUser.customerId == customer && !internal)
+        operation comment(body: string, internal: bool) requires currentUser.role == agent || (currentUser.customerId == customer && !internal) when status != Closed {
           precondition commentBodyRequired: body.length > 0
           comments += Comment { author: currentUser.id, body: body, internal: internal, at: now() }
         }
 
-        operation waitForCustomer() when status == InProgress {
-          requires currentUser.role == agent
+        operation waitForCustomer() requires currentUser.role == agent when status == InProgress {
           status := Waiting
         }
 
-        operation resolve() when isOpen {
-          requires currentUser.role == agent
+        operation resolve() requires currentUser.role == agent when isOpen {
           precondition assignTicketBeforeResolving: assignee != null
           status := Resolved
           resolvedAt := now()
           emit TicketResolved { ticket: id, at: now() }
         }
 
-        operation reopen() when status == Resolved {
-          requires currentUser.role == agent || currentUser.customerId == customer
+        operation reopen() requires currentUser.role == agent || currentUser.customerId == customer when status == Resolved {
           status := InProgress
           resolvedAt := null
         }
 
-        operation close() when status == Resolved {
-          requires currentUser.role == agent || currentUser.customerId == customer
+        operation close() requires currentUser.role == agent || currentUser.customerId == customer when status == Resolved {
           status := Closed
         }
 
-        operation changePriority(priority: Priority) when isOpen {
-          requires currentUser.role == agent
+        operation changePriority(priority: Priority) requires currentUser.role == agent when isOpen {
           this.priority := priority
         }
 
-        operation flagBreached() when overdue && !breached {
-          requires true
+        operation flagBreached() requires true when overdue && !breached {
           breached := true
           emit SlaBreached { ticket: id, priority: priority }
         }
@@ -241,4 +231,15 @@ migration "opened-at-becomes-created-at" {
   Ticket.updatedAt := createdAt
   Ticket.createdBy := "system"
   Ticket.updatedBy := "system"
+}
+
+language Domain {
+  term SlaSweep { plural: SlaSweeps }
+  term slaWatch { plural: slaWatches }
+  term openTicket { plural: openTickets }
+  term notifyResolved { plural: notifyResolveds }
+  term Customer { plural: Customers }
+  term Agent { plural: Agents }
+  term Ticket { plural: Tickets }
+  term Comment { plural: Comments }
 }

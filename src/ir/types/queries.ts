@@ -143,7 +143,7 @@ export function workflowIsGuarded(wf: WorkflowIR): boolean {
  *     so is the point: the reading tier's per-backend emission is still a later
  *     slice (`ExprIR.repoRead` carries "Per-backend EMISSION is a later slice"
  *     for the same reason), and today a `reading` service body emits a call
- *     against a read-port handle that was never threaded.  When that lands, the
+ *     against a read-repo handle that was never threaded.  When that lands, the
  *     rung follows the read into it without anyone having to rediscover this
  *     function — which is cheaper than the arm is dead-weight.
  *
@@ -426,7 +426,10 @@ function stmtUsesMoney(s: StmtIR): boolean {
     case "return":
       return exprUsesMoney(s.value);
     case "emit":
-      return s.fields.some((f) => exprUsesMoney(f.value));
+      return (
+        (s.inOrg !== undefined && exprUsesMoney(s.inOrg)) ||
+        s.fields.some((f) => exprUsesMoney(f.value))
+      );
     case "append":
       return s.args.some((a) => exprUsesMoney(a.value));
     case "call":

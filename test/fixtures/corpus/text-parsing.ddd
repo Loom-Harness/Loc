@@ -157,3 +157,7 @@ system TextParsing {
     expect(api.readings.getById(r)).toThrow(404)
   }
 }
+
+language Domain {
+  term Reading { plural: Readings }
+}

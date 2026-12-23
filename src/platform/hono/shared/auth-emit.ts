@@ -9,6 +9,7 @@ import {
   MALFORMED_DEV_CLAIMS_DETAIL,
 } from "../../../generator/_auth/dev-claims.js";
 import { devStubIdExpr } from "../../../generator/_auth/dev-stub-id.js";
+import { jsGlobal } from "../../../generator/_imports/ts.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { renderPrincipalCopyModule } from "../../../generator/typescript/emit/audit-history.js";
 import { authFile, authModule, barrel, obsModule } from "../../../generator/typescript/layout.js";
@@ -446,6 +447,12 @@ function renderUserTypes(user: UserIR, plan: OrgContextPlan, membership: boolean
     "  /** The originating user's id on the system principal — audit and logs",
     "   *  only, never read by a gate. */",
     "  causedBy?: string | null;",
+    "  /** The copy of the originating user on the system principal: what a",
+    "   *  `with currentUser = cause` delivery re-checks a registry rule with. */",
+    "  causeCopy?: Record<string, unknown> | null;",
+    "  /** On the system principal of a delivery between two orgs: the org it",
+    "   *  was sent from.  Null within one org. */",
+    "  sentFrom?: string | null;",
   ];
   const userDecl = [
     "export interface User extends UserClaims {",
@@ -602,7 +609,7 @@ function renderMiddleware(
         `  const homeUser: User = { ${claimsSpread}, operatingOrg: homeOrg };`,
         "  const frame = requestContext();",
         "  if (frame) frame.currentUser = homeUser;",
-        `  const operatingOrg = await orgContextFor(homeOrg, requestedOrgContext${admitsMember ? `, String(claims.${idField ?? "id"})` : ""});`,
+        `  const operatingOrg = await orgContextFor(homeOrg, requestedOrgContext${admitsMember ? `, String(claims.${idField ?? "id"}), homeUser` : ""});`,
         '  if (operatingOrg === null) return orgContextForbidden(c, requestedOrgContext ?? "", homeOrg);',
         ...(recordsAccess
           ? [
@@ -653,7 +660,7 @@ function renderMiddleware(
  *  (boot.ts).  \`canRead\` loads the requested registry row through the
  *  registry's read scope under the ambient (home) principal. */
 export interface OrgRegistry {
-  canRead(org: string): Promise<boolean>;
+  canRead(org: string, handle?: unknown): Promise<boolean>;
 ${
   admitsMember
     ? `
@@ -726,7 +733,7 @@ export function registerOrgRegistry(registry: OrgRegistry): void {
      : "no other org (this deployable does not host the registry),"
 }
  *  and \`null\` (refuse) otherwise — fail-closed. */
-async function orgContextFor(homeOrg: string, requested: string | undefined${admitsMember ? ", userId: string" : ""}): Promise<string | null> {
+async function orgContextFor(homeOrg: string, requested: string | undefined${admitsMember ? ", userId: string, principal: User" : ""}): Promise<string | null> {
   if (requested === undefined || requested === "") return homeOrg;
   ${named ? "" : 'if (homeOrg === "") return null;'}
   if (requested === homeOrg) return requested;
@@ -736,6 +743,10 @@ async function orgContextFor(homeOrg: string, requested: string | undefined${adm
       : admitsMember
         ? `if (orgRegistry === null) return null;
   if (await orgRegistry.canRead(requested)) return requested;
+  if (await orgRegistry.isMember(userId, requested)) return requested;
+  // An invite this request's verified e-mail claims is bound first, so the
+  // switch admits the caller into the org that just invited them.
+  if (!(await bindPendingInvites(principal))) return null;
   return (await orgRegistry.isMember(userId, requested)) ? requested : null;`
         : "return orgRegistry !== null && (await orgRegistry.canRead(requested)) ? requested : null;"
   }
@@ -811,23 +822,40 @@ function malformedDevClaims(c: Context, detail: string) {
  *  null: the registry's create route (the founder has no membership yet and the
  *  route's own gate decides), the caller's own memberships feed, and the
  *  session probe \`/api/auth/me\`. */
-export const MEMBERSHIP_ROLE_EXEMPT_ROUTES: ReadonlySet<string> = new Set(${JSON.stringify(membershipExempt)});
+export const MEMBERSHIP_ROLE_EXEMPT_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(membershipExempt)});
 
 /** The membership read, bound to the database by \`createApp\`: the role of
  *  \`userId\`'s active membership in \`org\` (the request's operating org), or null. */
 export interface MembershipRoles {
-  roleOf(userId: string, org: string): Promise<string | null>;
+  roleOf(userId: string, org: string, handle?: unknown): Promise<string | null>;
   /** Bind every pending membership invited by \`email\` (case-insensitive,
    *  not expired) to \`userId\`, copying \`name\` when given. */
   bind(userId: string, email: string, name: string | null): Promise<void>;
 }
 
-/** Binds \`currentUser.role\` to the caller's active membership in the operating
+${
+  admitsMember
+    ? `/** The invite bind the operating-org switch runs, registered by
+ *  \`membershipRoleMiddleware\`; unbound, no invite is claimed. */
+let pendingBinder: MembershipRoles["bind"] | null = null;
+
+/** Claim the invites addressed to the caller's verified e-mail; false when
+ *  there is nothing to claim them with. */
+async function bindPendingInvites(user: User): Promise<boolean> {
+  if (pendingBinder === null || user.isSystem === true) return false;
+  if (user.${bindEmail} == null || user.${bindVerified} !== true) return false;
+  await pendingBinder(String(user.${membershipIdField}), String(user.${bindEmail}), ${bindName});
+  return true;
+}
+
+`
+    : ""
+}/** Binds \`currentUser.role\` to the caller's active membership in the operating
  *  org; the token's own role claim is never read.  A caller with no active
  *  membership there is refused 403 (RFC 7807), whether or not the request reads
  *  the role, except on \`MEMBERSHIP_ROLE_EXEMPT_ROUTES\`. */
 export function membershipRoleMiddleware(roles: MembershipRoles) {
-  bindOrgRoleLookup((userId, org) => roles.roleOf(userId, org));
+  bindOrgRoleLookup((userId, org, handle) => roles.roleOf(userId, org, handle));${admitsMember ? "\n  pendingBinder = (userId, email, name) => roles.bind(userId, email, name);" : ""}
   return createMiddleware<{ Variables: { currentUser: User${accessVar} } }>(async (c, next) => {
     const user = c.get("currentUser");
     if (!user) {
@@ -883,7 +911,7 @@ import { verifyUserOrThrow } from "${authModule("verifier")}";
 /** The routes the middleware lets through without sign-in, as \`METHOD /path\`
  *  in the OpenAPI spelling; the served OpenAPI document marks every other
  *  operation as protected (\`openapi-security.ts\`). */
-export const ANONYMOUS_ROUTES: ReadonlySet<string> = new Set(${JSON.stringify(anonymous)});
+export const ANONYMOUS_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(anonymous)});
 
 /** The \`METHOD /path\` key of a router path (\`/api/orders/:id\`). */
 export function routeKey(method: string, path: string): string {
@@ -1035,7 +1063,7 @@ const ROLE_GRANTS: Readonly<Record<string, readonly string[]>> = ${JSON.stringif
 function addTokenRoleGrants(user: User): void {
   const role = (user as { role?: unknown }).role;
   const extra = typeof role === "string" && Object.hasOwn(ROLE_GRANTS, role) ? ROLE_GRANTS[role] : [];
-  if (extra.length > 0) user.${field} = [...new Set([...(user.${field} ?? []), ...extra])];
+  if (extra.length > 0) user.${field} = [...new ${jsGlobal("Set")}([...(user.${field} ?? []), ...extra])];
 }
 `;
   }
@@ -1104,18 +1132,27 @@ function renderSystemPrincipal(
     " *  onto the outbox row and the channel envelope (`tenantid` /",
     " *  `causedby`) so a reactor that runs",
     " *  after the request is gone — on the outbox relay, or in another",
-    " *  deployable — still runs as the system principal OF THAT TENANT. */",
+    " *  deployable — still runs as the system principal OF THAT TENANT.  An",
+    " *  event delivered from one org into another carries only the system and",
+    " *  the sending org (`deliveredInto`): no user crosses between orgs. */",
     "export interface EventOrigin {",
     "  tenant: string | null;",
     "  causedBy: string | null;",
     "  /** The copy of the raising principal (`principalCopy`): audit and logs",
     "   *  only; absent on an origin read back off a channel envelope. */",
     "  actor?: Record<string, unknown> | null;",
+    "  /** The copy of the user whose request started the chain — the actor, or",
+    "   *  the cause a system principal carries; absent off a channel envelope. */",
+    "  cause?: Record<string, unknown> | null;",
+    "  /** The org an event delivered between two orgs was sent from; absent",
+    "   *  within one org. */",
+    "  sentFrom?: string | null;",
     "}",
     "",
     "/** The ambient frame's event origin — null outside any principal (a timer",
     " *  tick, boot).  A system principal propagates its own origin, so an event",
-    " *  a reactor raises keeps the first user as `causedBy`. */",
+    " *  a reactor raises keeps the first user as `causedBy` (none after a",
+    " *  delivery between orgs) and the org a delivery was sent from. */",
     "export function currentEventOrigin(): EventOrigin | null {",
     "  const user = (requestContext()?.currentUser ?? null) as User | null;",
     "  if (user === null) return null;",
@@ -1123,11 +1160,14 @@ function renderSystemPrincipal(
     `    tenant: ${tenantOf},`,
     `    causedBy: ${causedByOf},`,
     "    actor: principalCopy(user as unknown as Record<string, unknown>),",
+    "    cause: user.isSystem ? (user.causeCopy ?? null) : principalCopy(user as unknown as Record<string, unknown>),",
+    "    ...(user.isSystem && user.sentFrom != null ? { sentFrom: user.sentFrom } : {}),",
     "  };",
     "}",
     "",
     "/** The system principal for an event origin: no claims, `isSystem`, the",
-    " *  origin's tenant, `causedBy` for audit.  Gates are evaluated against it",
+    " *  origin's tenant, `causedBy` and the org a delivery between orgs was",
+    " *  sent from for audit.  Gates are evaluated against it",
     " *  normally — a gate that admits it says `currentUser.isSystem || …`.  No",
     " *  origin (a timer tick) ⇒ an empty tenant, which matches no tenant-owned",
     " *  row. */",
@@ -1137,6 +1177,8 @@ function renderSystemPrincipal(
     ...tenantSlots,
     "    isSystem: true,",
     "    causedBy: origin?.causedBy ?? null,",
+    "    causeCopy: origin?.cause ?? null,",
+    "    sentFrom: origin?.sentFrom ?? null,",
     "  };",
     "}",
     "",
@@ -1175,17 +1217,36 @@ function renderSystemPrincipal(
     "  );",
     "}",
     "",
+    "/** The origin an org-less (shared) event carries: the raiser's `causedBy`",
+    " *  and actor, and no org.  A reaction to it runs as the system principal",
+    " *  with no org, whichever org the raising request operated in. */",
+    "export function orglessOrigin(origin: EventOrigin | null): EventOrigin | null {",
+    "  return origin === null ? null : { ...origin, tenant: null };",
+    "}",
+    "",
+    "/** The origin of an event raised in org `to` on behalf of org `from`, from",
+    " *  a frame whose origin is `origin`.  Within one org, or from no org, it is",
+    " *  that origin in `to`.  A delivery between two orgs carries only the",
+    " *  system and the sending org: no user id (`causedBy`), no copy of the",
+    " *  raiser or of the cause, and `sentFrom` names the sending org. */",
+    "export function deliveredInto(origin: EventOrigin | null, from: string | null, to: string): EventOrigin {",
+    '  if (from === null || from === "" || from === to) return { ...(origin ?? { causedBy: null }), tenant: to };',
+    "  return { tenant: to, causedBy: null, actor: null, cause: null, sentFrom: from };",
+    "}",
+    "",
     "/** The membership role lookup `membershipRoleMiddleware` binds; null in a",
     " *  system without a membership aggregate. */",
-    "let orgRoleLookup: ((userId: string, org: string) => Promise<string | null>) | null = null;",
-    "export function bindOrgRoleLookup(f: (userId: string, org: string) => Promise<string | null>): void {",
+    "let orgRoleLookup: ((userId: string, org: string, handle?: unknown) => Promise<string | null>) | null = null;",
+    "export function bindOrgRoleLookup(f: (userId: string, org: string, handle?: unknown) => Promise<string | null>): void {",
     "  orgRoleLookup = f;",
     "}",
     "",
     "/** `with organizationContext.org = x { … }`: run `fn` in a frame whose",
     " *  operating org is `x`.  The caller stays the caller — nothing becomes the",
-    " *  system principal and `causedBy` never changes; a system principal (a",
-    " *  reactor, a timer tick) stays one, now in `x`.  Inside the frame filters,",
+    " *  system principal and the frame keeps its `causedBy`; a system principal",
+    " *  (a reactor, a timer tick) stays one, now in `x`.  An event the frame",
+    " *  raises in `x` on behalf of another org reaches `x` without the user",
+    " *  (`raiseInFrame`).  Inside the frame filters,",
     " *  stamps, gates, masks and emits read `x`, and `currentUser.role` is the",
     " *  caller's membership role IN `x` (null when they are no member there).",
     " *  `fn` receives the frame's principal.  The entry writes one structured",
@@ -1203,7 +1264,7 @@ function renderSystemPrincipal(
     "  const causedBy = before?.causedBy ?? null;",
     "  let next: User;",
     "  if (user === null || user.isSystem) {",
-    "    next = systemPrincipalFor({ tenant: target, causedBy });",
+    "    next = systemPrincipalFor({ tenant: target, causedBy, cause: before?.cause ?? null });",
     "  } else {",
     `    next = { ...user${tenantClaim ? `, ${snakeToCamel(tenantClaim)}: target as unknown as UserClaims["${snakeToCamel(tenantClaim)}"]` : ""}${orgContext ? ", operatingOrg: target" : ""} };`,
     ...(idField
@@ -1227,17 +1288,18 @@ function renderSystemPrincipal(
     "  if (ctx === undefined || ctx === null) return runAsEventOrigin({ tenant: target, causedBy }, () => fn(next));",
     "  return requestContextStore.run({ ...ctx, currentUser: next }, () => fn(next));",
     "}",
-    ...renderRunAsPrincipal(user, grants, principals),
+    ...renderRunAsPrincipal(user, grants, principals, plan.registry ? { tenantClaim } : undefined),
     ...(crossOrg ? renderCrossOrgEmit() : []),
     "",
     "/** Run `fn` with the event origin of a tenant-owned ROW: the outbox capture,",
     " *  the channel envelope and a tenant-scoped fold read the ambient origin, so",
     " *  an event raised on a row of another org (a write share) is recorded and",
-    " *  dispatched in the row tenant's frame.  Same tenant: the request's own. */",
+    " *  dispatched in the row tenant's frame, as a delivery between the two orgs",
+    " *  (`deliveredInto`: the user stays behind).  Same tenant: the request's own. */",
     "export function runInRowTenant<T>(tenant: unknown, fn: () => Promise<T>): Promise<T> {",
     "  const origin = currentEventOrigin();",
     "  if (tenant == null || (origin?.tenant ?? null) === String(tenant)) return fn();",
-    "  return runAsEventOrigin({ tenant: String(tenant), causedBy: origin?.causedBy ?? null }, fn);",
+    "  return runAsEventOrigin(deliveredInto(origin, origin?.tenant ?? null, String(tenant)), fn);",
     "}",
   );
 }
@@ -1620,7 +1682,7 @@ const POST_LOGIN = process.env.OIDC_POST_LOGIN_REDIRECT ?? "/";
 // POST_LOGIN.
 const RETURN_TO_PATH = new RegExp(${JSON.stringify(RETURN_TO_PATH_PATTERN)});
 const RETURN_TO_URL = new RegExp(${JSON.stringify(RETURN_TO_URL_PATTERN)});
-const RETURN_ORIGINS = new Set(
+const RETURN_ORIGINS = new ${jsGlobal("Set")}(
   (process.env.${RETURN_ORIGINS_ENV} ?? "")
     .split(",")
     .map((o) => o.trim())
@@ -1873,9 +1935,18 @@ function renderRunAsPrincipal(
   user: UserIR,
   grants: EffectivePermissionsPlan | undefined,
   principals: PrincipalsSeam,
+  /** Present when this deployable hosts the registry: a cause with no live
+   *  membership is re-checked against its read rules. */
+  registry: { tenantClaim: string | undefined } | undefined,
 ): string[] {
   if (!principals.used && principals.list.length === 0) return [];
   const idField = actorIdField(user);
+  // A cause with no active membership in the frame's org entered it by a
+  // registry rule, or no longer may enter it (a removed member).  The rule is
+  // re-read under the cause's copy: admitted, the frame runs with no role and
+  // the cause's token permissions; refused, the delivery fails (#7378 Q5).
+  const recheck = grants?.source === "membership";
+  const permsField = user.fields.find((f) => f.name === "permissions");
   const hasRole = user.fields.some((f) => f.name === PRINCIPAL_ROLE);
   const setId = idField
     ? `    (next as unknown as Record<string, unknown>)["${snakeToCamel(idField)}"] = id;`
@@ -1904,28 +1975,46 @@ function renderRunAsPrincipal(
     " *  tenant; `cause` is the user whose request raised the event, with their",
     " *  membership role there (no claims beyond the id: the token is gone).  The",
     " *  operating tenant and `causedBy` do not change.  With no cause (a timer",
-    " *  tick) the frame's principal has no id, role or permission, so every gate",
-    " *  but an `isSystem` one refuses it. */",
+    " *  tick, an event delivered from another org) the frame's principal has no",
+    " *  id, role or permission, so every gate but an `isSystem` one refuses it. */",
     "export async function runAsPrincipal<T>(",
     '  principal: { service: string } | "cause",',
     "  entry: { site: string },",
     "  fn: (currentUser: User) => Promise<T>,",
+    "  /** The body's transaction: a cause's lookups read through it. */",
+    "  handle?: unknown,",
     "): Promise<T> {",
     "  const ctx = requestContext();",
     "  const origin = currentEventOrigin();",
     "  const next: User = { ...systemPrincipalFor(origin), isSystem: false };",
     "  let id: string | null = null;",
     "  let role: string | null = null;",
+    ...(recheck ? ["  let ruleEntry: Record<string, unknown> | null = null;"] : []),
     '  if (principal === "cause") {',
     "    id = origin?.causedBy ?? null;",
-    "    if (id !== null && origin?.tenant != null && orgRoleLookup !== null) role = await orgRoleLookup(id, origin.tenant);",
+    "    if (id !== null && origin?.tenant != null && orgRoleLookup !== null) role = await orgRoleLookup(id, origin.tenant, handle);",
+    ...(recheck
+      ? [
+          "    if (id !== null && origin?.tenant != null && orgRoleLookup !== null && role === null) ruleEntry = await causeAdmittedByRule(origin, handle);",
+        ]
+      : []),
     "  } else {",
     "    const found = Object.entries(SERVICE_PRINCIPALS).find(([, p]) => p.name === principal.service);",
     "    if (found !== undefined) [id, role] = [found[0], found[1].role];",
     "  }",
     setId,
     ...(setRole ? [setRole] : []),
-    ...(grant ? [grant] : []),
+    ...(recheck && grant && permsField
+      ? [
+          "  if (ruleEntry !== null) {",
+          `    (next as unknown as Record<string, unknown>)["${permsField.name}"] = Array.isArray(ruleEntry.permissions) ? [...ruleEntry.permissions] : [];`,
+          "  } else {",
+          `  ${grant}`,
+          "  }",
+        ]
+      : grant
+        ? [grant]
+        : []),
     "  (ctx?.log ?? baseLogger).info(",
     '    { event: "principal-override", principal: principal === "cause" ? "cause" : `service:${principal.service}`, site: entry.site, causedBy: origin?.causedBy ?? null },',
     '    "principal override",',
@@ -1943,6 +2032,63 @@ function renderRunAsPrincipal(
     "    log: baseLogger,",
     "  };",
     "  return requestContextStore.run({ ...frame, currentUser: next, actorId: id }, () => fn(next));",
+    "}",
+    ...(recheck ? renderCauseRecheck(user, registry) : []),
+  ];
+}
+
+/** `causeAdmittedByRule` — a `cause` delivery into an org where the cause
+ *  holds no active membership.  The registry's read rules are evaluated under
+ *  the cause's home principal rebuilt from its copy (id, home org, role,
+ *  permissions; no other claim, so a rule reading one fails closed).  Not
+ *  hosting the registry, or no copy (an origin read off a channel envelope),
+ *  refuses too. */
+function renderCauseRecheck(
+  user: UserIR,
+  registry: { tenantClaim: string | undefined } | undefined,
+): string[] {
+  const idField = actorIdField(user) ?? undefined;
+  const slot = (claim: string | undefined, from: string): string[] =>
+    claim && user.fields.some((f) => f.name === claim)
+      ? [`  (home as unknown as Record<string, unknown>)["${snakeToCamel(claim)}"] = ${from};`]
+      : [];
+  return [
+    "",
+    "/** Re-read the registry rule that let a cause with no membership into",
+    " *  `origin.tenant`.  Returns the cause's copy when the rule still admits it;",
+    " *  otherwise throws, so a relayed event lands in the dead letters. */",
+    "async function causeAdmittedByRule(origin: EventOrigin, handle?: unknown): Promise<Record<string, unknown>> {",
+    "  const org = String(origin.tenant);",
+    "  const copy = origin.cause ?? null;",
+    '  const homeOrg = copy === null || copy.homeOrg == null ? "" : String(copy.homeOrg);',
+    "  const refuse = (): never => {",
+    "    (requestContext()?.log ?? baseLogger).warn(",
+    '      { event: "cause-not-admitted", org, causedBy: origin.causedBy ?? null },',
+    '      "cause not admitted",',
+    "    );",
+    '    throw Object.assign(new Error(`the cause ${origin.causedBy ?? ""} is no longer admitted to org ${org}`), { name: "CauseNotAdmittedError" });',
+    "  };",
+    ...(registry
+      ? [
+          "  if (copy === null || orgRegistry === null || homeOrg === org) return refuse();",
+          "  const home: User = { ...systemPrincipalFor(null), isSystem: false, causeCopy: null };",
+          ...slot(idField, "copy.id"),
+          ...slot(registry.tenantClaim, "homeOrg"),
+          ...slot(PRINCIPAL_ROLE, "copy.role ?? null"),
+          ...slot("permissions", "Array.isArray(copy.permissions) ? [...copy.permissions] : []"),
+          "  (home as { operatingOrg?: string }).operatingOrg = homeOrg;",
+          "  const frame = requestContext();",
+          "  const registryRead = orgRegistry;",
+          "  const admitted = frame",
+          "    ? await requestContextStore.run({ ...frame, currentUser: home }, () => registryRead.canRead(org, handle))",
+          "    : await runAsEventOrigin({ tenant: homeOrg, causedBy: null }, () => {",
+          "        const f = requestContext();",
+          "        return f ? requestContextStore.run({ ...f, currentUser: home }, () => registryRead.canRead(org, handle)) : Promise.resolve(false);",
+          "      });",
+          "  if (!admitted) return refuse();",
+          "  return copy;",
+        ]
+      : ["  return refuse();"]),
     "}",
   ];
 }
@@ -1965,26 +2111,77 @@ function renderCrossOrgEmit(): string[] {
     "  partnerLookup = f;",
     "}",
     "",
-    "/** May an event be raised in the operating org on behalf of the org the",
-    " *  frame was entered from?  Yes when the two are the same org, when the",
-    " *  frame was entered from no org, or while the operating org holds a",
-    " *  partner row naming the sending org, as the rows stand inside the emitting",
-    " *  transaction (`handle`). */",
-    "export async function crossOrgAllowed(handle?: unknown): Promise<boolean> {",
+    "/** May an event of type `eventType` be raised in the operating org on",
+    " *  behalf of the org the frame was entered from?  Yes when the two are the",
+    " *  same org, when the frame was entered from no org, or while the operating",
+    " *  org holds a partner row naming the sending org, as the rows stand inside",
+    " *  the emitting transaction (`handle`).  An admitted emit between two orgs",
+    " *  writes a `cross_org_emit` audit line. */",
+    "export async function crossOrgAllowed(handle: unknown, eventType: string): Promise<boolean> {",
     "  const user = requestContext()?.currentUser;",
     "  const from = user == null ? null : (sendingOrg.get(user as object) ?? null);",
     "  const to = currentEventOrigin()?.tenant ?? null;",
     '  if (from === null || from === "" || to === null || to === from) return true;',
-    "  return partnerLookup !== null && (await partnerLookup(from, handle));",
+    "  const allowed = partnerLookup !== null && (await partnerLookup(from, handle));",
+    "  if (allowed) auditCrossOrgEmit(eventType, from, to);",
+    "  return allowed;",
+    "}",
+    "",
+    "/** The audit line of an event raised in org `to` on behalf of org `from`:",
+    " *  written on the sending side, so it names the user who sent it",
+    " *  (`causedBy`), whom the delivery into `to` leaves behind. */",
+    "function auditCrossOrgEmit(eventType: string, from: string, to: string): void {",
+    "  (requestContext()?.log ?? baseLogger).info(",
+    '    { event: "cross_org_emit", event_type: eventType, from, to, causedBy: currentEventOrigin()?.causedBy ?? null },',
+    '    "cross-org emit",',
+    "  );",
+    "}",
+    "",
+    "/** The org each event an aggregate operation raised in another org was",
+    " *  sent from: the org the operation ran in. */",
+    "const sentFrom = new WeakMap<object, string | null>();",
+    "",
+    "/** Tag `event`, raised by an aggregate operation inside",
+    " *  `with organizationContext.org = org { … }`, with the org it is raised in",
+    " *  and the org it is sent from.  The operation's save checks the two",
+    " *  (`crossOrgRaiseAllowed`) and dispatches the event in `org`, as a",
+    " *  delivery between the two orgs (`deliveredInto`). */",
+    "export function raiseInOrg<E extends object>(org: unknown, event: E): E {",
+    "  const before = currentEventOrigin();",
+    "  raisedIn.set(event, deliveredInto(before, before?.tenant ?? null, String(org)));",
+    "  sentFrom.set(event, before?.tenant ?? null);",
+    "  return event;",
+    "}",
+    "",
+    "/** May `event` be raised where `raiseInOrg` tagged it?  Yes for an untagged",
+    " *  event, when the two orgs are the same, when it was sent from no org, or",
+    " *  while the org it is raised in holds a partner row naming the sending org,",
+    " *  read in that org through the saving transaction (`handle`).  An admitted",
+    " *  event between two orgs writes a `cross_org_emit` audit line. */",
+    "export async function crossOrgRaiseAllowed(event: object, handle?: unknown): Promise<boolean> {",
+    "  if (!sentFrom.has(event)) return true;",
+    "  const from = sentFrom.get(event) ?? null;",
+    "  const origin = raisedIn.get(event) ?? null;",
+    "  const to = origin?.tenant ?? null;",
+    '  if (from === null || from === "" || to === null || to === from) return true;',
+    "  const lookup = partnerLookup;",
+    "  const allowed = lookup !== null && (await runAsEventOrigin(origin, () => lookup(from, handle)));",
+    '  if (allowed) auditCrossOrgEmit((event as { type?: string }).type ?? "", from, to);',
+    "  return allowed;",
     "}",
     "",
     "/** The origin each cross-org event was raised with: its body records and",
     " *  dispatches it after the `with` frame has closed. */",
     "const raisedIn = new WeakMap<object, EventOrigin | null>();",
     "",
-    "/** Tag `event` with the operating org it is raised in. */",
+    "/** Tag `event` with the operating org it is raised in, on behalf of the org",
+    " *  the frame was entered from: between two orgs it carries only the system",
+    " *  and the sending org (`deliveredInto`). */",
     "export function raiseInFrame<E extends object>(event: E): E {",
-    "  raisedIn.set(event, currentEventOrigin());",
+    "  const origin = currentEventOrigin();",
+    "  const user = requestContext()?.currentUser;",
+    "  const from = user == null ? null : (sendingOrg.get(user as object) ?? null);",
+    "  raisedIn.set(event, origin?.tenant == null ? origin : deliveredInto(origin, from, origin.tenant));",
     "  return event;",
     "}",
     "",
