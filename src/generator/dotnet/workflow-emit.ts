@@ -4,7 +4,6 @@ import { instanceLadder, ladderPredicates } from "../../ir/plan/gate-ladder.js";
 import {
   auditedOpCallAggregates,
   bodyIsolation,
-  dereferencedLoads,
   esStarterSharesEvent,
   eventLogTable,
   isStatelessWorkflow,
@@ -879,7 +878,6 @@ function renderEventReactorHandler(
     csWorkflowStmtTarget(
       ctx,
       renderArg,
-      true,
       auditsOps,
       undefined,
       undefined,
@@ -1069,7 +1067,6 @@ function renderCsEsBranch(
     csWorkflowStmtTarget(
       ctx,
       renderArg,
-      true,
       auditsOps,
       undefined,
       undefined,
@@ -1679,9 +1676,6 @@ function renderHandler(
     stmtLines.push("        var __stateIsNew = state is null;");
     stmtLines.push(`        state ??= ${workflowAllocateInitializer(wf, "__key")};`);
   }
-  // Guard exactly the getById loads this command handler later dereferences
-  // (op-call targets); loads only read to seed a `create` stay unguarded.
-  const dereffedLoads = dereferencedLoads(wf.statements);
   // Chunked (one lines-array per top-level statement) rather than the
   // pre-flattened `renderWorkflowStmts` — byte-identical either way
   // (`renderWorkflowStmts` IS `chunks.flat()` by construction), but the
@@ -1692,7 +1686,6 @@ function renderHandler(
     csWorkflowStmtTarget(
       ctx,
       renderArg,
-      dereffedLoads,
       auditsOps,
       writeScope,
       undefined,
@@ -1956,14 +1949,13 @@ function renderCsOmission(
 // The .NET leaf table for the shared workflow statement spine
 // (`_workflow/stmt-target.ts`). Built per render call so it captures the
 // driver's `renderArg` closure (cmd-param vs event-param substitution differ
-// between the handler and the reactor) and its `guardLoads` policy. The
+// between the handler and the reactor). The
 // dispatch + `for-each` recursion live in the spine; the base indent
 // (`INDENT`, 8 spaces) is threaded by the driver and `for-each` bodies step
 // +`indentUnit` (4 spaces), reproducing the prior hand-indentation exactly.
 export function csWorkflowStmtTarget(
   ctx: EnrichedBoundedContextIR,
   renderArg: (e: ExprIR) => string,
-  guardLoads: boolean | ReadonlySet<string> = false,
   /** When true (the command-handler path), an inline `audited` op-call stages
    *  an AuditRecord via the handler's injected `_audit`; the reactor path
    *  leaves it false (no audit writer injected there). */
@@ -2097,17 +2089,9 @@ export function csWorkflowStmtTarget(
           ? "GetByIdAsync"
           : csFindMethodName(st.method);
       const call = `await ${fieldName}.${methodName}(${callArgs})`;
-      // `load` is load-or-throw (Hono's returns non-null; the .NET
-      // op-command handler guards the same way).  Guard the `Task<T?>` result
-      // with `?? throw` whenever the loaded aggregate is dereferenced — a
-      // reactor / event-create body always does (`guardLoads === true`), and a
-      // command-handler workflow does when the load is an `op-call` target
-      // (`b.Promote(...)`; `guardLoads` carries that name set).  Loads that are
-      // never dereferenced (e.g. `placeOrder`'s `customer`) stay unguarded and
-      // byte-identical.  Without the guard the deref is a CS8602 under
-      // /warnaserror.
-      const guardsLoad = typeof guardLoads === "boolean" ? guardLoads : guardLoads.has(st.name);
-      if (guardsLoad && st.op === "load") {
+      // `load` is load-or-throw, as on every backend: a row nothing reads is an
+      // existence check, and a missing one is the route's 404.
+      if (st.op === "load") {
         return [
           `${indent}var ${st.name} = ${call}`,
           `${indent}    ?? throw ${csNotFoundException(null, `${st.aggName} {${argList}}`)};`,
