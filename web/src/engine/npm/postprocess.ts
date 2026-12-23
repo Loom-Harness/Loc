@@ -137,12 +137,23 @@ const IMMEDIATE_SHIM = `if (typeof setImmediate === "undefined") {
 }
 `;
 
+// A Node timer is an object with `unref()` / `ref()`; a browser's is a bare
+// number.  Generated code calls `.unref()` on the timers it starts, so the
+// method goes on `Number.prototype`, returning the number that
+// `clearTimeout` / `clearInterval` take.
+const TIMER_SHIM = `if (typeof process.versions?.node !== "string" && !Number.prototype.unref) {
+  for (const m of ["ref", "unref"]) {
+    Object.defineProperty(Number.prototype, m, { value: function () { "use strict"; return this; }, configurable: true, writable: true });
+  }
+}
+`;
+
 /** Prepare a bundle for the runtime worker.  `pglite: false` is the bundle
  *  of a backend with no database layer: it carries no PGlite, so only the
  *  Node-global shims apply and the PGlite rewrites (and their assertions
  *  that the PGlite build shape is the expected one) are skipped. */
 export function postProcessNpmBundle(code: string, opts: { pglite?: boolean } = {}): string {
-  if (opts.pglite === false) return PROCESS_SHIM + IMMEDIATE_SHIM + code;
+  if (opts.pglite === false) return PROCESS_SHIM + IMMEDIATE_SHIM + TIMER_SHIM + code;
   const urlHits = (code.match(/import\.meta\.url/g) ?? []).length;
   if (urlHits === 0) {
     throw new Error(
@@ -162,6 +173,7 @@ export function postProcessNpmBundle(code: string, opts: { pglite?: boolean } = 
   return (
     PROCESS_SHIM +
     IMMEDIATE_SHIM +
+    TIMER_SHIM +
     code
       .replace(NPM_PGLITE_NODE_DETECTION, "false")
       .replaceAll("import.meta.url", JSON.stringify(pgliteImportMetaUrl()))
