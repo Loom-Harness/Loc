@@ -14,21 +14,43 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { type ReadRepo, readReposForOperation } from "../util/domain-service-read-repos.js";
-import { walkExprDeep, walkWorkflowStmtExprsDeep } from "../util/walk.js";
+import { walkExprDeep, walkStmtExprsDeep, walkWorkflowStmtExprsDeep } from "../util/walk.js";
 
 export type { ReadRepo };
 
 /** The read ports the call `service.op` consumes, in order; `[]` for a pure
- *  operation or an unknown one. */
+ *  operation or an unknown one.  The operation's own reads come first, then
+ *  those of each service operation it calls, at any depth: a caller passes on
+ *  the handles its callee needs. */
 export function serviceOpReadRepos(
   ctx: Pick<BoundedContextIR, "domainServices">,
   service: string,
   op: string,
 ): ReadRepo[] {
-  const operation = (ctx.domainServices ?? [])
-    .find((s) => s.name === service)
-    ?.operations.find((o) => o.name === op);
-  return operation ? readReposForOperation(operation) : [];
+  const byRepo = new Map<string, ReadRepo>();
+  const seen = new Set<string>();
+  const add = (serviceName: string, opName: string): void => {
+    const svc = ctx.domainServices.find((s) => s.name === serviceName);
+    const operation = svc?.operations.find((o) => o.name === opName);
+    const key = `${serviceName}.${opName}`;
+    if (!operation || seen.has(key)) return;
+    seen.add(key);
+    for (const p of readReposForOperation(operation)) {
+      if (!byRepo.has(p.repo)) byRepo.set(p.repo, p);
+    }
+    for (const st of operation.body) {
+      walkStmtExprsDeep(st, (e) => {
+        if (e.kind !== "call") return;
+        if (e.callKind === "domain-service" && e.serviceRef) {
+          add(e.serviceRef.service, e.serviceRef.op);
+        }
+        // A bare call of a sibling operation of the same service.
+        if (e.callKind === "free") add(serviceName, e.name);
+      });
+    }
+  };
+  add(service, op);
+  return [...byRepo.values()];
 }
 
 /** Every domain-service call in `statements` (and `extra` expressions), at any
@@ -84,9 +106,9 @@ export function servicesCalled(
   return [...out];
 }
 
-/** The distinct read ports a service consumes across all its operations,
- *  de-duplicated by repository, in first-read order.  Non-empty exactly when
- *  the service is `reading`. */
+/** The distinct read ports a service's own bodies consume, across all its
+ *  operations (a service it calls holds its own), de-duplicated by repository, in first-read order.  Non-empty exactly when
+ *  the service reads a repository itself. */
 export function domainServiceReadRepos(svc: DomainServiceIR): ReadRepo[] {
   const byRepo = new Map<string, ReadRepo>();
   for (const op of svc.operations) {

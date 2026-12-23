@@ -96,6 +96,19 @@ describe("IR validator — domainService no-infra contract", () => {
     expect(d.some((x) => x.code === "loom.domain-service-infra-call-from-aggregate")).toBe(true);
   });
 
+  it("flags a service that reads only through another service", async () => {
+    const d = await diags(`
+      criterion ByTier(tier: string) of Customer = this.tier == tier
+      domainService Tiers { operation used(t: string): bool { return Customer.find(ByTier(t)) != null } }
+      domainService Labels { operation taken(t: string): bool { return Tiers.used(t) } }
+      aggregate Account {
+        holder: string
+        operation rename(name: string) { let taken = Labels.taken(name) }
+      }
+    `);
+    expect(d.some((x) => x.code === "loom.domain-service-infra-call-from-aggregate")).toBe(true);
+  });
+
   it("does NOT flag a PURE domain service called from an aggregate operation body", async () => {
     // Pure services carry no infrastructure, so the infra-call gate exempts them.
     const d = await diags(`

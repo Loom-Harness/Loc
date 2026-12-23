@@ -1,0 +1,6 @@
+{
+  "title": "a domain service that reads through another domain service",
+  "doc": "domain-services",
+  "backends": ["node"],
+  "note": "The frozen backends call the reading service as if it were pure and do not compile, or answer 500 on Python (#8249)."
+}
