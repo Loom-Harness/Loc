@@ -1,0 +1,308 @@
+// A reference means the same whether its target sits in the same file or in
+// another one of the project: every case is one model, checked whole and split
+// across files whose subdomains, infrastructure and deployments are written at
+// different levels.  Both must validate and generate the same tree.
+
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { EmptyFileSystem, URI } from "langium";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { parseProject } from "../../../src/cli/project.js";
+import { validateLoomModel } from "../../../src/ir/validate/validate.js";
+import { createDddServices } from "../../../src/language/ddd-module.js";
+import { generateSystemsFromLoom } from "../../../src/system/index.js";
+
+// Events: a `timerSource for:`, an `on(e:)` reactor and fold, a `create(e:)`
+// starter, bare and `Context.Name`.
+const events = {
+  domain: `
+    subdomain A { context Pa has handlers {
+      published event Made { y: Xx id }
+      published event Tick { at: datetime, x: Xx id }
+      aggregate Xx has crud { n: int }
+      channel Makes { carries: Made  delivery: broadcast  retention: ephemeral }
+    } }`,
+  reactors: `
+    subdomain B { context Pb has handlers {
+      aggregate Yy has crud { n: int }
+      projection Count keyed by k { k: Pa.Xx id  n: int  on(e: Pa.Made) by e.y { n := n + 1 } }
+      workflow W { k: Pa.Xx id
+        create(e: Pa.Made) by e.y { }
+        on(e: Pa.Made) by e.y { } }
+      workflow T { k: Pa.Xx id  create(e: Pa.Tick) by e.x { let y = Yy.create(n: 1) } }
+    } }`,
+  deploy: `
+    api A has routes(of: A)
+    storage pg { type: postgres }
+    storage bus { type: redis }
+    resource s1 { for: Pa, kind: state, use: pg }
+    resource s2 { for: Pb, kind: state, use: pg }
+    channelSource cs { for: Makes, use: bus }
+    deployable d { platform: node contexts: [Pa, Pb] dataSources: [s1, s2] channels: [cs] serves: A port: 4000 }`,
+  // declarable only inside `system { }`
+  inSystem: `timerSource sw { for: Tick, cron: "*/5 * * * *" }`,
+};
+
+// Resources used in workflow bodies, including a bound api's typed operation.
+const resources = {
+  domain: `
+    subdomain Core { context Orders has handlers {
+      published event Placed { code: string, order: Order id }
+      aggregate Order has crud { code: string }
+      channel Life { carries: Placed  delivery: broadcast  retention: ephemeral }
+    } }`,
+  reactors: `
+    subdomain Ship { context Shipping has handlers {
+      aggregate Shipment has crud { orderCode: string }
+      workflow Make { create(orderId: Orders.Order id) {
+        let o = orders.getOrderById(orderId)
+        let s = Shipment.create(orderCode: o.code)
+        jobs.publish(o.code)
+        files.put(o.code, o.code) } }
+      queryHandler JobStats(): QueueStats { let st = jobs.stats()  return st }
+      workflow React { k: Orders.Order id  create(e: Orders.Placed) by e.order { } }
+    } }`,
+  deploy: `
+    storage primary { type: postgres }
+    storage bus { type: redis }
+    storage mq { type: rabbitmq }
+    storage blob { type: s3, config: { bucket: "b" } }
+    resource ordersState   { for: Orders,   kind: state, use: primary }
+    resource shippingState { for: Shipping, kind: state, use: primary }
+    resource orders        { for: Shipping, kind: api,   use: OrdersApi }
+    resource jobs          { for: Shipping, kind: queue, use: mq }
+    resource files         { for: Shipping, kind: objectStore, use: blob }
+    channelSource cs { for: Life, use: bus }
+    api OrdersApi has routes(of: Core)
+    deployable a { platform: node contexts: [Orders] dataSources: [ordersState] channels: [cs] serves: OrdersApi port: 3000 }
+    deployable b { platform: node contexts: [Shipping] dataSources: [shippingState, orders, jobs, files] channels: [cs] port: 3001 serves: none }`,
+};
+
+// A ui in its own file: its api handle, a `match await` error variant of a
+// context it binds, the principal's claim and `tenancy using`.
+const pages = {
+  domain: `
+    subdomain Billing {
+      tenancy using Organization
+      context Accounts has handlers {
+        aggregate Organization has crud { name: string }
+        aggregate Invoice is tenantOwned has crud { total: int
+          operation pay() : int or Declined { return total } }
+        error Declined { reason: string }
+        published event InvoicePaid is tenantOwned { invoice: Invoice id }
+        channel Payments { carries: InvoicePaid  delivery: broadcast  retention: ephemeral }
+        policy { write Organization requires currentUser.tenantId != "" }
+      }
+    }`,
+  reactors: `
+    ui Web {
+      api Sales: SalesApi
+      on Accounts.InvoicePaid(e) { }
+      area Main {
+        page Home { route: "/x/:id"
+          action pay() {
+            match await Sales.Invoice.pay() {
+              int n => { }
+              Declined d => { }
+            }
+          }
+          body: Stack { Text { "hi" } } }
+      }
+    }`,
+  deploy: `
+    user { id: guid  tenantId: string }
+    storage pg { type: postgres }
+    resource s1 { for: Accounts, kind: state, use: pg }
+    api SalesApi has routes(of: Billing)
+    deployable d { platform: node contexts: [Accounts] dataSources: [s1] serves: SalesApi port: 3000 auth: required tenant: user.tenantId }
+    deployable w { platform: web design: shadcn targets: d ui: Web { Sales: d } port: 3001 }`,
+};
+
+// The role and permission catalogues, a service principal, the built-in
+// `AccessRecord` of a tenant registry, and a `user { }` claim, each declared in
+// another file than the one that names it.
+const authorization = {
+  domain: `
+    subdomain Core {
+      tenancy using Organization
+      permissions { membersManage }
+      context People has handlers {
+        aggregate Organization has crud { name: string }
+        aggregate Member is tenantOwned has crud { status: string
+          operation retire() requires currentUser.permissions.contains(membersManage) { status := "left" } }
+        published event Touched is tenantOwned { member: Member id }
+        channel Touches { carries: Touched  delivery: broadcast  retention: ephemeral }
+        policy {
+          write Organization requires currentUser.role == admin
+          allow on Organization when currentUser.role == admin
+          read AccessRecord requires currentUser.role == admin
+        }
+      }
+    }`,
+  reactors: `
+    subdomain Ops { context Sweeps has handlers {
+      aggregate Sweep has crud { n: int
+        operation rerun() requires currentUser.permissions.contains(Core.permissions.membersManage) { n := n + 1 } }
+      event Swept { sweep: Sweep id }
+      channel Swepts { carries: Swept  delivery: queue  retention: work }
+      workflow Mark { memberId: People.Member id
+        create(e: People.Touched) by e.member {
+          with currentUser = Janitor { let s = Sweep.create(n: 1) } } }
+      policy { read DeadLetter requires currentUser.permissions.contains(Core.permissions.membersManage) }
+    } }`,
+  deploy: `
+    api CoreApi has routes(of: Core)
+    storage pg { type: postgres }
+    resource s1 { for: People, kind: state, use: pg }
+    resource s2 { for: Sweeps, kind: state, use: pg }
+    deployable d { platform: node contexts: [People, Sweeps] dataSources: [s1, s2] serves: CoreApi port: 3000
+      auth: required tenant: user.tenantId }`,
+  inSystem: `roles { admin grants [membersManage] }
+    user { id: string  tenantId: string  role: string  permissions: string[] }
+    user Janitor { role: admin }`,
+};
+
+describe("a reference reaches its target in another file of the project", () => {
+  let tmp: string;
+  beforeEach(() => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "loom-split-"));
+  });
+  afterEach(() => {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
+
+  const load = async (dir: string, files: Record<string, string>) => {
+    fs.mkdirSync(path.join(tmp, dir));
+    for (const [name, text] of Object.entries(files)) {
+      fs.writeFileSync(path.join(tmp, dir, name), text);
+    }
+    return parseProject(path.join(tmp, dir, "main.ddd"));
+  };
+
+  const generate = async (dir: string, files: Record<string, string>) => {
+    const project = await load(dir, files);
+    expect(project.diagnostics.filter((d) => d.includes(" error: "))).toEqual([]);
+    expect(validateLoomModel(project.loom).filter((d) => d.severity === "error")).toEqual([]);
+    return generateSystemsFromLoom(project.loom).files;
+  };
+
+  it("refuses the same way split as whole", async () => {
+    const errors = async (dir: string, files: Record<string, string>) => {
+      const project = await load(dir, files);
+      expect(project.diagnostics.filter((d) => d.includes(" error: "))).toEqual([]);
+      return validateLoomModel(project.loom)
+        .filter((d) => d.severity === "error")
+        .map((d) => d.message)
+        .sort();
+    };
+    // a built-in `DeadLetter` is org-less here only because `tenancy using` is
+    // in the other file; a role cannot gate it
+    const m = authorization;
+    const reactors = m.reactors.replace(
+      "currentUser.permissions.contains(Core.permissions.membersManage) }",
+      "currentUser.role == admin }",
+    );
+    const whole = await errors("whole", {
+      "main.ddd": `${reactors}\n${m.domain}\nsystem S {\n${m.deploy}\n${m.inSystem}\n}`,
+    });
+    const split = await errors("split", {
+      "domain.ddd": m.domain,
+      "reactors.ddd": reactors,
+      "deploy.ddd": m.deploy,
+      "main.ddd": `import "./reactors.ddd"\nimport "./deploy.ddd"\nimport "./domain.ddd"\nsystem S { ${m.inSystem} }`,
+    });
+    expect(whole).toHaveLength(1);
+    expect(split).toEqual(whole);
+  });
+
+  it("calls a grant ambiguous when two files declare the permission", async () => {
+    const project = await load("amb", {
+      "a.ddd": "subdomain A { permissions { x } context Ca { aggregate T { n: int } } }",
+      "b.ddd": "subdomain B { permissions { x } context Cb { aggregate U { n: int } } }",
+      "main.ddd": `import "./a.ddd"\nimport "./b.ddd"\nsystem S { roles { admin grants [x] } }`,
+    });
+    expect(project.diagnostics.join("\n")).toContain("which more than one subdomain declares");
+  });
+
+  it("never reaches a workspace file the project does not import", async () => {
+    const services = createDddServices(EmptyFileSystem);
+    const doc = (name: string, text: string) => {
+      const d = services.shared.workspace.LangiumDocumentFactory.fromString(
+        text,
+        URI.parse(`memory:///${name}.ddd`),
+      );
+      services.shared.workspace.LangiumDocuments.addDocument(d);
+      return d;
+    };
+    const other = doc(
+      "other",
+      `subdomain A { context Pa {
+         event Ping { n: int }
+         channel Pings { carries: Ping  delivery: broadcast  retention: ephemeral } } }`,
+    );
+    const main = doc(
+      "main",
+      `system S {
+         storage bus { type: redis }
+         channelSource cs { for: Pings, use: bus }
+         timerSource sw { for: Ping, cron: "*/5 * * * *" } }`,
+    );
+    await services.shared.workspace.DocumentBuilder.build([other, main], { validation: true });
+    const errors = (main.diagnostics ?? []).map((d) => String(d.message));
+    expect(errors).toContain(
+      "channelSource 'cs' binds `for: Pings`, but no channel named 'Pings' is declared.",
+    );
+    expect(errors).toContain("Could not resolve reference to EventDecl named 'Ping'.");
+  });
+
+  for (const [label, m] of Object.entries({ events, resources, pages, authorization })) {
+    it(label, async () => {
+      const inSystem = "inSystem" in m ? m.inSystem : "";
+      const whole = await generate("whole", {
+        // declared in the order the split project's imports read them
+        "main.ddd": `${m.reactors}\n${m.domain}\nsystem S {\n${m.deploy}\n${inSystem}\n}`,
+      });
+      const split = await generate("split", {
+        "domain.ddd": m.domain,
+        // imports nothing: the entry's imports make it one project
+        "reactors.ddd": m.reactors,
+        // the deployments are written at the root of their own file, the
+        // `system` in the entry
+        "deploy.ddd": m.deploy,
+        "main.ddd": `import "./reactors.ddd"\nimport "./deploy.ddd"\nimport "./domain.ddd"\nsystem S { ${inSystem} }`,
+      });
+      expect([...split.keys()].sort()).toEqual([...whole.keys()].sort());
+      // a `with currentUser` site is named by its source offset
+      const siteless = (text = "") => text.replace(/site: "(\w+):\d+"/g, 'site: "$1"');
+      for (const [file, text] of whole)
+        expect(siteless(split.get(file)), file).toBe(siteless(text));
+    }, 60_000);
+  }
+});
+
+// A declaration of the project's single system may sit in another file, or at
+// the root of one, so "the `system` node around me" is not where to look for it:
+// `projectSystemMembers` / `projectNodes` (`composed-roots.ts`) are.  A new
+// reader of the enclosing node says here why its own block is enough.
+describe("readers of the enclosing system node", () => {
+  const allowed: Record<string, string> = {
+    "language/fix-hints.ts": "words a hint; resolves nothing",
+    "language/validators/roles.ts": "skips a fragment with no system around it",
+    "ir/lower/lower.ts": "fallback when the composed members are not passed in",
+  };
+
+  it("are each accounted for", () => {
+    const src = new URL("../../../src/", import.meta.url);
+    const found = ["language", "ir", "macros"].flatMap((dir) =>
+      fs
+        .readdirSync(new URL(`${dir}/`, src), { recursive: true, encoding: "utf8" })
+        .filter((f) => f.endsWith(".ts"))
+        .map((f) => `${dir}/${f}`)
+        .filter((f) =>
+          /getContainerOfType\([^)]*\bisSystem\)/.test(fs.readFileSync(new URL(f, src), "utf8")),
+        ),
+    );
+    expect(found.sort()).toEqual(Object.keys(allowed).sort());
+  });
+});

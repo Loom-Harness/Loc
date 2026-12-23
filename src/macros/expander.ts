@@ -180,10 +180,15 @@ function recordDiagnostic(doc: LangiumDocument, d: ExpansionDiagnostic): void {
 
 export function registerMacroExpander(shared: LangiumSharedServices): void {
   // Ensure stdlib is registered before the first document is built.
-  shared.workspace.DocumentBuilder.onDocumentPhase(DocumentState.IndexedContent, async (doc) => {
-    const root = doc.parseResult.value as Model | undefined;
-    if (!root) return;
-    expandModel(root, doc, shared);
+  shared.workspace.DocumentBuilder.onBuildPhase(DocumentState.IndexedContent, async (docs) => {
+    const late: (() => void)[] = [];
+    for (const doc of docs) {
+      const root = doc.parseResult.value as Model | undefined;
+      if (root) late.push(expandModel(root, doc, shared));
+    }
+    // A `late` macro (`routes(of: S)`, `scaffold(…)`) reads what the other
+    // clauses wrote, which may sit in a document listed after its own.
+    for (const run of late) run();
   });
 }
 
@@ -347,7 +352,13 @@ function installDeclaredPlurals(model: Model, shared?: LangiumSharedServices): v
   );
 }
 
-function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedServices): void {
+/** The first sweep of one document: every clause but the `late` ones.  Returns
+ *  the second sweep, to run once every document of the build had its first. */
+function expandModel(
+  model: Model,
+  doc: LangiumDocument,
+  shared?: LangiumSharedServices,
+): () => void {
   // Macros name handlers and routes through `plural()`, so the workspace's
   // `language` dictionaries are installed before any of them runs.
   installDeclaredPlurals(model, shared);
@@ -382,7 +393,6 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
       });
     }
   }
-  void shared;
   // Every aggregate is read through its own name: give each one its repository
   // node and respell the reads, before any macro looks for a repository.
   if (!hasSyntaxErrors(doc)) {
@@ -399,6 +409,11 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
     else if (isApi(node)) expandHost(node, "api", doc, inv, buildRef);
     else if (isEventDecl(node)) checkEventHeader(node, doc, inv);
   }
+  return () => expandLate(model, doc, inv);
+}
+
+function expandLate(model: Model, doc: LangiumDocument, inv: Inventory): void {
+  const buildRef = buildCapabilityRef;
   // An aggregate the first sweep spliced in (a `<X>Share` of `has sharing`) is
   // read through its own name like any other, and a `late` macro serves only
   // the aggregates that have their repository.

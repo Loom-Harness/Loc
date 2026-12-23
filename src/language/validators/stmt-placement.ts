@@ -65,6 +65,7 @@
 import type { AstNode, ValidationAcceptor } from "langium";
 import { AstUtils } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import { projectSystemMembers } from "../composed-roots.js";
 import {
   type Expression,
   isActionDecl,
@@ -94,7 +95,6 @@ import {
   isServicePrincipal,
   isStepStmt,
   isStore,
-  isSystem,
   isUi,
   isWithStmt,
   isWorkflowCreateDecl,
@@ -355,8 +355,7 @@ function inAggregateOperation(node: AstNode): boolean {
  *  the body reacts to. */
 const WITH_CAUSE = "cause";
 
-/** Whether the enclosing system declares service principal `user <name>`. */
+/** Whether the project's system declares service principal `user <name>`. */
 function servicePrincipalNamed(node: AstNode, name: string): boolean {
-  const sys = AstUtils.getContainerOfType(node, isSystem);
-  return sys?.members.some((m) => isServicePrincipal(m) && m.name === name) ?? false;
+  return projectSystemMembers(node).some((m) => isServicePrincipal(m) && m.name === name);
 }

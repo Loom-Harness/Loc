@@ -70,6 +70,7 @@ import { apiCoveredSubdomain } from "../api-subdomain.js";
 import { declaredInheritanceOf, declaredShapeOf } from "../binding-layout.js";
 import { auditEntryCandidate, isAuditEntryKeyword } from "../builtin-audit-entries.js";
 import { catalogueEntry, isPermissionPosition } from "../catalogue.js";
+import { projectSystemMembers } from "../composed-roots.js";
 import { eventStreamUnionAggregate } from "../event-stream-ast.js";
 import { declaredCreateParams, factoryArgs, namedEventLogCreate } from "../factory-call.js";
 import type {
@@ -1991,12 +1992,13 @@ export class Elaborator {
     // `Sales.permissions.x` — another subdomain's permission (row 373).
     if (!ms.call && ms.member === "permissions" && !scope.lookup(name)) {
       const next = e.suffixes[1];
-      const sys = AstUtils.getContainerOfType(node, isSystem);
       if (
         next &&
         isMemberSuffix(next) &&
         !next.call &&
-        sys?.members.some((m) => m.$type === "Subdomain" && (m as { name?: string }).name === name)
+        projectSystemMembers(node).some(
+          (m) => m.$type === "Subdomain" && (m as { name?: string }).name === name,
+        )
       ) {
         this.types.set(ms, Ty.unknown("not-a-value"));
         return { t: Ty.prim("string"), consumed: 2 };

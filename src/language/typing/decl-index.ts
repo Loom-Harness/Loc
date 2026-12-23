@@ -145,6 +145,14 @@ export class DeclIndex {
     for (const m of models) this.collect(m.members ?? []);
     for (const m of composed) this.collectUsers(m.members ?? []);
     this.composedIndex = composed.length > 0 ? new DeclIndex(composed) : undefined;
+    // Infrastructure is the project's, wherever it is written: a resource may
+    // bind a context, and an api cover a subdomain, of another file.  This
+    // unit's own come first.
+    if (this.composedIndex) {
+      this.contexts.push(...this.composedIndex.contexts);
+      this.apis.push(...this.composedIndex.apis);
+      this.resources.push(...this.composedIndex.resources);
+    }
   }
 
   private collectUsers(members: readonly AstNode[]): void {
