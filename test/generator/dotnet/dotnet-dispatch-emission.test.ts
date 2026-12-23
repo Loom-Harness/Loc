@@ -3,8 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { dotnetFile, dotnetHas } from "../../_helpers/dotnet-layout.js";
-import { generateFixtureBackend, generateSystemFiles } from "../../_helpers/generate.js";
-import { withPlurals } from "../../_helpers/plurals.js";
+import { generateFixtureBackend } from "../../_helpers/generate.js";
 
 // ---------------------------------------------------------------------------
 // .NET in-process event dispatch (channels.md) — the .NET mirror of the Hono
@@ -23,32 +22,6 @@ const root = path.resolve(here, "..", "..", "..");
 
 function generate(file: string): Promise<Map<string, string>> {
   return generateFixtureBackend(readFileSync(path.join(root, file), "utf8"), "dotnet");
-}
-
-// `audited` is a HOSTED capability (`loom.audited-backend-unsupported` when no
-// audit-capable backend deployable hosts the context), so this fixture is
-// emitted on the deployable it implies.  The map is re-keyed to drop the
-// deployable directory, so every assertion below reads a project-relative path.
-async function generateHosted(contextSrc: string): Promise<Map<string, string>> {
-  const files = await generateSystemFiles(
-    withPlurals(`
-    system Fulfil {
-      subdomain D {
-        ${contextSrc}
-      }
-      storage primary { type: postgres }
-      resource fulfillmentState { for: Fulfillment, kind: state, use: primary }
-      deployable api {
-        platform: dotnet
-        contexts: [Fulfillment]
-        dataSources: [fulfillmentState]
-        port: 5000
-      serves: none
-      }
-    }
-  `),
-  );
-  return new Map([...files].map(([k, v]) => [k.replace(/^api\//, ""), v]));
 }
 
 describe(".NET in-process event dispatch emission", () => {
