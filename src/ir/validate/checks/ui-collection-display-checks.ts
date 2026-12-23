@@ -127,7 +127,7 @@ import { namedArg, walkerRenderedExprs } from "./ui-checks-shared.js";
  *  (`rows.where(λ)` → `method-call` with `isCollectionOp`) and the
  *  property form (`rows.count` / `rows.first` → a plain `member`, since
  *  `lower-expr.ts` only rewrites a no-paren op into a call for the
- *  `NO_PAREN_CALL_COLLECTION_OPS` names on a TYPED collection). */
+ *  catalogue's `bare: "call"` rows on a TYPED collection). */
 
 /** The unsupported collection-op name this node uses, or undefined.
  *

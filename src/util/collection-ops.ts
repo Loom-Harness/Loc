@@ -7,11 +7,44 @@
 // under src/util/ and every layer (language, ir, generator, system)
 // imports from here without back-edges into language/.
 
+/** One parameter an op reads.  `lambda` binds the element; `int` / `string`
+ *  are scalars of that type; `element` is a value comparable to the element;
+ *  `flag` must be written `true` or `false`; `result` has the op's own result
+ *  type.  A `named` parameter is passed by name and is not positional. */
+export interface CollectionParam {
+  name: string;
+  kind: "lambda" | "int" | "string" | "element" | "flag" | "result";
+  optional?: true;
+  named?: true;
+}
+
+/** What a call answers, over an element `T` and a lambda body `U` (the element
+ *  where there is no lambda). */
+export type CollectionResult =
+  | "int"
+  | "bool"
+  | "string"
+  | "element" // T
+  | "element?" // T?
+  | "elements" // T[]
+  | "bodies" // U[]
+  | "total" // U, the sum; a Money sum without `zero:` is U?
+  | "extremum" // U?
+  | "mean"; // decimal?, money over money
+
 export interface CollectionOpSignature {
   name: string;
-  /** Free-form display signature for completion-item details
-   *  (e.g. `"(λ): bool"`).  Not parsed; purely informational. */
-  signature: string;
+  params: readonly CollectionParam[];
+  returns: CollectionResult;
+  /** Fails on some receivers (an empty one) instead of answering. */
+  partial?: true;
+  /** How the op is written without parentheses: a `property` every backend
+   *  reads as such, or a `call` lowering rewrites it into.  Absent: the op
+   *  needs its parentheses. */
+  bare?: "property" | "call";
+  /** Also takes the multi-key `sort: [a, b desc]` slot in place of its
+   *  positional parameters. */
+  sortKeys?: true;
 }
 
 // Cross-backend semantics contract for the EDGE cases (the collection-op twin
@@ -29,37 +62,94 @@ export interface CollectionOpSignature {
 //   - `firstOrNull` is the TOTAL form: `T?`, null/nil on empty, never raises.
 //   - `min` / `max` / `avg` are likewise declared optional (`T?` / `decimal?`)
 //     and yield the empty value rather than raising.
+const predicate = { name: "pred", kind: "lambda" } as const;
+const projection = { name: "key", kind: "lambda" } as const;
+const optionalProjection = { name: "value", kind: "lambda", optional: true } as const;
+const count = { name: "n", kind: "int" } as const;
+
 export const COLLECTION_OP_SIGNATURES: ReadonlyArray<CollectionOpSignature> = [
-  { name: "count", signature: "int" },
-  // `sum` is typed as the lambda BODY's type (`U`: an `int` projection sums to
-  // `int`, a `money` one to `money`), or the element type `T` when called with
-  // no lambda — the `sum` arm of `collectionOpType` in language/type-system.ts,
-  // not a fixed `decimal`.
-  { name: "sum", signature: "(λ?): U" },
-  { name: "all", signature: "(λ): bool" },
-  { name: "any", signature: "(λ): bool" },
-  { name: "where", signature: "(λ): T[]" },
-  { name: "first", signature: "T" },
-  { name: "firstOrNull", signature: "T?" },
-  { name: "contains", signature: "bool" },
-  { name: "map", signature: "(λ): U[]" },
-  { name: "sortBy", signature: "(λ, desc?: bool): T[]" },
-  { name: "distinct", signature: "T[]" },
-  { name: "take", signature: "(n: int): T[]" },
-  { name: "skip", signature: "(n: int): T[]" },
-  { name: "join", signature: "(sep: string): string" },
-  { name: "min", signature: "(λ): U?" },
-  { name: "max", signature: "(λ): U?" },
-  { name: "avg", signature: "(λ): decimal?" },
+  { name: "count", params: [], returns: "int", bare: "property" },
+  // `sum` is typed as the lambda BODY's type (an `int` projection sums to
+  // `int`, a `money` one to `money`), or the element type when called with no
+  // lambda.  `zero:` is the empty answer of a Money sum.
+  {
+    name: "sum",
+    params: [optionalProjection, { name: "zero", kind: "result", optional: true, named: true }],
+    returns: "total",
+  },
+  { name: "all", params: [predicate], returns: "bool" },
+  // Without a predicate, `any` asks whether the collection is non-empty.
+  { name: "any", params: [{ ...predicate, optional: true }], returns: "bool" },
+  { name: "where", params: [predicate], returns: "elements" },
+  { name: "first", params: [], returns: "element", partial: true, bare: "call" },
+  { name: "firstOrNull", params: [], returns: "element?", bare: "call" },
+  { name: "contains", params: [{ name: "x", kind: "element" }], returns: "bool" },
+  { name: "map", params: [projection], returns: "bodies" },
+  {
+    name: "sortBy",
+    params: [projection, { name: "desc", kind: "flag", optional: true }],
+    returns: "elements",
+    sortKeys: true,
+  },
+  { name: "distinct", params: [], returns: "elements", bare: "property" },
+  { name: "take", params: [count], returns: "elements" },
+  { name: "skip", params: [count], returns: "elements" },
+  { name: "join", params: [{ name: "sep", kind: "string" }], returns: "string" },
+  { name: "min", params: [projection], returns: "extremum" },
+  { name: "max", params: [projection], returns: "extremum" },
+  { name: "avg", params: [optionalProjection], returns: "mean" },
 ];
 
-const COLLECTION_OPS = new Set(COLLECTION_OP_SIGNATURES.map((o) => o.name));
+const BY_NAME = new Map(COLLECTION_OP_SIGNATURES.map((o) => [o.name, o]));
 
 export function isCollectionOp(name: string): boolean {
-  return COLLECTION_OPS.has(name);
+  return BY_NAME.has(name);
 }
 
-/** The catalogue signature of a collection op (`""` for a non-op). */
-export function collectionOpSignature(name: string): string {
-  return COLLECTION_OP_SIGNATURES.find((o) => o.name === name)?.signature ?? "";
+/** The catalogue row of a collection op, or undefined for a non-op. */
+export function collectionOp(name: string): CollectionOpSignature | undefined {
+  return BY_NAME.get(name);
+}
+
+/** The fewest and most positional arguments `op` reads. */
+export function collectionOpArity(op: CollectionOpSignature): { min: number; max: number } {
+  const positional = op.params.filter((p) => !p.named);
+  return { min: positional.filter((p) => !p.optional).length, max: positional.length };
+}
+
+const RESULT_DISPLAY: Record<CollectionResult, string> = {
+  int: "int",
+  bool: "bool",
+  string: "string",
+  element: "T",
+  "element?": "T?",
+  elements: "T[]",
+  bodies: "U[]",
+  total: "U",
+  extremum: "U?",
+  mean: "decimal?",
+};
+
+function paramDisplay(p: CollectionParam): string {
+  const opt = p.optional ? "?" : "";
+  switch (p.kind) {
+    case "lambda":
+      return `λ${opt}`;
+    case "int":
+    case "string":
+      return `${p.name}${opt}: ${p.kind}`;
+    case "element":
+      return `${p.name}${opt}: T`;
+    case "flag":
+      return `${p.name}${opt}: bool`;
+    case "result":
+      return `${p.name}${opt}: U`;
+  }
+}
+
+/** The display signature, rendered from the row: `(n: int): T[]`, or the bare
+ *  result type of an op with no parameters. */
+export function renderCollectionSignature(op: CollectionOpSignature): string {
+  if (op.params.length === 0) return RESULT_DISPLAY[op.returns];
+  return `(${op.params.map(paramDisplay).join(", ")}): ${RESULT_DISPLAY[op.returns]}`;
 }

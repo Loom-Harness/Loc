@@ -151,7 +151,6 @@ import type {
   ValueObjectIR,
 } from "../../../ir/types/loom-ir.js";
 import {
-  aggregateUsesMoneyDeep,
   exprUsesCurrentUser,
   findGateUsesCurrentUser,
   findUsesCurrentUser,
@@ -264,6 +263,7 @@ const PROBLEM_IMPORT_PLACEHOLDER = "/* __LOOM_PROBLEM_IMPORT__ */";
  *  from a predicate about what the body ought to contain — the only form of the
  *  claim that a new render site cannot falsify. */
 const DECIMAL_IMPORT_PLACEHOLDER = "/* __LOOM_DECIMAL_IMPORT__ */";
+const MONEY_SCHEMA_IMPORT_PLACEHOLDER = "/* __LOOM_MONEY_SCHEMA_IMPORT__ */";
 
 /** Transaction wrapper for the audit / provenance history flush.  drizzle:
  *  `db.transaction`; mikroorm: the EntityManager's `db.transactional` (which
@@ -567,13 +567,10 @@ export function buildRoutesFile(
   // Emitted first so the header keeps Biome's import order (a package
   // specifier sorts ahead of the relative `../lib/schemas` below it).
   lines.push(DECIMAL_IMPORT_PLACEHOLDER);
-  if (aggregateUsesMoneyDeep(agg, valueObjectPool(ctx))) {
-    // Money crosses the wire through `moneySchema`, whose parse output is a
-    // `Decimal`; the routes consume that by type inference.  This import is
-    // about the SCHEMA, and is why the file used to get away with never
-    // importing the class itself.
-    lines.push(`import { moneySchema } from "${NODE_MODULES.libSchemas}";`);
-  }
+  // `moneySchema` is read off the assembled body too: a money value reaches a
+  // route's schemas through any type the surface names (a payload or union
+  // arm's value object), not only through the aggregate's own fields.
+  lines.push(MONEY_SCHEMA_IMPORT_PLACEHOLDER);
   lines.push(`import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";`);
   // Deferred: `requireJsonContentType` joins the named imports only when this
   // router actually emits a body-carrying route (an aggregate with neither a
@@ -1612,8 +1609,12 @@ export function buildRoutesFile(
   const decimalImport = refsTsSymbol(assembledScan, "Decimal")
     ? `import Decimal from "decimal.js";\n`
     : "";
+  const moneySchemaImport = /(?<![\w$.])moneySchema\b/.test(assembledScan)
+    ? `import { moneySchema } from "${NODE_MODULES.libSchemas}";\n`
+    : "";
   const assembled = lines
     .join("\n")
+    .replace(`${MONEY_SCHEMA_IMPORT_PLACEHOLDER}\n`, moneySchemaImport)
     .replace(
       PROBLEM_IMPORT_PLACEHOLDER,
       `import { ${problemNamed.join(", ")} } from "${NODE_MODULES.problemDetails}";`,
@@ -3307,7 +3308,15 @@ export function serverDefaultCoalesce(wireSrc: string, wire: string, dflt: ExprI
   return `${wireSrc} !== undefined ? ${wire} : ${renderTsExpr(dflt)}`;
 }
 
-export function wireToDomainExpr(expr: string, t: TypeIR, ctx?: BoundedContextIR): string {
+export function wireToDomainExpr(
+  expr: string,
+  t: TypeIR,
+  ctx?: BoundedContextIR,
+  /** The caller validated the body against the union's schema
+   *  (`recordSchemaDecl`), so a named union is rebuilt arm by arm; without one
+   *  it passes through as parsed. */
+  unions = false,
+): string {
   const bytes = bytesType(t);
   if (bytes) {
     const decoded = `new Uint8Array(Buffer.from(${bytes.optional ? "v" : expr}, "base64"))`;
@@ -3317,7 +3326,7 @@ export function wireToDomainExpr(expr: string, t: TypeIR, ctx?: BoundedContextIR
   }
   const info = wireTypeInfo(t, "request");
   if (info.isNullable) {
-    return `(${expr} == null ? null : ${wireToDomainExpr(expr, peelNullable(t), ctx)})`;
+    return `(${expr} == null ? null : ${wireToDomainExpr(expr, peelNullable(t), ctx, unions)})`;
   }
   if (info.isCollection) {
     // Explicit `any` — same rationale as zod-refine.ts's `.refine((data: any)
@@ -3327,7 +3336,7 @@ export function wireToDomainExpr(expr: string, t: TypeIR, ctx?: BoundedContextIR
     // inferred. The real safety is the zod runtime validation upstream of
     // this conversion, not this expression's static type.
     // An object literal is parenthesised: a bare `{` after `=>` is a block.
-    const element = wireToDomainExpr("e", peelCollection(t), ctx);
+    const element = wireToDomainExpr("e", peelCollection(t), ctx, unions);
     return `${expr}.map((e: any) => ${element.startsWith("{") ? `(${element})` : element})`;
   }
   switch (info.refKind) {
@@ -3356,8 +3365,9 @@ export function wireToDomainExpr(expr: string, t: TypeIR, ctx?: BoundedContextIR
       // `Agg.create({ ref: c.<idField> })` downstream is a TS2322
       // (`string` is not assignable to `CargoId`).  Every other `entity` here
       // is a containment part, which keeps the pass-through.
-      const pl = ctx?.payloads.find((p) => p.name === info.base && !p.variants);
+      const pl = ctx?.payloads.find((p) => p.name === info.base);
       if (!pl) return expr;
+      if (pl.variants) return unions ? unionWireToDomain(expr, pl.variants, ctx!) : expr;
       const entries = pl.fields
         .map((f) => `${f.name}: ${wireToDomainExpr(`${expr}.${f.name}`, f.type, ctx)}`)
         .join(", ");
@@ -3368,6 +3378,31 @@ export function wireToDomainExpr(expr: string, t: TypeIR, ctx?: BoundedContextIR
       // scalar — the carrier is a serialization shape, not an in-memory one.
       throw new Error(PROVENANCED_REQUEST_ERROR);
   }
+}
+
+/** A named union off the tagged `type` wire: each arm rebuilt with its own
+ *  fields coerced, a scalar arm's under `value`. */
+function unionWireToDomain(expr: string, variants: TypeIR[], ctx: BoundedContextIR): string {
+  const arms = variants.map((v) => {
+    const tag = JSON.stringify(variantTag(v));
+    // A value-object arm is the object itself, tagged: its domain type keeps
+    // the class's members.
+    if (v.kind === "valueobject")
+      return {
+        tag,
+        object: `Object.assign(${wireToDomainExpr("u", v, ctx)}, { type: ${tag} as const })`,
+      };
+    const record = v.kind === "entity" ? ctx.payloads.find((p) => p.name === v.name) : undefined;
+    const data = record
+      ? record.fields.map((f) => `${f.name}: ${wireToDomainExpr(`u.${f.name}`, f.type, ctx)}`)
+      : v.kind === "none"
+        ? []
+        : [`value: ${wireToDomainExpr("u.value", v, ctx)}`];
+    return { tag, object: `{ ${[`type: ${tag} as const`, ...data].join(", ")} }` };
+  });
+  const last = arms.pop()!;
+  const chain = arms.map((a) => `u.type === ${a.tag} ? ${a.object} : `).join("");
+  return `((u: any) => ${chain}${last.object})(${expr})`;
 }
 
 /** The shared lineage schema a provenanced field's `<field>_provenance` key

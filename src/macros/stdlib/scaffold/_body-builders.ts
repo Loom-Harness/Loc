@@ -150,6 +150,15 @@ function removesRecordFromReads(op: Operation): boolean {
   );
 }
 
+/** The unnamed `destroy` (written, or added by `has crud`). */
+function hasCanonicalDestroy(agg: Aggregate): boolean {
+  return agg.members.some((m) => m.$type === "Destroy" && !m.name);
+}
+
+function softDeletes(agg: Aggregate): boolean {
+  return agg.members.some((m) => m.$type === "Operation" && removesRecordFromReads(m));
+}
+
 /** `scaffoldOperations` — scaffolds the Detail page's operation surface:
  *  `Group(Modal × N)`, one Modal per public operation, each holding an
  *  `OperationForm(of: <Agg>, op: <opName>)` and triggered by a button (the
@@ -790,6 +799,9 @@ export function scaffoldDetailsParts(
      *  read as `SalesApi.getOrderById(id: id)`. */
     api?: string;
     withOperations?: boolean;
+    /** Offer the hard delete.  Set for a ui on the reference pair only: a
+     *  frozen target takes no new rendering. */
+    withDelete?: boolean;
   } = {},
 ): Array<{ name?: string; value: Expression }> {
   const slug = routeSegmentFor(agg.name);
@@ -807,6 +819,16 @@ export function scaffoldDetailsParts(
   const dataExtras: Expression[] = [...related];
   if (opts.withOperations && hasPublicOps)
     dataExtras.push(scaffoldOperations(agg, cellVar, opts.api));
+  // The hard delete the api serves (`DELETE /<plural>/{id}`).  A soft-deletable
+  // aggregate already offers its delete as an operation above, and a second
+  // button that destroys the row for good would sit beside it.
+  if (opts.withDelete && hasCanonicalDestroy(agg) && !softDeletes(agg))
+    dataExtras.push(
+      callExpr("DestroyForm", [
+        { name: "of", value: nameRefExpr(agg.name) },
+        { name: "testid", value: stringLit(`${slug}-destroy`) },
+      ]),
+    );
   const dataBody =
     dataExtras.length === 0
       ? card

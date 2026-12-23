@@ -1959,11 +1959,10 @@ export class MigrationDestructiveError extends Error {
           : "") +
         pluralChangeHints(offending, created) +
         `\nA migration-block backfill step makes a NOT NULL add or flip non-destructive ` +
-        `with no flag needed:  migration "…" { <Agg>.<field> = <value> }\n` +
+        `with no flag needed:  migration "…" { <Agg>.<field> := <value> }\n` +
         `Otherwise record it with \`ddd migrate add <name> <file.ddd> --allow-destructive\`. ` +
         `Column/table drops are irreversible; a NOT NULL column add without a default fails ` +
-        `on a populated table — under --allow-destructive it is emitted as the safe ` +
-        `add-nullable / backfill-TODO / SET NOT NULL sequence instead.`,
+        `on a populated table, so it needs the backfill (or a default, or \`?\`) even with the flag.`,
     );
     this.name = "MigrationDestructiveError";
   }
@@ -2038,6 +2037,31 @@ class MigrationStoredEventError extends MigrationDestructiveError {
       changes: violations.map((v) => `  - ${v}`).join("\n"),
     });
     this.name = "MigrationStoredEventError";
+  }
+}
+
+/** Raised under `--allow-destructive` for a NOT NULL column add that no
+ *  backfill and no default covers. */
+export class MigrationBackfillRequiredError extends MigrationDestructiveError {
+  constructor(
+    module: string,
+    offending: readonly MigrationStep[],
+    fieldOf?: (schema: string | undefined, table: string, column: string) => string | undefined,
+  ) {
+    super(module, offending);
+    this.name = "MigrationBackfillRequiredError";
+    const blocks = offending.flatMap((s) => {
+      if (s.op !== "addColumn") return [];
+      const field = fieldOf?.(s.schema, s.table, s.column.name);
+      return field
+        ? [`  migration "backfill-${snake(field.split(".")[1]!)}" { ${field} := <value> }`]
+        : [];
+    });
+    this.message = diagMessage("loom.migration-destructive#backfill-required", {
+      module,
+      columns: offending.map((s) => `  - ${describeDestructive(s)}`).join("\n"),
+      blocks: blocks.join("\n"),
+    });
   }
 }
 
@@ -2244,6 +2268,12 @@ export function applyDestructivePolicy(
      *  omits it keeps the pass's return value byte-identical, which is what
      *  lets every existing unit test stay unchanged. */
     warnings?: MigrationWarning[];
+    /** The model declaration behind a column, for the backfill block the
+     *  refusal below spells out. */
+    fieldOf?: (schema: string | undefined, table: string, column: string) => string | undefined;
+    /** The caller only classifies the change (`ddd diff`): nothing is written,
+     *  so a NOT NULL add without a backfill is derived rather than refused. */
+    classifyOnly?: boolean;
   },
 ): MigrationStep[] {
   if (baseline === null) return steps; // Initial migration — nothing pre-exists.
@@ -2690,6 +2720,18 @@ export function applyDestructivePolicy(
     );
   }
   if (destructive.length === 0) return woven;
+
+  // The flag accepts losing data; it cannot make SQL that fails run.  A NOT
+  // NULL add with no value for the rows already there fails on any populated
+  // table and leaves the service restarting, so it needs a backfill either way.
+  if (!opts.classifyOnly) {
+    const unfillable = destructive.filter(
+      (s) => isBlockingNotNullAdd(s) && !addsFirstDiscriminator(s),
+    );
+    if (unfillable.length > 0) {
+      throw new MigrationBackfillRequiredError(opts.module, unfillable, opts.fieldOf);
+    }
+  }
 
   // --allow-destructive: rewrite each blocking NOT-NULL add into the safe
   // three-step sequence and prefix each unbackfilled flip with the TODO
@@ -3437,9 +3479,22 @@ export function buildMigrations(
       ...namingFixTableRenames(m, next),
       ...respelledTableRenames(diffBaseline, next),
     ]);
+    const fieldOf = (schema: string | undefined, table: string, column: string) => {
+      for (const ctx of m.contexts) {
+        for (const agg of ctx.aggregates) {
+          if (aggregateTableName(agg, ctx.aggregates) !== table) continue;
+          if (schemaOf(agg, ctx) !== schema) continue;
+          const field = agg.fields.find((f) => snake(f.name) === column);
+          if (field) return `${agg.name}.${field.name}`;
+        }
+      }
+      return undefined;
+    };
     const policy = (allow: boolean, warnings: MigrationWarning[] | undefined) =>
       applyDestructivePolicy(rawSteps, diffBaseline, {
         allowDestructive: allow,
+        fieldOf,
+        classifyOnly: options.destructiveRefusals !== undefined,
         module: m.name,
         backfills,
         warnings,
@@ -4319,22 +4374,11 @@ function applyManualIndexes(tables: readonly TableShape[], specs: readonly Manua
     const target = tableNameFor(spec.entity);
     const table = tables.find((t) => t.name === target);
     if (!table) continue;
-    const columns = spec.columns.flatMap((c) => indexColumnsOf(table, snake(c)));
-    // A field with no column here is a reference collection, whose join table
-    // is already indexed by both its keys (the validator refuses the rest).
-    if (columns.length === 0) continue;
+    const columns = spec.columns.map((c) => snake(c));
     const name = `${table.name}_${columns.join("_")}_idx`;
     if (table.indexes.some((i) => i.name === name)) continue;
     table.indexes.push({ name, table: table.name, columns, unique: false });
   }
-}
-
-/** The columns of `table` that hold field `field` (snake-cased): its own, or
- *  the flattened columns of a value object. */
-function indexColumnsOf(table: TableShape, field: string): string[] {
-  const own = table.columns.find((c) => c.name === field && !c.valueArrayChildTable);
-  if (own) return [field];
-  return table.columns.filter((c) => c.voGroup === field).map((c) => c.name);
 }
 
 /** The indexes a built-in aggregate with a table of its own declares, as the
