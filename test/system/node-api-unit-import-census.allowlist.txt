@@ -1518,6 +1518,13 @@ workflow-if.ddd d/rank-api/prov.routes.ts repository ranks/prov.repository
 workflow-if.ddd d/rank-api/routes.ts host-schema host/schema
 workflow-if.ddd d/rank-api/routes.ts repository ranks/note.repository
 workflow-if.ddd d/rank-api/routes.ts repository ranks/prov.repository
+workflow-instance-tenancy.ddd d/core-api/org.routes.ts repository directory/org.repository
+workflow-instance-tenancy.ddd d/core-api/plan.routes.ts repository sales/plan.repository
+workflow-instance-tenancy.ddd d/core-api/quote.routes.ts repository sales/quote.repository
+workflow-instance-tenancy.ddd d/core-api/routes.ts host-schema host/schema
+workflow-instance-tenancy.ddd d/core-api/routes.ts repository directory/org.repository
+workflow-instance-tenancy.ddd d/core-api/routes.ts repository sales/plan.repository
+workflow-instance-tenancy.ddd d/core-api/routes.ts repository sales/quote.repository
 workflow-loop-carried.ddd d/counting-api/bucket.routes.ts repository counting/bucket.repository
 workflow-loop-carried.ddd d/counting-api/item.routes.ts repository counting/item.repository
 workflow-loop-carried.ddd d/counting-api/routes.ts host-schema host/schema
