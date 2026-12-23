@@ -259,6 +259,146 @@
     {
       "seq": 16,
       "method": "POST",
+      "path": "/api/settle",
+      "status": 200,
+      "body": {
+        "customer": "Ann",
+        "type": "Kept"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/settle",
+      "status": 200,
+      "body": {
+        "customer": "Ann",
+        "type": "Kept"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/settle",
+      "status": 200,
+      "body": {
+        "customer": "Ann",
+        "length": 0,
+        "type": "Fresh"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/settle",
+      "status": 200,
+      "body": {
+        "customer": "Bob",
+        "length": 3,
+        "type": "Fresh"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/settle",
+      "status": 200,
+      "body": {
+        "customer": "Cy",
+        "type": "Kept"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/standing/s",
+      "status": 200,
+      "body": {
+        "customer": "Ann!",
+        "type": "Kept"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/standing/t",
+      "status": 200,
+      "body": {
+        "customer": "Bob",
+        "length": 3,
+        "type": "Fresh"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/standing/zz",
+      "status": 200,
+      "body": {
+        "customer": "none",
+        "length": 0,
+        "type": "Fresh"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "customer": "Ann",
+            "id": "<volatile:key>",
+            "key": "p",
+            "note": null,
+            "rowVersion": 1
+          },
+          {
+            "customer": "Ann",
+            "id": "<volatile:key>",
+            "key": "o",
+            "note": null,
+            "rowVersion": 1
+          },
+          {
+            "customer": "Ann",
+            "id": "<volatile:key>",
+            "key": "c",
+            "note": "seen",
+            "rowVersion": 2
+          },
+          {
+            "customer": "Ann",
+            "id": "<volatile:key>",
+            "key": "i",
+            "note": null,
+            "rowVersion": 1
+          },
+          {
+            "customer": "Ann",
+            "id": "<volatile:key>",
+            "key": "s",
+            "note": null,
+            "rowVersion": 1
+          },
+          {
+            "customer": "Bob",
+            "id": "<volatile:key>",
+            "key": "t",
+            "note": null,
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 6,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
       "path": "/api/orders",
       "status": 201,
       "body": {
@@ -266,14 +406,14 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 26,
       "method": "POST",
       "path": "/api/orders/{id}/annotate",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 18,
+      "seq": 27,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -286,7 +426,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 28,
       "method": "PATCH",
       "path": "/api/place",
       "status": 405,
@@ -300,7 +440,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 29,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -314,7 +454,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 30,
       "method": "POST",
       "path": "/api/place",
       "status": 400,
@@ -328,7 +468,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 31,
       "method": "POST",
       "path": "/api/orders/{id}/annotate",
       "status": 422,

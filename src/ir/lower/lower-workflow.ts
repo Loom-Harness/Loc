@@ -31,7 +31,6 @@ import {
   isIfLetStmt,
   isIfStmt,
   isLetStmt,
-  isMatchExpr,
   isMatchStmt,
   isMemberSuffix,
   isNameRef,
@@ -76,6 +75,7 @@ import type {
   OnIR,
   PathIR,
   QueryHandlerIR,
+  ReturnTag,
   SortTermIR,
   TypeIR,
   WorkflowIR,
@@ -106,7 +106,7 @@ import {
   lowerFunction,
 } from "./lower-members.js";
 import { lowerSendFields, lowerSendResult, sendContext } from "./lower-send.js";
-import { emitEventOf, matchStmtHasElse } from "./lower-stmt.js";
+import { emitEventOf, matchStmtHasElse, passThroughMatch, tagAnswer } from "./lower-stmt.js";
 import {
   cstText,
   type Env,
@@ -455,13 +455,13 @@ function lowerEntryBody(
 ): {
   statements: WorkflowStmtIR[];
   returnValue?: ExprIR;
-  returnTags?: string[];
+  returnTags?: ReturnTag[];
   branchAnswer?: true;
 } {
   const { aggsByName, reposByName, repoForAgg } = maps;
   const statements: WorkflowStmtIR[] = [];
   let returnValue: ExprIR | undefined;
-  let returnTags: string[] | undefined;
+  let returnTags: ReturnTag[] | undefined;
   let inner = withBodyNames(env, body);
   const queryNames = queryNamesOf(env.ctx);
   // A repository read in the answered value runs, like any other, as a `let`
@@ -478,30 +478,21 @@ function lowerEntryBody(
   // Where each branch's lets stand after its statements: its `return` reads them.
   const branchEnvs = new Map<readonly Statement[], Env>();
   if (branches) inner = { ...inner, branchEnvs };
-  const tagOf = (value: Expression, at: Env): string | undefined =>
-    variants ? resultVariantTag(passType(value, at), variants) : undefined;
   for (const s of body) {
     if (isReturnStmt(s)) {
       inner = hoistAnswer(s.value, inner);
       const t = variants ? passType(s.value, inner) : undefined;
       const value = lowerExpr(s.value, inner);
-      if (variants && t?.kind === "union" && value.kind === "ref") {
+      if (!variants) returnValue = value;
+      else if (t?.kind === "union" && value.kind === "ref") {
         // `return r` of a value of the declared union: each arm answers its
         // own binding.
-        const v = passThroughMatch(value, t, inner);
-        returnValue = v.match;
-        returnTags = v.tags;
+        returnValue = passThroughMatch(value, t, inner);
+        returnTags = t.variants.map(variantTag);
       } else {
-        returnValue = value;
-        const arms =
-          variants && value.kind === "match"
-            ? predicateArmTags(s.value, value, inner, tagOf)
-            : undefined;
-        if (arms) returnTags = arms;
-        else {
-          const tag = tagOf(s.value, inner);
-          if (tag) returnTags = [tag];
-        }
+        const a = answered(s.value, value, inner, variants);
+        returnValue = a.value;
+        if (a.tags) returnTags = a.tags;
       }
       continue;
     }
@@ -517,17 +508,20 @@ function lowerEntryBody(
           declKind: "aggregate",
         }),
       );
-      returnValue = lowerExpr(guard.ret.value, bound);
-      const tag = tagOf(guard.ret.value, bound);
-      if (tag) returnTags = [tag];
+      const value = lowerExpr(guard.ret.value, bound);
+      const a: ReturnType<typeof answered> = variants
+        ? answered(guard.ret.value, value, bound, variants)
+        : { value };
+      returnValue = a.value;
+      if (a.tags) returnTags = a.tags;
       continue;
     }
     if (branches && s === body[body.length - 1]) {
       if (l.stmt) statements.push(l.stmt);
       const r =
         branches.kind === "match"
-          ? lowerArmResults(branches.match, inner, tagOf)
-          : lowerIfLetResults(branches, l, inner, tagOf);
+          ? lowerArmResults(branches.match, inner, variants ?? [])
+          : lowerIfLetResults(branches, l, inner, variants ?? []);
       returnValue = r.match;
       returnTags = r.tags;
       continue;
@@ -567,19 +561,20 @@ function lowerIfLetResults(
   { ifLet, hit, miss }: Extract<TerminalReturns, { kind: "if-let" }>,
   lowered: LoweredWorkflowStmt,
   env: Env,
-  tagOf: (value: Expression, at: Env) => string | undefined,
-): { match: ExprIR; tags: string[] } {
+  variants: readonly TypeIR[],
+): { match: ExprIR; tags: ReturnTag[] } {
   const aggName = lowered.stmt?.kind === "if-let" ? lowered.stmt.aggName : "Unknown";
   const varType: TypeIR = { kind: "entity", name: aggName, declKind: "aggregate" };
   const answerOf = (ret: ReturnStmt | undefined, at: Env) =>
-    ret ? { value: lowerExpr(ret.value, at), tag: tagOf(ret.value, at) ?? "" } : undefined;
+    ret ? branchAnswerOf(ret.value, at, variants) : undefined;
   const thenAnswer = answerOf(
     hit,
     withLocal(env.branchEnvs?.get(ifLet.thenBody) ?? env, ifLet.var, "let", varType),
   );
   const elseAnswer = answerOf(miss, env.branchEnvs?.get(ifLet.elseBody) ?? env);
   const only = thenAnswer && elseAnswer ? undefined : (thenAnswer ?? elseAnswer);
-  if (only) return { match: only.value, tags: [only.tag] };
+  // A lone answer that is a `match` tagged arm by arm keeps those tags.
+  if (only) return { match: only.value, tags: Array.isArray(only.tag) ? only.tag : [only.tag] };
   const subjectType: TypeIR = { kind: "optional", inner: varType };
   return {
     match: {
@@ -595,21 +590,31 @@ function lowerIfLetResults(
   };
 }
 
-/** The variant each arm of a returned predicate `match { cond => v, …, else => w }`
- *  produces — index-aligned with its arms, then its `else` — so each arm answers
- *  its own tag.  Undefined unless the match has an `else` and every arm resolves
- *  to a declared variant; the whole value then keeps one tag. */
-function predicateArmTags(
+const leafTags = (t: ReturnTag): string[] => (Array.isArray(t) ? t.flatMap(leafTags) : [t]);
+
+/** An answered value of a `T or E` result with its tags.  A `match` is tagged
+ *  arm by arm (`tagAnswer`); one that cannot be answers an empty tag list,
+ *  which phase ⑦ refuses.  A variant `match` over a subject that is not a
+ *  name keeps one tag when every leaf agrees: a backend dispatching on such a
+ *  subject would evaluate it once per arm. */
+function answered(
   ast: Expression,
-  value: Extract<ExprIR, { kind: "match" }>,
+  value: ExprIR,
   env: Env,
-  tagOf: (value: Expression, at: Env) => string | undefined,
-): string[] | undefined {
-  if (!isMatchExpr(ast) || value.subject || value.arms.length === 0 || !ast.elseExpr) {
-    return undefined;
+  variants: readonly TypeIR[],
+): { value: ExprIR; tags?: ReturnTag[] } {
+  const r = tagAnswer<string>(ast, value, env, (t) => resultVariantTag(t, variants));
+  let inner = value;
+  while (inner.kind === "paren") inner = inner.inner;
+  if (inner.kind !== "match") {
+    return { value, ...(r && !Array.isArray(r.tag) ? { tags: [r.tag] } : {}) };
   }
-  const tags = [...ast.arms.map((a) => a.value), ast.elseExpr].map((v) => tagOf(v, env));
-  return tags.every((t): t is string => t !== undefined) ? tags : undefined;
+  if (!r || !Array.isArray(r.tag)) return { value, tags: [] };
+  if (inner.subject && inner.subject.kind !== "ref") {
+    const leaves = new Set(leafTags(r.tag));
+    return { value, tags: leaves.size === 1 ? [...leaves] : [] };
+  }
+  return { value: r.value, tags: r.tag };
 }
 
 /** The declared variant a value of type `t` produces: the variant with the
@@ -625,21 +630,38 @@ function resultVariantTag(t: TypeIR, variants: readonly TypeIR[]): string | unde
   return undefined;
 }
 
+/** The value a branch's `return` answers, lowered in the branch's scope, with
+ *  its tag (`tagAnswer`; `""` where the result has no declared variants). */
+function branchAnswerOf(
+  ast: Expression,
+  at: Env,
+  variants: readonly TypeIR[],
+): { value: ExprIR; tag: ReturnTag } {
+  const value = lowerExpr(ast, at);
+  const r = tagAnswer<string>(ast, value, at, (t) => resultVariantTag(t, variants));
+  return { value: r?.value ?? value, tag: r?.tag ?? "" };
+}
+
 /** The value `match` a terminal statement `match` whose arms `return` answers:
  *  the same subject, each returning arm's binding narrowed exactly as the value
  *  form narrows it (`lowerExpr`'s `match`), and the arm's returned value. */
 function lowerArmResults(
   stmt: MatchStmt,
   env: Env,
-  tagOf: (value: Expression, at: Env) => string | undefined,
-): { match: ExprIR; tags: string[] } {
+  variants: readonly TypeIR[],
+): { match: ExprIR; tags: ReturnTag[] } {
   const subject = lowerExpr(stmt.subject, env);
   const subjectType = subject.kind === "ref" ? subject.type : passType(stmt.subject, env);
   const absence =
     subjectType?.kind === "optional" ||
     (subject.kind === "ref" && env.locals.get(subject.name)?.absenceUnion === true);
-  const tags: string[] = [];
+  const tags: ReturnTag[] = [];
   const variantArms: Extract<ExprIR, { kind: "match" }>["variantArms"] = [];
+  const tagged = (ast: Expression, at: Env): ExprIR => {
+    const a = branchAnswerOf(ast, at, variants);
+    tags.push(a.tag);
+    return a.value;
+  };
   for (const arm of stmt.varArms) {
     const ret = arm.body[arm.body.length - 1];
     if (!ret || !isReturnStmt(ret)) continue;
@@ -659,16 +681,13 @@ function lowerArmResults(
     variantArms.push({
       varType,
       ...(arm.binding ? { binding: arm.binding } : {}),
-      value: lowerExpr(ret.value, armEnv),
+      value: tagged(ret.value, armEnv),
       isError: isErrorVariantTag(variantTag(varType), env),
     });
-    tags.push(tagOf(ret.value, armEnv) ?? "");
   }
   const elseRet = stmt.elseBody[stmt.elseBody.length - 1];
   const elseEnv = env.branchEnvs?.get(stmt.elseBody) ?? env;
-  const otherwise =
-    elseRet && isReturnStmt(elseRet) ? lowerExpr(elseRet.value, elseEnv) : undefined;
-  if (elseRet && isReturnStmt(elseRet)) tags.push(tagOf(elseRet.value, elseEnv) ?? "");
+  const otherwise = elseRet && isReturnStmt(elseRet) ? tagged(elseRet.value, elseEnv) : undefined;
   return {
     match: {
       kind: "match",
@@ -680,39 +699,6 @@ function lowerArmResults(
       ...(otherwise ? { otherwise } : {}),
     },
     tags,
-  };
-}
-
-/** `return r` where `r` already has the declared union's type: a value
- *  `match` over `r` whose every arm answers its own binding. */
-function passThroughMatch(
-  subject: Extract<ExprIR, { kind: "ref" }>,
-  t: Extract<TypeIR, { kind: "union" }>,
-  env: Env,
-): { match: ExprIR; tags: string[] } {
-  const absence = env.locals.get(subject.name)?.absenceUnion === true;
-  const variantArms = t.variants.map((varType) => {
-    const binding = `${subject.name}${upperFirst(variantTag(varType))}`;
-    const value: ExprIR = absence
-      ? { ...subject, type: varType }
-      : { kind: "ref", name: binding, refKind: "match-binding", type: varType };
-    return {
-      varType,
-      binding,
-      value,
-      isError: isErrorVariantTag(variantTag(varType), env),
-    };
-  });
-  return {
-    match: {
-      kind: "match",
-      subject,
-      subjectType: t,
-      ...(absence ? { subjectShape: "absence" as const } : {}),
-      arms: [],
-      variantArms,
-    },
-    tags: t.variants.map(variantTag),
   };
 }
 

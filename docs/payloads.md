@@ -379,10 +379,10 @@ A or B[]               ≡  A or (B[])
 ### Position
 
 An **inline `or`** union (like a carrier) is a transport shape — it may appear
-only as an operation / domain-service-operation return, or — with at least
-one `error` variant — as the result of a routed command entry point: a
-workflow `create`, a `commandHandler`, a `queryHandler`
-(`loom.union-position`).  That last form is an expected failure the route
+only as an operation / domain-service-operation return or as the result of a
+routed command entry point: a workflow `create`, a `commandHandler`, a
+`queryHandler` (`loom.union-position`).  An entry point's union has at least one
+`error` variant, unless a handler passes a result on (below).  It is an expected failure the route
 answers like an operation's `or E` (200 tagged success, the error at its
 mapped status), and an error answer rolls the whole command back:
 
@@ -396,6 +396,20 @@ commandHandler Charge(account: Account id, amt: int): Account or PaymentDeclined
     int left => { return a }
     Insufficient e => { fail PaymentDeclined { available: amt - e.needed } }
   }
+}
+```
+
+A `commandHandler` or `queryHandler` whose union has no `error` variant may only
+pass on a result that already is the union, which arrives tagged; the handlers
+`has handlers` writes do this.  It may not build a variant itself
+(`loom.union-position`): return one record, or add an `error` variant.
+
+```ddd
+commandHandler Classify(id: Ticket id, kind: string): Repaired or Replaced {
+  let t = Ticket.get(id)
+  let r = t.resolve(kind)
+  return r                           // ok: the operation tagged it
+  // return Repaired { notes: "" }   // refused: the handler builds the variant
 }
 ```
 
@@ -485,6 +499,39 @@ the `return` (`armVariants`); `distributeUnionReturn`
 The match must be exhaustive — an `else`, or a variant form naming every
 variant of its subject.  A case with no arm has no variant to answer, so the
 operation is refused (`loom.union-return-match-nonexhaustive`).
+
+A routed handler or workflow `create` answering `T or E` tags its arms the
+same way.  An arm may hold another `match`, or a name whose type is itself a
+union, which is re-dispatched on its own variants; both render on node only.
+An arm whose variant cannot be told (a union-typed call) is refused under the
+same code.
+
+```ddd
+queryHandler Find(code: string): string or Backorder or OutOfStock {
+  if code == "" { fail OutOfStock { code: code } }
+  let r = Shelf.reserve(code, 1)            // Reserved or Backorder
+  return match r {
+    Reserved ok => ok.code,
+    Backorder later => later
+  }
+}
+```
+
+```ts
+// node — <context>/dispatch.ts
+switch (r.type) {
+  case "Reserved": {
+    const ok = r;
+    handlerResult = { type: "string", value: ok.code };
+    break;
+  }
+  case "Backorder": {
+    const later = r;
+    handlerResult = { type: "Backorder", ...(later as Record<string, unknown>) };
+    break;
+  }
+}
+```
 
 ### Matching a union in a backend body
 

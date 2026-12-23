@@ -8,8 +8,19 @@ system IdempotentCreate {
       command OpenOrder { key: string  customer: string }
       command ClaimOrder { key: string  customer: string }
       command NoteOrder { key: string  note: string }
+      command SettleOrder { key: string  customer: string }
       error Taken { by: string }
       payload Claimed { order: Order id  customer: string }
+      payload Kept { customer: string }
+      payload Fresh { customer: string  length: int }
+      domainService Desk {
+        operation grade(customer: string): Kept or Fresh {
+          return match {
+            customer == "Ann" => Kept { customer: customer },
+            else => Fresh { customer: customer, length: customer.length }
+          }
+        }
+      }
       aggregate Order {
         key: string
         customer: string
@@ -46,6 +57,38 @@ system IdempotentCreate {
           return Claimed { order: placed.id, customer: placed.customer }
         }
       }
+      // A branch may answer a nested `match`, or a value that already is a union,
+      // over its own lets: each leaf answers its own variant.
+      commandHandler Settle(cmd: SettleOrder): Kept or Fresh or Taken {
+        if let existing = Order.findBy(key: cmd.key) {
+          let holder = existing.customer
+          return match {
+            holder == cmd.customer => Kept { customer: holder },
+            else => match {
+              holder == "Ann" => Fresh { customer: holder, length: 0 },
+              else => Kept { customer: cmd.customer }
+            }
+          }
+        } else {
+          let placed = Order.create(key: cmd.key, customer: cmd.customer)
+          let graded = Desk.grade(placed.customer)
+          return graded
+        }
+      }
+      // The same from the arms of a `match`.
+      queryHandler Standing(key: string): Kept or Fresh or Taken {
+        let found = Order.findBy(key: key)
+        match found {
+          Order o => {
+            let graded = Desk.grade(o.customer)
+            return match graded {
+              Kept k => Kept { customer: k.customer + "!" },
+              else => graded
+            }
+          }
+          else => { return Fresh { customer: "none", length: 0 } }
+        }
+      }
       // An `else` that ends the body leaves one answer.
       commandHandler Annotate(cmd: NoteOrder): Order {
         if let order = Order.findBy(key: cmd.key) {
@@ -71,6 +114,8 @@ system IdempotentCreate {
     route POST "/place" send Sales.PlaceOrder
     route POST "/open" send Sales.OpenOrder
     route POST "/claim" send Sales.ClaimOrder
+    route POST "/settle" send Sales.SettleOrder
+    route GET "/standing/{key}" -> Sales.Standing
     route POST "/annotate" send Sales.NoteOrder
     httpStatus Taken -> 409
   }
@@ -104,6 +149,22 @@ system IdempotentCreate {
     expect(api.intake.run({ key: "i", customer: "Ann" })).toBe("Ann")
     expect(api.intake.run({ key: "i", customer: "Bob" })).toBe("Ann")
     expect(api.orders.all().items.length).toBe(4)
+
+    let settled = api.sales.settle({ key: "s", customer: "Ann" })
+    expect(settled.type).toBe("Kept")
+    expect(settled.customer).toBe("Ann")
+    expect(api.sales.settle({ key: "s", customer: "Ann" }).type).toBe("Kept")
+    let moved = api.sales.settle({ key: "s", customer: "Bob" })
+    expect(moved.type).toBe("Fresh")
+    expect(moved.length).toBe(0)
+    let graded = api.sales.settle({ key: "t", customer: "Bob" })
+    expect(graded.type).toBe("Fresh")
+    expect(graded.length).toBe(3)
+    expect(api.sales.settle({ key: "t", customer: "Cy" }).customer).toBe("Cy")
+    expect(api.sales.standing("s").customer).toBe("Ann!")
+    expect(api.sales.standing("t").length).toBe(3)
+    expect(api.sales.standing("zz").customer).toBe("none")
+    expect(api.orders.all().items.length).toBe(6)
 
     // The aggregate's own generated routes.
     let order = api.orders.create({ key: "g", customer: "Cy" })

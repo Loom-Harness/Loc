@@ -607,6 +607,10 @@ if-branch-shapes.ddd d/shop-api/tally.routes.ts repository orders/tally.reposito
 implicit-find-filter.ddd d/work-api/routes.ts host-schema host/schema
 implicit-find-filter.ddd d/work-api/routes.ts repository work/workOrder.repository
 implicit-find-filter.ddd d/work-api/workOrder.routes.ts repository work/workOrder.repository
+inheritance-base-members.ddd d/fleet-api/driver.routes.ts repository staff/driver.repository
+inheritance-base-members.ddd d/fleet-api/party.routes.ts repository staff/party.repository
+inheritance-base-members.ddd d/fleet-api/routes.ts host-schema host/schema
+inheritance-base-members.ddd d/fleet-api/routes.ts repository staff/driver.repository
 inheritance-base-reads.ddd d/fleet-api/car.routes.ts repository fleet/car.repository
 inheritance-base-reads.ddd d/fleet-api/crane.routes.ts repository fleet/crane.repository
 inheritance-base-reads.ddd d/fleet-api/crew.routes.ts repository fleet/crew.repository

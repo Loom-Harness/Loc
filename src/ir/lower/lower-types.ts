@@ -800,6 +800,21 @@ export function findFunctionInEnv(env: Env, name: string): FunctionDecl | undefi
       if (isFunctionDecl(m) && m.name === name) return m;
     }
   }
+  return inheritedFunction(env.aggregate, name);
+}
+
+/** The `function` called `name` that `agg` inherits, nearest ancestor first.
+ *  Enrichment brings every base function down to the concrete. */
+export function inheritedFunction(
+  agg: Aggregate | undefined,
+  name: string,
+): FunctionDecl | undefined {
+  const seen = new Set<Aggregate>();
+  for (let cur = agg?.superType?.ref; cur && !seen.has(cur); cur = cur.superType?.ref) {
+    seen.add(cur);
+    const fn = cur.members.find((m): m is FunctionDecl => isFunctionDecl(m) && m.name === name);
+    if (fn) return fn;
+  }
   return undefined;
 }
 
