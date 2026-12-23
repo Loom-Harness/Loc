@@ -39,3 +39,26 @@ describe("print: test placement anchors survive printing", () => {
     expect(printed).toContain('test "ctx hoisted" for Order');
   });
 });
+
+describe("print: a test body's operating-context line", () => {
+  const E2E = `
+system S {
+  test e2e "scoped" against d {
+    in { org: acme, reason: "ticket 4711" }
+    in { org: "Globex Ltd" }
+    expect(1).toBe(1)
+  }
+}
+`;
+
+  it("prints `in { … }` back as source that re-parses to itself", async () => {
+    const first = await parseString(E2E, { validate: false });
+    expect(first.errors, first.errors.join("\n")).toEqual([]);
+    const printed = first.model.members.map((m) => printStructural(m)).join("\n");
+    expect(printed).toContain('in { org: acme, reason: "ticket 4711" }');
+    expect(printed).toContain('in { org: "Globex Ltd" }');
+    const second = await parseString(printed, { validate: false });
+    expect(second.errors, second.errors.join("\n")).toEqual([]);
+    expect(second.model.members.map((m) => printStructural(m)).join("\n")).toBe(printed);
+  });
+});

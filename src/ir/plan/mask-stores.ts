@@ -19,6 +19,7 @@ import type {
   BoundedContextIR,
   ExprIR,
   FieldIR,
+  LoomModel,
   StmtIR,
   SystemIR,
   WorkflowStmtIR,
@@ -79,6 +80,7 @@ const FOLLOWED = "followed";
 const NO_WRITE = "writes nothing";
 const LISTED_AGAIN = "listed again under the entry point that declares it";
 const NOT_AT_RUN_TIME = "runs in no request";
+const MIGRATION = "a migration declares it, outside every context (`migrationCopies`)";
 const BROWSER = "the browser holds only responses already redacted";
 
 /** Whether a body of each kind can leave a value for somebody else.  Total
@@ -105,7 +107,8 @@ const STORES: Record<BodyKind, typeof FOLLOWED | { not: string }> = {
   test: { not: NOT_AT_RUN_TIME },
   "e2e-test": { not: NOT_AT_RUN_TIME },
   seed: { not: NOT_AT_RUN_TIME },
-  backfill: { not: NOT_AT_RUN_TIME },
+  backfill: { not: MIGRATION },
+  "projection-fill": { not: MIGRATION },
   "field-default": { not: NO_WRITE },
   "field-mask": { not: NO_WRITE },
   "param-default": { not: NO_WRITE },
@@ -218,6 +221,73 @@ export function maskedStores(ctx: BoundedContextIR): MaskedStore[] {
     }
   }
   return [...out.values()];
+}
+
+// ── Migrations ───────────────────────────────────────────────────────────────
+
+/** One value a migration copies from a row into a stored field. */
+interface MigrationCopy {
+  source: string;
+  /** Where the row it reads and the field it writes are declared. */
+  from: { ctx: BoundedContextIR; owner: string };
+  to: { ctx: BoundedContextIR; owner: string; field: string };
+  value: ExprIR;
+}
+
+function migrationCopiesOf(loom: LoomModel): MigrationCopy[] {
+  const contexts = [
+    ...loom.contexts,
+    ...loom.systems.flatMap((s) => s.subdomains.flatMap((d) => d.contexts)),
+  ];
+  const context = (name: string) => contexts.find((c) => c.name === name);
+  const out: MigrationCopy[] = [];
+  for (const b of loom.backfillIntents) {
+    const ctx = context(b.context);
+    const source = `migration/${b.migration}`;
+    const row = ctx && { ctx, owner: b.aggregate };
+    if (row) out.push({ source, from: row, to: { ...row, field: b.field }, value: b.value });
+  }
+  for (const { migration, projection, fill } of loom.projectionFillIntents) {
+    const read = fill && context(fill.sourceContext);
+    const ctx = contexts.find((c) => c.projections.some((p) => p.name === projection));
+    if (!read || !ctx) continue;
+    const source = `migration/${migration}`;
+    const from = { ctx: read, owner: fill.source };
+    for (const { field, value } of fill.selects) {
+      out.push({ source, from, to: { ctx, owner: projection, field }, value });
+      // Which rows are copied tells what the `where` compared.
+      if (fill.filter) {
+        out.push({ source, from, to: { ctx, owner: projection, field }, value: fill.filter });
+      }
+    }
+  }
+  return out;
+}
+
+/** What the `migration` blocks copy: a masked value stored in a field without
+ *  its mask, and each `exposed(…)` that accepts one.  A migration runs in no
+ *  request, but what it writes is read in every later one. */
+export function migrationCopies(loom: LoomModel): { stores: MaskedStore[]; exposures: Exposure[] } {
+  const stores = new Map<string, MaskedStore>();
+  const accepted = new Map<ExprIR, Exposure>();
+  for (const { source, from, to, value } of migrationCopiesOf(loom)) {
+    const scope = maskScope(from.ctx, { forOthers: true });
+    const carried = followStores({ expr: value }, from.owner, scope, {
+      store: () => {},
+      accept: (e, waived) => {
+        const at = e.origin ? { origin: e.origin } : {};
+        accepted.set(e, { source, waives: [...waived.keys()], asked: false, ...at });
+      },
+    });
+    const field = maskScope(to.ctx).fieldOf(to.owner, to.field);
+    const target = `${to.owner}.${to.field}`;
+    for (const [via, pred] of carried) {
+      if (carries(field, pred)) continue;
+      const leak = { exit: "field", unit: source, target, via, carriable: true } as const;
+      stores.set(`${source}>${target}<${via}`, leak);
+    }
+  }
+  return { stores: [...stores.values()], exposures: [...accepted.values()] };
 }
 
 /** True when `e` is written `exposed(…)`. */

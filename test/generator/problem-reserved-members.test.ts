@@ -16,7 +16,7 @@ system RM {
       error Rejected { code: string, params: string, reason: string }
       aggregate Order {
         sku: string
-        operation reject(): string or Rejected { return Rejected { code: sku, params: sku, reason: sku } }
+        operation reject(): string or Rejected { fail Rejected { code: sku, params: sku, reason: sku } }
       }
     }
   }

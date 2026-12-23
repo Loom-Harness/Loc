@@ -1,0 +1,28 @@
+{
+  "title": "the test clock — `advance <duration>` in a `test e2e` body moves `now()` and fires due timers",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "deployables": [
+    "api"
+  ],
+  "note": "`advance` renders on the live targets only (`stmt:advance@e2e`); a frozen backend refuses it with `loom.target-frozen-unsupported`.",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "uncalled": {
+      "route:POST /api/invoices/{id}/update": "crudishUpdate",
+      "route:DELETE /api/invoices/{id}": "destroy",
+      "route:GET /api/sweeps/{id}": "getById",
+      "route:GET /api/invoices": "autoFindAll",
+      "route:GET /api/sweeps": "autoFindAll",
+      "route:GET /api/workflows/night_run/instances/{id}": "getById",
+      "route:GET /api/workflows/poll_run/instances/{id}": "getById"
+    }
+  }
+}

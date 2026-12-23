@@ -58,6 +58,7 @@ import type {
   PolicyWriteLevelIR,
   PortIR,
   PortOperationIR,
+  ProjectionFillIntentIR,
   ProjectionIR,
   ProjectionOnIR,
   ProjectionQueryIR,
@@ -145,6 +146,7 @@ export interface BodyDecls {
   "policy-row": PolicyReadLevelIR | PolicyWriteLevelIR | PolicyRowRuleIR;
   seed: SeedRowIR;
   backfill: BackfillIntentIR;
+  "projection-fill": ProjectionFillIntentIR;
   // UI.
   "page-body": PageIR;
   "page-title": PageIR;
@@ -769,6 +771,15 @@ const BACKFILL: Slots<BackfillIntentIR> = {
   value: (b, at, e) => exprBody(e, at, "backfill", b, "BackfillIntentIR.value", b.value),
 };
 
+const PROJECTION_FILL: Slots<ProjectionFillIntentIR> = {
+  fill: (f, at, e) => {
+    const kind = "projection-fill";
+    exprBody(e, at, kind, f, "ProjectionFillIntentIR.filter", f.fill?.filter);
+    for (const s of f.fill?.selects ?? [])
+      exprBody(e, at, kind, f, "ProjectionFillIntentIR.value", s.value);
+  },
+};
+
 const MODEL: Slots<LoomModel> = {
   systems: (m, at, e) => {
     for (const s of m.systems) visit(SYSTEM, s, { ...at, system: s, source: s.name }, e);
@@ -784,6 +795,11 @@ const MODEL: Slots<LoomModel> = {
   backfillIntents: (m, at, e) => {
     for (const b of m.backfillIntents ?? []) {
       visit(BACKFILL, b, { ...at, source: `${b.context}/${b.aggregate}/${b.field}` }, e);
+    }
+  },
+  projectionFillIntents: (m, at, e) => {
+    for (const f of m.projectionFillIntents ?? []) {
+      visit(PROJECTION_FILL, f, { ...at, source: `migration/${f.migration}/${f.projection}` }, e);
     }
   },
 };

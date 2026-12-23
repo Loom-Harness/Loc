@@ -26,10 +26,10 @@ system RU {
       aggregate Order has crud {
         code: string
         reserved: bool
-        operation reject(): string or NotFound { return NotFound { resource: code, attemptedCode: code } }
+        operation reject(): string or NotFound { fail NotFound { resource: code, attemptedCode: code } }
         operation accept(): string or NotFound { reserved := true  return code }
         // Mutates, then fails: the error leaves no trace (D-FAILURE-MODEL).
-        operation hold(): string or NotFound { reserved := true  return NotFound { resource: code, attemptedCode: code } }
+        operation hold(): string or NotFound { reserved := true  fail NotFound { resource: code, attemptedCode: code } }
         operation quote(): Quote or NotFound {
           return Quote { price: money("2.5"), at: now(), amt: Amount { v: money("1.25") } }
         }

@@ -26,17 +26,39 @@ import {
   brokerAccepted,
   brokerMasks,
   contextsOf,
+  type Exposure,
   exposures,
+  type MaskedStore,
   maskedStateLoggedInClear,
   maskedStores,
+  migrationCopies,
 } from "../../plan/mask-stores.js";
 import { projectionMaskReads } from "../../plan/projection-mask-reads.js";
-import type { BoundedContextIR, SystemIR } from "../../types/loom-ir.js";
+import type { BoundedContextIR, LoomModel, SystemIR } from "../../types/loom-ir.js";
 import { isQueryTimeProjection } from "../../types/projection.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { lifecycleGates } from "../../util/op-gates.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { firstNonGateRef, GATE_ALLOWED_REFS } from "./query-checks.js";
+
+function storeRefused(leak: MaskedStore, source: string): LoomDiagnostic {
+  const { unit, via, target } = leak;
+  return {
+    severity: "error",
+    code: "loom.mask-flow",
+    message: leak.carriable
+      ? diagMessage("loom.mask-flow#stored", { unit, via, target })
+      : diagMessage("loom.mask-flow#sent", { unit, via, target }),
+    source,
+  };
+}
+
+/** A `migration` block that copies a masked value where its mask is lost. */
+export function validateMigrationMasks(loom: LoomModel, diags: LoomDiagnostic[]): void {
+  const copies = migrationCopies(loom);
+  for (const leak of copies.stores) diags.push(storeRefused(leak, leak.unit));
+  reportExposures(copies.exposures, diags);
+}
 
 export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   const masksEvents = ctx.events.some((e) => e.fields.some((f) => f.maskUnless));
@@ -52,17 +74,7 @@ export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]
       source: `${ctx.name}/${leak.unit}`,
     });
   }
-  for (const leak of maskedStores(ctx)) {
-    const { unit, via, target } = leak;
-    diags.push({
-      severity: "error",
-      code: "loom.mask-flow",
-      message: leak.carriable
-        ? diagMessage("loom.mask-flow#stored", { unit, via, target })
-        : diagMessage("loom.mask-flow#sent", { unit, via, target }),
-      source: `${ctx.name}/${leak.unit}`,
-    });
-  }
+  for (const leak of maskedStores(ctx)) diags.push(storeRefused(leak, `${ctx.name}/${leak.unit}`));
   for (const leak of maskedStateLoggedInClear(ctx).leaks) {
     diags.push({
       severity: "error",
@@ -131,7 +143,11 @@ export function validateExposures(
   sys: SystemIR | undefined,
   diags: LoomDiagnostic[],
 ): void {
-  for (const e of exposures(ctx, sys)) {
+  reportExposures(exposures(ctx, sys), diags);
+}
+
+function reportExposures(found: readonly Exposure[], diags: LoomDiagnostic[]): void {
+  for (const e of found) {
     const at = { source: e.source, ...(e.origin ? { origin: e.origin } : {}) };
     if (e.waives.length > 0 || e.asked) {
       diags.push({

@@ -30,7 +30,6 @@ system TargetReservedWords {
         cond: string
         const: string
         constraint: string
-        constructor: string
         continue: string
         copy: string
         covariant: string
@@ -221,7 +220,6 @@ system TargetReservedWords {
         operation cond(cond: int) { tally := cond }
         operation const(const: int) { tally := const }
         operation constraint(constraint: int) { tally := constraint }
-        operation constructor(constructor: int) { tally := constructor }
         operation continue(continue: int) { tally := continue }
         operation copy(copy: int) { tally := copy }
         operation covariant(covariant: int) { tally := covariant }

@@ -237,7 +237,9 @@ function tenantOwnedReferenceUses(
   const contexts = sys?.subdomains.flatMap((sd) => sd.contexts) ?? [];
   const foreign = (agg: AggregateIR) =>
     sys && d && factsFor(d.platform)?.frozen === false
-      ? foreignReferences(agg, ctx, contexts, { sys, dep: d }).filter((r) => r.reach === "checked")
+      ? foreignReferences(agg, ctx, contexts, { sys, dep: d }).filter(
+          (r) => r.reach === "checked" || r.reach === "port",
+        )
       : [];
   const probed = (agg: AggregateIR) => [
     ...admittedReferences(agg, ctx.aggregates),

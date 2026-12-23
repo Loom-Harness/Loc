@@ -45,12 +45,14 @@ import {
   validateBrokerEventMasks,
   validateExposures,
   validateMaskSinks,
+  validateMigrationMasks,
   validateProjectionMaskReads,
   validateStateMasks,
 } from "./checks/mask-sink-checks.js";
 import { validateMemberResolution } from "./checks/member-resolution-checks.js";
 import {
   validateMigrationDataSteps,
+  validateProjectionFills,
   validateTablePrefixSupport,
   validateTableSteps,
 } from "./checks/migration-checks.js";
@@ -156,7 +158,6 @@ import {
   validateRelayTargetNotSubscribed,
   validateResourceConfig,
   validateSavingShapeSupport,
-  validateSeveralDatabases,
   validateSingleStoragePerType,
   validateStampSupport,
   validateSystem,
@@ -180,6 +181,8 @@ import {
   validateContextIntegrationTests,
   validateTestStatementVocabulary,
 } from "./checks/test-checks.js";
+import { validateTestClock } from "./checks/test-clock-checks.js";
+import { validateTestDelivery } from "./checks/test-delivery-checks.js";
 import { validateTestOrgContexts } from "./checks/test-org-context-checks.js";
 import { validateTestPrincipals } from "./checks/test-principal-checks.js";
 import { validateTestThrowShapes } from "./checks/test-throw-checks.js";
@@ -287,6 +290,8 @@ export function validateLoomModel(
   // The `as { … }` test principals, against each system's `user { … }` block.
   validateTestPrincipals(loom, diags);
   validateTestOrgContexts(loom, diags);
+  validateTestClock(loom, diags);
+  validateTestDelivery(loom, diags);
   validateTestThrowShapes(loom, diags);
   for (const sys of loom.systems) {
     validateSystem(sys, diags);
@@ -307,7 +312,6 @@ export function validateLoomModel(
     validateDuplicateTables(sys, diags);
     validateDataSourceCoverage(sys, diags);
     validateSingleStoragePerType(sys, diags);
-    validateSeveralDatabases(sys, diags);
     validateContextSingleHost(sys, diags);
     validateCacheReads(sys, diags);
     validateCacheTopology(sys, diags);
@@ -500,7 +504,6 @@ export function validateLoomModel(
       // `validateDomainServices` above.
       [...allContexts(loom)],
       [...loom.rootValueObjects, ...loom.rootEnums, ...loom.rootPayloads].map((d) => d.name),
-      systemOfContext.get(c),
     );
     // Explicit application-layer handlers (unfoldable-api-derivation.md, Layer 3):
     // queryHandler-read-only + commandHandler-single-aggregate layering contracts.
@@ -524,7 +527,7 @@ export function validateLoomModel(
     validateFieldDefaults(c, diags);
     validateContainmentCycles(c, diags);
     validatePermissionRefs(c, diags);
-    validateResourceOpPlacement(c, diags);
+    validateResourceOpPlacement(c, [...allContexts(loom)], diags);
     validatePortContext(c, diags);
     validateLifecycleBodyDropped(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateNamedLifecycleDropped(c, diags);
@@ -564,6 +567,8 @@ export function validateLoomModel(
   // between modules stays within one database.
   validateTableSteps(loom, diags);
   validateRowRuledEvents(loom, diags);
+  validateProjectionFills(loom, diags);
+  validateMigrationMasks(loom, diags);
   // A declared migration block on a SELF-PROVISIONING persistence adapter
   // (dapper / mikroorm): both skip the phase-⑨ chain entirely, so the step
   // would silently no-op (dapper) or drop+add the column (mikroorm).

@@ -11,7 +11,7 @@ import { parseString } from "../_helpers/parse.js";
 const HR = "currentUser.role == hr";
 const MASK = `mask unless ${HR}`;
 
-const model = (context: string, members = "", system = "") => `system S {
+const model = (context: string, members = "", system = "", beside = "") => `system S {
   roles { hr staff }
   user { id: guid  role: string }
   subdomain Core { context Work has handlers {
@@ -44,7 +44,8 @@ const model = (context: string, members = "", system = "") => `system S {
   adapter TestGate for Work.Gate
   deployable d { platform: node contexts: [Work] dataSources: [state, mail] adapters: [TestGate] serves: WorkApi port: 4000 auth: required }
   ${system}
-}`;
+}
+${beside}`;
 
 async function diagnostics(context: string, members?: string) {
   const { model: ast, errors } = await parseString(model(context, members));
@@ -264,5 +265,49 @@ describe("an exit in another deployable, or on a broker", () => {
   it("an event no `emit` raises stays refused, and the message says how to raise it", async () => {
     const [hit] = await messages(broker(""), "loom.field-mask-event-broker");
     expect(hit).toContain("No `emit` raises the event");
+  });
+});
+
+describe("a migration that copies a masked value", () => {
+  const BOARD = `event Paid { emp: Emp id  amount: int ${MASK} }
+    projection Board keyed by emp { emp: Emp id  total: int  held: int ${MASK}
+      on(p: Paid) { held := p.amount } }`;
+  const run = async (step: string) => {
+    const { model: ast, errors } = await parseString(
+      model(BOARD, "note: int", "", `migration "add" { ${step} }`),
+    );
+    expect(errors).toEqual([]);
+    return validateLoomModel(toLoomModel(ast))
+      .filter((d) => d.code?.startsWith("loom.mask-") || d.code?.startsWith("loom.projection-fill"))
+      .map((d) => [d.code, d.source, [...d.message.matchAll(/'([^']+)'/g)][2]?.[1]]);
+  };
+  const fill = (total: string, held: string, where = "") =>
+    `Board := from Emp as e ${where} select emp = e.id, total = ${total}, held = ${held}`;
+
+  it.each([
+    ["a backfill into a clear field", "Emp.note := pay", "Emp.note"],
+    ["a backfill that compares it", "Emp.note := pay > 100 ? 1 : 0", "Emp.note"],
+    ["a projection fill into a clear column", fill("e.pay", "e.pay"), "Board.total"],
+  ])("%s is refused", async (_, step, target) => {
+    expect(await run(step)).toEqual([["loom.mask-flow", "migration/add", target]]);
+  });
+
+  it("a fill that picks its rows by the masked field tells it in every clear column", async () => {
+    expect((await run(fill("e.rate", "e.pay", "where e.pay > 100"))).map((d) => d[2])).toEqual([
+      "Board.emp",
+      "Board.total",
+    ]);
+  });
+
+  it("is accepted into a column with the mask, and where it is written `exposed(…)`", async () => {
+    expect(await run(fill("e.rate", "e.pay"))).toEqual([]);
+    expect(await run("Emp.note := rate")).toEqual([]);
+    expect((await run("Emp.note := exposed(pay)")).map((d) => d[0])).toEqual(["loom.mask-exposed"]);
+    expect((await run(fill("exposed(e.pay)", "e.pay"))).map((d) => d[0])).toEqual([
+      "loom.mask-exposed",
+    ]);
+    expect((await run("Emp.note := exposed(rate)")).map((d) => d[0])).toEqual([
+      "loom.mask-exposed-nothing",
+    ]);
   });
 });

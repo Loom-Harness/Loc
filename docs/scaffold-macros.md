@@ -85,7 +85,7 @@ ui Web has pages(of: [SalesApi]) { framework: react }
 ```
 
 ```ddd
-QueryView { of: SalesApi.allOrder(page: pageNum, pageSize: 10, sortKey: sortKey, sortDir: sortDir), … }
+QueryView { of: SalesApi.listOrders(page: pageNum, pageSize: 10, sortKey: sortKey, sortDir: sortDir), … }
 QueryView { of: SalesApi.getOrderById(id: id), single: true, … }
 ```
 
@@ -419,7 +419,7 @@ answers what the operation answers, so the route reads like the derived one:
 |---|---|
 | nothing | calls it (`o.cancel()`), `204` |
 | a value (`int`, `string`, `this`, …) | `let r = o.bump(…)  return r`, declared with the operation's own type: `200 <value>` |
-| one success variant and its `error`s (`T or E`) | `let r = o.settle()  match r { … }`, each variant returned from its own arm |
+| one success variant and its `error`s (`T or E`) | `let r = o.settle()  match r { … }`, each variant answered from its own arm: `return v` for the success, `fail v` for an error |
 | a union with no `error` variant, or with several success variants | no handler: the derived operation route serves it |
 
 An operation whose `requires` / `when` gate holds an `exists` quantifier has no
