@@ -307,7 +307,7 @@ import { emitObservabilityFiles } from "./observability-builder.js";
 import { buildInboxPurgeFile, buildProjectionsFile } from "./projection-builder.js";
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
 import { buildRealtimeFile } from "./realtime-builder.js";
-import { anyTimerUsesCron, renderTimerScheduler } from "./scheduler-builder.js";
+import { anyTimerUsesCron, renderTimerScheduler, renderTimerStore } from "./scheduler-builder.js";
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
 import { structuralResultTs } from "./workflow-send-builder.js";
 
@@ -1942,14 +1942,18 @@ export function generateTypeScriptForContexts(
       }
     }
   };
+  // A store module, and the vocabulary it is opened with once per project.
+  const writeStore = (path: string, text: string): void => {
+    out.set(path, text);
+    if (!out.has(NODE_FILES.store)) out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
+  };
   // The callee's key store, beside the app shell that mounts it.
   if (keepsKeys) {
     out.set(NODE_FILES.idempotency, renderIdempotencyModule());
-    out.set(
+    writeStore(
       NODE_FILES.idempotencyStore,
       renderIdempotencyStore(usingMikro ? "mikroorm" : "drizzle", systemTables),
     );
-    out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
   }
   const place = (
     ctxName: string,
@@ -2491,21 +2495,16 @@ export function generateTypeScriptForContexts(
   // The same filter the mikro entity opts above read, so the scheduler and the
   // watermark / claim entities cannot disagree.  Persistence-neutral: the
   // watermark and the period claim run on the EntityManager under
-  // `persistence: mikroorm` (`TimerStore` in scheduler-builder.ts).
+  // `persistence: mikroorm` (`renderTimerStore`).
   const ownedTimers: TimerSourceIR[] = ownedTimerSources(system);
   const hasTimers = ownedTimers.length > 0;
   if (hasTimers) {
     const eventByName = new Map<string, EventIR>(merged.events.map((e) => [e.name, e]));
     out.set(
       NODE_FILES.scheduler,
-      renderTimerScheduler(
-        ownedTimers,
-        eventByName,
-        usingMikro,
-        systemTables,
-        usesTestClock(system.sys),
-      ),
+      renderTimerScheduler(ownedTimers, eventByName, systemTables, usesTestClock(system.sys)),
     );
+    writeStore(NODE_FILES.timerStore, renderTimerStore(ownedTimers, usingMikro, systemTables));
     // The model-independent halves ship as kit source (`kit/node/platform/scheduler`).
     if (anyTimerUsesCron(ownedTimers)) {
       out.set(schedulerFile("cron-boss"), kitFile("node", schedulerFile("cron-boss")));
