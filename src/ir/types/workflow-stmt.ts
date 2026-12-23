@@ -17,7 +17,7 @@ export type IfLetOp =
   | "bound";
 
 /** The local a mutating call statement binds its value to
- *  (`let r = a.withdraw(x)` / `let r = Transfer.run(…)`).
+ *  (`let r = a.withdraw(x)`).
  *
  *  `errorVariants` lists the wire tags of the result union's `error` variants
  *  (empty when the result has none).  When it is non-empty the call's
@@ -34,7 +34,7 @@ export interface CallResultBindingIR {
 }
 
 /** A call statement's `let`-bound result (`let r = a.withdraw(x)`); absent on
- *  the bare statement form.  Shared by `op-call` and `domain-service-call`. */
+ *  the bare statement form. */
 export interface ResultBound {
   result?: CallResultBindingIR;
 }
@@ -220,27 +220,19 @@ export type WorkflowStmtIR = (
       kind: "resource-call";
       call: ExprIR;
     }
-  | ({
-      // A bare orchestrator call into a `domainService` operation —
-      // `Transfer.run(src, dst, amount)` written as a workflow statement
-      // (domain-services.md rev. 4, the `mutating` tier).  Distinct from
-      // `op-call` (which targets an aggregate let-binding): a service call is
-      // NOT an aggregate operation, so it carries the resolved `service`/`op`
-      // and a render-ready `call` (a `callKind: "domain-service"` Call that
-      // rides each backend's `render-expr`).  The orchestrator owns
-      // persistence: a `mutating` service mutates the aggregate ARGS it is
-      // passed (their own ops), so those args become exit-save targets —
-      // derived in `computeSaves` (NOT stamped here), exactly as a `repo-let`
-      // that an `op-call` targets does.  The `let`-bound form
+  | {
+      // A bare call into a `domainService` operation written as a workflow /
+      // handler statement (`Policy.check(order)`): it runs for its guards and
+      // its value is discarded.  A service changes no aggregate, so the call
+      // owes no save.  It carries the resolved `service`/`op` and a
+      // render-ready `call` (a `callKind: "domain-service"` Call that rides
+      // each backend's `render-expr`).  The `let`-bound form
       // (`let q = Pricing.quote(...)`) rides `expr-let` instead.
       kind: "domain-service-call";
       service: string;
       op: string;
       call: ExprIR;
-      // `let r = Transfer.run(…)` over a `mutating` operation saves the
-      // aggregate args the service mutates exactly as the bare statement does.
-      // (A let-bound call to a service that mutates nothing rides `expr-let`.)
-    } & ResultBound)
+    }
   | ({
       // `if let <var> = Repo.find(<Criterion>) { then } else { else }`
       // (criterion.md, use site 3) — the workflow body's only option/null

@@ -293,7 +293,7 @@ workflow Transfer transactional(serializable) { create(cmd: MoveFunds) { send De
 
 | Rule | When |
 | --- | --- |
-| A workflow changes aggregates only through commands: no load-and-mutate, no `Agg.create(…)` in a body. | coming |
+| A workflow changes aggregates only through commands: no load-and-mutate, no `Agg.create(…)` in a body (`loom.workflow-changes-aggregate`). | today |
 | A workflow is started by its start command over HTTP, by an event (`create(e: X) by e.key`), or by another workflow sending its start command (`let w = send StartX { … }`, which binds `create`'s result or a `<Workflow> id`). Command handlers and reactions start one only by event. | coming |
 | A start event for a key that already has an instance is skipped and logged. A workflow that should start or continue writes an `on` for the same event beside its `create`. | coming |
 | A `send` targets a context of its own deployable and runs now: in the block's transaction when the target is in the block's database, by itself when it is in another `kind: state` database. Queued work is an `emit` plus a reaction. Another deployable is reached through an api call or an event, never a `send`. There are no outcome arms: a failing `send` fails the block, and `let o = send …` binds the handler's result. | coming |
@@ -690,7 +690,7 @@ The reference with every argument is [`language-reference/16-ui-walker-primitive
 | Layout | `Stack`, `Group`, `Grid`, `Container`, `Card`, `Paper`, `Section`, `Sticky`, `Tabs` with `Tab`, `Toolbar`, `Divider`, `Modal`, `Slot` |
 | Text and display | `Heading`, `Text`, `Bold`, `Italic`, `InlineCode`, `CodeBlock`, `Badge`, `Stat`, `KeyValueRow`, `Alert`, `Icon`, `Image`, `Avatar`, `Empty`, `Loader`, `Skeleton` |
 | Values | `Money`, `DateDisplay`, `EnumBadge`, `IdLink`, `FileLink`, `ProvenanceInfo`, `Timeline` |
-| Data | `QueryView` (loading, error, empty and data arms), `Table` and `DataGrid` with `Column`, `Chart`, `For` |
+| Data | `QueryView` (loading, error, empty and data arms), `InstanceView`, `Table` and `DataGrid` with `Column`, `Chart`, `For` |
 | Inputs bound to `state` | `Field`, `NumberField`, `PasswordField`, `MultilineField`, `Toggle`, `SelectField`, `FileUpload` |
 | Forms and commands | `CreateForm`, `OperationForm`, `WorkflowForm`, `DestroyForm`, `Button`, `Action` |
 | Navigation and frame | `Frame`, `Subframe`, `Nav`, `NavSection`, `NavLink`, `Anchor`, `Breadcrumbs`, `Dropdown`, `LocaleSwitcher` |
@@ -751,7 +751,7 @@ What the wrapper cannot enforce is documented only: a hand-written body that fil
 ### Decided
 
 - The generated wrapper calls a hand-written body with the shape `(record, ctx)` on every live backend, the context passed as a parameter; a Loom body and a hand-written body differ only in who builds `ctx`.
-- A hand-written query handler's `ctx` has no `emit`: a query raises no event. On node a hand-written handler's file is `<context>/<name>-handler-impl.ts`, a name already ending in `Handler` keeping one.
+- A hand-written query handler's `ctx` has no `emit`: a query raises no event. On node a hand-written handler's file is `<context>/<name>-handler-impl.ts`, a name already ending in `Handler` keeping one, and its types are generated in `<context>/<name>-handler-contract.ts`.
 - Hand-written code may raise any declared event of its own context through typed `ctx.emit`; the generated views list the unit as able to raise any event of its context. It reads across tenants only through a read written `ignoring tenantOwned`; there is no raw SQL.
 - Drift between the model and a hand-written file is caught by a generated contract the file implements: a signature change is a compile error, and `scaffold --print` shows the new skeleton.
 - An operation's `extern` is for in-aggregate logic Loom cannot express; a body that needs an outside call uses a port.

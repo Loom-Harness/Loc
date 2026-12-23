@@ -8,10 +8,16 @@ system Cross {
   subdomain Fulfilment {
     context Shipping {
       aggregate Shipment has crud { orderCode: string }
+      command CreateShipment { orderCode: string }
+      commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+        let o = Shipment.create(orderCode: cmd.orderCode)
+        return o.id
+      }
+
       workflow fulfil {
         create(orderId: Orders.Order id) {
           let o = orders.getOrderById(orderId)
-          let s = Shipment.create(orderCode: o.code)
+          send CreateShipment { orderCode: o.code }
         }
       }
     }

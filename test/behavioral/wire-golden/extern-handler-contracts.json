@@ -1,0 +1,411 @@
+{
+  "case": "extern-handler-contracts",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "GET",
+      "path": "/api/a/s",
+      "status": 501,
+      "body": {
+        "code": "problem.not-implemented",
+        "detail": "This operation is not implemented.",
+        "instance": "/api/a/s",
+        "status": 501,
+        "title": "Not Implemented",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/b/s",
+      "status": 501,
+      "body": {
+        "code": "problem.not-implemented",
+        "detail": "This operation is not implemented.",
+        "instance": "/api/b/s",
+        "status": 501,
+        "title": "Not Implemented",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/c/s",
+      "status": 501,
+      "body": {
+        "code": "problem.not-implemented",
+        "detail": "This operation is not implemented.",
+        "instance": "/api/c/s",
+        "status": 501,
+        "title": "Not Implemented",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/d/s",
+      "status": 501,
+      "body": {
+        "code": "problem.not-implemented",
+        "detail": "This operation is not implemented.",
+        "instance": "/api/d/s",
+        "status": 501,
+        "title": "Not Implemented",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/e/s",
+      "status": 501,
+      "body": {
+        "code": "problem.not-implemented",
+        "detail": "This operation is not implemented.",
+        "instance": "/api/e/s",
+        "status": 501,
+        "title": "Not Implemented",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/h/s",
+      "status": 501,
+      "body": {
+        "code": "problem.not-implemented",
+        "detail": "This operation is not implemented.",
+        "instance": "/api/h/s",
+        "status": 501,
+        "title": "Not Implemented",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/i/s",
+      "status": 501,
+      "body": {
+        "code": "problem.not-implemented",
+        "detail": "This operation is not implemented.",
+        "instance": "/api/i/s",
+        "status": 501,
+        "title": "Not Implemented",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/k/s",
+      "status": 501,
+      "body": {
+        "code": "problem.not-implemented",
+        "detail": "This operation is not implemented.",
+        "instance": "/api/k/s",
+        "status": 501,
+        "title": "Not Implemented",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/l/s",
+      "status": 501,
+      "body": {
+        "code": "problem.not-implemented",
+        "detail": "This operation is not implemented.",
+        "instance": "/api/l/s",
+        "status": 501,
+        "title": "Not Implemented",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/m/s",
+      "status": 501,
+      "body": {
+        "code": "problem.not-implemented",
+        "detail": "This operation is not implemented.",
+        "instance": "/api/m/s",
+        "status": 501,
+        "title": "Not Implemented",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/r/s",
+      "status": 501,
+      "body": {
+        "code": "problem.not-implemented",
+        "detail": "This operation is not implemented.",
+        "instance": "/api/r/s",
+        "status": 501,
+        "title": "Not Implemented",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/f/s",
+      "status": 501,
+      "body": {
+        "code": "problem.not-implemented",
+        "detail": "This operation is not implemented.",
+        "instance": "/api/f/s",
+        "status": 501,
+        "title": "Not Implemented",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/g/s",
+      "status": 501,
+      "body": {
+        "code": "problem.not-implemented",
+        "detail": "This operation is not implemented.",
+        "instance": "/api/g/s",
+        "status": 501,
+        "title": "Not Implemented",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/j/s",
+      "status": 501,
+      "body": {
+        "code": "problem.not-implemented",
+        "detail": "This operation is not implemented.",
+        "instance": "/api/j/s",
+        "status": 501,
+        "title": "Not Implemented",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/n/s",
+      "status": 501,
+      "body": {
+        "code": "problem.not-implemented",
+        "detail": "This operation is not implemented.",
+        "instance": "/api/n/s",
+        "status": 501,
+        "title": "Not Implemented",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/o/s",
+      "status": 501,
+      "body": {
+        "code": "problem.not-implemented",
+        "detail": "This operation is not implemented.",
+        "instance": "/api/o/s",
+        "status": 501,
+        "title": "Not Implemented",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/p/s",
+      "status": 501,
+      "body": {
+        "code": "problem.not-implemented",
+        "detail": "This operation is not implemented.",
+        "instance": "/api/p/s",
+        "status": 501,
+        "title": "Not Implemented",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/q/s",
+      "status": 501,
+      "body": {
+        "code": "problem.not-implemented",
+        "detail": "This operation is not implemented.",
+        "instance": "/api/q/s",
+        "status": 501,
+        "title": "Not Implemented",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/s/s",
+      "status": 501,
+      "body": {
+        "code": "problem.not-implemented",
+        "detail": "This operation is not implemented.",
+        "instance": "/api/s/s",
+        "status": 501,
+        "title": "Not Implemented",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/nothing",
+      "status": 501,
+      "body": {
+        "code": "problem.not-implemented",
+        "detail": "This operation is not implemented.",
+        "instance": "/api/nothing",
+        "status": 501,
+        "title": "Not Implemented",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/record",
+      "status": 501,
+      "body": {
+        "code": "problem.not-implemented",
+        "detail": "This operation is not implemented.",
+        "instance": "/api/record",
+        "status": 501,
+        "title": "Not Implemented",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/t",
+      "status": 501,
+      "body": {
+        "code": "problem.not-implemented",
+        "detail": "This operation is not implemented.",
+        "instance": "/api/t",
+        "status": 501,
+        "title": "Not Implemented",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/recount",
+      "status": 200,
+      "body": "recounted:s"
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "lines": [],
+        "ref": "R-1",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "lines": [],
+            "ref": "R-1",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/orders/{id}/ship",
+      "status": 501,
+      "body": {
+        "code": "problem.not-implemented",
+        "detail": "This operation is not implemented.",
+        "instance": "/api/orders/{id}/ship",
+        "status": 501,
+        "title": "Not Implemented",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "GET",
+      "path": "/api/projections/totals",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 28,
+      "method": "PATCH",
+      "path": "/api/nothing",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/nothing",
+        "instance": "/api/nothing",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

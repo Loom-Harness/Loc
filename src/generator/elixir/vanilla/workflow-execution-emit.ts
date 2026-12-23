@@ -138,7 +138,6 @@ import {
 } from "../../_workflow/stmt-target.js";
 import type { ApiRoute } from "../api-emit.js";
 import { contextHasDispatcher } from "../dispatch-emit.js";
-import { inlineMutatingServiceCall } from "../domain-service-emit.js";
 import { elixirFindFacadeFn } from "../find-facade-name.js";
 import {
   apiFile,
@@ -194,9 +193,7 @@ import {
   type ElixirSavePlan,
   elixirSavePlan,
   NO_SAVE_PLAN,
-  opStagesForSave,
   saveFnName,
-  serviceMutations,
   stagedName,
   stagesForSave,
 } from "./save-plan.js";
@@ -1008,46 +1005,8 @@ export function elixirWorkflowTarget(
     // A bare resource op runs on success only and discards its result.
     resourceCall: (st) => [{ kind: "effect", text: `_ = ${expr(st.call)}` }],
 
-    // A `mutating` domain-service call is sugar for the chain of its body's
-    // context mutating calls, each rebinding the argument it mutates.  An
-    // unresolvable shape keeps the sound side-effect line.
-    domainServiceCall: (st) => {
-      // In memory (`plan`): each op the service runs is an apply step on the
-      // handle it mutates, exactly as the same op-call written inline.
-      if (ctx && plan.applyCalls.has(st)) {
-        return [
-          ...writeScopeGuardClauses(st, renderCtx, contextModule, ctx).map(
-            (text): PipelineStep => ({ kind: "clause", text }),
-          ),
-          ...serviceMutations(st, ctx).map((m): PipelineStep => {
-            const handle = N.binding(m.target);
-            const argFields = opCallParamFields(
-              m.args.map((a) => renderExpr(a, renderCtx)),
-              m.calledOp,
-              `${m.aggName}.${m.member}`,
-            );
-            const staged =
-              m.calledOp !== undefined && opStagesForSave(m.calledOp) ? stagedName(handle) : "";
-            const value = m.calledOp?.returnType ? ", _" : "";
-            return {
-              kind: "clause",
-              text: `{:ok, ${handle}${value}${staged ? `, ${staged}` : ""}} <- ${contextModule}.${applyFnName(m.member, m.aggName)}(${handle}, %{${argFields}}${staged ? `, ${staged}` : ""})`,
-              bindName: handle,
-              ...(staged ? { rebinds: [staged] } : {}),
-            };
-          }),
-        ];
-      }
-      const clauses = resolveInlinedServiceClauses(st, renderCtx, contextModule, ctx);
-      if (clauses.length > 0) {
-        return clauses.map((c) => ({
-          kind: "clause",
-          text: c.text,
-          ...(c.bindName ? { bindName: c.bindName } : {}),
-        }));
-      }
-      return [{ kind: "effect", text: `_ = ${expr(st.call)}` }];
-    },
+    // A bare domain-service call runs for its guards; its value is discarded.
+    domainServiceCall: (st) => [{ kind: "effect", text: `_ = ${expr(st.call)}` }],
 
     // `let xs = Repo.run(<Retrieval>(args), page?)` →
     // `{:ok, xs} <- Context.run_<ret>_<agg>(args..., limit: N, offset: M)`;
@@ -1423,33 +1382,6 @@ function withWriteScopeGuards(
   return clauses.length === 0 ? call : `(with ${clauses.join(", ")}, do: ${call})`;
 }
 
-/** Resolve a `mutating` `domain-service-call` to its inlined with-clauses
- *  (domain-services.md rev. 4).  Looks the service op up in `ctx`,
- *  then delegates to `inlineMutatingServiceCall`, which expands the body's
- *  param-op calls into context mutating-fn with-clauses.  Returns `[]` when
- *  `ctx` is absent (legacy/test path) or the op isn't resolvable/mutating — the
- *  caller then keeps the sound side-effect fallback. */
-export function resolveInlinedServiceClauses(
-  st: Extract<WorkflowStmtIR, { kind: "domain-service-call" }>,
-  renderCtx: RenderCtx,
-  contextModule: string,
-  ctx?: BoundedContextIR,
-): { text: string; bindName?: string }[] {
-  if (!ctx) return [];
-  const svc = (ctx.domainServices ?? []).find((s) => s.name === st.service);
-  const op = svc?.operations.find((o) => o.name === st.op);
-  if (!op) return [];
-  const callArgs = st.call.kind === "call" ? st.call.args : [];
-  const inlined = inlineMutatingServiceCall(op, callArgs, ctx, contextModule, (e) =>
-    renderExpr(e, renderCtx),
-  );
-  // The rows the service mutates re-check their write scope ahead of its
-  // first write.
-  const guards =
-    inlined.length > 0 ? writeScopeGuardClauses(st, renderCtx, contextModule, ctx) : [];
-  return [...guards.map((text) => ({ text })), ...inlined];
-}
-
 /** Render the `params`-map fields for an `op-call` keyed by the called
  *  operation's REAL parameter names as STRING keys (`"label" => value`).  The
  *  context-facade op function reads them with `Map.get(params, "<name>")`
@@ -1485,7 +1417,7 @@ export function lookupServiceTier(
   ctx: BoundedContextIR,
   service: string,
   opName: string,
-): "pure" | "reading" | "mutating" | undefined {
+): "pure" | "reading" | undefined {
   const svc = (ctx.domainServices ?? []).find((s) => s.name === service);
   const op = svc?.operations.find((o) => o.name === opName);
   return op ? classifyDomainServiceTier(op) : undefined;

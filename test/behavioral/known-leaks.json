@@ -67,6 +67,10 @@
       "code": "loom.mask-flow"
     },
     {
+      "model": "service-operation-gate",
+      "code": "loom.domain-service-changes-aggregate"
+    },
+    {
       "model": "payload-copy",
       "code": "loom.mask-flow"
     }
