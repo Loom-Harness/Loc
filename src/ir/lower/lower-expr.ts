@@ -156,6 +156,7 @@ import {
   findPortByName,
   findValueObjectByName,
   inAggregate,
+  inheritedFunction,
   lowerAtom,
   lowerCandidate,
   lowerType,
@@ -3393,6 +3394,7 @@ function resolveCallKind(
       }
     }
   }
+  if (inheritedFunction(env.aggregate, name)) return "function";
   // Value-object constructor (only when a context is in scope).
   if (env.ctx) {
     for (const m of env.ctx.members) {
