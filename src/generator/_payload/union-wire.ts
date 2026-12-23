@@ -24,6 +24,7 @@ import {
 } from "../../ir/types/loom-ir.js";
 import { peelCollection, peelNullable, wireTypeInfo } from "../../ir/types/wire-types.js";
 import { scalarCodecOf } from "../../ir/util/codec.js";
+import { COMPONENT_NAMES } from "../../ir/util/component-names.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { responseWireFor, valueObjectWire } from "../../ir/util/response-wire.js";
 import { forApiRead } from "../../ir/util/wire-access.js";
@@ -419,7 +420,7 @@ export function opUnionResponses(variants: TypeIR[], ctx: BoundedContextIR): OpU
     errors.push({
       tag: m.tag,
       status: errorVariantResponse(m.tag, ctx.errorStatusOverrides).status,
-      problemName: `${m.tag}Problem`,
+      problemName: COMPONENT_NAMES.problem(m.tag),
       fields: m.shape === "record" ? m.fields.filter((f) => !RFC7807_MEMBERS.has(f.name)) : [],
     });
   });
@@ -431,7 +432,13 @@ export function opUnionResponses(variants: TypeIR[], ctx: BoundedContextIR): OpU
   const errorStatuses = [...byStatus.entries()]
     .sort(([a], [b]) => a - b)
     .map(([status, arms]) => ({ status, arms }));
-  return { unionName, successName: `${unionName}Success`, success, errors, errorStatuses };
+  return {
+    unionName,
+    successName: COMPONENT_NAMES.unionSuccess(unionName),
+    success,
+    errors,
+    errorStatuses,
+  };
 }
 
 /** Raw JSON schema of an error arm's problem body: ProblemDetails plus the

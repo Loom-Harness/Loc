@@ -196,27 +196,11 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
   {
     issue: "#8065",
-    what: "an author's type named like one an api module also holds",
-    error: /^(?:a\/h\.routes|a\/routes)\.ts:\d+ TS\d+ /,
-    cells: [
-      "landing/command.{BadProblem,CreateHRequest,CreateHResponse,HOrBadSuccess,HPaged,SetHRequest,SwapHRequest,UpdateHRequest}",
-      "landing/document.{CreateHRequest,SetHRequest,UpdateHRequest}",
-      "landing/embedded.{CreateHRequest,SetHRequest,UpdateHRequest}",
-      "landing/eventLog.CreateHRequest",
-      "landing/mikroorm.{CreateHRequest,HPaged,SetHRequest,UpdateHRequest}",
-      "landing/queried.{CreateHRequest,HPaged,UpdateHRequest}",
-      "landing/table.{CreateHRequest,HPaged,SetHRequest,UpdateHRequest}",
-      "landing/valueObject.{CreateHRequest,CreateHResponse,HListResponse,HPaged,UpdateHRequest}",
-      "landing/workflow.{CreateHRequest,HPaged,UpdateHRequest}",
-    ],
-  },
-  {
-    issue: "#8065",
     what: "an author's type named like one the workflows module also holds",
     error: /^(?:host\/app|host\/boot|host\/workflows)\.ts:\d+ TS\d+ /,
     cells: [
       "landing/event.NoopDomainEventDispatcher",
-      "landing/workflow.{DELIVERY_TARGETS,DURABLE_EVENT_TYPES,DeliveryTarget,EventOrigin,FRAME_DESTINATION,InProcessDispatchOptions,OutboxClaim,PARK_UNDESTINED,PICK_DELIVERY,ReferencedInUseError,RunRequest,WInstanceListResponse,WInstanceResponse,WState}",
+      "landing/workflow.{DELIVERY_TARGETS,DURABLE_EVENT_TYPES,DeliveryTarget,EventOrigin,FRAME_DESTINATION,InProcessDispatchOptions,OutboxClaim,PARK_UNDESTINED,PICK_DELIVERY,ReferencedInUseError,WState}",
     ],
   },
   {
@@ -227,21 +211,9 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
   {
     issue: "#8065",
-    what: "an author's type named like one a projection module also holds",
-    error: /^(?:host\/projections|host\/query-projections)\.ts:\d+ TS\d+ /,
-    cells: ["landing/queried.{PqResponse,PqRow}"],
-  },
-  {
-    issue: "#8065",
     what: "an author's type named like one the bus also holds",
     error: /^(?:c\/bus)\.ts:\d+ TS\d+ /,
     cells: ["landing/commandRecord.{BusRequest,NodePgDatabase}"],
-  },
-  {
-    issue: "#8065",
-    what: "an aggregate named like a part's response record",
-    error: /has no declared '\w+Response' record/,
-    cells: ["landing/aggregate.LineResponse"],
   },
 
   // ── React on shadcn ─────────────────────────────────────────────────────
