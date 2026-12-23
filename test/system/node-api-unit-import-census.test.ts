@@ -35,9 +35,10 @@ const FORBIDDEN_CONTEXT_FILE: readonly [kind: string, test: RegExp][] = [
 ];
 /** A context file an api unit may read.  A `-handler-contract` holds only the
  *  types of a hand-written handler's arguments, which the wrapper in the route
- *  hands it. */
+ *  hands it.  A `.wire` holds serializers: the form a context lets a value out in,
+ *  and the only one a route can answer. */
 const ENTRY_POINT =
-  /^(public|ids|events|dispatch|bus|value-objects)$|\.(handlers|records|workflow|query)$|-handler-contract$/;
+  /^(public|ids|events|dispatch|bus|value-objects)$|\.(handlers|records|workflow|query|wire)$|-handler-contract$/;
 /** What an api unit may not import from the host. */
 const FORBIDDEN_HOST_FILE = new Set(["schema", "entities", "repository-ports", "read-scopes"]);
 

@@ -839,7 +839,6 @@ language Domain { term PaymentMethod { plural: PaymentMethods } term CreditCard 
     expect(reader).toContain('em.find(PaymentMethodRow, {}, { orderBy: { id: "asc" } })');
     expect(reader).toContain("switch (row.kind)");
     expect(reader).toContain("findPage(");
-    expect(reader).toContain("toWire(root: PaymentMethod)");
   });
 
   it("TPC gives each concrete its own table + a delegating base reader", async () => {
