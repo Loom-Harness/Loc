@@ -9,3 +9,10 @@ using Api.Orders.Domain.Enums;
 namespace Api.Orders.Application.Orders.Commands;
 
 public sealed record CreateOrderCommand(string CustomerId, OrderStatus Status, DateTime PlacedAt) : ICommand<OrderId>;
+
+file static class CreateOrderCommandBinding
+{
+    private static void Handler<THandler>() where THandler : ICommandHandler<CreateOrderCommand, OrderId> { }
+
+    private static void Check() => Handler<CreateOrderHandler>();
+}

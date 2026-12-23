@@ -5,6 +5,12 @@
   "backends": [
     "node"
   ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
   "note": "the frozen backends render no destroy gate on a workflow remove",
   "authzLadder": {
     "//": [
@@ -119,48 +125,5 @@
       "api.pokeVault.run (no such aggregate)",
       "api.purgeLedger.run (no such aggregate)"
     ]
-  },
-  "behavioural": {
-    "xfail": {
-      "dotnet": {
-        "issue": "#6979",
-        "expect": "error",
-        "match": "CS8604: Possible null reference argument for parameter 'aggregate'",
-        "reason": "frozen target: a workflow `Repo.remove(x)` of a `get`-bound row fails the /warnaserror build"
-      },
-      "dapper": {
-        "issue": "#6979",
-        "expect": "error",
-        "match": "CS8604: Possible null reference argument for parameter 'aggregate'",
-        "reason": "frozen target: a workflow `Repo.remove(x)` of a `get`-bound row fails the /warnaserror build"
-      },
-      "java": {
-        "issue": "#7779",
-        "expect": "fail",
-        "tests": {
-          "a workflow remove runs the destroy gate": "expected the call to reject, but it resolved",
-          "a command workflow refuses whom the read policy refuses": "expected the call to reject, but it resolved"
-        },
-        "reason": "frozen target: a workflow `remove` runs no destroy gate (#7779), and a derived write runs no read gate ahead of its own (#7409, the second block's `vaults.touch`)"
-      },
-      "python": {
-        "issue": "#7779",
-        "expect": "fail",
-        "tests": {
-          "a workflow remove runs the destroy gate": "expected the call to reject, but it resolved",
-          "a command workflow refuses whom the read policy refuses": "expected the call to reject, but it resolved"
-        },
-        "reason": "frozen target: a workflow `remove` runs no destroy gate (#7779), and a derived write runs no read gate ahead of its own (#7409, the second block's `vaults.touch`)"
-      },
-      "elixir": {
-        "issue": "#7779",
-        "expect": "fail",
-        "tests": {
-          "a workflow remove runs the destroy gate": "expected the call to reject, but it resolved",
-          "a command workflow refuses whom the read policy refuses": "expected the call to reject, but it resolved"
-        },
-        "reason": "frozen target: a workflow `remove` runs no destroy gate (#7779), and a derived write runs no read gate ahead of its own (#7409, the second block's `vaults.touch`)"
-      }
-    }
   }
 }

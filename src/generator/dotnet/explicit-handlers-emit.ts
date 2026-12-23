@@ -493,7 +493,6 @@ function renderHandlerClass(
       csWorkflowStmtTarget(
         ctx,
         renderArg,
-        true,
         false,
         writeScope,
         (a) =>
@@ -645,8 +644,13 @@ function renderHandlerClass(
   // One `using` covers every domain service — reading (injected) and pure
   // (static) alike share `<ns>.Domain.Services`.  Emitted only when the body
   // names one, so CS8019 (`/warnaserror`) cannot fire on an unused directive.
+  // The body also runs the gates of the operations it calls, and a gate may
+  // call a service the handler's own statements never name.
+  const gateNamesService = (ctx.domainServices ?? []).some((svc) =>
+    new RegExp(`\\b${DOMAIN_NAMES.csharp.type(svc.name)}\\.`).test(body),
+  );
   const serviceUsing =
-    calledServices.reading.length + calledServices.pure.length > 0
+    calledServices.reading.length + calledServices.pure.length > 0 || gateNamesService
       ? `\nusing ${ns}.${ROLE_ROOT.Domain}.Services;`
       : "";
   const authUsing = usesUser ? `\nusing ${ns}.Auth;` : "";

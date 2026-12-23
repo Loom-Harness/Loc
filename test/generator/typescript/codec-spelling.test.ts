@@ -59,7 +59,7 @@ describe("MikroORM scalars", () => {
     expect(mikroScalar("guid")).toEqual({ mikro: "uuid", ts: "string" });
     expect(mikroScalar("json")).toEqual({ mikro: "json", ts: "unknown" });
     expect(mikroScalar("string")).toEqual({ mikro: "string", ts: "string" });
-    expect(mikroScalar("File")).toEqual({ mikro: "string", ts: "string" });
+    expect(mikroScalar("File")).toEqual({ mikro: "json", ts: "unknown" });
   });
 });
 

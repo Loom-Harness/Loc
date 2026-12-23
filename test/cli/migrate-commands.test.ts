@@ -299,3 +299,31 @@ describe("ddd migrate rebase", { timeout: 120_000 }, () => {
     expect(r.out).toContain("nothing to rebase");
   });
 });
+
+describe("ddd generate system over a rewritten initial migration", () => {
+  // `2>&1`: the warning goes to stderr, which a successful run would drop.
+  const generate = (dir: string) =>
+    runCli(["generate", "system", "app.ddd", "-o", "out", "2>&1"], dir);
+
+  it("warns that a database which already ran it will not get the change", () => {
+    const dir = project("label: string");
+    expect(generate(dir).out).not.toContain("initial migration changed");
+    // An unchanged model rewrites nothing.
+    expect(generate(dir).out).not.toContain("initial migration changed");
+
+    fs.writeFileSync(path.join(dir, "app.ddd"), model("label: string  note: string?"));
+    const changed = generate(dir);
+    expect(changed.status).toBe(0);
+    expect(changed.out).toContain("the initial migration changed");
+    expect(changed.out).toContain("migrate add initial");
+  });
+
+  it("is silent once the chain records the change", () => {
+    const dir = project("label: string");
+    expect(runCli(["migrate", "add", "initial", "app.ddd"], dir).status).toBe(0);
+    generate(dir);
+    fs.writeFileSync(path.join(dir, "app.ddd"), model("label: string  note: string?"));
+    expect(runCli(["migrate", "add", "note", "app.ddd"], dir).status).toBe(0);
+    expect(generate(dir).out).not.toContain("initial migration changed");
+  });
+});

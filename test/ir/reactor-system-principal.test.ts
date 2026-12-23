@@ -29,14 +29,14 @@ async function diags(source: string) {
   return { ast, ir };
 }
 
-/** The item-3 shape: an event-triggered starter calls an operation whose
- *  hoisted gate reads the caller's permissions. */
+/** An event-triggered starter sends a command whose handler runs an operation's
+ *  gate, which reads the caller's permissions. */
 const reactor = (gate: string, trigger = "create(e: Shipped) by e.order") => `
 system S {
   user { id: guid  permissions: string[] }
   subdomain D {
     permissions { close }
-    context Ord {
+    context Ord has handlers {
       aggregate Order has crud {
         code: string
         done: bool
@@ -54,8 +54,7 @@ system S {
       workflow closeOrder {
         orderRef: Order id
         ${trigger} {
-          let o = Order.get(${trigger.startsWith("create(orderRef") ? "orderRef" : "e.order"})
-          o.finish()
+          send FinishOrderCommand { id: ${trigger.startsWith("create(orderRef") ? "orderRef" : "e.order"} }
         }
       }
     }
@@ -77,7 +76,7 @@ describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
     expect(hit).toHaveLength(1);
     expect(hit[0]!.severity).toBe("warning");
     expect(hit[0]!.message).toContain("closeOrder.create(e: Shipped)");
-    expect(hit[0]!.message).toContain("Order.finish()");
+    expect(hit[0]!.message).toContain("the command 'FinishOrderCommand'");
     expect(hit[0]!.message).toContain(`currentUser.isSystem || ${CLAIMS_GATE}`);
   });
 
@@ -98,6 +97,23 @@ describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
       const { ir } = await diags(reactor(gate));
       expect(ir.filter((d) => d.code === "loom.reactor-gate-unsatisfiable")).toHaveLength(1);
     }
+  });
+
+  it("warns when the sent handler loads a row behind a read gate", async () => {
+    const src = (read: string) =>
+      reactor("true").replace(
+        "      event Shipped is",
+        `      policy { read Order requires ${read} }\n      event Shipped is`,
+      );
+    const { ast, ir } = await diags(src(CLAIMS_GATE));
+    expect(ast).toEqual([]);
+    const hit = ir.filter((d) => d.code === "loom.reactor-gate-unsatisfiable");
+    expect(hit).toHaveLength(1);
+    expect(hit[0]!.message).toContain("the command 'FinishOrderCommand'");
+    expect(hit[0]!.message).toContain(`\`requires currentUser.isSystem || ${CLAIMS_GATE}\``);
+    const admitted = await diags(src(`currentUser.isSystem || ${CLAIMS_GATE}`));
+    expect(admitted.ast).toEqual([]);
+    expect(admitted.ir.filter((d) => d.code === "loom.reactor-gate-unsatisfiable")).toEqual([]);
   });
 
   it("is silent once the gate admits the system principal", async () => {
@@ -166,7 +182,7 @@ system Sweeper {
   user { id: guid  tenantId: string }
   subdomain Ops {
     tenancy using Organization
-    context Jobs {
+    context Jobs has handlers {
       aggregate Sweep { runId: string }
       event SweepTick { sweep: Sweep id, at: datetime }
       aggregate Job is tenantOwned has crud {
@@ -182,9 +198,9 @@ system Sweeper {
           ${
             read === "scoped" || read === "anyTenant"
               ? `let js = Job.all(ByCode("x"))${read === "anyTenant" ? " ignoring tenantOwned" : ""}
-          for j in js { ${read === "anyTenant" ? "with organizationContext.org = j.tenantId { j.close() }" : "j.close()"} }`
+          for j in js { ${read === "anyTenant" ? "with organizationContext.org = j.tenantId { send CloseJobCommand { id: j.id } }" : "send CloseJobCommand { id: j.id }"} }`
               : `let j = Job.find(ByCode("x"))${read === "findAnyTenant" ? " ignoring tenantOwned" : ""}
-          if let k = j { ${read === "findAnyTenant" ? "with organizationContext.org = k.tenantId { k.close() }" : "k.close()"} }`
+          if let k = j { ${read === "findAnyTenant" ? "with organizationContext.org = k.tenantId { send CloseJobCommand { id: k.id } }" : "send CloseJobCommand { id: k.id }"} }`
           }
         }
       }
@@ -219,11 +235,11 @@ describe("loom.timer-tenant-read (ruling D1)", () => {
       .replace(
         `create(t: SweepTick) by t.sweep {
           let js = Job.all(ByCode("x"))
-          for j in js { j.close() }
+          for j in js { send CloseJobCommand { id: j.id } }
         }`,
         `create(t: SweepTick) by t.sweep {
           let j = Job.get(t.job)
-          j.close()
+          send CloseJobCommand { id: j.id }
         }`,
       )
       .replace(

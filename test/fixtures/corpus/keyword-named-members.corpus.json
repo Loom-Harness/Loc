@@ -1,0 +1,11 @@
+{
+  "//": "The one name rule (`Name` in ddd.langium) on node.",
+  "title": "keywords a target language reserves, as operation, parameter, enum value and field names, and operations named like the contract verbs",
+  "doc": "language",
+  "backends": ["node"],
+  "note": "Names only the one name rule admits (`operation import(import: int)`, `enum K { await }`, `operation find()`, a field `from`).  The frozen targets refuse them (`name:keyword@member`), so `target-reserved-words` cannot carry them; `target-identifiers.test.ts` reads both fixtures.",
+  "apiCaller": {
+    "e2eLess": "The defect this guards is a generated node project that does not compile; the corpus compile leg reads it directly."
+  },
+  "behaviouralAbsent": "the defect IS the compile tier: a `.ddd` name that is a reserved word on node makes the emitted project fail `tsc`; the wire keeps the declared name, so there is nothing a behavioural block could observe beyond the CRUD round-trip `core-domain` already boots.  BY DESIGN"
+}

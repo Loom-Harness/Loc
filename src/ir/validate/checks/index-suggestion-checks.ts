@@ -36,6 +36,7 @@ import type {
   ExprIR,
   TypeIR,
 } from "../../types/loom-ir.js";
+import { indexColumnObstacle } from "../../util/index-column.js";
 import { resolveDataSourceForAggregate } from "../../util/resolve-datasource.js";
 import { hasTenantOwned } from "../../util/tenant-stance.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -133,15 +134,16 @@ export function validateIndexSuggestions(sys: EnrichedSystemIR, diags: LoomDiagn
         }
 
         const covered = coveredColumns(agg, ctx, sys);
-        const fieldByName = new Map(agg.fields.map((f) => [f.name, f] as const));
         const resourceName = ds?.name;
+        const voNames = new Set(mod.contexts.flatMap((c) => c.valueObjects.map((v) => v.name)));
 
         // Deterministic order (declared field order) so output is stable.
         for (const f of agg.fields) {
           if (!filterColumns.has(f.name)) continue;
           if (isBooleanField(f.type)) continue;
           if (covered.has(snake(f.name))) continue;
-          if (!fieldByName.has(f.name)) continue;
+          // Never suggest an `index:` entry the validator would refuse.
+          if (indexColumnObstacle(agg, agg.name, f, voNames)) continue;
           diags.push({
             severity: "warning",
             code: "loom.index-suggestion",
