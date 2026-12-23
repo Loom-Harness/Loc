@@ -15,9 +15,11 @@ const src = (read: string) => `
       workflow fulfil {
         create(code: string) {
           let first = orders.createOrder({ code: code, status: "Draft" })
-          let s = Shipment.create(orderCode: ${read})
+          send Ship { orderCode: ${read} }
         }
       }
+      command Ship { orderCode: string }
+      commandHandler ShipHandler(cmd: Ship) { let s = Shipment.create(orderCode: cmd.orderCode) }
     } }
     api OrdersApi has routes(of: Core)
     api ShipApi has routes(of: Ship)
