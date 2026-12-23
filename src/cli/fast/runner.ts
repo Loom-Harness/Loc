@@ -184,6 +184,8 @@ async function runAll(tests: Registered[], kind: "unit" | "api"): Promise<void> 
 }
 
 async function main(): Promise<void> {
+  // The host is gone: nobody is left to run for.
+  process.once("disconnect", () => process.exit(0));
   const [snapshot] = process.argv.slice(2);
   const order = new Promise<RunOrder>((resolve) => {
     process.once("message", (m) => resolve(m as RunOrder));

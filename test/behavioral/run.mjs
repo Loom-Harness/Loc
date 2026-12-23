@@ -664,7 +664,7 @@ for (const c of corpus) {
     for (const p of fast.problems) process.stdout.write(`  ✗ [fast] ${p}\n`);
     for (const w of fast.waited) process.stdout.write(`  ○ [fast] needs a \`settle\`, which this leg's own wait hides: ${w}\n`);
     for (const r of fast.skips) process.stdout.write(`  ○ [fast] ${r.name}: ${r.reason}\n`);
-    if (fast.problems.length === 0) process.stdout.write(`  ⟐ fast run: same verdicts (${fast.ms} ms)\n`);
+    if (fast.problems.length === 0) process.stdout.write(`  ⟐ fast run: same verdicts${fast.waited.length > 0 ? " otherwise" : ""} (${fast.ms} ms)\n`);
     else fastFailed = 1;
   }
   assertRunnerBounded(c.name, Date.now() - t0);

@@ -36,6 +36,7 @@ export const comparesFast = (name) => process.env.LOOM_BH_FAST === "all" || FAST
  *  (oidc-mock.mjs), by `user` field: the fast run signs in without an issuer. */
 const OIDC_CLAIMS = {
   "auth-oidc": {
+    id: "00000000-0000-0000-0000-000000000000",
     agentId: "agent-1",
     permissions: ["support.close"],
     assignee: "00000000-0000-0000-0000-0000000000a1",

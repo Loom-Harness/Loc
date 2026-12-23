@@ -73,6 +73,7 @@ export function createFastHost(options: FastHostOptions = {}): FastHost {
       ws = (async () => {
         const work = path.join(modulesDir, ".work");
         fs.mkdirSync(work, { recursive: true });
+        removeAbandoned(work);
         const dir = fs.mkdtempSync(path.join(work, `${process.pid}-`));
         return { modulesDir, dir, runner: await bundleRunner(modulesDir, dir) };
       })();
@@ -185,6 +186,19 @@ export function createFastHost(options: FastHostOptions = {}): FastHost {
       workspaces.clear();
     },
   };
+}
+
+/** Remove the directories of hosts that ended without closing.  Each is named
+ *  after its host's process id. */
+function removeAbandoned(work: string): void {
+  for (const name of fs.readdirSync(work)) {
+    try {
+      process.kill(Number.parseInt(name, 10), 0);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ESRCH") continue;
+      fs.rmSync(path.join(work, name), { recursive: true, force: true });
+    }
+  }
 }
 
 /** Send the order and collect results until the process is done; answers what
