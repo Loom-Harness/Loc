@@ -101,6 +101,13 @@ on:
       - 'test/e2e/pairwise-corpus.test.ts'
       - 'test/e2e/pairwise-corpus-tsc.test.ts'
       - 'test/e2e/pairwise-corpus-schema-load.test.ts'
+      - 'test/e2e/compile-sweep-1of4.test.ts'
+      - 'test/e2e/compile-sweep-2of4.test.ts'
+      - 'test/e2e/compile-sweep-3of4.test.ts'
+      - 'test/e2e/compile-sweep-4of4.test.ts'
+      - 'test/sweeps/**'
+      - 'test/fixtures/corpus/**'
+      - 'designs/**'
       - 'test/e2e/support/migration-evolution-harness.ts'
       # javac -Xlint:all -Werror — pairwise-corpus-java mounts it and passes `-I`.
       - 'test/e2e/support/java-werror.init.gradle'

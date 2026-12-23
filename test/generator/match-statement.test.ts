@@ -23,7 +23,7 @@ system Shop {
           if code.length > 0 {
             return Receipt { code: code }
           }
-          return Rejected { reason: "empty" }
+          fail Rejected { reason: "empty" }
         }
       }
       aggregate Order has crud {
@@ -203,7 +203,7 @@ system Shop {
           if code.length > 0 {
             return Receipt { code: code }
           } else {
-            return Rejected { reason: "empty" }
+            fail Rejected { reason: "empty" }
           }
         }
         operation describe(code: string): string {

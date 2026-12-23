@@ -1,0 +1,3 @@
+{
+  "test/e2e/fixtures/migration-evolution/projection-fill-evolved.ddd :: ir-differs": {"n": 1, "why": "`note = null` in a projection fill: lowering types every null literal string"}
+}

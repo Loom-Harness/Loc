@@ -79,7 +79,7 @@ export function generateMockProject(args: {
   for (const apiName of deployable.serves) {
     const api = sys.apis.find((a) => a.name === apiName);
     if (!api || api.routes.length === 0) continue;
-    const file = buildMockExplicitRoutesFile(api.name, api.routes, ctx);
+    const file = buildMockExplicitRoutesFile(api, ctx);
     if (!file) continue;
     out.set(file.path, file.content);
     routers.push({

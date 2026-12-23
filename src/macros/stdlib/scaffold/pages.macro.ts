@@ -8,7 +8,7 @@ import { declaresRootPage } from "./scaffold.macro.js";
 /** `ui Web has pages(of: [SalesApi])`: the pages a ui builds from the apis it
  *  calls.  Each aggregate an api routes gets its `area` (List, New, Detail),
  *  and the ui gets one Home.  The pages read through the api's operations
- *  (`SalesApi.allOrder(…)`, `SalesApi.getOrderById(id: id)`), so the reach
+ *  (`SalesApi.listOrders(…)`, `SalesApi.getOrderById(id: id)`), so the reach
  *  check sees every call and `unfold` prints them as written source.
  *
  *  An api covers the contexts of the subdomain its `has routes(of: S)` names,

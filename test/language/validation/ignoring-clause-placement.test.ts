@@ -102,7 +102,7 @@ describe("loom.ignoring-clause-placement — the bypass clause only where it is 
     const { diagnostics } = await parseString(
       withProjection(`
           from Order as o
-          where o.status == OrderStatus.Confirmed ignoring softDeletable
+          where (o.status == OrderStatus.Confirmed ignoring softDeletable)
           group by o.status
           select status = o.status, orders = count()`),
     );
