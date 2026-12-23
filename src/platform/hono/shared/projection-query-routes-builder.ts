@@ -56,6 +56,7 @@ import {
 } from "../../../ir/plan/gathered-read.js";
 import { projectionQueryParams } from "../../../ir/plan/index.js";
 import type { ReadMask } from "../../../ir/plan/mask-points.js";
+import { queryProjectionRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import { rowScopeDiscriminator } from "../../../ir/plan/row-scope.js";
 import type {
   EnrichedAggregateIR,
@@ -93,11 +94,17 @@ import {
   valueObjectPool,
 } from "../../../ir/util/reachable-types.js";
 import { mapExprChildren, walkExprDeep } from "../../../ir/util/walk.js";
-import { wireCode, wireFixedDetail, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
+import {
+  reasonPhrase,
+  wireCode,
+  wireFixedDetail,
+  wireStatus,
+  wireTitle,
+} from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { plural, snake } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { wireToDomainExpr, zodFor } from "./routes-builder.js";
+import { requiredParam, wireToDomainExpr, zodFor } from "./routes-builder.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -460,7 +467,7 @@ export function buildQueryProjectionsFile(
     if (params.length > 0) {
       lines.push(`const ${T}Query = z.object({`);
       for (const param of params) {
-        lines.push(`  ${param.name}: ${zodFor(param.type, "query")},`);
+        lines.push(`  ${param.name}: ${requiredParam(zodFor(param.type, "query"), param.type)},`);
       }
       lines.push(`}).openapi("${T}Query");`);
     }
@@ -651,6 +658,11 @@ function emitQueryProjectionRoute(
   out.push(
     `      200: { description: "OK", content: { "application/json": { schema: ${T}Response } } },`,
   );
+  for (const status of queryProjectionRouteStatuses(p, ctx)) {
+    out.push(
+      `      ${status}: { description: ${JSON.stringify(reasonPhrase(status))}, content: { "application/problem+json": { schema: ${TS.ProblemDetails} } } },`,
+    );
+  }
   out.push(`    },`);
   out.push(`  }),`);
   const gate = p.query!.requires;

@@ -4957,7 +4957,8 @@ export function zodForWorkflowParam(t: TypeIR, ctx: BoundedContextIR): string {
   const info = wireTypeInfo(t, "request");
   let z = `${pl.name}Response`;
   if (info.isCollection) z = `z.array(${z})`;
-  if (info.isNullable) z = `${z}.nullish()`;
+  // A payload schema is a named component: wrapped, so `null` stays off it.
+  if (info.isNullable) z = info.isCollection ? `${z}.nullish()` : `z.lazy(() => ${z}).nullish()`;
   return z;
 }
 

@@ -906,7 +906,7 @@ export function buildRoutesFile(
       if (find.params.length === 0 && !paged) continue;
       lines.push(`const ${upperFirst(find.name)}Query = z.object({`);
       for (const p of find.params) {
-        lines.push(`  ${p.name}: ${zodFor(p.type, "query")},`);
+        lines.push(`  ${p.name}: ${requiredParam(zodFor(p.type, "query"), p.type)},`);
       }
       if (paged) {
         // Server-side pagination + sort controls (M-T2.6).  `sort` is a
@@ -2910,6 +2910,25 @@ const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
   // The entry schema the history route serves (`audit/history.ts`).
   AuditEntry: T.AuditEntryResponse,
 };
+
+/** What the served document calls a parameter whose schema coerces or
+ *  preprocesses its text: such a schema accepts `undefined`, so the generator
+ *  publishes it as optional and nullable unless told otherwise. */
+const COERCED_PARAM_TYPE: Partial<Record<string, string>> = {
+  int: 'type: "integer"',
+  long: 'type: "integer"',
+  decimal: 'type: "number"',
+  bool: 'type: "boolean"',
+  datetime: 'type: "string", format: "date-time"',
+};
+
+/** `z`, the parse of a path or query parameter of type `t`, published as the
+ *  required, non-null parameter a non-optional `t` is.  Only the document
+ *  changes: what the schema accepts stays. */
+export function requiredParam(z: string, t: TypeIR): string {
+  const published = t.kind === "primitive" ? COERCED_PARAM_TYPE[t.name] : undefined;
+  return published ? `${z}.openapi({ ${published}, param: { required: true } })` : z;
+}
 
 export function zodFor(t: TypeIR, context: "create-body" | "body" | "query" = "body"): string {
   // A `bytes(max: N)` in a JSON body is base64; over its maximum it is a

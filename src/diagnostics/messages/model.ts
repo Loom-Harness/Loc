@@ -8,6 +8,7 @@
 
 import { didYouMean, type MessageEntry, misfitBranch } from "./_shared.js";
 
+type Unset = { owner: unknown; name: unknown; part: unknown };
 /** The code first-segments this family owns. */
 export const segments = [
   "create",
@@ -219,9 +220,11 @@ export const messages = {
 
   // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
-  // ----------------------------------------------------------------------
-  // --- the M-T9.56 drain of `structural.ts` -------------------------------
   "loom.valueobject-contains-entity": "Value objects cannot contain entities.",
+  "loom.containment-required-unset": (p: Unset) =>
+    `'${p.owner}.${p.name}' holds no part until something sets it, and a create of '${p.owner}' leaves it unset. Write \`contains ${p.name}: ${p.part}?\`, or set \`${p.name}\` in every create.`,
+  "loom.containment-required-unset#literal": (p: Unset) =>
+    `This '${p.owner}' is built without '${p.name}'. Give it a '${p.name}', or write \`contains ${p.name}: ${p.part}?\` on '${p.owner}'.`,
   "loom.containment-optional-collection": (p: { name: unknown }) =>
     `Containment '${p.name}' is both a collection and optional — an empty collection already encodes absence; drop the '?'.`,
   "loom.containment-foreign-part": (p: { name: unknown; owner: unknown }) =>

@@ -13,6 +13,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.member-name-collision": "03-domain-modeling.md#aggregate",
   "loom.valueobject-contains-entity": "03-domain-modeling.md#valueobject",
   "loom.containment-optional-collection": "03-domain-modeling.md#entity-parts--contains",
+  "loom.containment-required-unset": "03-domain-modeling.md#entity-parts--contains",
   "loom.containment-foreign-part": "04-type-system.md#x-id--cross-aggregate-references",
 
   // --- src/language/validators/_shared.ts (M-T9.56 drain) -----------------
