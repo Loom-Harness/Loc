@@ -22,6 +22,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { nearestName } from "../../../util/edit-distance.js";
 import { assignsFoldKey, foldRowUnseeded } from "../../plan/index.js";
 import { isMoneyType } from "../../plan/money-ops.js";
+import { scopeTenant } from "../../plan/tenant-scope.js";
 import type {
   BoundedContextIR,
   ExprIR,
@@ -36,8 +37,8 @@ import {
   isQueryTimeProjection,
   isShorthandProjection,
 } from "../../types/loom-ir.js";
+import type { SystemIR } from "../../types/system.js";
 import { type GroupKey, groupKeyOf, sameGroupKey } from "../../util/projection-aggregate.js";
-import { TENANT_OWNED_TENANT_ID_FIELD } from "../../util/tenant-stance.js";
 import { typeLabel } from "../../util/type-label.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -114,8 +115,7 @@ function firstUnresolvedRefName(e: ExprIR): string | null {
 export function validateProjections(
   ctx: BoundedContextIR,
   diags: LoomDiagnostic[],
-  /** The system's tenancy registry, whose rows a `tenantId` names. */
-  registry?: string,
+  sys?: SystemIR,
 ): void {
   for (const proj of ctx.projections) {
     // Keyed projections name a routing key; a SINGLETON (no `keyed by`) has no
@@ -124,7 +124,7 @@ export function validateProjections(
     if (proj.correlationField !== undefined) validateKey(ctx, proj, diags);
     validateHandlers(ctx, proj, diags);
     validateQueryComprehension(ctx, proj, diags);
-    validateJoinKeys(ctx, proj, diags, registry);
+    validateJoinKeys(ctx, proj, diags, sys);
     validateWorkflowSource(ctx, proj, diags);
     validateProjectionSource(ctx, proj, diags);
   }
@@ -137,11 +137,11 @@ function validateJoinKeys(
   ctx: BoundedContextIR,
   proj: ProjectionIR,
   diags: LoomDiagnostic[],
-  registry: string | undefined,
+  sys: SystemIR | undefined,
 ): void {
   for (const j of proj.query?.joins ?? []) {
-    // A tenant row's `tenantId` holds its registry row's id as a string.
-    if (j.aggregate === registry && isTenantIdKey(j.idRef)) continue;
+    // A tenant-owned row's tenant column holds its registry row's id as a string.
+    if (j.aggregate === sys?.tenancy?.registryName && isTenantColumn(j.idRef, ctx, sys)) continue;
     if (!isFieldPath(j.idRef)) {
       diags.push({
         severity: "error",
@@ -183,10 +183,18 @@ function isFieldPath(e: ExprIR): boolean {
   return e.kind === "ref";
 }
 
-const isTenantIdKey = (e: ExprIR): boolean =>
-  e.kind === "paren"
-    ? isTenantIdKey(e.inner)
-    : e.kind === "member" && e.member === TENANT_OWNED_TENANT_ID_FIELD;
+/** True when `e` reads the tenant column of the aggregate it is read off
+ *  (`scopeTenant`): a field an author merely named `tenantId` is not one. */
+function isTenantColumn(e: ExprIR, ctx: BoundedContextIR, sys: SystemIR): boolean {
+  if (e.kind === "paren") return isTenantColumn(e.inner, ctx, sys);
+  if (e.kind !== "member" || e.receiverType.kind !== "entity") return false;
+  const owner = e.receiverType.name;
+  const row = [ctx, ...sys.subdomains.flatMap((s) => s.contexts)]
+    .flatMap((c) => c.aggregates)
+    .find((a) => a.name === owner);
+  const tenant = scopeTenant(row);
+  return tenant?.kind === "column" && tenant.field === e.member;
+}
 
 /** The type of a field reference. */
 function joinKeyType(e: ExprIR): TypeIR | undefined {
