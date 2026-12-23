@@ -5,14 +5,13 @@
 // capability tag, and refuses a sibling from a host with no context around it.
 // `unfold` prints the siblings into the context and keeps a marker's `with`.
 //
-// Registration is process-global with no `unregister`, so the test macros use
-// unique `__unitTest_` names behind a `lookupMacro` guard (see
-// `expander-unit.test.ts`).
+// Registration is process-global, so the test macros use unique `__unitTest_`
+// names and are in the registry only while this file runs.
 
 import { AstUtils } from "langium";
 import { NodeFileSystem } from "langium/node";
 import { validationHelper } from "langium/test";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CodeAction, Position, TextEdit } from "vscode-languageserver";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import {
@@ -25,15 +24,22 @@ import {
 } from "../../src/language/generated/ast.js";
 import type { MacroDefinition, MacroTarget, ParamSpec } from "../../src/macros/api/define.js";
 import { aggregate, enumDecl, field, primType } from "../../src/macros/api/index.js";
-import { lookupMacro, registerMacro } from "../../src/macros/registry.js";
+import { _unregisterMacroForTests, registerMacro } from "../../src/macros/registry.js";
 import { loadStdlibMacros } from "../../src/macros/stdlib/index.js";
 import { CAPABILITIES_TAG } from "../../src/util/capability-tag.js";
 import { parseString } from "../_helpers/parse.js";
 
 loadStdlibMacros();
 
+const MINE: MacroDefinition[] = [];
+beforeAll(() => {
+  for (const def of MINE) registerMacro(def);
+});
+afterAll(() => {
+  for (const def of MINE) _unregisterMacroForTests(def.name);
+});
 function ensure<T extends MacroTarget>(def: MacroDefinition<ParamSpec, T>): void {
-  if (!lookupMacro(def.name)) registerMacro(def as MacroDefinition);
+  MINE.push(def as MacroDefinition);
 }
 
 const NOTE = "__unitTest_siblingNote";

@@ -127,10 +127,15 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  probe needing a member is reported "no invite route": tenant-membership,
  *  support-cause and effective-permissions add twenty-nine that way, and
  *  registry-founded, which names one, gives six back.  The member model of the
- *  exit proof (`member-model.ts`) is where those gates are driven.  Fifteen are
- *  test-assertions': the planner finds no values that keep `Order`'s
- *  invariants, so no rule that needs a stored order is probed. */
-const NOT_PROBED_CEILING = 471;
+ *  exit proof (`member-model.ts`) is where those gates are driven.  Four are
+ *  builtin-records-ungated's: the by-id, retry and discard gates of a
+ *  `DeadLetter` and an `AuditEntry`, whose rows no request creates; its ladder
+ *  refuses a caller on each.  Eight are tenant-source's folded projection: its
+ *  tenant floor under a header source, on rows no route writes; that fixture's
+ *  `test e2e` drives both orgs.  Fifteen are test-assertions': the planner finds no values
+ *  that keep `Order`'s invariants, so no rule that needs a stored order is
+ *  probed. */
+const NOT_PROBED_CEILING = 483;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {

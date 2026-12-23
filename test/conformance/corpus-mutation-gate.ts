@@ -114,7 +114,9 @@ export function defineCorpusMutation(slice: number, of: number): void {
       const source = corpusSource(feature.id);
 
       for (const mutation of mutationsFor()) {
-        it(`${feature.id} x ${mutation.id}`, async () => {
+        // A cell generates every declared backend, and the biggest take over 30 s
+        // on a loaded runner — the suite's default leaves no margin.
+        it(`${feature.id} x ${mutation.id}`, { timeout: 120_000 }, async () => {
           // The mutation needs the fixture's AST to pick its site; parse the
           // canonical source on `node` (the platform token is irrelevant to the
           // domain shape the mutation edits).
