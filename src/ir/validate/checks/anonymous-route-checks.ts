@@ -7,7 +7,7 @@
 // take and no tenant its writes could stamp: a route that reaches a
 // `tenantOwned` aggregate (its own rows, or through its body) is refused here,
 // and so is one that reads a folded projection's rows, unless every event the
-// projection folds belongs to no org (`foldTenancyVerdict` answers `exempt`):
+// projection folds belongs to no tenant (`foldTenancyVerdict` answers `exempt`):
 // such rows carry no tenant and are shared data.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
@@ -29,7 +29,7 @@ export function validateAnonymousRoutes(sys: SystemIR, diags: LoomDiagnostic[]):
     for (const e of entrySurface({ deployable: d, contexts, sys }).entries) {
       if (e.principal !== "anonymous" || e.role !== "api" || e.trigger.via !== "http") continue;
       const tenantOwned = e.rowScopes.flatMap((t) => {
-        // A workflow's instance rows carry the org of what started them.
+        // A workflow's instance rows carry the tenant of what started them.
         if (t.kind === "workflowInstance") return [t.workflow];
         if (t.kind === "projectionRows") {
           const fold = ctxByName.get(t.context)?.projections.find((p) => p.name === t.projection);

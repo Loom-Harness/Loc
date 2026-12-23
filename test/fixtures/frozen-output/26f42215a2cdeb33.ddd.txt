@@ -2,7 +2,7 @@
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order { customerId: string }
+      aggregate Order is optimisticallyConcurrent { customerId: string }
       published event OrderPlaced { orderId: Order id }
       channel Lifecycle { carries: OrderPlaced  retention: ephemeral }
       workflow placeOrder {
@@ -13,7 +13,7 @@ system Acme {
       }
     }
     context Shipping {
-      aggregate Shipment { orderRef: string }
+      aggregate Shipment is optimisticallyConcurrent { orderRef: string }
       command CreateShipment { orderRef: string }
       commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
         let o = Shipment.create(orderRef: cmd.orderRef)

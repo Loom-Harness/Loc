@@ -49,7 +49,7 @@ alias D.Repo
 user = fn tenant ->
   # The request principal the auth plug builds: a tenancy system's
   # tenantOwned floor and stamp read the operating org.
-  %{id: "u-" <> tenant, tenant_id: tenant, operating_org: tenant, is_system: false}
+  %{id: "u-" <> tenant, tenant_id: tenant, operating_tenant: tenant, is_system: false}
 end
 
 acme = user.("acme")

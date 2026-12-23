@@ -25,21 +25,21 @@ const THREE_BACKEND_SOURCE = `
 system Debug {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
       }
     }
   }
   subdomain Finance {
     context Billing has handlers {
-      aggregate Invoice {
+      aggregate Invoice is optimisticallyConcurrent {
         code: string
       }
     }
   }
   subdomain Logistics {
     context Shipping has handlers {
-      aggregate Parcel {
+      aggregate Parcel is optimisticallyConcurrent {
         code: string
       }
     }
@@ -61,14 +61,14 @@ const NO_DEBUGGABLE_BACKEND_SOURCE = `
 system Debug2 {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
       }
     }
   }
   subdomain Finance {
     context Billing has handlers {
-      aggregate Invoice {
+      aggregate Invoice is optimisticallyConcurrent {
         code: string
       }
     }

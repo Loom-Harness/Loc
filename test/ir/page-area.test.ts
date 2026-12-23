@@ -30,7 +30,7 @@ describe("page areas — containment grouping", () => {
   it("nested areas set the page's area path + emitPath; top-level pages stay flat", async () => {
     const loom = await buildLoom(`
       system Acme {
-        subdomain S { context C { aggregate Order { name: string } } }
+        subdomain S { context C { aggregate Order is optimisticallyConcurrent { name: string } } }
         ui App {
           // A neutral top-level page (Home/WorkflowsIndex/ViewsIndex are the
           // reserved dashboard names classifyPage keys on) — stays custom with a

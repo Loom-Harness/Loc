@@ -30,7 +30,7 @@ const JAVA_SYSTEM = `
 system S {
   subdomain M {
     context C has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
       }
@@ -53,7 +53,7 @@ const PYTHON_SYSTEM = `
 system S {
   subdomain M {
     context C has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
       }

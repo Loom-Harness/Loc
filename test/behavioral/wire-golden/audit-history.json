@@ -612,6 +612,21 @@
           ],
           "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
+        },
+        {
+          "action": "pay",
+          "actor": null,
+          "at": "<timestamp>",
+          "auditId": "<volatile:key>",
+          "changes": [
+            {
+              "after": true,
+              "before": false,
+              "field": "paid"
+            }
+          ],
+          "correlationId": "<volatile:key>",
+          "operationId": "<volatile:key>"
         }
       ]
     },

@@ -11,7 +11,7 @@ system Tenancy {
 
   subdomain Core {
     context Ledger has handlers {
-      aggregate Account {
+      aggregate Account is optimisticallyConcurrent {
         tenantId: string
         balance: int
         // Always-on row scoping: every read of Account is constrained to the

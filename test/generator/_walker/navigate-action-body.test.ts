@@ -87,7 +87,7 @@ const heexSys = () => `
 system Nav {
   subdomain S {
     context Ops has handlers {
-      aggregate Item { name: string }
+      aggregate Item is optimisticallyConcurrent { name: string }
     }
   }
   ui App {
@@ -194,7 +194,7 @@ it("a declared extern ui `function navigate` still wins over the built-in", asyn
 system NavShadow {
   subdomain S {
     context Ops has handlers {
-      aggregate Item { name: string }
+      aggregate Item is optimisticallyConcurrent { name: string }
     }
   }
   ui App {

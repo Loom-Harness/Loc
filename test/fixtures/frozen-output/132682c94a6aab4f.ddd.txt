@@ -2,7 +2,7 @@
   system S {
     subdomain Core {
       context Catalog has handlers {
-        aggregate Project {
+        aggregate Project is optimisticallyConcurrent {
           name: string
           description: string?
           active: bool

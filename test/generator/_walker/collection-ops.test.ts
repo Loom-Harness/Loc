@@ -355,7 +355,7 @@ describe("collection ops in a component body, not just a page", () => {
 system Demo {
   subdomain S {
     context C has handlers {
-      aggregate Customer { name: string  tier: int }
+      aggregate Customer is optimisticallyConcurrent { name: string  tier: int }
     }
   }
   api A has routes(of: S)

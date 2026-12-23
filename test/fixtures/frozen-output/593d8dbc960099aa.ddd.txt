@@ -34,7 +34,7 @@ system MaskedAudit {
   subdomain People {
     permissions { unmask }
     context Staff has handlers, getHandler(of: ByName), getHandler(of: ByNationalId) {
-      aggregate Employee audited has crud {
+      aggregate Employee is changeAudited, optimisticallyConcurrent, has crud {
         name: string
         // Two masked fields: both wraps land in the SAME projection expression.
         salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
@@ -63,7 +63,7 @@ system MaskedAudit {
 
         // The audited mutation — its handler snapshots the wire shape before
         // AND after the state change, in one method body.
-        operation promote(newGrade: int) audited {
+        operation promote(newGrade: int) {
           precondition newGrade > 0
           grade := newGrade
         }

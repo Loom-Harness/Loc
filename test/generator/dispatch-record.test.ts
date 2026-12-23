@@ -11,7 +11,7 @@ import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/i
 const SOURCE = `system SendRoutes {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         carrier: string = ""
         operation consign(c: string) { carrier := c }

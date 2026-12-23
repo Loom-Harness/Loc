@@ -1,8 +1,8 @@
 // -------------------------------------------------------------------------
-// Shared "does this aggregate carry the `versioned` capability?" predicate.
+// Shared "does this aggregate carry the `optimisticallyConcurrent` capability?" predicate.
 //
 // An aggregate opts into optimistic concurrency by declaring the built-in
-// `versioned` capability (`aggregate X is versioned`, prelude.ts).  That
+// `optimisticallyConcurrent` capability (`aggregate X is optimisticallyConcurrent`, prelude.ts).  That
 // capability contributes a single synthetic `version: int token = 1` field.
 // Backends and the migrations builder gate three things on this marker:
 //
@@ -23,9 +23,9 @@
 // -------------------------------------------------------------------------
 import type { AggregateIR } from "../types/loom-ir.js";
 
-/** True when the aggregate declares the built-in `versioned` capability
+/** True when the aggregate declares the built-in `optimisticallyConcurrent` capability
  *  (optimistic concurrency).  The `version` field, its `token` wire access,
  *  and the state-table `version` column all follow from this. */
 export function aggregateIsVersioned(agg: Pick<AggregateIR, "capabilities">): boolean {
-  return agg.capabilities?.includes("versioned") ?? false;
+  return agg.capabilities?.includes("optimisticallyConcurrent") ?? false;
 }

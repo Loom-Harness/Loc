@@ -59,7 +59,7 @@ system SubformShowcase {
       error NotDispatchable {
         reason: string
       }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         reference: string
         items: LineItem[]
         // An OPTIONAL value object and a scalar collection are inputs the

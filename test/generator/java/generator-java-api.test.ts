@@ -21,7 +21,7 @@ system Shop {
         city: string
         zip: string
       }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         status: Status
         shipTo: Address
@@ -134,7 +134,7 @@ describe("java generator — DTO records (S5)", () => {
 system S {
   subdomain Core {
     context C has handlers {
-      aggregate Squad is softDeletable has crud {
+      aggregate Squad is softDeletable, optimisticallyConcurrent has crud {
         name: string
         apiKey: string secret
       }
@@ -291,7 +291,7 @@ describe("java generator — wire validators + advice (S5)", () => {
 system Demo {
   subdomain S {
     context C has handlers {
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         handle: string
         invariant handle.length > 0
       }
@@ -397,7 +397,7 @@ const ABSENCE_SRC = `
 system Abs {
   subdomain S {
     context C has handlers, getHandler(of: ByCode) {
-      aggregate Order has crud { code: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
       criterion ByCode(code: string) of Order = this.code == code
     }
   }

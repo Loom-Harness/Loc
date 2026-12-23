@@ -16,7 +16,7 @@ const SRC = `
 system RetrievalShop {
   subdomain Sales {
     context Crm has handlers {
-      aggregate Customer {
+      aggregate Customer is optimisticallyConcurrent {
         active: bool
         region: string
         name: string

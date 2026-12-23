@@ -547,6 +547,7 @@ const CLASS_GATE: Readonly<Record<keyof typeof R, GateKind | null>> = {
   oneSeededId: null,
   notABehaviouralCase: null,
   rowDataGate: "requires",
+  seededMembershipRole: "requires",
   admitsEveryCaller: "requires",
   requestDataGate: "requires",
   importGateOnly: "requires",
@@ -811,7 +812,7 @@ system Mut {
   user { id: string  role: string }
   subdomain Core {
     context Ops has handlers {
-      aggregate Widget has crud {
+      aggregate Widget is optimisticallyConcurrent, has crud {
         name: string
         operation rename(to: string) requires currentUser.role == agent {
           name := to
@@ -939,8 +940,8 @@ system MutHandler {
   user { id: string  role: string }
   subdomain Core {
     context Ops has handlers {
-      aggregate Widget has crud { name: string }
-      aggregate Gadget has crud { name: string }
+      aggregate Widget is optimisticallyConcurrent, has crud { name: string }
+      aggregate Gadget is optimisticallyConcurrent, has crud { name: string }
       criterion ByName(name: string) of Widget = this.name == name
       policy { read Widget requires currentUser.role == agent }
       queryHandler GetWidget(name: string): Widget {

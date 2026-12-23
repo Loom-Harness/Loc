@@ -11,7 +11,7 @@ const src = (body: string): string => `
 system Shop {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
       }

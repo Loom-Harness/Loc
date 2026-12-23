@@ -39,7 +39,7 @@ function systemFor(platform: string, port: number): string {
 system S {
   subdomain M {
     context C has handlers {
-      aggregate Order audited has crud {
+      aggregate Order is changeAudited has crud {
         customerId: string
         status: string
       }

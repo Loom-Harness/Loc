@@ -7,7 +7,7 @@
 system Shop {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order { status: string }
+      aggregate Order is optimisticallyConcurrent { status: string }
     }
   }
   storage primary { type: postgres }

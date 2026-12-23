@@ -33,7 +33,7 @@ const ordersListBody = (queryViewBody: string) => `
     api SalesApi has routes(of: Sales)
     subdomain Sales {
       context C has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           customerId: string
           derived display: string = customerId
           status:     string

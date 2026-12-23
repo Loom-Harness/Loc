@@ -815,41 +815,6 @@ function inboxRowEntity(tables: SystemTables): { block: string; schemaName: stri
   );
 }
 
-/** One context schema's audit history Row (`audit_records`) — the MikroORM
- *  edition of the drizzle audit table.  Property names + underscore-mapped
- *  columns match, so the shared routes-builder's
- *  `em.insert(auditRecordRowOf.<Ctx>.<Agg>, { auditId, … })` round-trips into the
- *  same table. */
-
-function auditRecordEntity(pgSchema: string | undefined): { block: string; schemaName: string } {
-  return renderRecordRowEntity(
-    historyRowClass("audit", pgSchema),
-    "audit_records",
-    [
-      TEXT("auditId", { primary: true }),
-      TEXT("operationId"),
-      TEXT("action"),
-      TEXT("targetType"),
-      TEXT("targetId"),
-      JSONB("actor", true),
-      // Nullable, matching `migrations-builder`: a `create` has no BEFORE state
-      // and a `destroy` has no AFTER state, and the routes insert `null` for
-      // each.  Declaring them NOT NULL here made the emitted DDL contradict the
-      // insert sites.
-      JSONB("before", true),
-      JSONB("after", true),
-      TIMESTAMPTZ("at"),
-      TEXT("status"),
-      TEXT("correlationId", { nullable: true }),
-      TEXT("scopeId", { nullable: true }),
-      TEXT("parentId", { nullable: true }),
-      TEXT("tenantId", { nullable: true }),
-      TEXT("operatingOrg", { nullable: true }),
-    ],
-    pgSchema,
-  );
-}
-
 /** One context schema's provenance history Row (`provenance_records`) — the
  *  MikroORM edition of the drizzle provenance table. */
 
@@ -912,7 +877,7 @@ function workflowStateColumns(wf: WorkflowIR, ctx: EnrichedBoundedContextIR): Mi
       ? [{ prop: f.name, mikroType: "string", tsType: "string", nullable: false, primary: true }]
       : stateFieldColumns(f, ctx),
   );
-  // The instance's org, which leads its key (`workflowInstanceRowScope`).
+  // The instance's tenant, which leads its key (`workflowInstanceRowScope`).
   if (wf.instanceTenancy) cols.unshift({ ...TEXT("tenantId"), primary: true });
   return cols;
 }
@@ -977,10 +942,6 @@ export function renderMikroEntities(
   opts: {
     /** Where the deployable keeps its system tables. */
     systemTables: SystemTables;
-    /** The aggregates whose audit rows this deployable writes, each against
-     *  its context's schema (`historyTargets`): one row entity per schema,
-     *  plus the `auditRecordRowOf` lookup the writers go through. */
-    audit?: readonly HistoryTarget[];
     /** The same for `provenance_records` and `provenanceRecordRowOf`. */
     provenance?: readonly HistoryTarget[];
     outbox?: boolean;
@@ -1192,7 +1153,7 @@ export function renderMikroEntities(
   for (const owner of eventLogOwners) {
     const cls = eventRowClassOf(owner);
     const schemaName = `${cls}Schema`;
-    // An `eventSourced` workflow's stream carries its instance's org
+    // An `eventSourced` workflow's stream carries its instance's tenant
     // (`workflowInstanceRowScope`).
     const tenant = (ctx.workflows ?? []).some(
       (wf) => wf.eventSourced && wf.instanceTenancy && streamOwner(wf.name) === owner,
@@ -1276,11 +1237,10 @@ export function renderMikroEntities(
     schemaNames.push(schemaName);
     blocks.push(block);
   }
-  // Audit / provenance history Row entities — emitted (like the drizzle
-  // `audit_records` / `provenance_records` tables) only when the model has an
-  // audited target / a provenanced field, so a plain project pays nothing.
+  // Provenance history Row entities — emitted (like the drizzle
+  // `provenance_records` table) only when the model has a
+  // provenanced field, so a plain project pays nothing.
   for (const [kind, targets, entity] of [
-    ["audit", opts.audit, auditRecordEntity],
     ["provenance", opts.provenance, provenanceRecordEntity],
   ] as const) {
     if (!targets || targets.length === 0) continue;

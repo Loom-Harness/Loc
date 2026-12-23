@@ -233,7 +233,7 @@ export function unfoldMacro(document: LangiumDocument, call: MacroCall): UnfoldR
 }
 
 /** Unfold a typed-capability application (`is tenantOwned` /
- * `is auditable` — typed-capabilities.md) into its member source: the
+ * `is timestamped, attributed` — typed-capabilities.md) into its member source: the
  * capability's fields / filter / stamp members are printed into the
  * implementing aggregate's body and the name is removed from the `with`
  * clause.  Mirrors the expander's `expandCapability` semantics:
@@ -299,7 +299,7 @@ function capabilityNameIsReferenced(document: LangiumDocument, name: string): bo
 
 /** Resolve a capability name the way the expander's inventory does:
  * a `capability <name>` declared in this document wins; the built-in
- * prelude (`auditable` / `softDeletable` / `tenantOwned`) is the
+ * prelude (`timestamped` / `attributed` / `softDeletable` / `tenantOwned`) is the
  * fallback default. */
 function resolveCapabilityForUnfold(
   document: LangiumDocument,

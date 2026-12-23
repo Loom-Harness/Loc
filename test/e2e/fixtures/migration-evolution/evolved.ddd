@@ -32,7 +32,7 @@ system ShopEvo {
       enum Stage { drafted, done }
       enum Aisle { front, back }
       valueObject Shelf { row: int  aisle: Aisle }
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         unitPrice: money
         sku: string

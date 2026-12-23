@@ -52,6 +52,7 @@ import {
 import { apiResourceBindings } from "../../ir/util/api-resource-binding.js";
 import { contextStaticSubpathRoutes } from "../../ir/util/api-surface.js";
 import { directParentOf } from "../../ir/util/containment-parent.js";
+import { tenantContextPlan } from "../../ir/util/current-tenant.js";
 import { discardedAggregates } from "../../ir/util/discards.js";
 import { aggregateHasFileField } from "../../ir/util/file-field.js";
 import {
@@ -74,7 +75,6 @@ import {
   tableOwnerName,
 } from "../../ir/util/inheritance.js";
 import { mergeContexts } from "../../ir/util/merge-contexts.js";
-import { orgContextPlan } from "../../ir/util/org-context.js";
 import {
   enumPool,
   valueObjectFieldLookup,
@@ -1601,7 +1601,7 @@ function emitProjectFromContexts(
   // Auth surface — only when the deployable opts in via auth: required
   // and the system declares a user block.
   if (authRequired && system?.sys) {
-    const plan = orgContextPlan(system.sys, system.deployable.contextNames);
+    const plan = tenantContextPlan(system.sys, system.deployable.contextNames);
     const registry = plan.registry
       ? {
           name: plan.registry.name,

@@ -43,9 +43,9 @@ domain runs against Postgres in prod, in-memory in tests.
 ```ddd
 subdomain Sales {
   context Orders has handlers {
-    aggregate Customer { name: string, email: string }
+    aggregate Customer is optimisticallyConcurrent { name: string, email: string }
     criterion CustomersByEmail(email: string) of Customer = this.email == email
-    aggregate Order { customerId: Customer id, total: decimal }
+    aggregate Order is optimisticallyConcurrent { customerId: Customer id, total: decimal }
     payload Checkout { customerId: Customer id, items: int[] }
     workflow checkout { create(c: Checkout) { } }
   }
@@ -420,7 +420,7 @@ nothing else.
 system Acme {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Customer { name: string  email: string  unique (email) }
+      aggregate Customer is optimisticallyConcurrent { name: string  email: string  unique (email) }
     }
   }
 

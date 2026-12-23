@@ -87,7 +87,7 @@ describe("action→action lowering (Fix 1)", () => {
   it('lowers a bare sibling-action call to `target: "action"` (not private-operation)', async () => {
     const page = await buildPage(`
       system Demo {
-        subdomain S { context C has handlers { aggregate Order { code: string } } }
+        subdomain S { context C has handlers { aggregate Order is optimisticallyConcurrent { code: string } } }
         ui Web {
           page P {
             route: "/p"
@@ -112,7 +112,7 @@ describe("action→action lowering (Fix 1)", () => {
   it("keeps a non-matching bare call as a function / private-operation (no over-capture)", async () => {
     const page = await buildPage(`
       system Demo {
-        subdomain S { context C has handlers { aggregate Order { code: string } } }
+        subdomain S { context C has handlers { aggregate Order is optimisticallyConcurrent { code: string } } }
         ui Web {
           page P {
             route: "/p"
@@ -136,7 +136,7 @@ describe("action→action lowering (Fix 1)", () => {
   it('resolves a 3-action transitive chain A→B→C, each arm a `target: "action"` call', async () => {
     const page = await buildPage(`
       system Demo {
-        subdomain S { context C has handlers { aggregate Order { code: string } } }
+        subdomain S { context C has handlers { aggregate Order is optimisticallyConcurrent { code: string } } }
         ui Web {
           page P {
             route: "/p"
@@ -294,7 +294,7 @@ describe("loom.missing-effect-marker (async-actions-and-effects.md Stage 2b)", (
       system Demo {
         subdomain S {
           context C has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               code: string
               status: string
               private operation touch() { status := "x" }
@@ -417,7 +417,7 @@ describe("loom.effect-in-lambda (fable-elmish-frontend.md §8)", () => {
     // scope, so it is exempt — the gate must not break this feature.
     const diags = await lambdaDiags(`
       system S {
-        subdomain M { context C has handlers { aggregate Order { status: string } } }
+        subdomain M { context C has handlers { aggregate Order is optimisticallyConcurrent { status: string } } }
         api CApi has routes(of: M)
         ui WebApp {
           api C: CApi
@@ -442,7 +442,7 @@ describe("loom.effect-in-lambda (fable-elmish-frontend.md §8)", () => {
     // Button.onClick in the same page is still gated.
     const diags = await lambdaDiags(`
       system S {
-        subdomain M { context C has handlers { aggregate Order { status: string } } }
+        subdomain M { context C has handlers { aggregate Order is optimisticallyConcurrent { status: string } } }
         api CApi has routes(of: M)
         ui WebApp {
           api C: CApi

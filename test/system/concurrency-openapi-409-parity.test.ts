@@ -1,4 +1,4 @@
-// `is versioned` → every backend DECLARES the 409 Conflict response on the
+// `is optimisticallyConcurrent` → every backend DECLARES the 409 Conflict response on the
 // `update` operation in the OpenAPI it serves (stale `If-Match` → optimistic-
 // concurrency conflict).  This is the contract-declaration sibling of the
 // runtime 409 arm asserted by the per-backend `*-concurrency-conflict.test.ts`:
@@ -7,10 +7,10 @@
 // (test/e2e error-response dimension) diverges (node declared 409, the four
 // matrix-driven backends did not — the gap this test pins shut).
 //
-// Versioning is default-on (M-T3.4): EVERY aggregate is versioned, so the 409
+// An aggregate that applies `optimisticallyConcurrent` declares the 409; one
 // is declared on every update op whether or not the source writes
-// `is versioned`.  Each backend's negative sibling below pins that the
-// default-on aggregate (no explicit capability) still advertises the 409.
+// `is optimisticallyConcurrent`.  Each backend's negative sibling below pins that the
+// without the capability does not.
 
 import { describe, expect, it } from "vitest";
 import { elixirDocumentedOperations } from "../_helpers/elixir-openapi-ops.js";
@@ -61,21 +61,21 @@ const updateWindow = (src: string, anchor: RegExp): string => {
 
 describe("versioned → 409 declared on the update op (cross-backend OpenAPI parity)", () => {
   it("Hono declares 409 on the update route", async () => {
-    const files = await generateSystemFiles(system("node", "is versioned"));
+    const files = await generateSystemFiles(system("node", "is optimisticallyConcurrent"));
     const routes = fileMatching(files, (p) => p.endsWith("/routes.ts"));
     const win = updateWindow(routes, /path: "\/customers\/\{id\}\/update"/);
     expect(win).toContain('409: { description: "Conflict"');
   });
 
-  it("Hono declares 409 on the update route by DEFAULT (versioning default-on)", async () => {
+  it("Hono declares no 409 on the update route without the capability", async () => {
     const files = await generateSystemFiles(system("node", ""));
     const routes = fileMatching(files, (p) => p.endsWith("/routes.ts"));
     const win = updateWindow(routes, /path: "\/customers\/\{id\}\/update"/);
-    expect(win).toContain('409: { description: "Conflict"');
+    expect(win).not.toContain('409: { description: "Conflict"');
   });
 
   it(".NET declares 409 on the UpdateCustomer action", async () => {
-    const files = await generateSystemFiles(system("dotnet", "is versioned"));
+    const files = await generateSystemFiles(system("dotnet", "is optimisticallyConcurrent"));
     const ctrl = fileMatching(files, (p) => p.endsWith("CustomersController.cs"));
     const win = updateWindow(
       ctrl,
@@ -92,14 +92,14 @@ describe("versioned → 409 declared on the update op (cross-backend OpenAPI par
     expect(win).toBeTruthy();
   });
 
-  it(".NET declares 409 on UpdateCustomer by DEFAULT (versioning default-on)", async () => {
+  it(".NET declares no 409 on UpdateCustomer without the capability", async () => {
     const files = await generateSystemFiles(system("dotnet", ""));
     const ctrl = fileMatching(files, (p) => p.endsWith("CustomersController.cs"));
     const around = ctrl.slice(
       Math.max(0, ctrl.indexOf("UpdateCustomer") - 400),
       ctrl.indexOf("UpdateCustomer"),
     );
-    expect(around).toContain(
+    expect(around).not.toContain(
       'ProducesResponseType(typeof(ProblemResponse), 409, "application/problem+json")',
     );
   });
@@ -115,38 +115,38 @@ describe("versioned → 409 declared on the update op (cross-backend OpenAPI par
   }
 
   it("Java declares 409 in the update route's status set", async () => {
-    const files = await generateSystemFiles(system("java", "is versioned"));
+    const files = await generateSystemFiles(system("java", "is optimisticallyConcurrent"));
     expect(javaUpdateStatuses(files)).toEqual(["204", "400", "404", "409", "415", "422"]);
   });
 
-  it("Java declares 409 in the update route by DEFAULT (versioning default-on)", async () => {
+  it("Java declares no 409 in the update route without the capability", async () => {
     const files = await generateSystemFiles(system("java", ""));
-    expect(javaUpdateStatuses(files)).toEqual(["204", "400", "404", "409", "415", "422"]);
+    expect(javaUpdateStatuses(files)).toEqual(["204", "400", "404", "415", "422"]);
   });
 
   it("Python declares 409 on the updateCustomer route", async () => {
-    const files = await generateSystemFiles(system("python", "is versioned"));
+    const files = await generateSystemFiles(system("python", "is optimisticallyConcurrent"));
     const routes = fileMatching(files, (p) => p.endsWith("/customers.py"));
     const win = updateWindow(routes, /operation_id="updateCustomer"/);
     expect(win).toContain('409: {"model": ProblemDetails');
   });
 
-  it("Python declares 409 on updateCustomer by DEFAULT (versioning default-on)", async () => {
+  it("Python declares no 409 on updateCustomer without the capability", async () => {
     const files = await generateSystemFiles(system("python", ""));
     const routes = fileMatching(files, (p) => p.endsWith("/customers.py"));
     const win = updateWindow(routes, /operation_id="updateCustomer"/);
-    expect(win).toContain('409: {"model": ProblemDetails');
+    expect(win).not.toContain('409: {"model": ProblemDetails');
   });
 
   it("Phoenix declares 409 on the /customers/{id}/update spec path", async () => {
-    const files = await generateSystemFiles(system(ELIXIR, "is versioned"));
+    const files = await generateSystemFiles(system(ELIXIR, "is optimisticallyConcurrent"));
     const win = elixirDocumentedOperations(files).get("post /api/customers/{id}/update");
     expect(win).toContain("409 => %OpenApiSpex.Response{");
   });
 
-  it("Phoenix declares 409 on the update spec path by DEFAULT (versioning default-on)", async () => {
+  it("Phoenix declares no 409 on the update spec path without the capability", async () => {
     const files = await generateSystemFiles(system(ELIXIR, ""));
     const win = elixirDocumentedOperations(files).get("post /api/customers/{id}/update");
-    expect(win).toContain("409 => %OpenApiSpex.Response{");
+    expect(win).not.toContain("409 => %OpenApiSpex.Response{");
   });
 });

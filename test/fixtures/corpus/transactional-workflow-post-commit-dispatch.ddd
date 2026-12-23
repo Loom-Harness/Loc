@@ -34,7 +34,7 @@ system TransactionalWorkflowPostCommitDispatch {
     context Ledger has handlers {
       event Debited { acct: Acct id, peer: Acct id, amount: int }
 
-      aggregate Acct has crud {
+      aggregate Acct is optimisticallyConcurrent, has crud {
         name: string
         balance: int
 
@@ -51,7 +51,7 @@ system TransactionalWorkflowPostCommitDispatch {
 
       criterion Named(n: string) of Acct = this.name == n
 
-      aggregate Audit { note: string, peerBalance: int }
+      aggregate Audit is optimisticallyConcurrent { note: string, peerBalance: int }
 
       command CreateAudit { note: string  peerBalance: int }
       commandHandler CreateAudit(cmd: CreateAudit): Audit id {

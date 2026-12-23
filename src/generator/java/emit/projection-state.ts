@@ -107,7 +107,7 @@ export function renderProjectionRowEntity(
 
   // A tenant-scoped fold (`fold-tenancy.ts`) keys its row by
   // `(tenant_id, <key>)`: the composite `Key` embeddable is the row's id, and
-  // the org path rides beside it.
+  // the tenant path rides beside it.
   const tenancy = foldTenancyFor(proj);
   if (tenancy) return renderTenantScopedRowEntity(proj, ctx, basePkg, pkg, schema, tenancy);
   const fieldLines: string[] = [
