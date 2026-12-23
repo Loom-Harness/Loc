@@ -130,9 +130,11 @@ export function timerPollMs(everyMs: number): number {
 
 /** The one statement that claims the current period of an `every:` timer.
  *
- *  The period is `floor(epoch_ms / everyMs)` read off the DATABASE clock
- *  (`clock_timestamp()`), so replicas whose own clocks disagree still compute
- *  the same period.  The upsert moves `last_period` forward only when it is
+ *  The period is `floor(epoch_ms / everyMs)`, read off the database clock
+ *  (`clock_timestamp()`) unless the caller passes its own `nowMs`.  On the
+ *  database clock replicas whose own clocks disagree still compute the same
+ *  period; on their own clocks the forward-only upsert still fires each period
+ *  at most once.  The upsert moves `last_period` forward only when it is
  *  behind, and returns a row only to the caller whose statement moved it: a
  *  replica that gets a row fires, every other replica polling the same period
  *  gets none and skips.  It is a single autocommitted statement — no
@@ -151,9 +153,17 @@ export function timerPollMs(everyMs: number): number {
  *  schema-qualified (`tables.ref`) the schema's `"` quotes need escaping.
  *  `tables` names the `every:` claim table (`timerClaimTableShape` in
  *  `system/migrations-builder.ts`). */
-export function timerClaimSql(name: string, everyMs: number, tables: SystemTables): string {
+export function timerClaimSql(
+  name: string,
+  everyMs: number,
+  tables: SystemTables,
+  /** The SQL (or a placeholder the caller fills) for the current epoch
+   *  milliseconds.  Node passes its own clock, which the test clock moves;
+   *  the default is the database's. */
+  nowMs = "extract(epoch from clock_timestamp()) * 1000",
+): string {
   const nameLit = `'${name.replace(/'/g, "''")}'`;
-  const period = `floor(extract(epoch from clock_timestamp()) * 1000 / ${everyMs})::bigint`;
+  const period = `floor(${nowMs} / ${everyMs})::bigint`;
   return (
     `INSERT INTO ${tables.ref("timer")} AS t (timer, last_period, fired_at) ` +
     `VALUES (${nameLit}, ${period}, clock_timestamp()) ` +

@@ -3987,7 +3987,7 @@ export function isSendStmt(item: unknown): item is SendStmt {
 }
 
 export interface SendTarget extends langium.AstNode {
-    readonly $container: SendRhs;
+    readonly $container: SendRhs | TestFailSend;
     readonly $type: 'SendTarget';
     context?: langium.Reference<BoundedContext>;
     record: string;
@@ -4579,6 +4579,23 @@ export function isTernaryExpr(item: unknown): item is TernaryExpr {
     return reflection.isInstance(item, TernaryExpr.$type);
 }
 
+export interface TestAdvance extends langium.AstNode {
+    readonly $container: TestBlock | TestE2E;
+    readonly $type: 'TestAdvance';
+    amount: string;
+    verb: string;
+}
+
+export const TestAdvance = {
+    $type: 'TestAdvance',
+    amount: 'amount',
+    verb: 'verb'
+} as const;
+
+export function isTestAdvance(item: unknown): item is TestAdvance {
+    return reflection.isInstance(item, TestAdvance.$type);
+}
+
 export interface TestBlock extends langium.AstNode {
     readonly $container: Aggregate | BoundedContext | DomainService | Model | ValueObject;
     readonly $type: 'TestBlock';
@@ -4644,6 +4661,23 @@ export const TestE2E = {
 
 export function isTestE2E(item: unknown): item is TestE2E {
     return reflection.isInstance(item, TestE2E.$type);
+}
+
+export interface TestFailSend extends langium.AstNode {
+    readonly $container: TestBlock | TestE2E;
+    readonly $type: 'TestFailSend';
+    target: SendTarget;
+    verb: string;
+}
+
+export const TestFailSend = {
+    $type: 'TestFailSend',
+    target: 'target',
+    verb: 'verb'
+} as const;
+
+export function isTestFailSend(item: unknown): item is TestFailSend {
+    return reflection.isInstance(item, TestFailSend.$type);
 }
 
 export interface TestInEntry extends langium.AstNode {
@@ -4712,7 +4746,7 @@ export function isTestPrincipalClaim(item: unknown): item is TestPrincipalClaim 
     return reflection.isInstance(item, TestPrincipalClaim.$type);
 }
 
-export type TestStatement = AssignOrCallStmt | EmitStmt | ExpectStmt | LetStmt | PreconditionStmt | TestOrgContext | TestPrincipal;
+export type TestStatement = AssignOrCallStmt | EmitStmt | ExpectStmt | LetStmt | PreconditionStmt | TestAdvance | TestFailSend | TestOrgContext | TestPrincipal;
 
 export const TestStatement = {
     $type: 'TestStatement'
@@ -5529,9 +5563,11 @@ export type DddAstType = {
     TenancyEntry: TenancyEntry
     TenantSource: TenantSource
     TernaryExpr: TernaryExpr
+    TestAdvance: TestAdvance
     TestBlock: TestBlock
     TestCase: TestCase
     TestE2E: TestE2E
+    TestFailSend: TestFailSend
     TestInEntry: TestInEntry
     TestOrgContext: TestOrgContext
     TestPrincipal: TestPrincipal
@@ -9237,6 +9273,18 @@ export class DddAstReflection extends langium.AbstractAstReflection {
             },
             superTypes: [Expression.$type]
         },
+        TestAdvance: {
+            name: TestAdvance.$type,
+            properties: {
+                amount: {
+                    name: TestAdvance.amount
+                },
+                verb: {
+                    name: TestAdvance.verb
+                }
+            },
+            superTypes: [TestStatement.$type]
+        },
         TestBlock: {
             name: TestBlock.$type,
             properties: {
@@ -9314,6 +9362,18 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 }
             },
             superTypes: [ModelMember.$type, SystemMember.$type]
+        },
+        TestFailSend: {
+            name: TestFailSend.$type,
+            properties: {
+                target: {
+                    name: TestFailSend.target
+                },
+                verb: {
+                    name: TestFailSend.verb
+                }
+            },
+            superTypes: [TestStatement.$type]
         },
         TestInEntry: {
             name: TestInEntry.$type,

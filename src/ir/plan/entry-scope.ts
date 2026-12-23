@@ -40,6 +40,11 @@ const ENTRY_SCOPES = {
   info: "none",
   // Empties every table over the real connection; it exists in test mode only.
   testReset: "none",
+  // Test mode too.  What they set going (a relay pass, a timer tick) is that
+  // entry's own.
+  testClock: "none",
+  testSettle: "none",
+  testFailSend: "none",
   authMe: "none",
   authLogin: "none",
   authCallback: "none",
