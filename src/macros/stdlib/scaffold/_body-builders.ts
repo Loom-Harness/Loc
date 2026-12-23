@@ -1498,8 +1498,8 @@ function labelReads(agg: Aggregate, label: ListLabel): string[] {
  *  scaffold` over a `tenantOwned`/`softDeletable` aggregate would otherwise
  *  emit an uncompilable frontend.  Applied at the crud aggregate
  *  list/detail sites. */
-function apiVisibleProperties(agg: Aggregate): Property[] {
-  return declaredProperties(agg).filter((p) => p.access !== "internal" && p.access !== "secret");
+function apiVisibleProperties(members: readonly { $type: string }[]): Property[] {
+  return propertiesOf(members).filter((p) => p.access !== "internal" && p.access !== "secret");
 }
 
 /** The aggregate-root properties a scaffold LIST column / DETAIL row renders:
@@ -1510,7 +1510,7 @@ function apiVisibleProperties(agg: Aggregate): Property[] {
  *  column on every list is noise.  It stays on the wire, the DTOs, and the
  *  update forms' precondition plumbing; only the display bodies drop it. */
 function userFacingProperties(agg: Aggregate): Property[] {
-  return apiVisibleProperties(agg).filter((p) => !isConcurrencyToken(agg, p));
+  return apiVisibleProperties(declaredProperties(agg)).filter((p) => !isConcurrencyToken(agg, p));
 }
 
 /** True iff `p` is the field the `versioned` capability contributes (spliced by
