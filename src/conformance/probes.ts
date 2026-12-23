@@ -904,7 +904,8 @@ class Generator {
     const owner = this.aggregateOf(entry);
     if (!owner) return;
     const stance = this.rulesOf(entry).floor?.stance;
-    const { method, path } = entry.trigger;
+    const { method } = entry.trigger;
+    const path = rowPath(entry);
     const aggName = owner.agg.name;
     const rule: ProbeRule = {
       kind: "tenancy",
@@ -945,7 +946,7 @@ class Generator {
             role: "check",
             as: { principal: "B" },
             method: "GET",
-            path: read.trigger.path.replace("{id}", `{{${s.idVar}}}`),
+            path: rowPath(read).replace("{id}", `{{${s.idVar}}}`),
             expect: [{ kind: "status", in: [404] }],
           },
         ],
@@ -1051,7 +1052,7 @@ class Generator {
         role: "check",
         as: { principal: "C" },
         method: "GET",
-        path: readBack.trigger.path.replace("{id}", `{{${s.idVar}}}`),
+        path: rowPath(readBack).replace("{id}", `{{${s.idVar}}}`),
         expect: [
           { kind: "status", in: [200] },
           ...Object.entries(s.body)
@@ -1181,7 +1182,7 @@ class Generator {
         );
         const foreign = this.seed(ref.target, "A", "foreign");
         const steps: ProbeStep[] = [...foreign.steps];
-        let path = entry.trigger.path;
+        let path = owner ? rowPath(entry) : entry.trigger.path;
         if (path.includes("{id}")) {
           if (!owner) continue;
           const mine = this.seed(owner.agg.name, "B", "mine");
@@ -1251,7 +1252,8 @@ class Generator {
     const gates = denies.length > 0 ? denies : all;
     if (gates.length === 0) return;
     const owner = this.aggregateOf(entry);
-    const { method, path } = entry.trigger;
+    const { method } = entry.trigger;
+    const path = owner ? rowPath(entry) : entry.trigger.path;
     for (const gate of gates) {
       const deny = isLiteralFalse(gate.expr);
       const statement = deny
@@ -1289,12 +1291,12 @@ class Generator {
             role: "check",
             as: { principal: "C" },
             method: "GET",
-            path: read.trigger.path.replace("{id}", `{{${s.idVar}}}`),
+            path: rowPath(read).replace("{id}", `{{${s.idVar}}}`),
             expect: [{ kind: "status", in: [200] }],
           };
         }
-      } else if (needsRow) {
-        concrete = path.replace(/\{[^}]+\}/g, ABSENT);
+      } else {
+        concrete = this.fillParams(entry, path);
       }
       // A merge-patch update runs a gate only for the fields the body carries
       // (a mask's write gate), so the refused caller sends every field.
@@ -1315,9 +1317,9 @@ class Generator {
         // an absent id 403 too, never 404.
         steps.push(call("R", path.replace(/\{[^}]+\}/g, ABSENT), [{ kind: "status", in: [403] }]));
       }
-      // The granted control needs a body whose rows resolve; one naming a
+      // The granted control needs a request whose rows resolve; one naming a
       // row by parameter is left to the reference probes.
-      if (granted && !JSON.stringify(body ?? {}).includes(ABSENT)) {
+      if (granted && !`${concrete} ${JSON.stringify(body ?? {})}`.includes(ABSENT)) {
         steps.push(call("G", concrete, [{ kind: "status", in: [200, 201, 204] }]));
       }
       this.push({
@@ -1382,7 +1384,7 @@ class Generator {
           role: "attack",
           as: { principal: "W" },
           method: "DELETE",
-          path: entry.trigger.path.replace("{id}", `{{${s.idVar}}}`),
+          path: rowPath(entry).replace("{id}", `{{${s.idVar}}}`),
           expect: [{ kind: "status", in: [204] }],
         },
       ],
@@ -1464,7 +1466,7 @@ class Generator {
           role: "attack",
           as: { principal: "A" },
           method: up(entry.trigger.method),
-          path: entry.trigger.path.replace("{id}", `{{${s.idVar}}}`),
+          path: rowPath(entry).replace("{id}", `{{${s.idVar}}}`),
           body: bad,
           headers: APP_JSON,
           expect: [{ kind: "status", in: [422] }, ...codeCheck],
@@ -1474,7 +1476,7 @@ class Generator {
             role: "check",
             as: { principal: "C" },
             method: "GET",
-            path: read.trigger.path.replace("{id}", `{{${s.idVar}}}`),
+            path: rowPath(read).replace("{id}", `{{${s.idVar}}}`),
             expect: fields.map(
               (f): Check => ({ kind: "json", pointer: `/${f}`, value: s.body[f] }),
             ),
@@ -1516,7 +1518,7 @@ class Generator {
         if (secret === undefined) {
           throw new NotDerivable(`${point.aggregate}.${field.name} is not written by its create`);
         }
-        const path = entry.trigger.path.replace("{id}", `{{${s.idVar}}}`);
+        const path = rowPath(entry).replace("{id}", `{{${s.idVar}}}`);
         const secretText = typeof secret === "string" ? secret : JSON.stringify(secret);
         const single = entry.kind === "getById";
         const hidden: Check[] = single
@@ -1560,7 +1562,7 @@ class Generator {
     };
     const wants = this.grantAll(entry, this.createEntry(owner.agg.name));
     const s = this.seed(owner.agg.name, "A", "row");
-    const readPath = read.trigger.path.replace("{id}", `{{${s.idVar}}}`);
+    const readPath = rowPath(read).replace("{id}", `{{${s.idVar}}}`);
     if (c.etag) {
       this.push({
         rule,
@@ -1587,7 +1589,7 @@ class Generator {
     // A stale If-Match is refused 409; a malformed one 400.  Only on a write
     // that keeps the row (an update), so the stale tag is provably stale.
     if (this.rulesOf(entry).update !== "merge-patch") return;
-    const path = entry.trigger.path.replace("{id}", `{{${s.idVar}}}`);
+    const path = rowPath(entry).replace("{id}", `{{${s.idVar}}}`);
     const body = this.requestBody(entry, "attack") ?? {};
     const verb = up(entry.trigger.method);
     this.push({
@@ -1674,7 +1676,7 @@ class Generator {
           role: "attack",
           as: { principal: "A" },
           method: "POST",
-          path: entry.trigger.path.replace("{id}", `{{${s.idVar}}}`),
+          path: rowPath(entry).replace("{id}", `{{${s.idVar}}}`),
           body: { [changed]: next },
           headers: APP_JSON,
           expect: [{ kind: "status", in: [200, 204] }],
@@ -1683,7 +1685,7 @@ class Generator {
           role: "check",
           as: { principal: "C" },
           method: "GET",
-          path: read.trigger.path.replace("{id}", `{{${s.idVar}}}`),
+          path: rowPath(read).replace("{id}", `{{${s.idVar}}}`),
           expect: [
             { kind: "json", pointer: `/${changed}`, value: next },
             { kind: "json", pointer: `/${kept}`, value: s.body[kept] },
@@ -1696,6 +1698,19 @@ class Generator {
   // ── bodies ──
 
   /** A valid request body for `entry`'s attack, or `undefined` for none. */
+  /** `path` with a value the framework accepts for each parameter: an id no row
+   *  has, a number, or a text. */
+  private fillParams(entry: Entry, path: string): string {
+    const params = (this.op(entry)?.parameters ?? []) as Json[];
+    return path.replace(/\{([^}]+)\}/g, (_, name: string) => {
+      const p = params.find((x) => x.name === name && x.in === "path");
+      const schema = resolveSchema(this.a.openapi, p?.schema);
+      if (Array.isArray(schema?.enum)) return String(schema.enum[0]);
+      if (schema?.format === "uuid") return ABSENT;
+      return schema?.type === "integer" || schema?.type === "number" ? "1" : "probe";
+    });
+  }
+
   private requestBody(entry: Entry, name: string, every = false): Json | undefined {
     const schema = requestSchemaOf(this.a.openapi, this.op(entry));
     if (!schema)
@@ -1927,6 +1942,15 @@ class Generator {
 }
 
 // ── small helpers ───────────────────────────────────────────────────────────
+
+/** The path of an entry that addresses one row, its parameter spelled `{id}`
+ *  whatever the route calls it (`/notes/found/{note}`).  A path with several
+ *  parameters says nothing about which one is the row, so it stays as it is. */
+function rowPath(e: Entry): string {
+  const path = e.trigger.via === "http" ? e.trigger.path : "";
+  const params = path.match(/\{[^}]+\}/g) ?? [];
+  return params.length === 1 ? path.replace(params[0]!, "{id}") : path;
+}
 
 function entryLabel(e: Entry): string {
   return e.trigger.via === "http" ? `${e.trigger.method.toUpperCase()} ${e.trigger.path}` : e.kind;
