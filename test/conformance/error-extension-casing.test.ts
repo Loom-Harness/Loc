@@ -51,7 +51,7 @@ system E {
         name: string
         qty: int
         operation quote(offered: int): string or PriceTooLow {
-          return PriceTooLow { minAmount: 10, offeredAmount: offered, currencyCode: "USD" }
+          fail PriceTooLow { minAmount: 10, offeredAmount: offered, currencyCode: "USD" }
         }
       }
     }

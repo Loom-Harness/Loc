@@ -333,6 +333,18 @@ export type WorkflowStmtIR = (
       detail?: string;
       subject?: string;
     }
+  | {
+      // `fail <Error> { … }` / `fail v` ahead of the body's own answer (an
+      // `if` branch, a `for` body, an arm of a `match` other statements
+      // follow): the body stops, its transaction rolls back, and the entry
+      // point answers the declared `error` variant `variantTag` from `value`.
+      // A `fail` that IS the body's answer — its last statement, or the tail
+      // of a terminal `match` arm — is not a statement: it lowers into the
+      // entry point's `returnValue` / `returnTags`, as a `return` does.
+      kind: "fail";
+      value: ExprIR;
+      variantTag: string;
+    }
   | ({
       // `send <Record> { … }` / `let r = send <Record> { … }` — the workflow
       // sends a command or query record to that record's one handler

@@ -12,7 +12,7 @@ const SOURCE = `
       context Auth {
         aggregate LoginSession {
           operation start() {}
-          operation fail() {}
+          operation markFailed() {}
           test "start works" verifies TC-001 { expect(1 + 1).toBe(2) }
         }
       }

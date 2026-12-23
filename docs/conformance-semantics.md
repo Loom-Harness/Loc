@@ -596,7 +596,7 @@ the conforming backends, and the fix that established it.
   variant answers with the RFC 7807 envelope **plus the payload's declared
   fields** as extension members: `error NotFound { resource: string }` puts
   `"resource": "OR1"` alongside `type`/`title`/`status`/`detail`.
-- **Trigger.** `operation reject(): string or NotFound { return NotFound { resource: code } }`
+- **Trigger.** `operation reject(): string or NotFound { fail NotFound { resource: code } }`
   — see [`payloads.md`](payloads.md).
 - **Why it hid.** Java emitted the arm's status, title, type and detail and then
   dropped the payload entirely, so a client got a 404 with the right *shape* and

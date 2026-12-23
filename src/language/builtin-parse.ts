@@ -117,7 +117,8 @@ function parseOperation(m: ParseMethod): DomainServiceOperation {
   const alt = typeAtom(namedType(PARSE_ERROR));
   (returnType as { alternatives: unknown[] }).alternatives = [alt];
   const fail = (reason: string): ReturnStmt =>
-    ret(
+    answer(
+      true,
       mkAst<BuilderCall>({
         $type: "BuilderCall",
         type: PARSE_ERROR,
@@ -235,8 +236,12 @@ function neg(operand: Expression): UnaryExpr {
   return wire(mkAst<UnaryExpr>({ $type: "UnaryExpr", op: "-", operand }));
 }
 
+function answer(fail: boolean, value: Expression): ReturnStmt {
+  return wire(mkAst<ReturnStmt>({ $type: "ReturnStmt", fail, value }));
+}
+
 function ret(value: Expression): ReturnStmt {
-  return wire(mkAst<ReturnStmt>({ $type: "ReturnStmt", value }));
+  return answer(false, value);
 }
 
 function let_(name: string, expr: Expression): LetStmt {

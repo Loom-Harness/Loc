@@ -11,6 +11,7 @@ import {
   cloneTypeRef,
   commandHandler,
   defineMacro,
+  failStmt,
   field,
   idRef,
   letStmt,
@@ -46,6 +47,7 @@ import {
   instanceReadTargets,
   instanceRecordFields,
   instanceRecordName,
+  isErrorVariant,
   listHandlerName,
   listReadTargets,
   PROJECTION_KEY_PARAM,
@@ -393,7 +395,7 @@ function buildHandler(t: HandlerTarget, errors: ReadonlySet<string>) {
         // its mapped status and rolls the command back, as a hand-written
         // handler of the same shape does.
         //   let r = o.<op>(cmd.<p>, …)
-        //   match r { <Variant> v => { return v } … }
+        //   match r { <Variant> v => { return v } …  <Error> v => { fail v } … }
         const call = letStmt(
           "r",
           memberAccess(nameRef("o"), t.op.name, { call: true, args: args() }),
@@ -401,7 +403,9 @@ function buildHandler(t: HandlerTarget, errors: ReadonlySet<string>) {
         const arms = [result, ...result.alternatives].map((variant) => ({
           variant: cloneTypeHead(variant),
           binding: "v",
-          body: [returnStmt(nameRef("v"))],
+          body: [
+            isErrorVariant(variant, errors) ? failStmt(nameRef("v")) : returnStmt(nameRef("v")),
+          ],
         }));
         return commandHandler(
           targetHandlerName(t),
