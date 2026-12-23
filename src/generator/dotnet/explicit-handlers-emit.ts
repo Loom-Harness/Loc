@@ -493,7 +493,6 @@ function renderHandlerClass(
       csWorkflowStmtTarget(
         ctx,
         renderArg,
-        true,
         false,
         writeScope,
         (a) =>
