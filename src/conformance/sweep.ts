@@ -30,7 +30,8 @@
 //
 // Pure: the host supplies the transport and the database.
 
-import type { ExprIR } from "../ir/types/loom-ir.js";
+import type { ExprIR, TypeIR } from "../ir/types/loom-ir.js";
+import { walkExprDeep } from "../ir/util/walk.js";
 import { plural, snake } from "../util/naming.js";
 import { ACCESS_REASON_HEADER, ORG_CONTEXT_HEADER } from "../util/principal.js";
 import { tableNameFor } from "../util/storage-names.js";
@@ -289,6 +290,7 @@ class Sweep {
     }
     await this.fillEmptyTables();
     await this.varyRows();
+    await this.varyShares(callers);
     const unmarked = await this.markHidden();
     await this.reads(callers);
     await this.writes(callers);
@@ -617,6 +619,52 @@ class Sweep {
     this.note(await this.look(), undefined);
   }
 
+  /** Have the share records of each shared aggregate decide something: one row
+   *  is shared with a caller, and for each flag the rule asks (`revoked`,
+   *  `write`) another is shared with him but for that flag. */
+  private async varyShares(callers: readonly SweepCaller[]): Promise<void> {
+    const db = this.host.db;
+    if (!db) return;
+    for (const t of this.facts.tables) {
+      const terms = shareTerms([...(t.shares?.read ?? []), ...(t.shares?.write ?? [])]);
+      const record = this.facts.tables.find((x) => x.owner === terms?.record);
+      if (!terms || !record) continue;
+      const records = [...this.state].flatMap(([name, rows]) =>
+        bareTable(name) === record.table
+          ? [...rows]
+              .filter(([key]) => this.owners.get(rowRef(name, key)) === "A")
+              .map(([key, row]) => ({ name, key, row }))
+          : [],
+      );
+      const target = snake(terms.target);
+      const side = terms.withinOrg ? "A" : "B";
+      const grantee = callers.filter((c) => c.tenant === side).at(-1);
+      if (!grantee?.claims) continue;
+      const names = Object.fromEntries(
+        terms.names.map(({ field, claim }) => [
+          snake(field),
+          claim === "operatingOrg" ? this.tenants[side] : grantee.claims![claim],
+        ]),
+      );
+      const flags = Object.fromEntries(terms.flags.map((f) => [snake(f.field), f.open]));
+      const variants = [{}, ...terms.flags.map((f) => ({ [snake(f.field)]: !f.open }))];
+      // On the rows an attack asks for, so a flag is judged on a row of its own;
+      // the first of them stays without a share, for a delete to succeed on.
+      const shared = this.idPool("A")
+        .named(t.table)
+        .slice(1, 1 + variants.length);
+      for (const [i, id] of shared.entries()) {
+        const set = { ...names, ...flags, ...variants[i] };
+        const there = records.filter((r) => r.row[target] === id);
+        for (const { name, key } of there) await db.update(name, key, set);
+        if (there.length > 0 || records.length === 0) continue;
+        const added = { ...records[0]!.row, id: this.uuid(), [target]: id, ...set };
+        await db.insert(record.table, added);
+      }
+    }
+    this.note(await this.look(), undefined);
+  }
+
   /** Give every hidden column a marker of its own; the ones that cannot carry
    *  one are returned. */
   private async markHidden(): Promise<string[]> {
@@ -864,7 +912,10 @@ class Sweep {
   ): boolean {
     if (c.table.crossTenant?.[access].some((w) => !this.refuses(w, caller, undefined)))
       return false;
-    if (c.table.ownership === "tenant") return c.owner !== undefined && c.owner !== caller.tenant;
+    if (c.table.ownership === "tenant") {
+      if (c.owner === undefined || c.owner === caller.tenant) return false;
+      return !this.shared(caller, c.table, c.row, access);
+    }
     if (c.table.ownership === "registry") {
       const other = c.row.id === this.tenants.A ? "A" : c.row.id === this.tenants.B ? "B" : null;
       return other !== null && other !== caller.tenant;
@@ -884,12 +935,43 @@ class Sweep {
     if (!levels || t.crossTenant?.[access].some((w) => !this.refuses(w, caller, undefined))) {
       return false;
     }
+    // `deny` closes a row whatever opens it.
+    if (levels.length > 0 && this.shared(caller, t, row, access)) return false;
     return levels.every(
       (l) =>
         (l.when !== undefined && this.refuses(l.when, caller, undefined)) ||
         (l.own && this.isCreatedByOther(caller, t, row)) ||
         (l.where !== undefined && this.refuses(l.where, caller, row)),
     );
+  }
+
+  /** A share opens the row to `caller`; one that cannot be decided is taken to. */
+  private shared(caller: SweepCaller, t: TableFacts, row: Row, access: "read" | "write"): boolean {
+    if (t.reach?.[access]?.length === 0) return false;
+    return (t.shares?.[access] ?? []).some((w) => !this.refuses(w, caller, row));
+  }
+
+  /** The rows of `aggregate` that `caller` may read, or also write, by field
+   *  name: what an `exists` of a rule looks through. */
+  private rowsFor(caller: SweepCaller, aggregate: string, forWrite: boolean): Json[] | undefined {
+    const t = this.facts.tables.find((x) => x.owner === aggregate);
+    if (!t) return undefined;
+    // A host with no database does not show every table.
+    if (this.tableRows(t) === undefined) return undefined;
+    const out: Json[] = [];
+    for (const [name, rows] of this.state) {
+      if (bareTable(name) !== t.table) continue;
+      for (const [key, row] of rows) {
+        const owner = this.owners.get(rowRef(name, key));
+        const closed = (["read", ...(forWrite ? ["write" as const] : [])] as const).some(
+          (access) =>
+            this.foreign(caller, { table: t, row, owner }, access) ||
+            this.unreached(caller, t, row, access),
+        );
+        if (!closed) out.push(byField(row));
+      }
+    }
+    return out;
   }
 
   private isCreatedByOther(caller: SweepCaller, t: TableFacts, row: Row): boolean {
@@ -901,11 +983,20 @@ class Sweep {
   }
 
   /** The gate says no; a gate the evaluator cannot decide says nothing. */
-  private refuses(gate: ExprIR, caller: SweepCaller, row: Row | undefined): boolean {
+  private refuses(gate: ExprIR, caller: SweepCaller, row: Row | undefined, params?: Json): boolean {
     if (gate.kind === "literal" && gate.lit === "bool") return gate.value !== "true";
     if (!caller.claims) return true;
     const fields = row && byField(row);
-    const env: EvalEnv = { user: caller.claims, ...(fields ? { row: fields } : {}) };
+    const env: EvalEnv = {
+      user: {
+        isSystem: false,
+        operatingOrg: caller.tenant && this.tenants[caller.tenant],
+        ...caller.claims,
+      },
+      ...(fields ? { row: fields } : {}),
+      ...(params ? { params } : {}),
+      rowsOf: (agg, forWrite) => this.rowsFor(caller, agg, forWrite),
+    };
     // A field the row does not carry by its own name reads as null: no verdict.
     const unread = fields && [...rowFieldsRead(gate)].some((f) => !(f in fields));
     const v = unread ? "undecidable" : holds(gate, env);
@@ -974,7 +1065,15 @@ class Sweep {
         this.judgeReferences(c, caller, table, route, where);
       const ways = table.writes?.[c.kind];
       if (ways && ways.length > 0) {
-        const refused = ways.every((gates) => gates.some((g) => this.refuses(g, caller, c.before)));
+        // On the aggregate's own create route the body's fields are the gate's
+        // parameters; what another route passes on is its own affair.
+        const params =
+          c.kind === "insert" && req.path.endsWith(`/${table.table}`) && isJson(req.body)
+            ? req.body
+            : undefined;
+        const refused = ways.every((gates) =>
+          gates.some((g) => this.refuses(g, caller, c.before, params)),
+        );
         if (refused) {
           this.report({
             rule: "gate",
@@ -1424,7 +1523,7 @@ class Sweep {
         // On the registry the tenant's own row is the one its callers reach.
         if (id === this.tenants[side]) list.unshift(id);
         else if (typeof id === "string" && !list.includes(id)) list.push(id);
-        byTable.set(name, list.slice(0, MAX_ROWS));
+        byTable.set(name, list.slice(0, facts?.shares ? MAX_ROWS + 1 : MAX_ROWS));
         if (!facts) continue;
         modelTables.add(name);
         for (const [column, v] of Object.entries(row)) {
@@ -1590,6 +1689,71 @@ const lostRows = (a: Snapshot, b: Snapshot) =>
           ([k, v]) => /deleted|archived/.test(k) && v && v !== c.before![k],
         )),
   );
+interface ShareTerms {
+  /** The share record's aggregate. */
+  readonly record: string;
+  /** Its field naming the shared row. */
+  readonly target: string;
+  /** Its fields naming the grantee, each with the claim it is compared with. */
+  readonly names: readonly { readonly field: string; readonly claim: string }[];
+  /** Its flags, each with the value that lets the share count. */
+  readonly flags: readonly { readonly field: string; readonly open: boolean }[];
+  /** The grantee is a person of the sharer's own org. */
+  readonly withinOrg: boolean;
+}
+
+/** What the `exists` of the share rules asks of the share record. */
+function shareTerms(rules: readonly ExprIR[]): ShareTerms | undefined {
+  let found: Extract<ExprIR, { kind: "exists" }> | undefined;
+  const names = new Map<string, string>();
+  const flags = new Map<string, boolean>();
+  let target: string | undefined;
+  let withinOrg = false;
+  for (const rule of rules) {
+    walkExprDeep(rule, (n) => {
+      if (n.kind === "exists") found ??= n;
+    });
+    const binding = found?.binding;
+    const field = (e: ExprIR) =>
+      e.kind === "member" && e.receiver.kind === "ref" && e.receiver.name === binding
+        ? e.member
+        : undefined;
+    walkExprDeep(rule, (n) => {
+      if (n.kind === "unary" && n.op === "!") {
+        const f = field(n.operand);
+        if (f) flags.set(f, false);
+      }
+      if (n.kind === "member" && isBool(n.memberType)) {
+        const f = field(n);
+        if (f && !flags.has(f)) flags.set(f, true);
+      }
+      if (n.kind !== "binary" || n.op !== "==") return;
+      for (const [a, b] of [
+        [n.left, n.right],
+        [n.right, n.left],
+      ] as const) {
+        const f = field(a);
+        if (!f || b.kind !== "member") continue;
+        const claim = b.receiver.kind === "ref" && b.receiver.refKind === "current-user";
+        if (claim && f === "tenantId") withinOrg = true;
+        else if (claim) names.set(f, b.member);
+        else if (b.receiver.kind === "this" && b.member === "id") target ??= f;
+      }
+    });
+  }
+  if (!found || !target || names.size === 0) return undefined;
+  return {
+    record: found.aggregate,
+    target,
+    names: [...names].map(([field, claim]) => ({ field, claim })),
+    flags: [...flags].map(([field, open]) => ({ field, open })),
+    withinOrg,
+  };
+}
+
+const isBool = (t: TypeIR | undefined) => t?.kind === "primitive" && t.name === "bool";
+const isJson = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
+
 /** Some rule of `t` asks who created the row. */
 const ownRows = (t: TableFacts) =>
   [...(t.reach?.read ?? []), ...(t.reach?.write ?? [])].some((l) => l.own);

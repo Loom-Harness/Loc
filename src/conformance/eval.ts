@@ -21,6 +21,17 @@ export interface EvalEnv {
   readonly user?: Readonly<Record<string, unknown>>;
   /** The row's fields, read by `this.<field>` and bare field references. */
   readonly row?: Readonly<Record<string, unknown>>;
+  /** The rows of an aggregate the caller may read (or also write), for
+   *  `exists`; `undefined` where they are not known.  Only the attack sweep
+   *  knows them. */
+  readonly rowsOf?: (
+    aggregate: string,
+    forWrite: boolean,
+  ) => readonly Readonly<Record<string, unknown>>[] | undefined;
+  /** The parameters of the request the predicate gates. */
+  readonly params?: Readonly<Record<string, unknown>>;
+  /** The rows an enclosing `exists` binds, by name. */
+  readonly bound?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 }
 
 /** Evaluate `e` in `env`; throws `Undecidable` outside the vocabulary. */
@@ -50,6 +61,10 @@ function evalExpr(e: ExprIR, env: EvalEnv): unknown {
         if (!env.row) throw new Undecidable("a field outside a row");
         return env.row[e.name] ?? null;
       }
+      if (e.refKind === "row" && env.bound?.[e.name]) return env.bound[e.name];
+      if (e.refKind === "param" && env.params && e.name in env.params) return env.params[e.name];
+      // A stored enum value is its name.
+      if (e.refKind === "enum-value" && env.rowsOf) return e.name;
       throw new Undecidable(`a ${e.refKind} reference`);
     case "this":
       if (!env.row) throw new Undecidable("this outside a row");
@@ -58,6 +73,9 @@ function evalExpr(e: ExprIR, env: EvalEnv): unknown {
       const recv = evalExpr(e.receiver, env);
       if (recv === null || recv === undefined) return null;
       if (typeof recv !== "object") throw new Undecidable(`.${e.member} of a scalar`);
+      if (e.receiver.kind === "ref" && e.receiver.refKind === "row" && !(e.member in recv)) {
+        throw new Undecidable(`a row without its ${e.member}`);
+      }
       return (recv as Record<string, unknown>)[e.member] ?? null;
     }
     case "paren":
@@ -76,6 +94,8 @@ function evalExpr(e: ExprIR, env: EvalEnv): unknown {
       const l = evalExpr(e.left, env);
       return l === null || l === undefined ? evalExpr(e.fallback, env) : l;
     }
+    case "exists":
+      return evalExists(e, env);
     case "method-call": {
       if (e.member === "contains" && e.args.length === 1) {
         const recv = evalExpr(e.receiver, env);
@@ -89,6 +109,24 @@ function evalExpr(e: ExprIR, env: EvalEnv): unknown {
     default:
       throw new Undecidable(`a ${e.kind} expression`);
   }
+}
+
+function evalExists(e: Extract<ExprIR, { kind: "exists" }>, env: EvalEnv): boolean {
+  if (e.ignoring?.length) throw new Undecidable("an exists past the read scope");
+  const rows = env.rowsOf?.(e.aggregate, e.forWrite === true);
+  if (!rows) throw new Undecidable(`the rows of ${e.aggregate}`);
+  let unknown: Undecidable | undefined;
+  for (const row of rows) {
+    try {
+      const bound = { ...env.bound, [e.binding]: row };
+      if (!e.where || truthy(evalExpr(e.where, { ...env, bound }))) return true;
+    } catch (err) {
+      if (!(err instanceof Undecidable)) throw err;
+      unknown = err;
+    }
+  }
+  if (unknown) throw unknown;
+  return false;
 }
 
 /** Whether `e` holds in `env`; `"undecidable"` when it falls outside the

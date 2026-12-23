@@ -38,8 +38,9 @@ export type RowOwnership =
   | "registry"
   /** Every caller shares the rows. */
   | "shared"
-  /** A declared share opens rows to other tenants by a row predicate the
-   *  sweep does not evaluate, so tenancy is not judged. */
+  /** The parts of an aggregate a share opens: whom the share admits is asked
+   *  of the root's fields, which a part's row does not hold, so tenancy is not
+   *  judged. */
   | "opened";
 
 /** `allow [write] crossTenant on X when …`: the callers who reach every
@@ -68,6 +69,13 @@ export interface RowReach {
   readonly write?: readonly RowLevel[];
 }
 
+/** `allow [write] on X as x where …`: the rows a share opens to a caller
+ *  whatever his tenant and his levels; `deny` still wins. */
+export interface RowShares {
+  readonly read: readonly ExprIR[];
+  readonly write: readonly ExprIR[];
+}
+
 /** A column no caller, or only some callers, may read. */
 export interface HiddenColumn {
   readonly field: string;
@@ -94,6 +102,7 @@ export interface TableFacts {
   readonly ownership: RowOwnership;
   readonly crossTenant?: CrossTenant;
   readonly reach?: RowReach;
+  readonly shares?: RowShares;
   /** `policy { read X requires … }`: who may read the rows at all. */
   readonly read: readonly ExprIR[];
   readonly hidden: readonly HiddenColumn[];
@@ -161,9 +170,10 @@ export function sweepFacts(
     const system = writtenByEvents(ctx);
     for (const agg of ctx.aggregates) {
       if (agg.isAbstract || agg.builtin) continue;
-      const ownership = ownershipOf(sys, ctx, agg);
-      if (ownership === "opened") {
-        notJudged.push(`${agg.name}: tenancy and row rules, because a share opens its rows`);
+      const ownership = ownershipOf(sys, agg);
+      const shares = sharesOf(ctx, agg);
+      if (shares && agg.parts.length > 0) {
+        notJudged.push(`${agg.name}: tenancy of its parts, because a share opens its rows`);
       }
       const read = ctx.policyReadGates.filter((g) => g.aggregate === agg.name).map((g) => g.gate);
       const hidden = hiddenColumns(agg.fields, sys);
@@ -174,7 +184,7 @@ export function sweepFacts(
       }
       const table = tableOf(agg, pool);
       const crossTenant = crossTenantOf(ctx, agg);
-      const reach = ownership === "opened" ? undefined : reachOf(ctx, agg);
+      const reach = reachOf(ctx, agg);
       if (reach?.read?.length && agg.parts.length > 0) {
         notJudged.push(`${agg.name}: row rules on its parts, which hold no field of their root`);
       }
@@ -184,6 +194,7 @@ export function sweepFacts(
         ownership,
         ...(crossTenant ? { crossTenant } : {}),
         ...(reach ? { reach } : {}),
+        ...(shares ? { shares } : {}),
         read,
         hidden,
         ...(bySystem ? { byEvents: true as const } : { writes }),
@@ -192,7 +203,7 @@ export function sweepFacts(
         tables.push({
           owner: `${agg.name}.${part.name}`,
           table: tableNameFor(part.name),
-          ownership,
+          ownership: shares ? "opened" : ownership,
           ...(crossTenant ? { crossTenant } : {}),
           ...(reach?.read?.length === 0 ? { reach: { read: [] } } : {}),
           read,
@@ -266,12 +277,20 @@ function tableOf(agg: AggregateIR, pool: readonly AggregateIR[]): string {
 /** What `inheritanceUsing` means when nobody writes it. */
 const DEFAULT_LAYOUT: InheritanceLayout = "sharedTable";
 
-function ownershipOf(sys: SystemIR, ctx: BoundedContextIR, agg: AggregateIR): RowOwnership {
+function ownershipOf(sys: SystemIR, agg: AggregateIR): RowOwnership {
   if (!sys.tenancy) return "shared";
   const stance = classifyTenantStance(agg, sys);
   if (stance === "registry") return "registry";
   if (stance !== "tenantOwned") return "shared";
-  return ctx.policyRowRules.some((r) => r.aggregate === agg.name) ? "opened" : "tenant";
+  return "tenant";
+}
+
+function sharesOf(ctx: BoundedContextIR, agg: AggregateIR): RowShares | undefined {
+  const rules = ctx.policyRowRules.filter((r) => r.aggregate === agg.name);
+  if (rules.length === 0) return undefined;
+  const where = (access: "read" | "write") =>
+    rules.filter((r) => r.access === access).map((r) => r.where);
+  return { read: where("read"), write: where("write") };
 }
 
 function crossTenantOf(ctx: BoundedContextIR, agg: AggregateIR): CrossTenant | undefined {
