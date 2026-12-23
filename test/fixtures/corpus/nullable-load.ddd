@@ -87,3 +87,9 @@ system NullableLoad {
     expect(api.notes.getById(direct).text).toBe("direct")
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Note { plural: Notes }
+  term Labeller { plural: Labellers }
+}

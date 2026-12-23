@@ -128,4 +128,7 @@ system OrderingSystem {
     expect(empty.total).toBe(0)
   }
 }
+language Domain {
+  term Order { plural: Orders }
+}
 // loom-test-source: test/fixtures/corpus/provenance.ddd

@@ -180,4 +180,9 @@ system PolicyDocument {
     // are pinned `R.tenantRegistryRow` in test/ir/api-caller-census-pins.ts.
   }
 }
+language Domain {
+  term Thing { plural: Things }
+  term Note { plural: Notes }
+  term Org { plural: Orgs }
+}
 // loom-test-source: test/fixtures/corpus/policy-document.ddd

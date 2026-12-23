@@ -18,3 +18,7 @@ system Shop {
   resource shopState { for: Catalog, kind: state, use: pg }
   deployable d { platform: dotnet, contexts: [Catalog], dataSources: [shopState], port: 4000, serves: CatalogApi }
 }
+
+language Domain {
+  term Item { plural: Items }
+}

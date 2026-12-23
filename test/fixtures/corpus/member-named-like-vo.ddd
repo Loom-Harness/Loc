@@ -57,3 +57,7 @@ system MemberNamedLikeVo {
     port: 4000
   }
 }
+
+language Domain {
+  term Claim { plural: Claims }
+}

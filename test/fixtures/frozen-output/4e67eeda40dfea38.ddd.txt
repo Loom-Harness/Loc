@@ -13,3 +13,7 @@ system S {
   resource st { for: Shop, kind: state, use: primary }
   deployable api { platform: python, contexts: [Shop], dataSources: [st], serves: A, port: 3000 }
 }
+
+language Domain {
+  term Item { plural: Items }
+}

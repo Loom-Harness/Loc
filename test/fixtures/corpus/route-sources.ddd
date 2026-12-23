@@ -75,3 +75,7 @@ system RouteSources {
     expect(api.legacy.upload({ cv: "0123456789abcdefX", caption: "big" })).toThrow(413)
   }
 }
+
+language Domain {
+  term Note { plural: Notes }
+}

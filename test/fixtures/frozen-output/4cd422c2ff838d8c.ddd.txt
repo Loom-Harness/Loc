@@ -43,4 +43,7 @@ system CreateHandlerAnswersCreated {
     expect(api.orders.all().items.length).toBe(2)
   }
 }
+language Domain {
+  term Order { plural: Orders }
+}
 // loom-test-source: test/fixtures/corpus/create-handler-answers-created.ddd

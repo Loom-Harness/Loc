@@ -37,7 +37,9 @@ system S {
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }
-}`;
+}
+language Domain { term Order { plural: Orders } term W { plural: Ws } }
+`;
 
 const SYS = (body: string): string => SYSP(body, "node");
 

@@ -53,3 +53,7 @@ system ServerDefaultsScaffolded {
     auth: required
   }
 }
+
+language Domain {
+  term Ticket { plural: Tickets }
+}

@@ -96,3 +96,8 @@ system ObserveAppendSys {
     expect(api.ledgers.all().total).toBe(3)
   }
 }
+
+language Domain {
+  term Ledger { plural: Ledgers }
+  term Order { plural: Orders }
+}

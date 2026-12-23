@@ -179,3 +179,7 @@ system MessagedRules {
     api.products.retag(p, { code: "XYZ" })
   }
 }
+
+language Domain {
+  term Product { plural: Products }
+}

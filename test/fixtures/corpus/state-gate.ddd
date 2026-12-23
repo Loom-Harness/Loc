@@ -73,3 +73,7 @@ system WhenShop {
     expect(left.total).toBe(1)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

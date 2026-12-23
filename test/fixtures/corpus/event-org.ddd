@@ -86,3 +86,10 @@ system EventOrg {
     expect(api.plans.getById(basic)).toThrow(404)
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Invoice { plural: Invoices }
+  term Plan { plural: Plans }
+  term Notes { plural: Noteses }
+}

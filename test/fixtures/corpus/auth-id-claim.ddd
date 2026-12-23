@@ -65,3 +65,7 @@ system Storefront {
     auth: required
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+}

@@ -42,6 +42,8 @@ system Shop {
   deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 3000, serves: none
 }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 // V2 adds a required (NOT NULL) column to the already-migrated `orders` table.
@@ -57,6 +59,8 @@ system Shop {
   deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 3000, serves: none
 }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 // V3 drops the other column: data loss, which the flag accepts.

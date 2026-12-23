@@ -121,3 +121,10 @@ system HandlerResourceOps {
     expect(api.orders.getById(o)).toThrow(404)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term ArchiveTrail { plural: ArchiveTrails }
+  term ReadArchived { plural: ReadArchiveds }
+  term NotifyArchived { plural: NotifyArchiveds }
+}

@@ -7,13 +7,14 @@ import {
 } from "../../../web/src/builder/page/scaffold.js";
 import { addPage } from "../../../web/src/builder/page/ui-decl.js";
 import { parseDdd } from "../../../web/src/builder/parse.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // The Builder's scaffold awareness (M-T8.21 slice 1, audit H6): the pages a
 // `ui … with scaffold(...)` synthesises are LISTED (with the edits that eject
 // each one), an ejection produces a real `page` the builder can mount, and
 // "Add a page" always yields one editable page — even with no `ui` at all.
 
-const SCAFFOLDED = `system Shop {
+const SCAFFOLDED = withPlurals(`system Shop {
   subdomain Sales {
     context Orders {
       aggregate Order {
@@ -33,7 +34,7 @@ const SCAFFOLDED = `system Shop {
     serves: none
 }
 }
-`;
+`);
 
 const HAND_WRITTEN = `system Shop {
   ui WebApp {

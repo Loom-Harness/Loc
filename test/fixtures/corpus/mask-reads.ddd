@@ -84,3 +84,8 @@ system MaskReads {
     expect(api.payments.byKey(e).total).toBe(40)
   }
 }
+
+language Domain {
+  term Employee { plural: Employees }
+  term Payments { plural: Paymentses }
+}

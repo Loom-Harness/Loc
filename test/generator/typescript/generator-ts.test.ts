@@ -91,7 +91,9 @@ describe("typescript generator", () => {
           }
         }
       }
-      `;
+      
+language Domain { term Order { plural: Orders } term OrderLine { plural: OrderLines } }
+`;
     const files = await generateBackendFromSource(src, "node");
     const tests = nodeFile(files, "domain/order.test.ts")!;
     expect(tests).toMatch(/expect\(order\.lines\.length\)\.toBe\(1\)/);
@@ -118,7 +120,9 @@ describe("typescript generator", () => {
           operation touch() { precondition lineTotal() >= 0 }
         }
       }
-      `;
+      
+language Domain { term Cart { plural: Carts } }
+`;
     const files = await generateBackendFromSource(src, "node");
     const cart = nodeFile(files, "domain/cart.ts")!;
     // Expression form stays the single-line `{ return expr; }` shape.  PUBLIC:
@@ -469,7 +473,9 @@ describe("typescript generator", () => {
             return r
           }
         }
-      `;
+      
+language Domain { term Order { plural: Orders } }
+`;
       const repo = nodeFile(
         await generateBackendFromSource(src, "node"),
         "db/repositories/order-repository.ts",
@@ -716,7 +722,9 @@ describe("typescript generator", () => {
           entity Address { street: string }
         }
       }
-    `;
+    
+language Domain { term Order { plural: Orders } term Address { plural: Addresses } }
+`;
     const files = await generateBackendFromSource(src, "node");
     const repo = nodeFile(files, "db/repositories/order-repository.ts")!;
     // The `all()` method now eagerly loads `shipping` via inArray +
@@ -745,7 +753,9 @@ describe("typescript generator", () => {
           }
         }
       }
-    `;
+    
+language Domain { term Order { plural: Orders } }
+`;
     const files = await generateBackendFromSource(src, "node");
 
     // 1. The old injected handler registry is GONE (extern (b) Phase 2).
@@ -825,7 +835,9 @@ describe("typescript generator", () => {
             }
           }
         }
-      `;
+      
+language Domain { term Order { plural: Orders } }
+`;
       const files = await generateBackendFromSource(src, "node");
       const routes = nodeFile(files, "http/order.routes.ts")!;
       const dispatch = [...files].find(([p]) => p.endsWith("sales/dispatch.ts"))![1];
@@ -873,7 +885,9 @@ describe("typescript generator", () => {
           }
     }
         }
-      `;
+      
+language Domain { term Order { plural: Orders } }
+`;
       const files = await generateBackendFromSource(src, "node");
       const wf = files.get("host/workflows.ts")!;
       // The op is aggregate-owned now: the workflow just calls it (preconditions
@@ -919,7 +933,9 @@ describe("typescript generator", () => {
         }
     }
       }
-    `;
+    
+language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
+`;
     const files = await generateBackendFromSource(src, "node");
     const wf = files.get("host/workflows.ts")!;
 
@@ -980,7 +996,9 @@ describe("typescript generator", () => {
         }
     }
       }
-    `;
+    
+language Domain { term Customer { plural: Customers } }
+`;
     const files = await generateBackendFromSource(src, "node");
     const wf = files.get("host/workflows.ts")!;
     expect(wf).toMatch(/await db\.transaction\(async \(tx\) => \{/);
@@ -1011,7 +1029,9 @@ describe("typescript generator", () => {
         }
     }
       }
-    `;
+    
+language Domain { term Order { plural: Orders } }
+`;
     const files = await generateBackendFromSource(src, "node");
     const wf = files.get("host/workflows.ts")!;
 
@@ -1042,7 +1062,9 @@ describe("typescript generator", () => {
         }
     }
       }
-    `;
+    
+language Domain { term Order { plural: Orders } }
+`;
     const wf = (await generateBackendFromSource(src, "node")).get("host/workflows.ts")!;
     expect(wf).toMatch(/order\.deduct\(amount\);/);
     expect(wf).not.toMatch(/await handler\(order/);
@@ -1095,7 +1117,9 @@ describe("typescript generator", () => {
         }
     }
       }
-    `;
+    
+language Domain { term Account { plural: Accounts } }
+`;
     const wf = (await generateBackendFromSource(src, "node")).get("host/workflows.ts")!;
     // The Cost schema is declared as a local const, with the
     // openapi("Cost") tag so it appears in /openapi.json.  Invariant
@@ -1159,7 +1183,9 @@ describe("typescript generator", () => {
         }
     }
       }
-    `;
+    
+language Domain { term Customer { plural: Customers } }
+`;
     const wf = (await generateBackendFromSource(src, "node")).get("host/workflows.ts")!;
     expect(wf).toMatch(/\}, \{ isolationLevel: "serializable" \}\);/);
     expect(wf).toMatch(/\}, \{ isolationLevel: "repeatable read" \}\);/);
@@ -1243,7 +1269,9 @@ describe("typescript generator", () => {
           serves: SalesApi
         }
       }
-    `;
+    
+language Domain { term Order { plural: Orders } }
+`;
 
     const SRC_NO_AUTH = `
       system Acme {
@@ -1262,7 +1290,9 @@ describe("typescript generator", () => {
           serves: SalesApi
         }
       }
-    `;
+    
+language Domain { term Order { plural: Orders } }
+`;
 
     it("emits auth/* files when deployable opts in via `auth: required`", async () => {
       const files = await emitForAuthSystem(SRC_AUTH_REQUIRED);
@@ -1384,7 +1414,9 @@ describe("typescript generator", () => {
           serves: SalesApi
         }
       }
-    `;
+    
+language Domain { term Order { plural: Orders } }
+`;
 
     it("guarded workflow binds currentUser before the requires check, and denies with ForbiddenError (403)", async () => {
       // A `requires currentUser.…` guard in a workflow renders the bare
@@ -1439,7 +1471,9 @@ describe("typescript generator", () => {
           api SalesApi has routes(of: Sales)
           deployable api { platform: node, contexts: [Orders], port: 3000, auth: required, serves: SalesApi }
         }
-      `;
+      
+language Domain { term Order { plural: Orders } }
+`;
       const files = await emitForAuthSystem(src);
       const route = apiRoutes(files);
       expect(route).toMatch(/operationId: "blockOrder"/);
@@ -1480,7 +1514,9 @@ describe("typescript generator", () => {
           serves: SalesApi
         }
       }
-    `;
+    
+language Domain { term Order { plural: Orders } }
+`;
 
     it("a leading `requires` is hoisted OUT of the aggregate — no gate, no principal, no ForbiddenError import", async () => {
       const files = await emitForAuthSystem(SRC_REQUIRES);
@@ -1545,7 +1581,9 @@ describe("typescript generator", () => {
           serves: SalesApi
         }
       }
-    `;
+    
+language Domain { term Order { plural: Orders } }
+`;
 
     it("403 precedes 409 — an unauthorized caller never learns the row's state", async () => {
       const files = await emitForAuthSystem(SRC_GATE_ORDER);
@@ -1608,7 +1646,9 @@ describe("typescript generator", () => {
           serves: SalesApi
         }
       }
-    `;
+    
+language Domain { term Order { plural: Orders } term Sweep { plural: Sweeps } }
+`;
 
     it("a workflow's inline op-call still evaluates the gate it no longer inherits", async () => {
       const files = await generateBackendFromSource(SRC_WF_CALLS_GATED_OP, "node");
@@ -1735,7 +1775,9 @@ describe("typescript generator", () => {
               create(email: string) { email := email }
             }
           }
-        `;
+        
+language Domain { term User { plural: Users } }
+`;
       const files = await generateBackendFromSource(src, "node");
       const routes = nodeFile(files, "http/user.routes.ts")!;
       expect(routes).toMatch(
@@ -1752,7 +1794,9 @@ describe("typescript generator", () => {
               invariant email.matches("^[^@]+@.+$")
             }
           }
-        `;
+        
+language Domain { term User { plural: Users } }
+`;
       const files = await generateBackendFromSource(src, "node");
       const userClass = nodeFile(files, "domain/user.ts")!;
       expect(userClass).toMatch(/\/\^\[\^@\]\+@\.\+\$\/\.test\(this\._email\)/);
@@ -1770,7 +1814,9 @@ describe("typescript generator", () => {
               create(fromTime: int, toTime: int) { fromTime := fromTime  toTime := toTime }
             }
           }
-        `;
+        
+language Domain { term Reservation { plural: Reservations } }
+`;
       const files = await generateBackendFromSource(src, "node");
       const routes = nodeFile(files, "http/reservation.routes.ts")!;
       // `fromTime < toTime` is cross-field — falls through to .refine.

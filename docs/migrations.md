@@ -208,6 +208,9 @@ A default on the field, or making it optional, clears it too.
     Order -> PurchaseOrder
   }
   ```
+  The old table name is read from the chain, so the old name needs no term.
+  A [changed plural](language-reference/24-language-dictionary.md#renaming-and-changing-a-plural)
+  is a table rename too, derived with no step.
   ```sql
   ALTER TABLE "orders" RENAME TO "purchase_orders";
   ALTER TABLE "order_charges" RENAME TO "purchase_order_charges";

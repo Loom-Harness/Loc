@@ -206,3 +206,9 @@ system WorkflowCreateState {
     expect(stillRunning.length).toBe(1)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Fulfillment { plural: Fulfillments }
+  term Escalation { plural: Escalations }
+}

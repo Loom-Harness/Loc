@@ -28,6 +28,8 @@ const SRC = `
     }
     }
   }
+
+language Domain { term Customer { plural: Customers } }
 `;
 
 async function wf() {
@@ -95,7 +97,9 @@ describe("workflow for-loop — validation negatives", () => {
         }
     }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } }
+`);
     const diags = validateLoomModel(loom).filter((d) => d.source.includes("bad"));
     expect(diags.some((d) => /must iterate a 'let .* = Repo\.all/.test(d.message))).toBe(true);
   });
@@ -114,7 +118,9 @@ describe("workflow for-loop — validation negatives", () => {
         }
     }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
+`);
     const diags = validateLoomModel(loom).filter((d) => d.source.includes("bad"));
     expect(
       diags.some((d) =>

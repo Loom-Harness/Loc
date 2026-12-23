@@ -77,3 +77,8 @@ system UniqueConflictSystem {
     expect(api.listings.all().total).toBe(2)
   }
 }
+
+language Domain {
+  term Member { plural: Members }
+  term Listing { plural: Listings }
+}

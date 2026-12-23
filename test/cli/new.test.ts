@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { cliInvocation, renderStarter } from "../../src/cli/new-templates.js";
 import { frameworkFacts } from "../../src/platform/target-facts.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
@@ -102,7 +103,7 @@ describe("ddd new — the crud starter's named read is on the wire", () => {
       });
       expect(src).toContain("pagedHandler(of: TasksInProject)");
       expect(src).toContain("pagedRoute(of: TasksInProject)");
-      const files = await generateSystemFiles(src);
+      const files = await generateSystemFiles(withPlurals(src));
       const routed = [...files.values()].some((c) =>
         c.includes("/tasks/projections/tasks_in_project"),
       );

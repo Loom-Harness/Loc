@@ -42,3 +42,8 @@ system Probe2 {
   resource accountEvents { for: Catalog, kind: eventLog, use: primary }
   deployable catalogApi { platform: java  contexts: [Catalog]  dataSources: [productState, accountEvents]  serves: CatalogApi  port: 8080 }
 }
+
+language Domain {
+  term Product { plural: Products }
+  term Account { plural: Accounts }
+}

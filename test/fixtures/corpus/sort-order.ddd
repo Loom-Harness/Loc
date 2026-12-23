@@ -182,3 +182,10 @@ system SortOrder {
     expect(api.racks.getById(s)).toThrow(404)
   }
 }
+
+language Domain {
+  term Rack { plural: Racks }
+  term Item { plural: Items }
+  term Card { plural: Cards }
+  term Note { plural: Notes }
+}

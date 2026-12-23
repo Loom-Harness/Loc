@@ -999,3 +999,40 @@ system MyMeetings {
     port: 3001
   }
 }
+
+language Domain {
+  term Member { plural: Members }
+  term MeetingGroupProposal { plural: MeetingGroupProposals }
+  term MeetingGroup { plural: MeetingGroups }
+  term MeetingGroupMember { plural: MeetingGroupMembers }
+  term Meeting { plural: Meetings }
+  term MeetingAttendee { plural: MeetingAttendees }
+  term MeetingNotAttendee { plural: MeetingNotAttendees }
+  term MeetingWaitlistMember { plural: MeetingWaitlistMembers }
+  term MeetingCommentingConfiguration { plural: MeetingCommentingConfigurations }
+  term MeetingComment { plural: MeetingComments }
+  term MeetingMemberCommentLike { plural: MeetingMemberCommentLikes }
+  term MemberSubscription { plural: MemberSubscriptions }
+  term joinMeetingGroup { plural: joinMeetingGroups }
+  term AcceptProposal { plural: AcceptProposals }
+  term createMeeting { plural: createMeetings }
+  term SubscriptionExpiryChanged { plural: SubscriptionExpiryChangeds }
+  term PropagateSubscriptionToGroups { plural: PropagateSubscriptionToGroupses }
+  term MeetingFeePaidHere { plural: MeetingFeePaidHeres }
+  term AdminMeetingGroupProposal { plural: AdminMeetingGroupProposals }
+  term RequestVerification { plural: RequestVerifications }
+  term Payer { plural: Payers }
+  term PriceListItem { plural: PriceListItems }
+  term SubscriptionPayment { plural: SubscriptionPayments }
+  term SubscriptionRenewalPayment { plural: SubscriptionRenewalPayments }
+  term Subscription { plural: Subscriptions }
+  term MeetingFee { plural: MeetingFees }
+  term RegisterPayer { plural: RegisterPayers }
+  term buySubscription { plural: buySubscriptions }
+  term buySubscriptionRenewal { plural: buySubscriptionRenewals }
+  term StartSubscription { plural: StartSubscriptions }
+  term RenewSubscription { plural: RenewSubscriptions }
+  term ChargeMeetingFee { plural: ChargeMeetingFees }
+  term PublishMeetingFeePaid { plural: PublishMeetingFeePaids }
+  term PublishSubscriptionExpiry { plural: PublishSubscriptionExpiries }
+}
