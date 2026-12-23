@@ -10,11 +10,5 @@
     "python",
     "vanilla"
   ],
-  "note": "`mask unless` on a projection column renders on node only, so the frozen backends refuse the model (`loom.target-frozen-unsupported`).",
-  "apiCaller": {
-    "unattributed": [
-      "api.board.byKey (no such aggregate)",
-      "api.board.list (no such aggregate)"
-    ]
-  }
+  "note": "`mask unless` on a projection column renders on node only, so the frozen backends refuse the model (`loom.target-frozen-unsupported`)."
 }
