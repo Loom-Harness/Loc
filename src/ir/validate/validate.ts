@@ -90,6 +90,7 @@ import { validateResourceIndexColumns } from "./checks/resource-index-column-che
 import { validateResourceOpPlacement } from "./checks/resource-op-positions.js";
 import { validateResourceReadGates } from "./checks/resource-read-gate-checks.js";
 import { validateResponseRecords } from "./checks/response-record-checks.js";
+import { validateRootTypeNames } from "./checks/root-type-name-checks.js";
 import { validateRowRuledEvents } from "./checks/row-ruled-event-checks.js";
 import { validateSavePreconditions } from "./checks/save-precondition-checks.js";
 import { validateSensitiveFlow } from "./checks/sensitive-flow-checks.js";
@@ -289,6 +290,9 @@ function validateLoomModelIn(
   // Harmless for single-file projects: every collection is small
   // and the checks short-circuit when there are no duplicates.
   validateWorkspaceUniqueness(loom, diags);
+  // …and the model root's type names across kinds (value object / enum /
+  // payload), wherever each file declares them.
+  validateRootTypeNames(loom, diags);
   // `unique (...)` value-object column rejection (needs the resolved IR type).
   validateUniqueColumns(loom, diags);
   // TPC base `unique (...)`: per-table, not hierarchy-wide (warning).

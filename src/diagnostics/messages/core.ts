@@ -195,6 +195,8 @@ export const messages = {
     `duplicate root-level value object '${p.name}' — declare it once in the workspace.`,
   "loom.duplicate-enum": (p: { name: unknown }) =>
     `duplicate root-level enum '${p.name}' — declare it once in the workspace.`,
+  "loom.duplicate-enum#value-object": (p: { name: unknown }) =>
+    `'${p.name}' is declared at the model root both as a value object and as an enum.  The two share one type-name namespace — rename one.`,
   "loom.duplicate-system": (p: { name: unknown }) =>
     `duplicate system '${p.name}' — declare each system once across the workspace.`,
   "loom.duplicate-context": (p: { name: unknown }) =>

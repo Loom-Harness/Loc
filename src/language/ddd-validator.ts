@@ -147,6 +147,7 @@ import {
   checkUnknownNameRefs,
   checkUseHandles,
   checkUserVisibleConcat,
+  checkValueObject,
   checkWorkflowExplicitSave,
 } from "./validators/index.js";
 import { withModelContentsCache } from "./validators/model-contents.js";
@@ -596,6 +597,11 @@ export class DddValidator {
     for (const m of model.members) {
       if (m.$type === "BoundedContext") {
         guard("context", m, () => checkContext(m, accept));
+      }
+      // A value object at the model root is the one declaration `checkContext`
+      // checks that may also stand outside a context.
+      if (m.$type === "ValueObject") {
+        guard("value-object", m, () => checkValueObject(m, accept, true));
       }
     }
     // Bare top-level `context` keeps its legacy loose meaning and is checked

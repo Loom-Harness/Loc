@@ -136,6 +136,10 @@ export const messages = {
     name: unknown;
     ctxName: unknown;
   }) => `Duplicate payload '${p.name}' in context '${p.ctxName}'.`,
+  "loom.payload-name-conflict#duplicate-payload-at-root": (p: { name: unknown }) =>
+    `Duplicate payload '${p.name}' at the model root — declare it once in the project.`,
+  "loom.payload-name-conflict#root-collides": (p: { name: unknown; peer: unknown }) =>
+    `Payload '${p.name}' collides with a ${p.peer} of the same name at the model root.  Rename one.`,
   "loom.payload-name-conflict#payload-collides-with-a": (p: {
     name: unknown;
     peerNames: unknown;
