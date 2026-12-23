@@ -66,3 +66,8 @@ system MaskRuleParams {
     expect(api.products.getById(p)).toThrow(404)
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Product { plural: Products }
+}

@@ -178,3 +178,17 @@ system WorkflowInstanceTenancy {
     expect(api.holdLog.instance(plan).seats).toBe(2)
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Quote { plural: Quotes }
+  term PingLog { plural: PingLogs }
+  term BookShipment { plural: BookShipments }
+  term SeatPlan { plural: SeatPlans }
+  term Reservation { plural: Reservations }
+  term HoldLog { plural: HoldLogs }
+  term Plan { plural: Plans }
+  term Listing { plural: Listings }
+  term Shelf { plural: Shelfs }
+  term Catalogue { plural: Catalogues }
+}
