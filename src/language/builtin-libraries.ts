@@ -36,6 +36,7 @@
 
 import { type AstNode, AstUtils, type LangiumDocument, URI } from "langium";
 import { mkAst } from "../macros/api/_mk.js";
+import { _withOrigin } from "../macros/api/factories-internals.js";
 import { enumDecl } from "../macros/api/index.js";
 import { ACCESS_RECORD_AGGREGATE, DEAD_LETTER_AGGREGATE } from "../util/builtin-aggregates.js";
 import {
@@ -141,18 +142,22 @@ interface Library {
 let libraries: readonly Library[] | undefined;
 
 /** Every library, built once.  Each sits in a model of its own, so its bodies
- *  type against each other and nothing else. */
+ *  type against each other and nothing else.  The first use may come from inside
+ *  a macro expansion; the declarations belong to no model, so they are built
+ *  with no macro origin, or every later model would be traced to that call. */
 function allLibraries(): readonly Library[] {
   if (libraries) return libraries;
-  libraries = SPECS.map((spec) => {
-    const ctx = mkAst<BoundedContext>({
-      $type: "BoundedContext",
-      name: spec.name,
-      members: spec.members() as BoundedContext["members"],
-    });
-    const root = mkAst<Model>({ $type: "Model", members: [ctx] } as never);
-    return { spec, ctx: wire(root).members[0] as BoundedContext };
-  });
+  libraries = _withOrigin(undefined, () =>
+    SPECS.map((spec) => {
+      const ctx = mkAst<BoundedContext>({
+        $type: "BoundedContext",
+        name: spec.name,
+        members: spec.members() as BoundedContext["members"],
+      });
+      const root = mkAst<Model>({ $type: "Model", members: [ctx] } as never);
+      return { spec, ctx: wire(root).members[0] as BoundedContext };
+    }),
+  );
   return libraries;
 }
 

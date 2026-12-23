@@ -2116,17 +2116,18 @@ export function policyBlock(
   return node as PolicyDecl & ContextMember;
 }
 
-/** `event <name> { <fields…> }` — a domain event declaration. */
+/** `event <name> { <fields…> }` — a domain event declaration;
+ *  `published: true` writes `published event`, which other contexts may use. */
 export function eventDecl(
   name: string,
   fields: Property[],
-  opts: { is?: readonly string[] } = {},
+  opts: { is?: readonly string[]; published?: boolean } = {},
 ): EventDecl & ContextMember {
   const origin = currentOrigin();
   const node: EventDecl = tag(
     mkAst<EventDecl>({
       $type: "EventDecl",
-      published: false,
+      published: opts.published ?? false,
       name,
       crossTenant: false,
       fields,

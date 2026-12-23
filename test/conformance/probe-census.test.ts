@@ -127,8 +127,17 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  probe needing a member is reported "no invite route": tenant-membership,
  *  support-cause and effective-permissions add twenty-nine that way, and
  *  registry-founded, which names one, gives six back.  The member model of the
- *  exit proof (`member-model.ts`) is where those gates are driven. */
-const NOT_PROBED_CEILING = 470;
+ *  exit proof (`member-model.ts`) is where those gates are driven.  Nine are
+ *  ephemeral-listeners': its `Receipt` writes require `currentUser.isSystem`,
+ *  which no claim value the planner derives satisfies or negates (five), and
+ *  the built-in `DeadLetter` has no create to seed a row for its by-id routes
+ *  (four); that fixture's `test e2e` and its `authzLadder` drive both gates
+ *  from every caller.  Four are builtin-records-ungated's: the by-id,
+ *  retry and discard gates of a `DeadLetter` and an `AuditEntry`, whose rows no
+ *  request creates; its ladder refuses a caller on each.  Eight are
+ *  tenant-source's folded projection: its tenant floor under a header source,
+ *  on rows no route writes; that fixture's `test e2e` drives both orgs. */
+const NOT_PROBED_CEILING = 491;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {

@@ -1,0 +1,126 @@
+// The door a value leaves a route through.  A serializer marks its result with
+// `wire()`, and `answer()` takes nothing else but a scalar, so a route that
+// answers a domain object, or a projection no mask was applied to, does not
+// compile.  Every refusal goes out through `answerProblem()`.
+//
+// The marks are types only: at run time `wire()` and `snapshot()` return the
+// value they are given.
+import type { Context, TypedResponse } from "hono";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
+import type { JSONParsed } from "hono/utils/types";
+
+// Each mark is a PRIVATE class member, not a symbol key: object spread keeps a
+// symbol key, so `{ ...row, salary: raw }` would still pass as serialized.
+declare class Serialized {
+  private readonly serialized: true;
+}
+declare class Unredacted {
+  private readonly unredacted: true;
+}
+
+/** `T` as a serializer made it for the caller it answers. */
+export type Wire<T> = T & Serialized;
+
+/** `T` in full, masked fields included: for the audit trail, never an answer. */
+export type Snapshot<T> = T & Unredacted;
+
+export type Scalar = string | number | boolean | null;
+
+/** Mark a serializer's result.  Only generated serializers call it. */
+export function wire<const T>(value: T): Wire<T> {
+  return value as Wire<T>;
+}
+
+/** Mark an unredacted projection. */
+export function snapshot<const T>(value: T): Snapshot<T> {
+  return value as Snapshot<T>;
+}
+
+/** Adds nothing for a serialized value or a scalar.  Any other value fails at
+ *  the exit that answers it, and keeps its own type in the error. */
+type Door<B> = [B] extends [Wire<unknown> | Scalar] ? unknown : "not serialized";
+
+/** Answer a serialized value, or a scalar.  The response keeps the value's type,
+ *  so hono checks it against the schema the route declares. */
+export function answer<B, S extends 200 | 201>(
+  c: Context,
+  body: B & Door<B>,
+  status: S,
+): TypedResponse<JSONParsed<B>, S, "json"> {
+  return c.json(body as never, status) as never;
+}
+
+/** Answer with no body: a command that returns nothing (204), a create that
+ *  answers only that it happened (201), work accepted for later (202). */
+export function answerEmpty<S extends 201 | 202 | 204>(c: Context, status: S) {
+  return c.body(null, status);
+}
+
+/** A list of serialized rows. */
+export function wireList<T>(rows: readonly Wire<T>[]): Wire<T[]> {
+  return rows as unknown as Wire<T[]>;
+}
+
+/** One page: each item through `row`, the counts beside them. */
+export function wirePage<I, T, P extends { readonly items: readonly I[] }>(
+  page: P & { readonly items: readonly I[] },
+  row: (item: I) => Wire<T>,
+): Wire<Omit<P, "items"> & { items: T[] }> {
+  return wire({ ...page, items: page.items.map((i) => row(i)) }) as never;
+}
+
+/** One arm of a tagged union: a serialized record under its discriminator. */
+export function wireArm<const K extends string, T>(type: K, body: Wire<T>): Wire<{ type: K } & T> {
+  return wire({ type, ...body }) as never;
+}
+
+/** What a problem body may carry: scalars, and plain records and lists of them.
+ *  A class instance (an aggregate, a `Decimal`, a `Date`) is none of these. */
+export type ProblemValue =
+  | Scalar
+  | undefined
+  | readonly ProblemValue[]
+  | { readonly [key: string]: ProblemValue };
+
+export type ProblemParams = { readonly [name: string]: ProblemValue };
+
+export interface Problem {
+  /** The problem type; `about:blank` when the refusal declares none. */
+  readonly type?: string;
+  readonly title: string;
+  readonly detail: string;
+  readonly code: string;
+  /** The values the refusal's message names. */
+  readonly params?: ProblemParams | undefined;
+  /** A declared error's own fields, sent beside the standard members. */
+  readonly fields?: ProblemParams;
+  readonly errors?: readonly {
+    readonly pointer: string;
+    readonly message: string;
+    readonly code?: string | undefined;
+    readonly params?: ProblemParams | undefined;
+  }[];
+}
+
+/** Answer a refusal as `application/problem+json` (RFC 9457).  A standard member
+ *  wins over a declared field of the same name. */
+export function answerProblem<S extends ContentfulStatusCode>(
+  c: Context,
+  status: S,
+  problem: Problem,
+  headers: Readonly<Record<string, string>> = {},
+) {
+  const { type = "about:blank", title, detail, code, params, fields, errors } = problem;
+  const body = {
+    ...fields,
+    type,
+    title,
+    status: status as number,
+    detail,
+    instance: c.req.path,
+    code,
+    ...(params ? { params } : {}),
+    ...(errors ? { errors } : {}),
+  };
+  return c.json(body, status, { ...headers, "content-type": "application/problem+json" });
+}

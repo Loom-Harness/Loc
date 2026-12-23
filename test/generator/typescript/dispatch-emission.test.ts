@@ -27,11 +27,13 @@ describe("in-process event dispatch emission", () => {
 
     // The dispatcher factory routes by event.type and passes itself (re-entrant).
     expect(wf).toContain("export function createInProcessDispatcher(");
+    // Only the ephemeral `Lifecycle` carries the events, so their reactors are
+    // at most once: dispatched inline, with no delivery-row destination.
     expect(wf).toMatch(
-      /case "OrderPlaced": \{\s*const __destination = [^\n]*\n\s*if \(__destination === undefined \|\| __destination === "[^"]*"\) await runReactor\(opts, "orderFulfillmentStartOrderPlaced", event, \(\) => orderFulfillmentStartOrderPlaced\(db, dispatcher, event\)\);/,
+      /case "OrderPlaced": \{\s*const raised = opts\.raise\?\.\(dispatcher\) \?\? dispatcher;\s*await runReactor\(opts, "orderFulfillmentStartOrderPlaced", event, \(\) => orderFulfillmentStartOrderPlaced\(db, raised, event\)\);/,
     );
     expect(wf).toMatch(
-      /case "ShipmentRequested": \{\s*const __destination = [^\n]*\n\s*if \(__destination === undefined \|\| __destination === "[^"]*"\) await runReactor\(opts, "orderFulfillmentOnShipmentRequested", event, \(\) => orderFulfillmentOnShipmentRequested\(db, dispatcher, event\)\);/,
+      /case "ShipmentRequested": \{\s*const raised = opts\.raise\?\.\(dispatcher\) \?\? dispatcher;\s*await runReactor\(opts, "orderFulfillmentOnShipmentRequested", event, \(\) => orderFulfillmentOnShipmentRequested\(db, raised, event\)\);/,
     );
   });
 
@@ -39,13 +41,13 @@ describe("in-process event dispatch emission", () => {
     const files = await generate("test/fixtures/dispatch-sample.ddd");
     const idx = files.get("host/app.ts") ?? "";
     expect(idx).toContain(
-      'import {\n  createInProcessDispatcher,\n  createOutboxDispatcher,\n  workflowsRoutes,\n} from "./workflows";',
+      'import {\n  createInProcessDispatcher,\n  workflowsRoutes,\n} from "./workflows";',
     );
     // The fixture's channel is `delivery: broadcast`, so the default
-    // dispatcher rides through the realtime SSE tee; its reactors are
-    // listeners, so the outbox wraps the chain (listeners are durable on node).
+    // dispatcher rides through the realtime SSE tee; it is `ephemeral` and
+    // the only carrier, so no outbox wraps the chain (at-most-once listeners).
     expect(idx).toContain(
-      "events: DomainEventDispatcher = createOutboxDispatcher(db, realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true }))),",
+      "events: DomainEventDispatcher = realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true, raise: (self) => realtimeTee(self) })),",
     );
     // Noop import is dropped when the in-process dispatcher is wired.
     expect(idx).not.toContain("NoopDomainEventDispatcher");
