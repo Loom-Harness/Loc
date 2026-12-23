@@ -6,6 +6,10 @@
 // A rule guards the door its type leans on.  The kit's `wire` mark says "a
 // serializer made this for its caller", which holds only while a serializer is
 // the only module that can write it.
+//
+// The claim is "only these modules can make one".  A serializer that exports a
+// function calling `wire` is what a serializer is; exporting `wire` itself, under
+// any name, is refused.
 
 import { isGatesFile, isSerializerFile, isStoreFile, NODE_FILES, NODE_MODULES } from "./layout.js";
 import { UNCONVERTED } from "./store-imports.js";

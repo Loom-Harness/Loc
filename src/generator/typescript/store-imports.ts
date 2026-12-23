@@ -3,7 +3,7 @@
 
 /** Modules that still query beside a store, each waiting for the store that
  *  takes its rows (#7878).  The list only shrinks: an entry no generated app
- *  needs fails `restricted-imports.test.ts`. */
+ *  needs fails `store-module-imports.test.ts`. */
 export const UNCONVERTED: readonly { readonly file: RegExp; readonly rows: string }[] = [
   { file: /^host\/projections\.ts$/, rows: "folded projection rows" },
   { file: /^host\/query-projections\.ts$/, rows: "a query-time projection's sources" },
