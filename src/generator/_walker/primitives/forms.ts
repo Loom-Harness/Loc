@@ -37,6 +37,7 @@ import { rowBinderFor } from "../../_frontend/form-row-binding.js";
 import { clientPrefilled, formFieldSpec, operationFormSpec } from "../../_frontend/form-spec.js";
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import type { FormFieldVM } from "../../_frontend/view-models.js";
+import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { FIELD_ERROR_TEXT, prepareFormFieldVM } from "../form-fields-vm.js";
 import { GIVE_UP_SENTINEL, giveUp } from "../give-up.js";
 import { opDialogChrome, operationToastName, sentenceChromeName } from "../i18n-chrome.js";
@@ -571,9 +572,9 @@ interface FieldArraySpec {
  *  request/hook import separately; the per-field testids are added here
  *  because that ordering is identical across variants. */
 /** Whether this target's enum inputs start with nothing chosen (the reference
- *  frontend; a frozen one keeps its pre-selected first value). */
+ *  frontend and pack; a frozen one keeps its pre-selected first value). */
 function blanksEnums(ctx: WalkContext): boolean {
-  return ctx.target.framework === "react";
+  return ctx.target.framework === "react" && !isBuiltinFrozenPack(ctx.pack.manifest.name);
 }
 
 function prepareFormFields(
