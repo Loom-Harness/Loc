@@ -205,6 +205,12 @@ export {
   observesAt,
 } from "./observers.js";
 export { lookupOp } from "./operation-lookup.js";
+export {
+  hostedMembershipRole,
+  type OrgAdmission,
+  type OrgAdmissionRule,
+  orgAdmission,
+} from "./org-admission.js";
 export { type CallParameter, callParameters, type PageApiCall, pageCallsOf } from "./page-calls.js";
 export {
   type AdapterSetting,

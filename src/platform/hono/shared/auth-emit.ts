@@ -21,7 +21,6 @@ import {
 } from "../../../generator/typescript/layout.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
-import { accessRecord } from "../../../ir/plan/access-record.js";
 import { hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
 import { systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import {
@@ -29,11 +28,12 @@ import {
   effectivePermissions,
   roleGrantsTable,
 } from "../../../ir/plan/effective-permissions.js";
+import { type MembershipBindPlan, membershipRole } from "../../../ir/plan/membership-role.js";
 import {
-  type MembershipBindPlan,
-  membershipAdmitsSwitch,
-  membershipRole,
-} from "../../../ir/plan/membership-role.js";
+  type OrgAdmission,
+  type OrgAdmissionRule,
+  orgAdmission,
+} from "../../../ir/plan/org-admission.js";
 import { principalCopy } from "../../../ir/plan/principal-copy.js";
 import {
   type ServicePrincipalPlan,
@@ -129,9 +129,8 @@ export function emitAuthFiles(
   out.set(authFile("user-types"), renderUserTypes(sys.user, plan, membership));
   out.set(authFile("verifier"), renderVerifier());
   out.set(authFile("principal-copy"), renderPrincipalCopyModule(principalCopy(sys) ?? []));
-  // A switch to an org other than the home org records itself where the registry
-  // is hosted (the access record lives in the registry's context).
-  const recordsAccess = plan.registry !== undefined && accessRecord(sys) !== undefined;
+  // What admits an org other than the caller's own, and whether it is recorded.
+  const admission = orgAdmission(sys, hostedContextNames, tenantSource);
   const closable = hostedClosableRegistry(sys, hostedContextNames) !== undefined;
   out.set(
     authFile("middleware"),
@@ -143,8 +142,7 @@ export function emitAuthFiles(
       anonymous,
       membership,
       membershipExempt,
-      recordsAccess,
-      membershipAdmitsSwitch(sys, hostedContextNames) !== undefined,
+      admission,
       effectivePermissions(sys),
       membershipRole(sys)?.bind,
       { list: servicePrincipals(sys), used: usesWithUser(sys) },
@@ -571,8 +569,7 @@ function renderMiddleware(
   anonymous: readonly string[],
   membership: boolean,
   membershipExempt: readonly string[],
-  recordsAccess: boolean,
-  admitsMember: boolean,
+  admission: OrgAdmission | undefined,
   grants: EffectivePermissionsPlan | undefined,
   bindPlan: MembershipBindPlan | undefined,
   principals: PrincipalsSeam,
@@ -582,7 +579,9 @@ function renderMiddleware(
   closedOrgless: readonly string[] | undefined,
 ): string {
   const orgContext = plan.gate;
-  const host = !!plan.registry;
+  const host = admission !== undefined;
+  const recordsAccess = admission?.recorded ?? false;
+  const admitsMember = admission?.by.includes("activeMembership") ?? false;
   // A closed org is refused once the operating org is known and before the entry
   // is recorded or the principal attached.
   const refuseClosed = (org: string): string[] =>
@@ -759,6 +758,23 @@ export function registerOrgRegistry(registry: OrgRegistry): void {
 }
 `
     : "";
+  const admittedBy = (rule: OrgAdmissionRule): string[] => {
+    switch (rule) {
+      case "registryRow":
+        return ["if (await orgRegistry.canRead(requested)) return requested;"];
+      case "activeMembership":
+        return [
+          "if (await orgRegistry.isMember(userId, requested)) return requested;",
+          "// An invite this request's verified e-mail claims is bound first, so the",
+          "// switch admits the caller into the org that just invited them.",
+          "if ((await bindPendingInvites(principal)) && (await orgRegistry.isMember(userId, requested))) return requested;",
+        ];
+      default: {
+        const _exhaustive: never = rule;
+        return _exhaustive;
+      }
+    }
+  };
   const orgContextSeam = orgContext
     ? `${registrySeam}
 /** The request's operating org (\`organizationContext.org\`): the caller's
@@ -775,17 +791,13 @@ async function orgContextFor(homeOrg: string, requested: string | undefined${adm
   ${named ? "" : 'if (homeOrg === "") return null;'}
   if (requested === homeOrg) return requested;
   ${
-    !host
+    !admission
       ? "return null;"
-      : admitsMember
-        ? `if (orgRegistry === null) return null;
-  if (await orgRegistry.canRead(requested)) return requested;
-  if (await orgRegistry.isMember(userId, requested)) return requested;
-  // An invite this request's verified e-mail claims is bound first, so the
-  // switch admits the caller into the org that just invited them.
-  if (!(await bindPendingInvites(principal))) return null;
-  return (await orgRegistry.isMember(userId, requested)) ? requested : null;`
-        : "return orgRegistry !== null && (await orgRegistry.canRead(requested)) ? requested : null;"
+      : [
+          "if (orgRegistry === null) return null;",
+          ...admission.by.flatMap(admittedBy),
+          "return null;",
+        ].join("\n  ")
   }
 }
 
