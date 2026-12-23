@@ -254,13 +254,14 @@ export function renderBaseController(
     ops.find((o) => o.kind === kind)?.errorStatuses.includes(forbiddenStatus)
       ? [csProducesProblem("forbidden", ctx.structuralErrorStatuses)]
       : [];
+  const readers = DOMAIN_NAMES.csharp.stem(plural(B));
   const ctorParams = [
-    `I${B}Repository repo`,
+    `I${B}Repository ${readers}`,
     "IOptions<JsonOptions> json",
     ...(gateUsesUser ? ["ICurrentUserAccessor currentUser"] : []),
   ].join(", ");
   const ctorBody = [
-    "_repo = repo;",
+    `_${readers} = ${readers};`,
     "_json = json.Value.JsonSerializerOptions;",
     ...(gateUsesUser ? ["_currentUser = currentUser;"] : []),
   ].join(" ");
@@ -306,7 +307,7 @@ export function renderBaseController(
       `[Route("${route}")]`,
       `public sealed class ${C}Controller : ControllerBase`,
       "{",
-      `    private readonly I${B}Repository _repo;`,
+      `    private readonly I${B}Repository _${readers};`,
       "    private readonly JsonSerializerOptions _json;",
       ...(gateUsesUser ? ["    private readonly ICurrentUserAccessor _currentUser;"] : []),
       `    public ${C}Controller(${ctorParams}) { ${ctorBody} }`,
@@ -318,7 +319,7 @@ export function renderBaseController(
       `    public async Task<ActionResult<Paged<JsonObject>>> All${B}(${pageParam}, ${pageSizeParam})`,
       "    {",
       ...gateLines,
-      "        var result = await _repo.FindPageAsync(page, pageSize, HttpContext.RequestAborted);",
+      `        var result = await _${readers}.FindPageAsync(page, pageSize, HttpContext.RequestAborted);`,
       "        return Ok(new Paged<JsonObject>(result.Items.Select(ToWire).ToList(), result.Page, result.PageSize, result.Total, result.TotalPages));",
       "    }",
       ...(read.layout === "sharedTable"
@@ -332,7 +333,7 @@ export function renderBaseController(
             `    public async Task<ActionResult<JsonObject>> Get${B}ById([FromRoute] ${idClr} id)`,
             "    {",
             ...gateLines,
-            `        var found = await _repo.GetByIdAsync(new ${B}Id(id), HttpContext.RequestAborted);`,
+            `        var found = await _${readers}.GetByIdAsync(new ${B}Id(id), HttpContext.RequestAborted);`,
             `        if (found is null) ${dotnetNotFoundThrow(ns, B, "id")}`,
             "        return Ok(ToWire(found));",
             "    }",

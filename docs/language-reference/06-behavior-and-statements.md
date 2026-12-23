@@ -735,7 +735,7 @@ private void _Apply(IDomainEvent ev)
         case Deposited e: _ApplyDeposited(e); break;
     }
 }
-public static Account _FromEvents(AccountId id, IReadOnlyList<IDomainEvent> events) { /* fold from an empty shell */ }
+public static Account FromEvents(AccountId id, IReadOnlyList<IDomainEvent> events) { /* fold from an empty shell */ }
 ```
 == java
 ```java

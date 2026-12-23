@@ -573,15 +573,15 @@ async findBigActive(min: Decimal, page?: { offset?: number; limit?: number }): P
 ```
 == dotnet
 ```csharp
-// <Context>/Domain/Orders/BigActiveSpec.cs — an Ardalis Specification bundling the criterion + sort
-public sealed class BigActiveSpec : Specification<Order>
+// <Context>/Domain/Orders/OrdersBigActiveSpec.cs — an Ardalis Specification bundling the criterion + sort
+public sealed class OrdersBigActiveSpec : Specification<Order>
 {
-    public BigActiveSpec(decimal min)
+    public OrdersBigActiveSpec(decimal min)
     {
         Query.Where(new HighValueCriterion(min).ToExpression()).OrderByDescending(x => x.Total).ThenBy(x => x.Ref);
     }
 }
-// OrderRepository.RunBigActiveAsync(decimal min, (int? offset, int? limit)? page = null, FilterBypass bypass = default, …)
+// OrderRepository.FindBigActiveAsync(decimal min, (int? offset, int? limit)? page = null, FilterBypass bypass = default, …)
 //   var __q = _db.Orders.AsQueryable();  if (bypass.All) __q = __q.IgnoreQueryFilters(); …
 ```
 == java

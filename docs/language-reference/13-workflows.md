@@ -141,19 +141,19 @@ async (httpCtx) => {
 // <Context>/Application/Workflows/PlaceOrderHandler.cs — Mediator command handler
 public async ValueTask<Unit> Handle(PlaceOrderCommand command, CancellationToken cancellationToken)
 {
-    var _workflowEvents = new List<IDomainEvent>();
+    var newEvents = new List<IDomainEvent>();
     using var __deferral = DomainEventDeferral.Begin();
-    await using var tx = await _uow.BeginTransactionAsync(cancellationToken);
+    await using var tx = await _unitOfWork.BeginTransactionAsync(cancellationToken);
     try
     {
         var customer = await _customers.GetByIdAsync(command.CustomerId, cancellationToken);
         var order = await _sender.Send(new CreateOrderCommand(command.CustomerId, OrderStatus.Draft, command.PlacedAt), cancellationToken);
-        _workflowEvents.Add(new OrderPlaced(Order: order, At: command.PlacedAt));
+        newEvents.Add(new OrderPlaced(Order: order, At: command.PlacedAt));
         await tx.CommitAsync(cancellationToken);
     }
     catch { await tx.RollbackAsync(cancellationToken); throw; }
     await __deferral.FlushAsync(cancellationToken);
-    foreach (var ev in _workflowEvents)
+    foreach (var ev in newEvents)
         await _events.DispatchAsync(ev, cancellationToken);
     return Unit.Value;
 }
@@ -370,7 +370,7 @@ return httpCtx.json(workflowResult as unknown as z.infer<typeof ReceiptOrPayment
 ```csharp
 // <Context>/Application/Workflows/PayHandler.cs — answers the Application.EntryResults union
 using var __deferral = DomainEventDeferral.Begin();
-await using var tx = await _uow.BeginTransactionAsync(cancellationToken);
+await using var tx = await _unitOfWork.BeginTransactionAsync(cancellationToken);
 try
 {
     …
@@ -1153,7 +1153,7 @@ await db.transaction(async (tx) => {
 == dotnet
 ```csharp
 // <Context>/Application/Workflows/TransferCreditHandler.cs
-await using var tx = await _uow.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+await using var tx = await _unitOfWork.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
 try
 {
     if (!(command.Amount > 0)) throw new DomainException("Invalid value");
