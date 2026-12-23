@@ -49,7 +49,9 @@ import { runRealtimeGateChecks } from "./realtime-gate.mjs";
 import { runRealtimeOrgChecks } from "./realtime-org.mjs";
 import { runDeadLetterChecks } from "./dead-letters.mjs";
 import { runHistoryActorChecks } from "./history-actors.mjs";
+import { runConsumedFoldChecks } from "./consumed-fold.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
+import { runSaveOutboxChecks } from "./save-outbox-atomic.mjs";
 import { runReactorEmitChecks } from "./reactor-emits.mjs";
 import { runRedisPublishReadyChecks } from "./redis-publish-ready.mjs";
 import { runApiCallStepChecks } from "./api-call-steps.mjs";
@@ -649,6 +651,28 @@ await oidc?.stop();
 // delivery and rollback on the generated relay, which no `test e2e` block can
 // drive (it needs a stopped relay, a redelivery and a poison event).
 let deliveryFailed = 0;
+// A single-row save and its outbox record commit together (save-outbox-atomic.mjs).
+if (runsCheck("save-outbox-atomic")) {
+  process.stdout.write("\n▶ save-outbox-atomic\n");
+  const checks = await runSaveOutboxChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// A consumed fold that fails, fails its delivery (consumed-fold.mjs).
+if (runsCheck("consumed-fold")) {
+  process.stdout.write("\n▶ consumed-fold\n");
+  const checks = await runConsumedFoldChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 if (runsCheck("delivery-relay")) {
   process.stdout.write("\n▶ delivery-relay\n");
   const checks = await runDeliveryChecks();
