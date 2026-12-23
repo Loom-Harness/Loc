@@ -147,19 +147,20 @@
       "method": "GET",
       "path": "/api/workflows/member_erase_everywhere/instances",
       "status": 200,
-      "body": [
-        {
-          "erasure": "<uuid>"
-        }
-      ]
+      "body": []
     },
     {
       "seq": 14,
       "method": "GET",
       "path": "/api/workflows/member_erase_everywhere/instances/{id}",
-      "status": 200,
+      "status": 404,
       "body": {
-        "erasure": "<uuid>"
+        "code": "problem.not-found",
+        "detail": "MemberEraseEverywhere {id} not found",
+        "instance": "/api/workflows/member_erase_everywhere/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
       }
     },
     {
