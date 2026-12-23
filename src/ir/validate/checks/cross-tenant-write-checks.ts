@@ -7,26 +7,29 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { crossTenantWrites } from "../../plan/cross-tenant-writes.js";
 import type { BoundedContextIR, WorkflowStmtIR } from "../../types/loom-ir.js";
+import { eachContextBody } from "../../util/bodies.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 export function validateCrossTenantWrites(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   const bodies: { where: string; source: string; statements: readonly WorkflowStmtIR[] }[] = [];
-  for (const wf of ctx.workflows ?? []) {
-    for (const body of [...wf.creates, ...(wf.subscriptions ?? [])]) {
+  eachContextBody(
+    ctx,
+    {
+      expr: "a write is a statement",
+      stmts: "an operation changes its own row, loaded by whoever called it",
+      "workflow-primary": "the same statements as its primary create",
+    },
+    (body) => {
+      if (body.form !== "workflow") return;
+      const name = body.source.split("/")[1]!;
+      const handler = body.kind === "command-handler" || body.kind === "query-handler";
       bodies.push({
-        where: `workflow '${wf.name}'`,
-        source: `${ctx.name}/${wf.name}`,
-        statements: body.statements,
+        where: `${handler ? "handler" : "workflow"} '${name}'`,
+        source: `${ctx.name}/${name}`,
+        statements: body.stmts,
       });
-    }
-  }
-  for (const h of [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]) {
-    bodies.push({
-      where: `handler '${h.name}'`,
-      source: `${ctx.name}/${h.name}`,
-      statements: h.statements,
-    });
-  }
+    },
+  );
   for (const body of bodies) {
     const reported = new Set<string>();
     for (const w of crossTenantWrites(body.statements, ctx).outside) {
