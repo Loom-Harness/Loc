@@ -91,7 +91,7 @@
   "refused": [
     {
       "model": "provenance-inputs",
-      "code": "loom.provenanced-mask-leak"
+      "code": "loom.mask-flow"
     },
     {
       "model": "payload-copy",

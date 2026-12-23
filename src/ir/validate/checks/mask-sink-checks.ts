@@ -1,22 +1,17 @@
-// The visibility taint's phase-⑦ arm (`src/ir/enrich/mask-taint.ts`): the
-// `mask unless` sinks no gate can be inherited for, refused rather than left as
-// a silent leak.
+// The mask rules of phase ⑦: what no gate or serializer can apply a
+// `mask unless` to, refused rather than left as a silent leak.
 //
-//   - loom.field-mask-event-channel — a masked value emitted on an event a
-//     channel publishes reaches every subscriber in the clear;
-//   - loom.field-mask-event-broker — an event that declares its own
-//     `mask unless` field, carried by a channel a deployable binds to a broker:
-//     the message is published in the clear and the receiving deployable
-//     applies its own rules.  In-process delivery inside one deployable is
-//     unaffected.  `exposed` on the field accepts it;
-//   - loom.provenanced-mask-leak — a `provenanced` field written from a
-//     masked value, whose own mask does not hide it from the same callers: the
-//     recorded value and lineage inputs would answer the masked value.
-//   - loom.field-exposed (warning) / loom.field-exposed-without-mask — the
-//     opt-out warns on every build, and is refused where there is no mask;
-//   - loom.mask-flow — a value computed from a masked field reaches an exit
-//     that neither redacts it nor holds the caller to the mask
-//     (`src/ir/plan/mask-answers.ts`);
+//   - loom.mask-flow — a value computed from a masked field reaches an answer
+//     its caller is not held to (`src/ir/plan/mask-answers.ts`), or is left
+//     where somebody else reads it and its mask does not follow
+//     (`src/ir/plan/mask-stores.ts`);
+//   - loom.mask-exposed (warning) / loom.mask-exposed-nothing — `exposed(…)`
+//     accepts one such exit and warns on every build; it is refused where
+//     there is nothing to accept;
+//   - loom.field-mask-event-broker — an event with a masked field, carried by a
+//     channel a deployable binds to a broker: the message is published in the
+//     clear and the receiving deployable applies its own rules.  In-process
+//     delivery inside one deployable is unaffected;
 //   - loom.field-mask-unique-oracle — a `unique` key over a masked field makes
 //     an ungated create answer 409 for a value that exists, an existence
 //     oracle on the hidden value.  A create gated by the mask predicate itself

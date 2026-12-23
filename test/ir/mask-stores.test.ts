@@ -203,3 +203,66 @@ describe("`exposed(…)`", () => {
     ]);
   });
 });
+
+describe("an exit in another deployable, or on a broker", () => {
+  const two = (value: string) => `system S {
+  roles { hr }
+  user { id: string  role: string }
+  subdomain Orders { context Orders has handlers { aggregate Order has crud { code: string } } }
+  subdomain Shipping { context Shipping has handlers {
+    aggregate Shipment has crud { note: string  secret: string ${MASK} }
+    workflow Place { create(s: Shipment id) { let x = Shipment.get(s)  let o = orders.createOrder({ code: ${value} }) } }
+  } }
+  api OrdersApi has routes(of: Orders)
+  api ShippingApi has routes(of: Shipping)
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  resource shippingState { for: Shipping, kind: state, use: pg }
+  resource orders { for: Shipping, kind: api, use: OrdersApi }
+  deployable ordersSvc { platform: node contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 4000 }
+  deployable shippingSvc { platform: node contexts: [Shipping] dataSources: [shippingState, orders] serves: ShippingApi port: 4001 auth: required }
+}`;
+  const broker = (operation: string) => `system S {
+  roles { hr }
+  user { id: string  role: string }
+  subdomain M { context C has handlers {
+    aggregate P has crud { name: string  ${operation} }
+    event Pinged { p: P id  pin: string ${MASK} }
+    channel Out { carries: Pinged  delivery: queue  retention: work }
+  } }
+  api A has routes(of: M)
+  storage pg { type: postgres }
+  storage bus { type: kafka }
+  resource st { for: C, kind: state, use: pg }
+  channelSource outBus { for: Out, use: bus }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A channels: [outBus] port: 8080 auth: required }
+}`;
+  const messages = async (src: string, code: string): Promise<string[]> => {
+    const { model: ast, errors } = await parseString(src);
+    expect(errors).toEqual([]);
+    return validateLoomModel(toLoomModel(ast))
+      .filter((d) => d.code === code)
+      .map((d) => d.message);
+  };
+
+  it("a call to another deployable's api is refused unless `exposed(…)`", async () => {
+    const [hit, ...more] = await messages(two("x.secret"), "loom.mask-flow");
+    expect(hit).toContain("'Shipment.secret'");
+    expect(more).toEqual([]);
+    expect(await messages(two("exposed(x.secret)"), "loom.mask-flow")).toEqual([]);
+    expect(await messages(two("x.note"), "loom.mask-flow")).toEqual([]);
+  });
+
+  it("a brokered event is accepted only when every `emit` accepts it", async () => {
+    const code = "loom.field-mask-event-broker";
+    const ping = (name: string, value: string) =>
+      `operation ${name}(v: string) { emit Pinged { p: id, pin: ${value} } }`;
+    expect(await messages(broker(ping("a", "exposed(v)")), code)).toEqual([]);
+    expect(await messages(broker(ping("a", "exposed(v)") + ping("b", "v")), code)).toHaveLength(1);
+  });
+
+  it("an event no `emit` raises stays refused, and the message says how to raise it", async () => {
+    const [hit] = await messages(broker(""), "loom.field-mask-event-broker");
+    expect(hit).toContain("No `emit` raises the event");
+  });
+});
