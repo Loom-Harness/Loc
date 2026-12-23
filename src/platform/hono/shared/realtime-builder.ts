@@ -35,7 +35,12 @@ import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
 import { TT } from "../../../generator/typescript/ts-symbols.js";
 import { DELIVERY_ENVELOPE as D } from "../../../ir/plan/delivery.js";
 import { realtimeFrameOmittedFields } from "../../../ir/plan/mask-points.js";
-import { noticeGates, readModelNotices } from "../../../ir/plan/read-model-notices.js";
+import {
+  noticeGates,
+  readModelNotices,
+  workflowNoticeGates,
+  workflowNotices,
+} from "../../../ir/plan/read-model-notices.js";
 import { eventReadGates, noticeEvents } from "../../../ir/plan/row-ruled-events.js";
 import type { EnrichedBoundedContextIR, ExprIR, SystemIR } from "../../../ir/types/loom-ir.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
@@ -48,7 +53,12 @@ export function buildRealtimeFile(
   sys: Pick<SystemIR, "tenancy" | "uis"> | undefined,
 ): string | null {
   const types = [...realtimeEventTypes(ctx)].sort();
-  const notices = readModelNotices(ctx, sys);
+  const projections = readModelNotices(ctx, sys);
+  const workflows = workflowNotices(ctx, sys);
+  const notices = [
+    ...projections.map((p) => [noticeType(p.name), noticeGates(ctx, p)] as const),
+    ...workflows.map((w) => [noticeType(w.name), workflowNoticeGates(w)] as const),
+  ];
   if (types.length === 0 && notices.length === 0) return null;
   const typeList = types.map((t) => JSON.stringify(t)).join(", ");
   const plan = realtimeRoomPlan(ctx, sys);
@@ -70,12 +80,12 @@ export function buildRealtimeFile(
   const sent = Object.keys(redacted).length === 0 ? built : withRedaction(built, redacted);
   const gates: (readonly [string, readonly ExprIR[]])[] = [
     ...[...eventReadGates(ctx)].filter(([name]) => types.includes(name)),
-    ...notices
-      .map((p) => [noticeType(p.name), noticeGates(ctx, p)] as const)
-      .filter(([, predicates]) => predicates.length > 0),
+    ...notices.filter(([, predicates]) => predicates.length > 0),
   ];
   const admitted = gates.length === 0 ? sent : withAdmission(sent, ctx, gates, plan.tenantScoped);
-  return notices.length === 0 ? admitted : withNotices(admitted, plan.tenantScoped);
+  if (notices.length === 0) return admitted;
+  const announcing = withNotices(admitted, plan.tenantScoped);
+  return workflows.length === 0 ? announcing : withWorkflowNotices(announcing);
 }
 
 /** Read-model completion notices (\`on <Projection>.updated\`): the row's key,
@@ -95,6 +105,28 @@ ${send}
 
 `;
   return source.replace("/** Dispatcher decorator:", () => `${helper}/** Dispatcher decorator:`);
+}
+
+/** A workflow's notice travels through the dispatcher, which holds it until the
+ *  writing transaction commits (a buffering dispatcher drops it on a rollback).
+ *  The tee publishes it and passes it no further. */
+function withWorkflowNotices(source: string): string {
+  const helper = `/** A workflow instance moved: its key, to be announced once the write commits. */
+export function workflowNotice(type: string, key: string, tenant?: string): Events.DomainEvent {
+  return { type, __notice: { key, tenant } } as unknown as Events.DomainEvent;
+}
+
+`;
+  const head = "async dispatch(event: Events.DomainEvent): Promise<void> {\n";
+  const at = source.indexOf(head, source.indexOf("/** Dispatcher decorator:")) + head.length;
+  const branch = `      const notice = (event as { __notice?: { key: string; tenant?: string } }).__notice;
+      if (notice !== undefined) {
+        publishNotice(event.type, notice);
+        return;
+      }
+`;
+  const teed = source.slice(0, at) + branch + source.slice(at);
+  return teed.replace("/** Dispatcher decorator:", () => `${helper}/** Dispatcher decorator:`);
 }
 
 /** A read-gated source's events reach only the subscribers its gate admits —

@@ -442,7 +442,7 @@ return subscribeRealtime(onEvent, () => {
 
 ## Completion notices
 
-A ui listens to a folded projection with `on <Projection>.updated(k)`. After the fold saves a row, the producing process tells the browser stream the row's key and nothing else; the browser reads the row through the authorised read. A handler supports `toast(<expr>)` and `refetch(…)`, with `k` bound to the key as text.
+A ui listens to a folded projection, or to a workflow with state, with `on <Name>.updated(k)`. After the fold saves a row, or a workflow's command or reaction commits an instance, the producing process tells the browser stream its key and nothing else; the browser reads the row through the authorised read. A handler supports `toast(<expr>)` and `refetch(…)`, with `k` bound to the key as text.
 
 ```ddd
 projection OrderBoard keyed by order {
@@ -465,7 +465,21 @@ case "OrderBoard.updated":
   break;
 ```
 
-A notice is under the gates of the read: the projection's `requires` and the read gates of the events it folds. A caller those refuse receives nothing. A tenant's row reaches only that org's browsers. A notice reaches the browsers connected to the process that ran the fold.
+```ddd
+workflow Shipment requires currentUser.role == agent { orderId: Order id  steps: int … }
+ui Web { on Shipment.updated(k) { refetch(Shipment) } … }
+```
+
+```ts
+// http/workflows.ts — buffered until the writing transaction commits
+await events.dispatch(workflowNotice("Shipment.updated", String(__key)));
+
+// web/src/components/RealtimeHandlers.tsx
+case "Shipment.updated":
+  qc.invalidateQueries({ queryKey: ["workflow_instances","shipment"] });
+```
+
+A notice is under the gates of the read: the projection's `requires` and the read gates of the events it folds, or the workflow's `requires`. A caller those refuse receives nothing. A tenant's row or instance reaches only that org's browsers. A notice reaches the browsers connected to the process that ran the fold.
 
 ## Browser listeners across replicas
 

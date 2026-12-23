@@ -472,7 +472,7 @@ export class OrderConsoleComponent {
 
 A ui listens to published events directly and renders them as they arrive; it declares no channel, and the wire (SSE) is derived. The event is `published` (`loom.ui-listener-internal-event`) and carried by a `delivery: broadcast` channel (`loom.ui-listener-uncarried`), which puts it on the browser stream. A handler body supports `toast(<expr>)` and `refetch(<Aggregate>[, …])` — anything else is `loom.ui-handler-statement-unknown`, and an unknown refetch target is `loom.ui-handler-refetch-target`.
 
-`on <Projection>.updated(k)` listens to a folded projection instead: it runs when a row has finished folding, with `k` bound to the row's key ([channels.md](../channels.md) → "Completion notices"). The target is a folded projection (`loom.ui-listener-not-read-model`).
+`on <Name>.updated(k)` listens to a folded projection or a workflow with state instead: it runs when a row has finished folding, or an instance has moved, with `k` bound to its key ([channels.md](../channels.md) → "Completion notices"). The target finishes a key: a folded projection or a workflow with state (`loom.ui-listener-not-read-model`).
 
 ```ddd
 context Orders {

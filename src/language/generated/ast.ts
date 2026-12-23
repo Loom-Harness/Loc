@@ -3505,6 +3505,16 @@ export function isReadLevel(item: unknown): item is ReadLevel {
     return item === 'local' || item === 'own';
 }
 
+export type ReadModel = Projection | Workflow;
+
+export const ReadModel = {
+    $type: 'ReadModel'
+} as const;
+
+export function isReadModel(item: unknown): item is ReadModel {
+    return reflection.isInstance(item, ReadModel.$type);
+}
+
 export type RecordFieldName = 'id' | PropertyName;
 
 export function isRecordFieldName(item: unknown): item is RecordFieldName {
@@ -5074,14 +5084,14 @@ export interface UiReadModelUpdate extends langium.AstNode {
     readonly $type: 'UiReadModelUpdate';
     bind: string;
     body: Array<AssignOrCallStmt>;
-    projection: langium.Reference<Projection>;
+    source: langium.Reference<ReadModel>;
 }
 
 export const UiReadModelUpdate = {
     $type: 'UiReadModelUpdate',
     bind: 'bind',
     body: 'body',
-    projection: 'projection'
+    source: 'source'
 } as const;
 
 export function isUiReadModelUpdate(item: unknown): item is UiReadModelUpdate {
@@ -5533,6 +5543,7 @@ export type DddAstType = {
     ProjectionSource: ProjectionSource
     Property: Property
     QueryHandler: QueryHandler
+    ReadModel: ReadModel
     RecordRef: RecordRef
     ReplyBind: ReplyBind
     Repository: Repository
@@ -8261,7 +8272,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: [ContextMember.$type, NamedDecl.$type, ProjectionSource.$type, Targetable.$type]
+            superTypes: [ContextMember.$type, NamedDecl.$type, ProjectionSource.$type, ReadModel.$type, Targetable.$type]
         },
         ProjectionJoin: {
             name: ProjectionJoin.$type,
@@ -8421,6 +8432,12 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 }
             },
             superTypes: [ContextMember.$type, Targetable.$type]
+        },
+        ReadModel: {
+            name: ReadModel.$type,
+            properties: {
+            },
+            superTypes: []
         },
         RecordRef: {
             name: RecordRef.$type,
@@ -9732,9 +9749,9 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     defaultValue: [],
                     optional: true
                 },
-                projection: {
-                    name: UiReadModelUpdate.projection,
-                    referenceType: Projection.$type
+                source: {
+                    name: UiReadModelUpdate.source,
+                    referenceType: ReadModel.$type
                 }
             },
             superTypes: [UiMember.$type]
@@ -9935,7 +9952,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: [ContextMember.$type, NamedDecl.$type, ProjectionSource.$type, Targetable.$type]
+            superTypes: [ContextMember.$type, NamedDecl.$type, ProjectionSource.$type, ReadModel.$type, Targetable.$type]
         },
         WorkflowCreateDecl: {
             name: WorkflowCreateDecl.$type,

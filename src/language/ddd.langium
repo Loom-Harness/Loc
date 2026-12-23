@@ -903,10 +903,13 @@ UiNotification:
 //
 //   on OrderBoard.updated(k) { refetch(OrderBoard) }
 //
-// A folded projection finished an event: the browser receives the row's key and
-// nothing else, and reads the row through the authorised read.
+// A read model finished an event — a folded projection its row, a workflow its
+// instance: the browser receives the key and nothing else, and reads through the
+// authorised read.
+type ReadModel = Projection | Workflow;
+
 UiReadModelUpdate:
-    'on' projection=[Projection:ID] '.' 'updated'
+    'on' source=[ReadModel:ID] '.' 'updated'
         '(' bind=ID ')' '{' body+=AssignOrCallStmt* '}';
 
 // ---- page ---------------------------------------------------------------

@@ -33,6 +33,8 @@ import {
   isPostfixChain,
   isProjection,
   isProjectionOn,
+  isProperty,
+  isWorkflow,
 } from "../generated/ast.js";
 import { isWalkerPrimitive } from "../walker-stdlib.js";
 import {
@@ -464,16 +466,23 @@ export function checkUiNotification(n: UiNotification, ui: Ui, accept: Validatio
  *  projection.  Its body is a live-event handler's, and it may also refetch the
  *  read model itself. */
 function checkUiReadModelUpdate(n: UiReadModelUpdate, ui: Ui, accept: ValidationAcceptor): void {
-  const projection = n.projection?.ref;
-  if (projection && !projection.members.some(isProjectionOn)) {
-    accept("error", diagMessage("loom.ui-listener-not-read-model", { name: projection.name }), {
+  const source = n.source?.ref;
+  // Only what finishes a key: a folded projection, or a workflow with state.
+  const finishes =
+    !source ||
+    (isProjection(source) ? source.members.some(isProjectionOn) : source.members.some(isProperty));
+  if (source && !finishes) {
+    accept("error", diagMessage("loom.ui-listener-not-read-model", { name: source.name }), {
       node: n,
-      property: "projection",
+      property: "source",
       code: "loom.ui-listener-not-read-model",
     });
   }
-  const targets = refetchTargets(ui, (node) => isAggregate(node) || isProjection(node));
-  checkListenerBody(n.body, targets, `'on ${n.projection?.$refText}.updated' handler`, accept);
+  const targets = refetchTargets(
+    ui,
+    (node) => isAggregate(node) || isProjection(node) || isWorkflow(node),
+  );
+  checkListenerBody(n.body, targets, `'on ${n.source?.$refText}.updated' handler`, accept);
 }
 
 /** The names a `refetch(…)` may take: the frontend registers its queries under

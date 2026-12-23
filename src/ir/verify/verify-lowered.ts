@@ -1126,7 +1126,7 @@ function verifyUiBodies(
     // Listener toasts name the listener's binding: the event, or the row's key.
     for (const n of [...(u.notifications ?? []), ...(u.readModelListeners ?? [])]) {
       const scope: BodyScope = {
-        where: `${u.name}.on ${"projection" in n ? n.projection : n.eventType}`,
+        where: `${u.name}.on ${"source" in n ? n.source : n.eventType}`,
         index,
         params: new Set([n.bind]),
         functions,

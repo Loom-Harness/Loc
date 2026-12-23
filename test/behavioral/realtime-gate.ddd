@@ -45,6 +45,19 @@ system RealtimeGateSys {
         orderId: Order id
         create(orderId: Order id) { emit OrderReviewed { order: orderId } }
       }
+      // Two workflows with state a ui listens to: one behind a gate, one open,
+      // each started by a command and moved on by an event.
+      workflow Shipment requires currentUser.role == agent {
+        orderId: Order id
+        steps: int
+        create(orderId: Order id) { steps := steps + 1 }
+        on(e: OrderPlaced) by e.order { steps := steps + 1 }
+      }
+      workflow Followup {
+        noteId: Note id
+        steps: int
+        create(noteId: Note id) { steps := steps + 1 }
+      }
     }
   }
   storage pg { type: postgres }
@@ -62,6 +75,8 @@ system RealtimeGateSys {
     }
     on OrderBoard.updated(k) { toast("order " + k)  refetch(OrderBoard) }
     on NoteBoard.updated(k) { toast("note " + k)  refetch(NoteBoard) }
+    on Shipment.updated(k) { toast("shipment " + k)  refetch(Shipment) }
+    on Followup.updated(k) { refetch(Followup) }
   }
   deployable web { platform: web  design: shadcn  targets: d  ui: Web { Sales: d }  port: 4001  auth: ui }
   deployable d {
@@ -80,4 +95,6 @@ language Domain {
   term Review { plural: Reviews }
   term OrderBoard { plural: OrderBoards }
   term NoteBoard { plural: NoteBoards }
+  term Shipment { plural: Shipments }
+  term Followup { plural: Followups }
 }

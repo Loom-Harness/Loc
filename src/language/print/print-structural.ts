@@ -676,9 +676,7 @@ function printUiNotification(node: import("../generated/ast.js").UiNotification)
 }
 
 function printUiReadModelUpdate(node: import("../generated/ast.js").UiReadModelUpdate): string {
-  return block(`on ${node.projection.$refText}.updated(${node.bind})`, () =>
-    node.body.map(printStmt),
-  );
+  return block(`on ${node.source.$refText}.updated(${node.bind})`, () => node.body.map(printStmt));
 }
 
 function printPage(node: Page): string {

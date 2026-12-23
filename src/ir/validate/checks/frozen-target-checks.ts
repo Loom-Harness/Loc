@@ -328,7 +328,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     // would never hear it.
     backend: (ctx, sys) => {
       const listened = new Set(
-        sys.uis.flatMap((u) => (u.readModelListeners ?? []).map((n) => n.projection)),
+        sys.uis.flatMap((u) => (u.readModelListeners ?? []).map((n) => n.source)),
       );
       return ctx.projections
         .filter((p) => listened.has(p.name))
@@ -336,7 +336,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     },
     ui: (ui) =>
       (ui.readModelListeners ?? []).map((n) => ({
-        what: `ui '${ui.name}' (\`on ${n.projection}.updated\`)`,
+        what: `ui '${ui.name}' (\`on ${n.source}.updated\`)`,
         source: ui.name,
         origin: undefined,
       })),

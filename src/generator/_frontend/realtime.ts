@@ -123,7 +123,9 @@ ${subscribeHead}
 export function realtimeNeedsQueryClient(ui: UiIR): boolean {
   return (
     (ui.notifications ?? []).some((n) => (n.refetches?.length ?? 0) > 0) ||
-    (ui.readModelListeners ?? []).some((n) => n.refetches.length + n.readModels.length > 0)
+    (ui.readModelListeners ?? []).some(
+      (n) => n.refetches.length + n.readModels.length + n.workflows.length > 0,
+    )
   );
 }
 
@@ -166,22 +168,27 @@ export function buildRealtimeSwitchCases(ui: UiIR, pack: LoadedPack, indent: str
     }
     cases.push(`${indent}  break;`);
   }
-  // `on <Projection>.updated(k)`: the frame is the row's key.
+  // `on <ReadModel>.updated(k)`: the frame is the row's or the instance's key.
   const notices = [...(ui.readModelListeners ?? [])].sort((a, b) =>
-    a.projection.localeCompare(b.projection),
+    a.source.localeCompare(b.source),
   );
-  for (const name of new Set(notices.map((n) => n.projection))) {
+  for (const name of new Set(notices.map((n) => n.source))) {
     cases.push(`${indent}case ${JSON.stringify(noticeType(name))}:`);
     const keys = new Set<string>();
-    for (const n of notices.filter((x) => x.projection === name)) {
+    for (const n of notices.filter((x) => x.source === name)) {
       for (const msg of n.toasts) {
         const message = renderMessageExpr(msg, n.bind, 'String(event.key ?? "")');
         cases.push(`${indent}  ${pack.render("realtime-toast", { message }).trim()}`);
       }
       for (const r of n.refetches) keys.add(JSON.stringify([r.queryTag]));
-      // A projection is read by its own client or through a route.
+      // A projection is read by its own client or through a route; a workflow's
+      // instances by their hooks or through a route.
       for (const model of n.readModels) {
         keys.add(JSON.stringify(["projections", snake(model)]));
+        keys.add(JSON.stringify(["route"]));
+      }
+      for (const wf of n.workflows) {
+        keys.add(JSON.stringify(["workflow_instances", snake(wf)]));
         keys.add(JSON.stringify(["route"]));
       }
     }

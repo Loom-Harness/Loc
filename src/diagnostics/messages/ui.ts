@@ -30,7 +30,7 @@ export const messages = {
   "loom.ui-listener-internal-event": (p: { event: unknown }) =>
     `a ui is outside every context, so it listens only to published events: declare '${p.event}' as \`published event\`.`,
   "loom.ui-listener-not-read-model": (p: { name: unknown }) =>
-    `'on ${p.name}.updated' listens for a folded projection's updates, and '${p.name}' folds no event: it is computed on each read. Listen to the event that changes its source and \`refetch\` there.`,
+    `'on ${p.name}.updated' listens for what finishes under a key, and '${p.name}' finishes none: it is a projection that folds no event, or a workflow with no state. Listen to the event that changes its source and \`refetch\` there.`,
   "loom.ui-listener-uncarried": (p: { event: unknown }) =>
     `no \`delivery: broadcast\` channel carries '${p.event}', so no browser ever receives it. Add it to a broadcast channel's \`carries:\`.`,
   "loom.link-unknown-page": (p: { link: unknown; ui: unknown }) =>

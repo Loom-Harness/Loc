@@ -7673,12 +7673,12 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
           },
           {
             "$type": "Assignment",
-            "feature": "projection",
+            "feature": "source",
             "operator": "=",
             "terminal": {
               "$type": "CrossReference",
               "type": {
-                "$ref": "#/rules@191"
+                "$ref": "#/types@2"
               },
               "terminal": {
                 "$type": "RuleCall",
@@ -9750,7 +9750,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                         "terminal": {
                           "$type": "CrossReference",
                           "type": {
-                            "$ref": "#/types@2"
+                            "$ref": "#/types@3"
                           },
                           "terminal": {
                             "$type": "RuleCall",
@@ -9777,7 +9777,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                             "terminal": {
                               "$type": "CrossReference",
                               "type": {
-                                "$ref": "#/types@2"
+                                "$ref": "#/types@3"
                               },
                               "terminal": {
                                 "$type": "RuleCall",
@@ -9929,7 +9929,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                         "terminal": {
                           "$type": "CrossReference",
                           "type": {
-                            "$ref": "#/types@2"
+                            "$ref": "#/types@3"
                           },
                           "terminal": {
                             "$type": "RuleCall",
@@ -9956,7 +9956,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                             "terminal": {
                               "$type": "CrossReference",
                               "type": {
-                                "$ref": "#/types@2"
+                                "$ref": "#/types@3"
                               },
                               "terminal": {
                                 "$type": "RuleCall",
@@ -13274,7 +13274,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                 "terminal": {
                   "$type": "CrossReference",
                   "type": {
-                    "$ref": "#/types@3"
+                    "$ref": "#/types@4"
                   },
                   "terminal": {
                     "$type": "RuleCall",
@@ -15768,7 +15768,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                 "terminal": {
                   "$type": "CrossReference",
                   "type": {
-                    "$ref": "#/types@4"
+                    "$ref": "#/types@5"
                   },
                   "terminal": {
                     "$type": "RuleCall",
@@ -20471,7 +20471,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             "terminal": {
               "$type": "CrossReference",
               "type": {
-                "$ref": "#/types@5"
+                "$ref": "#/types@6"
               },
               "terminal": {
                 "$type": "RuleCall",
@@ -20504,7 +20504,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
         "terminal": {
           "$type": "CrossReference",
           "type": {
-            "$ref": "#/types@5"
+            "$ref": "#/types@6"
           },
           "terminal": {
             "$type": "RuleCall",
@@ -26299,6 +26299,27 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             "$type": "SimpleType",
             "typeRef": {
               "$ref": "#/rules@65"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "$type": "Type",
+      "name": "ReadModel",
+      "type": {
+        "$type": "UnionType",
+        "types": [
+          {
+            "$type": "SimpleType",
+            "typeRef": {
+              "$ref": "#/rules@191"
+            }
+          },
+          {
+            "$type": "SimpleType",
+            "typeRef": {
+              "$ref": "#/rules@185"
             }
           }
         ]

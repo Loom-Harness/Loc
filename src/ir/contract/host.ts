@@ -10,7 +10,7 @@
 // re-derives.
 
 import { noticeType } from "../../util/read-model-notice.js";
-import { readModelNotices } from "../plan/read-model-notices.js";
+import { announcedReadModels } from "../plan/read-model-notices.js";
 import type { DeployableIR, SystemIR, ThemeIR } from "../types/loom-ir.js";
 import { sourceLocaleOf } from "../types/loom-ir.js";
 import { backendServesRealtime, realtimeEventTypes } from "../util/channels.js";
@@ -93,7 +93,7 @@ export function buildFrontendHost(sys: SystemIR, deployable: DeployableIR): Fron
             ...new Set(
               contexts.flatMap((c) => [
                 ...realtimeEventTypes(c),
-                ...readModelNotices(c, sys).map((p) => noticeType(p.name)),
+                ...announcedReadModels(c, sys).map(noticeType),
               ]),
             ),
           ].sort()

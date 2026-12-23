@@ -390,11 +390,13 @@ export const uiRule = record<UiIR>("UiIR", {
   readModelListeners: list(
     record<UiReadModelListenerIR>("UiReadModelListenerIR", {
       contextName: keep,
-      projection: keep,
+      source: keep,
+      sourceKind: keep,
       bind: keep,
       toasts: exprs,
       refetches: list(refetchTarget),
       readModels: keep,
+      workflows: keep,
     }),
   ),
   functions: list(

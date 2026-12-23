@@ -22,6 +22,7 @@ import {
   isProjection,
   isProperty,
   isSystem,
+  isWorkflow,
 } from "../../language/generated/ast.js";
 import { snake } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
@@ -313,11 +314,15 @@ export function lowerUi(
   };
 }
 
-/** `on <Projection>.updated(k)` — the bind is the finished row's key, typed as
- *  the projection's key field. */
+/** `on <ReadModel>.updated(k)` — the bind is the finished row's or instance's
+ *  key, typed as the key field. */
 function lowerReadModelListener(m: UiReadModelUpdate): UiReadModelListenerIR {
-  const projection = m.projection?.ref;
-  const keyed = projection?.members.filter(isProperty).find((p) => p.name === projection.key);
+  const source = m.source?.ref;
+  const fields = source?.members.filter(isProperty) ?? [];
+  const keyed =
+    source && isProjection(source)
+      ? fields.find((p) => p.name === source.key)
+      : fields.find((p) => lowerType(p.type).kind === "id");
   const env: Env = { locals: new Map(), user: undefined, ui: true };
   const inner = withLocal(
     env,
@@ -325,9 +330,16 @@ function lowerReadModelListener(m: UiReadModelUpdate): UiReadModelListenerIR {
     "param",
     keyed ? lowerType(keyed.type) : { kind: "primitive", name: "string" },
   );
+  const system = AstUtils.getContainerOfType(m, isSystem);
+  const named = new Map<string, "projection" | "workflow">();
+  for (const n of system ? AstUtils.streamAllContents(system) : []) {
+    if (isProjection(n)) named.set(n.name, "projection");
+    else if (isWorkflow(n)) named.set(n.name, "workflow");
+  }
   const toasts: ExprIR[] = [];
   const refetches: RefetchTargetIR[] = [];
   const readModels: string[] = [];
+  const workflows: string[] = [];
   for (const stmt of m.body) {
     if (stmt.target?.head !== "refetch") {
       const arg = stmt.target?.args?.[0];
@@ -336,24 +348,22 @@ function lowerReadModelListener(m: UiReadModelUpdate): UiReadModelListenerIR {
     }
     for (const arg of stmt.target.args ?? []) {
       const name = arg.value.$type === "NameRef" ? arg.value.name : "";
-      const ownModel = name === projection?.name;
-      const system = AstUtils.getContainerOfType(m, isSystem);
-      const isModel =
-        ownModel ||
-        (system !== undefined &&
-          [...AstUtils.streamAllContents(system)].some((n) => isProjection(n) && n.name === name));
-      if (isModel) readModels.push(name);
+      const kind = named.get(name);
+      if (kind === "projection") readModels.push(name);
+      else if (kind === "workflow") workflows.push(name);
       else if (name) refetches.push({ aggregate: name, queryTag: routeSegmentFor(name) });
     }
   }
-  const context = AstUtils.getContainerOfType(projection, isBoundedContext);
+  const context = AstUtils.getContainerOfType(source, isBoundedContext);
   return {
     contextName: context?.name ?? "",
-    projection: m.projection?.$refText ?? "",
+    source: m.source?.$refText ?? "",
+    sourceKind: source && isWorkflow(source) ? "workflow" : "projection",
     bind: m.bind,
     toasts,
     refetches,
     readModels,
+    workflows,
   };
 }
 

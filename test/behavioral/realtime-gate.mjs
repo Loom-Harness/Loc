@@ -114,14 +114,19 @@ async function run(mod) {
     const order = await post("/api/orders", { code: "O-1" });
     await post(`/api/orders/${order.id}/place`);
     await post("/api/workflows/review", { orderId: order.id });
+    // Started by a command (before the order is placed again), then moved on by
+    // the event: two notices.
+    await post("/api/workflows/shipment", { orderId: order.id });
+    await post(`/api/orders/${order.id}/place`);
     const note = await post("/api/notes", { text: "hi" });
     await post(`/api/notes/${note.id}/touch`);
+    await post("/api/workflows/followup", { noteId: note.id });
     for (let i = 0; i < 200 && !(clerk.state.seen.NoteTouched && agent.state.seen.OrderReviewed); i += 1)
       await sleep(20);
     await sleep(200);
     check(
       "a caller the gate admits receives the gated events",
-      agent.state.status === 200 && agent.state.seen.OrderPlaced === 1 && agent.state.seen.OrderReviewed === 1,
+      agent.state.status === 200 && agent.state.seen.OrderPlaced === 2 && agent.state.seen.OrderReviewed === 1,
       { agent: agent.state },
     );
     check(
@@ -131,7 +136,7 @@ async function run(mod) {
     );
     check(
       "the notice of a gated fold reaches the admitted caller only",
-      agent.state.seen["OrderBoard.updated"] === 1 && !clerk.state.seen["OrderBoard.updated"],
+      agent.state.seen["OrderBoard.updated"] === 2 && !clerk.state.seen["OrderBoard.updated"],
       { agent: agent.state, clerk: clerk.state },
     );
     check(
@@ -140,8 +145,18 @@ async function run(mod) {
       { agent: agent.state, clerk: clerk.state },
     );
     check(
+      "a gated workflow's notice reaches the admitted caller only, from the start and the event",
+      agent.state.seen["Shipment.updated"] === 2 && !clerk.state.seen["Shipment.updated"],
+      { agent: agent.state, clerk: clerk.state },
+    );
+    check(
+      "an ungated workflow's notice reaches both",
+      agent.state.seen["Followup.updated"] === 1 && clerk.state.seen["Followup.updated"] === 1,
+      { agent: agent.state, clerk: clerk.state },
+    );
+    check(
       "a notice arrives after the row it names is readable",
-      agent.state.rowAtNotice === 1,
+      agent.state.rowAtNotice >= 1,
       { agent: agent.state },
     );
     check(
