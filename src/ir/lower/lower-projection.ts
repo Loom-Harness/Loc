@@ -37,6 +37,7 @@ import {
 /** What a projection's `from` may name. */
 type ProjectionSourceDecl = Aggregate | Workflow | Projection;
 
+import { projectionBypass } from "../../language/projection-bypass.js";
 import { PROJECTION_AGGREGATE_OPS } from "../../util/projection-aggregate-ops.js";
 import type {
   ExprIR,
@@ -221,7 +222,7 @@ function lowerProjectionQuery(p: Projection, env: Env): ProjectionQueryIR {
     sourceKind: sourceIsWorkflow ? "workflow" : sourceIsProjection ? "projection" : "aggregate",
     joins,
     auxiliaries,
-    ...resolveBypass(p),
+    ...resolveBypass(projectionBypass(p)),
   };
   // The `requires` gate lowers in the BARE context env (not `scope`), so
   // `currentUser` resolves but the source row's fields do not — it decides

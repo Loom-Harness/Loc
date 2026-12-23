@@ -88,6 +88,7 @@ import {
   envForPart,
   isInfallibleConversion,
 } from "./_shared.js";
+import { misfit, notBool } from "./branch-values.js";
 import { modelContents } from "./model-contents.js";
 import { checkConstructionArgTypes, checkExprCallArgs } from "./statements.js";
 
@@ -594,16 +595,17 @@ function checkValueObjectEquals(
     });
     return true;
   }
-  const actual = typeOf(argWrap.value, env);
-  if (actual.kind !== "unknown" && !isAssignable(actual, vo)) {
+  const bad = misfit(argWrap.value, env, (t) => isAssignable(t, vo));
+  if (bad) {
     accept(
       "error",
       diagMessage("loom.intrinsic-arg-type", {
         member: ms.member,
         i: 1,
-        actual: typeToString(actual),
+        actual: typeToString(bad.type),
         signature,
         expected: typeToString(vo),
+        branch: bad.branch,
       }),
       { node: argWrap, property: "value", code: "loom.intrinsic-arg-type" },
     );
@@ -715,20 +717,21 @@ export function checkIntrinsicCalls(model: Model, accept: ValidationAcceptor): v
               break;
             }
             const expected = T.prim(sig.params[i]!.replace("?", "") as never);
-            const actual = typeOf(argWrap.value, env);
-            if (
-              actual.kind !== "unknown" &&
-              !isAssignable(actual, expected) &&
-              !canPromoteLiteralTo(argWrap.value, expected)
-            ) {
+            const bad = misfit(
+              argWrap.value,
+              env,
+              (t, e) => isAssignable(t, expected) || canPromoteLiteralTo(e, expected),
+            );
+            if (bad) {
               accept(
                 "error",
                 diagMessage("loom.intrinsic-arg-type", {
                   member: ms.member,
                   i: i + 1,
-                  actual: typeToString(actual),
+                  actual: typeToString(bad.type),
                   signature: sig.signature,
                   expected: typeToString(expected),
+                  branch: bad.branch,
                 }),
                 { node: argWrap, property: "value", code: "loom.intrinsic-arg-type" },
               );
@@ -1151,11 +1154,15 @@ export function checkPropertyCheck(p: Property, env: Env, accept: ValidationAcce
   if (!p.check) return;
   checkRuleNaming(p, accept);
   checkRuleExprPurity(p.check, env, `check on '${p.name}'`, accept);
-  const t = typeOf(p.check, env);
-  if (t.kind !== "primitive" || t.name !== "bool") {
+  const bad = notBool(p.check, env);
+  if (bad) {
     accept(
       "error",
-      diagMessage("loom.property-check-not-bool", { name: p.name, actual: typeToString(t) }),
+      diagMessage("loom.property-check-not-bool", {
+        name: p.name,
+        actual: typeToString(bad.type),
+        branch: bad.branch,
+      }),
       { node: p, property: "check", code: "loom.property-check-not-bool" },
     );
   }
@@ -1169,11 +1176,15 @@ export function checkPropertyCheck(p: Property, env: Env, accept: ValidationAcce
  *  (`loom.field-mask-not-current-user`). */
 export function checkPropertyMask(p: Property, env: Env, accept: ValidationAcceptor): void {
   if (!p.maskUnless) return;
-  const t = typeOf(p.maskUnless, env);
-  if (t.kind !== "primitive" || t.name !== "bool") {
+  const bad = notBool(p.maskUnless, env);
+  if (bad) {
     accept(
       "error",
-      diagMessage("loom.mask-unless-not-bool", { name: p.name, actual: typeToString(t) }),
+      diagMessage("loom.mask-unless-not-bool", {
+        name: p.name,
+        actual: typeToString(bad.type),
+        branch: bad.branch,
+      }),
       { node: p, property: "maskUnless", code: "loom.mask-unless-not-bool" },
     );
   }
@@ -1191,19 +1202,17 @@ export function checkPropertyDefault(p: Property, env: Env, accept: ValidationAc
   checkConstructionArgTypes(p.default, env, accept);
   checkExprCallArgs(p.default, env, accept);
   const declared = resolveTypeRef(p.type);
-  const actual = typeOf(p.default, env);
-  if (
+  const bad =
     declared.kind !== "unknown" &&
-    actual.kind !== "unknown" &&
-    !isAssignable(actual, declared) &&
-    !canPromoteLiteralTo(p.default, declared)
-  ) {
+    misfit(p.default, env, (t, e) => isAssignable(t, declared) || canPromoteLiteralTo(e, declared));
+  if (bad) {
     accept(
       "error",
       diagMessage("loom.property-default-type-mismatch", {
         name: p.name,
-        actual: typeToString(actual),
+        actual: typeToString(bad.type),
         declared: typeToString(declared),
+        branch: bad.branch,
       }),
       { node: p, property: "default", code: "loom.property-default-type-mismatch" },
     );
@@ -1220,19 +1229,17 @@ export function checkParameterDefault(p: Parameter, env: Env, accept: Validation
   checkConstructionArgTypes(p.default, env, accept);
   checkExprCallArgs(p.default, env, accept);
   const declared = resolveTypeRef(p.type);
-  const actual = typeOf(p.default, env);
-  if (
+  const bad =
     declared.kind !== "unknown" &&
-    actual.kind !== "unknown" &&
-    !isAssignable(actual, declared) &&
-    !canPromoteLiteralTo(p.default, declared)
-  ) {
+    misfit(p.default, env, (t, e) => isAssignable(t, declared) || canPromoteLiteralTo(e, declared));
+  if (bad) {
     accept(
       "error",
       diagMessage("loom.parameter-default-type-mismatch", {
         name: p.name,
-        actual: typeToString(actual),
+        actual: typeToString(bad.type),
         declared: typeToString(declared),
+        branch: bad.branch,
       }),
       { node: p, property: "default", code: "loom.parameter-default-type-mismatch" },
     );
@@ -1436,22 +1443,36 @@ export function checkInvariant(inv: Invariant, env: Env, accept: ValidationAccep
     checkExprCallArgs(inv.guard, env, accept);
     checkRuleExprPurity(inv.guard, env, "invariant guard ('when ...')", accept);
   }
-  const t = typeOf(inv.expr, env);
-  if (t.kind !== "primitive" || t.name !== "bool") {
-    accept("error", diagMessage("loom.invariant-not-bool", { actual: typeToString(t) }), {
-      node: inv,
-      property: "expr",
-      code: "loom.invariant-not-bool",
-    });
+  const bad = notBool(inv.expr, env);
+  if (bad) {
+    accept(
+      "error",
+      diagMessage("loom.invariant-not-bool", {
+        actual: typeToString(bad.type),
+        branch: bad.branch,
+      }),
+      {
+        node: inv,
+        property: "expr",
+        code: "loom.invariant-not-bool",
+      },
+    );
   }
   if (inv.guard) {
-    const g = typeOf(inv.guard, env);
-    if (g.kind !== "primitive" || g.name !== "bool") {
-      accept("error", diagMessage("loom.invariant-guard-not-bool", { actual: typeToString(g) }), {
-        node: inv,
-        property: "guard",
-        code: "loom.invariant-guard-not-bool",
-      });
+    const bad = notBool(inv.guard, env);
+    if (bad) {
+      accept(
+        "error",
+        diagMessage("loom.invariant-guard-not-bool", {
+          actual: typeToString(bad.type),
+          branch: bad.branch,
+        }),
+        {
+          node: inv,
+          property: "guard",
+          code: "loom.invariant-guard-not-bool",
+        },
+      );
     }
   }
 }
@@ -1468,19 +1489,17 @@ export function checkDerived(d: DerivedProp, env: Env, accept: ValidationAccepto
   checkExprCallArgs(d.expr, env, accept);
   checkRuleExprPurity(d.expr, env, `derived '${d.name}'`, accept);
   const declared = resolveTypeRef(d.type);
-  const actual = typeOf(d.expr, env);
-  if (
+  const bad =
     declared.kind !== "unknown" &&
-    actual.kind !== "unknown" &&
-    !isAssignable(actual, declared) &&
-    !canPromoteLiteralTo(d.expr, declared)
-  ) {
+    misfit(d.expr, env, (t, e) => isAssignable(t, declared) || canPromoteLiteralTo(e, declared));
+  if (bad) {
     accept(
       "error",
       diagMessage("loom.derived-type-mismatch", {
         name: d.name,
-        actual: typeToString(actual),
+        actual: typeToString(bad.type),
         declared: typeToString(declared),
+        branch: bad.branch,
       }),
       { node: d, property: "expr", code: "loom.derived-type-mismatch" },
     );
@@ -1501,19 +1520,17 @@ export function checkFunction(
   if (fn.body) {
     checkConstructionArgTypes(fn.body, env, accept);
     checkExprCallArgs(fn.body, env, accept);
-    const actual = typeOf(fn.body, env);
-    if (
+    const bad =
       declared.kind !== "unknown" &&
-      actual.kind !== "unknown" &&
-      !isAssignable(actual, declared) &&
-      !canPromoteLiteralTo(fn.body, declared)
-    ) {
+      misfit(fn.body, env, (t, e) => isAssignable(t, declared) || canPromoteLiteralTo(e, declared));
+    if (bad) {
       accept(
         "error",
         diagMessage("loom.function-return-type-mismatch", {
           name: fn.name,
-          actual: typeToString(actual),
+          actual: typeToString(bad.type),
           declared: typeToString(declared),
+          branch: bad.branch,
         }),
         { node: fn, property: "body", code: "loom.function-return-type-mismatch" },
       );
@@ -1598,42 +1615,58 @@ function checkFunctionBlock(
       continue;
     }
     if (isPreconditionStmt(stmt) || isRequiresStmt(stmt)) {
-      const t = typeOf(stmt.expr, blockEnv);
-      if (t.kind !== "primitive" || t.name !== "bool") {
+      const bad = notBool(stmt.expr, blockEnv);
+      if (bad) {
         // Two separate `accept` calls, not one with a computed `code:` — a
         // conditional code is invisible to the catalog ratchet, which is how
         // this whole class of site kept inline wording (invariant 4).
         if (isRequiresStmt(stmt)) {
-          accept("error", diagMessage("loom.requires-not-bool", { actual: typeToString(t) }), {
-            node: stmt,
-            property: "expr",
-            code: "loom.requires-not-bool",
-          });
+          accept(
+            "error",
+            diagMessage("loom.requires-not-bool", {
+              actual: typeToString(bad.type),
+              branch: bad.branch,
+            }),
+            {
+              node: stmt,
+              property: "expr",
+              code: "loom.requires-not-bool",
+            },
+          );
         } else {
-          accept("error", diagMessage("loom.precondition-not-bool", { actual: typeToString(t) }), {
-            node: stmt,
-            property: "expr",
-            code: "loom.precondition-not-bool",
-          });
+          accept(
+            "error",
+            diagMessage("loom.precondition-not-bool", {
+              actual: typeToString(bad.type),
+              branch: bad.branch,
+            }),
+            {
+              node: stmt,
+              property: "expr",
+              code: "loom.precondition-not-bool",
+            },
+          );
         }
       }
       continue;
     }
     if (isReturnStmt(stmt)) {
       sawReturn = true;
-      const actual = typeOf(stmt.value, blockEnv);
-      if (
+      const bad =
         declared.kind !== "unknown" &&
-        actual.kind !== "unknown" &&
-        !isAssignable(actual, declared) &&
-        !canPromoteLiteralTo(stmt.value, declared)
-      ) {
+        misfit(
+          stmt.value,
+          blockEnv,
+          (t, e) => isAssignable(t, declared) || canPromoteLiteralTo(e, declared),
+        );
+      if (bad) {
         accept(
           "error",
           diagMessage("loom.function-return-type-mismatch", {
             name: fn.name,
-            actual: typeToString(actual),
+            actual: typeToString(bad.type),
             declared: typeToString(declared),
+            branch: bad.branch,
           }),
           { node: stmt, property: "value", code: "loom.function-return-type-mismatch" },
         );
