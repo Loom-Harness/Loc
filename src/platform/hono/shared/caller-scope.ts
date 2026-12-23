@@ -9,7 +9,7 @@
 // spells it, together with the tenant in use.
 
 import { T } from "../../../generator/typescript/ts-symbols.js";
-import { entryScopeKind, type ScopeKind } from "../../../ir/plan/entry-scope.js";
+import { entryScopeKind } from "../../../ir/plan/entry-scope.js";
 import type { Entry } from "../../../ir/plan/entry-surface.js";
 import { PRINCIPAL_OPERATING_ORG } from "../../../util/principal.js";
 
