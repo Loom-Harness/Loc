@@ -25,10 +25,12 @@ import type {
   SystemIR,
 } from "../types/loom-ir.js";
 import {
+  DEMO_OTHER_TENANT_ID,
   DEMO_TENANT_DATASET,
   DEMO_TENANT_ID,
   demoRoleEmail,
   demoTenantClaim,
+  hasOnlyLiveBackends,
 } from "../util/demo-tenant.js";
 import { membershipAggregateOf } from "../util/membership-aggregate.js";
 import { catalogueRoleNames } from "../util/role-names.js";
@@ -42,7 +44,7 @@ export function applyDemoTenantSeed(m: EnrichedSubdomainIR, sys: SystemIR): Enri
       const c = withDemoInvites(ctx, sys);
       const registry = c.aggregates.find((a) => a.name === registryName);
       if (!registry || !registryOnPostgres(c.name, sys)) return c;
-      const seed = demoTenantSeed(registry);
+      const seed = demoTenantSeed(registry, hasOnlyLiveBackends(sys));
       return seed ? { ...c, seeds: [...c.seeds, { ...seed, context: c.name }] } : c;
     }),
   };
@@ -108,34 +110,40 @@ function registryOnPostgres(contextName: string, sys: SystemIR): boolean {
   return sys.storages.find((s) => s.name === ds.storageName)?.type === "postgres";
 }
 
-function demoTenantSeed(registry: EnrichedAggregateIR): Omit<SeedIR, "context"> | undefined {
+function demoTenantSeed(
+  registry: EnrichedAggregateIR,
+  /** Seed the second demo tenant beside the first. */
+  second: boolean,
+): Omit<SeedIR, "context"> | undefined {
   if (registry.isAbstract || registry.extendsAggregate) return undefined;
   if (registry.persistedAs === "eventLog") return undefined;
   if (registry.savingShape && registry.savingShape !== "relational") return undefined;
-  const fields: SeedIR["rows"][number]["fields"] = [
-    { name: "id", value: lit("string", DEMO_TENANT_ID) },
-  ];
-  for (const f of registry.fields) {
-    if (f.optional || f.type.kind === "optional") continue;
-    const value = demoValue(f, registry.name);
-    if (!value) return undefined;
-    fields.push({ name: f.name, value });
+  const rows: SeedIR["rows"] = [];
+  const tenants = [{ id: DEMO_TENANT_ID, label: "Demo" }];
+  if (second) tenants.push({ id: DEMO_OTHER_TENANT_ID, label: "Other" });
+  for (const tenant of tenants) {
+    const fields: SeedIR["rows"][number]["fields"] = [
+      { name: "id", value: lit("string", tenant.id) },
+    ];
+    for (const f of registry.fields) {
+      if (f.optional || f.type.kind === "optional") continue;
+      const value = demoValue(f, `${tenant.label} ${registry.name}`);
+      if (!value) return undefined;
+      fields.push({ name: f.name, value });
+    }
+    rows.push({ aggregate: registry.name, fields });
   }
-  return {
-    dataset: DEMO_TENANT_DATASET,
-    path: "raw",
-    rows: [{ aggregate: registry.name, fields }],
-  };
+  return { dataset: DEMO_TENANT_DATASET, path: "raw", rows };
 }
 
 /** A raw-literal value for one required registry column, or `undefined` when
  *  the column's type has no obvious synthetic value. */
-function demoValue(f: FieldIR, registryName: string): ExprIR | undefined {
+function demoValue(f: FieldIR, label: string): ExprIR | undefined {
   const t = f.type;
   if (t.kind !== "primitive") return undefined;
   switch (t.name) {
     case "string":
-      return lit("string", `Demo ${registryName}`);
+      return lit("string", label);
     case "int":
     case "long":
     case "decimal":

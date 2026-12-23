@@ -1,0 +1,37 @@
+{
+  "title": "a value object of an UNHOSTED context naming the hosted context's ids, enum and value objects — the deployable declares them where the value object can read them",
+  "doc": "language",
+  "backends": [
+    "node",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/items/{id}": "getById",
+      "route:POST /api/items/{id}/update": "crudishUpdate",
+      "route:DELETE /api/items/{id}": "destroy",
+      "route:POST /api/shelfs/{id}/update": "crudishUpdate",
+      "route:DELETE /api/shelfs/{id}": "destroy",
+      "route:GET /api/items": "autoFindAll",
+      "route:GET /api/shelfs": "autoFindAll"
+    }
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7804",
+        "expect": "error",
+        "match": "CS0246.*'(ItemId|Grade|Sku)'",
+        "reason": "The .NET kernel project declares the foreign value object but not the hosted context's types it names, so the project does not build."
+      },
+      "dapper": {
+        "issue": "#7804",
+        "expect": "error",
+        "match": "CS0246.*'(ItemId|Grade|Sku)'",
+        "reason": "The .NET kernel project declares the foreign value object but not the hosted context's types it names, so the project does not build."
+      }
+    }
+  }
+}

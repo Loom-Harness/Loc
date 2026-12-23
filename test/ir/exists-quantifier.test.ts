@@ -190,6 +190,94 @@ describe("exists quantifier", () => {
     expect(JSON.stringify(node)).toContain('"lit":"null"');
   });
 
+  describe("a reference-collection membership inside the quantifier", () => {
+    const host = (platform: string) => `
+  storage a { type: postgres }
+  resource cState { for: C, kind: state, use: a }
+  deployable d { platform: ${platform}  contexts: [C]  dataSources: [cState]  port: 4000 }`;
+    const rowFilter = sys(
+      `friends: Share id[]
+        filter exists Share as s where this.friends.contains(s.id)`,
+      host("node"),
+    );
+
+    it("is admitted on the node", async () => {
+      expect(await codes(rowFilter)).toEqual([]);
+    });
+
+    const located = async (src: string) => {
+      const { model } = await parseString(src, { validate: false });
+      const found = validateLoomModel(enrichLoomModel(lowerModel(model))).filter(
+        (d) => d.severity === "error",
+      );
+      expect(found.every((d) => d.origin !== undefined)).toBe(true);
+      return found.map((d) => `${d.code} ${d.source}`);
+    };
+    const on = (src: string, platform: string) =>
+      src.replace("platform: node", `platform: ${platform}`);
+    // A list read renders the criterion as a retrieval; a paged one as a find.
+    const read = (handler: string) =>
+      sys(`friends: Share id[]`, host("node")).replace(
+        "context C {",
+        `context C has handlers {
+      criterion Friendly(who: string) of Doc = exists Share as s where s.grantee == who && this.friends.contains(s.id)
+      ${handler}`,
+      );
+    const listRead = read(`queryHandler Read(who: string): Doc[] {
+        let r = Doc.all(Friendly(who))
+        return r
+      }`);
+    const pagedRead = read(`queryHandler Read(who: string): Doc paged {
+        return Doc.all(Friendly(who), page: { offset: 0, limit: 20 })
+      }`);
+    const plainFilter = sys(
+      `friends: Share id[]
+        buddy: Share id
+        filter this.friends.contains(this.buddy)`,
+      host("node"),
+    );
+
+    it.each([
+      ["elixir", ["loom.criterion-not-selectable C/Doc"]],
+      ["python", ["loom.exists-unsupported C/Doc"]],
+      ["dotnet", ["loom.criterion-not-selectable C/Doc"]],
+      ["java", ["loom.criterion-not-selectable C/Doc"]],
+      ["dotnet { persistence: dapper }", []],
+    ])("in a row filter, on %s", async (platform, expected) => {
+      expect(await located(on(rowFilter, platform))).toEqual(expected);
+    });
+
+    it("in a list read: refused on python only", async () => {
+      expect(await located(listRead)).toEqual([]);
+      expect(await located(on(listRead, "python"))).toEqual([
+        "loom.exists-unsupported C/findAllByFriendly",
+      ]);
+      for (const p of ["elixir", "dotnet", "java"])
+        expect(await located(on(listRead, p))).toEqual([]);
+    });
+
+    it("in a paged read: refused on elixir too", async () => {
+      expect(await located(pagedRead)).toEqual([]);
+      for (const p of ["python", "elixir"]) {
+        const found = await located(on(pagedRead, p));
+        expect(found.length).toBeGreaterThan(0);
+        expect(found.every((d) => d.startsWith("loom.exists-unsupported C/"))).toBe(true);
+      }
+    });
+
+    it("outside a quantifier, a row filter is refused only where the renderer has no arm", async () => {
+      // (`contains(<column>)` is its own refusal, on every host.)
+      const src = plainFilter
+        .replace("contains(this.buddy)", "contains(currentUser.pid)")
+        .replace("system S {", "system S {\n  user { id: guid  pid: Share id }")
+        .replace("port: 4000", "port: 4000 auth: required");
+      expect(await located(src)).toEqual([]);
+      expect(await located(on(src, "python"))).toEqual([]);
+      for (const p of ["dotnet", "java", "elixir"])
+        expect(await located(on(src, p))).toEqual(["loom.criterion-not-selectable C/Doc"]);
+    });
+  });
+
   it("prints back to the source it parsed from", async () => {
     const src = sys(`filter exists Share as s where s.target == this.id`);
     const { model } = await parseString(src, { validate: false });
