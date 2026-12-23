@@ -1,0 +1,2 @@
+d: mask on GET /api/products :: Product.margin is not written by its create
+d: mask on GET /api/products/{id} :: Product.margin is not written by its create
