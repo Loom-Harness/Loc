@@ -1,0 +1,2 @@
+d DELETE /api/orgs/{id} (wrong state)
+d POST /api/bulletins/{id}/tell (no row)
