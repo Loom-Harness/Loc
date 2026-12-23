@@ -24,31 +24,35 @@ system TenantHierarchy {
 
   subdomain Core {
     tenancy using Org
-    context Books has handlers {
+    context Directory has handlers {
+      // The tenant registry; `parent` is an ordinary optional field.
+      aggregate Org is optimisticallyConcurrent, has crud {
+        name: string
+        parent: Org id?
+      }
+      // Who may found a tenant: the registry's create is the root-tenant create.
+      policy { write Org requires currentUser.role == admin }
+    }
+    context Books has handlers, multitenancy {
       // The own-tenant floor (no rule) — a parent tenant never sees a child's rows.
-      aggregate Account is tenantOwned, optimisticallyConcurrent has crud {
+      aggregate Account is optimisticallyConcurrent has crud {
         label: string
         amount: int
         operation touch() { amount := amount + 1 }
       }
       // The own-tenant floor (no rule).
-      aggregate Entry is tenantOwned, optimisticallyConcurrent has crud {
+      aggregate Entry is optimisticallyConcurrent has crud {
         label: string
       }
       // `allow local` — the floor, spelled out.
-      aggregate Memo is tenantOwned, optimisticallyConcurrent has crud {
+      aggregate Memo is optimisticallyConcurrent has crud {
         label: string
       }
       // deny write — readable, never mutated.
-      aggregate Note is tenantOwned, optimisticallyConcurrent has crud {
+      aggregate Note is optimisticallyConcurrent has crud {
         label: string
         hits: int
         operation touch() { hits := hits + 1 }
-      }
-      // The tenant registry; `parent` is an ordinary optional field.
-      aggregate Org is optimisticallyConcurrent, has crud {
-        name: string
-        parent: Org id?
       }
       criterion AnyAccount of Account = amount >= 0
       criterion AnyNote of Note = hits >= 0
@@ -69,18 +73,17 @@ system TenantHierarchy {
         allow local on Memo
         deny write on Note
       }
-      // Who may found a tenant: the registry's create is the root-tenant create.
-      policy { write Org requires currentUser.role == admin }
     }
   }
 
   api BooksApi has routes(of: Core)
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource booksState { for: Books, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Books]
-    dataSources: [booksState]
+    contexts: [Directory, Books]
+    dataSources: [directoryState, booksState]
     serves: BooksApi
     port: 4000
     auth: required

@@ -40,19 +40,24 @@ system Mem {
     tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader) }
     sensitivity { pii }
     permissions { membersManage }
-    context People has handlers {
+    context Directory has handlers {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
 
+      policy {
+        write Org requires currentUser.tenantId == "root"
+      }
+    }
+    context People has handlers, multitenancy {
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member is changeAudited, tenantOwned, optimisticallyConcurrent {
+      aggregate Member is changeAudited, optimisticallyConcurrent {
         operation rename(to: string) requires currentUser.role == admin {
           name := to
         }
       }
 
-      aggregate Doc is tenantOwned, timestamped, attributed, optimisticallyConcurrent has sharing, crud {
+      aggregate Doc is timestamped, attributed, optimisticallyConcurrent has sharing, crud {
         title: string
       }
       policy {
@@ -69,7 +74,6 @@ system Mem {
       }
 
       policy {
-        write Org requires currentUser.tenantId == "root"
         // The trail is the tenant's own: an admin reads their tenant's entries.
         read AuditEntry requires currentUser.role == admin
       }
@@ -85,11 +89,12 @@ system Mem {
     route GET "/audit/trail" -> People.Trail
   }
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource state { for: People, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [People]
-    dataSources: [state]
+    contexts: [Directory, People]
+    dataSources: [directoryState, state]
     serves: MemApi
     port: 4000
     auth: required

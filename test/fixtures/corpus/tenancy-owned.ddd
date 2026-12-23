@@ -10,7 +10,13 @@ system TenantOwned {
 
   subdomain Core {
     tenancy using Organization
-    context Billing has handlers {
+    context Plans has handlers {
+      aggregate Plan is optimisticallyConcurrent, has crud {
+        code: string
+        monthlyPrice: int
+      }
+    }
+    context Billing has handlers, multitenancy {
       payload Settled { note: string }
       payload Deferred { reason: string }
       aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud {
@@ -25,10 +31,6 @@ system TenantOwned {
           return this.amountDue
         }
       }
-      aggregate Plan is optimisticallyConcurrent, has crud {
-        code: string
-        monthlyPrice: int
-      }
       // Request-supplied references (docs/tenancy.md → "Reference
       // admission"): every `X id` that enters through a create, an update, an
       // operation parameter or a workflow parameter resolves in the target's
@@ -37,7 +39,7 @@ system TenantOwned {
       // A foreign tenant's invoice answers exactly like a missing one.
       aggregate Payment is tenantOwned, optimisticallyConcurrent has crud {
         invoice: Invoice id
-        plan: Plan id?
+        plan: Plans.Plan id?
         amount: int
         operation relink(to: Invoice id) { invoice := to }
       }
@@ -64,12 +66,13 @@ system TenantOwned {
     route GET "/invoices/by_number/{n}" -> Billing.ListInvoicesByNumber
   }
   storage primary { type: postgres }
+  resource plansState { for: Plans, kind: state, use: primary }
   resource billingState { for: Billing, kind: state, use: primary }
   resource accountsState { for: Accounts, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Billing, Accounts]
-    dataSources: [billingState, accountsState]
+    contexts: [Plans, Billing, Accounts]
+    dataSources: [plansState, billingState, accountsState]
     serves: BillingApi
     port: 4000
     auth: required
