@@ -1,3 +1,5 @@
+d: concurrency on GET /api/dossiers/{id} :: no caller the `policy {}` rules admit reaches the row to GET /api/dossiers/{{row_id}}
 d: concurrency on GET /api/orgs/{id} :: no create operation for Org, so the gate cannot seed one
+d: tenancy-floor on GET /api/dossiers :: no caller the `policy {}` rules admit reaches the row to GET /api/dossiers
 d: tenancy-floor on GET /api/orgs :: no create operation for Org, so the gate cannot seed one
 d: tenancy-floor on GET /api/orgs/{id} :: no create operation for Org, so the gate cannot seed one
