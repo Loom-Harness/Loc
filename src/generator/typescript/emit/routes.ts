@@ -902,7 +902,7 @@ export function renderHttpIndex(
             options.severalDatabases
               ? `        const dbs = ${T.DATABASES}.map(({ name }) => ${T.databaseHandle}(name));`
               : "        const dbs = [db];",
-            `        const gaps = await ${T.schemaGaps}(dbs, ${T.schema});`,
+            `        const gaps = await ${T.schemaGaps}(dbs);`,
             "        if (gaps.length > 0) {",
             `          ${renderHonoLogCall("dbError", 'error: `database does not match the model: ${gaps.join("; ")}. Record the change with \\`ddd migrate add\\` and redeploy.`')}`,
             '          return c.json({ status: "not_ready", error: "database does not match the model; see the server log" }, 503);',
