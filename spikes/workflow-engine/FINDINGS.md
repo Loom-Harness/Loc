@@ -40,7 +40,7 @@ Loom's misses: three come from the development login, which treats an unsigned c
 
 A reviewer who read both without running them found no defect in the TypeScript version and preferred it for this module, because an interpreter wants one lock and one transaction. For a product of many ordinary modules the reviewer preferred Loom, with engine-like cores written by hand.
 
-A second agent got only a ten-line brief and planned a first version, without code. It reached the locking, the role checks, the 409s, crash recovery and safe migrations unprompted. It left out or postponed approval time limits, loops, metrics, parked deliveries, OpenAPI, request ids and security headers. So the spec helped the TypeScript version mostly with operations, not with the core rules.
+A second agent got only a ten-line brief and planned a first version, without code. It reached the locking, the role checks, the 409s, crash recovery and safe migrations unprompted. It left out or postponed approval time limits, loops, metrics, parked deliveries, OpenAPI, request ids and security headers. That is a large gap: two features users would ask for, and most of what it takes to operate the engine. The Loom version has all of it, and only the time limits and loops cost model lines. So the spec, not the author, put these into the TypeScript version, and a comparison from a plain brief would favour Loom more. A plan also promises more than first code delivers.
 
 ## Young platform, or design?
 
