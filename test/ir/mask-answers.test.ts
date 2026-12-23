@@ -55,6 +55,23 @@ const query = (returns: string, body: string, header = "") =>
 const command = (returns: string, body: string) =>
   `commandHandler Q(emp: Emp id): ${returns} { let e = Emp.get(emp)  ${body} }`;
 
+describe("a declared error raised with `fail`", () => {
+  const raise = (cost: string) =>
+    command("int or TooLow", `if e.rate < 0 { fail TooLow { cost: ${cost} } }  return e.rate`);
+
+  it("is refused where a field carries the masked value", async () => {
+    expect(await found(raise("e.pay"))).toHaveLength(1);
+    expect(await found(raise("e.rate"))).toEqual([]);
+  });
+
+  it("is accepted where that field is written `exposed(…)`", async () => {
+    const { model: ast, errors } = await parseString(model(raise("exposed(e.pay)")));
+    expect(errors).toEqual([]);
+    const codes = validateLoomModel(toLoomModel(ast)).map((d) => d.code);
+    expect(codes.filter((c) => c?.startsWith("loom.mask-"))).toEqual(["loom.mask-exposed"]);
+  });
+});
+
 describe("a result computed from a masked field is refused", () => {
   it.each([
     ["the value", query("int", "return e.pay")],
@@ -188,7 +205,7 @@ describe("a refusal may depend on a masked value", () => {
 });
 
 describe("an argument a rule names in its refusal", () => {
-  const op = `operation raise(by: int) { precondition enough: by > 10  rate := by }`;
+  const op = `operation raise(by: int) { precondition enough: by > 10 }`;
 
   it("is refused when it is computed from a masked field", async () => {
     const hits = await found(
@@ -226,8 +243,9 @@ describe("an argument a rule names in its refusal", () => {
   });
 });
 
-it("`exposed` on the field accepts every answer of it", async () => {
+it("`exposed(…)` accepts the one answer it is written in", async () => {
+  expect(await found(query("bool", "return exposed(e.pay > 1)"))).toEqual([]);
   expect(
-    await found(query("bool", "return e.open > 1"), `open: int exposed mask unless ${HR}`),
-  ).toEqual([]);
+    await found(query("Card", "return Card { pay: exposed(e.pay), name: e.badge }")),
+  ).toHaveLength(1);
 });

@@ -379,7 +379,8 @@ class Sweep {
     // Where a header or the path names the tenant, the token's claim decides
     // nothing: it names the other one here, so a read that asks it is caught.
     const claimNames = (this.facts.tenantSource?.kind ?? "claim") === "claim";
-    for (const tenant of this.facts.tenantField ? (["A", "B"] as const) : (["A"] as const)) {
+    // Every tenancy gets two tenants, a header or path one with no claim too.
+    for (const tenant of this.facts.tenantSource ? (["A", "B"] as const) : (["A"] as const)) {
       for (const combo of combos) {
         const claims: Json = {};
         for (const f of this.facts.user) {
@@ -842,8 +843,9 @@ class Sweep {
     const source = this.facts.tenantSource;
     if (!source) return req;
     // A switch into another tenant may need a reason; without one it would be
-    // refused for the missing header and the gate behind it never asked.
-    if (!own) {
+    // refused for the missing header and the gate behind it never asked.  A
+    // header or path source has no home org, so every entry there is a switch.
+    if (!own || source.kind !== "claim") {
       req = { ...req, headers: { ...req.headers, [ACCESS_REASON_HEADER]: "attack sweep" } };
     }
     if (source.kind === "path") return { ...req, path: `/${this.tenants[org]}${req.path}` };

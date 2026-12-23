@@ -19,7 +19,7 @@
 
 import { plural } from "../../util/naming.js";
 import type { AggregateIR, RepositoryIR, WorkflowStmtIR } from "../types/loom-ir.js";
-import { contextSaveResolver, type SaveResolver } from "./domain-service-tier.js";
+import { type AggregateOpResolver, aggregateOpResolver } from "./domain-service-tier.js";
 import { bodyEffects } from "./effects.js";
 import { walkWorkflowStmtsDeep } from "./walk.js";
 
@@ -38,7 +38,7 @@ export interface WriteScopeGuard {
 export interface WriteScopeContext {
   /** Locals the body binds to an aggregate it constructs (`factory-let`). */
   readonly created: ReadonlySet<string>;
-  readonly resolver: SaveResolver;
+  readonly resolveAggOp: AggregateOpResolver;
   /** Aggregates whose write scope is narrower than their read scope, each
    *  with the repository the body saves it through. */
   readonly narrowed: ReadonlyMap<string, string>;
@@ -48,7 +48,6 @@ export interface WriteScopeContext {
 export interface WriteScopeHost {
   readonly aggregates: readonly AggregateIR[];
   readonly repositories: readonly Pick<RepositoryIR, "name" | "aggregateName">[];
-  readonly domainServices: Parameters<typeof contextSaveResolver>[0]["domainServices"];
 }
 
 /** The {@link WriteScopeContext} of one body in `ctx`. */
@@ -70,7 +69,7 @@ export function writeScopeContext(
       narrowed.set(a.name, repoFor.get(a.name) ?? plural(a.name));
     }
   }
-  return { created, resolver: contextSaveResolver(ctx), narrowed };
+  return { created, resolveAggOp: aggregateOpResolver(ctx), narrowed };
 }
 
 /** The ref kinds a held row is named by: a `let` / loop variable, or a
@@ -91,7 +90,7 @@ export function writeScopeGuards(st: WorkflowStmtIR, cx: WriteScopeContext): Wri
     seen.add(name);
     out.push({ name, aggName, repoName });
   };
-  for (const e of bodyEffects({ statements: [st], savesAtExit: [] }, cx.resolver)) {
+  for (const e of bodyEffects({ statements: [st], savesAtExit: [] }, cx.resolveAggOp)) {
     if (e.scope.length > 0) continue;
     if (e.kind === "mutate" && e.target.kind === "aggregate") {
       add(e.target.name, e.target.aggName);
