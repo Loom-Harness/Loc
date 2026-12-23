@@ -464,7 +464,11 @@ function wireParseGuard(
  *  `parsed`. */
 function wireLocal(expr: string): string {
   const path = expr.split(/[^A-Za-z0-9]+/).filter((part) => part !== "" && part !== "Value");
-  const word = path.slice(1).map(upperFirst).join("");
+  const word = path
+    .slice(1)
+    .map(upperFirst)
+    .filter((part, i, all) => part !== all[i - 1])
+    .join("");
   return reservedLocal(word === "" ? "parsed" : lowerFirst(word), expr);
 }
 

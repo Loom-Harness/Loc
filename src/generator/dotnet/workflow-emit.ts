@@ -2680,13 +2680,13 @@ function renderController(
         : "";
     const send =
       result && er && result.type.kind === "union"
-        ? `        var result = await _mediator.Send(cmd);\n` +
+        ? `        var result = await _mediator.Send(__command);\n` +
           entryControllerAnswer(er, result.type, ctx, ns, "result", "        ").join("\n") +
           "\n"
         : result
-          ? `        var result = await _mediator.Send(cmd);\n` +
+          ? `        var result = await _mediator.Send(__command);\n` +
             `        return Ok(result${result.type.kind === "id" ? ".Value" : ""});\n`
-          : `        await _mediator.Send(cmd);\n` + `        return NoContent();\n`;
+          : `        await _mediator.Send(__command);\n` + `        return NoContent();\n`;
     blocks.push(
       `    [HttpPost("${snake(wf.name)}")]\n` +
         success +
@@ -2694,7 +2694,7 @@ function renderController(
         `    public async Task<IActionResult> ${DOMAIN_NAMES.csharp.type(camelId(opWorkflow(wf.name)))}([FromBody] ${DOMAIN_NAMES.csharp.type(wf.name)}Request request)\n` +
         `    {\n` +
         (wireValidator ? `        new ${wireValidator}().ValidateAndThrow(request);\n` : "") +
-        `        var cmd = new ${DOMAIN_NAMES.csharp.type(wf.name)}Command(\n            ${cmdArgs});\n` +
+        `        var __command = new ${DOMAIN_NAMES.csharp.type(wf.name)}Command(\n            ${cmdArgs});\n` +
         clearIfMatch +
         send +
         `    }\n`,
