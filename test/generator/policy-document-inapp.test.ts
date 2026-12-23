@@ -93,12 +93,12 @@ describe("policy × shape: document — node (Hono/Drizzle)", () => {
   });
 
   // A criterion read over a `shape: document` aggregate
-  // (`Things.find(Labelled(l))`) calls `things.runFindAllByLabelled(…)`, which
+  // (`Things.find(Labelled(l))`) calls `things.findLabelled(…)`, which
   // filters in-app under the same ladder as the by-id reads, as java's does.
   it("the same predicate narrows a criterion read, not just findById", async () => {
     const thing = await fileContaining("node", "thing.repository");
-    const method = thing.slice(thing.indexOf("async runFindAllByLabelled("));
-    expect(method).toContain("async runFindAllByLabelled(");
+    const method = thing.slice(thing.indexOf("async findLabelled("));
+    expect(method).toContain("async findLabelled(");
     expect(method).toContain("x.label === l");
   });
 

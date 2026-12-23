@@ -245,7 +245,7 @@ language Domain { term Cart { plural: Carts } }
       // The trace-on signature picks up an __op string param so
       // invariant_evaluated lines can carry op context — invariants run
       // from a shared helper that has no direct view of the caller.
-      expect(orderDomain).toMatch(/private _assertInvariants\(__op: string\): void \{/);
+      expect(orderDomain).toMatch(/private _assertInvariants\(operation: string\): void \{/);
       // Every call site threads its op label.  Ctor → "<init>" sentinel
       // so the line is distinguishable from in-operation invariants.
       expect(orderDomain).toMatch(/this\._assertInvariants\("<init>"\);/);
@@ -254,17 +254,17 @@ language Domain { term Cart { plural: Carts } }
       // operations, but at minimum one literal label must be threaded).
       expect(orderDomain).toMatch(/this\._assertInvariants\("[a-zA-Z][a-zA-Z0-9]*"\);/);
       // Invariant body: boolean bound, traced, then conditional throw.
-      expect(orderDomain).toMatch(/const __inv_\d+_ok = \(/);
+      expect(orderDomain).toMatch(/const holds\d* = \(/);
       expect(orderDomain).toMatch(
-        /requestLog\(\)\.trace\(\{ event: "invariant_evaluated", aggregate: "Order(Line)?", op: __op, expr: "[^"]+", passed: __inv_\d+_ok \}\)/,
+        /requestLog\(\)\.trace\(\{ event: "invariant_evaluated", aggregate: "Order(Line)?", op: operation, expr: "[^"]+", passed: holds\d* \}\)/,
       );
-      expect(orderDomain).toMatch(/if \(!__inv_\d+_ok\) throw new DomainError\(/);
+      expect(orderDomain).toMatch(/if \(!holds\d*\) throw new DomainError\(/);
       // A GUARDED invariant logs ONLY when the guard applies — the
       // `if (this._status === …) {` body wraps the const+trace+throw
       // (so an inapplicable invariant doesn't pollute the stream).
       // sales.ddd's Order has `invariant lines.count > 0 when status == Confirmed`.
       expect(orderDomain).toMatch(
-        /if \(this\._status === OrderStatus\.Confirmed\) \{\n\s+const __inv_\d+_ok =/,
+        /if \(this\._status === OrderStatus\.Confirmed\) \{\n\s+const holds\d* =/,
       );
     });
 
@@ -276,12 +276,12 @@ language Domain { term Cart { plural: Carts } }
       // create: payload bound to `__wire` so c.json doesn't re-evaluate, +
       // wire_out fires immediately before the return.
       expect(routes).toMatch(
-        /const __wire = \{ id: __result as string \};\n\s+.*\.get\("log"\)\.trace\(\{ event: "wire_out", keys: Object\.keys\(__wire as Record<string, unknown>\) \}\);\n\s+return httpCtx\.json\(__wire, 201\);/,
+        /const wire = \{ id: result as string \};\n\s+.*\.get\("log"\)\.trace\(\{ event: "wire_out", keys: Object\.keys\(wire as Record<string, unknown>\) \}\);\n\s+return httpCtx\.json\(wire, 201\);/,
       );
       // get-by-id success: same pattern, with the existing z.infer cast
       // kept at the binding so the response shape still typechecks.
       expect(routes).toMatch(
-        /const __wire = __result as z\.infer<typeof OrderResponse>;\n\s+.*"wire_out"[^\n]+\n\s+return httpCtx\.json\(__wire, 200\);/,
+        /const wire = result as z\.infer<typeof OrderResponse>;\n\s+.*"wire_out"[^\n]+\n\s+return httpCtx\.json\(wire, 200\);/,
       );
       const wireOuts = routes.match(/event: "wire_out"/g) ?? [];
       expect(wireOuts.length).toBeGreaterThanOrEqual(2);
@@ -291,11 +291,11 @@ language Domain { term Cart { plural: Carts } }
       const files = await generateBackendFromFile("examples/sales.ddd", "node"); // no emitTrace
       const routes = apiRoutes(files);
       expect(routes).not.toMatch(/event: "wire_out"/);
-      expect(routes).not.toMatch(/const __wire =/);
+      expect(routes).not.toMatch(/const wire =/);
       // Original one-line returns unchanged.
-      expect(routes).toMatch(/return httpCtx\.json\(\{ id: __result as string \}, 201\);/);
+      expect(routes).toMatch(/return httpCtx\.json\(\{ id: result as string \}, 201\);/);
       expect(routes).toMatch(
-        /return httpCtx\.json\(__result as z\.infer<typeof OrderResponse>, 200\);/,
+        /return httpCtx\.json\(result as z\.infer<typeof OrderResponse>, 200\);/,
       );
     });
 
@@ -320,9 +320,9 @@ language Domain { term Cart { plural: Carts } }
       // validated shape is what's logged.  `keys: Object.keys(body as
       // Record<string, unknown>)` is the safe runtime read (Zod always
       // returns a plain object).
-      expect(routesOn).toMatch(/const __body = httpCtx\.req\.valid\("json"\);[\s\S]+?wire_in/);
+      expect(routesOn).toMatch(/const requestBody = httpCtx\.req\.valid\("json"\);[\s\S]+?wire_in/);
       expect(routesOn).toMatch(
-        /\.get\("log"\)\.trace\(\{ event: "wire_in", keys: Object\.keys\(__body as Record<string, unknown>\) \}\)/,
+        /\.get\("log"\)\.trace\(\{ event: "wire_in", keys: Object\.keys\(requestBody as Record<string, unknown>\) \}\)/,
       );
 
       // Off: no wire_in lines, no keys-of-body — operation route stays
@@ -348,13 +348,13 @@ language Domain { term Cart { plural: Carts } }
         /requestLog\(\)\.trace\(\{ event: "tx_rollback", .*error: txErr instanceof Error \? txErr\.message : String\(txErr\) \}\)/,
       );
       // child_synced per upsert in the save's child loop — action read
-      // from `existingIds<Cap>` (set before the upsert) so it tags
+      // from `existing<Part>Ids` (set before the upsert) so it tags
       // insert vs update without a second round-trip.
       expect(repo).toMatch(
-        /const childAction = existingIdsLines\.has\(child\.id as string\) \? "update" : "insert";/,
+        /const orderLineAction = existingOrderLineIds\.has\(orderLine\.id as string\) \? "update" : "insert";/,
       );
       expect(repo).toMatch(
-        /requestLog\(\)\.trace\(\{ event: "child_synced", parent: "Order", part: "OrderLine", id: child\.id as string, action: childAction \}\)/,
+        /requestLog\(\)\.trace\(\{ event: "child_synced", parent: "Order", part: "OrderLine", id: orderLine\.id as string, action: orderLineAction \}\)/,
       );
     });
 
@@ -378,7 +378,7 @@ language Domain { term Cart { plural: Carts } }
       // temps — the trace-off path must produce identical source to
       // before Phase 6b shipped.
       expect(orderDomain).toMatch(/private _assertInvariants\(\): void \{/);
-      expect(orderDomain).not.toMatch(/__inv_\d+_ok/);
+      expect(orderDomain).not.toMatch(/holds\d*/);
       expect(orderDomain).not.toMatch(/event: "invariant_evaluated"/);
       // Call sites stay no-arg.
       expect(orderDomain).toMatch(/this\._assertInvariants\(\);/);
@@ -402,11 +402,11 @@ language Domain { term Cart { plural: Carts } }
       // precondition_evaluated — boolean bound to a temp so BOTH pass
       // and fail outcomes log, then the conditional throw fires off the
       // same temp.
-      expect(orderDomain).toMatch(/const __pre_\d+_ok = \(/);
+      expect(orderDomain).toMatch(/const holds\d* = \(/);
       expect(orderDomain).toMatch(
-        /requestLog\(\)\.trace\(\{ event: "precondition_evaluated", aggregate: "Order", op: "[a-zA-Z]+", expr: "[^"]+", passed: __pre_\d+_ok \}\)/,
+        /requestLog\(\)\.trace\(\{ event: "precondition_evaluated", aggregate: "Order", op: "[a-zA-Z]+", expr: "[^"]+", passed: holds\d* \}\)/,
       );
-      expect(orderDomain).toMatch(/if \(!__pre_\d+_ok\) throw new DomainError\(/);
+      expect(orderDomain).toMatch(/if \(!holds\d*\) throw new DomainError\(/);
     });
 
     it("health + ready probes emit health_ok / db_error / health_degraded via the request logger", async () => {
@@ -482,17 +482,17 @@ language Domain { term Order { plural: Orders } }
       )!;
       // The single-row key lookup: a no-result query is still observable…
       expect(repo).toContain(
-        'requestLog().debug({ event: "find_executed", aggregate: "Order", find: "findByCode", rows: 0 });',
+        'requestLog().debug({ event: "find_executed", aggregate: "Order", find: "findOrdersByCode", rows: 0 });',
       );
       expect(repo).toContain(
         'requestLog().debug({ event: "find_executed", aggregate: "Order", find: "findByCode", rows: 1 });',
       );
       // …and the criterion list read reports its row count on both branches.
       expect(repo).toContain(
-        'requestLog().debug({ event: "find_executed", aggregate: "Order", find: "runFindAllByOrdersByCode", rows: 0 });',
+        'requestLog().debug({ event: "find_executed", aggregate: "Order", find: "findOrdersByCode", rows: 0 });',
       );
       expect(repo).toContain(
-        'requestLog().debug({ event: "find_executed", aggregate: "Order", find: "runFindAllByOrdersByCode", rows: result.length });',
+        'requestLog().debug({ event: "find_executed", aggregate: "Order", find: "findOrdersByCode", rows: result.length });',
       );
     });
 
@@ -592,7 +592,7 @@ language Domain { term Order { plural: Orders } }
       // RFC 7807: trace_id rides the x-request-id response header (off the
       // body); each status arm returns an application/problem+json body.
       expect(routes).toMatch(
-        /"content-type": "application\/problem\+json", "x-request-id": trace_id/,
+        /"content-type": "application\/problem\+json", "x-request-id": traceId/,
       );
       expect(routes).toMatch(
         /return problem\(403, "Forbidden", err\.detail, "problem\.forbidden"\)/,
@@ -605,7 +605,7 @@ language Domain { term Order { plural: Orders } }
         /return problem\(404, "Not Found", err\.message, "problem\.not-found"\)/,
       );
       expect(routes).toMatch(
-        /return problem\(500, "Internal Server Error", "internal", "problem\.internal", \{ requestId: trace_id \}\)/,
+        /return problem\(500, "Internal Server Error", "internal", "problem\.internal", \{ requestId: traceId \}\)/,
       );
     });
 
@@ -618,10 +618,10 @@ language Domain { term Order { plural: Orders } }
       // (zod-openapi's Env constraint rejects custom Variables) — the
       // same shape the trace_id read uses.
       expect(dispatch).toMatch(
-        /requestLog\(\)\.info\(\{ event: "aggregate_created", aggregate: "Order", id: o\.id as string \}\)/,
+        /requestLog\(\)\.info\(\{ event: "aggregate_created", aggregate: "Order", id: order\.id as string \}\)/,
       );
       expect(dispatch).toMatch(
-        /requestLog\(\)\.info\(\{ event: "operation_invoked", aggregate: "Order", op: "[^"]+", id: o\.id as string \}\)/,
+        /requestLog\(\)\.info\(\{ event: "operation_invoked", aggregate: "Order", op: "[^"]+", id: order\.id as string \}\)/,
       );
       // onError: client/domain faults → warn; system faults → error.
       expect(routes).toMatch(
@@ -695,7 +695,7 @@ language Domain { term Order { plural: Orders } }
       'const ordersActiveForCustomerCriterion = (forCustomer: Ids.CustomerId) => and(eq(schema.orders.customerId, forCustomer), eq(schema.orders.status, "Draft"));',
     );
     expect(repo).toMatch(
-      /async runFindAllByOrdersActiveForCustomer\([\s\S]*?\.where\(ordersActiveForCustomerCriterion\(forCustomer\)\)/,
+      /async findActiveForCustomer\([\s\S]*?\.where\(ordersActiveForCustomerCriterion\(forCustomer\)\)/,
     );
     // `as never` casts are gone from generated reads.
     expect(repo).not.toMatch(/as never/);
@@ -802,7 +802,7 @@ language Domain { term Order { plural: Orders } }
     const routes = [...files].find(([p]) => p.endsWith("sales/dispatch.ts"))![1];
     expect(routes).not.toMatch(/order-extern/);
     expect(routes).not.toMatch(/externHandlers/);
-    expect(routes).toMatch(/o\.confirm\(\);/);
+    expect(routes).toMatch(/order\.confirm\(\);/);
 
     // 5. No boot-time registry verify — a missing impl is a COMPILE error now.
     const httpIndex = files.get("host/app.ts")!;
@@ -844,7 +844,7 @@ language Domain { term Order { plural: Orders } }
       // The op is aggregate-owned now: the handler just calls it (preconditions →
       // hook → invariants run inside the method).  No editor, no registry, no
       // per-op ExternHandlerError wrap.
-      expect(dispatch).toMatch(/o\.confirm\(\);/);
+      expect(dispatch).toMatch(/order\.confirm\(\);/);
       expect(dispatch).not.toMatch(/_externEditor|externHandlers|throw new ExternHandlerError\(/);
       expect(routes).not.toMatch(/_externEditor/);
       expect(routes).not.toMatch(/externHandlers/);
@@ -852,7 +852,7 @@ language Domain { term Order { plural: Orders } }
       // The shared onError still maps a stray ExternHandlerError (a Phase-1
       // extern commandHandler failure) to a 500 problem body.
       expect(routes).toMatch(
-        /return problem\(500, "Internal Server Error", "internal", "problem\.internal", \{ requestId: trace_id \}\)/,
+        /return problem\(500, "Internal Server Error", "internal", "problem\.internal", \{ requestId: traceId \}\)/,
       );
     });
 
@@ -961,8 +961,8 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
     expect(wf).toMatch(
       /workflowEvents\.push\(\{ type: "OrderPlaced", order: order\.id, at: placedAt \}\);/,
     );
-    expect(wf).toMatch(/await new CustomerRepository\(tx, __deferred\)\.save\(customer\);/);
-    expect(wf).toMatch(/await new OrderRepository\(tx, __deferred\)\.save\(order\);/);
+    expect(wf).toMatch(/await new CustomerRepository\(tx, deferredEvents\)\.save\(customer\);/);
+    expect(wf).toMatch(/await new OrderRepository\(tx, deferredEvents\)\.save\(order\);/);
     expect(wf).toMatch(/for \(const ev of workflowEvents\) await events\.dispatch\(ev\);/);
     // Non-transactional: the transaction opens after the body, at the write
     // point, not around it.
@@ -1004,7 +1004,7 @@ language Domain { term Customer { plural: Customers } }
     expect(wf).toMatch(/await db\.transaction\(async \(tx\) => \{/);
     // The tx repository gets the buffering dispatcher, flushed after commit
     // (banking-eval B-04 — see transactional-workflow-event-deferral.test.ts).
-    expect(wf).toMatch(/const customers = new CustomerRepository\(tx, __deferred\);/);
+    expect(wf).toMatch(/const customers = new CustomerRepository\(tx, deferredEvents\);/);
     // Save inside the tx callback.
     const txOpen = wf.indexOf("db.transaction(async");
     const saveIdx = wf.indexOf("await customers.save(target);");
@@ -1040,7 +1040,7 @@ language Domain { term Order { plural: Orders } }
     expect(wf).not.toMatch(/externHandlers/);
     expect(wf).toMatch(/order\.confirm\(\);/);
     // The save still happens at the workflow's end.
-    expect(wf).toMatch(/await new OrderRepository\(tx, __deferred\)\.save\(order\);/);
+    expect(wf).toMatch(/await new OrderRepository\(tx, deferredEvents\)\.save\(order\);/);
   });
 
   it("workflow op-call to a parameterized extern passes the args straight through", async () => {
@@ -1374,7 +1374,7 @@ language Domain { term Order { plural: Orders } }
       expect(route).toMatch(
         /const currentUser = \(httpCtx as unknown as \{ get\(k: "currentUser"\)/,
       );
-      expect(dispatch).toMatch(/o\.cancel\(currentUser\)/);
+      expect(dispatch).toMatch(/order\.cancel\(currentUser\)/);
     });
 
     const SRC_WORKFLOW_GUARD = `
@@ -1537,14 +1537,14 @@ language Domain { term Order { plural: Orders } }
       const route = [...files].find(([p]) => p.endsWith("orders/dispatch.ts"))![1];
       const gate = route.indexOf('throw new ForbiddenError("Forbidden: currentUser.role');
       const load = route.indexOf("await orders.getById(");
-      const call = route.indexOf("o.cancel(");
+      const call = route.indexOf("order.cancel(");
       expect(gate).toBeGreaterThan(-1);
       // The gate reads no row, so the gate ladder runs it before the load (a
       // refused caller learns nothing about the row) and so before the call.
       expect(gate).toBeLessThan(load);
       expect(load).toBeLessThan(call);
       // The aggregate method no longer takes the principal.
-      expect(route).toMatch(/o\.cancel\(\);/);
+      expect(route).toMatch(/order\.cancel\(\);/);
     });
 
     it("errors.ts exports ForbiddenError", async () => {
@@ -1594,7 +1594,7 @@ language Domain { term Order { plural: Orders } }
       // The `when` state gate runs inside the aggregate method the handler
       // calls after its gate ladder, so it can only answer 409 once the 403
       // ladder passed.
-      const call = dispatch.indexOf("o.cancel(");
+      const call = dispatch.indexOf("order.cancel(");
       expect(forbidden).toBeGreaterThan(-1);
       expect(call).toBeGreaterThan(-1);
       expect(forbidden).toBeLessThan(call);
@@ -1609,7 +1609,7 @@ language Domain { term Order { plural: Orders } }
       // `reason` here would not even compile.
       expect(route).toMatch(/cmd\.reason !== ""/);
       // A row-aware term still resolves against the loaded aggregate.
-      expect(route).toMatch(/o\.amount > 0/);
+      expect(route).toMatch(/order\.amount > 0/);
       expect(nodeFile(files, "domain/order.ts")!).not.toMatch(/ForbiddenError/);
     });
 

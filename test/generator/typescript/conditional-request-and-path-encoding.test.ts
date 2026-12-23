@@ -97,10 +97,12 @@ describe("conditional requests — ETag out, If-Match in", () => {
     const routes = fileEndingWith(files, "-api/routes.ts");
     const dispatch = fileEndingWith(files, "/dispatch.ts");
     // The read hands the client a tag...
-    expect(routes).toContain('httpCtx.header("etag", versionETag(__cc.rowVersion!));');
+    expect(routes).toContain('httpCtx.header("etag", versionETag(concurrency.rowVersion!));');
     // ...and the write parses the header it gets back through the shared
     // helper, NOT `Number(...)` on a quoted string.
-    expect(dispatch).toContain("const __expected = parseIfMatch(__cc.ifMatch, o.rowVersion);");
+    expect(dispatch).toContain(
+      "const expectedVersion = parseIfMatch(concurrency.ifMatch, order.rowVersion);",
+    );
     expect(routes + dispatch).not.toContain("Number(ifMatch)");
     // Both helpers are imported (the import list is patched by usage).
     expect(dispatch).toMatch(

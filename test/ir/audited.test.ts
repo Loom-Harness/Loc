@@ -259,15 +259,15 @@ describe("audited — TypeScript emission", () => {
     // the root one: dispatching inside the caller's open transaction
     // deadlocks an in-process subscriber on a single-connection driver
     // (see audited-route-dispatch.test.ts).
-    expect(routes).toContain("const carts = new CartRepository(tx, __deferred);");
-    expect(routes).toContain("await carts.save(o);");
+    expect(routes).toContain("const carts = new CartRepository(tx, deferredEvents);");
+    expect(routes).toContain("await carts.save(cart);");
     expect(routes).toContain("await tx.insert(schema.auditRecordsOf.C.Cart).values({");
     expect(routes).toContain('operationId: "cancelCart",');
     expect(routes).toContain('action: "cancel",');
     expect(routes).toContain('targetType: "Cart",');
-    expect(routes).toContain("targetId: o.id as string,");
-    expect(routes).toContain("const __auditBefore0 = carts.toWire(o);");
-    expect(routes).toContain("after: carts.toWire(o),");
+    expect(routes).toContain("targetId: cart.id as string,");
+    expect(routes).toContain("const auditBefore = carts.toWire(cart);");
+    expect(routes).toContain("after: carts.toWire(cart),");
   });
 
   it("stamps the request correlation id + scope id onto the audit row from the carrier", async () => {
@@ -282,9 +282,9 @@ describe("audited — TypeScript emission", () => {
     expect(routes).toContain(
       'import {\n  requestContext,\n  requestLog,\n} from "../platform/obs/als";',
     );
-    expect(routes).toContain("const __auditCtx0 = requestContext();");
-    expect(routes).toContain("correlationId: __auditCtx0?.correlationId ?? null,");
-    expect(routes).toContain("scopeId: __auditCtx0?.scopeId ?? null,");
+    expect(routes).toContain("const auditContext = requestContext();");
+    expect(routes).toContain("correlationId: auditContext?.correlationId ?? null,");
+    expect(routes).toContain("scopeId: auditContext?.scopeId ?? null,");
   });
 
   it("instruments only the audited operation, not the plain one", async () => {
@@ -353,25 +353,25 @@ describe("audited — workflow capture", () => {
     // scope under the request (parentId chains to the root).
     expect(wf).toContain("await runInChildContext(async () => {");
     // before/after wire snapshots bracket the audited call (via the repo).
-    expect(wf).toContain("const __auditBefore0 = carts.toWire(cart);");
-    expect(wf).toContain("const __auditAfter0 = carts.toWire(cart);");
+    expect(wf).toContain("const auditBefore = carts.toWire(cart);");
+    expect(wf).toContain("const auditAfter = carts.toWire(cart);");
     // The row is queued and written after the exit save, so its `after`
     // snapshot is the SAVED aggregate (the save advances its version), as the
     // per-operation route records it.
-    expect(wf).toContain("const __auditAfterSave: ((tx: typeof db) => Promise<void>)[] = [];");
-    const save = wf.indexOf("await new CartRepository(tx, __deferred).save(cart);");
-    const drain = wf.indexOf("for (const __audit of __auditAfterSave) await __audit(tx);");
+    expect(wf).toContain("const auditAfterSave: ((tx: typeof db) => Promise<void>)[] = [];");
+    const save = wf.indexOf("await new CartRepository(tx, deferredEvents).save(cart);");
+    const drain = wf.indexOf("for (const audit of auditAfterSave) await audit(tx);");
     expect(save, "exit save").toBeGreaterThan(-1);
     expect(drain, "audit drain after the exit save").toBeGreaterThan(save);
     expect(wf).toContain("await tx.insert(schema.auditRecordsOf.C.Cart).values({");
     expect(wf).toContain('action: "cancel",');
     expect(wf).toContain('targetType: "Cart",');
-    expect(wf).toContain("targetId: (__auditAfter0 as { id: string }).id,");
+    expect(wf).toContain("targetId: (auditAfter as { id: string }).id,");
     expect(wf).toContain("actor: auditActor(),");
     expect(wf).toContain(
       'import {\n  auditActor,\n  auditOperatingOrg,\n} from "../platform/audit/actor";',
     );
-    expect(wf).toContain("parentId: __auditCtx0?.parentId ?? null,");
+    expect(wf).toContain("parentId: auditContext?.parentId ?? null,");
     // Only the audited op is instrumented — the plain `touch` stays a bare call.
     expect(wf.match(/insert\(schema\.auditRecordsOf\.C\.Cart\)/g)).toHaveLength(1);
     expect(wf).toContain("cart.touch(1);");
@@ -430,12 +430,12 @@ describe("audited — reactor capture", () => {
     // The reactor body runs in a child frame; the audited op stages a row
     // bracketed by before/after wire snapshots, exactly like the workflow path.
     expect(wf).toContain("await runInChildContext(async () => {");
-    expect(wf).toContain("const __auditBefore0 = shipments.toWire(ship);");
-    expect(wf).toContain("const __auditAfter0 = shipments.toWire(ship);");
+    expect(wf).toContain("const auditBefore = shipments.toWire(ship);");
+    expect(wf).toContain("const auditAfter = shipments.toWire(ship);");
     expect(wf).toContain("await db.insert(schema.auditRecordsOf.C.Shipment).values({");
     expect(wf).toContain('action: "markTracked",');
     expect(wf).toContain('targetType: "Shipment",');
-    expect(wf).toContain("parentId: __auditCtx0?.parentId ?? null,");
+    expect(wf).toContain("parentId: auditContext?.parentId ?? null,");
   });
 
   it("leaves an audit-free reactor without an insert or child frame", async () => {

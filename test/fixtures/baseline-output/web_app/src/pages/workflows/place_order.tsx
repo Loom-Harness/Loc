@@ -14,7 +14,7 @@ import { Controller, useForm } from "react-hook-form";
 export default function PlaceOrderWorkflow() {
   const navigate = useNavigate();
   const run = usePlaceOrderWorkflow();
-  const __products = useProductsOptions();
+  const products = useProductsOptions();
   const { register, handleSubmit, setError, control, formState: { errors } } = useForm<PlaceOrderFormState, unknown, PlaceOrderRequest>({
     resolver: zodResolver(PlaceOrderRequest),
     defaultValues: { customerId: "", productId: "", quantity: 0 },
@@ -44,7 +44,7 @@ export default function PlaceOrderWorkflow() {
               control={control}
               name="productId"
               render={({ field }) => (
-                <Select label={ t("Orders.placeOrder.field.productId", "Product Id") } data-testid="workflow-place_order-input-productId" placeholder={t("chrome.selectPlaceholder", "Select…")} searchable data={(__products.data ?? []).map((__o) => ({ value: __o.id, label: __o.display }))} renderOption={({ option }) => <div data-testid={`workflow-place_order-input-productId-option-${option.value}`}>{option.label}</div>} allowDeselect={false} value={field.value as string} onChange={(v) => field.onChange(v ?? "")} error={fieldErrorText(errors.productId)} />
+                <Select label={ t("Orders.placeOrder.field.productId", "Product Id") } data-testid="workflow-place_order-input-productId" placeholder={t("chrome.selectPlaceholder", "Select…")} searchable data={(products.data ?? []).map((option) => ({ value: option.id, label: option.display }))} renderOption={({ option }) => <div data-testid={`workflow-place_order-input-productId-option-${option.value}`}>{option.label}</div>} allowDeselect={false} value={field.value as string} onChange={(v) => field.onChange(v ?? "")} error={fieldErrorText(errors.productId)} />
               )}
             />
     

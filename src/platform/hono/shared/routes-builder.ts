@@ -2047,15 +2047,15 @@ function auditProvTxLines(args: {
   if (prov) {
     // One history row per provenanced write captured during the mutation;
     // traceId + at are stamped here so the domain layer stays pure.
-    out.push(`      const __prov = aggregate.drainProv();`);
-    out.push(`      for (const t of __prov) {`);
+    out.push(`      const __lineage = aggregate.drainLineage();`);
+    out.push(`      for (const __entry of __lineage) {`);
     out.push(`        await ${historyInsertCall(usingMikro, "provenance", ctx.name, agg.name)}`);
     out.push(`          traceId: randomUUID(),`);
-    out.push(`          snapshotId: t.snapshotId,`);
-    out.push(`          targetType: t.target.type,`);
-    out.push(`          field: t.target.field,`);
-    out.push(`          inputs: t.inputs,`);
-    out.push(`          computedValue: t.computedValue,`);
+    out.push(`          snapshotId: __entry.snapshotId,`);
+    out.push(`          targetType: __entry.target.type,`);
+    out.push(`          field: __entry.target.field,`);
+    out.push(`          inputs: __entry.inputs,`);
+    out.push(`          computedValue: __entry.computedValue,`);
     out.push(`          at: new Date(),`);
     out.push(`          correlationId: reqCtx?.correlationId ?? null,`);
     out.push(`          scopeId: reqCtx?.scopeId ?? null,`);
@@ -2063,9 +2063,9 @@ function auditProvTxLines(args: {
     out.push(`          parentId: reqCtx?.parentId ?? null,`);
     out.push(`        });`);
     out.push(`      }`);
-    out.push(`      if (__prov.length > 0) {`);
+    out.push(`      if (__lineage.length > 0) {`);
     out.push(
-      `        ${renderHonoLogCall("provenanceRecorded", `aggregate: "${agg.name}", count: __prov.length`)}`,
+      `        ${renderHonoLogCall("provenanceRecorded", `aggregate: "${agg.name}", count: __lineage.length`)}`,
     );
     out.push(`      }`);
   }

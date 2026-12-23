@@ -42,8 +42,8 @@ describe("handlers over an operation answering `T or E`", () => {
     expect(settle).toContain(
       "commandHandler SettleOrder(cmd: SettleOrderCommand): int or Unsettled",
     );
-    expect(settle).toContain("let o = Orders.get(cmd.id)");
-    expect(settle).toContain("let r = o.settle()");
+    expect(settle).toContain("let order = Orders.get(cmd.id)");
+    expect(settle).toContain("let r = order.settle()");
     expect(settle).toContain("match r { int v => { return v } Unsettled v => { fail v } }");
 
     const close = squash(await handler(SOURCE, "CloseOrder"));
@@ -60,14 +60,14 @@ describe("handlers over an operation answering `T or E`", () => {
 
   it("keeps the bare call for an operation without a result", async () => {
     const bump = squash(await handler(WITH_PLAIN_OPS, "BumpOrder"));
-    expect(bump).toContain("o.bump()");
+    expect(bump).toContain("order.bump()");
     expect(bump).not.toContain("match");
   });
 
   it("returns an operation's value result", async () => {
     const total = squash(await handler(WITH_PLAIN_OPS, "TotalOrder"));
     expect(total).toContain("commandHandler TotalOrder(cmd: TotalOrderCommand): int");
-    expect(total).toContain("let r = o.total()");
+    expect(total).toContain("let r = order.total()");
     expect(total).toContain("return r");
     expect(total).not.toContain("match");
   });

@@ -85,7 +85,7 @@ describe("pages(of: [Api])", () => {
     const detail = (await generateSystemFiles(gated)).get("fe/src/pages/orders/detail.tsx") ?? "";
     // Wiring: one probe, the trigger's own; the form adds no second one.
     expect(detail.match(/useCanShipOrder\(/g)).toHaveLength(1);
-    expect(detail).toContain("disabled={ (!orderCanShip.data?.allowed) }");
+    expect(detail).toContain("disabled={ (!canShipOrder.data?.allowed) }");
   });
 
   it("writes the result arms of a write that answers T or E", async () => {

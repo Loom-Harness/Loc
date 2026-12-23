@@ -105,7 +105,7 @@ const CASES: readonly Case[] = [
     listWrap:
       /<LoomRefLabel path="\/projects\/" id=\{ row\.project \}><IdValue id=\{ row\.project \} \/><\/LoomRefLabel>/,
     detailWrap:
-      /<LoomRefLabel path="\/projects\/" id=\{ taskById\.data\.project \}><IdValue id=\{ taskById\.data\.project \} \/><\/LoomRefLabel>/,
+      /<LoomRefLabel path="\/projects\/" id=\{ task\.data\.project \}><IdValue id=\{ task\.data\.project \} \/><\/LoomRefLabel>/,
     importLine: /import \{ LoomRefLabel \} from "\.\.\/\.\.\/lib\/ref-label";/,
     selfWrap: /<LoomRefLabel path="\/tasks\/"/,
     token: "LoomRefLabel",

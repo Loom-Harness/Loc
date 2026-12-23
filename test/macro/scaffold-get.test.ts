@@ -119,7 +119,7 @@ describe("getHandler — the expanded source", () => {
 const QUERY_BINDING: Record<(typeof BACKENDS)[number], string[]> = {
   node: [
     'request: { query: z.object({ code: z.string().refine((s: string) => !s.includes("\\u0000")) }) }',
-    "const query = { code: __query.code };",
+    "const query = { code: queryParams.code };",
   ],
   python: ["async def get_order_by_code_route(code: WireStr, session: SessionDep)"],
   java: ['@GetMapping("/api/orders/by_code")', "@RequestParam String code"],

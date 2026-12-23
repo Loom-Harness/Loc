@@ -482,7 +482,7 @@ describe("node + react: JS/TS reserved words as field / parameter names", async 
       "  within(new_: number, default_: number): boolean { return new_ <= this.yield && default_ >= 0; }",
     );
     const svc = read("api/things/services.ts");
-    expect(svc).toContain("function calc_sum(new_: number, default_: number): number {");
+    expect(svc).toContain("function calcSum(new_: number, default_: number): number {");
     expect(uncheckedInt(svc)).toContain("const class_ = new_ + default_;");
     const wf = read("api/host/workflows.ts");
     expect(wf).toContain("const class_ = body.class;");
@@ -495,12 +495,12 @@ describe("node + react: JS/TS reserved words as field / parameter names", async 
       "const inClassCriterion = (class_: string) => eq(schema.things.class, class_);",
     );
     expect(repo).toContain(
-      "  async runFindAllByThingsByClass(class_: string, new_: number, page?: { offset?: number; limit?: number }): Promise<Thing[]> {",
+      "  async findByClass(class_: string, new_: number, page?: { offset?: number; limit?: number }): Promise<Thing[]> {",
     );
     expect(repo).toContain("eq(schema.things.class, class_), gte(schema.things.new, new_)");
     expect(repo).toContain(".where(inClassCriterion(class_))");
     expect(read("api/things/repository-ports.ts")).toContain(
-      "  runFindAllByThingsByClass(class_: string, new_: number",
+      "  findByClass(class_: string, new_: number",
     );
     // The wire (JSON) key is the declared spelling.
     expect(read("api/things/thing.wire.ts")).toMatch(
@@ -545,7 +545,7 @@ describe("byte-identity: a model with no reserved names keeps its node bindings"
     expect(find("c/note.ts")).toContain("  public retitle(next: string): void {");
     expect(find("c/note.ts")).toContain("    const t = next;");
     expect(find("c/note.repository.ts")).toContain(
-      "  async runFindAllByNotesByTitle(title: string, page?: { offset?: number; limit?: number }): Promise<Note[]> {",
+      "  async findByTitle(title: string, page?: { offset?: number; limit?: number }): Promise<Note[]> {",
     );
   });
 });

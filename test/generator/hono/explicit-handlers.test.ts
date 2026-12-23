@@ -118,10 +118,10 @@ describe("hono — extern commandHandler / queryHandler", () => {
       'import { placeOrderImpl } from "../ordering/place-order-handler-impl";',
     );
     // Called as `(request, ctx)` inside the generated wrapper (`hatch-wrapper.test.ts`).
-    expect(router).toContain("__result = await placeOrderImpl(__request, __ctx);");
-    expect(router).toContain("return httpCtx.json(__result as unknown, 200);");
+    expect(router).toContain("result = await placeOrderImpl(request, ctx);");
+    expect(router).toContain("return httpCtx.json(result as unknown, 200);");
     // The extern query dispatches likewise (path-coerced id passed through).
-    expect(router).toContain("__result = await getQuoteImpl(__request, __ctx);");
+    expect(router).toContain("result = await getQuoteImpl(request, ctx);");
   });
 
   it("emits a scaffold-once impl stub that throws loudly", async () => {

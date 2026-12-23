@@ -47,6 +47,7 @@ import { aggHasAuditedTarget } from "../../../ir/util/audit-capability.js";
 import { historySource } from "../../../ir/util/audit-history.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
+import { projectPackageName } from "../../../util/system-namespace.js";
 import { nodeHasDomainFloorMessages } from "./domain-floor.js";
 // This orchestrator (project assembly: which files, framework wiring,
 // package.json/Dockerfile) is backend-specific, so it lives with the
@@ -157,6 +158,7 @@ import {
   schedulerFile,
 } from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
+import { withPageMethodNames } from "../../../generator/typescript/query-method.js";
 import {
   type ReadScopeSpec,
   renderReadScopesFile,
@@ -450,14 +452,14 @@ function domainFloorProblemTs(valueObjectInvariants: boolean, domainFloorCodes: 
  *  Anything else answers undefined and the caller's own arm runs. */
 export function domainFloorProblem(c: Context, err: unknown, status: number, title: string): Response | undefined {
   ${guard}
-  const trace_id = c.get("requestId") ?? "";
+  const traceId = c.get("requestId") ?? "";
   const code = err.code ?? ${JSON.stringify(wireCode("domain-floor"))};
   const params = err.params;
   const entry = { pointer: ${pointer}, message: err.message, code, ...(params ? { params } : {}) };
   return c.body(
     JSON.stringify({ type: "about:blank", title, status, detail: err.message, instance: c.req.path, code, ...(params ? { params } : {}), errors: [entry] }),
     status as ${wireStatus("field-invalid")},
-    { "content-type": "application/problem+json", "x-request-id": trace_id },
+    { "content-type": "application/problem+json", "x-request-id": traceId },
   );
 }
 `;
@@ -798,7 +800,7 @@ function issueParams(input: unknown, issue: ZodIssueLike): Record<string, unknow
  *  a client localizes it by. */
 export function defaultHook(result: { success: boolean; data?: unknown; error?: { issues: ReadonlyArray<ZodIssueLike> } }, c: Context): Response | undefined {
   if (result.success) return undefined;
-  const trace_id = c.get("requestId") ?? "";
+  const traceId = c.get("requestId") ?? "";
   const errors = (result.error?.issues ?? []).map((issue) => {
     const pointer = pointerOf(issue.path);
     if (isMissing(result.data, issue)) {
@@ -818,7 +820,7 @@ export function defaultHook(result: { success: boolean; data?: unknown; error?: 
       errors,
     }),
     ${wireStatus("field-invalid")},
-    { "content-type": "application/problem+json", "x-request-id": trace_id },
+    { "content-type": "application/problem+json", "x-request-id": traceId },
   );
 }
 
@@ -1714,12 +1716,15 @@ export function generateTypeScriptForContexts(
       out.set(outboxFile("relay-loop"), kitFile("node", outboxFile("relay-loop")));
     }
     if (sourcemap && workflowOpFragments) {
+      const spelling = out.spellingOf(NODE_FILES.workflows);
       for (const frag of workflowOpFragments) {
         sourcemap.fragment(
           NODE_FILES.workflows,
-          out.get(NODE_FILES.workflows)!,
+          spelling.reserved,
           spellMarkers(frag.fragmentText),
           frag.subRegions,
+          undefined,
+          spelling,
         );
       }
     }
@@ -1874,6 +1879,7 @@ export function generateTypeScriptForContexts(
     NODE_FILES.hostApp,
     renderHttpIndex(merged, {
       systemTables,
+      apiTitle: system ? `${system.sys.name} ${system.deployable.name}` : "API",
       ...(databases ? { severalDatabases: true } : {}),
       ...(system && usesTestClock(system.sys)
         ? { testClock: { timerTables: claimedTimerTables(system, systemTables) } }
@@ -1960,11 +1966,19 @@ export function generateTypeScriptForContexts(
     sourcemap?.file(finalPath, content, origin, construct);
     // Statement-granular sub-regions (source-map) — layered onto
     // the whole-file region just recorded above, anchored by exact-text
-    // search against this SAME final content, so they land at the right
+    // search in the text the emitter wrote for this file, so they land at the right
     // absolute lines regardless of what the layout adapter did to the path.
     if (sourcemap && opFragments) {
+      const spelling = out.spellingOf(finalPath);
       for (const frag of opFragments) {
-        sourcemap.fragment(finalPath, content, spellMarkers(frag.fragmentText), frag.subRegions);
+        sourcemap.fragment(
+          finalPath,
+          spelling.reserved,
+          spellMarkers(frag.fragmentText),
+          frag.subRegions,
+          undefined,
+          spelling,
+        );
       }
     }
   };
@@ -2603,6 +2617,7 @@ export function generateTypeScriptForContexts(
   out.set(
     "package.json",
     projectPackageJson(pins, {
+      name: system ? projectPackageName(system.sys.name, system.deployable.name) : "api",
       withMoney: projectImportsDecimalJs,
       withOidc: !!oidcAuth,
       withCronTimers: hasTimers && anyTimerUsesCron(ownedTimers),
@@ -2784,7 +2799,8 @@ export function generateTypeScriptForContexts(
 }
 
 function findRepoFor(ctx: BoundedContextIR, name: string): RepositoryIR | undefined {
-  return ctx.repositories.find((r) => r.aggregateName === name);
+  const repo = ctx.repositories.find((r) => r.aggregateName === name);
+  return repo && withPageMethodNames(repo);
 }
 
 // The shared TypeScript/Hono emitter is version-agnostic.  Dep pins
@@ -2808,6 +2824,7 @@ export const JOSE_VERSION = "5.10.0";
 function projectPackageJson(
   pins: BackendPins,
   opts: {
+    name: string;
     withMoney: boolean;
     withOidc?: boolean;
     /** scheduling.md, M-T4.1 — a `node-cron` dep, added only when an owned
@@ -2886,7 +2903,7 @@ function projectPackageJson(
   return (
     JSON.stringify(
       {
-        name: "ddd-generated-app",
+        name: opts.name,
         version: "0.0.0",
         type: "module",
         private: true,
@@ -3189,9 +3206,9 @@ function renderHonoBootMigrate(
     "  } catch (err) {",
     "    const reason = bootDbUnreachableReason(err);",
     "    if (attempt < maxAttempts && reason !== undefined) {",
-    `      const delay_ms = Math.min(${baseDelayMs} * 2 ** (attempt - 1), ${maxDelayMs});`,
-    `      ${renderHonoBaseLogCall("dbConnectRetry", "attempt, max_attempts: maxAttempts, delay_ms, error: reason")}`,
-    "      await new Promise((resolve) => setTimeout(resolve, delay_ms));",
+    `      const delayMs = Math.min(${baseDelayMs} * 2 ** (attempt - 1), ${maxDelayMs});`,
+    `      ${renderHonoBaseLogCall("dbConnectRetry", "attempt, max_attempts: maxAttempts, delay_ms: delayMs, error: reason")}`,
+    "      await new Promise((resolve) => setTimeout(resolve, delayMs));",
     "      continue;",
     "    }",
     `    ${renderHonoBaseLogCall("migrationFailed", "error: bootMigrationError(err)")}`,

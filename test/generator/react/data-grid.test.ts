@@ -64,10 +64,10 @@ describe("DataGrid — child-component emission", () => {
 
   it("renders the child at the call site, inside the QueryView slot", async () => {
     const page = await genPage(GRID);
-    expect(page).toContain("<CustomersGrid rows={customerAll.data.items} />");
+    expect(page).toContain("<CustomersGrid rows={customer.data.items} />");
   });
 
-  it("falls back to a sequence when the derived name collides with the page", async () => {
+  it("names the grid a table when the page has the grid's name", async () => {
     // REGRESSION: `page ProjectsGrid` + `testid: "projects-grid"` both derive
     // `ProjectsGrid`, and React hoists the child into the page's OWN file — so
     // the file declared the name twice (`Duplicate function implementation`).
@@ -87,15 +87,22 @@ describe("DataGrid — child-component emission", () => {
     `);
     const page = files.get("web/src/pages/customers_grid.tsx")!;
     expect(page).toContain("export default function CustomersGrid()");
-    // The child took the sequence name instead of colliding.
-    expect(page).toContain("function LoomGrid1<T extends object>");
-    expect(page).toContain("<LoomGrid1 rows={customerAll.data.items} />");
+    // The child took the next name instead of colliding.
+    expect(page).toContain("function CustomersTable<T extends object>");
+    expect(page).toContain("<CustomersTable rows={customer.data.items} />");
   });
 
   it("names the component off `testid:` without stuttering", async () => {
     const page = await genPage(GRID);
     // `customers-grid` → `CustomersGrid`, never `CustomersGridGrid`.
     expect(page).not.toContain("CustomersGridGrid");
+  });
+
+  it("names a grid with no `testid:` after the page", async () => {
+    const page = await genPage(
+      GRID.replace(', testid: "customers-grid"', "").replace(/,\s*testid: "customers-grid"/, ""),
+    );
+    expect(page).toContain("function PageGrid<T extends object>");
   });
 });
 
@@ -158,8 +165,8 @@ describe("DataGrid — feature gating", () => {
         rows: rows, testid: "computed-grid") }`,
     );
     expect(page).toContain(
-      "cell: ({ row }) => { const __loomRow = row.original as CellRow; " +
-        "return <Badge>{__loomRow.name}</Badge>; }",
+      "cell: ({ row }) => { const record = row.original as CellRow; " +
+        "return <Badge>{record.name}</Badge>; }",
     );
     // The cast type is declared once per grid, and only when a cell needs it.
     expect(page).toContain("type CellRow = Record<string, any>;");
@@ -206,9 +213,7 @@ describe("DataGrid — row selection", () => {
       "function SelGrid<T extends object>({ rows, onSelectionChange }: " +
         "{ rows: readonly T[]; onSelectionChange: (ids: string[]) => void }) {",
     );
-    expect(page).toContain(
-      "<SelGrid rows={customerAll.data.items} onSelectionChange={setPicked} />",
-    );
+    expect(page).toContain("<SelGrid rows={customer.data.items} onSelectionChange={setPicked} />");
     // The page still owns the id list.
     expect(page).toContain("const [picked, setPicked] = useState<string[]>([]);");
   });

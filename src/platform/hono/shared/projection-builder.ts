@@ -673,8 +673,8 @@ function emitProjectionTee(
         `try {`,
         `            await ${fn}(db, event as ${TT.Events}.${h.event});`,
         `          } catch (err) {`,
-        `            const event_id = (event as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? ${TS.randomUUID}();`,
-        `            ${renderHonoStoreLogCall("reactorFailed", `handler: "${fn}", event_type: event.type, event_id, error: err instanceof Error ? err.message : String(err)`).replace(/^requestLog\(\)/, `${TS.requestLog}()`)}`,
+        `            const eventId = (event as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? ${TS.randomUUID}();`,
+        `            ${renderHonoStoreLogCall("reactorFailed", `handler: "${fn}", event_type: event.type, event_id: eventId, error: err instanceof Error ? err.message : String(err)`).replace(/^requestLog\(\)/, `${TS.requestLog}()`)}`,
         ...(consumed ? [`            __failure ??= { err };`] : []),
         `          }`,
       ].join("\n");
@@ -990,9 +990,9 @@ function emitProjectionRoutes(
   // this one was serving a 404 as a 500 on node alone (java/python/dotnet/elixir
   // all answer 404), and adding the 403 arm meant adding the handler regardless.
   out.push(`  app.onError((err, c) => {`);
-  out.push(`    const trace_id = c.get("requestId") ?? "";`);
+  out.push(`    const traceId = c.get("requestId") ?? "";`);
   out.push(
-    `    const problem = (status: ${[...new Set(anyGate ? [forbiddenStatus, notFoundStatus, wireStatus("internal")] : [notFoundStatus, wireStatus("internal")])].sort((a, b) => a - b).join(" | ")}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": trace_id });`,
+    `    const problem = (status: ${[...new Set(anyGate ? [forbiddenStatus, notFoundStatus, wireStatus("internal")] : [notFoundStatus, wireStatus("internal")])].sort((a, b) => a - b).join(" | ")}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
   );
   if (anyGate) {
     // Ruling D4 (#20): the gate's source text goes to the `forbidden` log line;
@@ -1013,7 +1013,7 @@ function emitProjectionRoutes(
   // answered as problem+json, never as hono's text/plain default.
   out.push(`    console.error(err);`);
   out.push(
-    `    return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: trace_id });`,
+    `    return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: traceId });`,
   );
   out.push(`  });`);
   out.push("");

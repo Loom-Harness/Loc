@@ -1,4 +1,4 @@
-function {{opPascal}}OpModal({ mut{{#if recordVar}}, record{{/if}}{{#if gated}}, disabled, disabledReason{{/if}} }: { mut: ReturnType<typeof use{{opPascal}}{{aggregateName}}>{{#if recordVar}}; record: {{recordType}}{{/if}}{{#if gated}}; disabled: boolean; disabledReason: string{{/if}} }) {
+function {{opPascal}}{{aggregateName}}Dialog({ mutation{{#if recordVar}}, record{{/if}}{{#if gated}}, disabled, disabledReason{{/if}} }: { mutation: ReturnType<typeof use{{opPascal}}{{aggregateName}}>{{#if recordVar}}; record: {{recordType}}{{/if}}{{#if gated}}; disabled: boolean; disabledReason: string{{/if}} }) {
   const [open, setOpen] = useState(false);
 {{#each idTargets}}  const {{this.hookVar}} = use{{this.namePlural}}Options();
 {{/each}}  const form = useForm<{{{formGenerics}}}>({
@@ -19,7 +19,7 @@ function {{opPascal}}OpModal({ mut{{#if recordVar}}, record{{/if}}{{#if gated}},
           <form
             onSubmit={form.handleSubmit(async (vals) => {
               try {
-                {{#if onResultSuccessJs}}const result = {{/if}}await mut.mutateAsync(vals);
+                {{#if onResultSuccessJs}}const result = {{/if}}await mutation.mutateAsync(vals);
                 {{#if onResultSuccessJs}}{{{onResultSuccessJs}}}{{else}}sonnerToast.success({{{successMessage}}});
                 setOpen(false);{{/if}}
               } catch (e) {
@@ -34,7 +34,7 @@ function {{opPascal}}OpModal({ mut{{#if recordVar}}, record{{/if}}{{#if gated}},
               {{/if}}<FormFailure error={form.formState.errors.root?.submit} testid="{{errorTestid}}" />
               <div className="mt-4 flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => setOpen(false)}>{{{cancelLabel}}}</Button>
-                <Button type="submit" disabled={mut.isPending} data-testid="{{slug}}-op-{{opName}}-submit">{{{humanOp}}}</Button>
+                <Button type="submit" disabled={mutation.isPending} data-testid="{{slug}}-op-{{opName}}-submit">{{{humanOp}}}</Button>
               </div>
             </div>
           </form>

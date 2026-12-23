@@ -55,9 +55,9 @@ describe("Table client-side filter (React)", () => {
     expect(content).toContain('<><input type="search"');
     expect(content).toMatch(/<\/Table><\/div>\s*<\/>/);
     // Rows wrapped in an inline case-insensitive substring filter.
-    expect(content).toContain("((customerAll.data.items) ?? []).filter((r) =>");
+    expect(content).toContain("((customer.data.items) ?? []).filter((r) =>");
     expect(content).toContain("Object.values(r as Record<string, unknown>)");
-    expect(content).toContain("String(v).toLowerCase().includes(__q)");
+    expect(content).toContain("String(v).toLowerCase().includes(needle)");
     // React inlines the filter — no shared helper file is emitted.
     expect(files.has("web/src/lib/table-sort.ts")).toBe(false);
   });
@@ -71,9 +71,7 @@ describe("Table client-side filter (React)", () => {
     );
     const content = files.get("web/src/pages/x.tsx")!;
     // The rows chain nests filter INSIDE sort INSIDE slice.
-    expect(content).toMatch(
-      /\[\.\.\.\(\(\(customerAll\.data\.items\) \?\? \[\]\)\.filter\(\(r\) =>/,
-    );
+    expect(content).toMatch(/\[\.\.\.\(\(\(customer\.data\.items\) \?\? \[\]\)\.filter\(\(r\) =>/);
     expect(content).toContain(".sort((a, b) =>");
     expect(content).toContain(".slice((pageNum - 1) * 10, pageNum * 10)");
     // The pager total derives from the post-filter (pre-slice) length — no

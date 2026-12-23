@@ -42,7 +42,7 @@ describe("scaffolded Detail op-modal this-relative seeding", () => {
     // lambda — passes the resolved loaded-record receiver (`<hook>.data`,
     // non-null-asserted per #2060's data-lambda threading).
     expect(tsx!).toMatch(/function openRetagModal\(mut:[^)]*,\s*record:\s*OrderResponse\)/);
-    expect(tsx!).toMatch(/openRetagModal\(retag,\s*orderById\.data!\)/);
+    expect(tsx!).toMatch(/openRetagModal\(retag,\s*order\.data!\)/);
   });
 
   it("shadcn (self-contained OpModal) threads the record too", async () => {

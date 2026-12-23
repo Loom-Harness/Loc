@@ -110,7 +110,7 @@ describe("an aggregate `function` is callable from the code that calls it", () =
 
       const dispatch = await emitted(WHEN_GATE("node"), "c/dispatch.ts");
       // The can_close query handler calls the function from outside the class.
-      expect(dispatch).toContain("o.isOpen()");
+      expect(dispatch).toContain("doc.isOpen()");
     });
 
     it("dotnet: public method, and both handlers reach it", async () => {

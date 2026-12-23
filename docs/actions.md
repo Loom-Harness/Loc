@@ -194,9 +194,9 @@ action confirm() {
 ```tsx
 } catch (e) {
   if (e instanceof ApiError) {
-    const __t = (e.body as Record<string, unknown>)?.type;
-    const __tag = __t === "/errors/rejected" ? "Rejected" : "Blocked";
-    result = { ...(e.body as Record<string, unknown>), type: __tag } as ConfirmOrderResponse;
+    const t = (e.body as Record<string, unknown>)?.type;
+    const tag = t === "/errors/rejected" ? "Rejected" : "Blocked";
+    result = { ...(e.body as Record<string, unknown>), type: tag } as ConfirmOrderResponse;
   } else { throw e; }
 }
 ```

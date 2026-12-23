@@ -52,8 +52,8 @@ describe("scalar-collection columns round-trip on drizzle", () => {
 
     // READ: each element through the same `new Decimal(...)` / `Number(...)` the
     // scalar arm applies.
-    expect(repo).toContain("prices: (root.prices ?? []).map((__v) => new Decimal(__v))");
-    expect(repo).toContain("rates: (root.rates ?? []).map((__v) => Number(__v))");
+    expect(repo).toContain("prices: (root.prices ?? []).map((value) => new Decimal(value))");
+    expect(repo).toContain("rates: (root.rates ?? []).map((value) => Number(value))");
     // …and the element types that need nothing keep the bare column.
     expect(repo).toContain("counts: root.counts");
     expect(repo).toContain("labels: root.labels");
@@ -62,9 +62,9 @@ describe("scalar-collection columns round-trip on drizzle", () => {
     // WRITE: the symmetric stringification — a `numeric` column takes strings,
     // exactly as the scalar money field beside it does.
     expect(repo).toContain(
-      "prices: aggregate.prices.map((__v) => __v.toFixed(4, Decimal.ROUND_HALF_EVEN))",
+      "prices: aggregate.prices.map((value) => value.toFixed(4, Decimal.ROUND_HALF_EVEN))",
     );
-    expect(repo).toContain("rates: aggregate.rates.map((__v) => String(__v))");
+    expect(repo).toContain("rates: aggregate.rates.map((value) => String(value))");
     expect(repo).toContain("one: aggregate.one.toFixed(4, Decimal.ROUND_HALF_EVEN)");
     expect(repo).toContain("counts: aggregate.counts,");
   });

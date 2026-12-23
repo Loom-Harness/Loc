@@ -171,6 +171,7 @@ import {
 } from "../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../generator/_workflow/stmt-target.js";
 import { renderOperationReturnType } from "../../../generator/typescript/emit/aggregate.js";
+import { pageMethodName } from "../../../generator/typescript/query-method.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { dispatchedRecord } from "../../../ir/plan/command-bus.js";
 import {
@@ -253,7 +254,7 @@ import {
   maskedAggregates,
   mergeHandlerReadRepoRepos,
   NO_CROSS_ORG,
-  readRepoResolver,
+  readScopeOf,
   renderExprWithParams,
   repoHandles,
   transactionOpts,
@@ -667,7 +668,9 @@ function emitPagedRunHandler(
     `${wireVar}.dir`,
     ...(pagedRunReadTakesCurrentUser(h, ctx) ? ["currentUser"] : []),
   ].join(", ");
-  out.push(`    const result = await ${repoVar}.${pagedRunFindName(run)}(${callArgs});`);
+  out.push(
+    `    const result = await ${repoVar}.${pageMethodName(ctx, run.aggName, pagedRunFindName(run))}(${callArgs});`,
+  );
   const runMasked = !!ctx.aggregates.find((a) => a.name === run.aggName && aggregateWireMasked(a));
   out.push(...maskBind(runMasked, "    "));
   out.push(
@@ -1394,7 +1397,7 @@ function emitRouteHandlerBody(
   }
   // Load → mutate → save body, rendered through the shared Hono workflow stmt
   // target (handlers carry no `this` state, so the default `thisName` is inert).
-  const readRepoArgs = readRepoResolver(ctx, handleOf);
+  const readScope = readScopeOf(ctx, handleOf);
   const historyScope = { handle, repoVarByAgg, usingMikro };
   const announcer = handlerAnnouncer(ctx, h.savesAtExit, historyScope);
   const chunks = renderWorkflowStmtChunks(
@@ -1433,7 +1436,7 @@ function emitRouteHandlerBody(
       out.push(
         ...concurrencyLines(cc, {
           loaded: DOMAIN_NAMES.ts.binding(cc.loadedVar),
-          id: renderExprWithParams(cc.idArg, paramExprs, "this", readRepoArgs),
+          id: renderExprWithParams(cc.idArg, paramExprs, "this", readScope),
           viaDispatch: !!dispatchesRecord,
           sendsETag: !!routeCc,
           pad: "    ",
@@ -1453,7 +1456,7 @@ function emitRouteHandlerBody(
     ),
   );
   if (hasReturn) {
-    const retExpr = renderExprWithParams(h.returnValue!, paramExprs, "this", readRepoArgs);
+    const retExpr = renderExprWithParams(h.returnValue!, paramExprs, "this", readScope);
     // A domain entity/part return projects to its wire shape via the owning
     // repo's `toWire(...)`; a collection maps each element.  A single-entity
     // return additionally casts to the typed 200's inferred schema (the
@@ -1767,7 +1770,7 @@ function entryHandlerBody(
   for (const r of all) {
     out.push(`        const ${handleOf(r.repoName)} = new ${r.aggName}Repository(tx, __deferred);`);
   }
-  const readRepoArgs = readRepoResolver(ctx, handleOf);
+  const readScope = readScopeOf(ctx, handleOf);
   const scope = handlerScope(
     h,
     (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command",
@@ -1807,7 +1810,7 @@ function entryHandlerBody(
           ...chunk,
           ...concurrencyLines(cc, {
             loaded: DOMAIN_NAMES.ts.binding(cc.loadedVar),
-            id: renderExprWithParams(cc.idArg, paramExprs, "this", readRepoArgs),
+            id: renderExprWithParams(cc.idArg, paramExprs, "this", readScope),
             viaDispatch: mode === "dispatch",
             sendsETag: false,
             pad: "        ",
@@ -1833,7 +1836,7 @@ function entryHandlerBody(
   out.push(
     ...entryResultLines(
       er,
-      (e) => renderExprWithParams(e, paramExprs, "this", readRepoArgs),
+      (e) => renderExprWithParams(e, paramExprs, "this", readScope),
       repoVarByAgg,
       "{}",
       "        ",

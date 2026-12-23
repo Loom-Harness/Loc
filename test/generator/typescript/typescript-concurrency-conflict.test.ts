@@ -84,9 +84,11 @@ describe("hono/drizzle generator — versioned optimistic-concurrency", () => {
     // `Number(ifMatch)`: an entity-tag is a QUOTED string, so a client sending
     // back the ETag this API now gives it (`If-Match: "3"`) produced
     // `Number('"3"') === NaN`, matched no row, and answered a spurious 409.
-    expect(dispatch).toContain("const __expected = parseIfMatch(__cc.ifMatch, o.rowVersion);");
     expect(dispatch).toContain(
-      'if (__expected !== o.rowVersion) throw new ConcurrencyError("Customer", cmd.id);',
+      "const expectedVersion = parseIfMatch(concurrency.ifMatch, customer.rowVersion);",
+    );
+    expect(dispatch).toContain(
+      'if (expectedVersion !== customer.rowVersion) throw new ConcurrencyError("Customer", cmd.id);',
     );
     expect(routes + dispatch).not.toContain("Number(ifMatch)");
   });

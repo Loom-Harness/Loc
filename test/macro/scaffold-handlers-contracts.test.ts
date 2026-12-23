@@ -242,12 +242,12 @@ language Domain { term Order { plural: Orders } }
           query GetOrderByIdQuery { id: Order id }
           command CancelOrderCommand { id: Order id }
           queryHandler GetOrderById(query: GetOrderByIdQuery): OrderResponse {
-            let o = Order.get(query.id)
-            return o
+            let order = Order.get(query.id)
+            return order
           }
           commandHandler CancelOrder(cmd: CancelOrderCommand) {
-            let o = Order.get(cmd.id)
-            o.cancel()
+            let order = Order.get(cmd.id)
+            order.cancel()
           }
           queryHandler ListOrders(): Order paged {
             let r = Order.all()

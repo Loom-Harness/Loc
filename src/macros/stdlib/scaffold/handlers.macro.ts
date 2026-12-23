@@ -1,4 +1,6 @@
+import { isGrammarKeyword, isSoftKeyword } from "../../../language/soft-keywords.js";
 import { EVENT_STREAM_VERB, eventStreamUnionName } from "../../../util/event-stream.js";
+import { lowerFirst } from "../../../util/naming.js";
 import { repoOpVerb } from "../../../util/repository-contract.js";
 import type { BoundedContext } from "../../api/index.js";
 import {
@@ -77,20 +79,20 @@ import {
  *
  *   ↓ Ordering gains
  *
- *   queryHandler   GetOrderById(id: Order id): OrderResponse  { let o = Order.get(id)  return o }
+ *   queryHandler   GetOrderById(id: Order id): OrderResponse  { let order = Orders.get(id)  return order }
  *   queryHandler   ByStatusOrder(query: ByStatusOrderQuery): OrderResponse[] { let r = Orders.byStatus(query.status)  return r }
  *   commandHandler CreateOrder(cmd: CreateOrderCommand): Order id {
- *     let o = Order.create(code: cmd.code, status: cmd.status)
- *     return o.id
+ *     let order = Order.create(code: cmd.code, status: cmd.status)
+ *     return order.id
  *   }
  *   commandHandler CancelOrder(id: Order id) {        // cmd omitted — cancel has no params
- *     let o = Orders.get(id)
- *     o.cancel()
+ *     let order = Orders.get(id)
+ *     order.cancel()
  *   }
  *   queryHandler   ListOrders(): Order paged { let r = Orders.all()  return r }
  *   queryHandler   canShipOrder(id: Order id): CanResult {   // `ship` has a `when`
- *     let o = Orders.get(id)
- *     return CanResult { allowed: can o.ship() }
+ *     let order = Orders.get(id)
+ *     return CanResult { allowed: can order.ship() }
  *   }
  *
  * A permission query answers whether an operation would run now (its gates,
@@ -177,8 +179,12 @@ export default defineMacro({
         [param(QUERY, namedType(canRecordName(op.name, agg.name)))],
         namedType(CAN_RESULT),
         [
-          loadById(repo.name, QUERY),
-          returnStmt(builderCall(CAN_RESULT, [{ name: "allowed", value: canExpr("o", op.name) }])),
+          loadById(agg.name, repo.name, QUERY),
+          returnStmt(
+            builderCall(CAN_RESULT, [
+              { name: "allowed", value: canExpr(recordLocal(agg.name), op.name) },
+            ]),
+          ),
         ],
       ),
     );
@@ -379,8 +385,8 @@ function buildHandler(t: HandlerTarget, errors: ReadonlySet<string>) {
       // `(cmd: <Op><Agg>Command)` — the record carries the `id` and the op's
       // own params.
       const params = [recordParam(t)];
-      // `let o = <Repo>.get(cmd.id)`
-      const load = loadById(t.repo.name, CMD);
+      // `let <agg> = <Repo>.get(cmd.id)`
+      const load = loadById(t.agg.name, t.repo.name, CMD);
       const args = () => opParams.map((p) => memberAccess(nameRef(CMD), p.name));
       const result = t.op.returnType;
       if (result && carriesError(result, errors)) {
@@ -388,11 +394,11 @@ function buildHandler(t: HandlerTarget, errors: ReadonlySet<string>) {
         // bound and every variant returned from its own arm, so an error answers
         // its mapped status and rolls the command back, as a hand-written
         // handler of the same shape does.
-        //   let r = o.<op>(cmd.<p>, …)
+        //   let r = <agg>.<op>(cmd.<p>, …)
         //   match r { <Variant> v => { return v } …  <Error> v => { fail v } … }
         const call = letStmt(
           "r",
-          memberAccess(nameRef("o"), t.op.name, { call: true, args: args() }),
+          memberAccess(nameRef(recordLocal(t.agg.name)), t.op.name, { call: true, args: args() }),
         );
         const arms = [result, ...result.alternatives].map((variant) => ({
           variant: cloneTypeHead(variant),
@@ -411,23 +417,29 @@ function buildHandler(t: HandlerTarget, errors: ReadonlySet<string>) {
       if (result) {
         // A value result is the handler's answer, declared with the operation's
         // own type, so the route answers `200 <value>` as a derived one does.
-        //   let r = o.<op>(cmd.<p>, …)
+        //   let r = <agg>.<op>(cmd.<p>, …)
         //   return r
         return commandHandler(
           targetHandlerName(t),
           params,
           [
             load,
-            letStmt("r", memberAccess(nameRef("o"), t.op.name, { call: true, args: args() })),
+            letStmt(
+              "r",
+              memberAccess(nameRef(recordLocal(t.agg.name)), t.op.name, {
+                call: true,
+                args: args(),
+              }),
+            ),
             returnStmt(nameRef("r")),
           ],
           { returnType: cloneTypeRef(result) },
         );
       }
-      // `o.<op>(cmd.<p>, …)` — the op's args read off the command record.
+      // `<agg>.<op>(cmd.<p>, …)` — the op's args read off the command record.
       return commandHandler(targetHandlerName(t), params, [
         load,
-        callStmt(["o", t.op.name], args()),
+        callStmt([recordLocal(t.agg.name), t.op.name], args()),
       ]);
     }
     case "create": {
@@ -441,13 +453,13 @@ function buildHandler(t: HandlerTarget, errors: ReadonlySet<string>) {
       const factoryMember =
         t.agg.persistedAs === "eventLog" && t.create.name ? t.create.name : "create";
       const body = [
-        // `let o = <Agg>.create(<field>: cmd.<field>, …)` — a factory-let;
+        // `let <agg> = <Agg>.create(<field>: cmd.<field>, …)` — a factory-let;
         // each argument reads off the command record.  An event-sourced
         // aggregate's named create is called by its name
         // (`<Agg>.open(…)`), the spelling that binds the create's params.
-        // `computeSaves` persists the constructed `o` at exit.
+        // `computeSaves` persists the constructed record at exit.
         letStmt(
-          "o",
+          recordLocal(t.agg.name),
           memberAccess(nameRef(t.agg.name), factoryMember, {
             call: true,
             namedArgs: fields.map((f) => ({
@@ -456,8 +468,8 @@ function buildHandler(t: HandlerTarget, errors: ReadonlySet<string>) {
             })),
           }),
         ),
-        // `return o.id` — the new aggregate's id.
-        returnStmt(memberAccess(nameRef("o"), "id")),
+        // `return <agg>.id` — the new aggregate's id.
+        returnStmt(memberAccess(nameRef(recordLocal(t.agg.name)), "id")),
       ];
       // Return type `<Agg> id` (a create yields the new id, not a response).
       return commandHandler(targetHandlerName(t), params, body, { returnType: idRef(t.agg.name) });
@@ -466,24 +478,27 @@ function buildHandler(t: HandlerTarget, errors: ReadonlySet<string>) {
       // The canonical get-by-id read: load the aggregate the query's `id`
       // names and return it as `<Agg>Response`.
       const params = [recordParam(t)];
-      const body = [loadById(t.repo.name, QUERY), returnStmt(nameRef("o"))];
+      const body = [
+        loadById(t.agg.name, t.repo.name, QUERY),
+        returnStmt(nameRef(recordLocal(t.agg.name))),
+      ];
       // Return type is the aggregate's response record.
       return queryHandler(targetHandlerName(t), params, namedType(`${t.agg.name}Response`), body);
     }
     case "destroy": {
       // The canonical hard-delete: load one aggregate by id, then remove it.
-      // `<Repo>.remove(o)` lowers to a first-class `repo-delete` handler
+      // `<Repo>.remove(<agg>)` lowers to a first-class `repo-delete` handler
       // statement (every domain-logic backend renders it to its own repository
       // delete verb).  A void commandHandler — there is nothing meaningful to
-      // return after a delete (the entity is gone; `return o.id` would read a
+      // return after a delete (the entity is gone; `return <agg>.id` would read a
       // just-removed row), so the handler yields no value, exactly like a
       // fire-and-forget `operation` commandHandler.
       const params = [recordParam(t)];
       const body = [
-        // `let o = <Repo>.get(cmd.id)`
-        loadById(t.repo.name, CMD),
-        // `<Repo>.remove(o)` — a repo-delete statement.
-        callStmt([t.repo.name, repoOpVerb("remove")], [nameRef("o")]),
+        // `let <agg> = <Repo>.get(cmd.id)`
+        loadById(t.agg.name, t.repo.name, CMD),
+        // `<Repo>.remove(<agg>)` — a repo-delete statement.
+        callStmt([t.repo.name, repoOpVerb("remove")], [nameRef(recordLocal(t.agg.name))]),
       ];
       return commandHandler(targetHandlerName(t), params, body);
     }
@@ -501,10 +516,20 @@ function recordParam(t: HandlerTarget) {
   return param(t.kind === "getById" ? QUERY : CMD, namedType(targetRecordName(t)));
 }
 
-/** `let o = <Repo>.get(<record>.id)` — load the aggregate a record addresses. */
-function loadById(repoName: string, record: string) {
+/** The name a handler binds the record it works on to: the aggregate's own
+ *  (`order.confirm()`).  An aggregate called like the handler's parameter, like
+ *  its `r`, or like a word `let` refuses, binds `record`. */
+function recordLocal(aggName: string): string {
+  const name = lowerFirst(aggName);
+  const taken = name === CMD || name === QUERY || name.length === 1;
+  const refused = isGrammarKeyword(name) && !isSoftKeyword(name);
+  return taken || refused ? "record" : name;
+}
+
+/** `let <agg> = <Repo>.get(<record>.id)` — load the aggregate a record addresses. */
+function loadById(aggName: string, repoName: string, record: string) {
   return letStmt(
-    "o",
+    recordLocal(aggName),
     memberAccess(nameRef(repoName), repoOpVerb("load"), {
       call: true,
       args: [memberAccess(nameRef(record), ID_PARAM)],

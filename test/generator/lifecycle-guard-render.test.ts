@@ -89,7 +89,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
         to: "\n}\n",
       },
       gate: 'if (!((!currentUser.isSystem) && ((currentUser.permissions).includes("ops.manage")))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
-      before: ["const o = Shipment.create(", "await shipments.save(o);"],
+      before: ["const shipment = Shipment.create(", "await shipments.save(shipment);"],
     },
     destroy: {
       region: {
@@ -97,9 +97,9 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
         from: "export async function dispatchDestroyShipmentCommand(",
         to: "\n}\n",
       },
-      gate: 'if (!((!currentUser.isSystem) && ((currentUser.permissions).includes("ops.manage") && o.quantity === 0))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage) && quantity == 0");',
-      after: ["const o = await shipments.getById(cmd.id);"],
-      before: ["await shipments.delete(o.id);"],
+      gate: 'if (!((!currentUser.isSystem) && ((currentUser.permissions).includes("ops.manage") && shipment.quantity === 0))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage) && quantity == 0");',
+      after: ["const shipment = await shipments.getById(cmd.id);"],
+      before: ["await shipments.delete(shipment.id);"],
     },
     ungatedCreate: {
       file: "warehouse/dispatch.ts",
@@ -116,7 +116,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
       before: [
         "await crates.getById(cmd.id);",
         "tx.insert(schema.auditRecordsOf.Warehouse.Crate)",
-        "await crates.delete(o.id);",
+        "await crates.delete(crate.id);",
       ],
     },
   },

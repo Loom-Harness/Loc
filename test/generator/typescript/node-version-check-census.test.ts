@@ -120,7 +120,7 @@ describe("node checksVersion census — emitted routes and saves", () => {
         wants,
       );
       expect(
-        /parseIfMatch\(__cc\.ifMatch, \w+\.rowVersion\)/.test(fn) &&
+        /parseIfMatch\(concurrency\.ifMatch, \w+\.rowVersion\)/.test(fn) &&
           /!== \w+\.rowVersion\) throw new ConcurrencyError\(/.test(fn),
         `${label} refuses a stale tag`,
       ).toBe(wants);

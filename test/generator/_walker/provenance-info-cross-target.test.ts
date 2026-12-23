@@ -228,8 +228,8 @@ const BARE_READ_EXPECTATIONS: readonly {
 }[] = [
   {
     frontend: "react",
-    bare: "<Text>{orderById.data.total.value}</Text>",
-    explicit: "<Text>{String(orderById.data.total.value)}</Text>",
+    bare: "<Text>{order.data.total.value}</Text>",
+    explicit: "<Text>{String(order.data.total.value)}</Text>",
   },
   {
     frontend: "vue",

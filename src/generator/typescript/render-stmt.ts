@@ -179,7 +179,7 @@ function markableExprsOf(s: StmtIR): ExprIR[] {
  *  fragment() honesty every other source-map region in this codebase
  *  already follows (e.g. a provenance/trace-wrapped chunk that repeats the
  *  RHS text in its `__prov_N` snapshot array skips here for exactly that
- *  reason; a traced precondition's `__pre_N_ok` binding line is exactly the
+ *  reason; a traced precondition's `__holds_N` binding line is exactly the
  *  same shape — anchor there or skip, never guess). Each expr anchors
  *  independently of its siblings — one ambiguous/absent expr doesn't
  *  suppress marks from the rest of the list; the results are simply
@@ -435,7 +435,7 @@ function precondition(
   if (!traceCtx.emitTrace) {
     return `${INDENT}if (!(${rx(expr)})) ${thrown};`;
   }
-  const ok = `__pre_${index}_ok`;
+  const ok = `__holds_${index}`;
   return [
     `${INDENT}const ${ok} = (${rx(expr)});`,
     `${INDENT}requestLog().trace({ event: "precondition_evaluated", aggregate: "${traceCtx.aggregate}", op: "${traceCtx.op}", expr: ${JSON.stringify(source)}, passed: ${ok} });`,

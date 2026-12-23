@@ -369,6 +369,7 @@ function routeIdExpr(ctx: WalkContext): string {
 function renderBareOperationFormTrigger(
   ctx: WalkContext,
   aggOpLabel: string,
+  aggregateName: string,
   opName: string,
   gate: OpGateState | undefined,
 ) {
@@ -386,6 +387,7 @@ function renderBareOperationFormTrigger(
   return renderPrimitive(ctx, "primitive-modal", {
     label: aggOpLabel,
     emphasisPrimary: true,
+    aggregateName,
     opPascal: upperFirst(opName),
     opCamel: escapeTsIdent(lowerFirst(opName)),
     testidAttr: "",
@@ -495,7 +497,13 @@ function emitFormOfOperationByName(
   // An enclosing `Modal` discards this and renders its own authored trigger; a
   // BARE by-name form keeps it, so the shell-emitted opener/component is
   // actually reachable.
-  return renderBareOperationFormTrigger(ctx, opLabel?.markup ?? humanize(op.name), op.name, gate);
+  return renderBareOperationFormTrigger(
+    ctx,
+    opLabel?.markup ?? humanize(op.name),
+    agg.name,
+    op.name,
+    gate,
+  );
 }
 
 /** The statements an `OperationForm`'s `onResult:` arms run (`ir/plan/form-result.ts`): the
@@ -1192,7 +1200,13 @@ function emitFormOfOperation(
   // An enclosing Modal discards this and renders its own authored trigger; a
   // BARE instance-qualified form keeps it, so the shell-emitted opener + form
   // component is reachable instead of dead module-scope code.
-  return renderBareOperationFormTrigger(ctx, opLabel?.markup ?? humanize(op.name), op.name, gate);
+  return renderBareOperationFormTrigger(
+    ctx,
+    opLabel?.markup ?? humanize(op.name),
+    agg.name,
+    op.name,
+    gate,
+  );
 }
 
 /** Whether a param default reads `this` (so it seeds from the loaded record) —
@@ -1433,6 +1447,7 @@ export function emitModal(
   const modal = renderPrimitive(ctx, "primitive-modal", {
     label,
     emphasisPrimary: triggerPrimary,
+    aggregateName: opState?.kind === "operation" ? opState.agg.name : "",
     opPascal: upperFirst(opName),
     opCamel: escapeTsIdent(lowerFirst(opName)),
     testidAttr: testidAttr(triggerArg, ctx),

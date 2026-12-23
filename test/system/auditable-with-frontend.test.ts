@@ -123,8 +123,8 @@ describe("`auditable` + a frontend — the principal is not a domain aggregate",
     }
 
     // What it renders as instead: the stamped value, read-only.
-    expect(detail).toContain("<Text>{widgetById.data.createdBy}</Text>");
-    expect(detail).toContain("<Text>{widgetById.data.updatedBy}</Text>");
+    expect(detail).toContain("<Text>{widget.data.createdBy}</Text>");
+    expect(detail).toContain("<Text>{widget.data.updatedBy}</Text>");
     // The list leaves the principal stamps out entirely — bookkeeping, not a
     // column a reader scans by (`listShapeForAggregate`); Detail keeps them.
     expect(list).not.toContain("row.createdBy");

@@ -135,8 +135,8 @@ describe("Architecture integration — full Acme example", () => {
     const home = files.get("web_app/src/pages/home.tsx")!;
     expect(home).toBeDefined();
     expect(home).toMatch(/import \{ useAllCustomers \} from "\.\.\/api\/customer";/);
-    expect(home).toMatch(/const customerAll = useAllCustomers\(\);/);
-    expect(home).toMatch(/<Text>\{customerAll\.isLoading\}<\/Text>/);
+    expect(home).toMatch(/const customers = useAllCustomers\(\);/);
+    expect(home).toMatch(/<Text>\{customers\.isLoading\}<\/Text>/);
   });
 
   it("generates CustomerNew page with `useCreateCustomer()` mutation", async () => {
@@ -144,11 +144,11 @@ describe("Architecture integration — full Acme example", () => {
     const newPage = files.get("web_app/src/pages/customer_new.tsx")!;
     expect(newPage).toBeDefined();
     expect(newPage).toMatch(/import \{ useCreateCustomer \} from "\.\.\/api\/customer";/);
-    expect(newPage).toMatch(/const customerCreate = useCreateCustomer\(\);/);
+    expect(newPage).toMatch(/const createCustomer = useCreateCustomer\(\);/);
     // disabled wired to .isPending
-    expect(newPage).toMatch(/disabled=\{customerCreate\.isPending\}/);
+    expect(newPage).toMatch(/disabled=\{createCustomer\.isPending\}/);
     // onClick wired to .mutate (object-literal arg passes through)
-    expect(newPage).toMatch(/customerCreate\.mutate\(\{ name: name \}\)/);
+    expect(newPage).toMatch(/createCustomer\.mutate\(\{ name: name \}\)/);
   });
 
   it("generates Lookup page with parameterized `useFindAllByEmailCustomer({ email, … })`", async () => {
@@ -161,7 +161,7 @@ describe("Architecture integration — full Acme example", () => {
     // positional DSL args by the walker's find-hook adjustment; the paged
     // find the `pagedHandler` handler runs adds its page window.
     expect(lookup).toMatch(
-      /const customerFindAllByEmail = useFindAllByEmailCustomer\(\{ email: email, page: 1, pageSize: 20, sort: "id", dir: "asc" \}\);/,
+      /const customersByEmail = useFindAllByEmailCustomer\(\{ email: email, page: 1, pageSize: 20, sort: "id", dir: "asc" \}\);/,
     );
     // route param destructured from useParams above the hook.
     expect(lookup).toMatch(/const \{ email \} = useParams<\{ email: string \}>\(\);/);

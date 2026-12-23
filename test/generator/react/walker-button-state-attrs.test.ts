@@ -88,12 +88,12 @@ describe("Button disabled: + loading: named args", () => {
     `);
     const content = files.get("web/src/pages/x.tsx")!;
     // Hook injected at page top.
-    expect(content).toMatch(/const customerCreate = useCreateCustomer\(\);/);
+    expect(content).toMatch(/const createCustomer = useCreateCustomer\(\);/);
     // Button has all three attrs: onClick wired to the mutation,
     // disabled + loading both bound to .isPending.
-    expect(content).toMatch(/customerCreate\.mutate\(/);
-    expect(content).toMatch(/disabled=\{customerCreate\.isPending\}/);
-    expect(content).toMatch(/loading=\{customerCreate\.isPending\}/);
+    expect(content).toMatch(/createCustomer\.mutate\(/);
+    expect(content).toMatch(/disabled=\{createCustomer\.isPending\}/);
+    expect(content).toMatch(/loading=\{createCustomer\.isPending\}/);
   });
 
   it("Button without disabled/loading is unaffected (no extra attrs)", async () => {

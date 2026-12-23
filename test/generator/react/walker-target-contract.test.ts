@@ -184,14 +184,14 @@ describe("WalkerTarget — TSX and HEEx diverge per seam (anti-collapse)", () =>
     // IS the invocation — no hoisting, no chained access pattern.
     const tsx = tsxTarget.renderApiCall(SAMPLE_API_CALL_MUTATION, "{}");
     const heex = heexTarget.renderApiCall(SAMPLE_API_CALL_MUTATION, "{}");
-    expect(tsx).toBe("customerCreate");
+    expect(tsx).toBe("__createCustomer__0");
     expect(heex).toMatch(/create_customer!\(\{\}\)/);
   });
 
-  it("renderApiCall: query (`.all`) — TSX `customerAll`, HEEx `list_customers!()`", () => {
+  it("renderApiCall: query (`.all`) — TSX the reserved `customer` local, HEEx `list_customers!()`", () => {
     const tsx = tsxTarget.renderApiCall(SAMPLE_API_CALL_QUERY, "");
     const heex = heexTarget.renderApiCall(SAMPLE_API_CALL_QUERY, "");
-    expect(tsx).toBe("customerAll");
+    expect(tsx).toBe("__customer__0");
     expect(heex).toBe("list_customers!()");
   });
 
@@ -218,7 +218,7 @@ describe("WalkerTarget — TSX and HEEx diverge per seam (anti-collapse)", () =>
     const tsx = tsxTarget.renderDataBindings([SAMPLE_API_CALL_MUTATION]);
     const heex = heexTarget.renderDataBindings([SAMPLE_API_CALL_MUTATION]);
     expect(tsx).toHaveLength(1);
-    expect(tsx[0]).toMatch(/const customerCreate = useCreateCustomer\(\)/);
+    expect(tsx[0]).toMatch(/const __createCustomer__0 = useCreateCustomer\(\)/);
     expect(heex).toEqual([]);
   });
 
@@ -397,7 +397,7 @@ describe("WalkerTarget — TSX and HEEx diverge per seam (anti-collapse)", () =>
       throw new Error("renderArg should not be called on a paramless `create`");
     };
     const use = tsxTarget.bindDataAccess(detected, renderArg);
-    expect(use.varName).toBe("customerCreate");
+    expect(use.varName).toBe("__createCustomer__0");
     expect(use.hookName).toBe("useCreateCustomer");
     expect(use.importFrom).toBe("../api/customer");
     expect(use.argsRendered).toEqual([]);
@@ -412,7 +412,7 @@ describe("WalkerTarget — TSX and HEEx diverge per seam (anti-collapse)", () =>
       kind: "aggregate",
     };
     const use = tsxTarget.bindDataAccess(detected, () => "");
-    expect(use.varName).toBe("customerAll");
+    expect(use.varName).toBe("__customers__0");
     expect(use.hookName).toBe("useAllCustomers");
   });
 
@@ -508,7 +508,7 @@ describe("WalkerTarget — vueTarget (vue-frontend-plan.md)", () => {
     ]);
   });
 
-  it("bindDataAccess naming deliberately matches TSX (shared api-module surface)", () => {
+  it("bindDataAccess calls the hook TSX calls (shared api-module surface)", () => {
     const detected: DetectedApiCall = {
       aggregateName: "Customer",
       operation: "all",
@@ -517,7 +517,8 @@ describe("WalkerTarget — vueTarget (vue-frontend-plan.md)", () => {
     };
     const vue = vueTarget.bindDataAccess(detected, () => "");
     const tsx = tsxTarget.bindDataAccess(detected, () => "");
-    expect(vue).toEqual(tsx);
+    // Only the local differs: a React page names it in its finishing pass.
+    expect({ ...vue, varName: "" }).toEqual({ ...tsx, varName: "" });
   });
 
   it("renderNavigate is vue-router push: bare path, history-state args, stateExpr precedence", () => {
@@ -622,16 +623,16 @@ describe("WalkerTarget — angularTarget (angular-frontend-plan.md)", () => {
     ]);
   });
 
-  it("bindDataAccess naming deliberately matches TSX (shared api-module surface)", () => {
+  it("bindDataAccess calls the hook TSX calls (shared api-module surface)", () => {
     const detected: DetectedApiCall = {
       aggregateName: "Customer",
       operation: "all",
       args: [],
       kind: "aggregate",
     };
-    expect(angularTarget.bindDataAccess(detected, () => "")).toEqual(
-      tsxTarget.bindDataAccess(detected, () => ""),
-    );
+    const angular = angularTarget.bindDataAccess(detected, () => "");
+    const tsx = tsxTarget.bindDataAccess(detected, () => "");
+    expect({ ...angular, varName: "" }).toEqual({ ...tsx, varName: "" });
   });
 
   it("renderNavigate is router.navigateByUrl with NavigationBehaviorOptions state", () => {

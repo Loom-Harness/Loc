@@ -48,9 +48,9 @@ describe("typescript generator — outer binding mutated inside a for-each persi
     const wf = (await generateBackendFiles(SRC, "node")).get("host/workflows.ts")!;
     expect(wf).toBeDefined();
     // The loop-local order is staged per iteration, for the one end commit.
-    expect(wf).toContain("await new OrderRepository(tx, __deferred).save(o);");
+    expect(wf).toContain("await new OrderRepository(tx, deferredEvents).save(o);");
     // The outer account — mutated by `acct.charge(...)` INSIDE the loop — is
     // written at the end too.
-    expect(wf).toContain("await new AccountRepository(tx, __deferred).save(acct);");
+    expect(wf).toContain("await new AccountRepository(tx, deferredEvents).save(acct);");
   });
 });

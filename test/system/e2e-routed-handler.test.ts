@@ -108,8 +108,8 @@ describe("e2e routed handlers — the request", () => {
     const e2e = await e2eOf(SYS);
     // `echo` is a POST because the route says so; `sum` a GET for the same
     // reason.  No aggregate verb has this property — `create` is always POST.
-    expect(e2e).toContain('await __route("POST", `${base}/api/echo/');
-    expect(e2e).toContain('await __route("GET", `${base}/api/sum/');
+    expect(e2e).toContain('await route("POST", `${base}/api/echo/');
+    expect(e2e).toContain('await route("GET", `${base}/api/sum/');
   });
 
   it("substitutes each {token} from the param of the SAME NAME", async () => {
@@ -129,15 +129,15 @@ describe("e2e routed handlers — the request", () => {
     );
   });
 
-  it("emits the __route helper ONLY when a suite calls a routed handler", async () => {
+  it("emits the route helper ONLY when a suite calls a routed handler", async () => {
     const withoutRouted = head(`
     test e2e "aggregate only" against d {
       let o = api.orders.create({ code: "A" })
       expect(api.orders.getById(o).code).toBe("A")
     }
 `);
-    expect(await e2eOf(withoutRouted)).not.toContain("__route");
-    expect(await e2eOf(SYS)).toContain("async function __route(");
+    expect(await e2eOf(withoutRouted)).not.toMatch(/\broute\(/);
+    expect(await e2eOf(SYS)).toContain("async function route(");
   });
 
   it("every emitted routed request is a route the api DECLARES", async () => {
@@ -153,7 +153,7 @@ describe("e2e routed handlers — the request", () => {
       }
     }
     const emitted = new Set<string>();
-    for (const m of (await e2eOf(SYS)).matchAll(/__route\("(\w+)", `\$\{base\}([^`]*)`/g)) {
+    for (const m of (await e2eOf(SYS)).matchAll(/\broute\("(\w+)", `\$\{base\}([^`]*)`/g)) {
       emitted.add(`${m[1]} ${(m[2] as string).replace(/\$\{[^}]*\}/g, "{}")}`);
     }
     expect(emitted.size).toBe(3);
@@ -196,10 +196,10 @@ language Domain { term Order { plural: Orders } }
 `;
     const e2e = (await generateSystemFiles(collide)).get("e2e/Collide.e2e.test.ts") as string;
     // The aggregate verbs render as they always did…
-    expect(e2e).toContain("await __post(`${base}/api/orders`");
-    expect(e2e).toContain("await __get(`${base}/api/orders/${o.id}`)");
+    expect(e2e).toContain("await post(`${base}/api/orders`");
+    expect(e2e).toContain("await get(`${base}/api/orders/${o.id}`)");
     // …and only the verb the aggregate does not have routes to the handler.
-    expect(e2e).toContain('await __route("GET", `${base}/api/tally/');
+    expect(e2e).toContain('await route("GET", `${base}/api/tally/');
   });
 });
 
@@ -275,7 +275,7 @@ language Domain { term Order { plural: Orders } }
 `;
     expect(await codesOf(bodyless)).toEqual([]);
     const e2e = (await generateSystemFiles(bodyless)).get("e2e/Bodyless.e2e.test.ts") as string;
-    expect(e2e).toContain('await __route("GET", __qs(`${base}/api/quote`, { sku: "SKU-1" }))');
+    expect(e2e).toContain('await route("GET", withQuery(`${base}/api/quote`, { sku: "SKU-1" }))');
   });
 
   it("still refuses a genuinely unknown slug, and names the routed handlers", async () => {

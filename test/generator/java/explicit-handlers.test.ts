@@ -74,12 +74,12 @@ describe("java — scaffolded handlers consume command/query record params", () 
     // `cmd.<field>` reads them bare (no `cmd.code()` accessor).
     const createH = fileEndingWith(m, "CreateOrderHandler.java");
     expect(createH).toContain("public OrderId handle(String code, String status, Cost total) {");
-    expect(createH).toContain("var o = Order.create(code, status, total);");
+    expect(createH).toContain("var order = Order.create(code, status, total);");
     expect(createH).not.toContain("cmd.");
     // Operation: the id stays a flat param, the op's params ride the record.
     const setNoteH = fileEndingWith(m, "SetNoteOrderHandler.java");
     expect(setNoteH).toContain("public void handle(OrderId id, String note) {");
-    expect(setNoteH).toContain("o.setNote(note);");
+    expect(setNoteH).toContain("order.setNote(note);");
     expect(setNoteH).not.toContain("cmd.");
   });
 

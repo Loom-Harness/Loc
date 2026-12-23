@@ -44,8 +44,8 @@ describe("node: an optional query param decodes like the required one", () => {
   });
 
   it("binds the parsed value (or null) and hands it to the criterion read", () => {
-    expect(routes).toContain("const min = (__query.min == null ? null : __query.min);");
-    expect(routes).toContain("await items.runFindAllByCapAbove(min);");
+    expect(routes).toContain("const min = (queryParams.min == null ? null : queryParams.min);");
+    expect(routes).toContain("await items.findCapAbove(min);");
     expect(routes).not.toContain("min: z.string()");
   });
 });

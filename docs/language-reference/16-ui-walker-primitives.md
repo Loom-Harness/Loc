@@ -608,8 +608,8 @@ page Doc(id: Attachment id) {
 
 ```tsx
 // react
-{attachmentById.data.attachment ? (
-  <a href={attachmentById.data.attachment.url} download>{attachmentById.data.attachment.key}</a>
+{attachment.data.attachment ? (
+  <a href={attachment.data.attachment.url} download>{attachment.data.attachment.key}</a>
 ) : <span>—</span>}
 ```
 
@@ -626,14 +626,14 @@ Group { Text { p.stock }, ProvenanceInfo { of: p, field: "stock" } }
 
 ```tsx
 // react — pages/product_detail.tsx
-<Text>{productById.data.stock.value}</Text>
-{productById.data.stock.lineage != null ? (
+<Text>{product.data.stock.value}</Text>
+{product.data.stock.lineage != null ? (
   <details className="app-provenance">
     <summary aria-label="How this value was computed">?</summary>
     <dl className="app-provenance-tree">
-      <div><dt>Rule</dt><dd><code>{productById.data.stock.lineage.snapshotId}</code></dd></div>
-      <div><dt>Value</dt><dd>{String(productById.data.stock.lineage.computedValue)}</dd></div>
-      {productById.data.stock.lineage.inputs.map((inp) => (
+      <div><dt>Rule</dt><dd><code>{product.data.stock.lineage.snapshotId}</code></dd></div>
+      <div><dt>Value</dt><dd>{String(product.data.stock.lineage.computedValue)}</dd></div>
+      {product.data.stock.lineage.inputs.map((inp) => (
         <div key={inp.path}><dt>{inp.path}</dt><dd>{String(inp.value)}</dd></div>
       ))}
     </dl>
@@ -669,15 +669,15 @@ page ProductHistory {
 const productHistory = useHistoryProduct(id);
 // …
 <ol className="app-timeline" data-testid="product-history">
-  {(productHistory.data ?? []).map((__e) => (
-    <li key={__e.auditId} className="app-timeline-entry">
-      <span className="app-timeline-action">{__e.action}</span>
-      <time dateTime={__e.at}>{new Date(__e.at).toLocaleString()}</time>
-      {__e.actor != null ? <span className="app-timeline-actor">{String(__e.actor)}</span> : null}
-      {__e.changes.length > 0 ? (
+  {(productHistory.data ?? []).map((item) => (
+    <li key={item.auditId} className="app-timeline-entry">
+      <span className="app-timeline-action">{item.action}</span>
+      <time dateTime={item.at}>{new Date(item.at).toLocaleString()}</time>
+      {item.actor != null ? <span className="app-timeline-actor">{String(item.actor)}</span> : null}
+      {item.changes.length > 0 ? (
         <dl className="app-timeline-changes">
-          {__e.changes.map((__c) => (
-            <div key={__c.field}><dt>{__c.field}</dt><dd>{String(__c.before ?? "—")} → {String(__c.after ?? "—")}</dd></div>
+          {item.changes.map((c) => (
+            <div key={c.field}><dt>{c.field}</dt><dd>{String(c.before ?? "—")} → {String(c.after ?? "—")}</dd></div>
           ))}
         </dl>
       ) : null}
@@ -1100,15 +1100,15 @@ page Products {
 const [pageNum, setPageNum] = useState<number>(1);
 const [sortKey, setSortKey] = useState<string>("");
 const [sortDir, setSortDir] = useState<string>("asc");
-const productAll = useAllProducts({ page: pageNum, pageSize: 20, sort: sortKey, dir: sortDir });
+const products = useAllProducts({ page: pageNum, pageSize: 20, sort: sortKey, dir: sortDir });
 return (
   <>
-    { productAll.isLoading && (<Stack gap="xs" aria-hidden="true">{ /* 5 × <Skeleton/> */ }</Stack>) }
-    { productAll.isError && (<Alert color="red" variant="light">{t("page.Products.alert.qx0ntz", "Couldn't load products")}</Alert>) }
-    { productAll.data && productAll.data.items.length === 0 && (
+    { products.isLoading && (<Stack gap="xs" aria-hidden="true">{ /* 5 × <Skeleton/> */ }</Stack>) }
+    { products.isError && (<Alert color="red" variant="light">{t("page.Products.alert.qx0ntz", "Couldn't load products")}</Alert>) }
+    { products.data && products.data.items.length === 0 && (
       <Center mih={200}><Text c="dimmed">{t("page.Products.empty.nnvlb2", "No products yet.")}</Text></Center>
     ) }
-    { productAll.data && productAll.data.items.length > 0 && (
+    { products.data && products.data.items.length > 0 && (
       <Paper p="md">
         <><Table striped>
           <Table.Thead><Table.Tr>
@@ -1116,7 +1116,7 @@ return (
             {/* … one sortable header per column */}
           </Table.Tr></Table.Thead>
           <Table.Tbody>
-            { productAll.data.items.map((row) => (
+            { products.data.items.map((row) => (
               <Table.Tr key={ row.id }>
                 <Table.Td><RouterLink to={`/products/${ row.id }`}><IdValue id={ row.id } /></RouterLink></Table.Td>
                 <Table.Td><Text>{row.name}</Text></Table.Td>
@@ -1127,7 +1127,7 @@ return (
             )) }
           </Table.Tbody>
         </Table>
-        <div data-testid="pager"><button type="button" disabled={pageNum <= 1} onClick={() => setPageNum(pageNum - 1)}>{t("chrome.prev", "Prev")}</button><span>{t("chrome.pageOf", "Page {page} of {pages}", { page: pageNum, pages: Math.max(1, productAll.data.totalPages) })}</span><button type="button" disabled={pageNum >= Math.max(1, productAll.data.totalPages)} onClick={() => setPageNum(pageNum + 1)}>{t("chrome.next", "Next")}</button></div></>
+        <div data-testid="pager"><button type="button" disabled={pageNum <= 1} onClick={() => setPageNum(pageNum - 1)}>{t("chrome.prev", "Prev")}</button><span>{t("chrome.pageOf", "Page {page} of {pages}", { page: pageNum, pages: Math.max(1, products.data.totalPages) })}</span><button type="button" disabled={pageNum >= Math.max(1, products.data.totalPages)} onClick={() => setPageNum(pageNum + 1)}>{t("chrome.next", "Next")}</button></div></>
       </Paper>
     ) }
   </>

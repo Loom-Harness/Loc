@@ -591,7 +591,7 @@ function renderEntity(
   // invariant_evaluated lines for ctor runs are distinguishable from
   // in-operation evaluations.
   ctorAssignments.push(
-    "    if (!trustStore) {",
+    "    if (!skipInvariants) {",
     emitTrace ? `      this.${assertName}("<init>");` : `      this.${assertName}();`,
     "    }",
   );
@@ -870,7 +870,7 @@ function renderEntity(
         : `if (!(${renderTsExpr(inv.expr)}))`;
       return `    ${check} throw new ${T.DomainError}(${exprSrc});`;
     }
-    const ok = `__inv_${i}_ok`;
+    const ok = `__holds_${i}`;
     const traceLine = `requestLog().trace({ event: "invariant_evaluated", aggregate: "${e.name}", op: __op, expr: ${JSON.stringify(inv.source)}, passed: ${ok} });`;
     if (inv.guard) {
       return [
@@ -1011,7 +1011,7 @@ function renderEntity(
   const newSelfCallee = isExternRoot ? "new this" : `new ${e.name}`;
   const factoryHead = (name: string, param: string, ret: string): string =>
     isExternRoot
-      ? `  static ${name}<T extends ${className}>(this: new (state: ${stateLiteral}, trustStore?: boolean) => T, ${param}): T {`
+      ? `  static ${name}<T extends ${className}>(this: new (state: ${stateLiteral}, skipInvariants?: boolean) => T, ${param}): T {`
       : `  static ${name}(${param}): ${ret} {`;
   // Event-sourced create factory (appliers A2.2): an event-sourced
   // aggregate is constructed from its creation event, not by writing state.
@@ -1021,7 +1021,7 @@ function renderEntity(
   // creation event for the repository to append.  Input is the create
   // action's params (the command shape), not the field set.
   //
-  // The shell is built with `trustStore = true` so the constructor does NOT
+  // The shell is built with `skipInvariants = true` so the constructor does NOT
   // assert invariants against the still-empty, pre-fold state (that check
   // races the fold and 400s a valid create — e.g. `invariant balance >= 0`
   // before `apply(Opened)` sets `balance := 0`).  Invariants are asserted
@@ -1156,7 +1156,7 @@ function renderEntity(
   // transaction and inserts one `provenance_records` row per lineage.
   const provDrain = hasOwnProvWrite
     ? [
-        "  drainProv(): ProvLineage[] {",
+        "  drainLineage(): ProvLineage[] {",
         "    const out = this._provTraces;",
         "    this._provTraces = [];",
         "    return out;",
@@ -1312,7 +1312,7 @@ function renderEntity(
           "  }",
           "",
           isExternRoot
-            ? `  static _fromEvents<T extends ${className}>(this: new (state: ${stateLiteral}, trustStore?: boolean) => T, id: ${TT.Ids}.${e.name}Id, events: Events.DomainEvent[]): T {`
+            ? `  static _fromEvents<T extends ${className}>(this: new (state: ${stateLiteral}, skipInvariants?: boolean) => T, id: ${TT.Ids}.${e.name}Id, events: Events.DomainEvent[]): T {`
             : `  static _fromEvents(id: ${TT.Ids}.${e.name}Id, events: Events.DomainEvent[]): ${e.name} {`,
           isExternRoot
             ? `    const inst = new this(${emptyShell("id")}, true);`
@@ -1335,7 +1335,7 @@ function renderEntity(
   return lines(
     `export ${isExternRoot ? "abstract " : ""}class ${className} {`,
     ...fieldDecls,
-    `  ${ctorVis} constructor(state: ${stateLiteral}, trustStore = false) {`,
+    `  ${ctorVis} constructor(state: ${stateLiteral}, skipInvariants = false) {`,
     ...ctorAssignments,
     "  }",
     "",

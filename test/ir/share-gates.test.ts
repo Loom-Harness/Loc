@@ -84,12 +84,12 @@ describe("allow share on X", () => {
     }
     const reads = ctx.repositories
       .flatMap((r) => r.finds)
-      .filter((f) => f.name.startsWith("existsForDocShare"));
+      .filter((f) => f.name.startsWith("findForDocShare"));
     // One read per gate: the share rule nested in Doc's write scope is part of
     // that read's filter, never a read of its own.
     expect(reads.map((f) => f.name).sort()).toEqual([
-      "existsForDocShareCreate0",
-      "existsForDocShareRevoke0",
+      "findForDocShareCreate",
+      "findForDocShareRevoke",
     ]);
     const gateRead = (op: "create" | "revoke") => {
       const action = op === "create" ? s.creates[0]! : s.operations.find((o) => o.name === op)!;

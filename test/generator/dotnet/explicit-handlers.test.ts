@@ -129,7 +129,7 @@ describe("dotnet — scaffolded handlers consume command/query record params", (
     expect(createH).toContain("Order.Create(code: command.Code, status: command.Status)");
     // Operation: id stays a path param, the op's params ride the record → command.<Field>.
     const setNoteH = fileEndingWith(files, "Application/Orders/Commands/SetNoteOrderHandler.cs");
-    expect(setNoteH).toContain("o.SetNote(command.Note)");
+    expect(setNoteH).toContain("order.SetNote(command.Note)");
     // getById: the path id is the record's one field; the handler returns the
     // ENTITY and the route projects to OrderResponse.  The derived by-id read
     // already holds `GetOrderByIdQuery : IQuery<OrderResponse?>`, so the routed

@@ -608,7 +608,7 @@ describe("react generator", () => {
         /<TextInput label=\{ t\("Orders\.placeOrder\.field\.customerId", "Customer Id"\) \}/,
       );
       expect(page).toMatch(
-        /<Select label=\{ t\("Orders\.placeOrder\.field\.productId", "Product Id"\) \}[\s\S]+?__products\.data/,
+        /<Select label=\{ t\("Orders\.placeOrder\.field\.productId", "Product Id"\) \}[\s\S]+?products\.data/,
       );
       expect(page).toMatch(
         /<TextInput label=\{ t\("Orders\.placeOrder\.field\.quantity", "Quantity"\) \}[^>]*inputMode="numeric"/,

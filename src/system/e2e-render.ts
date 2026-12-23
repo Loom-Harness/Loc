@@ -69,7 +69,7 @@ import {
   TEST_RESET_TOKEN_ENV,
   TEST_SETTLE_PATH,
 } from "../util/test-reset.js";
-import { renderExpectStmt } from "./expect-stmt.js";
+import { arrowBody, renderExpectStmt } from "./expect-stmt.js";
 
 // ---------------------------------------------------------------------------
 // E2E test renderer.
@@ -761,7 +761,7 @@ function renderE2EExpr(e: ExprIR, ctx: RenderCtx): string {
       // form — so assert and render.  If a future change introduces a
       // block lambda in test bodies, this branch needs the `block`
       // alternative.
-      if (e.body) return `(${escapeTsIdent(e.param)}) => ${renderE2EExpr(e.body, ctx)}`;
+      if (e.body) return `(${escapeTsIdent(e.param)}) => ${arrowBody(renderE2EExpr(e.body, ctx))}`;
       return `(${escapeTsIdent(e.param)}) => { /* block-body lambdas not supported in e2e tests */ }`;
     case "member": {
       const recv = parenAwaited(renderE2EExpr(e.receiver, ctx));
@@ -800,9 +800,8 @@ function renderE2EExpr(e: ExprIR, ctx: RenderCtx): string {
     case "call":
       return `${e.name}(${e.args.map((a) => renderE2EExpr(a, ctx)).join(", ")})`;
     case "new":
-      return `({ ${e.fields.map((f) => `${f.name}: ${renderE2EExpr(f.value, ctx)}`).join(", ")} })`;
     case "object":
-      return `({ ${e.fields.map((f) => `${f.name}: ${renderE2EExpr(f.value, ctx)}`).join(", ")} })`;
+      return `{ ${e.fields.map((f) => `${f.name}: ${renderE2EExpr(f.value, ctx)}`).join(", ")} }`;
     case "convert": {
       // Same TS coercion idioms as the domain renderer
       // (`generator/typescript/render-expr.ts`'s renderTsConvert).

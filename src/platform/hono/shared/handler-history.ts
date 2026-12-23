@@ -184,29 +184,30 @@ function provenanceFlushLines(
   scope: HistoryScope,
   context: string,
 ): string[] {
-  const v = DOMAIN_NAMES.ts.binding(save.name);
+  const record = DOMAIN_NAMES.ts.binding(save.name);
+  const lineage = `__${record}Lineage__0`;
   return [
-    `${indent}const __prov_${v} = ${v}.drainProv();`,
-    `${indent}const __provCtx_${v} = ${T.requestContext}();`,
-    `${indent}for (const t of __prov_${v}) {`,
+    `${indent}const ${lineage} = ${record}.drainLineage();`,
+    `${indent}for (const __entry of ${lineage}) {`,
+    `${indent}  const __reqCtx = ${T.requestContext}();`,
     scope.usingMikro
       ? `${indent}  await ${scope.handle}.insert(${T.provenanceRecordRowOf}.${context}.${save.aggName}, {`
       : `${indent}  await ${scope.handle}.insert(${historyTableOf("provenance", context, save.aggName, `${T.schema}`)}).values({`,
     `${indent}    traceId: ${T.randomUUID}(),`,
-    `${indent}    snapshotId: t.snapshotId,`,
-    `${indent}    targetType: t.target.type,`,
-    `${indent}    field: t.target.field,`,
-    `${indent}    inputs: t.inputs,`,
-    `${indent}    computedValue: t.computedValue,`,
+    `${indent}    snapshotId: __entry.snapshotId,`,
+    `${indent}    targetType: __entry.target.type,`,
+    `${indent}    field: __entry.target.field,`,
+    `${indent}    inputs: __entry.inputs,`,
+    `${indent}    computedValue: __entry.computedValue,`,
     `${indent}    at: new Date(),`,
-    `${indent}    correlationId: __provCtx_${v}?.correlationId ?? null,`,
-    `${indent}    scopeId: __provCtx_${v}?.scopeId ?? null,`,
-    `${indent}    actorId: __provCtx_${v}?.actorId ?? null,`,
-    `${indent}    parentId: __provCtx_${v}?.parentId ?? null,`,
+    `${indent}    correlationId: __reqCtx?.correlationId ?? null,`,
+    `${indent}    scopeId: __reqCtx?.scopeId ?? null,`,
+    `${indent}    actorId: __reqCtx?.actorId ?? null,`,
+    `${indent}    parentId: __reqCtx?.parentId ?? null,`,
     `${indent}  });`,
     `${indent}}`,
-    `${indent}if (__prov_${v}.length > 0) {`,
-    `${indent}  ${renderHonoStoreLogCall("provenanceRecorded", `aggregate: ${JSON.stringify(save.aggName)}, count: __prov_${v}.length`, T.requestLog)}`,
+    `${indent}if (${lineage}.length > 0) {`,
+    `${indent}  ${renderHonoStoreLogCall("provenanceRecorded", `aggregate: ${JSON.stringify(save.aggName)}, count: ${lineage}.length`, T.requestLog)}`,
     `${indent}}`,
   ];
 }

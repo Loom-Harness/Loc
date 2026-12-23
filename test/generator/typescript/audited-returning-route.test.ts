@@ -119,18 +119,18 @@ describe("an audited operation that returns a value gets the returning route", (
     // 2. The AUDIT half: one transaction around load → mutate → audit insert →
     //    save, the result carried out of it, dispatch after commit (D-WRITE-TX).
     expect(fn).toContain("await db.transaction(async (tx) => {");
-    expect(fn).toContain("const parcels = new ParcelRepository(tx, __deferred);");
-    expect(fn).toContain("const __auditBefore0 = parcels.toWire(o);");
-    expect(fn).toContain("const r = o.settle(cmd.fee);");
-    expect(fn).toContain("after: parcels.toWire(o),");
+    expect(fn).toContain("const parcels = new ParcelRepository(tx, deferredEvents);");
+    expect(fn).toContain("const auditBefore = parcels.toWire(parcel);");
+    expect(fn).toContain("const r = parcel.settle(cmd.fee);");
+    expect(fn).toContain("after: parcels.toWire(parcel),");
     expect(fn).toContain("await tx.insert(schema.auditRecordsOf.Yard.Parcel).values({");
-    expect(fn).toContain("await __deferred.flush();");
+    expect(fn).toContain("await deferredEvents.flush();");
     expect(fn).toContain("return handlerResult;");
 
     // 3. Order matters: the audit insert is staged in the transaction, ahead of
     //    the error variant's rollback.
     expect(fn.indexOf("await tx.insert(schema.auditRecordsOf.Yard.Parcel).values({")).toBeLessThan(
-      fn.indexOf("throw __rollback;"),
+      fn.indexOf("throw rollback;"),
     );
   });
 
@@ -186,7 +186,7 @@ language Domain { term Parcel { plural: Parcels } }
     const handler = routes.slice(start, end === -1 ? routes.length : end);
     const fn = dispatchFn(dispatch, "RetotalParcel");
     expect(fn).toContain("await db.transaction(async (tx) => {");
-    expect(fn).toContain("for (const t of o.drainProv()) {");
+    expect(fn).toContain("for (const entry of parcel.drainLineage()) {");
     expect(fn).toContain("await tx.insert(schema.provenanceRecordsOf.Yard.Parcel).values({");
     expect(fn).toContain("return handlerResult;");
     expect(handler).toContain("200);");
@@ -202,8 +202,8 @@ language Domain { term Parcel { plural: Parcels } }
       source().replace("aggregate Parcel audited", "aggregate Parcel"),
     );
     const fn = dispatchFn(dispatch, "SettleParcel");
-    expect(fn).toContain("const r = o.settle(cmd.fee);");
-    expect(fn).toContain("await parcels.save(o);");
+    expect(fn).toContain("const r = parcel.settle(cmd.fee);");
+    expect(fn).toContain("await parcels.save(parcel);");
     expect(fn).not.toContain("auditRecordsOf");
   });
 });

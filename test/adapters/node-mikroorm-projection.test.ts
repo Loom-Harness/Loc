@@ -82,7 +82,7 @@ describe("MikroORM folded-projection read model", () => {
     // the fold allocates a fresh typed Row on a not-yet-seen key (no cast), then
     // applies the carried assigns.
     expect(proj).toContain(
-      "const state = (await loadOrderBoard(__em, __key)) ?? Object.assign(new _OrderBoardRow(), { orderRef: __key });",
+      "const state = (await loadOrderBoard(entityManager, key)) ?? Object.assign(new _OrderBoardRow(), { orderRef: key });",
     );
     // no type-erasing cast on the allocate.
     expect(proj).not.toContain("as unknown as OrderBoardState");

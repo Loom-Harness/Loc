@@ -166,7 +166,7 @@ describe("scaffolded Detail page — the History section", () => {
     // the route param, so it neither needs nor should wait for the entity read.
     const out = allFiles(await generateSystemFiles(scaffoldSystem("react", true)));
     expect(out).toContain("const orderHistory = useHistoryOrder(id);");
-    expect(out).toMatch(/\(orderHistory\.data \?\? \[\]\)\.map\(\(__e\)/);
+    expect(out).toMatch(/\(orderHistory\.data \?\? \[\]\)\.map\(\(item\)/);
   });
 });
 

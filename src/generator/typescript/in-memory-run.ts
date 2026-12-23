@@ -27,6 +27,7 @@ import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { runBypassesByRetrieval } from "../_persistence/run-bypass.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { findParamBindings, pagedLocalNames } from "./paged-locals.js";
+import { queryMethodName } from "./query-method.js";
 import { renderTsExpr } from "./render-expr.js";
 import {
   aggregateRetrievals,
@@ -63,13 +64,14 @@ export type RunLocals = Record<
  *  site passes none, exactly as for the relational runner. */
 export function inMemoryRunMethod(
   agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
   retrieval: RetrievalIR,
   opts: {
     loadLines: (names: RunLocals) => readonly string[];
     capability?: string | null;
   },
 ): string {
-  const methodName = `run${N.type(retrieval.name)}`;
+  const methodName = queryMethodName(ctx, retrieval.name);
   const L = runLocals(retrieval.params);
   const params = [
     ...retrieval.params.map((p) => `${N.binding(p.name)}: ${tsParamType(p.type)}`),
@@ -120,7 +122,7 @@ export function eventLogRunMethods(
   return aggregateRetrievals(agg, ctx).map((r) => {
     const bypass = bypasses.get(r.name);
     const arg = bypass ? loadArg(bypass) : "";
-    return inMemoryRunMethod(agg, r, {
+    return inMemoryRunMethod(agg, ctx, r, {
       loadLines: ({ all }) => [`    const ${all} = await this._loadAll(${arg});`],
     });
   });

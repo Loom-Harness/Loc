@@ -78,7 +78,7 @@ const CASES: Case[] = [
     // The reference pair's scaffold asks the probe through the api (`can SalesApi.completeTask(id)`).
     disabled:
       design === "shadcn"
-        ? "disabled={ (!taskCanComplete.data?.allowed) } disabledReason="
+        ? "disabled={ (!canCompleteTask.data?.allowed) } disabledReason="
         : "disabled={ canComplete.data?.allowed === false } disabledReason=",
     ungated: /canRename|can_rename/,
   })),

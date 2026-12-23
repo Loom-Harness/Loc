@@ -111,8 +111,8 @@ which carry no row there.
 | `precondition` | `if (!cond) throw new DomainError(<source>)` | `if (!cond) throw new DomainException(<source>)` | (server-side; HTTP 422 surfaces as a Mantine error notification) |
 | `emit` | `_events.push({ type: "X", … })` | `_events.Add(new X(...))` | (server-side) |
 | `criterion` (inline use-site) | Predicate body re-lowered + substituted at each `where` / invariant / precondition (same Drizzle predicate as a hand-written filter) | Same — inlined into the LINQ `.Where(...)` / guard | (server-side; not surfaced) |
-| `criterion` reified by a `retrieval` or a `find(<Criterion>)` read | Module-level predicate fn `<name>Criterion = (args) => <Drizzle predicate>`, called by `run<Name>` and the matching `find` (one fn, deduped across both) | `Criterion<T>` (`IsSatisfiedBy` + `ToExpression()`) fed into the retrieval's Ardalis `Specification<T>` bundle and a `find`'s `.Where(crit.ToExpression())` (EF); a parameterised SQL fragment on Dapper. (Phoenix/Ecto backend: a shared `<name>_criterion/1` query fragment (an Ecto `dynamic`) the read filters by — one fragment shared by retrieval + find.) | (n/a — wire shape unchanged) |
-| `retrieval` (named query bundle) | `run<Name>(args, page?)` on `<Agg>Repository` — `where` + `.orderBy(...)` + `.limit/.offset` paging | `Run<Name>Async(args, page?, ct)` — `.WithSpecification(spec).ApplyPaging(page).ToListAsync(ct)` (EF) / parameterised SQL (Dapper). (Phoenix/Ecto: a context query function + `limit`/`offset` page.) | (n/a — backend-only) |
+| `criterion` reified by a `retrieval` or a `find(<Criterion>)` read | Module-level predicate fn `<name>Criterion = (args) => <Drizzle predicate>`, called by the retrieval's method and the matching `find` (one fn, deduped across both) | `Criterion<T>` (`IsSatisfiedBy` + `ToExpression()`) fed into the retrieval's Ardalis `Specification<T>` bundle and a `find`'s `.Where(crit.ToExpression())` (EF); a parameterised SQL fragment on Dapper. (Phoenix/Ecto backend: a shared `<name>_criterion/1` query fragment (an Ecto `dynamic`) the read filters by — one fragment shared by retrieval + find.) | (n/a — wire shape unchanged) |
+| `retrieval` (named query bundle) | One method on `<Agg>Repository`, a phrase with its receiver (`orders.findByOwner(owner, page?)`; `src/generator/typescript/query-method.ts`) — `where` + `.orderBy(...)` + `.limit/.offset` paging | `Run<Name>Async(args, page?, ct)` — `.WithSpecification(spec).ApplyPaging(page).ToListAsync(ct)` (EF) / parameterised SQL (Dapper). (Phoenix/Ecto: a context query function + `limit`/`offset` page.) | (n/a — backend-only) |
 | Auto `findById` / `getById` | Yes — load root + parts in a transaction; `getById` throws on missing | Yes — `GetByIdAsync` returns `Order?`, `getById` is implicit via the controller raising 404 | `use<Agg>ById(id)` hook, used by the detail page |
 | Auto `find all` | Yes — `GET /<plural>`, loads with master-detail | Yes — `GET /<plural>` via `GetAllQuery` + handler | `useAll<Agg>()` hook, used by the list page |
 | `test "name" { … }` | Vitest at `domain/<aggregate>.test.ts` | xUnit at `Tests/<Plural>/<Aggregate>Tests.cs` | (n/a — backend-only) |
@@ -1474,10 +1474,10 @@ A `test e2e "name" against <deployable> { … }` block lowers via
 
 | DSL form | Lowered to |
 | --- | --- |
-| `api.<aggregate>.create({ … })` | `__post(\`${base}/<plural>\`, {…})` |
-| `api.<aggregate>.getById(idExpr)` | `__get(\`${base}/<plural>/${idExpr}.id\`)` (`.id` auto-appended for known `let`-bindings) |
-| `api.<aggregate>.<op>(idExpr, body?)` | `__post(\`${base}/<plural>/${idExpr}.id/<op_snake>\`, body ?? {})` |
-| `api.<aggregate>.<find>(args)` | `__getQuery(\`${base}/<plural>/<find_snake>\`, args)` |
+| `api.<aggregate>.create({ … })` | `post(\`${base}/<plural>\`, {…})` |
+| `api.<aggregate>.getById(idExpr)` | `get(\`${base}/<plural>/${idExpr}.id\`)` (`.id` auto-appended for known `let`-bindings) |
+| `api.<aggregate>.<op>(idExpr, body?)` | `post(\`${base}/<plural>/${idExpr}.id/<op_snake>\`, body ?? {})` |
+| `api.<aggregate>.<find>(args)` | `getQuery(\`${base}/<plural>/<find_snake>\`, args)` |
 
 `expect(<x>).<matcher>(…)` lowers to the native matcher;
 `expect(<call>).toThrow()` becomes

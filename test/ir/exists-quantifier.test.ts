@@ -113,12 +113,12 @@ describe("exists quantifier", () => {
     const { model } = await parseString(src, { validate: false });
     const ctx = allContexts(enrichLoomModel(lowerModel(model))).find((c) => c.name === "C")!;
     const shares = ctx.repositories.find((r) => r.aggregateName === "Share")!;
-    const reads = shares.finds.filter((f) => f.name.startsWith("existsForDocTouch"));
+    const reads = shares.finds.filter((f) => f.name.startsWith("findForDocTouch"));
     // One read per quantifier; the gate's own values (`this.id`, `by`) are
     // lifted into parameters, the row's columns stay columns.
     expect(reads.map((f) => [f.name, f.params.length, f.synthesized, f.takeFirst])).toEqual([
-      ["existsForDocTouch0", 1, true, true],
-      ["existsForDocTouch1", 2, true, true],
+      ["findForDocTouch", 1, true, true],
+      ["findForDocTouch2", 2, true, true],
     ]);
   });
 
@@ -131,6 +131,19 @@ describe("exists quantifier", () => {
     expect(c.filter((x) => x.startsWith("loom.exists") || x.startsWith("loom.lifecycle"))).toEqual(
       [],
     );
+  });
+
+  it("names a derived read's parameters after the fields, then after the values", async () => {
+    const { model } = await parseString(
+      sys(`operation rename(first: string, last: string)
+          requires !exists Share as s where s.grantee >= first && s.grantee < last && s.target == this.id
+        { title := first }`),
+      { validate: false },
+    );
+    const ctx = allContexts(enrichLoomModel(lowerModel(model))).find((c) => c.name === "C")!;
+    const shares = ctx.repositories.find((r) => r.aggregateName === "Share")!;
+    const read = shares.finds.find((f) => f.name === "findForDocRename");
+    expect(read?.params.map((p) => p.name)).toEqual(["grantee", "last", "target"]);
   });
 
   it("is refused in a private operation's gate (its caller is in-app)", async () => {

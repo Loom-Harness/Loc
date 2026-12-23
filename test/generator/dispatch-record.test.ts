@@ -66,8 +66,8 @@ describe("node dispatch<Record> (wiring)", () => {
 
     // The handler loads a versioned row by the path id, so the route hands the
     // request's `If-Match` carrier to the dispatch.
-    expect(src).toContain("await dispatchShipOrder(db, events, cmd, __cc);");
-    expect(src).toContain("const __result = await dispatchGetOrderCarrier(db, events, q);");
+    expect(src).toContain("await dispatchShipOrder(db, events, cmd, concurrency);");
+    expect(src).toContain("const result = await dispatchGetOrderCarrier(db, events, q);");
 
     // The function owns the body; the HTTP edge stays in the route.
     const fn = mod.slice(mod.indexOf("export async function dispatchShipOrder("));

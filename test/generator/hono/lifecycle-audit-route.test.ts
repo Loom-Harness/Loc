@@ -59,31 +59,31 @@ describe("hono routes — audited lifecycle actions", () => {
 
   it("audits the create with before:null and after=wire(created) inside the tx", async () => {
     const r = await dispatch();
-    expect(r).toContain("const o = Invoice.create({ total: cmd.total });");
+    expect(r).toContain("const invoice = Invoice.create({ total: cmd.total });");
     expect(r).toContain("await db.transaction(async (tx) => {");
     // The repo built on the handler's `tx` takes the DEFERRING dispatcher, not
     // the root one: dispatching inside the caller's open transaction
     // deadlocks an in-process subscriber on a single-connection driver
     // (see audited-route-dispatch.test.ts).
-    expect(r).toContain("const invoices = new InvoiceRepository(tx, __deferred);");
-    expect(r).toContain("await invoices.save(o);");
+    expect(r).toContain("const invoices = new InvoiceRepository(tx, deferredEvents);");
+    expect(r).toContain("await invoices.save(invoice);");
     expect(r).toContain("await tx.insert(schema.auditRecordsOf.Invoicing.Invoice).values({");
     expect(r).toContain('action: "create",');
-    expect(r).toContain("targetId: o.id as string,");
+    expect(r).toContain("targetId: invoice.id as string,");
     expect(r).toContain("before: null,");
-    expect(r).toContain("after: invoices.toWire(o),");
+    expect(r).toContain("after: invoices.toWire(invoice),");
   });
 
   it("audits the destroy with before=wire(loaded) and after:null before delete", async () => {
     const r = await dispatch();
-    expect(r).toContain("const o = await invoices.getById(cmd.id);");
-    expect(r).toContain("const __auditBefore0 = invoices.toWire(o);");
+    expect(r).toContain("const invoice = await invoices.getById(cmd.id);");
+    expect(r).toContain("const auditBefore = invoices.toWire(invoice);");
     expect(r).toContain('action: "destroy",');
-    expect(r).toContain("before: __auditBefore0,");
+    expect(r).toContain("before: auditBefore,");
     expect(r).toContain("after: null,");
     // The audit row is written BEFORE the hard delete (last trace).
     const auditIdx = r.indexOf('action: "destroy"');
-    const deleteIdx = r.indexOf("await invoices.delete(o.id);");
+    const deleteIdx = r.indexOf("await invoices.delete(invoice.id);");
     expect(auditIdx).toBeGreaterThan(-1);
     expect(deleteIdx).toBeGreaterThan(auditIdx);
     // The still-referenced → 409 mapping is preserved on the audited destroy
@@ -96,11 +96,11 @@ describe("hono routes — audited lifecycle actions", () => {
 
   it("stamps actor + correlation/scope/parent like the per-op path", async () => {
     const r = await dispatch();
-    expect(r).toContain("const __auditActor0 = auditActor();");
-    expect(r).toContain("const __auditCtx0 = requestContext();");
-    expect(r).toContain("correlationId: __auditCtx0?.correlationId ?? null,");
-    expect(r).toContain("scopeId: __auditCtx0?.scopeId ?? null,");
-    expect(r).toContain("parentId: __auditCtx0?.parentId ?? null,");
+    expect(r).toContain("const actor = auditActor();");
+    expect(r).toContain("const auditContext = requestContext();");
+    expect(r).toContain("correlationId: auditContext?.correlationId ?? null,");
+    expect(r).toContain("scopeId: auditContext?.scopeId ?? null,");
+    expect(r).toContain("parentId: auditContext?.parentId ?? null,");
   });
 
   it("emits the audit_records table when ONLY lifecycle actions are audited", async () => {
@@ -112,10 +112,10 @@ describe("hono routes — audited lifecycle actions", () => {
   it("announces audit_recorded (debug) after each audit insert", async () => {
     const r = await dispatch();
     expect(r).toContain(
-      '.debug({ event: "audit_recorded", action: "create", target: "Invoice", actor: __auditActor0 });',
+      '.debug({ event: "audit_recorded", action: "create", target: "Invoice", actor: actor });',
     );
     expect(r).toContain(
-      '.debug({ event: "audit_recorded", action: "destroy", target: "Invoice", actor: __auditActor0 });',
+      '.debug({ event: "audit_recorded", action: "destroy", target: "Invoice", actor: actor });',
     );
   });
 });

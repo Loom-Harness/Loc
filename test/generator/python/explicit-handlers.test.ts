@@ -76,8 +76,8 @@ describe("python — scaffolded handlers consume record params (M-T5.10)", () =>
       "async def create_order(session: AsyncSession, code: str, status: str, total: Cost) -> OrderId:",
     );
     // Body reads `cmd.code` / `cmd.status` / `cmd.total` as the flat field locals.
-    expect(h).toContain("o = Order.create(code=code, status=status, total=total)");
-    expect(h).toContain("return o.id");
+    expect(h).toContain("order = Order.create(code=code, status=status, total=total)");
+    expect(h).toContain("return order.id");
     // The aggregate domain class is imported for the `Order.create(...)` factory.
     expect(h).toMatch(/from app\.\w+\.domain import [^\n]*\bOrder\b/);
   });

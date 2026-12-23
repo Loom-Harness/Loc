@@ -94,7 +94,7 @@ describe("this-relative op-form seeding (mantine)", () => {
     expect(tsx, "OrderConsole page generated").toBeDefined();
     // Trigger passes the RENDERED lambda binding (non-null-asserted), not the
     // raw source name `o` (undefined in the emitted scope).
-    expect(tsx!).toMatch(/openConfirmModal\(confirm, orderById\.data!\)/);
+    expect(tsx!).toMatch(/openConfirmModal\(confirm, order\.data!\)/);
     expect(tsx!).not.toMatch(/openConfirmModal\(confirm, o\)/);
     // The Response type the record prop is typed as is imported (the shell
     // imports it for component params only, not data-lambda bindings).
@@ -110,7 +110,9 @@ describe("this-relative op-form seeding (mantine)", () => {
     );
     const tsx = files.get("web/src/pages/order_console.tsx");
     expect(tsx, "OrderConsole page generated").toBeDefined();
-    expect(tsx!).toMatch(/<ConfirmOpModal mut=\{ confirm \} record=\{ orderById\.data! \} \/>/);
+    expect(tsx!).toMatch(
+      /<ConfirmOrderDialog mutation=\{ confirm \} record=\{ order\.data! \} \/>/,
+    );
     expect(tsx!).toMatch(/import \{[^}]*\bOrderResponse\b[^}]*\} from "\.\.\/api\/order"/);
   });
 
@@ -124,10 +126,10 @@ describe("this-relative op-form seeding (mantine)", () => {
     const tsx = files.get("web/src/components/OrderPanel.tsx");
     expect(tsx, "OrderPanel component generated").toBeDefined();
     // Self-contained OpModal component takes the typed record prop…
-    expect(tsx!).toMatch(/function ConfirmOpModal\(\{ mut, record \}/);
+    expect(tsx!).toMatch(/function ConfirmOrderDialog\(\{ mutation, record \}/);
     expect(tsx!).toMatch(/record:\s*OrderResponse/);
     // …seeds defaultValues from it, and the instantiation passes the instance.
     expect(tsx!).toMatch(/defaultValues:\s*\{[^}]*memo:\s*record\.customerId/);
-    expect(tsx!).toMatch(/<ConfirmOpModal mut=\{ confirm \} record=\{ order \} \/>/);
+    expect(tsx!).toMatch(/<ConfirmOrderDialog mutation=\{ confirm \} record=\{ order \} \/>/);
   });
 });

@@ -233,11 +233,11 @@ describe("provenanced — TypeScript emission", () => {
     expect(cart).toContain("private _total_provenance: ProvLineage | null;");
     expect(cart).toContain("get total_provenance(): ProvLineage | null");
     expect(cart).toContain("private _provTraces: ProvLineage[] = [];");
-    expect(cart).toContain("drainProv(): ProvLineage[]");
+    expect(cart).toContain("drainLineage(): ProvLineage[]");
     // inputs captured before the mutation, then both sinks fed
-    expect(cart).toMatch(/const __prov_\d+ = \[.*\];\n\s*this\._total =/);
-    expect(cart).toMatch(/this\._total_provenance = __lin_\d+;/);
-    expect(cart).toMatch(/this\._provTraces\.push\(__lin_\d+\);/);
+    expect(cart).toMatch(/const ruleInputs = \[.*\];\n\s*this\._total =/);
+    expect(cart).toMatch(/this\._total_provenance = lineage;/);
+    expect(cart).toMatch(/this\._provTraces\.push\(lineage\);/);
   });
 
   it("persists the co-located column and the history table in the schema", async () => {
@@ -376,8 +376,8 @@ describe("provenanced — TypeScript emission", () => {
     // The scaffolded command handler's dispatch owns the transaction.
     const dispatch = files.get("api/c/dispatch.ts")!;
     expect(dispatch).toContain("await db.transaction(async (tx) => {");
-    expect(dispatch).toContain("const __prov_o = o.drainProv();");
-    expect(dispatch).toContain("for (const t of __prov_o) {");
+    expect(dispatch).toContain("const cartLineage = cart.drainLineage();");
+    expect(dispatch).toContain("for (const entry of cartLineage) {");
     expect(dispatch).toContain("tx.insert(schema.provenanceRecordsOf.C.Cart).values({");
     const routes = files.get("api/m-api/cart.routes.ts")!;
     // The lineage rides INSIDE the provenanced field's own response key as the
@@ -408,12 +408,12 @@ describe("provenanced — TypeScript emission", () => {
     expect(schema).toContain('index("provenance_records_correlation_idx").on(t.correlationId)');
     const routes = files.get("api/c/dispatch.ts")!;
     expect(routes).toContain("import {\n  requestContext");
-    expect(routes).toContain("const __provCtx_o = requestContext();");
-    // Inside the drainProv loop, each row carries the carrier ids.
-    expect(routes).toContain("correlationId: __provCtx_o?.correlationId ?? null,");
-    expect(routes).toContain("scopeId: __provCtx_o?.scopeId ?? null,");
+    expect(routes).toContain("const reqCtx = requestContext();");
+    // Inside the drainLineage loop, each row carries the carrier ids.
+    expect(routes).toContain("correlationId: reqCtx?.correlationId ?? null,");
+    expect(routes).toContain("scopeId: reqCtx?.scopeId ?? null,");
     // The carrier's who-computed slice (request-context.md): the principal id.
-    expect(routes).toContain("actorId: __provCtx_o?.actorId ?? null,");
+    expect(routes).toContain("actorId: reqCtx?.actorId ?? null,");
   });
 
   it("emits nothing when no field is provenanced (toggle off)", async () => {
@@ -422,7 +422,7 @@ describe("provenanced — TypeScript emission", () => {
     expect(files.has("api/kernel/provenance.ts")).toBe(false);
     expect(files.get("api/c/cart.ts")).not.toContain("ProvLineage");
     expect(nodeFile(files, "api/db/schema.ts")).not.toContain("provenance_records");
-    expect(files.get("api/c/dispatch.ts")).not.toContain("drainProv");
+    expect(files.get("api/c/dispatch.ts")).not.toContain("drainLineage");
   });
 
   it("does not auto-emit a snapshot artefact on generate", async () => {
@@ -507,7 +507,7 @@ describe("provenanced — workflow capture", () => {
     expect(wf).toContain("await runInChildContext(async () => {");
     // The saved aggregate's accumulated lineage is drained + persisted —
     // previously these writes were lost (no flush in the workflow path).
-    expect(wf).toContain("for (const t of cart.drainProv()) {");
+    expect(wf).toContain("for (const entry of cart.drainLineage()) {");
     expect(wf).toContain(".insert(schema.provenanceRecordsOf.C.Cart).values({");
     expect(wf).toContain("parentId: reqCtx?.parentId ?? null,");
     expect(wf).toContain("actorId: reqCtx?.actorId ?? null,");
@@ -526,7 +526,7 @@ describe("provenanced — workflow capture", () => {
     const src = SYSTEM_WF.replace("total: int provenanced", "total: int");
     const wf = (await generateSystemFiles(src)).get("api/host/workflows.ts")!;
     expect(wf).not.toContain("runInChildContext");
-    expect(wf).not.toContain("drainProv");
+    expect(wf).not.toContain("drainLineage");
   });
 });
 
@@ -575,7 +575,7 @@ describe("provenanced — reactor capture", () => {
     // The reactor's inline op-call drains + persists its lineage (previously
     // dropped), in a child frame so the rows carry their call-structure scope.
     expect(wf).toContain("await runInChildContext(async () => {");
-    expect(wf).toContain("for (const t of ship.drainProv()) {");
+    expect(wf).toContain("for (const entry of ship.drainLineage()) {");
     expect(wf).toContain(".insert(schema.provenanceRecordsOf.C.Shipment).values({");
     expect(wf).toContain("parentId: reqCtx?.parentId ?? null,");
     // The route-to-existing drop+log guard stays at function level, before the
@@ -587,7 +587,7 @@ describe("provenanced — reactor capture", () => {
     const src = SYSTEM_REACTOR.replace("fee: int provenanced", "fee: int");
     const wf = (await generateSystemFiles(src)).get("api/host/workflows.ts")!;
     expect(wf).not.toContain("runInChildContext");
-    expect(wf).not.toContain("drainProv");
+    expect(wf).not.toContain("drainLineage");
   });
 });
 

@@ -106,14 +106,18 @@ function deriveContext(
 
   for (const host of ctx.aggregates) {
     for (const op of membersOf(host)) {
-      inAppExists(op).forEach((x, i) => {
+      // Reads of one operation on the same repository, numbered from the second.
+      const reads = new Map<string, number>();
+      for (const x of inAppExists(op)) {
         const target = aggregateOf(x.aggregate);
         const owner = ownerCtx(x.aggregate);
         const repo = owner?.repositories.find((r) => r.aggregateName === x.aggregate);
-        if (!target || !owner || !repo) return;
-        const name = `existsFor${host.name}${pascal(op.name)}${i}`;
+        if (!target || !owner || !repo) continue;
+        const nth = (reads.get(repo.name) ?? 0) + 1;
+        reads.set(repo.name, nth);
+        const name = `findFor${host.name}${pascal(op.name)}${nth === 1 ? "" : nth}`;
         const derived = existsFind(name, x, target);
-        if (!derived) return;
+        if (!derived) continue;
         // A find whose filter keeps a principal term takes the request
         // principal as its last parameter, like every principal-reading find.
         const args = findUsesCurrentUser(derived.find)
@@ -125,7 +129,7 @@ function deriveContext(
         if (!list.some((f) => f.name === name)) list.push(derived.find);
         byRepo.set(repo.name, list);
         additions.set(owner.name, byRepo);
-      });
+      }
     }
   }
 }
@@ -163,7 +167,26 @@ function existsFind(
   const params: ParamIR[] = [];
   const args: ExprIR[] = [];
   let ok = true;
-  const lift = (e: ExprIR, hint: TypeIR | undefined): ExprIR => {
+  /** The name `e` reads by, when it is a plain read. */
+  const nameOf = (e: ExprIR | undefined): string | undefined =>
+    e?.kind === "member"
+      ? e.member
+      : e?.kind === "ref" && (e.refKind === "this-prop" || e.refKind === "param")
+        ? e.name
+        : undefined;
+  const taken = (name: string): boolean => params.some((p) => p.name === name);
+  /** A parameter is called after the field it is compared with; a second one
+   *  on that field, after the value passed for it. */
+  const paramName = (compared: ExprIR | undefined, passed: ExprIR): string => {
+    const field = nameOf(compared) ?? "value";
+    if (!taken(field)) return field;
+    const value = nameOf(passed);
+    if (value !== undefined && !taken(value)) return value;
+    let n = 2;
+    while (taken(`${field}${n}`)) n++;
+    return `${field}${n}`;
+  };
+  const lift = (e: ExprIR, hint: TypeIR | undefined, compared?: ExprIR): ExprIR => {
     if (!readsAnyRow(e)) {
       // A term that reads only the request principal (`currentUser.role ==
       // "manager"`, `organizationContext.org`) stays in the find: every find
@@ -176,7 +199,7 @@ function existsFind(
         ok = false;
         return e;
       }
-      const p = `arg${params.length}`;
+      const p = paramName(compared, e);
       params.push({ name: p, type });
       args.push(e);
       return { kind: "ref", name: p, refKind: "param", type };
@@ -185,8 +208,8 @@ function existsFind(
     if (e.kind === "binary") {
       return {
         ...e,
-        left: lift(e.left, typeOf(e.right) ?? e.rightType),
-        right: lift(e.right, typeOf(e.left) ?? e.leftType),
+        left: lift(e.left, typeOf(e.right) ?? e.rightType, e.right),
+        right: lift(e.right, typeOf(e.left) ?? e.leftType, e.left),
       };
     }
     return mapExprChildren(e, (c) => lift(c, undefined));

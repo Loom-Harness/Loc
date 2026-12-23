@@ -83,7 +83,7 @@ describe("entity history — negative authz", () => {
     const dispatch = [...files].find(([p]) => p.endsWith("c/dispatch.ts"))?.[1] ?? "";
     // `?? null` → the guard's `currentUser !== null` short-circuits → every
     // masked entry drops.  Same fail-closed shape as `toWireMasked`.
-    expect(dispatch).toContain("const __hUser = currentUser ?? null;");
+    expect(dispatch).toContain("const hUser = currentUser ?? null;");
     expect(routes).toContain("currentUser !== null &&");
   });
 

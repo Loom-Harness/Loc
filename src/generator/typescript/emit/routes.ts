@@ -415,6 +415,8 @@ export function renderHttpIndex(
   options: {
     /** Where the deployable keeps its system tables. */
     systemTables: SystemTables;
+    /** The served OpenAPI document's `info.title`. */
+    apiTitle: string;
     /** The deployable keeps state in several databases (`platform/databases.ts`):
      *  the test reset clears each one. */
     severalDatabases?: boolean;
@@ -741,8 +743,8 @@ export function renderHttpIndex(
     // The request middleware mounts on THIS app (`app.use("*", …)`), so a fault
     // from a mounted sub-app has a request id to correlate on — same read, same
     // cast bridge as the sub-routers use.
-    `    const trace_id = c.get("requestId") ?? "";`,
-    `    const problem = (status: ${rootProblemUnion}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": trace_id });`,
+    `    const traceId = c.get("requestId") ?? "";`,
+    `    const problem = (status: ${rootProblemUnion}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
     `    if (err instanceof ${T.ForbiddenError}) {`,
     `      ${renderHonoBaseLogCall("forbidden", `message: err.message, status: ${rootForbiddenStatus}`)}`,
     '      recordDomainFault("forbidden");',
@@ -789,7 +791,7 @@ export function renderHttpIndex(
     `      ${renderHonoBaseLogCall("externHandlerThrew", "aggregate: err.aggName, op: err.opName, error: err.message")}`,
     // RS-28 — sanitized: the operator gets op + aggregate + the inner message on
     // the log line; the wire gets the same "internal" every other 500 sends.
-    `      return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: trace_id });`,
+    `      return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: traceId });`,
     "    }",
   ];
   return (
@@ -1140,14 +1142,14 @@ export function renderHttpIndex(
             '  app.get("/openapi.json", (c) =>',
             `    c.json(${T.withOpenApiSecurity}(app.getOpenAPI31Document({`,
             '      openapi: "3.1.0",',
-            '      info: { title: "Generated API", version: "1.0.0" },',
+            `      info: { title: ${JSON.stringify(options.apiTitle)}, version: "1.0.0" },`,
             "    }))),",
             "  );",
           ]
         : [
             '  app.doc31("/openapi.json", {',
             '    openapi: "3.1.0",',
-            '    info: { title: "Generated API", version: "1.0.0" },',
+            `    info: { title: ${JSON.stringify(options.apiTitle)}, version: "1.0.0" },`,
             "  });",
           ]),
       ...(options.tenantPath ? renderTenantPathRewrite() : []),

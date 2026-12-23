@@ -96,7 +96,7 @@ describe("rabbitmq queue transport (M-T4.4 slice 3)", () => {
       "if (!opts.fromRelay) return inner.dispatch(event); // outbox captures; relay publishes",
     );
     // Relay-published envelopes reuse the outbox row id as the idempotency key.
-    expect(mod).toContain("id: __eventId ??");
+    expect(mod).toContain("id: eventId ??");
     // The producer hosts NO workflow, yet boots the outbox + relay: the
     // workflow-less producer shape emits the machinery and boot.ts wires
     // the relay dispatcher through the tee in relay mode.

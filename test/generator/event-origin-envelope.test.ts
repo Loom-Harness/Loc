@@ -149,7 +149,7 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
 
     it("an auth-less deployable keeps the bare row and envelope", async () => {
       const files = await gen("node", false);
-      expect(get(files, "sales_api/host/workflows.ts")).not.toContain("__origin");
+      expect(get(files, "sales_api/host/workflows.ts")).not.toMatch(/\borigin\b\s*[=,)]/);
       expect(get(files, "ship_api/host/channels.ts")).not.toContain("tenantid");
       expect(get(files, "ship_api/host/channels.ts")).toContain(
         "        await dispatcher.dispatch(event);",

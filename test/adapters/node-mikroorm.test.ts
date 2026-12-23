@@ -224,7 +224,7 @@ language Domain { term Order { plural: Orders } }
     const { files } = await emit(RETRIEVAL_SRC);
     const repo = files.get("api/o/order.repository.ts")!;
     expect(repo).toContain(
-      "async runBulkOrders(min: number, page?: { offset?: number; limit?: number }): Promise<Order[]>",
+      "async findBulkOrders(min: number, page?: { offset?: number; limit?: number }): Promise<Order[]>",
     );
     // where → FilterQuery (enum value + scalar $gte), page → limit/offset,
     // sort → orderBy.
@@ -404,7 +404,7 @@ language Domain { term Order { plural: Orders } }
     );
     // …so the plain read states only its own where…
     expect(repo).toContain(
-      'async runFindAllByOrdersActive(customer: string, page?: { offset?: number; limit?: number }): Promise<Order[]> {\n    const em = this.em.fork({ keepTransactionContext: true });\n    const rows = await em.find(OrderRow, { customer: customer }, { limit: page?.limit, offset: page?.offset, orderBy: { id: "asc" } });',
+      'async findActive(customer: string, page?: { offset?: number; limit?: number }): Promise<Order[]> {\n    const em = this.em.fork({ keepTransactionContext: true });\n    const rows = await em.find(OrderRow, { customer: customer }, { limit: page?.limit, offset: page?.offset, orderBy: { id: "asc" } });',
     );
     // …and a read that bypasses it by name or with `*` switches that filter off.
     expect(repo).toContain(
@@ -912,7 +912,9 @@ language Domain { term Order { plural: Orders } term Address { plural: Addresses
     expect(repo).toContain("const shipping = shippingByParent.get(row.id) ?? null;");
     // Save diff-syncs: delete removed child rows, upsert current.
     expect(repo).toContain("await em.upsert(OrderLineRow,");
-    expect(repo).toContain("if (!currentIdsLines.has(r.id)) await em.nativeDelete(OrderLineRow");
+    expect(repo).toContain(
+      "if (!currentOrderLineIds.has(orderLineRow.id)) await em.nativeDelete(OrderLineRow",
+    );
     // Delete clears child rows before the root.
     expect(repo).toContain("await em.nativeDelete(OrderLineRow, { parentId: id as string });");
   });
@@ -969,12 +971,12 @@ language Domain { term Order { plural: Orders } term Box { plural: Boxes } term 
     const { files } = await emit(NESTED_SRC);
     const repo = files.get("api/o/order.repository.ts")!;
     // Save recurses into box.items, stamping the nested FK from tree position.
-    expect(repo).toContain("for (const child of aggregate.boxes)");
-    expect(repo).toContain("for (const child1 of child.items)");
-    expect(repo).toContain("parentId: child.id as string");
+    expect(repo).toContain("for (const box of aggregate.boxes)");
+    expect(repo).toContain("for (const item of box.items)");
+    expect(repo).toContain("parentId: box.id as string");
     // Delete cascades deepest-first (no DB FK): collect box ids, clear items.
-    expect(repo).toContain("const boxesDelIds = (await em.find(BoxRow,");
-    expect(repo).toContain("await em.nativeDelete(ItemRow, { parentId: { $in: boxesDelIds } });");
+    expect(repo).toContain("const boxIds = (await em.find(BoxRow,");
+    expect(repo).toContain("await em.nativeDelete(ItemRow, { parentId: { $in: boxIds } });");
     expect(repo).toContain("await em.nativeDelete(BoxRow, { parentId: id as string });");
   });
 });
@@ -1163,10 +1165,10 @@ language Domain { term Article { plural: Articles } term Section { plural: Secti
       'const rows = await em.find(ArticleRow, {}, { orderBy: { id: "ASC" } });',
     );
     // The criterion read the routed handler makes
-    // (`runFindAllByArticlesPopular(min, { limit: 1 })`) is a method the
+    // (`findPopular(min, { limit: 1 })`) is a method the
     // repository has, filtering the rehydrated documents in-app.
-    expect(files.get("api/a/routes.ts")!).toContain("articles.runFindAllByArticlesPopular(min,");
-    expect(repo).toContain("runFindAllByArticlesPopular(");
+    expect(files.get("api/a/routes.ts")!).toContain("articles.findPopular(min,");
+    expect(repo).toContain("findPopular(");
   });
 });
 

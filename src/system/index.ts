@@ -18,6 +18,7 @@ import {
   OTEL_SERVICE_NAME_ENV,
   TRACE_COLLECTOR,
 } from "../generator/_obs/tracing.js";
+import { spellLocals } from "../generator/_symbols/ts-locals.js";
 import { SourceMapRecorder } from "../generator/_trace/sourcemap.js";
 import { E2E_FIXTURES_TS } from "../generator/react/emit-templates.js";
 import { buildFrontendContract, type FrontendContract } from "../ir/contract/frontend-contract.js";
@@ -67,6 +68,7 @@ import type { Model } from "../language/generated/ast.js";
 import { descriptorFor, factsFor } from "../platform/metadata.js";
 import { platformFor } from "../platform/registry.js";
 import { hasAdapters, resolveStyle } from "../platform/resolve-adapters.js";
+import { frameworkFacts } from "../platform/target-facts.js";
 import { AUTH_BASE_PATH } from "../util/api-base.js";
 import { DEV_AUTH_ENV } from "../util/dev-claims.js";
 import { type EmissionSink, emissionSink } from "../util/emission-sink.js";
@@ -536,7 +538,7 @@ function emitSystem(
   // the whole compose stack with one `vitest run e2e/`.
   const e2eFile = renderE2EFile(sys, modulesByName, devIdpTokenSource(sys));
   if (e2eFile) {
-    out.set(`e2e/${sys.name}.e2e.test.ts`, e2eFile);
+    out.set(`e2e/${sys.name}.e2e.test.ts`, spellLocals(e2eFile));
     out.set("e2e/package.json", systemE2ePackageJson(sys.name));
     out.set("e2e/tsconfig.json", E2E_TSCONFIG_JSON);
     out.set("e2e/vitest.config.ts", E2E_VITEST_CONFIG_TS);
@@ -556,10 +558,14 @@ function emitSystem(
   for (const d of sys.deployables) {
     if (!platformFor(d.platform).mountsUi) continue;
     if (!d.uiName) continue;
-    const uiSpec = renderUIE2EFile(sys, modulesByName, d);
+    // A frozen target keeps the spelling its output is locked to.
+    const framework = sys.uis.find((u) => u.name === d.uiName)?.framework ?? d.uiFramework;
+    const frozen =
+      platformFor(d.platform).facts.frozen || frameworkFacts(framework)?.frozen === true;
+    const uiSpec = renderUIE2EFile(sys, modulesByName, d, !frozen);
     if (uiSpec) {
       const slug = serviceSlug(d.name);
-      out.set(`${slug}/e2e/${sys.name}.ui.spec.ts`, uiSpec);
+      out.set(`${slug}/e2e/${sys.name}.ui.spec.ts`, frozen ? uiSpec : spellLocals(uiSpec));
       // Co-locate the console-capture fixture the spec imports
       // (`./fixtures`).  The React generator already emits this for
       // deployables rendering a React ui; emitting it here covers other UI mounts

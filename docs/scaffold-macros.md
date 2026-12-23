@@ -102,7 +102,7 @@ Modal(
 
 ```tsx
 const orderCanShip = useCanShipOrder(id);
-<ShipOpModal mut={ ship } disabled={ (!orderCanShip.data?.allowed) } disabledReason={ … } />
+<ShipOrderDialog mutation={ ship } disabled={ (!orderCanShip.data?.allowed) } disabledReason={ … } />
 ```
 
 A write that answers `T or E` gets its result arms written out, a toast per variant:
@@ -370,10 +370,10 @@ createRoute({
   …
 }),
 async (httpCtx) => {
-  const __query = httpCtx.req.valid("query");
-  const code = __query.code;
+  const queryParams = httpCtx.req.valid("query");
+  const code = queryParams.code;
   const orders = new OrderRepository(db, events);
-  const x = (await orders.runFindAllByByCode(code, { limit: 1 }))[0] ?? null;
+  const x = (await orders.findByCode(code, { limit: 1 }))[0] ?? null;
   if (x === null) {
     throw new AggregateNotFoundError("not_found");
   }

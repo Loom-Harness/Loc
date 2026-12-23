@@ -71,6 +71,7 @@ import { packChromeCatalog } from "../_packs/pack-chrome.js";
 import { requireDesign } from "../_packs/require-design.js";
 import { emitShellFiles, emitShellGlobs } from "../_packs/shell-emits.js";
 import { ROUTER_PACKAGE } from "../_packs/stack-runtime.js";
+import { spellLocals } from "../_symbols/ts-locals.js";
 import type { SourceMapRecorder } from "../_trace/sourcemap.js";
 import { collectUiMessages, messageKey, pageKeyPrefix } from "../_walker/i18n-extract.js";
 import { walkerModelOfContract } from "../_walker/walker-model.js";
@@ -784,6 +785,9 @@ export function generateReactFromContract(
   // `"ClientApp/"` to land the project under the .NET project's
   // ClientApp/ directory.
   const pathPrefix = options.pathPrefix ?? "";
+  // The locals the emitters reserve are spelled as words (`_symbols/ts-locals.ts`).
+  for (const [path, content] of [...out])
+    if (/\.tsx?$/.test(path)) out.replace(path, spellLocals(content));
   if (pathPrefix === "") return out;
   const prefixed = emissionSink("generator/react/from-contract");
   for (const [path, content] of out) {

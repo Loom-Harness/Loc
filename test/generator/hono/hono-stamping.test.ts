@@ -203,7 +203,7 @@ describe("Hono (node) generator — lifecycle stamps", () => {
     }
     // The handler is just create → save.
     expect(dispatch).toMatch(
-      /const o = Order\.create\(\{[^}]*\}\);\s*\n\s*await orders\.save\(o\);/,
+      /const order = Order\.create\(\{[^}]*\}\);\s*\n\s*await orders\.save\(order\);/,
     );
   });
 

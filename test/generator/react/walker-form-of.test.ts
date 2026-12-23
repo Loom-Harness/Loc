@@ -145,9 +145,9 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
     const tsx = files.get("web/src/pages/create_order.tsx")!;
     expect(tsx).toBeDefined();
     expect(tsx).toMatch(/import \{ useCustomersOptions \} from "\.\.\/api\/customer"/);
-    expect(tsx).toMatch(/const __customers = useCustomersOptions\(\)/);
+    expect(tsx).toMatch(/const customers = useCustomersOptions\(\)/);
     // Field is a Select with options from the hook.
-    expect(tsx).toMatch(/<Select[\s\S]*data=\{\(__customers\.data/);
+    expect(tsx).toMatch(/<Select[\s\S]*data=\{\(customers\.data/);
   });
 
   it("X id target with COMPOUND display still emits a Select (reads wire `display` field)", async () => {
@@ -189,10 +189,10 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
     expect(tsx).toBeDefined();
     // Hook is still imported and the Select is rendered.
     expect(tsx).toMatch(/import \{ useCustomersOptions \} from "\.\.\/api\/customer"/);
-    expect(tsx).toMatch(/<Select[\s\S]*data=\{\(__customers\.data/);
+    expect(tsx).toMatch(/<Select[\s\S]*data=\{\(customers\.data/);
     // Label binding reads the canonical wire `display` field — the
     // expression shape is opaque to the client.
-    expect(tsx).toMatch(/label:\s*__o\.display\b/);
+    expect(tsx).toMatch(/label:\s*option\.display\b/);
     // No text-input fallback was emitted for the customerId field.
     expect(tsx).not.toMatch(/<TextInput[^>]*customerId/);
   });

@@ -37,8 +37,8 @@ describe("hono projection runtime", () => {
   it("emits a fold handler that loads-or-allocates the row and upserts", async () => {
     const p = (await files()).get("host/projections.ts")!;
     expect(p).toContain("export async function foldOrderPlacedIntoOrderBook(");
-    expect(p).toContain("const __key = e.order;");
-    expect(p).toContain("(await loadOrderBook(__db, __key)) ?? { order: __key }");
+    expect(p).toContain("const key = e.order;");
+    expect(p).toContain("(await loadOrderBook(txDb, key)) ?? { order: key }");
     expect(p).toContain("state.status = OrderStatus.Placed;");
     expect(p).toContain("onConflictDoUpdate({ target: schema.orderBooks.order, set: state })");
   });

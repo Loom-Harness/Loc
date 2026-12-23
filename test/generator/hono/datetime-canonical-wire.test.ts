@@ -158,7 +158,7 @@ describe("node datetime wire form — raw persistence rows", () => {
         // … and called on EVERY datetime prop of the row's wire object — the
         // required one and the optional one — which BOTH routes serve through.
         expect(proj).toContain(
-          "{ ...row, at: __wireInstant(row.at), seenAt: __wireInstant(row.seenAt) }",
+          "{ ...row, at: wireInstant(row.at), seenAt: wireInstant(row.seenAt) }",
         );
         // The list route maps the rows through it, the by-key read answers
         // the one row through it.
@@ -182,8 +182,8 @@ describe("node datetime wire form — raw persistence rows", () => {
         const files = await generateSystemFiles(RAW_SOURCE(persistence));
         const wf = files.get("d/host/workflows.ts")!;
         expect(wf).toContain(RAW_HELPER);
-        expect(wf).toContain("rows.map((r) => ({ ...r, startedAt: __wireInstant(r.startedAt) }))");
-        expect(wf).toContain("{ ...row, startedAt: __wireInstant(row.startedAt) }");
+        expect(wf).toContain("rows.map((r) => ({ ...r, startedAt: wireInstant(r.startedAt) }))");
+        expect(wf).toContain("{ ...row, startedAt: wireInstant(row.startedAt) }");
         expect(wf).not.toMatch(/json\(rows as unknown as/);
         expect(wf).not.toMatch(/json\(row as unknown as/);
       });
@@ -194,7 +194,7 @@ describe("node datetime wire form — raw persistence rows", () => {
         expect(q).toContain(RAW_HELPER);
         // The `select`ed column, wrapped in place — the arm whose own comment used
         // to say this was the one coercion it might still need.
-        expect(q).toContain("at: __wireInstant(r.at)");
+        expect(q).toContain("at: wireInstant(r.at)");
         // The id column is already a string and stays untouched.
         expect(q).toContain("orderRef: r.orderRef");
       });
@@ -248,7 +248,7 @@ system N {
   }
 }`);
     const proj = files.get("d/host/projections.ts")!;
-    expect(proj).not.toContain("__wireInstant");
+    expect(proj).not.toContain("wireInstant");
     // Both reads go through the wire function, which hands the row over verbatim.
     expect(files.get("d/a/routes.ts")!).toContain("r.map(labelsWire)");
     expect(files.get("d/c/dispatch.ts")!).toContain("return labelsWire(r) as unknown;");
@@ -305,9 +305,9 @@ function answerOf(files: Map<string, string>, opName: string, result: unknown): 
   // The answer is TypeScript (a narrowing cast reads the arm's encoded
   // positions); strip the types, then run the statements the arm holds.
   const evaluate = (param: string, expr: string, pre = ""): unknown => {
-    const source = `function __answer(${param}: unknown) { ${pre} return (${expr.replace(/ as unknown as z\.infer<typeof \w+>/, "")}); }`;
+    const source = `function answer(${param}: unknown) { ${pre} return (${expr.replace(/ as unknown as z\.infer<typeof \w+>/, "")}); }`;
     const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022 } });
-    return JSON.parse(JSON.stringify(new Function(`${js.outputText}\nreturn __answer;`)()(result)));
+    return JSON.parse(JSON.stringify(new Function(`${js.outputText}\nreturn answer;`)()(result)));
   };
   const fnAt = dispatch.indexOf(`export async function dispatch${Op}OrderCommand(`);
   expect(fnAt, `dispatch${Op}OrderCommand`).toBeGreaterThan(-1);
@@ -321,7 +321,7 @@ function answerOf(files: Map<string, string>, opName: string, result: unknown): 
   expect(bodies.length, opName).toBeGreaterThan(0);
   const guarded = [
     ...handler.matchAll(
-      /if \(handlerResult\.type === (".*?")\) \{\n((?:\s*const __arm = .*;\n)?)\s*return httpCtx\.json\((.*), 200\);/g,
+      /if \(handlerResult\.type === (".*?")\) \{\n((?:\s*const variant = .*;\n)?)\s*return httpCtx\.json\((.*), 200\);/g,
     ),
   ];
   const tag = (result as { type?: string }).type;

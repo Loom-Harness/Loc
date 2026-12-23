@@ -99,7 +99,7 @@ describe("Hono validation-error extension — emission", () => {
     expect(src).toMatch(/"about:blank"/);
     expect(src).toMatch(/"application\/problem\+json"/);
     // x-request-id correlation header.
-    expect(src).toMatch(/"x-request-id":\s*trace_id/);
+    expect(src).toMatch(/"x-request-id":\s*traceId/);
     // RFC 6901 segment escaping — `~` → `~0`, `/` → `~1`.
     expect(src).toMatch(/replace\(\/~\/g,\s*"~0"\)/);
     expect(src).toMatch(/replace\(\/\\\/\/g,\s*"~1"\)/);

@@ -60,8 +60,8 @@ describe("node hand-written handler wrapper", () => {
     expect(dispatch).toContain('import { placeOrderImpl } from "./place-order-handler-impl";');
     // The call is `(request, ctx)`: the record local, then the context object
     // whose repositories sit on the transaction handle and its deferred dispatcher.
-    expect(dispatch).toContain("await placeOrderImpl(cmd, __ctx)");
-    expect(dispatch).toContain("orders: new OrderRepository(tx, __deferred)");
+    expect(dispatch).toContain("await placeOrderImpl(cmd, ctx)");
+    expect(dispatch).toContain("orders: new OrderRepository(tx, deferredEvents)");
     // The query holds no transaction: its repositories sit on the request handle.
     expect(dispatch).toContain("orders: new OrderRepository(db, events)");
     const routes = file(files, /\/api\/routes\.ts$/);
@@ -86,8 +86,8 @@ describe("node hand-written handler wrapper", () => {
     const order = [
       "deferredDispatcher(events)",
       "db.transaction(async (tx) =>",
-      "await placeOrderImpl(cmd, __ctx)",
-      "await __deferred.flush();",
+      "await placeOrderImpl(cmd, ctx)",
+      "await deferredEvents.flush();",
       "await events.dispatch(ev)",
     ].map((n) => {
       const i = place.indexOf(n);
@@ -102,7 +102,7 @@ describe("node hand-written handler wrapper", () => {
 
   it("a handler declaring plain parameters receives them as one object keyed by name", async () => {
     const files = await generateSystemFiles(SRC);
-    expect(file(files, /\/api\/routes\.ts$/)).toContain("await bumpImpl(__request, __ctx)");
+    expect(file(files, /\/api\/routes\.ts$/)).toContain("await bumpImpl(request, ctx)");
     const contract = file(files, /\/c\/bump-handler-contract\.ts$/);
     expect(contract).toContain("export interface BumpCtx");
     expect(contract).toContain("export type BumpRequest = { n: number; note: string };");

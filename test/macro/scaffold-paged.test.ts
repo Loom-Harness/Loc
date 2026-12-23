@@ -155,7 +155,7 @@ describe("pagedHandler — paged criterion read over run(criterion)", () => {
     expect(routes).toBeDefined();
     expect(routes!).toContain('path: "/orders/projections/in_region"');
     // The paged infra supplies page/pageSize/sort/dir as route query params.
-    expect(routes!).toContain("findAllByInRegion(query.rgn, __query.page, __query.pageSize");
+    expect(routes!).toContain("pageInRegion(query.rgn, queryParams.page, queryParams.pageSize");
   });
 });
 

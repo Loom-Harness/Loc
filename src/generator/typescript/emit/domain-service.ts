@@ -49,6 +49,7 @@ import { spellMarkers } from "../../_imports/symbol.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES, tsServiceOpFn, tsServiceSiblingScope } from "../../_symbols/plan.js";
 import { aggregateModule, barrel, NODE_MODULES } from "../layout.js";
+import { queryMethodName } from "../query-method.js";
 import { renderTsType, type TsRenderContext } from "../render-expr.js";
 import { renderTsStatements } from "../render-stmt.js";
 import { PORT_POOL_MODULE, repoPortName } from "../repository-port-builder.js";
@@ -161,8 +162,13 @@ export function domainServiceNamesInExprs(exprs: readonly (ExprIR | undefined)[]
 }
 
 function renderService(svc: DomainServiceIR, ctx: BoundedContextIR): string {
-  const fnName = (op: DomainServiceOperationIR): string => tsServiceOpFn(svc.name, op.name);
-  const scope: TsRenderContext = { thisName: "this", freeCall: tsServiceSiblingScope(svc) };
+  const fnName = (op: DomainServiceOperationIR): string =>
+    tsServiceOpFn(ctx.domainServices, svc.name, op.name);
+  const scope: TsRenderContext = {
+    thisName: "this",
+    freeCall: tsServiceSiblingScope(ctx.domainServices, svc),
+    queryMethod: (retrieval) => queryMethodName(ctx, retrieval),
+  };
   return lines(
     ...svc.operations.map((op) => renderOperation(op, fnName(op), ctx, scope)),
     `export const ${svc.name} = {`,

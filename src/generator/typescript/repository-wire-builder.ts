@@ -63,7 +63,7 @@ export function redactWire(
     out.push(`${indent}if (!(currentUser !== null && (${pred}))) ${target}.${f.name} = null;`);
   }
   for (const c of plan.nested) {
-    const v = `__m${counter.n++}`;
+    const v = `__entry${counter.n++}`;
     const value = `${target}[${JSON.stringify(c.name)}]`;
     if (c.collection) {
       out.push(`${indent}for (const ${v} of (${value} ?? []) as Record<string, unknown>[]) {`);

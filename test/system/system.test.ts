@@ -316,15 +316,15 @@ describe("system / module / deployable", () => {
     const onNode = (await acmeOnNode()).get("e2e/Acme.e2e.test.ts")!;
     expect(onNode).toMatch(/catalog_web: process\.env\.E2E_CATALOG_WEB_BASE/);
     // POST /products with a JSON body for `api.products.create({...})`.
-    expect(e2e).toMatch(/__post\(`\$\{base\}\/api\/products`, \(\{ sku: "WIDGET-1"/);
+    expect(e2e).toMatch(/post\(`\$\{base\}\/api\/products`, \{ sku: "WIDGET-1"/);
     // GET /api/products/{id} for `api.products.getById(p)` (auto-`.id`).
-    expect(e2e).toMatch(/__get\(`\$\{base\}\/api\/products\/\$\{p\.id\}`\)/);
+    expect(e2e).toMatch(/get\(`\$\{base\}\/api\/products\/\$\{p\.id\}`\)/);
     // POST /api/orders/{id}/add_line for the operation call with body.
-    expect(e2e).toMatch(/__post\(`\$\{base\}\/api\/orders\/\$\{ord\.id\}\/add_line`,/);
+    expect(e2e).toMatch(/post\(`\$\{base\}\/api\/orders\/\$\{ord\.id\}\/add_line`,/);
     // GET /api/orders/by_customer/{customerId} — the routed queryHandler, its
     // param substituted into the path token.
     expect(e2e).toMatch(
-      /__route\("GET", `\$\{base\}\/api\/orders\/by_customer\/\$\{encodeURIComponent/,
+      /route\("GET", `\$\{base\}\/api\/orders\/by_customer\/\$\{encodeURIComponent/,
     );
   });
 

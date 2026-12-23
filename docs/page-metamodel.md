@@ -839,7 +839,7 @@ QueryView { of: SalesApi.listOrders(page: pageNum, pageSize: 10, sortKey: sortKe
 ```
 
 ```tsx
-const orderAll = useAllOrders({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
+const orders = useAllOrders({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
 ```
 
 An `OperationForm` takes a write on an aggregate by name, with no argument list; the form supplies the
@@ -1195,10 +1195,10 @@ QueryView {
 ```
 
 ```tsx
-const orderAll = useAllOrders();
+const orders = useAllOrders();
 …
-<Text>{orderAll.data.total}</Text>
-<Table>{ orderAll.data.items.map((row) => ( … )) }</Table>
+<Text>{orders.data.total}</Text>
+<Table>{ orders.data.items.map((row) => ( … )) }</Table>
 ```
 
 Note the two different levels of the same envelope. Which one `rows` itself

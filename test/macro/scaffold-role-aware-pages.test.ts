@@ -129,10 +129,10 @@ describe("Detail shows derived values (U2)", () => {
     const files = await generateSystemFiles(withPlurals(spa("react")));
     const detail = file(files, "web/src/pages/tickets/detail.tsx");
     expect(detail).toContain(
-      'data-testid="tickets-detail-display"><Text>{ticketById.data.display}</Text>',
+      'data-testid="tickets-detail-display"><Text>{ticket.data.display}</Text>',
     );
     expect(detail).toContain(
-      'data-testid="tickets-detail-isOpen"><Text>{(ticketById.data.isOpen ? "Yes" : "No")}</Text>',
+      'data-testid="tickets-detail-isOpen"><Text>{(ticket.data.isOpen ? "Yes" : "No")}</Text>',
     );
   });
 });

@@ -123,11 +123,11 @@ describe("node document principal capability filter (DEBT-02 Slice B)", () => {
     expect(r).toContain("all.filter((x) => (x.tenantId === currentUser.tenantId))");
   });
 
-  // A document criterion read (`runFindAllBy<C>`) filters in-app: the
+  // A document criterion read (`find<C>`) filters in-app: the
   // principal capability first, then the criterion's own predicate.
   it("applies the principal capability BEFORE a criterion read's own predicate", async () => {
     const r = await principalRepo();
-    const start = r.indexOf("async runFindAllByOrdersByCode(");
+    const start = r.indexOf("async findOrdersByCode(");
     expect(start).toBeGreaterThanOrEqual(0);
     const body = r.slice(start, r.indexOf("\n  async ", start + 1));
     expect(body).toContain("const currentUser = requireCurrentUser();");

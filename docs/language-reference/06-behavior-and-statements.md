@@ -471,7 +471,7 @@ aggregate Order {
 ```ts
 this._status = Status.Placed;
 this._notes.push("line");
-{ const __rm = "draft"; const __kept = this._notes.filter((e) => !(e === (__rm))); this._notes.splice(0, this._notes.length, ...__kept); }
+{ const removed = "draft"; const kept = this._notes.filter((e) => !(e === (removed))); this._notes.splice(0, this._notes.length, ...__kept); }
 ```
 == dotnet
 ```csharp
@@ -895,12 +895,12 @@ commandHandler DrainAll(cmd: DrainAll): bool or Refused {
 ```ts
 // node — ledger/dispatch.ts
 await db.transaction(async (tx) => {
-  const accounts = new AccountRepository(tx, __deferred);
+  const accounts = new AccountRepository(tx, deferredEvents);
   const rows = await accounts.runFindAllByNamed(cmd.prefix, { offset: 0, limit: 10 });
   for (const a of rows) {
     if (a.bal < 5) {
       handlerResult = { type: "Refused", ...(({ reason: a.name }) as Record<string, unknown>) };
-      throw __rollback;
+      throw rollback;
     }
     a.deposit(-5);
     await accounts.save(a);
@@ -1245,7 +1245,7 @@ if (this._status === Status.Open) {
   if (this._attempts > 3) {
     this._status = Status.Failed;
   } else {
-    this._attempts = ((__v: number): number => { if (__v < -2147483648 || __v > 2147483647) throw DomainError.arithmeticOverflow(); return __v; })(this._attempts + 1);
+    this._attempts = ((value: number): number => { if (value < -2147483648 || value > 2147483647) throw DomainError.arithmeticOverflow(); return value; })(this._attempts + 1);
   }
 }
 ```

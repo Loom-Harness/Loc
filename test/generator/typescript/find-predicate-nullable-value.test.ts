@@ -70,7 +70,7 @@ async function repo(): Promise<string> {
 function readLine(text: string, crit: string): string {
   const fn = `${crit[0]!.toLowerCase()}${crit.slice(1)}Criterion`;
   const lines = text.split("\n");
-  const idx = lines.findIndex((l) => l.includes(`async runFindAllBy${crit}(`));
+  const idx = lines.findIndex((l) => l.includes(`async find${crit}(`));
   expect(idx, `read of ${crit} not emitted`).toBeGreaterThan(-1);
   const select = lines.slice(idx + 1, idx + 6).find((l) => l.includes("this.db.select()"));
   expect(select, `no select emitted for ${crit}`).toMatch(new RegExp(`\\.where\\(${fn}\\(`));

@@ -223,7 +223,7 @@ describe("node (Hono)", () => {
   });
   it("a command handler re-checks inside a transaction", async () => {
     const h = await fileEnding("node", "books-api/routes.ts");
-    expect(h).toContain("const __response = await db.transaction(async (tx) => {");
+    expect(h).toContain("const result = await db.transaction(async (tx) => {");
     guardsBefore(h, "await ledgers.getById(l.id);", "l.touch();");
   });
 });

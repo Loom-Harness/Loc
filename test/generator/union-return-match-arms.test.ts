@@ -117,7 +117,7 @@ describe("return match — every backend answers the arm's own variant", () => {
 
   it("domain services answer each arm's own variant", async () => {
     const node = find(await files("node", SERVICE), "desk/services.ts");
-    expect(body(node, "triage(")).toContain(
+    expect(body(node, "Triage(")).toContain(
       'return { type: "Rejected", ...(({ reason: notes })) };',
     );
     const elixir = find(await files("elixir", SERVICE), "/domain/services/triage.ex");

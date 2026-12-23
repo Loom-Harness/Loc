@@ -76,7 +76,7 @@ async function pageSource(framework: string, explicitPaged: boolean): Promise<st
       // `+page.svelte`, or Feliz's single `App.fs` for the whole ui.
       (/\/pages?\//.test(p) || /\+page\./.test(p) || p.endsWith("App.fs")) &&
       /\.(tsx|vue|svelte|dart|fs|ts)$/.test(p) &&
-      /productAll|AllProducts/.test(src),
+      /products\b|productAll|AllProducts/.test(src),
   );
   if (!hit) throw new Error(`no ${framework} page source found among: ${[...files.keys()]}`);
   return hit[1];
@@ -86,7 +86,7 @@ describe("paged envelope — page metadata off the QueryView binding", () => {
   // What each frontend must emit for `rows.total`, in BOTH paging modes.  The
   // rows expression differs per mode; `total` must not.
   const expected: Record<string, (m: string) => string> = {
-    react: (m) => `productAll.data.${m}`,
+    react: (m) => `products.data.${m}`,
     vue: (m) => `productAll.data.${m}`,
     svelte: (m) => `productAll.data.${m}`,
     angular: (m) => `productAll.data()!.${m}`,

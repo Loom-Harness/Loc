@@ -111,7 +111,7 @@ describe("e2e expansion — replay against the hosting backend", () => {
     // Every backend mounts its domain routes under the shared `/api` base path.
     expect(e2e).toMatch(
       new RegExp(
-        `it\\("create an account against ${slug}"[\\s\\S]*?__post\\(\`\\$\\{base\\}\\/api\\/accounts\``,
+        `it\\("create an account against ${slug}"[\\s\\S]*?post\\(\`\\$\\{base\\}\\/api\\/accounts\``,
       ),
     );
   });
@@ -182,7 +182,7 @@ describe("e2e expansion — toThrow status matcher", () => {
     const e2e = files.get("e2e/Pay.e2e.test.ts")!;
     // The throwing call is wrapped in the rejects-assertion lambda; the status
     // never leaks onto the fetch call itself.
-    expect(e2e).toMatch(/await expect\(async \(\) => \{ await __post\(`\$\{base\}\/api\/accounts`/);
+    expect(e2e).toMatch(/await expect\(async \(\) => \{ await post\(`\$\{base\}\/api\/accounts`/);
   });
 
   it("a bare toThrow() (no status) emits an unconstrained rejects.toThrow()", async () => {
@@ -224,8 +224,8 @@ describe("e2e harness — principal forwarding", () => {
     expect(e2e).toContain("const claims = process.env.E2E_DEV_CLAIMS;");
     expect(e2e).toContain('headers["x-dev-claims"] = Buffer.from(claims).toString("base64");');
     // POST merges the auth header alongside content-type; GET carries it too.
-    expect(e2e).toContain('headers: { "content-type": "application/json", ...__authHeaders() }');
-    expect(e2e).toContain("await fetch(url, { headers: __authHeaders() });");
+    expect(e2e).toContain('headers: { "content-type": "application/json", ...authHeaders() }');
+    expect(e2e).toContain("await fetch(url, { headers: authHeaders() });");
   });
 });
 

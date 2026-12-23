@@ -220,7 +220,7 @@ commandHandler EscalateOpen(customer: string) {
 
 ```ts
 // node (Hono)
-const t = (await tickets.runFindAllByOpenFor(customer, { limit: 1 }))[0] ?? null;
+const t = (await tickets.findOpenFor(customer, { limit: 1 }))[0] ?? null;
 if (t !== null) {
   t.escalate();
   await tickets.save(t);
@@ -480,7 +480,7 @@ workflow Pay transactional {
 
 ```ts
 // node — one transaction; the error leaves it by throwing the rollback marker
-if (workflowResult.type === "PaymentDeclined") throw __rollback;
+if (workflowResult.type === "PaymentDeclined") throw rollback;
 …
 if (workflowResult.type === "PaymentDeclined") {
   return httpCtx.json({ ...workflowResult, type: "/errors/payment-declined", title: "Payment Declined", status: 409, … }, 409, { "content-type": "application/problem+json" });
@@ -518,7 +518,7 @@ inside a payload.
   ```ts
   // node (Hono): the parent is saved before the loop, not at the exit
   const b = Batch.create({ name: name });
-  const rows = await seeds.runFindAllByAnySeedByLabelAsc({ offset: 0, limit: 100 });
+  const rows = await seeds.findAnySeedByLabelAsc({ offset: 0, limit: 100 });
   await batches.save(b);
   for (const s of rows) {
     const l = Line.create({ batch: b.id, label: s.label });
@@ -684,13 +684,13 @@ workflow Settle {
 // node — host/workflows.ts
 if (n === 0) {
   workflowResult = { type: "Refused", ...(({ reason: "nothing to settle" }) as Record<string, unknown>) };
-  throw __rollback;
+  throw rollback;
 }
 await db.transaction(async (tx) => {
-  const after = (await dispatchCredit(tx, __deferred, { acct: target, n: n })) as unknown as number;
+  const after = (await dispatchCredit(tx, deferredEvents, { acct: target, n: n })) as unknown as number;
   if (after > 100) {
     workflowResult = { type: "Refused", ...(({ reason: "over the limit" }) as Record<string, unknown>) };
-    throw __rollback;
+    throw rollback;
   }
   workflowResult = { type: "int", value: after };
 });
@@ -714,7 +714,7 @@ commandHandler Reserve(cmd: Reserve): int isolation(serializable) { … }
 
 ```ts
 // node — ledger/dispatch.ts
-const __response = await db.transaction(async (tx) => { … }, { isolationLevel: "serializable" });
+const result = await db.transaction(async (tx) => { … }, { isolationLevel: "serializable" });
 ```
 
 A sent handler runs in the block's open transaction, whose level is already
@@ -766,7 +766,7 @@ workflow DeleteThenRead {
 ```ts
 // node — host/workflows.ts
 orders.forget(gone.id);                                  // reads as absent from here on
-__writes.push(async (tx) => { await new OrderRepository(tx, __deferred).delete(gone.id); });
+writes.push(async (tx) => { await new OrderRepository(tx, deferredEvents).delete(gone.id); });
 ```
 
 The frozen backends refuse this shape with `loom.target-frozen-unsupported`
