@@ -27,7 +27,7 @@ const model = (body: { field: string; inv: string; page: string; refs: string; u
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         ${body.field}: int
         invariant ${body.inv}: ${body.use ?? "total"} >= 0
       }
@@ -152,7 +152,7 @@ describe("traceability targets — rename an enclosing declaration", () => {
       }).replace("aggregate Order", "aggregate <|>Order"),
       "Sale",
     );
-    expect(out).toContain("aggregate Sale {");
+    expect(out).toContain("aggregate Sale is optimisticallyConcurrent {");
     expect(out).toContain("covers [ Sales.Orders.Sale.total ]");
   });
 });

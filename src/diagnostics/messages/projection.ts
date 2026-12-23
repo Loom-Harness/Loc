@@ -161,10 +161,6 @@ export const messages = {
     `projection '${p.name}' declares \`mask unless\` on its key '${p.field}' — the key is ` +
     `how a row is addressed, so it cannot be hidden from a caller who reads the row. Mask ` +
     `another column, or gate the projection with \`requires\`.`,
-  "loom.projection-mask-invalid#source": (p: { name: unknown; src: unknown }) =>
-    `projection '${p.name}' reads the rows of projection '${p.src}', which has a ` +
-    `\`mask unless\` column this read does not redact. Read '${p.src}' through its own ` +
-    `routes, or drop the mask.`,
   "loom.projection-groupby-missing": (p: {
     name: unknown;
     aggregating: unknown;

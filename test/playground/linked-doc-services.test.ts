@@ -20,7 +20,7 @@ import {
 
 const SRC_A = `system S {
   context C {
-    aggregate Alpha {
+    aggregate Alpha is optimisticallyConcurrent {
       total: int
     }
   }
@@ -28,7 +28,7 @@ const SRC_A = `system S {
 
 const SRC_B = `system S {
   context C {
-    aggregate Beta {
+    aggregate Beta is optimisticallyConcurrent {
       label: string
     }
   }

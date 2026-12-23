@@ -39,7 +39,7 @@ describe("filter / stamp / implements as ordinary identifiers", () => {
       `
       system S {
         subdomain D { context C {
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             filter: string
             stamp: int
             implements: bool
@@ -71,7 +71,7 @@ describe("filter / stamp / implements as assignment targets (LValueIdent)", () =
       `
       system S {
         subdomain D { context C {
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             filter: string
             stamp: int
             operation touch(s: string, n: int) {

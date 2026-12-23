@@ -1,5 +1,5 @@
 {
-  "title": "A row read with `ignoring tenantOwned` is written only inside its own tenant's block; another org's block refuses and writes nothing",
+  "title": "A row read with `ignoring tenantOwned` is written only inside its own tenant's block; another tenant's block refuses and writes nothing",
   "doc": "tenancy",
   "backends": [
     "node"
@@ -33,6 +33,7 @@
     "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
     "explicitHandler POST /api/close_as": "tenancyProvenByFixture",
     "explicitHandler POST /api/close_everywhere": "tenancyProvenByFixture",
+    "explicitHandler POST /api/close_found_as": "tenancyProvenByFixture",
     "explicitHandler POST /api/jobs/{id}/close": "sharedTenancyIdentity",
     "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity",
     "find GET /api/jobs": "sharedTenancyIdentity",

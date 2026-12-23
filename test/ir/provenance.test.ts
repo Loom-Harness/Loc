@@ -163,7 +163,7 @@ describe("provenanced — validation", () => {
     // `total` is provenanced but no operation assigns it here.
     const src = `
 system S { subdomain M { context C has handlers {
-  aggregate Cart {
+  aggregate Cart is optimisticallyConcurrent {
     label: string
     derived display: string = label
     total: int provenanced
@@ -376,8 +376,8 @@ describe("provenanced — TypeScript emission", () => {
     // The scaffolded command handler's dispatch owns the transaction.
     const dispatch = files.get("api/c/dispatch.ts")!;
     expect(dispatch).toContain("await db.transaction(async (tx) => {");
-    expect(dispatch).toContain("const __prov_o = o.drainProv();");
-    expect(dispatch).toContain("for (const t of __prov_o) {");
+    expect(dispatch).toContain("const __prov0 = o.drainProv();");
+    expect(dispatch).toContain("for (const t of __prov0) {");
     expect(dispatch).toContain("tx.insert(schema.provenanceRecordsOf.C.Cart).values({");
     const routes = files.get("api/m-api/cart.routes.ts")!;
     // The lineage rides INSIDE the provenanced field's own response key as the
@@ -408,12 +408,12 @@ describe("provenanced — TypeScript emission", () => {
     expect(schema).toContain('index("provenance_records_correlation_idx").on(t.correlationId)');
     const routes = files.get("api/c/dispatch.ts")!;
     expect(routes).toContain("import {\n  requestContext");
-    expect(routes).toContain("const __provCtx_o = requestContext();");
+    expect(routes).toContain("const __provCtx0 = requestContext();");
     // Inside the drainProv loop, each row carries the carrier ids.
-    expect(routes).toContain("correlationId: __provCtx_o?.correlationId ?? null,");
-    expect(routes).toContain("scopeId: __provCtx_o?.scopeId ?? null,");
+    expect(routes).toContain("correlationId: __provCtx0?.correlationId ?? null,");
+    expect(routes).toContain("scopeId: __provCtx0?.scopeId ?? null,");
     // The carrier's who-computed slice (request-context.md): the principal id.
-    expect(routes).toContain("actorId: __provCtx_o?.actorId ?? null,");
+    expect(routes).toContain("actorId: __provCtx0?.actorId ?? null,");
   });
 
   it("emits nothing when no field is provenanced (toggle off)", async () => {
@@ -470,7 +470,7 @@ const SYSTEM_WF = `
 system S {
   subdomain M {
     context C has handlers {
-      aggregate Cart {
+      aggregate Cart is optimisticallyConcurrent {
         label: string
         total: int provenanced
         discount: int
@@ -526,8 +526,8 @@ const SYSTEM_REACTOR = `
 system S {
   subdomain M {
     context C has handlers {
-      aggregate Order { customerId: string  status: string }
-      aggregate Shipment {
+      aggregate Order is optimisticallyConcurrent { customerId: string  status: string }
+      aggregate Shipment is optimisticallyConcurrent {
         orderRef: Order id
         fee: int provenanced
         operation rate(base: int) { fee := base * 2 }

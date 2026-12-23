@@ -30,7 +30,7 @@ const src = (platformDecl: string, authLine = ", auth: required") => `
   system PS {
     user { id: guid  name: string }
     subdomain D { context Shop has handlers {
-      aggregate Order is auditable { code: string }
+      aggregate Order is timestamped, attributed { code: string }
     }}
     api A has routes(of: D)
     storage primary { type: postgres }
@@ -47,13 +47,13 @@ describe("lifecycle-stamp backend support gate", () => {
     "python",
     "elixir",
     "elixir",
-  ])("does NOT gate `is auditable` (authed) on the %s backend", async (platform) => {
+  ])("does NOT gate `is timestamped, attributed` (authed) on the %s backend", async (platform) => {
     const loom = await buildLoomModel(src(platform));
     const stampErrors = validateLoomModel(loom).filter((d) => /^loom\.stamp-/.test(d.code ?? ""));
     expect(stampErrors).toEqual([]);
   });
 
-  // `is auditable` references `currentUser` (createdBy/updatedBy := currentUser),
+  // `is timestamped, attributed` references `currentUser` (createdBy/updatedBy := currentUser),
   // so a deployable WITHOUT auth has no request actor to stamp from — still a
   // fail-fast on the elixir vanilla foundation (and on Ash), the principal-
   // without-auth case that survives the gate removal.
@@ -82,8 +82,8 @@ describe("lifecycle-stamp backend support gate", () => {
   ])("gates a lifecycle stamp on an event-sourced aggregate (%s)", async (platform) => {
     const loom = await buildLoomModel(
       src(platform).replace(
-        "aggregate Order is auditable { code: string }",
-        "aggregate Order persistedAs: eventLog is auditable { code: string }",
+        "aggregate Order is timestamped, attributed { code: string }",
+        "aggregate Order persistedAs: eventLog is timestamped, attributed { code: string }",
       ),
     );
     const errors = validateLoomModel(loom).filter(
@@ -154,7 +154,7 @@ describe("lifecycle-stamp backend support gate", () => {
     const loom = await buildLoomModel(`
       system PS {
         subdomain D { context Shop has handlers {
-          aggregate Order { code: string }
+          aggregate Order is optimisticallyConcurrent { code: string }
         }}
         api A has routes(of: D)
         storage primary { type: postgres }

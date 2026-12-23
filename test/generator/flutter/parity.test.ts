@@ -18,7 +18,7 @@ const WITH_FALLBACK = `
 system Par {
   api A has routes(of: D)
   subdomain D { context C has handlers {
-    aggregate Item has crud { name: string }
+    aggregate Item is optimisticallyConcurrent, has crud { name: string }
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

@@ -37,7 +37,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 const FIXTURE = `
 system D2 {
   context D {
-    aggregate A {
+    aggregate A is optimisticallyConcurrent {
       name: string
       n: int = 5
       m: money = money("1.50")

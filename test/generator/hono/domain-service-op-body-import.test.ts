@@ -20,11 +20,11 @@ system D {
     context C has handlers {
       domainService Rules { operation clamp(q: int): int { return q } }
       domainService Unused { operation noop(q: int): int { return q } }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         quantity: int
         operation restock(by: int) { quantity := Rules.clamp(quantity + by) }
       }
-      aggregate Plain has crud { label: string }
+      aggregate Plain is optimisticallyConcurrent, has crud { label: string }
     }
   }
   api DApi has routes(of: S)

@@ -3,8 +3,8 @@
 // only how a node/Hono emitter interpolates a runtime subject into them, so
 // every node site renders the same sentence the same way.
 
+import { echoedParams } from "../../ir/plan/mask-points.js";
 import type { BoundedContextIR, ExprIR } from "../../ir/types/loom-ir.js";
-import { ruleParamRefs } from "../../ir/util/rule-params.js";
 import {
   errorVariantCode,
   type WireRejectionClass,
@@ -29,27 +29,24 @@ export function tsNotFoundThrow(aggName: string, idExpr: string): string {
 }
 
 /** The TS object literal carrying the VALUES of the identifiers `rule` reads
- *  (`ruleParamRefs`) — a named rule's wire `params` — or undefined when it
+ *  (`echoedParams`) — a named rule's wire `params` — or undefined when it
  *  reads none.  `render` spells one reference at the throw site.
  *
- *  `masked` is the owner's read-mask table (`maskedReadPredicates`): a refusal
- *  is an answer like any other, so a value behind a `mask unless` rides only
- *  when the caller of the request satisfies its predicate — the key is absent
+ *  `owner` is the entity whose members the rule reads: a refusal is an answer
+ *  like any other, so a value behind a `mask unless` rides only when the caller of the request satisfies its predicate — the key is absent
  *  for everyone else, whatever the value, and when there is no caller. */
 export function tsRuleParams(
   rule: { expr: ExprIR; guard?: ExprIR },
   render: (e: ExprIR) => string,
-  masked: ReadonlyMap<string, ExprIR> = new Map(),
+  owner?: Parameters<typeof echoedParams>[1],
 ): string | undefined {
-  const refs = ruleParamRefs(rule);
+  const refs = echoedParams(rule, owner);
   if (refs.length === 0) return undefined;
-  const entries = refs.map(({ name, ref }) => {
+  const entries = refs.map(({ name, ref, maskUnless }) => {
     const entry = `${JSON.stringify(name)}: ${render(ref)}`;
-    // A parameter is what the caller sent, not a row's value.
-    const mask = ref.refKind === "param" ? undefined : masked.get(name);
-    if (!mask) return entry;
+    if (!maskUnless) return entry;
     const viewer = "__viewer";
-    const holds = renderTsExpr(mask, { thisName: "this", principalExpr: viewer });
+    const holds = renderTsExpr(maskUnless, { thisName: "this", principalExpr: viewer });
     return `...(((${viewer}: ${TT.User} | null) => ${viewer} !== null && (${holds}))((${T.requestContext}()?.currentUser ?? null) as ${TT.User} | null) ? { ${entry} } : {})`;
   });
   return `{ ${entries.join(", ")} }`;

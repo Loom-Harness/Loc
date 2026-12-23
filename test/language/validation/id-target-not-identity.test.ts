@@ -61,8 +61,8 @@ describe("`X id` resolves only to an identity", () => {
     // An event named like the aggregate must not hijack the `X id` link.
     const { hits, errors } = await idTargetDiags(`
       system S {
-        subdomain M { context C { aggregate Order { n: int } } }
-        subdomain N { context D { event Order { at: datetime }  aggregate R { o: Order id } } }
+        subdomain M { context C { aggregate Order is optimisticallyConcurrent { n: int } } }
+        subdomain N { context D { event Order { at: datetime }  aggregate R is optimisticallyConcurrent { o: Order id } } }
       }
     `);
     expect(hits, errors.join("\n")).toEqual([]);

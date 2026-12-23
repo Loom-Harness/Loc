@@ -6,7 +6,7 @@
 // derived routes the handlers stand in for.
 //
 // This census holds:
-//   - no `src/` file but the plan and the spines reads `observedOperation`
+//   - no `src/` file but the plan (its two modules) and the spines reads `observedOperation`
 //     (a `generator/` emitter learns whether a body announces through
 //     `observesOperations`, which the plan owns too);
 //   - every backend's explicit-handler emitter wires an `observe` leaf and
@@ -21,6 +21,8 @@ const repo = path.resolve(__dirname, "../..");
 
 const SANCTIONED = new Set([
   "src/ir/plan/handler-observation.ts",
+  // Places what the spine announces, by the save that follows it.
+  "src/ir/plan/after-save.ts",
   "src/ir/plan/index.ts",
   "src/generator/_workflow/stmt-target.ts",
 ]);

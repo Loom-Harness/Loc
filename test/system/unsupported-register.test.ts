@@ -292,7 +292,7 @@ const REGISTER_FILE = path.join(srcRoot, "diagnostics", "unsupported-register.ts
  *  audit/provenance transaction wrapped around it and the tagged result carried
  *  out of the transaction, so node emits both halves the other four backends
  *  always did.  Gate, message, register row and firing-census fixture deleted
- *  together (`test/generator/typescript/audited-returning-route.test.ts` is the
+ *  together (`test/generator/typescript/provenanced-returning-route.test.ts` is the
  *  replacement, mutation-proved). */
 /** 26 -> 25 at the fold (wave C2 packet 2b, written as 27 -> 26 on its own branch): `loom.tph-filter-unsupported` re-classified
  *  `gap` -> `scope` under D-TPH-SUBTYPE-FILTER, owner M-T6.72.  A re-class, not
@@ -562,7 +562,7 @@ const MAX_OPEN_GAPS = 14;
  *  14 -> 13: `loom.chart-unsupported-target` and `loom.datagrid-unsupported-
  *  target` folded into the capability table's one code,
  *  `loom.target-unsupported`. */
-const LATENT_SEAMS = 12;
+const LATENT_SEAMS = 11;
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {

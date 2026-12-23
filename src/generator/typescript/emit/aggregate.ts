@@ -1,6 +1,5 @@
 import { unionMembers } from "../../../generator/_payload/union-wire.js";
 import type { SourceMapSubRegion } from "../../../generator/_trace/sourcemap.js";
-import { maskedReadPredicates } from "../../../ir/enrich/mask-taint.js";
 import { isTenantScopedStream, STREAM_TENANT_METADATA } from "../../../ir/enrich/stream-tenancy.js";
 import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
 import {
@@ -163,7 +162,7 @@ export function renderAggregate(
   emitProvenance = false,
   emitTrace = false,
   opFragments?: OpFragment[],
-  /** The operation emits that raise their event in another org
+  /** The operation emits that raise their event in another tenant
    *  (`aggregateCrossOrgEmits`). */
   crossOrg: ReadonlySet<StmtIR> = new Set(),
 ): string {
@@ -184,7 +183,7 @@ export function renderAggregate(
     renderEntity(partShape(p, agg), ctx, emitProvenance, emitTrace),
   );
   const rootRendered = renderEntity(
-    rootShape(agg),
+    rootShape(agg, ctx),
     ctx,
     emitProvenance,
     emitTrace,
@@ -294,7 +293,7 @@ function invariantHelperName(e: EntityShape): string {
   return name;
 }
 
-function rootShape(a: AggregateIR): EntityShape {
+function rootShape(a: AggregateIR, ctx: BoundedContextIR): EntityShape {
   return {
     name: a.name,
     isRoot: true,
@@ -319,7 +318,7 @@ function rootShape(a: AggregateIR): EntityShape {
       ? a.fields.find((f) => f.name === ROW_VERSION_FIELD)?.name
       : undefined,
     // An observer body never assigns, so it has no provenance write to trace.
-    observerMethods: [...stampReflectLines(a), ...observerMethodLines(a, false)],
+    observerMethods: [...stampReflectLines(a), ...observerMethodLines(a, false, ctx)],
     principalSeeds: principalSeeds(a),
   };
 }
@@ -730,7 +729,7 @@ function renderEntity(
         op: op.name,
         eventSourced: e.eventSourced,
         domainFloorCodes: true,
-        masked: maskedReadPredicates(e),
+        owner: e,
       });
       if (checkBody.length > 0) ops.push(checkBody);
       ops.push("  }");
@@ -793,7 +792,7 @@ function renderEntity(
       op: op.name,
       eventSourced: e.eventSourced,
       domainFloorCodes: true,
-      masked: maskedReadPredicates(e),
+      owner: e,
       ...(crossOrg.size > 0 ? { crossOrg } : {}),
       ...(op.returnType && e.invariants.length > 0
         ? {
@@ -860,7 +859,7 @@ function renderEntity(
     // THROUGH the throw — the domain floor then answers the same
     // `errors[]` entry the wire rung carries for the rule.
     const code = domainFloorCode(inv.message);
-    const params = code ? tsRuleParams(inv, renderTsExpr, maskedReadPredicates(e)) : undefined;
+    const params = code ? tsRuleParams(inv, renderTsExpr, e) : undefined;
     const exprSrc = code
       ? `${text}, "invariant", ${JSON.stringify(code)}, ${JSON.stringify(domainFloorPointer(inv))}${params ? `, ${params}` : ""}`
       : `${text}, "invariant"`;
@@ -1144,7 +1143,7 @@ function renderEntity(
                   op: "create",
                   eventSourced: false,
                   domainFloorCodes: true,
-                  masked: maskedReadPredicates(e),
+                  owner: e,
                 }),
                 "  }",
               ]

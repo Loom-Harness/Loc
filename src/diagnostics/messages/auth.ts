@@ -101,8 +101,6 @@ export const messages = {
   // The three "modifier on a PRIVATE operation" warnings.  They stay three
   // codes because each names a different thing the private operation loses;
   // the shared half ("no HTTP entry point") is the reason, not the rule.
-  "loom.audited-private-operation": (p: { name: unknown }) =>
-    `'audited' has no effect on private operation '${p.name}' — it has no HTTP entry point, so no audit record is produced.`,
   "loom.requires-private-operation": (p: { name: unknown }) =>
     `'requires' has no effect on private operation '${p.name}' — it has no HTTP entry point, so no authorization gate is emitted.`,
   // ONE code for the `requires` gate at all five sites that used to word it
@@ -127,9 +125,6 @@ export const messages = {
   // The aggregate-shape rules the wording catalog never saw: an inert
   // `audited`, the two duplicate-member rules, and the three containment
   // rules.
-  "loom.audited-no-command": (p: { name: unknown }) =>
-    `'audited' on aggregate '${p.name}' has no effect — it declares no public command action (operation, create, or destroy), so no audit record is ever produced.`,
-
   // --- the M-T9.56 drain of `match.ts` ------------------------------------
   "loom.field-default-not-constant": (p: { owner: unknown; name: unknown; found: unknown }) =>
     `default for '${p.owner}.${p.name}' reads ${p.found}, but a field default is evaluated where no instance exists yet — ` +
@@ -209,22 +204,22 @@ export const messages = {
   }) =>
     `denyByDefault: find '${p.name}.${p.findName}' is reachable on an 'auth: required' deployable but '${p.aggregate}' has no read gate. Add \`policy { read ${p.aggregate} requires <expr> }\` to its context — it gates every read of '${p.aggregate}' (use \`requires true\` to allow anonymous access).`,
   // The SYNTHESISED by-id read under denyByDefault: REFUSED AT RUNTIME (403)
-  // unless the aggregate has a `policy { read X requires <expr> }` gate.  A
-  // warning: the model builds, and the generated route refuses every caller.
+  // unless the aggregate has a `policy { read X requires <expr> }` gate.  An
+  // error for an author's aggregate, a warning for a built-in's.
   "loom.default-deny-by-id-ungated": (p: { name: unknown; path: unknown }) =>
     `denyByDefault: the by-id read '${p.path}' on aggregate '${p.name}' has no read gate, ` +
-    `so it is now REFUSED AT RUNTIME (403) for every caller. To serve it, add ` +
+    `so it would be REFUSED AT RUNTIME (403) for every caller. To serve it, add ` +
     `\`policy { read ${p.name} requires <expr> }\` to its context — it gates every read of ` +
-    `'${p.name}' (use \`requires true\` to make it intentionally public), or set ` +
-    `\`enforcement: opt\`.`,
+    `'${p.name}' (\`requires true\` makes it public, \`requires false\` keeps it closed), ` +
+    `or set \`enforcement: opt\`.`,
   // The aggregate LIST read under denyByDefault: the same tier as the by-id
   // read above.
   "loom.default-deny-list-ungated": (p: { name: unknown; path: unknown }) =>
     `denyByDefault: the list read 'GET ${p.path}' on aggregate '${p.name}' has no read ` +
-    `gate, so it is now REFUSED AT RUNTIME (403) for every caller. To serve it, add ` +
+    `gate, so it would be REFUSED AT RUNTIME (403) for every caller. To serve it, add ` +
     `\`policy { read ${p.name} requires <expr> }\` to its context — it gates every read of ` +
-    `'${p.name}' (use \`requires true\` to mark it intentionally public), or set ` +
-    `\`enforcement: opt\`.`,
+    `'${p.name}' (\`requires true\` makes it public, \`requires false\` keeps it closed), ` +
+    `or set \`enforcement: opt\`.`,
   // An event-sourced `create` under denyByDefault.  A WARNING with its own code,
   // for RECOURSE (the reason the by-id read was a warning until M-T3.19 gave it
   // a surface): the author cannot gate this one — a body `requires` here is refused outright by
@@ -280,11 +275,13 @@ export const messages = {
   "loom.audit-entry-position": (p: { position: unknown; positions: unknown }) =>
     `\`AuditEntry\` is written as ${p.position}, but it is the record a history read answers (\`Repo.history(id)\`), so it stands only as ${p.positions}.  Return the read from a queryHandler declared \`: AuditEntry[]\`.`,
   "loom.audit-entry-position#unaudited": (p: { handler: unknown; context: unknown }) =>
-    `queryHandler '${p.handler}' returns \`AuditEntry[]\`, but no aggregate in context '${p.context}' keeps a trail, so there is no history to return.  Mark the commands that change the row \`audited\`, and return \`Repo.history(id)\`.`,
+    `queryHandler '${p.handler}' returns \`AuditEntry[]\`, but no aggregate in context '${p.context}' keeps a trail, so there is no history to return.  Declare the aggregate \`is changeAudited\`, and return \`Repo.history(id)\`.`,
   "loom.audit-entry-position#list": () =>
     "A history read answers a list, so a queryHandler that returns it is declared `: AuditEntry[]` — not a single `AuditEntry`, an optional or a carrier.",
+  "loom.audit-actor-compared": (p: { where: unknown }) =>
+    `'${p.where}' compares the \`actor\` of an \`AuditEntry\`.  A read shows another tenant's actor as an opaque id, but this runs over the stored copy, so it would tell whether a guessed identity is right.  Test it only for absence (\`actor == null\`), and narrow the trail on \`kind\`, \`targetType\`, \`targetId\`, \`action\` or \`at\`.`,
   "loom.audit-history-ungated": (p: { aggregateName: unknown; aggregateName2: unknown }) =>
-    `denyByDefault: '${p.aggregateName}' is \`audited\`, so it serves \`GET /${p.aggregateName2}/{id}/history\`, but '${p.aggregateName}' has no read gate — the change history is reachable by any authenticated caller. Add \`policy { read ${p.aggregateName} requires <expr> }\` to its context; history is one of the reads it gates (use \`requires true\` to allow anonymous access).`,
+    `denyByDefault: '${p.aggregateName}' is \`changeAudited\`, so it serves \`GET /${p.aggregateName2}/{id}/history\`, but '${p.aggregateName}' has no read gate — the change history is reachable by any authenticated caller. Add \`policy { read ${p.aggregateName} requires <expr> }\` to its context; history is one of the reads it gates (use \`requires true\` to allow anonymous access).`,
   // M-T6.33.  Two lifecycle-stamp refusals, neither of them backend-specific:
   // the check reads only the model (auth presence, persistedAs).  They were
   // INVISIBLE to this catalog gate until M-T6.33 — the five old per-backend
@@ -352,17 +349,6 @@ export const messages = {
     `so its create answers 409 when a guessed value already exists — an existence oracle on a ` +
     `value the caller cannot read. Gate the create with a \`requires\` that includes the mask ` +
     `predicate, or drop the field from the key.`,
-  "loom.field-mask-projection-source": (p: { name: unknown; src: unknown; fields?: unknown }) =>
-    `projection '${p.name}' reads the \`mask unless\` field(s) '${p.fields}' of its source ` +
-    `'${p.src}', which no projection read redacts. Leave them out, or read through its routes.`,
-  "loom.field-mask-projection-source#part": (p: { name: unknown; src: unknown; via: unknown }) =>
-    `projection '${p.name}' ${p.via} aggregate '${p.src}', whose contained part has a ` +
-    `\`mask unless\` field no projection read redacts. Read it through its own routes.`,
-  "loom.audited-backend-unsupported": (p: { name: unknown; kind: unknown; names: unknown }) =>
-    `aggregate '${p.name}' has 'audited' ${p.kind}(s) ${p.names}, but no backend deployable ` +
-    `hosts this context, so no audit record is emitted for them. Host the context on a backend ` +
-    `deployable, or drop the 'audited' modifier. Tracked in audit-and-logging.md.`,
-
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/sensitivity-checks.ts
   // ----------------------------------------------------------------------
@@ -510,26 +496,26 @@ export const messages = {
     `the row is a row rule: \`allow on <Aggregate> as x where …\`.`,
   "loom.policy-rung-not-registry": (p: { source: unknown; target: unknown }) =>
     `\`${p.source}\`: a rule with no level and no row (\`allow [write] on X when …\`) is the registry ` +
-    `rung, and '${p.target}' is not the \`is tenantRegistry\` aggregate.  Another org's rows are ` +
+    `rung, and '${p.target}' is not the \`is tenantRegistry\` aggregate.  Another tenant's rows are ` +
     `reached through a share record (\`allow on ${p.target} as x where exists S as s where …\`), or by ` +
-    `entering the org through the registry rung on the registry; a handler that must read every org's ` +
+    `entering the tenant through the registry rung on the registry; a handler that must read every tenant's ` +
     `rows says so in code: \`${p.target}.all() ignoring tenantOwned\`, behind a permission.`,
   "loom.policy-cross-tenant-unanchored": (p: { source: unknown; why: unknown }) =>
     `\`${p.source}\`: a row rule outside the caller's level must go through a share record its row's ` +
-    `org wrote for this caller (\`exists S as s where s.tenantId == x.tenantId && s.<grantee> == ` +
-    `currentUser.<claim>\`, S \`tenantOwned\`), but ${p.why}.  Every org's registry row is reached through the registry rung ` +
+    `tenant wrote for this caller (\`exists S as s where s.tenantId == x.tenantId && s.<grantee> == ` +
+    `currentUser.<claim>\`, S \`tenantOwned\`), but ${p.why}.  Every tenant's registry row is reached through the registry rung ` +
     `instead (\`allow on <Registry> when …\`).  To narrow the caller's own rows, write ` +
     `a level rule: \`allow local on X as x where …\`.`,
   "loom.policy-cross-tenant-unanchored#why": (p: { kind: unknown; record: unknown }) =>
     ({
       "no-record": "an alternative opens rows without an `exists` over a share record",
-      unanchored: `the share record '${p.record}' is not tied to the shared row's org (add \`s.tenantId == x.tenantId\`)`,
+      unanchored: `the share record '${p.record}' is not tied to the shared row's tenant (add \`s.tenantId == x.tenantId\`)`,
       unaddressed: `the share record '${p.record}' names no caller, so it opens the row to everyone`,
-      "record-writable": `the share record '${p.record}' may be written outside its own org, so its grants can be forged`,
+      "record-writable": `the share record '${p.record}' may be written outside its own tenant, so its grants can be forged`,
     })[String(p.kind)] ?? String(p.kind),
   "loom.policy-own-no-creator": (p: { source: unknown; aggregate: unknown }) =>
     `\`${p.source}\`: 'own' admits the rows the caller created, but '${p.aggregate}' records no ` +
-    `creator.  Add \`is auditable\` (its \`createdBy\` is stamped from the principal).`,
+    `creator.  Add \`is attributed\` (its \`createdBy\` is stamped from the principal).`,
   "loom.policy-scope-inheritance-unsupported": (p: { source: unknown; aggregate: unknown }) =>
     `\`${p.source}\`: '${p.aggregate}' is part of an inheritance hierarchy, whose read scope is ` +
     `hosted on the hierarchy root; row rules, \`own\` and \`when\` are not composed there.  ` +

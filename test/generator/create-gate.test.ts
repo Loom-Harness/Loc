@@ -23,12 +23,12 @@ const FIXTURE = `
 system Demo {
   subdomain Shop {
     context Catalog has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         sku: string
         price: decimal
       }
 
-      aggregate Ledger {
+      aggregate Ledger is optimisticallyConcurrent {
         balance: decimal managed
         invariant balance >= 0
         operation adjust(delta: decimal) { balance := balance + delta }

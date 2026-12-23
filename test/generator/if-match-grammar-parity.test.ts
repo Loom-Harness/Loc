@@ -40,7 +40,7 @@ const src = (platform: string, versioned: boolean) => `
 system OccDemo {
   subdomain S {
     context C has handlers {
-      aggregate Doc has crud${versioned ? " is versioned" : ""} {
+      aggregate Doc has crud${versioned ? " is optimisticallyConcurrent" : ""} {
         title: string
         body: string
       }
