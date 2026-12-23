@@ -5,7 +5,10 @@
 //
 // The marks are types only: at run time `wire()` and `snapshot()` return the
 // value they are given.
-import type { Context, TypedResponse } from "hono";
+import type {
+  Context,
+  TypedResponse,
+} from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { JSONParsed } from "hono/utils/types";
 

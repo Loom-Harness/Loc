@@ -1305,7 +1305,9 @@ describe("mikroorm — event-sourced intersections (in-memory fold)", () => {
     // …and never touches a pivot table (no nativeDelete / insert of join rows).
     expect(repo).not.toContain("RosterRow");
     // The reference collection rides the wire straight off the folded aggregate.
-    expect(repo).toContain("roster: root.roster.map((a) => (a as string))");
+    expect(files.get("api/o/squad.wire.ts")!).toContain(
+      "roster: root.roster.map((a) => (a as string))",
+    );
   });
 
   const ES_PARTS_SRC = `system D {

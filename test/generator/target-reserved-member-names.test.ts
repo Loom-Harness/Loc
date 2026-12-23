@@ -500,7 +500,9 @@ describe("node + react: JS/TS reserved words as field / parameter names", async 
       "  runFindAllByThingsByClass(class_: string, new_: number",
     );
     // The wire (JSON) key is the declared spelling.
-    expect(repo).toMatch(/\{ id: root\.id as string, class: root\.class, new: root\.new,/);
+    expect(read("api/things/thing.wire.ts")).toMatch(
+      /\{ id: root\.id as string, class: root\.class, new: root\.new,/,
+    );
   });
 
   it("every emitted node + react TS file is free of TS grammar errors", () => {
