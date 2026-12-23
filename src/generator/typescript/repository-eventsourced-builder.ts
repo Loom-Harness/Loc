@@ -363,7 +363,8 @@ export function buildEventSourcedRepositoryFile(
       ? `import { ${voOrEnumReferenced.map((n) => (isValueUsed(n) ? n : `type ${n}`)).join(", ")} } from "${barrel("value-objects")}";`
       : `import type { ${voOrEnumReferenced.join(", ")} } from "${barrel("value-objects")}";`;
   }
-  const domainImports = [agg.name].join(", ");
+  // `toWire` types its containment callbacks with the part classes.
+  const domainImports = [agg.name, ...(agg.parts ?? []).map((p) => p.name)].join(", ");
 
   return lines(
     "// Auto-generated.  Do not edit by hand.",

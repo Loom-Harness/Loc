@@ -28,6 +28,7 @@ import { anchors as eventing } from "./code-docs/eventing.js";
 import { anchors as frame } from "./code-docs/frame.js";
 import { anchors as frontends } from "./code-docs/frontends.js";
 import { anchors as hosted } from "./code-docs/hosted.js";
+import { anchors as intrinsics } from "./code-docs/intrinsics.js";
 import { anchors as mask } from "./code-docs/mask.js";
 import { anchors as migration } from "./code-docs/migration.js";
 import { anchors as model } from "./code-docs/model.js";
@@ -97,6 +98,7 @@ export const CODE_DOCS_FAMILIES = {
   system,
   backends,
   frontends,
+  intrinsics,
   ui,
   frame,
   page,
@@ -143,6 +145,7 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...system,
   ...backends,
   ...frontends,
+  ...intrinsics,
   ...ui,
   ...frame,
   ...page,
