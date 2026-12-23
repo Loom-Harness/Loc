@@ -199,6 +199,7 @@
     "@vitest/coverage-v8": "^4.1.11",
     "@vue/compiler-sfc": "3.5.44",
     "cron-parser": "5.10.2",
+    "drizzle-orm": "0.45.4",
     "fake-indexeddb": "^6.2.5",
     "happy-dom": "^20.10.6",
     "hono": "4.13.14",

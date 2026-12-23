@@ -16,7 +16,7 @@ system S {
     context C has handlers {
       valueObject Key { label: string  raw: string secret }
       valueObject Phone { area: string  digits: string sensitive(pii) }
-      aggregate Acct has crud {
+      aggregate Acct is optimisticallyConcurrent, has crud {
         name: string
         hash: string secret
         ssn: string sensitive(pii) internal = "the-ssn"

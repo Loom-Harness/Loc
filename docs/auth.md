@@ -1300,11 +1300,11 @@ mask-free aggregate is byte-identical.
 returns `before` and `after` unmasked: who may read the trail is its own
 decision, made by `policy { read AuditEntry requires … }`, and without that
 policy every read of it answers 403. A `secret` or `internal` field never enters
-a snapshot. See [Who may read the trail](audit.md#who-may-read-the-trail).
-
-The stored audit trail therefore does not depend on *who* performed the write.
-The redaction applies when the trail is read back: `GET /<agg>/{id}/history`
-drops a masked field's `FieldChange` for a caller who fails the predicate.
+a snapshot. The row's history (`GET /<agg>/{id}/history`, `history(id)`) reads
+the same trail under the same gate and shows the same values. See
+[Who may read the trail](audit.md#who-may-read-the-trail). A frozen backend
+still drops a masked field's change from the history for a caller who fails the
+predicate.
 <!-- gate: `test/fixtures/corpus/field-mask.ddd` -->
 
 ```ts
@@ -2642,8 +2642,8 @@ exactly when it reaches one of the routes the entry surface marks anonymous
   (`SCRAPE_TOKEN`, [observability](observability.md));
 - the dev-only test reset, and the OIDC sign-in handshake under `auth { oidc }`;
 - every route whose only gate is `requires true` (an anonymous caller has no
-  tenant, so such a route reaches no tenant-owned rows:
-  `loom.anonymous-route-tenant-data`).
+  tenant, so such a route reaches no tenant-owned rows and starts no workflow
+  that keeps an instance: `loom.anonymous-route-tenant-data`).
 
 The match is on the route the router dispatched (method and path pattern), in
 the path's canonical spelling, and the served OpenAPI document marks no
