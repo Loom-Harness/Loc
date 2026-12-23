@@ -20,20 +20,15 @@ system Perms {
     tenancy using Org { membership using Member(manage: membersAdd, profileReaders: ProfileReader) }
     sensitivity { pii }
     permissions { ordersClose  ordersRead  membersAdd }
-    context Directory has handlers {
+    context Sales has handlers {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
 
-      policy {
-        write Org requires currentUser.tenantId == "root"
-      }
-    }
-    context Sales has handlers, multitenancy {
       policy ProfileReader(): bool = currentUser.permissions.contains(membersAdd)
-      aggregate Member is optimisticallyConcurrent { }
+      aggregate Member is tenantOwned, optimisticallyConcurrent { }
 
-      aggregate Order is optimisticallyConcurrent has crud {
+      aggregate Order is tenantOwned, optimisticallyConcurrent has crud {
         title: string
         open: bool immutable = true
 
@@ -45,16 +40,19 @@ system Perms {
       seed default raw {
         Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "acme", user: "ada", role: "admin", name: "Ada", status: "active" }
       }
+
+      policy {
+        write Org requires currentUser.tenantId == "root"
+      }
     }
   }
   api PermsApi has routes(of: Shop)
   storage primary { type: postgres }
-  resource directoryState { for: Directory, kind: state, use: primary }
   resource state { for: Sales, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Directory, Sales]
-    dataSources: [directoryState, state]
+    contexts: [Sales]
+    dataSources: [state]
     serves: PermsApi
     port: 4000
     auth: required

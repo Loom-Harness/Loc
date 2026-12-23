@@ -229,19 +229,29 @@ describe("reference admission census — a reached foreign reference is probed o
   for (const fixture of FOREIGN_FIXTURES) {
     for (const persistence of [undefined, "mikroorm"]) {
       const label = persistence ? `node/${persistence}` : "node";
-      it(`${fixture} × ${label}: each checking repository spells the foreign probe`, async () => {
-        const aggs = await foreignCheckingAggregates(fixture);
-        expectReach(`${fixture} checking aggregates`, aggs.length, 1);
-        const files = await generateSystemFiles(
-          withPlurals(corpusSourceFor(fixture, "node", persistence)),
-        );
-        for (const agg of aggs) {
-          const hits = [...files.entries()].filter(([p]) => PROBE.node.file(agg).test(`/${p}`));
-          expect(hits.length, `${label}: no repository file for ${agg}`).toBe(1);
-          expect(hits[0]![1], `${label}: ${agg}'s save does not probe`).toContain("admitForeign0");
-          expect(hits[0]![1]).toContain(PROBE.node.probe);
-        }
-      }, 120_000);
+      // node's mikroorm save renders no observer, so it refuses the model
+      // (`loom.observe-persistence-unsupported`).
+      const refused =
+        persistence === "mikroorm" && /^\s*observe /m.test(corpusSourceFor(fixture, "node"));
+      it.skipIf(refused)(
+        `${fixture} × ${label}: each checking repository spells the foreign probe`,
+        async () => {
+          const aggs = await foreignCheckingAggregates(fixture);
+          expectReach(`${fixture} checking aggregates`, aggs.length, 1);
+          const files = await generateSystemFiles(
+            withPlurals(corpusSourceFor(fixture, "node", persistence)),
+          );
+          for (const agg of aggs) {
+            const hits = [...files.entries()].filter(([p]) => PROBE.node.file(agg).test(`/${p}`));
+            expect(hits.length, `${label}: no repository file for ${agg}`).toBe(1);
+            expect(hits[0]![1], `${label}: ${agg}'s save does not probe`).toContain(
+              "admitForeign0",
+            );
+            expect(hits[0]![1]).toContain(PROBE.node.probe);
+          }
+        },
+        120_000,
+      );
     }
   }
 });

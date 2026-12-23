@@ -18,15 +18,11 @@ system TenantWithRole {
     tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader) }
     permissions { filesWrite  membersManage }
     sensitivity { pii }
-    context Directory has handlers {
+    context People has handlers {
       aggregate Org is optimisticallyConcurrent, has crud { name: string }
-
-      policy { write Org requires currentUser.tenantId == "root" }
-    }
-    context People has handlers, multitenancy {
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member is optimisticallyConcurrent { }
-      aggregate Note is optimisticallyConcurrent has crud { text: string }
+      aggregate Member is tenantOwned, optimisticallyConcurrent { }
+      aggregate Note is tenantOwned, optimisticallyConcurrent has crud { text: string }
 
       command FileByRole { org: string, text: string }
       commandHandler fileByRole(cmd: FileByRole): int {
@@ -60,6 +56,8 @@ system TenantWithRole {
         Member { id: "00000000-0000-4000-8000-000000000004", tenantId: "acme", user: "gil", role: "clerk", name: "Gil", status: "active" }
         Member { id: "00000000-0000-4000-8000-000000000005", tenantId: "globex", user: "gil", role: "admin", name: "Gil", status: "active" }
       }
+
+      policy { write Org requires currentUser.tenantId == "root" }
     }
   }
   api PeopleApi has routes(of: Core) {
@@ -68,12 +66,11 @@ system TenantWithRole {
     route POST "/file-as-clerk" send People.FileAsClerk
   }
   storage primary { type: postgres }
-  resource directoryState { for: Directory, kind: state, use: primary }
   resource state { for: People, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Directory, People]
-    dataSources: [directoryState, state]
+    contexts: [People]
+    dataSources: [state]
     serves: PeopleApi
     port: 4000
     auth: required
@@ -84,7 +81,7 @@ system TenantWithRole {
     as { id: "ann", tenantId: "acme" }
     expect(api.people.fileByRole({ org: "acme", text: "home" })).toBe(1)
     expect(api.people.fileByRole({ org: "globex", text: "away" })).toThrow(403)
-    expect(api.directory.searchOrgs({ q: "globex" }).total).toBe(0)
+    expect(api.people.searchOrgs({ q: "globex" }).total).toBe(0)
   }
 
   test e2e "nor that role's grants, nor any other role" against d {

@@ -312,7 +312,7 @@
         "detail": "Org {id} not found",
         "instance": "/api/orgs/{id}/update",
         "params": {
-          "type": "Directory.Org"
+          "type": "People.Org"
         },
         "status": 404,
         "title": "Not Found",
@@ -421,7 +421,7 @@
         "detail": "Org {id} not found",
         "instance": "/api/orgs/{id}",
         "params": {
-          "type": "Directory.Org"
+          "type": "People.Org"
         },
         "status": 404,
         "title": "Not Found",
