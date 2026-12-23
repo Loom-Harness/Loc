@@ -29,6 +29,11 @@ function stepsToInstall(dockerfile: string): string[] {
   return runs.slice(0, runs.findIndex((r) => r.startsWith("npm install")) + 1);
 }
 
+it("both Dockerfiles run the same check", () => {
+  const [node, react] = Object.values(DOCKERFILES).map((d) => stepsToInstall(d).at(-2));
+  expect(react).toBe(node);
+});
+
 describe.each(Object.entries(DOCKERFILES))("the %s image build", (_name, dockerfile) => {
   const check = stepsToInstall(dockerfile).at(-2)!;
   let dir: string;
