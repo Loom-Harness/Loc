@@ -104,19 +104,6 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
   // gap — real parity TODOs.  This is the sprint backlog.  Drains to zero.
   // -------------------------------------------------------------------------
   {
-    code: "loom.elixir-bound-mutating-call-unsupported",
-    kind: "scope",
-    site: "src/ir/validate/checks/call-result-checks.ts#validateElixirBoundMutatingCalls",
-    what:
-      "A `mutating` domain-service call bound with `let` in a workflow / handler body an " +
-      "elixir deployable emits — `let r = Transfer.run(…)`.  The other four backends render it " +
-      "as the call plus a binding and save the mutated arguments at exit or in the non-error " +
-      "arms of the `match` over it; Phoenix inlines a mutating service clause by clause, which " +
-      "computes no value to bind.  A bound aggregate op call is rendered." +
-      "  Elixir is frozen, so the limit stands with no owning work while it is.",
-    verified: false,
-  },
-  {
     code: "loom.paged-list-unsupported",
     kind: "scope",
     site: "src/ir/validate/checks/projection-backend-checks.ts#validatePagedQueryHandlerShape",

@@ -7,6 +7,7 @@
 // An aggregate the body saves at exit is announced right after that save, so a
 // failed save leaves no line and no row behind and an audit row's `after` is the
 // saved state; one saved anywhere else is announced where the statement runs.
+// A call inside a loop or a branch queues its audit row for that save.
 
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import {
@@ -28,6 +29,7 @@ import {
   type AuditedWrite,
   auditedHandlerWrite,
   provenancedSaves,
+  queuedAuditSubjects,
 } from "../../../ir/plan/handler-audit.js";
 import type { ObservedOperation } from "../../../ir/plan/handler-observation.js";
 import type { SaveEntry } from "../../../ir/plan/workflow-saves.js";
@@ -46,17 +48,41 @@ export interface HistoryScope {
 export interface HandlerAnnouncer {
   /** `target`, announcing what each statement writes. */
   wrap(target: WorkflowStmtTarget): WorkflowStmtTarget;
+  /** The lines ahead of the body, at `indent`: the queue of each aggregate
+   *  whose audit rows are queued. */
+  head(indent: string): string[];
   /** The lines that follow the exit save of `name`, at `indent`. */
   afterSave(name: string, indent: string): string[];
 }
+
+const auditQueue = (subject: string): string =>
+  `__auditAfterSave_${DOMAIN_NAMES.ts.binding(subject)}`;
 
 /** The announcer of a handler body whose exit saves are `saves`. */
 export function handlerAnnouncer(
   ctx: Pick<BoundedContextIR, "name" | "aggregates">,
   saves: readonly SaveEntry[],
+  stmts: readonly WorkflowStmtIR[],
   scope: HistoryScope,
 ): HandlerAnnouncer {
-  const { place, afterSave } = afterSavePlacement(saves);
+  const { place, afterSave: placedAfterSave } = afterSavePlacement(saves);
+  const queued = queuedAuditSubjects(stmts, saves, ctx);
+  const afterSave = (name: string, indent: string): string[] => [
+    ...placedAfterSave(name, indent),
+    ...(queued.has(name)
+      ? [`${indent}for (const __audit of ${auditQueue(name)}) await __audit();`]
+      : []),
+  ];
+  /** An audit row owed after its aggregate's save: queued when the aggregate's
+   *  rows are, else placed after the save. */
+  const owe = (subject: string, row: (indent: string) => string[], indent: string): string[] =>
+    queued.has(subject)
+      ? [
+          `${indent}${auditQueue(subject)}.push(async () => {`,
+          ...row(`${indent}  `),
+          `${indent}});`,
+        ]
+      : place(subject, "after", row, indent);
   let seq = 0;
 
   const insert = (aggregate: string, indent: string, values: string[]): string[] => [
@@ -78,6 +104,10 @@ export function handlerAnnouncer(
 
   return {
     afterSave,
+    head: (indent) =>
+      [...queued].map(
+        (name) => `${indent}const ${auditQueue(name)}: (() => Promise<void>)[] = [];`,
+      ),
     wrap: (target) => ({
       ...target,
       // A save the plan moves ahead of a loop (parents first) takes the
@@ -153,22 +183,12 @@ export function handlerAnnouncer(
         }
         if (w.kind === "create") {
           return {
-            after: place(
-              w.subject,
-              "after",
-              (i) => row(i, "null", `${repo}.toWire(${subject})`),
-              indent,
-            ),
+            after: owe(w.subject, (i) => row(i, "null", `${repo}.toWire(${subject})`), indent),
             before: [],
           };
         }
         return {
-          after: place(
-            w.subject,
-            "after",
-            (i) => row(i, before, `${repo}.toWire(${subject})`),
-            indent,
-          ),
+          after: owe(w.subject, (i) => row(i, before, `${repo}.toWire(${subject})`), indent),
           before: [`${indent}const ${before} = ${repo}.toWire(${subject});`],
         };
       },

@@ -21,11 +21,17 @@ const SRC = `
     criterion Active of Customer = active == true
     retrieval Recent of Customer = Active
 
+    command DeactivateCustomer { id: Customer id }
+    commandHandler DeactivateCustomer(cmd: DeactivateCustomer) {
+      let o = Customer.get(cmd.id)
+      o.deactivate()
+    }
+
     workflow sweep {
       create(x: int) {
         let matched = Customer.all(Recent, page: { offset: 5, limit: 20 })
         for c in matched {
-          c.deactivate()
+          send DeactivateCustomer { id: c.id }
         }
       }
     }

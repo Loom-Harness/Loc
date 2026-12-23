@@ -157,7 +157,7 @@ aggregate Box    has crud   // no plural declared: listBox, GET /box
 | Rule | Notes | When |
 | --- | --- | --- |
 | Separators | In a block (`{ }` that declares fields, settings, rules, enum values or arms) the comma between members is optional everywhere, and a warning is raised when one block mixes commas and none. In a value (`( )`, `[ ]`, argument lists, object and record literals, `emit` and `send` bodies, UI primitive bodies) the comma is required and a trailing comma is allowed, parameters and call and macro arguments included. Every block is order-free (the validator reports missing and duplicate keys), and a list of two or more is bracketed (`serves: [A, B]`, `carries: [E, F]`) and a one-item list may be written bare (`carries: OrderFounded`). Every time-valued setting takes a duration literal (`ttl: 60s`), and a count setting has a name that says it is a count. Named arguments work in statement calls (`this.bump(by: 1)`) as in expression calls. | coming |
-| One name rule | Every declared name follows the same rule; a short, published list of hard keywords is the only exception (`aggregate Doc { filter: string }` and `operation find()` are both legal). | coming |
+| One name rule | Every declared name follows the same rule; a short, published list of hard keywords is the only exception (`aggregate Doc { filter: string }` and `operation find()` are both legal). | today |
 | Query filter | `where` without a colon everywhere (`retrieval ByAct() of Project { where Act() }`); `sort:` and `loads:` keep their colons. | coming |
 | Event sourcing | `persistedAs: eventLog` on aggregates and workflows alike; `eventSourced` is removed. | coming |
 
@@ -293,7 +293,7 @@ workflow Transfer transactional(serializable) { create(cmd: MoveFunds) { send De
 
 | Rule | When |
 | --- | --- |
-| A workflow changes aggregates only through commands: no load-and-mutate, no `Agg.create(…)` in a body. | coming |
+| A workflow changes aggregates only through commands: no load-and-mutate, no `Agg.create(…)` in a body (`loom.workflow-changes-aggregate`). | today |
 | A workflow is started by its start command over HTTP, by an event (`create(e: X) by e.key`), or by another workflow sending its start command (`let w = send StartX { … }`, which binds `create`'s result or a `<Workflow> id`). Command handlers and reactions start one only by event. | coming |
 | A start event for a key that already has an instance is skipped and logged. A workflow that should start or continue writes an `on` for the same event beside its `create`. | coming |
 | A `send` targets a context of its own deployable and runs now: in the block's transaction when the target is in the block's database, by itself when it is in another `kind: state` database. Queued work is an `emit` plus a reaction. Another deployable is reached through an api call or an event, never a `send`. There are no outcome arms: a failing `send` fails the block, and `let o = send …` binds the handler's result. | coming |

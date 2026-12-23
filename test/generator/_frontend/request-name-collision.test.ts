@@ -60,8 +60,7 @@ system P {
     }
     workflow scheduleWorkOrder {
       create(workOrder: WorkOrder id, technician: Tech id, at: datetime) {
-        let w = WorkOrder.get(workOrder)
-        w.schedule(technician, at)
+        send ScheduleWorkOrderCommand { id: workOrder, tech: technician, at: at }
       }
     }
   } }
