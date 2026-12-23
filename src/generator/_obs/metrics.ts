@@ -90,6 +90,15 @@ export const Metrics = {
     help: "Total recoverable domain faults, by kind.",
     labels: ["kind"],
   },
+  /** Deliveries dropped on purpose, by reason: `org_closed`, the event's tenant
+   *  is closed (docs/tenancy.md → "Closing a tenant").  Rendered on
+   *  `platform: node`. */
+  deliveriesDroppedTotal: {
+    name: "deliveries_dropped_total",
+    type: "counter",
+    help: "Total event deliveries dropped, by reason.",
+    labels: ["reason"],
+  },
   /** Delivery rows the relay gave up on, per listener: what an alert watches
    *  for the dead letters.  Rendered on `platform: node`. */
   outboxParkedDeliveries: {

@@ -610,6 +610,9 @@ if-branch-shapes.ddd d/shop-api/routes.ts repository orders/order.repository
 if-branch-shapes.ddd d/shop-api/routes.ts repository orders/tally.repository
 if-branch-shapes.ddd d/shop-api/tally.routes.ts host-schema host/schema
 if-branch-shapes.ddd d/shop-api/tally.routes.ts repository orders/tally.repository
+ignoring-on-create.ddd d/ledger-api/entry.routes.ts repository books/entry.repository
+ignoring-on-create.ddd d/ledger-api/routes.ts host-schema host/schema
+ignoring-on-create.ddd d/ledger-api/routes.ts repository books/entry.repository
 implicit-find-filter.ddd d/work-api/routes.ts host-schema host/schema
 implicit-find-filter.ddd d/work-api/routes.ts repository work/workOrder.repository
 implicit-find-filter.ddd d/work-api/workOrder.routes.ts repository work/workOrder.repository
@@ -1414,6 +1417,13 @@ tenancy-registry-split.ddd catalog/shop-api/routes.ts repository catalog/product
 tenancy-registry-split.ddd orgs/net-api/org.routes.ts repository orgs/org.repository
 tenancy-registry-split.ddd orgs/net-api/routes.ts host-schema host/schema
 tenancy-registry-split.ddd orgs/net-api/routes.ts repository orgs/org.repository
+tenant-closed.ddd d/core-api/invoice.routes.ts repository billing/invoice.repository
+tenant-closed.ddd d/core-api/notice.routes.ts repository billing/notice.repository
+tenant-closed.ddd d/core-api/org.routes.ts repository billing/org.repository
+tenant-closed.ddd d/core-api/routes.ts host-schema host/schema
+tenant-closed.ddd d/core-api/routes.ts repository billing/invoice.repository
+tenant-closed.ddd d/core-api/routes.ts repository billing/notice.repository
+tenant-closed.ddd d/core-api/routes.ts repository billing/org.repository
 tenant-links-sharing.ddd d/ops-api/doc.routes.ts repository directory/doc.repository
 tenant-links-sharing.ddd d/ops-api/docShare.routes.ts host-schema host/schema
 tenant-links-sharing.ddd d/ops-api/docShare.routes.ts repository directory/docShare.repository

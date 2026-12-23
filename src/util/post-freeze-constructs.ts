@@ -30,6 +30,9 @@
 /** A construct the frozen targets do not render.  Spelled like a capability
  *  key: `<kind>:<name>@<position>` (`expr:undo@body`, `primitive:Tour@body`). */
 export type PostFreezeConstruct =
+  /** Two or more `tenancy using` blocks: each deployable is generated from its
+   *  own tenancy's view of the system (`src/ir/util/tenancy-view.ts`). */
+  | "tenancy:several@system"
   /** An `internal` / `secret` field on a value object: the live serializers
    *  leave it off every wire (`forApiRead` over the value object's fields). */
   | "member:hiddenField@valueObject"
@@ -72,6 +75,10 @@ export type PostFreezeConstruct =
    *  request names its tenant and passes the tenant-switch gate with no home tenant
    *  (`tenantSourceOf`, `src/ir/plan/tenant-source.ts`). */
   | "tenant:namedSource@deployable"
+  /** A `softDeletable` tenant registry: its soft-deleted row is a closed tenant,
+   *  refused on every entry and dropped by delivery (`closableRegistry`,
+   *  `src/ir/plan/closed-tenant.ts`). */
+  | "registry:closable@deployable"
   /** A hand-written (`extern`) command or query handler declaring a `T or E`
    *  result: the wrapper rolls a declared error back and answers it at its
    *  status (the call step's `declaredErrors`, `src/ir/plan/handler-hatch.ts`). */
@@ -255,11 +262,15 @@ export type PostFreezeConstruct =
   /** `mask unless` on a folded projection's column: the projection's rows are
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */
+  | "mask:projectionRow@projection"
   /** A payload-family record flowing into another one with the same fields
    *  (`structuralCrossings`, `src/ir/plan/structural-crossings.ts`): a frozen
    *  backend's host types keep the two records apart. */
   | "type:structuralRecord@body"
-  | "mask:projectionRow@projection";
+  /** `Agg.create(…) ignoring X`: the named capability's stamp is skipped for
+   *  that row, and the call supplies the fields
+   *  (`src/ir/plan/imported-stamps.ts`). */
+  | "stmt:ignoring@create";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -275,6 +286,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "gate:requires@extern",
   "gate:lifecycle@sentHandler",
   "tenant:namedSource@deployable",
+  "registry:closable@deployable",
   "result:declaredError@externHandler",
   "result:multiSuccess@handler",
   "result:perArmMatch@entry",
@@ -322,6 +334,8 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "type:structuralRecord@body",
   "stmt:advance@e2e",
   "stmt:settle@e2e",
+  "stmt:ignoring@create",
+  "tenancy:several@system",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

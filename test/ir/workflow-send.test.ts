@@ -20,6 +20,7 @@ import { isSendStmt } from "../../src/language/generated/ast.js";
 import { printStmt } from "../../src/language/print/print-stmt.js";
 import { diagText } from "../_helpers/diagnostics.js";
 import { parseString } from "../_helpers/parse.js";
+import { theSystem } from "../_helpers/system-view.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** A two-context system: `Ordering` sends to its own handlers and to
@@ -75,7 +76,7 @@ ${opts.billingHost === "billing" ? "  deployable billing { platform: node, conte
 async function load(body: string, opts?: Parameters<typeof model>[1]) {
   const parsed = await parseString(model(body, opts));
   const loom = enrichLoomModel(lowerModel(parsed.model));
-  const sys = loom.systems[0]!;
+  const sys = theSystem(loom);
   const ordering = sys.subdomains[0]!.contexts.find((c) => c.name === "Ordering")!;
   const wf = ordering.workflows[0]!;
   const ir = validateLoomModel(loom);

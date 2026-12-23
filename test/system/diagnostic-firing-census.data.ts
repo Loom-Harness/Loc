@@ -276,7 +276,6 @@ export const COVERED_ELSEWHERE: readonly string[] = [
   "loom.store-url-field-invalid",
   "loom.subdomain-conflicting-urlstyle",
   "loom.tenancy-claim-type-mismatch",
-  "loom.tenancy-registry-duplicate",
   "loom.tenancy-registry-marked",
   "loom.tenant-owned-claim-type",
   "loom.tenant-owned-without-tenancy",

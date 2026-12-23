@@ -13,11 +13,12 @@ import {
   httpEntries,
 } from "../../../src/ir/plan/entry-surface.js";
 import { buildLoomModel } from "../../_helpers/index.js";
+import { systemsOf, theSystem } from "../../_helpers/system-view.js";
 import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 
 async function surfaceOf(feature: string, deployable = "d"): Promise<EntrySurface> {
   const loom = await buildLoomModel(corpusSourceFor(feature, "node"));
-  for (const sys of loom.systems) {
+  for (const sys of systemsOf(loom)) {
     const d = sys.deployables.find((x) => x.name === deployable);
     if (!d) continue;
     const contexts = sys.subdomains
@@ -111,7 +112,7 @@ system Gw {
 language Domain { term Product { plural: Products } }
 `;
     const surfaceOfSite = async (source: string): Promise<EntrySurface> => {
-      const sys = (await buildLoomModel(source)).systems[0]!;
+      const sys = theSystem(await buildLoomModel(source));
       const site = sys.deployables.find((d) => d.name === "site")!;
       return entrySurface({ deployable: site, contexts: [], sys });
     };
