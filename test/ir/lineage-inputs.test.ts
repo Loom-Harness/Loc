@@ -101,8 +101,8 @@ function writesOf(ctx: BoundedContextIR): Write[] {
 }
 
 async function writesIn(text: string): Promise<Write[]> {
-  const { model, errors } = await parseString(text, { validate: false });
-  if (errors.length > 0) return [];
+  const { model, doc } = await parseString(text, { validate: false });
+  if (doc.parseResult.parserErrors.length > 0) return [];
   const loom = toLoomModel(model);
   const contexts = [
     ...loom.contexts,

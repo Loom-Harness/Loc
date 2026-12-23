@@ -81,6 +81,7 @@ system TenantWithRole {
     as { id: "ann", tenantId: "acme" }
     expect(api.people.fileByRole({ org: "acme", text: "home" })).toBe(1)
     expect(api.people.fileByRole({ org: "globex", text: "away" })).toThrow(403)
+    expect(api.people.searchOrgs({ q: "globex" }).total).toBe(0)
   }
 
   test e2e "nor that role's grants, nor any other role" against d {
