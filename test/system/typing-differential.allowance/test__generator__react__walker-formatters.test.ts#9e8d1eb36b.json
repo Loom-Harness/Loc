@@ -1,0 +1,3 @@
+{
+  "test/generator/react/walker-formatters.test.ts#9e8d1eb36b :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+}
