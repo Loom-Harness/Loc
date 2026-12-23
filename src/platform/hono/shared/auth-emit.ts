@@ -211,7 +211,7 @@ function renderOpenApiSecurity(
   const linkDoc =
     links.length > 0
       ? `/** Routes a browser follows as links: they read the tenant from the query. */
-const LINK_ROUTES: ReadonlySet<string> = new Set(${JSON.stringify(links)});
+const LINK_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(links)});
 const LINK_TENANT_PARAMETER = {
   name: ${JSON.stringify(LINK_TENANT_PARAM)},
   in: "query",
