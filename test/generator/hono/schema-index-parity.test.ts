@@ -138,3 +138,54 @@ describe("hono drizzle schema — part FK and manual indexes", () => {
     }
   });
 });
+
+// The tables that carry the tenant column: a relational root, an embedded one
+// and one with a single row per tenant.
+const SRC_TENANT = `
+system Acme {
+  user { id: string  tenantId: string }
+  subdomain People {
+    tenancy using Org
+    context Directory has handlers { aggregate Org { name: string } }
+    context Staff has handlers {
+      aggregate Desk is tenantOwned { label: string  create(label: string) { label := label } }
+      aggregate Room is tenantOwned { label: string  create(label: string) { label := label } }
+      aggregate Setting is tenantOwned { theme: string  create(theme: string) { theme := theme }  unique (tenantId) }
+      aggregate Shared { label: string  create(label: string) { label := label } }
+    }
+  }
+  api PeopleApi has routes(of: People)
+  storage primarySql { type: postgres }
+  resource dState { for: Directory, kind: state, use: primarySql }
+  resource sState { for: Staff, kind: state, use: primarySql, shape: { Room: embedded } }
+  deployable api {
+    platform: node
+    contexts: [Directory, Staff]
+    dataSources: [dState, sState]
+    serves: PeopleApi
+    port: 3001
+    auth: required
+    tenant: user.tenantId
+  }
+}
+`;
+
+describe("hono drizzle schema — tenant read index", () => {
+  it("declares exactly the migration's index set", async () => {
+    const files = await generateSystemFiles(withPlurals(SRC_TENANT));
+    const migrated = migrationIndexNames(files);
+    const declared = new Set(
+      [...files]
+        .filter(([path]) => path.endsWith("/schema.ts"))
+        .flatMap(([, body]) => [...body.matchAll(/\b(?:index|uniqueIndex)\("([a-z0-9_]+)"\)/g)])
+        .map((m) => m[1]!),
+    );
+    expect([...migrated].filter((n) => !declared.has(n))).toEqual([]);
+    expect([...declared].filter((n) => !migrated.has(n))).toEqual([]);
+    expect(declared).toContain("desks_tenant_id_id_idx");
+    expect(declared).toContain("rooms_tenant_id_id_idx");
+    // One row per tenant needs no ordered index, and shared data has no tenant.
+    expect(declared).toContain("settings_tenant_id_uq");
+    expect([...declared].filter((n) => /^(settings|shareds)_tenant_id_id/.test(n))).toEqual([]);
+  });
+});
