@@ -80,6 +80,12 @@ export function handlerAnnouncer(
     afterSave,
     wrap: (target) => ({
       ...target,
+      // A save the plan moves ahead of a loop (parents first) takes the
+      // audit rows that would have followed it at the exit.
+      saveBefore: (entries, indent) => [
+        ...target.saveBefore(entries, indent),
+        ...entries.flatMap((e) => afterSave(e.name, indent)),
+      ],
       observe: (op: ObservedOperation, indent) => {
         const subject = `${DOMAIN_NAMES.ts.binding(op.subject)}.id as string`;
         const fields =
