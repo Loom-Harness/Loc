@@ -162,11 +162,13 @@ function irUtilReachedFromEmitters(): string[] {
  *  (`f:`, `f,`, `f}`).  Deliberately generous — a false NEGATIVE here would
  *  hide a real inert surface, while a false positive only shortens the list. */
 function downstreamReaders(): (field: string) => boolean {
-  // Comments are dropped: a field named only in prose is not read.
+  // Comments are dropped: a field named only in prose is not read.  So is a
+  // diagnostic code: `"loom.generic-position"` is not an access of `generic`.
   const read = (files: string[]): string =>
     files
       .map((f) => fs.readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\/|(^|[^:"'`])\/\/.*$/gm, "$1"))
-      .join("\n");
+      .join("\n")
+      .replace(/"loom\.[a-z0-9.#-]*"/g, '""');
   const emitters = read(EMITTING_ROOTS.flatMap(tsFilesUnder));
   // In an `ir/util` helper an object key is usually a WRITE (it builds IR), so
   // only a member access counts there.
