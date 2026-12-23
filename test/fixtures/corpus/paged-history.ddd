@@ -77,6 +77,8 @@ system PagedHistory {
     expect(trail.items.skip(4).first().changes.first().after).toBe("d")
 
     expect(api.ordering.orderTrail(other).total).toBe(1)
+    let slip = api.slips.create({ label: "s", pin: "1" })
+    expect(api.ordering.slipTrail(slip).total).toBe(1)
     expect(api.ordering.orderTrail("00000000-0000-0000-0000-000000000000")).toThrow(404)
   }
 }

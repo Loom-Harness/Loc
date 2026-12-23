@@ -226,8 +226,8 @@ language Domain { term Cart { plural: Carts } }
     const files = await generateSystemFiles(AGG_WIDE);
     const schema = nodeFile(files, "api/db/schema.ts") ?? "";
     expect(schema).toContain("audit_records");
-    const routes = [...files.entries()].filter(([p]) => p.includes("routes"));
-    expect(routes.some(([, c]) => c.includes("auditRecords"))).toBe(true);
+    const stores = [...files.entries()].filter(([p]) => p.endsWith("/history.store.ts"));
+    expect(stores.some(([, c]) => c.includes("auditRecords"))).toBe(true);
   });
 
   it("an aggregate without the flag stays byte-identical (auditing off pays nothing)", async () => {

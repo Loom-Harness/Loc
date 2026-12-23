@@ -238,6 +238,59 @@
     },
     {
       "seq": 8,
+      "method": "POST",
+      "path": "/api/slips",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/slips/{id}/trail",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": "agent"
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "s",
+                "before": null,
+                "field": "label"
+              },
+              {
+                "after": "1",
+                "before": null,
+                "field": "pin"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 10,
       "method": "GET",
       "path": "/api/orders/{id}/trail",
       "status": 404,
@@ -254,7 +307,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 11,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -268,7 +321,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 12,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -282,7 +335,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 13,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -296,7 +349,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 14,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -307,7 +360,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 15,
       "method": "POST",
       "path": "/api/orders/{id}/rename",
       "status": 422,
@@ -328,27 +381,13 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 16,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
       }
-    },
-    {
-      "seq": 15,
-      "method": "POST",
-      "path": "/api/orders/{id}/rename",
-      "status": 204,
-      "body": ""
-    },
-    {
-      "seq": 16,
-      "method": "POST",
-      "path": "/api/orders/{id}/annotate",
-      "status": 204,
-      "body": ""
     },
     {
       "seq": 17,
@@ -360,12 +399,26 @@
     {
       "seq": 18,
       "method": "POST",
-      "path": "/api/orders/{id}/rename",
+      "path": "/api/orders/{id}/annotate",
       "status": 204,
       "body": ""
     },
     {
       "seq": 19,
+      "method": "POST",
+      "path": "/api/orders/{id}/rename",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/orders/{id}/rename",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 21,
       "method": "GET",
       "path": "/api/orders/{id}/trail?page=1&pageSize=2",
       "status": 403,
@@ -379,7 +432,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 22,
       "method": "GET",
       "path": "/api/orders/{id}/trail?page=1&pageSize=2",
       "status": 200,
@@ -448,7 +501,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 23,
       "method": "GET",
       "path": "/api/orders/{id}/trail?page=2&pageSize=2",
       "status": 403,
@@ -462,7 +515,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 24,
       "method": "GET",
       "path": "/api/orders/{id}/trail?page=2&pageSize=2",
       "status": 200,
@@ -526,7 +579,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 25,
       "method": "GET",
       "path": "/api/orders/{id}/trail?page=3&pageSize=2",
       "status": 403,
@@ -540,7 +593,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 26,
       "method": "GET",
       "path": "/api/orders/{id}/trail?page=3&pageSize=2",
       "status": 200,
@@ -579,7 +632,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 27,
       "method": "GET",
       "path": "/api/orders/{id}/trail?page=4&pageSize=2",
       "status": 403,
@@ -593,7 +646,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 28,
       "method": "GET",
       "path": "/api/orders/{id}/trail?page=4&pageSize=2",
       "status": 200,
@@ -606,7 +659,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 29,
       "method": "GET",
       "path": "/api/orders/{id}/history",
       "status": 403,
@@ -620,145 +673,151 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 30,
       "method": "GET",
       "path": "/api/orders/{id}/history",
       "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingOrg": null,
-            "permissions": [
-              "ops.manage"
-            ],
-            "role": "agent"
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "a",
-              "before": null,
-              "field": "code"
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": "agent"
             },
-            {
-              "after": "first",
-              "before": null,
-              "field": "note"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "rename",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingOrg": null,
-            "permissions": [
-              "ops.manage"
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "a",
+                "before": null,
+                "field": "code"
+              },
+              {
+                "after": "first",
+                "before": null,
+                "field": "note"
+              }
             ],
-            "role": "agent"
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
           },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "b",
-              "before": "a",
-              "field": "code"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "annotate",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingOrg": null,
-            "permissions": [
-              "ops.manage"
+          {
+            "action": "rename",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": "agent"
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "b",
+                "before": "a",
+                "field": "code"
+              }
             ],
-            "role": "agent"
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
           },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "second",
-              "before": "first",
-              "field": "note"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "rename",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingOrg": null,
-            "permissions": [
-              "ops.manage"
+          {
+            "action": "annotate",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": "agent"
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "second",
+                "before": "first",
+                "field": "note"
+              }
             ],
-            "role": "agent"
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
           },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "c",
-              "before": "b",
-              "field": "code"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "rename",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingOrg": null,
-            "permissions": [
-              "ops.manage"
+          {
+            "action": "rename",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": "agent"
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "c",
+                "before": "b",
+                "field": "code"
+              }
             ],
-            "role": "agent"
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
           },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "d",
-              "before": "c",
-              "field": "code"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
+          {
+            "action": "rename",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": "agent"
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "d",
+                "before": "c",
+                "field": "code"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 5,
+        "totalPages": 1
+      }
     },
     {
-      "seq": 29,
+      "seq": 31,
       "method": "GET",
       "path": "/api/orders",
       "status": 403,
@@ -772,7 +831,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 32,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -804,7 +863,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 33,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 403,
@@ -818,7 +877,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 34,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -830,7 +889,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 35,
       "method": "GET",
       "path": "/api/orders/{id}/trail",
       "status": 403,
@@ -844,7 +903,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 36,
       "method": "GET",
       "path": "/api/orders/{id}/trail",
       "status": 404,
@@ -861,7 +920,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 37,
       "method": "POST",
       "path": "/api/slips",
       "status": 201,
@@ -870,7 +929,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 38,
       "method": "GET",
       "path": "/api/slips/{id}/trail",
       "status": 200,
@@ -909,7 +968,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 39,
       "method": "GET",
       "path": "/api/slips/{id}/trail",
       "status": 200,
