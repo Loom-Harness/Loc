@@ -66,7 +66,7 @@ import {
 import { reasonPhrase, wireStatus } from "../../ir/util/wire-policy.js";
 import {
   commandCreateResult,
-  commandStarts,
+  emitsCommandRoute,
   workflowRunPath,
 } from "../../ir/util/workflow-command-route.js";
 import { lines } from "../../util/code-builder.js";
@@ -522,10 +522,10 @@ export function buildMockWorkflowsFile(ctx: EnrichedBoundedContextIR): MockRoute
   const routes: string[] = [];
   const notFound = wireStatus("not-found", ctx.structuralErrorStatuses);
   const invalid = wireStatus("field-invalid");
-  for (const declared of ctx.workflows) {
-    if (declared.instanceWireShape) preamble.push(...emitInstanceResponseSchemas(declared));
-    for (const { wf, beside } of commandStarts(declared)) {
-      const reqName = reqNameFor({ kind: "workflow", workflow: wf.name, create: beside });
+  for (const wf of ctx.workflows) {
+    if (wf.instanceWireShape) preamble.push(...emitInstanceResponseSchemas(wf));
+    if (emitsCommandRoute(wf)) {
+      const reqName = reqNameFor({ kind: "workflow", workflow: wf.name });
       preamble.push(
         `const ${reqName} = z.object({`,
         ...workflowRequestParams(wf, ctx).map(
@@ -543,14 +543,14 @@ export function buildMockWorkflowsFile(ctx: EnrichedBoundedContextIR): MockRoute
           : self
             ? SCHEMA_NAMES.instanceResponse(wf.name)
             : zodForResponse(result.type, false);
-      const key = `workflow:${wf.name}${beside ? `.${beside}` : ""}`;
+      const key = `workflow:${wf.name}`;
       routes.push(
         "  app.openapi(",
         "    createRoute({",
         '      method: "post",',
         `      path: "${workflowRunPath(wf).slice("/workflows".length)}",`,
         '      tags: ["workflows"],',
-        `      operationId: "${camelId(opWorkflow(wf.name, beside))}",`,
+        `      operationId: "${camelId(opWorkflow(wf.name))}",`,
         "      request: {",
         `        body: { content: { "application/json": { schema: ${reqName} } }${workflowRequestParams(wf, ctx).length === 0 ? ", required: false" : ""} },`,
         "      },",
@@ -582,8 +582,7 @@ export function buildMockWorkflowsFile(ctx: EnrichedBoundedContextIR): MockRoute
         "",
       );
     }
-    if (declared.instanceWireShape) {
-      const wf = declared;
+    if (wf.instanceWireShape) {
       const slug = snake(wf.name);
       routes.push(
         "  app.openapi(",

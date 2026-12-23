@@ -64,7 +64,6 @@ import type {
   QueryHandlerIR,
   RepositoryIR,
   RetrievalIR,
-  ReturnTag,
   SavePreconditionIR,
   SeedIR,
   SeedRowIR,
@@ -198,11 +197,10 @@ type BodyLeaf = ExprIR | StmtIR | WorkflowStmtIR | TestStmtIR;
 
 /** `true` when a value of type `T` can reach an expression or a statement.
  *  `TypeIR` is cut first (its `kind` tags overlap `ExprIR`'s), and so is
- *  `OriginRef` and `ReturnTag`, which are recursive and hold source spans and
- *  variant names only. */
+ *  `OriginRef`, which is recursive and holds source spans only. */
 type Reaches<T, Seen> = [T] extends [Seen]
   ? false
-  : T extends TypeIR | OriginRef | ReturnTag
+  : T extends TypeIR | OriginRef
     ? false
     : T extends BodyLeaf
       ? true

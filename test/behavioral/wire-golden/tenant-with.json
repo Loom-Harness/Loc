@@ -94,19 +94,20 @@
       "method": "GET",
       "path": "/api/workflows/remind/instances",
       "status": 200,
-      "body": [
-        {
-          "plan": "<uuid>"
-        }
-      ]
+      "body": []
     },
     {
       "seq": 7,
       "method": "GET",
       "path": "/api/workflows/remind/instances/{id}",
-      "status": 200,
+      "status": 404,
       "body": {
-        "plan": "<uuid>"
+        "code": "problem.not-found",
+        "detail": "Remind {id} not found",
+        "instance": "/api/workflows/remind/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
       }
     },
     {

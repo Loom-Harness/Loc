@@ -46,6 +46,7 @@ import {
   type ForeignProbe,
   mikroRefAdmissionLines,
   refAdmissionHelper,
+  refPortLines,
 } from "../ref-admission.js";
 import { deserializeField } from "../repository-document-builder.js";
 import { hydrateRootExpr } from "../repository-find-builder.js";
@@ -1044,6 +1045,7 @@ export function renderMikroRepository(
         : `  async save(aggregate: ${agg.name}): Promise<void> {`,
     ...MIKRO_OUTBOX_DRAIN_LINES,
     versioned && savedVersionDecl("    "),
+    ...refPortLines(foreign),
     ...mikroSaveTxLines([
       // Reference admission first, so a refused reference writes nothing.
       ...mikroRefAdmissionLines(agg, ctx, foreign),

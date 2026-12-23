@@ -21,6 +21,13 @@ import {
   mikroFilterSymbols,
 } from "../../../generator/typescript/emit/mikroorm.js";
 import {
+  hiddenKey,
+  type PortSourceRead,
+  readPortRef,
+  rowsMethod,
+  sourceMethod,
+} from "../../../generator/typescript/emit/read-port.js";
+import {
   authModule,
   barrel,
   NODE_MODULES,
@@ -39,8 +46,7 @@ import { renderModuleExpr } from "../../../generator/typescript/render-module-ex
 import {
   DRIZZLE_INTRINSIC_SQL,
   drizzleOp,
-  drizzleScopeCall,
-  drizzleScopeFnName,
+  drizzleScopeCallSymbol,
   type FilterBypass,
   lowerToDrizzleSymbols,
 } from "../../../generator/typescript/repository-find-predicate.js";
@@ -58,6 +64,7 @@ import {
   producerReadContract,
 } from "../../../ir/plan/gathered-read.js";
 import { projectionQueryParams } from "../../../ir/plan/index.js";
+import type { ReadMask } from "../../../ir/plan/mask-points.js";
 import { readCall } from "../../../ir/plan/read-signature.js";
 import { rowScopeDiscriminator } from "../../../ir/plan/row-scope.js";
 import type {
@@ -191,6 +198,9 @@ export function buildQueryProjectionsFile(
   /** The database a projection's reads run on, on a deployable keeping state
    *  in several (`ownHandle`); absent with one. */
   databaseOf: (p: ProjectionIR) => string | undefined = () => undefined,
+  /** Receives the query of each projection whose `from` source lives in another
+   *  database: the producer's read port runs it (`emit/read-port.ts`). */
+  portSources: PortSourceRead[] = [],
 ): string {
   const projections = (ctx.projections ?? []).filter(isQueryTimeProjection);
   if (projections.length === 0) return "";
@@ -290,12 +300,17 @@ export function buildQueryProjectionsFile(
   }
   // The aggregates a projection may read through a repository: its source and
   // each `join` follow.  A workflow or projection source is a table read
-  // directly.  Only such a read reaches the dispatcher.
+  // directly.  Only such a read, on this context's own database, reaches the
+  // dispatcher.
   const repositoryAggs = projections.flatMap((p) => [
     ...(p.query?.source && !isRawTableSource(p.query.sourceKind) ? [p.query.source] : []),
     ...(p.query?.auxiliaries ?? []).map((aux) => aux.aggName),
   ]);
-  const usesEvents = repositoryAggs.length > 0;
+  const usesEvents = projections.some(
+    (p) =>
+      (p.query?.auxiliaries.length ?? 0) > 0 ||
+      (!!p.query?.source && !isRawTableSource(p.query.sourceKind) && !fromPortOf(readsOf(p))),
+  );
   const enums = enumPool(ctx);
   const valueObjects = valueObjectPool(ctx);
 
@@ -382,6 +397,7 @@ export function buildQueryProjectionsFile(
       usingMikro,
       usesEvents ? "events" : "_events",
       databaseOf(p),
+      portSources,
     );
     routeParts.set(p.name, parts);
     lines.push(...parts.reader, "");
@@ -485,6 +501,7 @@ function emitQueryProjectionRoute(
   /** The projection's database, on a deployable with several: the reader
    *  takes its handle through `onDatabase` before it reads. */
   database?: string,
+  portSources: PortSourceRead[] = [],
 ): { route: string[]; reader: string[] } {
   const T = N.type(p.name);
   const source = p.query!.source!;
@@ -519,9 +536,19 @@ function emitQueryProjectionRoute(
   // aggregate's own `wireProjectionValue`.
   const rowFieldType = new Map(p.stateFields.map((f) => [f.name, f.type] as const));
   const fromGate = sourceContract(reads)?.gate;
+  const fromPort = fromPortOf(reads);
+  // The joins read through another database's port: the port applies the
+  // producer's contract, so none of it is rendered here.
+  const joinPorts = new Map(
+    reads.flatMap((s) =>
+      s.role === "join" && s.alias !== undefined && s.form === "readPort"
+        ? [[s.alias, s] as const]
+        : [],
+    ),
+  );
   const joinContracts = new Map(
     reads.flatMap((s) =>
-      s.role === "join" && s.alias !== undefined
+      s.role === "join" && s.alias !== undefined && s.form !== "readPort"
         ? [[s.alias, producerReadContract(s)] as const]
         : [],
     ),
@@ -532,16 +559,27 @@ function emitQueryProjectionRoute(
   /** The body names the principal: an expression it evaluates reads it. */
   let readerUsesUser = false;
   let readerUsesEvents = false;
+  /** The body reads this context's own database. */
+  let readerUsesDb = false;
   /** An expression the reader evaluates. */
   const evaluates = <E extends ExprIR | undefined>(e: E): E => {
     readerUsesUser ||= exprUsesCurrentUser(e);
     return e;
   };
-  /** The `where` and producer gate of a direct-table read. */
-  const evaluatesDirectWhere = (): void => {
-    // MikroORM's `where` reads the ambient principal.
-    if (!mikro) evaluates(p.query!.filter);
-    evaluates(fromGate);
+  /** The expression awaiting a direct-table `from` query: `query` after
+   *  `setup`, or the call of the producer's port when it runs there. */
+  const sourceQuery = (setup: readonly string[], query: string): string => {
+    if (!fromPort) {
+      // MikroORM's `where` reads the ambient principal.
+      if (!mikro) evaluates(p.query!.filter);
+      evaluates(fromGate);
+      readerUsesDb = true;
+      body.push(...setup);
+      return query;
+    }
+    portSources.push({ projection: p.name, params, setup, query });
+    const args = params.map((q) => wireToDomainExpr(q.name, q.type, ctx)).join(", ");
+    return `${readPortRef(fromPort.context)}.${sourceMethod(p.name)}(${args})`;
   };
   const finish = (): { route: string[]; reader: string[] } => {
     const gateText = gate ? renderModuleExpr(gate) : "";
@@ -552,20 +590,24 @@ function emitQueryProjectionRoute(
       readerUsesUser ||
       usesUser ||
       gate !== undefined ||
-      fromGate !== undefined ||
+      (fromGate !== undefined && !fromPort) ||
       [...joinContracts.values()].some((c) => c.gate !== undefined || c.masks.length > 0);
     const userType = routeUsesUser ? `import("${authModule("user-types")}").User` : "unknown";
     const dbType = dbTypeOf(usingMikro);
     // The reader: the declared parameters arrive as one record, the principal
     // as the last argument.
+    // A reader whose every read runs in another database's port uses no handle.
+    const handleParam = !readerUsesDb ? "_db" : database === undefined ? "db" : "__given";
     const reader = [
       `export async function ${queryProjectionReaderName(p)}(`,
-      `  ${database === undefined ? "db" : "__given"}: ${dbType},`,
+      `  ${handleParam}: ${dbType},`,
       `  ${readerUsesEvents ? "events" : "_events"}: ${TT.DomainEventDispatcher},`,
       ...(params.length > 0 ? [`  args: z.infer<typeof ${T}Query>,`] : []),
       `  ${readerUsesUser ? "currentUser" : "_currentUser"}: ${userType},`,
       `): Promise<z.infer<typeof ${T}Response>> {`,
-      ...(database === undefined ? [] : [`  const db = ${ownHandle(database, "__given")};`]),
+      ...(database === undefined || !readerUsesDb
+        ? []
+        : [`  const db = ${ownHandle(database, "__given")};`]),
       ...(params.length > 0 ? [`  const { ${params.map((q) => q.name).join(", ")} } = args;`] : []),
       ...body.map((l) => (l.startsWith("  ") ? l.slice(2) : l)),
       `  return projected as z.infer<typeof ${T}Response>;`,
@@ -607,7 +649,6 @@ function emitQueryProjectionRoute(
   // and ORDERs BY, for a deterministic cross-backend read — exactly the
   // grouping columns, in one query.
   if (grouped && mikro) {
-    evaluatesDirectWhere();
     const rowClass = mikroRowClassFor(p, source);
     const alias = "src";
     // SELECT: one raw fragment per grouping key + per aggregate, each aliased to
@@ -625,17 +666,18 @@ function emitQueryProjectionRoute(
     // GROUP BY / ORDER BY repeat the key expressions — each as its OWN `raw()`
     // call, because a raw fragment is single-use per query.
     const groupSql = grouped.groupBy.map((e) => mikroGroupKeySql(e, alias));
-    body.push(`    const qb = db.createQueryBuilder(${rowClass}, ${JSON.stringify(alias)});`);
-    body.push(`    qb.select([${selects.join(", ")}]);`);
-    if (mikro.where) body.push(`    qb.where(${mikro.where});`);
+    const setup: string[] = [];
+    setup.push(`    const qb = db.createQueryBuilder(${rowClass}, ${JSON.stringify(alias)});`);
+    setup.push(`    qb.select([${selects.join(", ")}]);`);
+    if (mikro.where) setup.push(`    qb.where(${mikro.where});`);
     if (fromGate)
-      body.push(`    if (!(${renderModuleExpr(fromGate)})) qb.andWhere({ id: { $in: [] } });`);
+      setup.push(`    if (!(${renderModuleExpr(fromGate)})) qb.andWhere({ id: { $in: [] } });`);
     if (mikro.scoped)
-      body.push(`    await qb.applyFilters({${mikro.ignoring ? ` ${mikro.ignoring} ` : ""}});`);
-    body.push(
+      setup.push(`    await qb.applyFilters({${mikro.ignoring ? ` ${mikro.ignoring} ` : ""}});`);
+    setup.push(
       `    qb.groupBy([${groupSql.map((g) => `${TS.raw}(${JSON.stringify(g)})`).join(", ")}]);`,
     );
-    body.push(
+    setup.push(
       `    qb.orderBy([${groupSql.map((g) => `{ [${TS.raw}(${JSON.stringify(g)})]: "asc" }`).join(", ")}]);`,
     );
     const rowType = [
@@ -650,7 +692,8 @@ function emitQueryProjectionRoute(
     // `projection-groupby` behavioural case; the aggregate aliases were
     // unaffected precisely because `avg_lines` is not a column).  Verbatim
     // aliases keep the read keyed by what the SELECT actually asked for.
-    body.push(`    const rows = await qb.execute<{ ${rowType} }[]>("all", false);`);
+    const query = sourceQuery(setup, `qb.execute<{ ${rowType} }[]>("all", false)`);
+    body.push(`    const rows = await ${query};`);
     body.push(`    const projected = rows.map((r) => ({`);
     for (const k of grouped.keys) {
       body.push(
@@ -665,23 +708,24 @@ function emitQueryProjectionRoute(
   }
   // WHOLE-TABLE aggregation, mikro edition: the same push-down, one row out.
   if (aggregates && mikro) {
-    evaluatesDirectWhere();
     const rowClass = mikroRowClassFor(p, source);
     const alias = "src";
     const selects = aggregates.map(
       (sel) =>
         `${TS.raw}(${JSON.stringify(`${mikroAggregateSql(sel.aggregate, alias, colOf)} as "${snake(sel.field)}"`)})`,
     );
-    body.push(`    const qb = db.createQueryBuilder(${rowClass}, ${JSON.stringify(alias)});`);
-    body.push(`    qb.select([${selects.join(", ")}]);`);
-    if (mikro.where) body.push(`    qb.where(${mikro.where});`);
+    const setup: string[] = [];
+    setup.push(`    const qb = db.createQueryBuilder(${rowClass}, ${JSON.stringify(alias)});`);
+    setup.push(`    qb.select([${selects.join(", ")}]);`);
+    if (mikro.where) setup.push(`    qb.where(${mikro.where});`);
     if (fromGate)
-      body.push(`    if (!(${renderModuleExpr(fromGate)})) qb.andWhere({ id: { $in: [] } });`);
+      setup.push(`    if (!(${renderModuleExpr(fromGate)})) qb.andWhere({ id: { $in: [] } });`);
     if (mikro.scoped)
-      body.push(`    await qb.applyFilters({${mikro.ignoring ? ` ${mikro.ignoring} ` : ""}});`);
+      setup.push(`    await qb.applyFilters({${mikro.ignoring ? ` ${mikro.ignoring} ` : ""}});`);
     const rowType = aggregates.map((sel) => `${snake(sel.field)}: unknown`).join("; ");
     // `mapResults: false` — see the grouped branch above.
-    body.push(`    const [row] = await qb.execute<{ ${rowType} }[]>("all", false);`);
+    const query = sourceQuery(setup, `qb.execute<{ ${rowType} }[]>("all", false)`);
+    body.push(`    const [row] = await ${query};`);
     body.push(`    const projected = {`);
     for (const sel of aggregates) {
       body.push(`      ${sel.field}: ${coerceAggregate(sel, `row?.${snake(sel.field)}`)},`);
@@ -690,7 +734,6 @@ function emitQueryProjectionRoute(
     return finish();
   }
   if (grouped) {
-    evaluatesDirectWhere();
     const sourceTable = `${TS.schema}.${directSourceTable(p, ctx).table}`;
     const groupCols = grouped.groupBy.map((e) => groupKeyExpr(e, sourceTable)).join(", ");
     const cols = [
@@ -699,11 +742,13 @@ function emitQueryProjectionRoute(
         (s) => `${s.field}: ${drizzleAggregate(s.aggregate, sourceTable, colOf)}`,
       ),
     ].join(", ");
-    body.push(
-      `    const rows = await db.select({ ${cols} }).from(${sourceTable})${
+    const query = sourceQuery(
+      [],
+      `db.select({ ${cols} }).from(${sourceTable})${
         aggregateWhere ? `.where(${aggregateWhere})` : ""
-      }.groupBy(${groupCols}).orderBy(${groupCols});`,
+      }.groupBy(${groupCols}).orderBy(${groupCols})`,
     );
+    body.push(`    const rows = await ${query};`);
     body.push(`    const projected = rows.map((r) => ({`);
     for (const k of grouped.keys) {
       body.push(`      ${k.field}: ${coerceGroupKey(k, `r.${k.field}`, groupKeyOrThrow(k.expr))},`);
@@ -721,16 +766,17 @@ function emitQueryProjectionRoute(
   // produce one integer, which is the scaling failure M-T2.6 removed from
   // `findAll`.  One row out, so the response is the row itself.
   if (aggregates) {
-    evaluatesDirectWhere();
     const sourceTable = `${TS.schema}.${directSourceTable(p, ctx).table}`;
     const cols = aggregates
       .map((s) => `${s.field}: ${drizzleAggregate(s.aggregate, sourceTable, colOf)}`)
       .join(", ");
-    body.push(
-      `    const [row] = await db.select({ ${cols} }).from(${sourceTable})${
+    const query = sourceQuery(
+      [],
+      `db.select({ ${cols} }).from(${sourceTable})${
         aggregateWhere ? `.where(${aggregateWhere})` : ""
-      };`,
+      }`,
     );
+    body.push(`    const [row] = await ${query};`);
     const projectedFields = aggregates
       .map((s) => `      ${s.field}: ${coerceAggregate(s, `row?.${s.field}`)},`)
       .join("\n");
@@ -755,6 +801,7 @@ function emitQueryProjectionRoute(
   // class M-T6.23 exists to kill.  No corpus fixture carries this shape, which
   // is why the runtime leg stayed green; `node-mikroorm-query-projections.test.ts`
   // now pins it.
+  if (rawRead) readerUsesDb = true;
   if (mikro && rawRead) {
     const rowClass = mikroRowClassFor(p, source);
     body.push(
@@ -811,6 +858,7 @@ function emitQueryProjectionRoute(
     return finish();
   }
   readerUsesEvents = true;
+  readerUsesDb = true;
   body.push(`    const repo = new ${repositoryRef(source)}(db, events);`);
   const find = synthProjectionFinds(source, ctx).find((f) => f.name === N.stem(p.name));
   if (!find) throw new Error(`internal: no read is synthesised for projection '${p.name}'`);
@@ -836,14 +884,36 @@ function emitQueryProjectionRoute(
   for (let i = 0; i < auxes.length; i++) {
     const aux = auxes[i]!;
     const join = joins[i];
-    const repoVar = `${N.stem(aux.aggName)}Repo`;
-    body.push(`    const ${repoVar} = new ${repositoryRef(aux.aggName)}(db, events);`);
     // An optional join reference (`join V as v on o.vault`, `vault: V id?`)
     // is absent on some rows; only present ids are loaded.
     const optionalRef = join?.idRef.kind === "member" && join.idRef.memberType.kind === "optional";
     const idsSource = optionalRef
       ? `${idsSourceForAux(aux, pathToMap)}.filter((x) => x != null)`
       : idsSourceForAux(aux, pathToMap);
+    const port = join ? joinPorts.get(join.alias) : undefined;
+    if (join && port) {
+      const read = `${aux.mapVar}Read`;
+      const bindVar = `__j${aliasMap.size}`;
+      body.push(
+        `    const ${read} = await ${readPortRef(port.context)}.${rowsMethod(aux.aggName)}(${idsSource});`,
+      );
+      const seen = new Map<string, string>();
+      for (const m of usedMasks(port.masks, p, join.alias)) {
+        const v = `${bindVar}_${m.name}_seen`;
+        body.push(`    const ${v} = !${read}.hidden.has(${JSON.stringify(hiddenKey(m))});`);
+        seen.set(hiddenKey(m), v);
+      }
+      pathToMap.set(aux.path.join("."), { mapVar: `${read}.rows`, aggName: aux.aggName });
+      aliasMap.set(join.alias, {
+        mapVar: `${read}.rows`,
+        idRow: renderModuleExpr(join.idRef, { thisName: "r" }),
+        bindVar,
+        seen,
+      });
+      continue;
+    }
+    const repoVar = `${N.stem(aux.aggName)}Repo`;
+    body.push(`    const ${repoVar} = new ${repositoryRef(aux.aggName)}(db, events);`);
     const load = `(await ${repoVar}.findManyByIds(${idsSource})).map((a) => [a.id as string, a])`;
     // The joined producer's read gate: a refused caller loads none of its rows,
     // so every field read through the join is empty.
@@ -862,7 +932,7 @@ function emitQueryProjectionRoute(
       const seen = new Map<string, string>();
       for (const m of contract?.masks ?? []) {
         // A `function` is masked only where the projection calls it.
-        if (m.call && !joinedMembers(p, join.alias).some((r) => maskCovers(m, r))) continue;
+        if (m.call && usedMasks([m], p, join.alias).length === 0) continue;
         const v = `${bindVar}_${m.name}_seen`;
         const pred = renderModuleExpr(m.maskUnless, {
           thisName: "this",
@@ -870,7 +940,7 @@ function emitQueryProjectionRoute(
         });
         body.push(`    const ${v} = currentUser !== null && (${pred});`);
         readerUsesUser = true;
-        seen.set(seenKey(m), v);
+        seen.set(hiddenKey(m), v);
       }
       aliasMap.set(join.alias, {
         mapVar: aux.mapVar,
@@ -1046,6 +1116,18 @@ function projectionSourceAggregate(
   return name ? ctx.aggregates.find((a) => a.name === name) : undefined;
 }
 
+/** The masks over the members projection `p` reads off its join `alias`. */
+function usedMasks(masks: readonly ReadMask[], p: ProjectionIR, alias: string): ReadMask[] {
+  const members = joinedMembers(p, alias);
+  return masks.filter((m) => members.some((r) => maskCovers(m, r)));
+}
+
+/** The projection's `from` source, when another database's port reads it. */
+function fromPortOf(reads: readonly GatheredSource[]): GatheredSource | undefined {
+  const from = reads.find((s) => s.role === "from");
+  return from?.form === "readPort" ? from : undefined;
+}
+
 /** The producer's read contract on the projection's `from` source. */
 function sourceContract(reads: readonly GatheredSource[]): ProducerReadContract | undefined {
   const from = reads.find((s) => s.role === "from");
@@ -1062,9 +1144,7 @@ function projectionBypass(p: ProjectionIR): FilterBypass {
 function scopeCallFor(p: ProjectionIR, ctx: EnrichedBoundedContextIR): string | null {
   const agg = projectionSourceAggregate(p, ctx);
   if (!agg) return null;
-  const fn = drizzleScopeFnName(agg);
-  const call = drizzleScopeCall(agg, ctx, { ignoring: projectionBypass(p) });
-  return call && ref(tsNamed(barrel("read-scopes"), fn)) + call.slice(fn.length);
+  return drizzleScopeCallSymbol(agg, ctx, { ignoring: projectionBypass(p) });
 }
 
 /** The SQL aggregate expression for one `select`, aliased column-qualified so it
@@ -1334,14 +1414,11 @@ function groupKeyWireExpr(inner: TypeIR, expr: string): string {
 /** One join alias's per-row binding: the loaded-by-id map, the source-row
  *  expression yielding this alias's key, and the per-row const the emitted
  *  handler binds the lookup to. */
-/** The key of a joined member in `JoinAlias.seen`. */
-const seenKey = (m: { name: string; call?: boolean }): string => (m.call ? `${m.name}()` : m.name);
-
 interface JoinAlias {
   mapVar: string;
   idRow: string;
   bindVar: string;
-  /** Each masked member of the joined producer (`seenKey`) → the per-request
+  /** Each masked member of the joined producer (`hiddenKey`) → the per-request
    *  flag saying whether the caller sees it. */
   seen?: ReadonlyMap<string, string>;
 }
@@ -1390,7 +1467,7 @@ function joinAbsentGuard(expr: ExprIR, aliasMap: Map<string, JoinAlias>): string
     const alias = aliasMap.get(e.receiver.name);
     if (!alias) return;
     binds.add(`${alias.bindVar} === undefined`);
-    const seen = alias.seen?.get(seenKey({ name: e.member, call: e.kind === "method-call" }));
+    const seen = alias.seen?.get(hiddenKey({ name: e.member, call: e.kind === "method-call" }));
     if (seen) hidden.add(`!${seen}`);
   });
   const conds = [...binds, ...hidden];

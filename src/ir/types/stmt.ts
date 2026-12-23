@@ -186,9 +186,6 @@ export interface ProvSited {
 export interface ReturnVariantIR {
   variantTag: string;
   variantShape: "record" | "scalar" | "none";
-  /** Set where the arm's value is itself a `match`: that match's own per-arm
-   *  variants.  `variantTag` is then empty. */
-  arms?: ReturnVariantIR[];
 }
 
 /**

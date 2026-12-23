@@ -15,7 +15,9 @@
 // is probed on the live backend only; a frozen one keeps the context-local
 // reach and reports the reference (`loom.tenancy-ref-unresolvable`).  The
 // second block holds those: every corpus fixture whose node deployable checks
-// a foreign reference spells the foreign probe in the writer's repository.
+// a foreign reference spells the foreign probe in the writer's repository — on
+// the writer's storage the probe itself, on another storage the question it asks
+// the producer's read port.
 //
 // It asserts wiring nothing else observes until a two-tenant boot: the
 // behaviour itself is the isolation e2e's `assertReferenceAdmission` rung and
@@ -150,7 +152,13 @@ const FOREIGN_FIXTURES = [
   "sibling-read-policy",
 ] as const;
 
-async function foreignCheckingAggregates(fixture: string): Promise<string[]> {
+/** The corpus fixtures whose node deployable asks a read port. */
+const PORT_FIXTURES = ["foreign-id-two-databases", "sibling-read-two-databases"] as const;
+
+async function foreignCheckingAggregates(
+  fixture: string,
+  reach: "checked" | "port" = "checked",
+): Promise<string[]> {
   const loom = await buildLoomModel(withPlurals(corpusSourceFor(fixture, "node")));
   const ctxs = enrichedContexts(loom);
   const out = new Set<string>();
@@ -161,7 +169,7 @@ async function foreignCheckingAggregates(fixture: string): Promise<string[]> {
           if (a.isAbstract || aggregateIsEventSourced(a)) continue;
           if ((a.savingShape ?? "relational") !== "relational") continue;
           const refs = foreignReferences(a, ctx, ctxs, { sys, dep });
-          if (refs.some((r) => r.reach === "checked")) out.add(a.name);
+          if (refs.some((r) => r.reach === reach)) out.add(a.name);
         }
       }
     }
@@ -181,6 +189,35 @@ describe("reference admission census — a reached foreign reference is probed o
     }
     expect(found.sort()).toEqual([...FOREIGN_FIXTURES].sort());
   }, 600_000);
+  it("lists every corpus fixture whose node deployable asks a read port", async () => {
+    const dir = path.resolve(__dirname, "../fixtures/corpus");
+    const found: string[] = [];
+    for (const f of fs.readdirSync(dir).filter((n) => n.endsWith(".ddd"))) {
+      const id = f.replace(/\.ddd$/, "");
+      const text = fs.readFileSync(path.join(dir, f), "utf8");
+      if (!text.includes("__PLATFORM__") || !/\b[A-Z]\w*\.[A-Z]\w* id\b/.test(text)) continue;
+      if ((text.match(/^\s*storage /gm) ?? []).length < 2) continue;
+      if ((await foreignCheckingAggregates(id, "port")).length > 0) found.push(id);
+    }
+    expect(found.sort()).toEqual([...PORT_FIXTURES].sort());
+  }, 600_000);
+  for (const fixture of PORT_FIXTURES) {
+    for (const persistence of [undefined, "mikroorm"]) {
+      const label = persistence ? `node/${persistence}` : "node";
+      it(`${fixture} × ${label}: each checking repository asks the read port`, async () => {
+        const aggs = await foreignCheckingAggregates(fixture, "port");
+        expectReach(`${fixture} asking aggregates`, aggs.length, 1);
+        const files = await generateSystemFiles(corpusSourceFor(fixture, "node", persistence));
+        for (const agg of aggs) {
+          const hits = [...files.entries()].filter(([p]) => PROBE.node.file(agg).test(`/${p}`));
+          expect(hits.length, `${label}: no repository file for ${agg}`).toBe(1);
+          expect(hits[0]![1], `${label}: ${agg}'s save does not ask the port`).toMatch(
+            /ReadPort\.(?:admits|exists)\w+\(.*throw referenceNotAdmitted\(\)/,
+          );
+        }
+      }, 120_000);
+    }
+  }
   for (const fixture of FOREIGN_FIXTURES) {
     for (const persistence of [undefined, "mikroorm"]) {
       const label = persistence ? `node/${persistence}` : "node";
