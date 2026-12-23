@@ -18,27 +18,18 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { mapInWorkers } from "../_helpers/census-pool/pool.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { REPO_ROOT, trackedDddFiles } from "../_helpers/ddd-corpus.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import type { Case, CaseNames } from "../_helpers/tool-name-case.js";
 import {
   allowlistRowOf,
   rowLabel,
   starterSources,
   type ToolNameHit,
-  toolNamesInTree,
 } from "../_helpers/tool-name-scan.js";
 import { BACKENDS, PLATFORM_CLAUSE, platformSource } from "../fixtures/corpus/backends.js";
 import { TOOL_NAME_ALLOWLIST } from "./tool-name-census.allowlist.js";
-
-/** Every opt-in emission switched on, so the Kubernetes manifests, the
- *  source-map markers and the trace wiring are in the scanned output. */
-const ALL_OPTIONS_ON = { sourcemap: true, emitKubernetes: true, emitTrace: true } as const;
-
-interface Case {
-  readonly label: string;
-  readonly source: string;
-}
 
 function cases(): Case[] {
   const out: Case[] = [];
@@ -63,22 +54,21 @@ describe("no tool name in generated output (whole corpus)", () => {
   it("every tool-named name is allowlisted, and every allowlist row is still reached", async () => {
     const names = new Map<string, ToolNameHit & { firstCase: string }>();
     let generated = 0;
-    for (const c of cases()) {
-      let files: Map<string, string>;
-      try {
-        files = await generateSystemFiles(c.source, ALL_OPTIONS_ON);
-      } catch {
-        // A model that does not generate standalone (a deliberately invalid
-        // fixture, a multi-file import graph) is ddd-source-census's business.
-        continue;
-      }
+    const all = cases();
+    const results = await mapInWorkers<Case, CaseNames>(
+      new URL("../_helpers/tool-name-case.ts", import.meta.url),
+      "toolNamesOfCase",
+      all,
+    );
+    for (const [i, hits] of results.entries()) {
+      if (hits === null) continue;
       generated++;
-      for (const [name, hit] of toolNamesInTree(files, c.source)) {
+      for (const [name, hit] of hits) {
         const seen = names.get(name);
         names.set(name, {
           count: (seen?.count ?? 0) + hit.count,
           samples: seen?.samples ?? hit.samples,
-          firstCase: seen?.firstCase ?? c.label,
+          firstCase: seen?.firstCase ?? all[i]!.label,
         });
       }
     }

@@ -132,6 +132,7 @@ import { lit, type UnresolvedTypeSite } from "../types/loom-ir.js";
 import { type ApiOperationIR, operationCallName } from "../util/api-surface.js";
 import { gateRungs, type RequiresStmtIR } from "../util/op-gates.js";
 import { snapshotIdFor } from "../util/prov-id.js";
+import type { RouteOperation } from "../util/route-operations.js";
 import { UNRESOLVED_LAMBDA_PARAM_SHAPE } from "../util/unresolved-lambda-param.js";
 import { mapExprChildren } from "../util/walk.js";
 import {
@@ -1076,6 +1077,18 @@ function applySuffixToRecv(
       };
     }
   }
+  // `<Api>.<handler>` without parentheses, in a page or component: a named
+  // route as a value (`OrgSwitch { mine: DeskApi.myMemberships }`), supplied
+  // its arguments by whoever reads it.
+  if (!ms.call && env.ui && recv.kind === "ref" && recv.refKind === "unknown") {
+    const route = findApiRouteOperation(recv.name, ms.member);
+    if (route) {
+      return {
+        recv: routeOpCall(recv.name, route, [], []),
+        recvType: route.responseType ?? { kind: "primitive", name: "string" },
+      };
+    }
+  }
   if (ms.call && ms.member === "sortBy" && ms.sorted)
     return lowerMultiKeySort(recv, recvType, ms, env);
   if (ms.call) {
@@ -1197,38 +1210,8 @@ function applySuffixToRecv(
     if (env.ui && recv.kind === "ref" && recv.refKind === "unknown") {
       const route = findApiRouteOperation(recv.name, ms.member);
       if (route) {
-        const callIR: ExprIR = {
-          kind: "call",
-          callKind: "page-api-op",
-          name: ms.member,
-          args,
-          ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
-          pageApiOp: {
-            apiName: recv.name,
-            operationId: route.id,
-            method: route.method,
-            path: route.path,
-            params: route.params.flatMap((p) =>
-              p.location === "path" || p.location === "query"
-                ? [
-                    {
-                      name: p.name,
-                      location: p.location,
-                      type: p.type,
-                      wire: p.wire,
-                    },
-                  ]
-                : [],
-            ),
-            errorStatuses: [],
-            kind: "route",
-            aggregate: "",
-            verb: route.id,
-            ...(route.responseType ? { responseType: route.responseType } : {}),
-          },
-        };
         return {
-          recv: callIR,
+          recv: routeOpCall(recv.name, route, args, argNames),
           recvType: route.responseType ?? { kind: "primitive", name: "string" },
         };
       }
@@ -3874,6 +3857,39 @@ function pageApiVerb(op: ApiOperationIR): string {
     case "find":
       return op.find?.name ?? op.id;
   }
+}
+
+/** `<Api>.<handler>(args)` for an explicit route of the api: only its path and
+ *  query slots are arguments. */
+function routeOpCall(
+  api: string,
+  route: RouteOperation,
+  args: ExprIR[],
+  argNames: (string | undefined)[],
+): ExprIR {
+  return {
+    kind: "call",
+    callKind: "page-api-op",
+    name: route.id,
+    args,
+    ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
+    pageApiOp: {
+      apiName: api,
+      operationId: route.id,
+      method: route.method,
+      path: route.path,
+      params: route.params.flatMap((p) =>
+        p.location === "path" || p.location === "query"
+          ? [{ name: p.name, location: p.location, type: p.type, wire: p.wire }]
+          : [],
+      ),
+      errorStatuses: [],
+      kind: "route",
+      aggregate: "",
+      verb: route.id,
+      ...(route.responseType ? { responseType: route.responseType } : {}),
+    },
+  };
 }
 
 /** `<Api>.<operationId>(args)` from a page or component body, resolved against

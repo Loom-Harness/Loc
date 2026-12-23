@@ -32,7 +32,7 @@ describe("java generator — single containment (root-declared)", () => {
       `entity Shipment {
           carrier: string
           trackingCode: string
-          contains label: Label
+          contains label: Label?
         }
         entity Label { zpl: string }`,
     );

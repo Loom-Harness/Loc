@@ -132,6 +132,7 @@ const SHIPPED: Record<string, string[] | null> = {
   MenuMetaIR: ["entries"],
   MessageIR: ["key", "text"],
   NamedExpr: ["name", "value"],
+  OrgSwitchFacts: ["mine", "others", "registryLabelField", "searchParam", "tenantlessPaths", "ui"],
   PageApiOp: [
     "aggregate",
     "apiName",
@@ -144,6 +145,7 @@ const SHIPPED: Record<string, string[] | null> = {
     "params",
     "path",
     "responseType",
+    "tenantLink",
     "verb",
   ],
   PageApiOpParam: ["location", "name", "type", "wire"],
