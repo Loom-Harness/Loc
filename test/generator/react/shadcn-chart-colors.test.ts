@@ -8,6 +8,7 @@
 // colour: bars paint black and a `<Line stroke="var(--primary)">` draws nothing.
 
 import { describe, expect, it } from "vitest";
+import { forReferencePair } from "../../_helpers/api-reads.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = `
@@ -51,7 +52,7 @@ system Shop {
 
 describe("shadcn v4 chart colours", () => {
   it("wraps every bare-HSL token in hsl() — bars and line paint, grid and axes show", async () => {
-    const page = (await generateSystemFiles(SRC)).get("web/src/pages/dash.tsx")!;
+    const page = (await generateSystemFiles(forReferencePair(SRC))).get("web/src/pages/dash.tsx")!;
     expect(page).toContain('fill="hsl(var(--primary))"');
     expect(page).toContain('stroke="hsl(var(--primary))"');
     expect(page).toContain('stroke="hsl(var(--border))"');

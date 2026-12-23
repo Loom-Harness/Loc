@@ -639,6 +639,9 @@ function resolveInstanceOpSubject(
   return null;
 }
 
+/** Every statement of a page's or component's actions. */
+const actionStmts = (actions: readonly ActionIR[]): StmtIR[] => actions.flatMap((a) => a.body);
+
 /** Walk a `variant-match` subject at every depth in an action body. */
 
 function forEachVariantMatch(
@@ -663,21 +666,19 @@ export function checkInstanceEffectRouteId(
   diags: LoomDiagnostic[],
 ): void {
   if (pageRouteHasParam(page.route)) return;
-  for (const action of page.actions) {
-    forEachVariantMatch(action.body, (s) => {
-      if (!resolveInstanceOpSubject(s.subject, apiParamNames, aggNames)) return;
-      diags.push({
-        severity: "error",
-        code: "loom.instance-effect-needs-route-id",
-        message: diagMessage("loom.instance-effect-needs-route-id", {
-          name: page.name,
-          route: page.route ?? "/",
-        }),
-        source: `page '${page.name}'`,
-        origin: page.origin,
-      });
+  forEachVariantMatch(actionStmts(page.actions), (s) => {
+    if (!resolveInstanceOpSubject(s.subject, apiParamNames, aggNames)) return;
+    diags.push({
+      severity: "error",
+      code: "loom.instance-effect-needs-route-id",
+      message: diagMessage("loom.instance-effect-needs-route-id", {
+        name: page.name,
+        route: page.route ?? "/",
+      }),
+      source: `page '${page.name}'`,
+      origin: page.origin,
     });
-  }
+  });
 }
 
 /** `loom.match-await-arg-mismatch` — the awaited op call's arguments must match
@@ -695,62 +696,60 @@ export function checkAsyncEffectArgs(
   aggNames: ReadonlySet<string>,
   diags: LoomDiagnostic[],
 ): void {
-  for (const action of actions) {
-    forEachVariantMatch(action.body, (s) => {
-      if (s.subject.kind !== "method-call") return;
-      const resolved = resolveInstanceOpSubject(s.subject, apiParamNames, aggNames);
-      const agg = resolved && aggByName.get(resolved.aggregate);
-      const op = agg?.operations.find((o) => o.name === resolved!.op);
-      if (!op) return; // not a resolvable aggregate op — nothing to arity-check
-      const args = s.subject.args;
-      const params = op.params;
-      const sig = params.map((p) => `${p.name}: ${typeLabel(p.type)}`).join(", ");
-      // Arity — the request payload index-aligns args → params.
-      const tooMany = args.length > params.length;
-      const missingRequired = params.slice(args.length).some((p) => p.type.kind !== "optional");
-      if (tooMany || missingRequired) {
-        diags.push({
-          severity: "error",
-          code: "loom.match-await-arg-mismatch",
-          message: diagMessage("loom.match-await-arg-mismatch", {
-            where,
-            aggregate: resolved!.aggregate,
-            op: resolved!.op,
-            length: args.length,
-            sig,
-            paramsLength: params.length,
-            length2: params.filter((p) => p.type.kind !== "optional").length,
-          }),
-          source: where,
-        });
-      }
-      // Type — for the args we can PROVE a type of (literals), the family must
-      // match the param's.  Refs / computed exprs are skipped (no false positive);
-      // full expr-type inference over the args is the language-type-checker's job.
-      for (let i = 0; i < Math.min(args.length, params.length); i++) {
-        const arg = args[i]!;
-        if (arg.kind !== "literal") continue;
-        const argFam = literalFamily(arg.lit);
-        const paramFam = typeFamily(params[i]!.type);
-        if (!argFam || !paramFam || argFam === paramFam) continue;
-        diags.push({
-          severity: "error",
-          code: "loom.match-await-arg-type",
-          message: diagMessage("loom.match-await-arg-type", {
-            where,
-            aggregate: resolved!.aggregate,
-            op: resolved!.op,
-            argFam,
-            value: arg.value,
-            name: params[i]!.name,
-            type: typeLabel(params[i]!.type),
-            paramFam,
-          }),
-          source: where,
-        });
-      }
-    });
-  }
+  forEachVariantMatch(actionStmts(actions), (s) => {
+    if (s.subject.kind !== "method-call") return;
+    const resolved = resolveInstanceOpSubject(s.subject, apiParamNames, aggNames);
+    const agg = resolved && aggByName.get(resolved.aggregate);
+    const op = agg?.operations.find((o) => o.name === resolved!.op);
+    if (!op) return; // not a resolvable aggregate op — nothing to arity-check
+    const args = s.subject.args;
+    const params = op.params;
+    const sig = params.map((p) => `${p.name}: ${typeLabel(p.type)}`).join(", ");
+    // Arity — the request payload index-aligns args → params.
+    const tooMany = args.length > params.length;
+    const missingRequired = params.slice(args.length).some((p) => p.type.kind !== "optional");
+    if (tooMany || missingRequired) {
+      diags.push({
+        severity: "error",
+        code: "loom.match-await-arg-mismatch",
+        message: diagMessage("loom.match-await-arg-mismatch", {
+          where,
+          aggregate: resolved!.aggregate,
+          op: resolved!.op,
+          length: args.length,
+          sig,
+          paramsLength: params.length,
+          length2: params.filter((p) => p.type.kind !== "optional").length,
+        }),
+        source: where,
+      });
+    }
+    // Type — for the args we can PROVE a type of (literals), the family must
+    // match the param's.  Refs / computed exprs are skipped (no false positive);
+    // full expr-type inference over the args is the language-type-checker's job.
+    for (let i = 0; i < Math.min(args.length, params.length); i++) {
+      const arg = args[i]!;
+      if (arg.kind !== "literal") continue;
+      const argFam = literalFamily(arg.lit);
+      const paramFam = typeFamily(params[i]!.type);
+      if (!argFam || !paramFam || argFam === paramFam) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.match-await-arg-type",
+        message: diagMessage("loom.match-await-arg-type", {
+          where,
+          aggregate: resolved!.aggregate,
+          op: resolved!.op,
+          argFam,
+          value: arg.value,
+          name: params[i]!.name,
+          type: typeLabel(params[i]!.type),
+          paramFam,
+        }),
+        source: where,
+      });
+    }
+  });
 }
 
 /** Coarse type family of a literal, or undefined when it doesn't constrain
@@ -1200,7 +1199,11 @@ export function checkPageApiShaped(
           diags.push({
             severity: "error",
             code: "loom.ui-read-api-shaped",
-            message: diagMessage("loom.ui-read-api-shaped", { primitive: e.name, ...hit }),
+            message: diagMessage("loom.ui-read-api-shaped", {
+              primitive: e.name,
+              spelling: hit.spelling,
+              form: hit.form,
+            }),
             source: where,
           });
         }
@@ -1214,14 +1217,12 @@ export function checkPageApiShaped(
     diags.push({
       severity: "error",
       code: "loom.ui-call-api-shaped",
-      message: diagMessage("loom.ui-call-api-shaped", hit),
+      message: diagMessage("loom.ui-call-api-shaped", { spelling: hit.spelling, form: hit.form }),
       source: where,
     });
   };
   const roots = walkerRenderedExprs(host);
   if ("requires" in host && host.requires) roots.push(host.requires);
   for (const root of roots) walkExprDeep(root, visit);
-  for (const action of host.actions) {
-    for (const stmt of action.body) walkStmtExprsDeep(stmt, visit);
-  }
+  for (const stmt of actionStmts(host.actions)) walkStmtExprsDeep(stmt, visit);
 }

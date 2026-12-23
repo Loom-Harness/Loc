@@ -19,10 +19,12 @@
 // separate "this pack emits JavaScript" from "this pack emits characters".
 // Packs are discovered from `designs/*/*/pack.json`, so a new React pack is
 // covered the day it lands.
+
 import * as fs from "node:fs";
 import * as path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { forReferencePair } from "../../_helpers/api-reads.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const DESIGNS_DIR = path.resolve(__dirname, "..", "..", "..", "designs");
@@ -118,7 +120,7 @@ function parseErrors(fileName: string, text: string): string[] {
 
 describe("react packs emit parseable TSX", () => {
   it.each(reactPacks())("$label", { timeout: 120_000 }, async ({ family }) => {
-    const files = await generateSystemFiles(source(family));
+    const files = await generateSystemFiles(forReferencePair(source(family)));
     const tsx = [...files].filter(([p]) => p.endsWith(".tsx"));
     expect(tsx.length, `${family}: no .tsx emitted`).toBeGreaterThan(3);
     const errors = tsx.flatMap(([p, t]) => parseErrors(p, t));

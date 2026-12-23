@@ -19,7 +19,7 @@
 // single-detector role for repository reads.
 // ---------------------------------------------------------------------------
 
-import type { BoundedContextIR, ProjectionIR } from "../types/loom-ir.js";
+import type { BoundedContextIR, ExprIR, ProjectionIR } from "../types/loom-ir.js";
 import {
   isGroupedProjection,
   isQueryTimeProjection,
@@ -123,4 +123,13 @@ export function recordProjectionNames(contexts: Iterable<BoundedContextIR>): Rea
     }
   }
   return names;
+}
+
+/** The projection a page's api call reads as rows: `SalesApi.list<Projection>()`,
+ *  the route the scaffold writes for a grouped projection. */
+export function routedProjectionName(e: ExprIR | undefined): string | undefined {
+  if (e?.kind !== "call" || e.callKind !== "page-api-op" || e.pageApiOp.kind !== "route") {
+    return undefined;
+  }
+  return /^list([A-Z]\w*)$/.exec(e.pageApiOp.operationId)?.[1];
 }
