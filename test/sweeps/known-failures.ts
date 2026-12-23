@@ -135,36 +135,12 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   // ── Node: a type name the modules it lands in already hold ──────────────
   {
     issue: "#8065",
-    what: "an author's type named like one a repository module also holds",
-    error:
-      /^(?:a\/h\.routes|c\/h\.repository|c\/repository-ports|host\/query-projections|host\/workflows)\.ts:\d+ TS\d+ /,
-    cells: [
-      "landing/aggregate.ORepositoryPort",
-      "landing/command.HRepositoryPort",
-      "landing/document.{HDoc,HRepositoryPort,LineDoc}",
-      "landing/embedded.{HRepositoryPort,LineDoc}",
-      "landing/eventLog.HRepositoryPort",
-      "landing/mikroorm.{HRepositoryPort,HRow}",
-      "landing/queried.HRepositoryPort",
-      "landing/table.HRepositoryPort",
-      "landing/valueObject.HRepositoryPort",
-      "landing/workflow.HRepositoryPort",
-    ],
-  },
-  {
-    issue: "#8065",
     what: "an author's type named like one the workflows module also holds",
     error: /^(?:host\/app|host\/boot|host\/workflows)\.ts:\d+ TS\d+ /,
     cells: [
       "landing/event.NoopDomainEventDispatcher",
       "landing/workflow.{DELIVERY_TARGETS,DURABLE_EVENT_TYPES,DeliveryTarget,EventOrigin,FRAME_DESTINATION,InProcessDispatchOptions,OutboxClaim,PARK_UNDESTINED,PICK_DELIVERY,ReferencedInUseError,WState}",
     ],
-  },
-  {
-    issue: "#8065",
-    what: "a module names the author's type and a library or runtime one by reference",
-    error: /two imports bind '\w+'/,
-    cells: ["landing/folded.{AggregateNotFoundError,NodePgDatabase}"],
   },
   {
     issue: "#8065",

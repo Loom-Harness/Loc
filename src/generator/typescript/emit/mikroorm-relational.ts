@@ -35,8 +35,7 @@ import { lowerFirst } from "../../../util/naming.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
-import { ref } from "../../_imports/symbol.js";
-import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
+import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { joinColumnName } from "../emit.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
@@ -55,7 +54,7 @@ import { deserializeField } from "../repository-document-builder.js";
 import { hydrateRootExpr } from "../repository-find-builder.js";
 import { hydrateEntityExpr } from "../repository-find-hydrate.js";
 import { deletesByRowVersion } from "../repository-guarded-write.js";
-import { repoPortImportLine, repoPortName } from "../repository-port-builder.js";
+import { repoPortImportSlot, repoPortRef } from "../repository-port-builder.js";
 import {
   projectFieldEntries,
   projectionObject,
@@ -107,6 +106,7 @@ import {
   mikroFindOneOptions,
   mikroOrderBy,
   mikroOrderTerms,
+  rowRef,
   usesRawFragment,
 } from "./mikroorm-shared.js";
 import { camelizeSnake } from "./schema.js";
@@ -133,7 +133,7 @@ function assocMapLoadLines(
   ids = "rootIds",
 ): string[] {
   return (agg.associations ?? []).flatMap((a) => {
-    const jc = joinRowClassOf(a);
+    const jc = rowRef(joinRowClassOf(a));
     const oc = joinColumnName(a.ownerFk);
     const tc = joinColumnName(a.targetFk);
     const rows = `${a.fieldName}JoinRows`;
@@ -168,7 +168,7 @@ function assocInlineLoadLines(
   indent: string,
 ): string[] {
   return (agg.associations ?? []).map((a) => {
-    const jc = joinRowClassOf(a);
+    const jc = rowRef(joinRowClassOf(a));
     const oc = joinColumnName(a.ownerFk);
     const tc = joinColumnName(a.targetFk);
     return `${indent}const ${a.fieldName} = (await ${emVar}.find(${jc}, { ${oc}: ${ownerIdExpr} }, { orderBy: { ${tc}: "asc" } })).map((jr) => ${T.Ids}.${a.targetAgg}Id(jr.${tc}));`;
@@ -179,7 +179,7 @@ function assocInlineLoadLines(
 
 function assocSaveLines(agg: EnrichedAggregateIR, emVar: string, indent: string): string[] {
   return (agg.associations ?? []).flatMap((a) => {
-    const jc = joinRowClassOf(a);
+    const jc = rowRef(joinRowClassOf(a));
     const oc = joinColumnName(a.ownerFk);
     const tc = joinColumnName(a.targetFk);
     return [
@@ -280,9 +280,8 @@ function partForContainment(agg: EnrichedAggregateIR, c: ContainmentIR): EntityP
  *  passthrough.  For a part with no collection field this is byte-identical to a
  *  bare `hydrateEntityExpr` (the override never fires). */
 
-/** A part's row entity.  A reference, so that the import finalizer aliases it in
- *  a repository that also names a value object `<Part>Row`. */
-const partRow = (part: string): string => ref(tsNamed(barrel("entities"), partRowClassOf(part)));
+/** A part's row entity. */
+const partRow = (part: string): string => rowRef(partRowClassOf(part));
 
 function mikroHydrateEntity(
   part: EntityPartIR,
@@ -545,7 +544,7 @@ function mikroValueCollectionSyncLines(
 ): string[] {
   return valueCollectionRows(owner, ownerExpr, ownerIdExpr, ctx, isPart).flatMap(
     ({ vc, list, items, rowFields }) => {
-      const cls = valueCollectionRowClassOf(vc);
+      const cls = rowRef(valueCollectionRowClassOf(vc));
       return [
         `${indent}await ${emVar}.nativeDelete(${cls}, { parentId: ${ownerIdExpr} });`,
         `${indent}const ${list} = ${items} ?? [];`,
@@ -670,8 +669,8 @@ export function renderMikroRepository(
   // insert.
   const pool = ctx.aggregates;
   const kind = discriminatorValue(agg, pool);
-  const row = rowClassOf(agg.name);
-  const tableRow = rowClassOf(tableOwnerName(agg, pool));
+  const row = rowRef(rowClassOf(agg.name));
+  const tableRow = rowRef(rowClassOf(tableOwnerName(agg, pool)));
   const kindProjection = kind ? [{ fieldName: "kind", expr: JSON.stringify(kind) }] : [];
   const hydrate = (rowVar: string) => hydrateRootExpr(agg, rowVar, ctx);
   /** `<where>[, <options>]` — the call tail of a read. */
@@ -975,7 +974,7 @@ export function renderMikroRepository(
   const deleteCleanup = (): string[] => [
     ...(agg.associations ?? []).map(
       (a) =>
-        `    await em.nativeDelete(${joinRowClassOf(a)}, { ${joinColumnName(a.ownerFk)}: id as string });`,
+        `    await em.nativeDelete(${rowRef(joinRowClassOf(a))}, { ${joinColumnName(a.ownerFk)}: id as string });`,
     ),
     ...(hasContains ? containCascadeDeleteLines(agg, "em", "id as string", "    ", 0) : []),
   ];
@@ -1005,7 +1004,7 @@ export function renderMikroRepository(
               // contained child rows before the root delete.
               ...(agg.associations ?? []).map(
                 (a) =>
-                  `    await em.nativeDelete(${joinRowClassOf(a)}, { ${joinColumnName(a.ownerFk)}: id as string });`,
+                  `    await em.nativeDelete(${rowRef(joinRowClassOf(a))}, { ${joinColumnName(a.ownerFk)}: id as string });`,
               ),
               ...containCascadeDeleteLines(agg, "em", "id as string", "    ", 0),
               `    await em.nativeDelete(${row}, { id: id as string }, { filters: false });`,
@@ -1055,7 +1054,7 @@ export function renderMikroRepository(
   ];
 
   const body = lines(
-    `export class ${agg.name}Repository implements ${repoPortName(agg.name)} {`,
+    `export class ${agg.name}Repository implements ${repoPortRef(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
     // parameter properties — see emit/value-objects.ts's renderValueObject.
     `  private readonly em: ${TT.EntityManager};`,
@@ -1139,24 +1138,24 @@ export function renderMikroRepository(
       "// Auto-generated.  Do not edit by hand.",
       usesDecimal && `import Decimal from "decimal.js";`,
       // Domain-side repository PORT this concrete implements (audit S7).
-      repoPortImportLine(agg.name),
+      repoPortImportSlot(),
       usesPrincipal && `import { requireCurrentUser } from "${authModule("middleware")}";`,
       usesRaw && `import { raw } from "@mikro-orm/core";`,
       maskUserImport(agg, repo),
       // The aggregate Row + every `Id[]` association's pivot Row entity + each
       // contained entity part's child Row entity.
-      `import { ${[
-        ...new Set([
-          row,
-          ...(versioned ? [tableRow] : []),
+      tsImportSlot(barrel("entities"), {
+        order: [
+          rowClassOf(agg.name),
+          rowClassOf(tableOwnerName(agg, pool)),
           ...admittedTargets(agg, ctx, foreign).map((t) => rowClassOf(t.name)),
-        ]),
-        ...(agg.associations ?? []).map(joinRowClassOf),
-        ...(agg.parts ?? []).map((p) => partRowClassOf(p.name)),
-        ...[agg, ...(agg.parts ?? [])].flatMap((o) =>
-          valueCollectionsFor(o).map(valueCollectionRowClassOf),
-        ),
-      ].join(", ")} } from "${barrel("entities")}";`,
+          ...(agg.associations ?? []).map(joinRowClassOf),
+          ...(agg.parts ?? []).map((p) => partRowClassOf(p.name)),
+          ...[agg, ...(agg.parts ?? [])].flatMap((o) =>
+            valueCollectionsFor(o).map(valueCollectionRowClassOf),
+          ),
+        ],
+      }),
       // Persist-time audit stamping helper — pulled in only when this
       // aggregate's `save()` stamps (audited).  Stamps the audit columns from
       // the ambient request principal at the upsert (db/audit-stamp.ts).

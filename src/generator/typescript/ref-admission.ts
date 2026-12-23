@@ -36,6 +36,7 @@ import { escapeTargetFieldMember } from "../../util/target-identifiers.js";
 import { jsGlobal } from "../_imports/ts.js";
 import { PG_FOREIGN_KEY_VIOLATION } from "../_persistence/pg-sqlstate.js";
 import { rowClassOf } from "./emit/mikroorm-entities.js";
+import { rowRef } from "./emit/mikroorm-shared.js";
 import { admitsMethod, readPortRef } from "./emit/read-port.js";
 import { renderTsExpr } from "./render-expr.js";
 import {
@@ -196,7 +197,7 @@ export function mikroRefAdmissionLines(
     out.push(
       `    const ${values} = ${valuesExpr(r)};`,
       `    if (${values}.length > 0) {`,
-      `      const found = await em.count(${rowClassOf(r.target)}, { id: { $in: [...new ${jsGlobal("Set")}(${values})] } });`,
+      `      const found = await em.count(${rowRef(rowClassOf(r.target))}, { id: { $in: [...new ${jsGlobal("Set")}(${values})] } });`,
       `      if (found !== new ${jsGlobal("Set")}(${values}).size) throw ${REFUSE}();`,
       `    }`,
     );
@@ -207,7 +208,7 @@ export function mikroRefAdmissionLines(
       `    const ${values} = ${valuesExpr(ref)};`,
       `    if (${values}.length > 0) {`,
       ...foreignGateLines(ref, target, "      "),
-      `      const found = await em.count(${rowClassOf(ref.target)}, { id: { $in: [...new ${jsGlobal("Set")}(${values})] } }${hasTenantRegistry(target) ? ", { filters: false }" : ""});`,
+      `      const found = await em.count(${rowRef(rowClassOf(ref.target))}, { id: { $in: [...new ${jsGlobal("Set")}(${values})] } }${hasTenantRegistry(target) ? ", { filters: false }" : ""});`,
       `      if (found !== new ${jsGlobal("Set")}(${values}).size) throw ${REFUSE}();`,
       `    }`,
     );

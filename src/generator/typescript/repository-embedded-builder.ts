@@ -38,6 +38,7 @@ import {
   aggregateRetrievals,
   deserializeField,
   docFieldType,
+  docType,
   docTypeAlias,
   entityFromDocFn,
   entityToDocFn,
@@ -69,7 +70,7 @@ import {
   savePreconditionGuardedWrite,
 } from "./repository-guarded-write.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
-import { repoPortImportLine, repoPortName } from "./repository-port-builder.js";
+import { repoPortImportSlot, repoPortRef } from "./repository-port-builder.js";
 import { projectFieldEntries, saveTransaction } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { inRowTenant } from "./row-tenant.js";
@@ -127,17 +128,19 @@ function hydrateLocals(
     const fromDoc = `${N.stem(c.partName)}FromDoc`;
     if (c.collection) {
       out.push(
-        `${indent}const ${c.name} = ((${rowVar}.${c.name} ?? []) as ${c.partName}Doc[]).map((x) => ${fromDoc}(x));`,
+        `${indent}const ${c.name} = ((${rowVar}.${c.name} ?? []) as ${docType(c.partName)}[]).map((x) => ${fromDoc}(x));`,
       );
     } else if (c.optional) {
       // Optional single containment: the jsonb cell is NULL when unset, so guard
       // the deserialiser — a null hydrates to `null`, not a `<Part>FromDoc(null)`
       // crash (parity with the nullable column emitted in emit/schema.ts).
       out.push(
-        `${indent}const ${c.name} = ${rowVar}.${c.name} == null ? null : ${fromDoc}(${rowVar}.${c.name} as ${c.partName}Doc);`,
+        `${indent}const ${c.name} = ${rowVar}.${c.name} == null ? null : ${fromDoc}(${rowVar}.${c.name} as ${docType(c.partName)});`,
       );
     } else {
-      out.push(`${indent}const ${c.name} = ${fromDoc}(${rowVar}.${c.name} as ${c.partName}Doc);`);
+      out.push(
+        `${indent}const ${c.name} = ${fromDoc}(${rowVar}.${c.name} as ${docType(c.partName)});`,
+      );
     }
   }
   return out;
@@ -267,7 +270,7 @@ export function buildEmbeddedRepositoryFile(
   const criterionFns = [...criterionFnByName.values()];
 
   const bodyStr = lines(
-    `export class ${agg.name}Repository implements ${repoPortName(agg.name)} {`,
+    `export class ${agg.name}Repository implements ${repoPortRef(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
     // parameter properties — see emit/value-objects.ts's renderValueObject.
     `  private readonly db: ${DB};`,
@@ -422,7 +425,7 @@ export function buildEmbeddedRepositoryFile(
     "// Auto-generated.  Do not edit by hand.",
     aggregateUsesMoneyDeep(agg, valueObjectPool(ctx)) && `import Decimal from "decimal.js";`,
     // Domain-side repository PORT this concrete implements (audit S7).
-    repoPortImportLine(agg.name),
+    repoPortImportSlot(),
     `import type { NodePgDatabase } from "drizzle-orm/node-postgres";`,
     // The paged find's sort-column allowlist is typed `AnyPgColumn` (as on the
     // relational builder); absent from a repository with no paged find.
