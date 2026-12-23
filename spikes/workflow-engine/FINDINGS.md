@@ -10,7 +10,7 @@ Users draw flows at run time (steps, links, conditions, approvals, delays, joins
 - **Size:** 313 model lines, 235 scenario lines, 13 lines for the fake worker (comments and blanks excluded).
 - **Not run:** OIDC sign-in, a real outside worker (`fake-actions.ts.txt` only counts starts), a UI, other backends, a flow with hundreds of steps.
 
-**Verdict.** Yes, the engine is a module. Delivery, retry, ordering and crash recovery come from generated code. The rules, and the races between them, remain the author's job. For this module alone, hand-written TypeScript is the better fit; see the comparison.
+**Verdict.** Yes, the engine is a module. Delivery, retry, ordering and crash recovery come from generated code. The rules, and the races between them, remain the author's job. An engine core reads better by hand, and an escape hatch lets it be: see the hatch variant.
 
 ## Design points worth copying
 
@@ -45,7 +45,22 @@ A second agent got only a ten-line brief and planned a first version, without co
 ## Young platform, or design?
 
 - **Fixable without changing the design:** every bug in the table below, list append, `match` on an enum, a diagnostic for a check that a concurrent change can outrun, and a retry in place of a 500 under `serializable`.
-- **By design:** reactions are asynchronous, so a rule that spans aggregates is either eventually consistent or gathered by the author into one workflow block. Conflicts are detected and retried, not queued behind a lock. A pure function over a graph in memory is not a natural shape.
+- **By design:** reactions are asynchronous, so a rule that spans aggregates is either eventually consistent or gathered by the author into one block. Conflicts are detected and retried, not queued behind a lock. A pure function over a graph in memory is not a natural shape in the model; it belongs in a hatch.
+
+## The hatch variant
+
+`model-hatch.ddd.txt` puts the engine core into one hand-written function, `follow-handler-impl.ts.txt`, through `commandHandler Follow(cmd: Closed) … extern`. Everything else stays in the model.
+
+| | All in the model | Core in a hatch | TypeScript, first version |
+|---|---|---|---|
+| Model lines | 313 | 260 | |
+| Hand-written TypeScript | 13 | 75 | about 1,400 |
+| Load check | 8 to 11 s | 6 to 7 s | about 2 s |
+
+It passes the same scenarios, load checks, race checks and probe (67 of 71). The hatch gets typed repositories inside the handler's transaction, so the rules are a pure function and all their writes commit together.
+
+- **No row lock.** `ctx` carries repositories, not a database handle. The run's row version does the job: of two overlapping calls the later fails, and the queue delivers it again. That is why the core runs behind an event and not in the caller's request.
+- **It is still asynchronous.** The run must count tasks whose closing has not been followed yet. The first draft counted waiting tasks, as the TypeScript version can, and failed every run in the load check.
 
 ## Gaps and bugs
 
@@ -83,5 +98,7 @@ mkdir -p /tmp/wf/out/d/adapters && cp spikes/workflow-engine/model.ddd.txt /tmp/
 cp spikes/workflow-engine/fake-actions.ts.txt /tmp/wf/out/d/adapters/fake-actions.ts
 node bin/cli.js generate system /tmp/wf/model.ddd -o /tmp/wf/out
 ```
+
+The hatch variant also needs `follow-handler-impl.ts.txt` as `out/d/flows/follow-handler-impl.ts`.
 
 `load.mjs.txt`, `race.mjs.txt`, `late.mjs.txt` and `probe.mjs.txt` talk plain HTTP, so they judge any implementation of `SPEC.md`.
