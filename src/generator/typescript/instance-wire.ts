@@ -16,6 +16,7 @@
 import { absenceProbe } from "../../ir/plan/value-object-columns.js";
 import type { BoundedContextIR, FieldIR, TypeIR, WorkflowIR } from "../../ir/types/loom-ir.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
+import { forApiRead } from "../../ir/util/wire-access.js";
 import { ref } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
@@ -41,7 +42,7 @@ export function renderInstanceWire(wf: WorkflowIR, ctx: BoundedContextIR): strin
   return `export function ${name}(r: { ${members.join("; ")} }) {\n  return ${ref(tsNamed(NODE_MODULES.wire, "wire"))}({ ${entries.join(", ")} });\n}`;
 }
 
-type FieldType = Pick<FieldIR, "name" | "type" | "optional">;
+type FieldType = Pick<FieldIR, "name" | "type" | "optional" | "access">;
 const leaves = (t: TypeIR, ctx: BoundedContextIR): readonly FieldType[] | undefined =>
   t.kind === "valueobject" ? findValueObjectInScope(ctx, t.name)?.fields : undefined;
 
@@ -68,7 +69,8 @@ function storedType(t: TypeIR, ctx: BoundedContextIR): string {
   return wireType(t, ctx);
 }
 
-/** The wire form of the field stored under `prop`.  `optional` is the field's own
+/** The wire form of the field stored under `prop`; a value object's `internal`
+ *  and `secret` fields are not on it.  `optional` is the field's own
  *  declaration.  `inOptional` says an optional value object holds it: its column
  *  is then nullable too, and set whenever that value object is present.
  *
@@ -86,7 +88,7 @@ export function storedWire(
   const inner = leaves(t, ctx);
   const at = `r.${prop}`;
   const value = inner
-    ? `{ ${inner
+    ? `{ ${forApiRead(inner)
         .map(
           (f) =>
             `${f.name}: ${storedWire(`${prop}_${f.name}`, f.type, absent(f), optional || inOptional, ctx, unset)}`,

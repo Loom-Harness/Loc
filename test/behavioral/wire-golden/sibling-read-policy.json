@@ -208,6 +208,7 @@
           "customerName": "Ada",
           "dossierTitle": "open",
           "emailLength": 13,
+          "greeting": "Dear Ada",
           "item": "lamp",
           "vaultCode": "V-1"
         }
@@ -365,6 +366,7 @@
           "customerName": "Ada",
           "dossierTitle": null,
           "emailLength": 13,
+          "greeting": "Dear Ada",
           "item": "lamp",
           "vaultCode": "V-1"
         }
@@ -408,6 +410,7 @@
           "customerName": "Ada",
           "dossierTitle": null,
           "emailLength": null,
+          "greeting": "Dear Ada",
           "item": "lamp",
           "vaultCode": null
         }

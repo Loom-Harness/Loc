@@ -14,7 +14,7 @@ export type StmtIR = (
       source: string;
       /** Set on the write gate enrichment prepends to an operation that
        *  assigns a caller-supplied value to a `mask unless` field
-       *  (`applyMaskWriteGates`, `src/ir/enrich/mask-taint.ts`) — the masked
+       *  (`applyMaskWriteGates`, `src/ir/enrich/mask-gates.ts`) — the masked
        *  field's name.  It authorizes the WRITE of that one field only, so it
        *  is not the operation's own exposure gate (`validateDefaultDeny`) and
        *  not a client-evaluable action gate. */
