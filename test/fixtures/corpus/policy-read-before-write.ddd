@@ -133,3 +133,9 @@ system PolicyReadBeforeWrite {
     expect(api.tasks.destroy(task)).toThrow(404)
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Item { plural: Items }
+  term Task { plural: Tasks }
+}

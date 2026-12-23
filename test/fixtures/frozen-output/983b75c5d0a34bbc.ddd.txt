@@ -47,3 +47,8 @@ system Banking {
   serves: none
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+  term RegisterAccount { plural: RegisterAccounts }
+}

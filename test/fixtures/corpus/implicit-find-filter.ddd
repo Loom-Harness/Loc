@@ -87,3 +87,7 @@ system ImplicitFindFilter {
     expect(remaining.region).toBe("south")
   }
 }
+
+language Domain {
+  term WorkOrder { plural: WorkOrders }
+}

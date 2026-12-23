@@ -97,4 +97,7 @@ system ListEquality {
     api.bags.destroy(spare)
   }
 }
+language Domain {
+  term Bag { plural: Bags }
+}
 // loom-test-source: test/fixtures/corpus/list-equality.ddd

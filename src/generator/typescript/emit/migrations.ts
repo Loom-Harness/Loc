@@ -144,12 +144,16 @@ export function emitTypescriptMigrations(
   // reader of the folder find the same (empty) answer.
   out.set(`${root}/${CHAIN_MANIFEST}`, renderChainManifest(chains));
   if (persistence === "drizzle") {
-    out.set(`${root}/${RUNTIME_GRANTS_MANIFEST}`, renderRuntimeGrants(chains, sys));
+    out.set(`${root}/${RUNTIME_GRANTS_MANIFEST}`, renderRuntimeGrants(chains, sys, tables));
   }
 }
 
 /** The manifest the runner reads to grant the runtime role (`RUNTIME_DB_ROLE`)
- *  its table privileges after the chains apply. */
+ *  its privileges after the chains apply: the deployable's own system-table
+ *  schema (`systemSchema`), and the tables whose refused verbs it loses
+ *  (`revoke`).  The system schema is named on its own because a deployable
+ *  whose system tables are all created at runtime (the timer watermark, the
+ *  seed marker) has no chain in it, yet its runtime still reads them. */
 const RUNTIME_GRANTS_MANIFEST = "runtime-grants.json";
 
 /** The tables whose aggregate refuses every update or every delete (the save
@@ -160,6 +164,7 @@ const RUNTIME_GRANTS_MANIFEST = "runtime-grants.json";
 function renderRuntimeGrants(
   chains: ReturnType<typeof chainHistories>,
   sys: Pick<SystemIR, "subdomains" | "deployables" | "dataSources"> | undefined,
+  tables: SystemTables,
 ): string {
   const schemaOf = new Map<string, string>();
   for (const h of chains) {
@@ -184,7 +189,8 @@ function renderRuntimeGrants(
       }
     }
   }
-  return `${JSON.stringify({ revoke: rows }, null, 2)}\n`;
+  const systemSchema = tables.schema === undefined ? {} : { systemSchema: tables.schema };
+  return `${JSON.stringify({ ...systemSchema, revoke: rows }, null, 2)}\n`;
 }
 
 function renderJournal(units: readonly MigrationUnit[]): string {
@@ -347,9 +353,18 @@ async function grantRuntimeRole(db: NodePgDatabase<any>, root: string, chains: C
   const role = process.env.RUNTIME_DB_ROLE;
   if (!role) return;
   const manifest = JSON.parse(readFileSync(join(root, ${JSON.stringify(RUNTIME_GRANTS_MANIFEST)}), "utf8")) as {
+    systemSchema?: string;
     revoke: { schema: string; table: string; revoke: string[] }[];
   };
-  for (const { schema } of chains) {
+  const schemas = chains.map((c) => c.schema);
+  // The system schema holds tables the owner creates at runtime (the timer
+  // watermark, the seed marker) even when no chain migrates into it, and the
+  // runtime role reads them: it is granted like a chain's.
+  if (manifest.systemSchema !== undefined && !schemas.includes(manifest.systemSchema)) {
+    await db.execute(sql.raw(\`CREATE SCHEMA IF NOT EXISTS \${q(manifest.systemSchema)}\`));
+    schemas.push(manifest.systemSchema);
+  }
+  for (const schema of schemas) {
     await db.execute(sql.raw(\`GRANT USAGE ON SCHEMA \${q(schema)} TO \${q(role)}\`));
     await db.execute(
       sql.raw(\`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA \${q(schema)} TO \${q(role)}\`),

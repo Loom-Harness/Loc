@@ -10,6 +10,7 @@ import { AstUtils } from "langium";
 import { describe, expect, it } from "vitest";
 import { isAggregate } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/print-structural.js";
+import { diagText } from "../_helpers/diagnostics.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseString, parseValid } from "../_helpers/parse.js";
 
@@ -44,7 +45,7 @@ async function refusals(source: string): Promise<string[]> {
   const { diagnostics } = await parseString(source);
   return diagnostics
     .filter((d) => String(d.code ?? "") === "loom.tenant-registry-authored")
-    .map((d) => d.message);
+    .map(diagText);
 }
 
 describe("the tenancy block writes `is tenantRegistry` on its registry", () => {

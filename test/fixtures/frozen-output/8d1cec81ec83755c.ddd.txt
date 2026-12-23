@@ -34,3 +34,7 @@
       port: 3004
     }
   }
+
+language Domain {
+  term Order { plural: Orders }
+}

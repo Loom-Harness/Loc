@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { factsFor } from "../../src/platform/metadata.js";
-import { BACKENDS, type Backend, PLATFORM_CLAUSE } from "../fixtures/corpus/backends.js";
+import { BACKENDS, PLATFORM_CLAUSE } from "../fixtures/corpus/backends.js";
 import { validateCorpusCase } from "../fixtures/corpus/harness.js";
 import { CORPUS } from "../fixtures/corpus/manifest.js";
 
@@ -8,28 +8,21 @@ import { CORPUS } from "../fixtures/corpus/manifest.js";
 // The unfreeze debt: per frozen backend, the corpus fixtures that left its
 // manifest row because they use a construct added after the freeze.  A fixture
 // leaves a frozen backend's row only that way, and its sidecar names the
-// backend under `frozenRefused`; this test counts them and proves each refusal
-// is real.  `UNFREEZE_DEBT` is the reported figure — it must equal the count,
-// so every refusal that lands updates it in the same change.
+// backend under `frozenRefused`.  The sidecar line is the record: the debt is
+// computed from the sidecars and printed, never written down as a total, so two
+// refusals in two fixtures do not conflict.  Each one is proved to be real.
 // ---------------------------------------------------------------------------
-
-/** The fixtures each frozen backend owes back when it is unfrozen. */
-const UNFREEZE_DEBT: Readonly<Partial<Record<Backend, number>>> = {
-  dotnet: 37,
-  java: 37,
-  python: 37,
-  vanilla: 37,
-};
 
 const refusals = CORPUS.flatMap((f) => (f.frozenRefused ?? []).map((b) => ({ id: f.id, b })));
 
 describe("unfreeze debt", () => {
-  it("counts the fixtures each frozen backend lost", () => {
+  it("reports the fixtures each frozen backend lost", () => {
     const frozen = BACKENDS.filter((b) => factsFor(PLATFORM_CLAUSE[b])?.frozen);
     const debt = Object.fromEntries(
       frozen.map((b) => [b, refusals.filter((r) => r.b === b).length]),
     );
-    expect(debt).toEqual(UNFREEZE_DEBT);
+    console.info(`[unfreeze debt] ${JSON.stringify(debt)}`);
+    expect(refusals.length).toBeGreaterThan(0);
   });
 
   it("names only frozen backends", () => {

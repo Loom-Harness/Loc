@@ -58,7 +58,9 @@ system S {
   resource st { for: C, kind: state, use: pg ${s.resource ?? ""} }
   deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 4000 }
   ${s.test ? `test e2e "t" against d { ${s.test} }` : ""}
-}`;
+}
+language Domain { term Order { plural: Orders } term Fulfillment { plural: Fulfillments } }
+`;
 
 async function irDiags(s: Slots): Promise<LoomDiagnostic[]> {
   const { model } = await parseString(sys(s), { validate: false });

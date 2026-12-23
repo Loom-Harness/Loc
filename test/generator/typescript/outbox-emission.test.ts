@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import { expectEmitted } from "../../_helpers/emitted.js";
 import { generateBackendFromFile } from "../../_helpers/generate.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..", "..", "..");
@@ -55,28 +56,24 @@ describe("transactional outbox emission (retention: log)", () => {
     // The fixture's channel is `delivery: broadcast`, so the in-process leg
     // rides through the realtime tee (durable events reach SSE via the relay).
     expect(idx).toContain(
-      "events: DomainEventDispatcher = createOutboxDispatcher(db, realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true }))),",
+      "events: DomainEventDispatcher = createOutboxDispatcher(db, realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true, raise: (self) => createOutboxDispatcher(db, realtimeTee(self)) }))),",
     );
     const boot = files.get("host/boot.ts") ?? "";
     // Absence: nothing on this boot reads a shared dispatcher instance.
     expect(boot).not.toContain("const inProcessEvents");
     expect(boot).toContain(
-      "const stopOutboxRelay = startOutboxRelay(db, (handle) => realtimeTee(createInProcessDispatcher(handle)));",
+      "const stopOutboxRelay = startOutboxRelay(db, (handle) => realtimeTee(createInProcessDispatcher(handle, { raise: raisedOn(handle) })));",
     );
     expect(boot).toContain("stopOutboxRelay();");
   });
 
-  it("an ephemeral channel's in-process listeners are still delivered through the outbox", async () => {
-    // Listeners are durable by default on node: the fixture's saga reactors
-    // consume events no broker carries, so the channel's `ephemeral` retention
-    // does not keep them at most once.
+  it("an event carried only by an ephemeral channel keeps its in-process listeners at most once", async () => {
+    // The fixture's saga reactors consume events only the ephemeral
+    // `Lifecycle` carries: the model chose at-most-once, so no outbox tier.
     const files = await generate("test/fixtures/dispatch-sample.ddd");
-    expect(nodeFile(files, "db/schema.ts") ?? "").toContain("_outbox");
-    expect(files.get("host/workflows.ts") ?? "").toContain("createOutboxDispatcher");
-    expect(files.get("host/app.ts") ?? "").toContain(
-      "events: DomainEventDispatcher = createOutboxDispatcher(db, realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true }))),",
-    );
-    expect(files.get("host/boot.ts") ?? "").toContain("startOutboxRelay");
+    expect(nodeFile(files, "db/schema.ts") ?? "").not.toContain("_outbox");
+    expect(files.get("host/workflows.ts") ?? "").not.toContain("createOutboxDispatcher");
+    expect(files.get("host/boot.ts") ?? "").not.toContain("startOutboxRelay");
   });
 
   it("an event no listener consumes keeps the inline path (no outbox)", async () => {
@@ -92,7 +89,10 @@ import { generateBackendFiles } from "../../_helpers/generate.js";
 
 describe("transactional outbox emission — .NET (retention: log)", () => {
   async function dotnetFiles(file: string): Promise<Map<string, string>> {
-    return generateBackendFiles(fs.readFileSync(path.join(root, file), "utf8"), "dotnet");
+    return generateBackendFiles(
+      withPlurals(fs.readFileSync(path.join(root, file), "utf8")),
+      "dotnet",
+    );
   }
 
   it("emits the OutboxMessage entity, dispatcher, relay, DbSet, and registrations", async () => {
@@ -153,17 +153,20 @@ describe("consumer inbox — Hono", () => {
     );
   });
 
-  it("an ephemeral channel's listeners claim in the consumer inbox too; no marker column", async () => {
+  it("an ephemeral-only event's listeners claim nothing; no marker column", async () => {
     const files = await generate("test/fixtures/dispatch-sample.ddd");
     expect(nodeFile(files, "db/schema.ts") ?? "").not.toContain("last_event_id");
-    // The listeners are outbox-delivered on node, so each handler claims its delivery.
-    expect(files.get("host/workflows.ts") ?? "").toContain("const __eventId");
+    // Delivered at most once, inline: there is no delivery to claim.
+    expect(files.get("host/workflows.ts") ?? "").not.toContain("const __eventId");
   });
 });
 
 describe("consumer inbox — .NET", () => {
   async function dotnetFiles2(file: string): Promise<Map<string, string>> {
-    return generateBackendFiles(fs.readFileSync(path.join(root, file), "utf8"), "dotnet");
+    return generateBackendFiles(
+      withPlurals(fs.readFileSync(path.join(root, file), "utf8")),
+      "dotnet",
+    );
   }
 
   it("OutboxDelivery AsyncLocal + handler claim; the state entity carries no marker", async () => {

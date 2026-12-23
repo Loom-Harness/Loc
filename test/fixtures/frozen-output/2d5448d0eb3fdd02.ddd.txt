@@ -41,3 +41,7 @@
       port: 3005
     }
   }
+
+language Domain {
+  term Product { plural: Products }
+}

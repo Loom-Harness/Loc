@@ -25,3 +25,7 @@ system Blog {
     port: 4000
   }
 }
+
+language Domain {
+  term Article { plural: Articles }
+}

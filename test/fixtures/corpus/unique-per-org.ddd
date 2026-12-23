@@ -59,3 +59,8 @@ system UniquePerOrg {
     expect(api.items.getById(a1)).toThrow(404)
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Item { plural: Items }
+}

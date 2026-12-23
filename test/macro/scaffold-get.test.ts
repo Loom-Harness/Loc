@@ -46,6 +46,8 @@ const SYS = (platform: string, ctxMacro: string, apiMacro: string, body = "", ro
     resource st { for: Sales, kind: state, use: pg }
     deployable api { platform: ${platformSource(platform)}, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 5001 }
   }
+
+language Domain { term Order { plural: Orders } term Item { plural: Items } }
 `;
 
 const MACRO = (platform: string): string =>

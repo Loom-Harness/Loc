@@ -88,3 +88,9 @@ system ErrorCodes {
     expect(api.tickets.all().total).toBe(0)
   }
 }
+
+language Domain {
+  term Category { plural: Categories }
+  term Product { plural: Products }
+  term Ticket { plural: Tickets }
+}

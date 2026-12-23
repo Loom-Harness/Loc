@@ -70,3 +70,10 @@ system ScaffoldExistsGatedOp {
     api.categories.destroy(spare.id)
   }
 }
+
+language Domain {
+  term Category { plural: Categories }
+  term Seal { plural: Seals }
+  term Rack { plural: Racks }
+  term Relabeler { plural: Relabelers }
+}

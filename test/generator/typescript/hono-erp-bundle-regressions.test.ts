@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 /**
  * Emit the Hono project for a fixture of one `context { … }` block, optionally
@@ -51,7 +52,7 @@ async function gen(src: string): Promise<Map<string, string>> {
  * assertions read project-relative paths.
  */
 async function genHosted(src: string): Promise<Map<string, string>> {
-  const files = await generateSystemFiles(src);
+  const files = await generateSystemFiles(withPlurals(src));
   return new Map([...files].map(([k, v]) => [k.replace(/^api\//, ""), v]));
 }
 

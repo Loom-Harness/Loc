@@ -57,3 +57,9 @@ system ProjectionSplitSys {
     port: 4001
   }
 }
+
+language Domain {
+  term Visit { plural: Visits }
+  term VisitStats { plural: VisitStatses }
+  term Invoice { plural: Invoices }
+}

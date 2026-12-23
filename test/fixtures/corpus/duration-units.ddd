@@ -84,3 +84,7 @@ system DurationUnits {
     expect(api.stays.getById(zero)).toThrow(404)
   }
 }
+
+language Domain {
+  term Stay { plural: Stays }
+}

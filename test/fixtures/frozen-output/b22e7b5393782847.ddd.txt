@@ -16,3 +16,8 @@ system S {
   resource mainState { for: Main, kind: state, use: primary, inheritanceUsing: { ThingBase: sharedTable } }
   deployable d { platform: python  contexts: [Main]  dataSources: [mainState]  serves: MainApi  port: 4000  auth: required }
 }
+
+language Domain {
+  term ThingBase { plural: ThingBases }
+  term Thing { plural: Things }
+}

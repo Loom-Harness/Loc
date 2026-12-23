@@ -39,6 +39,8 @@ system Sys {
     serves: none
 }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 describe("F5d — dotnet orchestrator rewire (system mode)", () => {

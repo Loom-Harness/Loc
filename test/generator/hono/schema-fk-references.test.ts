@@ -16,6 +16,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system Acme {
@@ -43,7 +44,7 @@ system Acme {
 
 describe("hono drizzle schema — containment FK matches the migration", () => {
   it("indexes the FK by its real column name and declares .references()", async () => {
-    const files = await generateSystemFiles(SRC);
+    const files = await generateSystemFiles(withPlurals(SRC));
     const schema = nodeFile(files, "api/db/schema.ts");
     expect(schema, "the schema").toBeDefined();
     // Index name uses the real FK column (`project_id`), matching the migration.
@@ -104,7 +105,7 @@ describe("hono drizzle schema — value-collection FK matches the migration", ()
     // Drizzle reads and writes a part's `<VO>[]` in the child table the shared
     // migration creates, so its schema and the migration must agree on that
     // table's FK and index.
-    const files = await generateSystemFiles(VC_SRC);
+    const files = await generateSystemFiles(withPlurals(VC_SRC));
     const entries = [...files.entries()];
     const schema = nodeFile(files, "api/db/schema.ts");
     const sql = entries

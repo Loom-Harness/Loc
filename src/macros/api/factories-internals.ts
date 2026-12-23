@@ -31,8 +31,12 @@ export function _currentOrigin(): OriginToken | undefined {
 
 /** Internal API used by the expander.  Binds the active origin
  * for the duration of `fn`.  Restored on return — nested calls
- * (e.g. from sub-macros, when they land) compose correctly. */
-export function _withOrigin<T>(origin: OriginToken, fn: () => T): T {
+ * (e.g. from sub-macros, when they land) compose correctly.
+ *
+ * `undefined` clears it: a node that outlives the expansion (the built-in
+ * libraries, shared by every model) must not carry the call site that happened
+ * to build it first. */
+export function _withOrigin<T>(origin: OriginToken | undefined, fn: () => T): T {
   const prev = _activeOrigin;
   _activeOrigin = origin;
   try {

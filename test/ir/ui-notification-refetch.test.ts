@@ -30,7 +30,9 @@ function shop(handlerBody: string): string {
         page Home { route: "/" body: Heading { "hi" } }
       }
       deployable backend { platform: node  contexts: [Fulfillment]  serves: FulfillmentApi  port: 3000 }
-    }`;
+    }
+language Domain { term Order { plural: Orders } term Customer { plural: Customers } term W { plural: Ws } }
+`;
 }
 
 async function notification(handlerBody: string) {

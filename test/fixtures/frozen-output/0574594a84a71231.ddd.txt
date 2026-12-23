@@ -18,3 +18,7 @@ system St {
   deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: none }
   deployable webapp { platform: feliz design: corporate targets: api ui: App port: 3001 }
 }
+
+language Domain {
+  term Item { plural: Items }
+}

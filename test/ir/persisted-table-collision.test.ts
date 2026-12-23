@@ -8,8 +8,10 @@ import { describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
 import { persistedTablesOf } from "../../src/ir/validate/checks/table-name-checks.js";
 import { schemaFromModule } from "../../src/system/migrations-builder.js";
+import { RUNTIME_TABLES } from "../../src/util/runtime-tables.js";
 import { loadExampleModel, repoRoot, toLoomModel } from "../_helpers/index.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const system = (body: string) => `
 system R {
@@ -22,7 +24,7 @@ ${body}
 }`;
 
 async function collisions(body: string): Promise<string[]> {
-  const res = await validate(system(body));
+  const res = await validate(withPlurals(system(body)));
   return res.diagnostics
     .filter((d) => d.code === "loom.persisted-table-collision")
     .map((d) => d.message);
@@ -99,7 +101,12 @@ describe("loom.persisted-table-collision", () => {
 
 // Module-level machinery the builder adds beside the context-owned tables —
 // not derived from any declaration, so not the check's to enumerate.
-const INFRA = new Set(["_outbox", "audit_records", "provenance_records"]);
+const INFRA = new Set([
+  RUNTIME_TABLES.outbox,
+  RUNTIME_TABLES.inbox,
+  "audit_records",
+  "provenance_records",
+]);
 
 /** A fixture exercising every table kind the builder derives from a
  *  declaration: aggregate, entity part, `X id[]` join, `<VO>[]` child table
@@ -157,7 +164,7 @@ function agreement(loom: Awaited<ReturnType<typeof buildLoomModel>>): void {
 
 describe("persistedTablesOf agrees with schemaFromModule", () => {
   it("over a fixture covering every declaration-derived table kind", async () => {
-    const loom = await buildLoomModel(EVERY_KIND);
+    const loom = await buildLoomModel(withPlurals(EVERY_KIND));
     const kinds = new Set(
       loom.systems[0]!.subdomains[0]!.contexts.flatMap((c) =>
         persistedTablesOf(c).map((t) => t.kind),

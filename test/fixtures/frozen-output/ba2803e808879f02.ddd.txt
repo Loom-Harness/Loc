@@ -72,4 +72,7 @@ system FileStore {
     expect(api.attachments.getById(a)).toThrow(404)
   }
 }
+language Domain {
+  term Attachment { plural: Attachments }
+}
 // loom-test-source: test/fixtures/corpus/file-download.ddd
