@@ -34,7 +34,7 @@ system TenantLinks {
   subdomain Ops {
     permissions { manage }
     tenancy using Org { partnership using Partner(manage: manage) }
-    context Directory {
+    context Directory has handlers {
       aggregate Org has crud {
         name: string
       }
@@ -101,7 +101,7 @@ system TenantLinks {
     }
     // The partner rows live in a multitenant context of their own, so the row's
     // `other: Org id` is a reference into another context.
-    context Links has multitenancy {
+    context Links has multitenancy, handlers {
       // The author's partner row; the entry adds `other`, the gated create and
       // destroy, the events and the admin's link and unlink.
       aggregate Partner {
@@ -113,7 +113,7 @@ system TenantLinks {
       }
     }
   }
-  api OpsApi {
+  api OpsApi has routes(of: Ops) {
     route POST "/partners/link" send Links.LinkPartner
     route POST "/partners/unlink" send Links.UnlinkPartner
     route POST "/ping" send Directory.Ping

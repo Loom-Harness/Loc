@@ -147,6 +147,8 @@ export const SPECS = {
   // `AuditEntry[]` a backend serves at `GET /<agg>/{id}/history`.  A leaf: it
   // renders its own `<ol>`/`<li>` markup and takes no children.
   Timeline: { kind: "leaf", named: [{ key: "of", kind: "expr" }] },
+  // The state fields of the workflow instance an api read answers.
+  InstanceView: { kind: "leaf", named: [{ key: "of", kind: "expr" }] },
   // Syntax-highlighted code.  Two admissible shapes (like OperationForm): a
   // positional source literal (`CodeBlock { "const x = 1" }`) or the named
   // `source:` arg — distinct prop keys so each re-emits in the shape it was
