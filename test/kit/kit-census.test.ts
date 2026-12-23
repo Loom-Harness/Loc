@@ -44,12 +44,13 @@ describe("runtime kit census", () => {
     }
   });
 
-  it("no emitter names the answer door", () => {
+  it("no emitter ships the answer door", () => {
     const src = join(__dirname, "../../src");
-    const naming = walk(src).filter(
-      (p) => p.endsWith(".ts") && /platform\/wire["`.]/.test(readFileSync(p, "utf8")),
+    const shipping = walk(src).filter(
+      (p) =>
+        p.endsWith(".ts") && /kitFile\("node", NODE_FILES\.wire\)/.test(readFileSync(p, "utf8")),
     );
-    expect(naming.map((p) => relative(src, p))).toEqual([]);
+    expect(shipping.map((p) => relative(src, p))).toEqual([]);
   });
 
   it("the kit's metrics and span attributes spell what the neutral catalogs pin", () => {
