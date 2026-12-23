@@ -53,6 +53,7 @@ export type TargetRefusalSlug =
   | "match-await-standard-op"
   | "lifecycle-guard-event-sourced"
   | "tenant-owned-event-sourced"
+  | "tenant-event-retrieval-unscoped"
   | "resource-kind-unrealized"
   | "storage-type-unrealized"
   | "resource-knob-unrealized"
@@ -152,6 +153,10 @@ export type BackendConstruct =
   /** `is tenantOwned` on a `persistedAs: eventLog` aggregate — a stream
    *  that carries its tenant as stored-event metadata (`stream-tenancy.ts`). */
   | "capability:tenantOwned@event-sourced"
+  /** A criterion read (`Repo.all(…)`, a `retrieval`) that keeps the tenant
+   *  floor over a `tenantOwned` event-sourced aggregate: the stream has no
+   *  tenant column, so the runner itself must apply the floor. */
+  | "retrieval:tenant-scoped@event-sourced"
   /** `has sharing` on a state aggregate — the share aggregate it unfolds to
    *  and the row rules that open the row to its grantees (D-SHARING). */
   | "capability:shareable@aggregate"
@@ -270,6 +275,7 @@ export const BACKEND_CONSTRUCTS: readonly BackendConstruct[] = [
   "member:precondition@unrendered-shape",
   "effect:mutate-held-row@command-body",
   "capability:tenantOwned@event-sourced",
+  "retrieval:tenant-scoped@event-sourced",
   "capability:shareable@aggregate",
   "resource:cache@resource",
   "knob:readonly@resource",
@@ -739,6 +745,7 @@ const STATIC_HOST_BACKEND_ROWS: Readonly<Record<BackendConstruct, CapabilityVerd
   // A tenant-scoped event stream is stamped, scoped and carried as event
   // metadata (the node MikroORM event store is refused in `ADAPTER_REFUSALS`).
   "capability:tenantOwned@event-sourced": SUPPORTED,
+  "retrieval:tenant-scoped@event-sourced": SUPPORTED,
   "capability:shareable@aggregate": SUPPORTED,
   ...UNREALIZED_RESOURCES,
   ...COMMON_PAIRS,
@@ -762,6 +769,9 @@ const DOTNET_BACKEND: TargetCapabilityTable = {
   backendScopes: ["names:csharp-members"],
   backend: {
     ...STATIC_HOST_BACKEND_ROWS,
+    // The in-memory runner over a tenant event stream applies no tenant
+    // filter, on either persistence adapter.
+    "retrieval:tenant-scoped@event-sourced": refused("tenant-event-retrieval-unscoped"),
     // Both persistence adapters guard the UPDATE / DELETE of a relational or
     // embedded row (EF in a lock-and-check statement of the save's own
     // transaction, Dapper in the upsert's conflict `WHERE` and the DELETE's);
@@ -900,6 +910,7 @@ export const TARGET_CAPABILITIES: Readonly<Record<Platform, TargetCapabilityTabl
       "member:precondition@unrendered-shape": refused("save-precondition-unrendered"),
       "effect:mutate-held-row@command-body": SUPPORTED,
       "capability:tenantOwned@event-sourced": SUPPORTED,
+      "retrieval:tenant-scoped@event-sourced": SUPPORTED,
       "capability:shareable@aggregate": SUPPORTED,
       ...UNREALIZED_RESOURCES,
       ...COMMON_PAIRS,

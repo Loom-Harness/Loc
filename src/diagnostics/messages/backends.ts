@@ -188,6 +188,12 @@ export const messages = {
     target: unknown;
   }) =>
     `${p.what}: deployable '${p.dName}' (backend '${p.target}') imports the library type of that name into the units that also import the type, and Java binds one simple name per unit. Rename the type, or host the context on a backend that renders it.`,
+  "loom.target-unsupported#tenant-event-retrieval-unscoped": (p: {
+    what: unknown;
+    dName: unknown;
+    target: unknown;
+  }) =>
+    `${p.what}: deployable '${p.dName}' (backend '${p.target}') applies no tenant filter to a criterion read over an event stream, so it would answer every tenant's rows. Read with a declared \`find\`, host the aggregate on a node or java deployable, keep it state-sourced (drop persistedAs: eventLog), or — only if every tenant's rows are meant — say \`ignoring tenantOwned\` on the read.`,
   "loom.target-unsupported#tenant-owned-event-sourced": (p: {
     what: unknown;
     dName: unknown;

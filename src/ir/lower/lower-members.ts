@@ -514,11 +514,11 @@ function collectMutationTargets(statements: WorkflowStmtIR[], opCallTargets: Set
     if (st.kind === "op-call") {
       if (isGuardedCall(st)) continue;
       opCallTargets.add(st.target);
-    } else if (st.kind !== "if") {
+    } else if (st.kind !== "if" && st.kind !== "with-org") {
       // Every other nested body — a loop's, each branch of an `if let`, each
-      // `match` arm.  An `if` saves, at the end of each branch, every binding
-      // that branch dirties (`ifBranchSaves`), so it owes the enclosing scope
-      // nothing.
+      // `match` arm.  An `if` branch and a `with organizationContext.org`
+      // block save, at their own end, every binding they dirty
+      // (`ifBranchSaves`), so they owe the enclosing scope nothing.
       walkWorkflowStmtChildren(st, {
         workflowStmt: (c) => collectMutationTargets([c], opCallTargets),
       });

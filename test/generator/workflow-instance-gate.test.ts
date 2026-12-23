@@ -99,7 +99,7 @@ const BACKENDS = [
 // its own gate and calls the reader, the by-key read is a scaffolded query
 // handler whose dispatch function gates before the reader.
 const NODE_GUARD =
-  'if (!(currentUser.role === "supervisor")) throw new ForbiddenError("Forbidden: workflow Fulfilment instances");';
+  'if (!((!currentUser.isSystem) && (currentUser.role === "supervisor"))) throw new ForbiddenError("Forbidden: workflow Fulfilment instances");';
 
 describe("workflow instance-read gate", () => {
   it("node: gates BOTH instance routes, each before its read", async () => {

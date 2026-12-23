@@ -1096,8 +1096,8 @@ second workflow started by the event the first one emits.
 > **Principal.** A reactor / event starter has no request, so it runs as the
 > **system principal** ([D-REACTOR-SYSTEM-PRINCIPAL](decisions/D-REACTOR-SYSTEM-PRINCIPAL.md)): `currentUser.isSystem` is true, every claim is
 > empty, and the tenant is the triggering event's.  Gates on the operations it
-> calls are evaluated against it — `requires currentUser.isSystem || …` admits
-> it; a gate that reads `currentUser` without that disjunct is warned
+> calls admit it only through `currentUser.isSystem` — `requires
+> currentUser.isSystem || …`; a gate that no data lets it pass is warned
 > (`loom.reactor-gate-unsatisfiable`).  See [`language-reference/17-auth.md` § Reactors](language-reference/17-auth.md#reactors--the-system-principal-currentuserissystem).
 
 > **Status.** The parameter surface above parses, resolves, and

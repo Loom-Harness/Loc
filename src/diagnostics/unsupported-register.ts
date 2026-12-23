@@ -349,7 +349,8 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "each lifted by a corpus fixture that runs the pair on that backend (#4028), and so is a " +
       "`tenantOwned` event-sourced aggregate on node's mikroorm (`#tenant-owned-event-sourced`, #4686), " +
       "and a reference to a `tenantOwned` target persisted by a non-relational save " +
-      "(`#reference-admission-unrealized`, #5565), and a save-time precondition on a " +
+      "(`#reference-admission-unrealized`, #5565), a criterion read over a tenant-scoped event " +
+      "stream on .NET (`#tenant-event-retrieval-unscoped`, #7859), and a save-time precondition on a " +
       "`shape: document` aggregate (`#save-precondition-unrendered`)",
     mission: "#3592",
     verified: true,

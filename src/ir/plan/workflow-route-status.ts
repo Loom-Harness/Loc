@@ -48,9 +48,9 @@ export function workflowEntryErrorStatuses(wf: WorkflowIR, ctx: BoundedContextIR
 /** Every non-2xx status the workflow's command route declares, ascending and
  *  de-duplicated. */
 export function workflowRouteErrorStatuses(wf: WorkflowIR, ctx: BoundedContextIR): number[] {
-  // A `remove` in the body runs the aggregate's destroy gates, so it answers 403
+  // A create or `remove` in the body runs the aggregate's lifecycle gates, so it answers 403
   // like a `requires` of the body's own.
-  const guarded = workflowIsGuarded(wf) || removeIsGated(wf, ctx);
+  const guarded = workflowIsGuarded(wf) || callIsGated(wf, ctx);
   const base = errorStatuses("workflow", guarded, routeStatusResolver(ctx), {
     readsAggregate: workflowCanAnswerNotFound(wf, ctx),
   });
@@ -62,12 +62,19 @@ export function workflowRouteErrorStatuses(wf: WorkflowIR, ctx: BoundedContextIR
   );
 }
 
-/** True when a `remove` of the body carries the aggregate's destroy gate. */
-function removeIsGated(wf: WorkflowIR, ctx: BoundedContextIR): boolean {
+/** True when a `remove` or (on a live backend, `readsBeforeWrites`) a create of
+ *  the body carries a lifecycle gate of its aggregate. */
+function callIsGated(wf: WorkflowIR, ctx: BoundedContextIR): boolean {
+  const door = ctx.readsBeforeWrites ? "start" : "in-process";
   let gated = false;
   for (const top of wf.statements) {
     walkWorkflowStmtsDeep(top, (s) => {
-      if (s.kind === "repo-delete" && callGates(s, ctx, "in-process").length > 0) gated = true;
+      if (
+        (s.kind === "repo-delete" || s.kind === "factory-let") &&
+        callGates(s, ctx, door).length > 0
+      ) {
+        gated = true;
+      }
     });
   }
   return gated;
