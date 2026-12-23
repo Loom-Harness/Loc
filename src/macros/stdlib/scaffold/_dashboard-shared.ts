@@ -78,9 +78,9 @@ export const SERIES_COUNT = "rowCount";
  *  property stands in, so an aggregate modelling its own timestamp
  *  (`placedAt`, `occurredAt`) still charts.
  *
- *  ORDERING CAVEAT: a `createdAt` contributed by the `auditable` CAPABILITY is
+ *  ORDERING CAVEAT: a `createdAt` contributed by the `timestamped` / `attributed` CAPABILITY is
  *  only visible once that capability has expanded, and macro expansion is
- *  source order — so an `aggregate X is auditable` may reach this function
+ *  source order — so an `aggregate X is timestamped` may reach this function
  *  before its stamp exists and fall back to a declared datetime.  The series is
  *  still correct (it groups on a real column); only WHICH column can vary.  A
  *  declared `createdAt` is deterministic.

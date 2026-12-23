@@ -13,7 +13,7 @@ const SOURCE = `
   system S {
     subdomain D {
       context C {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           total: int
           derived dotted: int = this.total + 1
           derived bare: int = total + 1

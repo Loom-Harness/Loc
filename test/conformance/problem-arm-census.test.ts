@@ -199,13 +199,13 @@ describe("M-T9.25 — the 7807 arm census", () => {
   // Asserted per FILE, and that is the whole point: `toContain` over the joined
   // output is satisfied by `item.routes.ts` alone, which is why four releases of
   // ladder work never saw this.  The fixture is built so EVERY conflict rung is
-  // live — `versioned` (ConcurrencyError), `unique (name)` (SQLSTATE 23505) —
+  // live — `optimisticallyConcurrent` (ConcurrencyError), `unique (name)` (SQLSTATE 23505) —
   // and so all four router families are emitted at once.
   const LADDER_SOURCE = `
 system LadderCensus {
   subdomain S {
     context S has handlers {
-      aggregate Item is versioned has crud {
+      aggregate Item is optimisticallyConcurrent has crud {
         name: string
         qty: int
         unique (name)

@@ -2,7 +2,7 @@
 system Demo {
   subdomain S {
     context C has handlers {
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string
         avatar: File?
         operation rename(n: string) { name := n }

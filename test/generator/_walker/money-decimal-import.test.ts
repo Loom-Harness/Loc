@@ -104,7 +104,7 @@ describe("money intrinsics render in a page body on every JS frontend", () => {
     // The import is conditional, so a money-free page stays byte-identical.
     const files = await generateSystemFiles(`
       system S2 {
-        subdomain D { context C has handlers { aggregate A has crud { name: string } } }
+        subdomain D { context C has handlers { aggregate A is optimisticallyConcurrent, has crud { name: string } } }
         api Api has routes(of: D)
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
@@ -229,7 +229,7 @@ describe("the FormState alias rides a type-only import specifier (M-T1.23)", () 
       system OF {
         subdomain D {
           context C has handlers {
-            aggregate A has crud {
+            aggregate A is optimisticallyConcurrent, has crud {
               name: string
               price: money
               derived display: string = name
@@ -270,7 +270,7 @@ describe("a React component brings its own `Decimal` into scope (M-T1.23)", () =
       system CM {
         subdomain D {
           context C has handlers {
-            aggregate A has crud { name: string  price: money  derived display: string = name }
+            aggregate A is optimisticallyConcurrent, has crud { name: string  price: money  derived display: string = name }
           }
         }
         api Api has routes(of: D)
@@ -315,7 +315,7 @@ describe("the Svelte api module exports the dual FormState/Payload aliases (M-T1
     system SM {
       subdomain D {
         context C has handlers {
-          aggregate A has crud {
+          aggregate A is optimisticallyConcurrent, has crud {
             name: string
             price: money
             derived display: string = name
@@ -351,7 +351,7 @@ describe("the Svelte api module exports the dual FormState/Payload aliases (M-T1
       system SN {
         subdomain D {
           context C has handlers {
-            aggregate B has crud { name: string  derived display: string = name }
+            aggregate B is optimisticallyConcurrent, has crud { name: string  derived display: string = name }
           }
         }
         api Api has routes(of: D)

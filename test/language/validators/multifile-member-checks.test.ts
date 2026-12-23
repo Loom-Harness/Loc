@@ -31,7 +31,7 @@ async function errorsOf(dir: string, files: Record<string, string>): Promise<str
 }
 
 const DOMAIN = `subdomain L { context C has handlers {
-  aggregate A has crud { n: int
+  aggregate A is optimisticallyConcurrent, has crud { n: int
     invariant dup: n >= 0
     invariant dup: n <= 9 } } }
 `;

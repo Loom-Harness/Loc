@@ -16,7 +16,7 @@ const SRC = `
 system Sys {
   subdomain Sales {
     context Orders {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         name: string
       }
       aggregate Invoice persistedAs: eventLog {
@@ -24,7 +24,7 @@ system Sys {
       }
     }
     context Billing {
-      aggregate Receipt {
+      aggregate Receipt is optimisticallyConcurrent {
         amount: int
       }
     }
@@ -135,7 +135,7 @@ describe("resolveDataSourceConfig (with implicit defaults)", () => {
     // falls back to its pre-resource default shape.
     const noDsSrc = `
 system Sys {
-  subdomain Sales { context Orders { aggregate Order { name: string } } }
+  subdomain Sales { context Orders { aggregate Order is optimisticallyConcurrent { name: string } } }
   storage primary { type: postgres }
   deployable api { platform: dotnet, contexts: [Orders], port: 5000, serves: none
 }
@@ -150,7 +150,7 @@ system Sys {
   it("snake-cases a multi-word context name for the default", async () => {
     const camelSrc = `
 system Sys {
-  subdomain S { context OrderHistory { aggregate Snapshot { tag: string } } }
+  subdomain S { context OrderHistory { aggregate Snapshot is optimisticallyConcurrent { tag: string } } }
   storage primary { type: postgres }
   resource oh { for: OrderHistory, kind: state, use: primary }
   deployable api {
@@ -185,7 +185,7 @@ describe("resolveWorkflowIsolation", () => {
     const { sys, ctx } = await build(`
 system Sys {
   subdomain M { context C {
-    aggregate A { x: int }
+    aggregate A is optimisticallyConcurrent { x: int }
     workflow doIt transactional(serializable) {
       create() { }
     }
@@ -206,7 +206,7 @@ system Sys {
     const { sys, ctx } = await build(`
 system Sys {
   subdomain M { context C {
-    aggregate A { x: int }
+    aggregate A is optimisticallyConcurrent { x: int }
     workflow doIt transactional {
       create() { }
     }
@@ -227,7 +227,7 @@ system Sys {
     const { sys, ctx } = await build(`
 system Sys {
   subdomain M { context C {
-    aggregate A { x: int }
+    aggregate A is optimisticallyConcurrent { x: int }
     workflow doIt transactional {
       create() { }
     }
@@ -248,7 +248,7 @@ system Sys {
     const { sys, ctx } = await build(`
 system Sys {
   subdomain M { context C {
-    aggregate A { x: int }
+    aggregate A is optimisticallyConcurrent { x: int }
     aggregate B persistedAs: eventLog { y: int }
     workflow doIt transactional {
       create() { }
@@ -288,7 +288,7 @@ describe("isDocumentShaped", () => {
   it("defaults to relational when nothing declares a shape", async () => {
     const { sys, ctx } = await build(`
 system Sys {
-  subdomain M { context C { aggregate A { x: int } } }
+  subdomain M { context C { aggregate A is optimisticallyConcurrent { x: int } } }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
   deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 5000, serves: none
@@ -301,7 +301,7 @@ system Sys {
   it("is a document when the state binding names the aggregate `document`", async () => {
     const { sys, ctx } = await build(`
 system Sys {
-  subdomain M { context C { aggregate A { x: int } } }
+  subdomain M { context C { aggregate A is optimisticallyConcurrent { x: int } } }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg, shape: { A: document } }
   deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 5000, serves: none
@@ -314,7 +314,7 @@ system Sys {
   it("is a document through a binding no deployable lists", async () => {
     const { sys, ctx } = await build(`
 system Sys {
-  subdomain M { context C { aggregate A { x: int } } }
+  subdomain M { context C { aggregate A is optimisticallyConcurrent { x: int } } }
   storage pg { type: postgres }
   deployable api { platform: dotnet, contexts: [C], port: 5000, serves: none
 }
@@ -327,7 +327,7 @@ system Sys {
   it("is relational when the binding's entry says `relational`", async () => {
     const { sys, ctx } = await build(`
 system Sys {
-  subdomain M { context C { aggregate A { x: int } } }
+  subdomain M { context C { aggregate A is optimisticallyConcurrent { x: int } } }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg, shape: { A: relational } }
   deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 5000, serves: none
@@ -340,7 +340,7 @@ system Sys {
   it("leaves an aggregate the map does not name relational", async () => {
     const { sys, ctx } = await build(`
 system Sys {
-  subdomain M { context C { aggregate A { x: int }  aggregate B { y: int } } }
+  subdomain M { context C { aggregate A is optimisticallyConcurrent { x: int }  aggregate B is optimisticallyConcurrent { y: int } } }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg, shape: { A: document } }
   deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 5000, serves: none

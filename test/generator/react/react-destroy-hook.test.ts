@@ -13,11 +13,11 @@ const FIXTURE = `
   system S {
     subdomain Ops {
       context Ops has handlers {
-        aggregate Widget has crud {
+        aggregate Widget is optimisticallyConcurrent, has crud {
           label: string
           size: int
         }
-        aggregate Gadget { name: string }
+        aggregate Gadget is optimisticallyConcurrent { name: string }
       }
     }
     api OpsApi has routes(of: Ops)

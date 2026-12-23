@@ -40,8 +40,8 @@ in these docs.
 - **Context boundaries**: a context's declarations are internal unless marked `published`.
 - **Reads that span contexts on one database**, compiled to a single query, and several databases per deployable, each context in one schema of one of them.
 - **Typed ports and adapters** for outside systems, with hand-written fakes for tests.
-- **Authorization that narrows a role to some rows inside a tenant**, and reach into another org anchored on stored data.
-- **Tenancy declared on the context** (`context Billing has multitenancy`), with the way a request names its org chosen per deployable, and events into another org written as an explicit `with organizationContext.org = x { emit … }`.
+- **Authorization that narrows a role to some rows inside a tenant**, and reach into another tenant anchored on stored data.
+- **Tenancy declared on the context** (`context Billing has multitenancy`), with the way a request names its tenant chosen per deployable, and events into another tenant written as an explicit `with currentTenant = x { emit … }`.
 - **A request key that makes a repeated command safe.**
 - **Money with a currency**, date arithmetic and string parsing in the standard library.
 - **An application frame written in the model**, replacing layouts and menus, which leave the language.

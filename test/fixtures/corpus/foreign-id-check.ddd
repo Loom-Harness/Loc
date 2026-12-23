@@ -18,19 +18,19 @@ system ForeignIdCheck {
   subdomain Sales {
     tenancy using Org
     context Accounts has handlers {
-      aggregate Org { name: string }
+      aggregate Org is optimisticallyConcurrent { name: string }
     }
 
     context Customers has handlers {
-      aggregate Customer is tenantOwned {
+      aggregate Customer is tenantOwned, optimisticallyConcurrent {
         name: string
         create(name: string) { name := name }
       }
-      aggregate Vault is tenantOwned {
+      aggregate Vault is tenantOwned, optimisticallyConcurrent {
         code: string
         create(code: string) { code := code }
       }
-      aggregate Region {
+      aggregate Region is optimisticallyConcurrent {
         name: string
         create(name: string) { name := name }
       }
@@ -40,7 +40,7 @@ system ForeignIdCheck {
     }
 
     context Orders has handlers {
-      aggregate Order is tenantOwned has crud {
+      aggregate Order is tenantOwned, optimisticallyConcurrent has crud {
         item: string
         customer: Customers.Customer id
         vault: Customers.Vault id?

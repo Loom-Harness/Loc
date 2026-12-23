@@ -41,4 +41,3 @@ Re-check the state with `gh api repos/Loom-Harness/Loc/issues/<n> --jq .state` b
 | `xs.first(pred)` | Predicate dropped | #7426 |
 | `"${x}"` | Emitted literally | #7443 |
 | `header "Authorization"` binding | Accepted against the target language | #7445 |
-| `is versioned` on node | No-op | #7448 |

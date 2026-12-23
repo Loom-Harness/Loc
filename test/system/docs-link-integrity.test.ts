@@ -17,7 +17,7 @@ const docsDir = path.join(repoRoot, "docs");
 function liveDocs(): string[] {
   // README.md is the repo's single most-read file and sat outside the only doc
   // gate there is, which is how its three advertised live-site links pointed at
-  // a 404 org for as long as they did.
+  // a 404 tenant for as long as they did.
   const out = [path.join(repoRoot, "CLAUDE.md"), path.join(repoRoot, "README.md")];
   const walk = (dir: string, recurse: boolean) => {
     if (!fs.existsSync(dir)) return;
@@ -43,14 +43,17 @@ const WAIVED_LINKS = new Set<string>([
 ]);
 
 /** Hosts and paths that moved and must never be advertised again.  The repo
- *  moved org (`lemmit/Loc` → `Loom-Harness/Loc`), and the github.io hostname
+ *  moved tenant (`lemmit/Loc` → `Loom-Harness/Loc`), and the github.io hostname
  *  does NOT redirect: `lemmit.github.io/Loc/` is a hard 404, so every doc, every
  *  playground string and every scaffolded project's README pointed users at a
  *  dead page.  A denylist is the only form of this check that survives the NEXT
  *  move — it names the file the day it happens. */
 const DEAD_HOSTS: ReadonlyArray<{ pattern: RegExp; why: string }> = [
-  { pattern: /lemmit\.github\.io/, why: "old org's Pages host — 404s; use loom-harness.github.io" },
-  { pattern: /github\.com\/lemmit\//, why: "old org — use github.com/Loom-Harness/" },
+  {
+    pattern: /lemmit\.github\.io/,
+    why: "old tenant's Pages host — 404s; use loom-harness.github.io",
+  },
+  { pattern: /github\.com\/lemmit\//, why: "old tenant — use github.com/Loom-Harness/" },
 ];
 
 /** Files that may still name a dead host because the mention IS the history
@@ -87,15 +90,15 @@ describe("live docs never link to a missing doc", () => {
 
   it("no live surface advertises a host that moved", () => {
     const offenders: string[] = [];
-    // Wider than liveDocs(): the org name is baked into scaffolded projects
+    // Wider than liveDocs(): the tenant name is baked into scaffolded projects
     // (`src/cli/new-templates.ts`) and the playground's crash-report target, so
     // a docs-only sweep would call this clean while every NEW user project
     // shipped the dead link.
     //
     // `web/e2e` is in the list because leaving it out cost a CI cycle.  The
-    // first version of this sweep covered the SOURCES of the org name but not
+    // first version of this sweep covered the SOURCES of the tenant name but not
     // the specs that PIN it, so `crash-reporting.spec.ts` and
-    // `problems-and-help.spec.ts` went on asserting the dead org — a golden
+    // `problems-and-help.spec.ts` went on asserting the dead tenant — a golden
     // frozen on the defect, which is how the playground leg went red on a
     // branch whose whole point was removing that host.  A gate that watches
     // only one side of an assertion is half a gate.

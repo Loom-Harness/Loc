@@ -73,7 +73,7 @@ const SYS_V1 = `system Shop {
 
   subdomain Selling {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         reference: string
         total: int
       }

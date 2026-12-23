@@ -196,7 +196,7 @@ describe("workflow own-state assignment — validation", () => {
       system S {
         subdomain M {
           context C {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: string
               operation place() { status := "Placed"  emit OrderPlaced { order: id, at: now() } }
             }
@@ -231,7 +231,7 @@ describe("workflow own-state assignment — validation", () => {
 describe("workflow unrecognised statement nested in a loop", () => {
   const nested = (inner: string) => `
     subdomain S { context C {
-      aggregate Item has crud { n: int  operation bump() { n := n + 1 } }
+      aggregate Item is optimisticallyConcurrent, has crud { n: int  operation bump() { n := n + 1 } }
       criterion Any of Item = n >= 0
       workflow W {
         create() {

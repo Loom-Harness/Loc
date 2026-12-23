@@ -40,7 +40,7 @@ const ELIXIR_SYSTEM = `
 system PagedShop {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order { code: string  region: string }
+      aggregate Order is optimisticallyConcurrent { code: string  region: string }
     }
   }
   api OrdersApi has routes(of: Sales)

@@ -16,12 +16,12 @@ const source = (persistence: string) => `language S {
 system S {
   subdomain Docs {
     context Docs has handlers {
-      aggregate Doc is versioned has crud {
+      aggregate Doc is optimisticallyConcurrent has crud {
         title: string
         entity Line { note: string }
         contains lines: Line[]
       }
-      aggregate Memo is versioned has crud { body: string }
+      aggregate Memo is optimisticallyConcurrent has crud { body: string }
     }
   }
   api A has routes(of: Docs)

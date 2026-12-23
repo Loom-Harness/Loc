@@ -14,7 +14,7 @@ const SRC = `
     user { id: string role: string }
     subdomain S {
       context Tickets has handlers {
-        aggregate Ticket {
+        aggregate Ticket is optimisticallyConcurrent {
           subject: string  open: bool
           operation close() requires currentUser.role == agent { open := false }
         }

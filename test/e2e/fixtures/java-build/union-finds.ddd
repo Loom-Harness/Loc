@@ -2,7 +2,7 @@ system UF {
   subdomain D {
     context Shop has handlers {
       error NotFound { resource: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
       }
       criterion OrdersByCode(code: string) of Order = this.code == code

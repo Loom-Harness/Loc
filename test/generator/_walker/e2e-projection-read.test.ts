@@ -24,7 +24,7 @@ const SYS = `
     subdomain Orders {
       context Orders has handlers {
         enum BoardStatus { Placed Shipped }
-        aggregate Order has crud {
+        aggregate Order is optimisticallyConcurrent, has crud {
           status: string
           operation place() {
             precondition status == "Draft"

@@ -18,7 +18,7 @@ const SRC = `
 system Acme {
   subdomain People {
     context P has handlers {
-      aggregate Engineer {
+      aggregate Engineer is optimisticallyConcurrent {
         handle: string
         onCall: bool
       }

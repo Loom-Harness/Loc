@@ -2,14 +2,14 @@
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         qty: int
         unitPrice: int
         derived subtotal: int = qty * unitPrice
         derived withTax: int = subtotal + subtotal
         derived label: string = "n=" + withTax
       }
-      aggregate Coupon has crud {
+      aggregate Coupon is optimisticallyConcurrent, has crud {
         code: string
         pct: int
         derived doubled: int = pct + pct

@@ -18,8 +18,8 @@ system S {
   roles { admin }
   user { id: string  tenantId: string  role: string }
   subdomain D { tenancy using Org context C {
-    aggregate Org has crud { name: string }
-    aggregate Doc is tenantOwned has crud { title: string }
+    aggregate Org is optimisticallyConcurrent, has crud { name: string }
+    aggregate Doc is tenantOwned, optimisticallyConcurrent has crud { title: string }
     policy {
       allow write on Org when currentUser.role == admin
       allow read on Doc as d where d.title == currentUser.tenantId

@@ -171,8 +171,8 @@ describe("loom.hosted-type-name-collision — one deployable, one namespace per 
     const src = `
 system S {
   subdomain O {
-    context Sales has handlers { aggregate Order has crud { n: int } }
-    context Billing has handlers { aggregate Order has crud { n: int } }
+    context Sales has handlers { aggregate Order is optimisticallyConcurrent, has crud { n: int } }
+    context Billing has handlers { aggregate Order is optimisticallyConcurrent, has crud { n: int } }
   }
   api A has routes(of: O)
   storage pg { type: postgres }
@@ -295,12 +295,12 @@ system S {
   subdomain O {
     tenancy using Org
     context Sales has handlers {
-      aggregate Org has crud { name: string }
-      aggregate Deal is tenantOwned, auditable has sharing, crud { total: Money }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Deal is tenantOwned, timestamped, attributed, optimisticallyConcurrent has sharing, crud { total: Money }
       policy { allow share on Deal when currentUser.role == "m"  allow write own on Deal when currentUser.role == "m" }
     }
     context Billing has handlers {
-      aggregate Bill is tenantOwned, auditable has sharing, crud { total: Money }
+      aggregate Bill is tenantOwned, timestamped, attributed, optimisticallyConcurrent has sharing, crud { total: Money }
       policy { allow share on Bill when currentUser.role == "m"  allow write own on Bill when currentUser.role == "m" }
     }
   }
@@ -380,12 +380,12 @@ system S {
   subdomain O {
     tenancy using Org
     context Sales has handlers {
-      aggregate Org has crud { name: string }
-      aggregate Deal is tenantOwned, auditable has sharing, crud { title: string }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Deal is tenantOwned, timestamped, attributed, optimisticallyConcurrent has sharing, crud { title: string }
       policy { allow share on Deal when currentUser.role == "m"  allow write own on Deal when currentUser.role == "m" }
     }
     context Billing has handlers {
-      aggregate Deal is tenantOwned, auditable has sharing, crud { title: string }
+      aggregate Deal is tenantOwned, timestamped, attributed, optimisticallyConcurrent has sharing, crud { title: string }
       policy { allow share on Deal when currentUser.role == "m"  allow write own on Deal when currentUser.role == "m" }
     }
   }
@@ -461,7 +461,7 @@ describe("dotnet commandHandler type and file names", () => {
   const src = (handler: string) => `
 system S {
   subdomain O { context O has handlers {
-    aggregate Order has crud {
+    aggregate Order is optimisticallyConcurrent, has crud {
       qty: int
       operation bump(n: int) { qty := qty + n }
     }

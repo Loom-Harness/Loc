@@ -4,13 +4,13 @@
 // an api the ui targets:
 //
 //   OrgSwitch {
-//     mine:   DeskApi.myMemberships   // { org, name, role } per membership ("Your orgs")
+//     mine:   DeskApi.myMemberships   // { tenant, name, role } per membership ("Your tenants")
 //     others: DeskApi.searchOrgs      // the registry search ("Support access")
 //   }
 //
 // One plan fact, read by the validator and by the React emitter: what each
 // operand is, which fields of the rows the switcher reads, and which paths are
-// tenant-less (the client sends no `x-org-context` on them).
+// tenant-less (the client sends no `x-tenant-context` on them).
 
 import type { AggregateIR, ExprIR, SystemIR, TypeIR, UiIR } from "../types/loom-ir.js";
 import { forEachUiExpr } from "../util/model-exprs.js";
@@ -73,8 +73,8 @@ const pagedElementOf = (t: TypeIR | undefined): string | undefined =>
     ? t.arg.name
     : undefined;
 
-/** The fields of one "Your orgs" row. */
-const FEED_ROW_FIELDS = ["org", "name", "role"] as const;
+/** The fields of one "Your tenants" row. */
+const FEED_ROW_FIELDS = ["tenant", "name", "role"] as const;
 
 /** Whether the declaration `name` (a projection or a response record) declares
  *  every field of `fields`. */
@@ -131,7 +131,7 @@ export function planOrgSwitch(
   const mine = opRef(orgSwitchOperand(call, "mine"), "route");
   const row = elementOf(mine?.pageApiOp.responseType);
   if (!mine || row === undefined || !hasFields(sys, row, FEED_ROW_FIELDS))
-    return bad("mine", "a GET route answering a list of rows with `org`, `name` and `role`");
+    return bad("mine", "a GET route answering a list of rows with `tenant`, `name` and `role`");
   const others = opRef(orgSwitchOperand(call, "others"), "route");
   const search = others?.pageApiOp.params.find((p) => p.location === "query");
   if (!others || pagedElementOf(others.pageApiOp.responseType) !== registry || !search)

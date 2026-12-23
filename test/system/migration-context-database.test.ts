@@ -15,10 +15,10 @@ const model = (billingOn: string, dataSources: string) => `
 system P {
   subdomain D {
     context Sales has handlers {
-      aggregate Order has crud { ref: string }
+      aggregate Order is optimisticallyConcurrent, has crud { ref: string }
     }
     context Billing has handlers {
-      aggregate Bill has crud { amt: int }
+      aggregate Bill is optimisticallyConcurrent, has crud { amt: int }
     }
   }
   api DApi has routes(of: D)

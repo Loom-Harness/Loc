@@ -11,7 +11,7 @@ Macros expand at AST phase ②, so a synthesised member is indistinguishable fro
 The header after a declaration's name carries two words: `is` names capabilities, `has` attaches macro calls. A macro is admitted on exactly four hosts — `aggregate`, `context`, `ui`, and `api` — matching the four macro target kinds (`MacroTarget` in [`src/macros/api/define.ts`](../../src/macros/api/define.ts)). Items are comma-separated and applied left to right, so they compose; either word may repeat, and a bare name after a comma continues the previous word:
 
 ```ddd
-aggregate Order is softDeletable has softDelete {   // capability, then macro
+aggregate Order is softDeletable, optimisticallyConcurrent has softDelete {   // capability, then macro
   reference: string
 }
 ```
@@ -82,28 +82,29 @@ They share the declaration header and are easy to conflate, but they are differe
 | Hosts | aggregate / context / ui / api | aggregate / context only |
 | Takes args | yes | no |
 
-A capability takes no arguments, so `is auditable(by: x)` is `loom.macro-arg-unknown`. A macro wins a name it shares with a capability, so a `capability` named like a built-in macro (`capability crud { … }`) would never apply and is `loom.capability-shadowed-by-macro`.
+A capability takes no arguments, so `is timestamped(by: x)` is `loom.macro-arg-unknown`. A macro wins a name it shares with a capability, so a `capability` named like a built-in macro (`capability crud { … }`) would never apply and is `loom.capability-shadowed-by-macro`.
 
 Five capabilities ship built in ([`src/macros/prelude.ts`](../../src/macros/prelude.ts)); a workspace `capability` of the same name shadows the prelude one:
 
 | Capability | Adds |
 |---|---|
-| `auditable` | `createdAt` / `updatedAt` / `createdBy` / `updatedBy` (all `managed`) + the `onCreate` / `onUpdate` stamp rules |
+| `timestamped` | `createdAt` / `updatedAt` (`managed`) + the `onCreate` / `onUpdate` stamp rules |
+| `attributed` | `createdBy` / `updatedBy` (`managed`) + the principal stamp rules |
 | `softDeletable` | `isDeleted` (`internal`) + `deletedAt?` (`managed`) + `filter !this.isDeleted` |
 | `tenantOwned` | `tenantId` (`internal`) + the principal-claim stamp + the tenant read filter ([Tenancy](../tenancy.md)) |
 | `tenantRegistry` | none — marks the flat tenant registry aggregate |
-| `versioned` | `version: int token = 1` — the optimistic-concurrency marker |
+| `optimisticallyConcurrent` | `rowVersion: int token = 1` — the optimistic-concurrency marker |
 
 ## `crud`
 
-`has crud` on an aggregate inspects the host's field list and emits a generated `update(...)` operation (one parameter per **writable update field**, body assigning each to its field), plus a canonical `create(...)` factory and a `destroy {}` terminator. "Writable update field" = a property whose access modifier admits external writes — `managed` / `token` / `internal` are dropped, `immutable` is dropped from `update` but kept by `create` (settable once, at creation), `secret` stays on both. Fields contributed by another capability/macro (e.g. `createdAt` from `auditable`) and any field targeted by a `stamp onCreate` / `stamp onUpdate` are skipped regardless of access.
+`has crud` on an aggregate inspects the host's field list and emits a generated `update(...)` operation (one parameter per **writable update field**, body assigning each to its field), plus a canonical `create(...)` factory and a `destroy {}` terminator. "Writable update field" = a property whose access modifier admits external writes — `managed` / `token` / `internal` are dropped, `immutable` is dropped from `update` but kept by `create` (settable once, at creation), `secret` stays on both. Fields contributed by another capability/macro (e.g. `createdAt` from `timestamped`) and any field targeted by a `stamp onCreate` / `stamp onUpdate` are skipped regardless of access.
 
 Pass `updateOnly: true` to suppress `create`/`destroy` — for composing with a macro or capability that owns the create/delete lifecycle.
 
 ::: tabs macro
 == written
 ```ddd
-aggregate Product has crud {
+aggregate Product is optimisticallyConcurrent, has crud {
   name: string
   price: decimal
   sku: string immutable        // create-only: dropped from update
@@ -112,7 +113,7 @@ aggregate Product has crud {
 ```
 == expanded
 ```ddd
-aggregate Product {
+aggregate Product is optimisticallyConcurrent {
   name: string
   price: decimal
   sku: string immutable
@@ -166,13 +167,13 @@ Soft delete is split deliberately: the **state + read filter** ship as the built
 == written
 ```ddd
 context Sales {
-  aggregate Order is softDeletable has softDelete { reference: string }
+  aggregate Order is softDeletable, optimisticallyConcurrent has softDelete { reference: string }
 }
 ```
 == expanded (unfolding `softDelete` only)
 ```ddd
 context Sales {
-  aggregate Order is softDeletable {   // the capability stays — unfold ejects one call
+  aggregate Order is softDeletable, optimisticallyConcurrent {   // the capability stays — unfold ejects one call
     reference: string
 
     operation softDelete() {
@@ -219,13 +220,13 @@ public restore(): void   { this._isDeleted = false; this._deletedAt = null; }
 == written
 ```ddd
 context Billing has softDeleteByDefault {
-  aggregate Invoice { number: string }
+  aggregate Invoice is optimisticallyConcurrent { number: string }
 }
 ```
 == expanded (one unfold level)
 ```ddd
 context Billing is softDeletable {   // ← fans the capability to every aggregate
-  aggregate Invoice has softDelete { number: string }   // ← ops added per child
+  aggregate Invoice is optimisticallyConcurrent, has softDelete { number: string }   // ← ops added per child
 }
 ```
 ::: end
@@ -300,7 +301,7 @@ The same "one macro emits, its pair binds to it" split covers the handler and ro
 == written
 ```ddd
 context Catalog has handlers {
-  aggregate Product {
+  aggregate Product is optimisticallyConcurrent {
     name: string
     price: money
     operation rename(newName: string) { name := newName }
@@ -345,7 +346,7 @@ An operation whose result is an expected failure (`T or E`, a union with an `err
 ```ddd
 context Sales has handlers {
   error Unsettled { code: string }
-  aggregate Order has crud {
+  aggregate Order is optimisticallyConcurrent, has crud {
     code: string
     paid: int
     operation close(): Order or Unsettled {
@@ -392,7 +393,7 @@ An operation with a `when` guard whose gates read no parameter gets a **permissi
 == written
 ```ddd
 context Support has handlers {
-  aggregate Ticket {
+  aggregate Ticket is optimisticallyConcurrent {
     owner: string
     closed: bool managed = false
     operation close() when !closed { closed := true }
@@ -429,7 +430,7 @@ return httpCtx.json(({ allowed: ((!o.closed)) }) as unknown, 200);
 == written
 ```ddd
 context Catalog has pagedHandler(of: Named) {
-  aggregate Product { name: string  price: money }
+  aggregate Product is optimisticallyConcurrent { name: string  price: money }
   criterion Named(needle: string) of Product = this.name == needle
 }
 ```
@@ -449,7 +450,7 @@ Over a `retrieval`, the retrieval's `where` filters the page and its `sort:` is 
 == written
 ```ddd
 context Catalog has pagedHandler(of: Cheapest, requires: Staff) {
-  aggregate Product { name: string  price: money }
+  aggregate Product is optimisticallyConcurrent { name: string  price: money }
   policy Staff(): bool = currentUser.role == staff
   criterion Named(needle: string) of Product = this.name == needle
   retrieval Cheapest(needle: string) of Product { where Named(needle)  sort: [price asc] }
@@ -490,7 +491,7 @@ const orderBy = Object.hasOwn(sortColumns, sort)
 ```ddd
 subdomain Sales {
   context Catalog has handlers {      // emits the handlers …
-    aggregate Product { name: string }
+    aggregate Product is optimisticallyConcurrent { name: string }
   }
 }
 api SalesApi has routes(of: Sales)   // … and this emits the routes onto them
@@ -514,11 +515,11 @@ const ProductTotalsResponse = ProductTotalsRow.openapi("ProductTotalsResponse");
 ```
 ::: end
 
-## Audit — the built-in `capability auditable`
+## Audit columns — `timestamped` and `attributed`
 
-> **Not a macro.** `audit` / `auditable` no longer exist as macros. Audit ships as the built-in `capability auditable` — apply it with `is auditable`, not a `has` item.
+> **Not macros.** The audit columns ship as built-in capabilities — apply them with `is`, not a `has` item.
 
-The capability adds the four canonical fields (`createdAt`, `updatedAt`, `createdBy: User id`, `updatedBy: User id`, all `managed`) and the context-level `onCreate` / `onUpdate` stamping rules (`createdAt := now()`, `createdBy := currentUser`, etc.). Fields + the `is` opt-in are per-aggregate; the stamp rules are a context-level concern, so they live in the capability, not on each aggregate. See [Capabilities](11-capabilities-filters-stamps.md).
+`timestamped` adds `createdAt` / `updatedAt`, `attributed` adds `createdBy: User id` / `updatedBy: User id` (all `managed`), each with its `onCreate` / `onUpdate` stamping rules (`createdAt := now()`, `createdBy := currentUser`, etc.). See [Capabilities](11-capabilities-filters-stamps.md).
 
 ## Validation gates
 
@@ -559,7 +560,7 @@ ui W has scaffoldAggregate(of: Nope) { }
 Code a macro synthesises is checked like code you wrote. A check that fails inside it has no source text of its own to point at, so it is reported on the macro's name in the header item that produced it, keeps its own code, and names the macro (`loom.macro-synthesised` is the attribution's wording, not a separate diagnostic):
 
 ```ddd
-aggregate Lease has crud, withLateFees(ratePct: 7) {   // withLateFees assigns a string to a money field
+aggregate Lease is optimisticallyConcurrent, has crud, withLateFees(ratePct: 7) {   // withLateFees assigns a string to a money field
   monthlyRent: money
 }
 // 4:37 error: Cannot assign 'string' to 'money' (in code synthesised by 'withLateFees')
@@ -612,12 +613,12 @@ A `ui`-target macro also offers **per-page** unfolds — "Unfold page 'Orders / 
 
 ```ddd
 // before — cursor on `crud`, run "Unfold macro 'crud'"
-aggregate Product has crud { name: string  price: decimal }
+aggregate Product is optimisticallyConcurrent, has crud { name: string  price: decimal }
 ```
 ↓
 ```ddd
 // after — the header is gone, the operations are now plain source
-aggregate Product {
+aggregate Product is optimisticallyConcurrent {
   name: string
   price: decimal
 
@@ -639,7 +640,7 @@ aggregate Product {
 
 ## Cross-references
 
-- [Capabilities](11-capabilities-filters-stamps.md) — the `filter` / `stamp` / `is` surface the built-in `auditable` / `softDeletable` capabilities and the `softDelete` macro build on.
+- [Capabilities](11-capabilities-filters-stamps.md) — the `filter` / `stamp` / `is` surface the built-in `timestamped` / `softDeletable` capabilities and the `softDelete` macro build on.
 - [UI pages](15-ui-pages-structure.md) — the page DSL the scaffold macros emit.
 - [Repositories & queries](10-repositories-and-queries.md) — the `projection` read model `dashboard` emits, the `criterion` the paged scaffolds take, and the `ignoring` bypass.
 - [`../scaffold-macros.md`](../scaffold-macros.md) — the authoritative stdlib reference.

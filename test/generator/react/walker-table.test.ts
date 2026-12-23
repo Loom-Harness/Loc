@@ -38,7 +38,7 @@ describe("Table primitive", () => {
         api SalesApi has routes(of: Sales)
         subdomain Sales {
           context C has handlers {
-            aggregate Order { customerId: string }
+            aggregate Order is optimisticallyConcurrent { customerId: string }
           }
         }
         ui WebApp {
@@ -90,7 +90,7 @@ describe("Table primitive", () => {
         api SalesApi has routes(of: Sales)
         subdomain Sales {
           context C has handlers {
-            aggregate Order { customerId: string }
+            aggregate Order is optimisticallyConcurrent { customerId: string }
           }
         }
         ui WebApp {
@@ -121,7 +121,7 @@ describe("Table primitive", () => {
         api SalesApi has routes(of: Sales)
         subdomain Sales {
           context C has handlers {
-            aggregate Order { status: string }
+            aggregate Order is optimisticallyConcurrent { status: string }
           }
         }
         ui WebApp {
@@ -158,7 +158,7 @@ describe("Table primitive", () => {
         api SalesApi has routes(of: Sales)
         subdomain Sales {
           context C has handlers {
-            aggregate Order { x: int }
+            aggregate Order is optimisticallyConcurrent { x: int }
           }
         }
         ui WebApp {
@@ -195,7 +195,7 @@ describe("Table primitive", () => {
         api SalesApi has routes(of: Sales)
         subdomain Sales {
           context C has handlers {
-            aggregate Order { x: int }
+            aggregate Order is optimisticallyConcurrent { x: int }
           }
         }
         ui WebApp {

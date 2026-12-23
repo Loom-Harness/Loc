@@ -4,7 +4,7 @@ system GateShop {
   api ShopApi has routes(of: Catalog)
   subdomain Catalog {
     context Cat has handlers {
-      aggregate Product {
+      aggregate Product is optimisticallyConcurrent {
         name:   string
         price:  money
         active: bool

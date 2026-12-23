@@ -1,6 +1,6 @@
-// Entity history (docs/audit.md) — the READ side of the `audited` command
+// Entity history (docs/audit.md) — the READ side of the `changeAudited` entry
 // trail: `GET /<aggregates>/{id}/history`, derived by enrichment onto every
-// audited aggregate and served from the module's `audit_records` rows.
+// change-audited aggregate and served from the context's audit entries.
 //
 // Split out from `audited.ddd` (the WRITE-side fixture) so the read path has
 // its own answer key.  All five backends serve it (the manifest row is ALL),
@@ -23,7 +23,7 @@
 //     snapshots rather than storing it: the timeline says what happened, not
 //     what existed.
 //   - `version` appears in NEITHER entry, even though the entity read shows it
-//     — the `versioned` counter increments on every command, so leaving it in
+//     — the `optimisticallyConcurrent` counter increments on every command, so leaving it in
 //     would make stamp churn most of the timeline.
 //
 // The counts are asserted here; the exact bodies are pinned by the wire golden,
@@ -56,7 +56,7 @@ system AuditHistorySystem {
   }
   subdomain Ordering {
     context Ordering has handlers, getHandler(of: ByReference) {
-      aggregate Order audited is versioned, timestamped {
+      aggregate Order is changeAudited, optimisticallyConcurrent, timestamped {
         reference: string
         quantity: int
         // `status` defaults on the FIELD, not in the create body: a create-body
@@ -96,21 +96,17 @@ system AuditHistorySystem {
       // on every read of the row, and the history route resolves the entity
       // through that same read before it touches `audit_records` — so a hidden
       // row's trail is a 404, not a disclosure.
-      aggregate Memo audited is softDeletable has softDelete {
+      aggregate Memo is changeAudited, softDeletable, optimisticallyConcurrent has softDelete {
         text: string
         create(text: string) { text := text }
       }
-      // LIFECYCLE-ONLY audit (the behavioural form of the per-backend
-      // audit pins): nothing is audited aggregate-wide — only the
-      // `create` and the `destroy` — so this aggregate is the one whose
-      // `audit_records` table and history route exist for its lifecycle alone.
-      // The create entry carries every field as null → value; `pay` is NOT
-      // audited, so it moves the row and leaves the trail alone.
-      aggregate Invoice {
+      // The LIFECYCLE aggregate: a create, a destroy and one operation, each a
+      // row change and so each an entry of its own.
+      aggregate Invoice is changeAudited, optimisticallyConcurrent {
         total: int
         paid: bool = false
-        create(total: int) audited { total := total }
-        destroy audited { }
+        create(total: int) { total := total }
+        destroy { }
         operation pay() { paid := true }
       }
       // The history read as a handler contribution: `Repo.history(id)` binds
@@ -244,14 +240,14 @@ system AuditHistorySystem {
     // is refused alike — the trail's 404 is the entity read's, not a new rule.
     expect(api.memos.restore(m)).toThrow(404)
 
-    // ── lifecycle-only audit: the audited create is in the trail, the
-    //    un-audited operation is not ─────────────────────────────────────────
+    // ── create, then an operation: one entry per row change ──────────────────
     let inv = api.invoices.create({ total: 40 })
     api.invoices.pay(inv)
     expect(api.invoices.getById(inv).paid).toBe(true)
     let invTrail = api.invoices.history(inv)
-    expect(invTrail.count).toBe(1)
+    expect(invTrail.count).toBe(2)
     expect(invTrail.first().action).toBe("create")
+    expect(invTrail.skip(1).first().action).toBe("pay")
     expect(invTrail.first().changes.where(c => c.field == "total").first().before).toBe(null)
     expect(invTrail.first().changes.where(c => c.field == "total").first().after).toBe(40)
     let invoices = api.invoices.all()
