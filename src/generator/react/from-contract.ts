@@ -1,13 +1,8 @@
 import type { FrontendContract } from "../../ir/contract/frontend-contract.js";
 import type { FrontendHost } from "../../ir/contract/host.js";
+import { namedTypes } from "../../ir/plan/code-layout.js";
 import { navLinkGates } from "../../ir/plan/nav-link-gate.js";
-import {
-  type ExprIR,
-  type PageIR,
-  type TypeIR,
-  type UiIR,
-  uiUsesMoney,
-} from "../../ir/types/loom-ir.js";
+import { type ExprIR, type PageIR, type UiIR, uiUsesMoney } from "../../ir/types/loom-ir.js";
 import type { OriginRef } from "../../ir/types/origin.js";
 import { uiUsesChart } from "../../ir/util/chart.js";
 import { uiUsesCodeBlock } from "../../ir/util/code-block.js";
@@ -379,7 +374,7 @@ export function generateReactFromContract(
   // byte-identical.
   const clientProjs = clientProjections(contract, contextNames);
   const routeReads = routeReadsOf(ui);
-  const returned = new Set(routeReads.map((r) => rowTypeName(r.returnType)));
+  const returned = new Set(routeReads.flatMap((r) => namedTypes(r.returnType)));
   const rowsOnly = (contract.wire.foldedProjections ?? []).filter(
     (p) => [...contextNames].includes(p.context) && returned.has(p.name),
   );
@@ -906,14 +901,6 @@ function staticTitleOf(page: PageIR | undefined): string | undefined {
 
 // smokeSpec moved to src/generator/_frontend/smoke-spec.ts (shared
 // with the Svelte + Vue frontends — it drives routes, not framework code).
-
-/** The record a route answers, through its list / paged / optional wrapper. */
-function rowTypeName(t: TypeIR): string {
-  if (t.kind === "array") return rowTypeName(t.element);
-  if (t.kind === "optional") return rowTypeName(t.inner);
-  if (t.kind === "genericInstance") return rowTypeName(t.arg);
-  return "name" in t ? String(t.name) : "";
-}
 
 /** The explicit GET routes `ui` reads (not links), one per operation id.  An `Anchor`'s `href:`
  *  operand is a link; every other route call is a read. */
