@@ -42,3 +42,7 @@ system GuidInput {
     api.shares.destroy(s)
   }
 }
+
+language Domain {
+  term Share { plural: Shares }
+}
