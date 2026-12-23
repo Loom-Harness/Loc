@@ -201,17 +201,15 @@ test.describe("on an OPFS cluster", () => {
     }
 
     // A fresh example records nothing: the badge says so before any generate,
-    // bundle or boot, and Boot waits for the initial migration.
+    // bundle or boot.  Boot is not blocked on it: a session that can write
+    // records the initial migration as Boot starts.
     await expect(badge(page)).toHaveAttribute("data-kind", "unrecorded", { timeout: 60_000 });
     await expect(badge(page)).toHaveAttribute("data-initial", "true");
     await expect(page.getByTestId("migration-pending-badge")).toHaveText("migration required · initial schema");
     await expect(page.getByTestId("btn-generate")).toHaveAttribute("data-state", "ok", { timeout: 120_000 });
     await page.getByTestId("btn-bundle").click();
     await waitForBundle(page);
-    const boot = page.getByTestId("btn-boot");
-    await expect(boot).toHaveAttribute("data-state", "blocked");
-    await expect(boot).toBeDisabled();
-    await expect(page.getByTestId("pipeline-count-boot")).toHaveText("migration required");
+    await expect(page.getByTestId("btn-boot")).toBeEnabled();
 
     // The Problems pane links to the same state: its notice opens the dialog.
     await page.getByTestId("btn-validate").click();
@@ -229,14 +227,15 @@ test.describe("on an OPFS cluster", () => {
     // the dialog recorded, with nothing left to record.
     await expect(badge(page)).toHaveCount(0, { timeout: 60_000 });
     await openMigrations(page);
-    await expect(status(page)).toContainText(/1 recorded · head Sales Initial \(\d+\) · nothing unrecorded/, {
+    // Two entries: the context's chain and the deployable's runtime tables.
+    await expect(status(page)).toContainText(/2 recorded · head Sales Initial \(\d+\) · nothing unrecorded/, {
       timeout: 30_000,
     });
 
     // Recorded: Boot is no longer gated, and its boot creates the tables.
     await bundleAndBoot(page, "booted");
     await runSql(page, "SELECT 1"); // opens the Database sub-view
-    await expect(page.getByTestId("migrated-status")).toHaveText("1 migration applied");
+    await expect(page.getByTestId("migrated-status")).toHaveText("2 migrations applied");
     await runSql(
       page,
       "INSERT INTO sales.customers (id, name, email) VALUES ('00000000-0000-4000-8000-000000000001', 'Ada', 'ada@example.com')",
@@ -326,8 +325,11 @@ test("an index on an existing table is built CONCURRENTLY; a model the validator
   await record(page, "index-email");
 
   // Renaming the field leaves `index:` naming a column that no longer exists.
+  // The field's own invariant is renamed with it, so the index is the one error.
   // `ddd migrate add` refuses that model, and so does the playground.
-  await editSource(page, (s) => s.replace("email: string", "contactEmail: string"));
+  await editSource(page, (s) =>
+    s.replace("email: string", "contactEmail: string").replace("email.matches(", "contactEmail.matches("),
+  );
   await page.getByTestId("evolution-refresh").click();
   await expect(page.getByTestId("migrations-panel")).toContainText(
     /index:. references 'Customer\.email', but 'email' is not a field/,

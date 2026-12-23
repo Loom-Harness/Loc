@@ -305,6 +305,17 @@ export type TestStmtIR =
   /** An `in { org: <seed name>, reason: "…" }` line: the requests after it
    *  operate in that org (e2e only).  `org` is the registry seed row's `name`. */
   | { kind: "org-context"; org?: string; reason?: string }
+  /** `advance 31d` — the runtime's clock moves forward by `ms` (e2e only).
+   *  `text` is the authored duration literal. */
+  | { kind: "advance"; ms: number; text: string }
+  /** A bare `settle` line: wait until every listener has finished, failing on
+   *  one that parked (e2e only). */
+  | { kind: "settle" }
+  /** `expect(settle).toPark()` — settle, and require a parked listener. */
+  | { kind: "expect-park" }
+  /** `fail send <Record>` — that record's workflow sends fail for the rest of
+   *  the block (e2e only). */
+  | { kind: "fail-send"; context?: string; record: string }
   | ({
       kind: "expect-throws";
       expr: ExprIR;

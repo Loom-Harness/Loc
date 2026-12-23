@@ -76,7 +76,9 @@ describe("hono backend codegen — showcase regressions", () => {
     // it is consumed HERE now (op-gates.ts) instead of being handed to the
     // entity, so the call itself is argument-free.
     expect(wf).toMatch(/const currentUser = \(httpCtx as unknown as \{ get\(k: "currentUser"\)/);
-    expect(wf).toMatch(/if \(!\(currentUser\.role === "admin"\)\) throw new ForbiddenError\(/);
+    expect(wf).toMatch(
+      /if \(!\(\(!currentUser\.isSystem\) && \(currentUser\.role === "admin"\)\)\) throw new ForbiddenError\(/,
+    );
     expect(wf).toMatch(/item\.deactivate\(\);/);
     expect(wf).not.toMatch(/item\.deactivate\(currentUser\)/);
   });
