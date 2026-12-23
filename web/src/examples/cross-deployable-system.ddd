@@ -43,7 +43,7 @@ system CrossDeployable {
       //  while failing at RUNTIME on Python and Elixir.)
       workflow census {
         create(label: string) {
-          let listing = orders.allOrder()
+          let listing = orders.listOrders()
           let note = match { listing.total > 0 => "SEEN", else => "EMPTY" }
           let s = Shipment.create(orderCode: label, status: note)
         }

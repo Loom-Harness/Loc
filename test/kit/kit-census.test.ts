@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { Metrics } from "../../src/generator/_obs/metrics.js";
 import { HttpSpanAttr, SpanAttr } from "../../src/generator/_obs/tracing.js";
 import { emitObservabilityFiles } from "../../src/platform/hono/shared/observability-builder.js";
+import { BACKEND_PINS } from "../../src/platform/hono/v5/pins.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 
 function walk(dir: string): string[] {
@@ -46,6 +47,9 @@ describe("runtime kit census", () => {
       // The store vocabulary ships with a project that has a store; its
       // verbatim-copy check is below.
       if (f === "platform/store.ts") continue;
+      // `serve()` ships when the route builders register through it (#7877); the
+      // check below pins that nothing ships it.
+      if (f === "platform/route.ts") continue;
       expect(out.get(f), `${f} is not emitted by any kit consumer`).toBe(
         readFileSync(join(root, f), "utf8"),
       );
@@ -66,6 +70,31 @@ describe("runtime kit census", () => {
     expect(files.get("d/platform/store.ts")).toBe(
       readFileSync(join(root, "platform/store.ts"), "utf8"),
     );
+    expect(files.has("d/platform/route.ts")).toBe(false);
+  });
+
+  it("the kit is checked against the versions a generated project installs", () => {
+    const { devDependencies } = JSON.parse(
+      readFileSync(join(root, "../../package.json"), "utf8"),
+    ) as { devDependencies: Record<string, string> };
+    const generated: Record<string, string | undefined> = {
+      ...BACKEND_PINS.dependencies,
+      // Only a project with a cron timer gets it, so the emitter names the version.
+      "cron-parser": /"cron-parser": "([^"]+)"/.exec(
+        readFileSync(join(root, "../../src/platform/hono/shared/emit.ts"), "utf8"),
+      )?.[1],
+    };
+    const imported = new Set(
+      files
+        .flatMap((f) => [...readFileSync(join(root, f), "utf8").matchAll(/ from "([^".~][^"]*)"/g)])
+        .map(([, spec]) => /^(@[^/]+\/)?[^/]+/.exec(spec!)![0])
+        .filter((name) => !name.startsWith("node:")),
+    );
+    expect(imported).toContain("@hono/zod-openapi");
+    for (const name of imported) {
+      expect(generated[name], `${name} in a generated project`).toBeDefined();
+      expect(devDependencies[name], `${name} in package.json`).toBe(generated[name]);
+    }
   });
 
   it("the kit's metrics and span attributes spell what the neutral catalogs pin", () => {

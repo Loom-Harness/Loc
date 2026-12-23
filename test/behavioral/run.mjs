@@ -53,6 +53,7 @@ import { runHistoryActorChecks } from "./history-actors.mjs";
 import { runHistoryStoreChecks } from "./history-store.mjs";
 import { runConsumedFoldChecks } from "./consumed-fold.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
+import { runMixedDurabilityChecks } from "./mixed-durability.mjs";
 import { runSaveOutboxChecks } from "./save-outbox-atomic.mjs";
 import { runReactorEmitChecks } from "./reactor-emits.mjs";
 import { runRedisPublishReadyChecks } from "./redis-publish-ready.mjs";
@@ -684,6 +685,18 @@ if (runsCheck("redis-publish-ready")) {
 if (runsCheck("reactor-emits")) {
   process.stdout.write("\n▶ reactor-emits\n");
   const checks = await runReactorEmitChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// One event on a durable and an ephemeral channel (mixed-durability.mjs): which
+// channel receives it, which no `test e2e` block can see without a broker.
+if (runsCheck("mixed-durability")) {
+  process.stdout.write("\n▶ mixed-durability\n");
+  const checks = await runMixedDurabilityChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

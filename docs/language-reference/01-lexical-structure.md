@@ -113,7 +113,14 @@ Apart from `DomainEvent`, the type every event implements in the generated event
 
 The table is checked against the emitters: every name they can import, annotate with, rely on from the language runtime, or declare for their own runtime is either refused or proven to build as a value object, an aggregate, an event and an enum on every backend, and on .NET also as an entity part, under both EF Core and Dapper persistence. Names that look close but are not bound in a clashing position — `Map`, `Set`, `Kernel`, `Status`, `TaskStatus`, `Row`, `GetByIdAsync`, `WaitForDatabaseAsync` — are admitted: the Dapper repositories read into `__Row` and `__<Part>Row`, a domain type named like a method of a generated class is spelled `global::` where it is a static member's receiver, and every statement of the .NET `Program.cs` sits in one block, so none of its locals is in scope anywhere else. The built-in type names (`File`, `AuditEntry`, `Money`, `bytes`, `ParseError`) are not in this table: the language owns them, and their own rules refuse or resolve them.
 
-One member name is refused too: an event may not declare a field named `type` (`loom.reserved-event-field`). Every emitted event carries its own name under that key — the discriminant of the event union and of its wire form — so the field would be a second member of the same name.
+A few member names are refused too. No field, `derived`, operation, `create`, function or request parameter may be named `constructor` or `__proto__` (`loom.reserved-member-name`), because every JavaScript object already has those members: a request that leaves an optional `constructor` out would still read one, and be refused as mistyped. An enum value may be named `constructor`, but not `__proto__`. `prototype` is an ordinary name.
+
+```ddd
+aggregate Building has crud { constructor: string }  // error: loom.reserved-member-name
+aggregate Building has crud { builder: string }      // fine
+```
+
+An event may not declare a field named `type` (`loom.reserved-event-field`). Every emitted event carries its own name under that key — the discriminant of the event union and of its wire form — so the field would be a second member of the same name.
 
 ```ddd
 event TypeChanged { item: Item id, type: Kind }     // error: loom.reserved-event-field

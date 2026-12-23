@@ -4,6 +4,7 @@ import { AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { PLANNED_UI_PRIMITIVES } from "../../util/planned-builtin-names.js";
 import { apiCoveredSubdomain, apiCoveredSubdomainName } from "../api-subdomain.js";
+import { composedFor } from "../composed-roots.js";
 import type {
   ActionDecl,
   Api,
@@ -455,8 +456,11 @@ export function checkUiNotification(n: UiNotification, ui: Ui, accept: Validatio
   // `["<snake-plural-of-aggregate>"]`, so a refetch target must name a
   // real aggregate for the invalidation to hit anything.
   const aggregateNames = new Set<string>();
-  for (const node of modelContents(AstUtils.findRootNode(ui))) {
-    if (isAggregate(node)) aggregateNames.add(node.name);
+  const root = AstUtils.findRootNode(ui) as Model;
+  for (const file of [root, ...composedFor(root)]) {
+    for (const node of modelContents(file)) {
+      if (isAggregate(node)) aggregateNames.add(node.name);
+    }
   }
   const where = `'on ${n.context?.$refText}.${n.event?.$refText}' handler`;
   checkListenedEvent(n, accept);

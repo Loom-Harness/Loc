@@ -28,7 +28,12 @@
 //                                context `test`) an aggregate.  Unreported, the
 //                                call typed as whatever the receiver fell back
 //                                to — `X.all(C)` as the collection quantifier
-//                                `all(pred)`, a `bool`.
+//                                `all(pred)`, a `bool`;
+//   - loom.repo-unknown-call   — a call on an aggregate's (or repository's)
+//                                name by a member that is neither `create` nor
+//                                a repository verb that position reads with.
+//                                The name is no value, so lowering has nothing
+//                                to resolve the call against in any body.
 //
 // A receiver is a repository when it names one in the enclosing context.  A
 // context `test` body reads by AGGREGATE name (`Order.get(id)`), so there an
@@ -37,13 +42,27 @@
 
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
-import { plural } from "../../util/naming.js";
-import { repositoryVerb } from "../../util/repository-contract.js";
+import { nearestName } from "../../util/edit-distance.js";
+import { plural, repositoryName } from "../../util/naming.js";
 import {
+  CONTRACT_VERBS,
+  isRepoVerbAt,
+  isRepoWriteName,
+  REPOSITORY_CONTRACT,
+  type RepoVerbPosition,
+  repositoryVerb,
+} from "../../util/repository-contract.js";
+import { isFactoryMember } from "../factory-call.js";
+import {
+  type Aggregate,
   type BoundedContext,
   type CallArg,
   isAggregate,
+  isAssignOrCallStmt,
   isBoundedContext,
+  isDomainService,
+  isEntityPart,
+  isLetStmt,
   isMemberSuffix,
   isNameRef,
   isPostfixChain,
@@ -51,11 +70,14 @@ import {
   isTestBlock,
   isTestE2E,
   isUi,
+  isValueObject,
+  isWorkflow,
   type MemberSuffix,
   type Model,
   type PostfixChain,
 } from "../generated/ast.js";
 import { classifyRepoArg, queryNamesOf, queryRefOf } from "../repo-query-arg.js";
+import { envForNode } from "../type-system.js";
 import { typingFor } from "../typing/shared.js";
 import { modelContents } from "./model-contents.js";
 
@@ -180,9 +202,133 @@ function checkCall(
  *  same `sort:` items as a repository `all`. */
 const IN_MEMORY_SORT = "sortBy";
 
+/** The reads an aggregate's name offers at `position`, as the contract table
+ *  lists them. */
+function readVerbsAt(position: RepoVerbPosition): string[] {
+  const reads = REPOSITORY_CONTRACT.filter(
+    (c) => c.face === "read" && c.positions.includes(position),
+  );
+  return [...new Set<string>(reads.map((c) => c.verb))];
+}
+
+/** The verb a wrong member most likely meant: the contract verb whose emitted
+ *  method it spells (`getById` → `get`), else the nearest verb by name. */
+function meantVerb(member: string, verbs: readonly string[]): string | undefined {
+  const byMethod = REPOSITORY_CONTRACT.find((c) => c.method === member)?.verb;
+  return byMethod && verbs.includes(byMethod) ? byMethod : nearestName(member, verbs);
+}
+
+/** A document's aggregates by name, built once per parse tree. */
+const AGGREGATES_BY_ROOT = new WeakMap<AstNode, Map<string, Aggregate>>();
+
+/** The aggregate called `name` in any context of the document.  Asked for
+ *  every member call whose head is a local, hence the index. */
+function foreignAggregate(node: AstNode, name: string): Aggregate | undefined {
+  const root = AstUtils.findRootNode(node);
+  let byName = AGGREGATES_BY_ROOT.get(root);
+  if (!byName) {
+    byName = new Map();
+    for (const n of modelContents(root)) if (isAggregate(n)) byName.set(n.name, n);
+    AGGREGATES_BY_ROOT.set(root, byName);
+  }
+  return byName.get(name);
+}
+
+/** Refuse `<Agg>.<member>(…)` / `<Repo>.<member>(…)` where the member names
+ *  nothing those receivers answer.  `whole` is the call's expression when it is
+ *  one (absent for a call statement). */
+function checkStaticCall(
+  node: AstNode,
+  receiver: string,
+  member: string,
+  whole: PostfixChain | undefined,
+  accept: ValidationAcceptor,
+): void {
+  const where = contextOf(node);
+  if (!where) return;
+  const aggregates = where.ctx.members.filter(isAggregate);
+  let named = aggregates.find((a) => a.name === receiver);
+  const agg = named ?? aggregates.find((a) => repositoryName(a.name) === receiver);
+  // An aggregate of another context has no factory or rows here either, unless
+  // this context declares something else by that name.
+  if (!agg && !where.ctx.members.some((m) => "name" in m && m.name === receiver))
+    named = foreignAggregate(node, receiver);
+  const target = agg ?? named;
+  if (!target || isFactoryMember(target, member)) return;
+  const test = AstUtils.getContainerOfType(node, isTestBlock);
+  const contextTest =
+    test !== undefined && (isBoundedContext(test.target?.ref) || isBoundedContext(test.$container));
+  if (test) {
+    // A call through the repository's name in a context test is
+    // `loom.integration-repository-call`.
+    if (!named && contextTest) return;
+    if (isRepoVerbAt(member, "integration-test")) return;
+  } else if (CONTRACT_VERBS.has(member)) {
+    return;
+  } else if (!named) {
+    // Through the repository's name: a write by statement, and a read in the
+    // positions whose own check names the method, are refused there.
+    if (isRepoWriteName(member)) return;
+    if (
+      whole &&
+      (AstUtils.getContainerOfType(node, isDomainService) !== undefined ||
+        (AstUtils.getContainerOfType(node, isWorkflow) !== undefined &&
+          isLetStmt(whole.$container)))
+    )
+      return;
+    if (
+      AstUtils.getContainerOfType(node, isAggregate) !== undefined ||
+      AstUtils.getContainerOfType(node, isEntityPart) !== undefined ||
+      AstUtils.getContainerOfType(node, isValueObject) !== undefined
+    )
+      return;
+  }
+  // A local, parameter or field of the same name is the receiver instead.
+  if (envForNode(node).resolve(receiver)) return;
+  for (let c: AstNode | undefined = node; c; c = c.$container) {
+    if (isUi(c) || isTestE2E(c)) return;
+  }
+  const owner = target.$container;
+  if (!agg && !aggregates.includes(target) && isBoundedContext(owner)) {
+    accept(
+      "error",
+      diagMessage("loom.repo-unknown-call#foreign", {
+        receiver,
+        member,
+        owner: owner.name,
+        ctx: where.ctx.name,
+      }),
+      { node, code: "loom.repo-unknown-call" },
+    );
+    return;
+  }
+  const verbs = readVerbsAt(test ? "integration-test" : "body");
+  const quoted = verbs.map((v) => `'${v}'`).join(", ");
+  const offers =
+    test && !contextTest
+      ? "call 'create(…)' here — a unit test reads no repository"
+      : `call 'create(…)' or read with ${quoted}`;
+  const meant = test && !contextTest ? undefined : meantVerb(member, verbs);
+  accept(
+    "error",
+    diagMessage("loom.repo-unknown-call", {
+      receiver,
+      member,
+      agg: target.name,
+      offers,
+      instead: meant ? ` Write '${target.name}.${meant}(…)'.` : "",
+    }),
+    { node, code: "loom.repo-unknown-call" },
+  );
+}
+
 export function checkRepoVerbs(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
-    if (isPostfixChain(node)) {
+    if (isAssignOrCallStmt(node)) {
+      const lv = node.target;
+      if (!node.op && lv.call && !lv.thisRef && lv.tail.length === 1)
+        checkStaticCall(lv, lv.head, lv.tail[0]!, undefined, accept);
+    } else if (isPostfixChain(node)) {
       const s = node.suffixes[0];
       if (!isNameRef(node.head) || !s || !isMemberSuffix(s) || !s.call) {
         // `sort:` on any member call other than a repository's.
@@ -196,6 +342,7 @@ export function checkRepoVerbs(model: Model, accept: ValidationAcceptor): void {
         continue;
       }
       const receiver = node.head.name;
+      checkStaticCall(node, receiver, s.member, node, accept);
       const ctx = isRepoReceiver(receiver, node);
       if (!ctx) {
         reportNotARepository(node, receiver, s, accept);

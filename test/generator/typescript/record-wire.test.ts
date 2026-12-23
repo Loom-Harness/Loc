@@ -2,11 +2,6 @@
 // rendered module is compiled under strict `tsc` beside the value objects the
 // generator emits, then imported and called.  Nothing emits the module, so no
 // corpus fixture reaches it.
-import { execFileSync } from "node:child_process";
-import * as fs from "node:fs";
-import * as os from "node:os";
-import * as path from "node:path";
-import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { finalizeTsModule } from "../../../src/generator/_imports/ts.js";
 import {
@@ -20,6 +15,7 @@ import type { BoundedContextIR, TypeIR } from "../../../src/ir/types/loom-ir.js"
 import { allContexts } from "../../../src/ir/types/loom-ir.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
+import { type TsProject, tsProject } from "../../_helpers/ts-project.js";
 
 const SOURCE = `
 system Rec {
@@ -57,7 +53,7 @@ system Rec {
 }`;
 
 const MODULE = "~/staff/serializers";
-let dir: string;
+let project: TsProject;
 let ctx: BoundedContextIR;
 const returns = new Map<string, TypeIR>();
 
@@ -72,38 +68,6 @@ const env = (): AnswerEnv => ({
 const finalize = (text: string, file: string): string =>
   finalizeTsModule(text, { path: file, resolve: (m) => m.replace(/^~@/, "~/staff/") });
 
-function write(rel: string, text: string): void {
-  const abs = path.join(dir, rel);
-  fs.mkdirSync(path.dirname(abs), { recursive: true });
-  fs.writeFileSync(abs, text);
-}
-
-const tsc = (...files: string[]): string => {
-  write(
-    "tsconfig.json",
-    JSON.stringify({
-      compilerOptions: {
-        target: "ES2022",
-        module: "ESNext",
-        moduleResolution: "Bundler",
-        strict: true,
-        esModuleInterop: true,
-        skipLibCheck: true,
-        noEmit: true,
-        erasableSyntaxOnly: true,
-        types: [],
-      },
-      files,
-    }),
-  );
-  try {
-    execFileSync("npx", ["tsc", "-p", path.join(dir, "tsconfig.json")], { encoding: "utf8" });
-    return "";
-  } catch (err) {
-    return (err as { stdout: string }).stdout;
-  }
-};
-
 beforeAll(async () => {
   const { model, errors } = await parseString(SOURCE);
   expect(errors).toEqual([]);
@@ -111,27 +75,23 @@ beforeAll(async () => {
   ctx = allContexts(loom).find((c) => c.name === "Staff")!;
   for (const h of ctx.queryHandlers ?? []) if (h.returnType) returns.set(h.name, h.returnType);
 
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-record-wire-"));
-  fs.symlinkSync(path.resolve("node_modules"), path.join(dir, "node_modules"), "dir");
+  project = tsProject("record-wire");
   const files = await generateSystemFiles(SOURCE);
   for (const [rel, text] of files) {
     if (/^d\/(staff\/(value-objects|ids|events)|kernel\/.*)\.ts$/.test(rel))
-      write(rel.slice(2), text);
+      project.write(rel.slice(2), text);
   }
-  // The id module's generator, a dependency only the generated project has.
-  write("uuidv7.d.ts", 'declare module "uuidv7" {\n  export function uuidv7(): string;\n}\n');
-  write("platform/wire.ts", fs.readFileSync("kit/node/platform/wire.ts", "utf8"));
   const rendered = renderRecordWires([...returns.values()], ctx)!;
-  write("staff/serializers.ts", finalize(rendered, "staff/serializers.ts"));
+  project.write("staff/serializers.ts", finalize(rendered, "staff/serializers.ts"));
   // One function per declared result, as a route would answer it.
   const probe = [...returns].map(
     ([name, t]) =>
       `export const answer${name} = (c: Context, v: ${name === "Whole" || name === "Declared" ? "{ name: string }" : `Parameters<typeof raw${name}>[0]`}) => answer(c, ${answerWire(t, "v", env())}, 200);`,
   );
-  write("probe.ts", finalize(PROBE_HEAD + probe.join("\n"), "probe.ts"));
+  project.write("probe.ts", finalize(PROBE_HEAD + probe.join("\n"), "probe.ts"));
 }, 60_000);
 
-afterAll(() => dir && fs.rmSync(dir, { recursive: true, force: true }));
+afterAll(() => project?.remove());
 
 /** The in-memory type each result has when a body answers it. */
 const PROBE_HEAD = `
@@ -157,14 +117,12 @@ const ownedWire = <T extends object>(by: string, v: T) => wire({ by, ...v });
 
 describe("record serializers", () => {
   it("compile under strict tsc, with every answer behind the door", () => {
-    expect(tsc("uuidv7.d.ts", "staff/serializers.ts", "probe.ts")).toBe("");
+    expect(project.tsc("staff/serializers.ts", "probe.ts")).toBe("");
   });
 
   it("answer the wire form at every depth", async () => {
-    const load = (rel: string) =>
-      import(/* @vite-ignore */ pathToFileURL(path.join(dir, rel)).href);
-    const probe = await load("probe.ts");
-    const { Span, Tier } = await load("staff/value-objects.ts");
+    const probe = await project.load("probe.ts");
+    const { Span, Tier } = await project.load("staff/value-objects.ts");
     const { Decimal } = await import("decimal.js");
     const { Hono } = await import("hono");
     const send = async (name: string, value: unknown): Promise<unknown> => {

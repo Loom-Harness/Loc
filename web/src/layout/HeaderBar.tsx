@@ -49,7 +49,7 @@ function DesktopHeaderView({ ctx }: Props): JSX.Element {
   // other surface renders the same one (audit L1).
   if (viewMode) {
     return (
-      <Group h="100%" px="md" justify="space-between" wrap="wrap" gap="xs">
+      <Group mih={48} px="md" py={6} justify="space-between" wrap="wrap" gap="xs">
         <Group gap="md" wrap="wrap">
           <Title order={5}>Loom Playground</Title>
           <ReadOnlyBadge reason="view" />
@@ -69,7 +69,7 @@ function DesktopHeaderView({ ctx }: Props): JSX.Element {
     );
   }
   return (
-    <Group h="100%" px="md" justify="space-between" wrap="wrap" gap="xs">
+    <Group mih={48} px="md" py={6} justify="space-between" wrap="wrap" gap="xs">
       <Group gap="md" wrap="wrap">
         <Title order={5}>Loom Playground</Title>
         {/* Workspaces own content; you pick a starting example when you

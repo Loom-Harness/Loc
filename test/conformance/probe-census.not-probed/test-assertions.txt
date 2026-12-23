@@ -1,5 +1,6 @@
 d: concurrency on DELETE /api/orders/{id} :: no values found that keep Order's invariants
 d: concurrency on GET /api/orders/{id} :: no values found that keep Order's invariants
+d: concurrency on POST /api/orders/{id}/check_open :: no values found that keep Order's invariants
 d: concurrency on POST /api/orders/{id}/discount :: no values found that keep Order's invariants
 d: concurrency on POST /api/orders/{id}/due :: no values found that keep Order's invariants
 d: concurrency on POST /api/orders/{id}/place :: no values found that keep Order's invariants
