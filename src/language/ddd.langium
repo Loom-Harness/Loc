@@ -2326,10 +2326,7 @@ fragment PropertyTail:
     // forbid.)
     // `unchecked` (on an `X id` / `X id?` / `X id[]` field) opts the reference
     // out of the save-time existence check and the database foreign key.
-    // `exposed` (on a `mask unless` field) accepts that the value is readable in
-    // clear along a path the mask cannot follow; it warns on every build.
     ( provenanced?='provenanced'
-      | exposed?='exposed'
       | unchecked?='unchecked'
       | sensitivity=SensitivityClause
       | access=FieldAccess
@@ -3434,8 +3431,12 @@ ObjectLit:
 ObjectFieldInit:
     name=LooseName ':' value=Expression;
 
+// `exposed(expr)` accepts that a value computed from a `mask unless` field
+// leaves by the one exit it is written at (docs/auth.md → "Where a masked
+// value flows").  It groups like plain parentheses and changes nothing at run
+// time.
 ParenExpr:
-    '(' inner=Expression ')';
+    (exposed?='exposed')? '(' inner=Expression ')';
 
 LiteralExpr:
       {infer StringLit} value=STRING
