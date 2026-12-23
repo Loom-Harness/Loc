@@ -83,7 +83,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // is absent on every key but `unique (…) ignoring tenantOwned`.
   // `OperationIR.patch` is absent on every operation whose body has no `patch(…)`.
   // `FieldIR.exposed` is set only where the author wrote the opt-out.
-  "members.ts": 16,
+  "members.ts": 15,
 
   // `UnresolvedTypeSite`/`LoweringViolation` carry `origin` through `Sourced`.
   // Kept: the table move's two contexts (qualified form only), an enum rename's
