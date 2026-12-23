@@ -1,9 +1,27 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { aggregateTableName, associationTables } from "../../src/ir/enrich/storage-names.js";
 import type { AggregateIR, AssociationIR } from "../../src/ir/types/loom-ir.js";
+import { setDeclaredPlurals } from "../../src/util/naming.js";
 import { routeSegmentFor, tableNameFor } from "../../src/util/storage-names.js";
 
 describe("storage names", () => {
+  beforeAll(() =>
+    setDeclaredPlurals(
+      new Map([
+        ["ProductSKU", "ProductSKUs"],
+        ["StockPerSKU", "StockPerSKUs"],
+        ["HTTPLog", "HTTPLogs"],
+        ["URLAlias", "URLAliases"],
+        ["Order", "Orders"],
+        ["Category", "Categories"],
+        ["WorkOrder", "WorkOrders"],
+        ["Box", "Boxes"],
+        ["CatalogSKU", "CatalogSKUs"],
+      ]),
+    ),
+  );
+  afterAll(() => setDeclaredPlurals(new Map()));
+
   it.each([
     // A trailing acronym: snake(plural(n)) would split it (`product_sk_us`).
     ["ProductSKU", "product_skus"],
@@ -11,7 +29,7 @@ describe("storage names", () => {
     // A leading acronym: both compositions agree; the spelling must not move.
     ["HTTPLog", "http_logs"],
     ["URLAlias", "url_aliases"],
-    // The ordinary plural rules.
+    // Ordinary regular plurals.
     ["Order", "orders"],
     ["Category", "categories"],
     ["WorkOrder", "work_orders"],

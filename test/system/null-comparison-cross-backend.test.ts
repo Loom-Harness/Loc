@@ -28,6 +28,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 function system(platform: string): string {
@@ -63,7 +64,7 @@ function system(platform: string): string {
  *  `Unassigned` half as well — hence the case-insensitive form, which `Un`
  *  + `assigned…` satisfies. */
 async function emitted(platform: string, needle: RegExp): Promise<string> {
-  const files = await generateSystemFiles(system(platform));
+  const files = await generateSystemFiles(withPlurals(system(platform)));
   const hits = [...files]
     .filter(([, content]) => needle.test(content))
     .map(([path, content]) => `// ${path}\n${content}`);

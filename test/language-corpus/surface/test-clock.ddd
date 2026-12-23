@@ -33,3 +33,8 @@ system Clocked {
     expect(settle).toPark()
   }
 }
+
+language Domain {
+  term Invoice { plural: Invoices }
+  term Noting { plural: Notings }
+}

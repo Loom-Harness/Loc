@@ -179,4 +179,7 @@ system MessagedRules {
     api.products.retag(p, { code: "XYZ" })
   }
 }
+language Domain {
+  term Product { plural: Products }
+}
 // loom-test-source: test/fixtures/corpus/validation-messages.ddd

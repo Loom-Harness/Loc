@@ -44,3 +44,7 @@ system PyHostsFeliz {
     design: "corporate"
   }
 }
+
+language Domain {
+  term Product { plural: Products }
+}

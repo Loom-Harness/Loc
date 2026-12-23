@@ -57,4 +57,7 @@ system ValueCollectionInvariants {
     expect(api.ruleSets.getById(ok)).toThrow(404)
   }
 }
+language Domain {
+  term RuleSet { plural: RuleSets }
+}
 // loom-test-source: test/fixtures/corpus/value-collection-invariants.ddd

@@ -38,3 +38,7 @@ system PrincipalNamedAggregate {
     auth: required
   }
 }
+
+language Domain {
+  term User { plural: Users }
+}

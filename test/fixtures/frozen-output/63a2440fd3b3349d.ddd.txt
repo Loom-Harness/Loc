@@ -37,3 +37,7 @@
     deployable api { platform: node  contexts: [C]  dataSources: [s]  port: 3000  serves: none }
     deployable web { platform: feliz design: corporate  targets: api  ui: W  port: 3001 }
   }
+
+language Domain {
+  term Circle { plural: Circles }
+}

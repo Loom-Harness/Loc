@@ -9,6 +9,7 @@
 import { describe, expect, it } from "vitest";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = (platform: string) => `
@@ -74,7 +75,7 @@ system Shop {
 `;
 
 async function fileOf(platform: string, suffix: string): Promise<string> {
-  const files = await generateSystemFiles(SOURCE(platform));
+  const files = await generateSystemFiles(withPlurals(SOURCE(platform)));
   const hitPath = dotnetPaths(files, suffix)[0];
   const hit = hitPath === undefined ? undefined : ([hitPath, files.get(hitPath)!] as const);
   if (!hit) throw new Error(`${platform}: no file ending ${suffix}`);
@@ -276,7 +277,7 @@ system Shop {
 `;
 
 async function elixirFile(suffix: string): Promise<string> {
-  const files = await generateSystemFiles(ELIXIR_SOURCE);
+  const files = await generateSystemFiles(withPlurals(ELIXIR_SOURCE));
   const hitPath = dotnetPaths(files, suffix)[0];
   const hit = hitPath === undefined ? undefined : ([hitPath, files.get(hitPath)!] as const);
   if (!hit) throw new Error(`elixir: no file ending ${suffix}`);

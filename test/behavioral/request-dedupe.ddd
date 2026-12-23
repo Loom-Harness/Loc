@@ -23,3 +23,7 @@ system RequestDedupe {
     auth: required
   }
 }
+
+language Domain {
+  term Counter { plural: Counters }
+}

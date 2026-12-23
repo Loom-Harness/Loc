@@ -120,4 +120,11 @@ system WorkflowCreateResult {
     expect(customers.total).toBe(1)
   }
 }
+language Domain {
+  term Customer { plural: Customers }
+  term Account { plural: Accounts }
+  term openAccount { plural: openAccounts }
+  term transfer { plural: transfers }
+  term topUp { plural: topUps }
+}
 // loom-test-source: test/fixtures/corpus/workflow-create-result.ddd

@@ -11,6 +11,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateBackendFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
   context Orders {
@@ -36,7 +37,7 @@ const SRC = `
 `;
 
 async function routes(): Promise<string> {
-  const files = await generateBackendFiles(SRC, "node");
+  const files = await generateBackendFiles(withPlurals(SRC), "node");
   return files.get("host/query-projections.ts")!;
 }
 

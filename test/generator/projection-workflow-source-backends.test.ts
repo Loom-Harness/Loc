@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string) => `
@@ -34,7 +35,7 @@ const src = (platform: string) => `
 `;
 
 async function allFiles(platform: string): Promise<string> {
-  const files = await generateSystemFiles(src(platform));
+  const files = await generateSystemFiles(withPlurals(src(platform)));
   return [...files.values()].join("\n \n");
 }
 

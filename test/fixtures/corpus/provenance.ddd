@@ -145,3 +145,7 @@ system OrderingSystem {
     expect(empty.total).toBe(0)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

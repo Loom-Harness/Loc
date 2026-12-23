@@ -64,3 +64,8 @@ system MultiBackendStore {
     expect(api.orders.getById(bare)).toThrow(404)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Line { plural: Lines }
+}

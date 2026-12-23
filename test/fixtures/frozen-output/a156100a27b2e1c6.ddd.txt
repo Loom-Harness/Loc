@@ -26,3 +26,7 @@ system S {
   resource st { for: Catalog, kind: state, use: primary }
   deployable api { platform: elixir design: coreComponents contexts: [Catalog] dataSources: [st] serves: A port: 4000 }
 }
+
+language Domain {
+  term Thing { plural: Things }
+}

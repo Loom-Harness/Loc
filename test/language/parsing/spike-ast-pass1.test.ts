@@ -22,6 +22,7 @@ import { describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Model, Page, Ui } from "../../../src/language/generated/ast.js";
 import { diagText } from "../../_helpers/diagnostics.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 async function parseFresh(src: string): Promise<{
   model: Model;
@@ -32,7 +33,7 @@ async function parseFresh(src: string): Promise<{
   const services = createDddServices(NodeFileSystem);
   const { parseHelper } = await import("langium/test");
   const helper = parseHelper(services.Ddd);
-  const doc = await helper(src, { validation: true });
+  const doc = await helper(withPlurals(src), { validation: true });
   return {
     model: doc.parseResult.value as Model,
     errors: (doc.diagnostics ?? []).filter((d) => d.severity === 1).map(diagText),

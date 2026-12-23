@@ -81,6 +81,8 @@ function model(backend: string, frontend: string | null, userVersion: boolean): 
   ui Web has scaffold(subdomains: [S], api: [A]) { ${webFramework} }
   ${be}${fe}
 }
+
+language Domain { term Doc { plural: Docs } term Art { plural: Arts } term Sec { plural: Secs } term Ord { plural: Ords } term Line { plural: Lines } }
 `;
 }
 

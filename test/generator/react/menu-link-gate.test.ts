@@ -44,6 +44,8 @@ system Helpdesk {
   }
   deployable web { platform: web targets: api ui: WebApp port: 3001${opts.authUi ? " auth: ui" : ""} design: ${opts.design ?? "mantine"} }
 }
+
+language Domain { term Ticket { plural: Tickets } }
 `;
 
 function find(files: Map<string, string>, suffix: string): string {
@@ -154,6 +156,8 @@ system Helpdesk {
   ui WebApp has scaffold(subdomains: [Support], api: [SupportApi]) { api Support: SupportApi }
   deployable web { platform: web design: mantine targets: api ui: WebApp { Support: api } port: 3001${authUi ? " auth: ui" : ""} }
 }
+
+language Domain { term Ticket { plural: Tickets } }
 `;
 
 describe("React default sidebar honours the list page's requires gate", () => {

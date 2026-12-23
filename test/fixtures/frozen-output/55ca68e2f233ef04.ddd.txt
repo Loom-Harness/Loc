@@ -42,3 +42,9 @@ system Ingress {
     port: 4000
   }
 }
+
+language Domain {
+  term Product { plural: Products }
+  term Counter { plural: Counters }
+  term PriceBoard { plural: PriceBoards }
+}

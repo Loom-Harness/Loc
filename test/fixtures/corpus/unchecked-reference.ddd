@@ -60,3 +60,8 @@ system UncheckedReference {
     api.orders.destroy(order)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Product { plural: Products }
+}

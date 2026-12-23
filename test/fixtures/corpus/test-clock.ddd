@@ -84,3 +84,7 @@ language Domain {
   term NightRun { plural: NightRuns }
   term PollRun { plural: PollRuns }
 }
+
+language Domain {
+  term Invoice { plural: Invoices }
+}

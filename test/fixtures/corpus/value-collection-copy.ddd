@@ -79,3 +79,9 @@ system ValueCollectionCopy {
     expect(api.ruleSets.getById(next)).toThrow(404)
   }
 }
+
+language Domain {
+  term RuleSet { plural: RuleSets }
+  term draftNext { plural: draftNexts }
+  term adoptFrom { plural: adoptFroms }
+}

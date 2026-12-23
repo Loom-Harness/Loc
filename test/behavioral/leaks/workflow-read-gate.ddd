@@ -36,3 +36,9 @@ system LeakReadGate {
     tenant: user.tenantId
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Order { plural: Orders }
+  term Touching { plural: Touchings }
+}

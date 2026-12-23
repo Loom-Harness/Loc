@@ -133,4 +133,7 @@ system NumericOperands {
     expect(api.orders.getById(o)).toThrow(404)
   }
 }
+language Domain {
+  term Order { plural: Orders }
+}
 // loom-test-source: test/fixtures/corpus/numeric-operands.ddd
