@@ -38,14 +38,11 @@ import { factsFor } from "../../src/platform/metadata.js";
 import { mapInWorkers } from "../_helpers/census-pool/pool.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { dddSourceOf, REPO_ROOT, trackedDddFiles } from "../_helpers/ddd-corpus.js";
-import {
-  BACKENDS,
-  type Cell,
-  type CellResult,
-  type Finding,
-} from "../_helpers/entry-surface-cell.js";
+import type { Cell, CellResult, Finding } from "../_helpers/entry-surface-cell.js";
 import type { MountedBackend } from "../_helpers/mounted-entries.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
+
+const BACKENDS: readonly MountedBackend[] = ["node", "dotnet", "java", "python", "elixir"];
 
 /** The entry kinds only a gateway has: the paths it answers itself under its
  *  reserved prefix.  A backend never reaches them; a gateway reaches only them. */

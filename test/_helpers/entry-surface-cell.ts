@@ -18,7 +18,7 @@ import {
   startedEntries,
 } from "./mounted-entries.js";
 
-export const BACKENDS: readonly MountedBackend[] = ["node", "dotnet", "java", "python", "elixir"];
+const BACKENDS: readonly MountedBackend[] = ["node", "dotnet", "java", "python", "elixir"];
 const isBackend = (p: string): p is MountedBackend => (BACKENDS as readonly string[]).includes(p);
 
 /** Where a gateway runs: its compose project, and its in-cluster workload. */

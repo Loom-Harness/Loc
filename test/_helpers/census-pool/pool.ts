@@ -7,8 +7,10 @@
 import { availableParallelism } from "node:os";
 import { Worker } from "node:worker_threads";
 
-/** Each worker holds its own copy of the toolchain, so memory bounds this. */
-const MAX_WORKERS = 4;
+/** Each worker holds its own copy of the toolchain, about 1 GB.  Two keep a
+ *  census near the memory it takes on one thread; more run out of memory on a
+ *  16 GB machine when the censuses run together with the rest of the suite. */
+const MAX_WORKERS = 2;
 
 type Reply =
   | { readonly ready: true }
@@ -35,7 +37,7 @@ export async function mapInWorkers<I, O>(
           workerData: { module: module.href, name },
           // A case allocates a whole AST, IR and tree and drops them: a larger
           // young generation spends less of the run collecting.
-          resourceLimits: { maxYoungGenerationSizeMb: 256 },
+          resourceLimits: { maxYoungGenerationSizeMb: 64 },
         });
         workers.push(w);
         w.on("message", (reply: Reply) => {
