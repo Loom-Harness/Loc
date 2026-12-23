@@ -199,6 +199,9 @@ export type PostFreezeConstruct =
   /** `InstanceView { of: … }`: the state fields of the workflow instance a
    *  routed read answers (`src/ir/plan/instance-view.ts`). */
   | "primitive:InstanceView@body"
+  /** A `QueryView`'s `forbidden:` arm: what the page shows, in place of
+   *  `error:`, when the server refuses the read (403). */
+  | "arm:forbidden@QueryView"
   /** A page action called with arguments where a control stands
    *  (`onClick: ship(row.id)`): the control hands the action its payload at
    *  render time. */
@@ -286,6 +289,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "member:observe@aggregate",
   "call:apiOperation@page",
   "primitive:InstanceView@body",
+  "arm:forbidden@QueryView",
   "call:actionArgs@page",
   "storage:severalDatabases@deployable",
   "decl:port@context",

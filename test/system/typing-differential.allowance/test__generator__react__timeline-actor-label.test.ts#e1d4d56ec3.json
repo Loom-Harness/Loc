@@ -1,0 +1,3 @@
+{
+  "test/generator/react/timeline-actor-label.test.ts#e1d4d56ec3 :: ir-differs": {"n": 1, "why": "the `forbidden: null` arm of the scaffolded History section: the pass types a bare `null` never?, the IR's untyped null literal carries the string placeholder"}
+}

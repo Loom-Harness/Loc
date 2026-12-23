@@ -59,6 +59,7 @@ import {
   modelTextExpr,
   nameRefExpr,
   not,
+  nullLit,
   stringLit,
   ternaryExpr,
   variantMatch,
@@ -817,41 +818,46 @@ function scaffoldHistorySection(
         },
       ])
     : timeline;
-  return callExpr("Card", [
+  const framed = (content: Expression): Expression =>
+    callExpr("Card", [
+      {
+        value: callExpr("Stack", [
+          {
+            value: callExpr("Heading", [
+              { value: stringLit("History") },
+              { name: "level", value: intLit(4) },
+            ]),
+          },
+          { value: content },
+        ]),
+      },
+      { name: "testid", value: stringLit(`${slug}-detail-history`) },
+    ]);
+  // The paged read is refused (403) to a caller without the grant, who sees no
+  // section at all: the card and its heading sit inside the arms that show
+  // them, and `forbidden:` and `loading:` have neither.
+  const arm = (content: Expression): Expression => (paged ? framed(content) : content);
+  const view = callExpr("QueryView", [
+    { name: "of", value: historyRead(agg, queryRoot, api, paged) },
+    ...(paged ? [{ name: "paged", value: boolLit(true) }] : []),
+    { name: "loading", value: callExpr("Skeleton", [{ name: "count", value: intLit(3) }]) },
     {
-      value: callExpr("Stack", [
-        {
-          value: callExpr("Heading", [
-            { value: stringLit("History") },
-            { name: "level", value: intLit(4) },
-          ]),
-        },
-        {
-          value: callExpr("QueryView", [
-            {
-              name: "of",
-              value: historyRead(agg, queryRoot, api, paged),
-            },
-            ...(paged ? [{ name: "paged", value: boolLit(true) }] : []),
-            { name: "loading", value: callExpr("Skeleton", [{ name: "count", value: intLit(3) }]) },
-            {
-              name: "error",
-              value: callExpr("Alert", [{ value: stringLit("Couldn't load history") }]),
-            },
-            {
-              name: "empty",
-              value: callExpr("Alert", [
-                { value: stringLit("No history yet.") },
-                { name: "color", value: stringLit("yellow") },
-              ]),
-            },
-            { name: "data", value: lambda("entries", shown) },
-          ]),
-        },
-      ]),
+      name: "error",
+      value: arm(callExpr("Alert", [{ value: stringLit("Couldn't load history") }])),
     },
-    { name: "testid", value: stringLit(`${slug}-detail-history`) },
+    ...(paged ? [{ name: "forbidden", value: nullLit() }] : []),
+    {
+      name: "empty",
+      value: arm(
+        callExpr("Alert", [
+          { value: stringLit("No history yet.") },
+          { name: "color", value: stringLit("yellow") },
+        ]),
+      ),
+    },
+    { name: "data", value: lambda("entries", arm(shown)) },
   ]);
+  return paged ? view : framed(view);
 }
 
 /** The Detail read-section's `Stack` children — `[Breadcrumbs, Heading,
