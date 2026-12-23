@@ -473,6 +473,12 @@ export const UNCALLED_PINS: Record<string, Record<string, string>> = {
   // Pins for a non-corpus case (`systems/…`, `broad/…`) go here; a corpus
   // fixture's go in its sidecar.
   "systems/ledger": { "route:GET /api/accounts/{id}/events": R.eventStream },
+  "broad/paged-principal": {
+    "route:GET /api/requests/{id}": R.getById,
+    "route:POST /api/requests/{id}/update": R.crudishUpdate,
+    "route:DELETE /api/requests/{id}": R.destroy,
+    "route:GET /api/requests": R.autoFindAll,
+  },
   "broad/node-data-safety": {
     "route:GET /api/profiles/{id}": R.getById,
     "route:POST /api/profiles/{id}/update": R.crudishUpdate,

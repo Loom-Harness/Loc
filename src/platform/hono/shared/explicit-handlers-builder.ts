@@ -43,6 +43,7 @@ import {
   savesOwedAtExit,
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
+import { pagedReadPrincipal } from "../../../ir/plan/paged-read-principal.js";
 import { handlersDeleteRows } from "../../../ir/plan/referenced-delete.js";
 import { handlerPatchedFields, routedRequestSlot } from "../../../ir/plan/request-slot.js";
 import {
@@ -193,7 +194,6 @@ import {
   pagedRunArgs,
   pagedRunFindName,
   pagedRunGates,
-  pagedRunGatesUseCurrentUser,
   pagedRunSortColumns,
   pagedRunSortDefault,
   requirePagedRunStmt,
@@ -606,7 +606,8 @@ function emitPagedRunHandler(
   // The handler's `requires` gates (`pagedHandler(requires:)` splices one) —
   // a 403 before the read, rendered through the shared workflow stmt target.
   const gates = pagedRunGates(h);
-  if (pagedRunGatesUseCurrentUser(h)) {
+  const principal = pagedReadPrincipal(h, ctx);
+  if (principal.bind) {
     out.push(
       `    const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
     );
@@ -651,6 +652,7 @@ function emitPagedRunHandler(
     `${wireVar}.pageSize`,
     `${wireVar}.sort`,
     `${wireVar}.dir`,
+    ...(principal.passToFind ? ["currentUser"] : []),
   ].join(", ");
   out.push(`    const result = await ${repoVar}.${pagedRunFindName(run)}(${callArgs});`);
   const runMasked = !!ctx.aggregates.find((a) => a.name === run.aggName && aggregateWireMasked(a));
