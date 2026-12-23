@@ -19,7 +19,9 @@ export function apiReads(src: string, whole: string = src): string {
       .replace(new RegExp(`\\b${param}\\.(\\w+)\\.all\\b(\\(\\))?`, "g"), (_m, agg: string) => {
         const name = upper(agg);
         // The list read takes the declared plural, or the name as written.
-        const many = new RegExp(`\\bterm\\s+${name}\\s*\\{[^}]*?\\bplural:\\s*(\\w+)`).exec(whole)?.[1];
+        const many = new RegExp(`\\bterm\\s+${name}\\s*\\{[^}]*?\\bplural:\\s*(\\w+)`).exec(
+          whole,
+        )?.[1];
         return `${api}.list${many ?? name}()`;
       })
       .replace(
