@@ -32,6 +32,7 @@ import type {
   ValueObjectIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import { lineageInputs } from "../util/lineage-inputs.js";
 import { ruleParamRefs } from "../util/rule-params.js";
 import { walkExprChildren } from "../util/walk.js";
 
@@ -73,6 +74,9 @@ export interface MaskStore {
   at?: string;
   /** What the value was computed from. */
   carried: Label;
+  /** For an assignment, the hidden values among its recorded inputs
+   *  (`lineageInputs`), which the lineage of a `provenanced` field lists. */
+  named?: Label;
 }
 
 /** What a body does besides answering. */
@@ -168,6 +172,9 @@ interface Frame {
   /** Set where the label asked for is what the caller sent, which `exposed(…)`
    *  says nothing about: it accepts that a value is read. */
   callerSent?: true;
+  /** Set where `exposed(…)` hides nothing: an input of a lineage is recorded
+   *  whatever a waiver around it accepts. */
+  raw?: true;
   /** Told of a labelled argument an entered rule names in its `params`. */
   echo?: (carried: Label) => void;
   /** Told of the value an early `fail` in a workflow or handler body answers
@@ -187,7 +194,18 @@ const inBranch = (f: Frame, selects: Label): Frame =>
 function store(f: Frame, to: Omit<MaskStore, "carried" | "at">, v: Flow, taken?: ExprIR): void {
   if (!f.sinks) return;
   const carried = union(whole(v), taken ? contentTaken(taken, f) : NONE, f.decidedBy);
-  if (carried.size > 0) f.sinks.store({ ...to, ...(f.at ? { at: f.at } : {}), carried });
+  if (carried.size > 0 || (to.named?.size ?? 0) > 0) {
+    f.sinks.store({ ...to, ...(f.at ? { at: f.at } : {}), carried });
+  }
+}
+
+/** The hidden values the lineage of an assigned expression would list: those of
+ *  each recorded input, a list or part with everything inside it. */
+function namedIn(e: ExprIR, f: Frame): Label {
+  const asked: Frame = { ...f, raw: true, sinks: undefined, echo: undefined };
+  return union(
+    ...lineageInputs(e).map((x) => union(whole(flowOf(x, asked)), contentTaken(x, asked))),
+  );
 }
 
 /** The masks inside an entity handed over whole: no response serializer runs
@@ -301,7 +319,7 @@ function enter(
   });
   const at = key.replace(/\(\)$/, "");
   const entered = new Set([...f.entered, key]);
-  return run({ ...f, owner, locals, entered, parts: new Map(), at });
+  return run({ ...f, owner, locals, entered, parts: new Map(), at, raw: undefined });
 }
 
 function callFunction(
@@ -553,7 +571,7 @@ function flowOf(e: ExprIR, f: Frame): Flow {
       return plus(either(flowOf(e.left, f), flowOf(e.fallback, f)), whole(flowOf(e.left, f)));
     case "paren": {
       const inner = flowOf(e.inner, f);
-      if (!e.exposed || f.callerSent) return inner;
+      if (!e.exposed || f.callerSent || f.raw) return inner;
       f.sinks?.accept(e, union(whole(inner), contentTaken(e.inner, f)));
       return CLEAN;
     }
@@ -740,7 +758,11 @@ function blockFlow(stmts: readonly StmtIR[], outer: Frame): Flow {
       case "assign":
       case "add":
       case "remove":
-        store(f, { exit: "field", ...landsIn(f, s.target.segments) }, flowOf(s.value, f));
+        store(
+          f,
+          { exit: "field", ...landsIn(f, s.target.segments), named: namedIn(s.value, f) },
+          flowOf(s.value, f),
+        );
         break;
       case "emit":
         for (const x of s.fields) {
@@ -1024,7 +1046,7 @@ export function callerWrites(
     sinks: {
       accept: () => {},
       store(s) {
-        if (s.field === undefined) return;
+        if (s.field === undefined || s.carried.size === 0) return;
         if (s.exit === "field") written.push({ owner: s.owner, field: s.field });
         if (s.exit !== "event") return;
         const fields = raised.get(s.owner) ?? new Map<string, Flow>();

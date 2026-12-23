@@ -84,10 +84,17 @@ export function maskScope(
     workflowFunctionOf: (workflow, name) =>
       ctx.workflows.find((w) => w.name === workflow)?.functions?.find((f) => f.name === name),
     contentOf(owner) {
-      const agg = aggregates.get(owner);
-      const inside = agg ? [agg, ...agg.parts] : [read.get(owner)].filter((h) => h !== undefined);
+      const inside = new Set<Holder>();
+      const enter = (name: string): void => {
+        const holder = read.get(name);
+        if (!holder || inside.has(holder)) return;
+        inside.add(holder);
+        const entity = aggregates.get(name) ?? parts.find((p) => p.name === name);
+        for (const c of entity?.contains ?? []) enter(c.partName);
+      };
+      enter(owner);
       return new Map(
-        inside.flatMap((e) => e.fields.flatMap((f) => [...scope.memberLabel(e.name, f.name)])),
+        [...inside].flatMap((e) => e.fields.flatMap((f) => [...scope.memberLabel(e.name, f.name)])),
       );
     },
     isError: (tag) => errors.has(tag),
