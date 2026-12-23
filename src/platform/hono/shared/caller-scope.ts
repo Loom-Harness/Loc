@@ -22,10 +22,6 @@ export interface TenantInUse {
   readonly operatingScope: boolean;
 }
 
-/** The kinds of scope that are somebody's or nobody's, never a tenant's rows or
- *  the platform's. */
-export type CallerKind = Extract<ScopeKind, "principal" | "reaction" | "anonymous">;
-
 /** The tenant `user` works in.  With the switch gate on it is the one the request
  *  works in, as every `tenantOwned` table's filter reads it; a header or path
  *  tenant has no claim at all.  Without the gate the claim's is the only one.
