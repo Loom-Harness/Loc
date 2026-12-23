@@ -344,6 +344,25 @@ export const messages = {
   // shared event carries none, so one fold cannot mix them.
   // A query-time projection reads its `from <Projection>` source through the
   // raw-table query path, which carries no fold read scope.
+  "loom.tenancy-workflow-mixed-hosts": (p: {
+    ctx: unknown;
+    name: unknown;
+    live: unknown;
+    frozen: unknown;
+  }) =>
+    `context '${p.ctx}' holds workflow '${p.name}' and is hosted by both deployable ` +
+    `'${p.live}' and deployable '${p.frozen}', whose platform is frozen: '${p.frozen}' keys a ` +
+    `workflow instance by its correlation key alone and reads it across tenants, and the two ` +
+    `share one migration chain, so neither would be scoped. Host '${p.ctx}' on one of them.`,
+  "loom.tenancy-projection-over-scoped-workflow": (p: {
+    name: unknown;
+    ctxName: unknown;
+    source: unknown;
+  }) =>
+    `projection '${p.name}' in context '${p.ctxName}' reads the instance rows of workflow ` +
+    `'${p.source}', which belong to one org each, through a read that applies no tenant ` +
+    `filter — every org's rows would be answered. Read them through the workflow's instance ` +
+    `routes or \`${p.source}.instances()\`, or fold the events into a projection.`,
   "loom.tenancy-projection-over-scoped-fold": (p: {
     name: unknown;
     ctxName: unknown;
