@@ -326,8 +326,11 @@ test("an index on an existing table is built CONCURRENTLY; a model the validator
   await record(page, "index-email");
 
   // Renaming the field leaves `index:` naming a column that no longer exists.
+  // The field's own invariant is renamed with it, so the index is the one error.
   // `ddd migrate add` refuses that model, and so does the playground.
-  await editSource(page, (s) => s.replace("email: string", "contactEmail: string"));
+  await editSource(page, (s) =>
+    s.replace("email: string", "contactEmail: string").replace("email.matches(", "contactEmail.matches("),
+  );
   await page.getByTestId("evolution-refresh").click();
   await expect(page.getByTestId("migrations-panel")).toContainText(
     /index:. references 'Customer\.email', but 'email' is not a field/,
