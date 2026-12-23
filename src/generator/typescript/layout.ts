@@ -175,7 +175,6 @@ export const contextModules = (context: string) => {
     schema: mod(f.schema),
     entities: mod(f.entities),
     readScopes: mod(f.readScopes),
-    historyStore: mod(f.historyStore),
     readPort: mod(f.readPort),
     dispatch: mod(f.dispatch),
     bus: mod(f.bus),
@@ -283,8 +282,8 @@ export const contextLayoutAdapter = {
 //   `~@aggregate/<Name>`, `~@repository/<Name>`
 //       the class / repository module of an aggregate or entity part, in
 //       the context declaring it.
-//   `~@history-store/<Context>`, `~@dispatch/<Context>`, `~@bus/<Context>`
-//       a context's history store, command dispatch and bus.
+//   `~@dispatch/<Context>`, `~@bus/<Context>`
+//       a context's command dispatch and bus.
 // ---------------------------------------------------------------------------
 
 export type ModelBarrel =
@@ -314,8 +313,6 @@ export const routesModule = (name: string): string => `~@routes/${name}`;
 /** The virtual module of `context`'s extern handler implementation `slug`. */
 export const handlerImplModule = (context: string, slug: string): string =>
   `~@handler-impl/${context}/${slug}`;
-/** The virtual module of `context`'s history store. */
-export const historyStoreModule = (context: string): string => `~@history-store/${context}`;
 /** The virtual module of `context`'s command dispatch. */
 export const dispatchModule = (context: string): string => `~@dispatch/${context}`;
 /** The virtual module of `context`'s command bus. */
@@ -384,8 +381,6 @@ export function nodeModuleResolver(
         return contextModules(owner(name!)).repository(name!);
       case "aggregate-wire":
         return contextModules(owner(name!)).aggregateWire(name!);
-      case "history-store":
-        return contextModules(name!).historyStore;
       case "dispatch":
         return contextModules(name!).dispatch;
       case "bus":

@@ -63,7 +63,7 @@ function holds(ctx: BoundedContextIR, agg: AggregateIR): Holds {
 }
 
 /** The function that opens `agg`'s history. */
-export function historyStoreName(agg: { name: string }): string {
+function historyStoreName(agg: { name: string }): string {
   return `open${DOMAIN_NAMES.ts.type(agg.name)}History`;
 }
 

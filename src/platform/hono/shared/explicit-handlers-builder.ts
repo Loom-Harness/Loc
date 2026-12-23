@@ -1343,7 +1343,7 @@ function emitRouteHandlerBody(
   const scope = handlerScope(h, role);
   // A command handler runs in one transaction, so its history rows commit with
   // the change they record.
-  const inTx = bodyIsolation(scope).holdsTransaction;
+  const inTx = bodyIsolation(handlerScope(h, role)).holdsTransaction;
   const head = out;
   out = [];
   const [handle, dispatcher] = inTx ? ["tx", "__deferred"] : ["db", "events"];
