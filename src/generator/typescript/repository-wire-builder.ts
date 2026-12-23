@@ -207,7 +207,8 @@ export function wireProjectionValue(
     return expr;
   }
   if (t.kind === "id") return `${expr} as string`;
-  if (t.kind === "enum") return `${expr} as string`;
+  // An enum is its text already; its own type is what the response schema checks.
+  if (t.kind === "enum") return expr;
   if (t.kind === "valueobject") {
     const vo = findValueObjectInScope(ctx, t.name);
     if (!vo) return expr;

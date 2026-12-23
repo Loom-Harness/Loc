@@ -71,7 +71,7 @@ function storedType(t: TypeIR, ctx: BoundedContextIR): string {
 /** The wire form of the field stored under `prop`.  `optional` is the field's own
  *  declaration.  `inOptional` says an optional value object holds it: its column
  *  is then nullable too, and set whenever that value object is present. */
-function storedWire(
+export function storedWire(
   prop: string,
   type: TypeIR,
   optional: boolean,

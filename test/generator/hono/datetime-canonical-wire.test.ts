@@ -190,13 +190,11 @@ describe("node datetime wire form — raw persistence rows", () => {
 
       it("canonicalises a `datetime` selected off a raw-table query projection", async () => {
         const files = await generateSystemFiles(RAW_SOURCE(persistence));
-        const q = files.get("d/host/query-projections.ts")!;
-        expect(q).toContain(RAW_HELPER);
-        // The `select`ed column, wrapped in place — the arm whose own comment used
-        // to say this was the one coercion it might still need.
-        expect(q).toContain("at: __wireInstant(r.at)");
+        const q = files.get("d/host/query-projections.wire.ts")!;
+        // An optional column in a required field: absent stays `null`, as stored.
+        expect(q).toContain(`at: r.at == null ? r.at! : (r.at as Date)${TRIM}`);
         // The id column is already a string and stays untouched.
-        expect(q).toContain("orderRef: r.orderRef");
+        expect(q).toMatch(/orderRef: r\.orderRef!?,/);
       });
 
       it("leaves a raw `toISOString()` nowhere on any of the three surfaces", async () => {
@@ -204,7 +202,7 @@ describe("node datetime wire form — raw persistence rows", () => {
         for (const path of [
           "d/host/projections.ts",
           "d/host/workflows.ts",
-          "d/host/query-projections.ts",
+          "d/host/query-projections.wire.ts",
         ]) {
           // Comments stripped first: the emitted helper's own doc-comment NAMES
           // the un-trimmed spelling (it explains why the trim exists), and a gate
