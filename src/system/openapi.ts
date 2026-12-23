@@ -41,7 +41,7 @@ import { orgContextDeclared } from "../ir/plan/entry-rules.js";
 import { anonymousRoutes, entrySurface, requiresSignIn } from "../ir/plan/entry-surface.js";
 import { sharedContexts } from "../ir/plan/event-org.js";
 import { eventStreamUnionAggregate } from "../ir/plan/event-stream.js";
-import { LINK_TENANT_PARAM, linkOnlyRoutes } from "../ir/plan/link-tenant.js";
+import { linkOnlyRoutes } from "../ir/plan/link-tenant.js";
 import { projectionQueryParams } from "../ir/plan/projection-params.js";
 import {
   historyRouteStatuses,
@@ -133,6 +133,7 @@ import {
 import {
   ACCESS_REASON_HEADER,
   ACCESS_REASON_MAX_LENGTH,
+  LINK_TENANT_PARAM,
   ORG_CONTEXT_HEADER,
 } from "../util/principal.js";
 import { serviceSlug } from "../util/service-slug.js";

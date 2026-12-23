@@ -2,7 +2,8 @@
 // the tenant source the switcher can drive.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { LINK_TENANT_PARAM, linkOnlyRoutes } from "../../plan/link-tenant.js";
+import { LINK_TENANT_PARAM } from "../../../util/principal.js";
+import { linkOnlyRoutes } from "../../plan/link-tenant.js";
 import { orgSwitchCallsOf, planOrgSwitch } from "../../plan/org-switch.js";
 import { tenantSourceOf } from "../../plan/tenant-source.js";
 import type { SystemIR } from "../../types/loom-ir.js";
