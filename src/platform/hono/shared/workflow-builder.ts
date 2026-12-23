@@ -1643,7 +1643,7 @@ function emitWorkflowRoute(
   // post-hoc re-indent transform like the .NET transactional path), so the
   // chunk texts collected here are already the exact text that lands in
   // `http/workflows.ts`.
-  const pushFragment = (stmtChunks: string[][]): void => {
+  const pushFragment = (stmtChunks: string[][], statements = wf.statements): void => {
     if (!opFragments) return;
     // CAREFUL: `buildWorkflowsFile`'s single call site wraps this function's
     // ENTIRE return value in a uniform +2-space indent
@@ -1654,7 +1654,7 @@ function emitWorkflowRoute(
     if (chunkTexts.length === 0) return;
     opFragments.push({
       fragmentText: chunkTexts.join("\n"),
-      subRegions: statementSubRegions(wf.statements, chunkTexts, `${ctx.name}.${wf.name}`),
+      subRegions: statementSubRegions(statements, chunkTexts, `${ctx.name}.${wf.name}`),
     });
   };
   // The saga-row load / save run on the SAME handle the body's repositories do
@@ -1834,7 +1834,12 @@ function emitWorkflowRoute(
       .filter((stem) => rest.some((l) => new RegExp(`\\b${stem}\\b`).test(l)));
     out.push(...reads.flat(), ...openLate([...used, ...answerRepos]), ...rest);
   }
-  if (!dispatch) pushFragment(stmtChunks);
+  // The transaction opens between the reads and the rest, so each half is its
+  // own contiguous text.
+  if (!dispatch) {
+    pushFragment(stmtChunks.slice(0, reads.length), wf.statements.slice(0, reads.length));
+    pushFragment(stmtChunks.slice(reads.length), wf.statements.slice(reads.length));
+  }
   if (endTx) {
     // The write point: one short transaction for everything the body wrote.
     out.push(...openLate(answerRepos));

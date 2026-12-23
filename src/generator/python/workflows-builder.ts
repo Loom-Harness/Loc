@@ -586,7 +586,7 @@ function workflowRoute(
         readRepoArgs: pyReadRepoResolver(ctx),
       },
       ctx,
-      liveLetNames(wf.statements, wf.savesAtExit),
+      liveLetNames(wf.statements, wf.savesAtExit, [commandCreateResult(wf)?.value]),
       saveLines,
       writeScopeContext(wf.statements, ctx),
       sends && {

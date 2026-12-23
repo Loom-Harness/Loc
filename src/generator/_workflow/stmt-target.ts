@@ -588,6 +588,8 @@ function bindsResult(st: WorkflowStmtIR): boolean {
     case "projection-let":
     case "assign":
       return true;
+    case "send":
+      return st.result !== undefined;
     case "precondition":
     case "requires":
     case "emit":
@@ -601,7 +603,6 @@ function bindsResult(st: WorkflowStmtIR): boolean {
     case "if-let":
     case "if":
     case "variant-match":
-    case "send":
     case "with-org":
     case "with-user":
     case "fail":

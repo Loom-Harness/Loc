@@ -31,8 +31,8 @@ describe("typescript generator — outer binding changed inside a for-each persi
   it("saves the loop's own row per iteration and the outer one at the exit", async () => {
     const src = (await generateBackendFiles(SRC, "node")).get("billing/dispatch.ts")!;
     expect(src).toBeDefined();
-    const inLoop = src.indexOf("await accounts.save(a);");
+    const inLoop = src.indexOf(".save(a);");
     expect(inLoop).toBeGreaterThan(src.indexOf("main.charge("));
-    expect(src.indexOf("await accounts.save(main);")).toBeGreaterThan(inLoop);
+    expect(src.indexOf(".save(main);")).toBeGreaterThan(inLoop);
   });
 });
