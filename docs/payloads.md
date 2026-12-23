@@ -36,6 +36,19 @@ sense — today that is a workflow `create` parameter, a generic
 carrier argument, a union variant, and the per-aggregate `<Agg>Response` read
 record. They are **not** admissible as a stored aggregate field type.
 
+A record declared at the root of a file, outside every context, is one
+declaration: the contexts one deployable hosts share it without a name
+collision, while a context's own record of that name collides with it.  Two
+uses still need a record per context (`loom.hosted-type-name-collision`): a
+root-level record as a workflow `create` parameter on a deployable hosting more
+than one context, and one `T or E` result answered by handlers or workflows of
+two contexts on a frozen backend.
+
+A built-in enum or record (`ShareGranteeKind`, `Currency`) is likewise one
+declaration.  Text parsing (`s.toInt()` and its siblings) is limited to one
+context per deployable: each parsing context brings its own copy of the
+built-in parse service.
+
 ### `<Agg>Response` — the read record
 
 Every exposed aggregate and entity part has a declared `response

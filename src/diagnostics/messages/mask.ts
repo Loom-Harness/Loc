@@ -5,14 +5,14 @@
 // into `DIAGNOSTIC_MESSAGES`, and `test/system/diagnostic-catalog.test.ts`
 // fails on a key filed under the wrong family.
 
-import type { MessageEntry } from "./_shared.js";
+import { type MessageEntry, misfitBranch } from "./_shared.js";
 
 /** The code first-segments this family owns. */
 export const segments = ["mask"] as const;
 
 export const messages = {
-  "loom.mask-unless-not-bool": (p: { name: unknown; actual: unknown }) =>
-    `'mask unless' on '${p.name}' must be of type 'bool', got '${p.actual}'.`,
+  "loom.mask-unless-not-bool": (p: { branch?: unknown; name: unknown; actual: unknown }) =>
+    `'mask unless' on '${p.name}' must be of type 'bool', got '${p.actual}'.${misfitBranch(p.branch)}`,
   "loom.mask-flow#result": (p: { unit: unknown; via: unknown }) =>
     `'${p.unit}' answers a value computed from the \`mask unless\` field '${p.via}', which no ` +
     `serializer redacts once it is copied out. Return the aggregate's response, hold the caller to ` +
