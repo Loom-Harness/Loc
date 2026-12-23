@@ -26,9 +26,12 @@
 import { resolveErrorStatus } from "../../util/error-defaults.js";
 import { lowerFirst, snake } from "../../util/naming.js";
 import { routedGates } from "../plan/gate-ladder.js";
+import { UPSTREAM_FAILED } from "../plan/ports.js";
+import { RATE_LIMITED_STATUS } from "../plan/rate-limit.js";
 import { bodyReachesDelete, referencedDeleteAnswer } from "../plan/referenced-delete.js";
 import { routeConcurrency } from "../plan/route-concurrency.js";
 import { resolveRoute, routeHandler } from "../plan/route-handler.js";
+import { bodyCallsUpstream } from "../plan/upstream-answer.js";
 import { pagedReturn } from "../stdlib/generics.js";
 import type {
   ApiIR,
@@ -397,7 +400,8 @@ function bodyAnswers(h: CommandHandlerIR | QueryHandlerIR, ctx: BoundedContextIR
  *     body field, or a paged run's `page` / `pageSize` — since a value that
  *     fails its type answers the shared wire-validation 422, and for every
  *     command, whose body can refuse on the domain floor.  A param-less,
- *     un-paged query parses nothing and declares none. */
+ *     un-paged query parses nothing and declares none;
+ *   - 502 on a live backend where the body calls a port or sends a mail. */
 export function routedErrorStatuses(
   route: RouteIR,
   h: CommandHandlerIR | QueryHandlerIR,
@@ -425,6 +429,8 @@ export function routedErrorStatuses(
     ...(isQuery ? [] : [wireStatus("domain-floor", overrides)]),
     ...(routeConcurrency(route, ctx, h)?.readsIfMatch ? [wireStatus("version-conflict")] : []),
     ...(routeTakesRawBody(route) ? [RAW_BODY_TOO_LARGE] : []),
+    ...(ctx.readsBeforeWrites && bodyCallsUpstream(h.statements) ? [UPSTREAM_FAILED.status] : []),
+    ...(h.rateLimit ? [RATE_LIMITED_STATUS] : []),
   ];
   return [...new Set(statuses)].sort((a, b) => a - b);
 }

@@ -178,8 +178,9 @@ export function portEffectStep(ref: PortRefIR): string {
   return `${ref.port}.${ref.op}`;
 }
 
-/** The answer to a port call that failed in a way its operation does not
- *  declare: it threw, or it ran past `PORT_CALL_TIMEOUT_MS`.  A declared `E`
+/** The answer to a call on an outside system that failed: a port call in a way
+ *  its operation does not declare (it threw, or it ran past
+ *  `PORT_CALL_TIMEOUT_MS`), or a mail that was refused or not delivered.  A declared `E`
  *  is a value the body matches; this is the request's answer. */
 export const UPSTREAM_FAILED = {
   status: 502,

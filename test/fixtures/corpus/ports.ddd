@@ -47,6 +47,15 @@ system Ports {
       // A hand-written body reaches the port through `ctx.ports`, keyed like a
       // Loom body's call, and the key's base as `ctx.idempotencyKey`.
       commandHandler PayByHand(cmd: HandPay): ChargeRef or CardDeclined extern { }
+      // A mail is a call on an outside system too: one the mailer refuses (here
+      // an empty recipient) answers the same 502 as a failed port call.
+      workflow remind {
+        create(to: string) { mail.send(to, "Reminder", "Your invoice is due") }
+      }
+      commandHandler Notify(to: string): int {
+        mail.send(to, "Notice", "Your card was charged")
+        return 1
+      }
       queryHandler ChargesMade(): int {
         let made = PaymentGateway.charges()
         return made
@@ -74,16 +83,19 @@ system Ports {
     httpStatus CardDeclined -> 402
     route POST "/pay" send Billing.PayCharge
     route POST "/pay-by-hand" send Billing.HandPay
+    route POST "/notify" -> Billing.Notify
     route GET "/charges-made" -> Billing.ChargesMade
     route GET "/charge-calls" -> Billing.ChargeCalls
   }
   storage pg { type: postgres }
+  storage mailServer { type: smtp, config: { from: "no-reply@ports.test" } }
   resource billingState { for: Billing, kind: state, use: pg }
+  resource mail { for: Billing, kind: mailer, use: mailServer }
   adapter FakeGateway(region: string?) for Billing.PaymentGateway
   deployable d {
     platform: __PLATFORM__
     contexts: [Billing]
-    dataSources: [billingState]
+    dataSources: [billingState, mail]
     adapters: [FakeGateway]
     serves: BillingApi
     port: 4000
@@ -124,6 +136,13 @@ system Ports {
     expect(api.receipts.all().items.length).toBe(0)
   }
 
+  test e2e "a mail to an invalid recipient is 502, from a workflow and a handler" against d {
+    api.remind.run({ to: "ada@ports.test" })
+    expect(api.remind.run({ to: "" })).toThrow(502)
+    expect(api.billing.notify("bo@ports.test")).toBe(1)
+    expect(api.billing.notify("")).toThrow(502)
+  }
+
   test e2e "a hand-written body calls the port under its own effect key" against d {
     let made = api.billing.chargesMade()
     let r = api.billing.payByHand({ token: "tok_h" })
@@ -137,4 +156,5 @@ language Domain {
   term Receipt { plural: Receipts }
   term Order { plural: Orders }
   term Collect { plural: Collects }
+  term remind { plural: reminds }
 }

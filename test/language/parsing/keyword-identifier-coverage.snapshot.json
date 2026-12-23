@@ -1779,6 +1779,16 @@
     "paramName",
     "stateField"
   ],
+  "rateLimited": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "raw": [
     "fieldName",
     "fieldNameAfterField",

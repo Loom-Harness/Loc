@@ -7,7 +7,7 @@ import type {
   TypeIR,
 } from "../../ir/types/loom-ir.js";
 import { escapeTsIdent } from "../../util/naming.js";
-import { domainFloorCode, domainFloorPointer } from "../_i18n/domain-floor.js";
+import { domainFloorCode, nodeRulePointer } from "../_i18n/domain-floor.js";
 import { floorRuleText } from "../_i18n/rule-text.js";
 import { ref } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
@@ -430,7 +430,7 @@ function precondition(
   const code = traceCtx.domainFloorCodes ? domainFloorCode(message) : undefined;
   const params = code ? tsRuleParams({ expr }, rx, traceCtx.masked) : undefined;
   const thrown = code
-    ? `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition", ${JSON.stringify(code)}, ${JSON.stringify(domainFloorPointer({ expr, source }))}${params ? `, ${params}` : ""})`
+    ? `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition", ${JSON.stringify(code)}, ${JSON.stringify(nodeRulePointer({ expr }))}${params ? `, ${params}` : ""})`
     : `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition")`;
   if (!traceCtx.emitTrace) {
     return `${INDENT}if (!(${rx(expr)})) ${thrown};`;

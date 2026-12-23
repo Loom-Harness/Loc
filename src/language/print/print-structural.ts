@@ -1349,10 +1349,17 @@ function callableSig(node: { extern?: boolean; audited?: boolean }): string {
 function callableGates(node: {
   gates: readonly import("../generated/ast.js").Expression[];
   when?: import("../generated/ast.js").Expression;
+  limits: readonly import("../generated/ast.js").RateLimit[];
 }): string {
   const gate = node.gates.map((g) => ` requires ${printExpr(g)}`).join("");
   const when = node.when ? ` when ${printExpr(node.when)}` : "";
-  return `${gate}${when}`;
+  const limits = node.limits
+    .map(
+      (l) =>
+        ` rateLimited(${l.args.map((a) => `${a.name ? `${a.name}: ` : ""}${printExpr(a.value)}`).join(", ")})`,
+    )
+    .join("");
+  return `${gate}${when}${limits}`;
 }
 
 function printFunctionDecl(node: FunctionDecl): string {

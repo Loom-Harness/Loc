@@ -235,7 +235,10 @@ export type PostFreezeConstruct =
   /** `mask unless` on a folded projection's column: the projection's rows are
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */
-  | "mask:projectionRow@projection";
+  | "mask:projectionRow@projection"
+  /** A `rateLimited(…)` clause on a handler or command create
+   *  (`src/ir/plan/rate-limit.ts`): the database counter and the 429. */
+  | "gate:rateLimited@entry";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -291,6 +294,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "mask:projectionRow@projection",
   "stmt:advance@e2e",
   "stmt:settle@e2e",
+  "gate:rateLimited@entry",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

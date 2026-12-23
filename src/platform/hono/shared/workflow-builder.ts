@@ -1,5 +1,8 @@
 import { OUTBOX_RELAY } from "../../../generator/_channels/delivery-policy.js";
-import { workflowPreconditionThrowArgs } from "../../../generator/_i18n/domain-floor.js";
+import {
+  nodeRulePointer,
+  workflowPreconditionThrowArgs,
+} from "../../../generator/_i18n/domain-floor.js";
 import { ref } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { numericKindOf } from "../../../generator/_numeric/codec.js";
@@ -128,6 +131,7 @@ import {
   workflowWritePoint,
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
+import { UPSTREAM_FAILED } from "../../../ir/plan/ports.js";
 import { workflowInstanceRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import {
   referencedDeleteAnswer,
@@ -141,6 +145,7 @@ import {
 } from "../../../ir/plan/route-scope.js";
 import { gateForAnyPrincipal } from "../../../ir/plan/row-scope.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
+import { contextsCallUpstream } from "../../../ir/plan/upstream-answer.js";
 import { namesBound } from "../../../ir/plan/workflow-names.js";
 import { workflowRequestParams, workflowStartRecord } from "../../../ir/plan/workflow-request.js";
 import {
@@ -860,6 +865,9 @@ export function buildWorkflowsFile(
   // still-referenced refusal, as the handler's own route does.
   const wfReferenced = workflowsReachDelete([ctx]) ? referencedDeleteAnswer(ctx) : undefined;
   if (wfReferenced) wfStatuses.add(wfReferenced.status);
+  // A port call or a mail that failed.
+  const wfCallsUpstream = contextsCallUpstream([ctx]);
+  if (wfCallsUpstream) wfStatuses.add(UPSTREAM_FAILED.status);
   const wfProblemUnion = [...wfStatuses].sort((a, b) => a - b).join(" | ");
   // RFC 7807 responder — application/problem+json + x-request-id header.
   body.push(
@@ -909,6 +917,11 @@ export function buildWorkflowsFile(
     );
   }
   body.push(...savePreconditionArmLines([ctx]));
+  if (wfCallsUpstream) {
+    body.push(
+      `    if (err instanceof ${T.UpstreamFailed}) return problem(${UPSTREAM_FAILED.status}, ${JSON.stringify(UPSTREAM_FAILED.title)}, ${JSON.stringify(UPSTREAM_FAILED.detail)}, ${JSON.stringify(UPSTREAM_FAILED.code)});`,
+    );
+  }
   body.push(
     // RS-28 — sanitized; the inner exception reaches the log, not the wire.
     // The aggregate router logs this arm through the catalog
@@ -4070,6 +4083,22 @@ function listReadMethod(
   return all && !pagedReturn(all.returnType) ? all.name : st.method;
 }
 
+/** Whether a gate compares a claim to a literal or an enum value, and tests
+ *  nothing for null. */
+function narrowsAClaim(gate: ExprIR): boolean {
+  let compares = false;
+  let testsNull = false;
+  const isNull = (e: ExprIR) => e.kind === "literal" && e.lit === "null";
+  const isValue = (e: ExprIR) =>
+    e.kind === "literal" || (e.kind === "ref" && e.refKind === "enum-value");
+  walkExprDeep(gate, (e) => {
+    if (e.kind !== "binary" || (e.op !== "==" && e.op !== "!=")) return;
+    if (isNull(e.left) || isNull(e.right)) testsNull = true;
+    else if (isValue(e.left) || isValue(e.right)) compares = true;
+  });
+  return compares && !testsNull;
+}
+
 export function honoWorkflowStmtTarget(
   ctx: BoundedContextIR,
   /** Where each call gate of the body runs (`bodyGatePlan`): at the call, or
@@ -4132,6 +4161,26 @@ export function honoWorkflowStmtTarget(
   const readRepoArgs = readRepoResolver(ctx, handleOf);
   const renderArg = (e: ExprIR): string =>
     renderExprWithParams(e, paramExprs, thisName, readRepoArgs);
+  // How many gates the body runs: past the throw of one that compares a claim to
+  // a literal, TypeScript narrows the claim, and a later gate comparing it to
+  // another literal does not compile (TS2367).
+  let gateCount = 0;
+  for (const top of gates.statements) {
+    walkWorkflowStmtsDeep(top, (s) => {
+      if (s.kind === "requires") gateCount++;
+      gateCount +=
+        gates.beforeRead(s).length +
+        gates.atCall(s).length +
+        gates.beforeLoad(s).length +
+        gates.afterLoad(s).length;
+    });
+  }
+  // A refusal's predicate, widened to `boolean` where it would narrow a claim
+  // another gate may read.  A null test stays: the body may rely on it.
+  const gatePredicate = (expr: ExprIR, rendered: string, widen = false): string =>
+    expr.kind !== "literal" && (widen || (gateCount > 1 && narrowsAClaim(expr)))
+      ? `(${rendered}) as boolean`
+      : rendered;
   // A gate refuses with 403: `this` is the aggregate the call changes, and a
   // parameter is the argument the call passes for it.  On a merge patch, a
   // mask write gate runs only when the request carries the masked key:
@@ -4155,7 +4204,7 @@ export function honoWorkflowStmtTarget(
       ...(paramExpr ? { paramExpr } : {}),
       ...(existsHandle ? { existsHandle } : {}),
     });
-    const pred = widen && expr.kind !== "literal" ? `(${rendered}) as boolean` : rendered;
+    const pred = gatePredicate(expr, rendered, widen);
     const cond = present === undefined ? `!(${pred})` : `${present} !== undefined && !(${pred})`;
     return `${indent}if (${cond}) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${g.source}`)});`;
   };
@@ -4292,11 +4341,11 @@ export function honoWorkflowStmtTarget(
       // A named precondition also hands up the values it read (the wire `params`).
       const params = st.message ? tsRuleParams(st, renderArg) : undefined;
       return [
-        `${indent}if (!(${renderArg(st.expr)})) throw new ${T.DomainError}(${workflowPreconditionThrowArgs(st, JSON.stringify("precondition"))}${params ? `, ${params}` : ""});`,
+        `${indent}if (!(${renderArg(st.expr)})) throw new ${T.DomainError}(${workflowPreconditionThrowArgs(st, JSON.stringify("precondition"), nodeRulePointer)}${params ? `, ${params}` : ""});`,
       ];
     },
     requires: (st, indent) => [
-      `${indent}if (!(${renderArg(gateForAnyPrincipal(st.expr))})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.source}`)});`,
+      `${indent}if (!(${gatePredicate(st.expr, renderArg(gateForAnyPrincipal(st.expr)))})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.source}`)});`,
     ],
     emit: (st, indent) => {
       const fieldList = [
