@@ -49,6 +49,7 @@ import {
   TS_PRINCIPAL,
   TS_TEST_LITERAL,
   testBodyValueImports,
+  testHelperUses,
 } from "./tests.js";
 
 /** A repository find on `agg` named `name`, or undefined. */
@@ -336,11 +337,8 @@ export function renderContextIntegrationTest(
     lines.push(`import { ${a.name}Repository } from "${repositoryModule(a.name)}";`);
   }
   lines.push(...value.domain);
-  const uses = {
-    rejection: bodyStr.includes("expectDomainRejection("),
-    gate: bodyStr.includes("requireGate("),
-  };
-  if (uses.rejection || uses.gate) lines.push(...domainRejectionPrelude(uses));
+  const uses = testHelperUses(bodyStr);
+  if (uses.rejection || uses.gate || uses.value) lines.push(...domainRejectionPrelude(uses));
   if (bodyStr.includes(TEST_PRINCIPAL_CALL)) {
     // The principal a currentUser-reading operation takes: the one the test
     // has bound in the ambient frame.
