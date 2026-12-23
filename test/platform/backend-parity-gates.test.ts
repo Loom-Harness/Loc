@@ -635,7 +635,7 @@ const FEATURES: readonly Feature[] = [
     // above.  Markers pin the DESTROY staging so the operation row can't cover
     // for this one.
     marker: {
-      node: 'event: "audit_recorded", action: "destroy", target: "Order"',
+      node: 'openOrderHistory(tx).append(o, { action: "destroy"',
       dotnet: '"audit_recorded", "destroy", "Order"',
       java: 'CatalogLog.event("audit_recorded", "debug", "action", "destroy", "target", "Order"',
       python: 'operation_id="destroyOrder",',

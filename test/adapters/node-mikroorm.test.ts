@@ -730,18 +730,20 @@ language Domain { term Order { plural: Orders } }
   it("runs the history flush on the EntityManager (db.transactional + em.insert), not drizzle", async () => {
     const { files } = await emit(AP_SRC);
     const routes = files.get("api/o/dispatch.ts")!;
-    expect(routes).toContain(
-      'import {\n  auditRecordRowOf,\n  provenanceRecordRowOf,\n} from "./entities";',
-    );
     expect(routes).toContain('import type { EntityManager } from "@mikro-orm/postgresql";');
     expect(routes).toContain("db: EntityManager");
     expect(routes).toContain("await db.transactional(async (tx) => {");
-    expect(routes).toContain("await tx.insert(auditRecordRowOf.O.Order, {");
-    expect(routes).toContain("await tx.insert(provenanceRecordRowOf.O.Order, {");
+    expect(routes).toContain("await openOrderHistory(tx).append(o, {");
+    expect(routes).toContain("await openOrderHistory(tx).lineage(o);");
+    const store = files.get("api/o/history.store.ts")!;
+    expect(store).toContain("const conn = sqlOf<EntityManager>(db);");
+    expect(store).toContain("await conn.insert(auditRecordRowOf.O.Order, {");
+    expect(store).toContain("await conn.insert(provenanceRecordRowOf.O.Order, {");
     // The drizzle transaction seam is gone on the mikro emission.
     expect(routes).not.toContain("db.transaction(");
     expect(routes).not.toContain("schema.auditRecords");
     expect(routes).not.toContain("NodePgDatabase");
+    expect(store).not.toContain("NodePgDatabase");
   });
 
   it("the transactional repo joins the ambient transaction (keepTransactionContext fork)", async () => {
