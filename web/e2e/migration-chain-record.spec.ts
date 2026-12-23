@@ -201,17 +201,15 @@ test.describe("on an OPFS cluster", () => {
     }
 
     // A fresh example records nothing: the badge says so before any generate,
-    // bundle or boot, and Boot waits for the initial migration.
+    // bundle or boot.  Boot is not blocked on it: a session that can write
+    // records the initial migration as Boot starts.
     await expect(badge(page)).toHaveAttribute("data-kind", "unrecorded", { timeout: 60_000 });
     await expect(badge(page)).toHaveAttribute("data-initial", "true");
     await expect(page.getByTestId("migration-pending-badge")).toHaveText("migration required · initial schema");
     await expect(page.getByTestId("btn-generate")).toHaveAttribute("data-state", "ok", { timeout: 120_000 });
     await page.getByTestId("btn-bundle").click();
     await waitForBundle(page);
-    const boot = page.getByTestId("btn-boot");
-    await expect(boot).toHaveAttribute("data-state", "blocked");
-    await expect(boot).toBeDisabled();
-    await expect(page.getByTestId("pipeline-count-boot")).toHaveText("migration required");
+    await expect(page.getByTestId("btn-boot")).toBeEnabled();
 
     // The Problems pane links to the same state: its notice opens the dialog.
     await page.getByTestId("btn-validate").click();
