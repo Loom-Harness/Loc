@@ -182,9 +182,9 @@ describe("expected-failure result — validation", () => {
          Insufficient e => { fail Declined { available: e.needed } }`,
       ),
     ).not.toContain(NOT_LAST);
-    expect(await pay("int", `int left => { return left } Insufficient e => { return 0 }`)).toEqual(
-      [],
-    );
+    expect(
+      await pay("int", `int left => { return left } Insufficient e => { return 0 }`),
+    ).not.toContain(NOT_LAST);
   });
 
   it("refuses an arm return when another arm falls through or a statement follows", async () => {

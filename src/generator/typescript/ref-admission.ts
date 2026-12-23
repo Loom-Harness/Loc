@@ -19,6 +19,7 @@
 // read port (`emit/read-port.ts`) before the save transaction opens: the port
 // runs on its own database, and no transaction spans two.
 
+import { admitsByExistence } from "../../ir/plan/read-port.js";
 import {
   admittedReferences,
   type ForeignReference,
@@ -36,13 +37,19 @@ import { escapeTargetFieldMember } from "../../util/target-identifiers.js";
 import { jsGlobal } from "../_imports/ts.js";
 import { PG_FOREIGN_KEY_VIOLATION } from "../_persistence/pg-sqlstate.js";
 import { rowClassOf } from "./emit/mikroorm-entities.js";
-import { admitsMethod, readPortRef } from "./emit/read-port.js";
+import {
+  admitsMethod,
+  byIdThroughRepository,
+  readPortRef,
+  repositoryClass,
+} from "./emit/read-port.js";
 import { renderTsExpr } from "./render-expr.js";
 import {
   drizzleScopeCall,
   drizzleScopeFnName,
   repoTableName,
 } from "./repository-find-predicate.js";
+import { T } from "./ts-symbols.js";
 
 /** A reference into another context the save checks, with the producer's
  *  context (its tables and read scope, or its read port). */
@@ -65,7 +72,7 @@ export function hasAdmittedReferences(
   return admittedReferences(agg, ctx.aggregates).length > 0 || foreign.length > 0;
 }
 
-/** The aggregates the save's admission probes read, once each. */
+/** The aggregates whose tables the save's admission probes read, once each. */
 export function admittedTargets(
   agg: AggregateIR,
   ctx: BoundedContextIR,
@@ -74,7 +81,7 @@ export function admittedTargets(
   const names = new Set(admittedReferences(agg, ctx.aggregates).map((r) => r.target));
   const own = ctx.aggregates.filter((a) => names.has(a.name));
   const others = [...new Map(probedHere(foreign).map((f) => [f.target.name, f.target])).values()];
-  return [...own, ...others];
+  return [...own, ...others].filter((t) => !throughRepository(t));
 }
 
 /** The module-level helper: the refusal a probe miss throws.  Empty when the
@@ -108,8 +115,12 @@ export function refAdmissionLines(
   const out: string[] = [];
   refs.forEach((r, i) => {
     const target = ctx.aggregates.find((a) => a.name === r.target)!;
-    const table = `schema.${repoTableName(target, ctx)}`;
     const values = `admit${i}`;
+    if (throughRepository(target)) {
+      out.push(...repositoryProbe(target, "tx", values, valuesExpr(r), [], "      "));
+      return;
+    }
+    const table = `schema.${repoTableName(target, ctx)}`;
     out.push(
       `      const ${values} = ${valuesExpr(r)};`,
       `      if (${values}.length > 0) {`,
@@ -119,8 +130,13 @@ export function refAdmissionLines(
     );
   });
   probedHere(foreign).forEach(({ ref, target, producer }, i) => {
-    const table = `schema.${repoTableName(target, producer)}`;
     const values = `admitForeign${i}`;
+    if (throughRepository(target)) {
+      const gate = foreignGateLines(ref, target, "        ");
+      out.push(...repositoryProbe(target, "tx", values, valuesExpr(ref), gate, "      "));
+      return;
+    }
+    const table = `schema.${repoTableName(target, producer)}`;
     const scope = hasTenantRegistry(target) ? undefined : drizzleScopeCall(target, producer);
     const where = scope
       ? `and(inArray(${table}.id, ${values}), ${scope})`
@@ -151,6 +167,32 @@ export function refPortLines(foreign: readonly ForeignProbe[] = []): string[] {
       ({ ref, target, producer }) =>
         `    if (!(await ${readPortRef(producer.name)}.${admitsMethod(target)}(${valuesExpr(ref)}))) throw ${REFUSE}();`,
     );
+}
+
+const throughRepository = (target: AggregateIR): boolean =>
+  byIdThroughRepository(target, admitsByExistence(target));
+
+/** A probe of a target its repository reads: the ids it answers, on the save's
+ *  own transaction.  A read raises no event, so it gets the dispatcher that
+ *  drops them. */
+function repositoryProbe(
+  target: AggregateIR,
+  handle: string,
+  values: string,
+  read: string,
+  gate: readonly string[],
+  pad: string,
+): string[] {
+  const set = jsGlobal("Set");
+  return [
+    `${pad}const ${values} = ${read};`,
+    `${pad}if (${values}.length > 0) {`,
+    ...gate,
+    `${pad}  const wanted = [...new ${set}(${values})].map((id) => ${T.Ids}.${target.name}Id(id));`,
+    `${pad}  const found = await new ${repositoryClass(target.name)}(${handle}, ${T.NoopDomainEventDispatcher}).findManyByIds(wanted);`,
+    `${pad}  if (found.length !== wanted.length) throw ${REFUSE}();`,
+    `${pad}}`,
+  ];
 }
 
 /** The producer's read gate on a foreign reference, as the caller: a refused
@@ -193,6 +235,11 @@ export function mikroRefAdmissionLines(
   const out: string[] = [];
   admittedReferences(agg, ctx.aggregates).forEach((r, i) => {
     const values = `admit${i}`;
+    const own = ctx.aggregates.find((a) => a.name === r.target)!;
+    if (throughRepository(own)) {
+      out.push(...repositoryProbe(own, "em", values, valuesExpr(r), [], "    "));
+      return;
+    }
     out.push(
       `    const ${values} = ${valuesExpr(r)};`,
       `    if (${values}.length > 0) {`,
@@ -203,6 +250,11 @@ export function mikroRefAdmissionLines(
   });
   probedHere(foreign).forEach(({ ref, target }, i) => {
     const values = `admitForeign${i}`;
+    if (throughRepository(target)) {
+      const gate = foreignGateLines(ref, target, "      ");
+      out.push(...repositoryProbe(target, "em", values, valuesExpr(ref), gate, "    "));
+      return;
+    }
     out.push(
       `    const ${values} = ${valuesExpr(ref)};`,
       `    if (${values}.length > 0) {`,
