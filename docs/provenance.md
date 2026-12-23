@@ -134,7 +134,28 @@ someone with access to the database sees it. The lineage of the last write is
 served with the field, so a caller who may read the field reads its inputs. A
 field written from a value those callers may not read is therefore refused
 (`loom.mask-flow`): it needs the `mask unless` of every masked input, and has to
-be `internal` or `secret` itself when an input is.
+be `internal` or `secret` itself when an input is. `exposed(…)` does not change
+this: it accepts that the computed value is seen, not the inputs.
+
+The inputs are the fields, parameters, `let`s and member reads the assigned
+expression names. A list stands there with every field of its parts, so a sum
+over parts that hold a hidden field is refused too. Compute the value into a
+`let` first and assign that: the lineage then lists the `let`.
+
+```ddd
+pay: int mask unless currentUser.role == hr
+band: string provenanced
+operation grade() { band := exposed(pay > 100 ? "A" : "B") }   // refused: lists `pay`
+operation grade() {
+  let high = exposed(pay > 100)
+  band := high ? "A" : "B"                                     // accepted: lists `high`
+}
+operation tally() { off := bonuses.sum(b => b.days) }          // refused when a bonus has a masked field
+operation tally() { let days = bonuses.sum(b => b.days)  off := days }   // accepted
+```
+
+Or use a field that is not `provenanced`, or mark the field `internal` or
+`secret`.
 
 There is no separate `recordTrace(...)` function — the trace
 capture is inlined statement-by-statement.  See
