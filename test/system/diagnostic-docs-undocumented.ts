@@ -112,7 +112,6 @@ export const UNDOCUMENTED_CODES: readonly string[] = [
   "loom.feliz-async-effect-unsupported",
   "loom.field-default-not-constant",
   "loom.field-mask-not-current-user",
-  "loom.field-mask-projection-source",
   "loom.field-mask-unsupported",
   "loom.file-field-needs-object-storage",
   "loom.file-upload-not-file-field",
