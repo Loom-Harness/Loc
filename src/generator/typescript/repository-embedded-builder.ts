@@ -196,9 +196,12 @@ export function buildEmbeddedRepositoryFile(
   // + 1 on the CAS update) — mirroring repository-save-builder.ts.
   const versioned = rowVersionGuarded(agg);
   const guarded = hasSavePreconditions(agg);
-  // Persist-time lifecycle stamps (`stamp onUpdate { … }`) land on the row a
-  // guarded write sets, so a token a stamp advances moves with the write.
-  const audited = guarded && aggregateIsAudited(agg);
+  // Persist-time lifecycle stamps (`stamp onCreate / onUpdate`, the tenant
+  // among them) land on the row at this write, as in the relational builder:
+  // the insert stamps every column, the update drops the create-only ones.
+  const audited = aggregateIsAudited(agg);
+  const inserted = (row: string): string => (audited ? stampInsertCall(agg, row) : row);
+  const updated = (row: string): string => (audited ? stampUpdateCall(agg, row) : row);
   const emitsDelete = !!canonicalDestroy(agg);
   // A versioned aggregate carries `version` as a projected column entry
   // (`version: aggregate.version`); the guarded path stamps version itself, so
@@ -322,8 +325,8 @@ export function buildEmbeddedRepositoryFile(
             ...savePreconditionGuardedWrite(agg, {
               tableName,
               indent: "      ",
-              insertValues: audited ? stampInsertCall(agg, "rootRow") : "rootRow",
-              updateSet: audited ? stampUpdateCall(agg, "rootRow") : "rootRow",
+              insertValues: inserted("rootRow"),
+              updateSet: updated("rootRow"),
               db: "tx",
             }),
           ]
@@ -331,16 +334,16 @@ export function buildEmbeddedRepositoryFile(
           ? [
               `      const existing = await tx.select({ ${ROW_VERSION_FIELD}: schema.${tableName}.${ROW_VERSION_FIELD} }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
               `      if (existing.length === 0) {`,
-              `        await tx.insert(schema.${tableName}).values(${rootRowInsert});`,
+              `        await tx.insert(schema.${tableName}).values(${inserted(rootRowInsert)});`,
               savedVersionOnInsert("        "),
               `      } else {`,
-              `        const updated = await tx.update(schema.${tableName}).set(${rootRowUpdate}).where(and(eq(schema.${tableName}.id, aggregate.id), eq(schema.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: schema.${tableName}.id });`,
+              `        const updated = await tx.update(schema.${tableName}).set(${updated(rootRowUpdate)}).where(and(eq(schema.${tableName}.id, aggregate.id), eq(schema.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: schema.${tableName}.id });`,
               `        if (updated.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
               savedVersionOnUpdate("        "),
               `      }`,
             ]
           : [
-              `      await tx.insert(schema.${tableName}).values(rootRow).onConflictDoUpdate({ target: schema.${tableName}.id, set: rootRow });`,
+              `      await tx.insert(schema.${tableName}).values(${inserted("rootRow")}).onConflictDoUpdate({ target: schema.${tableName}.id, set: ${updated("rootRow")} });`,
             ]),
     ]),
     versioned && !guarded && applySavedVersion("    "),
