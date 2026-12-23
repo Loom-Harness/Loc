@@ -28,6 +28,7 @@ import type {
   SystemIR,
 } from "../ir/types/loom-ir.js";
 import { emissionSink } from "../util/emission-sink.js";
+import { inLanguageOf } from "../util/naming.js";
 import { serviceSlug } from "../util/service-slug.js";
 import { contextForEmission, systemForEmission } from "./deployable-view.js";
 import { renderSystemOpenApi } from "./openapi.js";
@@ -100,6 +101,13 @@ export function systemBriefs(
   sys: EnrichedSystemIR,
   documents: ReadonlyMap<string, string> = renderSystemOpenApi(sys),
 ): { deployable: DeployableIR; slug: string; briefs: Brief[] }[] {
+  return inLanguageOf(sys, () => systemBriefsIn(sys, documents));
+}
+
+function systemBriefsIn(
+  sys: EnrichedSystemIR,
+  documents: ReadonlyMap<string, string> = renderSystemOpenApi(sys),
+): { deployable: DeployableIR; slug: string; briefs: Brief[] }[] {
   const out: { deployable: DeployableIR; slug: string; briefs: Brief[] }[] = [];
   for (const d of sys.deployables) {
     const slug = serviceSlug(d.name);
@@ -123,6 +131,13 @@ export function systemBriefs(
 
 /** {@link systemBriefs} as output paths, with an index per deployable. */
 export function renderSystemBriefs(
+  sys: EnrichedSystemIR,
+  documents: ReadonlyMap<string, string>,
+): Map<string, string> {
+  return inLanguageOf(sys, () => renderSystemBriefsIn(sys, documents));
+}
+
+function renderSystemBriefsIn(
   sys: EnrichedSystemIR,
   documents: ReadonlyMap<string, string>,
 ): Map<string, string> {

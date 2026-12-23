@@ -14,6 +14,7 @@ import {
   type ValidationChecks,
 } from "langium";
 import { diagMessage } from "../diagnostics/messages.js";
+import { inLanguageOf } from "../util/naming.js";
 import { apiCoveredSubdomainName } from "./api-subdomain.js";
 import type { DddServices } from "./ddd-module.js";
 import type {
@@ -32,6 +33,7 @@ import type {
   Ui,
 } from "./generated/ast.js";
 import { isSystem, isUserBlock } from "./generated/ast.js";
+import { projectLanguage } from "./language-terms.js";
 import { checkBuiltinAggregateUses } from "./validators/builtin-aggregates.js";
 import { composedRoots } from "./validators/composition.js";
 import { checkImportPlacement, checkLanguageVersion } from "./validators/file-statements.js";
@@ -842,7 +844,8 @@ export function registerValidationChecks(services: DddServices): void {
   const registry = services.validation.ValidationRegistry;
   const validator = services.validation.DddValidator;
   const checks: ValidationChecks<DddAstType> = {
-    Model: validator.check.bind(validator),
+    Model: (model, accept) =>
+      inLanguageOf(projectLanguage(model), () => validator.check(model, accept)),
   };
   registry.register(checks, validator);
 }

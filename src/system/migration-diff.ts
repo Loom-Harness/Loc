@@ -2,6 +2,7 @@ import { chainKey, migrationChains } from "../ir/plan/migration-chains.js";
 import type { EnrichedLoomModel } from "../ir/types/loom-ir.js";
 import type { SchemaSnapshot } from "../ir/types/migrations-ir.js";
 import { contextDatabase, databaseOf } from "../ir/util/databases.js";
+import { inLanguageOf } from "../util/naming.js";
 import {
   type ChainEntry,
   entryChainKey,
@@ -210,6 +211,14 @@ export function recordPendingMigrations(
   chain: MigrationChain,
   options: { name: string; now: string; allowDestructive?: boolean; warnings?: MigrationWarning[] },
 ): ChainEntry[] {
+  return inLanguageOf(loom, () => recordPendingMigrationsIn(loom, chain, options));
+}
+
+function recordPendingMigrationsIn(
+  loom: EnrichedLoomModel,
+  chain: MigrationChain,
+  options: { name: string; now: string; allowDestructive?: boolean; warnings?: MigrationWarning[] },
+): ChainEntry[] {
   const deltas = pendingMigrations(loom, chain, {
     allowDestructive: options.allowDestructive,
     warnings: options.warnings,
@@ -259,6 +268,10 @@ export interface MigrationStatus {
  *  destructive gate's verdict on them.  Throws any derivation refusal other
  *  than the destructive gate. */
 export function migrationStatus(loom: EnrichedLoomModel, chain: MigrationChain): MigrationStatus {
+  return inLanguageOf(loom, () => migrationStatusIn(loom, chain));
+}
+
+function migrationStatusIn(loom: EnrichedLoomModel, chain: MigrationChain): MigrationStatus {
   const warnings: MigrationWarning[] = [];
   const refusals: (MigrationDestructiveError | MigrationShapeChangeError)[] = [];
   const deltas = pendingMigrations(loom, chain, { warnings, destructiveRefusals: refusals });
@@ -311,6 +324,15 @@ export function evolveSystem(
   baseSys: EnrichedSystemIR | null,
   chainHeads: SnapshotStore | null,
 ): SystemEvolution {
+  return inLanguageOf(loom, () => evolveSystemIn(loom, curSys, baseSys, chainHeads));
+}
+
+function evolveSystemIn(
+  loom: EnrichedLoomModel,
+  curSys: EnrichedSystemIR,
+  baseSys: EnrichedSystemIR | null,
+  chainHeads: SnapshotStore | null,
+): SystemEvolution {
   return evolveAgainst(
     loom,
     curSys,
@@ -331,6 +353,10 @@ export interface SystemReferences {
 /** Render `sys`'s reference artefacts.  Neither needs a backend: both are
  *  derived from the model. */
 export function renderSystemReferences(sys: EnrichedSystemIR): SystemReferences {
+  return inLanguageOf(sys, () => renderSystemReferencesIn(sys));
+}
+
+function renderSystemReferencesIn(sys: EnrichedSystemIR): SystemReferences {
   const schema: Record<string, SchemaSnapshot> = {};
   for (const bm of buildMigrations(sys, memorySnapshotStore())) {
     schema[chainKey(bm.chain, bm.module)] = canonicalSnapshot(bm.next);
@@ -342,6 +368,14 @@ export function renderSystemReferences(sys: EnrichedSystemIR): SystemReferences 
  *  `ddd diff` uses: the schema through the destructive migration gate, the
  *  contracts through the OpenAPI classifier. */
 export function evolveAgainstReferences(
+  loom: EnrichedLoomModel,
+  curSys: EnrichedSystemIR,
+  refs: SystemReferences,
+): SystemEvolution {
+  return inLanguageOf(loom, () => evolveAgainstReferencesIn(loom, curSys, refs));
+}
+
+function evolveAgainstReferencesIn(
   loom: EnrichedLoomModel,
   curSys: EnrichedSystemIR,
   refs: SystemReferences,

@@ -225,6 +225,7 @@ export {
 } from "./checks/diagnostic.js";
 export { firstNonQueryableNode } from "./checks/shared.js";
 
+import { inLanguageOf } from "../../util/naming.js";
 import { validateCreatePosition } from "./checks/create-position-checks.js";
 import { validateLoweringViolations } from "./checks/lowering-checks.js";
 import { validatePageCalls } from "./checks/page-call-checks.js";
@@ -266,6 +267,13 @@ export interface ValidateLoomModelOptions {
 }
 
 export function validateLoomModel(
+  loom: EnrichedLoomModel,
+  options: ValidateLoomModelOptions = {},
+): LoomDiagnostic[] {
+  return inLanguageOf(loom, () => validateLoomModelIn(loom, options));
+}
+
+function validateLoomModelIn(
   loom: EnrichedLoomModel,
   options: ValidateLoomModelOptions = {},
 ): LoomDiagnostic[] {

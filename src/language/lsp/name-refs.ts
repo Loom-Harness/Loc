@@ -9,7 +9,7 @@
 
 import { type AstNode, AstUtils, type CstNode, GrammarUtils } from "langium";
 import { lookupMacro } from "../../macros/registry.js";
-import { lowerFirst, snake, termKey } from "../../util/naming.js";
+import { lowerFirst, pluralsOf, snake, termKey } from "../../util/naming.js";
 import { catalogueEntry, grantedPermission } from "../catalogue.js";
 import { projectNodes } from "../composed-roots.js";
 import {
@@ -23,7 +23,6 @@ import {
   isEmitStmt,
   isEnumDecl,
   isEnumValue,
-  isLanguageDecl,
   isLanguageTerm,
   isLoadPath,
   isLValue,
@@ -49,7 +48,7 @@ import {
   type ObjectFieldInit,
   type ObjectLit,
 } from "../generated/ast.js";
-import { lowerLanguage } from "../language-terms.js";
+import { projectLanguage } from "../language-terms.js";
 import { envForNode } from "../type-system.js";
 
 /** One token to rewrite when the target takes a new name. */
@@ -325,13 +324,7 @@ export function declarationAt(root: AstNode, offset: number, text: string): AstN
 
 /** The plurals the project's own `language` blocks declare, by term key. */
 function declaredPlurals(root: AstNode): ReadonlyMap<string, string> {
-  return new Map(
-    projectNodes(root)
-      .filter(isLanguageDecl)
-      .toArray()
-      .flatMap(lowerLanguage)
-      .flatMap((t) => (t.plural ? [[termKey(t.name), t.plural] as const] : [])),
-  );
+  return new Map([...pluralsOf(projectLanguage(root))].map(([term, p]) => [termKey(term), p]));
 }
 
 /** `test e2e` request sites: the `api.<handle>` segment naming an aggregate, the

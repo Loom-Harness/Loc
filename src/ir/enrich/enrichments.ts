@@ -1,7 +1,7 @@
 import { descriptorFor, factsFor } from "../../platform/metadata.js";
 import { defaultErrorStatus, STRUCTURAL_CONFLICT_ERRORS } from "../../util/error-defaults.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
-import { plural, repositoryName, setDeclaredPlurals, snake } from "../../util/naming.js";
+import { plural, pluralsOf, repositoryName, setDeclaredPlurals, snake } from "../../util/naming.js";
 import { PRINCIPAL_OPERATING_ORG } from "../../util/principal.js";
 import { isKeyLookupOp, retrievalBaseName } from "../../util/repository-contract.js";
 import { defaultInterfaceFor } from "../../util/source-types.js";
@@ -150,11 +150,10 @@ import { applyShareGates } from "./share-gates.js";
 // ---------------------------------------------------------------------------
 
 export function enrichLoomModel(loom: RawLoomModel): EnrichedLoomModel {
-  // The merged model carries every file's dictionary; install it before any
-  // emitter names an aggregate's plural.
-  setDeclaredPlurals(
-    new Map(loom.language.flatMap((t) => (t.plural ? [[t.name, t.plural] as const] : []))),
-  );
+  // The merged model carries every file's dictionary.  It stays installed for a
+  // caller that asks a naming helper directly; every entry point handed a model
+  // scopes the registry itself (`inLanguageOf`).
+  setDeclaredPlurals(pluralsOf(loom));
   // Root-level VOs / enums are visible from every context as an
   // implicit shared kernel (see docs/multi-file-source.md).  We fold
   // them into each context's effective VO / enum list so every
@@ -167,7 +166,10 @@ export function enrichLoomModel(loom: RawLoomModel): EnrichedLoomModel {
   const rootEnums = loom.rootEnums;
   const rootPayloads = loom.rootPayloads;
   return {
-    systems: loom.systems.map((s) => enrichSystem(s, enrichedRootVOs, rootEnums, rootPayloads)),
+    systems: loom.systems.map((s) => ({
+      ...enrichSystem(s, enrichedRootVOs, rootEnums, rootPayloads),
+      language: loom.language,
+    })),
     contexts: attachSiblingValueObjects(
       loom.contexts.map((c) =>
         enrichContext(
@@ -203,7 +205,7 @@ function enrichSystem(
   rootValueObjects: EnrichedValueObjectIR[],
   rootEnums: EnumIR[],
   rootPayloads: PayloadIR[] = [],
-): EnrichedSystemIR {
+): Omit<EnrichedSystemIR, "language"> {
   // Resolve each subdomain's lifecycle URL style from the api(s) that
   // surface it (`api X has routes(of: <subdomain>)`).  An aggregate belongs to one
   // subdomain, so this uniquely determines its actions' route slugs.

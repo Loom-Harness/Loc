@@ -12,7 +12,13 @@
 // context sees (`builtin-libraries.ts`), then any other document of the unit.
 
 import { type AstNode, AstUtils } from "langium";
-import { lowerFirst, plural, snake } from "../../util/naming.js";
+import {
+  inLanguageOf,
+  lowerFirst,
+  type NamedInLanguage,
+  plural,
+  snake,
+} from "../../util/naming.js";
 import { TENANT_MEMBERSHIP_CAPABILITY } from "../../util/principal.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { builtinDecl, builtinEnumsDeclaring } from "../builtin-libraries.js";
@@ -71,6 +77,7 @@ import {
   isValueObject,
   isWorkflow,
 } from "../generated/ast.js";
+import { languageOf } from "../language-terms.js";
 import { localDeclarations } from "../local-decl.js";
 import { routeContextRef, routeHandlerName, routeStartCreate } from "../route-target.js";
 
@@ -141,10 +148,12 @@ export class DeclIndex {
   constructor(
     readonly models: readonly Model[],
     composed: readonly Model[] = [],
+    /** The whole project's dictionary, for the part of it `models` is not. */
+    private readonly dictionary: NamedInLanguage = languageOf([...composed, ...models]),
   ) {
     for (const m of models) this.collect(m.members ?? []);
     for (const m of composed) this.collectUsers(m.members ?? []);
-    this.composedIndex = composed.length > 0 ? new DeclIndex(composed) : undefined;
+    this.composedIndex = composed.length > 0 ? new DeclIndex(composed, [], dictionary) : undefined;
     // Infrastructure is the project's, wherever it is written: a resource may
     // bind a context, and an api cover a subdomain, of another file.  This
     // unit's own come first.
@@ -294,14 +303,15 @@ export class DeclIndex {
           m.set(key, e);
         }
       };
+      const spellings = (name: string): string[] =>
+        inLanguageOf(this.dictionary, () => [
+          lowerFirst(name),
+          routeSegmentFor(name),
+          lowerFirst(plural(name)),
+        ]);
       for (const list of this.byName.values()) {
         for (const n of list) {
-          if (isAggregate(n))
-            put(
-              [lowerFirst(n.name), routeSegmentFor(n.name), lowerFirst(plural(n.name))],
-              "aggregate",
-              n as never,
-            );
+          if (isAggregate(n)) put(spellings(n.name), "aggregate", n as never);
           else if (isProjection(n))
             put([lowerFirst(n.name), snake(n.name)], "projection", n as never);
           else if (isWorkflow(n)) put([lowerFirst(n.name), snake(n.name)], "workflow", n as never);
