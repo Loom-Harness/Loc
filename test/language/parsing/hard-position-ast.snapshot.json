@@ -806,6 +806,7 @@
             "body": [],
             "extern": false,
             "gates": [],
+            "limits": [],
             "private": false
           }
         ]
@@ -1555,6 +1556,7 @@
                 ],
                 "audited": false,
                 "extern": false,
+                "limits": [],
                 "params": [],
                 "private": false
               }
@@ -1934,6 +1936,7 @@
                 ],
                 "audited": false,
                 "extern": false,
+                "limits": [],
                 "params": [],
                 "private": false
               }
@@ -2313,6 +2316,7 @@
                 ],
                 "audited": false,
                 "extern": false,
+                "limits": [],
                 "params": [],
                 "private": false
               }
@@ -2692,6 +2696,7 @@
                 ],
                 "audited": false,
                 "extern": false,
+                "limits": [],
                 "params": [],
                 "private": false
               }
@@ -3071,6 +3076,7 @@
                 ],
                 "audited": false,
                 "extern": false,
+                "limits": [],
                 "params": [],
                 "private": false
               }
@@ -3450,6 +3456,7 @@
                 ],
                 "audited": false,
                 "extern": false,
+                "limits": [],
                 "params": [],
                 "private": false
               }
@@ -3829,6 +3836,7 @@
                 ],
                 "audited": false,
                 "extern": false,
+                "limits": [],
                 "params": [],
                 "private": false
               }
@@ -4208,6 +4216,7 @@
                 ],
                 "audited": false,
                 "extern": false,
+                "limits": [],
                 "params": [],
                 "private": false
               }
@@ -4477,6 +4486,7 @@
             "body": [],
             "extern": false,
             "gates": [],
+            "limits": [],
             "private": false
           }
         ]
@@ -4768,6 +4778,7 @@
             "body": [],
             "extern": false,
             "gates": [],
+            "limits": [],
             "private": false
           }
         ]
@@ -5059,6 +5070,7 @@
             "body": [],
             "extern": false,
             "gates": [],
+            "limits": [],
             "private": false
           }
         ]
@@ -5350,6 +5362,7 @@
             "body": [],
             "extern": false,
             "gates": [],
+            "limits": [],
             "private": false
           }
         ]
@@ -5641,6 +5654,7 @@
             "body": [],
             "extern": false,
             "gates": [],
+            "limits": [],
             "private": false
           }
         ]

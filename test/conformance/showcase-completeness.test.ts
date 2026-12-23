@@ -264,6 +264,9 @@ const ALLOWLIST = new Set<string>([
   "PortOperation",
   "Adapter",
   "AdapterParam",
+  // A `rateLimited` clause renders on the reference backend only, likewise;
+  // covered on node by test/fixtures/corpus/rate-limited.ddd.
+  "RateLimit",
 ]);
 
 async function buildShowcase(): Promise<LangiumDocument<Model>> {

@@ -441,6 +441,99 @@
         "title": "Not Found",
         "type": "about:blank"
       }
+    },
+    {
+      "seq": 38,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 39,
+      "method": "POST",
+      "path": "/api/desk/import",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/desk/import",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 40,
+      "method": "POST",
+      "path": "/api/desk/import",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 41,
+      "method": "POST",
+      "path": "/api/desk/stamp",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/desk/stamp",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 42,
+      "method": "POST",
+      "path": "/api/desk/stamp",
+      "status": 200,
+      "body": "stamped ladder"
+    },
+    {
+      "seq": 43,
+      "method": "POST",
+      "path": "/api/workflows/submit",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/submit",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 44,
+      "method": "POST",
+      "path": "/api/workflows/submit",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 45,
+      "method": "POST",
+      "path": "/api/workflows/bulk",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/bulk",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 46,
+      "method": "POST",
+      "path": "/api/workflows/bulk",
+      "status": 204,
+      "body": ""
     }
   ]
 }

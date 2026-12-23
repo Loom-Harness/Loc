@@ -83,6 +83,7 @@ describe("workflowRouteErrorStatuses", () => {
               ),
               ...(split?.errorStatuses.map((s) => s.status) ?? []),
               ...(workflowReachesDelete(wf, [ctx]) ? [referencedDeleteAnswer(ctx).status] : []),
+              ...(wf.creates.some((c) => c.rateLimit) ? [429] : []),
             ]),
           ].sort((a, b) => a - b);
           const got = workflowRouteErrorStatuses(wf, ctx);

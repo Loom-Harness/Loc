@@ -9,6 +9,7 @@
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsNamed } from "../../../generator/_imports/ts.js";
+import { tsInstantWire } from "../../../generator/typescript/codec-spelling.js";
 import { NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import { TT } from "../../../generator/typescript/ts-symbols.js";
@@ -52,7 +53,7 @@ export function renderRateLimitStore(
     `    async take(bucket: string, key: string, max: number, windowMs: number): Promise<void> {`,
     `      const now = Date.now();`,
     `      const opened = now - (now % windowMs);`,
-    `      const start = new Date(opened).toISOString();`,
+    `      const start = ${tsInstantWire("new Date(opened)")};`,
     `      const [row] = ${count};`,
     `      const calls = row?.count ?? 1;`,
     `      // The first call of a window drops the bucket's closed ones.`,

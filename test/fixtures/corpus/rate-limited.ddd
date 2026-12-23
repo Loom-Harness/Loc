@@ -4,7 +4,7 @@
 // transaction, so a call whose body fails still counts.  It is taken where the
 // request enters: a counted handler a workflow sends to is not counted again.
 system RateLimited {
-  roles { agent }
+  roles { agent visitor }
   user { id: string  role: string }
   subdomain Ops {
     context Desk has handlers {
@@ -12,49 +12,49 @@ system RateLimited {
       payload Receipt { key: string }
       error Closed { reason: string }
 
-      command Import { key: string, open: bool, n: int }
-      commandHandler ImportNotes(cmd: Import)
-          requires cmd.open rateLimited(2, per: days(1), by: cmd.key) {
+      command Import { key: string, n: int }
+      commandHandler ImportHandler(cmd: Import)
+          requires currentUser.role == agent rateLimited(2, per: days(1), by: cmd.key) {
         precondition cmd.n > 0
         let x = Note.create(text: cmd.key)
       }
 
       command Settle { key: string, open: bool }
-      commandHandler SettleNotes(cmd: Settle): Receipt or Closed
+      commandHandler SettleHandler(cmd: Settle): Receipt or Closed
           rateLimited(1, per: days(1), by: cmd.key) {
         if !cmd.open { fail Closed { reason: "shut" } }
         return Receipt { key: cmd.key }
       }
 
-      command Stamp { key: string, open: bool }
-      commandHandler StampByHand(cmd: Stamp): string
-          requires cmd.open rateLimited(1, per: days(1), by: cmd.key) extern;
+      command Stamp { key: string }
+      commandHandler StampHandler(cmd: Stamp): string
+          requires currentUser.role == agent rateLimited(1, per: days(1), by: cmd.key) extern;
 
       workflow Submit {
-        create(key: string, open: bool)
-            requires open rateLimited(1, per: days(1), by: key) {
+        create(key: string)
+            requires currentUser.role == agent rateLimited(1, per: days(1), by: key) {
           send CreateNoteCommand { text: key }
         }
       }
 
       workflow Bulk {
         create(key: string) {
-          send Import { key: key, open: true, n: 1 }
+          send Import { key: key, n: 1 }
         }
       }
 
       query Ping { key: string }
-      queryHandler PingDesk(q: Ping): string
+      queryHandler PingHandler(q: Ping): string
           rateLimited(1, per: days(1), by: currentUser.id) {
         return q.key
       }
     }
   }
   api DeskApi has routes(of: Ops) {
-    route POST "/desk/import" -> Desk.ImportNotes
-    route POST "/desk/settle" -> Desk.SettleNotes
-    route POST "/desk/stamp" -> Desk.StampByHand
-    route GET "/desk/ping/{key}" -> Desk.PingDesk
+    route POST "/desk/import" -> Desk.ImportHandler
+    route POST "/desk/settle" -> Desk.SettleHandler
+    route POST "/desk/stamp" -> Desk.StampHandler
+    route GET "/desk/ping/{key}" -> Desk.PingHandler
     httpStatus Closed -> 409
   }
   storage primary { type: postgres }
@@ -69,45 +69,51 @@ system RateLimited {
   }
 
   test e2e "a refused caller uses no quota and each key has its own bucket" against d {
-    expect(api.desk.importNotes({ key: "a", open: false, n: 1 })).toThrow(403)
-    expect(api.desk.importNotes({ key: "a", open: false, n: 1 })).toThrow(403)
-    expect(api.desk.importNotes({ key: "a", open: false, n: 1 })).toThrow(403)
-    api.desk.importNotes({ key: "a", open: true, n: 1 })
-    api.desk.importNotes({ key: "a", open: true, n: 1 })
-    expect(api.desk.importNotes({ key: "a", open: true, n: 1 })).toThrow(429)
-    api.desk.importNotes({ key: "b", open: true, n: 1 })
+    as { id: "vic", role: "visitor" }
+    expect(api.desk.importHandler({ key: "a", n: 1 })).toThrow(403)
+    expect(api.desk.importHandler({ key: "a", n: 1 })).toThrow(403)
+    expect(api.desk.importHandler({ key: "a", n: 1 })).toThrow(403)
+    as { id: "ann", role: "agent" }
+    api.desk.importHandler({ key: "a", n: 1 })
+    api.desk.importHandler({ key: "a", n: 1 })
+    expect(api.desk.importHandler({ key: "a", n: 1 })).toThrow(429)
+    api.desk.importHandler({ key: "b", n: 1 })
     expect(api.notes.all().total).toBe(3)
   }
 
   test e2e "a call whose body fails is counted, and writes nothing" against d {
-    expect(api.desk.importNotes({ key: "c", open: true, n: 0 })).toThrow(422)
-    expect(api.desk.importNotes({ key: "c", open: true, n: 0 })).toThrow(422)
-    expect(api.desk.importNotes({ key: "c", open: true, n: 1 })).toThrow(429)
+    expect(api.desk.importHandler({ key: "c", n: 0 })).toThrow(422)
+    expect(api.desk.importHandler({ key: "c", n: 0 })).toThrow(422)
+    expect(api.desk.importHandler({ key: "c", n: 1 })).toThrow(429)
   }
 
   test e2e "a call that answers a declared error is counted" against d {
-    expect(api.desk.settleNotes({ key: "s", open: false })).toThrow(409)
-    expect(api.desk.settleNotes({ key: "s", open: true })).toThrow(429)
+    expect(api.desk.settleHandler({ key: "s", open: false })).toThrow(409)
+    expect(api.desk.settleHandler({ key: "s", open: true })).toThrow(429)
   }
 
   test e2e "a hand-written handler is counted after its gates" against d {
-    expect(api.desk.stampByHand({ key: "h", open: false })).toThrow(403)
-    expect(api.desk.stampByHand({ key: "h", open: true })).toBe("stamped h")
-    expect(api.desk.stampByHand({ key: "h", open: true })).toThrow(429)
+    as { id: "vic", role: "visitor" }
+    expect(api.desk.stampHandler({ key: "h" })).toThrow(403)
+    as { id: "ann", role: "agent" }
+    expect(api.desk.stampHandler({ key: "h" })).toBe("stamped h")
+    expect(api.desk.stampHandler({ key: "h" })).toThrow(429)
   }
 
   test e2e "a workflow start is counted after its gates" against d {
-    expect(api.submit.run({ key: "w", open: false })).toThrow(403)
-    api.submit.run({ key: "w", open: true })
-    expect(api.submit.run({ key: "w", open: true })).toThrow(429)
-    api.submit.run({ key: "v", open: true })
+    as { id: "vic", role: "visitor" }
+    expect(api.submit.run({ key: "w" })).toThrow(403)
+    as { id: "ann", role: "agent" }
+    api.submit.run({ key: "w" })
+    expect(api.submit.run({ key: "w" })).toThrow(429)
+    api.submit.run({ key: "v" })
   }
 
   test e2e "a handler a workflow sends to is not counted" against d {
     api.bulk.run({ key: "m" })
     api.bulk.run({ key: "m" })
     api.bulk.run({ key: "m" })
-    api.desk.importNotes({ key: "m", open: true, n: 1 })
+    api.desk.importHandler({ key: "m", n: 1 })
   }
 
   test e2e "a route with no clause has no limit" against d {
@@ -121,10 +127,10 @@ system RateLimited {
 
   test e2e "each caller has its own quota" against d {
     as { id: "ann", role: "agent" }
-    expect(api.desk.pingDesk({ key: "x" })).toBe("x")
-    expect(api.desk.pingDesk({ key: "y" })).toThrow(429)
+    expect(api.desk.pingHandler({ key: "x" })).toBe("x")
+    expect(api.desk.pingHandler({ key: "y" })).toThrow(429)
     as { id: "ben", role: "agent" }
-    expect(api.desk.pingDesk({ key: "z" })).toBe("z")
+    expect(api.desk.pingHandler({ key: "z" })).toBe("z")
   }
 }
 
