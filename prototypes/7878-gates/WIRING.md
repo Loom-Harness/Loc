@@ -21,9 +21,19 @@ through `db` inside its caller's own `tx` hung on a pool of one connection (#811
 same one on. The corpus fixture `exists-gate-in-transaction` stays green in every PR.
 (Both come with BUGX's fix for #8111.)
 
+## One shape for every function
+
+`await shipOrder(caller, db, order, "DHL")`: the caller, then the handle, then the row,
+always awaited, whether or not the gate needs them today (ARCHLEAD's ruling on the
+hand-written handler contract). A gate the model gains later changes no call. An act
+that reads no user takes any caller, nobody included, so `ctx.caller` and `ctx.db` are
+on every hand-written handler, also without sign-in.
+
+## Converting in steps
+
 To convert in steps, a repository first returns a row that is **both** things:
 `Order & LoadedOrder`. Old call sites still find `order.ship(…)`; new ones may pass
-it to `shipOrder(…)`. The last PR narrows it to `LoadedOrder`, and from then on a
+it to `shipOrder(caller, db, order, …)`. The last PR narrows it to `LoadedOrder`, and from then on a
 missed call site does not compile.
 
 ## The slices
