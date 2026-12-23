@@ -24,6 +24,7 @@ import {
   isAssignOrCallStmt,
   isBoundedContext,
   isCallSuffix,
+  isDestroy,
   isEmitStmt,
   isForStmt,
   isFunctionDecl,
@@ -1676,8 +1677,32 @@ function lowerWorkflowStatementInner(
           void _exhaustive;
         }
       }
-      // `name.op(args)` — op-call on a let binding.
       const aggName = aggNameForLocal(env, lv.head);
+      // `seat.destroy()` — the aggregate's own `destroy` on a loaded row: the
+      // same delete `Seat.remove(seat)` is, so the body owes the same gate and
+      // the row is not saved again at the exit.
+      const ownRepo = aggName ? repoForAgg.get(aggName) : undefined;
+      const row = env.locals.get(lv.head);
+      if (
+        aggName &&
+        row &&
+        ownRepo &&
+        lv.tail[0] === "destroy" &&
+        (lv.args ?? []).length === 0 &&
+        aggsByName.get(aggName)?.members.some((m) => isDestroy(m) && !m.name)
+      ) {
+        return {
+          stmt: {
+            kind: "repo-delete",
+            op: "remove",
+            repoName: ownRepo,
+            aggName,
+            entity: { kind: "ref", name: lv.head, refKind: row.kind, type: row.type },
+          },
+          envAfter: env,
+        };
+      }
+      // `name.op(args)` — op-call on a let binding.
       const args = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
       return {
         stmt: {

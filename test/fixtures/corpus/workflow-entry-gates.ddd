@@ -3,7 +3,8 @@
 //   * `Repo.remove(x)` is the aggregate's `destroy`: its `requires` runs in the
 //     body, ahead of the delete — the principal-only rung and the row-reading
 //     one — for a command-started workflow and for a reactor, which runs as the
-//     system principal.
+//     system principal.  `row.destroy()` in a handler is the same remove and owes
+//     the same gate.
 //   * a command-started workflow that loads an aggregate under
 //     `policy { read X requires … }` refuses whoever that route refuses, before
 //     the load, so a missing id answers 403 too.
@@ -54,6 +55,17 @@ system WorkflowEntryGates {
         operation close() {
           emit TicketClosed { ticket: id }
         }
+      }
+
+      command ShredLedger { ledger: Ledger id }
+      commandHandler Shred(cmd: ShredLedger) {
+        let l = Ledger.get(cmd.ledger)
+        l.destroy()
+      }
+      command DiscardDraft { draft: Draft id }
+      commandHandler Discard(cmd: DiscardDraft) {
+        let d = Draft.get(cmd.draft)
+        d.destroy()
       }
 
       event TicketClosed { ticket: Ticket id }
@@ -109,6 +121,18 @@ system WorkflowEntryGates {
     expect(api.ledgers.all().total).toBe(1)
   }
 
+  test e2e "destroying a loaded row in a handler runs the destroy gate" against d {
+    let ledger = api.ledgers.create({ label: "S" })
+    expect(api.desk.shred({ ledger: ledger.id })).toThrow(403)
+    expect(api.ledgers.getById(ledger).label).toBe("S")
+    let kept = api.drafts.create({ label: "keep" })
+    expect(api.desk.discard({ draft: kept.id })).toThrow(403)
+    expect(api.drafts.getById(kept).label).toBe("keep")
+    let gone = api.drafts.create({ label: "drop" })
+    api.desk.discard({ draft: gone.id })
+    expect(api.drafts.getById(gone)).toThrow(404)
+  }
+
   test e2e "a command workflow refuses whom the read policy refuses" against d {
     let v = api.vaults.create({ code: "V" })
     expect(api.vaults.getById(v)).toThrow(403)
@@ -131,7 +155,10 @@ system WorkflowEntryGates {
     api.sweep.instance(t)
   }
 
-  api DeskApi has routes(of: Ops)
+  api DeskApi has routes(of: Ops) {
+    route POST "/shred" send Desk.ShredLedger
+    route POST "/discard" send Desk.DiscardDraft
+  }
   storage pg { type: postgres }
   resource deskState { for: Desk, kind: state, use: pg }
   deployable d {
