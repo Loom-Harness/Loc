@@ -321,6 +321,8 @@ const ON_DEMAND_SCRIPTS: Readonly<Record<string, string>> = {
   "test:pack-spacing-dom":
     "measures URLs of apps the caller already booted (docs/testing.md: local / on-demand)",
   "test:format-dotnet": "dotnet-format conformance of a generated tree, run locally on demand",
+  "test:first-user-e2e":
+    "boots the two `ddd new` starters on compose, changes a model and signs in; run locally on demand until it has a CI leg (#8106)",
   "test:fuzz-deep": "long-running deep pipeline fuzz, run locally on demand",
   "test:hono-openapi":
     "installs a generated node project from the registry and reads its served OpenAPI document in-process; run locally on demand",

@@ -11,7 +11,7 @@
 // The stacks run on the host ports the generated compose files publish: the
 // bundled realm's redirect URIs and the backend's CORS origin name them.
 //
-//   LOOM_FIRST_USER_E2E=1 npx vitest run test/e2e/first-user-compose-e2e.test.ts
+//   npm run test:first-user-e2e
 //
 // Needs docker with compose and the pre-installed Chromium.  Behind a TLS
 // proxy, point LOOM_E2E_CA_DIR at its `.crt` files.
@@ -231,7 +231,9 @@ describe.skipIf(!RUN)("first user: sign-in and two tenants", () => {
       await page.getByTestId("projects-new-submit").click();
       await page.waitForURL(/\/projects\/(?!new)[^/]+$/, { timeout: 30_000 });
       await page.goto(`${WEB}/projects`);
-      await page.getByText("Made in the browser").waitFor({ timeout: 30_000 });
+      const row = page.getByText("Made in the browser");
+      await row.waitFor({ timeout: 30_000 });
+      expect(await row.count()).toBe(1);
     } finally {
       await browser.close();
     }
@@ -244,6 +246,12 @@ describe.skipIf(!RUN)("first user: sign-in and two tenants", () => {
     );
     const cwd = join(app.dir, "e2e");
     execSync("npm install --no-audit --no-fund", { cwd, env, stdio: "pipe", timeout: 600_000 });
-    execSync("npx vitest run", { cwd, env, stdio: "inherit", timeout: 600_000 });
+    const report = execSync("npx vitest run", {
+      cwd,
+      env: { ...env, NO_COLOR: "1" },
+      encoding: "utf8",
+      timeout: 600_000,
+    });
+    expect(report).toMatch(/Tests\s+1 passed/);
   }, 1_200_000);
 });
