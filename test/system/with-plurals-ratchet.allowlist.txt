@@ -3,7 +3,9 @@ cli/i18n-renames.test.ts
 cli/new.test.ts
 conformance/domain-test-emission-parity.test.ts
 conformance/exit-model.ts
+conformance/member-model.ts
 conformance/probes.test.ts
+conformance/sweep.test.ts
 e2e/api-call-e2e.test.ts
 e2e/channels-e2e-auth.test.ts
 e2e/channels-e2e-dotnet.test.ts
@@ -180,6 +182,7 @@ ir/api-surface-statuses.test.ts
 ir/applier-impure-read.test.ts
 ir/authz-emitted-census.test.ts
 ir/authz-gate-census.test.ts
+ir/base-read.test.ts
 ir/collection-op-lambda-element-type.test.ts
 ir/default-deny-by-id.test.ts
 ir/default-deny-list-ungated.test.ts

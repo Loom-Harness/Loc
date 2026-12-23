@@ -17,6 +17,7 @@ import {
 } from "../../src/conformance/sweep.js";
 import { hasSomethingToProtect, sweepFacts } from "../../src/conformance/sweep-facts.js";
 import { buildLoomModel } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const BEHAVIORAL = join(__dirname, "..", "behavioral");
 
@@ -53,7 +54,7 @@ system Fake {
 }`;
 
 async function facts() {
-  const loom = await buildLoomModel(MODEL);
+  const loom = await buildLoomModel(withPlurals(MODEL));
   const sys = loom.systems[0]!;
   return sweepFacts(
     sys,
