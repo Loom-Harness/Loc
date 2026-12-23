@@ -69,12 +69,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     error: /host\/entities\.ts:\d+ TS23(?:58|67) /,
     cells: ["storage/mikroorm.{datetime,bool}.list"],
   },
-  {
-    issue: "#7794",
-    what: "a value-object list has no storage under this shape",
-    error: /repository\.ts:\d+ TS(?:18004|2345|2353|2769) /,
-    cells: ["storage/{embedded,mikroorm}.{vo,voMoney,voNest}.list"],
-  },
 
   // ── Node: what an entry answers or receives ─────────────────────────────
   {
@@ -126,26 +120,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
 
   // ── Node on MikroORM: the behavioural corpus ───────────────────────────
   {
-    issue: "#7794",
-    what: "a value-object list is a required property of a row the insert does not give it",
-    error: /repository\.ts:\d+ TS2345 .*RequiredEntityData</,
-    cells: [
-      "corpus/{contained-part-removal,datetime-wire,decimal-call-reductions,empty-list-ternary}",
-      "corpus/{guarded-not-null,list-equality,money-ops,shadowed-runtime-names,vo-id-reference}",
-      "corpus/{value-collections,value-collection-copy,value-collection-invariants}",
-      "corpus/value-collection-op-param",
-    ],
-  },
-  {
-    issue: "#7934",
-    what: "an aggregated money column is read from a row typed `unknown`",
-    error: /host\/query-projections\.ts:\d+ TS2345 .*parameter of type 'Value'/,
-    cells: [
-      "corpus/{projection-agg-filters,projection-aggregation,projection-groupby}",
-      "corpus/projection-tph-source",
-    ],
-  },
-  {
     issue: "#7934",
     what: "a workflow answers its saga row through a cast the row class does not allow",
     error: /host\/workflows\.ts:\d+ TS2352 .*'HoldRow'/,
@@ -157,23 +131,22 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     error: /repository\.ts:\d+ TS2345 .*'FilterQuery</,
     cells: ["corpus/{projection-params,scaffold-projection-params}"],
   },
+
+  // ── Node: a type name the modules it lands in already hold ──────────────
   {
-    issue: "#7934",
-    what: "a fresh saga row leaves out an optional state field",
-    error: /host\/workflows\.ts:\d+ TS2345 .*'FulfilmentRow/,
-    cells: ["corpus/projection-implicit-sub"],
+    issue: "#8065",
+    what: "an author's type named like one the workflows module also holds",
+    error: /^(?:host\/app|host\/boot|host\/workflows)\.ts:\d+ TS\d+ /,
+    cells: [
+      "landing/event.NoopDomainEventDispatcher",
+      "landing/workflow.{DELIVERY_TARGETS,DURABLE_EVENT_TYPES,DeliveryTarget,EventOrigin,FRAME_DESTINATION,InProcessDispatchOptions,OutboxClaim,PARK_UNDESTINED,PICK_DELIVERY,ReferencedInUseError,WState}",
+    ],
   },
   {
-    issue: "#7934",
-    what: "an entity part's row class is named like a value object",
-    error: /repository\.ts:\d+ TS2300 Duplicate identifier 'LineRow'/,
-    cells: ["corpus/admitted-type-names"],
-  },
-  {
-    issue: "#8050",
-    what: "a repository declares a `Db` of its own beside the author's",
-    error: /c\/(?:dispatch|\w+\.repository)\.ts:\d+ TS2\d+ /,
-    cells: ["name/{enumType,valueObjectType,aggregateType}.Db"],
+    issue: "#8065",
+    what: "an author's type named like one the bus also holds",
+    error: /^(?:c\/bus)\.ts:\d+ TS\d+ /,
+    cells: ["landing/commandRecord.{BusRequest,NodePgDatabase}"],
   },
 
   // ── React on shadcn ─────────────────────────────────────────────────────

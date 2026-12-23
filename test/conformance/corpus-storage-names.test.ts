@@ -45,6 +45,10 @@ const ORM_TABLE: Record<Backend, { file: RegExp; table: RegExp }> = {
 const KNOWN: Partial<Record<Backend, { issue: string; features: readonly string[] }>> = {
   // A part of an event-sourced aggregate still carries its `@Entity`/`@Table`.
   java: { issue: "#7825", features: ["eventlog-collections"] },
+  // A value-object list on an embedded aggregate is a column of the root row;
+  // these map a child table.
+  dotnet: { issue: "#8099", features: ["embedded-values"] },
+  vanilla: { issue: "#8099", features: ["embedded-values"] },
 };
 
 function migrationTables(files: Map<string, string>): Set<string> {

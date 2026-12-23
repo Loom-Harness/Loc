@@ -1,7 +1,7 @@
 import { EmissionSink } from "../../util/emission-sink.js";
 import { assertNoMarkers } from "../_imports/symbol.js";
 import { assertNoSlots, finalizeTsModule } from "../_imports/ts.js";
-import { isSerializerFile, isStoreFile, NODE_MODULES } from "./layout.js";
+import { isModelModule, isSerializerFile, isStoreFile, NODE_MODULES } from "./layout.js";
 import { isTableModule, mayNameTables } from "./store-imports.js";
 
 /** Names only one kind of module may import.  Read off the finalized text, so a
@@ -95,6 +95,7 @@ export class TsOutputMap extends EmissionSink {
     if (!/\.tsx?$/.test(path)) return content;
     const text = finalizeTsModule(content, {
       path,
+      isModelModule,
       ...(this.resolve ? { resolve: this.resolve } : {}),
     });
     assertAllowedImports(path, text);

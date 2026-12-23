@@ -1367,6 +1367,20 @@ system P {
     "",
     "      n: int\n      entity Part { n: int }\n      contains part: Part",
   ),
+  // `CreateOrderRequest` is the body `POST /orders` publishes.
+  "loom.contract-name-taken": `
+system S {
+  subdomain D {
+    context Sales has handlers {
+      valueObject CreateOrderRequest { x: int }
+      aggregate Order has crud { note: CreateOrderRequest }
+    }
+  }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource s { for: Sales, kind: state, use: pg }
+  deployable d { platform: node, contexts: [Sales], dataSources: [s], serves: A, port: 4000 }
+}`,
   "loom.convert-aggregate-no-display": orderTypes("derived self: string = string(this)"),
   "loom.convert-non-primitive": orderTypes("derived bad: string = string(tag)"),
   "loom.convert-pair-invalid": orderTypes("derived bad: decimal = decimal(name)"),

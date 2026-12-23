@@ -11,6 +11,7 @@ import {
   tsLocal,
   tsNamed,
   tsNamespace,
+  tsPrivate,
   tsSpecifier,
 } from "../../../src/generator/_imports/ts.js";
 import { tsClashAlias } from "../../../src/generator/_symbols/plan.js";
@@ -125,12 +126,6 @@ describe("finalizeTsModule", () => {
   it("a module's own symbols are bare and unimported", () => {
     const out = finalizeTsModule(`new ${ref(NotFound)}()`, { path: "domain/errors.ts" });
     expect(out).toBe("new AggregateNotFoundError()");
-  });
-
-  it("two modules binding one name is an error", () => {
-    expect(() =>
-      finalizeTsModule(`${ref(tsNamed("a", "X"))} ${ref(tsNamed("b", "X"))}`, { path: "x.ts" }),
-    ).toThrow(/two imports bind 'X'/);
   });
 
   it("computes relative specifiers from the importing path", () => {
@@ -315,6 +310,102 @@ describe("shadowed JavaScript containers", () => {
   });
 });
 
+// Import spelling, which no booted run can observe: each combination of
+// claimants of one name, and who keeps it (`clashAliases`).  Every row runs with
+// the references in both orders, so neither the side nor the spelling depends on
+// where a reference stands.
+describe("finalizeTsModule: referenced symbols that share a name", () => {
+  const SYMBOLS = {
+    model: tsNamed("~@value-objects", "X"),
+    kernel: tsNamed("~/kernel/errors", "X"),
+    platform: tsNamed("~/platform/log", "X"),
+    libA: tsNamed("lib-a", "X"),
+    libB: tsNamed("lib-b", "X"),
+  };
+  type Claimant = keyof typeof SYMBOLS;
+  const HAND_MODEL = 'import { X } from "./value-objects";';
+  const HAND_LIB = 'import { X } from "lib-a";';
+
+  /** What each claimant is spelled as, and the import lines. */
+  const finalize = (
+    claimants: readonly Claimant[],
+    header: readonly string[],
+  ): { spelled: Record<string, string>; imports: string[] } => {
+    const out = finalizeTsModule(
+      mod(...header, "", ...claimants.map((c) => `${c}(${ref(SYMBOLS[c])});`), ""),
+      {
+        path: "host/x.ts",
+        resolve: (m) => m.replace("~@", "~/host/"),
+        isModelModule: (m) => m === "~@value-objects",
+      },
+    );
+    return {
+      spelled: Object.fromEntries(
+        [...out.matchAll(/^(\w+)\((\w+)\);$/gm)].map((m) => [m[1], m[2]]),
+      ),
+      imports: out.split("\n").filter((l) => l.startsWith("import ")),
+    };
+  };
+
+  it.each<[string, Partial<Record<Claimant, string>>, string[]]>([
+    ["model type, runtime class", { model: "X", kernel: "_X" }, []],
+    ["model type, library", { model: "X", libA: "_X" }, []],
+    ["runtime class, library", { kernel: "X", libA: "_X" }, []],
+    ["two runtime modules", { kernel: "X", platform: "_X" }, []],
+    ["two libraries", { libA: "X", libB: "_X" }, []],
+    ["model type, runtime class, library", { model: "X", kernel: "_X", libA: "__X" }, []],
+    ["model type also imported by hand, library", { model: "X", libA: "_X" }, [HAND_MODEL]],
+    ["model type, library also imported by hand", { model: "X", libA: "_X" }, [HAND_LIB]],
+    ["both also imported by hand", { model: "X", libA: "_X" }, [HAND_LIB, HAND_MODEL]],
+    [
+      "a hand import no reference stands for, two others",
+      { model: "_X", kernel: "__X" },
+      ['import { X } from "lib-z";'],
+    ],
+    ["the module's own declaration, two others", { model: "_X", kernel: "__X" }, ["class X {}"]],
+  ])("%s", (_name, expected, header) => {
+    const claimants = Object.keys(expected) as Claimant[];
+    const line = (c: Claimant): string => {
+      const from = {
+        model: "./value-objects",
+        kernel: "../kernel/errors",
+        platform: "../platform/log",
+        libA: "lib-a",
+        libB: "lib-b",
+      }[c];
+      const as = expected[c]!;
+      return `import { X${as === "X" ? "" : ` as ${as}`} } from "${from}";`;
+    };
+    const unclaimed = header.filter((l) => l.includes("lib-z"));
+    for (const order of [claimants, [...claimants].reverse()]) {
+      const { spelled, imports } = finalize(order, header);
+      expect(spelled).toEqual(expected);
+      expect(imports.sort()).toEqual([...claimants.map(line), ...unclaimed].sort());
+    }
+  });
+});
+
+// An identifier may start with an underscore, so an author can spell an alias.
+// String-tier: which name a binding resolves to is `tsc`'s, over spelling no
+// booted run observes.
+describe("finalizeTsModule: an author's name spelled like the alias", () => {
+  const runtime = tsNamed("~/kernel/errors", "X");
+  const model = tsNamed("~/host/types", "X");
+  const isModelModule = (m: string): boolean => m === "~/host/types";
+  const finalize = (...body: string[]): string =>
+    finalizeTsModule(mod("", ...body, ""), { path: "host/x.ts", isModelModule });
+
+  it.each<[string, string[]]>([
+    ["a parameter", [`function f(_X: string) { return [_X, ${ref(model)}, ${ref(runtime)}]; }`]],
+    ["a local", [`function f() { const _X = 1; return [_X, ${ref(model)}, ${ref(runtime)}]; }`]],
+    ["a type", [`f(${ref(tsNamed("~/host/types", "_X"))}, ${ref(model)}, ${ref(runtime)});`]],
+  ])("%s keeps it, and the alias takes the next", (_what, body) => {
+    const out = finalize(...body);
+    expect(out).toContain('import { X as __X } from "../kernel/errors";');
+    expect(out).toMatch(/\b_X, X, __X\b/);
+  });
+});
+
 describe("tsClashAlias", () => {
   it("prefixes an underscore until the name is free", () => {
     expect(tsClashAlias("X", new Set())).toBe("_X");
@@ -391,6 +482,33 @@ describe("names a module declares itself", () => {
   it("refuses the same name offered by two slots", () => {
     expect(() => finalizeTsModule(mod(tsDeclSlot([inner]), tsDeclSlot([inner])), at)).toThrow(
       "'InnerSchema' is offered twice",
+    );
+  });
+});
+
+describe("a type the module declares for itself", () => {
+  const Db = tsPrivate("Db");
+  const own = [`type ${Db} = unknown;`, `export const open = (db: ${Db}): ${Db} => db;`];
+
+  it("keeps its name in a module that binds no other", () => {
+    expect(finalizeTsModule(own.join("\n"))).toBe(
+      "type Db = unknown;\nexport const open = (db: Db): Db => db;",
+    );
+  });
+
+  it("moves aside for a model type of the name, which keeps its own", () => {
+    const text = [
+      'import type { Db } from "./value-objects";',
+      ...own,
+      "export const of = (d: Db): Db => d;",
+    ].join("\n");
+    expect(finalizeTsModule(text)).toBe(
+      [
+        'import type { Db } from "./value-objects";',
+        "type _Db = unknown;",
+        "export const open = (db: _Db): _Db => db;",
+        "export const of = (d: Db): Db => d;",
+      ].join("\n"),
     );
   });
 });
