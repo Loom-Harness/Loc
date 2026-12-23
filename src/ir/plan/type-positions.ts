@@ -84,8 +84,24 @@ const CLIENT_TYPE = {
   action: refused(PROP_FLOOR),
 } as const satisfies TypeCells;
 
+/** A `state` field of a page or a store.  A payload record or a union is not a
+ *  name the ui can see. */
+const UI_STATE = {
+  ...CLIENT_TYPE,
+  record: refused("loom.linking-error"),
+  duration: refused("loom.linking-error"),
+  union: refused("loom.linking-error"),
+  genericInstance: refused("loom.generic-position"),
+  bytes: refused("loom.bytes-position"),
+  AuditEntry: refused("loom.audit-entry-position"),
+  none: refused("loom.parse-error"),
+  slot: refused("loom.slot-out-of-position"),
+  action: refused("loom.action-out-of-position"),
+} as const satisfies TypeCells;
+
 export const TYPE_POSITIONS = {
   clientType: CLIENT_TYPE,
+  uiState: UI_STATE,
   /** A stored field read back from its column. */
   columnRead: STORED_FIELD,
   /** The TypeScript type of a stored field inside a JSON document. */
