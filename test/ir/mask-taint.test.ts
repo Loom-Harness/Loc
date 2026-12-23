@@ -289,14 +289,14 @@ describe("visibility taint — log, event and uniqueness sinks", () => {
     const leak = await codes(
       sinkSys(
         "operation ping() { emit Pinged { p: id, ssn: ssn } }",
-        "event Pinged { p: P id  ssn: string }\n    channel Out { carries: Pinged }",
+        "event Pinged { p: P id  ssn: string }\n    channel Out { carries: Pinged  retention: ephemeral }",
       ),
     );
     expect(leak).toContain("loom.field-mask-event-channel");
     const clean = await codes(
       sinkSys(
         "operation ping() { emit Pinged { p: id, ssn: name } }",
-        "event Pinged { p: P id  ssn: string }\n    channel Out { carries: Pinged }",
+        "event Pinged { p: P id  ssn: string }\n    channel Out { carries: Pinged  retention: ephemeral }",
       ),
     );
     expect(clean).not.toContain("loom.field-mask-event-channel");
@@ -393,6 +393,50 @@ system S {
     const opted = await codes(sys("exposed"));
     expect(opted).not.toContain("loom.applier-mask-unmasked-source");
     expect(opted).toContain("loom.field-exposed");
+  });
+});
+
+describe("visibility taint — result sinks", () => {
+  const leaks = async (members: string, mod = "") => {
+    const { ir } = await enriched(
+      sys(
+        `secret: int? ${mod} mask unless currentUser.role == hr
+        derived twice: int? = secret
+        operation peek(): int? { return secret }`,
+        members,
+      ),
+    );
+    return validateLoomModel(ir)
+      .filter((d) => d.code === "loom.handler-mask-leak")
+      .map((d) => d.source);
+  };
+  const handler = (returns: string, body: string, header = "") => `query Q { p: P id }
+      queryHandler H(q: Q): ${returns} ${header} { let p = P.get(q.p)  ${body} }`;
+
+  it("a copied value is refused: in a record, through a `let`, through a derived", async () => {
+    for (const body of [
+      "return View { v: p.secret }",
+      "let v = p.secret  return View { v: v }",
+      "return View { v: p.twice }",
+    ]) {
+      expect(await leaks(`payload View { v: int? }\n${handler("View", body)}`), body).toContain(
+        "C/H",
+      );
+    }
+    expect(await leaks(handler("int?", "return p.secret"))).toContain("C/H");
+  });
+
+  it("an operation that answers its own masked field is refused", async () => {
+    expect(await leaks("")).toContain("C/P.peek");
+  });
+
+  it("allows the aggregate's response, an unmasked member, a gated caller and `exposed`", async () => {
+    expect(await leaks(handler("PResponse", "return p"))).not.toContain("C/H");
+    expect(await leaks(handler("string", "return p.name"))).not.toContain("C/H");
+    expect(
+      await leaks(handler("int?", "return p.secret", "requires currentUser.role == hr")),
+    ).not.toContain("C/H");
+    expect(await leaks(handler("int?", "return p.secret"), "exposed")).toEqual([]);
   });
 });
 

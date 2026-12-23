@@ -31,6 +31,7 @@ system Sep {
         key: at${c}
         carries: [SweepTick, Other,]${c}
         delivery: broadcast
+        retention: ephemeral
       }
       retrieval Recent of Sweep {
         sort: [runId desc,]${c}

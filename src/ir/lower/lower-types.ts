@@ -728,11 +728,24 @@ export function findEventByName(env: Env, name: string): EventDecl | undefined {
   // (checked above), else walk the enclosing system's other contexts.
   let node: AstNode | undefined = env.ctx.$container;
   while (node && !isSystem(node)) node = node.$container;
-  if (!node) return undefined;
-  for (const found of AstUtils.streamAllContents(node).filter(isEventDecl)) {
-    if (found.name === name) return found;
+  return node ? systemEvents(node).get(name) : undefined;
+}
+
+/** Every event of a system by name, the first declaration winning.  Indexed
+ *  once per system: a type reference that names no local declaration asks, and
+ *  walking the whole tree each time dominates lowering a large model. */
+const eventsBySystem = new WeakMap<AstNode, ReadonlyMap<string, EventDecl>>();
+function systemEvents(system: AstNode): ReadonlyMap<string, EventDecl> {
+  let index = eventsBySystem.get(system);
+  if (!index) {
+    const built = new Map<string, EventDecl>();
+    for (const found of AstUtils.streamAllContents(system).filter(isEventDecl)) {
+      if (!built.has(found.name)) built.set(found.name, found);
+    }
+    eventsBySystem.set(system, built);
+    index = built;
   }
-  return undefined;
+  return index;
 }
 
 /** Look up a context-level `payload` declaration (payload / command / query /

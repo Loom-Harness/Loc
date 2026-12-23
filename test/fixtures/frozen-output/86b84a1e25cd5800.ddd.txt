@@ -130,7 +130,7 @@ system DevPlatform {
             event CatalogSweepTick { project: Project id, at: datetime }
 
             // Channel — the event-transport contract carrying a context's events.
-            channel ProjectEvents { carries: [ProjectArchived, CatalogSweepTick] }
+            channel ProjectEvents { carries: [ProjectArchived, CatalogSweepTick], retention: ephemeral }
 
             // Payload family (PayloadDecl record forms) — the four sugar
             // keywords carry intent over the same record shape.

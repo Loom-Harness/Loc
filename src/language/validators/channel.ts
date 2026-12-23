@@ -1,7 +1,10 @@
 // Channel + channelSource validation (channels.md, M-T4.4).
 //
-// Three checks, mirroring the dataSource matrix validator:
+// The checks, mirroring the dataSource matrix validator:
 //
+//   - `loom.channel-retention-missing` — every channel states its `retention:`;
+//     there is no default, so adding a channel never silently turns an
+//     event's durable listeners at-most-once (docs/channels.md).
 //   - `loom.channel-key-missing-field` — a channel's `key:` must name a field
 //     that exists on *every* carried event; otherwise the broker can't form a
 //     stable partition/ordering key.
@@ -36,7 +39,18 @@ import { modelContents } from "./model-contents.js";
 export function checkChannels(model: Model, accept: ValidationAcceptor): void {
   const channels = [...modelContents(model)].filter(isChannel);
 
-  // 1. key field must exist on every carried event.
+  // 1. retention is required: it decides whether the carried events' server-side
+  //    listeners are durable, so it is never implied.
+  for (const ch of channels) {
+    if (ch.retention !== undefined) continue;
+    accept("error", diagMessage("loom.channel-retention-missing", { name: ch.name }), {
+      node: ch,
+      property: "name",
+      code: "loom.channel-retention-missing",
+    });
+  }
+
+  // 2. key field must exist on every carried event.
   for (const ch of channels) {
     if (!ch.key) continue;
     for (const ref of ch.carries) {
@@ -57,14 +71,15 @@ export function checkChannels(model: Model, accept: ValidationAcceptor): void {
     }
   }
 
-  // 2. channelSource: delivery x retention must be compatible with the storage type.
+  // 3. channelSource: delivery x retention must be compatible with the storage type.
   const sources = [...modelContents(model)].filter(isChannelSource);
   for (const cs of sources) {
     const ch = cs.channel?.ref;
     const storageType = cs.use?.ref?.type;
-    if (!ch || !storageType) continue; // unresolved — linker handles it
+    // Unresolved — the linker reports it; no retention — check 1 reports it.
+    if (!ch || !storageType || ch.retention === undefined) continue;
     const delivery = ch.delivery ?? "broadcast";
-    const retention = ch.retention ?? "ephemeral";
+    const retention = ch.retention;
     const ok = CHANNEL_COMPATIBILITY[`${delivery}/${retention}`];
     if (!CHANNEL_TRANSPORT_TYPES.has(storageType)) {
       accept(
