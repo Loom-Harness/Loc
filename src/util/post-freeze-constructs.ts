@@ -192,6 +192,9 @@ export type PostFreezeConstruct =
    *  resolved against the api's routed operations and rendered through the
    *  operation's hooks. */
   | "call:apiOperation@page"
+  /** `InstanceView { of: … }`: the state fields of the workflow instance a
+   *  routed read answers (`src/ir/plan/instance-view.ts`). */
+  | "primitive:InstanceView@body"
   /** A page action called with arguments where a control stands
    *  (`onClick: ship(row.id)`): the control hands the action its payload at
    *  render time. */
@@ -277,6 +280,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "expr:snapshot@body",
   "member:observe@aggregate",
   "call:apiOperation@page",
+  "primitive:InstanceView@body",
   "call:actionArgs@page",
   "storage:severalDatabases@deployable",
   "decl:port@context",
@@ -308,3 +312,6 @@ export const FRAME_PRIMITIVES: readonly string[] = [
   "NavSection",
   "NavLink",
 ];
+
+/** Every page primitive a frozen target refuses by construct, by call name. */
+export const POST_FREEZE_CALLS: readonly string[] = [...FRAME_PRIMITIVES, "InstanceView"];

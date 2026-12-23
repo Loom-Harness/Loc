@@ -34,7 +34,7 @@ system TenantLinks {
   subdomain Ops {
     permissions { manage }
     tenancy using Org { partnership using Partner(manage: manage) }
-    context Directory {
+    context Directory has handlers {
       aggregate Org has crud {
         name: string
       }
@@ -69,15 +69,9 @@ system TenantLinks {
         }
         return 1
       }
-      command CreateNotice { text: string }
-      commandHandler CreateNotice(cmd: CreateNotice): Notice id {
-        let o = Notice.create(text: cmd.text)
-        return o.id
-      }
-
       workflow Notify {
         on(e: Pinged) {
-          send CreateNotice { text: e.text }
+          send CreateNoticeCommand { text: e.text }
         }
       }
       // A bulletin an org tells a partner about: the operation raises `Told`
@@ -97,15 +91,9 @@ system TenantLinks {
         text: string
       }
       event Told is tenantOwned { text: string }
-      command CreateHeard { text: string }
-      commandHandler CreateHeard(cmd: CreateHeard): Heard id {
-        let o = Heard.create(text: cmd.text)
-        return o.id
-      }
-
       workflow Listen {
         on(e: Told) {
-          send CreateHeard { text: e.text }
+          send CreateHeardCommand { text: e.text }
         }
       }
       // Who may found a tenant: the registry's create is the root-org create.
@@ -113,7 +101,7 @@ system TenantLinks {
     }
     // The partner rows live in a multitenant context of their own, so the row's
     // `other: Org id` is a reference into another context.
-    context Links has multitenancy {
+    context Links has multitenancy, handlers {
       // The author's partner row; the entry adds `other`, the gated create and
       // destroy, the events and the admin's link and unlink.
       aggregate Partner {
@@ -125,7 +113,7 @@ system TenantLinks {
       }
     }
   }
-  api OpsApi {
+  api OpsApi has routes(of: Ops) {
     route POST "/partners/link" send Links.LinkPartner
     route POST "/partners/unlink" send Links.UnlinkPartner
     route POST "/ping" send Directory.Ping
