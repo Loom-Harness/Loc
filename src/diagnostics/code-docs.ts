@@ -24,6 +24,7 @@ import { anchors as backends } from "./code-docs/backends.js";
 import { anchors as behavior } from "./code-docs/behavior.js";
 import { anchors as bytes } from "./code-docs/bytes.js";
 import { anchors as core } from "./code-docs/core.js";
+import { anchors as e2e } from "./code-docs/e2e.js";
 import { anchors as eventing } from "./code-docs/eventing.js";
 import { anchors as frontends } from "./code-docs/frontends.js";
 import { anchors as hosted } from "./code-docs/hosted.js";
@@ -71,6 +72,7 @@ const CHAPTER_DIR = "language-reference";
  *  `test/system/diagnostic-catalog.test.ts`. */
 export const CODE_DOCS_FAMILIES = {
   core,
+  e2e,
   behavior,
   types,
   bytes,
@@ -117,6 +119,7 @@ export const CODE_DOCS_FAMILIES = {
  *  ratchet exists to discourage. */
 export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...core,
+  ...e2e,
   ...behavior,
   ...types,
   ...bytes,

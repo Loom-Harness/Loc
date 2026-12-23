@@ -46,6 +46,7 @@ import * as backends from "./messages/backends.js";
 import * as behavior from "./messages/behavior.js";
 import * as bytes from "./messages/bytes.js";
 import * as core from "./messages/core.js";
+import * as e2e from "./messages/e2e.js";
 import * as eventing from "./messages/eventing.js";
 import * as frontends from "./messages/frontends.js";
 import * as hosted from "./messages/hosted.js";
@@ -77,6 +78,7 @@ import * as workflow from "./messages/workflow.js";
  *  in `test/system/diagnostic-catalog.test.ts` both read this list. */
 export const MESSAGE_FAMILIES = {
   core,
+  e2e,
   behavior,
   types,
   bytes,
@@ -112,6 +114,7 @@ export const MESSAGE_FAMILIES = {
 
 export const DIAGNOSTIC_MESSAGES = {
   ...core.messages,
+  ...e2e.messages,
   ...behavior.messages,
   ...types.messages,
   ...bytes.messages,
