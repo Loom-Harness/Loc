@@ -5,9 +5,9 @@
 // A value object has no response record, so the live serializers leave such a
 // field off its wire by reading the declaration (`forApiRead`).  The places
 // below have no way to do that, or would lose the value doing it, and refuse
-// the model instead of serving the field:
+// the model instead of serving the field (a frozen target, which serializes
+// every declared field, is refused by `loom.target-frozen-unsupported`):
 //
-//   - a frozen backend or frontend, which serializes every declared field;
 //   - an event, which carries the whole value object to its consumers and
 //     its stream, and is what they rebuild it from;
 //   - a workflow's state, whose instance read serves the stored row as it is;
@@ -20,8 +20,6 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { factsFor } from "../../../platform/metadata.js";
-import { frameworkFacts } from "../../../platform/target-facts.js";
 import { createInputFields } from "../../enrich/wire-projection.js";
 import type {
   EnrichedBoundedContextIR,
@@ -30,7 +28,7 @@ import type {
   TypeIR,
 } from "../../types/loom-ir.js";
 import { apiResourceBindings, servedContextsFor } from "../../util/api-resource-binding.js";
-import { reachesHiddenValueObjectField } from "../../util/wire-access.js";
+import { forApiRead, reachesHiddenValueObjectField } from "../../util/wire-access.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 /** Every type a client supplies a value of in `ctx`, with where it does. */
@@ -66,7 +64,12 @@ export function validateValueObjectAccess(loom: EnrichedLoomModel, diags: LoomDi
 function checkSystem(sys: SystemIR, diags: LoomDiagnostic[]): void {
   const contexts = sys.subdomains.flatMap((s) => s.contexts) as EnrichedBoundedContextIR[];
   const hidden = (ctx: EnrichedBoundedContextIR, t: TypeIR) =>
-    reachesHiddenValueObjectField(t, ctx.valueObjects, ctx.payloads);
+    reachesHiddenValueObjectField(
+      t,
+      ctx.valueObjects,
+      ctx.payloads,
+      (f) => forApiRead([f]).length === 0,
+    );
   const refuse = (source: string, message: string) =>
     diags.push({
       severity: "error",
@@ -76,24 +79,7 @@ function checkSystem(sys: SystemIR, diags: LoomDiagnostic[]): void {
     });
 
   for (const ctx of contexts) {
-    const vos = ctx.valueObjects.filter((v) => hidden(ctx, { kind: "valueobject", name: v.name }));
-    if (vos.length === 0) continue;
-    const frozen = sys.deployables.find(
-      (d) =>
-        d.contextNames.includes(ctx.name) &&
-        (factsFor(d.platform)?.frozen || frameworkFacts(d.uiFramework)?.frozen),
-    );
-    if (frozen) {
-      for (const vo of vos) {
-        refuse(
-          `${ctx.name}/${vo.name}`,
-          diagMessage("loom.mask-value-object-field#frozen", {
-            vo: vo.name,
-            deployable: frozen.name,
-          }),
-        );
-      }
-    }
+    if (!ctx.valueObjects.some((v) => hidden(ctx, { kind: "valueobject", name: v.name }))) continue;
     for (const event of ctx.events) {
       for (const f of event.fields) {
         if (!hidden(ctx, f.type)) continue;

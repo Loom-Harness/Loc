@@ -21,11 +21,6 @@ export const messages = {
     `'${p.unit}' passes a value computed from the \`mask unless\` field '${p.via}' to an operation ` +
     `whose rule names it in the \`params\` of its refusal, so a refused call answers it. Hold the ` +
     `caller to the mask with \`requires\`, or check the value before the call.`,
-  "loom.mask-value-object-field#frozen": (p: { vo: unknown; deployable: unknown }) =>
-    `value object '${p.vo}' carries an \`internal\` or \`secret\` field, and deployable ` +
-    `'${p.deployable}' is a frozen target that serves every field of a value object. Host the ` +
-    `context on \`platform: node\` with a React ui, or move the field to an aggregate or ` +
-    `entity, whose modifiers every target honours.`,
   "loom.mask-value-object-field#event": (p: { event: unknown; field: unknown }) =>
     `event '${p.event}' field '${p.field}' carries a value object with an \`internal\` or ` +
     `\`secret\` field. An event takes the whole value to its consumers and its stream, so ` +

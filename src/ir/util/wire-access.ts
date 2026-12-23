@@ -28,8 +28,9 @@ export function forApiRead<T extends WithAccess>(items: readonly T[]): T[] {
 export function reachesHiddenValueObjectField(
   t: TypeIR,
   valueObjects: readonly HiddenScopeValueObject[],
-  records: readonly { name: string; fields: readonly { type: TypeIR }[] }[] = [],
-  hidden: (f: WithAccess) => boolean = (f) => forApiRead([f]).length === 0,
+  records: readonly { name: string; fields: readonly { type: TypeIR }[] }[],
+  /** Which access makes a member count. */
+  hidden: (f: WithAccess) => boolean,
   seen: ReadonlySet<string> = new Set(),
 ): boolean {
   switch (t.kind) {

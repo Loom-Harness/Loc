@@ -46,10 +46,10 @@ system S {
 language Domain { term Order { plural: Orders } }
 `;
 
-async function refusals(opts: Opts): Promise<string[]> {
+async function refusals(opts: Opts, code = "loom.mask-value-object-field"): Promise<string[]> {
   const { model } = await parseString(SYS(opts), { validate: false });
   return validateLoomModel(enrichLoomModel(lowerModel(model)))
-    .filter((d) => d.code === "loom.mask-value-object-field")
+    .filter((d) => d.code === code)
     .map((d) => d.message);
 }
 
@@ -59,11 +59,13 @@ describe("loom.mask-value-object-field", () => {
   });
 
   it("refuses it on a frozen backend", async () => {
-    expect((await refusals({ platform: "python" })).join("\n")).toContain("frozen target");
+    const found = await refusals({ platform: "python" }, "loom.target-frozen-unsupported");
+    expect(found.join("\n")).toContain("value object 'Orders.Contact' field 'phone'");
   });
 
   it("refuses it under a frozen ui framework", async () => {
-    expect((await refusals({ framework: "vue" })).join("\n")).toContain("frozen target");
+    const found = await refusals({ framework: "vue" }, "loom.target-frozen-unsupported");
+    expect(found.join("\n")).toContain("value object 'Orders.Contact' field 'phone'");
   });
 
   it("refuses an event that carries the value object", async () => {
