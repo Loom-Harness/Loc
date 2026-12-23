@@ -4384,23 +4384,23 @@ system S {
 
   // The removed spelling is the point of this fixture, so keep it as written.
   "loom.removed-organization-context": `
-system OrgCtx {
+system Ctx {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
-    context Books with scaffoldHandlers {
-      aggregate Account with tenantOwned, crudish {
+    tenancy using Org
+    context Books has handlers {
+      aggregate Account is tenantOwned has crud {
         label: string
         scope: string?
         operation note() { scope := organizationContext.org } // rename-tenant:keep
       }
-      aggregate Org with crudish { name: string  implements tenantRegistry }
-      repository Accounts for Account
+      aggregate Org has crud { name: string }
+      policy { write Org requires currentUser.isSystem }
     }
   }
   storage primary { type: postgres }
   resource b { for: Books, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Books], dataSources: [b], port: 3000, serves: none }
+  deployable api { platform: node, contexts: [Books], dataSources: [b], auth: required, tenant: user.tenantId, port: 3000, serves: none }
 }`,
 
   // The `repository` declaration is the point of this fixture, so keep it as written.

@@ -1,0 +1,4 @@
+{
+  "test/system/diagnostic-firing-census.test.ts#1b16f9594b :: nobody-knows": {"n": 2, "why": "the fixture names the removed `organizationContext`, which `loom.removed-organization-context` refuses"},
+  "test/system/diagnostic-firing-census.test.ts#1b16f9594b :: unknown{unresolved-name}": {"n": 2, "why": "the fixture names the removed `organizationContext`, which `loom.removed-organization-context` refuses"}
+}

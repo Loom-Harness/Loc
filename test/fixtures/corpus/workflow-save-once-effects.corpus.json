@@ -10,12 +10,6 @@
     "python",
     "vanilla"
   ],
-  "apiCaller": {
-    "//": "The workflow run and the entity-history read are not-lifted route classes (workflow route, audit history).",
-    "unattributed": [
-      "api.bumpAll.run (no such aggregate)"
-    ]
-  },
   "behavioural": {
     "xfail": {
       "dotnet": {
