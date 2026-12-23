@@ -236,9 +236,9 @@ system Acme {
     context Orders {
       enum OrderStatus { Draft, Confirmed, Cancelled }
 
-      aggregate Customer { name: string }
+      aggregate Customer is optimisticallyConcurrent { name: string }
 
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: Customer id
         status: OrderStatus
 
@@ -346,7 +346,7 @@ export function principalCopy(user: Record<string, unknown>): Record<string, unk
 }
 ```
 
-Each audit row also records `tenant_id` — the audited row's owner (a registry
+Each audit row also records `tenant_id` — the changed row's owner (a registry
 row is its own, a `tenantOwned` row its `tenantId`, null outside tenancy) —
 and `operating_tenant`, the tenant the command ran in. A `sensitive(…)` field's value
 enters the row in clear; the trail is refused (403) until a `policy { read
@@ -668,7 +668,7 @@ carrying `crud`, there is another route: the synthesised generic
 `update(...)`, which assigns every writable update field.
 
 ```ddd
-aggregate Claim has crud {
+aggregate Claim is optimisticallyConcurrent, has crud {
   status: ClaimStatus                    // ← editable by default
   operation approve() requires currentUser.permissions.contains(permissions.claimsApprove) {
     precondition status == UnderReview
@@ -847,7 +847,7 @@ enforced the same way — 403, at the caller.  The two halves differ in one resp
 only, and it is the receiver:
 
 ```ddd
-aggregate Shipment {
+aggregate Shipment is optimisticallyConcurrent {
   reference: string
   quantity: int = 0
 
@@ -1022,7 +1022,7 @@ subdomain Sales {
       currentUser.permissions.contains(permissions.approve) && cap <= 10000
     policy IsManager(): bool { currentUser.permissions.contains(permissions.manage) }
 
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       amount: money
       status: OrderStatus
       // `CanApprove(amount)`: the argument is bound to the policy's parameter
@@ -1149,7 +1149,7 @@ policy functions and the row rules that open X to its grantees — and
 `allow share on X [when …]` decides who may create or revoke a share:
 
 ```ddd
-aggregate Category is tenantOwned has sharing, crud { name: string }
+aggregate Category is tenantOwned, optimisticallyConcurrent has sharing, crud { name: string }
 policy { allow share on Category when currentUser.role == manager }
 ```
 
@@ -1277,7 +1277,7 @@ The **aggregate-field baseline** read mask (authorization.md §5) marks a field
 wire) UNLESS a `currentUser`-only predicate holds.
 
 ```ddd
-aggregate Person {
+aggregate Person is optimisticallyConcurrent {
   name: string
   salary: money mask unless currentUser.permissions.contains(permissions.salaryUnmask)
 }
@@ -1294,6 +1294,13 @@ satisfies its predicate — **fail-closed** (an unauthenticated request always
 redacts). The masked field is nullable in the response schema. Internal
 audit/provenance snapshots stay unmasked (they record the real value). A
 mask-free aggregate is byte-identical.
+
+**A mask does not cover the audit trail.** An audited aggregate's trail
+(`changeAudited`) stores the values a mask hides, and a read of `AuditEntry`
+returns `before` and `after` unmasked: who may read the trail is its own
+decision, made by `policy { read AuditEntry requires … }`, and without that
+policy every read of it answers 403. A `secret` or `internal` field never enters
+a snapshot. See [Who may read the trail](audit.md#who-may-read-the-trail).
 
 The stored audit trail therefore does not depend on *who* performed the write.
 The redaction applies when the trail is read back: `GET /<agg>/{id}/history`
@@ -1349,7 +1356,7 @@ The pattern variable is **numbered** (`__maskUser0`, `__maskUser1`, …) rather
 than fixed. `x is { } n` declares `n` in the enclosing BLOCK, not in the
 conditional expression that tests it, so a second wrap in the same C# scope
 would redeclare the same local — `CS0128`. Two masked fields on one aggregate
-(above) hit that inside a single projection; an `audited` command hits it across
+(above) hit that inside a single projection; a command on a `changeAudited` aggregate hits it across
 two, because its handler renders the projection once per before/after snapshot.
 Names are allocated per C# scope in field order (`MaskNamer`,
 `generator/dotnet/dto-mapping.ts`), so an emitter that renders more than one
@@ -1378,7 +1385,7 @@ A field of a contained `entity` part takes the same clause, and redacts on every
 element under the same principal read the root uses:
 
 ```ddd
-aggregate Ticket {
+aggregate Ticket is optimisticallyConcurrent {
   subject: string
   contains comments: Comment[]
   entity Comment {
@@ -1466,7 +1473,7 @@ Every inherited gate is the mask predicate alone.  It reads only `currentUser`
 sent, so a right guess at the hidden value and a wrong one get the same answer.
 
 ```ddd
-aggregate Driver has crud {
+aggregate Driver is optimisticallyConcurrent, has crud {
   name: string
   ssn: string mask unless currentUser.role == hr
 }
@@ -1488,7 +1495,7 @@ const d = (await drivers.runFindAllByBySsn(s, { limit: 1 }))[0] ?? null;
 ```
 
 ```ddd
-aggregate Employee has crud {
+aggregate Employee is optimisticallyConcurrent, has crud {
   name: string
   salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
   derived band: string = name + " / " + string(salary)   // redacts with salary
@@ -1584,7 +1591,7 @@ satisfies the mask predicate, and nothing is written.  Any other operation that
 writes a parameter into a masked field requires the predicate outright.
 
 ```ddd
-aggregate Employee has crud {
+aggregate Employee is optimisticallyConcurrent, has crud {
   name: string
   salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
 }

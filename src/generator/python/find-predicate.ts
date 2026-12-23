@@ -12,8 +12,8 @@ import {
   type WorkflowIR,
 } from "../../ir/types/loom-ir.js";
 import { nullComparison } from "../../ir/util/comparison-operands.js";
-import { baseOf, isTphConcrete, ownFieldsOf } from "../../ir/util/inheritance.js";
 import { idColumnVsOperatingTenant } from "../../ir/util/current-tenant.js";
+import { baseOf, isTphConcrete, ownFieldsOf } from "../../ir/util/inheritance.js";
 import { principalTerm } from "../../ir/util/principal-term.js";
 import { durationCtorOperand } from "../../ir/util/temporal.js";
 import { guidFromStringSelfScope } from "../../ir/util/tenant-stance.js";

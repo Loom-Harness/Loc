@@ -176,7 +176,7 @@ system SalesSystem {
 
 // The existing source, unchanged:
 context Sales {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     total: int
   }
 }

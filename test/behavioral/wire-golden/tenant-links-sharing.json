@@ -110,7 +110,6 @@
             "id": "<volatile:key>",
             "tenant": "<uuid>",
             "revoked": false,
-            "rowVersion": 1,
             "user": null,
             "write": false
           }

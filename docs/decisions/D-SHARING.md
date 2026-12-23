@@ -25,7 +25,7 @@ already renders.
    |---|---|
    | capability filters, author `filter`s | **Base** |
    | `is tenantOwned` (or the registry self-scope) | **Floor**: rows of the operating tenant |
-   | `allow [write] <level> on X [as x] [when …] [where …]` | **Reach**: the union of the levels whose `when` admits the caller; `own` narrows to "rows I created" (needs `auditable`'s `createdBy`), `where` to the rows its predicate admits. No level rule → `local`; once level rules exist, a caller no `when` admits reaches nothing |
+   | `allow [write] <level> on X [as x] [when …] [where …]` | **Reach**: the union of the levels whose `when` admits the caller; `own` narrows to "rows I created" (needs `attributed`'s `createdBy`), `where` to the rows its predicate admits. No level rule → `local`; once level rules exist, a caller no `when` admits reaches nothing |
    | `allow [write] on X as x where <row predicate>` | **Shares**: rows shown whatever the reach, each through a share record (point 8) |
    | `allow [write] on <Registry> when …` | the registry rung: every tenant's registry row for callers the `when` admits, so they may switch into any tenant; `when` is mandatory, and the target is the `is tenantRegistry` aggregate only |
    | `deny [write] on X`, `mask unless` | **Deny** removes rows / fields; always wins |
@@ -122,12 +122,12 @@ already renders.
 
 ```ddd
 context Catalog {
-  aggregate Category is tenantOwned has sharing { name: string }
-  aggregate Product is tenantOwned { name: string  category: Category id }
-  aggregate Note is tenantOwned, auditable { body: string }
+  aggregate Category is tenantOwned, optimisticallyConcurrent has sharing { name: string }
+  aggregate Product is tenantOwned, optimisticallyConcurrent { name: string  category: Category id }
+  aggregate Note is tenantOwned, timestamped, attributed, optimisticallyConcurrent { body: string }
 
   // what `has sharing` on Category unfolds to:
-  aggregate CategoryShare is tenantOwned {
+  aggregate CategoryShare is tenantOwned, optimisticallyConcurrent {
     category: Category id
     user: guid                // the system's `user { id: … }` type: the principal has no aggregate to name
     write: bool

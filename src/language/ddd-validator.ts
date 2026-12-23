@@ -94,7 +94,6 @@ import {
   checkMigrations,
   checkModelText,
   checkNullableReceivers,
-  checkTenantContextSurface,
   checkPageLinks,
   checkPayloads,
   checkPermissionImplies,
@@ -129,6 +128,7 @@ import {
   checkSubscriptionNameClashes,
   checkTemplateHoles,
   checkTenancyDecls,
+  checkTenantContextSurface,
   checkTernaryExprs,
   checkTestBodyCallArgs,
   checkTestPlacement,
@@ -551,7 +551,7 @@ export class DddValidator {
     guard("foreign-internal", model, () => checkForeignInternal(model, accept));
     // `currentTenant` — the operating-scope accessor admits `.tenant`
     // only, and never on a `ui` (no switch gate there).
-    guard("org-context-surface", model, () => checkTenantContextSurface(model, accept));
+    guard("current-tenant-surface", model, () => checkTenantContextSurface(model, accept));
     // Primitive conversion expressions (`string(x)`, `money(d)`):
     // restrict to the infallible (source, target) pairs.  Fallible
     // parses (`int("42")`) and narrowing (`int(longValue)`) are

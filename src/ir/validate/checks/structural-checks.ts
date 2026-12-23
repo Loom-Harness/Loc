@@ -24,7 +24,6 @@ import type {
   FunctionIR,
   StmtIR,
   TypeIR,
-  UiIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
@@ -42,7 +41,6 @@ import {
   walkExprDeep,
   walkStmtExprsDeep as walkExprsInStmt,
   walkStmtsDeep,
-  walkWorkflowStmtExprsDeep,
   walkWorkflowStmtsDeep,
 } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";

@@ -9,7 +9,7 @@ const FIXTURE = `system AcmeSeed {
     context Catalog has handlers {
       enum Tier { Free, Pro }
       valueObject Cost { amount: decimal currency: string }
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         sku: string
         price: Cost
         tier: Tier
@@ -116,8 +116,8 @@ describe("Hono database seeding (Phase 2, domain path)", () => {
 describe("Hono seeding — raw explicit-id path", () => {
   const RAW = `system S {
     subdomain Sales { context Sales has handlers {
-      aggregate Customer has crud { name: string }
-      aggregate Order has crud { customerId: Customer id status: string }
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string }
+      aggregate Order is optimisticallyConcurrent, has crud { customerId: Customer id status: string }
       seed reference raw {
         Customer { id: "c1", name: "Acme" }
         Order { id: "o1", customerId: "c1", status: "new" }
@@ -161,7 +161,7 @@ describe("Hono seeding — the raw INSERT is schema-qualified", () => {
   // leg started running the emitted seeder at all (#2517).
   const RAW_WITH_SCHEMA = `system S {
     subdomain Sales { context Sales has handlers {
-      aggregate Customer has crud { name: string }
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string }
       seed default raw {
         Customer { id: "11111111-1111-1111-1111-111111111111", name: "Acme" }
       }

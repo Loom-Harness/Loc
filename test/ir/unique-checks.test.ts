@@ -26,7 +26,7 @@ describe("loom.unique-valueobject-field", () => {
         subdomain Sales {
           context Ordering {
             valueObject Cost { amount: decimal  currency: string }
-            aggregate Product {
+            aggregate Product is optimisticallyConcurrent {
               sku: string
               price: Cost
               unique (price)
@@ -45,7 +45,7 @@ describe("loom.unique-valueobject-field", () => {
       system Shop {
         subdomain Sales {
           context Ordering {
-            aggregate Product {
+            aggregate Product is optimisticallyConcurrent {
               sku: string
               unique (sku)
             }

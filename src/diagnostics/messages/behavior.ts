@@ -72,7 +72,7 @@ export const messages = {
   }) =>
     `'${p.feature}' is not allowed on ${p.label}. A domain service is a stateless, context-internal calculator: no instance to gate, no route to authorize, no persistence to audit — and its body already refuses repository / extern / emit / this-write. Move the rule to the aggregate operation that owns the state.`,
   "loom.callable-modifier-not-allowed-here#workflow": (p: { feature: unknown; label: unknown }) =>
-    `'${p.feature}' is not allowed on ${p.label}. A workflow member is orchestration, not an aggregate method: there is no 'this' for a 'when' canCommand gate to read, and the aggregate-only modifiers ('private' / 'extern' / 'audited') have no member to attach to. A workflow's command entry ('create') takes 'requires'; the workflow header takes its own 'requires' for the instance READ.`,
+    `'${p.feature}' is not allowed on ${p.label}. A workflow member is orchestration, not an aggregate method: there is no 'this' for a 'when' canCommand gate to read, and the aggregate-only modifiers ('private' / 'extern') have no member to attach to. A workflow's command entry ('create') takes 'requires'; the workflow header takes its own 'requires' for the instance READ.`,
   "loom.callable-modifier-not-allowed-here#page-action": (p: {
     feature: unknown;
     label: unknown;

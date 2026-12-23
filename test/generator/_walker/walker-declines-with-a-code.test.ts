@@ -92,7 +92,7 @@ const TARGETS = [
 const source = (body: string, t: (typeof TARGETS)[number]): string =>
   t.selfHosted
     ? `system P {
-  subdomain S { context Ops has handlers { aggregate Job { name: string } } }
+  subdomain S { context Ops has handlers { aggregate Job is optimisticallyConcurrent { name: string } } }
   ui App { page Home { route: "/" title: "H" body: Stack { ${body} } } }
   api OpsApi has routes(of: S)
   storage primary { type: postgres }

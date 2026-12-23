@@ -39,7 +39,7 @@ import {
 import { appendOnlyMembers } from "../macros/prelude.js";
 import type { BuiltinAggregate, BuiltinField } from "../util/builtin-aggregates.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
-import { CURRENT_TENANT_ACCESSOR, CURRENT_TENANT_MEMBER } from "../util/principal.js";
+import { CURRENT_TENANT_ACCESSOR } from "../util/principal.js";
 import { wire } from "./builtin-parse.js";
 import { projectSystemMembers } from "./composed-roots.js";
 import {
@@ -81,11 +81,7 @@ export function builtinAggregateMembers(b: BuiltinAggregate, tenant: boolean): A
   if (tenant) {
     members.unshift(field(TENANT_ID, primType("string"), { access: "internal" }));
     const filter = contextFilter(
-      binaryExpr(
-        memberAccess(thisRef(), TENANT_ID),
-        "==",
-        memberAccess(nameRef(CURRENT_TENANT_ACCESSOR), CURRENT_TENANT_MEMBER),
-      ),
+      binaryExpr(memberAccess(thisRef(), TENANT_ID), "==", nameRef(CURRENT_TENANT_ACCESSOR)),
     );
     (filter as { [FILTER_ORIGIN_TAG]?: string })[FILTER_ORIGIN_TAG] = TENANT_OWNED;
     members.push(filter);

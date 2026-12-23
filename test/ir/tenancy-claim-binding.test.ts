@@ -49,10 +49,10 @@ const src = (claim: string) => `
     subdomain Billing {
       tenancy using Organization
       context Invoicing {
-        aggregate Invoice is tenantOwned { number: string }
+        aggregate Invoice is tenantOwned, optimisticallyConcurrent { number: string }
       }
       context Accounts {
-        aggregate Organization { name: string }
+        aggregate Organization is optimisticallyConcurrent { name: string }
       }
     }
     deployable api { platform: node contexts: [Invoicing, Accounts] port: 3000 auth: required tenant: user.${claim} serves: none }
@@ -102,7 +102,7 @@ describe("tenancy claim binding — tenantOwned principal side", () => {
           user { id: guid  tenantId: string }
           subdomain Billing {
             context Invoicing {
-              aggregate Invoice is tenantOwned { number: string }
+              aggregate Invoice is tenantOwned, optimisticallyConcurrent { number: string }
             }
           }
         }
@@ -127,14 +127,14 @@ describe("tenancy claim binding — tenantOwned principal side", () => {
         subdomain Billing {
           tenancy using Organization
           context Invoicing {
-            aggregate Invoice is tenantOwned {
+            aggregate Invoice is tenantOwned, optimisticallyConcurrent {
               number: string
               legacyTenant: string
               filter this.legacyTenant == currentUser.tenantId
             }
           }
           context Accounts {
-            aggregate Organization { name: string }
+            aggregate Organization is optimisticallyConcurrent { name: string }
           }
         }
         deployable api { platform: node contexts: [Invoicing, Accounts] port: 3000 auth: required tenant: user.orgId serves: none }

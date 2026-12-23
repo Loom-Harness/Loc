@@ -12,13 +12,16 @@ import { authModule } from "./layout.js";
 import { T } from "./ts-symbols.js";
 
 /** `call` (an awaitable expression), run in `agg`'s row-tenant frame when its
- *  events must carry the row's tenant; `call` unchanged otherwise. */
+ *  events must carry the row's tenant; `call` unchanged otherwise.  `row` names
+ *  the row in the emitted method: a save's `aggregate`, a delete's `persisted`
+ *  (`PERSISTED_NAME`), null when there was no row (and then no events). */
 export function inRowTenant(
   agg: Pick<AggregateIR, "capabilities" | "persistedAs">,
   call: string,
+  row = "aggregate",
 ): string {
   return eventsCarryRowTenant(agg)
-    ? `${T.runInRowTenant}(aggregate.tenantId, async () => ${call})`
+    ? `${T.runInRowTenant}(${row}.tenantId, async () => ${call})`
     : call;
 }
 

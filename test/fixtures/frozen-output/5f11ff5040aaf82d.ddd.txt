@@ -34,13 +34,13 @@ system PolicyRowRules {
   subdomain Core {
     tenancy using Org
     context Catalog has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Category is tenantOwned has crud {
+      aggregate Category is tenantOwned, optimisticallyConcurrent has crud {
         name: string
       }
-      aggregate CategoryShare is tenantOwned has crud(updateOnly: true) {
+      aggregate CategoryShare is tenantOwned, optimisticallyConcurrent has crud(updateOnly: true) {
         category: Category id
         grantee: string
         write: bool
@@ -51,11 +51,11 @@ system PolicyRowRules {
         }
         destroy { }
       }
-      aggregate Product is tenantOwned has crud {
+      aggregate Product is tenantOwned, optimisticallyConcurrent has crud {
         name: string
         category: Category id
       }
-      aggregate Note is tenantOwned, auditable has crud {
+      aggregate Note is tenantOwned, timestamped, attributed, optimisticallyConcurrent has crud {
         body: string
       }
 

@@ -14,7 +14,7 @@ Everything below was generated from one scratch system (`system Shop` — one `O
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Order { reference: string, total: money }
+      aggregate Order is optimisticallyConcurrent { reference: string, total: money }
     }
   }
   // … apis, storage, deployables …
@@ -44,7 +44,7 @@ A `subdomain` is a **logical grouping** with no code of its own — it clusters 
 subdomain Sales {
   context Orders {
     enum Status { Pending, Shipped }
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       reference: string
       total: money
       status: Status
@@ -64,11 +64,11 @@ Inside a context, a declaration of **another** context is written with its conte
 ```ddd
 subdomain Sales {
   context Customers {
-    aggregate Customer has crud { name: string }
+    aggregate Customer is optimisticallyConcurrent, has crud { name: string }
     published event CustomerJoined { customer: Customer id }
   }
   context Orders {
-    aggregate Order has crud { customer: Customers.Customer id  total: int }
+    aggregate Order is optimisticallyConcurrent, has crud { customer: Customers.Customer id  total: int }
     projection OrdersWithName {
       total: int
       name: string
@@ -104,7 +104,7 @@ subdomain Sales {
     published enum Priority { Low, High }
     enum Stage { Draft, Placed }                       // internal
     published event OrderPlaced { order: Order id  priority: Priority }
-    aggregate Order has crud { priority: Priority  stage: Stage }
+    aggregate Order is optimisticallyConcurrent, has crud { priority: Priority  stage: Stage }
   }
   context Shipping {
     projection Queue keyed by order {
@@ -798,13 +798,13 @@ system Shop {
   subdomain Sales {
     tenancy using Org
     context Accounts {
-      aggregate Org { name: string }               // the registry
+      aggregate Org is optimisticallyConcurrent { name: string }               // the registry
     }
     context Orders has multitenancy {
-      aggregate Order { reference: string }        // tenant data
+      aggregate Order is optimisticallyConcurrent { reference: string }        // tenant data
     }
     context Catalog {
-      aggregate Plan { name: string }              // shared data
+      aggregate Plan is optimisticallyConcurrent { name: string }              // shared data
     }
   }
   // storage / resource / an `auth: required`, `tenant: user.tenantId` deployable …
@@ -834,7 +834,7 @@ Backend code may read one member:
 The `tenantOwned` filter and stamp anchor on `currentTenant`; `currentUser` is never rewritten by a switch.
 
 ```ddd
-aggregate Account is tenantOwned has crud {     // filter + stamp: currentTenant
+aggregate Account is tenantOwned, optimisticallyConcurrent has crud {     // filter + stamp: currentTenant
   label: string
 }
 ```

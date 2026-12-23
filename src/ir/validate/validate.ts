@@ -15,6 +15,7 @@ import {
   validateUnservedApis,
 } from "./checks/api-checks.js";
 import { validateAppendOnlyWrites } from "./checks/append-only-checks.js";
+import { validateAuditActorReads } from "./checks/audit-actor-checks.js";
 import { validateBaseReads } from "./checks/base-read-checks.js";
 import {
   validateApplierBodies,
@@ -122,7 +123,6 @@ import {
   backendPlatformsHostingEachContext,
   validateAbstractProjectionSources,
   validateApiResourceBindings,
-  validateAuditedOperationSupport,
   validateAuth,
   validateAuthUiFramework,
   validateBrowserBackplane,
@@ -208,6 +208,7 @@ import { validateUnionReturnMatch } from "./checks/union-return-match-checks.js"
 import { validateUnknownRepositoryReads } from "./checks/unknown-repo-read-checks.js";
 import { validateUnusedLets } from "./checks/unused-let-checks.js";
 import { validateUpdateGateSuggestions } from "./checks/update-gate-suggestion-checks.js";
+import { validateValueObjectAccess } from "./checks/value-object-access-checks.js";
 import { validateValueObjectNoRequiredField } from "./checks/valueobject-no-required-field-checks.js";
 import { validateWithOrg } from "./checks/with-tenant-checks.js";
 import { validateWorkflowChanges } from "./checks/workflow-changes-checks.js";
@@ -486,6 +487,7 @@ function validateLoomModelIn(
     validatePagedParamNames(c, diags);
     validateUnknownRepositoryReads(c, diags);
     validateHistoryReads(c, diags);
+    validateAuditActorReads(c, diags);
     validateEventStreamReads(c, diags);
     validateEventDefaults(c, diags);
     validateSnapshotCalls(c, diags);
@@ -575,7 +577,6 @@ function validateLoomModelIn(
     validateStateMasks(c, diags);
     validateExposures(c, systemOfContext.get(c), diags);
     validateSensitiveFlow(c, diags);
-    validateAuditedOperationSupport(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
   }
   validatePermissionRefs(
     contexts,
@@ -611,6 +612,7 @@ function validateLoomModelIn(
   // nothing else — the response DTO serves the value in cleartext.  Say so at
   // the declaration until the wire masking lands (M-T3.8 phases 2-4).
   validateSensitiveServed(loom, diags);
+  validateValueObjectAccess(loom, diags);
   validateSensitiveCommandResults(loom, diags);
   validateSensitivityCatalogue(loom, diags);
   // Explicit transport bindings (unfoldable-api-derivation.md, Layer 4): every

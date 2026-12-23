@@ -11,10 +11,10 @@ system TenantNamedGate {
   subdomain Core {
     tenancy using Org
     context Books has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Note audited is tenantOwned has crud {
+      aggregate Note is changeAudited, tenantOwned, optimisticallyConcurrent has crud {
         text: string
       }
 

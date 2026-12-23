@@ -538,7 +538,7 @@ Table names starting with `_` belong to the generated runtime — its outbox, in
 
 ```ddd
 context Billing {
-  aggregate _Ledger has crud { label: string }   // table `_ledgers`
+  aggregate _Ledger is optimisticallyConcurrent, has crud { label: string }   // table `_ledgers`
 }
 resource billingState { for: Billing, kind: state, use: primary, tablePrefix: "_b" }
 ```

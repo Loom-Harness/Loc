@@ -15,12 +15,12 @@ system OrgSwitchUi {
     permissions { membersManage, found }
     sensitivity { pii }
     context People has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
         derived display: string = name
       }
-      aggregate Member is tenantOwned { }
-      aggregate Note is tenantOwned has crud {
+      aggregate Member is tenantOwned, optimisticallyConcurrent { }
+      aggregate Note is tenantOwned, optimisticallyConcurrent has crud {
         title: string
       }
       // A link-only route (a redirect): a browser follows it with no header.

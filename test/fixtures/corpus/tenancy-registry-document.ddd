@@ -8,8 +8,8 @@ system TenancyRegistryDocument {
   subdomain Core {
     tenancy using Org
     context Books has handlers {
-      aggregate Org { name: string  create(name: string) { name := name } }
-      aggregate Note is tenantOwned { text: string  create(text: string) { text := text } }
+      aggregate Org is optimisticallyConcurrent { name: string  create(name: string) { name := name } }
+      aggregate Note is tenantOwned, optimisticallyConcurrent { text: string  create(text: string) { text := text } }
       policy {
         write Org requires currentUser.role == founder
         allow on Org when currentUser.role == support

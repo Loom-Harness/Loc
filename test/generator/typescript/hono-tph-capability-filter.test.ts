@@ -115,16 +115,16 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
         subdomain D {
           tenancy using Org
           context Accounts has handlers {
-            aggregate Org { title: string }
+            aggregate Org is optimisticallyConcurrent { title: string }
           }
           context Fleet has handlers {
-            abstract aggregate Vehicle is tenantOwned {
+            abstract aggregate Vehicle is tenantOwned, optimisticallyConcurrent {
               name: string
             }
-            aggregate Car extends Vehicle is tenantOwned {
+            aggregate Car extends Vehicle is tenantOwned, optimisticallyConcurrent {
               doors: int
             }
-            aggregate Truck extends Vehicle is tenantOwned {
+            aggregate Truck extends Vehicle is tenantOwned, optimisticallyConcurrent {
               payloadKg: int
             }
           }

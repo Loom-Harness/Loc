@@ -312,7 +312,8 @@ export function lowerOperation(op: Operation, outer: Env): OperationIR {
       body: op.body,
       visibility: op.private ? "private" : "public",
       extern: !!op.extern,
-      audited: !!op.audited,
+      // Set only by the frozen view (`plan/frozen-change-audit.ts`).
+      audited: false,
       returnType: op.returnType ? lowerType(op.returnType, env) : undefined,
       host: op.$container.name,
     },
@@ -377,7 +378,7 @@ export function lowerCreate(c: Create, env: Env): OperationIR {
       body: gatedBody(c),
       visibility: "public",
       extern: false,
-      audited: c.audited ?? false,
+      audited: false,
     },
     env,
   );
@@ -395,7 +396,7 @@ export function lowerDestroy(d: Destroy, env: Env): OperationIR {
       body: gatedBody(d),
       visibility: "public",
       extern: false,
-      audited: d.audited ?? false,
+      audited: false,
     },
     env,
   );

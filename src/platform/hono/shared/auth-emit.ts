@@ -60,8 +60,8 @@ import { lines } from "../../../util/code-builder.js";
 import {
   ACCESS_REASON_HEADER,
   ACCESS_REASON_MAX_LENGTH,
-  LINK_TENANT_PARAM,
   CURRENT_TENANT_HEADER,
+  LINK_TENANT_PARAM,
   PRINCIPAL_ROLE,
   TENANT_PATH_HEADER,
 } from "../../../util/principal.js";
@@ -1354,7 +1354,7 @@ function renderSystemPrincipal(
     "  }",
     "  (ctx?.log ?? baseLogger).info(",
     '    { event: "tenant-override", provider: "currentTenant", value: target, site: entry.site, fromOrgless: before?.tenant == null, causedBy },',
-    '    "org override",',
+    '    "tenant override",',
     "  );",
     ...(crossOrg ? ["  sendingOrg.set(next, before?.tenant ?? null);"] : []),
     "  if (ctx === undefined || ctx === null) return runAsEventOrigin({ tenant: target, causedBy }, () => fn(next));",

@@ -6,8 +6,8 @@ import { orglessTenantRefs } from "../../plan/event-org.js";
 import { isStatelessWorkflow } from "../../plan/workflow-stateless.js";
 import type { ExprIR, SystemIR, TypeIR } from "../../types/loom-ir.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
-import { lifecycleGates } from "../../util/op-gates.js";
 import { contextReadsTenantContext, registryContextName } from "../../util/current-tenant.js";
+import { lifecycleGates } from "../../util/op-gates.js";
 import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
 import {
   classifyTenantStance,

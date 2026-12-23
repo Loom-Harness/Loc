@@ -14,19 +14,19 @@ system Multitenancy {
   subdomain Core {
     tenancy using Org
     context Directory has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
       // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Org requires currentUser.role == admin }
     }
     context Billing has handlers, multitenancy {
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         number: string
       }
     }
     context Catalog has handlers {
-      aggregate Plan has crud {
+      aggregate Plan is optimisticallyConcurrent, has crud {
         code: string
         operation publish() {
           emit PlanPublished { plan: this.id }

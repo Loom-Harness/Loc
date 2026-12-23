@@ -301,7 +301,7 @@ export default defineMacro({
         access: "managed",
         default: nowExpr(),
       }),
-      derivedProp("org", primType("string"), nameRef("tenantId")),
+      derivedProp("tenant", primType("string"), nameRef("tenantId")),
       field("status", namedType(n.status), { access: "managed", default: status("invited") }),
       create(
         [param("email", primType("string", { optional: true })), param("role", primType("string"))],
@@ -515,7 +515,7 @@ export default defineMacro({
             [param("e", namedType(event))],
             [
               ifStmt(binaryExpr(founded("owner"), "!=", nullLit()), [
-                withStmt("currentTenant", founded("org"), [
+                withStmt("currentTenant", founded("tenant"), [
                   sendStmt(n.inviteFounder, [
                     { name: "email", value: founded("owner") },
                     { name: "role", value: nameRef(founderRole) },
@@ -523,7 +523,7 @@ export default defineMacro({
                 ]),
               ]),
             ],
-            { correlation: founded("org") },
+            { correlation: founded("tenant") },
           ),
         ]),
       );

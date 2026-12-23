@@ -555,10 +555,10 @@ So when the callee is another Loom deployable, bind the **api**, not a storage:
 system Acme {
   subdomain Core {
     context Orders has handlers {
-      aggregate Order has crud { code: string  status: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string  status: string }
     }
     context Shipping has handlers {
-      aggregate Shipment has crud { orderCode: string  status: string }
+      aggregate Shipment is optimisticallyConcurrent, has crud { orderCode: string  status: string }
       workflow fulfil {
         create(orderId: Orders.Order id) {
           let o = orders.getOrderById(orderId)     // typed in-system call

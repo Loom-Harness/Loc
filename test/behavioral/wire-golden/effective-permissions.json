@@ -102,8 +102,8 @@
       "body": [
         {
           "name": null,
-          "tenant": "acme",
-          "role": "clerk"
+          "role": "clerk",
+          "tenant": "acme"
         }
       ]
     },
@@ -135,10 +135,10 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "tenant": "acme",
         "role": "clerk",
         "rowVersion": 2,
         "status": "erased",
+        "tenant": "acme",
         "user": "fay"
       }
     },

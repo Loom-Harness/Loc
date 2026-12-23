@@ -13,7 +13,6 @@ export const segments = [
   "tenancy",
   "tenant",
   "tenantless",
-  "tenant",
   "cross",
   "shareable",
   "share",
@@ -303,13 +302,8 @@ export const messages = {
     `\`${p.kind} using ${p.name}\` names no aggregate of this system.  The entry binds an aggregate ` +
     `the author declares: declare '${p.name}', or name an existing one.`,
   "loom.tenant-context-surface#member": (p: { shape: unknown }) =>
-    `'${p.shape}' is not an operating-scope read — 'currentTenant' exposes exactly one ` +
-    `member, 'currentTenant' (the id of the tenant this request operates in).  The ` +
-    `principal's own claims stay on 'currentUser'.`,
-  "loom.tenant-context-surface#ancestors": (p: { shape: unknown }) =>
-    `'${p.shape}' no longer exists — the tenant registry is flat, so a tenant has no ancestors.  ` +
-    `Reach another tenant through a membership (the 'membership' declaration), a share record ` +
-    `naming that one tenant, or the registry rule on the registry itself.`,
+    `'${p.shape}' is not an operating-scope read: 'currentTenant' is the id of the tenant this ` +
+    `request operates in, and takes no member.  The principal's own claims stay on 'currentUser'.`,
   "loom.tenant-context-surface#frontend":
     `'currentTenant' is read inside a 'ui' — the operating scope exists only in backend ` +
     `code, where each backend's auth middleware resolves it through the fail-closed ` +

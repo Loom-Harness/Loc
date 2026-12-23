@@ -21,13 +21,13 @@ system Acme {
   // ── LAYER 1: domain ─────────────────────────────────────────
   subdomain Sales {
     context Orders has handlers, pagedHandler(of: Email) {
-      aggregate Customer has crud { name: string  email: string }
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string  email: string }
       criterion Email(email: string) of Customer = this.email == email
     }
   }
   subdomain Marketing {
     context Campaigns has handlers {
-      aggregate Campaign { name: string }
+      aggregate Campaign is optimisticallyConcurrent { name: string }
     }
   }
 

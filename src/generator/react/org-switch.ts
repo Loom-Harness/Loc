@@ -15,8 +15,8 @@ import type { OrgSwitchFacts } from "../../ir/plan/org-switch.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import {
   ACCESS_REASON_HEADER,
-  LINK_TENANT_PARAM,
   CURRENT_TENANT_HEADER,
+  LINK_TENANT_PARAM,
 } from "../../util/principal.js";
 import { routeHookName } from "../_frontend/routes-module.js";
 

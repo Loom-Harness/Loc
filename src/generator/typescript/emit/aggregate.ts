@@ -183,7 +183,7 @@ export function renderAggregate(
     renderEntity(partShape(p, agg), ctx, emitProvenance, emitTrace),
   );
   const rootRendered = renderEntity(
-    rootShape(agg),
+    rootShape(agg, ctx),
     ctx,
     emitProvenance,
     emitTrace,
@@ -293,7 +293,7 @@ function invariantHelperName(e: EntityShape): string {
   return name;
 }
 
-function rootShape(a: AggregateIR): EntityShape {
+function rootShape(a: AggregateIR, ctx: BoundedContextIR): EntityShape {
   return {
     name: a.name,
     isRoot: true,
@@ -318,7 +318,7 @@ function rootShape(a: AggregateIR): EntityShape {
       ? a.fields.find((f) => f.name === ROW_VERSION_FIELD)?.name
       : undefined,
     // An observer body never assigns, so it has no provenance write to trace.
-    observerMethods: [...stampReflectLines(a), ...observerMethodLines(a, false)],
+    observerMethods: [...stampReflectLines(a), ...observerMethodLines(a, false, ctx)],
     principalSeeds: principalSeeds(a),
   };
 }

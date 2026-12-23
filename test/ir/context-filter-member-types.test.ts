@@ -13,8 +13,8 @@ system S {
   subdomain M {
     context C {
       filter !this.isDeleted
-      aggregate Order { isDeleted: bool  total: int }
-      aggregate Note { isDeleted: bool  title: string }
+      aggregate Order is optimisticallyConcurrent { isDeleted: bool  total: int }
+      aggregate Note is optimisticallyConcurrent { isDeleted: bool  title: string }
     }
   }
 }`;

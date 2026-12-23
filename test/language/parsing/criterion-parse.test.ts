@@ -12,8 +12,8 @@ describe("parsing — criterion declaration", () => {
       system S { roles { manager } user { role: string } }
       context Sales {
         enum OrderStatus { Draft, Confirmed, Closed }
-        aggregate Customer { active: bool  region: string }
-        aggregate Order { status: OrderStatus }
+        aggregate Customer is optimisticallyConcurrent { active: bool  region: string }
+        aggregate Order is optimisticallyConcurrent { status: OrderStatus }
 
         criterion ActiveCustomer of Customer = active
         criterion InRegion(region: string) of Customer = region == region

@@ -14,10 +14,10 @@ system OrglessGate {
     tenancy using Org
     permissions { manage }
     context Catalog has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Plan has crud {
+      aggregate Plan is optimisticallyConcurrent, has crud {
         code: string
         operation retire() {
           emit PlanRetired { plan: this.id }

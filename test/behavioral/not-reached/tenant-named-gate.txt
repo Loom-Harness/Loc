@@ -1,0 +1,2 @@
+d GET /api/audit_entries (refused)
+d GET /api/audit_entries/{id} (refused)

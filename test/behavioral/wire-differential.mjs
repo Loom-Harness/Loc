@@ -417,7 +417,7 @@ const __record = (dispatch) => {
         // credential: the ladder and the probes operate in the home tenant.
         for (const [k, v] of Object.entries(req.headers ?? {})) {
           if (/^content-(type|length)$/i.test(k)) continue;
-          if (/^x-(org-context|access-reason)$/i.test(k)) continue;
+          if (/^x-(tenant-context|access-reason)$/i.test(k)) continue;
           __authHeaders[k] =
             /^x-dev-claims$/i.test(k) && typeof DEV_CLAIMS === "string"
               ? Buffer.from(DEV_CLAIMS).toString("base64")

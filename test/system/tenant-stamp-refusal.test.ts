@@ -28,8 +28,8 @@ system Multi {
   subdomain S {
     tenancy using Org
     context C {
-      aggregate Org has crud { name: string }
-      aggregate Widget is tenantOwned has crud { label: string }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Widget is tenantOwned, optimisticallyConcurrent has crud { label: string }
       policy { write Org requires currentUser.isSystem }
     }
   }

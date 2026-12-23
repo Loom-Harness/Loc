@@ -165,7 +165,7 @@ export const messages = {
     verb: unknown;
     aggregate: unknown;
   }) =>
-    `e2e: 'api.${p.slug}.${p.verb}(…, { ifMatch: … })' — only a write of a 'versioned' ` +
+    `e2e: 'api.${p.slug}.${p.verb}(…, { ifMatch: … })' — only a write of an 'optimisticallyConcurrent' ` +
     `aggregate reads 'If-Match', and '${p.aggregate}.${p.verb}' is not one (an event-sourced ` +
     `aggregate is checked against its stream version, never the header). Drop the options argument.`,
   "loom.e2e-unrouted-verb#destroy": (p: { slug: unknown; aggregate: unknown }) =>
@@ -174,8 +174,8 @@ export const messages = {
     `'${p.aggregate}', or give it an unnamed 'destroy { … }' (a NAMED destroy is a domain ` +
     `command and gets no DELETE route).`,
   "loom.e2e-unrouted-verb#history": (p: { slug: unknown; aggregate: unknown }) =>
-    `e2e: 'api.${p.slug}.history(…)' has no route — '${p.aggregate}' is not audited, so no ` +
-    `backend mounts 'GET /api/${p.slug}/{id}/history'. Add 'is auditable' to '${p.aggregate}'.`,
+    `e2e: 'api.${p.slug}.history(…)' has no route — '${p.aggregate}' keeps no change trail, so no ` +
+    `backend mounts 'GET /api/${p.slug}/{id}/history'. Add 'is changeAudited' to the header of '${p.aggregate}'.`,
   "loom.e2e-unrouted-verb#find": (p: { slug: unknown; verb: unknown; aggregate: unknown }) =>
     `e2e: 'api.${p.slug}.${p.verb}(…)' has no route — the find '${p.verb}' on '${p.aggregate}' is ` +
     `compiler-synthesized (an internal retrieval materialised behind a criterion read), and the ` +

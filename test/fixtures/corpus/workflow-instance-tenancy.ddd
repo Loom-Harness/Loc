@@ -13,14 +13,14 @@ system WorkflowInstanceTenancy {
     tenancy using Org
     permissions { manage }
     context Directory has handlers {
-      aggregate Org {
+      aggregate Org is optimisticallyConcurrent {
         name: string
       }
     }
     // A mixed context: the tenant data says `is tenantOwned`, `Plan` and its
     // event are shared.
     context Sales has handlers {
-      aggregate Quote is tenantOwned {
+      aggregate Quote is tenantOwned, optimisticallyConcurrent {
         code: string
         create(code: string) { code := code }
         operation book(seats: int) { emit Booked { quote: this.id, seats: seats } }
@@ -66,7 +66,7 @@ system WorkflowInstanceTenancy {
         apply(h: Held) { seats := h.seats }
       }
 
-      aggregate Plan {
+      aggregate Plan is optimisticallyConcurrent {
         code: string
         seen: int = 0
         create(code: string) { code := code }

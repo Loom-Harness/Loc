@@ -11,10 +11,10 @@ system UniquePerOrg {
   subdomain Core {
     tenancy using Org
     context Stock has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Item is tenantOwned has crud {
+      aggregate Item is tenantOwned, optimisticallyConcurrent has crud {
         sku: string
         serial: string
         unique (sku)

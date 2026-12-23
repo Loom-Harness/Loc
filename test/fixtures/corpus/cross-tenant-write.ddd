@@ -10,11 +10,11 @@ system CrossTenantWrite {
   subdomain Core {
     tenancy using Org
     context Desk has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
       policy { write Org requires currentUser.role == root }
-      aggregate Job is tenantOwned {
+      aggregate Job is tenantOwned, optimisticallyConcurrent {
         code: string
         closed: bool = false
         create(code: string) { code := code }

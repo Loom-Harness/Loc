@@ -119,7 +119,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
     ? [
         param(n.field, idRef(aggName)),
         param("granteeKind", namedType(SHARE_GRANTEE_KIND)),
-        param("org", idRef(opts.registry, { optional: true })),
+        param("tenant", idRef(opts.registry, { optional: true })),
         param("user", userParamType),
         param("write", primType("bool")),
       ]
@@ -140,11 +140,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
         binaryExpr(
           binaryExpr(memberAccess(nameRef("x"), "id"), "==", nameRef(n.field)),
           "&&",
-          binaryExpr(
-            memberAccess(nameRef("x"), "tenantId"),
-            "==",
-            memberAccess(nameRef("currentTenant"), "org"),
-          ),
+          binaryExpr(memberAccess(nameRef("x"), "tenantId"), "==", nameRef("currentTenant")),
         ),
         { forWrite: true },
       ),
@@ -156,18 +152,18 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
   const granteeFields: AggregateMember[] = partners
     ? [
         field("granteeKind", namedType(SHARE_GRANTEE_KIND)),
-        field("org", idRef(opts.registry, { optional: true })),
+        field("tenant", idRef(opts.registry, { optional: true })),
         field("user", userType),
       ]
     : [field("user", userType)];
   const granteeInvariants: AggregateMember[] = partners
     ? [
         invariant(
-          "orgGrantee",
+          "tenantGrantee",
           binaryExpr(
             binaryExpr(nameRef("granteeKind"), "==", userKind()),
             "||",
-            binaryExpr(nameRef("org"), "!=", nullLit()),
+            binaryExpr(nameRef("tenant"), "!=", nullLit()),
           ),
         ),
         invariant(
@@ -217,7 +213,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
               binaryExpr(
                 binaryExpr(nameRef("granteeKind"), "!=", orgKind()),
                 "||",
-                partnerOf(partners, nameRef("org")),
+                partnerOf(partners, nameRef("tenant")),
               ),
             ),
           ]
@@ -243,7 +239,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
     const inSharersOrg = binaryExpr(
       memberAccess(nameRef("s"), "tenantId"),
       "==",
-      memberAccess(nameRef("currentTenant"), "org"),
+      nameRef("currentTenant"),
     );
     const arm = binaryExpr(addressed, "&&", inSharersOrg);
     return partners ? binaryExpr(kindIs("s", "User"), "&&", arm) : arm;
@@ -256,11 +252,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
       binaryExpr(
         kindIs("s", "Org"),
         "&&",
-        binaryExpr(
-          memberAccess(nameRef("s"), "org"),
-          "==",
-          memberAccess(nameRef("currentTenant"), "org"),
-        ),
+        binaryExpr(memberAccess(nameRef("s"), "tenant"), "==", nameRef("currentTenant")),
       ),
       "&&",
       partnerOf(partners as string, memberAccess(nameRef("s"), "tenantId")),

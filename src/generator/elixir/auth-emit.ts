@@ -9,9 +9,9 @@ import type {
   UserIR,
 } from "../../ir/types/loom-ir.js";
 import {
+  registryContextName,
   type TenantContextPlan,
   tenantContextPlan,
-  registryContextName,
 } from "../../ir/util/current-tenant.js";
 import { wireCode } from "../../ir/util/wire-policy.js";
 import { AUTH_BASE_PATH } from "../../util/api-base.js";

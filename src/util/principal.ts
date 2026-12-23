@@ -4,7 +4,7 @@
 // declaration, so no `UserId` strong-id class is ever emitted and its id is
 // whatever scalar the `user { id: <type> }` block declares.  Every generator
 // names the projected principal record `User` (see the dotnet/java auth emits),
-// and the built-in `auditable` capability references the principal id as
+// and the built-in `attributed` capability references the principal id as
 // `User id` — both go through this single name so a reference to the principal
 // stays distinguishable from a (hypothetical) domain aggregate of the same name.
 
@@ -83,14 +83,11 @@ export const PRINCIPAL_CAUSED_BY = "causedBy";
  *  plumbing, and the value is set exactly once — by the switch gate. */
 export const CURRENT_TENANT_ACCESSOR = "currentTenant";
 
-/** `currentTenant` — the operating tenant's id. */
-export const CURRENT_TENANT_MEMBER = "org";
+/** The removed spelling of the accessor: refused with a pointer to `currentTenant`. */
+export const REMOVED_ORG_CONTEXT = "organizationContext"; // rename-tenant:keep
 
-/** The members `currentTenant` exposes. */
-export const CURRENT_TENANT_MEMBERS: readonly string[] = [CURRENT_TENANT_MEMBER];
-
-/** The member a flat registry no longer has: refused by name, with the replacement. */
-export const CURRENT_TENANT_REMOVED_ANCESTORS = "ancestors";
+/** The removed `with` provider spelling. */
+export const REMOVED_ORG_CONTEXT_PROVIDER = "organizationContext.org"; // rename-tenant:keep
 
 /** The derived principal member `currentTenant` lowers to — the
  *  operating tenant id, resolved ONCE per request by the auth middleware's
@@ -152,7 +149,7 @@ export function principalIdField(
 /** Does `targetName` — the target of an `X id` reference — name the
  *  authentication PRINCIPAL rather than a domain aggregate?
  *
- *  `auditable`'s `createdBy`/`updatedBy: User id` reference the principal,
+ *  `timestamped` / `attributed`'s `createdBy`/`updatedBy: User id` reference the principal,
  *  which has NO `aggregate User` declaration.  Lowering normally collapses
  *  such a reference to the principal's declared id scalar
  *  (`lowerBase`'s `PRINCIPAL_TYPE_NAME` arm), but only when the system

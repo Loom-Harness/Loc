@@ -32,7 +32,7 @@ const SRC = `
   system Shop {
     subdomain Sales {
       context Sales has handlers, pagedHandler(of: InRegion) {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           region: string
           status: string
         }
@@ -54,7 +54,7 @@ const EXPLICIT = `
   system Shop {
     subdomain Sales {
       context Sales has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           region: string
           status: string
         }

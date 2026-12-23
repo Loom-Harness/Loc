@@ -38,7 +38,7 @@ system Helpdesk {
       policy CanClose(prio: int): bool =
         currentUser.permissions.contains(permissions.ticketsClose) && prio < 10
 
-      aggregate Ticket is tenantOwned has crud {
+      aggregate Ticket is tenantOwned, optimisticallyConcurrent has crud {
         subject: string
         ssn: string sensitive(pii) internal
         salary: int mask unless currentUser.permissions.contains(permissions.salaryUnmask)
@@ -54,9 +54,9 @@ system Helpdesk {
           assignee := to
         }
       }
-      aggregate Secret is tenantOwned has crud { code: string }
-      aggregate Plan has crud { name: string }
-      aggregate Organization has crud { name: string }
+      aggregate Secret is tenantOwned, optimisticallyConcurrent has crud { code: string }
+      aggregate Plan is optimisticallyConcurrent, has crud { name: string }
+      aggregate Organization is optimisticallyConcurrent, has crud { name: string }
 
       criterion TicketsMine of Ticket = assignee == currentUser.id
       criterion TicketsOpen of Ticket = status == Open
@@ -384,7 +384,7 @@ system Acme {
   subdomain Sales {
     permissions { ordersRead, ordersCancel }
     context Orders has handlers {
-      aggregate Order has crud { code: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
       policy { read Order requires currentUser.role == clerk || currentUser.role == admin }
     }
   }
@@ -512,7 +512,7 @@ policy {
 
 An anonymous caller has no tenant, so in a tenant system such a route may not reach tenant-owned rows — its own aggregate's, or any its body reads or writes (`loom.anonymous-route-tenant-data`). A folded projection's rows are tenant-owned too, unless every event it folds belongs to no tenant: then its own route, and a projection over it, may be anonymous. The served OpenAPI document marks no security requirement on these routes. Rendered on `platform: node`; a frozen backend still signs the caller in on such a route (a known difference that fails closed: 401 for an anonymous caller).
 
-**No principal, no gate.** A `requires` gate (or a principal-reading lifecycle stamp such as `is auditable`'s `createdBy := currentUser`) on a deployable without `auth: required` would emit an unbound identifier and fail to compile — so it is caught first: `loom.guard-principal-without-auth` / `loom.stamp-principal-without-auth`.
+**No principal, no gate.** A `requires` gate (or a principal-reading lifecycle stamp such as `is attributed`'s `createdBy := currentUser`) on a deployable without `auth: required` would emit an unbound identifier and fail to compile — so it is caught first: `loom.guard-principal-without-auth` / `loom.stamp-principal-without-auth`.
 
 ## Named `policy` functions
 
@@ -606,7 +606,7 @@ Full semantics, the registry self-scope, and the per-backend seams: [`../tenancy
 Visibility composes per aggregate and per access as `Base ∧ ((Reach ∧ Floor) ∨ Shares) ∧ ¬Deny` (D-SHARING):
 
 - `allow <level> on X [as x] [when <cond>] [where <predicate>]` gives the callers `<cond>` admits that level, narrowed to the rows `<predicate>` admits. `<cond>` reads the caller only (`currentUser` claims compared with `==` / `!=`, combined with `&&` / `||` / `!`). A caller reaches the union of the levels whose `when` admits it; with no level rule the reach is `local`, and once level rules exist a caller no `when` admits reaches nothing.
-- `own` is `local` AND `createdBy == currentUser.id`; the aggregate needs `is auditable`.
+- `own` is `local` AND `createdBy == currentUser.id`; the aggregate needs `is attributed`.
 - `allow [read|write] on X as x where <predicate>` is a **share**: it shows the rows the predicate admits whatever the caller's reach. Each alternative goes through a share record — an `exists S as s where …` tied to the row's own tenant (`s.tenantId == x.tenantId`), naming the caller (a column of `s` compared with `currentUser` or `currentTenant`), with `S` `tenantOwned` and no rule widening who may write it. A rule on `S` itself that names the caller lets a grantee read its grants. When a share grants write, every `create` of `S` requires `exists X for write as x where x.id == …`.
 - `allow [write] on <Registry> when <cond>` is the **registry rung**: the callers `<cond>` admits read (with `write`, change) every tenant's registry row, and so may switch into any tenant — their arm of the registry's reach stands without its self-scope. `when` is required. The rung only widens (every other caller keeps its own tenant's row). It is valid on the `is tenantRegistry` aggregate only; across tenants, a rule widens access through a share record or this rung and nothing else. A handler that must read every tenant's rows says so in code: `X.all(C) ignoring tenantOwned`, behind a permission.
 - `x` is the row; a predicate is compiled into the query, so it uses field comparisons, `exists <Aggregate> as s where …` and policy functions — which take the row's aggregate or an `X id` and are inlined.
@@ -669,7 +669,7 @@ A share row belongs to the sharer's tenant; it counts only when it sits in the s
 `allow share on X [when <caller-only expr>]` decides who may create or revoke a share: XShare's `create` and `revoke` carry it as a leading `requires` (403). With no rule nobody may share. The unfold's own `requires exists X for write …` follows it (403): the row must be in the caller's operating tenant and inside X's write scope, so a colleague an `allow write own` rule keeps off the row may not share it. The share surface is XShare's own derived routes: `POST /api/<x>_shares`, `GET /api/<x>_shares` (the caller's tenant's shares and the ones addressed to it), `POST /api/<x>_shares/{id}/revoke`.
 
 ```ddd
-aggregate Category is tenantOwned has sharing, crud { name: string }
+aggregate Category is tenantOwned, optimisticallyConcurrent has sharing, crud { name: string }
 policy { allow share on Category when currentUser.role == manager }
 ```
 
@@ -720,8 +720,8 @@ subdomain People {
   permissions { membersManage }
   tenancy using Org { membership using Member(manage: membersManage, profileReaders: Readers) }
   context People {
-    aggregate Org has crud { name: string }
-    aggregate Member is tenantOwned { }
+    aggregate Org is optimisticallyConcurrent, has crud { name: string }
+    aggregate Member is tenantOwned, optimisticallyConcurrent { }
     // …
   }
 }
@@ -755,8 +755,8 @@ system Shop {
     tenancy using Org { membership using Member(manage: membersManage, founderRole: admin) }
     permissions { membersManage }
     context People {
-      aggregate Org has crud { name: string }
-      aggregate Member is tenantOwned { }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Member is tenantOwned, optimisticallyConcurrent { }
       // unfold:
       //   command MemberInviteFounder { email: string?  role: string }
       //   commandHandler MemberInviteFounderHandler(cmd: MemberInviteFounder) {
@@ -817,8 +817,8 @@ subdomain Ops {
   permissions { orgsLink }
   tenancy using Org { partnership using Partner(manage: orgsLink) }
   context Directory {
-    aggregate Org has crud { name: string }
-    aggregate Partner is tenantOwned { note: string? }
+    aggregate Org is optimisticallyConcurrent, has crud { name: string }
+    aggregate Partner is tenantOwned, optimisticallyConcurrent { note: string? }
   }
 }
 api Admin {
@@ -903,7 +903,7 @@ if (!(Objects.equals(currentUser.role(), "clerk"))) throw new ForbiddenException
 A property may carry a trailing `mask unless <expr>`: the field is **redacted (null on the wire) unless** the predicate holds — "sensitive everywhere, shown only to the authorised". Like a read gate the predicate is param-free and **`currentUser`-only** (`loom.field-mask-not-current-user`); it is evaluated at read projection, never against the row.
 
 ```ddd
-aggregate Ticket {
+aggregate Ticket is optimisticallyConcurrent {
   salary: int mask unless currentUser.permissions.contains(permissions.salaryUnmask)
 }
 ```
@@ -999,7 +999,7 @@ An event reactor — a workflow's event-triggered `create(e) by …` starter or 
 A gate admits it only through `currentUser.isSystem`: every claim the gate reads is absent, so a negated claim test (`!currentUser.permissions.contains(…)`) refuses it too (plan fact `systemAdmits`). A gate that should admit a reactor says so:
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   operation finish() requires currentUser.isSystem || currentUser.permissions.contains(permissions.close) {
     done := true
   }
@@ -1211,7 +1211,7 @@ A property carries `sensitive(tag, …)` (`pii`/`phi`/`cred`/`audited` by conven
 subdomain Support {
   sensitivity { pii }
   context Desk has handlers {
-    aggregate Ticket {
+    aggregate Ticket is optimisticallyConcurrent {
       subject: string
       ssn: string sensitive(pii) internal
     }
@@ -1259,7 +1259,7 @@ string("Ticket(" <> "id: " <> to_string(record.id) <> ", " <> "subject: " <> "'"
 | `currentUser` read on a route answered without sign-in (`requires true`) | `loom.currentuser-not-in-request-scope` |
 | A read gate (policy `read` / projection / workflow header) references a row field | `loom.policy-read-gate-not-current-user` / `loom.projection-gate-not-current-user` / `loom.workflow-gate-not-current-user` |
 | Workflow body calls a `currentUser`-bound find | `loom.workflow-currentuser-find` |
-| Ungated client-reachable surface under `denyByDefault` / ungated `audited` history | `loom.default-deny-ungated` / `loom.audit-history-ungated` |
+| Ungated client-reachable surface under `denyByDefault` / ungated change history | `loom.default-deny-ungated` / `loom.audit-history-ungated` |
 | A gate or a principal stamp on a deployable without auth | `loom.guard-principal-without-auth` / `loom.stamp-principal-without-auth` |
 | A page reads `currentUser` on a deployable with no session binding | `loom.current-user-needs-auth-ui` |
 | Tenancy registry / claim-type problems | `loom.tenancy-*`, `loom.tenant-owned-*`, `loom.tenant-registry-authored`, `loom.removed-cross-tenant`, `loom.unique-ignoring-invalid` |

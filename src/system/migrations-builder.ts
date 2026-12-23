@@ -138,6 +138,7 @@ import {
   workflowStateTableName,
 } from "../util/naming.js";
 import { ROW_VERSION_COLUMN } from "../util/row-version.js";
+import { systemForSchema } from "./deployable-view.js";
 import {
   enumJsonPlaces,
   enumRenameKey,
@@ -2208,8 +2209,10 @@ function capabilityBackfillRefusal(capability: string | undefined): string | und
   switch (capability) {
     case "tenantOwned":
       return diagMessage("loom.migration-destructive#capability-tenant-owned");
-    case "auditable":
-      return diagMessage("loom.migration-destructive#capability-auditable");
+    case "timestamped":
+      return diagMessage("loom.migration-destructive#capability-timestamped");
+    case "attributed":
+      return diagMessage("loom.migration-destructive#capability-attributed");
     default:
       return undefined;
   }
@@ -3123,18 +3126,19 @@ export function deltaRecords(d: MigrationDelta): boolean {
 }
 
 export function buildMigrations(
-  sys: EnrichedSystemIR,
+  authored: EnrichedSystemIR,
   snapshots: SnapshotStore,
   options: BuildMigrationsOptions = {},
 ): MigrationDelta[] {
-  return inLanguageOf(sys, () => buildMigrationsIn(sys, snapshots, options));
+  return inLanguageOf(authored, () => buildMigrationsIn(authored, snapshots, options));
 }
 
 function buildMigrationsIn(
-  sys: EnrichedSystemIR,
+  authored: EnrichedSystemIR,
   snapshots: SnapshotStore,
   options: BuildMigrationsOptions = {},
 ): MigrationDelta[] {
+  const sys = systemForSchema(authored);
   const allowDestructive = options.allowDestructive ?? false;
   const out: MigrationDelta[] = [];
   // Raw-sql scope pinning (M-T2.3): a block's sql steps run on the module its
@@ -4475,8 +4479,9 @@ function withTenantIndex(
 const CAPABILITY_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   softDeletable: ["is_deleted", "deleted_at"],
   tenantOwned: ["tenant_id"],
-  auditable: ["created_at", "updated_at", "created_by", "updated_by"],
-  versioned: [ROW_VERSION_COLUMN],
+  timestamped: ["created_at", "updated_at"],
+  attributed: ["created_by", "updated_by"],
+  optimisticallyConcurrent: [ROW_VERSION_COLUMN],
 };
 
 /** The value an EXISTING row unambiguously holds for a capability column the
@@ -4487,8 +4492,8 @@ const CAPABILITY_COLUMNS: Readonly<Record<string, readonly string[]>> = {
  *    - `tenantOwned.tenant_id` — which tenant owns a pre-tenancy row is a
  *      business fact Loom cannot know (a wrong guess leaks the row to another
  *      tenant), so the gate keeps refusing and says so;
- *    - `auditable`'s stamps — the true creation time and author of an old row
- *      are unknown, and `created_by` has no defensible placeholder;
+ *    - `timestamped` / `attributed` stamps — the true times and author of an old
+ *      row are unknown, and `created_by` has no defensible placeholder;
  *    - `versioned.row_version` — a real `DEFAULT 1` column (`CAPABILITY_DB_DEFAULT`), so the
  *      add is never blocking;
  *    - the nullable `deleted_at` — a nullable add needs none.

@@ -36,7 +36,7 @@ signed-off broker design:
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         operation place() {
@@ -51,7 +51,7 @@ system Acme {
   }
   subdomain Fulfilment {
     context Shipping has handlers {
-      aggregate Shipment has crud { orderRef: Orders.Order id  status: string }
+      aggregate Shipment is optimisticallyConcurrent, has crud { orderRef: Orders.Order id  status: string }
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {          // starts on the foreign event

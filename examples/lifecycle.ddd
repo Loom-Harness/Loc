@@ -10,7 +10,7 @@
 subdomain Lifecycle {
 context Lifecycle has handlers {
 
-  aggregate Article has crud {
+  aggregate Article is optimisticallyConcurrent, has crud {
     headline: string check headlineIsRequired: headline.trim().length > 0
     // `immutable` — settable at creation (kept on the create surface) but
     // excluded from the update surface; exercises the writableCreateFields
@@ -19,7 +19,7 @@ context Lifecycle has handlers {
     content: string
   }
 
-  aggregate Tag has crud {
+  aggregate Tag is optimisticallyConcurrent, has crud {
     label: string check labelIsRequired: label.trim().length > 0
   }
 
@@ -28,7 +28,7 @@ context Lifecycle has handlers {
   // create is `POST /` with an empty body + a factory that applies the
   // defaults.  Gives the synthesised-create path compile coverage in the
   // node + dotnet build gates.
-  aggregate Counter {
+  aggregate Counter is optimisticallyConcurrent {
     count: int = 0
     label: string = "untitled"
     operation bump() { count := count + 1 }

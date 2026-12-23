@@ -131,7 +131,7 @@ A member-level `replace`, end to end:
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         total: int
       }
     }
@@ -149,7 +149,7 @@ $ ddd patch shop.ddd --patches bump.json   # patched source on stdout
 ```
 
 ```ddd
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         total: money
       }
 ```
@@ -183,8 +183,8 @@ A `.ddd` source with a cross-aggregate bare type reference (which the scope prov
 ```ddd
 system Shop {
   context Sales {
-    aggregate Order { line: Item }
-    aggregate Item  { sku: string }
+    aggregate Order is optimisticallyConcurrent { line: Item }
+    aggregate Item  is optimisticallyConcurrent { sku: string }
   }
 }
 ```

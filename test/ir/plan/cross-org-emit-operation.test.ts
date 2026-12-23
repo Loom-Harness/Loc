@@ -122,7 +122,7 @@ describe("an operation's with block", () => {
       (d) => d.code === "loom.target-frozen-unsupported",
     );
     expect(frozen.map((d) => d.message).join("\n")).toContain(
-      "events an operation raises in another org",
+      "events an operation raises in another tenant",
     );
   });
 });

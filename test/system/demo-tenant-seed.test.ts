@@ -97,7 +97,7 @@ describe("the bundled Keycloak's demo tenant exists (#26)", () => {
   it("elixir: an auditable registry has no timestamps() pair, so the raw INSERT names neither column", async () => {
     const src = system("elixir", KEYCLOAK).replace(
       "aggregate Org { name: string  seats: int  active: bool }",
-      "aggregate Org is auditable { name: string  seats: int  active: bool }",
+      "aggregate Org is timestamped, attributed { name: string  seats: int  active: bool }",
     );
     const files = await generateSystemFiles(src);
     const seeds = [...files].find(([p]) => p.endsWith("/invoicing/seeds.ex"))?.[1];

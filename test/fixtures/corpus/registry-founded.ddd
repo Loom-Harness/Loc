@@ -31,19 +31,19 @@ system RegistryFounded {
     permissions { found, membersManage }
     sensitivity { pii }
     context People has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member is tenantOwned { }
+      aggregate Member is tenantOwned, optimisticallyConcurrent { }
 
-      aggregate Founding has crud {
+      aggregate Founding is optimisticallyConcurrent, has crud {
         org: Org id
         owner: string?
         seen: Org id
       }
       // The founder's invite, as the membership's `MemberInvited` carried it.
-      aggregate InviteLog has crud {
+      aggregate InviteLog is optimisticallyConcurrent, has crud {
         email: string
         role: string
       }

@@ -283,10 +283,10 @@ describe("loom.resource-verb-invalid — raw verb on an in-system-bound api reso
 system AC {
   subdomain D {
     context Orders has handlers {
-      aggregate Order has crud { code: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
     }
     context Shipping has handlers {
-      aggregate Shipment has crud { orderCode: string }
+      aggregate Shipment is optimisticallyConcurrent, has crud { orderCode: string }
       workflow fulfil {
         create(code: string) {
           let fetched = ${call}

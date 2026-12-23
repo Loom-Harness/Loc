@@ -2,7 +2,7 @@
 // ONLY with its fail-closed switch gate, so this file pins both halves of the
 // compile-time contract:
 //
-//   - the SURFACE (`loom.tenant-context-surface`, AST): `.tenant` is the one member,
+//   - the SURFACE (`loom.tenant-context-surface`, AST): a bare `currentTenant` is the only form,
 //     and never inside a `ui` — a frontend has no switch gate;
 //   - the GATE's precondition (`loom.tenant-context-gate-unmet`, phase ⑦):
 //     `auth: required` on every backend deployable that hosts a read — the
@@ -22,12 +22,12 @@ import { describe, expect, it } from "vitest";
 import { validate } from "../../../src/api/index.js";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel, mergeLoomModels } from "../../../src/ir/lower/lower.js";
-import { forEachModelExpr } from "../../../src/ir/util/model-exprs.js";
 import {
   contextReadsTenantContext,
-  isTenantContextRead,
+  isCurrentTenantRead,
   systemReadsTenantContext,
 } from "../../../src/ir/util/current-tenant.js";
+import { forEachModelExpr } from "../../../src/ir/util/model-exprs.js";
 import { parseValid } from "../../_helpers/parse.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
@@ -70,17 +70,16 @@ describe("currentTenant — surface (loom.tenant-context-surface)", () => {
     expect(raised).not.toContain("loom.unknown-user-claim");
   });
 
-  it("refuses `.ancestors` and names the replacement", async () => {
+  it("refuses the removed spelling and names `currentTenant`", async () => {
     const src = on("node").replace(
       "scope := currentTenant",
-      "scope := currentTenant.ancestors.count().toString()",
+      "scope := organizationContext.org", // rename-tenant:keep
     );
     const diags = (await validate(src)).diagnostics.filter(
-      (d) => d.code === "loom.tenant-context-surface",
+      (d) => d.code === "loom.removed-organization-context",
     );
     expect(diags).toHaveLength(1);
-    expect(diags[0]!.message).toContain("tenant registry is flat");
-    expect(diags[0]!.message).toContain("membership");
+    expect(diags[0]!.message).toContain("currentTenant");
   });
 
   it("refuses an unknown member without double-reporting it as a claim", async () => {
@@ -90,9 +89,8 @@ describe("currentTenant — surface (loom.tenant-context-surface)", () => {
     expect(raised).not.toContain("loom.unknown-user-claim");
   });
 
-  it("refuses a bare currentTenant (the frame is not a value)", async () => {
-    const src = on("node").replace("scope := currentTenant", "scope := currentTenant");
-    expect(await codes(src)).toContain("loom.tenant-context-surface");
+  it("admits a bare currentTenant (the tenant id)", async () => {
+    expect(await codes(on("node"))).not.toContain("loom.tenant-context-surface");
   });
 
   it("refuses a read inside a ui (no switch gate on a frontend)", async () => {
@@ -138,7 +136,7 @@ describe("currentTenant — lowering (one frame underneath)", () => {
     const loom = enrichLoomModel(mergeLoomModels([lowerModel(model)]));
     const reads: string[] = [];
     forEachModelExpr(loom, (v) => {
-      if (isTenantContextRead(v.expr)) reads.push(v.site);
+      if (isCurrentTenantRead(v.expr)) reads.push(v.site);
     });
     // The stamp AND the operation body — both through the principal ref.
     expect(reads).toContain("ContextStampAssignmentIR.value");

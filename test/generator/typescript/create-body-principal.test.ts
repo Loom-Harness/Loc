@@ -14,7 +14,7 @@ system S {
   subdomain Core {
     tenancy using Org
     context C has handlers {
-      aggregate Org {
+      aggregate Org is optimisticallyConcurrent {
         name: string
         create(name: string) {
           name := name
@@ -22,16 +22,16 @@ system S {
         }
       }
       event OrgNamed is tenantOwned { by: string }
-      aggregate Kick {
+      aggregate Kick is optimisticallyConcurrent {
         org: Org id
         create(org: Org id) { org := org  emit Kicked { org: org } }
       }
       event Kicked { org: Org id }
-      aggregate Plain is tenantOwned {
+      aggregate Plain is tenantOwned, optimisticallyConcurrent {
         label: string
         create(label: string) { label := label }
       }
-      aggregate Stamp is tenantOwned {
+      aggregate Stamp is tenantOwned, optimisticallyConcurrent {
         label: string
         create(label: string) { label := label  emit Stamped { by: currentUser.id } }
       }

@@ -31,10 +31,10 @@ system Billder {
   subdomain Billing {
     tenancy using Organization                  // the registry
     context Catalog {                              // shared data: no marker
-      aggregate Plan { code: string  monthlyPrice: decimal }
+      aggregate Plan is optimisticallyConcurrent { code: string  monthlyPrice: decimal }
     }
     context Invoicing has multitenancy {           // tenant data
-      aggregate Invoice { number: string  amountDue: decimal }
+      aggregate Invoice is optimisticallyConcurrent { number: string  amountDue: decimal }
     }
     context Accounts {
       // The registry — named by `tenancy using`, no tenancy marker.  `has crud` is not
@@ -42,7 +42,7 @@ system Billder {
       // /tenants` existing, and an aggregate with no `create` emits a
       // read-only API.  `tenancy-owned.ddd` — the fixture that pins the
       // bootstrap end-to-end — declares it the same way.
-      aggregate Organization has crud { name: string }
+      aggregate Organization is optimisticallyConcurrent, has crud { name: string }
     }
   }
   deployable api {
@@ -96,7 +96,7 @@ system Billder {
   in a `has multitenancy` context: a person's erasure request spans every
   tenant they belong to, so it has no tenant of its own.
 - **`is tenantOwned`** — a built-in prelude capability
-  (`src/macros/prelude.ts`, next to `auditable` / `softDeletable`). Unfold it
+  (`src/macros/prelude.ts`, next to `timestamped` / `softDeletable`). Unfold it
   and you get exactly:
 
   ```ddd
@@ -181,8 +181,8 @@ subdomain Core {
     partnership using Partner(manage: orgsLink)
   }
   context People {
-    aggregate Org has crud { name: string }
-    aggregate Member is tenantOwned { }
+    aggregate Org is optimisticallyConcurrent, has crud { name: string }
+    aggregate Member is tenantOwned, optimisticallyConcurrent { }
   }
 }
 ```
@@ -216,7 +216,7 @@ to the registry's capability filters, so it rides the exact pipeline
 `tenantOwned`'s predicate uses:
 
 ```ddd
-aggregate Organization { name: string }   // you write only this
+aggregate Organization is optimisticallyConcurrent { name: string }   // you write only this
 // derived by the toolchain (never in source):
 //   filter this.id == currentUser.tenantId
 ```
@@ -363,7 +363,7 @@ clause is an error on an aggregate that is not tenant-owned
 once, with no second `tenant_id`.
 
 ```ddd
-aggregate Item is tenantOwned has crud {
+aggregate Item is tenantOwned, optimisticallyConcurrent has crud {
   sku: string
   serial: string
   unique (sku)                            // per tenant
@@ -478,9 +478,9 @@ tenant's row is refused **exactly as an id naming no row at all** — same statu
 same problem body — so the refusal reveals nothing about other tenants' rows.
 
 ```ddd
-aggregate Invoice is tenantOwned has crud { number: string }
-aggregate Plan has crud { code: string }
-aggregate Payment is tenantOwned has crud {
+aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud { number: string }
+aggregate Plan is optimisticallyConcurrent, has crud { code: string }
+aggregate Payment is tenantOwned, optimisticallyConcurrent has crud {
   invoice: Invoice id      // probed: must be readable by the caller
   plan: Plan id?           // shared: any existing plan (the FK decides)
   operation relink(to: Invoice id) { invoice := to }
@@ -518,7 +518,7 @@ name another tenant.
 
 ```ddd
 context Orders {
-  aggregate Order is tenantOwned has crud {
+  aggregate Order is tenantOwned, optimisticallyConcurrent has crud {
     customer: Customers.Customer id   // probed: Customer's gate, then its scope
   }
 }
@@ -731,7 +731,7 @@ rows no tenant command owns. In a tenant system, a fold over tenant events
   `tenant_id = currentUser.<claim>`.
 
 ```ddd
-aggregate Acct is tenantOwned has crud {
+aggregate Acct is tenantOwned, optimisticallyConcurrent has crud {
   owner: string
   operation pay(amount: int) { emit Paid { acct: id, amount: amount } }
 }
@@ -811,7 +811,7 @@ the shared contexts after `OK`, and the reference OpenAPI document of a
 deployable hosting one lists them under `x-shared-contexts`.
 
 ```ddd
-aggregate Plan has crud {                // shared: no tenantOwned
+aggregate Plan is optimisticallyConcurrent, has crud {                // shared: no tenantOwned
   code: string
   owner: Invoice id            // error: loom.tenancy-tenantless-ref
   operation note() { emit PlanNoted { plan: this.id } }
@@ -915,7 +915,7 @@ access meaning, and a parent tenant does not see its child tenants' rows.
 subdomain Accounts {
   tenancy using Organization
   context Tenants {
-    aggregate Organization has crud {     // the block marks it the registry
+    aggregate Organization is optimisticallyConcurrent, has crud {     // the block marks it the registry
       name: string
     }
   }
@@ -945,7 +945,7 @@ subdomain Core {
   tenancy using Org { membership using Member(manage: membersManage, profileReaders: Readers) }
   sensitivity { pii }
   context People has handlers {
-    aggregate Org has crud { name: string }
+    aggregate Org is optimisticallyConcurrent, has crud { name: string }
     // unfold:
     //   aggregate Org has crud {
     //     name: string
@@ -988,7 +988,7 @@ is the author's, and nothing is written.
 
 ```ddd
 context People has handlers {
-  aggregate Org has crud { name: string }
+  aggregate Org is optimisticallyConcurrent, has crud { name: string }
   // unfold:
   //   query SearchOrgs { q: string? }
   //   criterion SearchOrgsMatch(q: string) of Org = this.name.toLower().contains(q.toLower())
@@ -1025,8 +1025,8 @@ subdomain Ops {
   permissions { orgsLink }
   tenancy using Org { partnership using Partner(manage: orgsLink) }
   context Directory {
-    aggregate Org has crud { name: string }
-    aggregate Partner is tenantOwned { note: string? }
+    aggregate Org is optimisticallyConcurrent, has crud { name: string }
+    aggregate Partner is tenantOwned, optimisticallyConcurrent { note: string? }
     seed default raw {
       Org { id: "…acme", name: "Acme" }
       Org { id: "…initech", name: "Initech" }
@@ -1106,7 +1106,7 @@ writes nothing, the operation's own change included. The save dispatches each
 admitted event in the tenant it was raised in.
 
 ```ddd
-aggregate Bulletin is tenantOwned has crud {
+aggregate Bulletin is tenantOwned, optimisticallyConcurrent has crud {
   text: string
   operation tell(partner: Org id) {
     with currentTenant = partner {
@@ -1163,9 +1163,9 @@ subdomain Ops {
   permissions { orgsLink }
   tenancy using Org { partnership using Partner(manage: orgsLink) }
   context Directory {
-    aggregate Org has crud { name: string }
-    aggregate Partner is tenantOwned { }
-    aggregate Doc is tenantOwned, has sharing(partners: Partner), crud { title: string }
+    aggregate Org is optimisticallyConcurrent, has crud { name: string }
+    aggregate Partner is tenantOwned, optimisticallyConcurrent { }
+    aggregate Doc is tenantOwned, optimisticallyConcurrent, has sharing(partners: Partner), crud { title: string }
     policy { allow share on Doc when currentUser.role == manager }
   }
 }
@@ -1198,7 +1198,7 @@ Reach = the union of the levels whose `when` admits the caller, else `local`
 - **`local`** — the caller's operating tenant, `tenant_id = currentTenant`:
   the reach of an aggregate no level rule names.
 - **`own`** — the rows of the caller's tenant the caller created: `local` AND
-  `createdBy = currentUser.id`. It needs a creator column — `is auditable`.
+  `createdBy = currentUser.id`. It needs a creator column — `is attributed`.
 - **`allow <level> on X [as x] [when <cond>] [where <predicate>]`** gives the
   callers `<cond>` admits that level, narrowed to the rows `<predicate>`
   admits. `<cond>` is decided per caller before the query: it compares
@@ -1227,7 +1227,7 @@ handler that must read every tenant's rows at once says so in code, behind a
 permission:
 
 ```ddd
-aggregate Org has crud { name: string }
+aggregate Org is optimisticallyConcurrent, has crud { name: string }
 
 criterion Any of Customer = this.name != ""
 queryHandler EveryOrgCustomers(): Customer[] requires currentUser.permissions.contains(support) {
@@ -1253,8 +1253,8 @@ The rung is rendered on `platform: node`; the frozen backends refuse it
 
 ```ddd
 context Books {
-  aggregate Memo is tenantOwned has crud { label: string }
-  aggregate Note is tenantOwned has crud { label: string  hits: int }
+  aggregate Memo is tenantOwned, optimisticallyConcurrent has crud { label: string }
+  aggregate Note is tenantOwned, optimisticallyConcurrent has crud { label: string  hits: int }
   // …
   policy {
     allow local on Memo       // the floor, spelled out
@@ -1302,8 +1302,8 @@ shared row, so a read grantee cannot write itself a write share:
 
 ```ddd
 context Catalog {
-  aggregate Category is tenantOwned has crud { name: string }
-  aggregate CategoryShare is tenantOwned has crud(updateOnly: true) {
+  aggregate Category is tenantOwned, optimisticallyConcurrent has crud { name: string }
+  aggregate CategoryShare is tenantOwned, optimisticallyConcurrent has crud(updateOnly: true) {
     category: Category id
     grantee: string
     write: bool
@@ -1314,8 +1314,8 @@ context Catalog {
     }
     destroy { }
   }
-  aggregate Product is tenantOwned has crud { name: string  category: Category id }
-  aggregate Note is tenantOwned, auditable has crud { body: string }
+  aggregate Product is tenantOwned, optimisticallyConcurrent has crud { name: string  category: Category id }
+  aggregate Note is tenantOwned, timestamped, attributed, optimisticallyConcurrent has crud { body: string }
 
   policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
   policy SharedWithMe(p: Product): bool =
@@ -1468,10 +1468,10 @@ system TenantContext {
   subdomain Core {
     tenancy using Org
     context Books {
-      aggregate Account is tenantOwned has crud {   // filter + stamp: currentTenant
+      aggregate Account is tenantOwned, optimisticallyConcurrent has crud {   // filter + stamp: currentTenant
         label: string
       }
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
     }
@@ -1554,7 +1554,7 @@ raised the event.
 `loom.tenant-context-gate-unmet` — a read in a context hosted by a backend
 deployable without `auth: required`. A `tenantOwned` write whose request has no
 operating tenant (a token without the tenancy claim) is a 403 naming the operating
-organization, not a 500. The runtime proof is the `tenant-context` leg of
+organization, not a 500. The runtime proof is the `current-tenant` leg of
 `tenancy-e2e` on node, .NET, Java, Python and Elixir (`npm run test:tenancy-tenant-context*`): an
 admitted and a refused switch, and the stamp and reads on the operating tenant.
 
@@ -1569,7 +1569,7 @@ registry's context carries the built-in `AccessRecord`, like `DeadLetter`:
 nothing is declared, and the author writes only its read gate.
 
 ```ddd
-aggregate Org has crud { name: string }
+aggregate Org is optimisticallyConcurrent, has crud { name: string }
 policy {
   allow on Org when currentUser.role == support
   read AccessRecord requires currentUser.role == admin || currentUser.role == support
@@ -1641,7 +1641,7 @@ the home-tenant switch and concurrency are the `accessRecord` case of the node
 
 ## Who acted, in a tenant's history
 
-An audited row's history (`GET /<aggregates>/{id}/history`,
+A change-audited row's history (`GET /<aggregates>/{id}/history`,
 [`audit.md`](audit.md)) names each entry's actor. The audit row keeps only the
 copy of the principal (`id`, `homeOrg`, `operatingTenant`, …), never a name. In a
 system whose tenancy block binds `membership using Member(…)` the name is
@@ -1651,14 +1651,16 @@ them in every past entry. In a tenancy that binds no membership, or on a
 deployable that does not host its context, nobody can be named and only the
 `pseudonym` arm below applies: another tenant's actor is hidden all the same,
 and every other entry keeps the stored copy, with no `kind` and no `name`.
+The reads of the audit store (`GET /audit_entries`, `AuditEntries.all(…)`) show
+their `actor` by the same rule, for the tenant each entry belongs to.
 
 ```ddd
 subdomain People {
   tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader) }
   context People {
-    aggregate Org { name: string }
-    aggregate Member is tenantOwned { }
-    aggregate Account audited is tenantOwned has crud { label: string }
+    aggregate Org is optimisticallyConcurrent { name: string }
+    aggregate Member is tenantOwned, optimisticallyConcurrent { }
+    aggregate Account is changeAudited, tenantOwned, optimisticallyConcurrent has crud { label: string }
   }
 }
 ```
@@ -1692,7 +1694,7 @@ actor's access record for the entry's UTC day in force at the entry's time (the
 day's latest record first seen by then, else the day's earliest).
 
 The viewed tenant is the tenant that owns the viewed row (the registry row's own
-id, or a tenant-owned row's `tenantId`); an audited aggregate outside tenancy
+id, or a tenant-owned row's `tenantId`); a change-audited aggregate outside tenancy
 keeps the stored copy. One membership read covers the distinct actors of a
 response, however many entries it holds. The frozen backends refuse an audited
 aggregate in a system with a membership (`loom.target-frozen-unsupported`) and

@@ -26,27 +26,27 @@ system TenantHierarchy {
     tenancy using Org
     context Books has handlers {
       // The own-tenant floor (no rule) — a parent tenant never sees a child's rows.
-      aggregate Account is tenantOwned has crud {
+      aggregate Account is tenantOwned, optimisticallyConcurrent has crud {
         label: string
         amount: int
         operation touch() { amount := amount + 1 }
       }
       // The own-tenant floor (no rule).
-      aggregate Entry is tenantOwned has crud {
+      aggregate Entry is tenantOwned, optimisticallyConcurrent has crud {
         label: string
       }
       // `allow local` — the floor, spelled out.
-      aggregate Memo is tenantOwned has crud {
+      aggregate Memo is tenantOwned, optimisticallyConcurrent has crud {
         label: string
       }
       // deny write — readable, never mutated.
-      aggregate Note is tenantOwned has crud {
+      aggregate Note is tenantOwned, optimisticallyConcurrent has crud {
         label: string
         hits: int
         operation touch() { hits := hits + 1 }
       }
       // The tenant registry; `parent` is an ordinary optional field.
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
         parent: Org id?
       }

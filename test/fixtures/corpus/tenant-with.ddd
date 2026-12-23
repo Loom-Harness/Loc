@@ -22,10 +22,10 @@ system TenantWith {
   subdomain Core {
     tenancy using Org
     context Billing has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Invoice is tenantOwned has handlers {
+      aggregate Invoice is tenantOwned, optimisticallyConcurrent has handlers {
         number: string
         amountDue: int
         create(number: string, amountDue: int) {
@@ -40,11 +40,11 @@ system TenantWith {
         }
         destroy { }
       }
-      aggregate Reminder is tenantOwned has crud {
+      aggregate Reminder is tenantOwned, optimisticallyConcurrent has crud {
         invoice: string
         note: string
       }
-      aggregate Plan has crud {
+      aggregate Plan is optimisticallyConcurrent, has crud {
         code: string
         operation reprice() {
           emit PlanRepriced { plan: this.id }

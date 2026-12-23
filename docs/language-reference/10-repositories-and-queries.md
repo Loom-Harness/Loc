@@ -57,7 +57,7 @@ The verbs are `get`, `find`, `getBy`, `findBy`, `all` and `remove` ([D-REPO-VERB
 - **`get` takes an id only.** `get(<Criterion>)` is refused (`loom.repo-get-criterion`), and the message points at `find`.
 - **`all` runs a criterion or a retrieval**, or with no argument reads the whole collection. An inline predicate is not an argument: declare it as a `criterion` and pass the name (`loom.repo-all-arg`). `page: { offset?, limit? }` bounds the read. In a workflow body an `all(<Criterion>)` without `page:` is warned about (`loom.findall-no-page`).
 - **`remove` is the one write.** It deletes the aggregate and yields no value.
-- **`history(id)` reads a row's audit trail**: one entry per `audited` command that changed it, oldest first. It binds with `let` in a `queryHandler` body; anywhere else it is `loom.history-read-placement`, and on an aggregate that keeps no trail (no `audited` command, or a response record with no diffable field) it is `loom.history-not-audited`. It answers what the derived `GET /<aggs>/{id}/history` route answers, through the same reader on each backend: the aggregate's read gate runs first, the row is resolved through the entity read (so an absent or out-of-scope row is the same 404), and each `mask unless` field's change is dropped for a caller who fails it.
+- **`history(id)` reads a row's audit trail**: one entry per recorded change, oldest first. It binds with `let` in a `queryHandler` body; anywhere else it is `loom.history-read-placement`, and on an aggregate that keeps no trail (no `audited` command, or a response record with no diffable field) it is `loom.history-not-audited`. It answers what the derived `GET /<aggs>/{id}/history` route answers, through the same reader on each backend: the aggregate's read gate runs first, the row is resolved through the entity read (so an absent or out-of-scope row is the same 404), and each `mask unless` field's change is dropped for a caller who fails it.
 
 Every verb reads the same in a workflow, a handler, a domain service and a context `test`: `Order.get(id)`, `Order.find(id)`, `Order.all()`. In a context `test`, `Order.all()` is the whole collection as `Order[]`; an argument there is refused (`loom.repo-all-arg`). A verb called on a name that is no aggregate of the context is `loom.repository-unknown`, which names the aggregates it can read:
 
@@ -329,13 +329,13 @@ The oracle comes in two halves, because a predicate and a value are different qu
 `exists <Aggregate> as <row> where <predicate>` is true when at least one row of `<Aggregate>` satisfies `<predicate>`. Inside the predicate, `<row>` names that row (`s.category`), while `this` and bare field names still name the row being filtered. Parameters and `currentUser` stay in scope. Every backend compiles it to a correlated SQL `EXISTS (SELECT 1 …)` subquery.
 
 ```ddd
-aggregate CategoryShare has crud {
+aggregate CategoryShare is optimisticallyConcurrent, has crud {
   category: Category id
   grantee: guid
   revoked: bool
   filter !this.revoked
 }
-aggregate Product has crud {
+aggregate Product is optimisticallyConcurrent, has crud {
   name: string
   category: Category id
   // the policy position: a product is readable while a live share grants its category to the caller
@@ -364,7 +364,7 @@ WHERE EXISTS (SELECT 1 FROM category_shares q_s
 A `requires` statement of a create, a public operation or a destroy, and an operation's `when`, are evaluated by the handler before any query runs. An `exists` there is a read of its own: a single-row read on the quantified aggregate's repository, under that aggregate's read scope, so a gate sees exactly the rows the same `exists` sees in a query. Every value the predicate takes from the gate — a field of the loaded row, an argument, a claim of `currentUser` — is passed to that read as a parameter.
 
 ```ddd
-aggregate Rack {
+aggregate Rack is optimisticallyConcurrent {
   label: string
   category: Category id
   // 403 unless the category is shared with the caller
@@ -820,7 +820,7 @@ end
 ```
 ::: end
 
-Naming a capability the aggregate does not implement is `loom.filter-bypass-unknown-capability`; naming one that contributes no filter (`ignoring auditable`) is `loom.filter-bypass-no-filter`; an `ignoring` over a workflow or projection source has nothing to bypass (`loom.projection-workflow-source-ignoring-no-effect` / `loom.projection-source-ignoring-no-effect`). See [chapter 11](11-capabilities-filters-stamps.md) for the `filter` capability that produces these predicates.
+Naming a capability the aggregate does not implement is `loom.filter-bypass-unknown-capability`; naming one that contributes no filter (`ignoring timestamped`) is `loom.filter-bypass-no-filter`; an `ignoring` over a workflow or projection source has nothing to bypass (`loom.projection-workflow-source-ignoring-no-effect` / `loom.projection-source-ignoring-no-effect`). See [chapter 11](11-capabilities-filters-stamps.md) for the `filter` capability that produces these predicates.
 
 ## `projection` — the read model
 
@@ -1148,7 +1148,7 @@ Enum.map(rows, fn record -> %{orderId: record.order_id, attempts: record.attempt
 A projection reads only its own subdomain. A `from` or `join` naming a context of **another** subdomain is refused (`loom.projection-foreign-source`): other subdomains never join in the database, so the reader folds a local copy from the producer's published events, sends one of its queries, or reads its API. A sibling the projection's deployable does not host is refused too, with the same code: a read across deployables would go through the producer's API, which no target generates. The fix is to host both contexts in one deployable.
 
 ```ddd
-subdomain Sales { context Customers has handlers { aggregate Customer has crud { name: string } } }
+subdomain Sales { context Customers has handlers { aggregate Customer is optimisticallyConcurrent, has crud { name: string } } }
 subdomain Ops {
   context Reports {
     projection Names { n: int  from Customers.Customer as c  select n = count() }

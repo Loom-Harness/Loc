@@ -3,7 +3,7 @@ system Greeter {
   api GreetApi has routes(of: Sub)
   subdomain Sub {
     context C has handlers {
-      aggregate Note has crud { text: string }
+      aggregate Note is optimisticallyConcurrent, has crud { text: string }
     }
   }
   storage db { type: postgres }

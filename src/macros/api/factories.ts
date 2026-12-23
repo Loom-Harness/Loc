@@ -310,7 +310,7 @@ export function namedType(
  * `opts.access` sets the field's role for input-shaping and API
  * exposure (see `FieldAccess` in `src/language/ddd.langium` and the
  * resolution rules in `src/ir/enrich/enrichments.ts`).  Trait macros that
- * contribute server-owned fields should set this — e.g. `auditable`
+ * contribute server-owned fields should set this — e.g. `timestamped` / `attributed`
  * passes `access: "managed"` for `createdAt`/`updatedAt`; `softDeletable`
  * passes `access: "internal"` for `isDeleted`. */
 export function field(
@@ -1279,20 +1279,14 @@ function _cloneAstNode(node: Record<string, unknown>): Record<string, unknown> {
  * field is a fresh `field(...)` node (not the aggregate's own `Property`, which
  * `setContainer` would reparent). */
 export function apiReadFields(agg: Aggregate): readonly Property[] {
-  // Default-on `versioned` is spliced onto the aggregate LATER in the
-  // walk (`expandModel` visits this context's `handlers` before it
-  // reaches the child aggregate), so `rowVersion` is not yet a member here.  The
-  // IR wire read projection (`forApiRead`) always exposes it, so the read
-  // contract must too — re-derive it from the same default-on rule (every
-  // non-event-sourced aggregate) and splice it into the wire-shape slot (after
-  // declared properties, before containments).  Skip it when a `rowVersion` member
-  // already exists (an explicit context-level `is versioned` applied ahead of
-  // `handlers`), so it is never doubled.
+  // The counter `optimisticallyConcurrent` splices may land on the aggregate
+  // after this context's `handlers` reads it (`expandModel` visits the context
+  // first), so the read contract takes it from the declaration.  A member of
+  // that name already there is not doubled.
   const members = agg.members ?? [];
-  const isEventSourced = (agg as { persistedAs?: string }).persistedAs === "eventLog";
   const hasVersion = members.some((m) => isProperty(m) && m.name === ROW_VERSION_FIELD);
   const trailing =
-    !isEventSourced && !hasVersion ? [field(ROW_VERSION_FIELD, primType("int"))] : [];
+    declaresRowVersion(agg) && !hasVersion ? [field(ROW_VERSION_FIELD, primType("int"))] : [];
   return apiReadFieldsOf(
     members,
     trailing,
@@ -1300,6 +1294,20 @@ export function apiReadFields(agg: Aggregate): readonly Property[] {
     inheritedProperties(agg),
     inheritedDerived(agg),
   );
+}
+
+/** Whether the aggregate, or the context around it, applies
+ *  `optimisticallyConcurrent` to a row-stored aggregate. */
+function declaresRowVersion(agg: Aggregate): boolean {
+  if ((agg as { persistedAs?: string }).persistedAs === "eventLog") return false;
+  const applies = (node: unknown): boolean =>
+    (
+      node as { header?: { items?: { call?: { name?: string } }[] } } | undefined
+    )?.header?.items?.some((i) => i.call?.name === "optimisticallyConcurrent") ?? false;
+  for (let n: unknown = agg; n; n = (n as { $container?: unknown }).$container) {
+    if (applies(n)) return true;
+  }
+  return false;
 }
 
 /** The names of `agg`'s entity parts — the set an entity-typed property must

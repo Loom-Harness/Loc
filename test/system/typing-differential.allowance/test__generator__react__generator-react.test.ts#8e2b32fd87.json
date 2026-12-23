@@ -1,3 +1,0 @@
-{
-  "test/generator/react/generator-react.test.ts#8e2b32fd87 :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

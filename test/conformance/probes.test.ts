@@ -258,7 +258,7 @@ describe("deny-by-default", async () => {
   }
   subdomain Core {
     context Ops has handlers {
-      aggregate Thing has crud { name: string }
+      aggregate Thing is optimisticallyConcurrent, has crud { name: string }
     }
   }
   api OpsApi has routes(of: Core)
@@ -290,7 +290,7 @@ describe("an entry no caller passes", async () => {
   }
   subdomain Core {
     context Ops has handlers {
-      aggregate Thing {
+      aggregate Thing is optimisticallyConcurrent {
         name: string
         create(name: string) requires currentUser.role == agent { }
       }
@@ -448,7 +448,10 @@ describe("probes on rows a rule closes", async () => {
 
   it("has the creator act where `own` is the only rule", async () => {
     const source = exitGateSource()
-      .replace("aggregate Note is tenantOwned", "aggregate Note is tenantOwned, auditable")
+      .replace(
+        "aggregate Note is tenantOwned",
+        "aggregate Note is tenantOwned, timestamped, attributed",
+      )
       .replace("policy {", "policy {\n        allow own on Note\n");
     const set = probesOf(await loadSource(source));
     const p = byEntry(set, "concurrency", "POST /api/notes/{id}/update")!;
@@ -520,7 +523,10 @@ describe("what a probe sends to a server that is right", async () => {
 
   it("keeps another tenant's attack his own where `own` is the only rule", async () => {
     const source = exitGateSource()
-      .replace("aggregate Note is tenantOwned", "aggregate Note is tenantOwned, auditable")
+      .replace(
+        "aggregate Note is tenantOwned",
+        "aggregate Note is tenantOwned, timestamped, attributed",
+      )
       .replace("policy {", "policy {\n        allow own on Note\n");
     const p = probesOf(await loadSource(source)).probes.find(
       (x) => x.rule.kind === "tenancy" && x.entry === "GET /api/notes",
@@ -532,7 +538,10 @@ describe("what a probe sends to a server that is right", async () => {
 
   it("does not make up an uploaded file", async () => {
     const source = exitGateSource()
-      .replace("aggregate Note is tenantOwned has crud {", "$& scan: File")
+      .replace(
+        "aggregate Note is tenantOwned, optimisticallyConcurrent has crud {",
+        "$& scan: File",
+      )
       .replace("  storage ", "  storage disk { type: localDisk }\n  storage ");
     const set = probesOf(await loadSource(source));
     const create = "POST /api/notes";

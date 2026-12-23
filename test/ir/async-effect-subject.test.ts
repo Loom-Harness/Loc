@@ -162,7 +162,7 @@ system Subj {
   api A has routes(of: D)
   subdomain D { context C has handlers {
     error Rejected { reason: string }
-    aggregate Order has crud {
+    aggregate Order is optimisticallyConcurrent, has crud {
       code: string
       operation confirm(): Order or Rejected { code := "c" }
     }

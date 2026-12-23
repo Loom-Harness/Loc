@@ -57,7 +57,7 @@ describe("api binding validator", () => {
     it("accepts a valid api declaration", async () => {
       const { errors } = await parse(`
         system S {
-          subdomain Sales { context Orders has handlers { aggregate Customer { name: string } } }
+          subdomain Sales { context Orders has handlers { aggregate Customer is optimisticallyConcurrent { name: string } } }
           api SalesApi has routes(of: Sales)
           deployable api { platform: node, contexts: [Orders], port: 3000   serves: none
 }
@@ -111,7 +111,7 @@ describe("api binding validator", () => {
         system S {
           subdomain Sales {
             context Orders has handlers {
-              aggregate Customer { name: string }
+              aggregate Customer is optimisticallyConcurrent { name: string }
             }
           }
           api SalesApi has routes(of: Sales)
@@ -134,7 +134,7 @@ describe("api binding validator", () => {
         system S {
           subdomain Sales {
             context Orders has handlers {
-              aggregate Customer { name: string }
+              aggregate Customer is optimisticallyConcurrent { name: string }
             }
           }
           api SalesApi has routes(of: Sales)
@@ -159,7 +159,7 @@ describe("api binding validator", () => {
         system S {
           subdomain Sales {
             context Orders has handlers {
-              aggregate Customer { name: string }
+              aggregate Customer is optimisticallyConcurrent { name: string }
             }
           }
           api SalesApi has routes(of: Sales)

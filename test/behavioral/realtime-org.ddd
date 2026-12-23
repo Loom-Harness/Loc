@@ -16,13 +16,13 @@ system RealtimeOrg {
     permissions { membersManage }
     sensitivity { pii }
     context People has handlers {
-      aggregate Org has crud { name: string }
-      aggregate Note is tenantOwned has crud {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Note is tenantOwned, optimisticallyConcurrent has crud {
         text: string
         operation touch() { emit NoteTouched { note: id } }
       }
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member is tenantOwned { }
+      aggregate Member is tenantOwned, optimisticallyConcurrent { }
 
       event NoteTouched is tenantOwned { note: Note id }
       channel Live { carries: NoteTouched  delivery: broadcast  retention: ephemeral }
@@ -41,7 +41,7 @@ system RealtimeOrg {
   }
   subdomain Shop {
     context Catalog has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         title: string
         operation announce(text: string) { emit ProductNotice { product: id, text: text } }
       }

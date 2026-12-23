@@ -1,7 +1,7 @@
 // Stage 4 — the SaaS turn. Same domain, now multi-tenant + authenticated.
 // New surface: a `user {}` JWT claim shape, `tenancy using <Registry>` + `tenant: user.<claim>`,
 // the built-in capabilities `tenantOwned` / `auditable` / `softDeletable` /
-// `versioned` (+ the `softDelete` operation macro), a `permissions {}`
+// `optimisticallyConcurrent` (+ the `softDelete` operation macro), a `permissions {}`
 // catalogue, `requires` authorization gates (403) distinct from
 // `precondition` domain gates (400), and `auth: required` / `auth: ui`.
 //
@@ -40,7 +40,7 @@ system Todo {
       event ProjectArchived is tenantOwned { project: Project id, at: datetime }
 
       // The tenant registry — self-keyed, no tenant marker.
-      aggregate Organization has crud {
+      aggregate Organization is optimisticallyConcurrent, has crud {
         name: string
         invariant name.length > 0
         derived display: string = name
@@ -49,7 +49,7 @@ system Todo {
       // tenantOwned  → tenantId column + per-request read filter + create stamp
       // auditable    → createdAt/updatedAt/createdBy/updatedBy + stamps
       // softDeletable→ isDeleted/deletedAt + read filter; softDelete → ops
-      aggregate Project is tenantOwned, auditable, softDeletable has crud, softDelete {
+      aggregate Project is tenantOwned, timestamped, attributed, softDeletable, optimisticallyConcurrent has crud, softDelete {
         name: string
         description: string?
         archived: bool immutable
@@ -68,7 +68,7 @@ system Todo {
       criterion ProjectsActive of Project = this.archived == false
 
       // versioned → optimistic-concurrency `version` column + 409 on conflict
-      aggregate Task is tenantOwned, auditable, softDeletable, versioned has crud, softDelete {
+      aggregate Task is tenantOwned, timestamped, attributed, softDeletable, optimisticallyConcurrent has crud, softDelete {
         project: Project id
         title: string
         status: Status immutable

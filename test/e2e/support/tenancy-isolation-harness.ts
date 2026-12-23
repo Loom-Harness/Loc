@@ -564,7 +564,7 @@ async function assertWriteScopeRecheck(
 // `currentTenant` — the operating-scope switch gate (docs/tenancy.md →
 // "currentTenant").
 //
-// Driven over the `tenant-context` corpus fixture: its `tenantOwned` stamps the
+// Driven over the `current-tenant` corpus fixture: its `tenantOwned` stamps the
 // WRITE from `currentTenant`, its read filter stays on `currentUser`.
 // The request header `x-tenant-context` names the tenant id to operate in; every
 // backend's auth middleware validates it BEFORE any handler runs.  Each arm is

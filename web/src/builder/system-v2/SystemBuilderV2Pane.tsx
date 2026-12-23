@@ -1432,7 +1432,7 @@ function Inner({ ctx, path, setPath, onOverview }: {
 
   /** Header (signature) inspector for the operation at the path leaf — the
    *  surface `op-surface.ts` owns: parameters, return type, the `requires` /
-   *  `when` gates and the `private` / `extern` / `audited` modifiers. Compact
+   *  `when` gates and the `private` / `extern` modifiers. Compact
    *  by design (an inspector, not a form designer); every mutator returns null
    *  on failure, which is a no-op here. */
   const opInspector = ((): JSX.Element | null => {
@@ -1444,7 +1444,7 @@ function Inner({ ctx, path, setPath, onOverview }: {
     const agg = aggStep.name;
     const op = last.name;
     const commit = on(`operation ${op}`).applyOrRefuse;
-    const modifier = (name: "private" | "extern" | "audited", on: boolean): void =>
+    const modifier = (name: "private" | "extern", on: boolean): void =>
       commit(setOpModifier(ctx.getSource(), agg, op, name, on));
     return (
       <Stack
@@ -1548,14 +1548,6 @@ function Inner({ ctx, path, setPath, onOverview }: {
             data-testid="c4system-v2-op-extern"
             styles={{ label: { fontSize: 11 } }}
             onChange={(e) => modifier("extern", e.currentTarget.checked)}
-          />
-          <Checkbox
-            size="xs"
-            label="audited"
-            checked={surface.audited}
-            data-testid="c4system-v2-op-audited"
-            styles={{ label: { fontSize: 11 } }}
-            onChange={(e) => modifier("audited", e.currentTarget.checked)}
           />
         </Group>
       </Stack>

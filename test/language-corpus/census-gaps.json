@@ -49,6 +49,7 @@
     "aggregates",
     "at",
     "attachment",
+    "audited",
     "bind",
     "bytes",
     "crossTenant",

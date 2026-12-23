@@ -37,14 +37,14 @@ import {
   isTestBlock,
   isTestE2E,
   isTestFailSend,
-  isTestTenantContext,
   isTestPrincipal,
+  isTestTenantContext,
   isValueObject,
   type Model,
   type TestAdvance,
   type TestFailSend,
-  type TestTenantContext,
   type TestPrincipal,
+  type TestTenantContext,
 } from "../generated/ast.js";
 import { isSettleLine } from "../settle-line.js";
 import { platformOwnsBackend } from "./data/platform-rules.js";
@@ -93,7 +93,7 @@ function checkPrincipalClaims(principal: TestPrincipal, accept: ValidationAccept
 function checkTenantContextKeys(line: TestTenantContext, accept: ValidationAcceptor): void {
   const seen = new Set<string>();
   for (const entry of line.entries) {
-    const known = entry.key === "org" || entry.key === "reason";
+    const known = entry.key === "tenant" || entry.key === "reason";
     if (!known || seen.has(entry.key)) {
       accept("error", diagMessage("loom.tenancy-test-tenant-key-unknown", { key: entry.key }), {
         node: entry,

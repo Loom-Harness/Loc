@@ -1012,26 +1012,24 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
   deployable web { platform: web design: mantine targets: api ui: WebApp { C: api } port: 3001 }
 }`,
+  // A criterion over the audit store that compares the stored actor.
+  "loom.audit-actor-compared": `
+system S {
+  user { id: string }
+  subdomain Sub { context C has handlers {
+    aggregate Order is changeAudited has crud { code: string }
+    criterion By(who: json) of AuditEntry = actor == who
+  } }
+  api A has routes(of: Sub)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 auth: required }
+}`,
   // `AuditEntry` written as a stored field — it stands only as a queryHandler
   // `AuditEntry[]` return.
   "loom.audit-entry-position":
     repoOnly(`    aggregate Order has crud { code: string  trail: AuditEntry[] }
    `),
-  "loom.audited-backend-unsupported": repoOnly(`    aggregate Order has crud {
-      code: string
-      operation dispatch() audited { code := "x" }
-    }`),
-  "loom.audited-no-command": aggShape("audited", "      name: string"),
-
-  // 22 uncoded sites: the three "modifier on a private operation" warnings,
-  // the guard type checks, the assignment / collection-mutation ladder, the
-  // `emit` field checks and the l-value / call resolution chain.  All of them
-  // shared one `loom.unknown` on the wire.  `orderOps(...)` puts the defect in
-  // one aggregate body, which is where every one of them lives.
-  "loom.audited-private-operation": orderOps(
-    "private operation quiet() audited { total := total + 1 }",
-  ),
-
   // `auth: required` + a `user { … }` block with no `auth { oidc }`: the
   // generated verifier is the dev stub (on only under DEV_AUTH=1, header-
   // forgeable) — a development login, which the warning says.
@@ -1236,7 +1234,7 @@ system S {
     queryHandler Q(id: Order id): bool { let o = Order.get(id)  let k = 1  return can k.close(1) }
   } }
 }`,
-  "loom.capability-host-invalid": uiWith("auditable", "is"),
+  "loom.capability-host-invalid": uiWith("timestamped", "is"),
   "loom.capability-shadowed-by-macro": `
 capability crud { note: string }
 system S { subdomain M { context C has handlers {
@@ -3172,6 +3170,19 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
 }`,
   "loom.mask-unless-not-bool": orderTypes("masked: string  mask unless total"),
+  "loom.mask-value-object-field": `
+system S {
+  subdomain M {
+    context C has handlers {
+      valueObject Contact { city: string  phone: string secret }
+      event Moved { to: Contact }
+    }
+  }
+  storage pg { type: postgres }
+  resource s { for: C, kind: state, use: pg }
+  deployable d { platform: node  contexts: [C]  dataSources: [s]  port: 3000 }
+}
+`,
   "loom.match-duplicate-variant": unionMatch(
     `Order o => { message := o.code }, Order p => { message := p.code }, NotFound => { message := "" }`,
   ),
@@ -3426,12 +3437,6 @@ system Beta {
       operation measure() { size := this.path.length }
     }
    `),
-  // An `observe` member: its body changes nothing, reads no repository and
-  // sends nothing, and an observer on a created row reads no `persisted`.
-  "loom.observe-audited": repoOnly(`    aggregate Order audited is changeAudited has crud {
-      qty: int
-    }
-   `),
   "loom.observe-body-effect": repoOnly(`    event Bumped is tenantOwned { by: int }
     aggregate Order has crud {
       qty: int
@@ -3452,6 +3457,13 @@ system Beta {
       apply(e: Opened) { owner := e.owner }
     }
    `),
+  "loom.observe-frozen-public-only": `
+system S { subdomain M { context C {
+  aggregate Order is changeAudited { code: string }
+} }
+storage pg { type: postgres }
+resource st { for: C, kind: state, use: pg }
+deployable d { platform: dotnet contexts: [C] dataSources: [st] serves: none port: 4000 } }`,
   "loom.observe-persisted-on-create": repoOnly(`    event Bumped is tenantOwned { by: int }
     aggregate Order has crud {
       qty: int
@@ -4413,6 +4425,15 @@ system S {
     }
   }
 }`,
+  // The retired name is the point of this fixture, so keep it as written.
+  "loom.removed-auditable":
+    "system S { subdomain M { context C {\n" +
+    "  aggregate Order is auditable { code: string }\n} } }",
+
+  // The retired word is the point of this fixture, so keep it as written.
+  "loom.removed-audited":
+    "system S { subdomain M { context C {\n" + "  aggregate Order audited { code: string }\n} } }",
+
   // Written with `=` on purpose: this fixture proves the old backfill spelling is refused.
   "loom.removed-backfill-equals":
     "system S { subdomain M { context C {\n" +
@@ -4458,6 +4479,27 @@ system S {
     "system S {\n" +
     '  ui Web { page Home { route: "/"  body: Text { "x" } }\n' +
     '    menu { section "Main" { link Home } } }\n}',
+
+  // The removed spelling is the point of this fixture, so keep it as written.
+  "loom.removed-organization-context": `
+system Ctx {
+  user { id: guid  tenantId: string }
+  subdomain Core {
+    tenancy using Org
+    context Books has handlers {
+      aggregate Account is tenantOwned has crud {
+        label: string
+        scope: string?
+        operation note() { scope := organizationContext.org } // rename-tenant:keep
+      }
+      aggregate Org has crud { name: string }
+      policy { write Org requires currentUser.isSystem }
+    }
+  }
+  storage primary { type: postgres }
+  resource b { for: Books, kind: state, use: primary }
+  deployable api { platform: node, contexts: [Books], dataSources: [b], auth: required, tenant: user.tenantId, port: 3000, serves: none }
+}`,
 
   // The `repository` declaration is the point of this fixture, so keep it as written.
   "loom.removed-repository":
@@ -4527,6 +4569,11 @@ system S {
   "loom.removed-valueobject":
     "system S { subdomain M { context C {\n" +
     "  valueobject Cost { amount: decimal }\n  aggregate Order { code: string }\n} } }",
+
+  "loom.removed-versioned":
+    "system S { subdomain M { context C {\n" +
+    "  aggregate Order is versioned { code: string }\n" +
+    "} } }",
 
   // The `with` header is the point of this fixture, so keep it as written.
   "loom.removed-with-header":

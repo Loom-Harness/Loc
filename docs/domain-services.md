@@ -66,7 +66,7 @@ call without re-resolving. A **pure** service is callable from anywhere,
 including an aggregate operation:
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   operation reprice(catalog: PriceList) {
     let amount = Pricing.recalculate(this, catalog)   // pure ⇒ legal here
     this.total := amount
@@ -200,7 +200,7 @@ A `function` takes a **pure block body** (statements) instead of
 only a single `= Expression`:
 
 ```ddd
-aggregate Cart {
+aggregate Cart is optimisticallyConcurrent {
   weight: int
   customsSurcharge: int
   function lineTotal(qty: int, price: int): int = qty * price      // expression form (SQL-inlinable)
