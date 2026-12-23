@@ -125,7 +125,8 @@ system Payroll {
         create(department: Department id) requires currentUser.role == hr || currentUser.role == admin {
           send StartMonthDepartmentCommand { id: department }
           let staff = Employee.all(InDepartment(department), page: { offset: 0, limit: 500 })
-          for e in staff { send AddCostDepartmentCommand { id: department, cost: e.salary + e.bonus } }
+          // The caller may read pay, and `payroll` is masked like it.
+          for e in staff { send AddCostDepartmentCommand { id: department, cost: exposed(e.salary + e.bonus) } }
           send FinishMonthDepartmentCommand { id: department }
         }
       }
