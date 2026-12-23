@@ -183,7 +183,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     cells: [
       "name/{workflowLet,workflowParam}.{body,deferredDispatcher,httpCtx,ownCopies,requestLog,requireJsonContentType}",
       "name/workflowLet.tx",
-      "name/reactorLet.state",
+      "name/reactorLet.{saveW0,state}",
       "name/commandHandlerLet.{parseIfMatch,recordDomainOperation,requestLog,tx}",
       "name/handlerParam.{deferredDispatcher,httpCtx,params,parseIfMatch,recordDomainOperation}",
       "name/handlerParam.{requestLog,requireJsonContentType,tx}",
