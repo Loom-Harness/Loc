@@ -177,11 +177,11 @@ var ruleInputs = java.util.List.<ProvInput>of(new ProvInput("qty", qty), new Pro
 this.total = qty * price - this.discount;
 var lineage = new ProvLineage("13d60464", new ProvTarget("Order", "total"), ruleInputs, this.total);
 this.totalProvenance = lineage;
-this.provTraces.add(lineage);
+this.lineages.add(lineage);
 ```
 ```java
 // orders/persistence/OrderRepositoryImpl.java — save(...) drains into ProvenanceRecordRepository
-var ruleInputs = aggregate.drainProv();
+var ruleInputs = aggregate.drainLineages();
 for (var lineage : ruleInputs) {
     provenanceRecords.save(new ProvenanceRecord(
         java.util.UUID.randomUUID().toString(),

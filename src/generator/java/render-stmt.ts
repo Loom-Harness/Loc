@@ -309,7 +309,7 @@ function withValueComputed(base: string, target: PathIR, traceCtx: JavaTraceCtx)
  *  `x := x + n` records the pre-write value), perform the write, then build the
  *  `ProvLineage` (rule snapshot + inputs + post-write computed value) and route
  *  it to both sinks: the co-located `<field>Provenance` field (current lineage,
- *  persisted on the row) and the per-instance `_provTraces` buffer (drained
+ *  persisted on the row) and the per-instance `_lineages` buffer (drained
  *  into provenance_records by the repository inside the save transaction).
  *
  *  PRESERVED INCONSISTENCY (audit C1): java and .NET gate on `prov` presence
@@ -328,7 +328,7 @@ function withProvCapture(
 ): string {
   if (!prov) return base;
   // Co-located capture is for top-level provenanced fields of the aggregate
-  // root (the `<field>Provenance` field + `_provTraces` buffer live on the
+  // root (the `<field>Provenance` field + `_lineages` buffer live on the
   // root).  A write-through into a containment (segments.length > 1) carries no
   // co-located slot — skip, mirroring the value-computed trace's same guard.
   if (target.segments.length !== 1) return base;
@@ -344,7 +344,7 @@ function withProvCapture(
     snapshot: `${INDENT}var ${tmp} = java.util.List.<ProvInput>of(${inputs});`,
     lineage: `${INDENT}var ${lin} = new ProvLineage(${JSON.stringify(prov.snapshotId)}, ${targetLit}, ${tmp}, ${computed});`,
     colocated: `${INDENT}this.${field} = ${lin};`,
-    sink: `${INDENT}this._provTraces.add(${lin});`,
+    sink: `${INDENT}this._lineages.add(${lin});`,
   });
 }
 

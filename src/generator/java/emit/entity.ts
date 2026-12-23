@@ -564,7 +564,7 @@ export function renderJavaEntity(
   // Provenance runtime (provenance.md): each `provenanced` ROOT field carries a
   // co-located `<field>Provenance` lineage field (persisted on the row via a
   // jsonb column — Hibernate's JSON FormatMapper) holding the lineage of its
-  // current value; `_provTraces` buffers every write's lineage for the
+  // current value; `_lineages` buffers every write's lineage for the
   // repository to drain into provenance_records inside the save transaction.
   // Root-only — operations (the write sites) live on the root; a containment
   // write-through carries no co-located slot (render-stmt's segment guard).
@@ -579,7 +579,7 @@ export function renderJavaEntity(
       fieldLines.push(`    ProvLineage ${DOMAIN_NAMES.java.binding(f.name)}Provenance;`);
     }
     fieldLines.push(
-      `    private final transient List<ProvLineage> _provTraces = new ${ARRAY_LIST}<>();`,
+      `    private final transient List<ProvLineage> _lineages = new ${ARRAY_LIST}<>();`,
     );
   }
   if (isRoot) {
@@ -876,9 +876,9 @@ export function renderJavaEntity(
   const drainProvLines =
     provFields.length > 0
       ? [
-          `    public List<ProvLineage> drainProv() {`,
-          `        var copy = List.copyOf(_provTraces);`,
-          `        _provTraces.clear();`,
+          `    public List<ProvLineage> drainLineages() {`,
+          `        var copy = List.copyOf(_lineages);`,
+          `        _lineages.clear();`,
           `        return copy;`,
           `    }`,
           ``,

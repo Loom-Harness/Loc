@@ -1086,11 +1086,11 @@ export function renderJavaRepositoryImpl(
     // Provenance flush (provenance.md): drain the per-write lineage buffer and
     // persist one provenance_records row per write, BEFORE the @Transactional
     // method returns, so the history commits atomically with the state (the
-    // Java mirror of the Hono/.NET transactional `drainProv()` insert).
+    // Java mirror of the Hono/.NET transactional `drainLineages()` insert).
     ...(provenance
       ? [
           `        var __now = ${J.Instant}.now();`,
-          `        var __lineages = aggregate.drainProv();`,
+          `        var __lineages = aggregate.drainLineages();`,
           `        for (var __lineage : __lineages) {`,
           `            provenanceRecords.save(new ${javaRef(persistencePkg, "ProvenanceRecord")}(`,
           `                java.util.UUID.randomUUID().toString(),`,

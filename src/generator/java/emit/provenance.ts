@@ -25,8 +25,8 @@ import { kernelPkg, platformPersistencePkg } from "../layout.js";
 //   - `ProvenanceRecordRepository` (infrastructure.persistence) — the Spring
 //     Data interface the repository impl `saveAll`s the drained lineage into.
 //
-// The per-write capture (the `_provTraces` buffer + the co-located
-// `<field>Provenance` field + `drainProv()`) is emitted by entity.ts /
+// The per-write capture (the `_lineages` buffer + the co-located
+// `<field>Provenance` field + `drainLineages()`) is emitted by entity.ts /
 // render-stmt.ts; the flush is wired by repository.ts.  The `<field>_provenance`
 // column and the history table are ordinary MigrationsIR DDL
 // (`withLineageColumns` / `provenanceTableShape` in migrations-builder.ts).
