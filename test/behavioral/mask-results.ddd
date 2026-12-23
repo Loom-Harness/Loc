@@ -8,6 +8,8 @@ system MaskResults {
       aggregate Product has crud {
         name: string
         cost: int? mask unless currentUser.permissions.contains(permissions.unmask)
+        function bandOf(): string = (cost ?? 0) > 1000 ? "premium" : "basic"
+        derived band: string = bandOf()
       }
       response Card { name: string }
       query CardQ { product: Product id }
