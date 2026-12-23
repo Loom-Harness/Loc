@@ -48,9 +48,7 @@ export function voSchemaFields(vo: ValueObjectIR): { name: string; base: string 
     .map((f) => ({
       name: f.name,
       base:
-        f.access === "secret"
-          ? `${zodFor(f.type)}.openapi({ writeOnly: true })`
-          : zodFor(f.type),
+        f.access === "secret" ? `${zodFor(f.type)}.openapi({ writeOnly: true })` : zodFor(f.type),
     }));
 }
 

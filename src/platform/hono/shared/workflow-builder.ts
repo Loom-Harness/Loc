@@ -1,4 +1,3 @@
-import { voSchemaFields } from "./wire-schema-decls.js";
 import { OUTBOX_RELAY } from "../../../generator/_channels/delivery-policy.js";
 import { workflowPreconditionThrowArgs } from "../../../generator/_i18n/domain-floor.js";
 import { ref } from "../../../generator/_imports/symbol.js";
@@ -239,6 +238,7 @@ import {
   zodForResponse,
   zodForResponseInner,
 } from "./routes-builder.js";
+import { voSchemaFields } from "./wire-schema-decls.js";
 
 /** The `db` handle's TS type in an emitted workflow function signature —
  *  `EntityManager` under the MikroORM adapter (`persistence: mikroorm`), the

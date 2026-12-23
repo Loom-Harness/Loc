@@ -1,5 +1,5 @@
-import { forApiRead } from "../../../ir/util/wire-access.js";
 import type { BoundedContextIR, EnumIR, TypeIR, ValueObjectIR } from "../../../ir/types/loom-ir.js";
+import { forApiRead } from "../../../ir/util/wire-access.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { ruleCode, ruleText } from "../../_i18n/rule-text.js";

@@ -25,10 +25,10 @@
 // still lives in exactly one place in the compiler — a fourth raw read route
 // cannot spell the instant a second way.
 
-import { forApiRead } from "../../ir/util/wire-access.js";
 import { absenceProbe, isFlattenedValueObject } from "../../ir/plan/value-object-columns.js";
 import type { EnrichedBoundedContextIR, TypeIR, WireField } from "../../ir/types/loom-ir.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
+import { forApiRead } from "../../ir/util/wire-access.js";
 import { ref } from "../_imports/symbol.js";
 import { tsLocal } from "../_imports/ts.js";
 import { canonicalIsoExpr } from "./repository-wire-builder.js";

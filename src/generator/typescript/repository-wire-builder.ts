@@ -8,10 +8,10 @@ import type {
   PayloadIR,
   TypeIR,
 } from "../../ir/types/loom-ir.js";
-import { forApiRead } from "../../ir/util/wire-access.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import type { WireMaskPlan } from "../../ir/util/response-wire.js";
 import { responseWireFor } from "../../ir/util/response-wire.js";
+import { forApiRead } from "../../ir/util/wire-access.js";
 import { lines } from "../../util/code-builder.js";
 import { numericEncode } from "../_numeric/target.js";
 import { provenancedEntries } from "../_payload/provenanced-wire.js";

@@ -40,8 +40,7 @@ function clientInputs(ctx: EnrichedBoundedContextIR): { at: string; type: TypeIR
     for (const p of list) out.push({ at: `${at}(${p.name})`, type: p.type });
   };
   for (const agg of ctx.aggregates) {
-    for (const f of createInputFields(agg))
-      out.push({ at: `${agg.name}.${f.name}`, type: f.type });
+    for (const f of createInputFields(agg)) out.push({ at: `${agg.name}.${f.name}`, type: f.type });
     for (const op of agg.operations) {
       if (op.visibility === "public") params(`${agg.name}.${op.name}`, op.params);
     }
@@ -77,9 +76,7 @@ function checkSystem(sys: SystemIR, diags: LoomDiagnostic[]): void {
     });
 
   for (const ctx of contexts) {
-    const vos = ctx.valueObjects.filter((v) =>
-      hidden(ctx, { kind: "valueobject", name: v.name }),
-    );
+    const vos = ctx.valueObjects.filter((v) => hidden(ctx, { kind: "valueobject", name: v.name }));
     if (vos.length === 0) continue;
     const frozen = sys.deployables.find(
       (d) =>
@@ -112,7 +109,9 @@ function checkSystem(sys: SystemIR, diags: LoomDiagnostic[]): void {
     // Once per value object: the first input naming it.  Create, update and
     // their command records all take the same one.
     const reported = new Set<string>();
-    for (const vo of ctx.valueObjects.filter((v) => v.fields.some((f) => f.access === "internal"))) {
+    for (const vo of ctx.valueObjects.filter((v) =>
+      v.fields.some((f) => f.access === "internal"),
+    )) {
       for (const input of clientInputs(ctx)) {
         const reaches = reachesHiddenValueObjectField(
           input.type,

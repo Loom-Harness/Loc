@@ -346,10 +346,7 @@ export const messages = {
     `\`secret\` field. An event takes the whole value to its consumers and its stream, so ` +
     `the field would leave with it. Carry the readable members the consumer needs as event ` +
     `fields of their own, or the aggregate's id.`,
-  "loom.field-access-on-value-object#workflow-state": (p: {
-    workflow: unknown;
-    field: unknown;
-  }) =>
+  "loom.field-access-on-value-object#workflow-state": (p: { workflow: unknown; field: unknown }) =>
     `workflow '${p.workflow}' state field '${p.field}' holds a value object with an ` +
     `\`internal\` or \`secret\` field. An instance read serves the stored state row as it ` +
     `is, so the field would be served with it. Keep the owning aggregate's id in the state ` +

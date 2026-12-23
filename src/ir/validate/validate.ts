@@ -94,7 +94,6 @@ import {
   validateSensitiveServed,
   validateSensitivityCatalogue,
 } from "./checks/sensitivity-checks.js";
-import { validateValueObjectAccess } from "./checks/value-object-access-checks.js";
 import { validateSignOutAuth } from "./checks/sign-out-checks.js";
 import { validateSnapshotCalls } from "./checks/snapshot-checks.js";
 import { validateStores } from "./checks/store-checks.js";
@@ -207,6 +206,7 @@ import { validateUnionReturnMatch } from "./checks/union-return-match-checks.js"
 import { validateUnknownRepositoryReads } from "./checks/unknown-repo-read-checks.js";
 import { validateUnusedLets } from "./checks/unused-let-checks.js";
 import { validateUpdateGateSuggestions } from "./checks/update-gate-suggestion-checks.js";
+import { validateValueObjectAccess } from "./checks/value-object-access-checks.js";
 import { validateValueObjectNoRequiredField } from "./checks/valueobject-no-required-field-checks.js";
 import { validateWithOrg } from "./checks/with-org-checks.js";
 import {

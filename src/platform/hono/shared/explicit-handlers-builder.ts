@@ -1,4 +1,3 @@
-import { voSchemaFields } from "./wire-schema-decls.js";
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
@@ -82,6 +81,7 @@ import {
 } from "./hatch-wrapper.js";
 import { projectionWireName } from "./projection-builder.js";
 import { answersReferencedDelete } from "./referenced-delete.js";
+import { voSchemaFields } from "./wire-schema-decls.js";
 
 /** A route handler body's binding of the request principal. */
 /** The route's masking principal read off the Hono context, which a dispatch

@@ -92,17 +92,19 @@ describe("loom.field-access-on-value-object", () => {
   });
 
   it("refuses a call into another deployable's api with the value object", async () => {
-    const source = SYS().replace(
-      "deployable w {",
-      `resource sales { for: Billing, kind: api, use: A }
+    const source = SYS()
+      .replace(
+        "deployable w {",
+        `resource sales { for: Billing, kind: api, use: A }
   deployable e { platform: node  contexts: [Billing]  dataSources: [sales, b]  port: 3002 }
   deployable w {`,
-    ).replace(
-      "  api A has routes(of: Sales)",
-      `  subdomain Money { context Billing { aggregate Invoice { n: int } } }
+      )
+      .replace(
+        "  api A has routes(of: Sales)",
+        `  subdomain Money { context Billing { aggregate Invoice { n: int } } }
   api A has routes(of: Sales)
   resource b { for: Billing, kind: state, use: pg }`,
-    );
+      );
     const { model } = await parseString(source, { validate: false });
     const messages = validateLoomModel(enrichLoomModel(lowerModel(model)))
       .filter((d) => d.code === "loom.field-access-on-value-object")

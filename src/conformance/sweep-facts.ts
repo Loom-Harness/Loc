@@ -368,7 +368,11 @@ function foldTable(
     ownership: sys.tenancy && !orgless ? "tenant" : "shared",
     byEvents: true,
     read: p.query?.requires ? [p.query.requires] : [],
-    hidden: hiddenColumns(p.stateFields, sys, contexts.flatMap((c) => c.valueObjects)),
+    hidden: hiddenColumns(
+      p.stateFields,
+      sys,
+      contexts.flatMap((c) => c.valueObjects),
+    ),
   };
 }
 

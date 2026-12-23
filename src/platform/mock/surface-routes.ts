@@ -9,7 +9,6 @@
 // response; a command changes nothing.
 // ---------------------------------------------------------------------------
 
-import { voSchemaFields } from "../hono/shared/wire-schema-decls.js";
 import { requestComponentNamer } from "../../generator/_openapi/request-component-names.js";
 import {
   camelId,
@@ -89,6 +88,7 @@ import {
   routedProblemResponseLines,
 } from "../hono/shared/explicit-handlers-builder.js";
 import { emitWireSchema, zodFor, zodForResponse } from "../hono/shared/routes-builder.js";
+import { voSchemaFields } from "../hono/shared/wire-schema-decls.js";
 import {
   emitInstanceResponseSchemas,
   zodForWorkflowParam,
