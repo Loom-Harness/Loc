@@ -65,3 +65,12 @@ system Shop {
     port: 4000
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term serviceInIfLet { plural: serviceInIfLets }
+  term guardedServiceInIfLet { plural: guardedServiceInIfLets }
+  term confirmById { plural: confirmByIds }
+  term emitOnlyInIfLet { plural: emitOnlyInIfLets }
+  term assignInIfLet { plural: assignInIfLets }
+}

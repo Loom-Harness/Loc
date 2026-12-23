@@ -6,6 +6,7 @@
 
 import { beforeAll, describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system S {
@@ -28,7 +29,7 @@ system S {
 
 let routes: string;
 beforeAll(async () => {
-  routes = (await generateSystemFiles(SRC)).get("api/a/routes.ts") ?? "";
+  routes = (await generateSystemFiles(withPlurals(SRC))).get("api/a/routes.ts") ?? "";
 }, 120_000);
 
 describe("node: an optional query param decodes like the required one", () => {

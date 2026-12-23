@@ -6,15 +6,14 @@ system RtShop {
         customerId: string
         status: string
       }
-      event OrderPlaced { order: Order id, at: datetime, total: money, rate: decimal }
+      published event OrderPlaced { order: Order id, at: datetime, total: money, rate: decimal }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }
   }
   api SalesApi has routes(of: Sales)
   ui SalesAdmin {
     api Sales: SalesApi
-    channel Live: Sales.Lifecycle
-    on Live.OrderPlaced(e) { toast("order placed") }
+    on Sales.OrderPlaced(e) { toast("order placed") }
     page Home { route: "/" body: Heading { "hi" } }
   }
   storage primary { type: postgres }
@@ -34,4 +33,8 @@ system RtShop {
     targets: backend
     port: 3000
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

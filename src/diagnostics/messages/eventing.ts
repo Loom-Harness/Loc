@@ -25,9 +25,16 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  // src/ir/validate/checks/event-stream-checks.ts
+  "loom.event-default-unstored": (p: { event: unknown; field: unknown }) =>
+    `event '${p.event}' field '${p.field}' declares a default, and no event log holds '${p.event}': a default is what a stored payload lacking the field reads. Remove it.`,
+  "loom.event-default-not-constant": (p: { event: unknown; field: unknown }) =>
+    `event '${p.event}' field '${p.field}' declares a default that is not a constant. A stored payload lacking the field reads it on every replay, so write a literal, an enum value or \`[]\`.`,
   // ----------------------------------------------------------------------
   // src/language/validators/channel.ts
   // ----------------------------------------------------------------------
+  "loom.channel-retention-missing": (p: { name: unknown }) =>
+    `channel '${p.name}' states no 'retention:'. Write 'retention: ephemeral', 'retention: work' or 'retention: log': 'work' and 'log' are durable, and 'ephemeral' is at-most-once, so it can lose events (an event carried only by ephemeral channels has at-most-once listeners, server-side ones included).`,
   "loom.channel-key-missing-field": (p: { name: unknown; key: unknown; evName: unknown }) =>
     `channel '${p.name}' key '${p.key}' is not a field of carried event '${p.evName}'.`,
   "loom.channelsource-transport-invalid": (p: {
@@ -72,7 +79,7 @@ export const messages = {
   // --- the M-T9.56 drain of `structural.ts` -------------------------------
   "loom.on-duplicate-subscription": (p: { name: unknown; o: unknown }) =>
     `Workflow '${p.name}' declares more than one on(...) reactor for event '${p.o}'. ` +
-    `Each inbound event routes to one reactor; if these are intentional alternates, distinguish them by their 'by' clause.`,
+    `On node every one of them runs for each such event: 'by' picks the workflow instance, not the reactor. Merge them into one unless both effects are meant.`,
   "loom.applier-on-non-event-sourced#ast": (p: { name: unknown }) =>
     `Aggregate '${p.name}' declares apply(...) but is not event-sourced. ` +
     `Appliers fold events into state; add 'persistedAs: eventLog' to the aggregate header, or remove the applier.`,
@@ -173,17 +180,14 @@ export const messages = {
   "loom.relay-target-not-subscribed": (p: {
     name: unknown;
     uiName: unknown;
-    channelName: unknown;
+    eventType: unknown;
     owner: unknown;
-    pName: unknown;
     relayName: unknown;
   }) =>
-    `Deployable '${p.name}': ui '${p.uiName}' subscribes to channel ` +
-    `'${p.channelName}' (context '${p.owner}') via an 'on ${p.pName}.<Event>' handler, ` +
-    `but its relay backend '${p.relayName}' neither hosts '${p.owner}' nor binds the ` +
-    `channel — the SSE relay can't legally serve those events, so the handler receives ` +
-    `nothing. Host '${p.owner}' on '${p.relayName}', or add a channelSource for ` +
-    `'${p.channelName}' to its 'channels:' clause.`,
+    `Deployable '${p.name}': ui '${p.uiName}' listens to '${p.owner}.${p.eventType}', ` +
+    `but its relay backend '${p.relayName}' neither hosts '${p.owner}' nor binds a ` +
+    `channel carrying the event, so the handler receives nothing. Host '${p.owner}' on ` +
+    `'${p.relayName}', or add a channelSource for the channel to its 'channels:' clause.`,
   "loom.event-sourcing-backend-unsupported": (p: { name: unknown }) =>
     `aggregate '${p.name}' is persistedAs: eventLog, but no backend deployable hosts this ` +
     `context, so there is no event-sourced storage emission target. Host the context on a ` +
@@ -305,7 +309,7 @@ export const messages = {
     `'${p.aggregate}.${p.field}' is masked, but its applier assigns it from ` +
     `'${p.event}.${p.eventField}', which carries no mask: the event answers that value in ` +
     `clear on '${p.aggregate}'s event stream (\`events(id)\`). Give '${p.event}.${p.eventField}' ` +
-    `the same \`mask unless\` if the value is sensitive.`,
+    `the same \`mask unless\`, or write \`exposed\` on '${p.aggregate}.${p.field}' to accept it.`,
   // ----------------------------------------------------------------------
   // reactors: src/ir/validate/checks/reactor-principal-checks.ts and the reactor routing checks
   // ----------------------------------------------------------------------

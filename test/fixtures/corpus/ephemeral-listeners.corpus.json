@@ -1,0 +1,72 @@
+{
+  "title": "an event carried only by ephemeral channels has at-most-once listeners, server-side ones included; a durable carrying channel keeps them durable",
+  "doc": "channels",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "Row 962 (docs/target-language.md section 5).  Shape A (`OrderPlaced`, only the ephemeral `Live` carries it): the listener runs once inline after the commit as the system principal, and a failing one leaves no effect and no parked delivery row.  Shape B (`OrderShipped`, the durable `Feed` also carries it): the fold is delivered through a delivery row.  Redelivery itself is not observable from `test e2e` (#5839); the at-most-once rule is pinned by test/ir/plan/channel-plan.test.ts.  The frozen backends refuse the model (`loom.target-frozen-unsupported`): its `Stuck` handler reads the built-in `DeadLetter`, which only node renders.",
+  "authzLadder": {
+    "//": "The receipt write gate (`requires currentUser.isSystem`) refuses every caller: only the in-process listener, running as the system principal, writes a receipt.  The dead-letter gate admits only an `operator`.  Both harness principals are callers and neither is an operator, so both arms are refused; neither gate reads a row, so each answers before any load and the seeded order's id addresses the by-id routes.",
+    "seed": {
+      "path": "/api/orders",
+      "body": {
+        "customer": "ladder",
+        "status": "Draft"
+      }
+    },
+    "gated": [
+      {
+        "label": "a caller cannot create a receipt",
+        "method": "POST",
+        "path": "/api/receipts",
+        "body": {
+          "order": "a0000000-0000-4000-8000-000000000001",
+          "customer": "manual",
+          "bySystem": false
+        }
+      },
+      {
+        "label": "a caller cannot update a receipt",
+        "method": "POST",
+        "path": "/api/receipts/{id}/update",
+        "body": {
+          "order": "a0000000-0000-4000-8000-000000000001",
+          "customer": "edited",
+          "bySystem": false
+        }
+      },
+      {
+        "label": "a caller cannot destroy a receipt",
+        "method": "DELETE",
+        "path": "/api/receipts/{id}"
+      },
+      {
+        "label": "a caller who is no operator cannot list the dead letters",
+        "method": "GET",
+        "path": "/api/dead_letters"
+      },
+      {
+        "label": "a caller who is no operator cannot read a dead letter: the gate runs before the load",
+        "method": "GET",
+        "path": "/api/dead_letters/{id}"
+      },
+      {
+        "label": "a caller who is no operator cannot read the dead letters through the handler",
+        "method": "GET",
+        "path": "/api/ops/stuck"
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 403,
+      "authorized": 403
+    },
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  }
+}

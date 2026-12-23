@@ -2,6 +2,7 @@ import { NodeFileSystem } from "langium/node";
 import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
+import { diagText } from "../../_helpers/diagnostics.js";
 
 // `api X from S` is not part of the language: a whole-subdomain api is
 // `api X has routes(of: S)` with `handlers` on S's contexts.  The
@@ -12,7 +13,7 @@ async function codes(source: string): Promise<{ code: string; message: string }[
   const doc = await parseHelper(services.Ddd)(source, { validation: true });
   return (doc.diagnostics ?? [])
     .filter((d) => d.severity === 1)
-    .map((d) => ({ code: String(d.code ?? ""), message: d.message }));
+    .map((d) => ({ code: String(d.code ?? ""), message: diagText(d) }));
 }
 
 const sys = (context: string, api: string) => `

@@ -21,6 +21,7 @@ import {
   isResource,
   isRetrieval,
   isTenancyDecl,
+  isUiChannelParam,
   isValueObject,
   isWorkflow,
   type Model,
@@ -72,6 +73,13 @@ export function checkRemovedForms(model: Model, accept: ValidationAcceptor): voi
           registry: node.registry?.$refText ?? "<Registry>",
         }),
         { node, keyword: "by", code: "loom.removed-tenancy-by" },
+      );
+    }
+    if (isUiChannelParam(node)) {
+      accept(
+        "error",
+        diagMessage("loom.removed-ui-channel", { name: node.name, ctx: node.context }),
+        { node, code: "loom.removed-ui-channel" },
       );
     }
     if (isAsTenantStmt(node)) {

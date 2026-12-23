@@ -51,6 +51,8 @@ system Shop {
   }
   deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3001 }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 async function loadUi(): Promise<UiIR> {
@@ -77,7 +79,6 @@ const uiOf = (pages: Partial<PageIR>[]): UiIR =>
     components: [],
     stores: [],
     apiParams: [],
-    channelParams: [],
     notifications: [],
     functions: [],
   }) as UiIR;

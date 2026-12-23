@@ -17,3 +17,7 @@
     resource st { for: Shop, kind: state, use: primary }
     deployable api { platform: python, contexts: [Shop], dataSources: [st], serves: A, port: 8081, auth: required }
   }
+
+language Domain {
+  term Order { plural: Orders }
+}

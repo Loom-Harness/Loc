@@ -34,6 +34,9 @@ system DomainSvc {
         operation deposit(amount: Money) {
           balance := Money { amount: balance.amount + amount.amount, currency: balance.currency }
         }
+        operation debit(amount: Money) {
+          balance := Money { amount: balance.amount - amount.amount, currency: balance.currency }
+        }
 
         // A BLOCK-BODY `function` (domain-services.md rev. 4) whose only
         // `return`s sit inside an `if` — the shape no fixture carried, because
@@ -210,5 +213,10 @@ system DomainSvc {
     expect(empty.items.length).toBe(0)
     expect(empty.total).toBe(0)
   }
+}
+language Domain {
+  term Account { plural: Accounts }
+  term RegisterAccount { plural: RegisterAccounts }
+  term MoveMoney { plural: MoveMoneys }
 }
 // loom-test-source: test/fixtures/corpus/domain-services.ddd

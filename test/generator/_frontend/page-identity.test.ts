@@ -59,6 +59,8 @@ system Shop {
   }
   deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3001 }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 const CTX: PageNameCtx = { aggregateNames: ["Order"], workflowNames: [] };
@@ -216,7 +218,6 @@ describe("buildPageModuleIndex — slot → the module that slot's page actually
       components: [],
       stores: [],
       apiParams: [],
-      channelParams: [],
       notifications: [],
       functions: [],
     } as UiIR;

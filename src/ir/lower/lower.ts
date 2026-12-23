@@ -793,6 +793,10 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
         if (entry.kind === "membership" && ttl?.$type === "MacroArgInt") {
           tenancy.inviteTtlDays = ttl.int;
         }
+        const founder = entry.binding?.args.find((a) => a.name === "founderRole")?.value;
+        if (entry.kind === "membership" && founder?.$type === "MacroArgRef") {
+          tenancy.founderRole = founder.ref;
+        }
       }
     }
   }
@@ -1652,14 +1656,15 @@ function lowerContext(
 }
 
 /** Lower a `channel <Name> { carries: … }` declaration (channels.md)
- *  to its IR record.  Structural only — no expressions.  Knob defaults
- *  reproduce today's in-process broadcast/ephemeral dispatch. */
+ *  to its IR record.  Structural only — no expressions.  `delivery`
+ *  defaults to broadcast; `retention` has no default. */
 function lowerChannel(c: Channel): ChannelIR {
   return {
     name: c.name,
     carries: c.carries.map((r) => r.$refText).filter((n) => n.length > 0),
     delivery: (c.delivery as ChannelIR["delivery"]) ?? "broadcast",
-    retention: (c.retention as ChannelIR["retention"]) ?? "ephemeral",
+    // Required (`loom.channel-retention-missing` stops the pipeline without it).
+    retention: c.retention as ChannelIR["retention"],
     ...(c.key ? { key: c.key } : {}),
   };
 }
@@ -1852,13 +1857,11 @@ function eventCapabilities(e: EventDecl): string[] {
 function lowerEvent(e: EventDecl, env: Env): EventIR {
   return {
     name: e.name,
-    // An event field takes no default; its `mask unless` lowers in the context
-    // env, so `currentUser` / `permissions.<name>` resolve, and every read that
-    // answers the event's stored payload redacts it (`eventPayloadMasks`).
-    fields: e.fields.map((f) => {
-      const lowered = lowerField(f);
-      return f.maskUnless ? { ...lowered, maskUnless: lowerExpr(f.maskUnless, env) } : lowered;
-    }),
+    // A field lowers in the context env: its default is what a stored payload
+    // lacking the field reads, and `mask unless` resolves `currentUser` /
+    // `permissions.<name>` for every read that answers the stored payload
+    // (`eventPayloadMasks`).
+    fields: e.fields.map((f) => lowerField(f, env)),
     ...(eventCapabilities(e).length > 0 ? { capabilities: eventCapabilities(e) } : {}),
     ...(e.published ? { declaredPublished: true as const } : {}),
     origin: originFor(e),

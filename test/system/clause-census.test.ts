@@ -101,6 +101,8 @@ function censusByFile(): Map<string, Map<string, number>> {
 const UNAUTHORED_CLAUSES: Record<string, string> = {
   // The removed `as tenant o { … }` spelling parses only to be refused.
   AsTenantStmt: "`as tenant o { … }` is a removed spelling, refused by `loom.removed-as-tenant`",
+  // The removed ui `channel` parameter parses only to be refused.
+  UiChannelParam: "`channel N: Ctx.Ch` in a ui is removed, refused by `loom.removed-ui-channel`",
   // `Area` LEFT this register, the way an entry is supposed to: it gained a
   // fixture, not a deletion. `web/src/examples/dashboard-system.ddd` now
   // hand-authors `area Ops { page Dashboard … area Billing { page Invoices … } }`

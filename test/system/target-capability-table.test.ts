@@ -247,10 +247,9 @@ const OWNED_WITNESSES: Readonly<Record<OwnedUiConstruct, (framework: string) => 
     }),
   "handler:live-event@ui": (fw) =>
     ownedWitness(fw, {
-      contextExtra: `event Placed is tenantOwned { customer: Customer id, at: datetime }
+      contextExtra: `published event Placed is tenantOwned { customer: Customer id, at: datetime }
       channel Lifecycle { carries: Placed  delivery: broadcast  retention: ephemeral }`,
-      uiExtra: `channel Live: Orders.Lifecycle
-    on Live.Placed(e) { toast("placed") }`,
+      uiExtra: `on Orders.Placed(e) { toast("placed") }`,
     }),
   "auth:ui-guard@deployable": (fw) => {
     // A LiveView ui reaches the `auth: ui` gate only as a bundle served by a
@@ -669,7 +668,7 @@ system M {
     maskSinkWitness(
       platform,
       "operation ping() { emit Pinged { p: id, ssn: ssn } }",
-      "event Pinged is tenantOwned { p: P id  ssn: string }\n    channel Out { carries: Pinged }",
+      "event Pinged is tenantOwned { p: P id  ssn: string }\n    channel Out { carries: Pinged  retention: ephemeral }",
     ),
   "unique:masked-field@aggregate": (platform) => maskSinkWitness(platform, "unique (ssn)"),
   "invariant:nested-valueobject@valueobject": (platform) =>

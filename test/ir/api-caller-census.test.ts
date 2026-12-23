@@ -58,6 +58,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { withoutBaseReadRoutes } from "../../src/ir/plan/base-reads.js";
 import { contextOperations } from "../../src/ir/plan/repo-polymorphic.js";
 import { resolveRoute } from "../../src/ir/plan/route-handler.js";
 import type { BoundedContextIR, LoomModel } from "../../src/ir/types/loom-ir.js";
@@ -77,6 +78,7 @@ import { API_BASE_PATH } from "../../src/util/api-base.js";
 import { lowerFirst, plural, snake } from "../../src/util/naming.js";
 import { requiredGoldenCaseNames } from "../_helpers/golden-coverage.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 import { corpusSource } from "../fixtures/corpus/harness.js";
 import { CORPUS } from "../fixtures/corpus/manifest.js";
@@ -298,6 +300,7 @@ function censusOf(model: LoomModel): Census {
   // aggregate's named factory (`openAccount`) names it, `api.<aggs>.create` calls it.
   const createIds = new Map<string, string>();
   const aggregates: string[] = [];
+  const builtinSlots = new Set<string>();
   for (const sys of model.systems) {
     // Only contexts a BACKEND deployable serves are exposed over HTTP; a
     // context no deployable ships has no route surface to call.
@@ -319,7 +322,10 @@ function censusOf(model: LoomModel): Census {
         // block cannot park a delivery, so no system's own suite can call them.
         const builtins = new Set(ctx.aggregates.filter((a) => a.builtin).map((a) => a.name));
         for (const op of contextOperations(ctx)) {
-          if (builtins.has(op.aggregate)) continue;
+          if (builtins.has(op.aggregate)) {
+            builtinSlots.add(`${ctx.name} ${op.method.toUpperCase()} ${op.path}`);
+            continue;
+          }
           if (op.kind === "create") createIds.set(op.aggregate, op.id);
           // A slot an explicit route claims is served by that route, which the
           // routed-handler pass below lists.
@@ -356,8 +362,9 @@ function censusOf(model: LoomModel): Census {
       const ctxs = sys.subdomains
         .flatMap((sd) => sd.contexts)
         .filter((c) => d.contextNames.includes(c.name));
-      for (const api of apisServedBy(d, sys.apis)) {
-        for (const route of api.routes) {
+      for (const written of apisServedBy(d, sys.apis)) {
+        // A base read's route is the base reader's, which the derived pass lists.
+        for (const route of withoutBaseReadRoutes(written, ctxs).routes) {
           // An unresolved target is `loom.route-handler-unresolved`'s problem.
           const resolved = resolveRoute(route, ctxs);
           if (!resolved) continue;
@@ -365,6 +372,8 @@ function censusOf(model: LoomModel): Census {
           const full = `${API_BASE_PATH}${route.path}`;
           const id = routedOpId(route.method, full);
           if (derived.some((x) => x.id === id)) continue;
+          // The written route of a built-in aggregate is that aggregate's own.
+          if (builtinSlots.has(`${ctx.name} ${route.method} ${full}`)) continue;
           derived.push({
             id,
             kind: "routedHandler",
@@ -713,7 +722,7 @@ const MUT_CALLED = `${MUT_HEAD}
 const MUT_CASE = (source: string): CensusCase => ({
   key: "mutation/widget",
   file: "(inline)",
-  source,
+  source: withPlurals(source),
 });
 
 describe("api caller census — mutation proof", () => {

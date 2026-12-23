@@ -16,6 +16,7 @@ import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
 import { ectoScope } from "../_helpers/ecto-scope.js";
 import { generateSystemFilesUnchecked } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -48,7 +49,7 @@ system Fleets {
 
 async function gen(platform: string, layout: Layout): Promise<Map<string, string>> {
   const files = await generateSystemFilesUnchecked(
-    model(platform, layout),
+    withPlurals(model(platform, layout)),
     "the capability table refuses `softDeletable` on an abstract base (no behavioural fixture runs it); this pins the emitter for the day one does",
   );
   return new Map([...files].map(([k, v]) => [k.replace(/^api\//, ""), v]));

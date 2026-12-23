@@ -26,3 +26,7 @@ system Shop {
   resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
   deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 4000 }
 }
+
+language Domain {
+  term Cart { plural: Carts }
+}

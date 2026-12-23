@@ -41,6 +41,7 @@ const FOLD_STATEMENT_DISPOSITION = {
   remove: "emit",
   let: "emit",
   emit: "reject",
+  append: "reject",
   call: "reject",
   precondition: "reject",
   requires: "reject",

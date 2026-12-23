@@ -170,3 +170,7 @@ system JavaReservedWords {
     expect(api.tickets.getById(a)).toThrow(404)
   }
 }
+
+language Domain {
+  term Ticket { plural: Tickets }
+}

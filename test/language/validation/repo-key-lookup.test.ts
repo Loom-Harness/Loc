@@ -11,6 +11,7 @@
 
 import { describe, expect, it } from "vitest";
 import { parseString } from "../../_helpers/parse.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const model = (body: string, agg = "unique (sku)  unique (region, name)") => `
   system S { subdomain M { context C {
@@ -27,7 +28,7 @@ const model = (body: string, agg = "unique (sku)  unique (region, name)") => `
   }}}`;
 
 async function errors(src: string) {
-  const { diagnostics } = await parseString(src, { validate: true });
+  const { diagnostics } = await parseString(withPlurals(src), { validate: true });
   return diagnostics
     .filter((d) => d.severity === 1)
     .map((d) => ({ code: String(d.code ?? ""), message: d.message }))

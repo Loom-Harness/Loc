@@ -119,7 +119,7 @@ system DevPlatform {
                 derived label: string = value + " (slug)"
             }
 
-            event ProjectArchived { project: Project id, at: datetime }
+            published event ProjectArchived { project: Project id, at: datetime }
             event ProjectArchivedRecorded { project: Project id, count: int }
             event ArchivalReset { project: Project id }
             // Infrastructure tick (scheduling.md) — fired by the `catalogSweep`
@@ -130,7 +130,7 @@ system DevPlatform {
             event CatalogSweepTick { project: Project id, at: datetime }
 
             // Channel — the event-transport contract carrying a context's events.
-            channel ProjectEvents { carries: [ProjectArchived, CatalogSweepTick] }
+            channel ProjectEvents { carries: [ProjectArchived, CatalogSweepTick], retention: ephemeral }
 
             // Payload family (PayloadDecl record forms) — the four sugar
             // keywords carry intent over the same record shape.
@@ -504,8 +504,7 @@ system DevPlatform {
         }
 
         // Live channel param + notification (UiChannelParam + UiNotification).
-        channel Live: Catalog.ProjectEvents
-        on Live.ProjectArchived(e) { toast("A project was archived") }
+        on Catalog.ProjectArchived(e) { toast("A project was archived") }
 
         // Extern UI function (UiFunction).
         function initials(name: string): string extern from "./helpers"
@@ -1011,4 +1010,18 @@ migration "2026-07-build-columns" {
     // migration runners' search_path does not include context schemas.
     // See docs/migrations.md §Data migrations.
     sql "UPDATE builds.builds SET total = 0 WHERE total IS NULL"
+}
+
+language Domain {
+  term Project { plural: Projects }
+  term Pipeline { plural: Pipelines }
+  term registerProject { plural: registerProjects }
+  term resolveProject { plural: resolveProjects }
+  term scanProjects { plural: scanProjectses }
+  term ArchivalTracker { plural: ArchivalTrackers }
+  term touchActive { plural: touchActives }
+  term Build { plural: Builds }
+  term promoteToProduction { plural: promoteToProductions }
+  term Engineer { plural: Engineers }
+  term Squad { plural: Squads }
 }

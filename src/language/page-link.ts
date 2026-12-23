@@ -34,7 +34,6 @@ import {
   isStringLit,
   isUi,
   isUiApiParam,
-  isUiChannelParam,
   isUiFunction,
   type Page,
   type PostfixChain,
@@ -92,8 +91,7 @@ function pageAt(ui: Ui, path: readonly string[]): Page | undefined {
 
 /** True when `head` names a top-level area of `ui` and no store. */
 export function namesArea(ui: Ui, head: string): boolean {
-  const taken = (m: AstNode) =>
-    (isStore(m) || isUiApiParam(m) || isUiChannelParam(m)) && m.name === head;
+  const taken = (m: AstNode) => (isStore(m) || isUiApiParam(m)) && m.name === head;
   if (ui.members.some(taken)) return false;
   return ui.members.some((m) => isArea(m) && m.name === head);
 }

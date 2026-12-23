@@ -28,11 +28,8 @@ context Accounts {
 describe("TS/Hono generator — field access modifiers", () => {
   it("toWire serializer excludes `internal` and `secret` from response", async () => {
     const files = await gen(FIXTURE);
-    const repo = nodeFile(files, "db/repositories/account-repository.ts");
-    expect(repo, "account-repository.ts should be emitted").toBeDefined();
-    // Locate the toWire body specifically — repository file may
-    // contain field names in other contexts (column maps, etc.).
-    const toWire = (repo ?? "").match(/toWire\([\s\S]*?\n\}/)?.[0] ?? "";
+    const toWire = [...files].find(([p]) => p.endsWith("/account.wire.ts"))?.[1];
+    expect(toWire, "account.wire.ts should be emitted").toBeDefined();
     expect(toWire, "handle (editable) projected").toMatch(/handle/);
     expect(toWire, "slug (immutable) projected").toMatch(/slug/);
     expect(toWire, "passwordHash (secret) must NOT be in response").not.toMatch(/passwordHash/);

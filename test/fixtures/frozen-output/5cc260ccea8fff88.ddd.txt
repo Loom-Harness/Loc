@@ -52,3 +52,8 @@ system Bank {
     port: 4000
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+  term Statement { plural: Statements }
+}

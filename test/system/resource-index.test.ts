@@ -12,6 +12,7 @@ import type { LoomDiagnostic } from "../../src/ir/validate/validate.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const system = (resource: string) => `
   system Shop {
@@ -38,7 +39,7 @@ const sqlOf = (files: Map<string, string>): string =>
     .join("\n");
 
 async function diags(source: string): Promise<LoomDiagnostic[]> {
-  const { model } = await parseString(source, { validate: false });
+  const { model } = await parseString(withPlurals(source), { validate: false });
   return validateLoomModel(enrichLoomModel(lowerModel(model))).filter((d) =>
     (d.code ?? "").startsWith("loom.resource-index-"),
   );
@@ -47,8 +48,10 @@ async function diags(source: string): Promise<LoomDiagnostic[]> {
 describe("resource index: → Postgres index DDL", () => {
   it("emits a non-unique single-column index on the named entity's table", async () => {
     const files = await generateSystemFiles(
-      system(
-        `resource ordState { for: Ordering, kind: state, use: primarySql, index: [Customer.status] }`,
+      withPlurals(
+        system(
+          `resource ordState { for: Ordering, kind: state, use: primarySql, index: [Customer.status] }`,
+        ),
       ),
     );
     expect(sqlOf(files)).toMatch(/CREATE INDEX "?customers_status_idx"? ON \S+ \("?status"?\)/);
@@ -57,8 +60,10 @@ describe("resource index: → Postgres index DDL", () => {
 
   it("emits a composite index over the named columns in order", async () => {
     const files = await generateSystemFiles(
-      system(
-        `resource ordState { for: Ordering, kind: state, use: primarySql, index: [Customer.(status, lastName)] }`,
+      withPlurals(
+        system(
+          `resource ordState { for: Ordering, kind: state, use: primarySql, index: [Customer.(status, lastName)] }`,
+        ),
       ),
     );
     expect(sqlOf(files)).toMatch(
@@ -68,8 +73,10 @@ describe("resource index: → Postgres index DDL", () => {
 
   it("targets a contained part's table (inner entity)", async () => {
     const files = await generateSystemFiles(
-      system(
-        `resource ordState { for: Ordering, kind: state, use: primarySql, index: [Line.sku] }`,
+      withPlurals(
+        system(
+          `resource ordState { for: Ordering, kind: state, use: primarySql, index: [Line.sku] }`,
+        ),
       ),
     );
     expect(sqlOf(files)).toMatch(/CREATE INDEX "?lines_sku_idx"? ON \S+ \("?sku"?\)/);
@@ -77,7 +84,7 @@ describe("resource index: → Postgres index DDL", () => {
 
   it("emits no manual index when none is declared", async () => {
     const files = await generateSystemFiles(
-      system(`resource ordState { for: Ordering, kind: state, use: primarySql }`),
+      withPlurals(system(`resource ordState { for: Ordering, kind: state, use: primarySql }`)),
     );
     expect(sqlOf(files)).not.toContain("customers_status_idx");
   });

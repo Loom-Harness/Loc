@@ -70,3 +70,7 @@ system HandlerUnionResult {
     expect(api.tickets.getById(t)).toThrow(404)
   }
 }
+
+language Domain {
+  term Ticket { plural: Tickets }
+}

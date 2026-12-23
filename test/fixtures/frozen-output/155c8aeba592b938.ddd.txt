@@ -33,3 +33,8 @@ system Shop {
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
   deployable web { platform: flutter targets: api ui: WebApp { Shop: api } port: 3005 }
 }
+
+language Domain {
+  term Product { plural: Products }
+  term Topic { plural: Topics }
+}

@@ -53,7 +53,9 @@ system Demo {
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
   deployable web { platform: feliz design: corporate targets: api ui: Web { C: api } port: 3001 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 async function appFs(): Promise<string> {
   const files = await generateSystemFiles(SYS);
@@ -162,7 +164,9 @@ system Demo {
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
   deployable web { platform: feliz design: corporate targets: api ui: Web { C: api } port: 3001 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 async function hardFs(): Promise<string> {
   const files = await generateSystemFiles(HARD);

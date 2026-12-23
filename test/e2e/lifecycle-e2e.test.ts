@@ -55,6 +55,7 @@ import { describe, expect, it } from "vitest";
 import { applyGradleMirror } from "../../scripts/gradle-mirror.mjs";
 import type { PlatformOperations } from "../../src/platform/operations.js";
 import { platformFor } from "../../src/platform/registry.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 import { declareRunPrecondition } from "./support/run-precondition.js";
 
@@ -321,7 +322,7 @@ describe.runIf(RUN)("lifecycle: reboot, regenerate, broker outage, DB pause", ()
         return r;
       };
       const generate = (v2: boolean, migration: string) => {
-        fs.writeFileSync(src, fixture(cell, v2));
+        fs.writeFileSync(src, withPlurals(fixture(cell, v2), fixture(cell, false)));
         sh(`node ${cli} migrate add ${migration} ${src}`, dir);
         sh(
           `node ${cli} scaffold ${src} -o ${out} && node ${cli} generate system ${src} -o ${out}`,
@@ -677,7 +678,7 @@ describe.runIf(RUN)("lifecycle: fail closed on security env", () => {
       const src = path.join(dir, "gate.ddd");
       const out = path.join(dir, "out");
       const compose = `docker compose -p ${project}`;
-      fs.writeFileSync(src, authFixture(cell));
+      fs.writeFileSync(src, withPlurals(authFixture(cell)));
       sh(`node ${cli} migrate add initial ${src}`, dir);
       sh(
         `node ${cli} scaffold ${src} -o ${out} && node ${cli} generate system ${src} -o ${out}`,

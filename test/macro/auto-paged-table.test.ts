@@ -38,6 +38,8 @@ system S {
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
   deployable web { platform: web design: mantine, targets: api, ui: Web { T: api }, port: 3001 }
 }
+
+language Domain { term Task { plural: Tasks } }
 `;
 
 const pageTsx = async (pageBody: string, repoBody = "", aggBody = ""): Promise<string> => {

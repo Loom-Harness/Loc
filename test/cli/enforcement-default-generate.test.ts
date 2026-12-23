@@ -44,6 +44,8 @@ function model(gate: string, reads = true, enforcement = ""): string {
   api SupportApi has routes(of: S)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
 }
+
+language Domain { term Ticket { plural: Tickets } }
 `;
 }
 

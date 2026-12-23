@@ -17,6 +17,7 @@
 // frozen backend (`loom.target-frozen-unsupported`).
 
 import { contextForDeployable } from "../ir/enrich/builtin-hosting.js";
+import { withoutBaseReadHandlers, withoutBaseReadRoutes } from "../ir/plan/base-reads.js";
 import { withoutScaffoldedHandlers, withScaffoldedApiDerived } from "../ir/plan/frozen-scaffold.js";
 import {
   scaffoldedQueryRoutes,
@@ -35,11 +36,15 @@ export function contextForEmission<C extends BoundedContextIR>(
   apis: readonly ApiIR[],
 ): C {
   const view = contextForDeployable(ctx, d);
-  return isFrozen(d) ? withoutScaffoldedHandlers(withoutScaffoldedQueryReads(view), apis) : view;
+  const emitted = isFrozen(d)
+    ? withoutScaffoldedHandlers(withoutScaffoldedQueryReads(view), apis)
+    : view;
+  return withoutBaseReadHandlers(emitted);
 }
 
-/** `sys` as deployable `d` emits it: on a frozen backend, its apis without the
- *  routes macros wrote to the reads `contextForEmission` drops. */
+/** `sys` as deployable `d` emits it: its apis without the routes the base
+ *  reader serves, and on a frozen backend without the routes macros wrote to
+ *  the reads `contextForEmission` drops. */
 export function systemForEmission<
   S extends {
     readonly apis: readonly ApiIR[];
@@ -49,10 +54,12 @@ export function systemForEmission<
     }[];
   },
 >(sys: S, d: Pick<DeployableIR, "platform">): S {
-  if (!isFrozen(d)) return sys;
   const contexts = sys.subdomains.flatMap((s) => s.contexts);
   let changed = false;
-  const apis = sys.apis.map((api) => {
+  const apis = sys.apis.map((declared) => {
+    const api = withoutBaseReadRoutes(declared, contexts);
+    if (api !== declared) changed = true;
+    if (!isFrozen(d)) return api;
     const skipped = scaffoldedQueryRoutes(api, contexts);
     const kept =
       skipped.size === 0 ? api : { ...api, routes: api.routes.filter((r) => !skipped.has(r)) };

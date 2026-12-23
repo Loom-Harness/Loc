@@ -62,3 +62,9 @@ system Shop {
         port: 3002
     }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term Order { plural: Orders }
+  term placeOrder { plural: placeOrders }
+}

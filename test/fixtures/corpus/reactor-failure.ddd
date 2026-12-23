@@ -102,3 +102,9 @@ system ReactorFailure {
     expect(api.tickets.getById(spare)).toThrow(404)
   }
 }
+
+language Domain {
+  term Ticket { plural: Tickets }
+  term Survey { plural: Surveys }
+  term AskForRating { plural: AskForRatings }
+}

@@ -51,6 +51,8 @@ system Storage {
   storage pg { type: postgres }
   resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
 }
+
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } }
 `);
     expect(errors.map(diagText)).toEqual([]);
     const [party, customer] = aggs(model);
@@ -71,7 +73,9 @@ system Storage {
         resource partiesState { for: Parties, kind: state, use: pg,
           inheritanceUsing: { Party: ownTable, Person: ownTable } }
       }
-    `);
+    
+language Domain { term Party { plural: Parties } term Person { plural: Persons } }
+`);
     expect(errors.map(diagText)).toEqual([]);
     const [party, person] = aggs(model);
     expect(declaredInheritanceOf(party)).toBe("ownTable");
@@ -89,12 +93,16 @@ system Storage {
         resource partiesState { for: Parties, kind: state, use: pg,
           inheritanceUsing: { Party: ownTable, Ledger: ownTable } }
       }
-    `);
+    
+language Domain { term Party { plural: Parties } term Ledger { plural: Ledgers } }
+`);
     expect(errors.map((e) => e.code)).toContain("loom.resource-layout-on-event-sourced");
   });
 
   it("omits inheritance fields on a plain aggregate", async () => {
-    const { model, errors } = await parse(`context T { aggregate Cart { name: string } }`);
+    const { model, errors } = await parse(`context T { aggregate Cart { name: string } }
+language Domain { term Cart { plural: Carts } }
+`);
     expect(errors.map(diagText)).toEqual([]);
     const [cart] = aggs(model);
     expect(cart.isAbstract).toBe(false);
@@ -109,7 +117,9 @@ system Storage {
         storage pg { type: postgres }
         resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Party: tpt } }
       }
-    `);
+    
+language Domain { term Party { plural: Parties } }
+`);
     expect(errors.length).toBeGreaterThan(0);
   });
 });
@@ -126,6 +136,8 @@ system Sys {
   storage pg { type: postgres }
   resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
 }
+
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } }
 `;
 
   it("threads isAbstract / extendsAggregate / inheritanceUsing onto AggregateIR", async () => {
@@ -151,7 +163,9 @@ describe("aggregate inheritance — validator (I1)", () => {
         aggregate Party { name: string }
         aggregate Customer extends Party { creditLimit: decimal }
       }
-    `);
+    
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } }
+`);
     expect(codes(errors)).toContain("loom.extends-non-abstract");
   });
 
@@ -163,6 +177,8 @@ system Storage {
   storage pg { type: postgres }
   resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Cart: sharedTable } }
 }
+
+language Domain { term Cart { plural: Carts } }
 `);
     expect(codes(errors)).toContain("loom.inheritance-modifier-misplaced");
   });
@@ -175,7 +191,9 @@ system Storage {
           operation rename(to: string) { name := to }
         }
       }
-    `);
+    
+language Domain { term Party { plural: Parties } }
+`);
     expect(codes(errors)).toContain("loom.abstract-aggregate-behavior");
   });
 
@@ -209,6 +227,8 @@ system Storage {
   storage pg { type: postgres }
   resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
 }
+
+language Domain { term Party { plural: Parties } term Address { plural: Addresses } term Customer { plural: Customers } }
 `);
     expect(codes(errors)).toContain("loom.abstract-aggregate-contains");
   });
@@ -233,6 +253,8 @@ system Storage {
   storage pg { type: postgres }
   resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
 }
+
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } term Address { plural: Addresses } }
 `);
     expect(codes(errors)).not.toContain("loom.abstract-aggregate-contains");
   });
@@ -244,7 +266,9 @@ system Storage {
         aggregate Customer extends Party { creditLimit: decimal }
         repository Parties for Party { }
       }
-    `);
+    
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } }
+`);
     expect(codes(errors)).toContain("loom.removed-repository");
   });
 
@@ -261,7 +285,9 @@ system Storage {
         storage pg { type: postgres }
         resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
       }
-    `);
+    
+language Domain { term Party { plural: Parties } term Ledger { plural: Ledgers } }
+`);
     expect(codes(errors)).not.toContain("loom.es-tph-forced-own-table");
     expect(codes(errors)).not.toContain("loom.tph-own-override-unsupported");
     const [, ledger] = aggs(model);
@@ -290,6 +316,8 @@ system Storage {
   storage pg { type: postgres }
   resource tState { for: T, kind: state, use: pg, shape: { Customer: embedded }, inheritanceUsing: { Party: sharedTable } }
 }
+
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } term Address { plural: Addresses } }
 `);
     expect(codes(errors)).toContain("loom.es-tph-forced-own-table");
     // The message must name the SHAPE, not the event-sourced arm it shares a
@@ -315,6 +343,8 @@ system Storage {
   storage pg { type: postgres }
   resource tState { for: T, kind: state, use: pg, shape: { Customer: embedded }, inheritanceUsing: { Party: sharedTable, Customer: ownTable } }
 }
+
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } term Address { plural: Addresses } }
 `);
     expect(codes(errors)).not.toContain("loom.es-tph-forced-own-table");
     // …and the sanctioned opt-out must not trip the voluntary-override gate,
@@ -337,6 +367,8 @@ system Storage {
   storage pg { type: postgres }
   resource tState { for: T, kind: state, use: pg, shape: { Customer: embedded }, inheritanceUsing: { Party: ownTable, Customer: ownTable } }
 }
+
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } term Address { plural: Addresses } }
 `);
     expect(codes(errors)).not.toContain("loom.es-tph-forced-own-table");
   });
@@ -351,7 +383,9 @@ system Storage {
         storage pg { type: postgres }
         resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Party: sharedTable, Ledger: ownTable } }
       }
-    `);
+    
+language Domain { term Party { plural: Parties } term Ledger { plural: Ledgers } }
+`);
     expect(codes(errors)).toContain("loom.resource-layout-on-event-sourced");
   });
 
@@ -370,6 +404,8 @@ system Storage {
   storage pg { type: postgres }
   resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Party: sharedTable, LegacyVendor: ownTable } }
 }
+
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } term LegacyVendor { plural: LegacyVendors } }
 `);
     expect(codes(errors)).toContain("loom.tph-own-override-unsupported");
     expect(errors.some((e) => /LegacyVendor/.test(diagText(e)))).toBe(true);
@@ -393,6 +429,8 @@ system Storage {
   storage pg { type: postgres }
   resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
 }
+
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } term Address { plural: Addresses } }
 `);
     expect(codes(errors)).not.toContain("loom.tph-contains-unsupported");
   });
@@ -412,6 +450,8 @@ system Storage {
   storage pg { type: postgres }
   resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Party: ownTable, Customer: ownTable } }
 }
+
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } term Address { plural: Addresses } }
 `);
     expect(codes(errors)).not.toContain("loom.tph-contains-unsupported");
   });
@@ -429,6 +469,8 @@ system Sys {
   storage pg { type: postgres }
   resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: ownTable, Customer: ownTable } }
 }
+
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } }
 `;
 
   it("merges base fields ahead of own fields in the concrete's wireShape", async () => {
@@ -452,6 +494,8 @@ system Sys {
   storage pg { type: postgres }
   resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: ownTable, Customer: ownTable } }
 }
+
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } }
 `;
     const enriched = enrichLoomModel(lowerModel(await parseValid(hostSource(SRC2))));
     const ctx = enriched.systems[0]!.subdomains[0]!.contexts.find((c) => c.name === "Parties")!;
@@ -494,6 +538,8 @@ system Sys {
     serves: PartiesApi
   }
 }
+
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } }
 `;
 
   it("gates a sharedTable (TPH) hierarchy as a not-implemented error (IR-validate)", async () => {
@@ -508,6 +554,8 @@ system Sys {
   storage pg { type: postgres }
   resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable, Customer: sharedTable } }
 }
+
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } }
 `;
     const diags = validateLoomModel(enrichLoomModel(lowerModel(await parseValid(SHARED))));
     const errors = diags.filter((d) => d.severity === "error" && /TPH/.test(d.message));
@@ -525,6 +573,8 @@ system Sys {
     }
   }
 }
+
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } }
 `;
     const diags = validateLoomModel(enrichLoomModel(lowerModel(await parseValid(DEFAULTED))));
     const errors = diags.filter((d) => d.severity === "error" && /sharedTable/.test(d.message));
@@ -589,6 +639,8 @@ system Storage {
   storage pg { type: postgres }
   resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Party: ownTable, Customer: ownTable } }
 }
+
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } term Order { plural: Orders } }
 `);
     expect(codes(errors)).toContain("loom.polymorphic-id-ref-unsupported");
   });
@@ -612,7 +664,9 @@ system Sys {
   resource partiesState { for: Parties, kind: state, use: primary, inheritanceUsing: { Party: ownTable, Customer: ownTable, Supplier: ownTable } }
   api PartiesApi has routes(of: Parties)
   deployable api { platform: ${platformSource(platform)} contexts: [Parties] dataSources: [partiesState] port: ${port} serves: PartiesApi }
-}`;
+}
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } term Supplier { plural: Suppliers } }
+`;
 
   it("emits a .NET polymorphic reader: abstract Party base + delegating PartyRepository", async () => {
     const files = await generateSystemFiles(TPC_TWO_CONCRETE("dotnet", 5000));
@@ -689,7 +743,9 @@ system Sys {
   resource partiesState { for: Parties, kind: state, use: primary, inheritanceUsing: { Party: sharedTable } }
   api PartiesApi has routes(of: Parties)
   deployable api { platform: node contexts: [Parties] dataSources: [partiesState] port: 3000 serves: PartiesApi }
-}`;
+}
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } term Supplier { plural: Suppliers } }
+`;
 
   it("does not gate a TPH hierarchy hosted by a Hono backend", async () => {
     const diags = validateLoomModel(enrichLoomModel(lowerModel(await parseValid(TPH))));
@@ -768,7 +824,8 @@ system Sys {
 
   it("emits a matching shared-table migration (no per-concrete tables)", async () => {
     const files = await generateSystemFiles(TPH);
-    const sql = [...files.entries()].find(([p]) => /^api\/migrations\/.*\.sql$/.test(p))?.[1] ?? "";
+    const sql =
+      [...files.entries()].find(([p]) => /^api\/migrations\/contexts\/.*\.sql$/.test(p))?.[1] ?? "";
     // The Parties context lands in its own `parties` Postgres schema.
     expect(sql).toMatch(/CREATE TABLE "parties"\."parties" \(/);
     expect(sql).toMatch(/"kind" TEXT NOT NULL/);
@@ -790,6 +847,8 @@ system Storage {
   storage pg { type: postgres }
   resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
 }
+
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } term Order { plural: Orders } }
 `);
     expect(codes(errors)).not.toContain("loom.polymorphic-id-ref-unsupported");
   });
@@ -827,6 +886,8 @@ system Storage {
   storage pg { type: postgres }
   resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Party: ownTable, Customer: ownTable } }
 }
+
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } term Order { plural: Orders } }
 `);
     expect(codes(errors)).toContain("loom.polymorphic-id-ref-unsupported");
   });
@@ -847,6 +908,8 @@ system Storage {
   storage pg { type: postgres }
   resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Party: sharedTable, LegacyVendor: ownTable } }
 }
+
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } term LegacyVendor { plural: LegacyVendors } term Order { plural: Orders } }
 `);
     expect(codes(errors)).toContain("loom.polymorphic-id-ref-mixed-strategy");
     expect(errors.some((e) => /LegacyVendor/.test(diagText(e)))).toBe(true);
@@ -867,6 +930,8 @@ system Storage {
   storage pg { type: postgres }
   resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Party: sharedTable, Supplier: sharedTable } }
 }
+
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } term Supplier { plural: Suppliers } term Order { plural: Orders } }
 `);
     expect(codes(errors)).not.toContain("loom.polymorphic-id-ref-mixed-strategy");
     expect(codes(errors)).not.toContain("loom.polymorphic-id-ref-unsupported");
@@ -890,7 +955,9 @@ system Sys {
   resource partiesState { for: Parties, kind: state, use: primary, inheritanceUsing: { Party: sharedTable } }
   api PartiesApi has routes(of: Parties)
   deployable api { platform: node contexts: [Parties] dataSources: [partiesState] port: 3000 serves: PartiesApi }
-}`;
+}
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } term Address { plural: Addresses } term Supplier { plural: Suppliers } }
+`;
     const files = await generateSystemFiles(SRC);
     const schema = nodeFile(files, "api/db/schema.ts") ?? "";
     // The part gets its own table…
@@ -904,7 +971,8 @@ system Sys {
     const repo = files.get("api/parties/customer.repository.ts") ?? "";
     expect(repo).toMatch(/from\(schema\.addresses\).+parentId/s);
     // The migration FKs `addresses` to the shared `parties` table.
-    const sql = [...files.entries()].find(([p]) => /^api\/migrations\/.*\.sql$/.test(p))?.[1] ?? "";
+    const sql =
+      [...files.entries()].find(([p]) => /^api\/migrations\/contexts\/.*\.sql$/.test(p))?.[1] ?? "";
     expect(sql).toMatch(/CREATE TABLE "parties"\."addresses"/);
     expect(sql).toMatch(/FOREIGN KEY \("party_id"\) REFERENCES "parties"\."parties"/);
   });

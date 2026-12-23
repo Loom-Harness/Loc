@@ -77,4 +77,8 @@ system CoalesceRewrite {
     api.notes.destroy(spare)
   }
 }
+language Domain {
+  term Note { plural: Notes }
+  term TagNote { plural: TagNotes }
+}
 // loom-test-source: test/fixtures/corpus/coalesce-rewrite.ddd

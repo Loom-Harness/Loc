@@ -39,3 +39,11 @@ system W {
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: elixir design: coreComponents, contexts: [C], dataSources: [st], port: 4000, auth: required, serves: none }
 }
+
+language Domain {
+  term Ticket { plural: Tickets }
+  term Tag { plural: Tags }
+  term openTicket { plural: openTickets }
+  term openMany { plural: openManies }
+  term tagIt { plural: tagIts }
+}

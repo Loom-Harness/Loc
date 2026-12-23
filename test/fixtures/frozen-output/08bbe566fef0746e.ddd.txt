@@ -24,3 +24,8 @@ system Library {
     ui: WebApp, port: 4000, design: coreComponents, serves: none
   }
 }
+
+language Domain {
+  term Project { plural: Projects }
+  term Task { plural: Tasks }
+}

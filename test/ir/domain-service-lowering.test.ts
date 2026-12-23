@@ -25,6 +25,8 @@ const SRC = `
       }
     }
   }
+
+language Domain { term Customer { plural: Customers } term Cart { plural: Carts } }
 `;
 
 // A `reading`-tier service: its body runs a read-only repository query, which
@@ -39,6 +41,8 @@ const READING_SRC = `
       }
     }
   }
+
+language Domain { term Account { plural: Accounts } }
 `;
 
 describe("lowering — domainService", () => {

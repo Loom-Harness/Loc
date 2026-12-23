@@ -383,6 +383,9 @@ export async function generateSystemFilesFromLoom(
   return withHatchStubs(generateSystemsFromLoom(loom, options));
 }
 
+/** A whole `language Name { term X { … } … }` block. */
+const LANGUAGE_BLOCK = /^[ \t]*language\s+\w+\s*\{(?:[^{}]|\{[^{}]*\})*\}/gm;
+
 /**
  * Emit ONE backend's project for a fixture written as bare `context { … }`
  * blocks, through the orchestrator the CLI runs.
@@ -406,6 +409,9 @@ export async function generateBackendFiles(
   // the subdomain the contexts are spliced into.
   const userBlock = /^\s*user\s*\{[^{}]*\}/.exec(contexts)?.[0];
   if (userBlock) contexts = contexts.slice(userBlock.length);
+  // `language` is a top-level declaration: hoisted out to the end of the file.
+  const dictionaries = contexts.match(LANGUAGE_BLOCK) ?? [];
+  contexts = contexts.replace(LANGUAGE_BLOCK, "");
   const names = [...contexts.matchAll(/\bcontext\s+([A-Z]\w*)\b[^{}]*\{/g)].map((m) => m[1]!);
   if (names.length === 0) {
     throw new Error("generateBackendFiles: the fixture declares no `context Name { … }` block");
@@ -441,6 +447,7 @@ export async function generateBackendFiles(
     "    serves: FixtureApi",
     "  }",
     "}",
+    ...dictionaries,
   ].join("\n");
   const files = await generateSystemFiles(source, options);
   const out = new Map<string, string>();

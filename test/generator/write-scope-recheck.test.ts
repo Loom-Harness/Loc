@@ -77,6 +77,8 @@ system F3 {
   resource booksState { for: Books, kind: state, use: primary }
   deployable d { platform: ${platformSource(platform)}  contexts: [Books]  dataSources: [booksState]  serves: BooksApi  port: 4000  auth: required tenant: user.tenantId }
 }
+
+language Domain { term Ledger { plural: Ledgers } term Tag { plural: Tags } term Org { plural: Orgs } }
 `;
 
 async function contextOf(platform: string, policy?: string) {

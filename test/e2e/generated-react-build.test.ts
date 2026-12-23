@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { EXTERN_FUNCTION_DIR } from "../../src/generator/_frontend/extern-shim.js";
+import { forReferencePair } from "../_helpers/api-reads.js";
 import { injectDesign as rewriteDesign } from "../_helpers/design-inject.js";
 import { withoutRefusedThemeTokens } from "../_helpers/theme.js";
 import {
@@ -186,7 +187,7 @@ describe.skipIf(!ENABLED)(
             // and we need to override it.  `injectDesign` rewrites an
             // existing slot in place rather than duplicating.
             const original = fs.readFileSync(path.join(repoRoot, ddd), "utf-8");
-            const mutated = injectDesign(original, packId(pack));
+            const mutated = forReferencePair(injectDesign(original, packId(pack)));
             const dddPath = path.join(outDir, "_mutated.ddd");
             fs.writeFileSync(dddPath, mutated);
             await sh(

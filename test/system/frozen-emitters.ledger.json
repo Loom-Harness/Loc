@@ -106,7 +106,6 @@
       "src/generator/java/emit/domain-service.ts": "18ec27e40b083b2437c416c02bc044560d30b6627eccfb63d00b27c24300ade7",
       "src/generator/java/explicit-handlers-emit.ts": "e7e9ff2bac6ddb9911596f12e601d40d540b03e5f573f0399b3890081de2ac8b",
       "src/generator/python/emit/domain-service.ts": "938d4123ef5a5cd84f7cd87ce983f60fbf24cd8356e7844ea664a127b3fc87b4",
-      "src/generator/python/explicit-handlers-emit.ts": "a2fbd8a9dbf180087e5ffc422cf4132dcada6a76ef5eb272cc8365f158fa4bf4",
       "src/generator/python/repository-port-builder.ts": "3ac31d801d472d86d790c1521fc1017a357346057f172d96188d2aef680ed48a"
     }
   },
@@ -121,17 +120,30 @@
     }
   },
   {
-    "kind": "byte-identical",
-    "why": "The mutating domain-service tier is gone from the language (loom.domain-service-changes-aggregate), so the code that rendered it is removed; every remaining model's output is byte-identical (frozen-output locks minted with the compiler before the change).",
+    "kind": "flow-through",
+    "why": "#7712: the synthesised repository is named by the shared repositoryName (plural, else <Agg>Repository); output is unchanged for declared plurals (frozen-output lock). Supersedes the ReadRepo rename entry for these two files.",
     "reviewUntil": "2027-01-21",
     "files": {
-      "src/generator/dotnet/workflow-emit.ts": "452e22f6308076bcffba9733a5192f064b6ee5348e2a4353d7584d148ef7566f",
-      "src/generator/elixir/domain-service-emit.ts": "55dbeb3189eb84460c015a7279550660991b9a32bbeca0a4f5a3d402af311355",
-      "src/generator/elixir/render-expr.ts": "0701aaba72d00ad1531cb7295fdeb48671d01fd174d367b7a00b78a065e0f6e4",
-      "src/generator/elixir/vanilla/save-plan.ts": "6d8a5d6323a9334b48f887b94af3d6f019e5f41f8d1122d8e43cb7db8d9579f1",
-      "src/generator/elixir/vanilla/workflow-execution-emit.ts": "975e2a57a046077e7ba0659440d0f1bdd47c8c0336d62eae718952365801e6cd",
-      "src/generator/java/emit/workflow.ts": "3b2f39303d57c9734e3bd528c5ed1b9de3351082cc7e274419d90d47582fc814",
-      "src/generator/python/workflows-builder.ts": "fae724822c7fb2d908c1f8fced32502110db299cc4647c276092a3b10b8d72cd"
+      "src/generator/python/explicit-handlers-emit.ts": "2d19a5aef1adf54a63bc00e2b18ae85d543941c141b9c9e4e6121c5371a76e99",
+      "src/generator/python/workflows-builder.ts": "d4442e45a9db79470ec6fdeed546487c14784e75ee7acff47bfb02276770cf72"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "The elixir LiveView listener reads the event's context from the listener itself (on Ctx.Event replaced the ui channel parameter); output for a rewritten model is unchanged",
+    "reviewUntil": "2027-01-21",
+    "files": {
+      "src/generator/elixir/liveview-emit.ts": "9b6241aaefd454f0c05bdfb5a24cef7b03569bb4f74a47657f2e36edc28c0953"
+    }
+  },
+  {
+    "kind": "byte-identical",
+    "why": "import path only: joinReadFieldNames moved to src/ir/util/join-read.ts",
+    "reviewUntil": "2027-01-21",
+    "files": {
+      "src/generator/dotnet/query-projection-emit.ts": "c15ef576255b1d15cd9851bfe57c8dd742fcead5bfdc1974da0849fe7e6a4e7e",
+      "src/generator/java/emit/query-projection-reads.ts": "1c628c7dfcb078c1ebc7f29b90c7aedbd2e82916a25ff46f0db0ccb4fda5d5db",
+      "src/generator/python/query-projections-builder.ts": "ca3c859c76523632343f89dd6cf0090ca4a9e4b81307faac0b179aea78e9a5fc"
     }
   }
 ]

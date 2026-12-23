@@ -66,7 +66,9 @@ ${extraMembers}
       }
     }
   }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
   const { model } = await parseString(src);
   let ctx: BoundedContext | undefined;
   for (const sm of model.members ?? []) {

@@ -18,7 +18,6 @@
 //                                   `published`, or that carries a masked field
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { isPublishedDecl } from "../../plan/published-part.js";
 import {
   isCrossTenantEvent,
   type TenantlessBody,
@@ -214,9 +213,8 @@ function checkCrossTenantRaises(
 
 /** A ui may listen to an org-less event: its channel is `delivery:
  *  broadcast`, so one message reaches every signed-in browser.  The event is
- *  then seen by every org, so it must be `published` (a contract every org
- *  reads) and carry no masked field (no caller-specific redaction applies to
- *  a broadcast). */
+ *  then seen by every org, so it carries no masked field: no caller-specific
+ *  redaction applies to a broadcast. */
 function checkUiListeners(sys: SystemIR, diags: LoomDiagnostic[]): void {
   if (sys.tenancy === undefined) return;
   const orgless = new Map(
@@ -234,26 +232,17 @@ function checkUiListeners(sys: SystemIR, diags: LoomDiagnostic[]): void {
       if (!ev || seen.has(ev.name)) continue;
       seen.add(ev.name);
       const masked = ev.fields.find((f) => f.maskUnless !== undefined);
-      const source = `${sys.name}/${ui.name}`;
-      if (!isPublishedDecl(ev)) {
-        diags.push({
-          severity: "error",
-          code: "loom.cross-tenant-event-ui",
-          message: diagMessage("loom.cross-tenant-event-ui", { ui: ui.name, event: ev.name }),
-          source,
-        });
-      } else if (masked) {
-        diags.push({
-          severity: "error",
-          code: "loom.cross-tenant-event-ui",
-          message: diagMessage("loom.cross-tenant-event-ui#masked", {
-            ui: ui.name,
-            event: ev.name,
-            field: masked.name,
-          }),
-          source,
-        });
-      }
+      if (!masked) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.cross-tenant-event-ui",
+        message: diagMessage("loom.cross-tenant-event-ui#masked", {
+          ui: ui.name,
+          event: ev.name,
+          field: masked.name,
+        }),
+        source: `${sys.name}/${ui.name}`,
+      });
     }
   }
 }

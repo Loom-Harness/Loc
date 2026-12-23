@@ -32,3 +32,7 @@ system Shop {
   serves: none
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

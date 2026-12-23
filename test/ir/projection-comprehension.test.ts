@@ -34,7 +34,9 @@ system Shop {
       ${body}
     }
   }
-}`;
+}
+language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
+`;
 
 async function lowerProjection(name: string, body: string) {
   const { model } = await parseString(wrap(body), { validate: false });
@@ -160,7 +162,9 @@ system S {
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }
-}`;
+}
+language Domain { term Customer { plural: Customers } term Order { plural: Orders } term OrdersView { plural: OrdersViews } }
+`;
 
 async function sysErrorCodes(platform: string): Promise<string[]> {
   const { model } = await parseString(SYS(platform), { validate: false });

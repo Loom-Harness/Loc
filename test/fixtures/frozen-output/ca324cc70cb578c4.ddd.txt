@@ -34,3 +34,9 @@ system EsFold {
   resource orderLog { for: Orders, kind: eventLog, use: pg }
   deployable api { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [orderLog], serves: OrdersApi, port: 4000 }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Box { plural: Boxes }
+  term Item { plural: Items }
+}

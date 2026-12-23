@@ -23,6 +23,7 @@
 // hand-rolled recursion it replaces descended into `for-each` bodies only).
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const FANOUT = `system S { subdomain D { context Community has handlers {
   aggregate Member { handle: string  derived display: string = handle }
@@ -31,7 +32,7 @@ const FANOUT = `system S { subdomain D { context Community has handlers {
   aggregate Note { member: Member id  post: Post id  derived display: string = "n" }
   criterion FollowersOf(who: Member id) of Follow = followee == who
   event PostPublished { post: Post id, author: Member id }
-  channel Feed { carries: PostPublished }
+  channel Feed { carries: PostPublished  retention: ephemeral }
   workflow FanOut {
     postId: Post id
     // A starter is REQUIRED: a reactor-only workflow never has an instance to
@@ -51,7 +52,7 @@ const FANOUT = `system S { subdomain D { context Community has handlers {
   deployable api { platform: java contexts: [Community] serves: A dataSources: [st] port: 8080 } }`;
 
 async function dispatcher(src: string): Promise<string> {
-  const files = await generateSystemFiles(src);
+  const files = await generateSystemFiles(withPlurals(src));
   const hit = [...files.entries()].find(([k]) => k.endsWith("Dispatcher.java"));
   expect(hit, "dispatcher not emitted").toBeDefined();
   return hit![1];

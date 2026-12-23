@@ -48,6 +48,7 @@ import { MEMBERSHIP_FEED_PATH } from "../../src/util/principal.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
+import { installPlurals, withPlurals } from "../_helpers/plurals.js";
 import { splitPyRepositories } from "../_helpers/python-layout.js";
 import {
   BACKENDS,
@@ -268,7 +269,7 @@ async function loadCases(): Promise<Case[]> {
   const out: Case[] = [];
   for (const s of sources) {
     const model = await buildLoomModel(
-      s.tokenized.replaceAll("__PLATFORM__", platformSource("node")),
+      withPlurals(s.tokenized.replaceAll("__PLATFORM__", platformSource("node"))),
     );
     const c = {
       ...s,
@@ -294,25 +295,30 @@ const CELLS = new Map<string, Promise<Cell>>();
  *  answer, not a hole. */
 function cell(c: Case, v: Variant): Promise<Cell> {
   const key = `${c.key} ${v.id}`;
+  // The sweeps derive names from this case's dictionary.
+  const declare = (cell: Cell): Cell => {
+    installPlurals(c.model);
+    return cell;
+  };
   const hit = CELLS.get(key);
-  if (hit) return hit;
+  if (hit) return hit.then(declare);
   const made = (async (): Promise<Cell> => {
     const source = c.tokenized.replaceAll("__PLATFORM__", platformSource(clauseFor(v)));
-    const { model, errors } = await parseString(source);
+    const { model, errors } = await parseString(withPlurals(source));
     if (errors.length > 0) throw new Error(`${key}: parse errors\n${errors.join("\n")}`);
     const refused = validateLoomModel(enrichLoomModel(lowerModel(model)))
       .filter((d) => d.severity === "error")
       .map((d) => d.code ?? "?");
     if (refused.length > 0) return { refused };
     // Through the gated helper (phases ①/④/⑦ asserted), not the orchestrator.
-    const files = await generateSystemFiles(source);
+    const files = await generateSystemFiles(withPlurals(source));
     // The gates are this variant's own: a live host serves the scaffolded
     // handler surface, a frozen one the derived routes.
-    const gates = gateFacts(emittedModel(await buildLoomModel(source)));
+    const gates = gateFacts(emittedModel(await buildLoomModel(withPlurals(source))));
     return { files: v.backend === "python" ? splitPyRepositories(files) : files, gates };
   })();
   CELLS.set(key, made);
-  return made;
+  return made.then(declare);
 }
 
 /** The model as its backend deployable emits it (`src/system/deployable-view.ts`). */
@@ -893,16 +899,16 @@ const MASK_LEAK: Record<VariantId, Edit[]> = {
 const MASK_PART_LEAK: Record<VariantId, Edit[]> = {
   node: [
     {
-      file: /employee\.repository\.ts$/,
-      from: '"people.unmask")))) __m0.note',
-      to: '"people.view")))) __m0.note',
+      file: /employee\.wire\.ts$/,
+      from: '"people.unmask")) ? e.note',
+      to: '"people.view")) ? e.note',
     },
   ],
   mikroorm: [
     {
-      file: /employee\.repository\.ts$/,
-      from: '"people.unmask")))) __m0.note',
-      to: '"people.view")))) __m0.note',
+      file: /employee\.wire\.ts$/,
+      from: '"people.unmask")) ? e.note',
+      to: '"people.view")) ? e.note',
     },
   ],
   dotnet: [
@@ -1080,6 +1086,7 @@ describe("M-T9.41 — the IR census's un-refusable pins are proven APPLIED on em
         // membership feed is the membership aggregate's read.
         const routePath = pin.surface.split(" ")[2]!;
         const segment = routePath.split("/")[2]!;
+        installPlurals(c.model);
         const aggs = c.model.systems.flatMap((s) =>
           s.subdomains.flatMap((d) => d.contexts.flatMap((x) => x.aggregates)),
         );

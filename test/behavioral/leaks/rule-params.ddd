@@ -1,0 +1,37 @@
+// A rule that compares a masked field with one the caller writes: the refusal
+// names the values it compared.
+system LeakRuleParams {
+  roles { hr staff }
+  user { id: guid  tenantId: string  role: string }
+
+  subdomain Core {
+    tenancy using Org
+    context Work has handlers {
+      aggregate Org has crud { name: string }
+      policy { write Org requires currentUser.role == hr }
+      aggregate Product is tenantOwned has crud {
+        name: string
+        price: int
+        cost: int mask unless currentUser.role == hr
+        invariant aboveCost: price >= cost
+      }
+    }
+  }
+  api WorkApi has routes(of: Core)
+  storage pg { type: postgres }
+  resource state { for: Work, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Work]
+    dataSources: [state]
+    serves: WorkApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Product { plural: Products }
+}

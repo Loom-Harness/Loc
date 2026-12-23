@@ -5,6 +5,8 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.command-sensitive-result":
+    "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
   "loom.workflow-load-array-unsupported": "13-workflows.md#body-vocabulary",
   "loom.workflow-cross-context-repository": "13-workflows.md#body-vocabulary",
@@ -38,6 +40,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.workflow-send-isolation": "13-workflows.md#transactional--isolation",
   "loom.workflow-correlation-required": "13-workflows.md#workflow--state",
   "loom.workflow-create-correlation-unsupplied": "13-workflows.md#workflow--state",
+  "loom.workflow-create-position": "13-workflows.md#body-vocabulary",
   "loom.workflow-uncorrelated-state-write": "13-workflows.md#workflow--state",
   "loom.workflow-explicit-save": "13-workflows.md#body-vocabulary",
   "loom.workflow-uncorrelated-state-read": "13-workflows.md#workflow--state",

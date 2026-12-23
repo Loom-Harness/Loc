@@ -40,6 +40,7 @@ import {
   handlerScope,
   type ResourceCalls,
   resourceCalls,
+  savesOwedAtExit,
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { handlersDeleteRows } from "../../../ir/plan/referenced-delete.js";
@@ -216,7 +217,7 @@ import {
 } from "../../../ir/util/routed-handler.js";
 import { workflowEmits } from "../../../ir/util/walk.js";
 import { writeScopeContext } from "../../../ir/util/write-scope-guards.js";
-import { plural, snake } from "../../../util/naming.js";
+import { repositoryName, snake } from "../../../util/naming.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import {
   emitWireSchema,
@@ -1368,7 +1369,7 @@ function emitRouteHandlerBody(
   if (ret) {
     retRepoVar = repoVarByAgg.get(ret.agg);
     if (!retRepoVar) {
-      retRepoVar = handleOf(plural(ret.agg));
+      retRepoVar = handleOf(repositoryName(ret.agg));
       out.push(`    const ${retRepoVar} = new ${ret.agg}Repository(${handle}, ${dispatcher});`);
     }
   }
@@ -1405,6 +1406,7 @@ function emitRouteHandlerBody(
       ),
     ),
     "    ",
+    h.savesAtExit,
   );
   chunks.forEach((chunk, i) => {
     out.push(...chunk);
@@ -1422,7 +1424,7 @@ function emitRouteHandlerBody(
   });
   out.push(
     ...exitSaveLines(
-      h.savesAtExit,
+      savesOwedAtExit(h.statements, h.savesAtExit),
       h.statements,
       "    ",
       announcer,
@@ -1731,7 +1733,7 @@ function entryHandlerBody(
   const all = [...repos];
   for (const arm of er.arms) {
     if (arm.kind === "aggregate" && !all.some((r) => r.aggName === arm.name)) {
-      all.push({ aggName: arm.name, repoName: plural(arm.name) });
+      all.push({ aggName: arm.name, repoName: repositoryName(arm.name) });
     }
   }
   const handleOf = repoHandles([h.statements], h.params);
@@ -1779,6 +1781,7 @@ function entryHandlerBody(
       ),
     ),
     "        ",
+    h.savesAtExit,
   ).flatMap((chunk, i) =>
     cc && i === cc.loadIndex
       ? [
@@ -1796,7 +1799,7 @@ function entryHandlerBody(
   out.push(...body);
   out.push(
     ...exitSaveLines(
-      h.savesAtExit,
+      savesOwedAtExit(h.statements, h.savesAtExit),
       h.statements,
       "        ",
       announcer,
@@ -2652,7 +2655,7 @@ ${imports.join("\n")}
 ${contract.decl}
 
 ${sig} {
-  throw new NotImplementedError(${JSON.stringify(throwMsg)});
+  throw new ${T.NotImplementedError}(${JSON.stringify(throwMsg)});
 }
 `;
 }

@@ -143,4 +143,8 @@ system TestAssertions {
     port: 4000
   }
 }
+language Domain {
+  term Customer { plural: Customers }
+  term Order { plural: Orders }
+}
 // loom-test-source: test/fixtures/corpus/test-assertions.ddd

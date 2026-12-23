@@ -31,6 +31,7 @@ import {
   FALLBACK_PROBLEM_CODE,
   STATUS_PROBLEM_CODE,
 } from "../../../src/generator/_frontend/submit-failure.js";
+import { forReferencePair } from "../../_helpers/api-reads.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { applyFrontend } from "../../behavioral/frontend-fixture.mjs";
 
@@ -129,7 +130,7 @@ describe("submit failure census", () => {
     async (_name, c) => {
       const spec = FRAMEWORKS[c.framework]!;
       const source = applyFrontend(FIXTURE, c.framework, c.pack || undefined);
-      const files = await generateSystemFiles(source);
+      const files = await generateSystemFiles(forReferencePair(source));
 
       // 1. The runtime carries the rule's table.
       const runtime = files.get(`web_app/${spec.runtime}`);

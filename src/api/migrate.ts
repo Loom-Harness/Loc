@@ -23,7 +23,6 @@ import {
   MigrationChainError,
   parseChain,
   serializeEntry,
-  utcVersionNow,
 } from "../system/migration-chain.js";
 import {
   type ModuleMigrationStatus,
@@ -34,6 +33,7 @@ import {
   MigrationDestructiveError,
   MigrationShapeChangeError,
 } from "../system/migrations-builder.js";
+import { utcVersionNow } from "../util/migration-naming.js";
 import { loadMigratableSource } from "./evolve.js";
 
 export type { ModuleMigrationStatus } from "../system/migration-diff.js";

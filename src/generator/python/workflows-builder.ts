@@ -39,7 +39,7 @@ import {
 import { workflowBodyUsesOwnState } from "../../ir/util/workflow-own-state.js";
 import { type WriteScopeContext, writeScopeContext } from "../../ir/util/write-scope-guards.js";
 import { type LinesPart, lines } from "../../util/code-builder.js";
-import { plural, pythonWireIdent, snake, workflowFnSnake } from "../../util/naming.js";
+import { pythonWireIdent, repositoryName, snake, workflowFnSnake } from "../../util/naming.js";
 import { workflowPreconditionThrowArgs } from "../_i18n/domain-floor.js";
 import { PY_IMPORTS, pyRef } from "../_imports/python.js";
 import { spellMarkers } from "../_imports/symbol.js";
@@ -641,7 +641,7 @@ function workflowRoute(
           "workflow_result",
           (agg) =>
             DOMAIN_NAMES.python.binding(
-              repos.find((r) => r.aggName === agg)?.repoName ?? plural(agg),
+              repos.find((r) => r.aggName === agg)?.repoName ?? repositoryName(agg),
             ),
           (f) => instanceFieldValue("state", f),
           wf.instanceWireShape ?? [],

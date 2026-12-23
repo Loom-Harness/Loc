@@ -27,7 +27,9 @@ describe("validation", () => {
           derived bad: bool = name.toHaveText("a", "b")
         }
       }
-    `);
+    
+language Domain { term A { plural: As } }
+`);
     expect(errors.some((e) => /matcher/i.test(e) && /argument/i.test(e))).toBe(true);
   });
 
@@ -45,7 +47,9 @@ describe("validation", () => {
           }
         }
       }
-    `);
+    
+language Domain { term A { plural: As } }
+`);
     expect(errors.some((e) => /expect/i.test(e) && /matcher/i.test(e))).toBe(true);
   });
 
@@ -64,7 +68,9 @@ describe("validation", () => {
           }
         }
       }
-    `);
+    
+language Domain { term A { plural: As } }
+`);
     expect(errors.some((e) => /toThrow/.test(e) && /e2e/i.test(e))).toBe(true);
   });
 
@@ -86,7 +92,9 @@ describe("validation", () => {
           expect(api.accounts.create({ balance: -1 })).toThrow("400")
         }
       }
-    `);
+    
+language Domain { term Account { plural: Accounts } }
+`);
     expect(errors.some((e) => /toThrow/.test(e) && /integer/i.test(e))).toBe(true);
   });
 
@@ -100,7 +108,9 @@ describe("validation", () => {
           }
         }
       }
-    `);
+    
+language Domain { term A { plural: As } }
+`);
     expect(errors.some((e) => /precondition/i.test(e) && /bool/i.test(e))).toBe(true);
   });
 
@@ -115,7 +125,9 @@ describe("validation", () => {
           }
         }
       }
-    `);
+    
+language Domain { term A { plural: As } }
+`);
     expect(errors.some((e) => /Done/.test(e) || /string/.test(e))).toBe(true);
   });
 
@@ -130,7 +142,9 @@ describe("validation", () => {
           }
         }
       }
-    `);
+    
+language Domain { term A { plural: As } }
+`);
     expect(errors.some((e) => /derived/i.test(e))).toBe(true);
   });
 
@@ -146,7 +160,9 @@ describe("validation", () => {
           }
         }
       }
-    `);
+    
+language Domain { term A { plural: As } }
+`);
     expect(errors).toEqual([]);
   });
 
@@ -159,7 +175,9 @@ describe("validation", () => {
           desc: string
         }
       }
-    `);
+    
+language Domain { term Product { plural: Products } }
+`);
     expect(errors).toEqual([]);
   });
 
@@ -173,7 +191,9 @@ describe("validation", () => {
           derived display: string = name
         }
       }
-    `);
+    
+language Domain { term Product { plural: Products } }
+`);
     expect(errors.some((e) => /multiple 'derived display' fields/i.test(e))).toBe(true);
   });
 
@@ -185,7 +205,9 @@ describe("validation", () => {
           derived display: int = qty
         }
       }
-    `);
+    
+language Domain { term Product { plural: Products } }
+`);
     expect(errors.some((e) => /must have type 'string'/i.test(e))).toBe(true);
   });
 
@@ -197,7 +219,9 @@ describe("validation", () => {
 }
         deployable web { platform: web design: mantine, port: 3001 }
       }
-    `);
+    
+language Domain { term A { plural: As } }
+`);
     expect(errors.some((e) => /targets/i.test(e))).toBe(true);
   });
 
@@ -210,7 +234,9 @@ describe("validation", () => {
         deployable other { platform: node, contexts: [T], targets: api, port: 3010   serves: none
 }
       }
-    `);
+    
+language Domain { term A { plural: As } }
+`);
     expect(errors.some((e) => /targets/i.test(e))).toBe(true);
   });
 
@@ -223,7 +249,9 @@ describe("validation", () => {
         deployable webA { platform: web design: mantine, targets: api, port: 3001 }
         deployable webB { platform: web design: mantine, targets: webA, port: 3002 }
       }
-    `);
+    
+language Domain { term A { plural: As } }
+`);
     expect(errors.some((e) => /frontend/i.test(e) && /target/i.test(e))).toBe(true);
   });
 
@@ -240,7 +268,9 @@ describe("validation", () => {
             derived total: Cost = Cost(0.0, "USD")
           }
         }
-      `);
+      
+language Domain { term Order { plural: Orders } }
+`);
       expect(errors.some((e) => /'Cost' is not callable/.test(e))).toBe(true);
     });
 
@@ -255,7 +285,9 @@ describe("validation", () => {
             }
           }
         }
-      `);
+      
+language Domain { term Order { plural: Orders } term LineItem { plural: LineItems } }
+`);
       expect(errors.some((e) => /'LineItem' is not callable/.test(e))).toBe(true);
     });
 
@@ -267,7 +299,9 @@ describe("validation", () => {
             derived total: Cost = Cost { amount: 0.0, currency: "USD" }
           }
         }
-      `);
+      
+language Domain { term Order { plural: Orders } }
+`);
       expect(errors.some((e) => /v2 syntax/.test(e))).toBe(false);
     });
   });
@@ -281,7 +315,9 @@ describe("validation", () => {
             derived total: Cost = Mony { amount: 0.0, currency: "USD" }
           }
         }
-      `);
+      
+language Domain { term Order { plural: Orders } }
+`);
       expect(errors.some((e) => /Unknown builder type 'Mony'/.test(e))).toBe(true);
     });
 
@@ -304,7 +340,9 @@ describe("validation", () => {
             }
           }
         }
-      `);
+      
+language Domain { term Task { plural: Tasks } }
+`);
       // The targeted diagnostic fires…
       expect(
         errors.some((e) => /'Task' is an aggregate — construct it with 'Task\.create\(/.test(e)),
@@ -339,7 +377,9 @@ describe("validation", () => {
           subdomain M { context C has handlers { aggregate Order { status: string } } }
           ui WebApp { page P { route: "/p"  body: Form { of: Order } } }
         }
-      `);
+      
+language Domain { term Order { plural: Orders } }
+`);
       expect(errors.some((e) => /Unknown builder type 'Form'/.test(e))).toBe(true);
       // The hint suggests a real primitive, never the retired `Form`.
       expect(errors.some((e) => /e\.g\., Stack, Form, Card/.test(e))).toBe(false);
@@ -356,7 +396,9 @@ describe("validation", () => {
           subdomain M { context C has handlers { aggregate Order { name: string } } }
           ui WebApp { page P { route: "/p"  body: scaffoldList { of: Order } } }
         }
-      `);
+      
+language Domain { term Order { plural: Orders } }
+`);
       expect(errors.some((e) => /Unknown builder type 'scaffoldList'/.test(e))).toBe(true);
     });
 
@@ -419,7 +461,9 @@ describe("validation", () => {
             }
           }
         }
-      `);
+      
+language Domain { term Order { plural: Orders } }
+`);
       expect(errors.some((e) => /Unknown builder type/.test(e))).toBe(false);
     });
 
@@ -434,7 +478,9 @@ describe("validation", () => {
             }
           }
         }
-      `);
+      
+language Domain { term Order { plural: Orders } }
+`);
       expect(errors.some((e) => /Unknown builder type 'NotFund'/.test(e))).toBe(true);
     });
   });
@@ -566,7 +612,9 @@ describe("validation", () => {
           ui WebApp has scaffold(subdomains: [Order]) {
           }
         }
-      `);
+      
+language Domain { term Order { plural: Orders } }
+`);
       // Order is an Aggregate, not a Subdomain — the lookup against
       // the Subdomain inventory misses, surfacing as 'unknown Subdomain'.
       expect(errors.some((e) => /unknown Subdomain 'Order'/.test(e))).toBe(true);
@@ -584,7 +632,9 @@ describe("validation", () => {
           ui WebApp has scaffold(aggregates: [Order, Order]) {
           }
         }
-      `);
+      
+language Domain { term Order { plural: Orders } }
+`);
       expect(errors).toEqual([]);
       // Sanity check: one List page (deduped), not two.
       const { isArea, isPage, isSystem, isUi } = await import(
@@ -614,7 +664,9 @@ describe("validation", () => {
           ui WebApp has scaffold(subdomains: [Sales], aggregates: [Order]) {
           }
         }
-      `);
+      
+language Domain { term Order { plural: Orders } }
+`);
       // Match expressions in body/etc. emit warnings; we only check
       // for the absence of errors here.
       expect(errors).toEqual([]);
@@ -890,7 +942,9 @@ describe("validation", () => {
           ${designLine}
         }
       }
-    `;
+    
+language Domain { term Item { plural: Items } }
+`;
 
     it("warns that 'design:' on a Flutter deployable has no effect", async () => {
       const { errors, warnings } = await parse(flutterSource("design: mantine"));
@@ -971,7 +1025,9 @@ describe("validation", () => {
           aggregate Customer { name: string  derived display: string = name }
           aggregate Order { customer: Customer }
         }
-      `);
+      
+language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
+`);
       expect(
         errors.some((e) =>
           /References across aggregate boundaries need an id link.*'Customer id'/.test(e),
@@ -989,7 +1045,9 @@ describe("validation", () => {
             operation assignTo(c: Customer) { customerId := "x" }
           }
         }
-      `);
+      
+language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
+`);
       expect(
         errors.some((e) => /'Customer id'/.test(e)),
         errors.join("\n"),
@@ -1013,7 +1071,9 @@ describe("validation", () => {
             line: OrderLine
           }
         }
-      `);
+      
+language Domain { term Order { plural: Orders } term OrderLine { plural: OrderLines } term Invoice { plural: Invoices } }
+`);
       expect(
         errors.some((e) => /OrderLine/.test(e)),
         errors.join("\n"),
@@ -1028,7 +1088,9 @@ describe("validation", () => {
             contains lines: OrderLine[]?
           }
         }
-      `);
+      
+language Domain { term Order { plural: Orders } term OrderLine { plural: OrderLines } }
+`);
       expect(
         errors.some((e) =>
           /Containment 'lines' is both a collection and optional.*drop the '\?'/.test(e),
@@ -1045,7 +1107,9 @@ describe("validation", () => {
             contains shipping: Shipping?
           }
         }
-      `);
+      
+language Domain { term Order { plural: Orders } term Shipping { plural: Shippings } }
+`);
       expect(errors, errors.join("\n")).toEqual([]);
     });
 
@@ -1055,7 +1119,9 @@ describe("validation", () => {
           aggregate Customer { name: string  derived display: string = name }
           criterion CustomersByName(n: string) of Customer = this.name == n
         }
-      `);
+      
+language Domain { term Customer { plural: Customers } }
+`);
       expect(errors, errors.join("\n")).toEqual([]);
     });
 
@@ -1071,7 +1137,9 @@ describe("validation", () => {
             create(paid: PaymentReceived) by paid.order { let a = paid.amount }
           }
         }
-      `);
+      
+language Domain { term Order { plural: Orders } term Fulfillment { plural: Fulfillments } }
+`);
       expect(errors, errors.join("\n")).toEqual([]);
     });
 
@@ -1084,7 +1152,9 @@ describe("validation", () => {
             create(c: SettleOrder) { let n = c.note }
           }
         }
-      `);
+      
+language Domain { term Order { plural: Orders } term Fulfillment { plural: Fulfillments } }
+`);
       expect(errors, errors.join("\n")).toEqual([]);
     });
 
@@ -1098,7 +1168,9 @@ describe("validation", () => {
           event PaymentReceived { order: Order id, amount: int }
           aggregate Bad { x: PaymentReceived }
         }
-      `);
+      
+language Domain { term Order { plural: Orders } term Bad { plural: Bads } }
+`);
       expect(
         errors.some((e) => /PaymentReceived/.test(e)),
         errors.join("\n"),
@@ -1112,7 +1184,9 @@ describe("validation", () => {
           event PaymentReceived { order: Order id, amount: int }
           aggregate Bad { x: PaymentReceived id }
         }
-      `);
+      
+language Domain { term Order { plural: Orders } term Bad { plural: Bads } }
+`);
       expect(
         errors.some((e) => /PaymentReceived/.test(e)),
         errors.join("\n"),
@@ -1139,7 +1213,9 @@ describe("validation", () => {
         context T {
           aggregate Order { thing: slot }
         }
-      `);
+      
+language Domain { term Order { plural: Orders } }
+`);
       expect(
         errors.some((e) => /'slot' is only valid on a component's parameter list/.test(e)),
         errors.join("\n"),
@@ -1168,7 +1244,9 @@ describe("validation", () => {
             }
           }
         }
-      `);
+      
+language Domain { term Order { plural: Orders } }
+`);
       expect(
         errors.some((e) => /'slot' is only valid on a component's parameter list/.test(e)),
         errors.join("\n"),
@@ -1189,7 +1267,9 @@ describe("validation", () => {
           storage pg { type: postgres }
           resource cCache { for: C, kind: cache, use: pg }
         }
-      `);
+      
+language Domain { term A { plural: As } }
+`);
       expect(
         errors.some((e) =>
           /resource 'cCache' kind 'cache' is incompatible with storage 'pg' of type 'postgres'/.test(
@@ -1213,7 +1293,9 @@ describe("validation", () => {
           resource cApi   { for: C, kind: api,   use: CApi }
           deployable d { platform: node contexts: [C] dataSources: [cState] serves: CApi port: 3000 }
         }
-      `);
+      
+language Domain { term A { plural: As } }
+`);
       expect(
         errors.some((e) => /cApi/.test(e)),
         errors.join("\n"),
@@ -1227,7 +1309,9 @@ describe("validation", () => {
           api CApi has routes(of: M)
           resource cState { for: C, kind: state, use: CApi }
         }
-      `);
+      
+language Domain { term A { plural: As } }
+`);
       expect(
         errors.some((e) =>
           /resource 'cState' binds api 'CApi', which is only valid on kind: api/.test(e),
@@ -1243,7 +1327,9 @@ describe("validation", () => {
           storage r { type: redis }
           resource cState { for: C, kind: state, use: r }
         }
-      `);
+      
+language Domain { term A { plural: As } }
+`);
       expect(
         errors.some((e) =>
           /resource 'cState' kind 'state' is incompatible with storage 'r' of type 'redis'/.test(e),
@@ -1261,7 +1347,9 @@ describe("validation", () => {
           resource cState { for: C, kind: state, use: pg }
           resource cCache { for: C, kind: cache, use: r, ttl: 1m }
         }
-      `);
+      
+language Domain { term A { plural: As } }
+`);
       expect(errors.filter((e) => /dataSource/.test(e))).toEqual([]);
     });
 
@@ -1272,7 +1360,9 @@ describe("validation", () => {
           storage pg { type: postgres }
           resource cState { for: C, kind: state, use: pg, ttl: 1m }
         }
-      `);
+      
+language Domain { term A { plural: As } }
+`);
       expect(
         errors.some((e) => /resource 'cState': 'ttl' is only meaningful on kind: cache/.test(e)),
         errors.join("\n"),
@@ -1286,7 +1376,9 @@ describe("validation", () => {
           storage pg { type: postgres }
           resource cState { for: C, kind: state, use: pg, keyPrefix: "x:" }
         }
-      `);
+      
+language Domain { term A { plural: As } }
+`);
       expect(
         errors.some((e) =>
           /resource 'cState': 'keyPrefix' is only meaningful on a key-value storage/.test(e),
@@ -1305,7 +1397,9 @@ describe("validation", () => {
             schema: "x", tablePrefix: "p_"
           }
         }
-      `);
+      
+language Domain { term A { plural: As } }
+`);
       expect(
         errors.some((e) => /'schema' is only meaningful on a relational storage/.test(e)),
         errors.join("\n"),
@@ -1326,7 +1420,9 @@ describe("validation", () => {
             isolationLevel: serializable
           }
         }
-      `);
+      
+language Domain { term A { plural: As } }
+`);
       expect(
         errors.some((e) => /'isolationLevel' is not meaningful on kind: cache/.test(e)),
         errors.join("\n"),
@@ -1341,7 +1437,9 @@ describe("validation", () => {
           resource cState { for: C, kind: state, use: pg }
           resource cState { for: C, kind: state, use: pg }
         }
-      `);
+      
+language Domain { term A { plural: As } }
+`);
       expect(
         errors.some((e) => /Duplicate resource 'cState'/.test(e)),
         errors.join("\n"),
@@ -1370,7 +1468,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           let _ = api.unknown.create({})
         }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const diags = validateLoomModel(loom);
     expect(
       diags.some(
@@ -1389,7 +1489,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           let _ = api.orders.frobnicate({})
         }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const diags = validateLoomModel(loom);
     // The verb is still rejected — by the ROUTING answer, which is the one that
     // names the fix.  It used to be rejected TWICE (`loom.e2e-unknown-method`
@@ -1425,7 +1527,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           expect read.customerId == "c-1"
         }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const diags = validateLoomModel(loom);
     const errors = diags.filter((d) => d.severity === "error");
     expect(errors).toEqual([]);
@@ -1441,7 +1545,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           x := 1
         }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const diags = validateLoomModel(loom);
     expect(
       diags.some(
@@ -1461,7 +1567,9 @@ describe("Loom IR validation (post-lowering)", async () => {
         criterion OrdersBig of Order = this.lines.count > 0
         workflow w { create(x: string) { if let o = Order.find(OrdersBig) { } } }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } term OrderLine { plural: OrderLines } }
+`);
     const diags = validateLoomModel(loom);
     expect(
       diags.some(
@@ -1485,7 +1593,9 @@ describe("Loom IR validation (post-lowering)", async () => {
         criterion OrdersAnyBig of Order = this.lines.any(l => l.qty > 5)
         workflow w { create(x: string) { if let o = Order.find(OrdersAnyBig) { } } }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } term OrderLine { plural: OrderLines } }
+`);
     const diags = validateLoomModel(loom);
     expect(
       diags.some((d) => d.severity === "error" && /where-clause is not queryable/.test(d.message)),
@@ -1503,7 +1613,9 @@ describe("Loom IR validation (post-lowering)", async () => {
         }
         criterion OrdersActiveForCustomer(c: string) of Order = this.customerId == c && this.status == Open
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const diags = validateLoomModel(loom).filter((d) => d.severity === "error");
     expect(diags).toEqual([]);
   });
@@ -1523,7 +1635,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           }
         }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const diags = validateLoomModel(loom);
     expect(
       diags.some(
@@ -1548,7 +1662,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           }
         }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
     expect(errors, JSON.stringify(errors)).toEqual([]);
   });
@@ -1564,7 +1680,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           }
         }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
     expect(errors, JSON.stringify(errors)).toEqual([]);
   });
@@ -1578,7 +1696,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           private operation foo() extern { precondition sku.length > 0 }
         }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const diags = validateLoomModel(loom);
     expect(
       diags.some(
@@ -1601,7 +1721,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           }
         }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const diags = validateLoomModel(loom);
     expect(
       diags.some(
@@ -1630,7 +1752,9 @@ describe("Loom IR validation (post-lowering)", async () => {
 }
         deployable web { platform: web design: mantine, targets: api, port: 3001 }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
+`);
     const diags = validateLoomModel(loom);
     expect(
       diags.some(
@@ -1655,7 +1779,9 @@ describe("Loom IR validation (post-lowering)", async () => {
 }
         deployable web { platform: web design: mantine, targets: api, port: 3001 }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
+`);
     const diags = validateLoomModel(loom);
     expect(
       diags.some(
@@ -1674,7 +1800,9 @@ describe("Loom IR validation (post-lowering)", async () => {
         criterion TasksByUnknown(p: string) of Task = this.unknownField == p
         workflow w { create(x: string) { if let t = Task.find(TasksByUnknown(x)) { } } }
       }
-    `);
+    
+language Domain { term Task { plural: Tasks } }
+`);
     const diags = validateLoomModel(loom);
     expect(
       diags.some(
@@ -1692,7 +1820,9 @@ describe("Loom IR validation (post-lowering)", async () => {
         criterion TasksBoth of Task = this.name == this.alt
         workflow w { create(x: string) { if let t = Task.find(TasksBoth) { } } }
       }
-    `);
+    
+language Domain { term Task { plural: Tasks } }
+`);
     const diags = validateLoomModel(loom);
     expect(
       diags.some(
@@ -1721,7 +1851,9 @@ describe("Loom IR validation (post-lowering)", async () => {
 }
         deployable web { platform: web design: mantine, targets: api, port: 3001 }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
+`);
     const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
     expect(errors, JSON.stringify(errors)).toEqual([]);
   });
@@ -1763,7 +1895,9 @@ describe("Loom IR validation (post-lowering)", async () => {
         }
     }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
+`);
     const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
     expect(errors, JSON.stringify(errors)).toEqual([]);
   });
@@ -1788,7 +1922,9 @@ describe("Loom IR validation (post-lowering)", async () => {
         }
     }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } }
+`);
     const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
     expect(errors, JSON.stringify(errors)).toEqual([]);
   });
@@ -1808,7 +1944,9 @@ describe("Loom IR validation (post-lowering)", async () => {
         }
     }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } }
+`);
     const diags = validateLoomModel(loom);
     expect(
       diags.some((d) => d.severity === "error" && /'Customer\.hush' is private/.test(d.message)),
@@ -1831,7 +1969,9 @@ describe("Loom IR validation (post-lowering)", async () => {
         }
     }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } }
+`);
     const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
     expect(errors, JSON.stringify(errors)).toEqual([]);
   });
@@ -1852,7 +1992,9 @@ describe("Loom IR validation (post-lowering)", async () => {
         }
     }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } }
+`);
     const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
     expect(errors, JSON.stringify(errors)).toEqual([]);
   });
@@ -1867,7 +2009,9 @@ describe("Loom IR validation (post-lowering)", async () => {
         }
     }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } }
+`);
     const diags = validateLoomModel(loom);
     expect(
       diags.some(
@@ -1893,7 +2037,9 @@ describe("Loom IR validation (post-lowering)", async () => {
         }
     }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } }
+`);
     const diags = validateLoomModel(loom);
     expect(
       diags.some((d) => d.severity === "error" && /missing required field 'email'/.test(d.message)),
@@ -1919,7 +2065,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           }
         }
       }
-    `);
+    
+language Domain { term Ticket { plural: Tickets } }
+`);
     const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
     expect(errors, JSON.stringify(errors)).toEqual([]);
   });
@@ -1941,7 +2089,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           }
         }
       }
-    `);
+    
+language Domain { term Ticket { plural: Tickets } }
+`);
     const diags = validateLoomModel(loom);
     expect(
       diags.some((d) => d.severity === "error" && /has unknown field 'openedAt'/.test(d.message)),
@@ -1963,7 +2113,9 @@ describe("Loom IR validation (post-lowering)", async () => {
         }
     }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } }
+`);
     const diags = validateLoomModel(loom);
     expect(
       diags.some(
@@ -1985,7 +2137,9 @@ describe("Loom IR validation (post-lowering)", async () => {
         }
     }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } }
+`);
     const diags = validateLoomModel(loom);
     expect(
       diags.some((d) => d.severity === "error" && /emit refers to unknown event/.test(d.message)),
@@ -2013,7 +2167,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           }
     }
         }
-      `);
+      
+language Domain { term Customer { plural: Customers } }
+`);
       const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
       expect(errors, `level=${level}: ${JSON.stringify(errors)}`).toEqual([]);
       // IR carries the level verbatim.
@@ -2035,7 +2191,9 @@ describe("Loom IR validation (post-lowering)", async () => {
         }
     }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } }
+`);
     const diags = validateLoomModel(loom);
     expect(
       diags.some(
@@ -2059,7 +2217,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           }
         }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     expect(errors.some((e) => /'requires' must be of type 'bool'/.test(e))).toBe(true);
   });
 
@@ -2083,7 +2243,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           }
         }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     expect(errors).toEqual([]);
   });
 
@@ -2115,7 +2277,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           serves: none
 }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
     expect(errors).toEqual([]);
   });
@@ -2128,7 +2292,9 @@ describe("Loom IR validation (post-lowering)", async () => {
         deployable api { platform: dotnet, contexts: [T], port: 8080, auth: required   serves: none
 }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const diags = validateLoomModel(loom);
     expect(
       diags.some(
@@ -2152,7 +2318,9 @@ describe("Loom IR validation (post-lowering)", async () => {
         }
         subdomain M { context T has handlers { aggregate Order { x: int } } }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const diags = validateLoomModel(loom);
     expect(
       diags.some(
@@ -2177,7 +2345,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           }
         }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const diags = validateLoomModel(loom);
     expect(
       diags.some(
@@ -2203,7 +2373,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           }
         }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const diags = validateLoomModel(loom);
     expect(
       diags.some(
@@ -2232,7 +2404,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           }
         }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
     expect(errors, JSON.stringify(errors)).toEqual([]);
   });
@@ -2252,7 +2426,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           }
         }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
     expect(errors, JSON.stringify(errors)).toEqual([]);
   });
@@ -2278,7 +2454,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           }
         }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
     expect(errors, JSON.stringify(errors)).toEqual([]);
     // Walk the operation IR and assert the permissions ref turned
@@ -2317,7 +2495,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           }
         }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const diags = validateLoomModel(loom);
     expect(
       diags.some(
@@ -2342,7 +2522,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           }
         }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const diags = validateLoomModel(loom);
     expect(
       diags.some(
@@ -2374,7 +2556,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           }
         }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const diags = validateLoomModel(loom);
     expect(
       diags.some(
@@ -2400,7 +2584,9 @@ describe("Loom IR validation (post-lowering)", async () => {
         deployable api { platform: node, contexts: [C], port: 3000   serves: none
 }
       }
-    `);
+    
+language Domain { term A { plural: As } }
+`);
     const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
     expect(
       errors.some(
@@ -2425,7 +2611,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           serves: none
 }
       }
-    `);
+    
+language Domain { term Invoice { plural: Invoices } }
+`);
     const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
     // The state binding doesn't cover the eventSourced aggregate.
     expect(
@@ -2449,7 +2637,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           serves: none
 }
       }
-    `);
+    
+language Domain { term A { plural: As } }
+`);
     const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
     expect(errors, JSON.stringify(errors)).toEqual([]);
   });
@@ -2466,7 +2656,9 @@ describe("Loom IR validation (post-lowering)", async () => {
 }
         deployable web { platform: web design: mantine, targets: api, port: 3001 }
       }
-    `);
+    
+language Domain { term A { plural: As } }
+`);
     const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
     expect(errors, JSON.stringify(errors)).toEqual([]);
   });
@@ -2503,7 +2695,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           serves: none
 }
       }
-    `);
+    
+language Domain { term A { plural: As } }
+`);
     const warnings = validateLoomModel(loom).filter((d) => d.severity === "warning");
     expect(
       warnings.some(
@@ -2530,7 +2724,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           serves: none
 }
       }
-    `);
+    
+language Domain { term A { plural: As } }
+`);
     const warnings = validateLoomModel(loom).filter((d) => d.severity === "warning");
     expect(
       warnings.some(
@@ -2555,7 +2751,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           dataSources: [cState, cCache], port: 3000, serves: none
         }
       }
-    `);
+    
+language Domain { term A { plural: As } }
+`);
     const warnings = validateLoomModel(loom).filter((d) => d.severity === "warning");
     expect(
       warnings.filter((d) => /lists dataSource/.test(d.message)),
@@ -2579,7 +2777,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           serves: none
 }
       }
-    `);
+    
+language Domain { term A { plural: As } term B { plural: Bs } }
+`);
     // The advisory `Suggestions:` channel rides at warning severity but is not
     // a verdict on this model (neither `A` nor `B` is constructible — they are
     // here to be HOSTED, not created), so it is out of scope for a
@@ -2612,7 +2812,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           serves: none
 }
       }
-    `);
+    
+language Domain { term A { plural: As } }
+`);
     const errors = validateLoomModel(loom).filter((d) => d.code === "loom.target-unsupported");
     expect(errors, JSON.stringify(errors)).toEqual([]);
   });
@@ -2632,7 +2834,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           serves: none
 }
       }
-    `);
+    
+language Domain { term A { plural: As } }
+`);
     const warnings = validateLoomModel(loom).filter((d) => d.severity === "warning");
     expect(
       warnings.filter((d) => /isolationLevel/.test(d.message)),
@@ -2654,7 +2858,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           serves: none
 }
       }
-    `);
+    
+language Domain { term A { plural: As } }
+`);
     const errors = validateLoomModel(loom).filter((d) => d.code === "loom.target-unsupported");
     expect(errors, JSON.stringify(errors)).toEqual([]);
   });
@@ -2674,7 +2880,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           serves: none
 }
       }
-    `);
+    
+language Domain { term A { plural: As } }
+`);
     const warnings = validateLoomModel(loom).filter((d) => d.severity === "warning");
     expect(
       warnings.filter((d) => /sets '/.test(d.message)),
@@ -2694,7 +2902,9 @@ describe("Loom IR validation (post-lowering)", async () => {
             invariant email.matches("^[^@]+@.+$")
           }
         }
-      `);
+      
+language Domain { term A { plural: As } }
+`);
       expect(errors).toEqual([]);
     });
 
@@ -2707,7 +2917,9 @@ describe("Loom IR validation (post-lowering)", async () => {
             invariant email.matches(pattern)
           }
         }
-      `);
+      
+language Domain { term A { plural: As } }
+`);
       expect(errors.some((e) => /'matches' argument must be a string literal/.test(e))).toBe(true);
     });
 
@@ -2719,7 +2931,9 @@ describe("Loom IR validation (post-lowering)", async () => {
             invariant email.matches("[invalid")
           }
         }
-      `);
+      
+language Domain { term A { plural: As } }
+`);
       expect(errors.some((e) => /not a valid regular expression/.test(e))).toBe(true);
     });
 
@@ -2731,7 +2945,9 @@ describe("Loom IR validation (post-lowering)", async () => {
             derived display: string = email
           }
         }
-      `);
+      
+language Domain { term A { plural: As } }
+`);
       expect(errors).toEqual([]);
     });
 
@@ -2742,7 +2958,9 @@ describe("Loom IR validation (post-lowering)", async () => {
             n: int check n + 1
           }
         }
-      `);
+      
+language Domain { term A { plural: As } }
+`);
       expect(errors.some((e) => /Property check on 'n'/.test(e) && /bool/.test(e))).toBe(true);
     });
 
@@ -2754,7 +2972,9 @@ describe("Loom IR validation (post-lowering)", async () => {
             private invariant email.matches("^[^@]+@.+$")
           }
         }
-      `);
+      
+language Domain { term A { plural: As } }
+`);
       expect(errors).toEqual([]);
     });
   });
@@ -2769,7 +2989,9 @@ describe("Loom IR validation (post-lowering)", async () => {
         }
         solution SOL-001 for US-001 { title: "x"  entitles [ M.C.A.go ] }
         testCase TC-001 verifies AC-001 { title: "t"  covers [ M.C.A.go ] }
-      `);
+      
+language Domain { term A { plural: As } }
+`);
       expect(errors).toEqual([]);
     });
 
@@ -2799,7 +3021,9 @@ describe("Loom IR validation (post-lowering)", async () => {
         requirement US-001 { type: UserStory  title: "x" }
         system S { subdomain M { context C has handlers { aggregate A { operation go() {} } } } }
         solution SOL-001 for US-001 { entitles [ M.C.A.missing ] }
-      `);
+      
+language Domain { term A { plural: As } }
+`);
       expect(errors.some((e) => /missing/.test(e))).toBe(true);
     });
   });

@@ -123,3 +123,10 @@ system PySales {
     port: 8000
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term Order { plural: Orders }
+  term OrderLine { plural: OrderLines }
+  term renameCustomer { plural: renameCustomers }
+}

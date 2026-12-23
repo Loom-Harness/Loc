@@ -58,6 +58,10 @@ export const TASK_TRACKER_DDD = `system TaskTracker {
     port: 3001
   }
 }
+
+language TaskTracker {
+  term Task { plural: Tasks }
+}
 `;
 
 /** The user's opening prompt, shown as the first chat turn. */
