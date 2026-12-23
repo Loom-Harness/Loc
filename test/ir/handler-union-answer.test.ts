@@ -4,7 +4,6 @@
 // passed-on result is the `handler-union-result` corpus fixture.
 
 import { describe, expect, it } from "vitest";
-import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 
@@ -28,7 +27,7 @@ context C {
   commandHandler H(id: T id, n: int): ${result} { ${body} }
 }
 language Domain { term T { plural: Ts } }`);
-  return validateLoomModel(enrichLoomModel(model))
+  return validateLoomModel(model)
     .filter((d) => d.code === "loom.union-position")
     .map((d) => d.message);
 }
