@@ -1199,6 +1199,10 @@ function expandCapability(
           isAggregate,
         );
   for (const agg of targets) {
+    // Written on the aggregate and applied by its context (`is tenantOwned` in
+    // a `has multitenancy` context): one application.  A second would add the
+    // capability's unnamed members again, the stamp and the filter.
+    if ((agg as { [CAPABILITIES_TAG]?: string[] })[CAPABILITIES_TAG]?.includes(cap.name)) continue;
     if (cap.name === OPTIMISTIC_CONCURRENCY && settleRowVersionMember(agg, doc) !== "none")
       continue;
     // The `isDeleted` collision — the G2 seam on `softDeletable`'s filter
