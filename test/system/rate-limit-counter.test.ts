@@ -37,7 +37,7 @@ async function model(platform: string, limited = true): Promise<EnrichedLoomMode
       kind: "member",
       receiver: { kind: "ref", name: "currentUser", refKind: "current-user" },
       member: "id",
-      receiverType: { kind: "entity", name: "User" },
+      receiverType: { kind: "entity", name: "User", declKind: "principal" },
       memberType: { kind: "primitive", name: "string" },
     },
   };

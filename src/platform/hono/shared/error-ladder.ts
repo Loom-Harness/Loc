@@ -9,7 +9,6 @@
 // conflict arm.  The log lines name the aggregate only when the router serves
 // exactly one.
 
-import { hasDomainFloorAnswer } from "../../../generator/_i18n/domain-floor.js";
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../generator/_imports/ts.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";

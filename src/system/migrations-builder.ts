@@ -37,6 +37,11 @@ import {
   migrationChains,
 } from "../ir/plan/migration-chains.js";
 import { resolveProjectionFill } from "../ir/plan/projection-fill.js";
+import {
+  keepsRateLimits,
+  RATE_LIMIT_COLUMNS,
+  RATE_LIMIT_PRIMARY_KEY,
+} from "../ir/plan/rate-limit.js";
 import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../ir/plan/route-scope.js";
 import {
   eventCompatibility,
@@ -44,11 +49,6 @@ import {
   recordedStoredEvents,
   storedEventShapes,
 } from "../ir/plan/stored-events.js";
-import {
-  keepsRateLimits,
-  RATE_LIMIT_COLUMNS,
-  RATE_LIMIT_PRIMARY_KEY,
-} from "../ir/plan/rate-limit.js";
 import {
   FROZEN_SYSTEM_TABLES,
   type SystemTables,
