@@ -76,6 +76,7 @@ function serialize(m: FrontendAggregate, probes: readonly string[]) {
     parts: m.parts,
     enums: m.enums.map((e) => ({ name: e.name, values: e.values })),
     valueObjectSchemas: m.valueObjects.map((v) => emitValueObjectSchema(v).join("\n")),
+    unionRecords: sourceFree(m.unionRecords),
     usesMoney: m.usesMoney,
     carriesProvenance: m.carriesProvenance,
     errorRecords: Object.fromEntries(errorNames.map((n) => [n, m.errorRecord(n) ?? null])),
@@ -94,9 +95,10 @@ async function cells(): Promise<Cell[]> {
   for (const { file, model } of await trackedFrontendModels()) {
     for (const sys of systemsOf(model)) {
       if (sys.uis.length === 0) continue;
-      const contract = buildFrontendContract(model, sys);
       for (const d of sys.deployables) {
         if (!d.uiName || !CONTRACT_FRAMEWORKS.has(d.uiFramework ?? "")) continue;
+        // The contract a deployable is emitted from: built over the contexts it reads.
+        const contract = buildFrontendContract(model, sys, new Set(d.contextNames));
         const serves = buildFrontendHost(sys, d).serves;
         const want = new Set(d.contextNames);
         for (const ctx of sys.subdomains.flatMap((s) => s.contexts)) {

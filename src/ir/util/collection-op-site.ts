@@ -17,8 +17,8 @@
 // unrepresentable rather than merely unlikely.
 //
 // Two spellings reach here, because `lower-expr.ts` only rewrites a no-paren
-// op into a call for `NO_PAREN_CALL_COLLECTION_OPS` (`first`/`firstOrNull`) on
-// a TYPED collection:
+// op into a call for the catalogue's `bare: "call"` rows (`first` /
+// `firstOrNull`) on a TYPED collection:
 //
 //   `rows.where(λ)`  → `method-call` with `isCollectionOp: true`
 //   `rows.count`     → a plain `member` whose name is in the catalogue

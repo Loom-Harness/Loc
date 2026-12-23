@@ -17,9 +17,12 @@ import type {
   ConfigEntryIR,
   ConfigValueIR,
   DeclaredSystemIR,
+  EnrichedAggregateIR,
   EnrichedDeclaredSystemIR,
+  FieldIR,
   SystemIR,
 } from "../../types/loom-ir.js";
+import { indexColumnObstacle } from "../../util/index-column.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 /** Returns a human-readable reason a dataSource of `kind` covers
@@ -183,24 +186,32 @@ function validateManualIndexes(
     });
     return;
   }
-  // Entity (aggregate or contained part) → its field names, for every entity in
-  // the binding's context.  `index: Project.name` names the entity explicitly,
-  // so the column resolves against THAT entity, not any table that has the name.
-  const fieldsByEntity = new Map<string, Set<string>>();
+  // Entity (aggregate or contained part) → its fields, for every entity in the
+  // binding's context.  `index: Project.name` names the entity explicitly, so
+  // the column resolves against THAT entity, not any table that has the name.
+  const fieldsByEntity = new Map<
+    string,
+    { agg: EnrichedAggregateIR; fields: Map<string, FieldIR> }
+  >();
+  const voNames = new Set<string>();
   for (const sub of sys.subdomains) {
     for (const ctx of sub.contexts) {
+      // Value objects resolve across the subdomain, as the schema does.
+      for (const vo of ctx.valueObjects) voNames.add(vo.name);
       if (ctx.name !== r.contextName) continue;
       for (const agg of ctx.aggregates) {
-        fieldsByEntity.set(agg.name, new Set(agg.fields.map((f) => f.name)));
-        for (const part of agg.parts) {
-          fieldsByEntity.set(part.name, new Set(part.fields.map((f) => f.name)));
+        for (const owner of [agg, ...agg.parts]) {
+          fieldsByEntity.set(owner.name, {
+            agg: agg as EnrichedAggregateIR,
+            fields: new Map(owner.fields.map((f) => [f.name, f])),
+          });
         }
       }
     }
   }
   for (const spec of r.manualIndexes) {
-    const fields = fieldsByEntity.get(spec.entity);
-    if (!fields) {
+    const entity = fieldsByEntity.get(spec.entity);
+    if (!entity) {
       diags.push({
         severity: "error",
         code: "loom.resource-index-unknown-entity",
@@ -214,7 +225,8 @@ function validateManualIndexes(
       continue;
     }
     for (const col of spec.columns) {
-      if (!fields.has(col)) {
+      const field = entity.fields.get(col);
+      if (!field) {
         diags.push({
           severity: "error",
           code: "loom.resource-index-unknown-column",
@@ -222,9 +234,25 @@ function validateManualIndexes(
             label,
             entity: spec.entity,
             col,
-            suggestion: nearestName(col, fields),
+            suggestion: nearestName(col, entity.fields.keys()),
           }),
           source: `${sys.name}/${label}`,
+        });
+        continue;
+      }
+      const why = indexColumnObstacle(entity.agg, spec.entity, field, voNames);
+      if (why) {
+        diags.push({
+          severity: "error",
+          code: "loom.resource-index-no-column",
+          message: diagMessage("loom.resource-index-no-column", {
+            label,
+            entity: spec.entity,
+            col,
+            why,
+          }),
+          source: `${sys.name}/${label}`,
+          ...(r.origin ? { origin: r.origin } : {}),
         });
       }
     }
