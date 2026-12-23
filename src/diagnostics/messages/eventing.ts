@@ -6,7 +6,7 @@
 // key filed under the wrong family.  A code with a brand-new first segment adds
 // that segment to the family it belongs with.
 
-import { didYouMean, type MessageEntry } from "./_shared.js";
+import { didYouMean, type MessageEntry, misfitBranch } from "./_shared.js";
 
 /** The code first-segments this family owns. */
 export const segments = [
@@ -79,8 +79,12 @@ export const messages = {
     `channelSource '${p.name}' binds channel '${p.chName}' (${p.delivery}/${p.retention}) to storage '${p.refName}' of type '${p.storageType}'. That combination is compatible but not yet provisioned by a shipped ${p.storageType} driver.${p.length} or pick a combo ${p.storageType} does ship (${p.length2}).`,
 
   // --- the M-T9.56 drain of `statements.ts` -------------------------------
-  "loom.emit-field-type": (p: { name: unknown; expected: unknown; actual: unknown }) =>
-    `Field '${p.name}' expects '${p.expected}' but got '${p.actual}'.`,
+  "loom.emit-field-type": (p: {
+    branch?: unknown;
+    name: unknown;
+    expected: unknown;
+    actual: unknown;
+  }) => `Field '${p.name}' expects '${p.expected}' but got '${p.actual}'.${misfitBranch(p.branch)}`,
   "loom.emit-field-missing": (p: { name: unknown }) => `Event field '${p.name}' not provided.`,
 
   // ----------------------------------------------------------------------

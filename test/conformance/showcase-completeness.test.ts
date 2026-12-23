@@ -82,6 +82,11 @@ const ALLOWLIST = new Set<string>([
   // `implements <Cap>` is a removed spelling of `is <Cap>`, refused by
   // `loom.removed-implements`; a macro-applied capability carries no source text.
   "ImplementsDecl",
+  // The initial fill of a folded projection, and showcase.ddd holds no folded
+  // projection.  Covered by `test/language-corpus/surface/migration.ddd`,
+  // `test/system/migration-projection-fill.test.ts` and the migration-evolution
+  // e2e.  Draining it: #8011.
+  "ProjectionFill",
   // The removed `layout` and `menu { }` forms parse only to be refused
   // (`loom.removed-layout`, `loom.removed-menu`), so showcase.ddd never parses
   // their nodes (#7674).
