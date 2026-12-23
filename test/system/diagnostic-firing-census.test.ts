@@ -6421,6 +6421,20 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
   deployable web { platform: web design: mantine targets: api ui: W { Sales: api } port: 3001 }
 }`,
+  "loom.ui-instance-view-of": `
+system S {
+  subdomain Notes { context NotesCtx has handlers {
+    aggregate Note has crud { title: string }
+  } }
+  api NotesApi has routes(of: Notes)
+  storage db { type: postgres }
+  resource notesState { for: NotesCtx, kind: state, use: db }
+  deployable api { platform: node, contexts: [NotesCtx], dataSources: [notesState], serves: NotesApi, port: 3000 }
+  ui Web { page Show(id: string) { route: "/show/:id"
+    body: InstanceView { of: NotesApi.getNoteById(id: id) } } }
+  deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
+}
+`,
   "loom.ui-listener-internal-event": `
 system S {
   subdomain Sub { context C {
