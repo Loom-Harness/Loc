@@ -23,7 +23,7 @@ import { renderPrincipalTest } from "../../_expr/principal-term.js";
 import { QueryEmissionRefusal, refuseOutOfVocabulary } from "../../_expr/target.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { isReservedIdent } from "../../sql-reserved.js";
-import { columnTypeOf, filterOperand, isTextOperandColumn } from "../filter-operand.js";
+import { columnTypeOf, filterOperand, isTextOperandColumn, mayBeNull } from "../filter-operand.js";
 import { TS_INTRINSIC_RENDERERS } from "../render-expr.js";
 import { documentWriteScopeBody, writeScopeDeniesAll } from "../repository-document-builder.js";
 import { GUID_CLAIM_RE_LITERAL } from "../repository-find-predicate.js";
@@ -355,12 +355,10 @@ function boundValue(value: ExprIR, rendered: string, column: ExprIR): string {
   const type = columnTypeOf(column);
   if (!type || !isTextOperandColumn(type)) return rendered;
   if (value.kind === "literal") {
-    return value.lit === "null" || rendered.startsWith('"') ? rendered : JSON.stringify(rendered);
+    // A `money` / `decimal` literal is spelled as a bare number.
+    return value.lit === "null" ? rendered : JSON.stringify(value.value);
   }
-  const declared =
-    value.kind === "ref" ? value.type : value.kind === "member" ? value.memberType : undefined;
-  const encoded = filterOperand(type, rendered);
-  return declared?.kind === "optional" ? `${rendered} == null ? null : ${encoded}` : encoded;
+  return filterOperand(type, rendered, mayBeNull(value));
 }
 
 function filterValue(e: ExprIR, acc: string): string {

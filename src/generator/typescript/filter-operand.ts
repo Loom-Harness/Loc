@@ -12,11 +12,21 @@ import { type PositionTable, renderAt, renderElementAt } from "../_type/position
 
 type Encode = (value: string) => string;
 
-const asIs = (_t: TypeIR, value: string): string => value;
-const sameElement = (): null => null;
-const asText = (): Encode => (value) => `String(${value})`;
+/** A value to bind: its spelling, and whether it can be null here. */
+interface Operand {
+  readonly value: string;
+  readonly nullable: boolean;
+}
 
-const FILTER_OPERAND: PositionTable<"filterOperand", string, string, Encode | null> = {
+const asIs = (_t: TypeIR, cx: Operand): string => cx.value;
+const sameElement = (): null => null;
+const text = (value: string): string => `String(${value})`;
+/** `String(null)` is the text "null", which a `numeric` column rejects. */
+const asTextValue = (_t: TypeIR, cx: Operand): string =>
+  cx.nullable ? `${cx.value} == null ? null : ${text(cx.value)}` : text(cx.value);
+const asText = (): Encode => text;
+
+const FILTER_OPERAND: PositionTable<"filterOperand", Operand, string, Encode | null> = {
   value: {
     string: asIs,
     int: asIs,
@@ -26,8 +36,8 @@ const FILTER_OPERAND: PositionTable<"filterOperand", string, string, Encode | nu
     datetime: asIs,
     guid: asIs,
     json: asIs,
-    decimal: (_t, value) => `String(${value})`,
-    money: (_t, value) => `String(${value})`,
+    decimal: asTextValue,
+    money: asTextValue,
     File: asIs,
     id: asIs,
     enum: asIs,
@@ -49,12 +59,23 @@ const FILTER_OPERAND: PositionTable<"filterOperand", string, string, Encode | nu
     enum: sameElement,
     valueobject: sameElement,
   },
-  optional: (inner, value) => renderAt("filterOperand", FILTER_OPERAND, inner, value),
-  list: (element, value) => {
-    const encode = renderElementAt("filterOperand", FILTER_OPERAND, element, value);
-    return encode ? `${value}.map((__v) => ${encode("__v")})` : value;
+  optional: (inner, cx) => renderAt("filterOperand", FILTER_OPERAND, inner, cx),
+  list: (element, cx) => {
+    const encode = renderElementAt("filterOperand", FILTER_OPERAND, element, cx);
+    return encode ? `${cx.value}.map((__v) => ${encode("__v")})` : cx.value;
   },
 };
+
+/** Whether `value` can be null: everything that is not provably present.  A
+ *  method call is, because its receiver cannot be optional
+ *  (`loom.nullable-receiver`). */
+export function mayBeNull(value: ExprIR): boolean {
+  if (value.kind === "paren") return mayBeNull(value.inner);
+  if (value.kind === "literal") return value.lit === "null";
+  if (value.kind === "ref") return value.type?.kind === "optional";
+  if (value.kind === "member") return value.memberType.kind === "optional";
+  return value.kind !== "method-call";
+}
 
 /** The type of the column side of a comparison, or undefined where the operand
  *  is not a field of the row (an intrinsic over a column is an SQL fragment,
@@ -65,12 +86,13 @@ export function columnTypeOf(column: ExprIR): TypeIR | undefined {
   return column.kind === "member" ? column.memberType : undefined;
 }
 
-/** `rendered` as a column of type `column` holds it. */
-export function filterOperand(column: TypeIR, rendered: string): string {
-  return renderAt("filterOperand", FILTER_OPERAND, column, rendered);
+/** `value` as a column of type `column` holds it.  `nullable` says the value
+ *  can be null where it is spelled. */
+export function filterOperand(column: TypeIR, value: string, nullable: boolean): string {
+  return renderAt("filterOperand", FILTER_OPERAND, column, { value, nullable });
 }
 
 /** Whether a column of this type takes its operand as text. */
 export function isTextOperandColumn(column: TypeIR): boolean {
-  return filterOperand(column, "v") !== "v";
+  return filterOperand(column, "v", false) !== "v";
 }

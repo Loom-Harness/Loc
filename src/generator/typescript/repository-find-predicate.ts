@@ -52,7 +52,7 @@ import { ref } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
-import { columnTypeOf, filterOperand } from "./filter-operand.js";
+import { columnTypeOf, filterOperand, mayBeNull } from "./filter-operand.js";
 import { barrel } from "./layout.js";
 import { TS_INTRINSIC_RENDERERS } from "./render-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
@@ -411,7 +411,7 @@ export function lowerToDrizzle(
         // capability-filter accessor), so the non-null branch asserts what the
         // ternary just tested.
         const narrowed = valueExpr.includes("(") ? `${valueExpr}!` : valueExpr;
-        return `(${valueExpr} == null ? ${onNull} : ${orientedFn}(${colExpr}, ${boundValue(oriented.value, narrowed, oriented.column, colExpr)}))`;
+        return `(${valueExpr} == null ? ${onNull} : ${orientedFn}(${colExpr}, ${boundValue(oriented.value, narrowed, oriented.column, colExpr, true)}))`;
       }
       return `${orientedFn}(${colExpr}, ${boundValue(oriented.value, valueExpr, oriented.column, colExpr)})`;
     }
@@ -637,15 +637,22 @@ export function lowerToDrizzle(
    *  `money` one quoted and a `decimal` one quoted here.  Against an `sql`
    *  fragment (a column under an intrinsic, `round(price, 2)`) drizzle takes
    *  any value, so it binds as rendered. */
-  function boundValue(e: ExprIR, rendered: string, column: ExprIR, colExpr: string): string {
+  function boundValue(
+    e: ExprIR,
+    rendered: string,
+    column: ExprIR,
+    colExpr: string,
+    /** The caller has already taken the null case (`isNull(col)`). */
+    present = false,
+  ): string {
     if (colExpr.startsWith("sql`")) return rendered;
-    if (e.kind === "paren") return boundValue(e.inner, rendered, column, colExpr);
+    if (e.kind === "paren") return boundValue(e.inner, rendered, column, colExpr, present);
     if (e.kind === "literal") {
       return e.lit === "decimal" && rendered === e.value ? JSON.stringify(e.value) : rendered;
     }
     const type = columnTypeOf(column);
     if (!type || renderColumnRef(e) !== null) return rendered;
-    return filterOperand(type, rendered);
+    return filterOperand(type, rendered, !present && mayBeNull(e));
   }
 
   function renderValue(e: ExprIR): string | null {
