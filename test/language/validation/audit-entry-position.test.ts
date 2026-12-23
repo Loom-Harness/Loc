@@ -1,5 +1,5 @@
 // `AuditEntry` — the record a history read answers — stands only as a
-// queryHandler's `AuditEntry[]` return, and only in a context that keeps a
+// queryHandler's `AuditEntry paged` or `AuditEntry[]` return, and only in a context that keeps a
 // trail (an audited aggregate), where every backend emits the entry record.
 
 import { describe, expect, it } from "vitest";
@@ -37,6 +37,41 @@ async function messages(src: string): Promise<{ code: string; message: string }[
 describe("loom.audit-entry-position", () => {
   it("admits an AuditEntry[] return of the history read in an audited context", async () => {
     expect(await messages(SRC(true))).toEqual([]);
+  });
+
+  it("admits an AuditEntry paged return, whose body is the read and its gates", async () => {
+    const codes = async (src: string) =>
+      (await validate(src)).diagnostics.filter((d) => d.severity === "error").map((d) => d.code);
+    expect(await codes(SRC(true, "AuditEntry paged"))).toEqual([]);
+    expect(
+      await codes(
+        SRC(
+          true,
+          "AuditEntry paged",
+          "let o = Order.get(orderId)\n let h = Order.history(orderId)\n return h",
+        ),
+      ),
+    ).toContain("loom.paged-query-handler-shape");
+  });
+
+  it("refuses an optional, a list or a second carrier of the page", async () => {
+    for (const ret of ["AuditEntry paged?", "AuditEntry paged[]"]) {
+      const { diagnostics } = await validate(SRC(true, ret));
+      expect(
+        diagnostics.some((d) => d.severity === "error"),
+        ret,
+      ).toBe(true);
+    }
+  });
+
+  it("refuses a paged history on a frozen backend", async () => {
+    const src = SRC(true, "AuditEntry paged").replace("platform: node", "platform: python");
+    const codes = (await validate(src)).diagnostics.map((d) => d.code);
+    expect(codes).toContain("loom.target-frozen-unsupported");
+  });
+
+  it("refuses AuditEntry paged where nothing keeps a trail", async () => {
+    expect(await messages(SRC(false, "AuditEntry paged"))).toHaveLength(1);
   });
 
   it("refuses an AuditEntry[] return in a context with no audited aggregate", async () => {

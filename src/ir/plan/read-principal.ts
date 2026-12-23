@@ -12,7 +12,7 @@ import {
   type QueryHandlerIR,
 } from "../types/loom-ir.js";
 import {
-  eventStreamReadStmt,
+  pagedRowRead,
   pagedRunArgs,
   pagedRunFindName,
   pagedRunGates,
@@ -40,17 +40,17 @@ export function pagedRunReadTakesCurrentUser(
 }
 
 /** True when a paged route must bind the principal: a `requires` gate reads
- *  it, a run argument (or the stream's row id) does, or the read takes it. */
+ *  it, a run argument (or the row read's id) does, or the read takes it. */
 export function pagedRunUsesCurrentUser(
   h: Pick<QueryHandlerIR, "statements" | "returnValue">,
   ctx: Pick<BoundedContextIR, "repositories">,
 ): boolean {
   const run = pagedRunStmt(h);
-  const stream = eventStreamReadStmt(h);
+  const row = pagedRowRead(h);
   return (
     pagedRunGates(h).some((g) => exprUsesCurrentUser(g.expr)) ||
     (!!run && pagedRunArgs(run).some(exprUsesCurrentUser)) ||
-    (!!stream && exprUsesCurrentUser(stream.id)) ||
+    (!!row && exprUsesCurrentUser(row.id)) ||
     pagedRunReadTakesCurrentUser(h, ctx)
   );
 }

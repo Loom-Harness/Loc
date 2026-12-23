@@ -23,6 +23,7 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { pagedReturn } from "../../stdlib/generics.js";
 import type {
   BoundedContextIR,
   ProjectionIR,
@@ -103,17 +104,13 @@ export function validateHistoryReads(ctx: BoundedContextIR, diags: LoomDiagnosti
     for (const top of body) walkWorkflowStmtsDeep(top, visit);
   };
 
-  // An `AuditEntry[]` return needs the entry record, which a backend emits
+  // An `AuditEntry` return needs the entry record, which a backend emits
   // beside the history route of an audited aggregate in this context.
   const audited = ctx.repositories.some((r) => r.historyFind);
   for (const h of ctx.queryHandlers ?? []) {
     const rt = h.returnType;
-    if (
-      !audited &&
-      rt?.kind === "array" &&
-      rt.element.kind === "primitive" &&
-      rt.element.name === "AuditEntry"
-    )
+    const row = rt?.kind === "array" ? rt.element : rt ? pagedReturn(rt)?.arg : undefined;
+    if (!audited && row?.kind === "primitive" && row.name === "AuditEntry")
       diags.push({
         severity: "error",
         code: "loom.audit-entry-position",

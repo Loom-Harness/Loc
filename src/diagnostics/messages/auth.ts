@@ -278,11 +278,11 @@ export const messages = {
   // `AuditEntry` is the record a history read answers; it stands only where a
   // query handler returns that read.
   "loom.audit-entry-position": (p: { position: unknown; positions: unknown }) =>
-    `\`AuditEntry\` is written as ${p.position}, but it is the record a history read answers (\`Repo.history(id)\`), so it stands only as ${p.positions}.  Return the read from a queryHandler declared \`: AuditEntry[]\`.`,
+    `\`AuditEntry\` is written as ${p.position}, but it is the record a history read answers (\`Repo.history(id)\`), so it stands only as ${p.positions}.  Return the read from a queryHandler declared \`: AuditEntry paged\`.`,
   "loom.audit-entry-position#unaudited": (p: { handler: unknown; context: unknown }) =>
-    `queryHandler '${p.handler}' returns \`AuditEntry[]\`, but no aggregate in context '${p.context}' keeps a trail, so there is no history to return.  Mark the commands that change the row \`audited\`, and return \`Repo.history(id)\`.`,
+    `queryHandler '${p.handler}' returns \`AuditEntry\` rows, but no aggregate in context '${p.context}' keeps a trail, so there is no history to return.  Mark the commands that change the row \`audited\`, and return \`Repo.history(id)\`.`,
   "loom.audit-entry-position#list": () =>
-    "A history read answers a list, so a queryHandler that returns it is declared `: AuditEntry[]` — not a single `AuditEntry`, an optional or a carrier.",
+    "A history read answers a list, so a queryHandler that returns it is declared `: AuditEntry paged` (or `: AuditEntry[]` for a frozen target) — not a single `AuditEntry`, an optional or another carrier.",
   "loom.audit-history-ungated": (p: { aggregateName: unknown; aggregateName2: unknown }) =>
     `denyByDefault: '${p.aggregateName}' is \`audited\`, so it serves \`GET /${p.aggregateName2}/{id}/history\`, but '${p.aggregateName}' has no read gate — the change history is reachable by any authenticated caller. Add \`policy { read ${p.aggregateName} requires <expr> }\` to its context; history is one of the reads it gates (use \`requires true\` to allow anonymous access).`,
   // M-T6.33.  Two lifecycle-stamp refusals, neither of them backend-specific:

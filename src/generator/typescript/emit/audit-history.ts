@@ -526,6 +526,13 @@ export function historyReaderName(agg: { name: string }): string {
   return `read${agg.name}History`;
 }
 
+/** The exported reader of one page of the trail (`read<Agg>HistoryPage`): the
+ *  history reader's arguments, then the page number and size.  It answers the
+ *  paged envelope, or `null` where the whole read does. */
+export function historyPageReaderName(agg: { name: string }): string {
+  return `${historyReaderName(agg)}Page`;
+}
+
 /** The reader's call arguments — the principal only when the aggregate has a
  *  mask to apply. */
 export function historyReaderArgs(

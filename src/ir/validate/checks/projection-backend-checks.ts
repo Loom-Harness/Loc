@@ -22,6 +22,7 @@ import { macroNameOf } from "../../types/origin.js";
 import {
   eventStreamReadStmt,
   pagedListIsSingleTable,
+  pagedRowReadIsPure,
   pagedRunBodyIsPure,
   pagedRunReadsList,
   pagedRunStmt,
@@ -295,6 +296,8 @@ export function validatePagedQueryHandlerShape(sys: SystemIR, diags: LoomDiagnos
         // The event-stream read pages one row's stored events; its body is
         // checked with the read (`event-stream-checks.ts`).
         if (eventStreamReadStmt(h)) continue;
+        // A history read pages one row's trail (`let h = X.history(id)`).
+        if (pagedRowReadIsPure(h)) continue;
         const run = pagedRunStmt(h);
         const runsNamedRead =
           !!run &&

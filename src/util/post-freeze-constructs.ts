@@ -92,6 +92,10 @@ export type PostFreezeConstruct =
    *  (`Accounts.events(id)`, `src/util/event-stream.ts`): the stream read and
    *  its `<Aggregate>Event` elements render on the live targets only. */
   | "read:eventStream@queryHandler"
+  /** A queryHandler that returns `AuditEntry paged` over `X.history(id)`: one
+   *  row's audit trail, a page at a time (`pagedRowRead`,
+   *  `src/ir/util/paged-run.ts`). */
+  | "read:pagedHistory@queryHandler"
   /** A queue's `stats()` verb (`QueueStats`, `src/util/queue-stats.ts`). */
   | "verb:stats@queue"
   /** A command a workflow sends whose handler creates or removes a row behind
@@ -255,6 +259,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "result:perArmMatch@entry",
   "history:multiSchema@deployable",
   "read:eventStream@queryHandler",
+  "read:pagedHistory@queryHandler",
   "verb:stats@queue",
   "gate:read@resource",
   "expr:moneyOp@body",

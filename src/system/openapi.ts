@@ -99,11 +99,7 @@ import {
 import { joinReadFieldNames } from "../ir/util/join-read.js";
 import { mergeContexts } from "../ir/util/merge-contexts.js";
 import { isMergePatchUpdate } from "../ir/util/merge-patch.js";
-import {
-  eventStreamReadStmt,
-  pagedRunSortColumns,
-  pagedRunSortDefault,
-} from "../ir/util/paged-run.js";
+import { pagedRowRead, pagedRunSortColumns, pagedRunSortDefault } from "../ir/util/paged-run.js";
 import { wholeTableAggregates } from "../ir/util/projection-aggregate.js";
 import { responseWireFor } from "../ir/util/response-wire.js";
 import {
@@ -709,8 +705,8 @@ function explicitRoutes(
           schema: schemaFor(s.type, "query", doc.used),
         }));
       if (paged) {
-        // An event-stream read pages oldest first by `page` / `pageSize` only.
-        const stream = eventStreamReadStmt(h) !== undefined;
+        // One row's events or trail page oldest first by `page` / `pageSize` only.
+        const stream = pagedRowRead(h) !== undefined;
         const sortColumns = pagedRunSortColumns(h, ctx);
         parameters.push(
           ...pagingParameters({

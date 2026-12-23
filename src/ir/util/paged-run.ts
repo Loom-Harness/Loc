@@ -169,6 +169,31 @@ export function eventStreamBodyIsPure(
   return !!read && h.statements.every((s) => s.kind === "requires" || s === read);
 }
 
+type HistoryRead = Extract<WorkflowStmtIR, { kind: "history-let" }>;
+
+/** The read of one row's stored records a paged queryHandler returns: its
+ *  events (`Xs.events(id)`) or its audit trail (`X.history(id)`), bound at the
+ *  TOP of the body and returned by name.  Both page oldest first by `page` /
+ *  `pageSize` alone, and answer the getById 404 for an absent or out-of-scope
+ *  row.  `undefined` when the handler returns anything else. */
+export function pagedRowRead(
+  h: Pick<QueryHandlerIR, "statements" | "returnValue">,
+): EventStreamRead | HistoryRead | undefined {
+  const retName = h.returnValue?.kind === "ref" ? h.returnValue.name : undefined;
+  if (retName === undefined) return undefined;
+  return (
+    eventStreamReadStmt(h) ??
+    h.statements.find((s): s is HistoryRead => s.kind === "history-let" && s.name === retName)
+  );
+}
+
+/** True when a paged row read's body holds only what its route renders — its
+ *  `requires` gates and the read. */
+export function pagedRowReadIsPure(h: Pick<QueryHandlerIR, "statements" | "returnValue">): boolean {
+  const read = pagedRowRead(h);
+  return !!read && h.statements.every((s) => s.kind === "requires" || s === read);
+}
+
 /** True when the aggregate's rows live in one relational table, so a paged
  *  read orders and slices them in SQL. */
 export function pagedListIsSingleTable(agg: {
