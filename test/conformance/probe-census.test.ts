@@ -121,8 +121,11 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  probe needing a member is reported "no invite route": tenant-membership,
  *  support-cause and effective-permissions add twenty-nine that way, and
  *  registry-founded, which names one, gives six back.  The member model of the
- *  exit proof (`member-model.ts`) is where those gates are driven. */
-const NOT_PROBED_CEILING = 470;
+ *  exit proof (`member-model.ts`) is where those gates are driven.  Rules that
+ *  need a caller to reach a row the `policy {}` rules close to every caller
+ *  (`deny`) are the rest: policy-deny, policy-document, exists-quantifier,
+ *  policy-row-rules-scaffolded, tenancy-hierarchy and shareable. */
+const NOT_PROBED_CEILING = 482;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {

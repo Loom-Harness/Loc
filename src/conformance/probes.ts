@@ -58,7 +58,14 @@ import {
   MEMBERSHIP_FEED_HANDLER,
   PRINCIPAL_ROLE,
 } from "../util/principal.js";
-import { mentionedLiterals, rowFieldsRead, solve, userFieldsRead, type Want } from "./eval.js";
+import {
+  holds,
+  mentionedLiterals,
+  rowFieldsRead,
+  solve,
+  userFieldsRead,
+  type Want,
+} from "./eval.js";
 
 // ── The probe language ──────────────────────────────────────────────────────
 
@@ -396,6 +403,13 @@ class Generator {
    *  of an org is then a member of it, not a set of claims. */
   private readonly membership: MembershipRolePlan | undefined;
   private readonly exemptRoutes: readonly RegExp[];
+  /** What each principal was chosen to pass, to choose another like it. */
+  private readonly chosenFor = new WeakMap<
+    PrincipalSpec,
+    { readonly wants: readonly Want[]; readonly tenant: "A" | "B" | null }
+  >();
+  /** Refusals that come before the row is loaded, so they need no row. */
+  private readonly beforeLoad = new WeakSet<ProbeStep>();
 
   constructor(private readonly a: ProbeArgs) {
     const surface = entrySurface({
@@ -566,6 +580,16 @@ class Generator {
     tenant: "A" | "B" | null,
     opts: { freeTenant?: boolean } = {},
   ): PrincipalSpec {
+    const spec = this.solvePrincipal(wants, tenant, opts);
+    this.chosenFor.set(spec, { wants, tenant });
+    return spec;
+  }
+
+  private solvePrincipal(
+    wants: readonly Want[],
+    tenant: "A" | "B" | null,
+    opts: { freeTenant?: boolean },
+  ): PrincipalSpec {
     // A caller of tenant-less routes alone is its token, not a member.
     const onTokenOnly = wants.length > 0 && wants.every((w) => w.frame === "token");
     if (this.membership && tenant) {
@@ -733,7 +757,10 @@ class Generator {
     const create = this.createEntry(aggregate);
     if (spec.member || !this.tenantField || !create) return spec;
     if (this.rulesOf(create).floor?.stance !== "registry") return spec;
-    return { claims: { ...spec.claims, [this.tenantField]: `{{${idVar}}}` } };
+    const row = { claims: { ...spec.claims, [this.tenantField]: `{{${idVar}}}` } };
+    const chosen = this.chosenFor.get(spec);
+    if (chosen) this.chosenFor.set(row, chosen);
+    return row;
   }
 
   /** A principal of tenant A passing `wants`; on the tenant registry its
@@ -1309,7 +1336,9 @@ class Generator {
         ...(body !== undefined ? { body, headers: APP_JSON } : {}),
         expect,
       });
-      steps.push(call("R", concrete, [{ kind: "status", in: [403] }]));
+      const refusal = call("R", concrete, [{ kind: "status", in: [403] }]);
+      if (gate.rung === "beforeLoad") this.beforeLoad.add(refusal);
+      steps.push(refusal);
       if (readBack) steps.push(readBack);
       if (gate.rung === "beforeLoad" && needsRow) {
         // Gate order: a gate that runs before the load (the row's read gate,
@@ -1509,18 +1538,31 @@ class Generator {
           kind: "mask",
           statement: `mask: ${point.aggregate}.${field.name} mask unless ${printGateExpr(pred)}`,
         };
-        const create = this.createEntry(point.aggregate);
-        const base = this.grantAll(entry, create);
+        const base = this.grantAll(entry, this.createEntry(point.aggregate));
         const seeing = this.principal([...base, { expr: pred, want: true }], "A");
         const blind = this.principal([...base, { expr: pred, want: false }], "A");
         const s = this.seed(point.aggregate, "V", "row");
+        const create = this.createEntry(point.aggregate);
+        const single = entry.kind === "getById";
+        // An answer that is searched for the value needs one that does not also
+        // occur by chance: a row's version, a page number and a count are 1.
+        const written = s.steps[s.steps.length - 1]!;
+        const telling = this.tellingNumber(create, s.body, field.name);
+        if (!single && telling !== undefined) {
+          s.body[field.name] = telling;
+          s.steps[s.steps.length - 1] = { ...written, body: s.body };
+        }
         const secret = s.body[field.name];
         if (secret === undefined) {
           throw new NotDerivable(`${point.aggregate}.${field.name} is not written by its create`);
         }
         const path = rowPath(entry).replace("{id}", `{{${s.idVar}}}`);
         const secretText = typeof secret === "string" ? secret : JSON.stringify(secret);
-        const single = entry.kind === "getById";
+        if (!single && (typeof secret === "boolean" || (typeof secret === "number" && !telling))) {
+          throw new NotDerivable(
+            `${point.aggregate}.${field.name} takes no value that would be told apart in the answer`,
+          );
+        }
         const hidden: Check[] = single
           ? [
               { kind: "status", in: [200] },
@@ -1547,6 +1589,24 @@ class Generator {
         });
       }
     }
+  }
+
+  /** A nine-digit value for number field `field` of a row created with `body`;
+   *  `undefined` when its schema or an invariant refuses one. */
+  private tellingNumber(create: Entry | undefined, body: Json, field: string): number | undefined {
+    if (!create || typeof body[field] !== "number") return undefined;
+    const props = requestSchemaOf(this.a.openapi, this.op(create))?.properties as
+      | Record<string, Json>
+      | undefined;
+    const schema = resolveSchema(this.a.openapi, props?.[field]) ?? {};
+    const top = Number(schema.maximum ?? schema.exclusiveMaximum ?? Number.POSITIVE_INFINITY);
+    if (top <= TELLING) return undefined;
+    const row = { ...body, [field]: TELLING };
+    const save = this.rulesOf(create).saves.find((x) => x.aggregate === create.owner.aggregate);
+    const kept = (save?.invariants ?? []).every(
+      (i) => !rowFieldsRead(i.expr).has(field) || holds(i.expr, { row }) === true,
+    );
+    return kept ? TELLING : undefined;
   }
 
   private concurrency(entry: Entry): void {
@@ -1761,6 +1821,161 @@ class Generator {
     return body;
   }
 
+  // ── row rules ──
+
+  /** The `policy {}` rules that decide which rows of his own tenant a caller
+   *  reaches: `undefined` where every row, `[]` where none (`deny`). */
+  private levels(aggregate: string, access: "read" | "write"): readonly Level[] | undefined {
+    const ctx = this.findAggregate(aggregate)?.ctx;
+    if (!ctx) return undefined;
+    if (ctx.policyDenies.some((d) => d.aggregate === aggregate && d.access === access)) return [];
+    const all = access === "read" ? ctx.policyReadLevels : ctx.policyWriteLevels;
+    const own = all.filter((l) => l.aggregate === aggregate && l.level !== "crossTenant");
+    return own.length > 0 ? own : undefined;
+  }
+
+  /** What `caller` must pass to reach a row holding `body`; `undefined` when
+   *  no rule opens it to him, whatever his claims. */
+  private reachWants(
+    aggregate: string,
+    access: "read" | "write",
+    caller: PrincipalSpec,
+    creator: boolean,
+    body: Json,
+  ): Want[] | undefined {
+    const levels = this.levels(aggregate, access);
+    if (!levels) return [];
+    const open = levels.filter((l) => {
+      if (l.level === "own" && !creator) return false;
+      if (!l.where) return true;
+      if ([...rowFieldsRead(l.where)].some((f) => !(f in body))) return false;
+      return holds(l.where, { user: caller.claims, row: body }) === true;
+    });
+    if (open.length === 0) return undefined;
+    const whens = open.map((l) => l.when);
+    if (whens.some((w) => w === undefined)) return [];
+    return [{ expr: orAll(whens as ExprIR[]), want: true }];
+  }
+
+  /** `p` with callers who reach the rows its steps count on.  A caller of the
+   *  row's own tenant whom the level rules keep from it is exchanged for one
+   *  they admit, or for the row's creator.  Where neither exists, a control is
+   *  left out, and a probe that is nothing without the step is not derivable. */
+  private withinReach(p: Pick<Probe, "principals" | "steps" | "title">): {
+    principals: Record<string, PrincipalSpec>;
+    steps: ProbeStep[];
+    title: string;
+  } {
+    const principals: Record<string, PrincipalSpec> = { ...p.principals };
+    const seeded = this.seededRows(p.steps);
+    const steps: ProbeStep[] = [];
+    const lost: ProbeStep[] = [];
+    for (const step of p.steps) {
+      const row = seeded.find((x) => x.step !== step && this.countsOn(step, x, principals));
+      if (!row || !("principal" in step.as)) {
+        steps.push(step);
+        continue;
+      }
+      const as = this.reaching(step.as.principal, row, step.method !== "GET", principals);
+      if (as) steps.push({ ...step, as: { ...step.as, principal: as } });
+      else lost.push(step);
+    }
+    if (lost.length === 0) return { principals, steps, title: p.title };
+    const saved = lost.flatMap((x) => Object.keys(x.save ?? {}));
+    const left = JSON.stringify(steps);
+    const control = (x: ProbeStep) => x.role === "check" || isGranted(x);
+    if (
+      !lost.every(control) ||
+      !steps.some((x) => x.role === "attack") ||
+      saved.some((v) => left.includes(`{{${v}}}`))
+    ) {
+      throw new NotDerivable(
+        `no caller the \`policy {}\` rules admit reaches the row to ${lost[0]!.method} ${lost[0]!.path}`,
+      );
+    }
+    return {
+      principals,
+      steps,
+      title: `${p.title} (without the control: no caller reaches the row)`,
+    };
+  }
+
+  /** The rows the setup writes on an aggregate that has level rules. */
+  private seededRows(steps: readonly ProbeStep[]): SeededRow[] {
+    return steps.flatMap((step) => {
+      const idVar = Object.entries(step.save ?? {}).find(([, from]) => from === "/id")?.[0];
+      if (!idVar || step.method !== "POST" || !("principal" in step.as)) return [];
+      const create = this.entries.find(
+        (e) => e.kind === "create" && e.trigger.via === "http" && e.trigger.path === step.path,
+      );
+      const aggregate = create?.owner.aggregate;
+      if (!aggregate || !(this.levels(aggregate, "read") ?? this.levels(aggregate, "write"))) {
+        return [];
+      }
+      const list = this.entryOf("find", aggregate)?.trigger;
+      return [
+        {
+          step,
+          aggregate,
+          idVar,
+          creator: step.as.principal,
+          body: step.body as Json,
+          ...(list?.via === "http" ? { list: list.path } : {}),
+        },
+      ];
+    });
+  }
+
+  /** `step` is made by a caller of the row's tenant and says something only if
+   *  he reaches the row. */
+  private countsOn(
+    step: ProbeStep,
+    row: SeededRow,
+    principals: Readonly<Record<string, PrincipalSpec>>,
+  ): boolean {
+    if (!("principal" in step.as) || "token" in step.as || this.beforeLoad.has(step)) return false;
+    const tenantOf = (name: string) => {
+      const spec = principals[name];
+      return spec && this.chosenFor.get(spec)?.tenant;
+    };
+    if (tenantOf(step.as.principal) !== tenantOf(row.creator) && !isGranted(step)) return false;
+    return (
+      step.path.includes(`{{${row.idVar}}}`) || (step.method === "GET" && step.path === row.list)
+    );
+  }
+
+  /** The principal to make a step on `row` as: `name` itself, chosen again if
+   *  need be, or the row's creator; `undefined` when neither reaches it. */
+  private reaching(
+    name: string,
+    row: SeededRow,
+    write: boolean,
+    principals: Record<string, PrincipalSpec>,
+  ): string | undefined {
+    const attempt = (as: string, also: readonly Want[]): boolean => {
+      const spec = principals[as]!;
+      const chosen = this.chosenFor.get(spec);
+      if (!chosen) return false;
+      const creator = as === row.creator;
+      // A write loads the row through the read rules first.
+      const read = this.reachWants(row.aggregate, "read", spec, creator, row.body);
+      const written = write ? this.reachWants(row.aggregate, "write", spec, creator, row.body) : [];
+      if (!read || !written) return false;
+      const wants = [...also, ...read, ...written];
+      if (wants.every((w) => holds(w.expr, { user: spec.claims }) === w.want)) return true;
+      try {
+        principals[as] = this.principal([...chosen.wants, ...wants], chosen.tenant);
+        return true;
+      } catch (err) {
+        if (err instanceof NotDerivable) return false;
+        throw err;
+      }
+    };
+    if (attempt(name, [])) return name;
+    const wants = this.chosenFor.get(principals[name]!)?.wants ?? [];
+    return name !== row.creator && attempt(row.creator, wants) ? row.creator : undefined;
+  }
+
   // ── membership setup ──
 
   /** The founding of org `org`: the registry create's body, its `owner` the
@@ -1926,6 +2141,7 @@ class Generator {
   }
 
   private push(p: Omit<Probe, "id" | "entry" | "promise" | "subject"> & { entry: Entry }): void {
+    p = { ...p, ...this.withinReach(p) };
     const made = this.withMembers(p.principals, p.steps);
     p = { ...p, ...made };
     const n = this.probes.length + 1;
@@ -1965,6 +2181,30 @@ function ownerLabel(e: Entry): string {
   return entryLabel(e);
 }
 
+/** The step expects the caller to be let through. */
+const isGranted = (s: ProbeStep) =>
+  s.expect.some((c) => c.kind === "status" && c.in.every((n) => n >= 200 && n < 300));
+
+/** A number that does not turn up in an answer by chance. */
+const TELLING = 918_273_645;
+
+interface Level {
+  readonly level: string;
+  readonly when?: ExprIR;
+  readonly where?: ExprIR;
+}
+
+/** A row a probe's setup writes, on an aggregate with level rules. */
+interface SeededRow {
+  readonly step: ProbeStep;
+  readonly aggregate: string;
+  readonly idVar: string;
+  readonly creator: string;
+  readonly body: Json;
+  /** The path that lists the aggregate's rows. */
+  readonly list?: string;
+}
+
 const up = (m: string) => m.toUpperCase();
 
 /** A `METHOD /path` route as a matcher of a probe step's request. */
@@ -1997,6 +2237,10 @@ function isLiteralFalse(e: ExprIR): boolean {
 
 function andAll(es: readonly ExprIR[]): ExprIR {
   return es.reduce((l, r) => ({ kind: "binary", op: "&&", left: l, right: r }));
+}
+
+function orAll(es: readonly ExprIR[]): ExprIR {
+  return es.reduce((l, r) => ({ kind: "binary", op: "||", left: l, right: r }));
 }
 
 function defaultClaim(f: { type: TypeIR; optional: boolean }): unknown {

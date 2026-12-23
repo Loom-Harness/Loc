@@ -464,6 +464,17 @@ describe("the attack sweep", () => {
     expect(await part.text()).toBe("zqbbbbbbbbbb");
   });
 
+  it("blames no caller for a row an event writes, over HTTP", async () => {
+    const f = await facts();
+    const late = f.tables.map((t) => (t.owner === "Emp" ? { ...t, byEvents: true as const } : t));
+    const { db: _, ...noDatabase } = fakeApp("foreign update");
+    const r = await runSweep({ ...f, tables: late }, noDatabase);
+    expect(r.findings.filter((x) => x.side === "write")).toEqual([]);
+    expect(r.notJudged).toContain(
+      "Emp: writes, because an event changes its rows some time after the request",
+    );
+  });
+
   it("fails the gate on a finding, excuses an expected one, and reports a stale one", async () => {
     const clean = { verdict: "pass" } as GateReport;
     const swept = await sweepOverHttp("ungated delete");

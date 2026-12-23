@@ -413,3 +413,53 @@ describe("probes on a membership tenancy", async () => {
     }
   });
 });
+
+// The `policy {}` level rules and `deny` decide which rows of his own tenant a
+// caller reaches.  A control made as a caller who does not reach the row would
+// fail a correct server.
+describe("probes on rows a rule closes", async () => {
+  const cached = probesOf(await loadFixture("cache-by-id"));
+  const denied = probesOf(await loadFixture("policy-deny"));
+  const byEntry = (set: ProbeSet, kind: string, entry: string) =>
+    set.probes.find((p) => p.rule.kind === kind && p.entry === entry);
+
+  it("reads the row back as a caller the level rules admit", () => {
+    // `allow local on Note when manager`, `allow own on Note when clerk`.
+    const p = byEntry(cached, "tenancy", "POST /api/notes/{id}/update")!;
+    const check = p.steps.find((s) => s.role === "check")!;
+    const as = "principal" in check.as ? check.as.principal : "";
+    expect(p.principals[as]!.claims.role).toBe("manager");
+  });
+
+  it("does without the control where no caller reaches the row, and says so", () => {
+    const p = byEntry(denied, "tenancy", "DELETE /api/secrets/{id}")!;
+    expect(p.steps.map((s) => s.role)).toEqual(["setup", "attack"]);
+    expect(p.title).toContain("without the control: no caller reaches the row");
+  });
+
+  it("reports a probe as not probed when nothing is left of it without the row", () => {
+    const gone = denied.notProbed.filter((n) => n.entry === "GET /api/secrets/{id}");
+    expect(gone.map((n) => n.rule.statement)).toEqual(["concurrency on GET /api/secrets/{id}"]);
+    expect(gone[0]!.reason).toContain("no caller the `policy {}` rules admit reaches the row");
+  });
+
+  it("has the creator act where `own` is the only rule", async () => {
+    const source = exitGateSource()
+      .replace("aggregate Note is tenantOwned", "aggregate Note is tenantOwned, auditable")
+      .replace("policy {", "policy {\n        allow own on Note\n");
+    const set = probesOf(await loadSource(source));
+    const p = byEntry(set, "concurrency", "POST /api/notes/{id}/update")!;
+    const seeder = p.steps.find((s) => s.path === "/api/notes")!.as;
+    expect(p.steps.map((s) => s.as)).toEqual(p.steps.map(() => seeder));
+  });
+});
+
+// `rowVersion`, a page number and a count are 1: an answer searched for a
+// masked 1 always carries it.
+it("seeds a masked number that does not turn up by chance where an answer is searched", async () => {
+  const set = probesOf(await loadFixture("cache-by-id"));
+  const p = set.probes.find((x) => x.rule.kind === "mask" && x.entry === "GET /api/items")!;
+  const cost = (p.steps[0]!.body as { cost: number }).cost;
+  expect(String(cost)).toHaveLength(9);
+  expect(p.steps[1]!.expect).toContainEqual({ kind: "absent", values: [String(cost)] });
+});

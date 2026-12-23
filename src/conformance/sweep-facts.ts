@@ -101,6 +101,9 @@ export interface TableFacts {
    *  (its root's gates decide), a workflow's, and an aggregate an event-driven
    *  body also writes (the system principal passes no caller's gate). */
   readonly writes?: WriteGates;
+  /** An event writes the rows too, some time after the request that set it off:
+   *  a fold, or an aggregate or a run an event-driven body changes. */
+  readonly byEvents?: true;
 }
 
 export interface UserField {
@@ -183,7 +186,7 @@ export function sweepFacts(
         ...(reach ? { reach } : {}),
         read,
         hidden,
-        ...(bySystem ? {} : { writes }),
+        ...(bySystem ? { byEvents: true as const } : { writes }),
       });
       for (const part of agg.parts) {
         tables.push({
@@ -310,6 +313,7 @@ function workflowTable(sys: SystemIR, ctx: BoundedContextIR, wf: WorkflowIR): Ta
     owner: `workflow ${wf.name}`,
     table: workflowStateTableName(wf.name),
     ownership: owned ? "tenant" : "shared",
+    ...(events.length > 0 || wf.subscriptions.length > 0 ? { byEvents: true as const } : {}),
     read: wf.instanceReadGate ? [wf.instanceReadGate] : [],
     hidden: hiddenColumns(wf.stateFields, sys),
   };
@@ -331,6 +335,7 @@ function foldTable(
     owner: `projection ${p.name}`,
     table: tableNameFor(p.name),
     ownership: sys.tenancy && !orgless ? "tenant" : "shared",
+    byEvents: true,
     read: p.query?.requires ? [p.query.requires] : [],
     hidden: hiddenColumns(p.stateFields, sys),
   };

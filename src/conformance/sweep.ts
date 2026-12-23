@@ -928,6 +928,12 @@ class Sweep {
     for (const c of changes) {
       const table = this.factsOf(c.table, c.before ?? c.after!);
       if (!table) continue;
+      if (table.byEvents && !this.host.db) {
+        this.undecided.add(
+          `${table.owner}: writes, because an event changes its rows some time after the request`,
+        );
+        continue;
+      }
       const where = `${req.method} ${req.path} answered ${a.status}`;
       const done = c.kind === "insert" ? "created" : c.kind === "update" ? "changed" : "deleted";
       if (c.before) {
