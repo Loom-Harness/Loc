@@ -1,6 +1,6 @@
 ## Step 9: the four gaps closed for the chosen shape, and what the real change costs (ARCHB9)
 
-**The chosen shape holds for all four gaps.** On two booted apps every answer matches today's app, except where today's app is wrong or refuses the model. 70 of the 78 corpus models that have a gate convert and type-check. Nothing here is wired into `generate system`; the call sites are still rewritten by a script.
+**The chosen shape holds for all four gaps.** On two booted apps every answer matches today's app, except where today's app is wrong or refuses the model. 70 of the 78 corpus models that have a gate convert and type-check. No gate with `exists` is checked early in the booted apps, so the second query accepted in decision 6 is mostly avoided. Nothing here is wired into `generate system`; the call sites are still rewritten by a script.
 
 ### What each gap looks like
 
@@ -12,7 +12,7 @@ await notes.save(note);
 ```
 
 - Order of answers, unchanged: a malformed body is 422, then 403, then 404, then 409.
-- **A field with `mask unless` keeps its own check:** a caller who cannot read `secret` still gets 403 for sending it, and can leave it out. That is today's documented behaviour, and step 9 does not change what gates answer. I read "no per-field write gates" in decision 4 as adding no new ones.
+- **A field with `mask unless`:** a caller who cannot read `secret` still gets 403 for sending it, and can leave it out. This is one of the update's own gates, inherited from the field's `mask unless`, and it is today's documented behaviour. Decision 4 refused a new per-field concept, not this.
 - Open PR #8001 adds `n.patch(cmd)` and `n.update(cmd)`, which are not on `main`. The same function fits both, but I could not test them.
 
 **Remove.** The store takes only what `destroyNote` returned.
@@ -30,8 +30,8 @@ await relabelNote(tx, note, "x");
 await notes.save(note);
 ```
 
-- **Forgotten `await`:** the compiler does not catch it on an operation. `save` then throws ("relabelNote was not awaited before the row was saved"), and nothing is stored. On create and remove the compiler does catch it.
-- **Second query:** not needed on operations and removes whose gate reads the row. The route hands its version check to the function, which runs it after the gate, so 403 still comes before 409. No gate with `exists` is checked early in the two booted apps.
+- **Known limit, a forgotten `await`:** on an operation the compiler does not catch it. `save` then throws when it runs ("relabelNote was not awaited before the row was saved"), and nothing is stored. On create and remove the compiler does catch it. This is a risk for hand-written code only: for generated calls, one and the same test decides that the function is async and that the call gets `await`.
+- **Second query:** not needed on operations and removes whose gate reads the row. The route hands its version check to the function, which runs it after the gate, so 403 still comes before 409.
 
 **Event-sourced create.** `newLedger(caller, { owner })` checks the gate before the first event. Node refuses such a gate today (`loom.target-unsupported`); this would lift the refusal. The booted app answers 403 and 201.
 
@@ -48,7 +48,7 @@ From the independent review, checked one by one:
 | Point | Result |
 |---|---|
 | No reactor in the model | Right for the first model. Now booted |
-| Every body makes its own caller; tenant is always null | **Still true.** The entry and its body share one file, so "a body cannot make a caller" is not shown |
+| Every body makes its own caller; tenant is always null | **Still true.** The entry and its body share one file, so "a body cannot make a caller" is not shown. The import refusal cannot help inside one file. What would prove it: the body in its own module, which receives `caller` as a parameter and may not import the makers |
 | Only whole-statement calls were rewritten | `const r = o.settle(…)` and `return o.x(…)` are now covered. An operation inside a larger expression is not |
 | Own-operation calls, `requires` in the middle of a body | The corpus has none of either |
 | Abstract aggregates | **Not covered** (16 in the corpus): the shared base reader still returns the domain class |
@@ -57,13 +57,17 @@ From the independent review, checked one by one:
 | `can_<op>` probes (7 in the corpus) | **Not converted.** They only answer a question, but they keep a second copy of the gate |
 
 The 8 corpus models that do not convert:
-- `observe-write`: the observer hook still takes the domain class
-- `inheritance-read-gates`: the shared base reader
-- `policy-document`: the document repository builder
-- `tenancy-hierarchy`, `tenant-links`: an operation in a loop, and repositories that write each other's rows
-- `domain-services`: a missing type import in the prototype
-- `exists-cross-context`: a gate that asks another context
-- `exists-quantifier`: a `when` rule that queries the database, which sits between the gate and the call
+
+| Model | Why | Kind |
+|---|---|---|
+| `exists-cross-context` | a gate asks another context's store | **needs a design answer** |
+| `exists-quantifier` | a `when` rule queries the database, between the gate and the call | **needs a design answer** |
+| `tenant-links` | one repository writes another aggregate's new rows, so no create gate is named for them | **needs a design answer** |
+| `observe-write` | the observer hook still takes the domain class | prototype limit |
+| `inheritance-read-gates` | the shared base reader still returns the domain class | prototype limit |
+| `policy-document` | the document repository was not converted | prototype limit |
+| `tenancy-hierarchy` | an operation on a loop variable was not rewritten | prototype limit |
+| `domain-services` | a missing type import | prototype limit |
 
 ### Size
 
@@ -91,7 +95,7 @@ Site counts are from the code. The size column is my judgement, not a measuremen
 | `ts-output.ts` | the import refusal for generated modules | small |
 | `src/cli` | the import refusal for hand-written files, which the output map never sees | small, new |
 
-**Order I suggest:** gates builder and repositories first, with the old methods still there; then routes, handlers, workflows, one PR each; then remove the old methods and turn on the import refusal. Until that last PR, a missed call site still compiles.
+**Order I suggest:** gates builder and repositories first, with the old methods still there; then routes, handlers, workflows, one PR each; then remove the old methods and turn on the import refusal. Until that last PR a missed call site still compiles, so the last PR is the one that proves this class of bug closed.
 
 ### Issues filed
 
