@@ -52,7 +52,7 @@ system Acme {
         shippedAt: datetime?
         qty: int?
       }
-      channel Lifecycle { carries: OrderPlaced }
+      channel Lifecycle { carries: OrderPlaced  retention: ephemeral }
     }
   }
   subdomain Fulfilment {
