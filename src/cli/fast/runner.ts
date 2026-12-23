@@ -131,7 +131,7 @@ async function installSuiteApi(): Promise<{ take(): Registered[] }> {
     (value: unknown, message?: string) => chai.expect(value, message),
     chai.expect,
   );
-  (globalThis as unknown as Record<symbol, unknown>)[v.GLOBAL_EXPECT] = expect;
+  Object.assign(globalThis, { [v.GLOBAL_EXPECT]: expect });
   let tests: Registered[] = [];
   let suite = "";
   const it = (name: string, fn: () => unknown): void => {
