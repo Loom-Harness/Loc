@@ -5367,6 +5367,10 @@ system P {
   deployable d { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [st], serves: A, port: 4000 }
 }`,
 
+  // A call statement whose head answers no call.
+  "loom.statement-receiver": repoOnly(`    aggregate Order has crud { code: string }
+    enum Color { Red, Green }
+    commandHandler H(id: Order id) { Color.pick(id) }`),
   // The uncoded sites below are deployable-composition rules that used to
   // reach the user as `loom.unknown`.  One fixture each, over the shared
   // `topology(...)` base above: the extra deployable / knob IS the defect.

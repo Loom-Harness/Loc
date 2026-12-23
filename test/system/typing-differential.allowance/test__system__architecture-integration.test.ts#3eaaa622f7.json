@@ -1,0 +1,3 @@
+{
+  "test/system/architecture-integration.test.ts#3eaaa622f7 :: ir-differs": {"n": 7, "why": "re-keyed: the fixture Customer aggregate gained has crud (repository declaration removed)"}
+}

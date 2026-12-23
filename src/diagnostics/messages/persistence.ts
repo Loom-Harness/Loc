@@ -418,6 +418,13 @@ export const messages = {
     instead: unknown;
   }) =>
     `'${p.receiver}.${p.member}(…)' names nothing: aggregate '${p.agg}' has no '${p.member}' to call by name.${p.instead}  On '${p.agg}' you can ${p.offers}.`,
+  "loom.repo-unknown-call#unit-test": (p: {
+    receiver: unknown;
+    member: unknown;
+    agg: unknown;
+    ctx: unknown;
+  }) =>
+    `'${p.receiver}.${p.member}(…)' needs a repository, and a unit test has none. Build the value with '${p.agg}.create(…)', or move the test into a context test: a \`test\` declared in context '${p.ctx}'.`,
   "loom.repo-unknown-call#foreign": (p: {
     receiver: unknown;
     member: unknown;

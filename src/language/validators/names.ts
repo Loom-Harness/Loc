@@ -151,6 +151,15 @@ export function buildNameUniverse(
   return names;
 }
 
+/** True iff `node` sits inside an allowlisted zone.  A call statement's head is
+ *  checked in every other body, handler and domain-service bodies included:
+ *  their expression refs have their own IR check, their statement heads none. */
+function inSkippedZone(node: AstNode): boolean {
+  for (let cur = node.$container; cur; cur = cur.$container)
+    if (SKIP_CONTAINERS.has(cur.$type)) return true;
+  return false;
+}
+
 /** True iff `node` sits inside an executable domain expression zone and NOT
  *  inside an allowlisted (`ui` / `test`) zone. */
 function inCheckedZone(node: AstNode): boolean {
@@ -256,7 +265,7 @@ export function checkUnknownNameRefs(
     if (!stmtHead && !isNameRef(node)) continue;
     const name = stmtHead ? (node as LValue).head : (node as NameRef).name;
     if (universe.has(name)) continue;
-    if (!inCheckedZone(node)) continue;
+    if (stmtHead ? inSkippedZone(node) : !inCheckedZone(node)) continue;
     const hint = suggest(name, node);
     accept("error", diagMessage("loom.unknown-name", { hint, name }), {
       node,

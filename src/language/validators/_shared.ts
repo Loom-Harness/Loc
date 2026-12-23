@@ -323,14 +323,6 @@ export function listValidApiOperations(agg: Aggregate): string[] {
   return [...ops].sort();
 }
 
-/** The lifecycle verbs, recognised on every aggregate: whether the api serves
- *  one here is not this check's question. */
-const LIFECYCLE_VERBS: ReadonlySet<string> = new Set(["create", "update", "delete"]);
-
-export function isValidApiOperation(agg: Aggregate, op: string): boolean {
-  return LIFECYCLE_VERBS.has(op) || listValidApiOperations(agg).includes(op);
-}
-
 /** Map of PageProp $type names back to the source-side property
  *  name for diagnostics.  Used by `checkPage`'s duplicate-property
  *  message. */

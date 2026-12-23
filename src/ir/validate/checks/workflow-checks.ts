@@ -1640,6 +1640,14 @@ function validateWorkflowStatements(
   /** `let`s bound to an optional read (`T?`): not op-call receivers until an
    *  `if let` narrows them. */
   const optionalBindings = new Set<string>();
+  // A call statement whose head is a declaration, not a binding, is refused on
+  // the AST (`loom.statement-receiver`, `loom.repo-unknown-call`); an
+  // aggregate's name reaches the IR spelled as its repository's.
+  const declarationHeads = new Set<string>(
+    [...ctx.repositories, ...ctx.aggregates, ...ctx.enums, ...ctx.valueObjects, ...ctx.events].map(
+      (d) => d.name,
+    ),
+  );
   /** `let` names bound to a list read this body refuses. */
   const refusedListReads = new Set<string>();
   const checkCriterionRead = (
@@ -1761,7 +1769,8 @@ function validateWorkflowStatements(
           if (
             !bindingAgg.get(inner.target) &&
             !crossContextBindings.has(inner.target) &&
-            !optionalBindings.has(inner.target)
+            !optionalBindings.has(inner.target) &&
+            !declarationHeads.has(inner.target)
           ) {
             if (nesting === "if") {
               diags.push({
@@ -2262,6 +2271,10 @@ function validateWorkflowStatements(
           // An op-call on an un-narrowed optional binding is reported by the
           // nullable-receiver check, which names the actual defect.
           if (optionalBindings.has(st.target)) {
+            markMutated();
+            break;
+          }
+          if (declarationHeads.has(st.target)) {
             markMutated();
             break;
           }

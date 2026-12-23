@@ -17,6 +17,7 @@ export {
   checkRecordTypeCalls,
 } from "./builder-call.js";
 export { checkBypassPlacement } from "./bypass-placement.js";
+export { checkCallStatements } from "./call-statement.js";
 export { checkCallableBodies } from "./callable-bodies.js";
 export { checkCallableSites } from "./callable-sites.js";
 export { checkCanExprs } from "./can-expr.js";
@@ -143,6 +144,7 @@ export {
   checkTheme,
   checkUi,
 } from "./ui.js";
+export { checkUiAggregateCalls } from "./ui-aggregate-calls.js";
 export { checkUnhandledResults } from "./unhandled-result.js";
 export { checkUnions } from "./unions.js";
 export { checkUseHandles } from "./use-handle.js";

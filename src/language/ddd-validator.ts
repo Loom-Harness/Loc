@@ -52,6 +52,7 @@ import {
   checkBytesTypes,
   checkCallableBodies,
   checkCallableSites,
+  checkCallStatements,
   checkCanExprs,
   checkChannels,
   checkComponent,
@@ -141,6 +142,7 @@ import {
   checkTransportTypePositions,
   checkTypeReferences,
   checkUi,
+  checkUiAggregateCalls,
   checkUncheckedPlacement,
   checkUnhandledResults,
   checkUnions,
@@ -580,6 +582,8 @@ export class DddValidator {
     // The repository verbs' shape rules and the retired-verb cutover
     // (D-REPO-VERBS).  See `validators/repo-verbs.ts`.
     guard("repo-verbs", model, () => checkRepoVerbs(model, accept));
+    guard("call-statements", model, () => checkCallStatements(model, accept));
+    guard("ui-aggregate-calls", model, () => checkUiAggregateCalls(model, accept));
     // The callable legality table: the grammar's callable fragments
     // accept the whole modifier/clause surface at every site, so an excluded
     // modifier reports WHY (`CALLABLE_SITES`) instead of failing as an

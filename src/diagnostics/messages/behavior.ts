@@ -12,6 +12,7 @@ import { type Branched, type MessageEntry, misfitBranch } from "./_shared.js";
 export const segments = [
   "fail",
   "return",
+  "statement",
   "match",
   "can",
   "unused",
@@ -501,6 +502,28 @@ export const messages = {
     `it is ${p.reason}. Every backend would render '${p.name}' verbatim as a name the generated ` +
     `handler never binds, so the project would not compile. Use a parameter, a 'let' binding, or ` +
     `a read of this context's own repositories bound to a 'let' ('let x = <Repo>.get(…)').`,
+  "loom.statement-receiver": (p: { shown: unknown; receiver: unknown; kind: unknown }) =>
+    `'${p.shown}(…)' calls nothing: '${p.receiver}' is ${p.kind}, which has no operation to call. Call an operation on an aggregate value (\`let x = <Aggregate>.get(id)\`, then \`x.<operation>(…)\`), or delete the line.`,
+  "loom.statement-receiver#workflow-from-page": (p: { shown: unknown; receiver: unknown }) =>
+    `'${p.shown}(…)' calls nothing: '${p.receiver}' is a workflow, which a page starts with a form — \`WorkflowForm { runs: <workflow> }\` naming '${p.receiver}'.`,
+  "loom.statement-receiver#domain-from-page": (p: { shown: unknown; receiver: unknown }) =>
+    `'${p.shown}(…)' calls nothing: '${p.receiver}' is a domainService, which runs on the server — a page calls no domain code. Call an operation of the api instead, or compute the value in the page.`,
+  "loom.statement-receiver#no-operation": (p: {
+    shown: unknown;
+    kind: unknown;
+    receiver: unknown;
+    member: unknown;
+    ops: unknown;
+  }) =>
+    `'${p.shown}(…)' calls nothing: ${p.kind} '${p.receiver}' has no operation '${p.member}'. Its operations: ${p.ops}.`,
+  "loom.statement-receiver#read-unbound": (p: { receiver: unknown; member: unknown }) =>
+    `'${p.receiver}.${p.member}(…)' on a line of its own drops what it reads. Bind it: \`let x = ${p.receiver}.${p.member}(…)\`.`,
+  "loom.statement-receiver#list-read-unbound": (p: { receiver: unknown }) =>
+    `'${p.receiver}.all(…)' on a line of its own reads rows and drops them. Delete the line, or bind the rows the body uses: \`let xs = ${p.receiver}.all(<Criterion>)\`.`,
+  "loom.statement-receiver#create-unbound": (p: { receiver: unknown; member: unknown }) =>
+    `'${p.receiver}.${p.member}(…)' on a line of its own builds a value and drops it. Bind it: \`let x = ${p.receiver}.${p.member}(…)\` — a bound \`create\` is saved when the body ends.`,
+  "loom.statement-receiver#bare-in-service": (p: { name: unknown }) =>
+    `'${p.name}(…)' calls nothing: a domain service calls its own and other services' operations by the service's name. Write \`<Service>.${p.name}(…)\`, or delete the line.`,
   "loom.handler-unrecognised-statement": (p: { handler: unknown }) =>
     `${p.handler}: statement isn't a recognised handler form.  Allowed: precondition, requires, ` +
     "let (repo / factory / scalar), name.op(args), emit, and a final `return`.  A handler has " +

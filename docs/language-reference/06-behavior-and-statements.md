@@ -511,6 +511,25 @@ A collection `-=` removes **every** element equal to the value, not only the fir
 
 `+=` / `-=` on a `contains` collection append/remove an entity part; on an `X id[]` reference collection they attach/detach a target id (the join-table row is written on save).
 
+## Call statements
+
+A call on a line of its own is a statement: a sibling operation or function
+(`recalculate()`), an operation on a value (`order.confirm()`), a domain-service
+or port operation (`Pricing.quote(order)`), a resource verb, or a delete
+(`Order.remove(o)`).
+
+```ddd
+commandHandler Close(id: Order id) {
+  let o = Order.get(id)   // a read binds with `let`
+  o.close()               // a call statement
+}
+```
+
+A head that answers no call is refused (`loom.statement-receiver`): a
+criterion, enum, value object, event, projection, payload or channel; an
+operation a domain service or port does not declare; and, in a handler or
+workflow body, a read or `create` whose result the line would drop.
+
 ## `create` / `destroy` — lifecycle actions
 
 `create [name](params) [audited] { body }` is the factory marker: an **unnamed** `create(...)` makes the aggregate constructible over HTTP (`POST /<aggs>` + a static factory whose input is the parameter list — or, for the empty `create()`, the whole client-suppliable field set; see below); `destroy [name][(params)] [audited] { body }` is the terminator (`DELETE /{id}`). Neither is ever `private` or `extern`. The `crud` capability injects the canonical pair plus an `update`. Two gates are distinct: the **domain factory** `Agg.create(...)` is emitted for every *constructible* aggregate — one that declares a create, or whose every invariant is satisfiable from the create input (`isConstructible`, `src/ir/enrich/wire-projection.ts`) — and is parameterized over the create-input field set, while the **REST** `POST /<aggs>` appears only when a canonical `create` is actually declared (by hand or by `crud`). Field defaults do not decide either: a default only makes that field optional *input*.

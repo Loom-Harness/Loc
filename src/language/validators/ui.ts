@@ -34,14 +34,9 @@ import {
   type PostfixChain,
 } from "../generated/ast.js";
 import { isWalkerPrimitive } from "../walker-stdlib.js";
-import {
-  findAggregateInModule,
-  isValidApiOperation,
-  listReadableApiOperations,
-  listValidApiOperations,
-  pagePropDisplayName,
-} from "./_shared.js";
+import { findAggregateInModule, pagePropDisplayName } from "./_shared.js";
 import { modelContents } from "./model-contents.js";
+import { reportUnknownApiOperation, servesApiOperation } from "./ui-aggregate-calls.js";
 
 /** `component` declarations — enforce the `extern` ↔ `body`
  *  exclusivity that the grammar admits but cannot constrain:
@@ -627,21 +622,10 @@ export function checkApiBodyRefs(p: Page, ui: Ui, accept: ValidationAcceptor): v
       continue;
     }
 
-    if (!isValidApiOperation(aggregate, op)) {
+    if (!servesApiOperation(aggregate, op)) {
       // The `of:` slot of a read primitive takes a read and nothing else, so
       // the list offered there names reads only.
-      const allowed = isReadSlot(node)
-        ? listReadableApiOperations(aggregate)
-        : listValidApiOperations(aggregate);
-      accept(
-        "error",
-        diagMessage("loom.ui-api-operation-unknown", {
-          op,
-          aggName: aggregateName,
-          allowed: allowed.join(", "),
-        }),
-        { node: opSuffix, property: "member", code: "loom.ui-api-operation-unknown" },
-      );
+      reportUnknownApiOperation(aggregate, op, opSuffix, accept, isReadSlot(node));
     }
   }
 }
