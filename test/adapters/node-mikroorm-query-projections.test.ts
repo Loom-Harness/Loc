@@ -178,7 +178,7 @@ describe("MikroORM query-time projections", () => {
     expect(src).toContain('qb.where({ status: "Confirmed" });');
     // `mapResults: false` — the alias must come back verbatim.
     expect(src).toContain(
-      'await qb.execute<{ orders: unknown; revenue: unknown; avg_lines: unknown }[]>("all", false);',
+      'await qb.execute<{ orders: string | number | null; revenue: string | number | null; avg_lines: string | number | null }[]>("all", false);',
     );
     // One row out, coerced per declared wire type (numeric → string).  money
     // is additionally pinned to the FIXED wire scale (RS-12 / #2549) — the

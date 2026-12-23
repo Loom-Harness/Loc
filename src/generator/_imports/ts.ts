@@ -21,12 +21,13 @@
 //              top-level declaration or import the emitter wrote.  A local
 //              nothing provides is a thrown error.
 //   clashes    a symbol whose local name the module binds another way (a hand
-//              import of the name from a different module, or a top-level
-//              declaration of that name) is imported under an alias
-//              (`tsClashAlias`, src/generator/_symbols/plan.ts) and every
-//              reference to it spells the alias — a model type that shares a
-//              library's or the runtime's name keeps the bare name, the
-//              library's symbol moves.
+//              import of the name from a different module, a top-level
+//              declaration of that name, or another referenced symbol) is
+//              imported under an alias (`tsClashAlias`,
+//              src/generator/_symbols/plan.ts) and every reference to it
+//              spells the alias — a model type that shares a library's or the
+//              runtime's name keeps the bare name, the library's symbol moves
+//              (`clashAliases` holds the whole order).
 //
 // A module with neither a marker nor a slot comes back unchanged.
 // ---------------------------------------------------------------------------
@@ -138,6 +139,36 @@ export function isLocalSchemaRef(text: string): boolean {
   if (!text.startsWith(OPEN) || !text.endsWith(CLOSE) || text.indexOf(CLOSE) !== text.length - 1)
     return false;
   return m !== null && m[1] === `${LOCAL_MODULE}/_${m[2]!.replace(/Schema$/, "")}_`;
+}
+
+/** The pseudo-module of a `tsPrivate`. */
+const PRIVATE_MODULE = "module-private";
+
+/** The name of a type the emitted module declares for itself and nothing else
+ *  imports (`type Db = …`).  The declaration and every use spell it through
+ *  this symbol, so a module that also names a model type `Db` calls its own one
+ *  `_Db`.  The marker holds it as `_Db_`, for the reason `tsLocal` gives. */
+export function tsPrivate(name: string): string {
+  return ref({ lang: "ts", module: PRIVATE_MODULE, name: `_${name}_` });
+}
+
+/** `text` with its `tsPrivate` names spelled: as written, or aside where the
+ *  module binds the name another way. */
+function spellPrivates(text: string): string {
+  if (!text.includes(PRIVATE_MODULE)) return text;
+  const { used } = resolveMarkers(text);
+  const privates = used.filter((s) => s.module === PRIVATE_MODULE);
+  const taken = new Set([
+    ...handBindings(text).keys(),
+    ...topLevelDeclarations(text),
+    ...used.filter((s) => s.module !== PRIVATE_MODULE).map(spelling),
+  ]);
+  return privates.reduce((t, s) => {
+    const name = s.name!.slice(1, -1);
+    const local = taken.has(name) ? tsClashAlias(name, taken) : name;
+    taken.add(local);
+    return t.replaceAll(ref(s), local);
+  }, text);
 }
 
 const isLocal = (s: ImportSymbol): boolean =>
@@ -388,34 +419,62 @@ interface HandRewrite {
 }
 
 /** The alias each referenced symbol is spelled under because its local name is
- *  already bound in the module another way — by a hand-written import from a
- *  different module, or by a declaration of the module's own — keyed by
- *  `bindingKey`; and the hand-written imports of such a symbol itself, which
- *  move to the alias with it. */
+ *  already bound in the module another way, keyed by `bindingKey`; and the
+ *  hand-written imports of such a symbol itself, which move to the alias with
+ *  it.
+ *
+ *  Who keeps a bare name several claim:
+ *    1. a declaration of the module's own;
+ *    2. a hand-written import no reference stands for, since its uses are
+ *       plain text that cannot be respelled;
+ *    3. one referenced symbol: the model's own type (`isModelType`), else the
+ *       one from a project module, else the one whose module sorts first.
+ *  Every other referenced symbol takes `tsClashAlias` of the name, in the same
+ *  order, so neither side nor spelling depends on where a reference stands. */
 function clashAliases(
   used: readonly ImportSymbol[],
   hand: ReadonlyMap<string, ReadonlySet<string>>,
   declared: ReadonlySet<string>,
   path: string | undefined,
+  isModelType: (sym: ImportSymbol) => boolean,
+  /** Every underscored word of the module's text.  An author may name a type, a
+   *  parameter or a local `_X`; an alias that is no word of the text collides
+   *  with none of them and is shadowed by none, whatever the scope. */
+  words: ReadonlySet<string>,
 ): { aliases: Map<string, string>; rewrites: HandRewrite[] } {
   const aliases = new Map<string, string>();
   const rewrites: HandRewrite[] = [];
-  const taken = new Set<string>([...hand.keys(), ...declared, ...used.map((s) => spelling(s))]);
+  const taken = new Set<string>([
+    ...words,
+    ...hand.keys(),
+    ...declared,
+    ...used.map((s) => spelling(s)),
+  ]);
+  const claimants = new Map<string, Map<string, ImportSymbol>>();
   for (const sym of used) {
-    if (aliases.has(bindingKey(sym))) continue;
-    const local = spelling(sym);
-    const specs = hand.get(local);
-    let clash = declared.has(local);
-    const unresolvable = sym.module.startsWith("~/") && path === undefined;
-    const own = unresolvable ? undefined : tsSpecifier(sym.module, path);
-    if (!clash && specs !== undefined) {
-      clash = own === undefined || [...specs].some((spec) => spec !== own);
-    }
-    if (!clash) continue;
-    const alias = tsClashAlias(local, taken);
-    taken.add(alias);
-    aliases.set(bindingKey(sym), alias);
-    if (own !== undefined && specs?.has(own)) rewrites.push({ spec: own, local, alias });
+    const of = claimants.get(spelling(sym)) ?? new Map<string, ImportSymbol>();
+    if (!of.has(bindingKey(sym))) of.set(bindingKey(sym), sym);
+    claimants.set(spelling(sym), of);
+  }
+  const specifier = (sym: ImportSymbol): string | undefined =>
+    sym.module.startsWith("~/") && path === undefined ? undefined : tsSpecifier(sym.module, path);
+  const rank = (sym: ImportSymbol): number =>
+    isModelType(sym) ? 0 : sym.module.startsWith("~/") ? 1 : 2;
+  for (const [local, of] of claimants) {
+    const syms = [...of.values()].sort(
+      (a, b) => rank(a) - rank(b) || (bindingKey(a) < bindingKey(b) ? -1 : 1),
+    );
+    const own = syms.map(specifier);
+    const specs = hand.get(local) ?? new Set<string>();
+    const fixed = declared.has(local) || [...specs].some((spec) => !own.includes(spec));
+    syms.forEach((sym, i) => {
+      if (i === 0 && !fixed) return;
+      const alias = tsClashAlias(local, taken);
+      taken.add(alias);
+      aliases.set(bindingKey(sym), alias);
+      const spec = own[i];
+      if (spec !== undefined && specs.has(spec)) rewrites.push({ spec, local, alias });
+    });
   }
   return { aliases, rewrites };
 }
@@ -510,6 +569,10 @@ export interface FinalizeTsOptions {
   /** Names a virtual module (`~@ids`) as the project-root module it is for
    *  a file at `path`; the backend's layout module supplies it. */
   readonly resolve?: (module: string, path: string | undefined) => string;
+  /** Whether a module, as an emitter names it (before `resolve`), exports the
+   *  model's own types: such a type keeps its bare name where another
+   *  referenced symbol shares it. */
+  readonly isModelModule?: (module: string) => boolean;
 }
 
 const VIRTUAL_MODULE = /~@[a-z-]+(?:\/[A-Za-z0-9_$-]+)*/g;
@@ -521,7 +584,7 @@ const VIRTUAL_MODULE = /~@[a-z-]+(?:\/[A-Za-z0-9_$-]+)*/g;
  * imports.  Unused slots are removed.
  */
 export function finalizeTsModule(input: string, opts: FinalizeTsOptions = {}): string {
-  return splitNamedImports(resolveTsModule(declareLocals(input, opts.path), opts));
+  return splitNamedImports(resolveTsModule(spellPrivates(declareLocals(input, opts.path)), opts));
 }
 
 /** A hand-written one-line named import with several specifiers, one per
@@ -541,6 +604,11 @@ function splitNamedImports(text: string): string {
 
 function resolveTsModule(input: string, opts: FinalizeTsOptions): string {
   const resolve = opts.resolve;
+  const modelTypes = new Set(
+    (opts.isModelModule && hasMarkers(input) ? resolveMarkers(input).used : [])
+      .filter((s) => opts.isModelModule!(s.module))
+      .map((s) => bindingKey({ ...s, module: resolve?.(s.module, opts.path) ?? s.module })),
+  );
   const named =
     resolve !== undefined && input.includes("~@")
       ? input.replace(VIRTUAL_MODULE, (m) => resolve(m, opts.path))
@@ -561,6 +629,8 @@ function resolveTsModule(input: string, opts: FinalizeTsOptions): string {
     handBindings(text),
     topLevelDeclarations(text),
     opts.path,
+    (s) => modelTypes.has(bindingKey(s)),
+    new Set(text.match(/(?<![\w$])_[\w$]*/g)),
   );
   const rebound = rewrites.reduce(rebindHandImport, text);
   const hand = handBindings(rebound);
@@ -587,15 +657,8 @@ function resolveTsModule(input: string, opts: FinalizeTsOptions): string {
     else bindings.set(key, { sym: s, typeOnly: s.typeOnly === true });
   }
   const pending = new Map<string, Binding[]>();
-  const bound = new Map<string, string>();
   for (const b of bindings.values()) {
-    const local = spelling(b.sym);
-    const other = bound.get(local);
-    if (other !== undefined && other !== b.sym.module) {
-      throw new Error(`${where}: two imports bind '${local}' (${other} and ${b.sym.module})`);
-    }
-    bound.set(local, b.sym.module);
-    if (hand.has(local)) continue;
+    if (hand.has(spelling(b.sym))) continue;
     const list = pending.get(b.sym.module) ?? [];
     list.push(b);
     pending.set(b.sym.module, list);

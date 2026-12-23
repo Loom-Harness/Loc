@@ -239,6 +239,7 @@ import {
   zodForResponse,
   zodForResponseInner,
 } from "./routes-builder.js";
+import { voSchemaFields } from "./wire-schema-decls.js";
 
 /** The `db` handle's TS type in an emitted workflow function signature —
  *  `EntityManager` under the MikroORM adapter (`persistence: mikroorm`), the
@@ -542,9 +543,9 @@ export function buildWorkflowsFile(
       ...emitWireSchema(
         `const ${vo.name}Schema`,
         `${vo.name}`,
-        vo.fields.map((f) => ({ name: f.name, base: zodFor(f.type) })),
+        voSchemaFields(vo),
         vo.invariants,
-        new Set(vo.fields.map((f) => f.name)),
+        new Set(voSchemaFields(vo).map((f) => f.name)),
         // Exact decimal refines: this file's decimal.js import is body-scanned.
         "exact",
       ),
@@ -1669,7 +1670,7 @@ function emitWorkflowRoute(
           `${ind}const state = (await ${stateHelper("load", wf)}(${handle}, ${corrParam.name}${tenantArg})) ?? ${allocateLiteral(
             wf,
             ctx,
-            { keyExpr: corrParam.name },
+            { keyExpr: corrParam.name, usingMikro },
           )};`,
         ]
       : [];
@@ -3221,18 +3222,26 @@ function emitCodecStateHelpers(
 function allocateLiteral(
   wf: WorkflowIR,
   ctx: BoundedContextIR,
-  opts: { keyExpr?: string } = {},
+  opts: { keyExpr?: string; usingMikro?: boolean } = {},
 ): string {
   const corr = wf.correlationField as string;
   // `__key` on the reactor path (it binds one); the command route allocates
   // straight off the correlation param local, which is already domain-typed.
   const parts = [`${corr}: ${opts.keyExpr ?? "__key"}`];
-  for (const f of requiredStateFields(wf)) {
+  const required = requiredStateFields(wf);
+  for (const f of required) {
     parts.push(`${f.name}: ${defaultLiteralFor(f.type, ctx)}`);
   }
   // `__tenant` is the org the load was keyed by.
   const scope = workflowInstanceRowScope(wf);
   if (scope) parts.push(`${scope.field}: __tenant`);
+  // A MikroORM state is the Row class, which declares its nullable columns.
+  if (opts.usingMikro) {
+    for (const f of wf.stateFields ?? []) {
+      if (f.name !== corr && f.name !== scope?.field && !required.includes(f))
+        parts.push(`${f.name}: null`);
+    }
+  }
   return `{ ${parts.join(", ")} }`;
 }
 
@@ -3459,9 +3468,11 @@ function emitHandlerFn(
         out.push(`  if (!__found && (${legacy})) {`);
         out.push(`    ${unresumed}`);
         out.push(`  }`);
-        out.push(`  const state = __found ?? ${allocateLiteral(wf, ctx)};`);
+        out.push(`  const state = __found ?? ${allocateLiteral(wf, ctx, { usingMikro })};`);
       } else {
-        out.push(`  const state = (await ${load}(db, __key)) ?? ${allocateLiteral(wf, ctx)};`);
+        out.push(
+          `  const state = (await ${load}(db, __key)) ?? ${allocateLiteral(wf, ctx, { usingMikro })};`,
+        );
       }
     } else {
       // Route-to-existing, else drop + log: a continuation needs a started

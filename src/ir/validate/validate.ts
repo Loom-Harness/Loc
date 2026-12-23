@@ -22,6 +22,7 @@ import {
 import { validateCacheReads, validateCacheTopology } from "./checks/cache-checks.js";
 import { validateStampReadsBeforeFlush } from "./checks/capability-checks.js";
 import { validateServerInitialisedFields } from "./checks/constructibility-checks.js";
+import { validateContractNames } from "./checks/contract-name-checks.js";
 import { validateCreateCallSites } from "./checks/create-call-checks.js";
 import { validateDeclaredCreateParams } from "./checks/create-params-checks.js";
 import { validateCrossTenantWrites } from "./checks/cross-tenant-write-checks.js";
@@ -205,6 +206,7 @@ import { validateUnionReturnMatch } from "./checks/union-return-match-checks.js"
 import { validateUnknownRepositoryReads } from "./checks/unknown-repo-read-checks.js";
 import { validateUnusedLets } from "./checks/unused-let-checks.js";
 import { validateUpdateGateSuggestions } from "./checks/update-gate-suggestion-checks.js";
+import { validateValueObjectAccess } from "./checks/value-object-access-checks.js";
 import { validateValueObjectNoRequiredField } from "./checks/valueobject-no-required-field-checks.js";
 import { validateWithOrg } from "./checks/with-org-checks.js";
 import { validateWorkflowChanges } from "./checks/workflow-changes-checks.js";
@@ -334,6 +336,7 @@ export function validateLoomModel(
     validateTenancyFilterBypass(sys, diags);
     validateDotnetNameCollisions(sys, diags);
     validateHostedTypeNames(sys, diags);
+    validateContractNames(sys, diags);
     validateModelTextOwners(sys, diags);
     validateReservedFieldNames(sys, diags);
     validateStampSupport(sys, diags);
@@ -595,6 +598,7 @@ export function validateLoomModel(
   // nothing else — the response DTO serves the value in cleartext.  Say so at
   // the declaration until the wire masking lands (M-T3.8 phases 2-4).
   validateSensitiveServed(loom, diags);
+  validateValueObjectAccess(loom, diags);
   validateSensitiveCommandResults(loom, diags);
   validateSensitivityCatalogue(loom, diags);
   // Explicit transport bindings (unfoldable-api-derivation.md, Layer 4): every

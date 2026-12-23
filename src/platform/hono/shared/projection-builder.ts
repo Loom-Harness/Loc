@@ -313,18 +313,27 @@ function emitStateHelpers(
   const tenancy = foldTenancyFor(p);
   const tenantCol = tenancy ? foldTenantColumns(tenancy).tenant.field : undefined;
   const tenantParam = tenantCol ? [`  tenant: string,`] : [];
+  // The fold seeds every field it holds, so a handler body reads those as their
+  // declared non-null type though the row types the column nullable (the same
+  // narrowing `<T>Row` applies to a read).
+  const keys = p.stateFields
+    .filter((f) => foldRowHoldsValue(f) && !isFlattenedValueObject(f.type, ctx))
+    .map((f) => JSON.stringify(f.name))
+    .join(" | ");
+  const held = (row: string): string =>
+    keys === "" ? row : `Omit<${row}, ${keys}> & { [K in ${keys}]-?: NonNullable<(${row})[K]> }`;
   if (usingMikro) {
     const rowClass = rowEntity(p);
     const where = tenantCol ? `{ ${corr}: key, ${tenantCol}: tenant }` : `{ ${corr}: key }`;
     return [
-      `type ${T}State = ${rowClass};`,
+      `type ${T}State = ${held(rowClass)};`,
       `async function load${T}(`,
       `  db: ${dbType},`,
       `  key: string,`,
       ...tenantParam,
       `): Promise<${T}State | undefined> {`,
       `  const row = await db.findOne(${rowClass}, ${where});`,
-      `  return row ?? undefined;`,
+      `  return (row ?? undefined) as ${T}State | undefined;`,
       `}`,
       `async function save${T}(db: ${dbType}, state: ${T}State): Promise<void> {`,
       `  await db.upsert(${rowClass}, state);`,
@@ -336,19 +345,8 @@ function emitStateHelpers(
     ? `${TS.and}(${TS.eq}(${table}.${corr}, key), ${TS.eq}(${table}.${tenantCol}, tenant))`
     : `${TS.eq}(${table}.${corr}, key)`;
   const target = tenantCol ? `[${table}.${tenantCol}, ${table}.${corr}]` : `${table}.${corr}`;
-  // The fold seeds every field it holds, so a handler body reads those as their
-  // declared non-null type though the insert row types the column optional and
-  // nullable (the same narrowing `<T>Row` applies to a read).
-  const ins = `typeof ${table}.$inferInsert`;
-  const held = p.stateFields
-    .filter((f) => foldRowHoldsValue(f) && !isFlattenedValueObject(f.type, ctx))
-    .map((f) => JSON.stringify(f.name));
-  const stateType =
-    held.length === 0
-      ? ins
-      : `Omit<${ins}, ${held.join(" | ")}> & { [K in ${held.join(" | ")}]-?: NonNullable<(${ins})[K]> }`;
   return [
-    `type ${T}State = ${stateType};`,
+    `type ${T}State = ${held(`typeof ${table}.$inferInsert`)};`,
     `async function load${T}(`,
     `  db: ${dbType},`,
     `  key: string,`,
