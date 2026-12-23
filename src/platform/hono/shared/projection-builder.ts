@@ -1011,7 +1011,7 @@ function emitProjectionRoutes(
   );
   // Same tail as the query-projection router: an unexpected fault is logged and
   // answered as problem+json, never as hono's text/plain default.
-  out.push(`    console.error(err);`);
+  out.push(`    console.error(err instanceof Error ? err.stack : String(err));`);
   out.push(
     `    return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: traceId });`,
   );

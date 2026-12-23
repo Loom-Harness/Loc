@@ -9,6 +9,7 @@ import {
   isRequiredCreateInput,
 } from "../../../ir/enrich/wire-projection.js";
 import { inputOnlyCreateParams } from "../../../ir/plan/input-only-create.js";
+import { unprintedMembers } from "../../../ir/plan/mask-points.js";
 import { snapshottedAggregates } from "../../../ir/plan/snapshot.js";
 import type {
   AggregateIR,
@@ -433,6 +434,11 @@ function renderEntity(
   crossOrg: ReadonlySet<StmtIR> = new Set(),
 ): string {
   const assertName = invariantHelperName(e);
+  const unprinted = unprintedMembers(
+    e,
+    ctx.valueObjects,
+    ctx.aggregates.flatMap((a) => a.parts),
+  );
   const containsType = (c: ContainmentIR): string =>
     `${c.partName}${c.collection ? "[]" : " | null"}`;
   const containsGetterType = (c: ContainmentIR): string =>
@@ -726,6 +732,7 @@ function renderEntity(
       const checkBody = renderTsStatements(opBody, emitProvenance, {
         emitTrace,
         aggregate: e.name,
+        unprinted,
         op: op.name,
         eventSourced: e.eventSourced,
         domainFloorCodes: true,
@@ -789,6 +796,7 @@ function renderEntity(
     const chunks = renderTsStatementChunks(opBody, emitProvenance, {
       emitTrace,
       aggregate: e.name,
+      unprinted,
       op: op.name,
       eventSourced: e.eventSourced,
       domainFloorCodes: true,
@@ -1062,6 +1070,7 @@ function renderEntity(
           renderTsStatements(esCreate.statements, emitProvenance, {
             emitTrace,
             aggregate: e.name,
+            unprinted,
             op: esCreate.name,
             eventSourced: true,
           }),
@@ -1140,6 +1149,7 @@ function renderEntity(
                 renderTsStatements(e.createBody, emitProvenance, {
                   emitTrace,
                   aggregate: e.name,
+                  unprinted,
                   op: "create",
                   eventSourced: false,
                   domainFloorCodes: true,
@@ -1255,7 +1265,7 @@ function renderEntity(
     body: renderTsStatements(
       ap.statements,
       emitProvenance,
-      { emitTrace, aggregate: e.name, op: `apply(${ap.event})`, eventSourced: true },
+      { emitTrace, aggregate: e.name, unprinted, op: `apply(${ap.event})`, eventSourced: true },
       foldCtx,
     ),
   }));

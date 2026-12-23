@@ -122,7 +122,7 @@ describe("scaffold body-builders — AST → printable source", () => {
     expect(src).toContain("highlight: true,");
     expect(src).toContain("sticky: true,");
     // per-row testid accessor (anchors e2e row selectors)
-    expect(src).toContain('rowTestid: r => "orders-row-" + r.id');
+    expect(src).toContain('rowTestid: row => "orders-row-" + row.id');
     expect(src).toContain('testid: "orders-list"');
     // formatted: one arg per indented line, not collapsed onto one long line
     expect(src.split("\n").length).toBeGreaterThan(10);

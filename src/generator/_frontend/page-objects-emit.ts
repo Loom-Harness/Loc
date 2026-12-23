@@ -64,6 +64,8 @@ export interface PageObjectEmitOptions {
   /** How a module path is spelled; as it stands when left out.  React spells
    *  its files with dashes (`kebabFile`). */
   spellPath?: (path: string) => string;
+  /** See `buildPageObjectModule`. */
+  rowLink?: "test-id" | "href";
 }
 
 export function emitPageObjectsForUi(
@@ -95,7 +97,7 @@ export function emitPageObjectsForUi(
         if (!model) break;
         out.set(
           `e2e/pages/${lowerFirst(model.name)}.ts`,
-          buildPageObjectModule(model, undefined, selectStyle),
+          buildPageObjectModule(model, undefined, selectStyle, options.rowLink),
         );
         break;
       }
