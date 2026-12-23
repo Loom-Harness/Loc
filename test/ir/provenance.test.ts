@@ -382,10 +382,12 @@ describe("provenanced — TypeScript emission", () => {
       'total: z.object({ value: z.number().int().openapi({ format: "int32" }), lineage: ProvenanceLineage.nullable() }),',
     );
     expect(routes).not.toContain("total_provenance: ProvenanceLineage");
-    // `toWire` folds the domain's split pair (value property + co-located
+    // The serializer folds the domain's split pair (value property + co-located
     // lineage getter) into that one carrier.
     const repo = files.get("api/c/cart.repository.ts")!;
-    expect(repo).toContain("total: { value: root.total, lineage: root.total_provenance ?? null }");
+    expect(files.get("api/c/cart.wire.ts")!).toContain(
+      "total: { value: root.total, lineage: root.total_provenance ?? null }",
+    );
     // The PERSISTENCE row still writes the two columns apart — storage is
     // unchanged by the wire fold.
     expect(repo).toContain("total_provenance: aggregate.total_provenance");

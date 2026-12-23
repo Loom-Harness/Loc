@@ -1689,6 +1689,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "Exhaustive `never` default over the authz-filter discriminated union; tsc guarantees every variant is handled. (src/generator/typescript/repository-find-predicate.ts:222-225)",
   },
 
+  "src/generator/typescript/ts-output.ts#assertAllowedImports": {
+    invariant:
+      "An emitter defect, not an input: which kit names a generated module imports is fixed by the emitter that writes it, and no .ddd input picks one.",
+  },
   "src/generator/vue/from-contract.ts#generateVueFromContract": {
     guardedBy: ["loom.web-deployable-missing-ui"],
     note: "A vue deployable without ui:/hosts: is rejected (verified: parse reports the error).",

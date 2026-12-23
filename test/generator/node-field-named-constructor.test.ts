@@ -60,7 +60,7 @@ describe("node: a field named `constructor`", () => {
     expect(b).toContain("get constructor_(): readonly Slot[]");
     expect(b).not.toMatch(/get constructor\(/);
 
-    const wire = files.get("api/c/b.repository.ts")!;
+    const wire = files.get("api/c/b.wire.ts")!;
     expect(wire).toContain("constructor: root.constructor_.map(");
     expect(wire).toContain("constructor: e.constructor_");
     expect(wire).toContain("constructor: root.tag.constructor_");

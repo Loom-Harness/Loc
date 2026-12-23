@@ -106,6 +106,14 @@ export const outboxModule = (name: string): string => mod(outboxFile(name));
 export const authModule = (name: string): string => mod(authFile(name));
 export const resourceModule = (name: string): string => mod(resourceFile(name));
 
+/** A serializer module: the only kind that may mark a value as serialized.  The
+ *  record file is hyphenated, so no aggregate's file can take its name. */
+const SERIALIZER_SUFFIX = ".wire.ts";
+const RECORD_WIRES = "record-wires.ts";
+export function isSerializerFile(path: string): boolean {
+  return path.endsWith(SERIALIZER_SUFFIX) || path.endsWith(`/${RECORD_WIRES}`);
+}
+
 /** The files one context owns. */
 export const contextFiles = (context: string) => {
   const dir = unitFolder(context);
@@ -117,6 +125,8 @@ export const contextFiles = (context: string) => {
     aggregateExtern: (a: string) => agg(a, ".extern.ts"),
     domainTest: (subject: string) => agg(subject, ".test.ts"),
     repository: (a: string) => agg(a, ".repository.ts"),
+    aggregateWire: (a: string) => agg(a, SERIALIZER_SUFFIX),
+    recordWires: `${dir}/${RECORD_WIRES}`,
     handlerImpl: (slug: string) => `${dir}/${slug}-handler-impl.ts`,
     ids: `${dir}/ids.ts`,
     published: `${dir}/public.ts`,
@@ -140,6 +150,8 @@ export const contextModules = (context: string) => {
     aggregateBase: (a: string) => mod(f.aggregateBase(a)),
     aggregateExtern: (a: string) => mod(f.aggregateExtern(a)),
     repository: (a: string) => mod(f.repository(a)),
+    aggregateWire: (a: string) => mod(f.aggregateWire(a)),
+    recordWires: mod(f.recordWires),
     handlerImpl: (slug: string) => mod(f.handlerImpl(slug)),
     ids: mod(f.ids),
     published: mod(f.published),
@@ -193,6 +205,7 @@ export type HonoArtifactCategory =
   | "domain-aggregate-extern"
   | "domain-test"
   | "drizzle-repository"
+  | "aggregate-wire"
   | "http-routes";
 
 /** An artifact placed per aggregate: its context, and for its routes the api
@@ -217,6 +230,8 @@ function pathForCategory(a: HonoArtifact): string {
       return ctx.domainTest(a.aggregateName);
     case "drizzle-repository":
       return ctx.repository(a.aggregateName);
+    case "aggregate-wire":
+      return ctx.aggregateWire(a.aggregateName);
     case "http-routes":
       if (!a.api)
         throw new Error(`context layout: routes of '${a.aggregateName}' have no api unit`);
@@ -277,6 +292,7 @@ export const aggregateBaseModule = (name: string): string => `~@aggregate-base/$
 export const aggregateExternModule = (name: string): string => `~@aggregate-extern/${name}`;
 /** The virtual module of aggregate `name`'s repository. */
 export const repositoryModule = (name: string): string => `~@repository/${name}`;
+export const aggregateWireModule = (name: string): string => `~@aggregate-wire/${name}`;
 /** The virtual module of aggregate `name`'s derived routes, in the api unit
  *  that serves its context. */
 export const routesModule = (name: string): string => `~@routes/${name}`;
@@ -349,6 +365,8 @@ export function nodeModuleResolver(
         return contextModules(owner(name!)).aggregateExtern(name!);
       case "repository":
         return contextModules(owner(name!)).repository(name!);
+      case "aggregate-wire":
+        return contextModules(owner(name!)).aggregateWire(name!);
       case "dispatch":
         return contextModules(name!).dispatch;
       case "bus":
