@@ -70,13 +70,17 @@ function storedType(t: TypeIR, ctx: BoundedContextIR): string {
 
 /** The wire form of the field stored under `prop`.  `optional` is the field's own
  *  declaration.  `inOptional` says an optional value object holds it: its column
- *  is then nullable too, and set whenever that value object is present. */
+ *  is then nullable too, and set whenever that value object is present.
+ *
+ *  `unset` is for a table whose every column is nullable (a read model): what a
+ *  required leaf holding NULL becomes. */
 export function storedWire(
   prop: string,
   type: TypeIR,
   optional: boolean,
   inOptional: boolean,
   ctx: BoundedContextIR,
+  unset?: string,
 ): string {
   const t = present(type);
   const inner = leaves(t, ctx);
@@ -85,13 +89,13 @@ export function storedWire(
     ? `{ ${inner
         .map(
           (f) =>
-            `${f.name}: ${storedWire(`${prop}_${f.name}`, f.type, absent(f), optional || inOptional, ctx)}`,
+            `${f.name}: ${storedWire(`${prop}_${f.name}`, f.type, absent(f), optional || inOptional, ctx, unset)}`,
         )
         .join(", ")} }`
-    : storedValue(inOptional && !optional ? `${at}!` : at, t, ctx);
-  if (!optional) return value;
-  const unset = inner ? absenceProbe(prop, t, ctx).map((l) => `r.${l.prop}`) : [at];
-  return `${unset.map((u) => `${u} == null`).join(" && ")} ? null : ${value}`;
+    : storedValue(inOptional && !optional && !unset ? `${at}!` : at, t, ctx);
+  if (!optional) return inner || !unset ? value : `${at} == null ? ${unset} : ${value}`;
+  const empty = inner ? absenceProbe(prop, t, ctx).map((l) => `r.${l.prop}`) : [at];
+  return `${empty.map((u) => `${u} == null`).join(" && ")} ? null : ${value}`;
 }
 
 function storedValue(at: string, t: TypeIR, ctx: BoundedContextIR): string {
