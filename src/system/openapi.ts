@@ -72,6 +72,7 @@ import type {
   EntityPartIR,
   FieldIR,
   PayloadIR,
+  ProjectionIR,
   SystemIR,
   TypeIR,
   WireField,
@@ -90,6 +91,7 @@ import {
 import { bytesType } from "../ir/util/bytes-type.js";
 import { commandBodyOptional } from "../ir/util/command-body.js";
 import { declaredRequestFor } from "../ir/util/declared-request.js";
+import { joinReadFieldNames } from "../ir/util/join-read.js";
 import { mergeContexts } from "../ir/util/merge-contexts.js";
 import { isMergePatchUpdate } from "../ir/util/merge-patch.js";
 import {
@@ -313,8 +315,9 @@ function unionSchema(members: readonly UnionMember[], used: Used): Schema {
         required.push("value");
       } else if (m.shape === "record") {
         for (const f of m.fields) {
-          properties[f.name] = f.isId ? { type: "string" } : schemaFor(f.type, "response", used);
-          if (!f.optional && f.type.kind !== "optional") required.push(f.name);
+          const s: Schema = f.isId ? { type: "string" } : schemaFor(f.type, "response", used);
+          properties[f.name] = f.masked ? nullable(s) : s;
+          if (!f.optional && !f.masked && f.type.kind !== "optional") required.push(f.name);
         }
       }
       return { type: "object", properties, required };
@@ -952,7 +955,7 @@ function projectionRoutes(ctx: EnrichedBoundedContextIR, doc: Document): void {
           responses: one,
         });
     } else if (isQueryTimeProjection(p) && p.query?.source) {
-      const row = queryRowSchema(p.wireShape ?? [], doc);
+      const row = queryRowSchema(p, doc);
       // A whole-table aggregation answers its one row; any other read a list of rows.
       // The schemas stand even where an explicit route owns the slot: the
       // handler behind it answers the same rows.
@@ -1033,22 +1036,27 @@ function auditSchemas(doc: Document): void {
   });
 }
 
-/** A query-time projection's row: every declared column, each present.  An
- *  enum column is its value set, since a row is computed, not stored. */
-function queryRowSchema(fields: readonly WireField[], doc: Document): Schema {
+/** A query-time projection's row: every declared column, each present, and a
+ *  column read through a join nullable (`joinReadFieldNames`).  An enum column
+ *  is its value set, since a row is computed, not stored. */
+function queryRowSchema(p: ProjectionIR, doc: Document): Schema {
+  const joined = joinReadFieldNames(p);
   const properties: Record<string, Schema> = {};
   const required: string[] = [];
-  for (const f of fields) {
+  for (const f of p.wireShape ?? []) {
     const inner = peelNullable(f.type);
     const e =
       inner.kind === "enum" ? doc.used.ctx.enums.find((x) => x.name === inner.name) : undefined;
-    properties[f.name] =
+    const s: Schema =
       f.source === "id"
         ? { type: "string" }
         : e
           ? { type: "string", enum: [...e.values] }
           : schemaFor(f.type, "response", doc.used);
-    if (f.source === "id" || (!f.optional && f.type.kind !== "optional")) required.push(f.name);
+    const absent = joined.has(f.name);
+    properties[f.name] = absent ? nullable(s) : s;
+    if (!absent && (f.source === "id" || (!f.optional && f.type.kind !== "optional")))
+      required.push(f.name);
   }
   return { type: "object", properties, required };
 }

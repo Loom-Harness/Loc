@@ -30,7 +30,8 @@
 // `currentUser` (`loom.field-mask-not-current-user`) — never the row or the
 // caller's value — so a right guess and a wrong one get the same answer.
 //
-// Every traversal rides `src/ir/util/walk.ts`.
+// What an expression reads is the label flow's answer (`mask-flow.ts`); every
+// other traversal rides `src/ir/util/walk.ts`.
 
 import type {
   AggregateIR,
@@ -60,6 +61,7 @@ import {
   walkWorkflowStmtExprsDeep,
   walkWorkflowStmtsDeep,
 } from "../util/walk.js";
+import { entityNameOf, type FlowScope, type Label, labelOf, partMemberKey } from "./mask-flow.js";
 
 const BOOL: TypeIR = { kind: "primitive", name: "bool" };
 
@@ -90,53 +92,7 @@ export function conjoinPredicates(preds: readonly ExprIR[]): ExprIR | undefined 
     }));
 }
 
-/** The key a contained part's masked member is tracked under — the part name
- *  qualifies it, so it never collides with a root member name. */
-export function partMemberKey(part: string, member: string): string {
-  return `${part}.${member}`;
-}
-
-/** The masked member names one expression reads — a field / derived read on
- *  the row (`salary`, `this.salary`), a `let` that carries one, and a member
- *  read off a contained part (`reviews.map(r => r.note)`), keyed
- *  `<Part>.<member>` (`partMemberKey`). */
-export function maskedReadsOf(
-  e: ExprIR | undefined,
-  masked: ReadonlySet<string>,
-  taintedLets: ReadonlyMap<string, readonly string[]> = new Map(),
-): string[] {
-  const out: string[] = [];
-  const note = (n: string): void => {
-    if (!out.includes(n)) out.push(n);
-  };
-  walkExprDeep(e, (n) => {
-    if (n.kind === "ref") {
-      const selfProp =
-        n.refKind === "this-prop" || n.refKind === "this-vo-prop" || n.refKind === "this-derived";
-      if (selfProp && masked.has(n.name)) note(n.name);
-      else if (n.refKind === "let") for (const via of taintedLets.get(n.name) ?? []) note(via);
-      return;
-    }
-    if (n.kind !== "member") return;
-    if (n.receiver.kind === "this" && masked.has(n.member)) {
-      note(n.member);
-      return;
-    }
-    const part = entityNameOf(n.receiverType);
-    if (part !== undefined && masked.has(partMemberKey(part, n.member))) {
-      note(partMemberKey(part, n.member));
-    }
-  });
-  return out;
-}
-
-function entityNameOf(t: TypeIR | undefined): string | undefined {
-  let cur = t;
-  while (cur?.kind === "optional") cur = cur.inner;
-  return cur?.kind === "entity" ? cur.name : undefined;
-}
-
-type MaskSource = Pick<AggregateIR, "fields" | "derived"> &
+type MaskSource = Pick<AggregateIR, "fields" | "derived" | "functions"> &
   Partial<Pick<AggregateIR, "contextFilters" | "contextFilterOrigins" | "parts">>;
 
 /** True when an aggregate carries a `mask unless` field anywhere on its wire —
@@ -173,6 +129,25 @@ export function allMaskPredicates(agg: MaskSource): Map<string, ExprIR> {
   return new Map([...partMaskPredicates(agg), ...maskedReadPredicates(agg)]);
 }
 
+/** The label scope of `agg`'s own expressions (`labelOf`). */
+function flowScope(
+  agg: MaskSource,
+  masked: ReadonlySet<string>,
+  locals?: ReadonlyMap<string, Label>,
+): FlowScope {
+  return {
+    masked,
+    functionsOf: (part) =>
+      (part === undefined ? agg : agg.parts?.find((p) => p.name === part))?.functions ?? [],
+    ...(locals ? { locals } : {}),
+  };
+}
+
+/** The masked members of `agg` one of its own expressions reads. */
+export function maskedMembersRead(agg: MaskSource, e: ExprIR): Label {
+  return labelOf(e, flowScope(agg, new Set(allMaskPredicates(agg).keys())));
+}
+
 /** A read's `ignoring` stance — which capability query-filters it skips. */
 interface BypassStance {
   bypassAll?: boolean;
@@ -199,9 +174,9 @@ export function maskedReadPredicates(agg: MaskSource): Map<string, ExprIR> {
     changed = false;
     for (const d of pending) {
       if (out.has(d.name)) continue;
-      const reads = maskedReadsOf(d.expr, new Set([...out.keys(), ...parts.keys()]));
-      if (reads.length === 0) continue;
-      const pred = conjoinPredicates(reads.map((r) => lookup(r)!));
+      const reads = labelOf(d.expr, flowScope(agg, new Set([...out.keys(), ...parts.keys()])));
+      if (reads.size === 0) continue;
+      const pred = conjoinPredicates([...reads].map((r) => lookup(r)!));
       if (pred) {
         out.set(d.name, pred);
         changed = true;
@@ -222,11 +197,10 @@ export function partDerivedNestedMaskReads(
   if (all.size === 0) return [];
   const out: { part: string; derived: string; via: string }[] = [];
   for (const part of agg.parts ?? []) {
-    const own = maskedReadPredicates(part);
     const foreign = new Set([...all.keys()].filter((k) => !k.startsWith(`${part.name}.`)));
+    const scope = flowScope({ ...part, parts: agg.parts }, foreign);
     for (const d of part.derived) {
-      if (own.has(d.name)) continue;
-      const via = maskedReadsOf(d.expr, foreign)[0];
+      const [via] = labelOf(d.expr, scope);
       if (via !== undefined) out.push({ part: part.name, derived: d.name, via });
     }
   }
@@ -282,7 +256,7 @@ function readMaskOf(
   const keys = new Set(masks.keys());
   const reads: string[] = [];
   for (const pred of [where, ...carriedFilters(agg, stance)]) {
-    for (const r of maskedReadsOf(pred, keys)) if (!reads.includes(r)) reads.push(r);
+    for (const r of labelOf(pred, flowScope(agg, keys))) if (!reads.includes(r)) reads.push(r);
   }
   for (const term of sort ?? []) {
     const head = term.path[0]!.name;
@@ -664,17 +638,6 @@ export function applyMaskWorkflowGates(workflows: WorkflowIR[], ctx: MaskScopeIn
 // An `emit`ted event whose payload reads a masked value carries it past every
 // read boundary: a folded projection serves it, a channel publishes it.
 
-/** The first masked field a single expression reads, or null — the shared
- *  taint reader (`mask-taint.ts`), with a `let` carrying one masked name. */
-function firstMaskedRead(
-  e: ExprIR,
-  masked: ReadonlySet<string>,
-  taintedLets: ReadonlyMap<string, string>,
-): string | null {
-  const lets = new Map([...taintedLets].map(([k, v]) => [k, [v]] as const));
-  return maskedReadsOf(e, masked, lets)[0] ?? null;
-}
-
 /** Map every event whose emitted payload carries a `mask unless` value to the
  *  `<Aggregate>.<field>` that laundered into it. */
 
@@ -690,14 +653,15 @@ export function maskLaunderingEvents(ctx: BoundedContextIR): Map<string, string>
       for (const s of op.statements) walkStmtsDeep(s, (n) => stmts.push(n));
       // Fixpoint over `let` bindings so declaration order (or nesting inside a
       // lambda block) can't hide a chain `let a = salary` / `let b = a`.
-      const taintedLets = new Map<string, string>();
+      const taintedLets = new Map<string, Label>();
+      const label = (e: ExprIR): Label => labelOf(e, flowScope(agg, masked, taintedLets));
       for (let changed = true; changed; ) {
         changed = false;
         for (const s of stmts) {
           if (s.kind !== "let" || taintedLets.has(s.name)) continue;
-          const via = firstMaskedRead(s.expr, masked, taintedLets);
-          if (via !== null) {
-            taintedLets.set(s.name, via);
+          const carried = label(s.expr);
+          if (carried.size > 0) {
+            taintedLets.set(s.name, carried);
             changed = true;
           }
         }
@@ -705,8 +669,8 @@ export function maskLaunderingEvents(ctx: BoundedContextIR): Map<string, string>
       for (const s of stmts) {
         if (s.kind !== "emit" || out.has(s.eventName)) continue;
         for (const f of s.fields) {
-          const via = firstMaskedRead(f.value, masked, taintedLets);
-          if (via !== null) {
+          const [via] = label(f.value);
+          if (via !== undefined) {
             out.set(s.eventName, via.includes(".") ? via : `${agg.name}.${via}`);
             break;
           }
