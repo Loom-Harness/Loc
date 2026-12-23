@@ -44,6 +44,9 @@ export interface SentRecord {
   /** The TypeScript type of the handler's declared result, with each payload
    *  and error record spelled as its fields (node declares no type for them). */
   readonly resultTs?: string;
+  /** The start counts its requests (`rateLimited`): the route that starts it
+   *  says it is the entry, a `send` does not. */
+  readonly counted?: boolean;
 }
 
 /** `t` as a TypeScript type in which a `payload` / `error` record is its own

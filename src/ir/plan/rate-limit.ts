@@ -6,9 +6,16 @@
 // admitted or refused, after every other header gate has passed, in its own
 // statement ahead of the body's transaction, so a body that fails keeps the
 // count.  A call over the limit answers 429 with `Retry-After`, the seconds
-// left in the window.
+// left in the window.  It is counted once, where the request enters: a handler
+// another body reaches with `send` is not counted.
 
-import type { BoundedContextIR, DeployableIR, RateLimitIR, SystemIR } from "../types/loom-ir.js";
+import type {
+  BoundedContextIR,
+  DeployableIR,
+  RateLimitIR,
+  SystemIR,
+  WorkflowStmtIR,
+} from "../types/loom-ir.js";
 
 export const RATE_LIMITED_STATUS = 429;
 export const RATE_LIMITED_PROBLEM_CODE = "problem.rate-limited";
@@ -29,6 +36,12 @@ export function rateLimitsOf(ctx: BoundedContextIR): RateLimitIR[] {
     ...(ctx.queryHandlers ?? []),
     ...ctx.workflows.flatMap((w) => w.creates),
   ].flatMap((h) => (h.rateLimit ? [h.rateLimit] : []));
+}
+
+/** The header gates a counted body opens with, which run ahead of the count. */
+export function gatesAheadOfCount(statements: readonly WorkflowStmtIR[]): WorkflowStmtIR[] {
+  const end = statements.findIndex((s) => s.kind !== "requires");
+  return statements.slice(0, end < 0 ? statements.length : end);
 }
 
 /** Whether `deployable` hosts a counted handler or create, and so keeps the

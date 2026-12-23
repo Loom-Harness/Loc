@@ -10,6 +10,7 @@ import { foldTenancyFor } from "../enrich/fold-tenancy.js";
 import {
   type BoundedContextIR,
   type CommandHandlerIR,
+  exprUsesCurrentUser,
   handlerUsesCurrentUser,
   isQueryTimeProjection,
   type ProjectionIR,
@@ -59,6 +60,7 @@ export function handlerNeedsCurrentUser(
   h: CommandHandlerIR | QueryHandlerIR,
   ctx: Pick<BoundedContextIR, "aggregates"> & Partial<Pick<BoundedContextIR, "projections">>,
 ): boolean {
+  if (h.rateLimit && exprUsesCurrentUser(h.rateLimit.key)) return true;
   return (
     !h.extern &&
     (handlerUsesCurrentUser(h) ||

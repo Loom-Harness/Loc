@@ -1,0 +1,122 @@
+// `rateLimited(n, per: …, by: …)`: an entry admits `n` calls per window for one
+// value of its key, then answers 429.  The gates of the header run first, so a
+// call they refuse uses no quota.  The count is taken ahead of the body's
+// transaction, so a call whose body fails still counts.  It is taken where the
+// request enters: a counted handler a workflow sends to is not counted again.
+system RateLimited {
+  roles { agent }
+  user { id: string  role: string }
+  subdomain Ops {
+    context Desk has handlers {
+      aggregate Note has crud { text: string }
+      payload Receipt { key: string }
+      error Closed { reason: string }
+
+      command Import { key: string, open: bool, n: int }
+      commandHandler ImportNotes(cmd: Import)
+          requires cmd.open rateLimited(2, per: days(1), by: cmd.key) {
+        precondition cmd.n > 0
+        let x = Note.create(text: cmd.key)
+      }
+
+      command Settle { key: string, open: bool }
+      commandHandler SettleNotes(cmd: Settle): Receipt or Closed
+          rateLimited(1, per: days(1), by: cmd.key) {
+        if !cmd.open { fail Closed { reason: "shut" } }
+        return Receipt { key: cmd.key }
+      }
+
+      command Stamp { key: string, open: bool }
+      commandHandler StampByHand(cmd: Stamp): string
+          requires cmd.open rateLimited(1, per: days(1), by: cmd.key) extern;
+
+      workflow Submit {
+        create(key: string, open: bool)
+            requires open rateLimited(1, per: days(1), by: key) {
+          send CreateNoteCommand { text: key }
+        }
+      }
+
+      workflow Bulk {
+        create(key: string) {
+          send Import { key: key, open: true, n: 1 }
+        }
+      }
+
+      query Ping { key: string }
+      queryHandler PingDesk(q: Ping): string
+          rateLimited(1, per: days(1), by: currentUser.id) {
+        return q.key
+      }
+    }
+  }
+  api DeskApi has routes(of: Ops) {
+    route POST "/desk/import" -> Desk.ImportNotes
+    route POST "/desk/settle" -> Desk.SettleNotes
+    route POST "/desk/stamp" -> Desk.StampByHand
+    route GET "/desk/ping/{key}" -> Desk.PingDesk
+    httpStatus Closed -> 409
+  }
+  storage primary { type: postgres }
+  resource deskState { for: Desk, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Desk]
+    dataSources: [deskState]
+    serves: DeskApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a refused caller uses no quota and each key has its own bucket" against d {
+    expect(api.desk.importNotes({ key: "a", open: false, n: 1 })).toThrow(403)
+    expect(api.desk.importNotes({ key: "a", open: false, n: 1 })).toThrow(403)
+    expect(api.desk.importNotes({ key: "a", open: false, n: 1 })).toThrow(403)
+    api.desk.importNotes({ key: "a", open: true, n: 1 })
+    api.desk.importNotes({ key: "a", open: true, n: 1 })
+    expect(api.desk.importNotes({ key: "a", open: true, n: 1 })).toThrow(429)
+    api.desk.importNotes({ key: "b", open: true, n: 1 })
+    expect(api.notes.all().total).toBe(3)
+  }
+
+  test e2e "a call whose body fails is counted, and writes nothing" against d {
+    expect(api.desk.importNotes({ key: "c", open: true, n: 0 })).toThrow(422)
+    expect(api.desk.importNotes({ key: "c", open: true, n: 0 })).toThrow(422)
+    expect(api.desk.importNotes({ key: "c", open: true, n: 1 })).toThrow(429)
+  }
+
+  test e2e "a call that answers a declared error is counted" against d {
+    expect(api.desk.settleNotes({ key: "s", open: false })).toThrow(409)
+    expect(api.desk.settleNotes({ key: "s", open: true })).toThrow(429)
+  }
+
+  test e2e "a hand-written handler is counted after its gates" against d {
+    expect(api.desk.stampByHand({ key: "h", open: false })).toThrow(403)
+    expect(api.desk.stampByHand({ key: "h", open: true })).toBe("stamped h")
+    expect(api.desk.stampByHand({ key: "h", open: true })).toThrow(429)
+  }
+
+  test e2e "a workflow start is counted after its gates" against d {
+    expect(api.submit.run({ key: "w", open: false })).toThrow(403)
+    api.submit.run({ key: "w", open: true })
+    expect(api.submit.run({ key: "w", open: true })).toThrow(429)
+    api.submit.run({ key: "v", open: true })
+  }
+
+  test e2e "a handler a workflow sends to is not counted" against d {
+    api.bulk.run({ key: "m" })
+    api.bulk.run({ key: "m" })
+    api.bulk.run({ key: "m" })
+    api.desk.importNotes({ key: "m", open: true, n: 1 })
+  }
+
+  test e2e "each caller has its own quota" against d {
+    as { id: "ann", role: "agent" }
+    expect(api.desk.pingDesk({ key: "x" })).toBe("x")
+    expect(api.desk.pingDesk({ key: "y" })).toThrow(429)
+    as { id: "ben", role: "agent" }
+    expect(api.desk.pingDesk({ key: "z" })).toBe("z")
+  }
+}
+
+language Domain { term Note { plural: Notes } }

@@ -86,6 +86,7 @@ import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
 import { apiCallSteps, EFFECT_KEY_HEADER } from "../../../ir/plan/effect-key.js";
 import { orglessEventNames } from "../../../ir/plan/event-org.js";
 import {
+  type BodyEntry,
   type BodyGatePlan,
   bodyCallGatesUseCurrentUser,
   bodyGatePlan,
@@ -132,6 +133,7 @@ import {
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { UPSTREAM_FAILED } from "../../../ir/plan/ports.js";
+import { gatesAheadOfCount, RATE_LIMITED_STATUS } from "../../../ir/plan/rate-limit.js";
 import { workflowInstanceRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import {
   referencedDeleteAnswer,
@@ -163,6 +165,7 @@ import {
   type IsolationLevel,
   isQueryTimeProjection,
   type PayloadIR,
+  type RateLimitIR,
   type SystemIR,
   type TypeIR,
   type WorkflowIR,
@@ -214,6 +217,7 @@ import {
   emitsCommandRoute,
   workflowRunPath,
 } from "../../../ir/util/workflow-command-route.js";
+import { facadeCreate } from "../../../ir/util/workflow-own-state.js";
 import { type WriteScopeContext, writeScopeContext } from "../../../ir/util/write-scope-guards.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import {
@@ -232,6 +236,7 @@ import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { commandMiddlewareLines, commandNameIn } from "./command-entry.js";
 import { writesCanTripDanglingReference } from "./dangling-reference.js";
 import { nodeHasDomainFloorAnswer } from "./domain-floor.js";
+import { rateLimitArmLines } from "./error-ladder.js";
 import { projectionRowReaderName, projectionRowsReaderName } from "./projection-builder.js";
 import { queryProjectionReaderName } from "./projection-query-routes-builder.js";
 import { referencedDeleteArmLines } from "./referenced-delete.js";
@@ -409,6 +414,7 @@ export function startUsesUser(
 ): boolean {
   const wf = start.body;
   return (
+    limitReadsUser(wf) ||
     workflowNeedsCurrentUser(wf, ctx) ||
     bodyCallGatesUseCurrentUser(wf.statements, ctx, "start") ||
     bodyCreatesNeedCurrentUser(wf.statements, ctx) ||
@@ -868,6 +874,8 @@ export function buildWorkflowsFile(
   // A port call or a mail that failed.
   const wfCallsUpstream = contextsCallUpstream([ctx]);
   if (wfCallsUpstream) wfStatuses.add(UPSTREAM_FAILED.status);
+  const wfRateLimited = ctx.workflows.some((w) => w.creates.some((c) => c.rateLimit));
+  if (wfRateLimited) wfStatuses.add(RATE_LIMITED_STATUS);
   const wfProblemUnion = [...wfStatuses].sort((a, b) => a - b).join(" | ");
   // RFC 7807 responder — application/problem+json + x-request-id header.
   body.push(
@@ -911,6 +919,7 @@ export function buildWorkflowsFile(
     );
   }
   if (wfReferenced) body.push(...referencedDeleteArmLines(wfReferenced));
+  if (wfRateLimited) body.push(...rateLimitArmLines(""));
   if (wfNeedsConcurrency) {
     body.push(
       `    if (err instanceof ${T.ConcurrencyError}) return problem(${wfConcurrencyStatus}, ${JSON.stringify(wireTitle("version-conflict"))}, err.message, ${JSON.stringify(wireCode("version-conflict"))});`,
@@ -1363,6 +1372,98 @@ function emitWorkflowFnHelpers(wf: WorkflowIR): string[] {
   return out;
 }
 
+/** Whether the count of the workflow's command create reads the caller. */
+function limitReadsUser(wf: WorkflowIR): boolean {
+  return exprUsesCurrentUser(facadeCreate(wf)?.rateLimit?.key);
+}
+
+export interface CountedEntry {
+  readonly lines: string[];
+  /** How many of the body's leading statements `lines` runs, which the body
+   *  then leaves out. */
+  readonly gates: number;
+}
+
+/** The header gates of a counted entry and then its count, both ahead of the
+ *  body's transaction: a caller the gates refuse uses no quota, and a body
+ *  that fails keeps its count.  Nothing for an entry with no limit. */
+export function countedEntryLines(
+  h: {
+    readonly statements: WorkflowStmtIR[];
+    readonly params: readonly { name: string }[];
+    readonly rateLimit?: RateLimitIR;
+  },
+  ctx: BoundedContextIR,
+  env: {
+    readonly paramExprs: Map<string, string>;
+    readonly door: "request" | "start";
+    readonly entry?: BodyEntry;
+    readonly loadScope: ByIdLoadScope;
+    readonly crossOrg: ReadonlySet<WorkflowStmtIR>;
+    readonly principal: boolean;
+    readonly inDispatch: boolean;
+  },
+): CountedEntry {
+  if (!h.rateLimit) return { lines: [], gates: 0 };
+  const gates = gatesAheadOfCount(h.statements);
+  const handleOf = repoHandles([gates], h.params);
+  const repos = mergeHandlerReadRepoRepos(
+    collectReposForWorkflow({ statements: gates, savesAtExit: [] }),
+    gates,
+    [],
+    ctx,
+  );
+  const pad = repos.length > 0 ? "      " : "    ";
+  const rendered = renderWorkflowStmtChunks(
+    gates,
+    honoWorkflowStmtTarget(
+      ctx,
+      bodyGatePlan(gates, ctx, env.door, env.entry),
+      env.paramExprs,
+      env.loadScope,
+      "this",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      false,
+      undefined,
+      undefined,
+      "db",
+      env.principal,
+      env.crossOrg,
+      handleOf,
+    ),
+    pad,
+  ).flat();
+  const own = repos.map(
+    (r) => `${pad}const ${handleOf(r.repoName)} = new ${r.aggName}Repository(db, events);`,
+  );
+  return {
+    gates: gates.length,
+    lines: [
+      ...(own.length > 0 ? ["    {", ...own, ...rendered, "    }"] : rendered),
+      takeLine(h.rateLimit, ctx, env.paramExprs, "    ", env.inDispatch),
+    ],
+  };
+}
+
+/** The count of a `rateLimited` clause.  A `dispatch<Record>` counts only when
+ *  the route calls it (`__entry`): a body that sends the record is itself the
+ *  entry of its request. */
+export function takeLine(
+  limit: RateLimitIR,
+  ctx: BoundedContextIR,
+  paramExprs: Map<string, string>,
+  pad: string,
+  inDispatch = false,
+): string {
+  const open = ref(tsNamed(NODE_MODULES.rateLimitStore, "openRateLimits"));
+  const scope = ref(tsNamed(NODE_MODULES.store, "systemScope"));
+  const key = renderExprWithParams(limit.key, paramExprs, "this", readRepoResolver(ctx));
+  return `${pad}${inDispatch ? "if (__entry) " : ""}await ${open}(db, ${scope}("rate limits")).take(${JSON.stringify(limit.bucket)}, String(${key}), ${limit.max}, ${limit.windowMs});`;
+}
+
 function emitWorkflowRoute(
   wf: WorkflowIR,
   ctx: BoundedContextIR,
@@ -1399,7 +1500,7 @@ function emitWorkflowRoute(
   const out: string[] = [];
   if (dispatch) {
     out.push(
-      `export async function ${dispatch.fn}(${database === undefined ? "db" : "__given"}: ${wfDbType(usingMikro)}, events: ${TT.DomainEventDispatcher}, __record: ${dispatch.recordTs}${dispatch.usesUser ? `, __currentUser?: import("${authModule("user-types")}").User` : ""}): Promise<unknown> {`,
+      `export async function ${dispatch.fn}(${database === undefined ? "db" : "__given"}: ${wfDbType(usingMikro)}, events: ${TT.DomainEventDispatcher}, __record: ${dispatch.recordTs}${dispatch.usesUser ? `, __currentUser?: import("${authModule("user-types")}").User` : ""}${facadeCreate(wf)?.rateLimit ? ", __entry = false" : ""}): Promise<unknown> {`,
     );
     if (database !== undefined) out.push(`  const db = ${ownHandle(database, "__given")};`);
   }
@@ -1520,7 +1621,9 @@ function emitWorkflowRoute(
   // argument that the op-call renderer threads through (see the `op-call`
   // case), so `currentUser` must be in scope even if the workflow body
   // itself never names it.
+  const limit = facadeCreate(wf)?.rateLimit;
   if (
+    limitReadsUser(wf) ||
     workflowNeedsCurrentUser(wf, ctx) ||
     bodyCallGatesUseCurrentUser(wf.statements, ctx, "start") ||
     bodyCreatesNeedCurrentUser(wf.statements, ctx) ||
@@ -1532,6 +1635,19 @@ function emitWorkflowRoute(
         : principalBinding({ reaction: false }, "    "),
     );
   }
+  const counted = countedEntryLines(
+    { statements: wf.statements, params: wf.params, rateLimit: limit },
+    ctx,
+    {
+      paramExprs,
+      door: "start",
+      loadScope: byIdLoadScope("workflow"),
+      crossOrg: routeCrossOrg,
+      principal: true,
+      inDispatch: !!dispatch,
+    },
+  );
+  out.push(...counted.lines);
   // Repos used by this workflow.  Construct on the request `db` for
   // non-transactional; deferred construction inside the tx callback
   // for transactional.  Includes the read-repo repos any `reading`-tier
@@ -1811,7 +1927,7 @@ function emitWorkflowRoute(
       ),
       pad,
       wf.savesAtExit,
-    );
+    ).map((chunk, i) => (i < counted.gates ? [] : chunk));
   // A `from-send` body runs its statements up to `opensAt` on the request's
   // handle and the rest inside the transaction.
   const reads = opensAt === undefined ? [] : renderBody("db", sendsOn(false), bi).slice(0, opensAt);
@@ -1850,8 +1966,11 @@ function emitWorkflowRoute(
   // The transaction opens between the reads and the rest, so each half is its
   // own contiguous text.
   if (!dispatch) {
-    pushFragment(stmtChunks.slice(0, reads.length), wf.statements.slice(0, reads.length));
-    pushFragment(stmtChunks.slice(reads.length), wf.statements.slice(reads.length));
+    // Gates that ran ahead of a count are not part of either.
+    const from = counted.gates;
+    const mid = Math.max(from, reads.length);
+    pushFragment(stmtChunks.slice(from, mid), wf.statements.slice(from, mid));
+    pushFragment(stmtChunks.slice(mid), wf.statements.slice(mid));
   }
   if (endTx) {
     // The write point: one short transaction for everything the body wrote.

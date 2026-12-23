@@ -284,6 +284,7 @@ import {
   wireStatus,
   wireTitle,
 } from "../../../ir/util/wire-policy.js";
+import { facadeCreate } from "../../../ir/util/workflow-own-state.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst, plural } from "../../../util/naming.js";
@@ -1660,6 +1661,7 @@ export function generateTypeScriptForContexts(
       fn: `dispatch${start.record}`,
       usesUser: false,
       fields: sentRecord(ctx, start.record)?.fields ?? [],
+      ...(facadeCreate(start.body)?.rateLimit ? { counted: true } : {}),
       ...databaseOfRecord(start.context),
       ...(answer.kind === "result"
         ? { resultTs: structuralResultTs(answer.type, ctx.payloads) }
