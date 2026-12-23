@@ -102,6 +102,8 @@ export interface SweepDatabase {
 /** The seeded tenants' own callers, and a way to ask as one of them. */
 export interface Asker {
   readonly callers: readonly SweepCaller[];
+  /** Ask every caller, not only those who listed something last time. */
+  readonly everyone?: boolean;
   ask(caller: SweepCaller, req: SweepRequest): Promise<SweepAnswer>;
 }
 
@@ -692,9 +694,10 @@ class Sweep {
   }
 
   /** The state now. */
-  private look(): Promise<Snapshot> {
+  private look(everyone = false): Promise<Snapshot> {
     return this.host.snapshot({
       callers: this.own,
+      everyone,
       ask: (caller, req) =>
         this.host.send(caller, this.addressed(req, caller.tenant ?? "A", caller.tenant !== null)),
     });
@@ -758,6 +761,8 @@ class Sweep {
 
   private async writes(callers: readonly SweepCaller[]): Promise<void> {
     const db = this.host.db;
+    // A row first seen after a write is taken for one the write made.
+    this.note(await this.look(true), undefined);
     // Where nothing is put back, the callers who should be refused go first and
     // the deletes last, so the rows they aim at are still there.
     const foreignFirst = [...callers].sort(

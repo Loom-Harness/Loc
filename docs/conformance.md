@@ -117,6 +117,17 @@ Every probe uses its own tenant claims and principal ids, so probes never see ea
 LOOM_CONFORMANCE_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres npm run test:conformance-gate
 ```
 
+### The gate over the corpus
+
+A gate that fails a correct server is as useless to a team as one that passes a wrong one. `npm run test:conform-corpus` (`test/behavioral/run-conform.mjs`) generates the node backends of every corpus fixture and example, boots each on PGlite behind a port with its own token verifier, and judges it as a foreign server is judged. It needs no Postgres; the broker fixtures need docker.
+
+```bash
+npm run test:conform-corpus                              # every model
+npm run test:conform-corpus -- field-mask path/to/model.ddd   # by name or file
+```
+
+A generated server is taken to be correct, so each failure is a fault of the gate or a bug of the server. What is known to fail is in `test/behavioral/known-conform.json`: a server or contract bug with the issue that tracks it, or an opening the model declares with the reason. The list may only shrink: a failure outside it fails the run, and so does an entry that no longer fails. Findings the attack sweep already lists in `known-leaks.json` are not repeated there.
+
 ### The attack sweep
 
 The probes above ask whether each rule the plan knows holds where the plan puts it. The **attack sweep** (`src/conformance/sweep.ts`) asks the opposite question: does anything the model protects get out, or get changed, through any route the app serves. It reads no plan fact, directly or through a helper. The routes come from the app's own served OpenAPI document, plus the route table the app mounts, so a route the document leaves out is attacked too. What must hold comes from the declarations alone (`src/conformance/sweep-facts.ts`): `mask unless`, `secret` and `internal` fields, `is tenantOwned`, `policy` gates, an operation's own `requires`.

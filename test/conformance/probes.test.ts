@@ -463,3 +463,65 @@ it("seeds a masked number that does not turn up by chance where an answer is sea
   expect(String(cost)).toHaveLength(9);
   expect(p.steps[1]!.expect).toContainEqual({ kind: "absent", values: [String(cost)] });
 });
+
+// Each of these failed a correct generated server (`run-conform.mjs`, the gate
+// over the corpus).
+describe("what a probe sends to a server that is right", async () => {
+  const probesFor = async (fixture: string) => probesOf(await loadFixture(fixture));
+  const seedOf = (p: Probe) => p.steps.find((s) => s.role === "setup")!.body as Json;
+  type Json = Record<string, unknown>;
+
+  it("sends money as an amount and a guid as a UUID, which the contract spells `string`", async () => {
+    const money = (await probesFor("auth-id-claim-foreign")).probes.filter((p) =>
+      p.steps.some((s) => s.path === "/api/payments" && s.role === "setup"),
+    );
+    for (const p of money) expect(seedOf(p).amount).toBe("1.00");
+    const guid = (await probesFor("exists-quantifier")).probes.flatMap((p) =>
+      p.steps.filter((s) => s.path === "/api/category_shares" && s.role === "setup"),
+    );
+    expect(guid.length).toBeGreaterThan(0);
+    for (const s of guid) expect((s.body as Json).grantee).toMatch(/^[0-9a-f]{8}-/);
+  });
+
+  it("fills the query parameters a gated read requires", async () => {
+    const p = (await probesFor("field-mask")).probes.find((x) => x.entry === "GET /api/ranking")!;
+    expect(p.steps.map((s) => s.path)).toEqual(p.steps.map(() => "/api/ranking?grade=1"));
+  });
+
+  it("seeds a row the aggregate's own filter shows", async () => {
+    const p = (await probesFor("criterion-filter")).probes.find(
+      (x) => x.rule.kind === "merge-patch",
+    )!;
+    expect(seedOf(p).status).toBe("Active");
+  });
+
+  it("does not probe a gate the body reaches only once it has found a row", async () => {
+    const set = await probesFor("tenant-links-sharing");
+    const unlink = "POST /api/partners/unlink";
+    expect(set.probes.filter((p) => p.entry === unlink && p.rule.kind === "requires")).toEqual([]);
+    expect(set.notProbed.find((n) => n.entry === unlink)?.reason).toContain(
+      "once the body has found its row",
+    );
+  });
+
+  it("reads a provenanced value where the answer carries it", async () => {
+    const p = (await probesFor("mask-reads")).probes.find(
+      (x) => x.rule.statement.includes("Employee.cost") && x.entry === "GET /api/employees/{id}",
+    )!;
+    expect(p.steps.at(-1)!.expect).toContainEqual(
+      expect.objectContaining({ pointer: "/cost/value" }),
+    );
+  });
+
+  it("keeps another tenant's attack his own where `own` is the only rule", async () => {
+    const source = exitGateSource()
+      .replace("aggregate Note is tenantOwned", "aggregate Note is tenantOwned, auditable")
+      .replace("policy {", "policy {\n        allow own on Note\n");
+    const p = probesOf(await loadSource(source)).probes.find(
+      (x) => x.rule.kind === "tenancy" && x.entry === "GET /api/notes",
+    )!;
+    const attack = p.steps.find((s) => s.role === "attack")!.as;
+    const as = "principal" in attack ? attack.principal : "";
+    expect(p.principals[as]!.claims.tenantId).toBe("{{tenant:B}}");
+  });
+});
