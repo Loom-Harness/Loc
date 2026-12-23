@@ -1,0 +1,5 @@
+{
+  "title": "A query argument compared with a `decimal` or `money` field compares as a number on both node ORMs",
+  "doc": "criterion",
+  "backends": ["node"]
+}

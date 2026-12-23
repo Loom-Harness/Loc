@@ -52,6 +52,7 @@ import { ref } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
+import { columnTypeOf, filterOperand } from "./filter-operand.js";
 import { barrel } from "./layout.js";
 import { TS_INTRINSIC_RENDERERS } from "./render-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
@@ -410,9 +411,9 @@ export function lowerToDrizzle(
         // capability-filter accessor), so the non-null branch asserts what the
         // ternary just tested.
         const narrowed = valueExpr.includes("(") ? `${valueExpr}!` : valueExpr;
-        return `(${valueExpr} == null ? ${onNull} : ${orientedFn}(${colExpr}, ${numericBinding(oriented.value, narrowed, colExpr)}))`;
+        return `(${valueExpr} == null ? ${onNull} : ${orientedFn}(${colExpr}, ${boundValue(oriented.value, narrowed, oriented.column, colExpr)}))`;
       }
-      return `${orientedFn}(${colExpr}, ${numericBinding(oriented.value, valueExpr, colExpr)})`;
+      return `${orientedFn}(${colExpr}, ${boundValue(oriented.value, valueExpr, oriented.column, colExpr)})`;
     }
     if (e.kind === "unary" && e.op === "!") {
       // A bare boolean column under `!` — `!this.isDeleted` — has no
@@ -631,26 +632,20 @@ export function lowerToDrizzle(
     return false;
   }
 
-  /** A value bound against a column, in the column's JS type.  Drizzle types
-   *  a `numeric()` column — every money and decimal field — as `string`, while
-   *  the runtime value is a `Decimal` (money) or a `number` (decimal), so a
-   *  money / decimal param, `let` or claim binds as its string form (a money
-   *  literal already renders quoted).  Binding it bare fails the generated
-   *  project's `tsc` (TS2769).  Against an `sql` fragment (a column under an
-   *  intrinsic, `round(price, 2)`) drizzle takes any value, so it binds as
-   *  rendered — as does anything else. */
-  function numericBinding(e: ExprIR, rendered: string, column: string): string {
-    if (column.startsWith("sql`")) return rendered;
-    if (e.kind === "paren") return numericBinding(e.inner, rendered, column);
+  /** A value bound against a column, in the column's JS type
+   *  (`filter-operand.ts`).  A literal is already spelled for its column, a
+   *  `money` one quoted and a `decimal` one quoted here.  Against an `sql`
+   *  fragment (a column under an intrinsic, `round(price, 2)`) drizzle takes
+   *  any value, so it binds as rendered. */
+  function boundValue(e: ExprIR, rendered: string, column: ExprIR, colExpr: string): string {
+    if (colExpr.startsWith("sql`")) return rendered;
+    if (e.kind === "paren") return boundValue(e.inner, rendered, column, colExpr);
     if (e.kind === "literal") {
       return e.lit === "decimal" && rendered === e.value ? JSON.stringify(e.value) : rendered;
     }
-    const t = e.kind === "ref" ? e.type : e.kind === "member" ? e.memberType : undefined;
-    const scalar = t?.kind === "optional" ? t.inner : t;
-    const numeric =
-      scalar?.kind === "primitive" && (scalar.name === "money" || scalar.name === "decimal");
-    if (!numeric || renderColumnRef(e) !== null) return rendered;
-    return `String(${rendered})`;
+    const type = columnTypeOf(column);
+    if (!type || renderColumnRef(e) !== null) return rendered;
+    return filterOperand(type, rendered);
   }
 
   function renderValue(e: ExprIR): string | null {

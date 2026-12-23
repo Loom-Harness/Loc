@@ -1,0 +1,75 @@
+// A query argument compared with a `decimal` or `money` field.  Both are
+// `numeric` columns, which both node ORMs read and take as text, while the
+// argument is a number (`decimal`, `int`, a computed `abs`) or a decimal
+// (`money`).  The values 9, 10 and 100 tell a numeric comparison from a textual
+// one: as text, "10" sorts below "9".
+system NumericFilters {
+  subdomain Core {
+    context Shop has handlers {
+      aggregate Item has crud {
+        label: string
+        price: money
+        ratio: decimal
+      }
+
+      criterion RatioIs(x: decimal) of Item = ratio == x
+      criterion RatioOver(x: decimal) of Item = ratio > x
+      criterion RatioOverWhole(x: int) of Item = ratio > x
+      criterion RatioIsAbs(x: decimal) of Item = ratio == x.abs()
+      criterion PriceIs(x: money) of Item = price == x
+      criterion PriceOver(x: money) of Item = price > x
+      criterion RatioIsMaybe(x: decimal?) of Item = ratio == x
+
+      queryHandler ByRatio(x: decimal): Item paged { let r = Item.all(RatioIs(x))  return r }
+      queryHandler OverRatio(x: decimal): Item paged { let r = Item.all(RatioOver(x))  return r }
+      queryHandler OverWhole(x: int): Item paged { let r = Item.all(RatioOverWhole(x))  return r }
+      queryHandler ByAbsRatio(x: decimal): Item paged { let r = Item.all(RatioIsAbs(x))  return r }
+      queryHandler ByPrice(x: money): Item paged { let r = Item.all(PriceIs(x))  return r }
+      queryHandler OverPrice(x: money): Item paged { let r = Item.all(PriceOver(x))  return r }
+      queryHandler MaybeRatio(x: decimal?): Item paged { let r = Item.all(RatioIsMaybe(x))  return r }
+    }
+  }
+
+  api ShopApi has routes(of: Core) {
+    route GET "/by-ratio" -> Shop.ByRatio
+    route GET "/over-ratio" -> Shop.OverRatio
+    route GET "/over-whole" -> Shop.OverWhole
+    route GET "/by-abs-ratio" -> Shop.ByAbsRatio
+    route GET "/by-price" -> Shop.ByPrice
+    route GET "/over-price" -> Shop.OverPrice
+    route GET "/maybe-ratio" -> Shop.MaybeRatio
+  }
+  storage primary { type: postgres }
+  resource shopState { for: Shop, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Shop]
+    dataSources: [shopState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a decimal or money argument compares as a number" against d {
+    api.items.create({ label: "half", price: "0.50", ratio: 0.5 })
+    api.items.create({ label: "nine", price: "9.00", ratio: 9 })
+    api.items.create({ label: "ten", price: "10.00", ratio: 10 })
+    api.items.create({ label: "hundred", price: "100.00", ratio: 100 })
+
+    expect(api.shop.byRatio(9).total).toBe(1)
+    // As numbers 10 and 100 are over 9; as text neither is.
+    expect(api.shop.overRatio(9).total).toBe(2)
+    expect(api.shop.overWhole(9).total).toBe(2)
+    expect(api.shop.byAbsRatio(-10).total).toBe(1)
+
+    expect(api.shop.byPrice("9.00").total).toBe(1)
+    expect(api.shop.overPrice("9.00").total).toBe(2)
+
+    // Left out, the optional argument matches the rows whose ratio is null.
+    expect(api.shop.maybeRatio(null).total).toBe(0)
+    expect(api.shop.maybeRatio(0.5).total).toBe(1)
+  }
+}
+
+language Domain {
+  term Item { plural: Items }
+}

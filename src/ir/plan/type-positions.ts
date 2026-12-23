@@ -71,6 +71,8 @@ export const TYPE_POSITIONS = {
   columnRead: STORED_FIELD,
   /** The TypeScript type of a stored field inside a JSON document. */
   documentField: STORED_FIELD,
+  /** A value compared with a column of this type, in a query filter. */
+  filterOperand: STORED_FIELD,
 } as const satisfies Readonly<Record<string, TypeCells>>;
 
 export type TypePosition = keyof typeof TYPE_POSITIONS;
