@@ -11,7 +11,7 @@ system Shop {
 
   // The context sits in a subdomain so the api can serve its workflow.
   subdomain Store {
-    context Shelves {
+    context Shelves has handlers {
       error OutOfStock {}
       aggregate Card {
         name: string
