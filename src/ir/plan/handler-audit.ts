@@ -20,7 +20,7 @@ import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.j
 import { opHasProvSite } from "../util/prov-id.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { lookupOp } from "./operation-lookup.js";
-import type { SaveEntry } from "./workflow-saves.js";
+import { nestedSaves, type SaveEntry } from "./workflow-saves.js";
 
 /** One audited write a statement performs. */
 export interface AuditedWrite {
@@ -114,42 +114,45 @@ export function writesAudited(stmts: readonly WorkflowStmtIR[], ctx: Scope): boo
   return found;
 }
 
-/** The locals a body calls a provenanced operation on: an operation with a
- *  provenance write-site leaves lineage on its aggregate for the save to
- *  flush, as a derived operation route's does.  A create or an operation
- *  without a write-site leaves none. */
-function provenancedTargets(stmts: readonly WorkflowStmtIR[], ctx: Scope): Set<string> {
+/** Which saves of a body flush provenance lineage: those of a local the body
+ *  calls a provenanced operation on, or hands to a domain service that may.  An
+ *  operation with a provenance write-site leaves lineage on its aggregate for
+ *  the save to flush, as a derived operation route's does; a create leaves
+ *  none. */
+export function leavesLineage(
+  stmts: readonly WorkflowStmtIR[],
+  ctx: Scope,
+): (save: SaveEntry) => boolean {
   const targets = new Set<string>();
   for (const root of stmts) {
     walkWorkflowStmtsDeep(root, (st) => {
-      if (st.kind !== "op-call") return;
-      const op = lookupOp(ctx, st.aggName, st.op);
-      if (op && opHasProvSite(op)) targets.add(st.target);
+      if (st.kind === "op-call") {
+        const op = lookupOp(ctx, st.aggName, st.op);
+        if (op && opHasProvSite(op)) targets.add(st.target);
+      } else if (st.kind === "domain-service-call" && st.call.kind === "call") {
+        for (const a of st.call.args) if (a.kind === "ref") targets.add(a.name);
+      }
     });
   }
-  return targets;
+  return (save) =>
+    targets.has(save.name) &&
+    (aggregateOf(ctx, save.aggName)?.operations.some(opHasProvSite) ?? false);
 }
 
-/** The exit saves that flush provenance lineage: those of a local the body
- *  called a provenanced operation on. */
-export function provenancedSaves(
-  saves: readonly SaveEntry[],
-  stmts: readonly WorkflowStmtIR[],
-  ctx: Scope,
-): SaveEntry[] {
-  const targets = provenancedTargets(stmts, ctx);
-  return saves.filter((s) => targets.has(s.name));
-}
-
-/** Whether a handler body owes history rows: an audited write anywhere, or a
- *  provenanced aggregate saved at exit.  Such a body runs in one transaction,
- *  so the rows commit with the state change. */
+/** Whether a handler body owes history rows: an audited write or a provenanced
+ *  save, anywhere.  Such a body runs in one transaction, so the rows commit
+ *  with the state change. */
 export function handlerWritesHistory(
   h: { readonly statements: readonly WorkflowStmtIR[]; readonly savesAtExit: readonly SaveEntry[] },
   ctx: Scope,
 ): boolean {
-  return (
-    writesAudited(h.statements, ctx) ||
-    provenancedSaves(h.savesAtExit, h.statements, ctx).length > 0
-  );
+  if (writesAudited(h.statements, ctx)) return true;
+  const lineage = leavesLineage(h.statements, ctx);
+  const saves: SaveEntry[] = [...h.savesAtExit];
+  for (const root of h.statements) {
+    walkWorkflowStmtsDeep(root, (st) => {
+      saves.push(...nestedSaves(st));
+    });
+  }
+  return saves.some(lineage);
 }

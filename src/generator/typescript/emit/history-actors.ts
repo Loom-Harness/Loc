@@ -1,18 +1,22 @@
 // ---------------------------------------------------------------------------
-// History actors — `audit/actors.ts`, node / Hono (docs/tenancy.md →
-// "Who acted, in a tenant's history").
+// History actors — `platform/audit/actors.ts`, node / Hono
+// (docs/tenancy.md → "Who acted, in a tenant's history").
 //
-// One per-project module whose `resolveHistoryActors(db, entries, tenant)` turns
-// each history entry's stored principal copy into the actor the viewed tenant
-// sees: a declared service principal as `service:<Name>`, a member by name (masked as the membership's own read masks it), a
-// pseudonym for an actor whose home org is not the tenant, or the
-// stored copy with no name.  The decisions — the kinds, their order, the
+// One per-project module whose `resolveHistoryActors(db, rows, tenant)` turns
+// the stored principal copy of each history row (or of the entry mapped from
+// it) into the actor the viewed tenant sees: a declared service principal as
+// `service:<Name>`, a member by name (masked as the membership's own read masks
+// it), a pseudonym for an actor whose home org is not the tenant, or the stored
+// copy with no name.  The decisions — the kinds, their order, the
 // pseudonym's spelling — are `src/ir/plan/history-actor.ts`'s; the statements
 // are `src/generator/_persistence/history-actor-sql.ts`'s.  This renders them.
 //
 // ONE batched read of memberships covers the distinct actors of the response,
 // one of access records covers its foreign actors, and one registry walk per
 // distinct org: never a read per entry.
+//
+// A deployable that can look up no membership reads nothing for the names: it
+// hides another tenant's actor and leaves every other entry as stored.
 // ---------------------------------------------------------------------------
 
 import {
@@ -27,14 +31,14 @@ import { historyActorStatements } from "../../_persistence/history-actor-sql.js"
 import { authModule, NODE_MODULES, obsModule } from "../layout.js";
 import { renderTsExpr } from "../render-expr.js";
 
-/** The per-project `audit/actors.ts` module. */
+/** The per-project `platform/audit/actors.ts` module. */
 export function renderHistoryActorsModule(
   sys: SystemIR,
   hosts: HistoryActorHosts,
   usingMikro: boolean,
 ): string {
   const st = historyActorStatements(sys, hosts);
-  const nameField = hosts.membership.aggregate.fields.find((f) => f.name === "name");
+  const nameField = hosts.membership?.aggregate.fields.find((f) => f.name === "name");
   const mask = nameField?.maskUnless
     ? renderTsExpr(nameField.maskUnless, { thisName: "this", principalExpr: "currentUser" })
     : undefined;
@@ -59,33 +63,7 @@ export function renderHistoryActorsModule(
         "  return res.rows;",
         "}",
       ];
-  return lines(
-    "// Auto-generated.  Do not edit by hand.",
-    "//",
-    "// History actors: each entry's stored principal copy, resolved when the",
-    "// history is read, from the viewed tenant's membership rows.  The name is",
-    "// never stored in an audit row.",
-    'import { createHmac } from "node:crypto";',
-    ...(usingMikro ? [] : ['import { sql } from "drizzle-orm";']),
-    `import type { User } from "${authModule("user-types")}";`,
-    `import { requestContext } from "${obsModule("als")}";`,
-    `import type { AuditEntry } from "${NODE_MODULES.entityHistory}";`,
-    "",
-    "type Row = Record<string, unknown>;",
-    "",
-    `const MEMBERS = ${J(st.members)};`,
-    ...(hosts.services.length > 0
-      ? [
-          "/** The declared service principals by id: no membership row names them. */",
-          `const SERVICES: Readonly<Record<string, { name: string; role: string }>> = ${J(
-            Object.fromEntries(
-              hosts.services.map((p) => [p.id, { name: p.display, role: p.role }]),
-            ),
-          )};`,
-        ]
-      : []),
-    ...(st.access ? [`const ACCESS = ${J(st.access)};`] : []),
-    "",
+  const reads = [
     "/** `?` marks a value; an array value is a list, spelled `?, ?, …`. */",
     "function expand(text: string, params: unknown[]): { text: string; values: unknown[] } {",
     '  const parts = text.split("?");',
@@ -101,6 +79,45 @@ export function renderHistoryActorsModule(
     "",
     ...run,
     "",
+  ];
+  const readsRows = st.members !== undefined || st.access !== undefined;
+  return lines(
+    "// Auto-generated.  Do not edit by hand.",
+    "//",
+    ...(st.members
+      ? [
+          "// History actors: each entry's stored principal copy, resolved when the",
+          "// history is read, from the viewed tenant's membership rows.  The name is",
+          "// never stored in an audit row.",
+        ]
+      : [
+          "// History actors: an actor of another tenant is shown to the viewed tenant",
+          "// as an opaque id; every other entry keeps the stored copy.",
+        ]),
+    'import { createHmac } from "node:crypto";',
+    ...(usingMikro || !readsRows ? [] : ['import { sql } from "drizzle-orm";']),
+    ...(st.members
+      ? [
+          `import type { User } from "${authModule("user-types")}";`,
+          `import { requestContext } from "${obsModule("als")}";`,
+        ]
+      : []),
+    "",
+    ...(readsRows ? ["type Row = Record<string, unknown>;", ""] : []),
+    ...(st.members ? [`const MEMBERS = ${J(st.members)};`] : []),
+    ...(hosts.services.length > 0
+      ? [
+          "/** The declared service principals by id: no membership row names them. */",
+          `const SERVICES: Readonly<Record<string, { name: string; role: string }>> = ${J(
+            Object.fromEntries(
+              hosts.services.map((p) => [p.id, { name: p.display, role: p.role }]),
+            ),
+          )};`,
+        ]
+      : []),
+    ...(st.access ? [`const ACCESS = ${J(st.access)};`] : []),
+    "",
+    ...(readsRows ? reads : []),
     "/** The opaque per-tenant id of an actor whose home org is not the tenant:",
     ` *  HMAC-SHA256 over the tenant and the user id, keyed by \`${P.keyEnv}\`. */`,
     "function pseudonymOf(userId: string, tenant: string): string {",
@@ -124,26 +141,31 @@ export function renderHistoryActorsModule(
     "  return { ...a, id: String(a.id), homeOrg: a.homeOrg === null || a.homeOrg === undefined ? null : String(a.homeOrg) };",
     "}",
     "",
-    "/** Resolve every entry's actor for the viewer of `tenant`'s rows. */",
-    "export async function resolveHistoryActors(",
-    "  db: unknown,",
-    "  entries: AuditEntry[],",
+    "/** Resolve the actor of every history row (or of the entry mapped from it)",
+    " *  for the viewer of `tenant`'s rows. */",
+    "export async function resolveHistoryActors<E extends { readonly actor?: unknown; readonly at: string | Date }>(",
+    `  ${readsRows ? "db" : "_db"}: unknown,`,
+    "  entries: readonly E[],",
     "  tenant: string,",
-    "): Promise<AuditEntry[]> {",
+    "): Promise<E[]> {",
     "  const actors = entries.map((e) => copyOf(e.actor));",
-    `  const ids = [...new ${jsGlobal("Set")}(actors.flatMap((a) => (a ? [a.id] : [])))];`,
-    "  if (ids.length === 0) return entries;",
-    "  const currentUser = (requestContext()?.currentUser ?? null) as User | null;",
-    "",
-    "  // One read of the viewed tenant's memberships for every distinct actor; an",
-    "  // active row wins over a left one.",
-    "  const members = new Map<string, Row>();",
-    "  for (const r of await run(db, MEMBERS, [tenant, ids])) {",
-    "    const id = String(r.member);",
-    "    const prev = members.get(id);",
-    '    if (!prev || (r.status === "active" && prev.status !== "active")) members.set(id, r);',
-    "  }",
-    "",
+    ...(st.members
+      ? [
+          `  const ids = [...new ${jsGlobal("Set")}(actors.flatMap((a) => (a ? [a.id] : [])))];`,
+          "  if (ids.length === 0) return [...entries];",
+          "  const currentUser = (requestContext()?.currentUser ?? null) as User | null;",
+          "",
+          "  // One read of the viewed tenant's memberships for every distinct actor; an",
+          "  // active row wins over a left one.",
+          "  const members = new Map<string, Row>();",
+          "  for (const r of await run(db, MEMBERS, [tenant, ids])) {",
+          "    const id = String(r.member);",
+          "    const prev = members.get(id);",
+          '    if (!prev || (r.status === "active" && prev.status !== "active")) members.set(id, r);',
+          "  }",
+          "",
+        ]
+      : []),
     "  // The actors whose home org is not the tenant.  The system principal of a",
     "  // delivery between orgs names the sending org there: it is no person.",
     "  const foreign = new Set<string>();",
@@ -166,14 +188,14 @@ export function renderHistoryActorsModule(
           "  /** The reason in force at `at`: that UTC day's latest record first seen",
           "   *  by then, else the day's earliest. */",
           "  const DAY_MS = 86_400_000;",
-          "  const reasonAt = (actor: string, at: string): string | null => {",
-          "    const t = Date.parse(at);",
+          "  const reasonAt = (actor: string, at: string | Date): string | null => {",
+          "    const t = new Date(at).getTime();",
           "    const day = access.filter((a) => a.actor === actor && Math.floor(a.at / DAY_MS) === Math.floor(t / DAY_MS));",
           "    const before = day.filter((a) => a.at <= t);",
           "    return (before[before.length - 1] ?? day[0])?.reason ?? null;",
           "  };",
         ]
-      : ["  const reasonAt = (_actor: string, _at: string): string | null => null;"]),
+      : ["  const reasonAt = (_actor: string, _at: string | Date): string | null => null;"]),
     "",
     "  return entries.map((e, i) => {",
     "    const a = actors[i];",
@@ -181,14 +203,22 @@ export function renderHistoryActorsModule(
     ...(hosts.services.length > 0
       ? [
           "    const service = SERVICES[a.id];",
-          `    if (service !== undefined) return { ...e, actor: { ...a, kind: ${J(K.service)}, name: service.name, role: service.role } };`,
+          st.members
+            ? `    if (service !== undefined) return { ...e, actor: { ...a, kind: ${J(K.service)}, name: service.name, role: service.role } };`
+            : "    if (service !== undefined) return e;",
         ]
       : []),
-    "    const m = members.get(a.id);",
-    "    if (m) {",
-    mask ? `      const shown = currentUser !== null && (${mask});` : "      const shown = true;",
-    `      return { ...e, actor: { ...a, kind: ${J(K.member)}, name: shown ? String(m.name) : null } };`,
-    "    }",
+    ...(st.members
+      ? [
+          "    const m = members.get(a.id);",
+          "    if (m) {",
+          mask
+            ? `      const shown = currentUser !== null && (${mask});`
+            : "      const shown = true;",
+          `      return { ...e, actor: { ...a, kind: ${J(K.member)}, name: shown ? String(m.name) : null } };`,
+          "    }",
+        ]
+      : []),
     "    if (a.homeOrg !== null && a.isSystem !== true && foreign.has(a.homeOrg)) {",
     "      return {",
     "        ...e,",
@@ -201,7 +231,9 @@ export function renderHistoryActorsModule(
     "        },",
     "      };",
     "    }",
-    `    return { ...e, actor: { ...a, kind: ${J(K.unknown)}, name: null } };`,
+    st.members
+      ? `    return { ...e, actor: { ...a, kind: ${J(K.unknown)}, name: null } };`
+      : "    return e;",
     "  });",
     "}",
   );

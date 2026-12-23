@@ -1,0 +1,91 @@
+// The history rows of a write that a handler body makes inside a block, or
+// makes on a row another block saves.  Checked by `handler-history.mjs`.
+//
+//   - `ChargeAll` saves each row at the end of its loop turn;
+//   - `ChargeMaybe` writes in a branch, on a row loaded ahead of it;
+//   - `ChargeRepeatedly` writes in a loop on a row loaded ahead of it, which is
+//     saved once, after the loop;
+//   - `OpenBatch` creates a parent that is saved ahead of the loop reading it,
+//     changes it afterwards and saves it again;
+//   - `TryCharge` calls an operation whose result can be an error: only the arm
+//     of the success saves.
+system HandlerHistory {
+  subdomain Ordering {
+    context Ordering has handlers {
+      error Refused { reason: string }
+      aggregate Order audited has crud {
+        reference: string
+        quantity: int = 0
+        total: int provenanced
+        operation charge(n: int) {
+          quantity := quantity + n
+          total := total + n
+        }
+        operation tryCharge(n: int): int or Refused {
+          if n > 100 { return Refused { reason: "too much" } }
+          total := total + n
+          return n
+        }
+      }
+      criterion In(ref: string) of Order = this.reference == ref
+
+      command ChargeAll { ref: string, by: int }
+      commandHandler ChargeAllHandler(cmd: ChargeAll) {
+        let rows = Order.all(In(cmd.ref))
+        for o in rows { o.charge(cmd.by) }
+      }
+
+      command ChargeMaybe { id: Order id, by: int }
+      commandHandler ChargeMaybeHandler(cmd: ChargeMaybe) {
+        let o = Order.get(cmd.id)
+        if cmd.by > 0 { o.charge(cmd.by) }
+      }
+
+      command ChargeRepeatedly { id: Order id, ref: string }
+      commandHandler ChargeRepeatedlyHandler(cmd: ChargeRepeatedly) {
+        let rows = Order.all(In(cmd.ref))
+        let o = Order.get(cmd.id)
+        for r in rows { o.charge(1) }
+      }
+
+      command OpenBatch { ref: string, batch: string }
+      commandHandler OpenBatchHandler(cmd: OpenBatch) {
+        let parent = Order.create(reference: cmd.batch, quantity: 0, total: 0)
+        let rows = Order.all(In(cmd.ref))
+        for r in rows { let child = Order.create(reference: parent.reference, quantity: 1, total: 0) }
+        parent.charge(5)
+      }
+
+      command TryCharge { id: Order id, by: int }
+      commandHandler TryChargeHandler(cmd: TryCharge) {
+        let o = Order.get(cmd.id)
+        let r = o.tryCharge(cmd.by)
+        match r {
+          int n => { }
+          Refused e => { }
+        }
+      }
+    }
+  }
+  api OrderingApi has routes(of: Ordering) {
+    httpStatus Refused -> 409
+    route POST "/charge-all" send Ordering.ChargeAll
+    route POST "/charge-maybe" send Ordering.ChargeMaybe
+    route POST "/charge-repeatedly" send Ordering.ChargeRepeatedly
+    route POST "/open-batch" send Ordering.OpenBatch
+    route POST "/try-charge" send Ordering.TryCharge
+  }
+  storage primary { type: postgres }
+  resource orderingState { for: Ordering, kind: state, use: primary, index: [Order.reference] }
+  deployable d {
+    platform: node
+    contexts: [Ordering]
+    dataSources: [orderingState]
+    serves: OrderingApi
+    port: 4000
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+}
