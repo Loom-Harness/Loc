@@ -410,21 +410,31 @@ export function reservedDeclarationName(
 
 /**
  * A declared read — `find byRef(r: string): Order?` — inside a block.  There is
- * no such declaration, so the member repetition exits and chevrotain reports
- * `find` against the block's closing brace.  Only for `find <name>(` at the
- * start of a member; `undefined` otherwise.
+ * no such declaration.  Where a block takes fields, `find` reads as a field's
+ * name and chevrotain stops at `byRef`, expecting its `:`; elsewhere the member
+ * repetition exits at `find`, expecting the closing brace.  Only for
+ * `find <name>(`; `undefined` otherwise.
  */
 export function declaredFind(
   err: IRecognitionException,
   text: string,
 ): RefinedParseError | undefined {
   const token = err.token;
-  if (token?.image !== "find" || Number.isNaN(token.startOffset)) return undefined;
-  if (!err.message.startsWith("Expecting token of type '}'")) return undefined;
-  if (!/^find\s+[A-Za-z_]\w*\s*\(/.test(text.slice(token.startOffset))) return undefined;
+  if (!token || Number.isNaN(token.startOffset)) return undefined;
+  let offset: number;
+  if (token.image === "find") {
+    if (!err.message.startsWith("Expecting token of type '}'")) return undefined;
+    offset = token.startOffset;
+  } else {
+    if (!err.message.startsWith("Expecting token of type ':'")) return undefined;
+    const before = /\bfind\s+$/.exec(text.slice(0, token.startOffset));
+    if (!before) return undefined;
+    offset = before.index;
+  }
+  if (!/^find\s+[A-Za-z_]\w*\s*\(/.test(text.slice(offset))) return undefined;
   return {
-    offset: token.startOffset,
-    length: token.image.length,
+    offset,
+    length: "find".length,
     message: diagMessage("loom.parse-error#declared-find"),
   };
 }
