@@ -39,10 +39,10 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "tenant": "acme",
         "role": "clerk",
         "rowVersion": 2,
         "status": "erased",
+        "tenant": "acme",
         "user": "bob"
       }
     },
@@ -56,10 +56,10 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "tenant": "globex",
         "role": "owner",
         "rowVersion": 2,
         "status": "erased",
+        "tenant": "globex",
         "user": "bob"
       }
     },
@@ -79,7 +79,6 @@
         "items": [
           {
             "id": "<volatile:key>",
-            "rowVersion": 1,
             "user": "bob"
           }
         ],
@@ -122,10 +121,10 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "tenant": "acme",
         "role": "clerk",
         "rowVersion": 1,
         "status": "invited",
+        "tenant": "acme",
         "user": null
       }
     },
@@ -139,10 +138,10 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": null,
-        "tenant": "acme",
         "role": "clerk",
         "rowVersion": 1,
         "status": "invited",
+        "tenant": "acme",
         "user": null
       }
     },
@@ -165,10 +164,10 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "tenant": "acme",
         "role": "clerk",
         "rowVersion": 1,
         "status": "invited",
+        "tenant": "acme",
         "user": null
       }
     },
@@ -183,10 +182,10 @@
           "id": "<volatile:key>",
           "invitedAt": null,
           "name": "",
-          "tenant": "acme",
           "role": "clerk",
           "rowVersion": 1,
           "status": "active",
+          "tenant": "acme",
           "user": "hana"
         }
       ]
@@ -201,10 +200,10 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "tenant": "acme",
         "role": "clerk",
         "rowVersion": 1,
         "status": "active",
+        "tenant": "acme",
         "user": "hana"
       }
     },
@@ -218,10 +217,10 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "tenant": "acme",
         "role": "clerk",
         "rowVersion": 1,
         "status": "active",
+        "tenant": "acme",
         "user": "hana"
       }
     },
@@ -265,10 +264,10 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "tenant": "acme",
         "role": "clerk",
         "rowVersion": 1,
         "status": "invited",
+        "tenant": "acme",
         "user": null
       }
     },
@@ -356,10 +355,10 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "tenant": "acme",
         "role": "clerk",
         "rowVersion": 2,
         "status": "revoked",
+        "tenant": "acme",
         "user": null
       }
     },
@@ -404,10 +403,10 @@
           "id": "<volatile:key>",
           "invitedAt": null,
           "name": "",
-          "tenant": "acme",
           "role": "clerk",
           "rowVersion": 1,
           "status": "active",
+          "tenant": "acme",
           "user": "dave"
         }
       ]
@@ -443,10 +442,10 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "tenant": "acme",
         "role": "clerk",
         "rowVersion": 2,
         "status": "left",
+        "tenant": "acme",
         "user": "dave"
       }
     },
@@ -485,10 +484,10 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "Tessa",
-        "tenant": "acme",
         "role": "admin",
         "rowVersion": 2,
         "status": "active",
+        "tenant": "acme",
         "user": "tess"
       }
     },
@@ -641,10 +640,10 @@
           "id": "<volatile:key>",
           "invitedAt": null,
           "name": "",
-          "tenant": "acme",
           "role": "clerk",
           "rowVersion": 1,
           "status": "active",
+          "tenant": "acme",
           "user": "bob"
         },
         {
@@ -652,10 +651,10 @@
           "id": "<volatile:key>",
           "invitedAt": null,
           "name": "",
-          "tenant": "globex",
           "role": "owner",
           "rowVersion": 1,
           "status": "active",
+          "tenant": "globex",
           "user": "bob"
         }
       ]
@@ -671,10 +670,10 @@
           "id": "<volatile:key>",
           "invitedAt": null,
           "name": "",
-          "tenant": "acme",
           "role": "owner",
           "rowVersion": 1,
           "status": "active",
+          "tenant": "acme",
           "user": "eve"
         }
       ]
@@ -713,10 +712,10 @@
           "id": "<volatile:key>",
           "invitedAt": null,
           "name": "",
-          "tenant": "globex",
           "role": "clerk",
           "rowVersion": 1,
           "status": "active",
+          "tenant": "globex",
           "user": "nina"
         }
       ]
@@ -987,10 +986,10 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "tenant": "acme",
         "role": "clerk",
         "rowVersion": 2,
         "status": "erased",
+        "tenant": "acme",
         "user": null
       }
     },
@@ -1032,10 +1031,10 @@
           "id": "<volatile:key>",
           "invitedAt": null,
           "name": "",
-          "tenant": "acme",
           "role": "clerk",
           "rowVersion": 1,
           "status": "active",
+          "tenant": "acme",
           "user": "gus"
         }
       ]
@@ -1148,6 +1147,8 @@
               "homeOrg": "acme",
               "id": "<volatile:key>",
               "isSystem": false,
+              "kind": "member",
+              "name": "Admin",
               "operatingTenant": "acme",
               "permissions": [
                 "core.membersManage"
@@ -1157,8 +1158,8 @@
             "after": {
               "email": "ours@x.test",
               "name": "",
-              "tenant": "acme",
               "role": "clerk",
+              "tenant": "acme",
               "user": null
             },
             "at": "<timestamp>",

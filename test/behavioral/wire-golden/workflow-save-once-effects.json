@@ -137,15 +137,43 @@
           "operationId": "<volatile:key>"
         },
         {
-          "action": "bumpAll",
+          "action": "BumpAll",
           "actor": null,
           "at": "<timestamp>",
           "auditId": "<volatile:key>",
           "changes": [
             {
-              "after": 1,
+              "after": 112,
               "before": 0,
               "field": "n"
+            },
+            {
+              "after": {
+                "lineage": {
+                  "computedValue": 336,
+                  "inputs": [
+                    {
+                      "path": "n",
+                      "value": 112
+                    },
+                    {
+                      "path": "per",
+                      "value": 3
+                    }
+                  ],
+                  "snapshotId": "<volatile:key>",
+                  "target": {
+                    "field": "total",
+                    "type": "Counter"
+                  }
+                },
+                "value": 336
+              },
+              "before": {
+                "lineage": null,
+                "value": 0
+              },
+              "field": "total"
             }
           ],
           "correlationId": "<volatile:key>",
