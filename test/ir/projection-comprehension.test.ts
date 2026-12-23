@@ -279,7 +279,8 @@ describe("projection comprehension — validation gates", () => {
     ["admits the registry joined on a row's tenantId", "Org", "n.tenantId", false],
     ["refuses another aggregate joined on it", "Tag", "n.tenantId", true],
     ["refuses the registry joined on another string", "Org", "n.text", true],
-  ])("%s", async (_, aggregate, key, refused) => {
+    ["refuses a tenantId an author declared on shared data", "Org", "n.tenantId", true, "Shared"],
+  ])("%s", async (_, aggregate, key, refused, source = "Note") => {
     const { model } = await parseString(
       `system S {
         user { id: guid  tenantId: string }
@@ -289,8 +290,9 @@ describe("projection comprehension — validation gates", () => {
             aggregate Org has crud { name: string }
             aggregate Tag is crossTenant has crud { name: string }
             aggregate Note is tenantOwned has crud { text: string }
+            aggregate Shared is crossTenant has crud { text: string  tenantId: string }
             projection Notes { text: string  org: string
-              from Note as n
+              from ${source} as n
               join ${aggregate} as x on ${key}
               select text = n.text, org = x.name
             }
