@@ -21,7 +21,7 @@ const STAGE2 = `
         aggregate Order {
           code: string
           operation placeOrder(): Order or Failed {
-            return Failed { reason: code }
+            fail Failed { reason: code }
           }
         }
       }
@@ -122,7 +122,7 @@ const MULTI = `
         aggregate Order {
           name: string
           operation confirm(): Order or Failed or Declined {
-            return Failed { reason: name }
+            fail Failed { reason: name }
           }
         }
       }

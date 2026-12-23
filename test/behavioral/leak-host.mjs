@@ -14,6 +14,12 @@ export function sweepVerifier(req) {
   return h ? JSON.parse(Buffer.from(h, "base64").toString("utf8")) : null;
 }
 
+function uploadForm(text) {
+  const form = new FormData();
+  form.append("file", new Blob([text], { type: "text/plain" }), "sweep.txt");
+  return form;
+}
+
 const q = (id) => `"${id.replaceAll('"', '""')}"`;
 const qualified = (t) => t.split(".").map(q).join(".");
 
@@ -27,13 +33,35 @@ export async function sweepHost({ app, pglites, scrapeToken, random }) {
           ...req.headers,
           ...(caller.claims ? { [CLAIMS_HEADER]: Buffer.from(JSON.stringify(caller.claims)).toString("base64") } : {}),
         },
-        ...(req.body !== undefined ? { body: JSON.stringify(req.body) } : {}),
+        ...(req.file !== undefined ? { body: uploadForm(req.file) } : req.body !== undefined ? { body: JSON.stringify(req.body) } : {}),
       }),
     );
   const doc = await app.fetch(
     new Request("http://localhost:3000/openapi.json", { headers: { authorization: `Bearer ${scrapeToken}` } }),
   );
   if (!doc.ok) throw new Error(`/openapi.json answered ${doc.status}`);
+
+  async function snapshot() {
+      await settled(pglites, tables);
+      const out = new Map();
+      for (const [i, pg] of pglites.entries()) {
+        const own = tables.filter((t) => t.db === i);
+        if (own.length === 0) continue;
+        const sql = own
+          .map((t) => `select '${t.name.replaceAll("'", "''")}' as t, (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb)::text from ${qualified(t.name)} x) as rows`)
+          .join(" union all ");
+        for (const { t, rows } of (await pg.query(sql)).rows) {
+          const table = own.find((x) => x.name === t);
+          // The text is compared first, so an untouched table keeps its map.
+          if (table.text !== rows) {
+            table.text = rows;
+            table.map = new Map(JSON.parse(rows).map((r) => [keyOf(table, r), r]));
+          }
+          out.set(t, table.map);
+        }
+      }
+      return out;
+    }
 
   return {
     openapi: await doc.json(),
@@ -74,29 +102,10 @@ export async function sweepHost({ app, pglites, scrapeToken, random }) {
         close: async () => { await reader.cancel().catch(() => {}); await done; },
       };
     },
-    async snapshot() {
-      await settled(pglites, tables);
-      const out = new Map();
-      for (const [i, pg] of pglites.entries()) {
-        const own = tables.filter((t) => t.db === i);
-        if (own.length === 0) continue;
-        const sql = own
-          .map((t) => `select '${t.name.replaceAll("'", "''")}' as t, (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb)::text from ${qualified(t.name)} x) as rows`)
-          .join(" union all ");
-        for (const { t, rows } of (await pg.query(sql)).rows) {
-          const table = own.find((x) => x.name === t);
-          // The text is compared first, so an untouched table keeps its map.
-          if (table.text !== rows) {
-            table.text = rows;
-            table.map = new Map(JSON.parse(rows).map((r) => [keyOf(table, r), r]));
-          }
-          out.set(t, table.map);
-        }
-      }
-      return out;
-    },
+    snapshot,
+    db: {
     async restore(to) {
-      const now = await this.snapshot();
+      const now = await snapshot();
       for (const [i, pg] of pglites.entries()) {
         const touched = tables.filter((t) => t.db === i && now.get(t.name) !== to.get(t.name));
         if (touched.length === 0) continue;
@@ -143,6 +152,7 @@ export async function sweepHost({ app, pglites, scrapeToken, random }) {
       } catch {
         return false;
       }
+    },
     },
   };
 }
