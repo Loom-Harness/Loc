@@ -3,11 +3,10 @@
 // is still compile-gated end-to-end via `loom.field-mask-unsupported`, so a full
 // generated project can't yet reach it): lower + enrich a `mask unless` model,
 // then assert the wire projection carries the predicate and the emitters produce
-// the fail-closed `toWireMasked` + a nullable response field.
+// a fail-closed serializer + a nullable response field.
 
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { spellMarkers } from "../../src/generator/_imports/symbol.js";
-import { toWireMaskedMethod } from "../../src/generator/typescript/repository-wire-builder.js";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { aggregateWireMasked, responseMaskedFields } from "../../src/ir/plan/mask-points.js";
@@ -48,6 +47,12 @@ async function maskedAgg(): Promise<EnrichedAggregateIR> {
   throw new Error("aggregate P not found");
 }
 
+/** {@link SRC} served by an api, the shape `ddd generate` accepts. */
+const SERVED = SRC.replace("  storage db", "  api A has routes(of: M)\n  storage db").replace(
+  "port: 8080",
+  "serves: A  port: 8080",
+);
+
 describe("mask unless — node wire serializer", () => {
   it("propagates maskUnless onto the wire field", async () => {
     const agg = await maskedAgg();
@@ -64,25 +69,36 @@ describe("mask unless — node wire serializer", () => {
     expect(responseMaskedFields(agg, payloads).map((wf) => wf.name)).toEqual(["salary"]);
   });
 
-  it("emits a fail-closed toWireMasked that redacts the field unless the predicate holds", async () => {
-    const agg = await maskedAgg();
-    // The principal type is an import symbol; spell it as the finalizer would.
-    const method = spellMarkers(toWireMaskedMethod(agg, payloads));
-    expect(method).toContain("toWireMasked(root: P, currentUser: User | null)");
-    // fail-closed: null caller OR failed predicate → redact to null.
-    expect(method).toContain("currentUser !== null");
-    expect(method).toContain('(currentUser.permissions).includes("m.unmask")');
-    expect(method).toContain("wire.salary = null");
+  it("the serializer answers null for a caller the predicate refuses, and changes nothing", async () => {
+    const files = await generateSystemFiles(SERVED);
+    const text = [...files].find(([p]) => p.endsWith("/p.wire.ts"))![1];
+    const js = ts
+      .transpileModule(text.slice(text.indexOf("export function")), {
+        compilerOptions: { target: ts.ScriptTarget.ES2022 },
+      })
+      .outputText.replace(/^export /gm, "");
+    // The kit's marks return their argument.
+    const { pWire, pSnapshot } = new Function(
+      "wire",
+      "snapshot",
+      `${js}\nreturn { pWire, pSnapshot };`,
+    )(
+      (v: unknown) => v,
+      (v: unknown) => v,
+    );
+    const row = Object.freeze({ id: "1", name: "Ada", salary: 5, rowVersion: 1 });
+    const may = { id: "u", role: "r", permissions: ["m.unmask"] };
+    expect(pWire(row, may)).toEqual(row);
+    expect(pWire(row, { ...may, permissions: [] })).toEqual({ ...row, salary: null });
+    // Fail-closed: no caller at all.
+    expect(pWire(row, null)).toEqual({ ...row, salary: null });
+    expect(pSnapshot(row)).toEqual(row);
   });
 });
 
 describe("mask unless — node response schema", () => {
   it("admits the redacted null as `.nullish()`, so the field is not in the OpenAPI required set", async () => {
-    const src = SRC.replace("  storage db", "  api A has routes(of: M)\n  storage db").replace(
-      "port: 8080",
-      "serves: A  port: 8080",
-    );
-    const files = await generateSystemFiles(src);
+    const files = await generateSystemFiles(SERVED);
     const routes = [...files.entries()].find(([p]) => p.endsWith("/p.routes.ts"))?.[1];
     expect(routes).toBeDefined();
     // Every backend leaves a nullable response property out of `required`; a
