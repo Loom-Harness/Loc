@@ -192,13 +192,13 @@ import { handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import { linkOnlyRoutes } from "../../../ir/plan/link-tenant.js";
+import { keepsRateLimits } from "../../../ir/plan/rate-limit.js";
 import {
   announcedReadModels,
   noticeBackplane,
   readModelNotices,
   workflowNotices,
 } from "../../../ir/plan/read-model-notices.js";
-import { keepsRateLimits } from "../../../ir/plan/rate-limit.js";
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
 import { seedOrder } from "../../../ir/plan/seed-order.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
