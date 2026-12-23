@@ -50,7 +50,6 @@ import {
   inboxPurgeSql,
 } from "../../../ir/plan/index.js";
 import { projectionRowMasks } from "../../../ir/plan/mask-points.js";
-import { noticeType } from "../../../ir/plan/read-model-notices.js";
 import { projectionRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import { foldReadRungs } from "../../../ir/plan/row-scope.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
@@ -86,6 +85,7 @@ import {
 } from "../../../util/channels.js";
 import { plural, snake } from "../../../util/naming.js";
 import { PRINCIPAL_OPERATING_ORG } from "../../../util/principal.js";
+import { noticeType } from "../../../util/read-model-notice.js";
 import { emitWireSchema, zodFor, zodForResponse } from "./routes-builder.js";
 
 const N = DOMAIN_NAMES.ts;

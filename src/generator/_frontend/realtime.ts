@@ -21,10 +21,10 @@
 // the throw is the defensive backstop behind `loom.toast-message-unsupported`,
 // which rejects the same shapes with a source location one phase earlier.
 
-import { noticeType } from "../../ir/plan/read-model-notices.js";
 import type { ExprIR, UiIR, UiNotificationIR } from "../../ir/types/loom-ir.js";
 import type { RealtimeStreamCredential } from "../../ir/util/realtime-rooms.js";
 import { snake } from "../../util/naming.js";
+import { noticeType } from "../../util/read-model-notice.js";
 import { groupedOperands } from "../_expr/grouping.js";
 import type { LoadedPack } from "../_packs/loader.js";
 

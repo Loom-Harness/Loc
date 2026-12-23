@@ -190,6 +190,7 @@ import {
   isUi,
   isUiFunction,
   isUiNotification,
+  isUiReadModelUpdate,
   isUnaryExpr,
   isValueObject,
   isWithStmt,
@@ -700,6 +701,12 @@ export class Elaborator {
       const s = scope.child();
       const ev = node.event?.ref;
       if (ev) s.bind(node.bind, Ty.record({ of: "event", ref: ev }), node, "event-param");
+      return s;
+    }
+    // `on <Projection>.updated(k)`: the binding is the row's key, as text.
+    if (isUiReadModelUpdate(node)) {
+      const s = scope.child();
+      s.bind(node.bind, Ty.prim("string"), node, "param");
       return s;
     }
     if (isPage(node) || isComponent(node) || isStore(node)) {

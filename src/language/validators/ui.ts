@@ -463,11 +463,7 @@ export function checkUiNotification(n: UiNotification, ui: Ui, accept: Validatio
 /** `on <Projection>.updated(k) { … }` — the completion notice of a folded
  *  projection.  Its body is a live-event handler's, and it may also refetch the
  *  read model itself. */
-export function checkUiReadModelUpdate(
-  n: UiReadModelUpdate,
-  ui: Ui,
-  accept: ValidationAcceptor,
-): void {
+function checkUiReadModelUpdate(n: UiReadModelUpdate, ui: Ui, accept: ValidationAcceptor): void {
   const projection = n.projection?.ref;
   if (projection && !projection.members.some(isProjectionOn)) {
     accept("error", diagMessage("loom.ui-listener-not-read-model", { name: projection.name }), {

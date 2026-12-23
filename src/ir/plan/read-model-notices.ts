@@ -13,11 +13,6 @@ import { isMaterializedProjection } from "../types/loom-ir.js";
 import { ladderPredicates, projectionLadder } from "./gate-ladder.js";
 import { eventReadGates } from "./row-ruled-events.js";
 
-/** The frame type a projection's notice travels under. */
-export function noticeType(projection: string): string {
-  return `${projection}.updated`;
-}
-
 /** The folded projections of `ctx` some ui listens to, in declaration order. */
 export function readModelNotices(
   ctx: BoundedContextIR,

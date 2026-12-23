@@ -35,12 +35,13 @@ import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
 import { TT } from "../../../generator/typescript/ts-symbols.js";
 import { DELIVERY_ENVELOPE as D } from "../../../ir/plan/delivery.js";
 import { realtimeFrameOmittedFields } from "../../../ir/plan/mask-points.js";
-import { noticeGates, noticeType, readModelNotices } from "../../../ir/plan/read-model-notices.js";
+import { noticeGates, readModelNotices } from "../../../ir/plan/read-model-notices.js";
 import { eventReadGates, noticeEvents } from "../../../ir/plan/row-ruled-events.js";
 import type { EnrichedBoundedContextIR, ExprIR, SystemIR } from "../../../ir/types/loom-ir.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
 import { enumPool } from "../../../ir/util/reachable-types.js";
 import { type RealtimeRoomPlan, realtimeRoomPlan } from "../../../ir/util/realtime-rooms.js";
+import { noticeType } from "../../../util/read-model-notice.js";
 
 export function buildRealtimeFile(
   ctx: EnrichedBoundedContextIR,

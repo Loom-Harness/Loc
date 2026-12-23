@@ -9,7 +9,8 @@
 // serves the realtime wire are decisions a target renders and never
 // re-derives.
 
-import { noticeType, readModelNotices } from "../plan/read-model-notices.js";
+import { noticeType } from "../../util/read-model-notice.js";
+import { readModelNotices } from "../plan/read-model-notices.js";
 import type { DeployableIR, SystemIR, ThemeIR } from "../types/loom-ir.js";
 import { sourceLocaleOf } from "../types/loom-ir.js";
 import { backendServesRealtime, realtimeEventTypes } from "../util/channels.js";
