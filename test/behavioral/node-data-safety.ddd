@@ -116,3 +116,17 @@ system NodeDataSafety {
     expect(api.flats.getById(flat)).toThrow(404)
   }
 }
+
+language Domain {
+  term Profile { plural: Profiles }
+  term Article { plural: Articles }
+  term Account { plural: Accounts }
+  term Totals { plural: Totalses }
+  term Trigger { plural: Triggers }
+  term Batch { plural: Batches }
+  term Seed { plural: Seeds }
+  term Line { plural: Lines }
+  term fanOut { plural: fanOuts }
+  term Unit { plural: Units }
+  term Flat { plural: Flats }
+}

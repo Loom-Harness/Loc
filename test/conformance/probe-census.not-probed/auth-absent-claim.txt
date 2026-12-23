@@ -1,0 +1,2 @@
+d: requires on POST /api/quotes/{id}/approve :: a gate is outside what the generator evaluates: currentUser.customerId == customer
+d: requires on POST /api/quotes/{id}/dispatch :: no claim values satisfy not currentUser.regions != null

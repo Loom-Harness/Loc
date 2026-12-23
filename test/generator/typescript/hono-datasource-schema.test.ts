@@ -16,6 +16,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const baseSystem = (dataSourceClauses: string, dataSourceNames: string) => `
 system Sys {
@@ -43,7 +44,7 @@ system Sys {
 `;
 
 async function generate(src: string): Promise<Map<string, string>> {
-  return await generateSystemFiles(src);
+  return await generateSystemFiles(withPlurals(src));
 }
 
 function schemaFile(files: Map<string, string>): string {

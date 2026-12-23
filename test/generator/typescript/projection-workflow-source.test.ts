@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
   system S {
@@ -33,7 +34,7 @@ const SRC = `
 
 let cache: Map<string, string> | undefined;
 async function routes(): Promise<string> {
-  cache ??= await generateSystemFiles(SRC);
+  cache ??= await generateSystemFiles(withPlurals(SRC));
   const k = [...cache.keys()].find((key) => key.endsWith("host/query-projections.ts"));
   expect(k, "query-projections.ts not emitted").toBeDefined();
   return cache.get(k!)!;

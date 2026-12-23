@@ -1,0 +1,33 @@
+import type { ProjectionIR } from "../types/projection.js";
+import { walkExprDeep } from "./walk.js";
+
+// ---------------------------------------------------------------------------
+// The wire fields a query-time projection reads THROUGH a `join` alias
+// (`select customerName = c.name` under `join Customer as c on …`).
+//
+// RS-34: a join is LEFT, so when the target is absent from its own bulk-load
+// (soft-deleted, out of tenant, dangling) the source row still ships and every
+// such field is wire `null`.  A masked field of the target is null for a caller
+// who may not see it, too.  Every description of the row therefore has to ADMIT
+// null on exactly these members — a non-nullable one turns the LEFT JOIN into a
+// 500 (FastAPI response validation, a java `int` unboxing `null`), into a
+// type's zero value (.NET `default!` on an `int` reads `0`), or into a client
+// that rejects the answer.  One derivation, read by the row models, the served
+// and reference schemas and the frontend contract, so they cannot disagree
+// about which members are nullable.
+// ---------------------------------------------------------------------------
+
+/** The `select` field names whose expression reads a member off a join alias,
+ *  at any depth.  Empty when the projection declares no `join`. */
+export function joinReadFieldNames(proj: ProjectionIR): ReadonlySet<string> {
+  const aliases = new Set((proj.query?.joins ?? []).map((j) => j.alias));
+  const names = new Set<string>();
+  if (aliases.size === 0) return names;
+  for (const s of proj.query?.selects ?? []) {
+    walkExprDeep(s.expr, (e) => {
+      if (e.kind === "member" && e.receiver.kind === "ref" && aliases.has(e.receiver.name))
+        names.add(s.field);
+    });
+  }
+  return names;
+}

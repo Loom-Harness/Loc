@@ -64,6 +64,8 @@ system WorkflowCrossContext {
     serves: none
 }
 }
+
+language Domain { term Part { plural: Parts } term Ticket { plural: Tickets } }
 `;
 
 /** Variant B — the cross-context binding is only READ.  Note the SAME-context
@@ -95,6 +97,8 @@ system CrossContextTest {
   deployable api { platform: node, contexts: [Directory, Dispatch], dataSources: [dirState, dispState], port: 3000, serves: none
 }
 }
+
+language Domain { term Technician { plural: Technicians } term WorkOrder { plural: WorkOrders } }
 `;
 
 /** The same system as VARIANT_B with BOTH aggregates in ONE context — the
@@ -123,6 +127,8 @@ system SameContextTest {
   deployable api { platform: node, contexts: [Dispatch], dataSources: [dispState], port: 3000, serves: none
 }
 }
+
+language Domain { term Technician { plural: Technicians } term WorkOrder { plural: WorkOrders } }
 `;
 
 /** A cross-context read inside a NAMED `create` member — a body
@@ -158,6 +164,8 @@ system NamedCreateCrossContext {
   deployable api { platform: node, contexts: [Directory, Dispatch], dataSources: [dirState, dispState], port: 3000, serves: none
 }
 }
+
+language Domain { term Technician { plural: Technicians } term WorkOrder { plural: WorkOrders } }
 `;
 
 async function diagnose(src: string) {

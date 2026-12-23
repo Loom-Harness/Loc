@@ -95,3 +95,11 @@ system Perms {
     expect(api.memberEraseEverywhere.instance(r)).toThrow(404)
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term Order { plural: Orders }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+}

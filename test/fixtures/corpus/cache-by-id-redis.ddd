@@ -145,3 +145,10 @@ system CacheByIdRedis {
     expect(api.notes.getById(memo)).toThrow(404)
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Item { plural: Items }
+  term Note { plural: Notes }
+  term relabel { plural: relabels }
+}

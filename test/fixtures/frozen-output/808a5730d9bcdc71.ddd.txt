@@ -216,4 +216,9 @@ system LifecycleGuard {
     auth: required
   }
 }
+language Domain {
+  term Shipment { plural: Shipments }
+  term Crate { plural: Crates }
+  term Receiving { plural: Receivings }
+}
 // loom-test-source: test/fixtures/corpus/lifecycle-guard.ddd

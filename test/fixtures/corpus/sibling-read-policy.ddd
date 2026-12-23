@@ -144,3 +144,12 @@ system SiblingReadPolicy {
     expect(api.vaultCount.list().n).toBe(0)
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Customer { plural: Customers }
+  term Vault { plural: Vaults }
+  term Order { plural: Orders }
+  term OrderCard { plural: OrderCards }
+  term VaultCount { plural: VaultCounts }
+}

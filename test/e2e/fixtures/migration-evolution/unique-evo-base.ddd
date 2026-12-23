@@ -63,3 +63,13 @@ system UniqueEvo {
     port: 4000
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+  term Party { plural: Parties }
+  term Customer { plural: Customers }
+  term Supplier { plural: Suppliers }
+  term Machine { plural: Machines }
+  term Lathe { plural: Lathes }
+  term Press { plural: Presses }
+}

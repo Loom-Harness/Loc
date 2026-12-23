@@ -10,6 +10,7 @@
 import { describe, expect, it } from "vitest";
 import { dotnetFile, dotnetHas } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 /** Audited, with a masked field, a lifecycle stamp and a `versioned` counter —
  *  one of each thing the diff boundary has to suppress — plus a gated list read
@@ -46,7 +47,7 @@ const MASKED = `system S {
 }`;
 
 async function emit(src: string): Promise<Map<string, string>> {
-  return generateSystemFiles(src);
+  return generateSystemFiles(withPlurals(src));
 }
 
 const fileEndingWith = (files: Map<string, string>, suffix: string): string => {

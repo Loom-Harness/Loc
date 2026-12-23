@@ -16,3 +16,8 @@ system Wk {
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: elixir design: coreComponents, contexts: [C], dataSources: [st], serves: A, ui: W { D: api }, port: 4000 }
 }
+
+language Domain {
+  term Row { plural: Rows }
+  term Make { plural: Makes }
+}

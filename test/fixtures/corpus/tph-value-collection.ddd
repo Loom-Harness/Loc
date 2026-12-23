@@ -52,3 +52,9 @@ system TphLines {
     expect(api.customers.getById(c)).toThrow(404)
   }
 }
+
+language Domain {
+  term Party { plural: Parties }
+  term Customer { plural: Customers }
+  term Sponsor { plural: Sponsors }
+}

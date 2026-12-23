@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 function sys(readClause: string): string {
   return `
@@ -31,7 +32,7 @@ function sys(readClause: string): string {
  *  the handler body: the gate, then the read.  Returns that body, after
  *  checking the route mounts the read and hands it the request's user. */
 async function routesFile(readClause: string): Promise<string> {
-  const files = await generateSystemFiles(sys(readClause));
+  const files = await generateSystemFiles(withPlurals(sys(readClause)));
   const file = (suffix: string): string => {
     const path = [...files.keys()].find((k) => k.endsWith(suffix));
     expect(path, `${suffix} not emitted`).toBeDefined();

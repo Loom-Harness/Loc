@@ -55,6 +55,8 @@ system P {
     serves: DApi
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 interface Route {

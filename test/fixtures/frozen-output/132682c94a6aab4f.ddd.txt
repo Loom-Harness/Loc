@@ -20,3 +20,7 @@
     resource catalogState { for: Catalog, kind: state, use: pg }
     deployable svc { platform: java  contexts: [Catalog]  serves: A  dataSources: [catalogState]  port: 8081 }
   }
+
+language Domain {
+  term Project { plural: Projects }
+}

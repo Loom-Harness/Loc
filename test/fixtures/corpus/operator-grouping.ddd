@@ -91,3 +91,8 @@ system OperatorGrouping {
     expect(api.tally.instances().count()).toBe(1)
   }
 }
+
+language Domain {
+  term Thing { plural: Things }
+  term Tally { plural: Tallies }
+}

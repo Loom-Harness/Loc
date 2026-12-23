@@ -52,6 +52,8 @@ system Acme {
     port: 5173
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 // The one shape `versioned` does NOT default onto: an event-sourced aggregate.
@@ -79,6 +81,8 @@ system Ledger {
     port: 3000
   }
 }
+
+language Domain { term Account { plural: Accounts } }
 `;
 
 const fileEndingWith = (files: Map<string, string>, suffix: string): string => {

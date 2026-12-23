@@ -44,7 +44,7 @@ const PROJECTION_READERS = [
   "src/generator/python/query-projections-builder.ts",
   "src/generator/java/emit/query-projection-reads.ts",
   "src/generator/elixir/vanilla/query-projections-emit.ts",
-  "src/generator/_projection/join-read.ts",
+  "src/ir/util/join-read.ts",
 ];
 
 const MAX_DEFERRAL_DAYS = 180;

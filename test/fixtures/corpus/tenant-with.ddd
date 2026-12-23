@@ -114,3 +114,11 @@ system TenantWith {
     expect(api.reminders.all().total).toBe(2)
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Invoice { plural: Invoices }
+  term Reminder { plural: Reminders }
+  term Plan { plural: Plans }
+  term remind { plural: reminds }
+}

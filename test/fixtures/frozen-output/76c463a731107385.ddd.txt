@@ -28,3 +28,10 @@ system Fixture {
     serves: FixtureApi
   }
 }
+
+language Domain {
+  term Cart { plural: Carts }
+  term Box { plural: Boxes }
+  term Slip { plural: Slips }
+  term Item { plural: Items }
+}

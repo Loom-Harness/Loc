@@ -42,3 +42,10 @@ migration "move-to-archive" {
   A.Note -> B.Note
   A.Ledger -> B.Ledger
 }
+
+language Domain {
+  term Note { plural: Notes }
+  term Line { plural: Lines }
+  term Ledger { plural: Ledgers }
+  term Keep { plural: Keeps }
+}
