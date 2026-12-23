@@ -213,6 +213,7 @@ language/typing/e2e-client-typing.test.ts
 language/validation/repo-key-lookup.test.ts
 language/validation/rule-expr-purity.test.ts
 language/validators/model-text.test.ts
+macro/dashboard-inherited.test.ts
 macro/scaffold-body-builders.test.ts
 macro/scaffold-event-stream.test.ts
 macro/scaffold-handlers-list.test.ts
