@@ -5,7 +5,6 @@
 // Pure IR facts, pinned here; that every backend's runner keeps each chain's
 // history where this says is the migration-evolution legs' runtime check.
 
-import { systemsOf } from "../../_helpers/system-view.js";
 import { describe, expect, it } from "vitest";
 import { historySchemas, keepsHistory } from "../../../src/ir/plan/history-tables.js";
 import { ChainOrderCycle, chainHistories } from "../../../src/ir/plan/migration-chains.js";
@@ -15,7 +14,7 @@ import { validateFrozenTargets } from "../../../src/ir/validate/checks/frozen-ta
 import { MigrationMoveCycleError } from "../../../src/system/migration-chain.js";
 import { generateSystemFiles, recordChain } from "../../_helpers/generate.js";
 import { buildLoomModel, systemContexts } from "../../_helpers/ir.js";
-import { theSystem } from "../../_helpers/system-view.js";
+import { systemsOf, theSystem } from "../../_helpers/system-view.js";
 
 const SRC = `
 system S {

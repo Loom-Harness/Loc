@@ -353,7 +353,8 @@ export const messages = {
   }) =>
     `deployables '${p.first}' (tenancy '${p.firstTenancy}') and '${p.deployable}' (tenancy '${p.tenancy}') both ` +
     `read their tenant from \`user.${p.claim}\`, so one token claim is read as the id of two registries.  A ` +
-    `token of one tenancy is no member of the other; give each tenancy a claim of its own to keep them apart.`,
+    `tenancy with a \`membership using …\` entry refuses a caller of the other (403); one without lets them in as ` +
+    `an empty tenant.  Give each tenancy a claim of its own to keep them apart.`,
   "loom.tenancy-e2e-several-unsupported": (p: { test: unknown }) =>
     `\`test e2e "${p.test}"\` runs against a system with several tenancies, and the generated test suite signs ` +
     `in to one.  Test each tenancy in a model of its own for now.`,
