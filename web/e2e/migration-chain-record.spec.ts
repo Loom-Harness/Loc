@@ -235,7 +235,7 @@ test.describe("on an OPFS cluster", () => {
     // Recorded: Boot is no longer gated, and its boot creates the tables.
     await bundleAndBoot(page, "booted");
     await runSql(page, "SELECT 1"); // opens the Database sub-view
-    await expect(page.getByTestId("migrated-status")).toHaveText("1 migration applied");
+    await expect(page.getByTestId("migrated-status")).toHaveText("2 migrations applied");
     await runSql(
       page,
       "INSERT INTO sales.customers (id, name, email) VALUES ('00000000-0000-4000-8000-000000000001', 'Ada', 'ada@example.com')",
