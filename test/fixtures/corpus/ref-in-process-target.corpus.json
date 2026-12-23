@@ -1,0 +1,6 @@
+{
+  "title": "a reference to an event-sourced or `shape: document` target is admitted on save through the target's repository, across contexts and inside one",
+  "doc": "tenancy",
+  "backends": ["node"],
+  "note": "the frozen backends take no new rendering"
+}
