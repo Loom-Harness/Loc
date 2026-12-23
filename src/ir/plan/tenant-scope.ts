@@ -124,6 +124,8 @@ export interface BodyRead {
   /** The read as written — `Jobs.all(…)`, or `Svc.op → Jobs.all(…)` for one a
    *  domain service makes. */
   readonly label: string;
+  /** The read's `ignoring` clause. */
+  readonly ignoring: { bypassAll?: boolean; bypassCaps?: string[] };
   /** The read drops the tenant filter (`ignoring tenantOwned` / `ignoring *`). */
   readonly ignoresTenant: boolean;
   /** The read sits inside a `with organizationContext.org = … { … }` block. */
@@ -134,6 +136,12 @@ interface Stance {
   readonly bypassAll?: boolean;
   readonly bypassCaps?: readonly string[];
 }
+
+/** The `ignoring` clause the stances of one read carry between them. */
+const ignoringOf = (...stances: (Stance | undefined)[]): BodyRead["ignoring"] => ({
+  bypassAll: stances.some((s) => s?.bypassAll),
+  bypassCaps: stances.flatMap((s) => s?.bypassCaps ?? []),
+});
 
 const dropsTenant = (s: Stance | undefined): boolean =>
   !!s?.bypassAll || (s?.bypassCaps ?? []).includes(TENANT_OWNED_CAPABILITY);
@@ -146,6 +154,9 @@ const dropsTenant = (s: Stance | undefined): boolean =>
 export function workflowBodyReads(
   statements: readonly WorkflowStmtIR[],
   ctx: Pick<BoundedContextIR, "domainServices">,
+  /** Expressions the body evaluates outside its statements (a handler's
+   *  answer). */
+  extra: readonly (ExprIR | undefined)[] = [],
 ): BodyRead[] {
   const out: BodyRead[] = [];
 
@@ -174,6 +185,7 @@ export function workflowBodyReads(
       out.push({
         aggName: r.aggregate,
         label: `${via}${r.repo}.${repoOpVerb(r.op)}(…)`,
+        ignoring: ignoringOf(r, r.key ?? r.bypassRead),
         ignoresTenant: dropsTenant(r) || dropsTenant(r.key ?? r.bypassRead),
         scoped,
       });
@@ -193,6 +205,7 @@ export function workflowBodyReads(
       out.push({
         aggName: s.aggName,
         label: `${s.repoName}.${s.kind === "repo-run" ? `all(${s.retrievalName})` : `${repoOpVerb(s.op)}(…)`}`,
+        ignoring: ignoringOf(s.kind === "repo-run" ? s : (s.key ?? s.bypassRead)),
         ignoresTenant: dropsTenant(s.kind === "repo-run" ? s : (s.key ?? s.bypassRead)),
         scoped,
       });
@@ -200,6 +213,7 @@ export function workflowBodyReads(
       out.push({
         aggName: s.aggName,
         label: `${s.repoName}.${repoOpVerb(s.op)}(…)`,
+        ignoring: ignoringOf(s.key ?? s.bypassRead),
         ignoresTenant: dropsTenant(s.key ?? s.bypassRead),
         scoped,
       });
@@ -210,5 +224,6 @@ export function workflowBodyReads(
     });
   };
   for (const s of statements) visit(s, false);
+  for (const e of extra) walkExprDeep(e, (x) => fromExpr(x, "", false, new Set()));
   return out;
 }

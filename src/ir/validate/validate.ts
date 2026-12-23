@@ -2,6 +2,7 @@ import type { DesignPackInspector } from "../../util/design-pack-defects.js";
 import type { BoundedContextIR, EnrichedLoomModel, SystemIR } from "../types/loom-ir.js";
 import { allContexts } from "../types/loom-ir.js";
 import { validateAggregateConstructible } from "./checks/aggregate-constructible-checks.js";
+import { validateAnonymousPrincipalReads } from "./checks/anonymous-principal-checks.js";
 import { validateAnonymousRoutes } from "./checks/anonymous-route-checks.js";
 import {
   validateApiHttpStatuses,
@@ -348,6 +349,7 @@ export function validateLoomModel(
     validateFrozenTargets(sys, diags);
     validateBrokerEventMasks(sys, diags);
     validateAnonymousRoutes(sys, diags);
+    validateAnonymousPrincipalReads(sys, diags);
     validateLiveViewHoisting(sys, diags);
     validateFrontendPropTypes(sys, diags);
     validateFlutterActionBodies(sys, diags);
