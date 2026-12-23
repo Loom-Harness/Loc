@@ -2,7 +2,8 @@
 // until a `policy { read AccessRecord requires … }` line names who may read
 // it, as for every built-in.  The switch still writes the record: the gate
 // guards the read, never the write.  `access-record.ddd` is the same system
-// with the gate.
+// with the gate.  A handler that reads it through a `domainService` is refused
+// alike.
 system UngatedAccessRecords {
   roles { support agent }
   user { id: string  tenantId: string  role: string }
@@ -22,6 +23,14 @@ system UngatedAccessRecords {
         Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
       }
 
+      criterion ForReason(why: string) of AccessRecord = this.reason == why
+      domainService Peek {
+        operation noAccess(why: string): bool { return AccessRecords.find(ForReason(why)) == null }
+      }
+      queryHandler AccessedViaService(id: string): bool {
+        return Peek.noAccess(id)
+      }
+
       // The built-in access record, read through the ordinary repository.
       queryHandler Accesses(): AccessRecordResponse paged {
         let r = AccessRecord.all()
@@ -36,6 +45,7 @@ system UngatedAccessRecords {
 
   api BooksApi has routes(of: Core) {
     route GET "/access" -> Books.Accesses
+    route GET "/access_via/{id}" -> Books.AccessedViaService
   }
   storage primary { type: postgres }
   resource booksState { for: Books, kind: state, use: primary }
@@ -60,6 +70,7 @@ system UngatedAccessRecords {
     expect(api.notes.all().total).toBe(1)
     api.notes.destroy(n)
     expect(api.books.accesses()).toThrow(403)
+    expect(api.books.accessedViaService("ticket 4711")).toThrow(403)
 
     as { id: "gina", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "agent" }
     in { org: globex }

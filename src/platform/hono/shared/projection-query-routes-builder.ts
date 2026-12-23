@@ -1,15 +1,18 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import {
   jsGlobal,
+  refType,
   tsDeclSlot,
   tsImportSlot,
   tsLocal,
   tsNamed,
+  tsNamespace,
 } from "../../../generator/_imports/ts.js";
 import { numericKindOf } from "../../../generator/_numeric/codec.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
 import { camelId, DOMAIN_NAMES, opProjection } from "../../../generator/_symbols/plan.js";
+import { aggregateWireRef } from "../../../generator/typescript/aggregate-wire-names.js";
 import {
   FILE_REF_ZOD,
   isNullishZod,
@@ -27,7 +30,9 @@ import {
   rowsMethod,
   sourceMethod,
 } from "../../../generator/typescript/emit/read-port.js";
+import { storedWire } from "../../../generator/typescript/instance-wire.js";
 import {
+  aggregateModule,
   authModule,
   barrel,
   NODE_MODULES,
@@ -36,12 +41,9 @@ import {
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import { synthProjectionFinds } from "../../../generator/typescript/projection-finds.js";
-import {
-  isInstantWireType,
-  RAW_INSTANT,
-  RAW_INSTANT_FN,
-  renderRawInstantHelper,
-} from "../../../generator/typescript/raw-row-wire.js";
+import { isInstantWireType } from "../../../generator/typescript/raw-row-wire.js";
+import { absent, present } from "../../../generator/typescript/record-wire.js";
+import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { renderModuleExpr } from "../../../generator/typescript/render-module-expr.js";
 import {
   DRIZZLE_INTRINSIC_SQL,
@@ -208,9 +210,9 @@ export function buildQueryProjectionsFile(
   /** Receives the query of each projection whose `from` source lives in another
    *  database: the producer's read port runs it (`emit/read-port.ts`). */
   portSources: PortSourceRead[] = [],
-): string {
+): { readers: string; wires: string | null } | null {
   const projections = (ctx.projections ?? []).filter(isQueryTimeProjection);
-  if (projections.length === 0) return "";
+  if (projections.length === 0) return null;
 
   const enumValues = new Map(enumPool(ctx).map((e) => [e.name, e.values] as const));
 
@@ -344,8 +346,6 @@ export function buildQueryProjectionsFile(
       order: [...valueObjects, ...enums].map((t) => t.name),
     }),
     "",
-    tsDeclSlot([{ name: INT_WIRE_FN, lines: INT_WIRE_HELPER }], [""]),
-    tsDeclSlot([{ name: RAW_INSTANT_FN, lines: renderRawInstantHelper() }], [""]),
     // The schemas `zodFor` names for a parameter, ahead of the `<Proj>Query`
     // schemas that read them.
     tsDeclSlot(enumSchemaDecls(enums)),
@@ -386,13 +386,15 @@ export function buildQueryProjectionsFile(
         lines.push(`  ${param.name}: ${requiredParam(zodFor(param.type, "query"), param.type)},`);
       }
       lines.push(`}).openapi("${T}Query");`);
+      if (params.some((q) => selectsName(p, q.name)))
+        lines.push(`export type ${T}Args = z.infer<typeof ${T}Query>;`);
     }
   }
   lines.push("");
 
   // One module-scope reader per projection: the derived route calls it, and so
   // does a queryHandler body that reads the projection.
-  const routeParts = new Map<string, { route: string[]; reader: string[] }>();
+  const routeParts = new Map<string, ProjectionParts>();
   for (const p of projections) {
     const parts = emitQueryProjectionRoute(
       p,
@@ -482,7 +484,36 @@ export function buildQueryProjectionsFile(
   lines.push("");
   lines.push(`  return app;`);
   lines.push(`}`);
-  return `${lines.join("\n")}\n`;
+  const serializers = [...routeParts.values()].flatMap((r) => (r.wire ? [...r.wire, ""] : []));
+  return {
+    readers: `${lines.join("\n")}\n`,
+    wires:
+      serializers.length === 0
+        ? null
+        : [
+            "// Auto-generated.  Do not edit by hand.",
+            tsImportSlot("decimal.js"),
+            "",
+            tsDeclSlot([{ name: INT_WIRE_FN, lines: INT_WIRE_HELPER }], [""]),
+            ...serializers,
+          ].join("\n"),
+  };
+}
+
+/** What one projection adds to the two files. */
+interface ProjectionParts {
+  readonly route: string[];
+  readonly reader: string[];
+  /** Its row's serializer; null when the source aggregate's own serves. */
+  readonly wire: string[] | null;
+}
+
+/** What a row's serializer is handed: the name the row's expressions read it by,
+ *  its type, and the expression the reader passes. */
+interface RowArg {
+  readonly name: string;
+  readonly type: string;
+  readonly value: string;
 }
 
 /** One query-time projection route: `GET /<projName>` under `/projections`.
@@ -509,7 +540,7 @@ function emitQueryProjectionRoute(
    *  takes its handle through `onDatabase` before it reads. */
   database?: string,
   portSources: PortSourceRead[] = [],
-): { route: string[]; reader: string[] } {
+): ProjectionParts {
   const T = N.type(p.name);
   const source = p.query!.source!;
   const aggSlug = routeSegmentFor(source);
@@ -593,7 +624,56 @@ function emitQueryProjectionRoute(
     const args = params.map((q) => wireToDomainExpr(q.name, q.type, ctx)).join(", ");
     return `${readPortRef(fromPort.context)}.${sourceMethod(p.name)}(${args})`;
   };
-  const finish = (): { route: string[]; reader: string[] } => {
+  let wire: string[] | null = null;
+  /** Declare the row's serializer and answer the call of it.  `binds` are the
+   *  statements its fields read. */
+  const rowWire = (args: RowArg[], fields: readonly string[], binds: readonly string[] = []) => {
+    const selects = (p.query!.selects ?? []).filter((sel) => !sel.aggregate);
+    const scope: RowArg[] = [
+      ...args,
+      ...params
+        .filter((q) => selectsName(p, q.name))
+        .map((q) => ({
+          name: q.name,
+          type: `${refType(tsNamed(NODE_MODULES.queryProjections, `${T}Args`))}[${JSON.stringify(q.name)}]`,
+          value: q.name,
+        })),
+      ...(binds.length > 0 || selects.some((sel) => exprUsesCurrentUser(sel.expr))
+        ? [{ name: "currentUser", type: TT.User, value: "currentUser" }]
+        : []),
+    ];
+    const name = `${N.stem(p.name)}Wire`;
+    wire = [
+      `export function ${name}(`,
+      ...scope.map((a) => `  ${a.name}: ${a.type},`),
+      `) {`,
+      ...binds.map((b) => `  ${b}`),
+      `  return ${ref(tsNamed(NODE_MODULES.wire, "wire"))}({`,
+      ...fields.map((f) => `    ${f},`),
+      `  });`,
+      `}`,
+    ];
+    return `${ref(tsNamed(NODE_MODULES.queryProjectionWires, name))}(${scope.map((a) => a.value).join(", ")})`;
+  };
+  /** Each source row through `call`.  `binds` are the row's lookups, when one
+   *  depends on another and they cannot stand in the call. */
+  const eachRow = (call: string, binds: readonly string[] = []): void => {
+    if (binds.length > 0) {
+      body.push(
+        `    const projected = ${ref(tsNamed(NODE_MODULES.wire, "wireList"))}(`,
+        `      rows.map((r) => {`,
+        ...binds.map((b) => `        ${b}`),
+        `        return ${call};`,
+        `      }),`,
+        `    );`,
+      );
+      return;
+    }
+    body.push(
+      `    const projected = ${ref(tsNamed(NODE_MODULES.wire, "wireList"))}(rows.map((r) => ${call}));`,
+    );
+  };
+  const finish = (): ProjectionParts => {
     const gateText = gate ? renderModuleExpr(gate) : "";
     // The principal's type comes from the auth module, which a system without
     // a `user` does not emit: a reader and route that never read the principal
@@ -616,13 +696,13 @@ function emitQueryProjectionRoute(
       `  ${readerUsesEvents ? "events" : "_events"}: ${TT.DomainEventDispatcher},`,
       ...(params.length > 0 ? [`  args: z.infer<typeof ${T}Query>,`] : []),
       `  ${readerUsesUser ? "currentUser" : "_currentUser"}: ${userType},`,
-      `): Promise<z.infer<typeof ${T}Response>> {`,
+      `) {`,
       ...(database === undefined || !readerUsesDb
         ? []
         : [`  const db = ${ownHandle(database, "__given")};`]),
       ...(params.length > 0 ? [`  const { ${params.map((q) => q.name).join(", ")} } = args;`] : []),
       ...body.map((l) => (l.startsWith("  ") ? l.slice(2) : l)),
-      `  return projected as z.infer<typeof ${T}Response>;`,
+      `  return projected;`,
       `}`,
     ];
     // The route binds the query string, checks the gate, then calls the reader.
@@ -648,11 +728,11 @@ function emitQueryProjectionRoute(
       routeUsesUser ? "currentUser" : "undefined",
     ];
     out.push(
-      `    return httpCtx.json(await ${queryProjectionReaderName(p)}(${callArgs.join(", ")}), 200);`,
+      `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(httpCtx, await ${queryProjectionReaderName(p)}(${callArgs.join(", ")}), 200);`,
     );
     out.push(`  },`);
     out.push(`);`);
-    return { route: out, reader };
+    return { route: out, reader, wire };
   };
   // GROUPED AGGREGATION (`group by` — M-T4.2): one row per distinct
   // grouping-key combination, aggregates computed per group.  Same SQL
@@ -692,10 +772,7 @@ function emitQueryProjectionRoute(
     setup.push(
       `    qb.orderBy([${groupSql.map((g) => `{ [${TS.raw}(${JSON.stringify(g)})]: "asc" }`).join(", ")}]);`,
     );
-    const rowType = [
-      ...grouped.keys.map((k) => `${snake(k.field)}: unknown`),
-      ...grouped.aggregates.map((sel) => `${snake(sel.field)}: unknown`),
-    ].join("; ");
+    const rowType = groupedRowType(grouped, snake);
     // `mapResults: false`.  MikroORM's default result mapping renames DB columns
     // back to ENTITY PROPERTY names, which silently rewrites any select alias
     // that happens to be a real column: a `customer_id` grouping key came back
@@ -704,18 +781,22 @@ function emitQueryProjectionRoute(
     // `projection-groupby` behavioural case; the aggregate aliases were
     // unaffected precisely because `avg_lines` is not a column).  Verbatim
     // aliases keep the read keyed by what the SELECT actually asked for.
-    const query = sourceQuery(setup, `qb.execute<{ ${rowType} }[]>("all", false)`);
+    const query = sourceQuery(setup, `qb.execute<${rowType}[]>("all", false)`);
     body.push(`    const rows = await ${query};`);
-    body.push(`    const projected = rows.map((r) => ({`);
-    for (const k of grouped.keys) {
-      body.push(
-        `      ${k.field}: ${coerceGroupKey(k, `r.${snake(k.field)}`, groupKeyOrThrow(k.expr), true)},`,
-      );
-    }
-    for (const sel of grouped.aggregates) {
-      body.push(`      ${sel.field}: ${coerceAggregate(sel, `r.${snake(sel.field)}`)},`);
-    }
-    body.push(`    }));`);
+    eachRow(
+      rowWire(
+        [{ name: "r", type: rowType, value: "r" }],
+        [
+          ...grouped.keys.map(
+            (k) =>
+              `${k.field}: ${coerceGroupKey(k, `r.${snake(k.field)}`, groupKeyOrThrow(k.expr), true)}`,
+          ),
+          ...grouped.aggregates.map(
+            (sel) => `${sel.field}: ${coerceAggregate(sel, `r.${snake(sel.field)}`)}`,
+          ),
+        ],
+      ),
+    );
     return finish();
   }
   // WHOLE-TABLE aggregation, mikro edition: the same push-down, one row out.
@@ -734,15 +815,15 @@ function emitQueryProjectionRoute(
       setup.push(`    if (!(${renderModuleExpr(fromGate)})) qb.andWhere({ id: { $in: [] } });`);
     if (mikro.scoped)
       setup.push(`    await qb.applyFilters({${mikro.ignoring ? ` ${mikro.ignoring} ` : ""}});`);
-    const rowType = aggregates.map((sel) => `${snake(sel.field)}: unknown`).join("; ");
+    const rowType = aggregateRowType(aggregates, snake);
     // `mapResults: false` — see the grouped branch above.
-    const query = sourceQuery(setup, `qb.execute<{ ${rowType} }[]>("all", false)`);
+    const query = sourceQuery(setup, `qb.execute<${rowType}[]>("all", false)`);
     body.push(`    const [row] = await ${query};`);
-    body.push(`    const projected = {`);
-    for (const sel of aggregates) {
-      body.push(`      ${sel.field}: ${coerceAggregate(sel, `row?.${snake(sel.field)}`)},`);
-    }
-    body.push(`    };`);
+    const call = rowWire(
+      [{ name: "row", type: `${rowType} | undefined`, value: "row" }],
+      aggregates.map((sel) => `${sel.field}: ${coerceAggregate(sel, `row?.${snake(sel.field)}`)}`),
+    );
+    body.push(`    const projected = ${call};`);
     return finish();
   }
   if (grouped) {
@@ -761,14 +842,19 @@ function emitQueryProjectionRoute(
       }.groupBy(${groupCols}).orderBy(${groupCols})`,
     );
     body.push(`    const rows = await ${query};`);
-    body.push(`    const projected = rows.map((r) => ({`);
-    for (const k of grouped.keys) {
-      body.push(`      ${k.field}: ${coerceGroupKey(k, `r.${k.field}`, groupKeyOrThrow(k.expr))},`);
-    }
-    for (const s of grouped.aggregates) {
-      body.push(`      ${s.field}: ${coerceAggregate(s, `r.${s.field}`)},`);
-    }
-    body.push(`    }));`);
+    eachRow(
+      rowWire(
+        [{ name: "r", type: groupedRowType(grouped, (n) => n), value: "r" }],
+        [
+          ...grouped.keys.map(
+            (k) => `${k.field}: ${coerceGroupKey(k, `r.${k.field}`, groupKeyOrThrow(k.expr))}`,
+          ),
+          ...grouped.aggregates.map(
+            (sel) => `${sel.field}: ${coerceAggregate(sel, `r.${sel.field}`)}`,
+          ),
+        ],
+      ),
+    );
     return finish();
   }
   // WHOLE-TABLE AGGREGATION (read-path-architecture.md rev. 8's singleton) —
@@ -789,17 +875,48 @@ function emitQueryProjectionRoute(
       }`,
     );
     body.push(`    const [row] = await ${query};`);
-    const projectedFields = aggregates
-      .map((s) => `      ${s.field}: ${coerceAggregate(s, `row?.${s.field}`)},`)
-      .join("\n");
-    body.push(`    const projected = {`);
-    body.push(...projectedFields.split("\n"));
-    body.push(`    };`);
+    const call = rowWire(
+      [
+        {
+          name: "row",
+          type: `${aggregateRowType(aggregates, (n) => n)} | undefined`,
+          value: "row",
+        },
+      ],
+      aggregates.map((sel) => `${sel.field}: ${coerceAggregate(sel, `row?.${sel.field}`)}`),
+    );
+    body.push(`    const projected = ${call};`);
     return finish();
   }
   // alias → { mapVar, idRow } — the loaded-map var and the source-row expression
   // that yields this alias's key (the join's `on <idRef>`, rendered off `r`).
   const aliasMap = new Map<string, JoinAlias>();
+  const readsModel = p.query!.sourceKind === "projection";
+  const readModelKey = readsModel
+    ? ctx.projections.find((q) => q.name === source)?.correlationField
+    : undefined;
+  /** The serializer over a row read straight off a table, as the store holds it.
+   *  A selected column goes out the way an instance row's does. */
+  const storedRowWire = (type: string): string =>
+    rowWire(
+      [{ name: "r", type, value: "r" }],
+      (p.query!.selects ?? []).map((sel) => {
+        const e = evaluates(sel.expr);
+        const rendered = renderProjectionSelect(e, aliasMap);
+        const t = rowFieldType.get(sel.field);
+        const column = sourceColumn(e);
+        if (!t) return `${sel.field}: ${rendered}`;
+        if (column === undefined)
+          return `${sel.field}: ${isInstantWireType(t) ? wireProjectionValue(rendered, t, ctx, false) : rendered}`;
+        // Every column of a read model but its key is nullable, whatever its
+        // field declares.
+        const optional = t.kind === "optional";
+        const nullable = readsModel && column !== readModelKey;
+        const unset = nullable ? refusal(sel.field) : undefined;
+        const value = storedWire(column, t, optional, nullable, ctx, unset);
+        return `${sel.field}: ${value}`;
+      }),
+    );
   // RAW-TABLE source on the mikro adapter (completed after an
   // owner review): a WORKFLOW source reads its saga-state Row, a PROJECTION
   // source the folded read-model Row.  `em.find` hands back ENTITIES whose
@@ -819,18 +936,7 @@ function emitQueryProjectionRoute(
     body.push(
       `    const rows = await db.find(${rowClass}, ${mikro.where ?? "{}"}${mikro.ignoring ? `, { filters: { ${mikro.ignoring} } }` : ""});`,
     );
-    // A `datetime` column hydrates to a `Date` on a mikro ENTITY exactly as it
-    // does on a drizzle row, so the same RS-4 canonicalisation applies — see the
-    // drizzle twin below.
-    const projectedFields = (p.query!.selects ?? [])
-      .map((sel) => {
-        const rendered = renderProjectionSelect(evaluates(sel.expr), aliasMap);
-        const t = rowFieldType.get(sel.field);
-        const value = t && isInstantWireType(t) ? `${RAW_INSTANT}(${rendered})` : rendered;
-        return `      ${sel.field}: ${value}`;
-      })
-      .join(",\n");
-    body.push(`    const projected = rows.map((r) => ({\n${projectedFields},\n    }));`);
+    eachRow(storedRowWire(refType(tsNamed(barrel("entities"), mikroRowClassName(p, source)))));
     return finish();
   }
   if (rawRead) {
@@ -843,30 +949,11 @@ function emitQueryProjectionRoute(
     body.push(
       `    const rows = await db.select().from(${rawRead.table})${rawRead.where ? `.where(${rawRead.where})` : ""};`,
     );
-    // NO wire coercion here, deliberately.  This arm reads DRIZZLE COLUMNS off a
-    // raw table (a workflow's saga-state row, or a folded `<Proj>Row`), not
-    // domain values: an id/uuid column is already a string and a `numeric` money
-    // column is already `"10.0000"`, so the repo-arm's coercion below would only
-    // wrap them in a no-op `String(...)`.  Left byte-identical rather than
-    // churned — the defect that motivated the coercion (a domain `Decimal`
-    // reaching the wire unscaled) cannot occur on this arm.
-    //
-    // EXCEPT a selected `datetime`, which DOES arrive as a `Date` — the one case
-    // this arm's own note flagged as still open ("no fixture selects one").  The
-    // witness arrived: the folded-projection read routes shipped `.000Z` off the
-    // very same raw `<Proj>Row` (`behavioral-mikroorm`, #3023), so the same
-    // `Date` reaching `JSON.stringify` here would spell it the same wrong way.
-    // Nothing else on this arm is touched, so a `select` with no datetime stays
-    // byte-identical.
-    const projectedFields = (p.query!.selects ?? [])
-      .map((s) => {
-        const rendered = renderProjectionSelect(evaluates(s.expr), aliasMap);
-        const t = rowFieldType.get(s.field);
-        const value = t && isInstantWireType(t) ? `${RAW_INSTANT}(${rendered})` : rendered;
-        return `      ${s.field}: ${value}`;
-      })
-      .join(",\n");
-    body.push(`    const projected = rows.map((r) => ({\n${projectedFields},\n    }));`);
+    eachRow(
+      storedRowWire(
+        `typeof ${refType(tsNamespace(barrel("schema"), "schema"))}.${N.stem(plural(source))}.$inferSelect`,
+      ),
+    );
     return finish();
   }
   readerUsesEvents = true;
@@ -890,6 +977,12 @@ function emitQueryProjectionRoute(
   // Bulk-load every `join` follow (dependency-ordered), then project.  Each
   // join binds an ALIAS (`c`) to the loaded-by-id map; a `select` reads through
   // that alias (`c.name`), rewritten to `<mapVar>.get(<idRowExpr> as string)!`.
+  const joinArgs: RowArg[] = [];
+  /** Whether the caller sees each masked field of a joined row, decided in the
+   *  row's serializer. */
+  const seenBinds: string[] = [];
+  /** The same, by flag: a join keyed off an earlier one asks it in the reader. */
+  const flags = new Map<string, string>();
   // Two joins may read the same aggregate: they share its repository and each
   // keep their own map.
   const declared = new Set<string>();
@@ -921,12 +1014,31 @@ function emitQueryProjectionRoute(
       body.push(
         `    const ${read} = await ${readPortRef(port.context)}.${rowsMethod(aux.aggName)}(${idsSource});`,
       );
+      const seenArgs: RowArg[] = [];
       const seen = new Map<string, string>();
       for (const m of usedMasks(port.masks, p, join.alias)) {
         const v = `${bindVar}_${m.name}_seen`;
-        body.push(`    const ${v} = !${read}.hidden.has(${JSON.stringify(hiddenKey(m))});`);
+        seenArgs.push({
+          name: v,
+          type: "boolean",
+          value: `!${read}.hidden.has(${JSON.stringify(hiddenKey(m))})`,
+        });
         seen.set(hiddenKey(m), v);
       }
+      // The port answers only the members its readers use, a withheld one
+      // already emptied there.
+      const members = joinedMembers(p, join.alias).map((m) =>
+        JSON.stringify(m.call ? m.name : N.prop(m.name)),
+      );
+      joinArgs.push(
+        {
+          name: bindVar,
+          type: `Pick<${classType(aux.aggName)}, ${members.join(" | ") || "never"}> | undefined`,
+          value: bindVar,
+        },
+        ...seenArgs,
+      );
+      for (const a of seenArgs) flags.set(a.name, a.value);
       aliasMap.set(join.alias, {
         mapVar: `${read}.rows`,
         idRow: renderProjectionSelect(join.idRef, aliasMap),
@@ -963,10 +1075,17 @@ function emitQueryProjectionRoute(
         thisName: "this",
         principalExpr: "currentUser",
       });
-      body.push(`    const ${v} = currentUser !== null && (${pred});`);
+      const sees = `currentUser !== null && (${pred})`;
+      flags.set(v, sees);
+      seenBinds.push(`const ${v} = ${sees};`);
       readerUsesUser = true;
       seen.set(hiddenKey(m), v);
     }
+    joinArgs.push({
+      name: bindVar,
+      type: `${classType(aux.aggName)} | undefined`,
+      value: bindVar,
+    });
     aliasMap.set(join.alias, {
       mapVar,
       idRow: renderProjectionSelect(join.idRef, aliasMap),
@@ -978,64 +1097,133 @@ function emitQueryProjectionRoute(
     });
   }
   if ((p.query!.selects?.length ?? 0) === 0) {
-    // SHORTHAND (no `select`): the row IS the source aggregate's wire shape, so
-    // serialise each source row through the repository's `toWire` (the same
-    // projection the aggregate's own read routes use) — no per-field mapping.
-    // A base's `toWire` answers the tagged row of the concrete; parsing it
-    // through the declared row keeps the base's own fields.
-    const serialised = projectionSourceAggregate(p, ctx)?.isAbstract
-      ? `${T}Row.parse(repo.toWire(r))`
-      : "repo.toWire(r)";
-    body.push(`    const projected = rows.map((r) => ${serialised});`);
-  } else {
-    const projectedFields = (p.query!.selects ?? [])
-      .map((s) => {
-        const rendered = renderProjectionSelect(evaluates(s.expr), aliasMap);
-        const t = rowFieldType.get(s.field);
-        // DOMAIN values (a hydrated aggregate, or a joined one) — so this is
-        // the aggregate's own `toWire` renderer, not the column table below.
-        const wrapped = t ? wireProjectionValue(rendered, t, ctx, false) : rendered;
-        // A `join <Agg> as c on <idRef>` bulk-loads THROUGH the joined
-        // aggregate's repository, so that load carries the joined aggregate's
-        // own capability filters: a soft-deleted target, an out-of-tenant
-        // target, or an ordinary dangling reference is simply ABSENT from the
-        // map.  The read used to be `<map>.get(<id>)!.<field>` — a TypeError
-        // ("Cannot read properties of undefined") -> 500, from data the model
-        // permits, on a read that is not even about the missing row
-        // (G2667-D3, node arm).
-        //
-        // LEFT JOIN, matching the .NET arm's ruling: the SOURCE row survives
-        // and the joined field carries the absent value.  Dropping the row
-        // instead would let a FOREIGN aggregate's filters change this
-        // projection's row count while the source aggregate's own list still
-        // shows the row — one silent failure traded for another.  The wire
-        // wrap sits INSIDE the guard, so `.toFixed(4)` / the canonical-instant
-        // trim never run on an absent row.
-        const absent = joinAbsentGuard(s.expr, aliasMap);
-        const value = absent ? `${absent} ? null : ${wrapped}` : wrapped;
-        return `      ${s.field}: ${value}`;
-      })
-      .join(",\n");
-    // Per-row join binds, hoisted ahead of the object literal (block-bodied
-    // arrow) — one `Map.get` per alias per row, shared by every field that
-    // reads through it.  No joins → the byte-identical expression body.
-    const binds = [...aliasMap.values()].map(
-      (a) =>
-        `      const ${a.bindVar} = ${a.idAbsent ? `${a.idAbsent} ? undefined : ` : ""}${a.mapVar}.get(${a.idRow} as string);`,
-    );
-    if (binds.length === 0) {
-      body.push(`    const projected = rows.map((r) => ({\n${projectedFields},\n    }));`);
+    // SHORTHAND (no `select`): the row IS the source aggregate's response, so
+    // the aggregate's own serializer writes it.  An abstract base has none for
+    // its own fields alone: a concrete's names more than the row declares.
+    if (projectionSourceAggregate(p, ctx)?.isAbstract) {
+      eachRow(
+        rowWire(
+          [{ name: "r", type: classType(source), value: "r" }],
+          (p.wireShape ?? []).map((f) => {
+            const at = `r.${f.name}`;
+            const value =
+              f.source === "id"
+                ? `${at} as string`
+                : wireProjectionValue(at, present(f.type), ctx, false);
+            return `${f.name}: ${absent(f) ? `${at} == null ? null : ${value}` : value}`;
+          }),
+        ),
+      );
     } else {
-      body.push(`    const projected = rows.map((r) => {`);
-      body.push(...binds);
-      body.push(`      return {`);
-      for (const line of projectedFields.split(",\n")) body.push(`  ${line},`);
-      body.push(`      };`);
-      body.push(`    });`);
+      eachRow(`${aggregateWireRef(source)}(r)`);
+    }
+  } else {
+    const fields = (p.query!.selects ?? []).map((s) => {
+      const rendered = renderProjectionSelect(evaluates(s.expr), aliasMap);
+      const t = rowFieldType.get(s.field);
+      // DOMAIN values (a hydrated aggregate, or a joined one) — so this is
+      // the aggregate's own `toWire` renderer, not the column table below.
+      const wrapped = t ? wireProjectionValue(rendered, t, ctx, false) : rendered;
+      // A `join <Agg> as c on <idRef>` bulk-loads THROUGH the joined
+      // aggregate's repository, so that load carries the joined aggregate's
+      // own capability filters: a soft-deleted target, an out-of-tenant
+      // target, or an ordinary dangling reference is simply ABSENT from the
+      // map.  The read used to be `<map>.get(<id>)!.<field>` — a TypeError
+      // ("Cannot read properties of undefined") -> 500, from data the model
+      // permits, on a read that is not even about the missing row
+      // (G2667-D3, node arm).
+      //
+      // LEFT JOIN, matching the .NET arm's ruling: the SOURCE row survives
+      // and the joined field carries the absent value.  Dropping the row
+      // instead would let a FOREIGN aggregate's filters change this
+      // projection's row count while the source aggregate's own list still
+      // shows the row — one silent failure traded for another.  The wire
+      // wrap sits INSIDE the guard, so `.toFixed(4)` / the canonical-instant
+      // trim never run on an absent row.
+      const absent = joinAbsentGuard(s.expr, aliasMap);
+      const value = absent ? `${absent} ? null : ${wrapped}` : wrapped;
+      return `${s.field}: ${value}`;
+    });
+    // One lookup per alias per row, shared by every field that reads through it.
+    const lookups = new Map(
+      [...aliasMap.values()].map((a) => [
+        a.bindVar,
+        `${a.idAbsent ? `${a.idAbsent} ? undefined : ` : ""}${a.mapVar}.get(${a.idRow} as string)`,
+      ]),
+    );
+    const row: RowArg = { name: "r", type: classType(source), value: "r" };
+    const chained = [...aliasMap.values()].filter((a) => a.idAbsent !== null);
+    if (chained.length > 0) {
+      // A key read off an earlier join needs that row, and the caller's right to
+      // see the key on it, before the lookup.
+      for (const [flag, sees] of flags) {
+        if (chained.some((a) => a.idAbsent!.includes(`!${flag}`)))
+          body.push(`    const ${flag} = ${sees};`);
+      }
+      eachRow(
+        rowWire([row, ...joinArgs], fields, seenBinds),
+        [...lookups].map(([name, value]) => `const ${name} = ${value};`),
+      );
+    } else {
+      const inline = joinArgs.map((a) => ({ ...a, value: lookups.get(a.value) ?? a.value }));
+      eachRow(rowWire([row, ...inline], fields, seenBinds));
     }
   }
   return finish();
 }
+
+/** An aggregate's class, in a type position. */
+const classType = (agg: string): string => refType(tsNamed(aggregateModule(agg), agg));
+
+/** The type of one row of a whole-table aggregation, its columns keyed by
+ *  `key(field)`.  The driver answers a wide aggregate as text, and NULL over no
+ *  rows. */
+const aggregateRowType = (
+  aggregates: readonly AggregateSelect[],
+  key: (field: string) => string,
+): string => `{ ${aggregates.map((a) => `${key(a.field)}: number | string | null`).join("; ")} }`;
+
+/** The type of one row of a grouped aggregation.  A transformed key is a raw SQL
+ *  expression, which neither adapter types. */
+function groupedRowType(
+  g: { keys: readonly GroupKeySelect[]; aggregates: readonly AggregateSelect[] },
+  key: (field: string) => string,
+): string {
+  const keys = g.keys.map((k) => {
+    const type = groupKeyOrThrow(k.expr).transform
+      ? "unknown"
+      : `${groupKeyStoredType(present(k.type))}${keyIsNullable(k) ? " | null" : ""}`;
+    return `${key(k.field)}: ${type}`;
+  });
+  return `{ ${[...keys, aggregateRowType(g.aggregates, key).slice(2, -2)].join("; ")} }`;
+}
+
+/** What a grouping column holds: an enum, an id and a `numeric` are text. */
+function groupKeyStoredType(t: TypeIR): string {
+  if (t.kind !== "primitive" || t.name === "money" || t.name === "decimal") return "string";
+  return renderTsType(t);
+}
+
+/** The column of the source row `e` names, when it is that and nothing more. */
+function sourceColumn(e: ExprIR): string | undefined {
+  if (e.kind === "member" && e.receiver.kind === "this") return e.member;
+  return e.kind === "ref" && e.refKind === "this-prop" ? e.name : undefined;
+}
+
+/** The answer to a value that is absent where the row declares `field` required. */
+const refusal = (field: string): string =>
+  `${ref(tsNamed(NODE_MODULES.wire, "noValue"))}(${JSON.stringify(field)})`;
+
+/** Whether the column a grouping key reads can hold NULL. */
+function keyIsNullable(k: GroupKeySelect): boolean {
+  const e = k.expr;
+  const source = e.kind === "member" ? e.memberType : e.kind === "ref" ? e.type : undefined;
+  return k.type.kind === "optional" || source?.kind === "optional";
+}
+
+/** True when a `select` of `p` reads the parameter `name`. */
+const selectsName = (p: ProjectionIR, name: string): boolean =>
+  (p.query?.selects ?? []).some((sel) => !sel.aggregate && namesParam(sel.expr, name));
 
 /** True when `e` reads the parameter `name`. */
 function namesParam(e: ExprIR, name: string): boolean {
@@ -1067,12 +1255,16 @@ interface MikroProjectionRead {
  *  source the folded read-model Row — the same three classes `renderMikroEntities`
  *  emits, so the names cannot drift. */
 function mikroRowClassFor(p: ProjectionIR, source: string): string {
+  return ref(tsNamed(barrel("entities"), mikroRowClassName(p, source)));
+}
+
+function mikroRowClassName(p: ProjectionIR, source: string): string {
   const kind = p.query?.sourceKind;
   // An aggregate source reads its own Row — a TPH concrete's subclass schema,
   // which the ORM scopes to its `kind`, or the TPH root's, which reads the whole
   // hierarchy through every subtype's guarded filters.
   const name = kind === "workflow" || kind === "projection" ? N.type(source) : source;
-  return ref(tsNamed(barrel("entities"), `${name}Row`));
+  return `${name}Row`;
 }
 
 /** The drizzle table (bare `schema.<name>` member) a direct-table projection
@@ -1410,6 +1602,8 @@ function coerceGroupKey(
 /** The non-null coercion for one grouping key's declared inner type. */
 function groupKeyWireExpr(inner: TypeIR, expr: string): string {
   if (inner.kind === "id") return `String(${expr})`;
+  if (inner.kind === "enum")
+    return `${expr} as ${refType(tsNamed(barrel("value-objects"), inner.name))}`;
   if (inner.kind !== "primitive") return expr;
   switch (inner.name) {
     case "int":

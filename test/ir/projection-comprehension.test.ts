@@ -331,10 +331,12 @@ describe("projection comprehension — Hono emission", () => {
       "const customerById = new Map((await customerRepo.findManyByIds(rows.map((r) => r.customerId)))",
     );
     // …and the `select customerName = c.name` reads through the loaded map —
-    // LEFT-JOIN shape (wave 1, G2667-D3): the lookup is bound once per row and
+    // LEFT-JOIN shape (wave 1, G2667-D3): the lookup is made once per row and
     // an absent join target fills the field with null instead of throwing.
-    expect(qp).toContain("const __j0 = customerById.get(r.customerId as string);");
-    expect(qp).toContain("customerName: __j0 === undefined ? null : __j0.name");
+    expect(qp).toContain("ordersViewWire(r, customerById.get(r.customerId as string))");
+    const wire = dotnetFile(files, "host/query-projections.wire.ts");
+    expect(wire).toContain("__j0: Customer | undefined,");
+    expect(wire).toContain("customerName: __j0 === undefined ? null : __j0.name");
     // The synthesised find lands on the Order repository.
     const repo = dotnetFile(files, "/order.repository.ts");
     expect(repo).toContain("async ordersView(): Promise<Order[]>");

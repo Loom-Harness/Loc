@@ -30,6 +30,9 @@
 /** A construct the frozen targets do not render.  Spelled like a capability
  *  key: `<kind>:<name>@<position>` (`expr:undo@body`, `primitive:Tour@body`). */
 export type PostFreezeConstruct =
+  /** An `internal` / `secret` field on a value object: the live serializers
+   *  leave it off every wire (`forApiRead` over the value object's fields). */
+  | "member:hiddenField@valueObject"
   | "stmt:withOrg@workflow"
   /** A `fail` ahead of a handler's or workflow `create`'s own answer (an `if`
    *  branch, a loop, an arm other statements follow): the body stops there,
@@ -55,7 +58,7 @@ export type PostFreezeConstruct =
    *  producer's read contract (`producerReadContract`, `src/ir/plan/gathered-read.ts`). */
   | "read:producerPolicy@projection"
   /** A projection whose \`from\` source carries a \`mask unless\` field it does
-   *  not read (\`maskedProjectionSourceReads\`, \`src/ir/enrich/mask-taint.ts\`). */
+   *  not read (\`projectionMaskReads\`, \`src/ir/plan/projection-mask-reads.ts\`). */
   | "read:maskedSource@projection"
   /** A built-in aggregate (`DeadLetter`; `src/util/builtin-aggregates.ts`)
    *  named anywhere in a context or a page: its reader and its operations'
@@ -255,6 +258,7 @@ export type PostFreezeConstruct =
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
+  "member:hiddenField@valueObject",
   "stmt:withOrg@workflow",
   "stmt:earlyFail@entry",
   "audit:nestedCall@commandHandler",

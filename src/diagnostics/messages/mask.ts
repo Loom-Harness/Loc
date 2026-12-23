@@ -1,5 +1,5 @@
 // Diagnostic wording: the `mask unless` label flow (docs/auth.md, "Where a
-// masked value flows").
+// masked value flows"), and the read access a value object field cannot have.
 //
 // Every `loom.mask-…` code lives here; `../messages.ts` merges the families
 // into `DIAGNOSTIC_MESSAGES`, and `test/system/diagnostic-catalog.test.ts`
@@ -19,13 +19,31 @@ export const messages = {
     `the mask with \`requires\` or a branch on it, or accept this one answer with \`exposed(…)\`.`,
   "loom.mask-flow#echoed": (p: { unit: unknown; via: unknown }) =>
     `'${p.unit}' passes a value computed from the \`mask unless\` field '${p.via}' to an operation ` +
-    `whose rule names it in the \`params\` of its refusal, so a refused call answers it. Hold the ` +
+    `or a value object whose rule names it in the \`params\` of its refusal, so a refused call answers it. Hold the ` +
     `caller to the mask with \`requires\`, or check the value before the call.`,
+  "loom.mask-flow#projected": (p: { name: unknown; src: unknown; vias: unknown }) =>
+    `projection '${p.name}' reads '${p.vias}' of its source '${p.src}', which a \`mask unless\` ` +
+    `hides and no projection row redacts. Leave it out, read it through the routes of '${p.src}', ` +
+    `or accept it with \`exposed(…)\`.`,
+  "loom.mask-flow#joined": (p: { name: unknown; src: unknown; vias: unknown }) =>
+    `projection '${p.name}' reads '${p.vias}' through its join of '${p.src}'. A join redacts the ` +
+    `\`mask unless\` fields of the joined aggregate, not those of its contained parts, nor what its ` +
+    `filters compare. Leave it out, read it through the routes of '${p.src}', or accept a value you ` +
+    `select with \`exposed(…)\`.`,
   "loom.mask-flow#stored": (p: { unit: unknown; via: unknown; target: unknown }) =>
     `'${p.unit}' writes a value computed from the \`mask unless\` field '${p.via}' into '${p.target}', ` +
     `which does not carry that mask, so whoever reads '${p.target}' reads it in clear. A \`requires\` ` +
     `does not help: it judges this caller, not the next reader. Put the same \`mask unless\` on ` +
     `'${p.target}' (workflow state cannot carry one), or accept this one write with \`exposed(…)\`.`,
+  "loom.mask-flow#lineage": (p: { unit: unknown; via: unknown; target: unknown }) =>
+    `'${p.unit}' writes the provenanced field '${p.target}' from '${p.via}', which is \`internal\` or \`secret\`. ` +
+    `A read serves '${p.target}' with its lineage, which lists every value it was computed from, so each caller would read '${p.via}' there. ` +
+    `Mark '${p.target}' \`internal\` or \`secret\` too, or compute it from served values.`,
+  "loom.mask-flow#lineage-masked": (p: { unit: unknown; via: unknown; target: unknown }) =>
+    `'${p.unit}' writes the provenanced field '${p.target}', and a read serves that field with its lineage, which lists ` +
+    `each value the assigned expression names. Among them is the \`mask unless\` field '${p.via}', so every caller would ` +
+    `read it there. \`exposed(…)\` accepts only the computed value. Compute the value into a \`let\` first and assign ` +
+    `that, use a field that is not \`provenanced\`, or mark '${p.target}' \`internal\` or \`secret\`.`,
   "loom.mask-flow#sent": (p: { unit: unknown; via: unknown; target: unknown }) =>
     `'${p.unit}' passes a value computed from the \`mask unless\` field '${p.via}' to '${p.target}', ` +
     `where no mask follows it. Leave it out, or accept this one exit with \`exposed(…)\`.`,
@@ -45,5 +63,29 @@ export const messages = {
     "`exposed(…)` accepts that this value is readable in clear in the event stream or on the broker.",
   "loom.mask-exposed-nothing":
     "`exposed(…)` accepts nothing here: the value inside is not computed from a `mask unless` field, " +
-    "or this position answers nobody. Remove `exposed`.",
+    "or this position answers nobody or is redacted already. Remove `exposed`.",
+  "loom.mask-value-object-field#event": (p: { event: unknown; field: unknown }) =>
+    `event '${p.event}' field '${p.field}' carries a value object with an \`internal\` or ` +
+    `\`secret\` field. An event takes the whole value to its consumers and its stream, so ` +
+    `the field would leave with it. Carry the readable members the consumer needs as event ` +
+    `fields of their own, or the aggregate's id.`,
+  "loom.mask-value-object-field#workflow-state": (p: { workflow: unknown; field: unknown }) =>
+    `workflow '${p.workflow}' state field '${p.field}' holds a value object with an ` +
+    `\`internal\` or \`secret\` field. An instance read serves the stored state row as it ` +
+    `is, so the field would be served with it. Keep the owning aggregate's id in the state ` +
+    `and read the value from the aggregate, or keep its readable members as state fields.`,
+  "loom.mask-value-object-field#internal-input": (p: { at: unknown }) =>
+    `'${p.at}' takes from a client a value object with an \`internal\` field. An ` +
+    `\`internal\` field is no part of create or update input, and a value object is ` +
+    `replaced whole, so the client could neither send the field nor keep it. Declare it ` +
+    `\`secret\` (the client sends it, no read answers it), or move it to the aggregate.`,
+  "loom.mask-value-object-field#api-call": (p: {
+    at: unknown;
+    deployable: unknown;
+    resource: unknown;
+  }) =>
+    `deployable '${p.deployable}' calls another deployable through '${p.resource}', and ` +
+    `'${p.at}' takes a value object with an \`internal\` or \`secret\` field: the request ` +
+    `body would be the serialized value object, which leaves that field out. Pass the ` +
+    `members as parameters of their own.`,
 } satisfies Record<string, MessageEntry>;

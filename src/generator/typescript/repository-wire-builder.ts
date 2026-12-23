@@ -11,6 +11,7 @@ import type {
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import type { WireMaskPlan } from "../../ir/util/response-wire.js";
 import { responseWireFor } from "../../ir/util/response-wire.js";
+import { forApiRead } from "../../ir/util/wire-access.js";
 import { lines } from "../../util/code-builder.js";
 import { numericEncode } from "../_numeric/target.js";
 import { provenancedEntries } from "../_payload/provenanced-wire.js";
@@ -203,15 +204,17 @@ export function wireProjectionValue(
         ? `(${expr} == null ? null : ${numericEncode(TS_NUMERIC, "money", "dto-map", expr)})`
         : numericEncode(TS_NUMERIC, "money", "dto-map", expr);
     // decimal: JSON number — .NET serializes decimal the same way, so
-    // both backends round-trip identically.
+    // both backends round-trip identically.  Every other primitive is held in
+    // its wire form.
     return expr;
   }
   if (t.kind === "id") return `${expr} as string`;
-  if (t.kind === "enum") return `${expr} as string`;
+  // An enum is its text already; its own type is what the response schema checks.
+  if (t.kind === "enum") return expr;
   if (t.kind === "valueobject") {
     const vo = findValueObjectInScope(ctx, t.name);
-    if (!vo) return expr;
-    const fields = vo.fields
+    if (!vo) throw unserializable(`value object '${t.name}', which is not in scope`);
+    const fields = forApiRead(vo.fields)
       .map(
         (vf) =>
           `${vf.name}: ${wireProjectionValue(`${expr}.${N.prop(vf.name)}`, vf.type, ctx, false)}`,
@@ -235,7 +238,7 @@ export function wireProjectionValue(
     // Returning the instance itself put the private-field class on the wire
     // (every `sku` read `undefined`; wave C3 D1).
     const part = ctx.aggregates.flatMap((a) => a.parts).find((p) => p.name === t.name);
-    if (!part) return expr;
+    if (!part) throw unserializable(`${t.declKind} '${t.name}'`);
     const projected = wireProjectionEntity(part, expr, ctx);
     return optional ? `(${expr} == null ? null : ${projected})` : projected;
   }
@@ -252,5 +255,22 @@ export function wireProjectionValue(
       .join(", ");
     return `{ ${members} }`;
   }
-  return expr;
+  switch (t.kind) {
+    case "genericInstance":
+    case "union":
+    case "none":
+    case "slot":
+    case "action":
+      throw unserializable(t.kind === "genericInstance" ? t.ctor : t.kind);
+    default: {
+      const unreachable: never = t;
+      return unreachable;
+    }
+  }
+}
+
+/** A field whose value would leave as it is held in memory: no serializer may
+ *  write one. */
+function unserializable(what: string): Error {
+  return new Error(`internal: a serializer cannot write ${what}`);
 }

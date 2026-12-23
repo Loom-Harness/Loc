@@ -161,10 +161,6 @@ export const messages = {
     `projection '${p.name}' declares \`mask unless\` on its key '${p.field}' — the key is ` +
     `how a row is addressed, so it cannot be hidden from a caller who reads the row. Mask ` +
     `another column, or gate the projection with \`requires\`.`,
-  "loom.projection-mask-invalid#source": (p: { name: unknown; src: unknown }) =>
-    `projection '${p.name}' reads the rows of projection '${p.src}', which has a ` +
-    `\`mask unless\` column this read does not redact. Read '${p.src}' through its own ` +
-    `routes, or drop the mask.`,
   "loom.projection-groupby-missing": (p: {
     name: unknown;
     aggregating: unknown;
@@ -205,6 +201,18 @@ export const messages = {
     `projection '${p.name}' select '${p.field}' is a 'duration' (a 'datetime - datetime' ` +
     `span), and a duration is expression-only: it has no column and no wire form on any ` +
     `backend.  Select the two datetimes instead and compute the span where it is read.`,
+  "loom.projection-select-optional": (p: { name: unknown; field: unknown; type: unknown }) =>
+    `projection '${p.name}': 'select ${p.field} = …' can be absent, but the row declares ` +
+    `'${p.field}: ${p.type}' required, so a source row without a value has no answer. Give it a ` +
+    `fallback ('select ${p.field} = … ?? <value>'), or declare '${p.field}: ${p.type}?'.`,
+  "loom.projection-select-optional#group-key": (p: {
+    name: unknown;
+    field: unknown;
+    type: unknown;
+  }) =>
+    `projection '${p.name}': 'select ${p.field} = …' is a grouping key that can be absent, but the ` +
+    `row declares '${p.field}: ${p.type}' required, so the group of rows without a value has no ` +
+    `answer. Declare '${p.field}: ${p.type}?'.`,
   "loom.projection-aggregate-arity#count": (p: { name: unknown; field: unknown }) =>
     `projection '${p.name}': 'select ${p.field} = count(…)' passes a column to 'count', which ` +
     `takes none — 'count()' counts the rows (per group under 'group by'), never the values of ` +
