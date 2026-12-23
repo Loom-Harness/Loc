@@ -1666,7 +1666,7 @@ function emitWorkflowRoute(
     corrParam
       ? [
           ...(tenantArg ? [`${ind}const __tenant = ${instanceTenantExpr()};`] : []),
-          `${ind}const state = (await load${DOMAIN_NAMES.ts.type(wf.name)}(${handle}, ${corrParam.name}${tenantArg})) ?? ${allocateLiteral(
+          `${ind}const state = (await ${stateHelper("load", wf)}(${handle}, ${corrParam.name}${tenantArg})) ?? ${allocateLiteral(
             wf,
             ctx,
             { keyExpr: corrParam.name },
@@ -1674,7 +1674,7 @@ function emitWorkflowRoute(
         ]
       : [];
   const stateSave = (handle: string, ind: string): string[] =>
-    corrParam ? [`${ind}await save${DOMAIN_NAMES.ts.type(wf.name)}(${handle}, state);`] : [];
+    corrParam ? [`${ind}await ${stateHelper("save", wf)}(${handle}, state);`] : [];
   // An `error` answer leaves the body, and the transaction open at that point,
   // by throwing the request's rollback marker.
   if (er) out.push(`${bi}const __rollback = new Error("expected failure");`);
@@ -3068,6 +3068,19 @@ function instanceTenantExpr(): string {
   return `${TS.currentEventOrigin}()?.tenant ?? ${JSON.stringify(INSTANCE_NO_TENANT)}`;
 }
 
+/** The name of a workflow's `loadX` / `saveX` helper.  A body that binds the
+ *  helper's own name would shadow it at the call, so there the helper gives way. */
+function stateHelper(verb: "load" | "save", wf: WorkflowIR): string {
+  const name = `${verb}${DOMAIN_NAMES.ts.type(wf.name)}`;
+  const entries = [...wf.creates, ...wf.subscriptions];
+  const taken = new Set([
+    ...namesBound([wf.statements, ...entries.map((e) => e.statements)]),
+    ...[wf, ...wf.creates].flatMap((e) => e.params.map((p) => p.name)),
+    ...wf.subscriptions.map((o) => o.param),
+  ]);
+  return taken.has(name) ? `__${name}` : name;
+}
+
 /** `loadX` / `saveX` for a workflow's persisted correlation row, plus the row
  *  type.  `loadX` reads by the correlation column; `saveX` upserts on it.
  *  Keyed off the Drizzle table the schema emitter produces (PR #991). */
@@ -3084,7 +3097,7 @@ function emitWorkflowStateHelpers(wf: WorkflowIR, usingMikro = false): string[] 
     const rowClass = mikroWorkflowRowClass(wf);
     return [
       `type ${T}State = ${rowClass};`,
-      `async function load${T}(`,
+      `async function ${stateHelper("load", wf)}(`,
       `  db: ${dbType},`,
       `  key: string,`,
       ...key.param,
@@ -3092,14 +3105,14 @@ function emitWorkflowStateHelpers(wf: WorkflowIR, usingMikro = false): string[] 
       `  const row = await db.findOne(${rowClass}, ${key.mikro});`,
       `  return row ?? undefined;`,
       `}`,
-      `async function save${T}(db: ${dbType}, state: ${T}State): Promise<void> {`,
+      `async function ${stateHelper("save", wf)}(db: ${dbType}, state: ${T}State): Promise<void> {`,
       `  await db.upsert(${rowClass}, state);`,
       `}`,
     ];
   }
   return [
     `type ${T}State = typeof ${table}.$inferInsert;`,
-    `async function load${T}(`,
+    `async function ${stateHelper("load", wf)}(`,
     `  db: ${dbType},`,
     `  key: string,`,
     ...key.param,
@@ -3107,7 +3120,7 @@ function emitWorkflowStateHelpers(wf: WorkflowIR, usingMikro = false): string[] 
     `  const rows = await db.select().from(${table}).where(${key.where}).limit(1);`,
     `  return rows[0];`,
     `}`,
-    `async function save${T}(db: ${dbType}, state: ${T}State): Promise<void> {`,
+    `async function ${stateHelper("save", wf)}(db: ${dbType}, state: ${T}State): Promise<void> {`,
     `  await db.insert(${table}).values(state).onConflictDoUpdate({ target: ${key.target}, set: state });`,
     `}`,
   ];
@@ -3181,7 +3194,7 @@ function emitCodecStateHelpers(
       ];
   return [
     `type ${T}State = Omit<${rowType}, ${omitted}> & { ${codec.map((f) => `${f.name}: ${domainType(f)}`).join("; ")} };`,
-    `async function load${T}(`,
+    `async function ${stateHelper("load", wf)}(`,
     `  db: ${dbType},`,
     `  key: string,`,
     ...key.param,
@@ -3189,7 +3202,7 @@ function emitCodecStateHelpers(
     ...read,
     `  return row ? { ...row, ${loadEntries} } : undefined;`,
     `}`,
-    `async function save${T}(db: ${dbType}, state: ${T}State): Promise<void> {`,
+    `async function ${stateHelper("save", wf)}(db: ${dbType}, state: ${T}State): Promise<void> {`,
     `  const row: ${rowType} = { ...state, ${saveEntries} };`,
     ...write,
     `}`,
@@ -3420,7 +3433,7 @@ function emitHandlerFn(
   const noParams = new Map<string, string>();
   let thisName = "this";
   if (persisted) {
-    const T = DOMAIN_NAMES.ts.type(wf.name);
+    const load = stateHelper("load", wf);
     out.push(
       `  const __key = ${renderOrderKey(workflowOrderKey(wf, correlation, paramName) as ListenerOrderKey, noParams)};`,
     );
@@ -3433,23 +3446,23 @@ function emitHandlerFn(
       "instanceUnresumed",
       `workflow: "${wf.name}", event_type: "${eventName}", key: __key`,
     );
-    const legacy = `await load${T}(db, __key, ${JSON.stringify(INSTANCE_UNKNOWN_TENANT)})`;
+    const legacy = `await ${load}(db, __key, ${JSON.stringify(INSTANCE_UNKNOWN_TENANT)})`;
     if (trigger === "create") {
       // Load-or-allocate: a starter creates the instance if its key is new.
       if (tenantArg) {
-        out.push(`  const __found = await load${T}(db, __key${tenantArg});`);
+        out.push(`  const __found = await ${load}(db, __key${tenantArg});`);
         out.push(`  if (!__found && (${legacy})) {`);
         out.push(`    ${unresumed}`);
         out.push(`  }`);
         out.push(`  const state = __found ?? ${allocateLiteral(wf, ctx)};`);
       } else {
-        out.push(`  const state = (await load${T}(db, __key)) ?? ${allocateLiteral(wf, ctx)};`);
+        out.push(`  const state = (await ${load}(db, __key)) ?? ${allocateLiteral(wf, ctx)};`);
       }
     } else {
       // Route-to-existing, else drop + log: a continuation needs a started
       // instance.  `requestLog()` resolves the request-bound logger (the
       // dispatcher runs inside the request that emitted the event).
-      out.push(`  const state = await load${T}(db, __key${tenantArg});`);
+      out.push(`  const state = await ${load}(db, __key${tenantArg});`);
       out.push(`  if (!state) {`);
       if (tenantArg) out.push(`    if (${legacy}) {`, `      ${unresumed}`, `    }`);
       out.push(
@@ -3533,7 +3546,7 @@ function emitHandlerFn(
     ),
   );
   if (wrapsFrame) out.push(`  });`);
-  if (persisted) out.push(`  await save${DOMAIN_NAMES.ts.type(wf.name)}(db, state);`);
+  if (persisted) out.push(`  await ${stateHelper("save", wf)}(db, state);`);
   // A reactor runs inside its consumer-claim transaction: a durable emit's
   // outbox row commits with the reactor's writes, the rest dispatch after.
   if (hasEmit)
