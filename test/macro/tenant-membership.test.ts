@@ -37,7 +37,7 @@ const READER = "policy MemberProfileReader(): bool = currentUser.email != null";
 const HAND = `
       ${READER}
       enum MemberStatus { invited active left revoked erased }
-      event MemberInvited is tenantOwned { member: Member id  email: string sensitive(pii)  role: string }
+      published event MemberInvited is tenantOwned { member: Member id  email: string sensitive(pii)  role: string }
       aggregate Member is tenantOwned {
         user: string?
         role: string
@@ -198,6 +198,33 @@ context C {
     }
     context People {`,
     );
+    const { diagnostics } = await parseString(src, { validate: true });
+    expect(diagnostics.filter((d) => d.severity === 1).map((d) => d.message)).toEqual([]);
+  });
+
+  it("publishes the invite event, so the registry's own context can listen to it", async () => {
+    // The registry lives in a context without `has multitenancy`, the members
+    // in one with it; a listener in the registry's context takes the invite.
+    const src = system("", ENTRY)
+      .replace(
+        "    context People {",
+        `    context Members has multitenancy {
+      ${READER}
+      aggregate Member { }
+    }
+    context People {`,
+      )
+      .replace(
+        "      policy { write Org",
+        `      aggregate InviteLog has crud { email: string }
+      workflow RecordInvite {
+        member: Members.Member id
+        create(e: Members.MemberInvited) by e.member {
+          let l = InviteLog.create(email: e.email)
+        }
+      }
+      policy { write Org`,
+      );
     const { diagnostics } = await parseString(src, { validate: true });
     expect(diagnostics.filter((d) => d.severity === 1).map((d) => d.message)).toEqual([]);
   });
