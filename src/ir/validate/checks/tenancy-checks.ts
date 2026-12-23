@@ -4,6 +4,7 @@ import { backendPlatformNames, descriptorFor, factsFor } from "../../../platform
 import { foldEventOrgs, foldTenancyVerdict } from "../../enrich/fold-tenancy.js";
 import { servesUnseenClosing } from "../../plan/closed-org.js";
 import { orglessTenantRefs } from "../../plan/event-org.js";
+import { admitsNobody } from "../../plan/org-admission.js";
 import { isStatelessWorkflow } from "../../plan/workflow-stateless.js";
 import type { ExprIR, SystemIR, TypeIR } from "../../types/loom-ir.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
@@ -598,6 +599,18 @@ function validateTenantSources(sys: SystemIR, diags: LoomDiagnostic[]): void {
         code: "loom.tenancy-registry-remote-unsupported",
         message: diagMessage("loom.tenancy-registry-remote-unsupported", {
           deployable: d.name,
+          registry: sys.tenancy.registryName,
+        }),
+        source,
+      });
+    // Asked only of a deployable hosting the registry: the rule above covers the rest.
+    if (admitsNobody(sys, d.contextNames, t))
+      diags.push({
+        severity: "error",
+        code: "loom.tenancy-nobody-enters",
+        message: diagMessage("loom.tenancy-nobody-enters", {
+          deployable: d.name,
+          source: `${t.kind} "${t.name}"`,
           registry: sys.tenancy.registryName,
         }),
         source,

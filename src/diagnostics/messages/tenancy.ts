@@ -68,6 +68,11 @@ export const messages = {
     `deployable '${p.deployable}' takes its org from a header or path but does not host the tenant ` +
     `registry '${p.registry}': resolving an org through another deployable is not supported.  Host the ` +
     `registry's context here, or take the org from the token claim.`,
+  "loom.tenancy-nobody-enters": (p: { deployable: unknown; source: unknown; registry: unknown }) =>
+    `deployable '${p.deployable}' takes its org from \`tenant: ${p.source}\`, which only names an org, ` +
+    `and nothing here lets a caller into one, so every request into an org would answer 403.  Let members in ` +
+    `(\`tenancy using ${p.registry} { membership using … }\`), let a rule read every org ` +
+    `(\`allow on ${p.registry} when …\`), or take the org from the token (\`tenant: user.<claim>\`).`,
   "loom.tenancy-registry-remote-unsupported#closable": (p: {
     deployable: unknown;
     registry: unknown;

@@ -18,7 +18,7 @@
 
 import type { AggregateIR, SystemIR, TenantSourceIR } from "../types/loom-ir.js";
 import { orgContextPlan } from "../util/org-context.js";
-import { accessRecord } from "./access-record.js";
+import { accessRecord, registryReadRung } from "./access-record.js";
 import {
   type MembershipRolePlan,
   membershipAdmitsSwitch,
@@ -67,4 +67,19 @@ export function orgAdmission(
       sys.tenancy?.claimField === "" && hostedMembershipRole(sys, hostedContextNames) !== undefined,
     recorded: accessRecord(sys) !== undefined,
   };
+}
+
+/** Can no caller ever work in an org on this deployable?  A header or path source
+ *  gives nobody a home org.  The caller then enters by a membership, whose check
+ *  behind the gate is what lets the registry be read without its tenancy filter,
+ *  or by a rule that reads every registry row.  With neither, every request is
+ *  refused. */
+export function admitsNobody(
+  sys: SystemIR,
+  hostedContextNames: readonly string[],
+  source: TenantSourceIR | undefined,
+): boolean {
+  if (source === undefined || source.kind === "claim") return false;
+  const admission = orgAdmission(sys, hostedContextNames, source);
+  return admission !== undefined && !admission.ignoresTenancyFilter && !registryReadRung(sys);
 }

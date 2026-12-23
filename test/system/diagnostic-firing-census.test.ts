@@ -5585,6 +5585,8 @@ system S {
 
   "loom.tenancy-join-unknown":
     "system S { user { id: string  tenantId: string } subdomain D { tenancy using Org context R { aggregate Org { name: string } } context C has multitenancy(Lab) { aggregate T { name: string } } } }",
+  // The header only names an org, and neither a membership nor a rule admits.
+  "loom.tenancy-nobody-enters": tenantSourceSys({}),
   // A gate on shared (`crossTenant`) data reading the caller's role in an org.
   "loom.tenancy-orgless-gate": `
 system S {
