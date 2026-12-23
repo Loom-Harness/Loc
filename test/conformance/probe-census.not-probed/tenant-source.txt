@@ -27,8 +27,6 @@ d: leak-scan on GET /api/projections/note_touches :: the deployable names its or
 d: leak-scan on GET /api/projections/note_touches :: the deployable names its org by header and the caller has no home org: a probe needs an org it is a member of, which the gate cannot set up yet
 d: leak-scan on GET /api/projections/note_touches/{key} :: the deployable names its org by header and the caller has no home org: a probe needs an org it is a member of, which the gate cannot set up yet
 d: leak-scan on GET /api/projections/note_touches/{key} :: the deployable names its org by header and the caller has no home org: a probe needs an org it is a member of, which the gate cannot set up yet
-d: leak-scan on GET /api/workflows/member_erase_everywhere/instances :: the deployable names its org by header and the caller has no home org: a probe needs an org it is a member of, which the gate cannot set up yet
-d: leak-scan on GET /api/workflows/member_erase_everywhere/instances/{id} :: the deployable names its org by header and the caller has no home org: a probe needs an org it is a member of, which the gate cannot set up yet
 d: mask on GET /api/member_erasures :: the deployable names its org by header and the caller has no home org: a probe needs an org it is a member of, which the gate cannot set up yet
 d: mask on GET /api/member_erasures/{id} :: the deployable names its org by header and the caller has no home org: a probe needs an org it is a member of, which the gate cannot set up yet
 d: mask on GET /api/members :: the deployable names its org by header and the caller has no home org: a probe needs an org it is a member of, which the gate cannot set up yet

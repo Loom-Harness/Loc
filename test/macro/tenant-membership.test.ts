@@ -8,9 +8,12 @@
 
 import { AstUtils } from "langium";
 import { describe, expect, it } from "vitest";
+import { anonymousRoutes, entrySurface } from "../../src/ir/plan/entry-surface.js";
+import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { type Aggregate, isAggregate, isBoundedContext } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/print-structural.js";
 import { CAPABILITIES_TAG } from "../../src/util/capability-tag.js";
+import { buildLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
 import { withPlurals } from "../_helpers/plurals.js";
 
@@ -65,7 +68,7 @@ const HAND = `
           precondition status == MemberStatus.active
           status := MemberStatus.left
         }
-        operation erase() {
+        operation erase() requires currentUser.isSystem || currentUser.permissions.contains(membersManage) {
           name := ""
           email := null
           status := MemberStatus.erased
@@ -80,7 +83,7 @@ const HAND = `
       event MemberUserErased { erasure: MemberErasure id  user: string }
       criterion MemberOfUser(u: string) of Member = user == u
       criterion ActiveMemberOfUser(u: string) of Member = user == u && status == MemberStatus.active
-      projection MyOrg {
+      projection MyOrg requires !currentUser.isSystem {
         org: Org id
         name: string?
         role: string
@@ -90,7 +93,7 @@ const HAND = `
         join Org as o on m.tenantId
         select org = m.tenantId, name = o.name, role = m.role
       }
-      queryHandler MyMemberships(): MyOrg[] {
+      queryHandler MyMemberships(): MyOrg[] requires !currentUser.isSystem {
         let r = MyOrg.all()
         return r
       }
@@ -99,7 +102,7 @@ const HAND = `
         let m = Member.get(cmd.member)
         m.erase()
       }
-      workflow MemberEraseEverywhere {
+      workflow MemberEraseEverywhere requires false {
         erasure: MemberErasure id
         create(e: MemberUserErased) by e.erasure {
           let rows = Member.all(MemberOfUser(e.user), page: { offset: 0, limit: 1000 }) ignoring tenantOwned
@@ -301,5 +304,56 @@ context C {
       system("aggregate Member is tenantOwned { }", "manage: membersManage"),
     );
     expect(decls.get("Aggregate Member")).toContain("mask unless false");
+  });
+});
+
+/** A `membership using` system under `enforcement: denyByDefault`: the author
+ *  writes an empty `Member`, the read policy of their own two aggregates, and
+ *  nothing for what the entry generates. */
+const DENY_BY_DEFAULT = `
+system Mem {
+  auth { provider: keycloak  enforcement: denyByDefault  oidc { issuer: env("I")  clientId: env("C")  audience: env("A") } }
+  roles { admin grants [membersManage] owner grants [membersManage] }
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  subdomain Core {
+    tenancy using Org { membership using Member(manage: membersManage, founderRole: owner) }
+    sensitivity { pii }
+    permissions { membersManage }
+    context People has handlers {
+      aggregate Org { name: string }
+      aggregate Member is tenantOwned { }
+      policy {
+        read Org requires !currentUser.isSystem
+        read Member requires !currentUser.isSystem
+      }
+    }
+  }
+  api MemApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource state { for: People, kind: state, use: primary }
+  deployable d { platform: node  contexts: [People]  dataSources: [state]  serves: MemApi  port: 4000  auth: required  tenant: user.tenantId }
+}`;
+
+describe("`membership using` under denyByDefault", () => {
+  it("compiles: every member it generates carries its gate", async () => {
+    const loom = await buildLoomModel(withPlurals(DENY_BY_DEFAULT));
+    const diags = validateLoomModel(loom);
+    expect(diags.filter((d) => d.severity === "error").map((d) => d.message)).toEqual([]);
+    // The erasure request's reads stay refused until a `policy` line opens them.
+    expect(
+      diags.filter((d) => d.source?.startsWith("People/MemberErasure")).map((d) => d.code),
+    ).toEqual(["loom.default-deny-by-id-ungated", "loom.default-deny-list-ungated"]);
+  });
+
+  it("answers the own-memberships feed and the registry search to signed-in callers only", async () => {
+    const loom = await buildLoomModel(withPlurals(DENY_BY_DEFAULT));
+    const sys = loom.systems[0]!;
+    const contexts = sys.subdomains.flatMap((s) => s.contexts);
+    const surface = entrySurface({ deployable: sys.deployables[0]!, contexts, sys });
+    const paths = surface.entries.flatMap((e) =>
+      e.trigger.via === "http" ? [e.trigger.path] : [],
+    );
+    expect(paths).toEqual(expect.arrayContaining(["/api/me/memberships", "/api/orgs/search"]));
+    expect(anonymousRoutes(surface).filter((r) => /member|org/i.test(r))).toEqual([]);
   });
 });

@@ -101,10 +101,10 @@ system Mem {
     let rg = api.members.getById(g)
     expect(rg.status).toBe("erased")
     expect(rg.email).toBe(null)
-    // The fan-out workflow has no header gate and a shared event starts it: its
-    // instance has no org, so nobody reads it.
-    expect(api.memberEraseEverywhere.instances().count()).toBe(0)
-    expect(api.memberEraseEverywhere.instance(api.memberErasures.all().items.first().id)).toThrow(404)
+    // A shared event starts the fan-out workflow, so its instance has no org
+    // and no reader: its instance reads are closed.
+    expect(api.memberEraseEverywhere.instances()).toThrow(403)
+    expect(api.memberEraseEverywhere.instance(api.memberErasures.all().items.first().id)).toThrow(403)
   }
 
   test e2e "a member's profile is masked for a caller the reader rule refuses" against d {
@@ -250,6 +250,19 @@ system Mem {
     let erased = api.members.getById(m)
     expect(erased.status).toBe("erased")
     expect(erased.name).toBe("")
+  }
+
+  test e2e "erasing a membership needs the manage permission" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    let c = api.members.create({ email: "cal@x.test", role: "clerk" })
+    let v = api.members.create({ email: "vic@x.test", role: "viewer" })
+    // A member without it erases nobody, their own row included: their own
+    // erasure is the request they file (`memberErasures`).
+    as { id: "cal", tenantId: "acme", email: "cal@x.test", emailVerified: true }
+    expect(api.members.erase(v)).toThrow(403)
+    expect(api.members.erase(c)).toThrow(403)
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    expect(api.members.getById(v).status).toBe("invited")
   }
 
   test e2e "a person grantee must be an active member of the sharing org" against d {

@@ -29,6 +29,11 @@
     }
   },
   "authzGate": {
+    "workflowInstances GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
+    "workflowInstances GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate",
+    "explicitHandler GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
+    "explicitHandler GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate",
+    "explicitHandler GET /api/me/memberships": "signedInGate",
     "explicitHandler POST /api/doc_shares/{id}/revoke": "sharedTenancyIdentity",
     "explicitHandler GET /api/doc_shares/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/doc_shares": "sharedTenancyIdentity",

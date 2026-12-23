@@ -707,9 +707,29 @@ Into H: `user` (optional until the row is bound), `role`, `name` (`""` until bou
 - `create(email, role)` — the invite. Gated by `currentUser.isSystem || currentUser.permissions.contains(M)`; its request carries only `email` and `role` (the bind writes `user` and `name`), it refuses a missing e-mail, writes a row with no user and raises `HInvited { member, email, role }`, the hook an author sends mail from.
 - `operation changeRole(role)` and `operation revoke()` (status `revoked`) — the same gate, on an invited or active row. `remove` is the aggregate's delete verb (`H.remove(h)`), so the operation is `revoke`.
 - `operation leave()` — the member's own act.
-- `operation erase()` — blanks `name` and `email`, status `erased`.
+- `operation erase()` — blanks `name` and `email`, status `erased`. The invite's gate, which the system principal of the erase-everywhere workflow passes. A person erases their own memberships by creating an `HErasure`.
 
-Beside H: `enum HStatus { invited active left revoked erased }`, `published event HInvited is tenantOwned` (carries the invited row's org; published, so a listener in another context — the registry's — can take it), `aggregate HErasure` (the data subject's request, shared data; its `create` emits `HUserErased`), `event HUserErased` (shared: it carries no org), `criterion HOfUser`, and `workflow HEraseEverywhere`, which reads the user's memberships `ignoring tenantOwned` and sends `HEraseOne` for each inside `with organizationContext.org = m.tenantId { … }` (its handler runs `erase()`). H also carries `derived org: string = tenantId` (the row's tenant on the wire), and the context gets `projection My<Registry> { org: <Registry> id  name: string?  role: string }` — the caller's own active memberships in every tenant, read `ignoring tenantOwned` and joined to the registry for the name — read by `queryHandler MyMemberships(): My<Registry>[]`: the tenant switcher's "Your orgs" source — which `routes` mounts org-less on an api that routes H's subdomain, `route GET "/me/memberships" -> Ctx.MyMemberships` (a route the author writes at that path wins); on node a signed-in caller with no membership in the operating org still reaches that feed and `GET /api/auth/me` (`currentUser.role` reads null there), and no other route — unless the registry rung admitted their switch into that org, an access-recorded entry that needs no membership (`currentUser.role` reads null, so a role gate refuses them).
+Beside H: `enum HStatus { invited active left revoked erased }`, `published event HInvited is tenantOwned` (carries the invited row's org; published, so a listener in another context — the registry's — can take it), `aggregate HErasure` (the data subject's request, shared data; its `create` emits `HUserErased`), `event HUserErased` (shared: it carries no org), `criterion HOfUser`, and `workflow HEraseEverywhere`, which reads the user's memberships `ignoring tenantOwned` and sends `HEraseOne` for each inside `with organizationContext.org = m.tenantId { … }` (its handler runs `erase()`). H also carries `derived org: string = tenantId` (the row's tenant on the wire), and the context gets `projection My<Registry> { org: <Registry> id  name: string?  role: string }` — the caller's own active memberships in every tenant, read `ignoring tenantOwned` and joined to the registry for the name — read by `queryHandler MyMemberships(): My<Registry>[]`: the tenant switcher's "Your orgs" source, both gated `requires !currentUser.isSystem` (any signed-in caller, never an anonymous one) — which `routes` mounts org-less on an api that routes H's subdomain, `route GET "/me/memberships" -> Ctx.MyMemberships` (a route the author writes at that path wins); on node a signed-in caller with no membership in the operating org still reaches that feed and `GET /api/auth/me` (`currentUser.role` reads null there), and no other route — unless the registry rung admitted their switch into that org, an access-recorded entry that needs no membership (`currentUser.role` reads null, so a role gate refuses them).
+
+**Default deny.** Every member the entry writes carries its gate, so under `enforcement: denyByDefault` the author writes only the read policy of their own aggregates:
+
+```ddd
+aggregate Member is tenantOwned { }
+policy { read Org requires !currentUser.isSystem  read Member requires !currentUser.isSystem }
+// unfold, among the rest:
+//   operation erase() requires currentUser.isSystem || currentUser.permissions.contains(M) { … }
+//   projection MyOrg requires !currentUser.isSystem { … }
+//   queryHandler MyMemberships(): MyOrg[] requires !currentUser.isSystem { … }
+//   workflow MemberEraseEverywhere requires false { … }
+//   workflow MemberFounding requires false { … }          // with `founderRole:`
+```
+
+```ts
+// node: the operation's gate
+if (!(currentUser.isSystem === true || currentUser.permissions.includes("core.membersManage"))) throw new ForbiddenError(…);
+```
+
+The two workflows' instance reads are closed because an instance is started by an event with no tenant. `HErasure`'s reads are refused until a `policy { read HErasure requires … }` line opens them; leaving it out is a warning.
 
 **Joining.** A member joins through the invited row. On a request whose caller holds no active row in the operating org, the server first binds every invited row addressed to the caller's e-mail, when `currentUser.emailVerified` is true: the e-mail is compared case-insensitively, a row invited more than `inviteTtl` days ago (14 by default) never binds (a row with no `invitedAt`, such as a seed row, does), and binding sets `user`, `status` active and, when the principal declares `name`, the member's name. There is no accept step. A bound member's requests never run it, and the e-mail is never read again once bound. The bind runs on any request, so the own-memberships feed (the landing page's read) binds the caller's invites in every org at once.
 

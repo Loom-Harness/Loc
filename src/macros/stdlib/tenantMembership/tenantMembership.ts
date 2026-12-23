@@ -24,7 +24,8 @@
 //   operation changeRole(role), revoke() — the same gate (`remove` is the
 //     repository's read name)
 //   operation leave()   — the member's own act (`requires user == currentUser.id`)
-//   operation erase()   — blanks name and email, status erased
+//   operation erase()   — blanks name and email, status erased; the invite's
+//     gate, which the system principal of the erase-everywhere fan-out passes
 // `name` and `email` are `sensitive(pii)` and read-masked `unless R()`; with no
 // `profileReaders` nobody reads them (`mask unless false`).
 //
@@ -42,7 +43,8 @@
 //   criterion ActiveHOfUser(u) of H = user == u && status == HStatus.active
 //   projection My<Registry> { org, name, role } and
 //   queryHandler MyMemberships(): My<Registry>[] — the caller's own active memberships in
-//     every tenant (`ignoring tenantOwned`: the org switcher's feed); `routes`
+//     every tenant (`ignoring tenantOwned`: the org switcher's feed), both
+//     gated to a signed-in caller; `routes`
 //     mounts it org-less, `route GET "/me/memberships" -> Ctx.MyMemberships`
 //   workflow HFounding — with `founderRole: F`, on <Registry>Founded: unless
 //     the org names no owner, `send HInviteFounder` inside `with
@@ -52,6 +54,11 @@
 //     user across tenants (`ignoring tenantOwned`) and sends `HEraseOne` for each
 //     inside `with organizationContext.org = m.tenantId { … }`, the row's own
 //     tenant; its handler loads the row and runs `erase()`
+//
+// Every member it writes carries its gate, so the entry compiles under
+// `enforcement: denyByDefault`.  The two workflows' instance reads are closed
+// (`requires false`): an instance is started by a tenant-less event, so it has
+// no tenant and no reader.
 //
 // The permission `P` and the policy `R` are the author's and are not emitted.
 // Every member is an ordinary declaration: a same-named authored one wins
@@ -102,6 +109,7 @@ import {
   memberAccess,
   namedType,
   nameRef,
+  not,
   nowExpr,
   nullLit,
   objectLit,
@@ -277,6 +285,10 @@ export default defineMacro({
           args: [nameRef(manage)],
         }),
       );
+    // The caller's own memberships are read by any signed-in caller, a member of
+    // the operating tenant or not.  Never `requires true`, which would answer an
+    // anonymous request.
+    const signedIn = (): Expression => not(memberAccess(nameRef("currentUser"), "isSystem"));
     const live = (): Expression =>
       binaryExpr(
         binaryExpr(nameRef("status"), "==", status("active")),
@@ -347,6 +359,7 @@ export default defineMacro({
         "erase",
         [],
         [
+          requiresStmt(manages()),
           assignStmt("name", stringLit("")),
           assignStmt("email", nullLit()),
           assignStmt("status", status("erased")),
@@ -429,8 +442,10 @@ export default defineMacro({
           { field: "name", expr: memberAccess(nameRef("o"), registryLabelField(host, registry)) },
           { field: "role", expr: memberAccess(nameRef("m"), "role") },
         ],
+        signedIn(),
       ),
       queryHandler(n.feed, [], namedType(feedRow, { array: true }), [
+        requiresStmt(signedIn()),
         letStmt("r", memberAccess(nameRef(feedRow), "all", { call: true, args: [] })),
         returnStmt(nameRef("r")),
       ]),
@@ -449,39 +464,45 @@ export default defineMacro({
           callStmt(["m", "erase"]),
         ],
       ),
-      workflowDecl(n.workflow, [
-        field("erasure", idRef(n.erasure)),
-        workflowCreate(
-          [param("e", namedType(n.erased))],
-          [
-            letStmt(
-              "rows",
-              ignoring(
-                memberAccess(nameRef(n.repository), "all", {
-                  call: true,
-                  args: [callExpr(n.criterion, [{ value: memberAccess(nameRef("e"), "user") }])],
-                  namedArgs: [
-                    {
-                      name: "page",
-                      value: objectLit([
-                        { name: "offset", value: intLit(0) },
-                        { name: "limit", value: intLit(FAN_OUT_LIMIT) },
-                      ]),
-                    },
-                  ],
-                }),
-                "tenantOwned",
+      workflowDecl(
+        n.workflow,
+        [
+          field("erasure", idRef(n.erasure)),
+          workflowCreate(
+            [param("e", namedType(n.erased))],
+            [
+              letStmt(
+                "rows",
+                ignoring(
+                  memberAccess(nameRef(n.repository), "all", {
+                    call: true,
+                    args: [callExpr(n.criterion, [{ value: memberAccess(nameRef("e"), "user") }])],
+                    namedArgs: [
+                      {
+                        name: "page",
+                        value: objectLit([
+                          { name: "offset", value: intLit(0) },
+                          { name: "limit", value: intLit(FAN_OUT_LIMIT) },
+                        ]),
+                      },
+                    ],
+                  }),
+                  "tenantOwned",
+                ),
               ),
-            ),
-            forStmt("m", nameRef("rows"), [
-              withStmt("organizationContext.org", memberAccess(nameRef("m"), "tenantId"), [
-                sendStmt(n.eraseOne, [{ name: "member", value: memberAccess(nameRef("m"), "id") }]),
+              forStmt("m", nameRef("rows"), [
+                withStmt("organizationContext.org", memberAccess(nameRef("m"), "tenantId"), [
+                  sendStmt(n.eraseOne, [
+                    { name: "member", value: memberAccess(nameRef("m"), "id") },
+                  ]),
+                ]),
               ]),
-            ]),
-          ],
-          { correlation: memberAccess(nameRef("e"), "erasure") },
-        ),
-      ]),
+            ],
+            { correlation: memberAccess(nameRef("e"), "erasure") },
+          ),
+        ],
+        boolLit(false),
+      ),
     ];
     const founderRole = (ctx.args.founderRole as { name?: string } | undefined)?.name;
     if (founderRole) {
@@ -509,23 +530,27 @@ export default defineMacro({
             ),
           ],
         ),
-        workflowDecl(n.founding, [
-          field("org", idRef(ctx.facts.tenancyRegistry)),
-          workflowCreate(
-            [param("e", namedType(event))],
-            [
-              ifStmt(binaryExpr(founded("owner"), "!=", nullLit()), [
-                withStmt("organizationContext.org", founded("org"), [
-                  sendStmt(n.inviteFounder, [
-                    { name: "email", value: founded("owner") },
-                    { name: "role", value: nameRef(founderRole) },
+        workflowDecl(
+          n.founding,
+          [
+            field("org", idRef(ctx.facts.tenancyRegistry)),
+            workflowCreate(
+              [param("e", namedType(event))],
+              [
+                ifStmt(binaryExpr(founded("owner"), "!=", nullLit()), [
+                  withStmt("organizationContext.org", founded("org"), [
+                    sendStmt(n.inviteFounder, [
+                      { name: "email", value: founded("owner") },
+                      { name: "role", value: nameRef(founderRole) },
+                    ]),
                   ]),
                 ]),
-              ]),
-            ],
-            { correlation: founded("org") },
-          ),
-        ]),
+              ],
+              { correlation: founded("org") },
+            ),
+          ],
+          boolLit(false),
+        ),
       );
     }
     return [...members, ...siblings.map((s) => ctx.sibling!(s))];

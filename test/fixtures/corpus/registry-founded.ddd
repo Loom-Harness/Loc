@@ -161,6 +161,13 @@ system RegistryFounded {
     expect(sent.first().role).toBe("admin")
   }
 
+  test e2e "the founding listener's instances have no org and no reader" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
+    let o = api.orgs.create({ name: "Hidden", owner: "hal@hidden.test" })
+    expect(api.memberFounding.instances()).toThrow(403)
+    expect(api.memberFounding.instance(o.id)).toThrow(403)
+  }
+
   test e2e "an org founded with no owner invites nobody" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
     let before = api.inviteLogs.all().items.length

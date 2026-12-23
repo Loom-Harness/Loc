@@ -23,8 +23,6 @@ d: invariant on POST /api/orgs/{id}/update :: the deployable names its org by pa
 d: leak-scan on GET /api/me/memberships :: the deployable names its org by path and the caller has no home org: a probe needs an org it is a member of, which the gate cannot set up yet
 d: leak-scan on GET /api/orgs/search :: the deployable names its org by path and the caller has no home org: a probe needs an org it is a member of, which the gate cannot set up yet
 d: leak-scan on GET /api/projections/my_org :: the deployable names its org by path and the caller has no home org: a probe needs an org it is a member of, which the gate cannot set up yet
-d: leak-scan on GET /api/workflows/member_erase_everywhere/instances :: the deployable names its org by path and the caller has no home org: a probe needs an org it is a member of, which the gate cannot set up yet
-d: leak-scan on GET /api/workflows/member_erase_everywhere/instances/{id} :: the deployable names its org by path and the caller has no home org: a probe needs an org it is a member of, which the gate cannot set up yet
 d: mask on GET /api/member_erasures :: the deployable names its org by path and the caller has no home org: a probe needs an org it is a member of, which the gate cannot set up yet
 d: mask on GET /api/member_erasures/{id} :: the deployable names its org by path and the caller has no home org: a probe needs an org it is a member of, which the gate cannot set up yet
 d: mask on GET /api/members :: the deployable names its org by path and the caller has no home org: a probe needs an org it is a member of, which the gate cannot set up yet
