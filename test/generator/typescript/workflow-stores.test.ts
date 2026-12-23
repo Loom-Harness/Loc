@@ -82,7 +82,7 @@ describe("the workflow instances' store", () => {
 
   it.each([false, true])("opens a tenancy's instances for a caller (mikro: %s)", (mikro) => {
     const reads = "(db: Db, within: PrincipalScope<User>)";
-    const runs = "(db: Db, within: Caller<User>)";
+    const runs = "(db: Db, within: PrincipalScope<User> | ReactionScope<User>)";
     expect(openers(owned, mikro)).toEqual({
       [`openTabInstances${reads}`]: ["all", "get"],
       [`openTabRun${runs}`]: ["load", "predatesOrgs", "save"],
