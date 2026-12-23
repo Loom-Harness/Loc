@@ -11,10 +11,13 @@
 // The plan (which routes, which fields) is `src/ir/plan/org-switch.ts`, carried
 // by the frontend contract.  Pack-independent: the controls are native ones.
 
-import { LINK_TENANT_PARAM } from "../../ir/plan/link-tenant.js";
 import type { OrgSwitchFacts } from "../../ir/plan/org-switch.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
-import { ACCESS_REASON_HEADER, ORG_CONTEXT_HEADER } from "../../util/principal.js";
+import {
+  ACCESS_REASON_HEADER,
+  LINK_TENANT_PARAM,
+  ORG_CONTEXT_HEADER,
+} from "../../util/principal.js";
 import { routeHookName } from "../_frontend/routes-module.js";
 
 export const REACT_TENANT_LIB_PATH = "src/lib/tenant.ts";

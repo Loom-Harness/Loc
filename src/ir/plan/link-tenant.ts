@@ -11,9 +11,6 @@ import type { ApiIR, BoundedContextIR } from "../types/loom-ir.js";
 import { routeOperationsOf } from "../util/route-operations.js";
 import { routeReadRefusal } from "./page-calls.js";
 
-/** The query parameter a link names its tenant with. */
-export const LINK_TENANT_PARAM = "tenant";
-
 export interface LinkOnlyRoute {
   api: string;
   operationId: string;

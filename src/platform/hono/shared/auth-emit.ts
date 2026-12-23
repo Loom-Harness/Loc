@@ -27,7 +27,6 @@ import {
   effectivePermissions,
   roleGrantsTable,
 } from "../../../ir/plan/effective-permissions.js";
-import { LINK_TENANT_PARAM } from "../../../ir/plan/link-tenant.js";
 import {
   type MembershipBindPlan,
   membershipAdmitsSwitch,
@@ -61,6 +60,7 @@ import { lines } from "../../../util/code-builder.js";
 import {
   ACCESS_REASON_HEADER,
   ACCESS_REASON_MAX_LENGTH,
+  LINK_TENANT_PARAM,
   ORG_CONTEXT_HEADER,
   PRINCIPAL_ROLE,
   TENANT_PATH_HEADER,
