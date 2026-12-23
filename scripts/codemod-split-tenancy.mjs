@@ -9,8 +9,7 @@
 //   - a moved declaration takes its comments along; the criteria, retrievals and
 //     repositories of a moved aggregate, its seed rows and its policy rules follow it;
 //   - the context that stays gains `multitenancy` in its header, and the
-//     `tenantOwned` it now implies is dropped from its aggregates and events
-//     (not in a model listed with `keepWord`);
+//     `tenantOwned` it now implies is dropped from its aggregates and events;
 //   - a type that names a declaration across the split is qualified;
 //   - each new context gets a `resource` on the storage the old one uses, and
 //     joins `contexts:` / `dataSources:` wherever the old one is listed;
@@ -76,8 +75,7 @@ const PLAN = {
   "system-gate": [registry("Desk")],
   "tenancy-gated": [{ from: "Billing", to: { Plans: ["Plan"] } }],
   "tenancy-hierarchy": [registry("Books")],
-  // Its subject is the hand-written capability, which stays legal beside the word.
-  "tenancy-owned": [{ from: "Billing", to: { Plans: ["Plan"] }, keepWord: true }],
+  "tenancy-owned": [{ from: "Billing", to: { Plans: ["Plan"] } }],
   "tenancy-registry-document": [registry("Books", "Org", ["AccessRecord"])],
   "tenant-links-sharing": [registry("Directory", "Org", [], "Orgs")],
   "tenant-links": [registry("Directory", "Org", [], "Orgs")],
@@ -305,7 +303,7 @@ function dropWord(text) {
 const withWord = (header) =>
   /\bhas\b/.test(header) ? `${header}, multitenancy` : `${header} has multitenancy`.trim();
 
-function split(src, { from, to, keepWord, subdomain }) {
+function split(src, { from, to, subdomain }) {
   const ctx = findContext(src, from);
   if (!ctx) throw new Error(`no context ${from}`);
   if (/\bmultitenancy\b/.test(ctx.header)) return src;
@@ -365,7 +363,7 @@ function split(src, { from, to, keepWord, subdomain }) {
     const inner = texts.join("\n").replace(/^(?:[ \t]*\n)+/, "");
     return `${ctx.indent}context ${name} ${header} {\n${inner}\n${ctx.indent}}`;
   };
-  const kept = parts.get(undefined).map((t) => qualify(keepWord ? t : dropWord(t), from));
+  const kept = parts.get(undefined).map((t) => qualify(dropWord(t), from));
   const moved = Object.keys(to).map((c) =>
     render(
       c,
