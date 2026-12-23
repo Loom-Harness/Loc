@@ -130,11 +130,13 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  exit proof (`member-model.ts`) is where those gates are driven.  Four are
  *  builtin-records-ungated's: the by-id, retry and discard gates of a
  *  `DeadLetter` and an `AuditEntry`, whose rows no request creates; its ladder
- *  refuses a caller on each.  Three are foreign-id-two-databases', the
+ *  refuses a caller on each.  Eight are tenant-source's folded projection: its
+ *  tenant floor under a header source, on rows no route writes; that fixture's
+ *  `test e2e` drives both orgs.  Three are foreign-id-two-databases', the
  *  same three its one-database parent foreign-id-check has: the registry `Org`
  *  has no create, so no probe can seed a row for its reads.  Three more are
  *  sibling-read-two-databases', as its parent sibling-read-policy has them. */
-const NOT_PROBED_CEILING = 480;
+const NOT_PROBED_CEILING = 488;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {

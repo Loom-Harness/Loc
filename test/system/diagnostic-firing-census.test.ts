@@ -3197,6 +3197,19 @@ system S {
 }
 }
 migration "m" { A.Note -> B.Note }`,
+  "loom.migration-move-across-deployable-databases": `
+system S {
+  subdomain D {
+    context A { aggregate Keep has crud { name: string } }
+    context B { aggregate Note has crud { name: string } }
+  }
+  storage pg { type: postgres }
+  storage pg2 { type: postgres }
+  resource aState { for: A, kind: state, use: pg }
+  resource bState { for: B, kind: state, use: pg2 }
+  deployable d { platform: node, contexts: [A, B], dataSources: [aState, bState], port: 3000, serves: none }
+}
+migration "m" { A.Note -> B.Note }`,
   "loom.migration-step-ambiguous": `
 system S {
   subdomain D {
