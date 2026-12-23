@@ -227,7 +227,8 @@ test.describe("on an OPFS cluster", () => {
     // the dialog recorded, with nothing left to record.
     await expect(badge(page)).toHaveCount(0, { timeout: 60_000 });
     await openMigrations(page);
-    await expect(status(page)).toContainText(/1 recorded · head Sales Initial \(\d+\) · nothing unrecorded/, {
+    // Two entries: the context's chain and the deployable's runtime tables.
+    await expect(status(page)).toContainText(/2 recorded · head Sales Initial \(\d+\) · nothing unrecorded/, {
       timeout: 30_000,
     });
 
