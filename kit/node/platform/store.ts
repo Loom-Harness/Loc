@@ -1,0 +1,86 @@
+// What a store is opened with: the database as an opaque handle, and whose rows
+// it may touch.  A store is the only module that reads or writes its rows.
+//
+//   openTotals(db, caller).all()                                     // a read
+//   foldIntoTotals(db, tenantScope(org, "fold Paid into Totals"), …)  // one tenant's row
+//   openOutbox(db, systemScope("outbox relay"))                      // a platform table
+//
+// Each store names the kind of scope it takes, so one opened at boot, where
+// there is no caller, does not compile.  Every access without a caller gives its
+// reason as a string: a search for `tenantScope(` and `systemScope(` lists them.
+
+/** The database as code outside a store holds it.  A connection and a
+ *  transaction, drizzle's or MikroORM's, are both one; it has no query method. */
+export type Db = { readonly transaction: unknown } | { readonly transactional: unknown };
+
+/** The queryable handle behind a `Db`.  Only a store module may import it. */
+export function sqlOf<Handle>(db: Db): Handle {
+  return db as unknown as Handle;
+}
+
+// The mark is a PRIVATE class member, not a symbol key: object spread keeps a
+// symbol key, so `{ ...scope, tenant: other }` would still pass as a scope.
+declare class Minted {
+  private readonly minted: true;
+}
+
+/** The signed-in caller of a request, working in `tenant`: the tenant in use,
+ *  which is not always the one the caller's token names.  Null without tenancy. */
+export type PrincipalScope<User> = {
+  readonly kind: "principal";
+  readonly user: User;
+  readonly tenant: string | null;
+} & Minted;
+
+/** A body an event or a timer started: it runs as the system user of the
+ *  event's tenant.  A command such a body sends runs as a `principal`, because
+ *  its handler's own gates apply. */
+export type ReactionScope<User> = {
+  readonly kind: "reaction";
+  readonly user: User;
+  readonly tenant: string | null;
+  readonly why: string;
+} & Minted;
+
+/** A request with no signed-in user.  No store of tenant-owned rows takes it. */
+export type AnonymousScope = { readonly kind: "anonymous" } & Minted;
+
+/** One tenant's rows, for code that runs as nobody. */
+export type TenantScope = {
+  readonly kind: "tenant";
+  readonly tenant: string;
+  readonly why: string;
+} & Minted;
+
+/** Platform rows, which belong to no tenant. */
+export type SystemScope = { readonly kind: "system"; readonly why: string } & Minted;
+
+/** Whoever a body runs for.  The entry point makes it and hands it to the body. */
+export type Caller<User> = PrincipalScope<User> | ReactionScope<User> | AnonymousScope;
+
+export function principalScope<User extends object>(
+  user: User,
+  tenant: string | null,
+): PrincipalScope<User> {
+  return { kind: "principal", user, tenant } as PrincipalScope<User>;
+}
+
+export function reactionScope<User extends object>(
+  user: User,
+  tenant: string | null,
+  why: string,
+): ReactionScope<User> {
+  return { kind: "reaction", user, tenant, why } as ReactionScope<User>;
+}
+
+export function anonymousScope(): AnonymousScope {
+  return { kind: "anonymous" } as AnonymousScope;
+}
+
+export function tenantScope(tenant: string, why: string): TenantScope {
+  return { kind: "tenant", tenant, why } as TenantScope;
+}
+
+export function systemScope(why: string): SystemScope {
+  return { kind: "system", why } as SystemScope;
+}
