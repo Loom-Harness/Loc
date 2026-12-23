@@ -8,6 +8,7 @@ import { NodeFileSystem } from "langium/node";
 import { expectCompletion } from "langium/test";
 import { describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
+import { VALUE_MENUS } from "../../../src/language/validators/value-menus.js";
 import { BUILTIN_PACK_LATEST } from "../../../src/util/builtin-formats.js";
 import { registeredSourceTypes } from "../../../src/util/source-types.js";
 
@@ -25,6 +26,13 @@ async function labelsAt(text: string): Promise<string[]> {
 }
 
 describe("registry-name LSP completion", () => {
+  it("offers a closed value menu's values at its slot", async () => {
+    const kinds = await labelsAt("system S { resource r { kind: <|> } }");
+    expect(kinds).toEqual(expect.arrayContaining(VALUE_MENUS.Resource!.kind!.values as string[]));
+    const fw = await labelsAt("system S { ui U { framework: <|> } }");
+    expect(fw).toEqual(expect.arrayContaining(VALUE_MENUS.Ui!.framework!.values as string[]));
+  });
+
   it("offers every registered sourceType at `storage { type: … }`", async () => {
     const labels = await labelsAt("system S { storage pg { type: <|> } }");
     expect(labels).toEqual(expect.arrayContaining(registeredSourceTypes()));

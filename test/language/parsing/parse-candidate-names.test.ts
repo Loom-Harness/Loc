@@ -1,7 +1,7 @@
 // A parse error's "Expected one of: …" list names the alternatives the author
 // was choosing between.  Where a NAME was legal, `<ID>` already stands for
 // every word a name rule admits — including each name rule's own extras
-// (`NameRefIdent`'s `create`/`contains`/…, `LooseName`'s `from`/`await`/…),
+// (`NameCore`'s `create`/`contains`/…, `LooseName`'s `id`),
 // which are not in the shared soft-keyword set.  Listing those extras put
 // five spellings of "a name" ahead of the real alternatives:
 //
@@ -28,7 +28,7 @@ function firstError(src: string): string {
 }
 
 describe("parse-error candidates omit name-only keywords", () => {
-  it("`for … in [` lists only <ID>, not NameRefIdent's extras", () => {
+  it("`for … in [` lists only <ID>, not the name rule's extras", () => {
     const msg = firstError(handler("for channel in [1, 2] {\n    }"));
     expect(msg).toBe("Unexpected '['. Expected one of: <ID>.");
   });
@@ -42,14 +42,14 @@ describe("parse-error candidates omit name-only keywords", () => {
     // `send` or an expression (grammar `LetStmt`) — so it is that alternation's
     // first tokens, not the `Expression` rule's own.
     expect(firstError(handler("let x = ?"))).toBe(
-      "Unexpected '?'. Expected one of: 'match', '!', '-', '{', '(' (+17 more).",
+      "Unexpected '?'. Expected one of: 'match', '!', '-', '{', '(' (+18 more).",
     );
   });
 
   it("a bad call argument leads with the throw-kind slot, not LooseName's labels", () => {
     const msg = firstError(handler("let x = q.max(, 1)"));
     expect(msg).toContain(
-      "Expected one of: 'precondition', 'invariant', 'id', 'ignoring', 'match'",
+      "Expected one of: 'precondition', 'invariant', 'ignoring', 'id', 'match'",
     );
     for (const w of ["await", "from", "contains"]) expect(msg).not.toContain(`'${w}'`);
   });
@@ -58,7 +58,7 @@ describe("parse-error candidates omit name-only keywords", () => {
 describe("isNameOnlyKeywordIn — read off the grammar per rule", () => {
   it("a name rule's own extras are names inside it", () => {
     for (const w of ["contains", "create", "destroy", "ignoring", "page"]) {
-      expect(isNameOnlyKeywordIn("NameRefIdent", w), w).toBe(true);
+      expect(isNameOnlyKeywordIn("NameCore", w), w).toBe(true);
     }
     for (const w of ["await", "from", "id"])
       expect(isNameOnlyKeywordIn("LooseName", w), w).toBe(true);

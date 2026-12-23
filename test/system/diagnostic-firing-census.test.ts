@@ -7,6 +7,7 @@ import { type ToolkitOptions, validate } from "../../src/api/index.js";
 import { codeOfMessageKey, DIAGNOSTIC_MESSAGES } from "../../src/diagnostics/messages.js";
 import { fsDesignPackInspector } from "../../src/generator/_packs/loader-fs.js";
 import { TABLE_FILTER_FRAMEWORKS } from "../../src/ir/validate/checks/ui-collection-display-checks.js";
+import { VALUE_MENUS } from "../../src/language/validators/value-menus.js";
 import { FLUTTER_UNRENDERED_PRIMITIVES } from "../../src/util/flutter-deferred-primitives.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { withPlurals } from "../_helpers/plurals.js";
@@ -6752,6 +6753,15 @@ system Reserved {
   user { id: guid  isSystem: bool }
   subdomain S { context C { aggregate A has crud { name: string } } }
 }`,
+  "loom.value-unknown": `
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Thing has crud { name: string }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: stat, use: pg }
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
+}`,
   // V7 — a value-object field read straight into a text slot.
   "loom.valueobject-in-text-slot": uiPage(
     `QueryView { of: Item.all, data: rows => For { each: rows, i => Text { i.place } } }`,
@@ -7432,7 +7442,7 @@ const UNREACHABLE_PINS: Record<string, string> = {
 // the pin's reason is re-evaluated on every run:
 //
 //   "covers-every-frontend" — the set covers every `framework:` the grammar
-//                             admits.  Latent until a new framework lands.
+//                             value menu admits.  Latent until a new one lands.
 //   "empty"                 — the gate fires only for members of SET, and SET
 //                             has none.  Latent until something is added.
 //
@@ -7443,18 +7453,12 @@ const UNREACHABLE_PINS: Record<string, string> = {
 // it cannot fire at all.  Every entry below was read for a second arm first.
 // ---------------------------------------------------------------------------
 
-/** Every `framework:` an author can write, read off the GRAMMAR rather than
- *  listed here — the grammar is what decides which frontends exist, so a
- *  seventh one lands in this roster the moment its alternative is added and
- *  any "covers every frontend" pin below turns red until it is ported. */
-const FRONTEND_FRAMEWORKS: readonly string[] = (() => {
-  const grammar = readFileSync(
-    join(dirname(fileURLToPath(import.meta.url)), "../../src/language/ddd.langium"),
-    "utf8",
-  );
-  const rule = /Framework returns string:\s*([^;]+);/.exec(grammar)?.[1] ?? "";
-  return [...rule.matchAll(/'([A-Za-z]+)'/g)].map((m) => m[1]!);
-})();
+/** Every `framework:` an author can write, read off the value menu the
+ *  validator checks rather than listed here — the menu is what decides which
+ *  frontends exist, so a seventh one lands in this roster the moment it is
+ *  added and any "covers every frontend" pin below turns red until it is
+ *  ported. */
+const FRONTEND_FRAMEWORKS: readonly string[] = VALUE_MENUS.Ui.framework.values;
 
 const LATENT_GATES: ReadonlyArray<{
   code: string;
@@ -7682,7 +7686,7 @@ describe("diagnostic firing census", () => {
     // The guard against a vacuous pass: the frontend roster is scraped out of the grammar, so
     // a rule rename would empty it and make every `covers-every-frontend` pin
     // pass without checking anything.
-    it("the frontend roster is scraped from the grammar and complete", () => {
+    it("the frontend roster is read from the value menu and complete", () => {
       expectReach("frontend frameworks", FRONTEND_FRAMEWORKS.length, 7);
       expect(FRONTEND_FRAMEWORKS).toContain("react");
       expect(FRONTEND_FRAMEWORKS).toContain("phoenixLiveView");
@@ -7700,7 +7704,7 @@ describe("diagnostic firing census", () => {
       const missing = FRONTEND_FRAMEWORKS.filter((f) => !gate.set.has(f));
       expect(
         missing,
-        `${gate.setName} no longer covers every \`framework:\` the grammar admits (missing ` +
+        `${gate.setName} no longer covers every \`framework:\` the value menu admits (missing ` +
           `${missing.join(", ")}), so ${gate.code} is reachable again — either port the ` +
           `feature on those frontends or replace its pin with a FIRING_FIXTURES entry`,
       ).toEqual([]);
