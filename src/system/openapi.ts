@@ -297,7 +297,7 @@ function entitySchema(t: TypeIR, dir: Direction, used: Used): Schema {
   }
   if (e.declKind === "workflow" || e.declKind === "projection") {
     used.entities.add(e.name);
-    return ref(`${e.name}Response`);
+    return ref(listsQueryRows(e.name, used) ? `${e.name}Row` : `${e.name}Response`);
   }
   const owner = e.name.endsWith("Response") ? e.name.slice(0, -"Response".length) : undefined;
   if (owner && isEntityName(used.ctx, owner)) {
@@ -306,6 +306,16 @@ function entitySchema(t: TypeIR, dir: Direction, used: Used): Schema {
   }
   used.payloads.add(e.name);
   return ref(`${e.name}Response`);
+}
+
+/** True for a query-time projection whose `<Name>Response` is the list its own
+ *  route answers, so one row of it, or a list a handler returns, is spelled with
+ *  `<Name>Row`.  A frozen backend's reference is unchanged. */
+function listsQueryRows(name: string, used: Used): boolean {
+  const p = used.ctx.projections?.find((x) => x.name === name);
+  return (
+    used.live && !!p?.query?.source && isQueryTimeProjection(p) && wholeTableAggregates(p) === null
+  );
 }
 
 function isEntityName(ctx: EnrichedBoundedContextIR, name: string): boolean {
@@ -1213,15 +1223,23 @@ function namedTypes(ctx: EnrichedBoundedContextIR, doc: Document): void {
     const vo = ctx.valueObjects.find((v) => v.name === name);
     if (!vo) continue;
     const before = new Set(doc.used.valueObjects);
-    doc.schemas.set(
-      name,
-      objectSchema(
-        vo.fields,
-        (n) => vo.fields.some((f) => f.name === n && f.type.kind !== "optional"),
-        "request",
-        doc.used,
-      ),
+    // One component serves requests and responses: a `secret` field is
+    // `writeOnly`, an `internal` one is in neither.
+    const fields = vo.fields.filter((f) => f.access !== "internal");
+    const schema = objectSchema(
+      fields,
+      (n) => fields.some((f) => f.name === n && f.type.kind !== "optional"),
+      "request",
+      doc.used,
     );
+    const properties = schema.properties as Record<string, Schema>;
+    for (const f of fields) {
+      if (f.access !== "secret") continue;
+      const p = properties[f.name]!;
+      properties[f.name] =
+        typeof p.$ref === "string" ? { allOf: [p], writeOnly: true } : { ...p, writeOnly: true };
+    }
+    doc.schemas.set(name, schema);
     for (const v of doc.used.valueObjects) if (!before.has(v)) queue.push(v);
   }
   for (const name of doc.used.enums) {

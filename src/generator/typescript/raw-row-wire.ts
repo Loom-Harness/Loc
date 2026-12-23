@@ -28,6 +28,7 @@
 import { absenceProbe, isFlattenedValueObject } from "../../ir/plan/value-object-columns.js";
 import type { BoundedContextIR, TypeIR, WireField } from "../../ir/types/loom-ir.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
+import { forApiRead } from "../../ir/util/wire-access.js";
 import { ref } from "../_imports/symbol.js";
 import { tsLocal } from "../_imports/ts.js";
 import { canonicalIsoExpr } from "./repository-wire-builder.js";
@@ -108,7 +109,7 @@ function voWireExpr(rowExpr: string, prop: string, t: TypeIR, ctx: BoundedContex
   if (inner.kind !== "valueobject") return `${rowExpr}.${prop}`;
   const vo = findValueObjectInScope(ctx, inner.name);
   if (!vo) return `${rowExpr}.${prop}`;
-  const entries = vo.fields.map((f) => {
+  const entries = forApiRead(vo.fields).map((f) => {
     const childProp = `${prop}_${f.name}`;
     const childType = f.optional && f.type.kind !== "optional" ? optionalOf(f.type) : f.type;
     return `${f.name}: ${rawWireValue(rowExpr, childProp, childType, ctx)}`;
