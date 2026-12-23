@@ -29,6 +29,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { TARGET_FACTS } from "../../../src/platform/target-facts.js";
+import { forReferencePair } from "../../_helpers/api-reads.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { applyFrontend } from "../../behavioral/frontend-fixture.mjs";
 
@@ -167,10 +168,10 @@ describe("form text census", () => {
   it.each(all.filter((c) => !PENDING[c.framework]).map((c) => [c.name, c] as const))(
     "%s renders typed text only through the rule",
     async (_name, c) => {
-      const files = await generateSystemFiles(fixtureFor(c));
+      const files = await generateSystemFiles(forReferencePair(fixtureFor(c)));
       if (c.framework === "phoenixLiveView") {
         const own = HEEX_FIXTURE.replace("    design: coreComponents\n", `    design: ${c.pack}\n`);
-        for (const [p, content] of await generateSystemFiles(own))
+        for (const [p, content] of await generateSystemFiles(forReferencePair(own)))
           files.set(`heex-ui/${p}`, content);
       }
       const { module, leaks } = audit(c, files);

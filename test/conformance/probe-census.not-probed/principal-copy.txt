@@ -1,0 +1,3 @@
+d: mask on GET /api/notes :: Note.phone is not written by its create
+d: mask on GET /api/notes/{id} :: Note.phone is not written by its create
+d: mask on GET /api/notes/{id}/history :: Note.phone is not written by its create
