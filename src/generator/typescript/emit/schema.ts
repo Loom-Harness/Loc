@@ -38,7 +38,11 @@ import { enumPool, findValueObjectInScope } from "../../../ir/util/reachable-typ
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import type { ResolvedDataSource } from "../../../ir/util/resolve-datasource.js";
 import { effectiveSavingShape } from "../../../ir/util/resolve-datasource.js";
-import { type ValueCollectionIR, valueCollectionsFor } from "../../../ir/util/value-collections.js";
+import {
+  isValueCollectionType,
+  type ValueCollectionIR,
+  valueCollectionsFor,
+} from "../../../ir/util/value-collections.js";
 import {
   type BuiltinField,
   type BuiltinStore,
@@ -862,6 +866,11 @@ function emitEmbeddedTable(
   lines.push(`export const ${lowerFirst(plural(agg.name))} = ${tableFactory}("${tableName}", {`);
   lines.push(`  id: ${drizzleIdColumn("id")}.primaryKey(),`);
   for (const f of agg.fields) {
+    if (isValueCollectionType(f.type)) {
+      const not = f.optional ? "" : ".notNull()";
+      lines.push(`  ${f.name}: jsonb("${snake(f.name)}").array()${not},`);
+      continue;
+    }
     if (isRefCollectionType(f.type)) {
       const not = f.optional ? "" : ".notNull()";
       lines.push(`  ${f.name}: jsonb("${snake(f.name)}")${not},`);

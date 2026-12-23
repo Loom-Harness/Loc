@@ -144,6 +144,10 @@ export const ADAPTER_ONLY_CASES = {
     // deletes and re-inserts them and passes.
     "contained-part-rebuild":
       "#4136 — EF loses a rebuilt part's nested owned children (M-T6.96); the Dapper adapter passes it",
+    // EF's configuration of the list does not compile (#8099); Dapper stores
+    // it in the root row's `jsonb[]` column and passes.
+    "embedded-values":
+      "#8099 — EF does not compile a value-object list on an embedded aggregate; the Dapper adapter passes it",
   },
 };
 
