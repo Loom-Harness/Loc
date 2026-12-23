@@ -733,7 +733,7 @@ a declared member replaces the macro's one of the same name, and `crud` still
 adds `create` and `destroy`.
 
 ```ddd
-aggregate Order has crud {
+aggregate Order is optimisticallyConcurrent, has crud {
   ref: string
   lines: Line[]
   entity Line { sku: string  qty: int }

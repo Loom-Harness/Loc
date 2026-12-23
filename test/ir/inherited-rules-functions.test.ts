@@ -9,23 +9,23 @@ import { buildLoomModel } from "../_helpers/ir.js";
 const MODEL = `
 system S {
   subdomain D { context C has handlers {
-    abstract aggregate Party {
+    abstract aggregate Party is optimisticallyConcurrent {
       code: string check short: code.length < 9
       function mark(): string = code
       function loud(): string = mark() + "!"
     }
-    abstract aggregate Person extends Party {
+    abstract aggregate Person extends Party is optimisticallyConcurrent {
       name: string
       invariant longEnough: name.length > 3
       derived display: string = name
       function mark(): string = name
     }
-    aggregate Driver extends Person has crud {
+    aggregate Driver extends Person is optimisticallyConcurrent, has crud {
       license: string
       invariant longEnough: license.length > 1
       derived tag: string = loud()
     }
-    aggregate Truck has crud { plate: string }
+    aggregate Truck is optimisticallyConcurrent, has crud { plate: string }
   } }
   api A has routes(of: D)
   storage pg { type: postgres }
