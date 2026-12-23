@@ -46,7 +46,7 @@ system Par {
     valueObject Addr { line: string  geo: Geo }
     valueObject LineItem { sku: string  active: bool }
     enum Color { red  green }
-    aggregate Item has crud {
+    aggregate Item is optimisticallyConcurrent, has crud {
       name: string
       addr: Addr
       lines: LineItem[]

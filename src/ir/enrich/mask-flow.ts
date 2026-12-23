@@ -74,6 +74,8 @@ export interface MaskStore {
   at?: string;
   /** What the value was computed from. */
   carried: Label;
+  /** The value is a whole row, `snapshot(row)`. */
+  snapshot?: true;
   /** For an assignment, the hidden values among its recorded inputs
    *  (`lineageInputs`), which the lineage of a `provenanced` field lists. */
   named?: Label;
@@ -158,7 +160,7 @@ interface Frame {
   /** The predicates the present caller is known to satisfy here; undefined
    *  where the value is asked for whoever reads it later. */
   held?: ReadonlySet<string>;
-  /** Set inside a block that runs as another principal or in another org: a
+  /** Set inside a block that runs as another principal or in another tenant: a
    *  gate there says nothing of the caller. */
   judgesOther?: true;
   /** What the branches entered so far were decided by: whatever is written
@@ -772,7 +774,10 @@ function blockFlow(stmts: readonly StmtIR[], outer: Frame): Flow {
         break;
       case "append":
         for (const x of s.args) {
-          store(f, { exit: "newRow", owner: s.aggName, field: x.name }, flowOf(x.value, f));
+          const whole =
+            x.value.kind === "call" && x.value.callKind === "free" && x.value.stdlibSnapshot;
+          const to = { exit: "newRow", owner: s.aggName, field: x.name } as const;
+          store(f, whole ? { ...to, snapshot: true } : to, flowOf(x.value, f));
         }
         break;
       default: {
@@ -876,7 +881,7 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
         afterWorkflow(s.elseBody ?? [], inner);
         break;
       }
-      case "with-org":
+      case "with-tenant":
       case "with-user":
         afterWorkflow(s.body, { ...f, judgesOther: true });
         break;

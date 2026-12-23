@@ -1,7 +1,7 @@
 
   system S {
     subdomain M { context Sales has handlers {
-      aggregate Thing { title: string }
+      aggregate Thing is optimisticallyConcurrent { title: string }
     } }
     api SalesApi has routes(of: M)
     ui WebApp {

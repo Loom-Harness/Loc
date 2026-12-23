@@ -80,18 +80,18 @@ import {
   OUTBOX_RETENTION_ENV,
 } from "../../../util/channels.js";
 import { plural, snake } from "../../../util/naming.js";
-import { PRINCIPAL_OPERATING_ORG } from "../../../util/principal.js";
+import { PRINCIPAL_OPERATING_TENANT } from "../../../util/principal.js";
 import { zodForResponse } from "./routes-builder.js";
 import { enumSchemaDecls, valueObjectSchemaDecls } from "./wire-schema-decls.js";
 
 const N = DOMAIN_NAMES.ts;
 
 /** The principal member a fold's tenant floor compares against.  With the
- *  operating-scope switch gate on, that is the org the request operates in, as
+ *  operating-scope switch gate on, that is the tenant the request operates in, as
  *  every `tenantOwned` table's filter reads it; a header or path tenant has no
- *  claim at all.  Without the gate the home org's claim is the only org. */
+ *  claim at all.  Without the gate the home tenant's claim is the only tenant. */
 const floorMember = (claim: string, operatingScope: boolean): string =>
-  operatingScope ? PRINCIPAL_OPERATING_ORG : claim;
+  operatingScope ? PRINCIPAL_OPERATING_TENANT : claim;
 
 /** A scoped fold row's read scope as a drizzle condition over `table`
  *  (`eq(table.tenantId, String(requireCurrentUser().<member>))`), or null when
@@ -202,7 +202,7 @@ export function buildProjectionsFile(
    *  which must see a fold's failure to retry and park the message. */
   consumed = false,
   /** The deployable emits the operating-scope switch gate
-   *  (`orgContextPlan(...).gate`). */
+   *  (`tenantContextPlan(...).gate`). */
   operatingScope = false,
 ): string {
   // FOLDED (materialized) projections only — the event-folded read model with a

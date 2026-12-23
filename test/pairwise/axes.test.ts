@@ -190,9 +190,9 @@ describe("the composer actually varies with the new axes", () => {
       ...base,
       inheritance: "tph",
       shape: "document",
-      capability: "audited",
+      capability: "changeAudited",
     });
-    expect(src).toContain("aggregate Thing extends ThingBase audited");
+    expect(src).toContain("aggregate Thing extends ThingBase is changeAudited");
     // The layout is the binding's: the subject's shape, and its forced ownTable.
     expect(src).toContain("shape: { Thing: document }");
     expect(src).toContain("inheritanceUsing: { ThingBase: sharedTable, Thing: ownTable }");

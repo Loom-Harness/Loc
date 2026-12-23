@@ -2,10 +2,10 @@
 system RC {
   subdomain Roster {
     context Roster has handlers, pagedHandler(of: TrainersHoldingInParty) {
-      aggregate Pokemon has crud {
+      aggregate Pokemon is optimisticallyConcurrent, has crud {
         species: string
       }
-      aggregate Trainer has crud {
+      aggregate Trainer is optimisticallyConcurrent, has crud {
         name: string
         party: Pokemon id[]
       }

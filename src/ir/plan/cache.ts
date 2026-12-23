@@ -124,7 +124,7 @@ export const IN_MEMORY_CACHE_MAX_ENTRIES = 10_000;
 /** One principal input of the scope fingerprint, in fingerprint order. */
 export type CacheScopeInput =
   /** `currentUser.<member>` — a token claim, or a member the auth middleware
-   *  derives per request (`operatingOrg`, the operating tenant the tenancy
+   *  derives per request (`operatingTenant`, the operating tenant the tenancy
    *  floor reads). */
   | { kind: "claim"; claim: string }
   /** The whole principal: a scope reads `currentUser` other than through one

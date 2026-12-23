@@ -54,7 +54,7 @@ system JavaReservedWords {
         label: string
       }
 
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         final: bool
         native: money
         synchronized: int

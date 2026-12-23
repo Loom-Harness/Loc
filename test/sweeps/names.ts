@@ -24,7 +24,7 @@ interface Slot {
 }
 
 const HOST =
-  "event E { h: H id } aggregate H has crud { name: string operation go() { emit E { h: id } } operation rename(v: string) { name := v } } command Ren { h: H id v: string } commandHandler RenH(c: Ren) { let o = H.get(c.h) o.rename(c.v) } criterion By(v: string) of H = name == v";
+  "event E { h: H id } aggregate H is optimisticallyConcurrent has crud { name: string operation go() { emit E { h: id } } operation rename(v: string) { name := v } } command Ren { h: H id v: string } commandHandler RenH(c: Ren) { let o = H.get(c.h) o.rename(c.v) } criterion By(v: string) of H = name == v";
 
 export const NAME_SLOTS: Readonly<Record<string, Slot>> = {
   workflowLet: {
@@ -83,41 +83,47 @@ export const NAME_SLOTS: Readonly<Record<string, Slot>> = {
   operationParam: {
     shared: "",
     one: (n, i) => ({
-      body: `aggregate K${i} { name: string operation set(${n}: string) { name := ${n} } }`,
+      body: `aggregate K${i} is optimisticallyConcurrent { name: string operation set(${n}: string) { name := ${n} } }`,
     }),
   },
   operationLet: {
     shared: "",
     one: (n, i) => ({
-      body: `aggregate K${i} { name: string operation set(q8: string) { let ${n} = q8 name := ${n} } }`,
+      body: `aggregate K${i} is optimisticallyConcurrent { name: string operation set(q8: string) { let ${n} = q8 name := ${n} } }`,
     }),
   },
   field: {
     shared: "",
-    one: (n, i) => ({ body: `aggregate K${i} has crud { ${n}: string }` }),
+    one: (n, i) => ({
+      body: `aggregate K${i} is optimisticallyConcurrent has crud { ${n}: string }`,
+    }),
   },
   valueObjectType: {
     shared: "",
-    one: (n, i) => ({ body: `valueObject ${n} { x: int } aggregate K${i} has crud { v: ${n} }` }),
+    one: (n, i) => ({
+      body: `valueObject ${n} { x: int } aggregate K${i} is optimisticallyConcurrent has crud { v: ${n} }`,
+    }),
   },
   enumType: {
     shared: "",
-    one: (n, i) => ({ body: `enum ${n} { Red, Blue } aggregate K${i} has crud { v: ${n} }` }),
+    one: (n, i) => ({
+      body: `enum ${n} { Red, Blue } aggregate K${i} is optimisticallyConcurrent has crud { v: ${n} }`,
+    }),
   },
   aggregateType: {
     shared: "",
     one: (n) => ({
-      body: `aggregate ${n} has crud { name: string operation go() { name := "x" } }`,
+      body: `aggregate ${n} is optimisticallyConcurrent has crud { name: string operation go() { name := "x" } }`,
     }),
   },
   eventType: {
     shared: "",
     one: (n, i) => ({
-      body: `event ${n} { k: K${i} id } aggregate K${i} { name: string operation go() { emit ${n} { k: id } } }`,
+      body: `event ${n} { k: K${i} id } aggregate K${i} is optimisticallyConcurrent { name: string operation go() { emit ${n} { k: id } } }`,
     }),
   },
   payloadType: {
-    shared: "aggregate Zq8 { name: string }",
+    shared: "aggregate Zq8 is optimisticallyConcurrent { name: string }",
     one: (n, i) => ({
       body: `payload ${n} { x: int } queryHandler Q${i}(): ${n} { return ${n} { x: 1 } }`,
       route: `route GET "/q${i}" -> C.Q${i}`,

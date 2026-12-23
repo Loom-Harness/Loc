@@ -16,7 +16,7 @@ system MaskReads {
   subdomain People {
     context Staff has handlers {
       event Paid { employee: Employee id, amount: int }
-      aggregate Employee {
+      aggregate Employee is optimisticallyConcurrent {
         name: string
         salary: money mask unless currentUser.role == hr
         cost: money provenanced immutable mask unless currentUser.role == hr

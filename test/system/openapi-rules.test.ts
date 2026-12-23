@@ -1,6 +1,6 @@
 // The model's rules in the reference OpenAPI document: each operation's
 // `x-rules` (owner rulings 661, 663, 667), `403` only where a gate exists, and
-// the `x-org-context` switch only where the model reads `organizationContext`
+// the `x-tenant-context` switch only where the model reads `currentTenant`
 // (ruling 664).  These are claims about the compiler's own artefact, so they
 // are asserted on the document.
 
@@ -44,7 +44,7 @@ const op = (doc: Doc, method: string, p: string): Op => {
 };
 
 const switchDeclared = (o: Op): boolean =>
-  (o.parameters ?? []).some((p) => p.$ref === "#/components/parameters/OrgContext");
+  (o.parameters ?? []).some((p) => p.$ref === "#/components/parameters/TenantContext");
 
 describe("x-rules on the exit fixture", () => {
   it("states the gate, the tenancy stance and the invariant of the gated operation", async () => {
@@ -105,7 +105,7 @@ describe("x-rules on the exit fixture", () => {
     expect(doc!.components.parameters).toBeUndefined();
   });
 
-  it("declares the switch, with its 403, where the model reads organizationContext", async () => {
+  it("declares the switch, with its 403, where the model reads currentTenant", async () => {
     const [doc] = await documents("org-context");
     const ops = Object.values(doc!.paths).flatMap((item) => Object.values(item));
     expect(ops.length).toBeGreaterThan(0);

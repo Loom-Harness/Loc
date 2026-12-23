@@ -2029,7 +2029,7 @@ export interface WalkerTarget {
  */
 export interface LiveWalkerSeams {
   /** The markup for \`OrgSwitch { mine:, others: }\`, the tenant switcher
-   *  (\`src/ir/plan/org-switch.ts\`). */
+   *  (\`src/ir/plan/tenant-switch.ts\`). */
   renderOrgSwitch(call: ExprIR, ctx: WalkContext, depth: number): string;
 }
 

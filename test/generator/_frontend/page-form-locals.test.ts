@@ -30,12 +30,12 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
 const DOMAIN = `
   subdomain S {
     context C has handlers {
-      aggregate Item {
+      aggregate Item is optimisticallyConcurrent {
         name: string
         operation rename(n: string) { name := n }
         operation touch(m: string) { name := m }
       }
-      aggregate Note { text: string }
+      aggregate Note is optimisticallyConcurrent { text: string }
       command CreateItem { name: string }
       commandHandler CreateItem(cmd: CreateItem): Item id {
         let o = Item.create(name: cmd.name)

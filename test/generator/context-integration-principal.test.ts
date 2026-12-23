@@ -79,7 +79,7 @@ describe("context integration tests bind a principal", () => {
     const files = await generateSystemFiles(`
 system P {
   subdomain S { context C has handlers {
-    aggregate Note has crud { text: string }
+    aggregate Note is optimisticallyConcurrent, has crud { text: string }
     test "a note reads back" {
       let n = Note.create(text: "hi")
       let r = Note.get(n.id)
