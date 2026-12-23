@@ -526,4 +526,14 @@ describe("what a probe sends to a server that is right", async () => {
     const as = "principal" in attack ? attack.principal : "";
     expect(p.principals[as]!.claims.tenantId).toBe("{{tenant:B}}");
   });
+
+  it("does not make up an uploaded file", async () => {
+    const source = exitGateSource()
+      .replace("aggregate Note is tenantOwned has crud {", "$& scan: File")
+      .replace("  storage ", "  storage disk { type: localDisk }\n  storage ");
+    const set = probesOf(await loadSource(source));
+    const create = "POST /api/notes";
+    expect(set.probes.filter((p) => p.entry === create && p.rule.kind !== "authn")).toEqual([]);
+    expect(set.notProbed.find((n) => n.entry === create)?.reason).toContain("uploads none");
+  });
 });

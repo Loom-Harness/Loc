@@ -845,6 +845,11 @@ class Generator {
     const t = type && bare(type);
     if (t?.kind === "primitive" && t.name === "money") return "1.00";
     if (t?.kind === "primitive" && t.name === "guid") return SAMPLE_GUID;
+    if (t?.kind === "primitive" && t.name === "File") {
+      throw new NotDerivable(
+        "a request names an uploaded file, and a probe uploads none (the attack sweep does)",
+      );
+    }
     const vo =
       t?.kind === "valueobject"
         ? this.a.contexts
