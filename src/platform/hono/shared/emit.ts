@@ -1826,6 +1826,8 @@ export function generateTypeScriptForContexts(
         ? { tenantPath: true }
         : {}),
       persistence: usingMikro ? "mikroorm" : "drizzle",
+      // The condition `emitTypescriptMigrations` runs on, below.
+      checkSchema: !!(system?.migrations && system.migrations.length > 0),
       explicitRouters,
       fileUpload,
       // The outbox tier (channels.md "Event routing"): durable events are

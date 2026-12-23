@@ -423,6 +423,25 @@ function unproducedFiles(
   return found.sort((a, b) => a.path.localeCompare(b.path));
 }
 
+/** A `…/migrations/…_initial.<ext>` file, on any backend that names one so. */
+function isInitialMigration(relPath: string): boolean {
+  return /(^|\/)migrations?\/(.*\/)?[^/]*initial[^/]*$/i.test(relPath);
+}
+
+/** A database that already ran an initial migration never runs it again, so it
+ *  does not get a change made by rewriting it. */
+function warnRewrittenInitials(file: string, paths: readonly string[]): void {
+  console.warn(
+    [
+      `warning: the initial migration changed (${paths.join(", ")}).`,
+      "A database that already ran it will not get this change.",
+      "  - If that database holds nothing you need, throw it away (`docker compose down -v`) and start again.",
+      "  - To keep its data: put the model back as the database has it, run",
+      `    \`ddd migrate add initial ${file}\`, apply your change again, then \`ddd migrate add <name> ${file}\`.`,
+    ].join("\n"),
+  );
+}
+
 /** The hatch files the model calls for that do not exist on disk. */
 function missingHatches(
   outDir: string,
@@ -491,6 +510,11 @@ async function runGenerate(
     return fail();
   }
 
+  // With no recorded chain the initial migration is derived from the model
+  // afresh, so a model change rewrites a file a database may already have run.
+  const recorded = fs.existsSync(path.join(path.dirname(path.resolve(file)), "migrations"));
+  const rewrittenInitials: string[] = [];
+
   let written = 0;
   let unchanged = 0;
   let skippedByIgnore = 0;
@@ -502,6 +526,9 @@ async function runGenerate(
     // signal for watchers (Vite, `dotnet watch`); a dry run classifies the
     // same way so its tallies match the run it previews.
     const wouldChange = !ignored && !fileContentMatches(full, content);
+    if (wouldChange && !recorded && isInitialMigration(relPath) && fs.existsSync(full)) {
+      rewrittenInitials.push(relPath);
+    }
     if (ignored) skippedByIgnore++;
     else if (wouldChange) written++;
     else unchanged++;
@@ -554,6 +581,7 @@ async function runGenerate(
   if (skippedByIgnore > 0) parts.push(`skipped (.loomignore): ${skippedByIgnore}`);
   if (removed > 0) parts.push(`${options.dryRun ? "would remove" : "removed"}: ${removed}`);
   console.log(parts.join(", "));
+  if (rewrittenInitials.length > 0) warnRewrittenInitials(file, rewrittenInitials);
   if (unproduced.length > 0 && !options.prune) {
     const kb = (unproduced.reduce((n, f) => n + f.bytes, 0) / 1024).toFixed(1);
     console.log(
