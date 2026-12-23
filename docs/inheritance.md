@@ -63,6 +63,12 @@ fields. An own field shadows a like-named base field (no override semantics — 
 own declaration simply wins). Because the merge is backend-neutral, every backend
 DTO for `Customer` carries the same `name` / `email` / `creditLimit` shape.
 
+A `derived` getter on a base is inherited the same way, through the whole
+`extends` chain: each concrete has it, carries it on its response record after
+the containments (base getters first), and may redeclare it. A function an
+inherited getter calls comes with it. A base `derived display: string` is
+therefore the label of every `X id` that points at a concrete below it.
+
 ## Storage strategies
 
 | | `ownTable` — TPC (Table-per-Concrete) | `sharedTable` — TPH (Table-per-Hierarchy) |
