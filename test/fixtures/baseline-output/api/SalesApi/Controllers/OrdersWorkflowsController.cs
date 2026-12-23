@@ -31,6 +31,7 @@ public sealed class OrdersWorkflowsController : ControllerBase
             request.CustomerId,
             new ProductId(request.ProductId),
             request.Quantity);
+        global::Api.Kernel.RequestContext.Current!.ExpectedVersion = null;
         await _mediator.Send(cmd);
         return NoContent();
     }
