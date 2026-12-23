@@ -52,7 +52,7 @@ system BankingSystem {
       event MoneyDeposited { account: Account id, amount: Money, at: datetime }
       event MoneyWithdrawn { account: Account id, amount: Money, at: datetime }
 
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string
         email: string
         invariant nameIsRequired: name.trim().length > 0
@@ -61,7 +61,7 @@ system BankingSystem {
         derived display: string = name
       }
 
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         holder: Customer id
         status: AccountStatus
         balance: Money

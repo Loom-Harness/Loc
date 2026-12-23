@@ -1,6 +1,6 @@
 // npm registry client (Phase B3).
 //
-// Public registry only — registry.npmjs.org serves permissive CORS
+// Public registry only — registry.npmjs.tenant serves permissive CORS
 // for both packuments and tarballs (B1 confirmed: no proxy needed).
 // Private registries go through the declared RegistryResolver seam
 // (future), never here.

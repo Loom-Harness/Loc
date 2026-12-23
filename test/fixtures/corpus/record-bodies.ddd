@@ -21,7 +21,7 @@ system RecordBodies {
       queryHandler Listed(es: Add[]): int { return es.count }
       queryHandler Changed(e: Change): int { return 1 }
       queryHandler ChangedAll(es: Change[]): int { return es.count }
-      aggregate Item {
+      aggregate Item is optimisticallyConcurrent {
         code: string
         create(code: string) { code := code }
         operation hold(): Reserved or OutOfStock { return Reserved { code: code, left: 1 } }

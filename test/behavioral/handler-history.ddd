@@ -13,7 +13,7 @@ system HandlerHistory {
   subdomain Ordering {
     context Ordering has handlers {
       error Refused { reason: string }
-      aggregate Order audited has crud {
+      aggregate Order is optimisticallyConcurrent, is changeAudited, has crud {
         reference: string
         quantity: int = 0
         total: int provenanced

@@ -701,7 +701,7 @@ function renderPageGate(
 ): { import: string; binding: string; guard: string } {
   if (!requires && !usesCurrentUser) return { import: "", binding: "", guard: "" };
   // Dynamic JWT claims → the session user is loosely typed; the cast keeps
-  // chained claim access (`currentUser.org.tier`) and membership (`.includes`)
+  // chained claim access (`currentUser.tenant.tier`) and membership (`.includes`)
   // clean under the generated project's `strict` tsconfig.  `any` (not
   // `unknown`) because an `unknown` claim can't be indexed/called past one hop.
   const binding = `  const currentUser = useSession().user as Record<string, any>;`;

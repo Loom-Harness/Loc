@@ -7,8 +7,8 @@ import { generateSystemFilesUnchecked } from "../../_helpers/index.js";
 const src = `
   system S {
     subdomain M { context C has handlers {
-      aggregate Wallet has crud { owner: string }
-      aggregate Payment has crud { wallet: Wallet id }
+      aggregate Wallet is optimisticallyConcurrent, has crud { owner: string }
+      aggregate Payment is optimisticallyConcurrent, has crud { wallet: Wallet id }
     } }
     api A has routes(of: M)
     ui W has scaffold(subdomains: [M], api: [A]) { }

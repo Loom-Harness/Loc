@@ -73,8 +73,8 @@ criterion is checked in memory. Node only: a frozen target refuses it
 ```ddd
 context Sales {
   enum OrderStatus { Draft, Confirmed, Closed }
-  aggregate Customer { active: bool, region: string }
-  aggregate Order { status: OrderStatus }
+  aggregate Customer is optimisticallyConcurrent { active: bool, region: string }
+  aggregate Order is optimisticallyConcurrent { status: OrderStatus }
 
   // Single-line form. `of Customer` names the candidate; inside the
   // body, bare field names (and `this`) resolve against the candidate

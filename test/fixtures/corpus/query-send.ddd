@@ -8,7 +8,7 @@ system QuerySend {
   subdomain Shop {
     permissions { unmask }
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         ref: string
         product: Catalog.Product id unchecked
         note: string
@@ -67,7 +67,7 @@ system QuerySend {
       }
     }
     context Catalog has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         price: int
         cost: int mask unless currentUser.permissions.contains(permissions.unmask)

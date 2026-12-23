@@ -334,7 +334,7 @@ export function realtimeRoutes(): OpenAPIHono {
         subscribers.delete(sub);
       });
       // A stream lives 15 minutes: the browser reconnects, which checks the
-      // token and the org's membership again (a removed member stops here).
+      // token and the tenant's membership again (a removed member stops here).
       const closeAt = Date.now() + 15 * 60 * 1000;
       while (!stream.aborted && Date.now() < closeAt) {
         await stream.writeSSE({ data: "", event: "ping" });
@@ -354,13 +354,16 @@ function buildRoomScopedRealtime(typeList: string, plan: RealtimeRoomPlan): stri
   const tenantTypes = [...plan.tenantEventTypes].sort();
   // The principal member carrying the room key — `tenant: user.<claim>`.
   // A TS identifier by grammar, so it reads as a bare property.
-  // Empty when every tenant deployable names its org by header or path: the
-  // principal then carries only the operating org.
+  // Empty when every tenant deployable names its tenant by header or path: the
+  // principal then carries only the operating tenant.
   const claim = plan.tenantClaimField;
-  const roomKey = claim === "" ? "currentUser.operatingOrg" : `currentUser.${claim}`;
+  const roomKey = claim === "" ? "currentUser.operatingTenant" : `currentUser.${claim}`;
   const principalType =
-    claim === "" ? "{ operatingOrg?: unknown }" : `{ operatingOrg?: unknown; ${claim}?: unknown }`;
-  const orgRead = claim === "" ? "user?.operatingOrg" : `user?.operatingOrg ?? user?.${claim}`;
+    claim === ""
+      ? "{ operatingTenant?: unknown }"
+      : `{ operatingTenant?: unknown; ${claim}?: unknown }`;
+  const orgRead =
+    claim === "" ? "user?.operatingTenant" : `user?.operatingTenant ?? user?.${claim}`;
   const tenantList = tenantTypes.map((t) => JSON.stringify(t)).join(", ");
   // Event names are grammar `ID`s (valid JS identifiers), so bare object keys
   // — Biome's recommended `useLiteralKeys` rejects needless quoting.
@@ -410,15 +413,15 @@ type Subscriber = (frame: RealtimeFrame) => void;
  *  broadcast refetch ticket. */
 const subscribers = new Set<Subscriber>();
 /** The principal members a room key is read from: the ORG THE REQUEST OPERATES
- *  IN (\`operatingOrg\` — the home org unless an admitted switch, a header or a
+ *  IN (\`operatingTenant\` — the home tenant unless an admitted switch, a header or a
  *  path names another), then the tenancy claim where the principal carries no
- *  operating org.  Never the claim alone: a switched caller streams the org it
+ *  operating tenant.  Never the claim alone: a switched caller streams the tenant it
  *  writes to. */
 type RoomPrincipal = ${principalType};
 
 function orgOf(user: RoomPrincipal | undefined): string | undefined {
-  const org = ${orgRead};
-  return typeof org === "string" && org !== "" ? org : undefined;
+  const tenant = ${orgRead};
+  return typeof tenant === "string" && tenant !== "" ? tenant : undefined;
 }
 
 /** Per-tenant rooms — a connection joins its own tenant's room at connect
@@ -522,7 +525,7 @@ export function realtimeRoutes(): OpenAPIHono {
         room?.delete(sub);
       });
       // A stream lives 15 minutes: the browser reconnects, which checks the
-      // token and the org's membership again (a removed member stops here).
+      // token and the tenant's membership again (a removed member stops here).
       const closeAt = Date.now() + 15 * 60 * 1000;
       while (!stream.aborted && Date.now() < closeAt) {
         await stream.writeSSE({ data: "", event: "ping" });

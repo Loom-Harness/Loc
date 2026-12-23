@@ -19,7 +19,7 @@ const system = (body: string): string => `
 system A11y {
   subdomain S {
     context Shop has handlers {
-      aggregate Product { name: string  price: int }
+      aggregate Product is optimisticallyConcurrent { name: string  price: int }
     }
   }
   ui MobileApp {

@@ -15,9 +15,9 @@ system Billder {
   subdomain Billing {
     tenancy using Organization
     context Invoicing {
-      aggregate Invoice is tenantOwned { number: string }
-      aggregate Plan { code: string }
-      aggregate Organization { name: string }
+      aggregate Invoice is tenantOwned, optimisticallyConcurrent { number: string }
+      aggregate Plan is optimisticallyConcurrent { code: string }
+      aggregate Organization is optimisticallyConcurrent { name: string }
     }
   }
   deployable api { platform: node, contexts: [Invoicing], port: 3000, auth: required, tenant: user.tenantId, serves: none }
@@ -35,7 +35,7 @@ describe("tenancy — SystemIR lowering", () => {
     });
   });
 
-  it("has no claim when every deployable names its org by header or path", async () => {
+  it("has no claim when every deployable names its tenant by header or path", async () => {
     const ir = await buildLoomModel(
       TENANCY_SOURCE.replace("tenant: user.tenantId", 'tenant: header "x-tenant"'),
     );
@@ -45,7 +45,7 @@ describe("tenancy — SystemIR lowering", () => {
   it("stays undefined when the system declares no tenancy", async () => {
     const ir = await buildLoomModel(`
       system D { subdomain M { context C {
-        aggregate Order { subject: string }
+        aggregate Order is optimisticallyConcurrent { subject: string }
       }}}
     
 language Domain { term Order { plural: Orders } }
@@ -61,13 +61,13 @@ describe("event capabilities — EventIR lowering", () => {
         user { id: guid  tenantId: string }
         subdomain D {
           tenancy using Org
-          context Directory { aggregate Org { name: string } }
+          context Directory { aggregate Org is optimisticallyConcurrent { name: string } }
           context Billing has multitenancy {
-            aggregate Invoice { number: string }
+            aggregate Invoice is optimisticallyConcurrent { number: string }
             event Issued { invoice: Invoice id }
           }
           context Catalog {
-            aggregate Plan { code: string }
+            aggregate Plan is optimisticallyConcurrent { code: string }
             event Repriced { plan: Plan id }
             event Noted is tenantOwned { plan: Plan id }
           }

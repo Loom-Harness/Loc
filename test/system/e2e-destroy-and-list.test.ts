@@ -32,7 +32,7 @@ const SYS = `
   system Shop {
     subdomain Sales {
       context Orders has handlers, getHandler(of: ByStatus) {
-        aggregate Order has crud {
+        aggregate Order is optimisticallyConcurrent, has crud {
           code: string
           status: string
         }
@@ -141,7 +141,7 @@ describe("e2e `destroy` — the canonical DELETE route", () => {
       system Shop {
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               code: string
               create(newCode: string) { code := newCode }
               destroy archive { }

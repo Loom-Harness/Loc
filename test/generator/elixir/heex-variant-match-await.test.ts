@@ -223,7 +223,7 @@ describe("HEEx `match await` — subject shapes", () => {
         subdomain S { context C has handlers {
           error Failed { reason: string }
           payload Ok { code: string }
-          aggregate Order { code: string
+          aggregate Order is optimisticallyConcurrent { code: string
             operation go(): Ok or Failed { return Ok { code: code } }
           }
         } }

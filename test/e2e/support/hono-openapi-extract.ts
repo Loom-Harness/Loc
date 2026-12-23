@@ -126,7 +126,7 @@ system Helpdesk {
   }
   subdomain S {
     context C has handlers {
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         subject: string
         operation close() requires currentUser.role == agent {
         }

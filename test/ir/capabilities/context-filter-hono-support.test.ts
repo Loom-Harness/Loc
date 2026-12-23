@@ -97,7 +97,7 @@ system Shop {
   user { id: string  tenantId: string }
   subdomain Sales {
     context Shop has handlers {
-      aggregate Cart { total: int  tenantId: string
+      aggregate Cart is optimisticallyConcurrent { total: int  tenantId: string
         filter this.tenantId == currentUser.tenantId }
     }
   }
@@ -271,7 +271,7 @@ system Shop {
   user { id: string  tenantId: string }
   subdomain Sales {
     context Shop has handlers {
-      aggregate Cart { total: int  tenantId: string
+      aggregate Cart is optimisticallyConcurrent { total: int  tenantId: string
         filter this.tenantId == currentUser.tenantId }
     }
   }

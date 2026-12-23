@@ -64,7 +64,7 @@ export const CHROME_MESSAGES: Record<string, string> = {
   [chromeKey("apps")]: "Apps",
   // `OrgSwitch`'s own words.
   [chromeKey("switchTenant")]: "Switch tenant",
-  [chromeKey("yourTenants")]: "Your orgs",
+  [chromeKey("yourTenants")]: "Your tenants",
   [chromeKey("supportAccess")]: "Support access",
   [chromeKey("searchTenants")]: "Search tenants",
   [chromeKey("accessReason")]: "Access reason",

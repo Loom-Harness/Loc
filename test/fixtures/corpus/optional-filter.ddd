@@ -5,7 +5,7 @@
 system OptionalFilterSys {
   subdomain Shop {
     context Orders has handlers {
-      aggregate Item has crud {
+      aggregate Item is optimisticallyConcurrent, has crud {
         category: string
         tag: string
         claimed: bool

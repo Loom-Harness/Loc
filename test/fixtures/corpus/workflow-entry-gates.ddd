@@ -24,21 +24,21 @@ system WorkflowEntryGates {
   subdomain Ops {
     context Desk has handlers {
       // Only a manager deletes.
-      aggregate Ledger {
+      aggregate Ledger is optimisticallyConcurrent {
         label: string
         create(label: string) { }
         destroy requires currentUser.role == manager { }
       }
 
       // Deletable by an agent, unless the row says otherwise.
-      aggregate Draft {
+      aggregate Draft is optimisticallyConcurrent {
         label: string
         create(label: string) { }
         destroy requires currentUser.role == agent && label != "keep" { }
       }
 
       // Only a manager reads; anyone an agent can reach writes.
-      aggregate Vault {
+      aggregate Vault is optimisticallyConcurrent {
         code: string
         create(code: string) { }
         operation touch() { code := "touched" }
@@ -46,7 +46,7 @@ system WorkflowEntryGates {
 
       // Anyone but an agent deletes it; a reactor's system principal holds no
       // role, so it may.
-      aggregate Ticket {
+      aggregate Ticket is optimisticallyConcurrent {
         label: string
         state: string = "open"
         create(label: string) { }

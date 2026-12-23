@@ -28,7 +28,7 @@ system WorkflowExpectedFailure {
       payload Receipt { left: int }
       event Attempted { account: Account id, amt: int }
 
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         owner: string
         balance: int
         operation withdraw(amt: int): int or Insufficient {
@@ -40,7 +40,7 @@ system WorkflowExpectedFailure {
         }
       }
 
-      aggregate Wallet audited has crud {
+      aggregate Wallet is changeAudited, optimisticallyConcurrent, has crud {
         funds: int
         operation deposit(amt: int): int or NegativeDeposit {
           if amt < 0 {
@@ -51,7 +51,7 @@ system WorkflowExpectedFailure {
         }
       }
 
-      aggregate Note has crud { text: string }
+      aggregate Note is optimisticallyConcurrent, has crud { text: string }
 
       workflow Pay transactional {
         create(account: Account id, amt: int): Receipt or PaymentDeclined {

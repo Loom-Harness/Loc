@@ -61,7 +61,7 @@ async function errorsOver(body: string, read = ONE): Promise<(string | undefined
 
 const ONE = "Job.find(ByCode(c)) ignoring tenantOwned";
 
-const BLOCK = "with organizationContext.org = j.tenantId { j.close() }";
+const BLOCK = "with currentTenant = j.tenantId { j.close() }";
 
 describe("loom.cross-tenant-write", () => {
   it("refuses an operation call and a removal", async () => {
@@ -89,7 +89,7 @@ describe("loom.cross-tenant-write", () => {
     const loop = handler.statements.find((s) => s.kind === "for-each")!;
     if (loop.kind !== "for-each") throw new Error("not a loop");
     const block = loop.body[0]!;
-    if (block.kind !== "with-org") throw new Error("not a tenant block");
+    if (block.kind !== "with-tenant") throw new Error("not a tenant block");
     expect(block.savesInScope.map((s) => s.name)).toEqual(["j"]);
     expect(loop.savesPerIteration).toEqual([]);
   });
@@ -122,9 +122,7 @@ describe("loom.cross-tenant-write", () => {
 
   it("refuses to remove a row no name holds, inside a block too", async () => {
     expect(await refusals(model("Jobs.remove(js.first)"))).toBe(1);
-    expect(
-      await refusals(model("with organizationContext.org = c { Jobs.remove(js.first) }")),
-    ).toBe(1);
+    expect(await refusals(model("with currentTenant = c { Jobs.remove(js.first) }"))).toBe(1);
   });
 
   it("clears the mark of a name bound again, but not of the row an outer block holds", async () => {
@@ -140,8 +138,8 @@ describe("loom.cross-tenant-write", () => {
     expect(await errorsOver("if let j = x { j.close() }", "Job.find(ByCode(c))")).toEqual([]);
   });
 
-  it("checks the org of a row narrowed from a local, inside a block", async () => {
-    const body = "if let j = x { with organizationContext.org = c { j.close() } }";
+  it("checks the tenant of a row narrowed from a local, inside a block", async () => {
+    const body = "if let j = x { with currentTenant = c { j.close() } }";
     const loom = await buildLoomModelUnchecked(
       model(body, ONE).replace("let js =", "let x ="),
       "only the plan is read here",

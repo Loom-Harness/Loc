@@ -7,14 +7,14 @@ system KeywordNamedMembers {
     context Lexicon has handlers {
       enum Keyword { abstract, await, component, enum, event, extends, extern, from, implements, import, internal, of, or, readonly, select, type, use }
 
-      aggregate Origins has crud {
+      aggregate Origins is optimisticallyConcurrent, has crud {
         from: string
         find: string
         where: string
         create: string
       }
 
-      aggregate Verbs has crud {
+      aggregate Verbs is optimisticallyConcurrent, has crud {
         tally: int
         origin: string
         kw: Keyword

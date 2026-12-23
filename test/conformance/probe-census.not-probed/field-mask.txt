@@ -1,3 +1,4 @@
+d: concurrency on GET /api/audit_entries/{id} :: no create operation for AuditEntry, so the gate cannot seed one
 d: mask on GET /api/employees :: Employee.badge is not written by its create
 d: mask on GET /api/employees/{id} :: Employee.badge is not written by its create
-d: mask on GET /api/employees/{id}/history :: Employee.badge is not written by its create
+d: requires on GET /api/audit_entries/{id} :: no create operation for AuditEntry, so the gate cannot seed one

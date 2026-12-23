@@ -39,7 +39,7 @@ system M {
   subdomain S {
     context C has handlers {
       enum Kind { A, B }
-      aggregate Cart has crud {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         prices: money[]
         rates: decimal[]
         counts: int[]

@@ -182,6 +182,8 @@ This list is an excerpt of what the catalog ships; the file
 
 **Domain trace** (opt-in via `--trace`):
 `invariant_evaluated`, `precondition_evaluated`, `value_computed`.
+On node, `value_computed` prints `<redacted>` for a `sensitive`, `mask unless` or
+`secret` field, and for a value object or part that holds one.
 
 ## Per-backend implementation
 
@@ -558,5 +560,5 @@ Phoenix where `:telemetry` carries it).
   — design rationale, level-as-concept analysis.  (`proposals/`
   isn't deployed to the docs site; link points at GitHub.)
 - [`docs/traceability.md`](./traceability.md) — separate concern;
-  `audited` operations are append-only DB rows, distinct from the
+  `changeAudited` entries are append-only DB rows, distinct from the
   structured log channel here.

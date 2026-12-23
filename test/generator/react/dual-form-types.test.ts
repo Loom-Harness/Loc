@@ -20,14 +20,14 @@ const SRC = `
   system S {
     subdomain Sub { context Sales has handlers {
       valueObject Price { amount: money  currency: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         total: money
         note: string
         operation discount(amount: money) { total := total - amount }
         operation rename(label: string) { note := label }
       }
-      aggregate Quote has crud { cost: Price }
-      aggregate Tag has crud { label: string }
+      aggregate Quote is optimisticallyConcurrent, has crud { cost: Price }
+      aggregate Tag is optimisticallyConcurrent, has crud { label: string }
     } }
     api SalesApi has routes(of: Sub)
     ui WebApp has scaffold(subdomains: [Sub], api: [SalesApi]) { api Sub: SalesApi }

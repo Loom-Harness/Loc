@@ -5,13 +5,13 @@ system Fleet {
     tenancy using Org
     context Fleet has handlers {
       
-      abstract aggregate Asset { label: string }
-      aggregate Machine extends Asset is tenantOwned has crud { serial: string }
-      aggregate Rig extends Asset is tenantOwned has crud { tag: string }
+      abstract aggregate Asset is optimisticallyConcurrent { label: string }
+      aggregate Machine extends Asset is tenantOwned, optimisticallyConcurrent has crud { serial: string }
+      aggregate Rig extends Asset is tenantOwned, optimisticallyConcurrent has crud { tag: string }
 
     }
     context Registry has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
       policy { write Org requires currentUser.isSystem }

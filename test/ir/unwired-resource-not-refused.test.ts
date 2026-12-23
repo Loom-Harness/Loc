@@ -9,7 +9,7 @@ import { parseString } from "../_helpers/parse.js";
 
 const src = (listed: string) => `
   system S {
-    subdomain M { context C has handlers { aggregate Thing has crud { label: string } } }
+    subdomain M { context C has handlers { aggregate Thing is optimisticallyConcurrent, has crud { label: string } } }
     storage pg { type: postgres }
     storage kf { type: kafka }
     resource st { for: C, kind: state, use: pg }

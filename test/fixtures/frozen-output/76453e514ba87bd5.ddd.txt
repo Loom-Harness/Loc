@@ -1,7 +1,7 @@
 system T {
   subdomain S {
     context C has handlers {
-      aggregate Counter {
+      aggregate Counter is optimisticallyConcurrent {
         qty: int
         invariant qty >= 0
         create(qty: int) { qty := qty }
