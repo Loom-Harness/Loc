@@ -107,7 +107,6 @@ import { wireCode, wireFixedDetail, wireStatus, wireTitle } from "../../../ir/ut
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { plural, snake } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { escapeTargetFieldMember } from "../../../util/target-identifiers.js";
 import { wireToDomainExpr, zodFor } from "./routes-builder.js";
 import { enumSchemaDecls, valueObjectSchemaDecls } from "./wire-schema-decls.js";
 
@@ -991,7 +990,7 @@ function emitQueryProjectionRoute(
       // The port answers only the members its readers use, a withheld one
       // already emptied there.
       const members = joinedMembers(p, join.alias).map((m) =>
-        JSON.stringify(m.call ? m.name : escapeTargetFieldMember("ts", m.name)),
+        JSON.stringify(m.call ? m.name : N.prop(m.name)),
       );
       joinArgs.push(
         {
