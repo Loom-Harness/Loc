@@ -157,8 +157,8 @@ export interface WorkflowStmtTarget extends LeafPerKind<string[]> {
   /** Announces a domain operation the body performs (`observedOperation`): the
    *  lines the log and metric catalogs ask for, rendered at `indent`.  Present
    *  on a handler body, whose operations a derived route would announce; the
-   *  spine places them before or after the statement as the plan says. */
-  observe?(op: ObservedOperation, indent: string): string[];
+   *  spine places them before or after the statement `st` as the plan says. */
+  observe?(op: ObservedOperation, indent: string, st: WorkflowStmtIR): string[];
 
   /** The audit rows the statement owes (`auditedWrite`): the lines that precede
    *  it (a snapshot, a destroy's row) and the lines that follow it (the row of
@@ -338,7 +338,7 @@ function renderWorkflowStmt(
   const rendered = renderWorkflowStmtOwn(st, target, indent);
   const op = target.observe ? observedOperation(st) : undefined;
   const audited = target.audit?.(st, indent);
-  const announced = op ? target.observe!(op, indent) : [];
+  const announced = op ? target.observe!(op, indent, st) : [];
   const own = [
     ...(op?.announce === "before" ? announced : []),
     ...(audited?.before ?? []),
