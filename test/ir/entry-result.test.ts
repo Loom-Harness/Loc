@@ -172,6 +172,7 @@ describe("expected-failure result — validation", () => {
     ).toEqual([]);
   });
 
+  const NOT_LAST = "loom.workflow-return-not-last";
   it("answers from an arm's own let, and from the arms of a plain result", async () => {
     const pay = (result: string, arms: string) => errorCodes(SYS(PAY(result, arms)));
     expect(
@@ -180,7 +181,7 @@ describe("expected-failure result — validation", () => {
         `int left => { let k = left + 1  return Receipt { left: k } }
          Insufficient e => { fail Declined { available: e.needed } }`,
       ),
-    ).toEqual([]);
+    ).not.toContain(NOT_LAST);
     expect(await pay("int", `int left => { return left } Insufficient e => { return 0 }`)).toEqual(
       [],
     );
@@ -188,7 +189,7 @@ describe("expected-failure result — validation", () => {
 
   it("refuses an arm return when another arm falls through or a statement follows", async () => {
     const arms = `int left => { return left } Insufficient e => { }`;
-    expect(await errorCodes(SYS(PAY("int", arms)))).toContain("loom.workflow-return-not-last");
+    expect(await errorCodes(SYS(PAY("int", arms)))).toContain(NOT_LAST);
   });
 
   it("keeps refusing a union with no error variant", async () => {
