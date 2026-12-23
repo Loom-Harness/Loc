@@ -37,11 +37,19 @@ const BUILTIN_REPOSITORY: ReadonlyMap<string, string> = new Map(
 );
 
 /** The aggregates of `ctx` that are read through a repository: every concrete
- *  aggregate, and every abstract base some concrete aggregate extends (its
- *  reads answer the subtypes' rows). */
+ *  aggregate, and every abstract base some concrete aggregate extends, at
+ *  any depth (its reads answer the subtypes' rows). */
 function readable(ctx: BoundedContext): Aggregate[] {
   const all = (ctx.members ?? []).filter(isAggregate);
-  const extended = new Set(all.filter((a) => !a.isAbstract).map((a) => a.superType?.$refText));
+  const byName = new Map(all.map((a) => [a.name, a]));
+  const extended = new Set<string>();
+  for (const concrete of all.filter((a) => !a.isAbstract)) {
+    let base = concrete.superType?.$refText;
+    while (base && !extended.has(base)) {
+      extended.add(base);
+      base = byName.get(base)?.superType?.$refText;
+    }
+  }
   return all.filter((a) => !a.isAbstract || extended.has(a.name));
 }
 

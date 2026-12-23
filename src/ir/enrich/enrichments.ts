@@ -40,6 +40,7 @@ import type {
   FindIR,
   FunctionIR,
   GenericCtorName,
+  InvariantIR,
   LoadPlanIR,
   LoomInterface,
   LoomModel,
@@ -920,32 +921,33 @@ export function enrichContext(
     const inherited = mergedDerivedFor(base, seen).filter((d) => !ownNames.has(d.name));
     return inherited.length > 0 ? [...inherited, ...a.derived] : a.derived;
   };
-  // The ancestor functions an inherited getter calls, directly or through
-  // another function: the getter's body needs them on the concrete.
-  const inheritedFunctionsFor = (a: AggregateIR, derived: DerivedIR[]): FunctionIR[] => {
+  // `a`'s ancestors, root-most first.
+  const ancestorsOf = (a: AggregateIR): AggregateIR[] => {
     const chain: AggregateIR[] = [];
     const seen = new Set<string>([a.name]);
-    let next = a.extendsAggregate;
-    while (next && !seen.has(next)) {
+    for (let next = a.extendsAggregate; next && !seen.has(next); ) {
       seen.add(next);
       const base = byName.get(next);
       if (!base) break;
-      chain.push(base);
+      chain.unshift(base);
       next = base.extendsAggregate;
     }
-    const have = new Set(a.functions.map((f) => f.name));
-    const out: FunctionIR[] = [];
-    const visit = (e: ExprIR): void => {
-      if (e.kind !== "call" || e.callKind !== "function" || have.has(e.name)) return;
-      const fn = chain.flatMap((b) => b.functions).find((f) => f.name === e.name);
-      if (!fn) return;
-      have.add(fn.name);
-      out.push(fn);
-      if ("expr" in fn.body) walkExprDeep(fn.body.expr, visit);
-      else for (const s of fn.body.stmts) walkStmtExprsDeep(s, visit);
-    };
-    for (const d of derived) if (!a.derived.includes(d)) walkExprDeep(d.expr, visit);
-    return out;
+    return chain;
+  };
+  // A base's functions are members of every concrete below it, so its getters,
+  // its rules and the concrete's own bodies can call them.  A nearer function
+  // of the name wins.
+  const inheritedFunctionsFor = (a: AggregateIR): FunctionIR[] => {
+    const byFn = new Map(ancestorsOf(a).flatMap((b) => b.functions.map((f) => [f.name, f])));
+    for (const f of a.functions) byFn.delete(f.name);
+    return [...byFn.values()];
+  };
+  // A base's rules bind every concrete below it.  None shadows another: a rule
+  // is keyed by the aggregate that declares it, so two of one name both hold.
+  // A model enriched before already holds them: the same rule counts once.
+  const inheritedInvariantsFor = (a: AggregateIR): InvariantIR[] => {
+    const own = new Set(a.invariants);
+    return [...new Set(ancestorsOf(a).flatMap((b) => b.invariants))].filter((i) => !own.has(i));
   };
   // A concrete's writes are bound by every `unique (…)` key an ancestor
   // declares, so the keys land on the concrete too.  Root-most keys first.
@@ -975,7 +977,8 @@ export function enrichContext(
     const merged = mergedFieldsFor(a, new Set<string>());
     const fieldsChanged = merged !== a.fields;
     const derived = mergedDerivedFor(a, new Set<string>());
-    const functions = inheritedFunctionsFor(a, derived);
+    const functions = inheritedFunctionsFor(a);
+    const invariants = inheritedInvariantsFor(a);
     const own = a.uniqueKeys ?? [];
     const ownKeys = new Set(own.map((uk) => uk.columns.join(",")));
     const inherited =
@@ -984,12 +987,19 @@ export function enrichContext(
             (uk) => !ownKeys.has(uk.columns.join(",")),
           )
         : [];
-    if (!fieldsChanged && derived === a.derived && inherited.length === 0) return a;
+    if (
+      !fieldsChanged &&
+      derived === a.derived &&
+      [inherited, functions, invariants].every((m) => m.length === 0)
+    ) {
+      return a;
+    }
     return {
       ...a,
       fields: merged,
       derived,
-      ...(functions.length > 0 ? { functions: [...functions, ...a.functions] } : {}),
+      functions: [...functions, ...a.functions],
+      invariants: [...invariants, ...a.invariants],
       ...(inherited.length > 0 ? { uniqueKeys: [...inherited, ...own] } : {}),
     };
   });

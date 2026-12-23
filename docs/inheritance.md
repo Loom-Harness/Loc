@@ -65,9 +65,26 @@ DTO for `Customer` carries the same `name` / `email` / `creditLimit` shape.
 
 A `derived` getter on a base is inherited the same way, through the whole
 `extends` chain: each concrete has it, carries it on its response record after
-the containments (base getters first), and may redeclare it. A function an
-inherited getter calls comes with it. A base `derived display: string` is
-therefore the label of every `X id` that points at a concrete below it.
+the containments (base getters first), and may redeclare it. A base
+`derived display: string` is therefore the label of every `X id` that points at a concrete below it.
+
+A base's rules bind every concrete below it: each `invariant` and field `check`
+of the chain runs beside the concrete's own.  A rule is keyed by the aggregate
+that declares it, so two rules of one name both hold.  A base's `function`s are
+members of the concrete too, callable from its own bodies and on a loaded row
+(`d.loud()`); a nearer function of the same name wins.  The scaffolded list and
+detail pages show the inherited fields and getters, and an inherited `display`
+is the list's label.
+
+```ddd
+abstract aggregate Person { name: string  invariant longEnough: name.length > 3 }
+aggregate Driver extends Person has crud { license: string }
+```
+
+```ts
+// node — driver.ts
+if (!([...this._name].length > 3)) throw new DomainError("Long enough", "invariant", "C.Person.rule.longEnough", "/name", { "name": this._name });
+```
 
 ## Storage strategies
 

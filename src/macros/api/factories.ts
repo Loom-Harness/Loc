@@ -1393,7 +1393,7 @@ function inheritedProperties(agg: Aggregate): Property[] {
 
 /** The `derived` getters `agg` inherits, shadowed by any nearer data member of
  * the name — the getter merge `enrichments.ts` applies to the IR. */
-function inheritedDerived(agg: Aggregate): DerivedProp[] {
+export function inheritedDerived(agg: Aggregate): DerivedProp[] {
   return inheritedOf(
     agg,
     (a) => (a.members ?? []).filter(isDerivedProp),

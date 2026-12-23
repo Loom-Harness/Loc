@@ -379,10 +379,10 @@ A or B[]               ≡  A or (B[])
 ### Position
 
 An **inline `or`** union (like a carrier) is a transport shape — it may appear
-only as an operation / domain-service-operation return, or — with at least
-one `error` variant — as the result of a routed command entry point: a
-workflow `create`, a `commandHandler`, a `queryHandler`
-(`loom.union-position`).  That last form is an expected failure the route
+only as an operation / domain-service-operation return or as the result of a
+routed command entry point: a workflow `create`, a `commandHandler`, a
+`queryHandler` (`loom.union-position`).  An entry point's union has at least one
+`error` variant, unless a handler passes a result on (below).  It is an expected failure the route
 answers like an operation's `or E` (200 tagged success, the error at its
 mapped status), and an error answer rolls the whole command back:
 
@@ -396,6 +396,20 @@ commandHandler Charge(account: Account id, amt: int): Account or PaymentDeclined
     int left => { return a }
     Insufficient e => { fail PaymentDeclined { available: amt - e.needed } }
   }
+}
+```
+
+A `commandHandler` or `queryHandler` whose union has no `error` variant may only
+pass on a result that already is the union, which arrives tagged; the handlers
+`has handlers` writes do this.  It may not build a variant itself
+(`loom.union-position`): return one record, or add an `error` variant.
+
+```ddd
+commandHandler Classify(id: Ticket id, kind: string): Repaired or Replaced {
+  let t = Ticket.get(id)
+  let r = t.resolve(kind)
+  return r                           // ok: the operation tagged it
+  // return Repaired { notes: "" }   // refused: the handler builds the variant
 }
 ```
 
