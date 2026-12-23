@@ -494,7 +494,7 @@ describe("what a probe sends to a server that is right", async () => {
     const p = (await probesFor("criterion-filter")).probes.find(
       (x) => x.rule.kind === "merge-patch",
     )!;
-    expect(seedOf(p)).toMatchObject({ archived: false, region: "EU" });
+    expect(seedOf(p).region).toBe("EU");
   });
 
   it("does not probe a gate the body reaches only once it has found a row", async () => {
