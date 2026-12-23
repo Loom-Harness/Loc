@@ -122,7 +122,7 @@ export function renderHatchWrapper(
         out.push(
           ...renderWorkflowStmtChunks(
             step.gates,
-            csWorkflowStmtTarget(ctx, env.renderArg, true, false),
+            csWorkflowStmtTarget(ctx, env.renderArg, false),
             BODY,
           ).flat(),
         );

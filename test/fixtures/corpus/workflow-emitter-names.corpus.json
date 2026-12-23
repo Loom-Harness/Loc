@@ -47,10 +47,9 @@
         "issue": "#7797",
         "expect": "fail",
         "tests": {
-          "reactors read through a domain service": "expected 0 to be 1",
-          "a let named like its repository": "500 Internal Server Error"
+          "reactors read through a domain service": "expected 0 to be 1"
         },
-        "reason": "frozen target: the reactor's service read writes nothing, and the repo-named `let` answers 500"
+        "reason": "frozen target: the reactor's service read writes nothing"
       }
     }
   }

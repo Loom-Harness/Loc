@@ -12,22 +12,22 @@ system RateLimited {
       payload Receipt { key: string }
       error Closed { reason: string }
 
-      command Import { key: string, n: int }
-      commandHandler ImportHandler(cmd: Import)
+      command ImportNotesCommand { key: string, n: int }
+      commandHandler ImportNotes(cmd: ImportNotesCommand)
           requires currentUser.role == agent rateLimited(2, per: days(1), by: cmd.key) {
         precondition cmd.n > 0
         let x = Note.create(text: cmd.key)
       }
 
-      command Settle { key: string, open: bool }
-      commandHandler SettleHandler(cmd: Settle): Receipt or Closed
+      command SettleNotesCommand { key: string, open: bool }
+      commandHandler SettleNotes(cmd: SettleNotesCommand): Receipt or Closed
           rateLimited(1, per: days(1), by: cmd.key) {
         if !cmd.open { fail Closed { reason: "shut" } }
         return Receipt { key: cmd.key }
       }
 
-      command Stamp { key: string }
-      commandHandler StampHandler(cmd: Stamp): string
+      command StampNoteCommand { key: string }
+      commandHandler StampNote(cmd: StampNoteCommand): string
           requires currentUser.role == agent rateLimited(1, per: days(1), by: cmd.key) extern;
 
       workflow Submit {
@@ -39,22 +39,22 @@ system RateLimited {
 
       workflow Bulk {
         create(key: string) {
-          send Import { key: key, n: 1 }
+          send ImportNotesCommand { key: key, n: 1 }
         }
       }
 
-      query Ping { key: string }
-      queryHandler PingHandler(q: Ping): string
+      query PingDeskQuery { key: string }
+      queryHandler PingDesk(q: PingDeskQuery): string
           rateLimited(1, per: days(1), by: currentUser.id) {
         return q.key
       }
     }
   }
   api DeskApi has routes(of: Ops) {
-    route POST "/desk/import" -> Desk.ImportHandler
-    route POST "/desk/settle" -> Desk.SettleHandler
-    route POST "/desk/stamp" -> Desk.StampHandler
-    route GET "/desk/ping/{key}" -> Desk.PingHandler
+    route POST "/desk/import" -> Desk.ImportNotes
+    route POST "/desk/settle" -> Desk.SettleNotes
+    route POST "/desk/stamp" -> Desk.StampNote
+    route GET "/desk/ping/{key}" -> Desk.PingDesk
     httpStatus Closed -> 409
   }
   storage primary { type: postgres }
@@ -70,34 +70,34 @@ system RateLimited {
 
   test e2e "a refused caller uses no quota and each key has its own bucket" against d {
     as { id: "vic", role: "visitor" }
-    expect(api.desk.importHandler({ key: "a", n: 1 })).toThrow(403)
-    expect(api.desk.importHandler({ key: "a", n: 1 })).toThrow(403)
-    expect(api.desk.importHandler({ key: "a", n: 1 })).toThrow(403)
+    expect(api.desk.importNotes({ key: "a", n: 1 })).toThrow(403)
+    expect(api.desk.importNotes({ key: "a", n: 1 })).toThrow(403)
+    expect(api.desk.importNotes({ key: "a", n: 1 })).toThrow(403)
     as { id: "ann", role: "agent" }
-    api.desk.importHandler({ key: "a", n: 1 })
-    api.desk.importHandler({ key: "a", n: 1 })
-    expect(api.desk.importHandler({ key: "a", n: 1 })).toThrow(429)
-    api.desk.importHandler({ key: "b", n: 1 })
+    api.desk.importNotes({ key: "a", n: 1 })
+    api.desk.importNotes({ key: "a", n: 1 })
+    expect(api.desk.importNotes({ key: "a", n: 1 })).toThrow(429)
+    api.desk.importNotes({ key: "b", n: 1 })
     expect(api.notes.all().total).toBe(3)
   }
 
   test e2e "a call whose body fails is counted, and writes nothing" against d {
-    expect(api.desk.importHandler({ key: "c", n: 0 })).toThrow(422)
-    expect(api.desk.importHandler({ key: "c", n: 0 })).toThrow(422)
-    expect(api.desk.importHandler({ key: "c", n: 1 })).toThrow(429)
+    expect(api.desk.importNotes({ key: "c", n: 0 })).toThrow(422)
+    expect(api.desk.importNotes({ key: "c", n: 0 })).toThrow(422)
+    expect(api.desk.importNotes({ key: "c", n: 1 })).toThrow(429)
   }
 
   test e2e "a call that answers a declared error is counted" against d {
-    expect(api.desk.settleHandler({ key: "s", open: false })).toThrow(409)
-    expect(api.desk.settleHandler({ key: "s", open: true })).toThrow(429)
+    expect(api.desk.settleNotes({ key: "s", open: false })).toThrow(409)
+    expect(api.desk.settleNotes({ key: "s", open: true })).toThrow(429)
   }
 
   test e2e "a hand-written handler is counted after its gates" against d {
     as { id: "vic", role: "visitor" }
-    expect(api.desk.stampHandler({ key: "h" })).toThrow(403)
+    expect(api.desk.stampNote({ key: "h" })).toThrow(403)
     as { id: "ann", role: "agent" }
-    expect(api.desk.stampHandler({ key: "h" })).toBe("stamped h")
-    expect(api.desk.stampHandler({ key: "h" })).toThrow(429)
+    expect(api.desk.stampNote({ key: "h" })).toBe("stamped h")
+    expect(api.desk.stampNote({ key: "h" })).toThrow(429)
   }
 
   test e2e "a workflow start is counted after its gates" against d {
@@ -113,7 +113,7 @@ system RateLimited {
     api.bulk.run({ key: "m" })
     api.bulk.run({ key: "m" })
     api.bulk.run({ key: "m" })
-    api.desk.importHandler({ key: "m", n: 1 })
+    api.desk.importNotes({ key: "m", n: 1 })
   }
 
   test e2e "a route with no clause has no limit" against d {
@@ -127,10 +127,10 @@ system RateLimited {
 
   test e2e "each caller has its own quota" against d {
     as { id: "ann", role: "agent" }
-    expect(api.desk.pingHandler({ key: "x" })).toBe("x")
-    expect(api.desk.pingHandler({ key: "y" })).toThrow(429)
+    expect(api.desk.pingDesk({ key: "x" })).toBe("x")
+    expect(api.desk.pingDesk({ key: "y" })).toThrow(429)
     as { id: "ben", role: "agent" }
-    expect(api.desk.pingHandler({ key: "z" })).toBe("z")
+    expect(api.desk.pingDesk({ key: "z" })).toBe("z")
   }
 }
 
