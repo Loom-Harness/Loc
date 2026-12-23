@@ -11,7 +11,7 @@ system RateLimited {
   subdomain Ops {
     context Desk has handlers {
       aggregate Note is optimisticallyConcurrent, has crud { text: string }
-      aggregate Report rateLimited(2, per: days(1), by: currentUser.id) {
+      aggregate Report rateLimited(2, per: days(1), by: currentUser.id) is optimisticallyConcurrent {
         title: string
         open: bool = true
         create(title: string) { title := title }
