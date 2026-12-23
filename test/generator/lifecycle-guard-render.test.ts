@@ -113,11 +113,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
         to: "\n}\n",
       },
       gate: 'if (!((!currentUser.isSystem) && ((currentUser.permissions).includes("ops.manage")))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
-      before: [
-        "await crates.getById(cmd.id);",
-        "tx.insert(schema.auditRecordsOf.Warehouse.Crate)",
-        "await crates.delete(o.id, o.rowVersion);",
-      ],
+      before: ["await crates.getById(cmd.id);", "await crates.delete(o.id, o.rowVersion);"],
     },
   },
   dotnet: {
