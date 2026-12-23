@@ -41,6 +41,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
+import { eachContextBody } from "../../util/bodies.js";
 import { contextSaveResolver } from "../../util/domain-service-tier.js";
 import { bodyEffects } from "../../util/effects.js";
 import { pagedListIsSingleTable, pagedRunStmt } from "../../util/paged-run.js";
@@ -554,35 +555,36 @@ export function validateBareListReads(ctx: BoundedContextIR, diags: LoomDiagnost
       });
     }
   }
-  for (const svc of ctx.domainServices) {
-    for (const op of svc.operations) {
-      for (const top of op.body) {
-        walkStmtExprsDeep(top, (e) => {
-          if (e.kind !== "call" || e.callKind !== "repo-read") return;
-          const read = e.repoRead;
-          // A read with a `retrievalName` runs that retrieval; a declared find
-          // keeps its own name.
-          if (
-            read.op !== "select-many" ||
-            read.method !== repoVerbMethod("all") ||
-            read.retrievalName
-          )
-            return;
-          if (!pagedInSql(read.aggregate)) return;
-          diags.push({
-            severity: "error",
-            code: "loom.workflow-load-array-unsupported",
-            message: diagMessage("loom.workflow-load-array-unsupported#domain-service", {
-              where: `domainService '${svc.name}' operation '${op.name}'`,
-              repoName: read.repo,
-            }),
-            source: `${ctx.name}/${svc.name}.${op.name}`,
-            ...(op.origin ? { origin: op.origin } : {}),
-          });
+  eachContextBody(ctx, {}, (b) => {
+    if (b.kind !== "domain-service" || b.form !== "stmts") return;
+    const op = b.decl;
+    const svc = b.source.split("/")[1];
+    for (const top of b.stmts) {
+      walkStmtExprsDeep(top, (e) => {
+        if (e.kind !== "call" || e.callKind !== "repo-read") return;
+        const read = e.repoRead;
+        // A read with a `retrievalName` runs that retrieval; a declared find
+        // keeps its own name.
+        if (
+          read.op !== "select-many" ||
+          read.method !== repoVerbMethod("all") ||
+          read.retrievalName
+        )
+          return;
+        if (!pagedInSql(read.aggregate)) return;
+        diags.push({
+          severity: "error",
+          code: "loom.workflow-load-array-unsupported",
+          message: diagMessage("loom.workflow-load-array-unsupported#domain-service", {
+            where: `domainService '${svc}' operation '${op.name}'`,
+            repoName: read.repo,
+          }),
+          source: `${ctx.name}/${svc}.${op.name}`,
+          ...(op.origin ? { origin: op.origin } : {}),
         });
-      }
+      });
     }
-  }
+  });
 }
 
 /** What `Agg.create(…)` takes: the create-input fields, or, on an event-sourced

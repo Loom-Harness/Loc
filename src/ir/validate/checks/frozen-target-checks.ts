@@ -64,10 +64,10 @@ import type {
   BoundedContextIR,
   DeployableIR,
   ExprIR,
-  StmtIR,
   SystemIR,
   UiIR,
 } from "../../types/loom-ir.js";
+import { eachContextBody } from "../../util/bodies.js";
 import { bytesType } from "../../util/bytes-type.js";
 import { realtimeEventTypes } from "../../util/channels.js";
 import { contextDatabase, databasesOf } from "../../util/databases.js";
@@ -553,28 +553,22 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     label: "a returned `match` with a `match` or a union-typed value in an arm",
     backend: (ctx) => {
       const uses: ConstructUse[] = [];
-      const body = (kind: string, owner: string, op: string, stmts: readonly StmtIR[]): void => {
+      eachContextBody(ctx, {}, (b) => {
+        if (b.form !== "stmts") return;
         let nested = false;
-        for (const top of stmts) {
+        for (const top of b.stmts) {
           walkStmtsDeep(top, (s) => {
             if (s.kind === "return" && s.armVariants?.some((v) => v.arms)) nested = true;
           });
         }
         if (nested) {
+          const kind = b.kind === "domain-service" ? "domain service" : "operation";
           uses.push({
-            what: `${kind} '${ctx.name}.${owner}.${op}'`,
-            source: `${ctx.name}/${owner}/${op}`,
+            what: `${kind} '${b.source.replaceAll("/", ".")}'`,
+            source: b.source,
           });
         }
-      };
-      for (const agg of ctx.aggregates) {
-        for (const op of [...agg.operations, ...(agg.creates ?? []), ...(agg.destroys ?? [])]) {
-          body("operation", agg.name, op.name, op.statements);
-        }
-      }
-      for (const svc of ctx.domainServices) {
-        for (const op of svc.operations) body("domain service", svc.name, op.name, op.body);
-      }
+      });
       const entries: [string, string, EntryResult | undefined][] = [
         ...[...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]
           .filter((h) => !h.extern)

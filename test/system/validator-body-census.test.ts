@@ -103,7 +103,7 @@ const LEFT_TO_MIGRATE: Readonly<Record<string, number>> = {
   "src/ir/validate/checks/ui-page-structure-checks.ts": 2,
   "src/ir/validate/checks/ui-render-slot-checks.ts": 2,
   "src/ir/validate/checks/union-read-checks.ts": 4,
-  "src/ir/validate/checks/union-return-match-checks.ts": 2,
+  "src/ir/validate/checks/union-return-match-checks.ts": 1,
   "src/ir/validate/checks/unused-let-checks.ts": 8,
   "src/ir/validate/checks/update-gate-suggestion-checks.ts": 4,
   "src/ir/validate/checks/with-org-checks.ts": 5,
