@@ -1,12 +1,11 @@
-// An api without `from` is scoped by its own routes.  `ShopApi` declares
-// only a hand route, so it names no subdomain; its `httpStatus` line must
-// still reach every route of that subdomain the deployable serves — the hand
-// route and the hosted context's own surface.  The error answers the mapped
-// 409, not the stdlib default for a user `error` (422), and rolls the
-// operation's change back.
+// An api without `routes(of:)` is scoped by its own routes.  `ShopApi` lists
+// its routes by hand, so it names no subdomain; its `httpStatus` line must
+// still reach every one of them, the hand-written handler's and the scaffolded
+// ones alike.  The error answers the mapped 409, not the stdlib default for a
+// user `error` (422), and rolls the operation's change back.
 system ApiScopeByRoutes {
   subdomain Shop {
-    context Sales {
+    context Sales has handlers {
       error OutOfStock { code: string }
       aggregate Item {
         code: string
@@ -17,7 +16,7 @@ system ApiScopeByRoutes {
         }
         operation take(n: int): int or OutOfStock {
           if stock < n {
-            return OutOfStock { code: code }
+            fail OutOfStock { code: code }
           }
           stock := stock - n
           return stock
@@ -29,14 +28,19 @@ system ApiScopeByRoutes {
         let r = i.take(cmd.n)
         match r {
           int v => { return v }
-          OutOfStock v => { return v }
+          OutOfStock v => { fail v }
         }
       }
     }
   }
   api ShopApi {
     httpStatus OutOfStock -> 409
+    httpStatus CreateItemCommand -> 201
     route POST "/reserve/{id}" send Sales.ReserveCommand
+    route POST "/items" send Sales.CreateItemCommand
+    route GET "/items" -> Sales.ListItems
+    route GET "/items/{id}" send Sales.GetItemByIdQuery
+    route POST "/items/{id}/take" send Sales.TakeItemCommand
   }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
