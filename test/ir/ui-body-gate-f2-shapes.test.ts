@@ -53,7 +53,7 @@ const form = (body: string) => `
   system S {
     subdomain Sales {
       context Sales has handlers {
-        aggregate Order { customerId: string }
+        aggregate Order is optimisticallyConcurrent { customerId: string }
       }
     }
     api SalesApi has routes(of: Sales)

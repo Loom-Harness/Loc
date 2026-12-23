@@ -14,7 +14,7 @@ system HandlerMatchArms {
       valueObject Price { amount: money currency: string }
       payload Quoted { code: string, prices: Price[] }
       command CheckStockCommand { code: string, wanted: int }
-      aggregate Item {
+      aggregate Item is optimisticallyConcurrent {
         code: string
         create(code: string) { code := code }
         operation quote(): Quoted or OutOfStock {

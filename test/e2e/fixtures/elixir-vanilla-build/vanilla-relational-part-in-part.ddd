@@ -13,7 +13,7 @@
 system Warehouse {
   subdomain Core {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         name: string
         contains lines: Line[]
         entity Line {

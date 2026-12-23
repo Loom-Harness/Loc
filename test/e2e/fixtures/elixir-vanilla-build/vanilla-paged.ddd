@@ -5,7 +5,7 @@
 system PagedShop {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         region: string
       }

@@ -6,7 +6,7 @@ system Todo {
 
   subdomain Core {
     context Tasks has handlers {
-      aggregate Task has crud {
+      aggregate Task is optimisticallyConcurrent, has crud {
         title: string
         done: bool
       }

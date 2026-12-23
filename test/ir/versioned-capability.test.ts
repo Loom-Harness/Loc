@@ -1,4 +1,4 @@
-// `is versioned` capability → the aggregate's enriched `wireShape` carries a
+// `is optimisticallyConcurrent` capability → the aggregate's enriched `wireShape` carries a
 // synthetic `version` field with `token` access.  Token access is what routes
 // it (via the existing wire-projection matrix, wire-projection.test.ts): present
 // on API reads, dropped from create/update input bodies, carried into
@@ -43,9 +43,9 @@ function customerOf(loom: LoomModel): AggregateIR {
   throw new Error("Customer aggregate not found");
 }
 
-describe("versioned capability — wireShape version token", () => {
+describe("optimisticallyConcurrent capability — wireShape version token", () => {
   it("contributes a `version` field with token access to the wire shape", async () => {
-    const loom = await buildHostedModel(source("is versioned"));
+    const loom = await buildHostedModel(source("is optimisticallyConcurrent"));
     const agg = customerOf(loom);
     const version = responseRows(loom, agg).find((f) => f.name === "rowVersion");
     expect(version, "version wire field").toBeDefined();
@@ -55,7 +55,7 @@ describe("versioned capability — wireShape version token", () => {
   });
 
   it("routes version onto API reads, off create/update bodies, into preconditions", async () => {
-    const loom = await buildHostedModel(source("is versioned"));
+    const loom = await buildHostedModel(source("is optimisticallyConcurrent"));
     const agg = customerOf(loom);
     // The declared response rows; the create/update/precondition filters read the
     // field's access class, so they apply to these rows as to any wire list.
@@ -68,15 +68,15 @@ describe("versioned capability — wireShape version token", () => {
     expect(has(updatePreconditions(wire)), "precondition carries version").toBe(true);
   });
 
-  it("versions a plain aggregate by DEFAULT — version present without `is versioned` (M-T3.4)", async () => {
+  it("gives a plain aggregate no version (opt-in)", async () => {
     const loom = await buildHostedModel(source(""));
     const agg = customerOf(loom);
-    expect(responseRows(loom, agg).some((f) => f.name === "rowVersion")).toBe(true);
-    expect(agg.capabilities ?? []).toContain("versioned");
+    expect(responseRows(loom, agg).some((f) => f.name === "rowVersion")).toBe(false);
+    expect(agg.capabilities ?? []).not.toContain("optimisticallyConcurrent");
   });
 
-  it("marks the aggregate as carrying the `versioned` capability", async () => {
-    const agg = customerOf(await buildLoomModel(source("is versioned")));
-    expect(agg.capabilities ?? []).toContain("versioned");
+  it("marks the aggregate as carrying the capability", async () => {
+    const agg = customerOf(await buildLoomModel(source("is optimisticallyConcurrent")));
+    expect(agg.capabilities ?? []).toContain("optimisticallyConcurrent");
   });
 });

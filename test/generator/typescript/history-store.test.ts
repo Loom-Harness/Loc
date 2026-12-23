@@ -42,13 +42,15 @@ describe("the history store", () => {
 
   it.each([false, true])("opens each aggregate that keeps history, by its row (mikro: %s)", (m) => {
     expect(openers(ctx, m)).toEqual({
-      AccountHistory: ["append(row: Account", "lineage(row: Account", "trail(row: Account"],
-      TariffHistory: ["append(row: Tariff", "trail(row: Tariff"],
+      AccountHistory: ["lineage(row: Account", "trail(row: Account"],
+      TariffHistory: ["trail(row: Tariff"],
     });
   });
 
   it("is absent from a context that keeps none", async () => {
-    const bare = await context(FIXTURE.replaceAll(" audited", "").replaceAll(" provenanced", ""));
+    const bare = await context(
+      FIXTURE.replaceAll("is changeAudited, ", "is ").replaceAll(" provenanced", ""),
+    );
     expect(renderHistoryStore(bare, false, undefined)).toBeUndefined();
   });
 });

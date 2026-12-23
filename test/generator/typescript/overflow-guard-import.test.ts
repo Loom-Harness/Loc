@@ -8,7 +8,7 @@ const SOURCE = `
 system S {
   subdomain D {
     context C has handlers {
-      aggregate Counter {
+      aggregate Counter is optimisticallyConcurrent {
         count: int
         create(count: int) { }
         operation tick() { count := count + 1 }

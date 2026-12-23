@@ -5,7 +5,7 @@ version 0
 system Clocked {
   subdomain Billing {
     context Invoicing has handlers {
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         number: string
         operation issue() { emit Issued { invoice: id } }
       }

@@ -22,7 +22,7 @@ const FIXTURE = `
 system Demo {
   subdomain Projects {
     context Catalog has handlers {
-      aggregate Project has crud {
+      aggregate Project is optimisticallyConcurrent, has crud {
         name: string
         description: string?
         externalId: guid?

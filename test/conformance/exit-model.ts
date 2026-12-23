@@ -34,11 +34,11 @@ const AUTH = `
 `;
 
 const BILLING_ADDITIONS = `
-      aggregate Note is tenantOwned has crud {
+      aggregate Note is tenantOwned, optimisticallyConcurrent has crud {
         title: string
         secret: string mask unless currentUser.role == agent
       }
-      aggregate Ticket is tenantOwned {
+      aggregate Ticket is tenantOwned, optimisticallyConcurrent {
         subject: string
         create(subject: string) { }
         destroy requires currentUser.role == agent {

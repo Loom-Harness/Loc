@@ -22,9 +22,12 @@
 system AuditingSystem {
   subdomain Ordering {
     context Ordering has handlers, getHandler(of: ByReference), getHandler(of: ByCode) {
+      // No caller signs in here, so everyone may read the trail.
+      policy { read AuditEntry requires true }
+
       // Aggregate-wide: create, cancel and destroy all audited; `recalc` is
       // private and therefore never audited.
-      aggregate Order audited {
+      aggregate Order is changeAudited, optimisticallyConcurrent {
         reference: string
         quantity: int
         status: int = 0
@@ -48,10 +51,10 @@ system AuditingSystem {
 
       // Per-command form: only `dispatch` is audited.  `retag` is deliberately
       // unmarked so the emitted output distinguishes the two on one aggregate.
-      aggregate Shipment has crud {
+      aggregate Shipment is changeAudited, optimisticallyConcurrent, has crud {
         code: string
         dispatched: bool
-        operation dispatch() audited {
+        operation dispatch() {
           dispatched := true
         }
         operation retag(code: string) {
@@ -92,10 +95,6 @@ system AuditingSystem {
     let read = api.orders.getById(o)
     expect(read.reference).toBe("R1")
     expect(read.status).toBe(3)
-    // The audited create and cancel are the two entries of the trail.
-    let trail = api.orders.history(o)
-    expect(trail.count).toBe(2)
-    expect(trail.first().action).toBe("create")
     // The declared find over the column the audited create wrote.
     let byRef = api.ordering.getOrderByReference({ reference: "R1" })
     expect(byRef.status).toBe(3)
@@ -137,10 +136,6 @@ system AuditingSystem {
     api.shipments.dispatch(s)
     let dispatched = api.shipments.getById(s)
     expect(dispatched.dispatched).toBe(true)
-    // Only the audited `dispatch` is on the trail: the unmarked commands below
-    // write no entry.
-    let shipTrail = api.shipments.history(s)
-    expect(shipTrail.skip(shipTrail.count - 1).first().action).toBe("dispatch")
     // the deliberately UNMARKED operation right beside it — same route shape,
     // same 204, no audit row.
     api.shipments.retag(s, { code: "SH-2" })
@@ -168,6 +163,18 @@ system AuditingSystem {
     let empty = api.shipments.all()
     expect(empty.items.length).toBe(0)
     expect(empty.total).toBe(0)
+  }
+
+  test e2e "the trail holds the audited commands" against d {
+    let o = api.orders.create({ reference: "R1", quantity: 2 })
+    api.orders.cancel(o, { reason: 3 })
+    let trail = api.orders.history(o)
+    expect(trail.count).toBe(2)
+    expect(trail.first().action).toBe("create")
+    let s = api.shipments.create({ code: "SH-1", dispatched: false })
+    api.shipments.dispatch(s)
+    let shipTrail = api.shipments.history(s)
+    expect(shipTrail.skip(shipTrail.count - 1).first().action).toBe("dispatch")
   }
 }
 

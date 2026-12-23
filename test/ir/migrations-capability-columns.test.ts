@@ -115,16 +115,20 @@ describe("a capability added to a populated table", () => {
     expect(e.message).toContain("cannot infer which tenant owns a row");
   });
 
-  it("auditable: still refused — an existing row's creation time and author are unknown", async () => {
+  it("timestamped / attributed: still refused — an existing row's times and author are unknown", async () => {
     const e = await refusal(
       src("has crud", { auth: true }),
-      src("is auditable, has crud", { auth: true }),
+      src("is timestamped, attributed, has crud", { auth: true }),
     );
     expect(e.code).toBe("loom.migration-destructive");
     expect(e.message).toContain(
-      "accounts.created_by NOT NULL (no default) — contributed by `is auditable`",
+      "accounts.created_at NOT NULL (no default) — contributed by `is timestamped`",
     );
-    expect(e.message).toContain("creation time and author");
+    expect(e.message).toContain("creation and update times");
+    expect(e.message).toContain(
+      "accounts.created_by NOT NULL (no default) — contributed by `is attributed`",
+    );
+    expect(e.message).toContain("real author");
   });
 });
 
@@ -132,15 +136,15 @@ const tph = (latheKey: boolean): string => `
 system Shop {
   subdomain Floor {
     context Floor has handlers {
-      abstract aggregate Machine {
+      abstract aggregate Machine is optimisticallyConcurrent {
         serial: string
         unique (serial)
       }
-      aggregate Lathe extends Machine has crud {
+      aggregate Lathe extends Machine is optimisticallyConcurrent, has crud {
         model: string
         ${latheKey ? "unique (model)" : ""}
       }
-      aggregate Press extends Machine has crud { model: string }
+      aggregate Press extends Machine is optimisticallyConcurrent, has crud { model: string }
     }
   }
   api FloorApi has routes(of: Floor)
@@ -193,7 +197,11 @@ describe("versioned on every table layout", () => {
     const version = snap.tables
       .find((t) => t.name === "machines")!
       .columns.find((c) => c.name === "row_version")!;
-    expect(version).toMatchObject({ nullable: false, default: "1", capability: "versioned" });
+    expect(version).toMatchObject({
+      nullable: false,
+      default: "1",
+      capability: "optimisticallyConcurrent",
+    });
   });
 
   it("adding `version` to a populated TPH table keeps DEFAULT 1 (no transient-default drop)", async () => {

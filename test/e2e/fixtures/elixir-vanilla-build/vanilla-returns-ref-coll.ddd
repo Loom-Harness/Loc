@@ -16,11 +16,11 @@ system Club {
     context Membership has handlers {
       error Full { reason: string }
 
-      aggregate Tag {
+      aggregate Tag is optimisticallyConcurrent {
         label: string
       }
 
-      aggregate Team {
+      aggregate Team is optimisticallyConcurrent {
         name: string
         members: Tag id[]
 

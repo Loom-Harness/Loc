@@ -54,12 +54,12 @@ system Shared {
   subdomain Left {
     context Alpha has handlers {
       published valueObject Cost { amount: decimal  currency: string }
-      aggregate Invoice has crud { total: Cost }
+      aggregate Invoice is optimisticallyConcurrent, has crud { total: Cost }
     }
   }
   subdomain Right {
     context Beta has handlers {
-      aggregate Payment has crud { paid: Alpha.Cost }
+      aggregate Payment is optimisticallyConcurrent, has crud { paid: Alpha.Cost }
     }
   }
   api LeftApi has routes(of: Left)
@@ -88,8 +88,8 @@ system Shared {
   subdomain Left {
     context Alpha has handlers {
       published valueObject Cost { amount: decimal  currency: string }
-      aggregate Invoice has crud { total: Cost }
-      aggregate Payment has crud { paid: Cost }
+      aggregate Invoice is optimisticallyConcurrent, has crud { total: Cost }
+      aggregate Payment is optimisticallyConcurrent, has crud { paid: Cost }
     }
   }
   api LeftApi has routes(of: Left)

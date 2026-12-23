@@ -76,7 +76,7 @@ describe.skipIf(!ENABLED)(
         const appDir = path.join(outDir, "d"); // deployable `d` → project root
 
         // Deps + DB schema.  Unlike the CRUD-only obs fixture, the tenancy
-        // fixture emits real migrations (invoices / organizations / plans), so
+        // fixture emits real migrations (invoices / tenants / plans), so
         // ecto.migrate is required in addition to ecto.create.
         execSync(`${mixLocalInstall()} && ${mixDepsGet()}`, {
           cwd: appDir,

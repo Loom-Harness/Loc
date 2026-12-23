@@ -1,8 +1,9 @@
-// The label flow of a `mask unless` field: which masked members a value was
-// computed from.
+// The label flow of a hidden field: which `mask unless` and `secret` members a
+// value was computed from.
 //
-// A value's label is the set of masked members it carries, each with the
-// predicate a caller must satisfy to read it.  It flows through every operator
+// A value's label is the set of hidden members it carries, each with the
+// predicate a caller must satisfy to read it.  No caller satisfies a `secret`
+// one (`NOBODY`).  It flows through every operator
 // (`pay > 100` is as hidden as `pay`), through a `let`, and through a call: a
 // called body is entered with the caller's labels on its parameters, so its
 // result carries what the body reads of the row and what the arguments carried
@@ -39,6 +40,13 @@ import { walkExprChildren } from "../util/walk.js";
 /** Masked member key → the predicate that reveals it, in first-read order. */
 export type Label = ReadonlyMap<string, ExprIR>;
 
+/** What reveals a `secret`: nothing does. */
+export const NOBODY: ExprIR = { kind: "literal", lit: "bool", value: "false" };
+
+/** True for the predicate no caller satisfies. */
+export const revealsToNobody = (pred: ExprIR): boolean =>
+  pred.kind === "literal" && pred.lit === "bool" && pred.value === "false";
+
 /** What an expression's names resolve against.  An `owner` is the entity a
  *  body belongs to or a value is typed as; undefined names the entity the
  *  asked expression itself belongs to. */
@@ -54,7 +62,7 @@ export interface BodyScope extends FlowScope {
   serviceOf: (service: string, op: string) => DomainServiceOperationIR | undefined;
   valueObjectOf: (name: string) => ValueObjectIR | undefined;
   workflowFunctionOf: (workflow: string, name: string) => FunctionIR | undefined;
-  /** Every masked member inside `owner`, for an exit that takes it whole. */
+  /** Every hidden member inside `owner`, for an exit that takes it whole. */
   contentOf: (owner: string) => Label;
   /** Whether a result variant is a declared `error`. */
   isError: (tag: string) => boolean;
@@ -74,6 +82,8 @@ export interface MaskStore {
   at?: string;
   /** What the value was computed from. */
   carried: Label;
+  /** The value is a whole row, `snapshot(row)`. */
+  snapshot?: true;
   /** For an assignment, the hidden values among its recorded inputs
    *  (`lineageInputs`), which the lineage of a `provenanced` field lists. */
   named?: Label;
@@ -97,6 +107,13 @@ export function entityNameOf(t: TypeIR | undefined): string | undefined {
   let cur = t;
   while (cur?.kind === "optional") cur = cur.inner;
   return cur?.kind === "entity" ? cur.name : undefined;
+}
+
+/** The record `t` names, an entity or a value object, through any optional. */
+function holderNameOf(t: TypeIR | undefined): string | undefined {
+  let cur = t;
+  while (cur?.kind === "optional") cur = cur.inner;
+  return cur?.kind === "entity" || cur?.kind === "valueobject" ? cur.name : undefined;
 }
 
 const withoutOrigin = (k: string, v: unknown): unknown => (k === "origin" ? undefined : v);
@@ -158,7 +175,7 @@ interface Frame {
   /** The predicates the present caller is known to satisfy here; undefined
    *  where the value is asked for whoever reads it later. */
   held?: ReadonlySet<string>;
-  /** Set inside a block that runs as another principal or in another org: a
+  /** Set inside a block that runs as another principal or in another tenant: a
    *  gate there says nothing of the caller. */
   judgesOther?: true;
   /** What the branches entered so far were decided by: whatever is written
@@ -175,6 +192,8 @@ interface Frame {
   /** Set where `exposed(…)` hides nothing: an input of a lineage is recorded
    *  whatever a waiver around it accepts. */
   raw?: true;
+  /** Set on what a call hands to something outside the model. */
+  outside?: true;
   /** Told of a labelled argument an entered rule names in its `params`. */
   echo?: (carried: Label) => void;
   /** Told of the value an early `fail` in a workflow or handler body answers
@@ -193,7 +212,9 @@ const inBranch = (f: Frame, selects: Label): Frame =>
 /** Report a value written where somebody else reads it. */
 function store(f: Frame, to: Omit<MaskStore, "carried" | "at">, v: Flow, taken?: ExprIR): void {
   if (!f.sinks) return;
-  const carried = union(whole(v), taken ? contentTaken(taken, f) : NONE, f.decidedBy);
+  const outside = to.exit === "resource" || to.exit === "remoteApi" || to.exit === "port";
+  const content = taken ? contentTaken(taken, f, outside) : NONE;
+  const carried = union(whole(v), content, f.decidedBy);
   if (carried.size > 0 || (to.named?.size ?? 0) > 0) {
     f.sinks.store({ ...to, ...(f.at ? { at: f.at } : {}), carried });
   }
@@ -208,10 +229,11 @@ function namedIn(e: ExprIR, f: Frame): Label {
   );
 }
 
-/** The masks inside an entity handed over whole: no response serializer runs
- *  at an exit that takes one. */
-function contentTaken(e: ExprIR, f: Frame): Label {
-  if (e.kind === "paren") return e.exposed ? NONE : contentTaken(e.inner, f);
+/** What is hidden inside an entity handed over whole: no response serializer
+ *  runs at an exit that takes one.  A value object keeps its declaration, and
+ *  so its `secret` fields, inside the model; `outside` nothing reads it. */
+function contentTaken(e: ExprIR, f: Frame, outside = false): Label {
+  if (e.kind === "paren") return e.exposed ? NONE : contentTaken(e.inner, f, outside);
   if (e.kind === "this") return f.owner === undefined ? NONE : (f.body?.contentOf(f.owner) ?? NONE);
   let t: TypeIR | undefined =
     e.kind === "ref"
@@ -223,7 +245,9 @@ function contentTaken(e: ExprIR, f: Frame): Label {
           : undefined;
   while (t?.kind === "optional" || t?.kind === "array")
     t = t.kind === "optional" ? t.inner : t.element;
-  return t?.kind === "entity" ? (f.body?.contentOf(t.name) ?? NONE) : NONE;
+  return t?.kind === "entity" || (outside && t?.kind === "valueobject")
+    ? (f.body?.contentOf(t.name) ?? NONE)
+    : NONE;
 }
 
 /** The entity field an assignment path lands in: a member of the body's own
@@ -319,7 +343,16 @@ function enter(
   });
   const at = key.replace(/\(\)$/, "");
   const entered = new Set([...f.entered, key]);
-  return run({ ...f, owner, locals, entered, parts: new Map(), at, raw: undefined });
+  return run({
+    ...f,
+    owner,
+    locals,
+    entered,
+    parts: new Map(),
+    at,
+    raw: undefined,
+    outside: undefined,
+  });
 }
 
 function callFunction(
@@ -440,10 +473,10 @@ function flowOf(e: ExprIR, f: Frame): Flow {
         return { own: hidden(f, f.scope.memberLabel(f.owner, e.member)) };
       }
       const receiver = flowOf(e.receiver, f);
-      const field = receiver.fields?.get(e.member);
-      if (field) return plus(field, receiver.own);
-      const owner = entityNameOf(e.receiverType);
+      const owner = holderNameOf(e.receiverType);
       const read = owner === undefined ? NONE : f.scope.memberLabel(owner, e.member);
+      const field = receiver.fields?.get(e.member);
+      if (field) return plus(field, union(hidden(f, read), receiver.own));
       return { own: union(hidden(f, read), whole(receiver)) };
     }
     case "method-call": {
@@ -459,7 +492,7 @@ function flowOf(e: ExprIR, f: Frame): Flow {
           ? plus(receiver, by)
           : { own: union(whole(receiver), by) };
       }
-      const owner = e.receiver.kind === "this" ? f.owner : entityNameOf(e.receiverType);
+      const owner = e.receiver.kind === "this" ? f.owner : holderNameOf(e.receiverType);
       if (e.receiver.kind !== "this" && owner === undefined) {
         return { own: union(whole(receiver), mixed(args).own) };
       }
@@ -471,7 +504,9 @@ function flowOf(e: ExprIR, f: Frame): Flow {
       return plus(result, whole(receiver));
     }
     case "call": {
-      const args = e.args.map((a) => flowOf(a, f));
+      const leaves =
+        e.callKind === "resource-op" || e.callKind === "remote-api-op" || e.callKind === "port-op";
+      const args = e.args.map((a) => flowOf(a, leaves ? { ...f, outside: true } : f));
       switch (e.callKind) {
         case "function":
           return callFunction(
@@ -511,12 +546,20 @@ function flowOf(e: ExprIR, f: Frame): Flow {
           if (!names || names.length < args.length || names.some((n) => n === undefined)) {
             return mixed(args);
           }
-          return { own: NONE, fields: new Map(args.map((a, i) => [names[i]!, a] as const)) };
+          // A value object's `secret` field hides what is put into it.
+          const hides = (name: string): boolean =>
+            !f.raw && vo?.fields.find((x) => x.name === name)?.access === "secret";
+          return {
+            own: NONE,
+            fields: new Map(args.map((a, i) => [names[i]!, hides(names[i]!) ? CLEAN : a] as const)),
+          };
         }
         case "free": {
-          // `snapshot(row)` takes the row whole.
+          // `snapshot(row)` takes the row's response record, unredacted.  The
+          // record has no field nobody reads.
           const row = e.stdlibSnapshot?.aggregate;
-          const content = row === undefined ? NONE : (f.body?.contentOf(row) ?? NONE);
+          const inside = row === undefined ? NONE : (f.body?.contentOf(row) ?? NONE);
+          const content = new Map([...inside].filter(([, p]) => !revealsToNobody(p)));
           return plus(mixed(args), hidden(f, content));
         }
         // What these answer is not declared in the model: at least their
@@ -572,7 +615,7 @@ function flowOf(e: ExprIR, f: Frame): Flow {
     case "paren": {
       const inner = flowOf(e.inner, f);
       if (!e.exposed || f.callerSent || f.raw) return inner;
-      f.sinks?.accept(e, union(whole(inner), contentTaken(e.inner, f)));
+      f.sinks?.accept(e, union(whole(inner), contentTaken(e.inner, f, f.outside)));
       return CLEAN;
     }
     case "new":
@@ -772,7 +815,10 @@ function blockFlow(stmts: readonly StmtIR[], outer: Frame): Flow {
         break;
       case "append":
         for (const x of s.args) {
-          store(f, { exit: "newRow", owner: s.aggName, field: x.name }, flowOf(x.value, f));
+          const whole =
+            x.value.kind === "call" && x.value.callKind === "free" && x.value.stdlibSnapshot;
+          const to = { exit: "newRow", owner: s.aggName, field: x.name } as const;
+          store(f, whole ? { ...to, snapshot: true } : to, flowOf(x.value, f));
         }
         break;
       default: {
@@ -876,7 +922,7 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
         afterWorkflow(s.elseBody ?? [], inner);
         break;
       }
-      case "with-org":
+      case "with-tenant":
       case "with-user":
         afterWorkflow(s.body, { ...f, judgesOther: true });
         break;

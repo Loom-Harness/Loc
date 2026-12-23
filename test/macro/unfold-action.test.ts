@@ -127,7 +127,7 @@ language Domain { term Order { plural: Orders } }
 system Demo {
   subdomain Sales {
     context S {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         subject: string
       }
     }
@@ -160,7 +160,7 @@ language Domain { term Order { plural: Orders } }
 system Demo {
   subdomain Sales {
     context S {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         subject: string
       }
     }
@@ -260,10 +260,10 @@ system D {
   subdomain M {
     tenancy using Org
     context Sales {
-      aggregate Invoice is tenantOwned {
+      aggregate Invoice is tenantOwned, optimisticallyConcurrent {
         number: string
       }
-      aggregate Org { name: string }
+      aggregate Org is optimisticallyConcurrent { name: string }
     }
   }
 }
@@ -275,10 +275,10 @@ language Domain { term Invoice { plural: Invoices } term Org { plural: Orgs } }
     expect(unfolded).not.toMatch(/is tenantOwned/);
     expect(unfolded).toMatch(/tenantId: string internal/);
     expect(unfolded).toMatch(/stamp onCreate \{/);
-    expect(unfolded).toMatch(/tenantId := organizationContext\.org/);
+    expect(unfolded).toMatch(/tenantId := currentTenant/);
     // Absence: rows carry `tenantId` only.
     expect(unfolded).not.toMatch(/dataKey/);
-    expect(unfolded).toMatch(/filter this\.tenantId == organizationContext\.org/);
+    expect(unfolded).toMatch(/filter this\.tenantId == currentTenant/);
     // And the unfolded source re-parses cleanly:
     const reparse = await validate(unfolded);
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
@@ -443,8 +443,8 @@ system S {
   subdomain M {
     tenancy using Org
     context C {
-      aggregate Org has crud { name: string }
-      aggregate Doc is tenantOwned has sharing, crud {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Doc is tenantOwned, optimisticallyConcurrent has sharing, crud {
         title: string
       }
       policy { allow share on Doc when currentUser.role == manager }
@@ -475,10 +475,10 @@ language Domain { term Org { plural: Orgs } term Doc { plural: Docs } }
       "policy DocSharedWithMe(x: Doc): bool = exists DocShare as s where",
       "allow read on DocShare as s where DocGranteeIsMe(s)",
       "allow write on Doc as x where",
-      "aggregate Doc is tenantOwned has sharing, crud {",
+      "aggregate Doc is tenantOwned, optimisticallyConcurrent has sharing, crud {",
     ])
       expect(out).toContain(line);
-    // A plain share names one person: no grantee kind, no org (D4).
+    // A plain share names one person: no grantee kind, no tenant (D4).
     expect(out).not.toContain("granteeKind");
     expect(out).not.toContain("enum ShareGranteeKind");
     // The ejected source is ordinary Loom: it validates clean, and a second

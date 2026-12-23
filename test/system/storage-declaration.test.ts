@@ -36,7 +36,7 @@ async function parse(source: string) {
 const SALES_DOMAIN = `
   subdomain Sales {
     context Orders has handlers {
-      aggregate Customer { name: string }
+      aggregate Customer is optimisticallyConcurrent { name: string }
     }
   }
   api SalesApi has routes(of: Sales)

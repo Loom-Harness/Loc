@@ -35,7 +35,7 @@ system EsTenantBypass {
       }
     }
     context Accounts has handlers {
-      aggregate Organization {
+      aggregate Organization is optimisticallyConcurrent {
         name: string
       }
     }

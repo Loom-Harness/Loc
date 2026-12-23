@@ -92,10 +92,10 @@ const src = (clause: string) =>
   wrap(`
     subdomain Sales {
       context Orders {
-        aggregate Order has ${clause} {
+        aggregate Order is optimisticallyConcurrent, has ${clause} {
           subject: string
         }
-        aggregate Customer {
+        aggregate Customer is optimisticallyConcurrent {
           nickname: string
         }
       }
@@ -109,9 +109,9 @@ function aggregate(model: Model, name: string): Aggregate {
   throw new Error(`aggregate ${name} not found`);
 }
 
-/** The first `with` call on `Order` — the node `resolveMacroArgs` takes. */
+/** The `has` call on `Order` — the node `resolveMacroArgs` takes. */
 function callOn(model: Model, host = "Order"): MacroCall {
-  const call = aggregate(model, host).header?.items[0]?.call;
+  const call = aggregate(model, host).header?.items.find((i) => i.call.name.startsWith("__"))?.call;
   if (!call) throw new Error(`no macro call on ${host}`);
   return call;
 }

@@ -15,7 +15,7 @@ const SOURCE = `
 system DocFilter {
   subdomain Sales {
     context Shop has handlers {
-      aggregate Cart {
+      aggregate Cart is optimisticallyConcurrent {
         label: string
         isDeleted: bool
         filter !this.isDeleted
@@ -69,7 +69,7 @@ system DocTenancy {
   user { id: string  tenantId: string }
   subdomain Sales {
     context Shop has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         tenantId: string
         code: string
         filter this.tenantId == currentUser.tenantId

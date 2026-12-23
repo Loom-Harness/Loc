@@ -1,6 +1,6 @@
 // `partnership` — what `partnership using P(manage: M)` in the tenancy block
-// unfolds to on the author's aggregate P.  A partnership between two orgs is
-// two plain tenant-owned P rows, one in each org, each naming the other org:
+// unfolds to on the author's aggregate P.  A partnership between two tenants is
+// two plain tenant-owned P rows, one in each tenant, each naming the other tenant:
 //
 //   aggregate P {                                   // the author's, `tenantOwned`
 //     … the author's own fields …
@@ -13,29 +13,29 @@
 //   criterion PTo(o: <Registry> id) of P = other == o
 //   command LinkP { a: <Registry> id, b: <Registry> id }
 //   commandHandler LinkPHandler(cmd: LinkP) {
-//     with organizationContext.org = cmd.a { let ab = P.create(other: cmd.b) }
-//     with organizationContext.org = cmd.b { let ba = P.create(other: cmd.a) }
+//     with currentTenant = cmd.a { let ab = P.create(other: cmd.b) }
+//     with currentTenant = cmd.b { let ba = P.create(other: cmd.a) }
 //   }
 //   command UnlinkP { a: <Registry> id, b: <Registry> id }
 //   commandHandler UnlinkPHandler(cmd: UnlinkP) {
-//     with organizationContext.org = cmd.a {
+//     with currentTenant = cmd.a {
 //       let ab = Ps.all(PTo(cmd.b), page: { offset: 0, limit: 100 })
 //       for l in ab { Ps.remove(l)  emit PUnlinked { partner: l.id, other: l.other } }
 //     }
 //     … and the same in cmd.b
 //   }
 //
-// Two orgs are partners while both rows exist: acme's row naming globex and
+// Two tenants are partners while both rows exist: acme's row naming globex and
 // globex's row naming acme.  The link handler writes both rows and the unlink
 // handler deletes both, each in its one transaction, so neither leaves half a
-// partnership.  Each org reads its own partners through the ordinary tenant
+// partnership.  Each tenant reads its own partners through the ordinary tenant
 // floor.  Only a holder of the permission M writes or deletes a partner row:
 // the gate sits on the row's own create and destroy, because a command handler
 // carries no `requires`.  A seed writes both rows the same way.  Fields the
 // author adds to P are optional or defaulted: a link writes `other` only.
 //
 // The two `with` blocks run in a request frame, so each one is the ordinary
-// audited override and warns like any other (`loom.with-org-override`).  The
+// audited override and warns like any other (`loom.with-tenant-override`).  The
 // author routes the two commands from an api.  Every member is an ordinary
 // declaration: a same-named authored one wins, and `unfold` ejects them as
 // editable source.
@@ -74,7 +74,7 @@ import {
 } from "../../api/index.js";
 import { isTenantData } from "../tenantMembership/tenantMembership.js";
 
-/** The most link rows one org holds toward one other org that an unlink
+/** The most link rows one tenant holds toward one other tenant that an unlink
  *  deletes; a link writes one, so more is a repeated link. */
 const UNLINK_LIMIT = 100;
 
@@ -113,8 +113,7 @@ function partnershipMembers(
       }),
     );
   const cmd = (f: string) => memberAccess(nameRef("cmd"), f);
-  const inOrg = (org: string, body: Statement[]) =>
-    withStmt("organizationContext.org", cmd(org), body);
+  const inOrg = (org: string, body: Statement[]) => withStmt("currentTenant", cmd(org), body);
   const writeRow = (org: string, other: string, as: string) =>
     inOrg(org, [
       letStmt(
@@ -205,7 +204,7 @@ export default defineMacro({
     manage: { kind: "ref", of: "Permission" },
   },
   description:
-    "Partnership between orgs: the author's aggregate as one row in each org, written and deleted in pairs.",
+    "Partnership between orgs: the author's aggregate as one row in each tenant, written and deleted in pairs.",
   expand: (ctx) => {
     const host = ctx.target;
     const registry = ctx.facts?.tenancyRegistry;

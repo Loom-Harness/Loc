@@ -18,7 +18,7 @@ const SYSTEM = (pageBody: string) => `
   system Shop {
     subdomain Sales {
       context Sales has handlers {
-        aggregate Order has crud {
+        aggregate Order is optimisticallyConcurrent, has crud {
           status: string
           qty: int
           invariant qtyPositive: qty > 0

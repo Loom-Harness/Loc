@@ -25,7 +25,7 @@
     }
   },
   "authzGate": {
-    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-context reads staying inside the other org's floor is the e2e body itself.",
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-context reads staying inside the other tenant's floor is the e2e body itself.",
     "create POST /api/docs": "sharedTenancyIdentity",
     "create POST /api/orgs": "sharedTenancyIdentity",
     "create POST /api/passes": "sharedTenancyIdentity",

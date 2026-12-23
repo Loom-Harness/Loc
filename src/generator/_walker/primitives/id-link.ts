@@ -109,7 +109,11 @@ export function emitIdLink(
  *  is treated as required, so an unresolvable chain degrades to exactly the
  *  output this primitive emitted before the guard existed. */
 function isOptionalReference(idArg: ExprIR, ctx: WalkContext): boolean {
-  return apiReadMemberType(idArg, ctx)?.kind === "optional";
+  // A read the aggregate registry cannot name (a workflow instance row, a
+  // response record) is typed by the IR itself.
+  const declared =
+    apiReadMemberType(idArg, ctx) ?? (idArg.kind === "member" ? idArg.memberType : undefined);
+  return declared?.kind === "optional";
 }
 
 /** The same `IdLink` call with its id argument replaced by a ref to
