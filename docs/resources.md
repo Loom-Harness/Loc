@@ -560,6 +560,11 @@ system Acme {
 }
 ```
 
+A call whose answer the body does not read may be written as a statement
+(`orders.shipOrder(orderId)`). The statement form renders on `platform: node`; a
+frozen backend refuses it (`loom.target-frozen-unsupported`), and takes
+`let x = orders.shipOrder(orderId)`.
+
 No URL is written anywhere in that source. `docker compose` gets the wiring:
 
 ```yaml

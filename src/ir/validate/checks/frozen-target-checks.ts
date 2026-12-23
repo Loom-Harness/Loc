@@ -69,6 +69,7 @@ import type {
   SystemIR,
   UiIR,
 } from "../../types/loom-ir.js";
+import { eachContextBody } from "../../util/bodies.js";
 import { bytesType } from "../../util/bytes-type.js";
 import { realtimeEventTypes } from "../../util/channels.js";
 import { contextDatabase, databasesOf } from "../../util/databases.js";
@@ -609,6 +610,26 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
               },
             ];
       }),
+  },
+  "call:bareRemoteApi@workflow": {
+    label:
+      "a call on an in-system api written as a statement (bind it with `let <name> = …` instead)",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      eachContextBody(ctx, {}, (body) => {
+        if (body.form !== "workflow") return;
+        for (const top of body.stmts) {
+          walkWorkflowStmtsDeep(top, (st) => {
+            if (st.kind !== "resource-call" || st.call.kind !== "call") return;
+            if (st.call.callKind !== "remote-api-op") return;
+            const op = st.call.remoteApiOp;
+            if (op)
+              uses.push({ what: `'${op.resourceName}.${op.operationId}(…)'`, source: body.source });
+          });
+        }
+      });
+      return uses;
+    },
   },
   "read:eventStream@queryHandler": {
     label: "an event-stream read (`<Repo>.events(id)`)",

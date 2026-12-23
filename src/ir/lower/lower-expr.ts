@@ -1241,34 +1241,14 @@ function applySuffixToRecv(
       }
     }
     if (recv.kind === "ref" && recv.refKind === "resource" && recv.resourceApiName) {
-      const ops = findApiOperations(recv.resourceApiName);
-      const opDef = ops?.find((o) => o.id === ms.member);
-      if (opDef) {
-        const callIR: ExprIR = {
-          kind: "call",
-          callKind: "remote-api-op",
-          name: ms.member,
-          args,
-          ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
-          remoteApiOp: {
-            resourceName: recv.resourceName ?? recv.name,
-            apiName: recv.resourceApiName,
-            operationId: opDef.id,
-            method: opDef.method,
-            path: opDef.path,
-            params: opDef.params.map((p) => ({ name: p.name, location: p.location, type: p.type })),
-            errorStatuses: [...opDef.errorStatuses],
-          },
-        };
-        // A 204 (destroy) has no success body.  There is no `void` primitive in
-        // the IR, so it falls back to `string` exactly as the existing void
-        // resource verbs (`put` / `enqueue` / `send`) do in `verbResultType`.
-        // Consistent, but a known wart: `let x = orders.destroyOrder(id)` will
-        // type-check against a value that isn't there.  Minting a real `void`
-        // primitive touches every backend's TypeTarget — its own change.
-        const resultType: TypeIR = opDef.responseType ?? { kind: "primitive", name: "string" };
-        return { recv: callIR, recvType: resultType };
-      }
+      const remote = remoteApiCall(
+        recv.resourceApiName,
+        recv.resourceName ?? recv.name,
+        ms.member,
+        args,
+        argNames,
+      );
+      if (remote) return { recv: remote.call, recvType: remote.resultType };
       // Unknown operation: fall through so the call lowers as a `free` call and
       // the IR validator reports it precisely, rather than lowering silently.
     }
@@ -3050,6 +3030,42 @@ function hasIdBinding(env: Env): boolean {
     env.refAliases?.has(ID_NAME) === true ||
     env.locals.has(ID_NAME)
   );
+}
+
+/** The typed call `<resource>.<operationId>(…)` on a resource bound to an
+ *  in-system api, or `undefined` when the api serves no such operation.  Read
+ *  by the expression path and by a workflow's bare call statement, so the two
+ *  lower to the same node. */
+export function remoteApiCall(
+  apiName: string,
+  resourceName: string,
+  operationId: string,
+  args: ExprIR[],
+  argNames: (string | undefined)[],
+): { call: ExprIR; resultType: TypeIR } | undefined {
+  const opDef = findApiOperations(apiName)?.find((o) => o.id === operationId);
+  if (!opDef) return undefined;
+  const call: ExprIR = {
+    kind: "call",
+    callKind: "remote-api-op",
+    name: operationId,
+    args,
+    ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
+    remoteApiOp: {
+      resourceName,
+      apiName,
+      operationId: opDef.id,
+      method: opDef.method,
+      path: opDef.path,
+      params: opDef.params.map((p) => ({ name: p.name, location: p.location, type: p.type })),
+      errorStatuses: [...opDef.errorStatuses],
+    },
+  };
+  // A 204 (destroy) has no success body.  There is no `void` primitive in the
+  // IR, so it falls back to `string` as the void resource verbs (`put` /
+  // `enqueue` / `send`) do in `verbResultType`: `let x = orders.destroyOrder(id)`
+  // type-checks against a value that is not there.
+  return { call, resultType: opDef.responseType ?? { kind: "primitive", name: "string" } };
 }
 
 /** `{ boundApi }` when the resource handle `name` binds an in-system `api`
