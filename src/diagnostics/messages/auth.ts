@@ -1,4 +1,4 @@
-// The `auth` family of the diagnostic-message catalog: auth, authorization policies, permissions, `requires` gates, field masks, sensitivity and auditing.
+// The `auth` family of the diagnostic-message catalog: auth, authorization policies, permissions, `requires` gates, field masks and auditing.
 //
 // A code lives in the family that owns its first segment (`loom.<segment>-…`),
 // listed in `segments` below; `../messages.ts` merges every family into
@@ -17,8 +17,6 @@ export const segments = [
   "policy",
   "auth",
   "requires",
-  "sensitive",
-  "sensitivity",
   "user",
   "current",
   "currentuser",
@@ -351,18 +349,6 @@ export const messages = {
     `so its create answers 409 when a guessed value already exists — an existence oracle on a ` +
     `value the caller cannot read. Gate the create with a \`requires\` that includes the mask ` +
     `predicate, or drop the field from the key.`,
-  // ----------------------------------------------------------------------
-  // src/ir/validate/checks/sensitivity-checks.ts
-  // ----------------------------------------------------------------------
-  "loom.sensitive-flow": (p: { workflow: unknown; field: unknown }) =>
-    `workflow '${p.workflow}' routes its events by the \`sensitive\` value '${p.field}', and a routing key is written to log lines.  Route by an id instead.`,
-  "loom.sensitive-tag-unknown": (p: { tag: unknown; field: unknown; subdomain: unknown }) =>
-    p.subdomain === ""
-      ? `'${p.field}' is tagged \`sensitive(${p.tag})\`, but its context sits in no subdomain, so no \`sensitivity { … }\` catalogue declares the tag.  Move the context into a subdomain that declares it.`
-      : `'${p.field}' is tagged \`sensitive(${p.tag})\`, but subdomain '${p.subdomain}' declares no such category.  Add it to the subdomain's catalogue: \`sensitivity { ${p.tag} }\`.`,
-  "loom.sensitive-served-unmasked": (p: { field: unknown; aggregate: unknown; tags: unknown }) =>
-    `'${p.aggregate}.${p.field}' is declared \`sensitive(${p.tags})\` and a read serves it, so it must say who reads it: ` +
-    `add \`mask unless <condition on currentUser>\` to redact it for every other caller, or mark it \`internal\` / \`secret\` so it is never served.`,
   "loom.user-duplicate-field": (p: { name: unknown; fName: unknown }) =>
     `system '${p.name}': user block declares field '${p.fName}' more than once.`,
   "loom.user-reserved-field": (p: { name: unknown; fName: unknown }) =>

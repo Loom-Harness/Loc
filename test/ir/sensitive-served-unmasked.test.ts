@@ -88,6 +88,56 @@ describe("loom.sensitive-served-unmasked", () => {
   });
 });
 
+describe("loom.sensitive-served-unmasked below the top of the aggregate", () => {
+  const nested = async (person: string, decls = "") => {
+    const src = sys(person).replace("      aggregate Person", `${decls}\n      aggregate Person`);
+    const { model, errors } = await parseString(src);
+    if (errors.length) throw new Error(`unexpected parse errors:\n${errors.join("\n")}`);
+    return hits(validateLoomModel(enrichLoomModel(lowerModel(model))));
+  };
+  const VO = `
+      valueObject Home { zip: string  street: string sensitive(pii) }
+      valueObject Contact { city: string  phone: string sensitive(pii)  home: Home }`;
+
+  it("refuses each tagged member a served value object holds, by its path", async () => {
+    const found = await nested(`        contact: Contact\n        others: Contact[]`, VO);
+    expect(found.map((d) => d.source)).toEqual([
+      "Payroll/People/Person.contact.phone",
+      "Payroll/People/Person.contact.home.street",
+      "Payroll/People/Person.others.phone",
+      "Payroll/People/Person.others.home.street",
+    ]);
+    expect(found[1]!.message).toContain("value object 'Home'");
+    expect(found[1]!.message).toContain("to 'contact'");
+  });
+
+  it.each([
+    "mask unless currentUser.role == hr",
+    "internal",
+    "secret",
+  ])("is satisfied by `%s` on the field that holds the value object", async (how) => {
+    const [mod, mask] = how.startsWith("mask") ? ["", how] : [how, ""];
+    expect(await nested(`        contact: Contact ${mod} ${mask}`, VO)).toEqual([]);
+  });
+
+  it.each([
+    "internal",
+    "secret",
+  ])("is satisfied by `%s` on the value object's own field", async (mod) => {
+    const decl = `\n      valueObject Contact { phone: string ${mod} sensitive(pii) }`;
+    expect(await nested(`        contact: Contact`, decl)).toEqual([]);
+  });
+
+  it("refuses a part's field, and takes any of the three on the part's field", async () => {
+    const part = (mod: string, mask: string) =>
+      `        entity Note { body: string ${mod} sensitive(pii) ${mask} }\n        contains notes: Note[]`;
+    const [d] = await nested(part("", ""));
+    expect(d!.source).toBe("Payroll/People/Person.notes.body");
+    expect(await nested(part("internal", ""))).toEqual([]);
+    expect(await nested(part("", "mask unless currentUser.role == hr"))).toEqual([]);
+  });
+});
+
 describe("a command result carrying a sensitive field", () => {
   const src = (returns: string) => `
 system S {

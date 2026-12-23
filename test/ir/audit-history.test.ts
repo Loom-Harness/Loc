@@ -146,7 +146,7 @@ describe("entity history — the diff boundary (security)", () => {
     const agg = ctx.aggregates.find((a) => a.name === "Employee")!;
     expect(maskedHistoryFields(ctx.payloads, agg)).toEqual([]);
     // A `snapshot(row)` a body takes is not behind that gate and keeps the mask.
-    const member = snapshotMembers(ctx.payloads, agg).find((m) => m.name === "salary");
+    const member = snapshotMembers(ctx, agg).find((m) => m.name === "salary");
     expect(member?.wire.maskUnless).toBeDefined();
   });
 
