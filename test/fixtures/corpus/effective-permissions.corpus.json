@@ -51,6 +51,7 @@
   "apiCaller": {
     "//": "The fixture's subject is which permissions a member holds; the registry's crud surface, the list reads and the member operations the scenarios do not need are driven by `tenant-membership`.",
     "uncalled": {
+      "route:GET /api/orgs/search": "declaredFind",
       "route:GET /api/member_erasures/{id}": "getById",
       "route:GET /api/member_erasures": "autoFindAll",
       "route:GET /api/orgs/{id}": "getById",
