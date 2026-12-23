@@ -2,7 +2,9 @@
 // functions a body acts on a row through (`kit/node/platform/row.ts`).
 //
 //   await newOrder(caller, db, input)               the create gate, then the row
-//   await shipOrder(caller, db, order, "DHL")       an operation, gated or not
+//   await shipOrder(caller, db, order, "DHL")       an operation, gated or not: the
+//                                                   row the store's `save` takes, or
+//                                                   `{ row, result }` when it answers
 //   await updateNote(caller, db, note, { size: 3 }) the merge-patch update
 //   await destroyOrder(caller, db, order)           what the store's `remove` takes
 //   await mayShipOrder(caller, db)                  the gates that read no row, for
@@ -58,6 +60,7 @@ export interface GateNames {
   /** The row without a mark: what a loaded and a new one both are. */
   readonly readOnly: string;
   readonly loaded: string;
+  readonly changed: string;
   readonly fresh: string;
   readonly removed: string;
   readonly create: string;
@@ -90,6 +93,7 @@ export function gateNames(agg: EnrichedAggregateIR): GateNames {
   const fixed = {
     readOnly: take(`ReadOnly${A}`),
     loaded: take(`Loaded${A}`),
+    changed: take(`Changed${A}`),
     fresh: take(`New${A}`),
     removed: take(`Removed${A}`),
     create: take(`new${A}`),
@@ -144,6 +148,7 @@ const FRAME = [
   "events",
   "writable",
   "input",
+  "result",
 ];
 
 export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string {
@@ -151,7 +156,11 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
   const names = gateNames(agg);
   const own = N.binding(lowerFirst(A));
   const row = FRAME.includes(own) ? `${own}Row` : own;
-  const anyRow = `${row}: ${names.loaded} | ${names.fresh}`;
+  const held = `${names.loaded} | ${names.changed}`;
+  const anyRow = `${held} | ${names.fresh}`;
+  // No model name holds a `$`, so the type parameter hides none.
+  const taken = "Row$";
+  const acted = `${TT.Acted}<${taken}, ${names.fresh}, ${names.changed}>`;
   /** Who acts and the connection a gate's query runs over.  An act that reads
    *  no user takes any caller, one that is nobody included.  The handle is opaque
    *  here; the store a query opens takes it back as its own library's. */
@@ -212,12 +221,13 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     `/** ${A} as a body holds it: everything to read, nothing to change. */`,
     `export type ${readOnly} = ${TT.ReadOnlyRow}<${A}, ${operationMembers(ops)}>;`,
     `export type ${names.loaded} = ${TT.Loaded}<${readOnly}>;`,
+    `export type ${names.changed} = ${TT.Changed}<${readOnly}>;`,
     `export type ${names.fresh} = ${TT.New}<${readOnly}>;`,
     "",
     `export const ${names.is} = (value: unknown): value is ${names.loaded} => value instanceof ${A};`,
   );
   if (ops.length > 0) {
-    body.push(`const writable = (${anyRow}): ${A} => ${row} as unknown as ${A};`);
+    body.push(`const writable = (${row}: ${anyRow}): ${A} => ${row} as unknown as ${A};`);
   }
 
   if (hasCreate(agg)) {
@@ -287,18 +297,21 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
             `if (!(${renderTsExpr(state, { thisName: row, paramExpr: local, existsHandle: "db as never" })})) throw new ${T.DisallowedError}(${JSON.stringify(disallowedDetail(op.name, A))});`,
           ]
         : []),
-      `${op.returnType ? "return " : ""}writable(${row}).${N.method(lowerFirst(op.name))}(${[
+      `${op.returnType ? "const result = " : ""}writable(${row}).${N.method(lowerFirst(op.name))}(${[
         ...op.params.map((p) => local(p.name)),
         ...(passesUser ? ["caller.user"] : []),
       ].join(", ")});`,
+      op.returnType
+        ? `return { row: ${row} as unknown as ${acted}, result };`
+        : `return ${row} as unknown as ${acted};`,
     ];
-    const result = op.returnType
-      ? `${TT.ResultOf}<${A}, ${JSON.stringify(N.method(lowerFirst(op.name)))}>`
-      : "void";
+    const answer = op.returnType
+      ? `{ row: ${acted}; result: ${TT.ResultOf}<${A}, ${JSON.stringify(N.method(lowerFirst(op.name)))}> }`
+      : acted;
     const reads = readsUser(all) || passesUser;
     const sig = [
       ...frame(reads, reads, queries(exprs)),
-      anyRow,
+      `${row}: ${taken}`,
       ...(patch ? [`patch: ${own.patch}`] : params),
       ...(pauses ? ["onAllowed?: () => void"] : []),
     ].join(", ");
@@ -307,7 +320,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       ...(pauses
         ? ["/** `onAllowed` runs between the gates and the act: an entry's version check. */"]
         : []),
-      `export function ${own.run}(${sig}): Promise<${result}> {`,
+      `export function ${own.run}<${taken} extends ${anyRow}>(${sig}): Promise<${answer}> {`,
       `  return ${T.gatedAsync}(${row}, ${JSON.stringify(own.run)}, async () => {`,
       ...run.map((l) => `    ${l}`),
       "  });",
@@ -326,7 +339,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       `export type ${names.removed} = ${TT.Removed}<${readOnly}>;`,
       `export async function ${names.destroy}(${[
         ...frame(reads, reads, queries(exprsOf(all))),
-        `${row}: ${names.loaded}`,
+        `${row}: ${held}`,
         ...(gates.late.length > 0 ? ["onAllowed?: () => void"] : []),
       ].join(", ")}): Promise<${names.removed}> {`,
       ...all.map((g) => `  ${check(g, local)}`),

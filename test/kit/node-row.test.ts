@@ -4,7 +4,7 @@
 // those lines starts to compile.
 import { describe, expect, it } from "vitest";
 import { assertSettled, gatedAsync } from "~/platform/gate";
-import type { Actor, Loaded, New, ReadOnlyRow, Removed } from "~/platform/row";
+import type { Acted, Actor, Changed, Loaded, New, ReadOnlyRow, Removed } from "~/platform/row";
 import { anonymousScope, principalScope, reactionScope } from "~/platform/store";
 
 class Order {
@@ -23,21 +23,24 @@ class Order {
 }
 type Row = ReadOnlyRow<Order, "ship">;
 const store = {
-  save: (row: Loaded<Row>) => row.code,
+  save: (row: Changed<Row>) => row.code,
   insert: (row: New<Row>) => row.code,
   remove: (row: Removed<Row>) => row.code,
 };
 const loaded = new Order() as unknown as Loaded<Row>;
+const changed = new Order() as unknown as Changed<Row>;
 const fresh = new Order() as unknown as New<Row>;
 const removed = new Order() as unknown as Removed<Row>;
 
 describe("a marked row", () => {
   it("goes to its own store method and to no other", () => {
-    expect([store.save(loaded), store.insert(fresh), store.remove(removed)]).toEqual([
+    expect([store.save(changed), store.insert(fresh), store.remove(removed)]).toEqual([
       "A",
       "A",
       "A",
     ]);
+    // @ts-expect-error nothing has changed a row that was only loaded
+    store.save(loaded);
     // @ts-expect-error a new row is inserted
     store.save(fresh);
     // @ts-expect-error a removed row is not saved again
@@ -56,7 +59,7 @@ describe("a marked row", () => {
     // @ts-expect-error a domain object carries no mark
     store.save(new Order());
     // @ts-expect-error a copy loses it
-    store.save({ ...loaded });
+    store.save({ ...changed });
     // @ts-expect-error
     store.insert({ ...fresh });
     // @ts-expect-error
@@ -79,6 +82,22 @@ describe("a marked row", () => {
     ];
     expect(changes).toHaveLength(5);
     expect(loaded.tags[0]).toBe("x");
+  });
+});
+
+describe("what an act hands back", () => {
+  it("is saved, and for a new row still inserted", () => {
+    const act = <T extends Loaded<Row> | New<Row> | Changed<Row>>(row: T) =>
+      row as unknown as Acted<T, New<Row>, Changed<Row>>;
+    expect([
+      store.save(act(loaded)),
+      store.save(act(act(loaded))),
+      store.insert(act(fresh)),
+    ]).toEqual(["A", "A", "A"]);
+    // @ts-expect-error
+    store.save(act(fresh));
+    // @ts-expect-error
+    store.insert(act(loaded));
   });
 });
 

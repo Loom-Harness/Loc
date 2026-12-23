@@ -89,8 +89,8 @@ declare const db: Db;
 declare const order: orders.LoadedOrder;
 declare const note: notes.LoadedNote;
 declare const ledger: ledgers.LoadedLedger;
-declare const orderStore: Store<orders.LoadedOrder, orders.NewOrder, orders.RemovedOrder>;
-declare const noteStore: Store<notes.LoadedNote, notes.NewNote, notes.RemovedNote>;
+declare const orderStore: Store<orders.ChangedOrder, orders.NewOrder, orders.RemovedOrder>;
+declare const noteStore: Store<notes.ChangedNote, notes.NewNote, notes.RemovedNote>;
 export async function handler() {
 `;
 /** What `tsc` says to a handler with this body: `ok`, or its error codes. */
@@ -121,16 +121,15 @@ describe("a hand-written handler", () => {
     expect(
       verdict(`
   const fresh = await orders.newOrder(caller, db, { code: "A" });
-  await orders.shipOrder(caller, db, fresh, "DHL");
-  await orderStore.insert(fresh);
-  await orders.shipOrder(caller, db, order, "DHL", () => {});
-  const code: string = await orders.reopenOrder(caller, db, order);
-  await orderStore.save(order);
+  await orderStore.insert(await orders.shipOrder(caller, db, fresh, "DHL"));
+  const shipped = await orders.shipOrder(caller, db, order, "DHL", () => {});
+  const { row, result } = await orders.reopenOrder(caller, db, shipped);
+  const code: string = result;
+  await orderStore.save(row);
+  await orderStore.remove(await orders.destroyOrder(caller, db, row));
   await orderStore.remove(await orders.destroyOrder(caller, db, order));
-  await notes.updateNote(caller, db, note, { size: 3, secret: null });
-  await notes.relabelNote(caller, db, note, code);
-  await notes.publishNote(caller, db, note);
-  await noteStore.save(note);
+  await noteStore.save(await notes.updateNote(caller, db, note, { size: 3, secret: null }));
+  await noteStore.save(await notes.publishNote(caller, db, await notes.relabelNote(caller, db, note, code)));
   await ledgers.addLedger(caller, db, ledger, 3);
   await ledgers.newLedger(caller, db, { owner: "o" });
   await orders.reopenOrder(anonymousScope(), db, order); // reads no user
@@ -139,6 +138,22 @@ describe("a hand-written handler", () => {
   });
 
   it.each([
+    [
+      "forgets to await an act",
+      `orders.shipOrder(caller, db, order, "x"); await orderStore.save(order);`,
+      "TS2345",
+    ],
+    [
+      "saves an act it did not await",
+      `await orderStore.save(orders.shipOrder(caller, db, order, "x"));`,
+      "TS2345",
+    ],
+    ["saves a row nothing changed", `await orderStore.save(order);`, "TS2345"],
+    [
+      "saves a new row an act ran on",
+      `await orderStore.save(await orders.shipOrder(caller, db, await orders.newOrder(caller, db, { code: "A" }), "x"));`,
+      "TS2345",
+    ],
     ["runs an operation on the row", `order.ship("DHL");`, "TS2339"],
     ["runs an ungated operation on the row", `order.reopen();`, "TS2339"],
     ["leaves the caller out", `await orders.shipOrder(db, order, "DHL");`, "TS2554"],
@@ -191,8 +206,8 @@ describe("a hand-written handler", () => {
   it.each([
     ["narrows by the class", `if (order instanceof Order) order.ship("DHL");`],
     [
-      "forgets to await an act",
-      `orders.shipOrder(caller, db, order, "x"); await orderStore.save(order);`,
+      "forgets to await a second act",
+      `const once = await orders.shipOrder(caller, db, order, "x"); orders.archiveOrder(caller, db, once); await orderStore.save(once);`,
     ],
   ])("still compiles when it %s", (_what, body) => {
     expect(verdict(body)).toBe("ok");
@@ -373,7 +388,9 @@ describe("the names", () => {
   // Names the module, the kit or TypeScript's own library binds.
   it("of the kit and of TypeScript are free for a model's aggregate", async () => {
     const taken = [
+      "Acted",
       "Actor",
+      "Changed",
       "Caller",
       "Patch",
       "Db",

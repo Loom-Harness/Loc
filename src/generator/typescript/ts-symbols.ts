@@ -153,6 +153,8 @@ const TS_SYM = {
   Caller: tsNamed(NODE_MODULES.store, "Caller"),
   Actor: tsNamed(NODE_MODULES.row, "Actor"),
   Loaded: tsNamed(NODE_MODULES.row, "Loaded"),
+  Changed: tsNamed(NODE_MODULES.row, "Changed"),
+  Acted: tsNamed(NODE_MODULES.row, "Acted"),
   New: tsNamed(NODE_MODULES.row, "New"),
   Removed: tsNamed(NODE_MODULES.row, "Removed"),
   ReadOnlyRow: tsNamed(NODE_MODULES.row, "ReadOnlyRow"),
