@@ -1,0 +1,69 @@
+// A workflow's state holds a value object, the built-in `Money` and an optional
+// `money`, each written by its start and read back on the instance; and a
+// `create` reads the signed-in caller.
+system WorkflowStateValues {
+  user { id: string  name: string }
+  subdomain Shop {
+    context Sales has handlers {
+      valueObject Place { row: int  shelf: string }
+      aggregate Item { title: string  create(title: string) { title := title }  operation rename(to: string) { title := to } }
+      workflow Ship {
+        itemId: Item id
+        total: Money
+        place: Place
+        tip: money?
+        create(itemId: Item id, total: Money, place: Place, tip: money?) {
+          itemId := itemId
+          total := total
+          place := place
+          tip := tip
+        }
+      }
+      workflow Sign {
+        create(item: Item id): string {
+          let it = Item.get(item)
+          it.rename(currentUser.name)
+          return currentUser.name
+        }
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a workflow's state keeps the values its start wrote" against d {
+    as { id: "ann", name: "Ann" }
+    let item = api.items.create({ title: "a" })
+    api.ship.run({ itemId: item.id, total: { amount: "12.50", currency: "EUR" }, place: { row: 2, shelf: "b" }, tip: null })
+    let ship = api.ship.instance(item)
+    expect(ship.total.currency).toBe("EUR")
+    expect(ship.place.row).toBe(2)
+    expect(ship.place.shelf).toBe("b")
+    expect(ship.tip).toBe(null)
+    expect(api.ship.instances().count()).toBe(1)
+  }
+
+  test e2e "a workflow's create reads the signed-in caller" against d {
+    as { id: "ann", name: "Ann" }
+    let item = api.items.create({ title: "a" })
+    expect(api.sign.run({ item: item.id })).toBe("Ann")
+    expect(api.items.getById(item).title).toBe("Ann")
+    api.items.rename(item, { to: "b" })
+    expect(api.items.all().items.length >= 1).toBe(true)
+  }
+}
+
+language Domain {
+  term Item { plural: Items }
+  term Ship { plural: Ships }
+  term Sign { plural: Signs }
+}

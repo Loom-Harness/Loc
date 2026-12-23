@@ -1,0 +1,5 @@
+{
+  "title": "a value object, `Money` and an optional `money` in a workflow's state are stored and read back, and a `create` reads the signed-in caller",
+  "doc": "workflow",
+  "backends": ["node"]
+}
