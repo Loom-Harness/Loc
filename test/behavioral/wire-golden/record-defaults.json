@@ -56,18 +56,77 @@
     },
     {
       "seq": 4,
-      "method": "GET",
-      "path": "/api/blank",
-      "status": 200,
-      "body": {
-        "copies": 2,
-        "memo": null,
-        "text": "none"
-      }
+      "method": "POST",
+      "path": "/api/parcels/{id}/update",
+      "status": 204,
+      "body": ""
     },
     {
       "seq": 5,
       "method": "GET",
+      "path": "/api/parcels/{id}",
+      "status": 200,
+      "body": {
+        "box": {
+          "note": "n",
+          "price": "1.0000",
+          "size": "small",
+          "width": 2
+        },
+        "id": "<volatile:key>",
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "qty": 3,
+            "sku": "sku-1"
+          }
+        ],
+        "name": "q",
+        "rowVersion": 4
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/parcels",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "box": {
+              "note": "n",
+              "price": "1.0000",
+              "size": "small",
+              "width": 2
+            },
+            "id": "<volatile:key>",
+            "items": [
+              {
+                "id": "<volatile:key>",
+                "qty": 3,
+                "sku": "sku-1"
+              }
+            ],
+            "name": "q",
+            "rowVersion": 4
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 7,
+      "method": "DELETE",
+      "path": "/api/parcels/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "GET",
       "path": "/api/blank",
       "status": 200,
       "body": {
@@ -77,21 +136,32 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/blank",
+      "status": 200,
+      "body": {
+        "copies": 2,
+        "memo": null,
+        "text": "none"
+      }
+    },
+    {
+      "seq": 10,
       "method": "POST",
       "path": "/api/omitted",
       "status": 200,
       "body": "absent"
     },
     {
-      "seq": 7,
+      "seq": 11,
       "method": "POST",
       "path": "/api/given",
       "status": 200,
       "body": "here"
     },
     {
-      "seq": 8,
+      "seq": 12,
       "method": "PATCH",
       "path": "/api/parcels",
       "status": 405,
@@ -105,7 +175,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 13,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -119,7 +189,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 14,
       "method": "POST",
       "path": "/api/parcels",
       "status": 400,
@@ -133,7 +203,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 15,
       "method": "POST",
       "path": "/api/parcels/{id}/label",
       "status": 404,
@@ -150,7 +220,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 16,
       "method": "POST",
       "path": "/api/parcels/{id}/label",
       "status": 404,
@@ -167,7 +237,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 17,
       "method": "POST",
       "path": "/api/parcels/{id}/label",
       "status": 404,
@@ -184,7 +254,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 18,
       "method": "POST",
       "path": "/api/parcels/{id}/repack",
       "status": 422,

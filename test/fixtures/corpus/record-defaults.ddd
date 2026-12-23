@@ -65,6 +65,10 @@ system RecordDefaults {
     expect(l.text).toBe("none")
     expect(l.copies).toBe(2)
     expect(l.memo).toBe("p")
+    api.parcels.update(p, { name: "q", box: { width: 2, size: "small", price: "1.00", note: "n" } })
+    expect(api.parcels.getById(p).box.note).toBe("n")
+    expect(api.parcels.all().total).toBe(1)
+    api.parcels.destroy(p)
     expect(api.sales.blank().copies).toBe(2)
     expect(api.sales.blank().memo).toBe(null)
   }

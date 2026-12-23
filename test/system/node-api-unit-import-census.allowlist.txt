@@ -1053,6 +1053,9 @@ read-gates.ddd d/sales-api/routes.ts repository orders/order.repository
 record-bodies.ddd d/shop-api/item.routes.ts repository stock/item.repository
 record-bodies.ddd d/shop-api/routes.ts host-schema host/schema
 record-bodies.ddd d/shop-api/routes.ts repository stock/item.repository
+record-defaults.ddd d/shop-api/parcel.routes.ts repository sales/parcel.repository
+record-defaults.ddd d/shop-api/routes.ts host-schema host/schema
+record-defaults.ddd d/shop-api/routes.ts repository sales/parcel.repository
 ref-collection-service.ddd d/matching-api/match.routes.ts repository matching/match.repository
 ref-collection-service.ddd d/matching-api/provider.routes.ts repository matching/provider.repository
 ref-collection-service.ddd d/matching-api/routes.ts host-schema host/schema

@@ -3,5 +3,12 @@
   "doc": "language",
   "backends": [
     "node"
-  ]
+  ],
+  "typing": {
+    "ir-differs": {
+      "n": 3,
+      "why": "bare `null` literals: the pass types them never?, the IR's untyped null literal carries the string placeholder"
+    }
+  },
+  "note": "node only: a frozen backend does not declare a constructed command's omitted optional field"
 }
