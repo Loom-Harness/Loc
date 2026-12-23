@@ -18,7 +18,7 @@ valueObject Quantity {
 //  INVENTORY — products, warehouses and stock on hand.
 // ════════════════════════════════════════════════════════════════════
 subdomain Inventory {
-  context Inventory {
+  context Inventory has handlers {
 
     enum MovementKind { Receipt, Issue, Transfer, Adjustment }
 

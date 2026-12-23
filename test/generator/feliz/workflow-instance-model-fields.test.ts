@@ -23,7 +23,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SYSTEM = `
   system P {
     subdomain S {
-      context C {
+      context C has handlers {
         aggregate Member has crud {
           handle: string
           derived display: string = handle
@@ -53,7 +53,8 @@ const SYSTEM = `
     ui WF has scaffold(subdomains: [S]) { framework: feliz }
     storage primary { type: postgres }
     resource s { for: C, kind: state, use: primary }
-    deployable api { platform: node  contexts: [C]  dataSources: [s]  port: 3000   serves: none
+    api SApi has routes(of: S)
+    deployable api { platform: node  contexts: [C]  dataSources: [s]  port: 3000   serves: SApi
 }
     deployable webF { platform: feliz design: corporate  targets: api  ui: WF  port: 3005 }
   }

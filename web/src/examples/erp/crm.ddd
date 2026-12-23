@@ -6,7 +6,7 @@
 //  CRM — contacts (polymorphic), leads and the opportunity pipeline.
 // ════════════════════════════════════════════════════════════════════
 subdomain Crm {
-  context Crm {
+  context Crm has handlers {
 
     enum LeadStatus       { New, Qualified, Converted, Lost }
     enum OpportunityStage { Prospecting, Proposal, Negotiation, Won, Lost }

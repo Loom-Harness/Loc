@@ -23,11 +23,11 @@ const src = (ui: string): string => {
   return `
 system R {
   subdomain S {
-    context A {
+    context A has handlers {
       published enum Kind { Fire, Theft }
       aggregate Pol has crud { name: string  derived display: string = name }
     }
-    context B {
+    context B has handlers {
       aggregate Clm has crud { kind: A.Kind  title: string  derived display: string = title }
       workflow fileClm transactional {
         create(kind: A.Kind, title: string) {
@@ -40,7 +40,8 @@ system R {
   storage primary { type: postgres }
   resource a { for: A, kind: state, use: primary }
   resource b { for: B, kind: state, use: primary }
-  deployable api { platform: node, contexts: [A, B], dataSources: [a, b], port: 3000, serves: none }
+  api SApi has routes(of: S)
+  deployable api { platform: node, contexts: [A, B], dataSources: [a, b], port: 3000, serves: SApi }
   deployable web { platform: web ${rest.includes("design:") ? "" : "design: mantine"}${rest}, targets: api, ui: W, port: 3001 }
 }
 `;

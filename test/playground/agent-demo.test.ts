@@ -54,7 +54,7 @@ describe("agent demo", () => {
     // The new schema is recorded deliberately (the pure catalog here: the
     // entry comes back as a file, nothing is written).
     expect(tools.find((t) => t.tool === "loom_migration_status")?.result).toMatch(/unrecorded/);
-    expect(tools.find((t) => t.tool === "loom_migration_record")?.result).toBe("recorded 1");
+    expect(tools.find((t) => t.tool === "loom_migration_record")?.result).toBe("recorded 2");
     // No dangling "running"/pending state at the end.
     expect(tools.every((t) => t.status !== "running")).toBe(true);
     expect(messages.every((m) => !m.pending)).toBe(true);

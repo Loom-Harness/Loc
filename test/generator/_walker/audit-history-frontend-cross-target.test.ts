@@ -56,7 +56,7 @@ const scaffoldSystem = (frontend: string, audited: boolean): string => {
   return `
   system HistoryDemo {
     subdomain Ordering {
-      context Ordering {
+      context Ordering has handlers {
         aggregate Order ${audited ? "audited " : ""}has crud {
           reference: string
           quantity: int
@@ -66,8 +66,9 @@ const scaffoldSystem = (frontend: string, audited: boolean): string => {
     ui Web has scaffold(subdomains: [Ordering]) { ${framework} }
     storage primary { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primary }
+    api OrderingApi has routes(of: Ordering)
     deployable api {
-      platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000, serves: none
+      platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000, serves: OrderingApi
     }
     deployable web { platform: ${platform}${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
   }
