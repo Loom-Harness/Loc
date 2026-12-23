@@ -159,7 +159,7 @@ describe("a component parameter may be money / File / a value object", () => {
       system PropOnly {
         subdomain Shop {
           context Shop has handlers {
-            aggregate Product has crud {
+            aggregate Product is optimisticallyConcurrent, has crud {
               sku: string
               derived display: string = sku
             }

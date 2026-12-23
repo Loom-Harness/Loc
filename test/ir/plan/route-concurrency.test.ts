@@ -53,7 +53,9 @@ async function facts(aggregateHeader: string) {
 
 describe("route concurrency plan fact", () => {
   it("a versioned row's write reads If-Match, its read sends the ETag", async () => {
-    const by = new Map((await facts("is versioned, has crud")).map((f) => [f.key, f]));
+    const by = new Map(
+      (await facts("is optimisticallyConcurrent, has crud")).map((f) => [f.key, f]),
+    );
     for (const key of [
       "POST /notes/{id}/update",
       "POST /notes/{id}/rename",
@@ -69,7 +71,9 @@ describe("route concurrency plan fact", () => {
   });
 
   it("a route whose load id is not a path token takes no part, its handler still does", async () => {
-    const by = new Map((await facts("is versioned, has crud")).map((f) => [f.key, f]));
+    const by = new Map(
+      (await facts("is optimisticallyConcurrent, has crud")).map((f) => [f.key, f]),
+    );
     expect(by.get("POST /touch/{id}")?.route).toMatchObject({ readsIfMatch: true });
     const unbound = by.get("POST /touch");
     expect(unbound?.route).toBeUndefined();

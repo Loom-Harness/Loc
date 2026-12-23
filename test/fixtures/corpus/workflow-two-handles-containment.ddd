@@ -10,7 +10,7 @@
 system WorkflowTwoHandlesContainment {
   subdomain Shop {
     context Carts has handlers {
-      aggregate Cart has crud {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         name: string
         contains lines: Line[]
         entity Line { sku: string  qty: int }

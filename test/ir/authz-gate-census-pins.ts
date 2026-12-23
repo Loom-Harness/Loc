@@ -189,6 +189,11 @@ export const R = {
     "second principal cannot be discriminated; the refusal is asserted by the fixture's own " +
     "`test e2e` (`toThrow(404)`) — see the note at the site in the .ddd" +
     REDIRECTED_TO_EMITTED_CENSUS,
+  /** COVERED (by the fixture).  The gate reads the caller's membership row, and
+   *  both harness identities are seeded admins. */
+  seededMembershipRole:
+    "membership-role gate: both harness identities are seeded admins, so the ladder has no refused " +
+    "one; the fixture's own `test e2e` drives the refused arm (403) with its seeded viewer",
   /** UNREACHABLE (harness identity).  A tenant floor or a registry self-scope
    *  keys on `tenantId`, and
    *  `DEV_CLAIMS_UNAUTHORIZED` shares it with `DEV_CLAIMS` by design — that is

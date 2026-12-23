@@ -21,7 +21,7 @@ const CRUDISH = `
 system Cargo {
   subdomain Core {
     context Ships {
-      aggregate Ship has crud {
+      aggregate Ship is optimisticallyConcurrent, has crud {
         name: string
         st: string
       }
@@ -37,7 +37,7 @@ system Cargo {
 const WORKFLOW = `
 system Sys {
   subdomain Sales { context Sales {
-    aggregate Order { name: string }
+    aggregate Order is optimisticallyConcurrent { name: string }
     workflow Archive { create(salesFiles: string) {
       let blob = salesFiles.length
       let out = salesFiles

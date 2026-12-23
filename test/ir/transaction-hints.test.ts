@@ -23,7 +23,7 @@ async function lowered(src: string) {
 const handlerSys = (body: string) => `
 system S {
   subdomain D { context Billing has handlers {
-    aggregate Invoice has crud { email: string }
+    aggregate Invoice is optimisticallyConcurrent, has crud { email: string }
     commandHandler Run(email: string): int {
       ${body}
       return 1
@@ -156,10 +156,10 @@ system S {
 system S {
   subdomain D {
     context Orders has handlers {
-      aggregate Order has crud { code: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
     }
     context Shipping has handlers {
-      aggregate Shipment has crud { code: string }
+      aggregate Shipment is optimisticallyConcurrent, has crud { code: string }
       workflow Place transactional {
         create(id: Orders.Order id, code: string) {
           let o = orders.getOrderById(id)

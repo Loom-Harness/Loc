@@ -11,8 +11,8 @@ const src = `
   system S {
     subdomain M {
       context C has handlers {
-        aggregate Quote has crud { ref: string  derived display: string = ref  operation accept() { emit Accepted { quote: id } } }
-        aggregate Shipment has crud { quote: Quote id }
+        aggregate Quote is optimisticallyConcurrent, has crud { ref: string  derived display: string = ref  operation accept() { emit Accepted { quote: id } } }
+        aggregate Shipment is optimisticallyConcurrent, has crud { quote: Quote id }
         event Accepted { quote: Quote id }
         workflow Book {
           quoteId: Quote id

@@ -11,7 +11,7 @@ All examples are generated from one scratch `system` (`Parties` TPH + `Assets` T
 `abstract aggregate <Name>` is a base that is never instantiated. It declares **no repository of its own** and gets no write surface — only the shared fields the subtypes inherit. (It is not entirely invisible at the edges: under TPH the shared table is *named for the base* and .NET/Java/Elixir map it through a base entity/schema, and Phoenix additionally mounts read-only base routes — see the polymorphic reader below.) It may not declare lifecycle behaviour (`create` / `destroy` / `operation` → `loom.abstract-aggregate-behavior`), may not `contains` a part (`loom.abstract-aggregate-contains` — the base has no reader or writer for the part's table), and no `repository` may target it (`loom.abstract-repository`). A `seed` row on it is rejected too (`loom.seed-abstract-aggregate`).
 
 ```ddd
-abstract aggregate Party {
+abstract aggregate Party is optimisticallyConcurrent {
   name: string
   email: string
   derived display: string = name
@@ -90,10 +90,10 @@ end
 `aggregate <X> extends <Base>` is a concrete subtype. `<Base>` must be an `abstract aggregate` in the **same context** (`loom.extends-non-abstract`, `loom.extends-self`; a longer loop is `loom.extends-cycle`). The subtype gets an ordinary repository, routes, and DTO; the enrichment pass merges its `wireShape` as **`id` → base fields (declaration order) → own fields → `version`**, so every backend's DTO for a subtype is the same shape. A like-named own field shadows the base field (the own declaration simply wins — no override semantics).
 
 ```ddd
-aggregate Customer extends Party has crud {
+aggregate Customer extends Party is optimisticallyConcurrent, has crud {
   creditLimit: decimal
 }
-aggregate Supplier extends Party has crud {
+aggregate Supplier extends Party is optimisticallyConcurrent, has crud {
   rating: int
 }
 ```
@@ -409,7 +409,7 @@ end
 A `<Base> id` cross-aggregate reference is an FK to the base. Under **TPH** the shared table carries a single identity, so the FK target is unambiguous and the reference is allowed:
 
 ```ddd
-aggregate Order has crud { payer: Party id }   // Party is sharedTable
+aggregate Order is optimisticallyConcurrent, has crud { payer: Party id }   // Party is sharedTable
 ```
 
 ```sql
@@ -426,9 +426,9 @@ CREATE INDEX "orders_payer_idx" ON "parties"."orders" ("payer");
 Under **TPC** identity stays per-concrete; there is no shared `<Base>Id` and the FK would be ambiguous across the N concrete tables — so it is rejected at IR-validate time:
 
 ```ddd
-abstract aggregate Asset { label: string }              // inheritanceUsing: { Asset: ownTable } on the binding
-aggregate Machine extends Asset { serial: string }
-aggregate Order { asset: Asset id }   // ← rejected under ownTable
+abstract aggregate Asset is optimisticallyConcurrent { label: string }              // inheritanceUsing: { Asset: ownTable } on the binding
+aggregate Machine extends Asset is optimisticallyConcurrent { serial: string }
+aggregate Order is optimisticallyConcurrent { asset: Asset id }   // ← rejected under ownTable
 ```
 
 ```

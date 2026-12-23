@@ -10,7 +10,7 @@ const SYSTEM = `
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         total: int
         create(total: int) { precondition ship: total > 0 }
         operation ship() { total := total + 1 }

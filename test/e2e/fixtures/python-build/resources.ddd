@@ -7,7 +7,7 @@
 system ResourcesSys {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         ref: string
         status: string
       }

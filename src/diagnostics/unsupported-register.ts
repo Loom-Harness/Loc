@@ -222,14 +222,6 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     verified: false,
   },
   {
-    code: "loom.audited-backend-unsupported",
-    kind: "seam",
-    site: "src/ir/validate/checks/storage-inheritance-checks.ts#validateAuditedOperationSupport",
-    what:
-      "audit-record emission (`operation … audited`, `audited create|destroy`) ships on every " +
-      "backend — fires only when no backend deployable hosts the context",
-  },
-  {
     code: "loom.auth-ui-unsupported-framework",
     kind: "seam",
     site: "src/ir/validate/checks/ui-framework-checks.ts#validateAuthUiFramework",
@@ -816,14 +808,14 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     code: "loom.tenancy-registry-event-sourced-unsupported",
     kind: "scope",
     site: "src/ir/validate/checks/tenancy-checks.ts#validateTenancy",
-    what: "the tenancy registry is stored as state: an event-stream read applies no org self-scope, so an event-sourced registry is refused until one has a use",
+    what: "the tenancy registry is stored as state: an event-stream read applies no tenant self-scope, so an event-sourced registry is refused until one has a use",
     verified: true,
   },
   {
     code: "loom.tenancy-registry-remote-unsupported",
     kind: "scope",
     site: "src/ir/validate/checks/tenancy-checks.ts#validateTenantSources",
-    what: "a header or path `tenant:` source resolves the org only on the deployable that hosts the registry; a remote resolve comes after `version 1`",
+    what: "a header or path `tenant:` source resolves the tenant only on the deployable that hosts the registry; a remote resolve comes after `version 1`",
     mission: "#7552",
     verified: true,
   },
