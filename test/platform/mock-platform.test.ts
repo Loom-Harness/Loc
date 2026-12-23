@@ -4,6 +4,7 @@
 // OpenAPI document against the node backend's) is the opt-in runtime tier,
 // `mock-runtime.test.ts`, which installs and runs the emitted project.
 
+import { posix } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { ExprIR } from "../../src/ir/types/loom-ir.js";
 import { BACKEND_PINS } from "../../src/platform/hono/v5/pins.js";
@@ -69,6 +70,22 @@ describe("platform: mock — generated project", () => {
     expect(files.get("api/http/problem-details.ts")).toBe(
       nodeFiles.get("api/platform/problem-details.ts"),
     );
+  });
+
+  // Import hygiene: the mock borrows node's emitters but not node's folders, so
+  // a module named by node's layout would point at a file this project lacks.
+  it("imports only project files it writes", () => {
+    const relative = own
+      .filter((p) => p.endsWith(".ts"))
+      .flatMap((p) =>
+        [...(files.get(p) ?? "").matchAll(/ from "(\.[^"]+)"/g)].map((m) => ({
+          p,
+          target: `${posix.join(posix.dirname(p), m[1]!)}`,
+        })),
+      );
+    expect(relative.length).toBeGreaterThan(10);
+    const written = (t: string): boolean => own.includes(`${t}.ts`) || own.includes(t);
+    expect(relative.filter((r) => !written(r.target))).toEqual([]);
   });
 
   // Import hygiene, which no booted tier reads: the app half must bundle for a

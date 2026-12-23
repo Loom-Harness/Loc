@@ -40,7 +40,15 @@ export function buildRoutesApiModule(
   const needed = new Map<string, Set<string>>();
   let usesSeg = false;
   for (const r of reads) {
-    const schema = zodForResponse(r.returnType, false);
+    const paged =
+      r.returnType.kind === "genericInstance" && r.returnType.ctor === "paged"
+        ? r.returnType.arg
+        : undefined;
+    const rowSchema = zodForResponse(paged ?? r.returnType, false);
+    // A paged read answers the page envelope the aggregate modules' paged finds do.
+    const schema = paged
+      ? `z.object({ items: z.array(${rowSchema}), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() })`
+      : rowSchema;
     for (const name of schema.match(
       new RegExp(`\\b(?:[A-Z]\\w*(?:Schema|Response)|${AUDIT_ENTRY_TYPE})\\b`, "g"),
     ) ?? []) {

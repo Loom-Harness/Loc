@@ -56,7 +56,9 @@ system S {
     }
   }
   deployable web { platform: web${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
-}`;
+}
+language Domain { term Note { plural: Notes } term Task { plural: Tasks } }
+`;
 
 async function lowered(src: string) {
   const { model, errors } = await parseString(src);
@@ -152,7 +154,9 @@ system S {
     }
   }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
   const problems = async (body: string) =>
     validateLoomModel(await lowered(form(body)))
       .filter((d) => d.severity === "error")
@@ -199,7 +203,9 @@ system S {
     }
   }
   deployable web { platform: web${frontend === "react" ? ", design: shadcn" : designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
   const problems = async (cond: string, frontend?: string) =>
     validateLoomModel(await lowered(page(cond, frontend)))
       .filter((d) => d.severity === "error")
@@ -249,7 +255,9 @@ system S {
     }
   }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
   const problems = async (formArgs: string) =>
     validateLoomModel(await lowered(form(formArgs)))
       .filter((d) => d.severity === "error")
@@ -314,6 +322,8 @@ describe("an explicit api route a page links to", () => {
   }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
 }
+
+language Domain { term Order { plural: Orders } }
 `
       .replace("__BODY__", body)
       .replace("framework: react", `framework: ${frontend}`)
@@ -384,7 +394,9 @@ system S {
     }
   }
   deployable web { platform: web${frontend === "react" ? ", design: shadcn" : designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
   const problems = async (body: string, frontend?: string) =>
     validateLoomModel(await lowered(page(body, frontend)))
       .filter((d) => d.severity === "error")
@@ -444,6 +456,8 @@ describe("a link to a route that binds wire names", () => {
   }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
   const link = 'Anchor { "Export", href: SalesApi.exportOrders(code: "c1", since: "2026-01-01") }';
 
@@ -511,6 +525,8 @@ describe("a page reads an explicit route", () => {
   }
   deployable web { platform: web${frontend === "react" ? ", design: shadcn" : designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
   const reasons = async (apiBody: string, body: string, frontend?: string) =>
     validateLoomModel(await lowered(model(apiBody, body, frontend)))

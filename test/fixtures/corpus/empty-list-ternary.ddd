@@ -107,3 +107,9 @@ system EmptyListTernary {
     expect(api.providers.getById(spare.id)).toThrow(404)
   }
 }
+
+language Domain {
+  term Provider { plural: Providers }
+  term Score { plural: Scores }
+  term scoreProvider { plural: scoreProviders }
+}

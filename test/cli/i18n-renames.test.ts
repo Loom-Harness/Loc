@@ -9,6 +9,7 @@ import { runI18nInit, runI18nStatus, runI18nSync } from "../../src/cli/i18n/inde
 import { readNamespaceDir, writeNamespaceDir } from "../../src/cli/i18n/tree.js";
 import type { ReviewEntry } from "../../src/i18n/merge.js";
 import { joinCatalog } from "../../src/i18n/namespace.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const model = (opts: { order: string; ctx?: string; field?: string; migration?: string }) => `
   system S {
@@ -52,7 +53,7 @@ afterEach(() => {
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
-const write = (src: string) => fs.writeFileSync(ddd, src);
+const write = (src: string) => fs.writeFileSync(ddd, withPlurals(src));
 const locale = (l = "fr") => joinCatalog(readNamespaceDir(path.join(dir, l)));
 const nsFile = (ns: string, l = "fr") =>
   readNamespaceDir(path.join(dir, l)).get(ns) as Record<string, string> | undefined;

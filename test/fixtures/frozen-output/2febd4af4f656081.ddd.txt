@@ -22,3 +22,8 @@ system S {
   resource sagaState { for: C, kind: state, use: pg }
   deployable d { platform: elixir design: coreComponents  contexts: [C]  dataSources: [sagaState]  serves: A  port: 4000 }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Billing { plural: Billings }
+}

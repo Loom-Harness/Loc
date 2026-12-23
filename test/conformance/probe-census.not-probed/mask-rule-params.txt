@@ -1,0 +1,2 @@
+d: mask on GET /api/products :: Product.cost takes no value that would be told apart in the answer
+d: mask on GET /api/products/{id} :: Product.margin is not written by its create

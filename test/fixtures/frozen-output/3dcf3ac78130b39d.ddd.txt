@@ -29,3 +29,8 @@ system Shop {
     port: 8080
   }
 }
+
+language Domain {
+  term Sample { plural: Samples }
+  term PriceStats { plural: PriceStatses }
+}

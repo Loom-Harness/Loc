@@ -51,3 +51,7 @@ system EsDurableOutbox {
     expect(listed.length).toBe(1)
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+}

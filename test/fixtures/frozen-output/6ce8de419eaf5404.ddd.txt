@@ -24,3 +24,8 @@ system RC {
     port: 4000
   }
 }
+
+language Domain {
+  term Pokemon { plural: Pokemons }
+  term Trainer { plural: Trainers }
+}

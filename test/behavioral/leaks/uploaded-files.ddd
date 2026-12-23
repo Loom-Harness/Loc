@@ -44,3 +44,10 @@ system LeakUploadedFiles {
     tenant: user.tenantId
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Doc { plural: Docs }
+  term Contract { plural: Contracts }
+  term Memo { plural: Memos }
+}

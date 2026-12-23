@@ -104,3 +104,8 @@ system StampsPrincipal {
     expect(api.notes.getById(n)).toThrow(404)
   }
 }
+
+language Domain {
+  term Ticket { plural: Tickets }
+  term Note { plural: Notes }
+}

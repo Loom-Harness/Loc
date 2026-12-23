@@ -1,7 +1,8 @@
 import type { Api } from "../../../language/generated/ast.js";
+import { apiContexts } from "../../../language/scaffold-api.js";
 import type { Aggregate, Ui } from "../../api/index.js";
 import { aggregatesIn, defineMacro } from "../../api/index.js";
-import { apiContexts, areaForAggregate, homePage } from "./_pages.js";
+import { areaForAggregate, homePage } from "./_pages.js";
 import { declaresRootPage } from "./scaffold.macro.js";
 
 /** `ui Web has pages(of: [SalesApi])`: the pages a ui builds from the apis it

@@ -67,6 +67,13 @@ export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Pr
     );
   }
   const { set, openapi } = target;
+  // Before the first `await`: names are spelled with the plurals of the model
+  // read last, which is this one until another is read.
+  const deployable = sys.deployables.find((d) => d.name === target.deployable)!;
+  const contexts = sys.subdomains
+    .flatMap((s) => s.contexts)
+    .filter((c) => deployable.contextNames.includes(c.name));
+  const facts = sweepFacts(sys, deployable, contexts);
   const issuer = await startIssuer({
     ...(config.issuer?.host ? { host: config.issuer.host } : {}),
     ...(config.issuer?.port ? { port: config.issuer.port } : {}),
@@ -99,12 +106,7 @@ export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Pr
         runId: randomUUID().slice(0, 6),
       },
     });
-    const deployable = sys.deployables.find((d) => d.name === target.deployable)!;
     log("attack sweep");
-    const contexts = sys.subdomains
-      .flatMap((s) => s.contexts)
-      .filter((c) => deployable.contextNames.includes(c.name));
-    const facts = sweepFacts(sys, deployable, contexts);
     const skipped = notSweepable(facts);
     const merged = mergedDocument(openapi, await servedDocument(config));
     const host = httpSweepHost({

@@ -99,4 +99,7 @@ system SubstringFilter {
     expect(api.notes.all().total).toBe(4)
   }
 }
+language Domain {
+  term Note { plural: Notes }
+}
 // loom-test-source: test/fixtures/corpus/substring-filter.ddd

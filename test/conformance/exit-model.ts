@@ -20,6 +20,7 @@
 // Each addition is appended to the fixture's text, never edited into it, so
 // the committed fixture stays the one the corpus legs run.
 
+import { withPlurals } from "../_helpers/plurals.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 
 const AUTH = `
@@ -71,9 +72,11 @@ export function exitGateSource(): string {
   if (!base.includes(user) || !base.includes(billing) || !base.includes(api)) {
     throw new Error("tenancy-gated changed shape: update test/conformance/exit-model.ts");
   }
-  return base
-    .replace("roles { agent }", "roles { agent clerk }")
-    .replace(user, user + AUTH)
-    .replace(billing, billing + BILLING_ADDITIONS)
-    .replace(api, api + NOTE_ROUTE);
+  return withPlurals(
+    base
+      .replace("roles { agent }", "roles { agent clerk }")
+      .replace(user, user + AUTH)
+      .replace(billing, billing + BILLING_ADDITIONS)
+      .replace(api, api + NOTE_ROUTE),
+  );
 }

@@ -14,6 +14,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { Probe, ProbeSet } from "../../src/conformance/probes.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { loadFixture, loadSource, probesOf } from "./_load.js";
 import { exitGateSource } from "./exit-model.js";
 import { memberGateSource } from "./member-model.js";
@@ -265,7 +266,7 @@ describe("deny-by-default", async () => {
   resource opsState { for: Ops, kind: state, use: primary }
   deployable d { platform: node  contexts: [Ops]  dataSources: [opsState]  serves: OpsApi  auth: required }
 }`;
-  const set = probesOf(await loadSource(src));
+  const set = probesOf(await loadSource(withPlurals(src)));
 
   it("refuses every caller on an aggregate read nobody gated", () => {
     for (const entry of ["GET /api/things", "GET /api/things/{id}"]) {
@@ -300,7 +301,7 @@ describe("an entry no caller passes", async () => {
   resource opsState { for: Ops, kind: state, use: primary }
   deployable d { platform: node  contexts: [Ops]  dataSources: [opsState]  serves: OpsApi  auth: required }
 }`;
-  const set = probesOf(await loadSource(src));
+  const set = probesOf(await loadSource(withPlurals(src)));
 
   it("is probed for its authentication and its deny alone", () => {
     const entry = "GET /api/things/{id}";

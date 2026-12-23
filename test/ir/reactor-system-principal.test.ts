@@ -63,7 +63,9 @@ system S {
   storage primary { type: postgres }
   resource st { for: Ord, kind: state, use: primary }
   deployable api { platform: node, contexts: [Ord], dataSources: [st], port: 3000, auth: required, serves: none }
-}`;
+}
+language Domain { term Order { plural: Orders } term Box { plural: Boxes } }
+`;
 
 const CLAIMS_GATE = "currentUser.permissions.contains(permissions.close)";
 
@@ -87,6 +89,15 @@ describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
     const { ir } = await diags(src);
     const hit = ir.filter((d) => d.code === "loom.reactor-gate-unsatisfiable");
     expect(hit.map((d) => d.message.includes("closeOrder.on(e: Shipped)"))).toEqual([true]);
+  });
+
+  it("warns when `isSystem` stands beside a claim test it cannot satisfy", async () => {
+    // The claim is absent for the system principal, so neither conjunct order
+    // nor a negation lets it through; mentioning `isSystem` is not enough.
+    for (const gate of [`currentUser.isSystem && !${CLAIMS_GATE}`, `!${CLAIMS_GATE}`]) {
+      const { ir } = await diags(reactor(gate));
+      expect(ir.filter((d) => d.code === "loom.reactor-gate-unsatisfiable")).toHaveLength(1);
+    }
   });
 
   it("is silent once the gate admits the system principal", async () => {
@@ -171,9 +182,9 @@ system Sweeper {
           ${
             read === "scoped" || read === "anyTenant"
               ? `let js = Job.all(ByCode("x"))${read === "anyTenant" ? " ignoring tenantOwned" : ""}
-          for j in js { j.close() }`
+          for j in js { ${read === "anyTenant" ? "with organizationContext.org = j.tenantId { j.close() }" : "j.close()"} }`
               : `let j = Job.find(ByCode("x"))${read === "findAnyTenant" ? " ignoring tenantOwned" : ""}
-          if let k = j { k.close() }`
+          if let k = j { ${read === "findAnyTenant" ? "with organizationContext.org = k.tenantId { k.close() }" : "k.close()"} }`
           }
         }
       }
@@ -188,7 +199,9 @@ system Sweeper {
   resource acc { for: Accounts, kind: state, use: pg }
   deployable api { platform: node, contexts: [Jobs, Accounts], dataSources: [js, acc], port: 4000, auth: required, tenant: user.tenantId, serves: none }
   timerSource nightly { for: SweepTick, cron: "0 3 * * *" }
-}`;
+}
+language Domain { term Sweep { plural: Sweeps } term Job { plural: Jobs } term Organization { plural: Organizations } }
+`;
 
 describe("loom.timer-tenant-read (ruling D1)", () => {
   it("refuses a tenant-scoped read from a timer-driven reactor", async () => {

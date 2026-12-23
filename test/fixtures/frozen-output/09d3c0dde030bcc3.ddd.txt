@@ -24,3 +24,9 @@ system Ship {
   resource st { for: Fulfillment, kind: state, use: pg }
   deployable d { platform: python contexts: [Fulfillment] serves: FApi dataSources: [st] port: 4000 }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Shipment { plural: Shipments }
+  term OrderFulfillment { plural: OrderFulfillments }
+}

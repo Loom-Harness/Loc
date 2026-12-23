@@ -142,3 +142,8 @@ system TenantClaimName {
     expect(api.billing.invoiceAmount("INV-1B")).toThrow(404)
   }
 }
+
+language Domain {
+  term Invoice { plural: Invoices }
+  term Organization { plural: Organizations }
+}

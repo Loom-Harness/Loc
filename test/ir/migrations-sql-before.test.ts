@@ -34,6 +34,8 @@ system Bank {
   deployable api { platform: node, contexts: [Accounts], port: 3000, serves: none }
 }
 ${opts.migration ?? ""}
+
+language Domain { term Account { plural: Accounts } }
 `;
 }
 

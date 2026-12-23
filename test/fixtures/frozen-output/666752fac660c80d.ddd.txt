@@ -155,3 +155,11 @@ system WorkflowSaveOnceBranches {
     expect(api.accts.all().total).toBe(3)
   }
 }
+
+language Domain {
+  term Acct { plural: Accts }
+  term Bonus { plural: Bonuses }
+  term creditBonus { plural: creditBonuses }
+  term settle { plural: settles }
+  term moveTwice { plural: moveTwices }
+}

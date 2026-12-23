@@ -117,3 +117,9 @@ system ProjectionJoinSys {
     expect(noCustomers.total).toBe(0)
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term Order { plural: Orders }
+  term OrderWithCustomer { plural: OrderWithCustomers }
+}

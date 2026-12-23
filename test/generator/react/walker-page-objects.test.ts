@@ -129,7 +129,9 @@ describe("walker-side e2e page-object emitter", () => {
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const po = files.get("web/e2e/pages/create_order.ts")!;
     expect(po).toBeDefined();
     // Form-synthesised testids: <namespace>-input-<f> and -submit.
@@ -161,7 +163,9 @@ describe("walker-side e2e page-object emitter", () => {
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const po = files.get("web/e2e/pages/place_order.ts")!;
     expect(po).toBeDefined();
     expect(po).toMatch(/getByTestId\("place-order-input-customerId"\)/);
@@ -189,7 +193,9 @@ describe("walker-side e2e page-object emitter", () => {
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     // Scaffold's per-aggregate page-object module.
     expect(files.has("web/e2e/pages/order.ts")).toBe(true);
     // Walker's per-page modules don't shadow.  (The scaffold-

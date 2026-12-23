@@ -1,0 +1,3 @@
+{
+  "web/src/examples/erp/shared/common.ddd :: ir-differs": {"n": 1, "why": "a bare `null` literal in an optional-field guard (`x == null || …`): the pass types it never?, the IR's untyped null literal carries the field-type placeholder"}
+}

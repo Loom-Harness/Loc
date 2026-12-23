@@ -161,3 +161,8 @@ system WireContract {
   }
 
 }
+
+language Domain {
+  term Listing { plural: Listings }
+  term Tag { plural: Tags }
+}

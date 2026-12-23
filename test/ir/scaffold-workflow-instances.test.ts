@@ -25,6 +25,8 @@ const SRC = `
     }
     ui App has scaffold(workflows: [Fulfillment]) { }
   }
+
+language Domain { term Order { plural: Orders } term Fulfillment { plural: Fulfillments } }
 `;
 
 function uiPages(loom: Awaited<ReturnType<typeof buildLoomModel>>): PageIR[] {
@@ -105,7 +107,9 @@ describe("scaffold — observable workflow instance pages", () => {
         }
         ui App has scaffold(workflows: [Fulfillment]) { }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } term Fulfillment { plural: Fulfillments } }
+`);
     const names = uiPages(loom).map((p) => p.name);
     expect(names).not.toContain("FulfillmentInstancesList");
     expect(names).not.toContain("FulfillmentInstanceDetail");
@@ -151,7 +155,9 @@ describe("the scaffolded pages inherit the gate their route is guarded by", () =
       }
       ui App has scaffold(subdomains: [Sales]) { }
     }
-  `;
+  
+language Domain { term Order { plural: Orders } term Fulfillment { plural: Fulfillments } }
+`;
 
   it("puts the workflow header gate on BOTH instance pages", async () => {
     const loom = await buildLoomModel(GATED);

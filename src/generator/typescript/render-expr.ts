@@ -108,6 +108,10 @@ export interface TsRenderContext {
    *  (`src/generator/_symbols/plan.ts`) — a domain-service operation's sibling
    *  calls.  `undefined` keeps the name as written. */
   freeCall?: (name: string) => string | undefined;
+  /** Text a `this` field READ renders as, where the receiver holds a stored
+   *  column rather than the domain value (a projection fold's read-model row,
+   *  whose money and decimal columns are strings). */
+  propExpr?: (name: string) => string | undefined;
   /** Text a domain service's namespace renders as.  A test file spells it as a
    *  derived-import symbol; unset, the bare name the file already imports. */
   serviceName?: (service: string) => string;
@@ -152,7 +156,11 @@ const TS_TARGET: LiveExprTarget<TsRenderContext> = {
     // native operator.
     negatedFamily(e) === "money"
       ? `${operand}.neg()`
-      : tsCheckedInt(`${op}${operand}`, checkedUnaryKind(e)),
+      : // `!currentUser.isSystem` reads the slot bare: after one gate narrows
+        // it, a second `=== true` comparison no longer type-checks.
+        op === "!" && isPrincipalIsSystem(unparen(e.operand))
+        ? `!${operand.replace(/^\(+/, "").replace(/ === true\)+$/, "")}`
+        : tsCheckedInt(`${op}${operand}`, checkedUnaryKind(e)),
   binary: renderBinary,
   ternary: (cond, then, otherwise) => `${cond} ? ${then} : ${otherwise}`,
   // JS `??` evaluates the left once and narrows it for tsc.
@@ -320,7 +328,7 @@ function renderRef(e: RefExpr, ctx: TsRenderContext): string {
       // Outside (projection reads, e.g. row `r`): use the public
       // getter, which is just the bare name on the runtime instance.
       return fromOutside
-        ? `${ctx.thisName}.${escapeTargetFieldMember("ts", e.name)}`
+        ? (ctx.propExpr?.(e.name) ?? `${ctx.thisName}.${escapeTargetFieldMember("ts", e.name)}`)
         : `this._${e.name}`;
     case "this-vo-prop":
       return `${fromOutside ? ctx.thisName : "this"}.${escapeTargetFieldMember("ts", e.name)}`;
@@ -359,6 +367,10 @@ function renderRef(e: RefExpr, ctx: TsRenderContext): string {
       // `src/ir/validate/validate.ts:1098`.
       return e.name;
   }
+}
+
+function unparen(e: ExprIR): ExprIR {
+  return e.kind === "paren" ? unparen(e.inner) : e;
 }
 
 function renderMember(recv: string, e: MemberExpr): string {

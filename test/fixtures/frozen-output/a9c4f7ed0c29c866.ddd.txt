@@ -53,3 +53,10 @@ system QpSys {
     auth: required
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term SalesTotals { plural: SalesTotalses }
+  term RevenueByDay { plural: RevenueByDays }
+  term OpenOrders { plural: OpenOrderses }
+}

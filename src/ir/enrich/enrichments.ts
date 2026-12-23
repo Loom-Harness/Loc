@@ -1,7 +1,7 @@
 import { descriptorFor, factsFor } from "../../platform/metadata.js";
 import { defaultErrorStatus, STRUCTURAL_CONFLICT_ERRORS } from "../../util/error-defaults.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
-import { plural, setDeclaredPlurals, snake } from "../../util/naming.js";
+import { plural, repositoryName, setDeclaredPlurals, snake } from "../../util/naming.js";
 import { PRINCIPAL_OPERATING_ORG } from "../../util/principal.js";
 import { isKeyLookupOp, retrievalBaseName } from "../../util/repository-contract.js";
 import { defaultInterfaceFor } from "../../util/source-types.js";
@@ -82,6 +82,7 @@ import {
   TENANCY_SELF_SCOPE_ORIGIN,
   tenancyClaimBinding,
 } from "../util/tenant-stance.js";
+import { readsTokenPermissionsOnly } from "../util/tenantless-gate.js";
 import {
   walkExprDeep,
   walkStmtExprsDeep,
@@ -322,6 +323,7 @@ function enrichSystem(
   const subdomainsScopedInContext = subdomainsWithSiblings
     .map((m) => applyRegistrySelfScope(m, sys))
     .map((m) => applyFoldTenancy(m, sys))
+    .map((m) => applyWorkflowTenancy(m, sys))
     // Level rules (`own`, `when`) and row rules compose each aggregate's read
     // and write scope (`policy-scopes.ts`); deny then ANDs on top, so it wins.
     .map((m) => applyPolicyScopes(m, sys))
@@ -546,6 +548,37 @@ function applyFoldTenancy(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdom
         foldTenancyVerdict(p, sys) === "scoped" ? { ...p, foldTenantClaim: tenancy.claimField } : p,
       ),
     })),
+  };
+}
+
+/** Under a tenancy a workflow's instance rows carry the org that started them
+ *  and are keyed by (org, correlation key) (`workflowInstanceRowScope`,
+ *  `src/ir/plan/route-scope.ts`).  Recorded here because a backend emitting one
+ *  context sees neither the system's `tenancy` nor its role catalogue.  A
+ *  context a frozen backend hosts is left alone: its emitters key an instance
+ *  by the correlation column, and the two share one migration chain. */
+function applyWorkflowTenancy(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
+  if (!sys.tenancy) return m;
+  const frozen = new Set(
+    sys.deployables
+      .filter((d) => !descriptorFor(d.platform).isFrontend && factsFor(d.platform)?.frozen === true)
+      .flatMap((d) => d.contextNames),
+  );
+  return {
+    ...m,
+    contexts: m.contexts.map((c) =>
+      frozen.has(c.name)
+        ? c
+        : {
+            ...c,
+            workflows: c.workflows.map((w) => ({
+              ...w,
+              instanceTenancy: {
+                tenantlessReadable: readsTokenPermissionsOnly(w.instanceReadGate, sys),
+              },
+            })),
+          },
+    ),
   };
 }
 
@@ -2219,7 +2252,7 @@ function ensureFindAll(
     if (agg.isAbstract) continue;
     let repo = out.find((r) => r.aggregateName === agg.name);
     if (!repo) {
-      repo = { name: `${agg.name}s`, aggregateName: agg.name, finds: [] };
+      repo = { name: repositoryName(agg.name), aggregateName: agg.name, finds: [] };
       out.push(repo);
     }
     if (!repo.finds.some((f) => f.name === "all")) {
