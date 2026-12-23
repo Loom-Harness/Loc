@@ -25,7 +25,7 @@ import {
   SHARE_GRANTEE_KINDS,
   SHARING_DECLARATION_NAMES,
 } from "../util/builtin-type-names.js";
-import { COLLECTION_OP_SIGNATURES } from "../util/collection-ops.js";
+import { COLLECTION_OP_SIGNATURES, renderCollectionSignature } from "../util/collection-ops.js";
 import { INTRINSIC_SIGNATURES, type IntrinsicReceiver } from "../util/intrinsics.js";
 import { ISO_4217_CODES } from "../util/iso4217.js";
 import {
@@ -157,7 +157,9 @@ export function renderStdlibMarkdown(): string {
     "",
     "| op | signature |",
     "| --- | --- |",
-    ...COLLECTION_OP_SIGNATURES.map((s) => `| \`${s.name}\` | \`${s.signature}\` |`),
+    ...COLLECTION_OP_SIGNATURES.map(
+      (s) => `| \`${s.name}\` | \`${renderCollectionSignature(s)}\` |`,
+    ),
     "",
   );
 

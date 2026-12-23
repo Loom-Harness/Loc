@@ -211,7 +211,6 @@ export const messages = {
   }) =>
     `Field '${p.name}' of '${p.type}' expects '${p.expected}' but got '${p.actual}'.${misfitBranch(p.branch)}`,
 
-  // --- the M-T9.56 drain of `statements.ts` -------------------------------
   "loom.member-not-callable": (p: { member: unknown }) =>
     `Member '${p.member}' is not callable — only operations and functions can be called.`,
   "loom.member-not-callable#name": (p: { name: unknown }) =>
@@ -220,7 +219,6 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
   // ----------------------------------------------------------------------
-  // --- the M-T9.56 drain of `structural.ts` -------------------------------
   "loom.valueobject-contains-entity": "Value objects cannot contain entities.",
   "loom.containment-optional-collection": (p: { name: unknown }) =>
     `Containment '${p.name}' is both a collection and optional — an empty collection already encodes absence; drop the '?'.`,
@@ -234,12 +232,6 @@ export const messages = {
   "loom.id-target-not-identity": (p: { name: unknown; kind: unknown; hint: unknown }) =>
     `'${p.name} id' names ${p.kind} '${p.name}', which has no identity — only aggregates and entity parts carry an id. ` +
     `Reference an aggregate or an entity part instead${p.hint}.`,
-  "loom.provenanced-mask-leak": (p: { target: unknown; via: unknown; action: unknown }) =>
-    `'${p.action}' writes the provenanced field '${p.target}' from the \`mask unless\` value ` +
-    `'${p.via}', but '${p.target}' is not masked for the same callers — every read of it ` +
-    `answers the value and its lineage inputs, so a caller the mask refuses would read ` +
-    `'${p.via}' there. Put the same \`mask unless\` predicate on '${p.target}' (conjoined ` +
-    `with \`&&\` when it reads several masked values), or compute it from unmasked values.`,
   "loom.provenanced-never-written": (p: { name: unknown; aggName: unknown }) =>
     `Provenanced field '${p.name}' on aggregate '${p.aggName}' is never written; no trace records will be produced.`,
   "loom.provenanced-part-field": (p: { name: unknown; partName: unknown; aggName: unknown }) =>
@@ -532,6 +524,10 @@ export const messages = {
     `aggregate '${p.name}' test '${p.testName}': ${p.reason} ` +
     `Aggregate-level tests are bound to a value-object / pure-function context — they don't have a 'this' aggregate to mutate.  ` +
     `Move the operation invocation inside an aggregate operation or rewrite the test to assert via 'expect' / 'expect-throws'.`,
+  "loom.aggregate-test-context#repository": (p: Record<"name" | "testName" | "call", unknown>) =>
+    `'${p.name}' test '${p.testName}': '${p.call}' reads a repository, and a unit test has none. ` +
+    `Build the value the test needs ('<Aggregate>.create(…)'), or move the read into a context 'test' ` +
+    `(run against a store) or a 'test e2e' block.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/workflow-checks.ts

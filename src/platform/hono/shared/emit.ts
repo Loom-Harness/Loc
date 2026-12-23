@@ -1892,6 +1892,8 @@ export function generateTypeScriptForContexts(
         ? { tenantPath: true }
         : {}),
       persistence: usingMikro ? "mikroorm" : "drizzle",
+      // The condition `emitTypescriptMigrations` runs on, below.
+      checkSchema: !!(system?.migrations && system.migrations.length > 0),
       explicitRouters,
       fileUpload,
       // The outbox tier (channels.md "Event routing"): durable events are
@@ -2304,7 +2306,14 @@ export function generateTypeScriptForContexts(
         ctx.name,
         "drizzle-repository",
         base.name,
-        buildTpcBaseReaderFile(base, concretes, read, masked, usingMikro ? "mikroorm" : "drizzle"),
+        buildTpcBaseReaderFile(
+          base,
+          concretes,
+          ctx,
+          read,
+          masked,
+          usingMikro ? "mikroorm" : "drizzle",
+        ),
         base.origin,
         baseConstruct,
       );
@@ -2582,8 +2591,14 @@ export function generateTypeScriptForContexts(
   // dependency follows the invariant that matters — an emitted module imports
   // it ⇒ `package.json` declares it — rather than a second IR predicate that
   // would have to re-derive every expression site the renderers reach.
+  // The shared schema module follows its importers the same way: money can reach
+  // a wire schema through a position `contextUsesMoney` does not walk (a
+  // workflow or handler parameter).
+  const importsMoneySchema = [...out.values()].some((c) => c.includes("import { moneySchema }"));
   const projectImportsDecimalJs =
-    projectUsesMoney || [...out.values()].some((c) => c.includes('from "decimal.js"'));
+    projectUsesMoney ||
+    importsMoneySchema ||
+    [...out.values()].some((c) => c.includes('from "decimal.js"'));
   out.set(
     "package.json",
     projectPackageJson(pins, {
@@ -2609,7 +2624,7 @@ export function generateTypeScriptForContexts(
   // shapes (today: `moneySchema`).  Emitted only when something in
   // the project uses money so non-money projects' tsc surface stays
   // identical.
-  if (projectUsesMoney) {
+  if (projectUsesMoney || importsMoneySchema) {
     out.set(NODE_FILES.libSchemas, LIB_SCHEMAS_MONEY_TS);
   }
   out.set("tsconfig.json", projectTsconfigJson(!!sourcemap));

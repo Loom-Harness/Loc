@@ -58,12 +58,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
 
   // ── Node: storage shapes ────────────────────────────────────────────────
   {
-    issue: "#4321",
-    what: "a MikroORM `File` property is a string",
-    error: /repository\.ts:\d+ TS23(?:22|52) /,
-    cells: ["storage/mikroorm.File.*"],
-  },
-  {
     issue: "#7864",
     what: "the MikroORM row hydrates a list column as its element type",
     error: /host\/entities\.ts:\d+ TS23(?:58|67) /,
@@ -77,21 +71,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
 
   // ── Node: what an entry answers or receives ─────────────────────────────
-  {
-    issue: "#7444",
-    what: "a hand-written handler's stub names a record nothing declares",
-    error: /r-handler-impl\.ts:\d+ TS(?:2304|2552) /,
-    cells: [
-      "return/externHandler.{payload,payloadList,payloadOptionalOmitted,payloadHoldingValues}",
-      "return/externHandler.aggregateResponse",
-    ],
-  },
-  {
-    issue: "#7784",
-    what: "a hand-written handler cannot take a record, a union or an event",
-    error: /TS18046 |on-handler-impl\.ts:\d+ TS2304 /,
-    cells: ["return/externParam.*"],
-  },
   {
     issue: "#7796",
     what: "an error's `type` field meets the union's tag",
@@ -113,24 +92,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
 
   // ── Node: `currentUser` ─────────────────────────────────────────────────
-  {
-    issue: "#7783",
-    what: "a paged read's argument",
-    error: /routes\.ts:\d+ TS2304 Cannot find name 'currentUser'/,
-    cells: ["currentUser/pagedArgument"],
-  },
-  {
-    issue: "#5746",
-    what: "a paged read whose criterion reads it",
-    error: /routes\.ts:\d+ TS2554 /,
-    cells: ["currentUser/pagedCriterion"],
-  },
-  {
-    issue: "#7791",
-    what: "a projection that only selects it",
-    error: /query-projections\.ts:\d+ TS2554 /,
-    cells: ["currentUser/projectionSelect"],
-  },
   {
     issue: "#7864",
     what: "a workflow that reads it only in an argument or its answer",
@@ -194,12 +155,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     ],
   },
   {
-    issue: "#4321",
-    what: "a `File` property is a string",
-    error: /repository\.ts:\d+ TS23(?:22|52) .*url: string/,
-    cells: ["corpus/file-download"],
-  },
-  {
     issue: "#7934",
     what: "a workflow answers its saga row through a cast the row class does not allow",
     error: /host\/workflows\.ts:\d+ TS2352 .*'HoldRow'/,
@@ -232,24 +187,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
 
   // ── React on shadcn ─────────────────────────────────────────────────────
   {
-    issue: "#7434",
-    what: "a list or optional-group input reads a bare `control`",
-    error: /TS2304 Cannot find name 'control'/,
-    cells: [
-      "react/{aggregateField,unionPayloadField,operationParam,operationReturn}.{File,bool,date,datetime,decimal,enum,guid,id,int,json,long,money,string}.list",
-      "react/{workflowParam,foldedProjection,queryProjection,workflowState}.{File,bool,date,datetime,decimal,enum,guid,id,int,json,long,money,string}.list",
-      "react/{partField,valueObjectField}.{File,bool,date,datetime,decimal,enum,guid,int,json,long,money,string}.list",
-      "react/{aggregateField,partField,valueObjectField,unionPayloadField,operationParam}.{vo,voMoney,voNest}.opt",
-      "react/{operationReturn,workflowParam,foldedProjection,queryProjection}.{vo,voMoney,voNest}.opt",
-    ],
-  },
-  {
-    issue: "#4008",
-    what: "the api module names a success record it does not declare",
-    error: /src\/api\/h\.ts:\d+ TS(?:2304|2552) Cannot find name 'OkResponse'/,
-    cells: ["react/unionPayloadField.*.*"],
-  },
-  {
     issue: "#7864",
     what: "a page renders a `json` value as a node",
     error: /TS2322 Type 'unknown' is not assignable to type 'ReactNode'/,
@@ -265,12 +202,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     what: "an optional enum's form holds an empty string its schema does not",
     error: /src\/pages\/.* TS2(?:322 .*(?:Resolver|"")|345 .*'TFieldValues')/,
     cells: ["react/*.enum.opt"],
-  },
-  {
-    issue: "#7864",
-    what: "the projections client names a schema it does not declare",
-    error: /src\/api\/projections\.ts:\d+ TS2304 Cannot find name '\w+Schema'/,
-    cells: ["react/queryProjection.{vo,voMoney,voNest}.*", "react/queryProjection.enum.list"],
   },
   {
     issue: "#7864",

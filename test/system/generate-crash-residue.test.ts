@@ -389,17 +389,18 @@ describe("mikroorm capability filter over a reference collection", () => {
   it("renders `filter this.owners.contains(<id>)` through the join table", async () => {
     const files = await generateSystemFiles(`
 system S {
+  user { id: guid  member: U id }
   subdomain Sd { context C has handlers {
     aggregate U has crud { label: string }
     aggregate A has crud {
       name: string
       owners: U id[]
-      filter this.owners.contains("00000000-0000-0000-0000-000000000001")
+      filter this.owners.contains(currentUser.member)
     }
   } }
   api A2 has routes(of: Sd)
   ${STORAGE}
-  deployable d { platform: node { persistence: mikroorm }, contexts: [C], dataSources: [st], serves: A2, port: 4000 }
+  deployable d { platform: node { persistence: mikroorm }, contexts: [C], dataSources: [st], serves: A2, port: 4000, auth: required }
 }`);
     // The membership predicate is part of A's read scope: a default schema
     // filter, rendered through the join table.
