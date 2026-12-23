@@ -38,7 +38,7 @@
 //   * the EVENT binding of an event-triggered `create(e: Event) by …` — `by
 //     e.field` routes on it in the header, so a body that only needs the
 //     correlation never reads the binding, and that is correct;
-//   * the command create's CORRELATION parameter (`commandCreateCorrelationParam`,
+//   * the command create's CORRELATION parameter (`commandCreateKeyParam`,
 //     `ir/util/workflow-own-state.ts`) — `create(orderId: Order id)` supplies
 //     the workflow's correlation field by NAME MATCH, and the emitters
 //     load-or-allocate the saga row from it before the first statement runs.
@@ -55,7 +55,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
-import { commandCreateCorrelationParam, facadeCreate } from "../../util/workflow-own-state.js";
+import { commandCreateKeyParam, facadeCreate } from "../../util/workflow-own-state.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 /** Every `param`-kind name read anywhere in a command entry's body.
@@ -105,7 +105,7 @@ function checkEntry(
 export function validateWorkflowUnusedParams(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   for (const wf of ctx.workflows) {
     const facade = facadeCreate(wf);
-    const corr = commandCreateCorrelationParam(wf)?.name;
+    const corr = commandCreateKeyParam(wf)?.name;
     for (const cr of wf.creates) {
       const exempt = cr === facade ? corr : undefined;
       checkEntry(cr, `create${cr.name ? ` ${cr.name}` : ""}`, wf, ctx.name, exempt, diags);

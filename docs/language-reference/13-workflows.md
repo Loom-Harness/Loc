@@ -821,6 +821,29 @@ workflow fulfillment {
 
 The reactor lowers to a handler that **loads or allocates** the persisted saga-instance row by correlation key, then runs the body; a missing instance on an `on` reactor drops + logs `event_unrouted`. The per-context in-process dispatcher fans each emitted event to every matching reactor / starter.
 
+A workflow that declares both `create(e: X)` and `on(e: X)` is **start-or-continue**: `create` runs when the event's key has no instance, `on` when it has one, never both.
+
+```ddd
+workflow Restock {
+  itemId: Item id
+  restocks: int
+  create(e: Stocked) by e.item { restocks := 1 }
+  on(e: Stocked) by e.item { restocks := restocks + 1 }
+}
+```
+
+```ts
+// host/workflows.ts (node) — one listener, one transaction
+const __found = await loadRestock(db, __key);
+if (__found) {
+  await restockOnStockedApply(db, events, e);
+  return;
+}
+const state: RestockState = { itemId: __key, restocks: 0 };
+state.restocks = 1;
+await saveRestock(db, state);
+```
+
 ::: tabs backend
 == node
 ```ts
@@ -1047,7 +1070,7 @@ workflow settlement persistedAs: eventLog {
 }
 ```
 
-The fold rehydrates instance state from the stream; the `on` reactor folds the existing stream, runs, and appends the new events (filtered to the folded set) before re-dispatching them.
+The fold rehydrates instance state from the stream; the `on` reactor folds the existing stream, runs, and appends the new events (filtered to the folded set) before re-dispatching them. A command `create` does the same to the stream its key parameter names; one that emits a folded event with no parameter named like the id field is refused (`loom.workflow-create-correlation-unsupplied`).
 
 ::: tabs backend
 == node

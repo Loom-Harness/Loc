@@ -28,7 +28,10 @@ import {
   TS_RUNTIME,
 } from "../../../generator/_symbols/plan.js";
 import { statementSubRegions } from "../../../generator/_trace/sourcemap.js";
-import { commandCreateCorrelationParam } from "../../../generator/_workflow/create-state.js";
+import {
+  commandCreateCorrelationParam,
+  commandCreateKeyParam,
+} from "../../../generator/_workflow/create-state.js";
 import {
   type PostBodyLeaves,
   renderPostBody,
@@ -98,10 +101,11 @@ import {
   callsAuditedOp,
   commandCreateReturnsSelf,
   contextReceivesDurable,
-  esStarterSharesEvent,
+  continuations,
   eventSourcedWorkflows,
   hasStateRow,
   inboxClaimSql,
+  isContinuation,
   isStatelessWorkflow,
   lookupOp,
   nestedSaves,
@@ -118,6 +122,7 @@ import {
   sendsIn,
   serviceOpReadRepos,
   serviceReadRepos,
+  starterSharesEvent,
   stateZero,
   subscriptionHandler,
   subscriptionOrdinal,
@@ -153,6 +158,7 @@ import { isScalarVariant, variantTag } from "../../../ir/stdlib/unions.js";
 import {
   type BoundedContextIR,
   type EnrichedBoundedContextIR,
+  type EventSubscriptionIR,
   type ExprIR,
   exprUsesCurrentUser,
   type IsolationLevel,
@@ -1545,7 +1551,10 @@ function emitWorkflowRoute(
   // omitted-`by` rule.  Stateless / event-sourced / key-less workflows keep the
   // `this` receiver and emit nothing here (byte-identical).
   const corrParam = commandCreateCorrelationParam(wf);
-  const wfThis = corrParam ? "state" : "this";
+  // An event-sourced start addresses its stream the same way: it folds what
+  // the stream holds into `state` and appends the events it folds.
+  const streamParam = wf.eventSourced ? commandCreateKeyParam(wf) : undefined;
+  const wfThis = corrParam || streamParam ? "state" : "this";
   // Provenanced writes accumulated during the workflow's steps are flushed to
   // provenance_records by the post-body's `provenance-flush` step — the
   // per-operation route flushes them, but a workflow calls ops inline.
@@ -1661,6 +1670,8 @@ function emitWorkflowRoute(
   // (`tx` inside a transactional workflow), so the instance write commits or
   // rolls back with the aggregates it orchestrates.
   const tenantArg = workflowInstanceRowScope(wf) ? ", __tenant" : "";
+  const stream = esHelperNames(wf);
+  const streamKey = `${DOMAIN_NAMES.ts.binding(streamParam?.name ?? "")} as string`;
   const stateLoad = (handle: string, ind: string): string[] =>
     corrParam
       ? [
@@ -1671,9 +1682,19 @@ function emitWorkflowRoute(
             { keyExpr: corrParam.name },
           )};`,
         ]
-      : [];
+      : streamParam
+        ? [
+            ...(tenantArg ? [`${ind}const __tenant = ${instanceTenantExpr()};`] : []),
+            `${ind}const state = ${stream.fold}(${streamKey}, await ${stream.load}(${handle}, ${streamKey}${tenantArg}));`,
+            `${ind}void state;`,
+          ]
+        : [];
   const stateSave = (handle: string, ind: string): string[] =>
-    corrParam ? [`${ind}await save${DOMAIN_NAMES.ts.type(wf.name)}(${handle}, state);`] : [];
+    corrParam
+      ? [`${ind}await save${DOMAIN_NAMES.ts.type(wf.name)}(${handle}, state);`]
+      : [
+          `${ind}await ${stream.append}(${handle}, ${streamKey}, workflowEvents.filter((e) => ${stream.foldedSet}.has(e.type))${tenantArg});`,
+        ];
   // An `error` answer leaves the body, and the transaction open at that point,
   // by throwing the request's rollback marker.
   if (er) out.push(`${bi}const __rollback = new Error("expected failure");`);
@@ -2367,13 +2388,31 @@ function emitSubscriptionHandlers(
   const destinations = new Map<string, string>();
   // The command each handler runs in, by handler name (`command-entry.ts`).
   const commands = new Map<string, string>();
+  const handlerOf = (s: EventSubscriptionIR): string =>
+    handlerName(s.workflow, s.trigger, s.event, subscriptionOrdinal(s, subs));
+  const commandOf = (s: EventSubscriptionIR): string | undefined =>
+    commandNameIn(ctx, {
+      kind: s.trigger === "on" ? "reactor" : "workflowEventStart",
+      owner: { workflow: s.workflow },
+      trigger: { via: "event", event: s.event },
+    });
   for (const sub of subs) {
     const wf = ctx.workflows.find((w) => w.name === sub.workflow);
     if (!wf) continue;
+    // A reactor its workflow's starter runs (`continuations`) is a body of
+    // that listener: no transaction, claim or dispatch of its own.
+    const continues = isContinuation(wf, sub, subs);
+    const started: StartedInstance = {
+      guarded: sub.trigger === "create" && starterSharesEvent(wf, sub.event),
+      reactors: continuations(wf, sub, subs).map((s) => ({
+        fn: handlerOf(s),
+        command: commandOf(s),
+      })),
+    };
     const handler = subscriptionHandler(wf, sub, subscriptionOrdinal(sub, subs, true));
     if (!handler) continue;
     const { statements, saves, correlation } = handler;
-    const fn = handlerName(sub.workflow, sub.trigger, sub.event, subscriptionOrdinal(sub, subs));
+    const fn = handlerOf(sub);
     const isolation = bodyIsolation({ kind: "reaction", wf }, ctx, sys).level;
     out.push(
       ...(wf.eventSourced
@@ -2388,7 +2427,8 @@ function emitSubscriptionHandlers(
             statements,
             saves,
             ctx,
-            sub.trigger === "create" && esStarterSharesEvent(wf, sub.event),
+            started,
+            continues,
             opFragments,
             usingMikro,
             reactionBoundary(wf, receivesDurable).claimsInbox
@@ -2411,6 +2451,8 @@ function emitSubscriptionHandlers(
             statements,
             saves,
             ctx,
+            started,
+            continues,
             reactionBoundary(wf, receivesDurable).claimsInbox
               ? workflowConsumerKey(sys, ctx, sub, subs)
               : undefined,
@@ -2424,14 +2466,11 @@ function emitSubscriptionHandlers(
           )),
     );
     out.push("");
+    if (continues) continue;
     const list = byEvent.get(sub.event) ?? [];
     list.push(fn);
     byEvent.set(sub.event, list);
-    const command = commandNameIn(ctx, {
-      kind: sub.trigger === "on" ? "reactor" : "workflowEventStart",
-      owner: { workflow: sub.workflow },
-      trigger: { via: "event", event: sub.event },
-    });
+    const command = commandOf(sub);
     if (command !== undefined) commands.set(fn, command);
     const row = (delivery.get(sub.event) ?? []).find((r) => r.subscription === sub);
     if (row) destinations.set(fn, row.destination);
@@ -3331,6 +3370,44 @@ function emitReactionWrapper(
   return out;
 }
 
+/** What an event-started `create` does when its key already has an instance. */
+interface StartedInstance {
+  /** The workflow also reacts to the event (`starterSharesEvent`): the start's
+   *  own body leaves an existing instance alone. */
+  guarded: boolean;
+  /** The reactors that continue it (`continuations`), each with the command it
+   *  runs in. */
+  reactors: readonly { fn: string; command: string | undefined }[];
+}
+
+/** The start's early exit when `exists`: the reactors that continue the
+ *  instance run in the start's transaction, or, when every reactor reads
+ *  another key, the event is not this instance's. */
+function continueInstance(
+  exists: string,
+  started: StartedInstance,
+  wf: WorkflowIR,
+  eventName: string,
+  paramName: string,
+): string[] {
+  const runs = started.reactors.map(({ fn, command }) => {
+    const call = `${fn}Apply(db, events, ${paramName})`;
+    return command === undefined
+      ? `    await ${call};`
+      : `    await ${ref(tsNamed(obsModule("command"), "runCommand"))}(${JSON.stringify(command)}, () => ${call});`;
+  });
+  return [
+    `  if (${exists}) {`,
+    ...(runs.length > 0
+      ? runs
+      : [
+          `    ${renderHonoStoreLogCall("eventUnrouted", `workflow: "${wf.name}", event_type: "${eventName}", key: __key`)}`,
+        ]),
+    `    return;`,
+    `  }`,
+  ];
+}
+
 /** One reactor / event-create handler.  The inbound event instance binds as
  *  the body's event param directly (it is already domain-typed in-process —
  *  no wire→domain conversion, unlike the HTTP command path); repos are built
@@ -3355,6 +3432,9 @@ function emitHandlerFn(
   statements: WorkflowStmtIR[],
   saves: { name: string; aggName: string; repoName: string }[],
   ctx: BoundedContextIR,
+  started: StartedInstance,
+  /** The body is one its workflow's starter runs: `<fn>Apply` alone. */
+  continues: boolean,
   /** The handler's consumer-inbox key (`workflowConsumerKey`) when it claims
    *  durably delivered events; absent, it claims nothing. */
   consumerKey: string | undefined,
@@ -3383,18 +3463,19 @@ function emitHandlerFn(
   // body.  A frame with no event id applies directly.
   // A body's sends join the reaction's transaction: its own `db` / `events`.
   const sendsOfBody = bodySends(statements, { handle: "db", events: "events" }, records, database);
-  out.push(
-    ...emitReactionWrapper(
-      fn,
-      tables,
-      consumerKey,
-      eventName,
-      paramName,
-      usingMikro,
-      isolation,
-      database,
-    ),
-  );
+  if (!continues)
+    out.push(
+      ...emitReactionWrapper(
+        fn,
+        tables,
+        consumerKey,
+        eventName,
+        paramName,
+        usingMikro,
+        isolation,
+        database,
+      ),
+    );
   out.push(`async function ${fn}Apply(`);
   out.push(`  db: ${wfDbType(usingMikro)},`);
   out.push(`  events: ${TT.DomainEventDispatcher},`);
@@ -3440,7 +3521,12 @@ function emitHandlerFn(
     const legacy = `await load${T}(db, __key, ${JSON.stringify(INSTANCE_UNKNOWN_TENANT)})`;
     if (trigger === "create") {
       // Load-or-allocate: a starter creates the instance if its key is new.
-      if (tenantArg) {
+      if (started.guarded) {
+        out.push(`  const __found = await load${T}(db, __key${tenantArg});`);
+        out.push(...continueInstance("__found", started, wf, eventName, paramName));
+        if (tenantArg) out.push(`  if (${legacy}) {`, `    ${unresumed}`, `  }`);
+        out.push(`  const state: ${T}State = ${allocateLiteral(wf, ctx)};`);
+      } else if (tenantArg) {
         out.push(`  const __found = await load${T}(db, __key${tenantArg});`);
         out.push(`  if (!__found && (${legacy})) {`);
         out.push(`    ${unresumed}`);
@@ -3574,13 +3660,9 @@ function emitEventSourcedHandlerFn(
   statements: WorkflowStmtIR[],
   saves: { name: string; aggName: string; repoName: string }[],
   ctx: BoundedContextIR,
-  /** A `create` starter that shares its event with an `on` reactor on the SAME
-   *  workflow (the event-sourced-saga double-append case, S5b): the starter must
-   *  no-op when the stream ALREADY exists (the `on` reactor owns that event), the
-   *  inverse of the `on` handler's emptiness guard.  Without it both handlers
-   *  append and the workflow event folds twice.  A create with no paired `on`
-   *  stays byte-identical (guard omitted). */
-  guardStreamExists = false,
+  started: StartedInstance,
+  /** The body is one its workflow's starter runs: `<fn>Apply` alone. */
+  continues: boolean,
   /** Source-map — see `emitWorkflowRoute`'s `opFragments`; same
    *  fragment-only discipline and construct id. */
   opFragments?: OpFragment[],
@@ -3604,18 +3686,19 @@ function emitEventSourcedHandlerFn(
   const helpers = esHelperNames(wf);
   // A body's sends join the reaction's transaction: its own `db` / `events`.
   const sendsOfBody = bodySends(statements, { handle: "db", events: "events" }, records, database);
-  out.push(
-    ...emitReactionWrapper(
-      fn,
-      tables,
-      consumerKey,
-      eventName,
-      paramName,
-      usingMikro,
-      isolation,
-      database,
-    ),
-  );
+  if (!continues)
+    out.push(
+      ...emitReactionWrapper(
+        fn,
+        tables,
+        consumerKey,
+        eventName,
+        paramName,
+        usingMikro,
+        isolation,
+        database,
+      ),
+    );
   out.push(`async function ${fn}Apply(`);
   out.push(`  db: ${wfDbType(usingMikro)},`);
   out.push(`  events: ${TT.DomainEventDispatcher},`);
@@ -3664,16 +3747,8 @@ function emitEventSourcedHandlerFn(
     );
     out.push(`    return;`);
     out.push(`  }`);
-  } else if (guardStreamExists) {
-    // Inverse of the `on` guard (S5b): the paired `on` reactor already handles
-    // this event once the saga has started, so the starter must NOT re-append —
-    // a non-empty stream means it exists.  Mirrors the `on` telemetry inverted.
-    out.push(`  if (__stream.length !== 0) {`);
-    out.push(
-      `    ${renderHonoStoreLogCall("eventUnrouted", `workflow: "${wf.name}", event_type: "${eventName}", key: __key`)}`,
-    );
-    out.push(`    return;`);
-    out.push(`  }`);
+  } else if (started.guarded) {
+    out.push(...continueInstance("__stream.length !== 0", started, wf, eventName, paramName));
   }
   out.push(`  const state = ${helpers.fold}(__key as string, __stream);`);
   // `state` is read by the body's `this.<field>` refs (thisName: "state"); a

@@ -18,7 +18,12 @@ import {
   isRequiredCreateInput,
   omittableCreateInputs,
 } from "../../enrich/wire-projection.js";
-import { hasStateRow, isWorkflowSelfType, refsRead } from "../../plan/index.js";
+import {
+  commandStartAppends,
+  hasStateRow,
+  isWorkflowSelfType,
+  refsRead,
+} from "../../plan/index.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
 import { isStatelessWorkflow } from "../../plan/workflow-stateless.js";
 import { verbsForKind } from "../../resource-verbs.js";
@@ -50,6 +55,7 @@ import {
 import { emitsCommandRoute } from "../../util/workflow-command-route.js";
 import {
   commandCreateCorrelationParam,
+  commandCreateKeyParam,
   facadeCreate,
   workflowBodyUsesOwnState,
 } from "../../util/workflow-own-state.js";
@@ -1236,6 +1242,9 @@ function validateWorkflowCorrelation(
 //       contract yet (it emits `z.unknown()`, so the key would be
 //       `unknown`-typed and node still would not compile — that half is
 //       #2886's), and the author has a spelling that works today.
+//   loom.workflow-create-correlation-unsupplied#stream    an event-sourced
+//       workflow whose create emits an event it folds: without the key the
+//       event belongs to no stream and would be lost.
 //
 // TWO THINGS DELIBERATELY NOT GATED, named so the silence is not read as a
 // claim that they are fine:
@@ -1259,8 +1268,23 @@ function validateWorkflowOwnStateAddressable(
   const src = `${ctx.name}/${wf.name}`;
   const idFields = stateFields.filter((f) => f.type.kind === "id");
   if (idFields.length !== 1) return; // 0: see above.  >1: `correlation-field-ambiguous`.
-  if (wf.eventSourced) return; // folded from a stream; no mutable row to key.
   if (!emitsCommandRoute(wf)) return; // event-triggered facade: routed by `by`.
+  if (wf.eventSourced) {
+    // The stream is keyed like the row: a start that emits an event the
+    // workflow folds must name the stream it appends to.
+    if (!commandStartAppends(wf) || commandCreateKeyParam(wf)) return;
+    diags.push({
+      severity: "error",
+      message: diagMessage("loom.workflow-create-correlation-unsupplied#stream", {
+        name: wf.name,
+        corr: idFields[0].name,
+      }),
+      source: src,
+      origin: wf.origin,
+      code: "loom.workflow-create-correlation-unsupplied",
+    });
+    return;
+  }
   if (commandCreateCorrelationParam(wf)) return; // addressable — the emitters key on it.
 
   const corr = idFields[0].name;

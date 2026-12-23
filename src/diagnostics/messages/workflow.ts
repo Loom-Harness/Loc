@@ -220,6 +220,9 @@ export const messages = {
     `the correlation field '${p.corr}', so it addresses no instance. A create has no 'by' clause ` +
     `(a 'by' makes it event-triggered) — supply the key as a parameter named '${p.corr}', or ` +
     `assign it from one ('${p.corr} := <param>'). Parameters today: ${p.params}.`,
+  "loom.workflow-create-correlation-unsupplied#stream": (p: { name: unknown; corr: unknown }) =>
+    `workflow '${p.name}': the command 'create' emits an event the workflow folds but names no ` +
+    `instance, so the event belongs to no stream. Supply the key as a parameter named '${p.corr}'.`,
   "loom.workflow-create-correlation-unsupplied#payload": (p: {
     name: unknown;
     corr: unknown;
