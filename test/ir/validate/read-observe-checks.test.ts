@@ -8,6 +8,7 @@ import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { readObserversAt } from "../../../src/ir/plan/read-observers.js";
 import { allContexts, type BoundedContextIR } from "../../../src/ir/types/loom-ir.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
+import { diagText } from "../../_helpers/diagnostics.js";
 import { parseString } from "../../_helpers/parse.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
@@ -56,7 +57,7 @@ async function errors(p: Parts): Promise<{ code: string; message: string }[]> {
   if (parsed.errors.length > 0)
     return parsed.doc
       .diagnostics!.filter((d) => d.severity === 1)
-      .map((d) => ({ code: String(d.code ?? ""), message: d.message }));
+      .map((d) => ({ code: String(d.code ?? ""), message: diagText(d) }));
   return validateLoomModel(enrichLoomModel(lowerModel(parsed.model)))
     .filter((d) => d.severity === "error")
     .map((d) => ({ code: d.code ?? "", message: d.message }));
@@ -194,6 +195,14 @@ describe("which observers a served row meets", () => {
     const own = { visit: "is readAudited" };
     expect(await count(own, "Visit", "read")).toBe(1);
     expect(await count(own, "Patient", "read")).toBe(0);
+  });
+
+  it("a concrete aggregate takes its abstract base's", async () => {
+    const context = `
+      abstract aggregate Staff is readAudited { badge: string }
+      aggregate Nurse extends Staff has crud { ward: string }`;
+    expect(await count({ context }, "Nurse", "read")).toBe(1);
+    expect(await count({ context }, "Nurse", "disclose")).toBe(1);
   });
 
   it("the same observer from both levels runs once", async () => {

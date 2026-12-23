@@ -68,6 +68,14 @@ read, and a handler that takes `.actor` off a row. A criterion or row rule may
 test `actor` only for absence (`actor == null`); comparing it is refused
 (`loom.audit-actor-compared`), since the predicate runs over the stored copy.
 
+### Reads and disclosures
+
+`is readAudited` and `is disclosureAudited` record who read a row and whose
+sensitive values were shown, in the same store (kinds `read` and `disclosure`).
+The language accepts and checks them; no backend renders them yet, so a model
+that uses one is refused (`loom.observe-read-unsupported`). See
+[the read join points](language-reference/11-capabilities-filters-stamps.md#observe-onread--ondisclose--what-an-answer-serves).
+
 ### Frozen backends
 
 .NET, Java, Python and Elixir read a change-audited aggregate as one whose

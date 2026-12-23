@@ -108,6 +108,22 @@ ${body}
   } }
 }`;
 
+/** One context of a signed-in node deployable, with a `phi` tag and a `medic`. */
+const readAudit = (body: string) => `
+system S {
+  roles { medic }
+  user { id: string  role: string }
+  subdomain Sub { sensitivity { phi }  context C has handlers {
+    policy { read AuditEntry requires currentUser.role == medic }
+${body}
+  } }
+  api A has routes(of: Sub)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 auth: required }
+}
+language Domain { term Note { plural: Notes } term Visit { plural: Visits } }`;
+
 /** One context `C` holding `body`, bound by a `resource` of `kind` carrying `layout`
  *  (the binding's `shape: { … }` / `inheritanceUsing: { … }` clause). */
 const layoutSystem = (body: string, layout?: string, kind = "state") => `
@@ -3426,6 +3442,43 @@ deployable d { platform: dotnet contexts: [C] dataSources: [st] serves: none por
       observe onCreate { emit Bumped { by: persisted.qty } }
     }
    `),
+  "loom.observe-mixed-join-points": repoOnly(`    aggregate Order has crud {
+      qty: int
+      observe onRead, onUpdate { let n = 1 }
+    }
+   `),
+  "loom.observe-tags-misplaced": repoOnly(`    aggregate Order has crud {
+      qty: int
+      observe onRead(pii) { let n = 1 }
+    }
+   `),
+  "loom.observe-read-body": repoOnly(`    aggregate Order has crud {
+      qty: int
+      observe onRead when qty > 1 { let n = 1 }
+    }
+   `),
+  "loom.observe-read-unsupported": readAudit(
+    `    aggregate Note is readAudited has crud { text: string }`,
+  ),
+  // Two references, and nothing says which person the notes are about.
+  "loom.disclosure-subject-unresolved": readAudit(`    aggregate Person has crud { name: string }
+    aggregate Visit is disclosureAudited has crud {
+      patient: Person id
+      doctor: Person id
+      notes: string sensitive(phi) mask unless currentUser.role == medic
+    }`),
+  "loom.disclosure-subject-field": readAudit(`    aggregate Note has crud {
+      kind: string
+      text: string sensitive(phi) of kind mask unless currentUser.role == medic
+    }`),
+  "loom.disclosure-unnamed": readAudit(`    aggregate Note is disclosureAudited has crud {
+      text: string sensitive(phi) mask unless currentUser.role == medic
+    }
+    response Copy { text: string }
+    queryHandler TextOf(id: Note id): Copy {
+      let n = Notes.get(id)
+      return Copy { text: exposed(n.text) }
+    }`),
   "loom.observe-persistence-unsupported": `
 system P {
   subdomain D { context Orders has handlers {
