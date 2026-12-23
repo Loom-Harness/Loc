@@ -2,8 +2,8 @@
 // checked on the generated node apps against PGlite.
 //
 // A row's history is `AuditEntry` rows, so `policy { read AuditEntry requires … }`
-// decides who reads it, on every door to them.  `history-read-gate.ddd` has one
-// deployable whose context declares the line and one whose context does not:
+// decides who reads it, on every door to them.  `history-read-gate.ddd` declares
+// the line and `history-read-gate-closed.ddd` does not:
 //
 //   refused     a caller the line refuses gets 403 and no value, from the derived
 //               route and from a query handler that reads `history(id)`
@@ -16,8 +16,7 @@
 //   before      a refusal comes before the row is looked up, so it does not tell
 //               whether the row exists
 //
-// Not a corpus `test e2e`: one model, two deployables, and what a refusal's body
-// must not hold.
+// Not a corpus `test e2e`: it asserts what a refusal's body must not hold.
 //
 //   node history-read-gate.mjs        (from test/behavioral, after `npm ci`)
 //
@@ -103,7 +102,7 @@ async function vault(send, check) {
   }
 }
 
-/** Generate the model, bundle both apps, run the checks; returns the checks. */
+/** Generate each model, bundle its app, run the checks; returns the checks. */
 export async function runHistoryReadGateChecks() {
   const genDir = mkdtempSync(join(tmpdir(), "loom-history-read-gate-"));
   const workDir = join(HERE, ".work", "history-read-gate");
@@ -111,13 +110,13 @@ export async function runHistoryReadGateChecks() {
   const checks = [];
   const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
   try {
-    const src = join(HERE, "history-read-gate.ddd");
-    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
     process.env.LOG_LEVEL ??= "silent";
-    for (const [name, run] of Object.entries({ ledger, vault })) {
+    for (const [model, name, run] of [["history-read-gate", "ledger", ledger], ["history-read-gate-closed", "vault", vault]]) {
+      const out = join(genDir, name);
+      execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", join(HERE, `${model}.ddd`), "-o", out], { stdio: "pipe" });
       const entry = join(workDir, `${name}.mts`);
       const bundle = join(workDir, `${name}-${Date.now()}.mjs`);
-      writeFileSync(entry, entrySource(join(genDir, name)));
+      writeFileSync(entry, entrySource(join(out, name)));
       await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
       const { withApp } = await import(pathToFileURL(bundle).href);
       await withApp((send) => run(send, check)).catch((err) => check(`${name}: harness`, false, err instanceof Error ? err.stack : String(err)));

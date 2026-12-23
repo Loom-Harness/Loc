@@ -2,10 +2,10 @@
 // entries are `AuditEntry` rows, so `policy { read AuditEntry requires … }`
 // decides it on every door to them.
 //
-//   - `Ledger` declares the line: an auditor reads the trail, nobody else does.
-//     Its account has fields the auditor may not read on the row itself: the trail
-//     shows them all the same, except an `internal` one, which no entry holds;
-//   - `Vault` declares none, so its history is refused to everyone.
+// Here an auditor reads the trail, nobody else does.  The account has fields the
+// auditor may not read on the row itself: the trail shows them all the same,
+// except an `internal` one, which no entry holds.  `history-read-gate-closed.ddd`
+// is the model without the line.
 system HistoryReadGate {
   roles { auditor  clerk }
   user { id: string  role: string }
@@ -29,25 +29,11 @@ system HistoryReadGate {
       }
     }
   }
-  subdomain Vaults {
-    context Vault has handlers {
-      aggregate Box is changeAudited has crud { label: string }
-      query BoxTrail { box: Box id }
-      queryHandler BoxTrailHandler(query: BoxTrail): AuditEntry[] {
-        let h = Box.history(query.box)
-        return h
-      }
-    }
-  }
   api LedgerApi has routes(of: Ledgers) {
     route GET "/account-trail" -> Ledger.AccountTrailHandler
   }
-  api VaultApi has routes(of: Vaults) {
-    route GET "/box-trail" -> Vault.BoxTrailHandler
-  }
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary }
-  resource vaultState { for: Vault, kind: state, use: primary }
   deployable ledger {
     platform: node
     contexts: [Ledger]
@@ -56,17 +42,8 @@ system HistoryReadGate {
     port: 4000
     auth: required
   }
-  deployable vault {
-    platform: node
-    contexts: [Vault]
-    dataSources: [vaultState]
-    serves: VaultApi
-    port: 4001
-    auth: required
-  }
 }
 
 language Domain {
   term Account { plural: Accounts }
-  term Box { plural: Boxes }
 }
