@@ -69,7 +69,7 @@ export const NODE_FILES = {
   wire: "platform/wire.ts",
   store: "platform/store.ts",
   idempotencyStore: "platform/idempotency.store.ts",
-  closedOrgStore: "platform/closed-orgs.store.ts",
+  orgStore: "platform/orgs.store.ts",
   purgeStore: "platform/purge.store.ts",
   jobDatabases: "platform/job-databases.ts",
   db: "platform/db.ts",

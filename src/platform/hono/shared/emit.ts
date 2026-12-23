@@ -1928,6 +1928,7 @@ export function generateTypeScriptForContexts(
         authRequired && system
           ? hostedMembershipRole(system.sys, system.deployable.contextNames)
           : undefined,
+      membershipDatabase: databaseOfContext(membershipRole(system.sys)?.context.name),
       // A cross-org emit's partner check reads the partner rows where they are
       // hosted; elsewhere it has none to read and refuses (fail-closed).
       partnerLink:
@@ -2007,7 +2008,7 @@ export function generateTypeScriptForContexts(
   }
   if (closable && system) {
     writeStore(
-      NODE_FILES.closedOrgStore,
+      NODE_FILES.orgStore,
       renderClosedOrgStore(system.sys, closable, usingMikro ? "mikroorm" : "drizzle"),
     );
     out.set(NODE_FILES.closedOrgDelivery, renderClosedOrgDelivery(system.sys));

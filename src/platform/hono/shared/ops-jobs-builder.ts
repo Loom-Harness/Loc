@@ -250,7 +250,7 @@ const runJob = [
 export function renderPurgeOrgJob(org: NonNullable<OpsJobs["org"]>): string {
   const withDbs = ref(tsNamed(NODE_MODULES.jobDatabases, "withOwnerDatabases"));
   const scope = ref(tsNamed(NODE_MODULES.store, "systemScope"));
-  const closed = ref(tsNamed(NODE_MODULES.closedOrgStore, "openClosedOrgs"));
+  const closed = ref(tsNamed(NODE_MODULES.orgStore, "openOrgs"));
   const rows = ref(tsNamed(NODE_MODULES.purgeStore, "openOrgRows"));
   return lines(
     `// Operator job: delete every row of one CLOSED org.  It cannot be undone.`,

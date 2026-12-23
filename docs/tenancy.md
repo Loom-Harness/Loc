@@ -1007,7 +1007,7 @@ subdomain Core {
   (`loom.target-frozen-unsupported`).
 
 ```ts
-// platform/closed-orgs.store.ts (generated): the one read of the fact
+// platform/orgs.store.ts (generated): the one read of the fact
 async isClosed(org: string): Promise<boolean> {
   if (!ORG_ID.test(org)) return false;
   const found = (await conn.execute(sql`select 1 from "accounts"."organizations" where "id" = ${org} and "is_deleted" limit 1`)).rows as unknown[];
