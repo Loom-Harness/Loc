@@ -27,10 +27,6 @@ export interface Defaulted {
  *  types the field nullable.  Absent = the field is always visible. */
 export interface Masked {
   maskUnless?: ExprIR;
-  /** `exposed` — the author accepts that this masked value is readable in clear
-   *  along a path the mask cannot follow (the event stream behind an applier,
-   *  a broker message).  Silences that refusal; warns on every build. */
-  exposed?: boolean;
 }
 
 /** A declared `: T` return type (exception-less.md) — an `or`-union or a

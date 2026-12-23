@@ -54,6 +54,29 @@ export interface BodyScope extends FlowScope {
   contentOf: (owner: string) => Label;
   /** Whether a result variant is a declared `error`. */
   isError: (tag: string) => boolean;
+  /** The contained part member `member` of `owner` holds. */
+  partOf: (owner: string, member: string) => string | undefined;
+}
+
+/** Where a body puts a value that outlives the call, for somebody else to
+ *  read: a stored field, an event, or something outside the model. */
+export interface MaskStore {
+  exit: "field" | "newRow" | "state" | "event" | "send" | "resource" | "remoteApi" | "port";
+  /** The entity, event, record, workflow or outside name that takes it. */
+  owner: string;
+  /** The field it lands in; absent where the taker declares none. */
+  field?: string;
+  /** The called body it is written in; absent when the asked body writes it. */
+  at?: string;
+  /** What the value was computed from. */
+  carried: Label;
+}
+
+/** What a body does besides answering. */
+export interface MaskSinks {
+  store: (s: MaskStore) => void;
+  /** An `exposed(…)` the body reaches, with what it waives. */
+  accept: (e: ExprIR, waived: Label) => void;
 }
 
 /** The key a contained part's masked member is tracked under: the part name
@@ -131,6 +154,14 @@ interface Frame {
   /** Set inside a block that runs as another principal or in another tenant: a
    *  gate there says nothing of the caller. */
   judgesOther?: true;
+  /** What the branches entered so far were decided by: whatever is written
+   *  here tells it. */
+  decidedBy: Label;
+  /** Locals bound to a contained part, by the part's name. */
+  parts: ReadonlyMap<string, string>;
+  sinks?: MaskSinks;
+  /** The called body being read; undefined in the asked one. */
+  at?: string;
   /** Told of a labelled argument an entered rule names in its `params`. */
   echo?: (carried: Label) => void;
   /** Told of the value an early `fail` in a workflow or handler body answers
@@ -140,6 +171,54 @@ interface Frame {
 
 function withLocal(f: Frame, name: string, v: Flow): Frame {
   return { ...f, locals: new Map(f.locals).set(name, v) };
+}
+
+/** `f` inside a branch `selects` decided. */
+const inBranch = (f: Frame, selects: Label): Frame =>
+  selects.size > 0 ? { ...f, decidedBy: union(f.decidedBy, selects) } : f;
+
+/** Report a value written where somebody else reads it. */
+function store(f: Frame, to: Omit<MaskStore, "carried" | "at">, v: Flow, taken?: ExprIR): void {
+  if (!f.sinks) return;
+  const carried = union(whole(v), taken ? contentTaken(taken, f) : NONE, f.decidedBy);
+  if (carried.size > 0) f.sinks.store({ ...to, ...(f.at ? { at: f.at } : {}), carried });
+}
+
+/** The masks inside an entity handed over whole: no response serializer runs
+ *  at an exit that takes one. */
+function contentTaken(e: ExprIR, f: Frame): Label {
+  if (e.kind === "paren") return e.exposed ? NONE : contentTaken(e.inner, f);
+  if (e.kind === "this") return f.owner === undefined ? NONE : (f.body?.contentOf(f.owner) ?? NONE);
+  let t: TypeIR | undefined =
+    e.kind === "ref"
+      ? e.type
+      : e.kind === "member"
+        ? e.memberType
+        : e.kind === "call" || e.kind === "method-call"
+          ? e.resultType
+          : undefined;
+  while (t?.kind === "optional" || t?.kind === "array")
+    t = t.kind === "optional" ? t.inner : t.element;
+  return t?.kind === "entity" ? (f.body?.contentOf(t.name) ?? NONE) : NONE;
+}
+
+/** The entity field an assignment path lands in: a member of the body's own
+ *  entity, or of a contained part reached through it or through a local. */
+function landsIn(f: Frame, segments: readonly string[]): { owner: string; field: string } {
+  let owner = f.owner ?? "";
+  let [field = "", ...rest] = segments;
+  const local = f.parts.get(field);
+  if (local !== undefined && rest.length > 0) {
+    owner = local;
+    [field = "", ...rest] = rest;
+  }
+  for (const next of rest) {
+    const part = f.body?.partOf(owner, field);
+    if (part === undefined) break;
+    owner = part;
+    field = next;
+  }
+  return { owner, field };
 }
 
 /** `f` where `cond` has been found true. */
@@ -177,6 +256,8 @@ export function labelOf(
       owner: undefined,
       locals: new Map([...locals].map(([k, own]) => [k, { own }] as const)),
       entered: new Set(),
+      decidedBy: NONE,
+      parts: new Map(),
     }),
   );
 }
@@ -205,7 +286,9 @@ function enter(
     const arg = args[named >= 0 ? named : i];
     if (arg) locals.set(p.name, arg);
   });
-  return run({ ...f, owner, locals, entered: new Set([...f.entered, key]) });
+  const at = key.replace(/\(\)$/, "");
+  const entered = new Set([...f.entered, key]);
+  return run({ ...f, owner, locals, entered, parts: new Map(), at });
 }
 
 function callFunction(
@@ -274,14 +357,17 @@ function matchFlow(e: MatchIR, f: Frame, tags: readonly (string | undefined)[] =
     return tag !== undefined && f.body?.isError(tag) === true;
   };
   const arms: Arm[] = [
-    ...e.arms.map((a, i) => ({
-      selects: whole(flowOf(a.cond, f)),
-      value: flowOf(a.value, holding(f, a.cond)),
-      error: error(i),
-    })),
+    ...e.arms.map((a, i) => {
+      const selects = whole(flowOf(a.cond, f));
+      const value = flowOf(a.value, inBranch(holding(f, a.cond), selects));
+      return { selects, value, error: error(i) };
+    }),
     ...e.variantArms.map((a, i) => ({
       selects: subject.own,
-      value: flowOf(a.value, a.binding ? withLocal(f, a.binding, subject) : f),
+      value: flowOf(
+        a.value,
+        inBranch(a.binding ? withLocal(f, a.binding, subject) : f, subject.own),
+      ),
       error: error(e.arms.length + i),
     })),
   ];
@@ -404,7 +490,21 @@ function flowOf(e: ExprIR, f: Frame): Flow {
         // arguments.
         case "resource-op":
         case "remote-api-op":
-        case "port-op":
+        case "port-op": {
+          const taker =
+            e.callKind === "resource-op"
+              ? ({ exit: "resource", owner: `${e.resourceOp.resourceName}.${e.name}` } as const)
+              : e.callKind === "port-op"
+                ? ({ exit: "port", owner: `${e.portRef.port}.${e.portRef.op}` } as const)
+                : ({
+                    exit: "remoteApi",
+                    owner: `${e.remoteApiOp.resourceName}.${e.name}`,
+                  } as const);
+          e.args.forEach((a, i) => {
+            store(f, taker, args[i]!, a);
+          });
+          return mixed(args);
+        }
         case "repo-read":
         case "page-api-op":
         case "action":
@@ -436,8 +536,17 @@ function flowOf(e: ExprIR, f: Frame): Flow {
       ]);
     case "coalesce":
       return plus(either(flowOf(e.left, f), flowOf(e.fallback, f)), whole(flowOf(e.left, f)));
-    case "paren":
-      return flowOf(e.inner, f);
+    case "paren": {
+      const inner = flowOf(e.inner, f);
+      if (!e.exposed) return inner;
+      f.sinks?.accept(e, union(whole(inner), contentTaken(e.inner, f)));
+      return CLEAN;
+    }
+    case "new":
+      for (const x of e.fields) {
+        store(f, { exit: "newRow", owner: e.partName, field: x.name }, flowOf(x.value, f));
+      }
+      return CLEAN;
     case "binary": {
       const left = whole(flowOf(e.left, f));
       const right = flowOf(e.right, e.op === "&&" ? holding(f, e.left) : f);
@@ -450,7 +559,6 @@ function flowOf(e: ExprIR, f: Frame): Flow {
     case "action-ref":
     case "modelText":
     case "authz-filter":
-    case "new":
     case "list":
     case "exists":
     case "unary":
@@ -529,9 +637,12 @@ function blockFlow(stmts: readonly StmtIR[], outer: Frame): Flow {
   let selects: Label = NONE;
   for (const s of stmts) {
     switch (s.kind) {
-      case "let":
+      case "let": {
         f = withLocal(f, s.name, flowOf(s.expr, f));
+        const part = entityNameOf(s.type);
+        if (part !== undefined) f = { ...f, parts: new Map(f.parts).set(s.name, part) };
         break;
+      }
       case "return":
         add(
           s.value.kind === "match"
@@ -543,18 +654,22 @@ function blockFlow(stmts: readonly StmtIR[], outer: Frame): Flow {
             : flowOf(s.value, f),
         );
         break;
-      case "if":
-        if (choiceShows(branchesOf(s), f)) selects = union(selects, whole(flowOf(s.cond, f)));
-        if (s.thenBody.length > 0) add(branchFlow(s.thenBody, holding(f, s.cond)));
-        if (s.elseBody) add(branchFlow(s.elseBody, f));
+      case "if": {
+        const cond = whole(flowOf(s.cond, f));
+        const inner = inBranch(f, cond);
+        if (choiceShows(branchesOf(s), f)) selects = union(selects, cond);
+        if (s.thenBody.length > 0) add(branchFlow(s.thenBody, holding(inner, s.cond)));
+        if (s.elseBody) add(branchFlow(s.elseBody, inner));
         break;
+      }
       case "variant-match": {
         const subject = flowOf(s.subject, f);
+        const inner = inBranch(f, subject.own);
         if (choiceShows(branchesOf(s), f)) selects = union(selects, subject.own);
         for (const a of s.arms) {
-          add(branchFlow(a.body, a.binding ? withLocal(f, a.binding, subject) : f));
+          add(branchFlow(a.body, a.binding ? withLocal(inner, a.binding, subject) : inner));
         }
-        if (s.elseBody) add(branchFlow(s.elseBody, f));
+        if (s.elseBody) add(branchFlow(s.elseBody, inner));
         break;
       }
       case "precondition":
@@ -564,8 +679,6 @@ function blockFlow(stmts: readonly StmtIR[], outer: Frame): Flow {
       case "requires":
         f = holding(f, s.expr);
         break;
-      // Nothing of these reaches the returned value; a call among them may
-      // still be refused by a rule that names its arguments.
       case "expression":
         flowOf(s.expr, f);
         break;
@@ -583,8 +696,18 @@ function blockFlow(stmts: readonly StmtIR[], outer: Frame): Flow {
       case "assign":
       case "add":
       case "remove":
+        store(f, { exit: "field", ...landsIn(f, s.target.segments) }, flowOf(s.value, f));
+        break;
       case "emit":
+        for (const x of s.fields) {
+          const to = { exit: "event", owner: s.eventName, field: x.name } as const;
+          store(f, to, flowOf(x.value, f), x.value);
+        }
+        break;
       case "append":
+        for (const x of s.args) {
+          store(f, { exit: "newRow", owner: s.aggName, field: x.name }, flowOf(x.value, f));
+        }
         break;
       default: {
         const unhandled: never = s;
@@ -623,6 +746,9 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
         bind(s.name, flowOf(s.expr, f));
         break;
       case "factory-let":
+        for (const x of s.fields) {
+          store(f, { exit: "newRow", owner: s.aggName, field: x.name }, flowOf(x.value, f));
+        }
         bind(s.name, CLEAN);
         break;
       case "repo-let":
@@ -652,39 +778,61 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
         break;
       }
       case "send":
+        for (const x of s.fields) {
+          const to = { exit: "send", owner: s.record, field: x.name } as const;
+          store(f, to, flowOf(x.value, f), x.value);
+        }
         if (s.result) bind(s.result.name, args(s.fields.map((x) => x.value)));
         break;
       case "resource-call":
         flowOf(s.call, f);
         break;
-      case "for-each":
-        afterWorkflow(s.body, withLocal(f, s.var, flowOf(s.iterable, f)));
+      case "for-each": {
+        const rows = flowOf(s.iterable, f);
+        afterWorkflow(s.body, withLocal(inBranch(f, rows.own), s.var, rows));
         break;
-      case "if-let":
-        afterWorkflow(s.thenBody, withLocal(f, s.var, args(s.retrievalArgs)));
-        afterWorkflow(s.elseBody ?? [], f);
+      }
+      case "if-let": {
+        const row = args(s.retrievalArgs);
+        const inner = inBranch(f, row.own);
+        afterWorkflow(s.thenBody, withLocal(inner, s.var, row));
+        afterWorkflow(s.elseBody ?? [], inner);
         break;
-      case "if":
-        afterWorkflow(s.thenBody, holding(f, s.cond));
-        afterWorkflow(s.elseBody ?? [], f);
+      }
+      case "if": {
+        const inner = inBranch(f, whole(flowOf(s.cond, f)));
+        afterWorkflow(s.thenBody, holding(inner, s.cond));
+        afterWorkflow(s.elseBody ?? [], inner);
         break;
+      }
       case "variant-match": {
         const subject = flowOf(s.subject, f);
+        const inner = inBranch(f, subject.own);
         for (const a of s.arms) {
-          afterWorkflow(a.body, a.binding ? withLocal(f, a.binding, subject) : f);
+          afterWorkflow(a.body, a.binding ? withLocal(inner, a.binding, subject) : inner);
         }
-        afterWorkflow(s.elseBody ?? [], f);
+        afterWorkflow(s.elseBody ?? [], inner);
         break;
       }
       case "with-tenant":
       case "with-user":
         afterWorkflow(s.body, { ...f, judgesOther: true });
         break;
-      case "fail":
-        f.fail?.(whole(flowOf(s.value, f)));
+      case "fail": {
+        // Read even when nobody asks for the answer: it can accept or call out.
+        const answers = whole(flowOf(s.value, f));
+        f.fail?.(answers);
         break;
+      }
       case "assign":
+        store(f, { exit: "state", ...landsIn(f, s.target.segments) }, flowOf(s.value, f));
+        break;
       case "emit":
+        for (const x of s.fields) {
+          const to = { exit: "event", owner: s.eventName, field: x.name } as const;
+          store(f, to, flowOf(x.value, f), x.value);
+        }
+        break;
       case "repo-delete":
       case "not-found":
         break;
@@ -721,6 +869,8 @@ function answered(
     owner,
     locals: new Map(),
     entered: new Set(),
+    decidedBy: NONE,
+    parts: new Map(),
     held: new Set(),
     echo: (l) => {
       echoed = union(echoed, l);
@@ -753,4 +903,37 @@ export function workflowAnswer(
     if (!value) return CLEAN;
     return value.kind === "match" ? matchFlow(value, f, unit.returnTags) : flowOf(value, f);
   });
+}
+
+// ── What a body leaves for somebody else ─────────────────────────────────────
+
+/** One body, in the statement family it is written in. */
+export type StoringBody =
+  | { stmts: readonly StmtIR[] }
+  | { workflow: readonly WorkflowStmtIR[]; answers?: ExprIR }
+  | { expr: ExprIR };
+
+/** Report to `sinks` every labelled value a body of `owner` writes where
+ *  somebody else reads it.  No gate clears one: it judges the present caller,
+ *  not whoever reads the value later. */
+export function followStores(
+  body: StoringBody,
+  owner: string | undefined,
+  scope: BodyScope,
+  sinks: MaskSinks,
+): Label {
+  const f: Frame = {
+    scope,
+    body: scope,
+    owner,
+    locals: new Map(),
+    entered: new Set(),
+    decidedBy: NONE,
+    parts: new Map(),
+    sinks,
+  };
+  if ("stmts" in body) return whole(blockFlow(body.stmts, f));
+  if ("expr" in body) return whole(flowOf(body.expr, f));
+  const after = afterWorkflow(body.workflow, f);
+  return body.answers ? whole(flowOf(body.answers, after)) : NONE;
 }
