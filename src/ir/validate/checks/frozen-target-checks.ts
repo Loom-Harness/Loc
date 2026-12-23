@@ -48,6 +48,7 @@ import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan
 import { queuedAuditSubjects } from "../../plan/handler-audit.js";
 import { historyActor, resolvesHistoryActors } from "../../plan/history-actor.js";
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
+import { ignoresStamps } from "../../plan/imported-stamps.js";
 import { inputOnlyCreateParams } from "../../plan/input-only-create.js";
 import { linkOnlyRoutes } from "../../plan/link-tenant.js";
 import { projectionRowMasks } from "../../plan/mask-points.js";
@@ -522,6 +523,22 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         }
       }
       return uses;
+    },
+  },
+  "stmt:ignoring@create": {
+    label: "`ignoring` on a create",
+    backend: (ctx) => {
+      const uses = new Map<string, ConstructUse>();
+      eachContextBody(ctx, {}, (b) => {
+        if (b.form !== "workflow") return;
+        for (const top of b.stmts) {
+          walkWorkflowStmtsDeep(top, (st) => {
+            if (st.kind !== "factory-let" || !ignoresStamps(st)) return;
+            uses.set(b.source, { what: `'${entryName(b)}'`, source: b.source });
+          });
+        }
+      });
+      return [...uses.values()];
     },
   },
   "stmt:earlyFail@entry": {

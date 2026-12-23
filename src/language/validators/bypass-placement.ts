@@ -42,6 +42,9 @@
 //     service read lowers through, reads the stance off the chain for exactly
 //     these: the single-row reads call their own widened method, the list
 //     read runs its own widened retrieval);
+//   - in a workflow, reactor or handler body, a `let` over a create
+//     (`Agg.create(…)`), where it skips the capability's stamp rather than a
+//     filter (`ir/plan/imported-stamps.ts`);
 //   - in a context integration `test`, `let o = Agg.find(id) ignoring …`
 //     (`lower-test.ts` names the widened method on the read).
 //
@@ -57,6 +60,7 @@ import {
   isIfLetStmt,
   isLetStmt,
   isMemberSuffix,
+  isNameRef,
   isOnDecl,
   isPostfixChain,
   isProjection,
@@ -129,6 +133,15 @@ function consumed(chain: PostfixChain): boolean {
   if (projection && projectionBypassCarrier(projection) === chain) return true;
   const call = trailingCall(chain);
   if (!call) return false;
+  // `let o = Agg.create(…) ignoring X` skips X's stamp for that row.
+  if (call.member === "create" && chain.suffixes.length === 1) {
+    return (
+      isLetStmt(chain.$container) &&
+      chain.$containerProperty === "expr" &&
+      isNameRef(chain.head) &&
+      inWorkflowBody(chain)
+    );
+  }
   const positional = call.args.find((a) => !a.name)?.value;
   const names = queryNamesOf(AstUtils.getContainerOfType(chain, isBoundedContext));
   const c = repositoryVerbFor(call.member, classifyRepoArg(positional, names) === "criterion");
