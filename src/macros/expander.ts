@@ -1464,12 +1464,13 @@ function mergeScopedMembers(
   key: "members" | "routes" = "members",
 ): void {
   const list = (container as Record<string, unknown[]>)[key]!;
-  const append = (m: unknown): void => {
+  const put = (m: unknown, at: number): void => {
     (m as Record<string, unknown>).$container = container;
     (m as Record<string, unknown>).$containerProperty = key;
-    (m as Record<string, unknown>).$containerIndex = list.length;
-    list.push(m);
+    (m as Record<string, unknown>).$containerIndex = at;
+    list[at] = m;
   };
+  const append = (m: unknown): void => put(m, list.length);
   // A `test`'s name is its title, a string nothing refers to: it declares
   // nothing, so it overrides no synthesised member.
   const nameOf = (m: unknown): unknown =>
@@ -1494,12 +1495,7 @@ function mergeScopedMembers(
       // too.
       const at = list.findIndex((x) => isFrameClause(x));
       if (at < 0) append(m);
-      else if (originOf(list[at] as object)) {
-        (m as unknown as Record<string, unknown>).$container = container;
-        (m as unknown as Record<string, unknown>).$containerProperty = key;
-        (m as unknown as Record<string, unknown>).$containerIndex = at;
-        list[at] = m;
-      }
+      else if (originOf(list[at])) put(m, at);
     } else if (typeof name === "string" && list.some((x) => nameOf(x) === name)) {
       // suppressed by an existing same-named member at this scope (an explicit
       // override-by-name, or a prior synthesised member) — drop it.

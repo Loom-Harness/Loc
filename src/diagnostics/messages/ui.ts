@@ -36,24 +36,17 @@ export const messages = {
   "loom.ui-listener-uncarried": (p: { event: unknown }) =>
     `no \`delivery: broadcast\` channel carries '${p.event}', so no browser ever receives it. Add it to a broadcast channel's \`carries:\`.`,
   "loom.ui-org-switch-source#no-tenancy": (p: { ui: unknown }) =>
-    `ui '${p.ui}' places \`OrgSwitch\`, which switches between tenants, but the system has no ` +
-    "`tenancy using <Registry> { membership using … }` block, so there is nothing to switch between.",
+    `ui '${p.ui}' places \`OrgSwitch\`, which switches between tenants, but the system has no \`tenancy using <Registry> { membership using … }\` block, so there is nothing to switch between.`,
   "loom.ui-org-switch-source#operand": (p: { ui: unknown; operand: unknown; expected: unknown }) =>
-    `ui '${p.ui}': \`OrgSwitch\` needs \`${p.operand}:\` to name ${p.expected}, ` +
-    "as `<Api>.<handler>` with no parentheses.",
+    `ui '${p.ui}': \`OrgSwitch\` needs \`${p.operand}:\` to name ${p.expected}, as \`<Api>.<handler>\` with no parentheses.`,
   "loom.ui-org-switch-conflict": (p: { ui: unknown }) =>
-    `ui '${p.ui}' places \`OrgSwitch\` with different routes.  A ui has one switcher: give every ` +
-    "`OrgSwitch` the same `mine:` and `others:`.",
+    `ui '${p.ui}' places \`OrgSwitch\` with different routes.  A ui has one switcher: give every \`OrgSwitch\` the same \`mine:\` and \`others:\`.`,
   "loom.ui-org-switch-path-tenant": (p: { ui: unknown; deployable: unknown }) =>
-    `ui '${p.ui}' places \`OrgSwitch\`, but deployable '${p.deployable}' names the tenant in the URL ` +
-    "(`tenant: path`), which the switcher does not drive.  Use `tenant: user.<claim>` or " +
-    '`tenant: header "<name>"`.',
+    `ui '${p.ui}' places \`OrgSwitch\`, but deployable '${p.deployable}' names the tenant in the URL (\`tenant: path\`), which the switcher does not drive.  Use \`tenant: user.<claim>\` or \`tenant: header "<name>"\`.`,
   "loom.link-unknown-page": (p: { link: unknown; ui: unknown }) =>
-    `\`${p.link}(…)\` names no page of ui '${p.ui}'.  A link spells the page's path from the ui: ` +
-    `\`Board()\` for a page declared in the ui, \`Admin.Users()\` for a page in \`area Admin\`.`,
+    `\`${p.link}(…)\` names no page of ui '${p.ui}'.  A link spells the page's path from the ui: \`Board()\` for a page declared in the ui, \`Admin.Users()\` for a page in \`area Admin\`.`,
   "loom.link-position": (p: { link: unknown }) =>
-    `\`${p.link}(…)\` is a page link, and a page link goes only where a link target does: ` +
-    `the \`to:\` of an \`Anchor\` or \`Button\`, the page of a \`NavLink\`, or the first argument of \`navigate(…)\`.`,
+    `\`${p.link}(…)\` is a page link, and a page link goes only where a link target does: the \`to:\` of an \`Anchor\` or \`Button\`, the page of a \`NavLink\`, or the first argument of \`navigate(…)\`.`,
   "loom.link-no-route": (p: { link: unknown }) =>
     `\`${p.link}(…)\` links to a page with no \`route:\`, so there is no address to go to.  ` +
     `Give the page a \`route:\`.`,
@@ -564,14 +557,9 @@ export const messages = {
     `with no path tokens) to an api the backend \`serves:\`.  (Feliz and Flutter do not ` +
     `reach these reads yet; read the aggregate's \`all\` there.)`,
   "loom.ui-instance-view-of": (p: { site: unknown }) =>
-    `${p.site}: \`InstanceView\` shows the state of one workflow instance, so its \`of:\` names an ` +
-    `api read that answers one: \`InstanceView { of: SalesApi.getShipInstance(id: id) }\`.  That ` +
-    `read is a query handler returning \`Ship.instance(…)\`, routed by the api; \`has handlers\` ` +
-    `and \`has routes(of: …)\` write both.  Show any other read with \`QueryView\`.`,
+    `${p.site}: \`InstanceView\` shows the state of one workflow instance, so its \`of:\` names an api read that answers one: \`InstanceView { of: SalesApi.getShipInstance(id: id) }\`.  That read is a query handler returning \`Ship.instance(…)\`, routed by the api; \`has handlers\` and \`has routes(of: …)\` write both.  Show any other read with \`QueryView\`.`,
   "loom.ui-read-api-shaped": (p: { primitive: unknown; spelling: unknown; form: unknown }) =>
-    `\`${p.primitive} { of: ${p.spelling} }\` reads an aggregate, a workflow's instances or a ` +
-    `projection by name, which this ui's target does not render.  A page there reads an api: ` +
-    `write \`${p.form}\`, with \`SalesApi\` the api that routes it.`,
+    `\`${p.primitive} { of: ${p.spelling} }\` reads an aggregate, a workflow's instances or a projection by name, which this ui's target does not render.  A page there reads an api: write \`${p.form}\`, with \`SalesApi\` the api that routes it.`,
   "loom.ui-read-unresolved#unbound": (p: {
     primitive: unknown;
     spelling: unknown;
