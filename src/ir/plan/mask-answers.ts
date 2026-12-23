@@ -116,6 +116,7 @@ const ANSWERS: Record<BodyKind, "answers" | { not: string }> = {
   "projection-fold": { not: NO_CALLER },
   seed: { not: NO_CALLER },
   backfill: { not: NO_CALLER },
+  "projection-fill": { not: NO_CALLER },
   test: { not: NO_CALLER },
   "e2e-test": { not: NO_CALLER },
   stamp: { not: "writes a field; answers nothing" },

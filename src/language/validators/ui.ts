@@ -5,6 +5,7 @@ import { AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { PLANNED_UI_PRIMITIVES } from "../../util/planned-builtin-names.js";
 import { apiCoveredSubdomain, apiCoveredSubdomainName } from "../api-subdomain.js";
+import { composedFor } from "../composed-roots.js";
 import type {
   ActionDecl,
   Api,
@@ -489,8 +490,11 @@ function checkUiReadModelUpdate(n: UiReadModelUpdate, ui: Ui, accept: Validation
  *  them, so a target must be a real declaration for the invalidation to hit. */
 function refetchTargets(ui: Ui, admits: (node: AstNode) => boolean): Set<string> {
   const names = new Set<string>();
-  for (const node of modelContents(AstUtils.findRootNode(ui))) {
-    if (admits(node)) names.add((node as AstNode & { name: string }).name);
+  const root = AstUtils.findRootNode(ui) as Model;
+  for (const file of [root, ...composedFor(root)]) {
+    for (const node of modelContents(file)) {
+      if (admits(node)) names.add((node as AstNode & { name: string }).name);
+    }
   }
   return names;
 }

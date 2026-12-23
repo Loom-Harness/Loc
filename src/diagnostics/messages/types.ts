@@ -6,7 +6,7 @@
 // key filed under the wrong family.  A code with a brand-new first segment adds
 // that segment to the family it belongs with.
 
-import type { MessageEntry } from "./_shared.js";
+import { type Branched, type MessageEntry, misfitBranch } from "./_shared.js";
 
 /** The code first-segments this family owns. */
 export const segments = [
@@ -25,6 +25,7 @@ export const segments = [
   "absent",
   "token",
   "interp",
+  "string",
   "intrinsic",
   "matches",
   "operator",
@@ -53,7 +54,6 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.rule-name-duplicate": (p: { name: unknown; owner: unknown }) =>
     `Rule name '${p.name}' is already used in '${p.owner}' — invariants, field checks and preconditions share one rule namespace per owner, because the name is the rule's i18n key. Rename one of them.`,
-
   // ----------------------------------------------------------------------
   // src/language/validators/callable-sites.ts
   // ----------------------------------------------------------------------
@@ -173,8 +173,8 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/statements.ts
   // ----------------------------------------------------------------------
-  "loom.call-arg-type": (p: { i: unknown; label: unknown; expected: unknown; actual: unknown }) =>
-    `Argument ${p.i} of ${p.label} expects '${p.expected}' but got '${p.actual}'.`,
+  "loom.call-arg-type": (p: Record<"i" | "label" | "expected" | "actual", unknown> & Branched) =>
+    `Argument ${p.i} of ${p.label} expects '${p.expected}' but got '${p.actual}'.${misfitBranch(p.branch)}`,
   "loom.call-arg-count": (p: {
     label: unknown;
     length: unknown;
@@ -188,8 +188,8 @@ export const messages = {
     `${p.label}: parameter '${p.param}' is given more than once — a named argument repeats a position or another name.`,
 
   // --- the M-T9.56 drain of `statements.ts` -------------------------------
-  "loom.precondition-not-bool": (p: { actual: unknown }) =>
-    `'precondition' must be of type 'bool', got '${p.actual}'.`,
+  "loom.precondition-not-bool": (p: Record<"actual", unknown> & Branched) =>
+    `'precondition' must be of type 'bool', got '${p.actual}'.${misfitBranch(p.branch)}`,
   "loom.assign-to-derived": (p: { path: unknown }) =>
     `Cannot assign to derived property '${p.path}'.`,
   "loom.assign-to-local": (p: { name: unknown; what: unknown }) =>
@@ -205,15 +205,14 @@ export const messages = {
     `Cannot assign '${p.path}': '${p.name}' is a ${p.what} holding a '${p.type}', not a member. ` +
     "An assignment writes a stored member of `this`; changing a part or record selected into " +
     "a local is not supported yet.",
-  "loom.assign-type-mismatch": (p: { actual: unknown; expected: unknown }) =>
-    `Cannot assign '${p.actual}' to '${p.expected}'.`,
+  "loom.assign-type-mismatch": (p: Record<"actual" | "expected", unknown> & Branched) =>
+    `Cannot assign '${p.actual}' to '${p.expected}'.${misfitBranch(p.branch)}`,
   "loom.collection-mutation-non-collection": (p: { op: unknown; actual: unknown }) =>
     `'${p.op}' requires a collection on the left-hand side, got '${p.actual}'.`,
-  "loom.collection-mutation-element-type": (p: {
-    verb: unknown;
-    actual: unknown;
-    element: unknown;
-  }) => `Cannot ${p.verb} element of type '${p.actual}' to/from collection of '${p.element}'.`,
+  "loom.collection-mutation-element-type": (
+    p: Record<"verb" | "actual" | "element", unknown> & Branched,
+  ) =>
+    `Cannot ${p.verb} element of type '${p.actual}' to/from collection of '${p.element}'.${misfitBranch(p.branch)}`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/stmt-placement.ts
@@ -306,6 +305,8 @@ export const messages = {
     `A '${p.format}' branch cannot read another value ('{${p.name}}'): the hole hands the ` +
     `i18n runtime only its own value, so '{${p.name}}' has nothing to render. Use \`#\` ` +
     `for this hole's number, or \`match\` on the values in the page to pick a whole sentence.`,
+  "loom.string-dollar-placeholder": (p: { inner: unknown }) =>
+    `'\${${p.inner}}' in a quoted string is emitted as written. Write a backtick string, \`… {${p.inner}} …\`, or '\\\${' if literal.`,
   "loom.interp-hole-type#select-format": (p: { t: unknown }) =>
     `A 'select' format expects a string or enum value, but this hole is '${p.t}'.`,
   "loom.interp-hole-type#date-format": (p: { kind: unknown; t: unknown }) =>
@@ -317,15 +318,14 @@ export const messages = {
     `Cannot interpolate a '${p.t}' — a template hole must be a string or a ` +
     `stringifiable value (number, bool, enum, an 'X id', or an aggregate with a ` +
     `'derived display'). Convert it first (e.g. wrap in a 'derived' that formats it).`,
-
   // ----------------------------------------------------------------------
   // src/language/validators/temporal.ts
   // ----------------------------------------------------------------------
   "loom.duration-arity": (p: { unit: unknown }) =>
     `'${p.unit}' takes exactly 1 argument — write '${p.unit}(<int>)'.`,
-  "loom.duration-arg-type": (p: { unit: unknown; actual: unknown }) =>
+  "loom.duration-arg-type": (p: Record<"unit" | "actual", unknown> & Branched) =>
     `'${p.unit}' takes an 'int' amount, got '${p.actual}'. ` +
-    `Fractional spans are written in the finer unit ('hours(36)', not 'days(1.5)').`,
+    `Fractional spans are written in the finer unit ('hours(36)', not 'days(1.5)').${misfitBranch(p.branch)}`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/toplevel-function.ts
@@ -334,8 +334,8 @@ export const messages = {
   // it separately: the top-level expression-form function here, and the member
   // function's expression body and block-body `return` in `types.ts`.  Same
   // rule, one sentence, three call sites (M-T9.56).
-  "loom.let-type-mismatch": (p: { name: unknown; actual: unknown; declared: unknown }) =>
-    `'let ${p.name}' is declared '${p.declared}' but its value is '${p.actual}'.`,
+  "loom.let-type-mismatch": (p: Record<"name" | "actual" | "declared", unknown> & Branched) =>
+    `'let ${p.name}' is declared '${p.declared}' but its value is '${p.actual}'.${misfitBranch(p.branch)}`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/types.ts
@@ -367,16 +367,14 @@ export const messages = {
     `'json' and 'File' have no canonical scalar form, so they are not stringifiable. ` +
     `Fallible parses (string → numeric / datetime / bool) and narrowing ` +
     `(long → int, decimal → long) are deferred pending a failure-model decision.`,
-  "loom.parameter-default-type-mismatch": (p: {
-    name: unknown;
-    actual: unknown;
-    declared: unknown;
-  }) =>
-    `Default for parameter '${p.name}' has type '${p.actual}' but the parameter is declared '${p.declared}'.`,
-  "loom.invariant-not-bool": (p: { actual: unknown }) =>
-    `Invariant must be of type 'bool', got '${p.actual}'.`,
-  "loom.invariant-guard-not-bool": (p: { actual: unknown }) =>
-    `Invariant guard ('when ...') must be of type 'bool', got '${p.actual}'.`,
+  "loom.parameter-default-type-mismatch": (
+    p: Record<"name" | "actual" | "declared", unknown> & Branched,
+  ) =>
+    `Default for parameter '${p.name}' has type '${p.actual}' but the parameter is declared '${p.declared}'.${misfitBranch(p.branch)}`,
+  "loom.invariant-not-bool": (p: Record<"actual", unknown> & Branched) =>
+    `Invariant must be of type 'bool', got '${p.actual}'.${misfitBranch(p.branch)}`,
+  "loom.invariant-guard-not-bool": (p: Record<"actual", unknown> & Branched) =>
+    `Invariant guard ('when ...') must be of type 'bool', got '${p.actual}'.${misfitBranch(p.branch)}`,
   "loom.rule-expr-impure#unaddressable": (p: { where: unknown; name: unknown; kind: unknown }) =>
     `This ${p.where} references '${p.name}', which is a ${p.kind} — not something a rule expression can reach. ` +
     `An invariant / check / derived is a PURE predicate over the instance: it runs in the per-instance floor with only 'this' in scope, ` +
@@ -402,14 +400,10 @@ export const messages = {
     `'${p.member}' takes ${p.expected} argument(s) — signature: ${p.member}${p.signature}.`,
   "loom.intrinsic-named-arg": (p: { member: unknown }) =>
     `'${p.member}' takes positional arguments only.`,
-  "loom.intrinsic-arg-type": (p: {
-    member: unknown;
-    i: unknown;
-    actual: unknown;
-    signature: unknown;
-    expected: unknown;
-  }) =>
-    `'${p.member}' argument ${p.i} is '${p.actual}' but the signature ${p.member}${p.signature} expects '${p.expected}'.`,
+  "loom.intrinsic-arg-type": (
+    p: Record<"member" | "i" | "actual" | "signature" | "expected", unknown> & Branched,
+  ) =>
+    `'${p.member}' argument ${p.i} is '${p.actual}' but the signature ${p.member}${p.signature} expects '${p.expected}'.${misfitBranch(p.branch)}`,
   "loom.intrinsic-format-pattern#not-literal":
     "A `format` pattern must be a string literal, so it is checked when the model compiles " +
     'and prints the same on every backend — write it inline, e.g. `d.format("yyyy-MM-dd")`.',
