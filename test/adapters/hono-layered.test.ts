@@ -11,6 +11,7 @@ import type { EnrichedBoundedContextIR } from "../../src/ir/types/loom-ir.js";
 import { layeredStyleAdapter } from "../../src/platform/hono/shared/adapters/layered-style.js";
 import { resolveStyle } from "../../src/platform/resolve-adapters.js";
 import { parseValid } from "../_helpers/parse.js";
+import { theSystem } from "../_helpers/system-view.js";
 
 const SRC = `
 system Sys {
@@ -37,7 +38,7 @@ system Sys {
 
 async function buildCtx(): Promise<EmitCtx> {
   const loom = enrichLoomModel(lowerModel(await parseValid(SRC)));
-  const sys = loom.systems[0]!;
+  const sys = theSystem(loom);
   const deployable = sys.deployables.find((d) => d.platform === "node")!;
   const all: EnrichedBoundedContextIR[] = sys.subdomains.flatMap((s) => s.contexts);
   const contexts = all.filter((c) => deployable.contextNames.includes(c.name));

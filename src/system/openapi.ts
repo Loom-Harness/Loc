@@ -70,7 +70,7 @@ import type {
   BoundedContextIR,
   DeployableIR,
   EnrichedBoundedContextIR,
-  EnrichedSystemIR,
+  EnrichedDeclaredSystemIR,
   EntityPartIR,
   FieldIR,
   PayloadIR,
@@ -117,6 +117,7 @@ import {
   routeReplyPlan,
 } from "../ir/util/routed-handler.js";
 import { sortableFields } from "../ir/util/sortable-fields.js";
+import { deployableView } from "../ir/util/tenancy-view.js";
 import { reasonPhrase, successPhrase } from "../ir/util/wire-policy.js";
 import {
   commandCreateEntryResult,
@@ -1385,18 +1386,19 @@ function renderOpenApi(
  *  modules but serves no api, so only a deployable that needs a database
  *  gets one.  Each reads the deployable's contexts as declared, so the
  *  document does not depend on the platform that serves it. */
-export function renderSystemOpenApi(sys: EnrichedSystemIR): Map<string, string> {
+export function renderSystemOpenApi(sys: EnrichedDeclaredSystemIR): Map<string, string> {
   const bySlug = new Map<string, string>();
   for (const d of sys.deployables) {
     if (d.gathers !== undefined || !descriptorFor(d.platform).needsDb) continue;
     const want = new Set(d.contextNames);
-    const hosted = sys.subdomains
+    const view = deployableView(sys, d);
+    const hosted = view.subdomains
       .flatMap((m) => m.contexts)
       .filter((c) => want.has(c.name))
-      .map((c) => contextForEmission(c, d, sys.apis));
+      .map((c) => contextForEmission(c, d, view.apis));
     if (hosted.length === 0) continue;
     // Only the derived surface a served api mounts is on the wire.
-    const dSys = systemForEmission(sys, d);
+    const dSys = systemForEmission(view, d);
     bySlug.set(serviceSlug(d.name), renderOpenApi(dSys, d, mountedSurfaceView(d, dSys, hosted)));
   }
   return bySlug;

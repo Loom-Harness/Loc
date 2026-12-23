@@ -17,14 +17,14 @@ import {
   pageLinksOf,
   routeReadRefusal,
 } from "../../plan/page-calls.js";
-import type { SystemIR } from "../../types/loom-ir.js";
+import type { DeclaredSystemIR } from "../../types/loom-ir.js";
 import { listReadCallName } from "../../util/api-surface.js";
 import { routeOperationsOf } from "../../util/route-operations.js";
 import { apisServedBy } from "../../util/routed-handler.js";
 import { walkStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
-export function validatePageCalls(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const seen = new Set<string>();
   const once = (d: LoomDiagnostic): void => {
     const key = `${d.code}|${d.message}`;

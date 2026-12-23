@@ -33,6 +33,9 @@ export type PostFreezeConstruct =
   /** An `internal` / `secret` field on a value object: the live serializers
    *  leave it off every wire (`forApiRead` over the value object's fields). */
   | "member:hiddenField@valueObject"
+  /** Two or more `tenancy using` blocks: each deployable is generated from its
+   *  own tenancy's view of the system (`src/ir/util/tenancy-view.ts`). */
+  | "tenancy:several@system"
   | "stmt:withTenant@workflow"
   /** A `fail` ahead of a handler's or workflow `create`'s own answer (an `if`
    *  branch, a loop, an arm other statements follow): the body stops there,
@@ -310,6 +313,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "mask:projectionRow@projection",
   "stmt:advance@e2e",
   "stmt:settle@e2e",
+  "tenancy:several@system",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack
