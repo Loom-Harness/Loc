@@ -12,7 +12,8 @@
       "route:GET /api/orgs": "autoFindAll"
     },
     "unattributed": [
-      "api.orderCard.list (no such aggregate)"
+      "api.orderCard.list (no such aggregate)",
+      "api.referral.list (no such aggregate)"
     ]
   },
   "authzGate": {
@@ -35,7 +36,16 @@
     "explicitHandler GET /api/orders": "sharedTenancyIdentity",
     "explicitHandler GET /api/vaults": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
-    "explicitHandler GET /api/orgs": "sharedTenancyIdentity"
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/dossiers": "sharedTenancyIdentity",
+    "getById GET /api/dossiers/{id}": "sharedTenancyIdentity",
+    "operation POST /api/dossiers/{id}/seal": "sharedTenancyIdentity",
+    "find GET /api/dossiers": "sharedTenancyIdentity",
+    "operation POST /api/orders/{id}/refer": "sharedTenancyIdentity",
+    "explicitHandler GET /api/dossiers/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/dossiers/{id}/seal": "sharedTenancyIdentity",
+    "explicitHandler GET /api/dossiers": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/refer": "sharedTenancyIdentity"
   },
   "behavioural": {
     "xfail": {

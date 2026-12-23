@@ -89,6 +89,19 @@ describe("ddd new — scaffold matrix", () => {
   }
 });
 
+describe("ddd new --help", () => {
+  it("names every file a scaffold writes", () => {
+    const tmp = tmpdir();
+    const out = path.join(tmp, "proj");
+    expect(runCli(["new", "myApp", "-o", out]).status).toBe(0);
+    const help = runCli(["new", "--help"]).stdout.replace(/\s+/g, " ");
+    for (const file of fs.readdirSync(out)) {
+      expect(help).toContain(file === "README.md" ? "README" : file);
+    }
+    fs.rmSync(tmp, { recursive: true });
+  });
+});
+
 describe("ddd new — the crud starter's named read is on the wire", () => {
   // The starter's list read is a criterion + retrieval pair; `pagedHandler` +
   // `pagedRoute` expose it as a paged GET on every backend.

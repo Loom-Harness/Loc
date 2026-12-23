@@ -1,0 +1,3 @@
+d DELETE /api/notes/{id} (no row)
+d GET /api/notes/{id} (no row)
+d POST /api/notes/{id}/update (no row)

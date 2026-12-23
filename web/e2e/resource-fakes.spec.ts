@@ -105,8 +105,8 @@ test("resource fakes: object round trip, mail, disk file, REST mock", async ({ p
     expect(mail.find((m) => m.via === "ses")).toMatchObject({ subject: "ses: alpha" });
     const files = (await infra(page, "disk", "list")) as { path: string; size: number }[];
     // The generated client writes the bytes plus a `.meta.json` sidecar.
-    expect(files.map((f) => f.path.split("/").pop()).sort()).toEqual(["docs_alpha", "docs_alpha.meta.json"]);
-    expect(files.find((f) => f.path.endsWith("docs_alpha"))?.size).toBe(JSON.stringify("alpha").length);
+    expect(files.map((f) => f.path.split("/").pop()).sort()).toEqual(["docs%2Falpha", "docs%2Falpha.meta.json"]);
+    expect(files.find((f) => f.path.endsWith("docs%2Falpha"))?.size).toBe(JSON.stringify("alpha").length);
   });
 
   await test.step("sendgrid: mail captured", async () => {

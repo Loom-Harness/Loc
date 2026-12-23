@@ -7,7 +7,7 @@ import { Box, Button, Drawer, Group, NumberInput, ScrollArea, Select, Stack, Swi
 // is always included too, so custom colours round-trip).
 const PALETTE = ["blue", "red", "green", "yellow", "grape", "teal", "gray", "orange", "cyan", "pink", "violet", "indigo", "lime"];
 import { resolver, resolverWithComponents } from "./components";
-import { PALETTE_PRIMITIVES, SINGLE_CHILD_NODES, defaultForItemLambda, defaultNode, expectedAssignEnum, propFields, syntheticDefaultProps, type PrimitiveName } from "./model";
+import { PALETTE_PRIMITIVES, SINGLE_CHILD_NODES, canReceive, defaultForItemLambda, defaultNode, expectedAssignEnum, propFields, syntheticDefaultProps, type PrimitiveName } from "./model";
 import { parseDdd } from "../parse";
 import type { Diagnostic } from "../../lsp/protocol";
 import { InlineConfirm, confirmSites } from "../../util/confirm";
@@ -344,28 +344,25 @@ function Toolbar({ pages, pageName, onSelectPage, onApply, compact = false, onOp
 function PaletteContent({ onAdded }: { onAdded?: () => void }): JSX.Element {
   const { query, actions, connectors } = useEditor();
 
-  // A node can host a freshly-added primitive if it's a canvas that isn't a
-  // Match (whose children must be arms — use "+ arm") and isn't an already-full
-  // single-child slot (a lambda body / match value holds exactly one child).
-  const canHost = (nodeId: string): boolean => {
+  // A node can host a freshly-added primitive if it's a canvas the drop rules
+  // admit it into (a `Match` takes arms only — use "+ arm").
+  const canHost = (nodeId: string, incoming: string): boolean => {
     const node = query.node(nodeId);
     if (!node.isCanvas()) return false;
-    const dn = node.get().data.displayName;
-    if (dn === "Match") return false;
-    if (SINGLE_CHILD_NODES.has(dn) && node.get().data.nodes.length >= 1) return false;
-    return true;
+    const existing = node.get().data.nodes.map((id) => query.node(id).get().data.displayName);
+    return canReceive(node.get().data.displayName, existing, incoming);
   };
 
-  const targetParent = (): string | null => {
+  const targetParent = (incoming: string): string | null => {
     const selected = query.getEvent("selected").first();
-    if (selected && canHost(selected)) return selected;
+    if (selected && canHost(selected, incoming)) return selected;
     const top = query.node("ROOT").get().data.nodes[0];
-    if (top && canHost(top)) return top;
+    if (top && canHost(top, incoming)) return top;
     return null;
   };
 
   const add = (name: (typeof PALETTE_PRIMITIVES)[number]): void => {
-    const parent = targetParent();
+    const parent = targetParent(name);
     if (!parent) return;
     const Comp = resolver[name] as ComponentType<Record<string, unknown>>;
     const tree = query.parseReactElement(<Comp {...defaultNode(name).props} />).toNodeTree();

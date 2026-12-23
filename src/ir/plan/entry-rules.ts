@@ -45,7 +45,7 @@ import {
 import { walkStmtsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 import { wireCode, wireStatus } from "../util/wire-policy.js";
 import type { Entry } from "./entry-surface.js";
-import { callGates, routedGates } from "./gate-ladder.js";
+import { type CallDoor, callGates, routedGates } from "./gate-ladder.js";
 import { declaringContext } from "./gathered-read.js";
 import { type ScopedReference, scopedReferences } from "./ref-scope.js";
 import { declaredHandler, type RoutedHandler } from "./route-handler.js";
@@ -174,7 +174,13 @@ export function entryRules(entry: Entry, args: EntryRulesArgs): EntryRules {
   );
   const update =
     op && entry.kind === "operation" && isMergePatchUpdate(op) ? "merge-patch" : undefined;
-  const sources = gateSources(agg, entryBodies(entry, contexts), ctx && routedOf(entry, ctx), ctx);
+  const sources = gateSources(
+    agg,
+    entryBodies(entry, contexts),
+    ctx && routedOf(entry, ctx),
+    ctx,
+    entry.kind === "workflowStart" ? "start" : "in-process",
+  );
   let loaded = false;
   const gates: RuleGate[] = entry.ladder.flatMap((r) => {
     if (r.step === "load") loaded = true;
@@ -294,6 +300,7 @@ function gateSources(
   bodies: readonly EffectBodyIR[],
   routed: { routed: RoutedHandler; ctx: BoundedContextIR } | undefined,
   ctx: BoundedContextIR | undefined,
+  door: CallDoor,
 ): Map<ExprIR, string> {
   const out = new Map<ExprIR, string>();
   for (const g of routed ? routedGates(routed.routed, routed.ctx) : []) out.set(g.expr, g.source);
@@ -309,8 +316,8 @@ function gateSources(
     for (const st of body.statements) {
       walkWorkflowStmtsDeep(st, (s) => {
         if (s.kind === "requires") out.set(s.expr, s.source);
-        if (s.kind === "repo-delete" && ctx) {
-          for (const g of callGates(s, ctx, "in-process")) out.set(g.expr, g.source);
+        if ((s.kind === "repo-delete" || s.kind === "factory-let") && ctx) {
+          for (const g of callGates(s, ctx, door)) out.set(g.expr, g.source);
         }
       });
     }
