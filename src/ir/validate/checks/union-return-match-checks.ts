@@ -11,8 +11,9 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { typeKey, variantTag } from "../../stdlib/unions.js";
-import type { EnrichedLoomModel, ExprIR, StmtIR, TypeIR } from "../../types/loom-ir.js";
+import type { EnrichedLoomModel, ExprIR, TypeIR } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
+import { eachContextBody } from "../../util/bodies.js";
 import { walkStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -28,34 +29,34 @@ function isExhaustive(m: MatchExpr): boolean {
 
 export function validateUnionReturnMatch(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
   for (const ctx of allContexts(loom)) {
-    const check = (
-      owner: string,
-      op: { name: string; returnType?: TypeIR },
-      body: StmtIR[],
-    ): void => {
-      if (op.returnType?.kind !== "union") return;
-      const union = op.returnType.variants.map(variantTag).join(" | ");
-      for (const top of body) {
-        walkStmtsDeep(top, (s) => {
-          if (s.kind !== "return" || s.value.kind !== "match" || isExhaustive(s.value)) return;
-          diags.push({
-            severity: "error",
-            code: "loom.union-return-match-nonexhaustive",
-            message: diagMessage("loom.union-return-match-nonexhaustive", {
-              operation: `${owner}.${op.name}`,
-              union,
-            }),
-            source: `${ctx.name}/${owner}/${op.name}`,
+    eachContextBody(
+      ctx,
+      {
+        expr: "an expression holds no `return` statement",
+        workflow: "a workflow or handler answers through its `returnValue`, not a `return`",
+        test: "a test returns nothing",
+      },
+      (b) => {
+        if (b.form !== "stmts") return;
+        const { name, returnType } = b.decl as { name?: string; returnType?: TypeIR };
+        if (returnType?.kind !== "union") return;
+        const owner = b.source.split("/")[1];
+        const union = returnType.variants.map(variantTag).join(" | ");
+        for (const top of b.stmts) {
+          walkStmtsDeep(top, (s) => {
+            if (s.kind !== "return" || s.value.kind !== "match" || isExhaustive(s.value)) return;
+            diags.push({
+              severity: "error",
+              code: "loom.union-return-match-nonexhaustive",
+              message: diagMessage("loom.union-return-match-nonexhaustive", {
+                operation: `${owner}.${name}`,
+                union,
+              }),
+              source: `${ctx.name}/${owner}/${name}`,
+            });
           });
-        });
-      }
-    };
-    for (const agg of ctx.aggregates) {
-      for (const op of [...agg.operations, ...(agg.creates ?? []), ...(agg.destroys ?? [])]) {
-        check(agg.name, op, op.statements);
-      }
-    }
-    for (const svc of ctx.domainServices)
-      for (const op of svc.operations) check(svc.name, op, op.body);
+        }
+      },
+    );
   }
 }

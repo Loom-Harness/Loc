@@ -54,7 +54,6 @@ const BODY_PROPERTIES = new Set([
 
 /** Files that still read bodies off the owners, with how many reads each. */
 const LEFT_TO_MIGRATE: Readonly<Record<string, number>> = {
-  "src/ir/validate/checks/aggregate-constructible-checks.ts": 4,
   "src/ir/validate/checks/api-checks.ts": 2,
   "src/ir/validate/checks/backend-syntax-checks.ts": 3,
   "src/ir/validate/checks/body-stmt-vocabulary.ts": 13,
@@ -78,7 +77,6 @@ const LEFT_TO_MIGRATE: Readonly<Record<string, number>> = {
   "src/ir/validate/checks/page-call-checks.ts": 1,
   "src/ir/validate/checks/policy-scope-checks.ts": 1,
   "src/ir/validate/checks/principal-guard-checks.ts": 1,
-  "src/ir/validate/checks/projection-checks.ts": 3,
   "src/ir/validate/checks/repo-access-checks.ts": 7,
   "src/ir/validate/checks/store-checks.ts": 4,
   "src/ir/validate/checks/structural-checks.ts": 29,
@@ -99,7 +97,6 @@ const LEFT_TO_MIGRATE: Readonly<Record<string, number>> = {
   "src/ir/validate/checks/ui-page-structure-checks.ts": 2,
   "src/ir/validate/checks/ui-render-slot-checks.ts": 2,
   "src/ir/validate/checks/union-read-checks.ts": 4,
-  "src/ir/validate/checks/union-return-match-checks.ts": 2,
   "src/ir/validate/checks/unused-let-checks.ts": 8,
   "src/ir/validate/checks/update-gate-suggestion-checks.ts": 4,
   "src/ir/validate/checks/with-org-checks.ts": 5,
