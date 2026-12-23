@@ -7,7 +7,7 @@
 //   - a key no row holds is readable only by its uploader, in the uploader's
 //     tenant;
 //   - a row newly names a key only if the key is from the writer's tenant and
-//     the writer could download it now; a row keeps the keys it holds.
+//     the writer could download it now; a field keeps the keys it holds.
 //
 // So attach never widens who reads a file: the two go through one question.
 //
@@ -47,6 +47,7 @@ import type {
 import { directParentName } from "../../../ir/util/containment-parent.js";
 import { typeIsFile } from "../../../ir/util/file-field.js";
 import { tableOwnerName } from "../../../ir/util/inheritance.js";
+import { byIdRouteFind, isAlwaysDenyGate } from "../../../ir/util/read-gates.js";
 import {
   effectiveSavingShape,
   resolveContextSchema,
@@ -66,6 +67,8 @@ export interface FilesStoreOptions {
   sourceType: string;
   usingMikro: boolean;
   authRequired: boolean;
+  /** The database a context's tables are in, on a deployable with several. */
+  databaseOf: (context: string) => string | undefined;
   /** The principal member naming the tenant in use; absent without tenancy. */
   tenantMember?: string;
   /** The principal carries an `id`. */
@@ -203,17 +206,26 @@ export function buildFilesStore(o: FilesStoreOptions): string {
 
   const holderBlocks = holders.map(({ agg, ctx, paths }) => {
     const repo = ref(tsNamed(repositoryModule(agg.name), `${agg.name}Repository`));
-    const gates = (ctx.policyReadGates ?? []).filter((g) => g.aggregate === agg.name);
+    // The gate of the aggregate's own by-id read, default-deny included, so a
+    // file is never read where the row is refused.
+    const gate = byIdRouteFind(
+      ctx.repositories.find((r) => r.aggregateName === agg.name),
+    )?.requires;
+    // With several databases, a holder is read on its own database's
+    // connection: the handle in hand may be another's transaction.
+    const database = o.databaseOf(ctx.name);
+    const handle =
+      database === undefined ? "db" : `${T.databaseHandle}(${JSON.stringify(database)})`;
     const wire =
       aggregateWireMasked(agg) && o.authRequired
         ? "repo.toWireMasked(row, currentUser)"
         : "repo.toWire(row)";
-    const usesUser = gates.length > 0 || wire.includes("Masked");
+    const usesUser = wire.includes("Masked") || (gate !== undefined && !isAlwaysDenyGate(gate));
     const selects = candidateSelects({ agg, ctx, paths }, o.sys, o.usingMikro ? "?" : "${pattern}");
     const union = selects.join(" union ");
     const query = o.usingMikro
-      ? `(await db.getConnection().execute(${JSON.stringify(union)}, [${selects.map(() => "pattern").join(", ")}])) as { id: string }[]`
-      : `(await db.execute(${T.sql}\`${union}\`)).rows as { id: string }[]`;
+      ? `(await ${handle}.getConnection().execute(${JSON.stringify(union)}, [${selects.map(() => "pattern").join(", ")}])) as { id: string }[]`
+      : `(await ${handle}.execute(${T.sql}\`${union}\`)).rows as { id: string }[]`;
     const idType = `${T.Ids}.${agg.name}Id`;
     return [
       "  {",
@@ -222,8 +234,8 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       `      (${query}).map((r) => String(r.id)),`,
       `    visible: async (db: ${dbType}, events: ${events}, id: string) => {`,
       ...(usesUser ? [`      const currentUser = ${T.requireCurrentUser}();`] : []),
-      ...gates.map((g) => `      if (!(${renderTsExpr(g.gate)})) return null;`),
-      `      const repo = new ${repo}(db as never, events);`,
+      ...(gate === undefined ? [] : [`      if (!(${renderTsExpr(gate)})) return null;`]),
+      `      const repo = new ${repo}(${handle} as never, events);`,
       `      const row = await repo.findById(${idType}(id));`,
       `      return row ? ${wire} : null;`,
       "    },",
@@ -273,6 +285,10 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "const digest = (uuid: string, id: string): string =>",
       '  createHash("sha256").update(`${uuid}\\0${id}`).digest("hex").slice(0, 32);',
       "",
+      "/** The two shapes a stored key has: minted here, or a bare uuid. */",
+      "const KEY_SHAPE =",
+      "  /^(?:[0-9a-f]{32}~[0-9a-f]{32}~)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;",
+      "",
       "/** Whether `key` was minted for this tenant (and, asked, this uploader). */",
       "function mintedFor(key: string, uploader: boolean): boolean {",
       '  const [tenant, owner, uuid, ...rest] = key.split("~");',
@@ -311,7 +327,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "/** Whether the caller may read `key`: through a row they can read that",
       " *  shows it, or, while no row holds it, as its uploader. */",
       `async function mayRead(db: ${dbType}, events: ${events}, key: string): Promise<boolean> {`,
-      "  if (!/^[A-Za-z0-9~-]+$/.test(key)) return false;",
+      "  if (!KEY_SHAPE.test(key)) return false;",
       ...(o.authRequired ? ["  if (principal() === null) return false;"] : []),
       "  const pattern = `%${key}%`;",
       "  let held = false;",
@@ -335,13 +351,17 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       `  db: ${dbType},`,
       `  events: ${events},`,
       "): Promise<void> {",
-      "  const keys = keysAt(paths, wire);",
-      "  if (keys.size === 0) return;",
-      "  const held = keysAt(paths, await stored());",
-      "  for (const key of keys) {",
-      "    if (held.has(key)) continue;",
-      `    if (!mintedFor(key, false) || !(await mayRead(db, events, key)) || !(await ${get}(key))) {`,
-      `      throw new ${T.DomainError}("a file must be one you uploaded, or one you may read");`,
+      "  if (keysAt(paths, wire).size === 0) return;",
+      "  const before = await stored();",
+      "  // Field by field: a key moved to another field is a new one there, so it",
+      "  // cannot slip past the mask of the field it came from.",
+      "  for (const path of paths) {",
+      "    const held = keysAt([path], before);",
+      "    for (const key of keysAt([path], wire)) {",
+      "      if (held.has(key)) continue;",
+      `      if (!mintedFor(key, false) || !(await mayRead(db, events, key)) || !(await ${get}(key))) {`,
+      `        throw new ${T.DomainError}("a file must be one you uploaded, or one you may read");`,
+      "      }",
       "    }",
       "  }",
       "}",

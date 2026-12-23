@@ -1809,6 +1809,7 @@ export function generateTypeScriptForContexts(
         contexts,
         sys: system.sys,
         ...fileUpload,
+        databaseOf: databaseOfContext,
         usingMikro,
         authRequired,
         ...(authRequired && tenantMember ? { tenantMember } : {}),

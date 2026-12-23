@@ -194,7 +194,9 @@ describe("node file store", () => {
   it("takes a new key only of a stored object, from the writer's tenant", async () => {
     const key = await upload(ann);
     await expect(save(gus, "g1", key)).rejects.toThrow("one you may read");
-    await expect(save(ann, "d1", `${key.slice(0, -1)}0`)).rejects.toThrow("one you may read");
+    await expect(
+      save(ann, "d1", `${key.slice(0, -1)}${key.endsWith("0") ? "1" : "0"}`),
+    ).rejects.toThrow("one you may read");
     await save(ann, "d2", key);
     expect(rows.get("d2")?.body.key).toBe(key);
   });
@@ -214,6 +216,15 @@ describe("node file store", () => {
     await expect(save(bo, "b1", hidden)).rejects.toThrow("one you may read");
     await save(bo, "b1", body);
     expect(rows.get("b1")?.body.key).toBe(body);
+  });
+
+  it("keeps a key only in the field that held it", async () => {
+    const [body, scan] = [await upload(ann), await upload(ann)];
+    await save(ann, "d1", body, scan);
+    // bo is refused the masked scan; putting its key in the unmasked field
+    // must not make it readable.
+    await expect(save(bo, "d1", scan, scan)).rejects.toThrow("one you may read");
+    await save(bo, "d1", body, scan);
   });
 
   it("keeps a key written before keys named their minter readable and unattachable", async () => {
@@ -243,5 +254,41 @@ describe("node file store", () => {
     await expect(repo.save({ id: "s4", body: { key }, scan: null })).rejects.toThrow(
       "one you may read",
     );
+  });
+});
+
+describe("node file store, where a holder is gated or elsewhere", () => {
+  const store = async (source: string): Promise<string> => {
+    const files = await generateSystemFiles(source);
+    return [...files.entries()].find(([p]) => p.endsWith("host/files.store.ts"))?.[1] ?? "";
+  };
+
+  // Text assertions: a second database and a signed-in caller refused by
+  // default both need a booted deployable no tier here has.
+  it("gates a file as the row's own read does under default-deny", async () => {
+    const source = SOURCE.replace(
+      "policy { write Org requires currentUser.role == hr }",
+      "policy { write Org requires currentUser.role == hr\n write Doc requires currentUser.role == hr }",
+    ).replace(
+      "  subdomain Core {",
+      '  auth {\n    enforcement: denyByDefault\n    oidc { issuer: env("I")  clientId: env("C") }\n  }\n  subdomain Core {',
+    );
+    expect(await store(source)).toContain("if (!(false)) return null;");
+    expect(await store(SOURCE)).not.toContain("if (!(false))");
+  });
+
+  it("looks for a holder in its own context's database", async () => {
+    const two = SOURCE.replace(
+      "  api WorkApi",
+      "  subdomain Side {\n    context Notes has handlers {\n      aggregate Memo has crud { pic: File }\n    }\n  }\n  api WorkApi",
+    )
+      .replace("storage uploads", "storage pg2 { type: postgres }\n  storage uploads")
+      .replace(
+        "  deployable d {",
+        "  resource notes { for: Notes, kind: state, use: pg2 }\n  deployable d {",
+      )
+      .replace("contexts: [Work]", "contexts: [Work, Notes]")
+      .replace("dataSources: [state, files]", "dataSources: [state, files, notes]");
+    expect(await store(two)).toMatch(/databaseHandle\("d_pg2"\)\.execute\(/);
   });
 });
