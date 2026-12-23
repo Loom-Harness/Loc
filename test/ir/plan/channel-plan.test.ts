@@ -9,7 +9,6 @@ import {
   deliversLocally,
   eventRoute,
 } from "../../../src/ir/plan/index.js";
-import type { EnrichedSystemIR } from "../../../src/ir/types/loom-ir.js";
 import { buildLoomModel } from "../../_helpers/index.js";
 import { theSystem } from "../../_helpers/system-view.js";
 import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
@@ -76,7 +75,7 @@ system Acme {
 
 async function plans() {
   const loom = await buildLoomModel(SOURCE);
-  const sys = loom.systems[0] as EnrichedSystemIR;
+  const sys = theSystem(loom);
   const contexts = sys.subdomains.flatMap((d) => d.contexts);
   const planFor = (name: string) => {
     const deployable = sys.deployables.find((d) => d.name === name);
@@ -157,7 +156,7 @@ describe("channelPlan", () => {
 
   it("a projection fold over a broker-carried event makes the deployable a broker consumer", async () => {
     const loom = await buildLoomModel(corpusSourceFor("channels-broker-projection", "node"));
-    const sys = loom.systems[0] as EnrichedSystemIR;
+    const sys = theSystem(loom);
     const deployable = sys.deployables.find((d) => d.name === "shipApi");
     if (!deployable) throw new Error("no shipApi");
     const contexts = sys.subdomains
@@ -203,7 +202,7 @@ system Acme {
 
     async function planOn(platform: string) {
       const loom = await buildLoomModel(listenerSource(platform));
-      const sys = loom.systems[0] as EnrichedSystemIR;
+      const sys = theSystem(loom);
       const deployable = sys.deployables[0];
       const contexts = sys.subdomains.flatMap((d) => d.contexts);
       return channelPlan(contexts, { deployable, sys });
@@ -272,7 +271,7 @@ ${channels}
 
     async function planWith(channels: string) {
       const loom = await buildLoomModel(carriedSource(channels));
-      const sys = loom.systems[0] as EnrichedSystemIR;
+      const sys = theSystem(loom);
       const contexts = sys.subdomains.flatMap((d) => d.contexts);
       return { plan: channelPlan(contexts, { deployable: sys.deployables[0], sys }), sys };
     }

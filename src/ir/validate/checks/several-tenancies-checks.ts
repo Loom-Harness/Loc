@@ -36,7 +36,7 @@ import {
   tenanciesServedBy,
   tenancyOfContext,
 } from "../../util/tenancy-view.js";
-import { TENANT_OWNED_CAPABILITY } from "../../util/tenant-stance.js";
+import { classifyTenantStance, eventOrg } from "../../util/tenant-stance.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { validateFrozenSystem } from "./frozen-target-checks.js";
 
@@ -44,24 +44,23 @@ import { validateFrozenSystem } from "./frozen-target-checks.js";
  *  of it is a system the tenancy checks can read. */
 export function validateSeveralTenancies(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): boolean {
   if (sys.tenancies.length < 2) return true;
-  const found: LoomDiagnostic[] = [];
-  checkJoins(sys, found);
-  checkBindings(sys, found);
-  checkSharedContexts(sys, found);
-  checkCrossings(sys, found);
-  checkApiCalls(sys, found);
-  checkServedTenancies(sys, found);
-  checkSources(sys, found);
-  validateFrozenSystem(sys, found);
+  const before = diags.length;
+  checkJoins(sys, diags);
+  checkBindings(sys, diags);
+  checkSharedContexts(sys, diags);
+  checkCrossings(sys, diags);
+  checkApiCalls(sys, diags);
+  checkServedTenancies(sys, diags);
+  checkSources(sys, diags);
+  validateFrozenSystem(sys, diags);
   for (const t of sys.e2eTests)
-    found.push({
+    diags.push({
       severity: "error",
       code: "loom.tenancy-e2e-several-unsupported",
       message: diagMessage("loom.tenancy-e2e-several-unsupported", { test: t.name }),
       source: `${sys.name}/${t.name}`,
     });
-  diags.push(...found);
-  return !found.some((d) => d.severity === "error");
+  return !diags.slice(before).some((d) => d.severity === "error");
 }
 
 const contextsOf = (sys: DeclaredSystemIR): BoundedContextIR[] =>
@@ -118,12 +117,22 @@ function checkBindings(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
 /** A context of no tenancy holds no tenant data and reads no operating org. */
 function checkSharedContexts(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const registries = quoted(sys.tenancies);
+  // Whether a declaration is tenant data is the same answer under each tenancy.
+  const joined = { tenancy: sys.tenancies[0] };
   for (const ctx of contextsOf(sys)) {
     if (tenancyOfContext(sys, ctx.name)) continue;
     const owned = [
-      ...ctx.aggregates.map((a) => ({ kind: "aggregate", decl: a })),
-      ...ctx.events.map((e) => ({ kind: "event", decl: e })),
-    ].filter(({ decl }) => (decl.capabilities ?? []).includes(TENANT_OWNED_CAPABILITY));
+      ...ctx.aggregates.map((a) => ({
+        kind: "aggregate",
+        decl: a,
+        holdsTenantData: classifyTenantStance(a, joined) === "tenantOwned",
+      })),
+      ...ctx.events.map((e) => ({
+        kind: "event",
+        decl: e,
+        holdsTenantData: eventOrg(joined, e) === "org",
+      })),
+    ].filter(({ holdsTenantData }) => holdsTenantData);
     for (const { kind, decl } of owned)
       diags.push({
         severity: "error",
@@ -264,18 +273,23 @@ function checkCrossings(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
     for (const [name, at] of foreign) {
       // A declaration's own name already names its context.
       if (!names.has(name) || name === at.context) continue;
-      const p = {
-        where: `context '${ctx.name}'`,
-        name,
-        target: at.context,
-        other: at.tenancy.registryName,
-      };
       diags.push({
         severity: "error",
         code: "loom.tenancy-crossing",
         message: own
-          ? diagMessage("loom.tenancy-crossing", { ...p, tenancy: own.registryName })
-          : diagMessage("loom.tenancy-crossing#shared", p),
+          ? diagMessage("loom.tenancy-crossing", {
+              where: `context '${ctx.name}'`,
+              tenancy: own.registryName,
+              name,
+              target: at.context,
+              other: at.tenancy.registryName,
+            })
+          : diagMessage("loom.tenancy-crossing#shared", {
+              where: `context '${ctx.name}'`,
+              name,
+              target: at.context,
+              other: at.tenancy.registryName,
+            }),
         source: ctx.name,
         origin: ctx.origin,
       });
@@ -310,24 +324,41 @@ function checkApiCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
 
 /** One tenancy per backend, gateway, ui and api. */
 function checkServedTenancies(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
-  const code = "loom.tenancy-deployable-several";
   const refuse = (name: string, message: string): void => {
-    diags.push({ severity: "error", code, message, source: `${sys.name}/${name}` });
+    diags.push({
+      severity: "error",
+      code: "loom.tenancy-deployable-several",
+      message,
+      source: `${sys.name}/${name}`,
+    });
   };
   for (const d of sys.deployables) {
     // A frontend serves its target's tenancy, so the target is the one to split.
     if (descriptorFor(d.platform).isFrontend && !d.gathers) continue;
     const served = tenanciesServedBy(sys, d);
     if (served.length < 2) continue;
-    const p = { deployable: d.name, tenancies: quoted(served) };
-    if (d.gathers) refuse(d.name, diagMessage("loom.tenancy-deployable-several#gateway", p));
-    else refuse(d.name, diagMessage("loom.tenancy-deployable-several", p));
+    const tenancies = quoted(served);
+    if (d.gathers)
+      refuse(
+        d.name,
+        diagMessage("loom.tenancy-deployable-several#gateway", { deployable: d.name, tenancies }),
+      );
+    else
+      refuse(
+        d.name,
+        diagMessage("loom.tenancy-deployable-several", { deployable: d.name, tenancies }),
+      );
   }
   for (const api of sys.apis) {
     const served = tenanciesOfApi(sys, api);
     if (served.length < 2) continue;
-    const p = { api: api.name, tenancies: quoted(served) };
-    refuse(api.name, diagMessage("loom.tenancy-deployable-several#api", p));
+    refuse(
+      api.name,
+      diagMessage("loom.tenancy-deployable-several#api", {
+        api: api.name,
+        tenancies: quoted(served),
+      }),
+    );
   }
   const everyName = foreignNames(sys, undefined);
   for (const ui of sys.uis) {
@@ -340,8 +371,8 @@ function checkServedTenancies(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): v
         .flatMap((d) => tenanciesServedBy(sys, d).slice(0, 1)),
     ]);
     if (read.size < 2) continue;
-    const p = { ui: ui.name, tenancies: quoted(sys.tenancies.filter((t) => read.has(t))) };
-    refuse(ui.name, diagMessage("loom.tenancy-deployable-several#ui", p));
+    const tenancies = quoted(sys.tenancies.filter((t) => read.has(t)));
+    refuse(ui.name, diagMessage("loom.tenancy-deployable-several#ui", { ui: ui.name, tenancies }));
   }
 }
 

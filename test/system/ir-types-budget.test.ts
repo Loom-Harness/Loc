@@ -48,9 +48,10 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // context), the shared `Bypassing`
   // stance, `readsDefaultDenied`, `readsBeforeWrites` (absent on a frozen
   // backend's view of the context), and the enrichment-derived maps and sibling
-  // pools (absent on a loose, single-context lowering), and a seed row's
-  // `label` (absent on an unlabelled row).
-  "context.ts": 27,
+  // pools (absent on a loose, single-context lowering), a seed row's
+  // `label` (absent on an unlabelled row), and `joinsTenancy` with its registry
+  // (absent on a context that writes no `has multitenancy`, or names none).
+  "context.ts": 29,
 
   // Kept: a binding's per-kind knobs (absent = not declared, which the
   // capability check tells apart from a declared knob), a frontend's target /
@@ -82,8 +83,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // Kept: the table move's two contexts (qualified form only), an enum rename's
   // context (absent at root level), the raw brand, a subscription's channel
   // (absent = implicit in-process) and projection (absent = workflow saga),
-  // and the enriched overlay's sibling value objects.
-  "model.ts": 7,
+  // the enriched overlay's sibling value objects, and an enriched system's
+  // `tenancyViews` (absent unless it declares several tenancies).
+  "model.ts": 8,
 
   "projection.ts": 10,
 
@@ -94,7 +96,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // operation's own org).
   "stmt.ts": 10,
 
-  // Kept: the declared-or-absent system blocks (`user`, `auth`, `tenancy`,
+  // Kept: the declared-or-absent system blocks (`user`, `auth`,
   // `theme`, the service principals — absent keeps a system that declares
   // none byte-identical), each theme token (absent = the design pack's default), the OIDC
   // endpoints a preset may leave unset, the auth preset name, the principal's
@@ -105,7 +107,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // connection (absent = derived by the orchestrator), the system's
   // `adapters` (absent when it declares none) and an adapter's `use:` storage
   // (absent when it reaches no `restApi`).
-  "system.ts": 34,
+  "system.ts": 33,
 
   // A requirement's long-form body: every key but `type` and `title` is
   // optional in the source.

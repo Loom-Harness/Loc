@@ -33,6 +33,7 @@ describe("tenancy — SystemIR lowering", () => {
     expect(theSystem(ir).tenancy).toEqual({
       claimField: "tenantId",
       registryName: "Organization",
+      subdomain: "Billing",
     });
   });
 
@@ -40,7 +41,11 @@ describe("tenancy — SystemIR lowering", () => {
     const ir = await buildLoomModel(
       TENANCY_SOURCE.replace("tenant: user.tenantId", 'tenant: header "x-tenant"'),
     );
-    expect(theSystem(ir).tenancy).toEqual({ claimField: "", registryName: "Organization" });
+    expect(theSystem(ir).tenancy).toEqual({
+      claimField: "",
+      registryName: "Organization",
+      subdomain: "Billing",
+    });
   });
 
   it("stays undefined when the system declares no tenancy", async () => {

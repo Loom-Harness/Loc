@@ -84,7 +84,7 @@ export function tenanciesServedBy(
 
 /** The contexts an api reaches: its subdomain's when it covers one whole, and
  *  every route's. */
-export function contextsOfApi(sys: Scoped, api: Pick<ApiIR, "sourceModule" | "routes">): string[] {
+function contextsOfApi(sys: Scoped, api: Pick<ApiIR, "sourceModule" | "routes">): string[] {
   const covered = api.sourceModule
     ? sys.subdomains.filter((s) => apiSubdomains(api, sys.subdomains as never).includes(s.name))
     : [];

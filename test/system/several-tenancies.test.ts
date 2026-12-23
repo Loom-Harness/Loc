@@ -6,10 +6,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseProject } from "../../src/cli/project.js";
-import { validateLoomModel } from "../../src/ir/validate/validate.js";
-import { generateSystemsFromLoom, withHatchStubs } from "../../src/system/index.js";
-import { buildLoomModel } from "../_helpers/ir.js";
+import { generateSystemFiles, generateSystemFilesFromProject } from "../_helpers/generate.js";
 import { type Tenancy, twoTenancies } from "../_helpers/two-tenancies.js";
 
 type Options = NonNullable<Parameters<typeof twoTenancies>[1]>;
@@ -21,9 +18,7 @@ async function generated(
   names: readonly Tenancy[],
   options: Options,
 ): Promise<Map<string, string>> {
-  const files = withHatchStubs(
-    generateSystemsFromLoom(await buildLoomModel(twoTenancies(names, options))),
-  );
+  const files = await generateSystemFiles(twoTenancies(names, options));
   const unnumbered = (s: string): string => s.replace(/\b20260\d{3}000000(?=_)/g, "<n>");
   return new Map(
     [...files].map(([path, text]) => [
@@ -99,11 +94,8 @@ describe("the tenancies declared in files of their own", () => {
         main,
         `import "./reference.ddd"\nimport "./clinics.ddd"\nimport "./labs.ddd"\n${rest}`,
       );
-      const { loom, errorCount } = await parseProject(main);
-      expect(errorCount).toBe(0);
-      expect(validateLoomModel(loom!).filter((d) => d.severity === "error")).toEqual([]);
-      const files = generateSystemsFromLoom(loom!).files;
-      const single = generateSystemsFromLoom(await buildLoomModel(one)).files;
+      const files = await generateSystemFilesFromProject(main);
+      const single = await generateSystemFiles(one);
       for (const own of ["clinics/", "labs/", "contracts/"])
         expect(under(files, [own])).toEqual(under(single, [own]));
     } finally {
