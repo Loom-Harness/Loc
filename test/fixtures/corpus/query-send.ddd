@@ -20,8 +20,12 @@ system QuerySend {
       workflow Stock {
         create(product: Catalog.Product id, ref: string) {
           let p = send Catalog.ProductInfo { product: product }
-          let o = Order.create(ref: ref, product: product, note: p.name)
+          send StockOrder { product: product, ref: ref, note: p.name }
         }
+      }
+      command StockOrder { product: Catalog.Product id, ref: string, note: string }
+      commandHandler StockOrderHandler(cmd: StockOrder) {
+        let o = Order.create(ref: cmd.ref, product: cmd.product, note: cmd.note)
       }
 
       // The producer's mask holds across the send.

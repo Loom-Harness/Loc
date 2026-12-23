@@ -13,9 +13,14 @@ system S {
       shipmentId: Shipment id?
       other: Quote id?
       create(e: QuoteAccepted) by e.quote {
-        let s = Shipment.create(quote: e.quote)
-        shipmentId := s.id
+        let s = send Ship { quote: e.quote }
+        shipmentId := s
       }
+    }
+    command Ship { quote: Quote id }
+    commandHandler ShipHandler(cmd: Ship): Shipment id {
+      let s = Shipment.create(quote: cmd.quote)
+      return s.id
     }
   } }
   api QApi has routes(of: D)
