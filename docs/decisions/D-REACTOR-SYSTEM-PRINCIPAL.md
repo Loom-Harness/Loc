@@ -22,9 +22,11 @@ are **evaluated against it** — never skipped.
 - **Language surface.** `currentUser.isSystem` (bool). A gate that admits a
   reactor says so: `requires currentUser.isSystem || …`. `isSystem` and
   `causedBy` are reserved claim names (`loom.user-reserved-field`).
-- **Gates.** Evaluated normally. A reactor that reaches a gate the system
-  principal can never satisfy — one that reads `currentUser` and never
-  mentions `currentUser.isSystem` — gets a compile-time **warning**,
+- **Gates.** A gate admits the system principal only through
+  `currentUser.isSystem`: every claim it reads is absent, so a test that is
+  true of an empty value (`!…contains(…)`, `role != "x"`) refuses it too
+  (`systemAdmits`, `src/ir/util/row-scope.ts`). A reactor that reaches a gate
+  the system principal can never satisfy gets a compile-time **warning**,
   `loom.reactor-gate-unsatisfiable`.
 - **Tenancy.** Filters and stamps use the event's tenant. In-process, that is
   the tenant of the request that raised the event (the system principal copies
@@ -88,4 +90,4 @@ auth (`channels.md` § Broker auth) is the boundary, not the attribute.
 `docs/tenancy.md`; `docs/workflow.md`; `docs/channels.md`;
 `src/ir/validate/checks/reactor-principal-checks.ts`.
 
-**Enforced by:** none, tracked by #6013 — no booted fixture exercises a reactor hitting a gate; a corpus case with an isSystem gate is buildable
+**Enforced by:** `test/fixtures/corpus/system-gate.ddd`

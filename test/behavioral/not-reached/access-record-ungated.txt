@@ -1,0 +1,3 @@
+d GET /api/access (refused)
+d GET /api/access_records (refused)
+d GET /api/access_records/{id} (refused)
