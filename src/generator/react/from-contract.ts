@@ -660,6 +660,7 @@ export function generateReactFromContract(
         usesCurrentUser: uiFrame.usesCurrentUser,
       },
       subframeShell,
+      orgSwitch !== undefined,
     ),
   );
   if (orgSwitch) {

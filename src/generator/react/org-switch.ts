@@ -11,6 +11,7 @@
 // The plan (which routes, which fields) is `src/ir/plan/org-switch.ts`, carried
 // by the frontend contract.  Pack-independent: the controls are native ones.
 
+import { LINK_TENANT_PARAM } from "../../ir/plan/link-tenant.js";
 import type { OrgSwitchFacts } from "../../ir/plan/org-switch.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { ACCESS_REASON_HEADER, ORG_CONTEXT_HEADER } from "../../util/principal.js";
@@ -71,6 +72,14 @@ export function useTenantChoice(): TenantChoice | null {
 
 // Requests that name no tenant: the sign-in routes and the switcher's sources.
 const TENANTLESS: readonly string[] = ${JSON.stringify(tenantless)};
+
+/** A link to a route a browser follows with no header of ours: the tab's
+ *  tenant rides in the query string. */
+export function tenantHref(url: string): string {
+  if (!current) return url;
+  const sep = url.includes("?") ? "&" : "?";
+  return \`\${url}\${sep}${LINK_TENANT_PARAM}=\${encodeURIComponent(current.tenant)}\`;
+}
 
 /** The headers a request to \`path\` carries for the tab's tenant. */
 export function tenantHeaders(path: string): Record<string, string> {

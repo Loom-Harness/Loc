@@ -697,6 +697,10 @@ export type CallTarget =
           wire: string;
         }[];
         errorStatuses: readonly number[];
+        /** A link to a link-only route in a ui with a tenant switcher: the URL
+         *  carries the tab's tenant (`src/ir/plan/link-tenant.ts`).  Set in the
+         *  frontend contract. */
+        tenantLink?: true;
         /** The operation's kind (`ApiOperationIR.kind`): a read (`getById`, `find`) or a write. */
         kind: "create" | "getById" | "destroy" | "operation" | "gateProbe" | "find" | "route";
         /** The aggregate the operation belongs to; empty for an explicit `route`. */

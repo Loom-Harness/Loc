@@ -2,6 +2,7 @@
 // the tenant source the switcher can drive.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { LINK_TENANT_PARAM, linkOnlyRoutes } from "../../plan/link-tenant.js";
 import { orgSwitchCallsOf, planOrgSwitch } from "../../plan/org-switch.js";
 import { tenantSourceOf } from "../../plan/tenant-source.js";
 import type { SystemIR } from "../../types/loom-ir.js";
@@ -9,6 +10,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 import { mountedUis } from "./ui-framework-checks.js";
 
 export function validateOrgSwitch(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  validateLinkTenantParam(sys, diags);
   for (const ui of sys.uis) {
     const calls = orgSwitchCallsOf(ui);
     if (calls.length === 0) continue;
@@ -65,5 +67,21 @@ export function validateOrgSwitch(sys: SystemIR, diags: LoomDiagnostic[]): void 
         });
       }
     }
+  }
+}
+
+/** A link-only route reads \`tenant\` from the query as the tenant switch, so no
+ *  route binds its own field to that name. */
+function validateLinkTenantParam(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  if (!sys.tenancy) return;
+  const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
+  for (const r of linkOnlyRoutes(sys.apis, contexts, sys.subdomains)) {
+    if (!r.queryParams.includes(LINK_TENANT_PARAM)) continue;
+    diags.push({
+      severity: "error",
+      code: "loom.route-tenant-param-reserved",
+      message: diagMessage("loom.route-tenant-param-reserved", { api: r.api, path: r.path }),
+      source: `${r.api}/${r.operationId}`,
+    });
   }
 }

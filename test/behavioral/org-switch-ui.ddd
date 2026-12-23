@@ -23,6 +23,14 @@ system OrgSwitchUi {
       aggregate Note is tenantOwned has crud {
         title: string
       }
+      // A link-only route (a redirect): a browser follows it with no header.
+      response Seen { url: string }
+      query WhereNote { q: string? }
+      criterion Titled of Note = this.title != ""
+      queryHandler WhereNote(q: WhereNote): Seen {
+        let notes = Note.all(Titled)
+        return Seen { url: "/seen/" + notes.first().title }
+      }
       seed default raw {
         Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
         Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
@@ -45,6 +53,8 @@ system OrgSwitchUi {
   }
   api PeopleApi has routes(of: Core) {
     route GET "/orgs/search" send People.SearchOrgs
+    httpStatus WhereNote -> 302
+    route GET "/notes/where" send People.WhereNote { q: query "q" } reply { url: header "Location" }
   }
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }
@@ -58,7 +68,10 @@ system OrgSwitchUi {
     page Home {
       route: "/"
       title: "Home"
-      body: QueryView { of: PeopleApi.listNotes(), data: notes => For { notes, n => Text { n.title } } }
+      body: Stack {
+        Anchor { "Where", href: PeopleApi.whereNote() },
+        QueryView { of: PeopleApi.listNotes(), data: notes => For { notes, n => Text { n.title } } }
+      }
     }
   }
   deployable api {
