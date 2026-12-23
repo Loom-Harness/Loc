@@ -149,6 +149,7 @@ export const contextFiles = (context: string) => {
     schema: `${dir}/schema.ts`,
     entities: `${dir}/entities.ts`,
     readScopes: `${dir}/read-scopes.ts`,
+    readPort: `${dir}/read-port${STORE_SUFFIX}`,
     dispatch: `${dir}/dispatch.ts`,
     bus: `${dir}/bus.ts`,
   };
@@ -174,6 +175,7 @@ export const contextModules = (context: string) => {
     schema: mod(f.schema),
     entities: mod(f.entities),
     readScopes: mod(f.readScopes),
+    readPort: mod(f.readPort),
     dispatch: mod(f.dispatch),
     bus: mod(f.bus),
   };

@@ -63,6 +63,9 @@ export const anchors: Readonly<Record<string, string>> = {
     "10-repositories-and-queries.md#folded--keyed-by--one-event",
   "loom.tenancy-orgless-gate": "02-systems-and-topology.md#tenancy-using-registry",
   "loom.tenancy-orgless-ref": "02-systems-and-topology.md#tenancy-using-registry",
+  "loom.tenancy-workflow-mixed-hosts": "10-repositories-and-queries.md#folded--keyed-by--one-event",
+  "loom.tenancy-projection-over-scoped-workflow":
+    "10-repositories-and-queries.md#folded--keyed-by--one-event",
   "loom.tenancy-projection-over-scoped-fold":
     "10-repositories-and-queries.md#folded--keyed-by--one-event",
   "loom.tenancy-filter-bypass":
