@@ -1,8 +1,61 @@
 {
   "title": "The gates of a `mask unless` field: a write handed on to a called operation, and a read through a service",
   "doc": "auth",
-  "backends": [
-    "node"
-  ],
-  "note": "Node only: the frozen backends take no new rendering; the gates come from the shared enrichment and flow to them as an ordinary `requires`."
+  "backends": "ALL",
+  "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "the bare `null` in `Emp.find(…) != null`: the pass types it never?, the IR's untyped null literal carries the string placeholder"
+    }
+  },
+  "apiCaller": {
+    "unattributed": [
+      "api.adjust.run (no such aggregate)"
+    ]
+  },
+  "authzGate": {
+    "//": "A read mask redacts inside a 200; the fixture's own `test e2e` reads the row as both roles.",
+    "find GET /api/emps": "maskIsNotAStatus",
+    "getById GET /api/emps/{id}": "maskIsNotAStatus"
+  },
+  "authzLadder": {
+    "//": [
+      "`regrade` hands the caller's value to the private operation that writes the masked `pay`, and `anyOver` answers with a service's read that filters on it: both require the mask."
+    ],
+    "seed": [
+      {
+        "path": "/api/emps",
+        "body": {
+          "name": "ladder",
+          "pay": 10
+        }
+      }
+    ],
+    "gated": [
+      {
+        "label": "a masked field written by a called operation",
+        "method": "POST",
+        "path": "/api/emps/{id}/regrade",
+        "body": {
+          "to": 20
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "a masked field read by an answered service call",
+        "method": "GET",
+        "path": "/api/any-over?over=5",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      }
+    ],
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  }
 }

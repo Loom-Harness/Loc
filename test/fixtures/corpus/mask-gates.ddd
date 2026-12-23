@@ -4,16 +4,17 @@
 // not find it out by asking a service about it.
 // The deployable platform is substituted per leg.
 system MaskGates {
-  roles { hr staff }
+  roles { agent staff }
   user { id: string  role: string }
 
   subdomain People {
     context Staff has handlers {
-      aggregate Emp has crud {
+      aggregate Emp {
         name: string
-        pay: int mask unless currentUser.role == hr
+        pay: int mask unless currentUser.role == agent
+        create(name: string, pay: int) { name := name  pay := pay }
         private operation settle(to: int) { pay := to }
-        operation raise(to: int) { settle(to) }
+        operation regrade(to: int) { settle(to) }
         operation reset() { settle(0) }
       }
       criterion Paid(over: int) of Emp = this.pay > over
@@ -24,7 +25,7 @@ system MaskGates {
       workflow Adjust {
         create(emp: Emp id, to: int) {
           let e = Emp.get(emp)
-          e.raise(to)
+          e.regrade(to)
         }
       }
     }
@@ -45,19 +46,20 @@ system MaskGates {
   }
 
   test e2e "a caller the mask refuses neither changes the field nor learns it" against d {
-    as { id: "h", role: "hr" }
+    as { id: "a", role: "agent" }
     let e = api.emps.create({ name: "Ada", pay: 100 })
-    api.emps.raise(e, { to: 200 })
+    api.emps.regrade(e, { to: 200 })
     expect(api.emps.getById(e).pay).toBe(200)
     expect(api.staff.anyOver(150)).toBe(true)
 
     as { id: "s", role: "staff" }
-    expect(api.emps.raise(e, { to: 1 })).toThrow(403)
+    expect(api.emps.regrade(e, { to: 1 })).toThrow(403)
     expect(api.adjust.run({ emp: e.id, to: 1 })).toThrow(403)
     expect(api.staff.anyOver(150)).toThrow(403)
     expect(api.staff.anyOver(900)).toThrow(403)
+    expect(api.emps.all().items.first().pay).toBeNull()
 
-    as { id: "h", role: "hr" }
+    as { id: "a", role: "agent" }
     expect(api.emps.getById(e).pay).toBe(200)
     api.adjust.run({ emp: e.id, to: 300 })
     expect(api.emps.getById(e).pay).toBe(300)
@@ -65,7 +67,7 @@ system MaskGates {
     // A constant is the author's write, not the caller's.
     as { id: "s", role: "staff" }
     api.emps.reset(e)
-    as { id: "h", role: "hr" }
+    as { id: "a", role: "agent" }
     expect(api.emps.getById(e).pay).toBe(0)
   }
 }
