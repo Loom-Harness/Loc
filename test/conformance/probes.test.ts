@@ -440,7 +440,7 @@ describe("probes on rows a rule closes", async () => {
   it("reports a probe as not probed when nothing is left of it without the row", () => {
     const gone = denied.notProbed.filter((n) => n.entry === "GET /api/secrets/{id}");
     expect(gone.map((n) => n.rule.statement)).toEqual(["concurrency on GET /api/secrets/{id}"]);
-    expect(gone[0]!.reason).toContain("no caller the `policy {}` rules admit reaches the row");
+    expect(gone[0]!.reason).toContain("no caller the row rules and filters admit reaches the row");
   });
 
   it("has the creator act where `own` is the only rule", async () => {
@@ -484,7 +484,9 @@ describe("what a probe sends to a server that is right", async () => {
   });
 
   it("fills the query parameters a gated read requires", async () => {
-    const p = (await probesFor("field-mask")).probes.find((x) => x.entry === "GET /api/ranking")!;
+    const p = (await probesFor("field-mask")).probes.find(
+      (x) => x.rule.kind === "requires" && x.entry === "GET /api/ranking",
+    )!;
     expect(p.steps.map((s) => s.path)).toEqual(p.steps.map(() => "/api/ranking?grade=1"));
   });
 
@@ -492,7 +494,7 @@ describe("what a probe sends to a server that is right", async () => {
     const p = (await probesFor("criterion-filter")).probes.find(
       (x) => x.rule.kind === "merge-patch",
     )!;
-    expect(seedOf(p).status).toBe("Active");
+    expect(seedOf(p)).toMatchObject({ archived: false, region: "EU" });
   });
 
   it("does not probe a gate the body reaches only once it has found a row", async () => {

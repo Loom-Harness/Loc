@@ -140,8 +140,11 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  create, so the planner has no row to seed.  Rules that need a caller to
  *  reach a row the `policy {}` rules close to every caller (`deny`) are the
  *  rest: policy-deny, policy-document, exists-quantifier,
- *  policy-row-rules-scaffolded, tenancy-hierarchy and shareable. */
-const NOT_PROBED_CEILING = 512;
+ *  policy-row-rules-scaffolded, tenancy-hierarchy and shareable; or one the
+ *  aggregate's own filter hides: exists-quantifier and tenancy-filter.  Ten are
+ *  gates a body reaches only once it has found a row, and
+ *  ten are reads `ignoring` the tenant floor; the attack sweep judges both. */
+const NOT_PROBED_CEILING = 521;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {

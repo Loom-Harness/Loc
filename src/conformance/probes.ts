@@ -870,12 +870,15 @@ class Generator {
   }
 
   /** The `filter`s the aggregate itself declares; the tenant floor and the
-   *  prelude's own (`softDeletable`) admit a fresh row. */
+   *  prelude's own (`softDeletable`) admit a fresh row.  A `deny` is stored as
+   *  a filter that asks nothing, and is `levels`' to answer. */
   private ownFilters(aggregate: string): ExprIR[] {
     const agg = this.findAggregate(aggregate)?.agg;
     return (agg?.contextFilters ?? []).filter(
       (_, i) =>
-        agg!.contextFilterOrigins[i] === undefined && !isLiteralFalse(agg!.contextFilters[i]!),
+        agg!.contextFilterOrigins[i] === undefined &&
+        rowFieldsRead(agg!.contextFilters[i]!).size + userFieldsRead(agg!.contextFilters[i]!).size >
+          0,
     );
   }
 

@@ -486,6 +486,8 @@ describe("the attack sweep", () => {
         return { status: 200, headers: {}, body: JSON.stringify(rows[c.tenant!]) };
       },
     };
+    // The first two looks ask everybody.
+    await host.snapshot(asker);
     await host.snapshot(asker);
     asked.length = 0;
     rows.B = [{ id: "b1" }];
