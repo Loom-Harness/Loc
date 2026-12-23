@@ -42,7 +42,9 @@ const SYS = (enumDecl: string, extra = "") => `system M {
   } }
   storage p { type: postgres }  resource r { for: C, kind: state, use: p }
   deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
-}`;
+}
+language Domain { term Order { plural: Orders } term Line { plural: Lines } }
+`;
 
 const V1 = "enum Status { Draft, Placed }";
 const V2 = "enum Status { Pending, Placed }";
@@ -96,7 +98,9 @@ describe("enum value rename — parsing, lowering, printing", () => {
 system M { subdomain S { context C {
   aggregate T has crud { level: Level } 
 } } }
-migration "m" { Level.Lo -> Low }`;
+migration "m" { Level.Lo -> Low }
+language Domain { term T { plural: Ts } }
+`;
     const { model } = await parseString(src, { validate: false });
     const [intent] = lowerModel(model).enumValueRenameIntents;
     expect(intent).toMatchObject({ enum: "Level", from: "Lo", to: "Low" });
@@ -235,7 +239,9 @@ describe("enum value rename — the migration chain", () => {
   } }
   storage p { type: postgres }  resource r { for: C, kind: state, use: p, shape: { Note: document } }
   deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
-}`;
+}
+language Domain { term Note { plural: Notes } term Order { plural: Orders } }
+`;
     const { second, warnings } = await evolve(doc(V1), `${doc(V2)}\n${RENAME}`);
     // The relational column is updated …
     expect(execs(second)).toEqual([

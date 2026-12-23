@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const model = `
 system OrderingSystem {
@@ -50,7 +51,7 @@ system OrderingSystem {
 }`;
 
 async function workflowsTs(): Promise<string> {
-  const files = await generateSystemFiles(model);
+  const files = await generateSystemFiles(withPlurals(model));
   const key = [...files.keys()].find((k) => k.endsWith("host/workflows.ts"));
   expect(key, "host/workflows.ts emitted").toBeDefined();
   return files.get(key!)!;

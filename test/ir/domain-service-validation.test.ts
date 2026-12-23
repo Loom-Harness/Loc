@@ -25,7 +25,9 @@ async function diags(body: string) {
       workflow Onboarding { create(c: Customer) { let z = 1 } }
       ${body}
     }
-  `);
+  
+language Domain { term Customer { plural: Customers } term Cart { plural: Carts } term Onboarding { plural: Onboardings } }
+`);
   expect(errors).toEqual([]);
   return validateLoomModel(enrichLoomModel(lowerModel(model)));
 }
@@ -260,7 +262,9 @@ async function crossDiags(orderingBody: string) {
         }
       }
     }
-  `);
+  
+language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
+`);
   expect(errors).toEqual([]);
   return validateLoomModel(enrichLoomModel(lowerModel(model)));
 }

@@ -34,3 +34,8 @@ system Orders {
     port: 4000
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term Cart { plural: Carts }
+}

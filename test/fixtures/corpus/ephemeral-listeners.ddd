@@ -125,3 +125,10 @@ system EphemeralListenersSys {
     expect(api.receipts.getById(receipt).customer).toBe("c-1")
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Receipt { plural: Receipts }
+  term Acknowledge { plural: Acknowledges }
+  term Shipments { plural: Shipmentses }
+}

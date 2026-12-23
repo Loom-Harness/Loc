@@ -157,3 +157,9 @@ system ReadGates {
     expect(api.orders.getById(b).open).toBe(true)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term OrderBook { plural: OrderBooks }
+  term OpenOrders { plural: OpenOrderses }
+}

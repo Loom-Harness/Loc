@@ -16,3 +16,7 @@ system S {
   resource bLog { for: B, kind: eventLog, use: primary }
   deployable api { platform: python  contexts: [B]  dataSources: [bLog]  serves: A port: 3000 }
 }
+
+language Domain {
+  term Booking { plural: Bookings }
+}

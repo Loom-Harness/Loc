@@ -89,3 +89,8 @@ system ServicePrincipal {
     expect(api.orders.getById(o).archived).toBe(true)
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Order { plural: Orders }
+}

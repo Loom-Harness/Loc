@@ -30,7 +30,9 @@ system Shop {
   ui Storefront has scaffold(subdomains: [Catalog], api: [ShopApi]) { }
   deployable api { platform: node contexts: [Products] serves: ShopApi dataSources: [st] port: 8080 }
   deployable web { platform: web design: mantine targets: api ui: Storefront port: 3000 }
-}`;
+}
+language Domain { term Product { plural: Products } }
+`;
 
 describe("kubernetes / helm emitter", () => {
   it("emits nothing under helm/ or k8s/ without the switch", async () => {
@@ -141,7 +143,9 @@ system Shop {
   resource st { for: Products, kind: state, use: primary }
   api ShopApi has routes(of: Catalog)
   deployable api { platform: java contexts: [Products] serves: ShopApi dataSources: [st] port: 8080 }
-}`;
+}
+language Domain { term Product { plural: Products } }
+`;
 
 describe("kubernetes / helm — secret widening + probe alignment", () => {
   it("routes a password env into the Secret, not the ConfigMap", async () => {
@@ -226,7 +230,9 @@ system Acme {
 }
   deployable shipApi  { platform: node contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001   serves: none
 }
-}`;
+}
+language Domain { term Order { plural: Orders } term Shipment { plural: Shipments } term Fulfil { plural: Fulfils } }
+`;
 
 describe("kubernetes / helm — broker channel wiring (M-T4.4 slice 5b)", () => {
   it("emits an enabled-gated broker workload in the chart with the §7 auth config", async () => {
@@ -344,7 +350,9 @@ system Shop {
   resource pc { for: Products, kind: cache, use: hot }
   api ShopApi has routes(of: Catalog)
   deployable api { platform: node contexts: [Products] serves: ShopApi dataSources: [st, pc] port: 8080 }
-}`;
+}
+language Domain { term Product { plural: Products } }
+`;
 
   it("refuses to render more than one replica of a deployable whose cache lives in its process", async () => {
     const deployment = (await filesFor(cached("inMemory"), true)).get(

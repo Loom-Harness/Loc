@@ -19,11 +19,12 @@ import { deriveContextOperations } from "../../../src/ir/util/api-surface.js";
 import { API_BASE_PATH } from "../../../src/util/api-base.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
 /** `GET <path>` slots the backend deployable serves, path tokens as `{}`. */
 async function servedGets(src: string, backend: string): Promise<Set<string>> {
-  const { model } = await parseString(src, { validate: false });
+  const { model } = await parseString(withPlurals(src), { validate: false });
   const loom = enrichLoomModel(lowerModel(model));
   const sys = loom.systems[0]!;
   const dep = sys.deployables.find((d) => d.name === backend)!;
@@ -84,7 +85,7 @@ describe("frontend read hooks target a served route", () => {
         design,
         invocation: "ddd",
       });
-      const files = await generateSystemFiles(src);
+      const files = await generateSystemFiles(withPlurals(src));
       const served = await servedGets(src, "api");
       const hooks = hookGets(files, "web_app");
       // Vacuity guard: the scan reached the modules and found the paged read.
@@ -113,7 +114,7 @@ system P {
 
   it("pagedHandler + pagedRoute: the paged hook calls the projections route", async () => {
     const src = FIXTURE(", pagedRoute(of: MyThings)");
-    const files = await generateSystemFiles(src);
+    const files = await generateSystemFiles(withPlurals(src));
     const hooks = hookGets(files, "web");
     expect(hooks).toContain("/api/things/projections/my_things");
     const served = await servedGets(src, "api");
@@ -153,7 +154,7 @@ system P {
       );
 
   async function unrouted(src: string): Promise<string[]> {
-    const { model } = await parseString(src, { validate: false });
+    const { model } = await parseString(withPlurals(src), { validate: false });
     const { validateLoomModel } = await import("../../../src/ir/validate/validate.js");
     return validateLoomModel(enrichLoomModel(lowerModel(model)))
       .filter((d) => d.code === "loom.ui-read-unresolved")
@@ -173,7 +174,7 @@ system P {
   });
 
   it("pagedHandler without pagedRoute: no route, so no hook at all", async () => {
-    const files = await generateSystemFiles(FIXTURE(""));
+    const files = await generateSystemFiles(withPlurals(FIXTURE("")));
     const thing = files.get("web/src/api/thing.ts") ?? "";
     expect(thing).toContain("useThingById");
     expect(thing).not.toContain("PageMyThings");

@@ -25,3 +25,7 @@ system O {
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: dotnet { persistence: dapper } contexts: [C] dataSources: [st] serves: A port: 4000 }
 }
+
+language Domain {
+  term Req { plural: Reqs }
+}

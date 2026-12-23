@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesOnBackends } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const FIXTURE = `
 system TV {
@@ -29,7 +30,7 @@ system TV {
 // One model, generated once per backend: the deployable `h` re-targeted and
 // renamed to `d` (.NET) and `p` (Phoenix).
 const generate = () =>
-  generateSystemFilesOnBackends(FIXTURE, "h", { node: "h", dotnet: "d", elixir: "p" });
+  generateSystemFilesOnBackends(withPlurals(FIXTURE), "h", { node: "h", dotnet: "d", elixir: "p" });
 
 function findFile(files: Map<string, string>, pattern: RegExp): string {
   for (const [k, v] of files) if (pattern.test(k)) return v;

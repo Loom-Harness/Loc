@@ -1,0 +1,2 @@
+d: requires on POST /api/tickets/{id}/escalate :: no claim values satisfy currentUser.id == "00000000-0000-0000-0000-000000000000"
+d: requires on POST /api/tickets/{id}/triage :: no claim values satisfy currentUser.levels.count == 0 && currentUser.role == "agent"

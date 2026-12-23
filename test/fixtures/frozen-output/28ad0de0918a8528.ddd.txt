@@ -79,4 +79,8 @@ system MergePatchGateScaffolded {
     expect(api.vaults.getById(v)).toThrow(404)
   }
 }
+language Domain {
+  term Budget { plural: Budgets }
+  term Vault { plural: Vaults }
+}
 // loom-test-source: test/fixtures/corpus/merge-patch-gate-scaffolded.ddd

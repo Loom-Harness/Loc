@@ -187,3 +187,11 @@ system SimpleAuth {
     expect(api.vaults.all().items.length).toBe(1)
   }
 }
+
+language Domain {
+  term Ticket { plural: Tickets }
+  term Memo { plural: Memos }
+  term Note { plural: Notes }
+  term Budget { plural: Budgets }
+  term Vault { plural: Vaults }
+}

@@ -389,4 +389,8 @@ system TargetReservedWords {
     port: 4000
   }
 }
+language Domain {
+  term Keywords { plural: Keywordses }
+  term Verbs { plural: Verbses }
+}
 // loom-test-source: test/fixtures/corpus/target-reserved-words.ddd

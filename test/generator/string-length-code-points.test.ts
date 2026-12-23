@@ -3,6 +3,7 @@ import {
   generateSystemFilesPyRoles as generateSystemFiles,
   generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends,
 } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 // ---------------------------------------------------------------------------
 // A string `.length` counts Unicode CODE POINTS, on every backend, in both
@@ -53,7 +54,7 @@ const SOURCE = `
 let cache: Map<string, string> | undefined;
 async function gen(): Promise<Map<string, string>> {
   if (!cache)
-    cache = await generateSystemFilesOnBackends(SOURCE, "nodeApi", {
+    cache = await generateSystemFilesOnBackends(withPlurals(SOURCE), "nodeApi", {
       node: "nodeApi",
       dotnet: "dotnetApi",
       java: "javaApi",
@@ -124,7 +125,7 @@ describe("string .length is code points — node/Hono", () => {
     // ZodEffects WRAPPER with no `.regex` on it, so `.refine(…).regex(/…/)`
     // is a type error there.  The length invariant is declared FIRST in the
     // fixture; the emitter must still order the refine last.
-    const all = await generateSystemFiles(REGEX_AND_LENGTH);
+    const all = await generateSystemFiles(withPlurals(REGEX_AND_LENGTH));
     const routes = all.get(
       [...all.keys()].find((k) => k.endsWith("node_api/cat-api/person.routes.ts"))!,
     )!;

@@ -47,6 +47,8 @@ system SourceMapDemo {
 
   deployable dotnetApi { platform: dotnet contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
 }
+
+language Domain { term Order { plural: Orders } term Product { plural: Products } }
 `;
 
 const ORDER_CS_PATH = "dotnet_api/Orders/Domain/Orders/Order.cs";

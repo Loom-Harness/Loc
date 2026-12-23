@@ -81,4 +81,9 @@ system ContainedPartRebuild {
     expect(none.items.length).toBe(0)
   }
 }
+language Domain {
+  term Cart { plural: Carts }
+  term Line { plural: Lines }
+  term Note { plural: Notes }
+}
 // loom-test-source: test/fixtures/corpus/contained-part-rebuild.ddd

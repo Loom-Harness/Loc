@@ -15,12 +15,13 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = readFileSync("test/e2e/fixtures/java-build/single-containment.ddd", "utf8");
 
 describe("java generator — single containment (root-declared)", () => {
   it("passes validation (the gate now covers part-declared single containments only)", async () => {
-    const loom = await buildLoomModel(SRC);
+    const loom = await buildLoomModel(withPlurals(SRC));
     const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
     expect(errors).toEqual([]);
   });
@@ -35,14 +36,14 @@ describe("java generator — single containment (root-declared)", () => {
         }
         entity Label { zpl: string }`,
     );
-    const loom = await buildLoomModel(nested);
+    const loom = await buildLoomModel(withPlurals(nested));
     // No longer gated — a nested part FKs to its DIRECT parent (the sibling
     // part), so the JPA join column matches the Flyway DDL (DEBT-15).
     expect(
       validateLoomModel(loom).some((d) => d.code === "loom.java-single-containment-unsupported"),
     ).toBe(false);
 
-    const files = await generateSystemFiles(nested);
+    const files = await generateSystemFiles(withPlurals(nested));
     const label = [...files.entries()].find(([k]) => k.endsWith("/Label.java"))?.[1];
     expect(label).toBeDefined();
     // Owning side + read-only mirror reference the DIRECT parent (Shipment), not

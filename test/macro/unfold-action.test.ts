@@ -88,6 +88,8 @@ context Sales {
     subject: string
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
     const unfolded = await unfold(source, "softDelete");
     // The softDelete macro call is gone; the capability remains:
@@ -105,6 +107,8 @@ context Sales {
     subject: string
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
     const unfolded = await unfold(source, "softDelete");
     const reparseResult = await validate(unfolded);
@@ -130,6 +134,8 @@ system Demo {
   }
   ui Admin has scaffold(subdomains: [Sales]) { }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
     const unfolded = await unfold(source, "scaffold");
     // The composer call is gone, replaced by the per-module child:
@@ -161,6 +167,8 @@ system Demo {
   }
   ui Admin has scaffold(subdomains: [Sales]) { }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
     let result = await unfold(source, "scaffold");
     expect(result).toMatch(/has scaffoldSubdomain\(of: Sales\)/);
@@ -201,6 +209,8 @@ context Sales has softDelete {
     name: string
   }
 }
+
+language Domain { term Order { plural: Orders } term Customer { plural: Customers } }
 `;
     const unfolded = await unfold(source, "softDelete");
     expect(unfolded).not.toMatch(/context Sales[^{]*has softDelete/);
@@ -227,6 +237,8 @@ context Sales has softDelete {
     subject: string
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
     let result = await unfold(source, "softDelete");
     expect(result).toMatch(/aggregate Order has softDelete/);
@@ -255,6 +267,8 @@ system D {
     }
   }
 }
+
+language Domain { term Invoice { plural: Invoices } term Org { plural: Orgs } }
 `;
     const unfolded = await unfold(source, "tenantOwned", "Unfold capability");
     // The clause is gone; the members materialized as source:
@@ -305,6 +319,8 @@ context Sales {
     subject: string
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
     const unfolded = await unfold(source, "softDeletable", "Unfold capability");
     expect(unfolded).toMatch(/has softDelete \{/);
@@ -329,6 +345,8 @@ context Sales {
     }
   }
 }
+
+language Domain { term Order { plural: Orders } term Sweep { plural: Sweeps } }
 `;
     await expect(unfold(source, "softDeletable", "Unfold capability")).rejects.toThrow(
       /no unfold action/,
@@ -350,6 +368,8 @@ context Sales {
   }
 }
 capability tenantOwned { archived: bool }
+
+language Domain { term Order { plural: Orders } }
 `;
     const unfolded = await unfold(source, "tenantOwned", "Unfold capability");
     expect(unfolded).toMatch(/archived: bool/);
@@ -364,6 +384,8 @@ context Sales has pagedHandler(of: TopInRegion, requires: Staff) {
   criterion InRegion(rgn: string) of Order = region == rgn
   retrieval TopInRegion(rgn: string) of Order { where InRegion(rgn)  sort: [rank desc] }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
     const unfolded = await unfold(source, "pagedHandler");
     expect(unfolded).not.toContain("pagedHandler");
@@ -381,6 +403,8 @@ context Shop has getHandler(of: ByCode, requires: Staff) {
   policy Staff(): bool = true
   criterion ByCode(code: string) of Order = this.code == code
 }
+
+language Domain { term Order { plural: Orders } }
 `;
     const unfolded = await unfold(source, "getHandler");
     expect(unfolded).not.toContain("getHandler");
@@ -399,6 +423,8 @@ context Shop has getHandler(of: Item, key: "sku") {
     unique (sku)
   }
 }
+
+language Domain { term Item { plural: Items } }
 `;
     const unfolded = await unfold(source, "getHandler");
     expect(unfolded).not.toContain("getHandler");
@@ -424,7 +450,9 @@ system S {
       policy { allow share on Doc when currentUser.role == manager }
     }
   }
-}`;
+}
+language Domain { term Org { plural: Orgs } term Doc { plural: Docs } }
+`;
     // A fresh workspace: an earlier case in this file declares its own
     // `capability tenantOwned`, which a shared workspace would resolve here.
     const fresh = createDddServices(NodeFileSystem);
@@ -474,6 +502,8 @@ context Sales {
     subject: string
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
     const result = await validate(source);
     const document = result.document;
