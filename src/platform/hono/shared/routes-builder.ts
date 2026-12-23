@@ -2857,7 +2857,9 @@ const QUERY_PRIMITIVE: Record<WirePrimitive, string> = {
   bool: QUERY_BOOL,
   datetime: `z.coerce.date(${queryMismatch("datetime")})`,
   date: QUERY_DATE,
-  guid: "z.string()",
+  // A `guid` lands in a `uuid` column: a value that is none is a 422 here, not
+  // a driver error.
+  guid: T.UuidString,
   json: "z.unknown()",
   File: FILE_REF_ZOD,
   // A request never carries the history entry record (`loom.audit-entry-position`).
@@ -2873,7 +2875,7 @@ export const BODY_PRIMITIVE: Record<WirePrimitive, string> = {
   bool: "z.boolean()",
   datetime: BODY_DATETIME,
   date: BODY_DATE,
-  guid: "z.string()",
+  guid: T.UuidString,
   json: "z.unknown()",
   File: FILE_REF_ZOD,
   // A request never carries the history entry record (`loom.audit-entry-position`).
