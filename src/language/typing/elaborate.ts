@@ -1007,16 +1007,16 @@ export class Elaborator {
       return this.thisType(scope) ?? Ty.unknown("unresolved-name");
     const local = scope.lookup(name);
     if (local) return local.ty;
-    // Ambient resource handles serving this context — after the lexical
-    // binders (ruling D7: a param or `let` named like a resource shadows it,
-    // as lowering resolves it), ahead of the enclosing record's fields.
-    const res = this.index.resourcesFor(f.ctx).find((r) => r.name === name);
-    if (res) return Ty.record({ of: "resource", ref: res });
     // A `test e2e` client root is typed with its `<handle>.<verb>(…)` call
     // (`e2eApiCall` / `e2eUiCall`); bare, it is no value.
     if (f.e2e && isE2eClient(name)) return Ty.unknown("no-rule");
     const member = f.owner ? this.ownerMember(f.owner, name, scope) : undefined;
     if (member) return member;
+    // An ambient resource handle serving this context: an outer name, so a
+    // lexical binding and a member of the enclosing record both shadow it, as
+    // lowering resolves it (`ambientResourceKind`).
+    const res = this.index.resourcesFor(f.ctx).find((r) => r.name === name);
+    if (res) return Ty.record({ of: "resource", ref: res });
     // A store named as a value (`Cart.lines` heads resolve here).
     if (f.ui) {
       const store = this.storeNamed(name, node);

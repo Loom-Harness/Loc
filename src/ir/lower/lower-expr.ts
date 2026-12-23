@@ -3025,14 +3025,19 @@ export function boundApiOf(name: string, env: Env): { boundApi?: string } {
 }
 
 /** The kind of the ambient resource handle `name` names, or `undefined` when
- *  no resource of that name is in scope OR a lexical binder (a param, a `let`,
- *  an absence-match alias) shadows it — ruling D7.  The single test every
- *  "is this head a resource handle" site asks, so the expression path and the
- *  two statement paths (`lower-stmt.ts`, `lower-workflow.ts`) cannot disagree
- *  about what a shadowed name means. */
+ *  no resource of that name is in scope or an inner name shadows it: a lexical
+ *  binder (a param, a `let`, an absence-match alias), or a data member of the
+ *  enclosing aggregate / part / value object / workflow / projection.  The
+ *  single test every "is this head a resource handle" site asks, so the
+ *  expression path and the two statement paths (`lower-stmt.ts`,
+ *  `lower-workflow.ts`) cannot disagree about what a shadowed name means. */
 export function ambientResourceKind(name: string, env: Env): DataSourceKind | undefined {
-  if (env.locals.has(name) || env.refAliases?.has(name)) return undefined;
-  return env.resources?.get(name);
+  const kind = env.resources?.get(name);
+  if (!kind || env.locals.has(name) || env.refAliases?.has(name)) return undefined;
+  const owner = ownerOfEnv(env);
+  const shadowed =
+    owner && ownerMembersOf(owner, env).some((m) => dataMemberRef(m, name, false) !== undefined);
+  return shadowed ? undefined : kind;
 }
 
 /** The enclosing entity / value object / workflow / projection a bare name or `this.` read resolves against. */
@@ -3155,15 +3160,9 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
     return { kind: "ref", name, refKind, type: local.type };
   }
   // Ambient resource handle (`files`, `jobs`, …) — a `resource X { for:
-  // <thisCtx>, … }` declaration in scope.  Resolved AFTER the lexical binders
-  // above (ruling D7): a param or `let` named like a resource shadows it, the
-  // way any inner binding shadows an outer name.  It used to be resolved
-  // first ("not shadowable"), so `create(name, st) { st := st }` next to a
-  // `resource st` lowered the RHS to the resource handle and the lifecycle
-  // gate reported a spurious `loom.lifecycle-body-dropped`.  Still ahead of
-  // the enclosing entity's fields.  The type is a synthetic marker; a
-  // `.verb(...)` call on this ref lowers to a `resource-op` (see
-  // `applySuffixToRecv`).
+  // <thisCtx>, … }` declaration in scope, unless an inner name shadows it
+  // (`ambientResourceKind`).  The type is a synthetic marker; a `.verb(...)`
+  // call on this ref lowers to a `resource-op` (see `applySuffixToRecv`).
   const resourceKind = ambientResourceKind(name, env);
   if (resourceKind) {
     const boundApi = env.resourceApis?.get(name);
