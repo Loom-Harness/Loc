@@ -155,8 +155,7 @@
       "status": 200,
       "body": {
         "handle": "ann",
-        "id": "<volatile:key>",
-        "rowVersion": 5
+        "id": "<volatile:key>"
       }
     },
     {

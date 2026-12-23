@@ -429,7 +429,6 @@ exists-cross-context.ddd d/core-api/routes.ts repository desk/pass.repository
 exists-cross-context.ddd d/core-api/routes.ts repository docs/doc.repository
 exists-gate-in-transaction.ddd d/desks-api/routes.ts host-schema host/schema
 exists-gate-in-transaction.ddd d/desks-api/routes.ts repository desks/seat.repository
-exists-gate-in-transaction.ddd d/desks-api/seat.routes.ts aggregate desks/seat
 exists-gate-in-transaction.ddd d/desks-api/seat.routes.ts host-schema host/schema
 exists-gate-in-transaction.ddd d/desks-api/seat.routes.ts repository desks/seat.repository
 exists-quantifier.ddd d/shop-api/category.routes.ts repository shop/category.repository

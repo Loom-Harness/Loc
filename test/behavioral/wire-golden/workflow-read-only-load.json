@@ -18,8 +18,7 @@
       "status": 200,
       "body": {
         "id": "<volatile:key>",
-        "name": "Dana",
-        "rowVersion": 1
+        "name": "Dana"
       }
     },
     {
@@ -38,8 +37,7 @@
         "items": [
           {
             "id": "<volatile:key>",
-            "name": "Dana",
-            "rowVersion": 1
+            "name": "Dana"
           }
         ],
         "page": 1,
@@ -95,8 +93,7 @@
         "items": [
           {
             "id": "<volatile:key>",
-            "name": "Dana",
-            "rowVersion": 1
+            "name": "Dana"
           }
         ],
         "page": 1,
@@ -112,8 +109,7 @@
       "status": 200,
       "body": {
         "id": "<volatile:key>",
-        "name": "Dana",
-        "rowVersion": 1
+        "name": "Dana"
       }
     },
     {
@@ -159,8 +155,7 @@
         "items": [
           {
             "id": "<volatile:key>",
-            "name": "Dana",
-            "rowVersion": 1
+            "name": "Dana"
           }
         ],
         "page": 1,
@@ -192,8 +187,7 @@
       "status": 200,
       "body": {
         "id": "<volatile:key>",
-        "name": "Cy",
-        "rowVersion": 2
+        "name": "Cy"
       }
     },
     {
@@ -212,8 +206,7 @@
         "items": [
           {
             "id": "<volatile:key>",
-            "name": "Dana",
-            "rowVersion": 1
+            "name": "Dana"
           }
         ],
         "page": 1,

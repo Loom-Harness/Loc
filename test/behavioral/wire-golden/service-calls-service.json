@@ -41,8 +41,7 @@
         "items": [
           {
             "handle": "dana",
-            "id": "<volatile:key>",
-            "rowVersion": 1
+            "id": "<volatile:key>"
           }
         ],
         "page": 1,
@@ -65,8 +64,7 @@
       "status": 200,
       "body": {
         "handle": "kim",
-        "id": "<volatile:key>",
-        "rowVersion": 2
+        "id": "<volatile:key>"
       }
     },
     {
