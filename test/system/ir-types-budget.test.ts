@@ -35,7 +35,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // aggregate), an observer's `guard` without a `when`, and its
   // `capabilityOrigin` on a hand-written one, as for a precondition, and an
   // `in { … }` test line's `org` and `reason` (each absent when the line omits it).
-  "aggregate.ts": 20,
+  // A `fail send` test line's `context` is absent when the author writes the
+  // record unqualified.
+  "aggregate.ts": 21,
 
   // Kept: the read clauses a find may lack (`requires`, `filter`,
   // `criterionRef`, `defaultSort`) and its four synthesis flags, the history
@@ -125,7 +127,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   "ui.ts": 18,
 
   // `QueryHandlerIR.origin`: present only on a handler a macro wrote.
-  "workflow.ts": 11,
+  // `WorkflowIR.instanceTenancy`: present only on a workflow whose instance
+  // rows carry an org.
+  "workflow.ts": 12,
 
   // `projection-let`'s `args` (only a parameterised query-time projection) and
   // `single` (only `P.get()`).

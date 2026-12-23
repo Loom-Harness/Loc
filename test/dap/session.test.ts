@@ -138,6 +138,11 @@ describe("LoomDebugSession", () => {
       expect(dispatch("stackTrace", { threadId: 1 }).success).toBe(true);
       expect(dispatch("configurationDone").success).toBe(true);
     });
+
+    it("reads an absent `pathFormat` as `path`, and still refuses `uri`", () => {
+      expect(dispatch("initialize", { adapterID: "loom" }).success).toBe(true);
+      expect(dispatch("initialize", { adapterID: "loom", pathFormat: "uri" }).success).toBe(false);
+    });
   });
 
   describe("initializeRequest", () => {

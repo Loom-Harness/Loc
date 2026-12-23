@@ -264,7 +264,7 @@ function primitiveSchema(name: string, dir: Direction, used: Used): Schema {
     case "date":
       return response ? { type: "string" } : { type: "string", format: "date" };
     case "guid":
-      return { type: "string" };
+      return used.uuidGuids && !response ? UUID : { type: "string" };
     case "json":
       return {};
     case "File":
@@ -341,6 +341,9 @@ interface Used {
    *  value is `$ref` or `null` (`docs/decisions/D-ABSENCE-MODEL.md`), and
    *  money is a `decimal` string.  A frozen backend's reference is unchanged. */
   live: boolean;
+  /** The deployable's server refuses a `guid` input that is no uuid, and says
+   *  `format: uuid` for it (a frozen backend does neither). */
+  uuidGuids: boolean;
 }
 
 /** An object schema over `fields`, `required` listing the ones a client must send. */
@@ -1291,6 +1294,7 @@ function renderOpenApi(
       payloads: new Set(),
       audit: false,
       live: factsFor(d.platform)?.frozen !== true,
+      uuidGuids: factsFor(d.platform)?.frozen === false,
     },
   };
   const reqName = requestComponentNamer(merged);
