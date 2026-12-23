@@ -1,0 +1,3 @@
+d: concurrency on GET /api/accounts/{id} :: no caller the row rules and filters admit reaches the row to GET /api/accounts/{{row_id}}
+d: concurrency on POST /api/accounts/{id}/update :: no caller the row rules and filters admit reaches the row to GET /api/accounts/{{row_id}}
+d: merge-patch on POST /api/accounts/{id}/update :: no caller the row rules and filters admit reaches the row to POST /api/accounts/{{row_id}}/update

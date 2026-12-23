@@ -200,7 +200,7 @@ function stmtLabel(stmt: Statement, expr: Expression): string {
   if (stmt.$type === "LetStmt") return `let ${(stmt as { name: string }).name} = ${printExpr(expr)}`;
   if (stmt.$type === "RequiresStmt") return `requires ${printExpr(expr)}`;
   if (stmt.$type === "PreconditionStmt") return `precondition ${printExpr(expr)}`;
-  if (stmt.$type === "ReturnStmt") return `return ${printExpr(expr)}`;
+  if (stmt.$type === "ReturnStmt") return `${(stmt as { fail: boolean }).fail ? "fail" : "return"} ${printExpr(expr)}`;
   if (stmt.$type === "AssignOrCallStmt") {
     const a = stmt as AssignOrCallStmt;
     return `${a.target?.$cstNode?.text ?? ""} ${a.op ?? "="} ${printExpr(expr)}`;

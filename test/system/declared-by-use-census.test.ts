@@ -17,7 +17,10 @@ import { expectReach } from "../_helpers/census-reach.js";
 
 const ROOT = path.resolve(__dirname, "../..");
 
-const DECLARED_BY_USE = ["src/platform/mock/aggregate-routes.ts"];
+const DECLARED_BY_USE = [
+  "src/platform/hono/shared/projection-builder.ts",
+  "src/platform/mock/aggregate-routes.ts",
+];
 
 const REFUSED: Readonly<Record<string, RegExp>> = {
   "an import line under a condition or from a list":

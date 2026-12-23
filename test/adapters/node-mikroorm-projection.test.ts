@@ -72,17 +72,17 @@ describe("MikroORM folded-projection read model", () => {
   it("folds via the EntityManager (findOne/upsert), not drizzle", async () => {
     const proj = (await emit(sys("mikroorm"))).get("api/host/projections.ts")!;
     expect(proj).toContain('import type { EntityManager } from "@mikro-orm/postgresql";');
-    expect(proj).toContain('import { OrderBoardRow } from "./entities";');
+    expect(proj).toContain('import { OrderBoardRow as _OrderBoardRow } from "./entities";');
     // no drizzle imports on the mikro path.
     expect(proj).not.toContain('from "drizzle-orm"');
     expect(proj).not.toContain("import * as schema");
     // load/save over the EntityManager.
-    expect(proj).toContain("const row = await db.findOne(OrderBoardRow, { orderRef: key });");
-    expect(proj).toContain("await db.upsert(OrderBoardRow, state);");
+    expect(proj).toContain("const row = await db.findOne(_OrderBoardRow, { orderRef: key });");
+    expect(proj).toContain("await db.upsert(_OrderBoardRow, state);");
     // the fold allocates a fresh typed Row on a not-yet-seen key (no cast), then
     // applies the carried assigns.
     expect(proj).toContain(
-      "const state = (await loadOrderBoard(__em, __key)) ?? Object.assign(new OrderBoardRow(), { orderRef: __key });",
+      "const state = (await loadOrderBoard(__em, __key)) ?? Object.assign(new _OrderBoardRow(), { orderRef: __key });",
     );
     // no type-erasing cast on the allocate.
     expect(proj).not.toContain("as unknown as OrderBoardState");
@@ -97,12 +97,12 @@ describe("MikroORM folded-projection read model", () => {
     expect(proj).toContain(
       "export async function readOrderBoardRows(db: EntityManager): Promise<OrderBoardRow[]> {",
     );
-    expect(proj).toContain("return (await db.fork().find(OrderBoardRow, {})) as OrderBoardRow[];");
+    expect(proj).toContain("return (await db.fork().find(_OrderBoardRow, {})) as OrderBoardRow[];");
     expect(proj).toContain(
       "export async function readOrderBoardRow(db: EntityManager, key: string): Promise<OrderBoardRow | undefined> {",
     );
     expect(proj).toContain(
-      "return ((await db.fork().findOne(OrderBoardRow, { orderRef: key })) ?? undefined) as OrderBoardRow | undefined;",
+      "return ((await db.fork().findOne(_OrderBoardRow, { orderRef: key })) ?? undefined) as OrderBoardRow | undefined;",
     );
     const files = await emit(sys("mikroorm"));
     const routes = files.get("api/a/routes.ts")!;

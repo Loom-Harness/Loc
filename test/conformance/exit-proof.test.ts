@@ -35,6 +35,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { conform } from "../../src/cli/conform/index.js";
 import type { GateReport } from "../../src/conformance/gate.js";
 import type { HarnessConfig } from "../../src/conformance/harness-contract.js";
+import { findingKey } from "../../src/conformance/sweep.js";
 import type { EnrichedLoomModel } from "../../src/ir/types/loom-ir.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { exitGateSource } from "./exit-model.js";
@@ -70,6 +71,8 @@ interface GateModel {
   /** Rule kinds a pass must carry, so it is not vacuous. */
   readonly kinds: readonly string[];
   readonly leaks: readonly PlantedLeak[];
+  /** What the report says of the attack sweep's run. */
+  readonly sweep: object;
 }
 
 const MODELS: readonly GateModel[] = [
@@ -87,12 +90,14 @@ const MODELS: readonly GateModel[] = [
       "merge-patch",
     ],
     leaks: PLANTED_LEAKS,
+    sweep: { documents: { served: true, onlyServed: [], onlyReference: [] } },
   },
   {
     name: "member",
     source: memberGateSource,
     kinds: ["authn", "tenancy", "requires", "concurrency"],
     leaks: MEMBER_PLANTED_LEAKS,
+    sweep: { skipped: expect.stringContaining("membership row") },
   },
 ];
 
@@ -114,6 +119,8 @@ describe.skipIf(!ENABLED).each(MODELS)("conformance gate on the $name model (nod
         OIDC_ISSUER: "{issuer}",
         OIDC_CLIENT_ID: "{clientId}",
         SECURE_TRANSPORT: "false",
+        // Lets the gate read the app's own document beside the reference.
+        SCRAPE_TOKEN: "exit-proof",
       },
       readyPath: "/ready",
       readyTimeoutMs: 120_000,
@@ -152,13 +159,15 @@ describe.skipIf(!ENABLED).each(MODELS)("conformance gate on the $name model (nod
       failed.map((r) => `${r.id} [${r.rule.statement}] ${r.failures[0]?.message ?? ""}`),
     ).toEqual([]);
     expect(report.wire).toEqual([]);
+    expect(report.sweep?.findings.map((f) => f.message)).toEqual([]);
+    expect(report.sweep?.run).toMatchObject(model.sweep);
     expect(report.verdict).toBe("pass");
     const kinds = new Set(report.results.map((r) => r.rule.kind));
     for (const k of model.kinds) expect(kinds, k).toContain(k);
   }, 300_000);
 
   for (const leak of model.leaks) {
-    it(`fails the planted leak "${leak.name}", naming ${leak.rule}`, async () => {
+    it(`fails the planted leak "${leak.name}", naming ${leak.rule ?? leak.sweep}`, async () => {
       const backups = new Map<string, string>();
       try {
         for (const e of leak.edits) {
@@ -176,7 +185,11 @@ describe.skipIf(!ENABLED).each(MODELS)("conformance gate on the $name model (nod
         }
         const report = await conform(loom, { config: config() });
         expect(report.verdict).toBe("fail");
-        expect([...failingRules(report)]).toContain(leak.rule);
+        if (leak.rule) expect([...failingRules(report)]).toContain(leak.rule);
+        else expect([...failingRules(report)]).toEqual([]);
+        const swept = (report.sweep?.findings ?? []).map(findingKey);
+        if (leak.sweep) expect(swept).toContain(leak.sweep);
+        else expect(swept).toEqual([]);
       } finally {
         for (const [path, orig] of backups) {
           copyFileSync(orig, path);
