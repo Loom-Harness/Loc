@@ -55,6 +55,7 @@ import {
 import type { TerminalReturns } from "../../language/handler-return.js";
 import { handlerReturnGuard, isEarlyFail, terminalReturns } from "../../language/handler-return.js";
 import { queryNamesOf } from "../../language/repo-query-arg.js";
+import { menuValue } from "../../language/validators/value-menus.js";
 import { repositoryName, upperFirst } from "../../util/naming.js";
 import {
   namedRepoCallOp,
@@ -177,7 +178,7 @@ export function lowerWorkflow(wf: Workflow, env: Env, ctx: BoundedContext): Work
     name: wf.name,
     params: primary?.params ?? [],
     transactional: !!wf.transactional,
-    isolation: wf.isolation as IsolationLevel | undefined,
+    isolation: menuValue(wf, "isolation") as IsolationLevel | undefined,
     statements: primary?.statements ?? [],
     savesAtExit: primary?.savesAtExit ?? [],
     creates,
@@ -291,7 +292,8 @@ function ctxAggRepoMaps(ctx: BoundedContext): {
 
 /** `isolation(<level>)` on a command handler's header. */
 function isolationOf(h: CommandHandler): Pick<CommandHandlerIR, "isolation"> {
-  return h.isolation ? { isolation: h.isolation as IsolationLevel } : {};
+  const level = menuValue(h, "isolation");
+  return level ? { isolation: level as IsolationLevel } : {};
 }
 
 /** Lower a top-level `commandHandler name(params): T { … }` application-layer
