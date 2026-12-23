@@ -148,11 +148,26 @@ interface DomainBlock {
   context: string;
   /** The `api` the backend deployable serves and the scaffolded pages call. */
   api: { name: string; source: string };
+  /** The aggregates, to declare each one's plural. */
+  aggregates: readonly string[];
+}
+
+/** The `language` block of a starter.  A name is exposed exactly as written
+ *  unless it declares a plural, so every starter aggregate declares one. */
+function languageBlock(aggregates: readonly string[]): string {
+  const terms = aggregates.map((a) => `  term ${a} { plural: ${a}s }`).join("\n");
+  return `
+// The plural each name is exposed under: routes, tables, pages.
+language Domain {
+${terms}
+}
+`;
 }
 
 function blankDomain(): DomainBlock {
   return {
     context: "Notes",
+    aggregates: ["Note"],
     // The scaffolded pages call a named api, so even the smallest starter
     // declares one.
     api: { name: "NotesApi", source: `  api NotesApi has routes(of: Core) { }` },
@@ -171,6 +186,7 @@ function blankDomain(): DomainBlock {
 function crudDomain(): DomainBlock {
   return {
     context: "Projects",
+    aggregates: ["Project", "Task"],
     api: {
       name: "TasksApi",
       // The api half of the paged read: the GET route bound to the handler
@@ -354,7 +370,7 @@ system ${sys} {
     design: shadcn
   }
 }
-`;
+${languageBlock(["Organization", "Project"])}`;
 }
 
 /** Render the starter `.ddd` source for the chosen template + platform. */
@@ -396,7 +412,7 @@ ${domain.api.source}
 
 ${deployment}
 }
-`;
+${languageBlock(domain.aggregates)}`;
 }
 
 /** README § for a starter with no auth yet: how to add it. */

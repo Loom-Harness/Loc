@@ -301,3 +301,20 @@ describe("ddd new — the signed-in, multi-tenant starter", () => {
     fs.rmSync(tmp, { recursive: true });
   });
 });
+
+// A missing term raises no diagnostic: the name is exposed as written
+// (`/api/project`), while the starter's README says `/api/projects`.
+describe("ddd new — every starter aggregate declares its plural", () => {
+  it.each(["blank", "crud", "tenant"] as const)("%s", (template) => {
+    const src = renderStarter({
+      name: "app",
+      template,
+      platform: "node",
+      design: "shadcn",
+      invocation: "ddd",
+    });
+    const aggregates = [...src.matchAll(/^\s*aggregate (\w+)/gm)].map((m) => m[1]);
+    expect(aggregates.length).toBeGreaterThan(0);
+    for (const name of aggregates) expect(src).toContain(`term ${name} { plural: ${name}s }`);
+  });
+});
