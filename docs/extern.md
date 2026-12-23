@@ -5,7 +5,7 @@ DSL — talking to a third-party service, picking a strategy from a config
 table, calling an internal billing engine — declare it `extern`:
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
     customerId: string
     status: OrderStatus
     placedAt: datetime
@@ -386,27 +386,26 @@ it needs.  Re-home such an op by deleting it from the aggregate and declaring a
 
 ## Calling an extern from a workflow
 
-A workflow can invoke a parameterless extern op as if it were any
+A workflow sends the command whose handler calls the extern op, as for any
 other public operation:
 
 ```ddd
 workflow PlaceAndConfirm {
   create(orderId: Order id) {
-    let order = Order.get(orderId)
-    order.confirm()   // confirm() is extern — workflow runs the dance
+    send ConfirmOrderCommand { id: orderId }   // confirm() is extern — the aggregate runs the dance
   }
 }
 ```
 
 The generators emit the same lifecycle the auto HTTP route does on **every
-backend**: load → preconditions → user hook → invariant re-assertion →
-workflow's normal save-at-exit.  `extern` is now aggregate-owned on all five
-backends, so the workflow op-call is a plain `order.confirm()` — the operation
-method runs preconditions → hook → invariants internally, identical to a
+backend**: load → preconditions → user hook → invariant re-assertion → save.
+`extern` is aggregate-owned on all five backends, so the handler's op-call is a
+plain `o.confirm()` — the operation method runs preconditions → hook → invariants internally, identical to a
 non-extern op-call, with no injected handler or dispatch dance.
 
-Parameterized externs work too — the workflow passes the domain-typed args
-straight to the aggregate method (`order.deduct(amount)`).
+Parameterized externs work too — the command carries the domain-typed args and
+its handler passes them straight to the aggregate method
+(`o.deduct(cmd.amount)`).
 
 ## `extern` application-layer handlers (commandHandler / queryHandler)
 
@@ -421,7 +420,7 @@ dispatch calls it, preserving your implementation across regenerations.
 ```ddd
 subdomain Sales {
   context Ordering has handlers {
-    aggregate Order { code: string }
+    aggregate Order is optimisticallyConcurrent { code: string }
 
     // The signature is the contract; the impl is yours.  The body, when
     // there is one, holds only the `requires` gates checked before it runs.

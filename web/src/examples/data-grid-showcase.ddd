@@ -15,7 +15,7 @@ system GridDemo {
         context Orders has handlers {
             enum Tier { Bronze, Silver, Gold }
 
-            aggregate Customer {
+            aggregate Customer is optimisticallyConcurrent {
                 name: string
                 tier: Tier
                 sequence: int

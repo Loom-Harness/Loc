@@ -12,7 +12,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system Shop {
   subdomain Sales { context Ordering has handlers {
-    aggregate Order { code: string  qty: int }
+    aggregate Order is optimisticallyConcurrent { code: string  qty: int }
     test "persists and reads back an order" {
       let o = Order.create(code: "abc", qty: 2)
       let found = Order.find(o.id)
@@ -61,16 +61,22 @@ describe("Hono: context integration test emission (Phase 3a)", () => {
     const withWorkflow = `
 system Ship {
   subdomain F { context Fulfillment has handlers {
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       customerId: string  status: string
       operation place() { precondition status == "Draft"  status := "Placed"  emit OrderPlaced { order: id, at: now() } }
     }
-    aggregate Shipment { orderRef: Order id  status: string }
+    aggregate Shipment is optimisticallyConcurrent { orderRef: Order id  status: string }
     event OrderPlaced { order: Order id, at: datetime }
     channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: log }
+    command CreateShipment { orderRef: Order id  status: string }
+    commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+      let o = Shipment.create(orderRef: cmd.orderRef, status: cmd.status)
+      return o.id
+    }
+
     workflow OrderFulfillment {
       orderId: Order id
-      create(p: OrderPlaced) by p.order { let s = Shipment.create(orderRef: p.order, status: "Pending") }
+      create(p: OrderPlaced) by p.order { send CreateShipment { orderRef: p.order, status: "Pending" } }
     }
     test "placing transitions to Placed" {
       let o = Order.create(customerId: "c1", status: "Draft")
@@ -106,13 +112,19 @@ system Ship {
     const noReactor = `
 system Shop {
   subdomain Sales { context Ordering has handlers {
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       code: string  qty: int
       operation bump() { qty := qty + 1  emit OrderBumped { order: id } }
     }
     event OrderBumped { order: Order id }
+    command CreateOrder { code: string  qty: int }
+    commandHandler CreateOrder(cmd: CreateOrder): Order id {
+      let o = Order.create(code: cmd.code, qty: cmd.qty)
+      return o.id
+    }
+
     workflow placeOrder {
-      create(code: string) { let o = Order.create(code: code, qty: 1) }
+      create(code: string) { send CreateOrder { code: code, qty: 1 } }
     }
     test "persists and reads back an order" {
       let o = Order.create(code: "abc", qty: 2)
@@ -144,10 +156,10 @@ const DOCKING = (body: string) => `
 system Ports {
   subdomain Harbour { context Docking has handlers {
     enum Size { Small, Large }
-    aggregate Ship has crud { name: string  size: Size }
+    aggregate Ship is optimisticallyConcurrent, has crud { name: string  size: Size }
     valueObject Berth { ship: Ship id  position: int }
-    aggregate Dock has crud { name: string  berth: Berth }
-    aggregate Crew has crud { name: string }
+    aggregate Dock is optimisticallyConcurrent, has crud { name: string  berth: Berth }
+    aggregate Crew is optimisticallyConcurrent, has crud { name: string }
     test "a dock holds a berth naming a ship" {
 ${body}
     }

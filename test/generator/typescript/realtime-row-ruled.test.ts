@@ -63,7 +63,7 @@ async function pushed(source: string, event: Record<string, unknown>): Promise<u
     .replace(/^import .*$/gm, "")
     .replace("function publishRealtime", "function publishRealtimeInner");
   const js = ts.transpileModule(
-    `const requestContext = () => ({ currentUser: { operatingOrg: "o1" } });
+    `const requestContext = () => ({ currentUser: { operatingTenant: "o1" } });
 ${body}
 export function run(event: any): unknown {
   let out: unknown;

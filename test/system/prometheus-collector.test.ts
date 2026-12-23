@@ -17,7 +17,7 @@ const SYSTEM = `
 system Shop {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud { total: int }
+      aggregate Order is optimisticallyConcurrent, has crud { total: int }
     }
   }
   api OrdersApi has routes(of: Sales)

@@ -13,7 +13,7 @@
 system ConcurrencyWorkflowIfMatchSystem {
   subdomain Docs {
     context Docs has handlers {
-      aggregate Doc has crud {
+      aggregate Doc is optimisticallyConcurrent, has crud {
         title: string
 
         operation rename(t: string) { title := t }
@@ -22,10 +22,8 @@ system ConcurrencyWorkflowIfMatchSystem {
       // Both rows are loaded and changed by the one body.
       workflow renameBoth {
         create(a: Doc id, b: Doc id, t: string) {
-          let first = Doc.get(a)
-          let second = Doc.get(b)
-          first.rename(t)
-          second.rename(t)
+          send RenameDocCommand { id: a, t: t }
+          send RenameDocCommand { id: b, t: t }
         }
       }
     }

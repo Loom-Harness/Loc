@@ -47,7 +47,7 @@ system SalesSystem {
 
       event OrderConfirmed { order: Order id, at: datetime }
 
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string check nameIsRequired: name.trim().length > 0
         email: string
         invariant emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
@@ -55,7 +55,7 @@ system SalesSystem {
         derived display: string = name
       }
 
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         sku: string
         price: Money
         // `File` as an AGGREGATE FIELD — the shape whose Dart emission once
@@ -83,7 +83,7 @@ system SalesSystem {
         derived display: string = sku
       }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: Customer id
         status: OrderStatus
         placedAt: datetime
@@ -140,16 +140,11 @@ system SalesSystem {
       workflow placeOrder transactional {
         create(customerId: Customer id, productId: Product id, qty: int): Order id {
           precondition quantityMustBePositive: qty > 0
-          let customer = Customer.get(customerId)
           let product = Product.get(productId)
-          let order = Order.create(
-            customerId: customer.id,
-            status: Draft,
-            placedAt: now()
-          )
-          order.addLine(productId, qty)
-          order.confirm()
-          return order.id
+          let order: Order id = send CreateOrderCommand { customerId: customerId, status: Draft, placedAt: now() }
+          send AddLineOrderCommand { id: order, productId: productId, qty: qty }
+          send ConfirmOrderCommand { id: order }
+          return order
         }
       }
     }

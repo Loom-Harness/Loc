@@ -296,10 +296,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "Slot / marker placement is an emitter-authoring contract: every project-relative symbol is finalized under its module's emitted path, a slot is a line of its own, and every slot names a module the emitter references. No .ddd input moves any of it; TsOutputMap.assertFinal and the corpus diff pin the node tree.",
   },
-  "src/generator/_imports/ts.ts#resolveTsModule$3": {
-    invariant:
-      "Every TS symbol is an infrastructure name (a framework export or a generated module's fixed export) or a name derived per module from a declaration the validator already keeps unique (an api slug's router, an objectStore's byte helpers); no two modules export one of them under one local name.",
-  },
   "src/generator/_imports/ts.ts#tsSpecifier": {
     invariant:
       "Slot / marker placement is an emitter-authoring contract: every project-relative symbol is finalized under its module's emitted path, a slot is a line of its own, and every slot names a module the emitter references. No .ddd input moves any of it; TsOutputMap.assertFinal and the corpus diff pin the node tree.",
@@ -425,6 +421,9 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "Every shared-walker target implements renderChildrenSlot or is React; HEEx dispatches Slot through its own def.heex (heex-walker-core.ts:1188). (svelte-target.ts:411, vue-target.ts:420, angular-target.ts:602, feliz-target.ts:913, flutter-target.ts:973 (react is in JSX_CHILDREN_PROP_FRAMEWORKS))",
   },
 
+  "src/generator/_walker/primitives/org-switch.ts#emitOrgSwitch": {
+    guardedBy: ["loom.target-frozen-unsupported"],
+  },
   "src/generator/_walker/walker-core.ts#emitExpr": {
     invariant:
       "Every target that runs the shared walker implements renderStoreFieldRead and renderStoreActionCall; HEEx forks its own walker (heex-target.ts:230). (tsx-target.ts:474/481, vue-target.ts:541/549, svelte-target.ts:455/462, angular-target.ts:636/645, feliz-target.ts:330/333, flutter-target.ts:287/292)",
@@ -1504,6 +1503,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "uiName comes from a resolved Langium cross-reference (an unresolved ui name is a linking error), a project has exactly one system, and the Frontend Contract carries every ui of the system, so the ui is always in the contract's uis. (src/ir/lower/lower-deployment.ts:34-35)",
   },
 
+  "src/generator/react/org-switch.ts#insert": {
+    invariant:
+      "`withTenantHeaders` edits the checked-in React api client kit; only a kit edit that drops an anchor reaches the throw, never a .ddd input.",
+  },
   "src/generator/sql-pg-expr.ts#renderSqlScalarExpr": {
     invariant:
       "Backfill rendering is wrapped in try/catch (and reported by loom.migration-expr-invalid), and the column-default path is gated by sqlLiteralColumnDefault, which admits no this-prop ref. (src/system/migrations-builder.ts:2266-2270, :3291-3295)",
@@ -1617,7 +1620,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   },
   "src/generator/typescript/emit/mikroorm-filter.ts#rawPredicateEntry": {
     guardedBy: ["loom.policy-row-not-queryable", "loom.criterion-not-selectable"],
-    note: "reached only for `organizationContext.ancestors.contains(<column>)`, which the predicate gate admits only with a row column — exactly what `lineageSql` renders",
+    note: "reached only for `currentTenant.ancestors.contains(<column>)`, which the predicate gate admits only with a row column — exactly what `lineageSql` renders",
   },
 
   "src/generator/typescript/emit/schema.ts#drizzleColumnLinesForName": {

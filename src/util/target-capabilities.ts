@@ -208,9 +208,6 @@ export type BackendConstruct =
   | "emit:masked-value@channel-event"
   /** A unique key over a `mask unless` field. */
   | "unique:masked-field@aggregate"
-  /** `let r = <agg>.<op>(…)` / `let r = <Service>.<op>(…)` — a mutating call
-   *  whose result is bound — in a workflow or handler body. */
-  | "call:bound-mutating@entry-body"
   /** A routed workflow `create` or handler answering an expected failure
    *  (`T or E`), or a workflow `create` answering the workflow itself. */
   | "return:expected-failure@entry-point"
@@ -298,7 +295,6 @@ export const BACKEND_CONSTRUCTS: readonly BackendConstruct[] = [
   "invariant:nested-valueobject@valueobject",
   "emit:masked-value@channel-event",
   "unique:masked-field@aggregate",
-  "call:bound-mutating@entry-body",
   "return:expected-failure@entry-point",
   "stmt:match-arm-shape@body",
   "invariant:unvalidated-shape@aggregate",
@@ -418,9 +414,9 @@ export const FEATURE_AXES = {
   /** A prelude capability applied with `with <cap>`; `provenanced` is a field
    *  modifier, counted when any field of the aggregate carries it. */
   capability: [
-    "versioned",
+    "optimisticallyConcurrent",
     "softDeletable",
-    "auditable",
+    "timestamped",
     "tenantOwned",
     "provenanced",
     "shareable",
@@ -601,19 +597,19 @@ const SHARE_RULES_ON_HIERARCHY: CompositionVerdict = {
  *  so nothing proves the generated code right.  Either moves to `witnessed`
  *  when a corpus fixture that reaches the pair passes on that backend. */
 const COMMON_COMPOSITIONS: Readonly<Record<FeatureTuple, CompositionVerdict>> = {
-  "persistence:state+capability:versioned": witnessed("core-domain"),
+  "persistence:state+capability:optimisticallyConcurrent": witnessed("core-domain"),
   "persistence:state+capability:softDeletable": witnessed("tph-crossings"),
-  "persistence:state+capability:auditable": witnessed("stamps"),
+  "persistence:state+capability:timestamped": witnessed("stamps"),
   "persistence:state+capability:tenantOwned": witnessed("inheritance-read-restrictions"),
   "persistence:state+capability:provenanced": witnessed("if-branch-shapes"),
   // The stream is the concurrency control: no backend folds or bumps the
   // spliced `version` field, so the ETag / If-Match protocol answers a value
   // that never moves.
-  "persistence:eventLog+capability:versioned": BROKEN,
+  "persistence:eventLog+capability:optimisticallyConcurrent": BROKEN,
   // No event-sourced repository reads `isDeleted`: a deleted stream stays
   // readable by id, in the list and through every find.
   "persistence:eventLog+capability:softDeletable": BROKEN,
-  "persistence:eventLog+capability:auditable": STAMP_ON_EVENT_SOURCED,
+  "persistence:eventLog+capability:timestamped": STAMP_ON_EVENT_SOURCED,
   // The stream carries its tenant as event metadata.
   "persistence:eventLog+capability:tenantOwned": {
     verdict: "supported",
@@ -628,23 +624,23 @@ const COMMON_COMPOSITIONS: Readonly<Record<FeatureTuple, CompositionVerdict>> = 
   },
   "persistence:eventLog+capability:shareable": SHARE_RULES_UNRENDERED,
   "persistence:document+capability:shareable": SHARE_RULES_UNRENDERED,
-  "persistence:document+capability:versioned": witnessed("paged-nonrelational"),
+  "persistence:document+capability:optimisticallyConcurrent": witnessed("paged-nonrelational"),
   "persistence:document+capability:softDeletable": witnessed("find-bypass"),
-  "persistence:document+capability:auditable": UNWITNESSED,
+  "persistence:document+capability:timestamped": UNWITNESSED,
   "persistence:document+capability:tenantOwned": witnessed("policy-document"),
   "persistence:document+capability:provenanced": UNWITNESSED,
-  "capability:versioned+inheritance:tph-base": witnessed("inheritance"),
-  "capability:versioned+inheritance:tph-subtype": witnessed("inheritance"),
-  "capability:versioned+inheritance:tpc-base": witnessed("inheritance"),
-  "capability:versioned+inheritance:tpc-subtype": witnessed("inheritance"),
+  "capability:optimisticallyConcurrent+inheritance:tph-base": witnessed("inheritance"),
+  "capability:optimisticallyConcurrent+inheritance:tph-subtype": witnessed("inheritance"),
+  "capability:optimisticallyConcurrent+inheritance:tpc-base": witnessed("inheritance"),
+  "capability:optimisticallyConcurrent+inheritance:tpc-subtype": witnessed("inheritance"),
   "capability:softDeletable+inheritance:tph-base": UNWITNESSED,
   "capability:softDeletable+inheritance:tph-subtype": witnessed("tph-crossings"),
   "capability:softDeletable+inheritance:tpc-base": UNWITNESSED,
   "capability:softDeletable+inheritance:tpc-subtype": witnessed("inheritance-read-restrictions"),
-  "capability:auditable+inheritance:tph-base": UNWITNESSED,
-  "capability:auditable+inheritance:tph-subtype": UNWITNESSED,
-  "capability:auditable+inheritance:tpc-base": UNWITNESSED,
-  "capability:auditable+inheritance:tpc-subtype": UNWITNESSED,
+  "capability:timestamped+inheritance:tph-base": UNWITNESSED,
+  "capability:timestamped+inheritance:tph-subtype": UNWITNESSED,
+  "capability:timestamped+inheritance:tpc-base": UNWITNESSED,
+  "capability:timestamped+inheritance:tpc-subtype": UNWITNESSED,
   "capability:tenantOwned+inheritance:tph-base": witnessed("inheritance-read-restrictions"),
   "capability:tenantOwned+inheritance:tph-subtype": witnessed("inheritance-read-restrictions"),
   "capability:tenantOwned+inheritance:tpc-base": witnessed("inheritance-read-restrictions"),
@@ -714,7 +710,6 @@ const COMMON_PAIRS: Pick<
  *  value-returning method, and an entry point as one transaction, renders. */
 const METHOD_BODY_ROWS: Pick<
   Record<BackendConstruct, CapabilityVerdict>,
-  | "call:bound-mutating@entry-body"
   | "return:expected-failure@entry-point"
   | "stmt:match-arm-shape@body"
   | "invariant:unvalidated-shape@aggregate"
@@ -726,7 +721,6 @@ const METHOD_BODY_ROWS: Pick<
   | "names:python-wire-model@valueobject"
   | "names:java-library-type@aggregate"
 > = {
-  "call:bound-mutating@entry-body": SUPPORTED,
   "return:expected-failure@entry-point": SUPPORTED,
   "stmt:match-arm-shape@body": SUPPORTED,
   "invariant:unvalidated-shape@aggregate": SUPPORTED,
@@ -928,9 +922,6 @@ export const TARGET_CAPABILITIES: Readonly<Record<Platform, TargetCapabilityTabl
       // The changeset casts the nested value object inline and never runs its
       // invariant.
       "invariant:nested-valueobject@valueobject": refused("feature-composition-broken"),
-      // A `mutating` domain service is inlined clause by clause, which
-      // computes no value to bind.
-      "call:bound-mutating@entry-body": owned("loom.elixir-bound-mutating-call-unsupported"),
       "return:expected-failure@entry-point": SUPPORTED,
       // An Elixir body has no early exit, guards hoist into a leading
       // `with` chain, and the success value travels bare in `{:ok, value}`.

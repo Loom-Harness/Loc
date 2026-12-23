@@ -32,7 +32,7 @@ system Money {
 
       event OrderRated { order: Order id, factor: decimal, at: datetime }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         lineCount: int
         total: money
@@ -96,7 +96,7 @@ const BROKER_SRC = `
 system Broker {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         factor: decimal
         operation rate(newFactor: decimal) {
@@ -137,16 +137,22 @@ const API_SRC = `
 system Cross {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud { code: string  factor: decimal }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string  factor: decimal }
     }
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment has crud { orderCode: string }
+      aggregate Shipment is optimisticallyConcurrent, has crud { orderCode: string }
+      command CreateShipment { orderCode: string }
+      commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+        let o = Shipment.create(orderCode: cmd.orderCode)
+        return o.id
+      }
+
       workflow fulfil {
         create(orderId: Orders.Order id) {
           let o = orders.getOrderById(orderId)
-          let s = Shipment.create(orderCode: o.code)
+          send CreateShipment { orderCode: o.code }
         }
       }
     }

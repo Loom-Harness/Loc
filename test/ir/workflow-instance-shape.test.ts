@@ -61,7 +61,7 @@ describe("workflow instanceWireShape enrichment", () => {
     // identical (workflow-instance-visibility.md / workflow-and-applier.md A2-S5b).
     const srcText = `
       system S { subdomain M { context C {
-        aggregate Order { total: int }
+        aggregate Order is optimisticallyConcurrent { total: int }
         enum FulfillmentStatus { Pending, Shipped }
         event PaymentReceived { order: Order id, amount: int }
         workflow Fulfillment persistedAs: eventLog {
@@ -98,7 +98,7 @@ describe("workflow instanceWireShape enrichment", () => {
   it("is idempotent — enrich(enrich(m)) yields the same shape", async () => {
     const srcText = `
       system S { subdomain M { context C {
-        aggregate Order { total: int }
+        aggregate Order is optimisticallyConcurrent { total: int }
         event PaymentReceived { order: Order id, amount: int }
         workflow Fulfillment {
           orderId: Order id

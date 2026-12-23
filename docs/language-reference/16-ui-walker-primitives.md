@@ -48,6 +48,7 @@ Positional **slots** are what a primitive renders positionally (`WALKER_PRIMITIV
 | Display | `CodeBlock` | 1 — source | `source`, `language`, `title` | vendored highlight.js (`lib/common`, 36 languages) bundled into the app — no CDN — as a lazily-loaded chunk fetched only once a code block appears; an unknown `language:` renders as plain text; the source is never translated |
 | Display | `Slot` | 0 | — | the caller's children, `component` bodies only |
 | Display | `LocaleSwitcher` | 0 | — | the language picker over the system's shipped locales; the app shell already mounts one in its header when two or more locales ship, so place it only where that header is absent (a `frame: none` area, a custom frame banner). Every target renders it (HEEx: a `<select>` writing the `<namespace>_locale` cookie) |
+| Display | `OrgSwitch` | 0 | `mine`, `others` | the tenant switcher over the two routes its arguments name (see [The tenant switcher](15-ui-pages-structure.md#the-tenant-switcher)); React with `shadcn` only, every other target refuses it |
 | Display | `Apps` | 0 | — | the apps the gateway in front of this ui serves: a `<nav>` of same-tab links, fetched at run time from the gateway's hand-written `apps { … }` list (`/_gateway/apps`), each label in the page's language, so no ui names another and changing the list regenerates only the gateway. Renders nothing outside a gateway or behind one that lists no apps. Every frontend renders it; on LiveView, which no gateway gathers, it renders nothing |
 | Formatters | `Money` | 1 — value | `value`, `currency`, `decimals` | verbatim digits, see below |
 | Formatters | `DateDisplay` | 1 — value | `value` | |
@@ -651,7 +652,7 @@ Group { Text { p.stock }, ProvenanceInfo { of: p, field: "stock" } }
       …
 ```
 
-`Timeline { of: entries }` renders an `audited` aggregate's history — the `AuditEntry[]` a backend serves at `GET /<agg>/{id}/history` — as an ordered list of action / time / actor / field changes. The read is the derived `history(id)` (spelled bare, `Product.history(id)`), which the scaffolded Detail page also emits as its History section:
+`Timeline { of: entries }` renders a change-audited aggregate's history — the `AuditEntry[]` a backend serves at `GET /<agg>/{id}/history` — as an ordered list of action / time / actor / field changes. The read is the derived `history(id)` (spelled bare, `Product.history(id)`), which the scaffolded Detail page also emits as its History section:
 
 ```ddd
 page ProductHistory {
@@ -1025,7 +1026,7 @@ The op-form spelling `OperationForm { of: Product, op: archive }` names no recor
 
 ```ddd
 workflow registerProduct {
-  create(name: string) { let p = Product.create(name: name, price: 0.0) }
+  create(name: string) { send CreateProductCommand { name: name, price: 0.0 } }
 }
 // …
 page ProductNew { route: "/products/register" body: WorkflowForm { runs: registerProduct, testid: "register" } }
@@ -1072,7 +1073,7 @@ end
 
 ## `QueryView` — async data branching
 
-`QueryView { of:, loading:, error:, empty:, data: rows => … }` reads a query — `<api>.<Agg>.all`, `.byId(id)`, `.history(id)` on an audited aggregate, a declared `find` (including the paged find `pagedHandler` synthesizes — `findAllBy<Criterion>` / `page<Retrieval>` — which a JSX frontend can read only when an api its backend serves routes it, e.g. via `pagedRoute`; otherwise `loom.ui-read-unresolved#unrouted`), or a projection — and renders one of four arms by state. That list is CLOSED: an `of:` naming anything else is refused with `loom.ui-read-unresolved`, which names what the aggregate does expose. (It is an error on every target because the failure was not: the JSX clients imported a hook that was never emitted, while Phoenix LiveView substituted the unfiltered `list_<agg>s()` and rendered every row silently.) `single: true` marks a one-record read (derived anyway from `byId` / a `T?` find); `paged: true` binds the **envelope** instead of the rows (§9.2 of [page-metamodel.md](../page-metamodel.md)). Because `.all` is paged by default, the simplest table over it is rewritten at the macro layer into the scaffold's server-paged shape — `pageNum` / `sortKey` / `sortDir` state, the args threaded into the hook, sortable headers, a pager — so `unfold` ejects real source:
+`QueryView { of:, loading:, error:, empty:, data: rows => … }` reads a query — `<api>.<Agg>.all`, `.byId(id)`, `.history(id)` on a change-audited aggregate, a declared `find` (including the paged find `pagedHandler` synthesizes — `findAllBy<Criterion>` / `page<Retrieval>` — which a JSX frontend can read only when an api its backend serves routes it, e.g. via `pagedRoute`; otherwise `loom.ui-read-unresolved#unrouted`), or a projection — and renders one of four arms by state. That list is CLOSED: an `of:` naming anything else is refused with `loom.ui-read-unresolved`, which names what the aggregate does expose. (It is an error on every target because the failure was not: the JSX clients imported a hook that was never emitted, while Phoenix LiveView substituted the unfiltered `list_<agg>s()` and rendered every row silently.) `single: true` marks a one-record read (derived anyway from `byId` / a `T?` find); `paged: true` binds the **envelope** instead of the rows (§9.2 of [page-metamodel.md](../page-metamodel.md)). Because `.all` is paged by default, the simplest table over it is rewritten at the macro layer into the scaffold's server-paged shape — `pageNum` / `sortKey` / `sortDir` state, the args threaded into the hook, sortable headers, a pager — so `unfold` ejects real source:
 
 ```ddd
 page Products {

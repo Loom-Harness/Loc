@@ -148,6 +148,10 @@ export const ADAPTER_ONLY_CASES = {
     // writes its own join-table SQL.
     "exists-ref-membership":
       "#7770 — the default .NET adapter refuses a membership in a row filter; Dapper emits it",
+    // EF's configuration of the list does not compile (#8099); Dapper stores
+    // it in the root row's `jsonb[]` column and passes.
+    "embedded-values":
+      "#8099 — EF does not compile a value-object list on an embedded aggregate; the Dapper adapter passes it",
   },
 };
 
@@ -201,12 +205,18 @@ function baseReads({ passes = [], pins = {} } = {}) {
  *  each to `__authzLadder`; the authz gate census reads the same map.  A
  *  `"//"` key is the ladder's comment and is not part of the spec. */
 export const AUTHZ_LADDERS = Object.fromEntries(
-  corpusSidecars().flatMap(([id, side]) => {
+  [...corpusSidecars(), ...broadCases()].flatMap(([id, side]) => {
     if (side.authzLadder === undefined) return [];
     const { "//": _comment, ...ladder } = side.authzLadder;
     return [[id, ladder]];
   }),
 );
+
+/** `[name, entry]` for every `corpus.json` case, which carries its own ladder
+ *  as `authzLadder`. */
+function broadCases() {
+  return JSON.parse(readFileSync(join(HERE, "corpus.json"), "utf8")).cases.map((c) => [c.name, c]);
+}
 
 /** `[id, parsed sidecar]` for every corpus fixture, sorted by id. */
 function corpusSidecars() {

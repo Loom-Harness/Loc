@@ -6,25 +6,25 @@ version 0
 
 system Fleet {
   context Garage {
-    aggregate Truck {
+    aggregate Truck is optimisticallyConcurrent {
       plate: string
       create(plate: string)
     }
   }
   context Depot {
-    aggregate Bay {
+    aggregate Bay is optimisticallyConcurrent {
       label: string
       create(label: string)
     }
   }
   context Yard {
-    aggregate Slot {
+    aggregate Slot is optimisticallyConcurrent {
       label: string
       create(label: string)
     }
   }
   context Dock {
-    aggregate Berth {
+    aggregate Berth is optimisticallyConcurrent {
       label: string
       create(label: string)
     }

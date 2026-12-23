@@ -231,9 +231,16 @@ function serverEntrySource({ deplDir, devStub = false, oidc = false }) {
     : oidc
       ? `import { registerOidcVerifier } from ${J(join(deplDir, "platform", "auth", "oidc.ts"))};\nregisterOidcVerifier();\n`
       : "";
+  // The tenant switch gate reads the registry and writes the access record
+  // through what `bootApp` binds (`registerOrgRegistry`), as in run.mjs: a
+  // deployable that has one boots like its entrypoint, which also runs the
+  // first-boot seeds.
+  const bootPath = join(deplDir, "host", "boot.ts");
+  const boots =
+    existsSync(bootPath) && /\bregisterOrgRegistry\(/.test(readFileSync(bootPath, "utf8"));
   return `
 ${auth}${MIGRATOR_IMPORT}
-import { createApp } from ${J(join(deplDir, "host/app.ts"))};
+${boots ? `import { bootApp } from ${J(bootPath)};` : `import { createApp } from ${J(join(deplDir, "host/app.ts"))};`}
 import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
@@ -259,7 +266,7 @@ export async function startServer({ distDir, port = 0 }) {
   const pglite = new PGlite();
   const db = drizzle(pglite, { schema });
   ${applyMigrationsStmt(deplDir)}
-  const app = createApp(db);
+  const app = ${boots ? "(await bootApp(db)).app" : "createApp(db)"};
   const server = createServer(async (req, res) => {
     try {
       const p = new URL(req.url, "http://localhost").pathname;

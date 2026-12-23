@@ -110,41 +110,12 @@
     {
       "seq": 9,
       "method": "POST",
-      "path": "/api/accounts/{id}/debit",
-      "status": 204,
-      "body": ""
-    },
-    {
-      "seq": 10,
-      "method": "POST",
-      "path": "/api/accounts/{id}/deposit",
-      "status": 204,
-      "body": ""
-    },
-    {
-      "seq": 11,
-      "method": "GET",
-      "path": "/api/accounts/{id}",
-      "status": 200,
-      "body": {
-        "balance": {
-          "amount": "100.0000",
-          "currency": "USD"
-        },
-        "holder": "alice2",
-        "id": "<volatile:key>",
-        "rowVersion": 6
-      }
-    },
-    {
-      "seq": 12,
-      "method": "POST",
       "path": "/api/workflows/register_account",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 13,
+      "seq": 10,
       "method": "GET",
       "path": "/api/accounts/by_holder?holder=bob",
       "status": 200,
@@ -159,14 +130,14 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 11,
       "method": "POST",
       "path": "/api/workflows/move_money",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 15,
+      "seq": 12,
       "method": "GET",
       "path": "/api/accounts/{id}",
       "status": 200,
@@ -177,11 +148,11 @@
         },
         "holder": "alice2",
         "id": "<volatile:key>",
-        "rowVersion": 7
+        "rowVersion": 5
       }
     },
     {
-      "seq": 16,
+      "seq": 13,
       "method": "GET",
       "path": "/api/accounts/{id}",
       "status": 200,
@@ -196,7 +167,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 14,
       "method": "GET",
       "path": "/api/accounts",
       "status": 200,
@@ -209,7 +180,7 @@
             },
             "holder": "alice2",
             "id": "<volatile:key>",
-            "rowVersion": 7
+            "rowVersion": 5
           },
           {
             "balance": {
@@ -228,21 +199,21 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 15,
       "method": "DELETE",
       "path": "/api/accounts/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 19,
+      "seq": 16,
       "method": "DELETE",
       "path": "/api/accounts/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 20,
+      "seq": 17,
       "method": "GET",
       "path": "/api/accounts/{id}",
       "status": 404,
@@ -259,7 +230,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 18,
       "method": "GET",
       "path": "/api/accounts/by_holder?holder=alice2",
       "status": 404,
@@ -276,7 +247,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 19,
       "method": "GET",
       "path": "/api/accounts",
       "status": 200,
@@ -289,7 +260,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 20,
       "method": "PATCH",
       "path": "/api/accounts",
       "status": 405,
@@ -303,7 +274,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 21,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -317,7 +288,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 22,
       "method": "POST",
       "path": "/api/accounts",
       "status": 400,
@@ -331,7 +302,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 23,
       "method": "POST",
       "path": "/api/accounts/{id}/deposit",
       "status": 422,

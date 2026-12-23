@@ -43,6 +43,7 @@ import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, mountsFileRoutes,
 import { copyHatches, writeCaseSource } from "./case-source.mjs";
 import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
+import { reportChecks, runMikroDeadLetterChecks } from "./dead-letters-mikroorm.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
@@ -135,8 +136,6 @@ const MIKRO_SKIP = {
   // always-false FilterQuery contradiction and `getById` carries the
   // write-scope existence pre-guard, so the fixture boots and its responses are
   // diffed against the same canonical golden the drizzle leg produces.)
-  "principal-copy":
-    "#7119: a reactor dispatched after an audited operation opens its transaction on the operation's committed one (`Transaction is already committed`), so the `causedBy` stamp case never saves its receipt",
 };
 
 /** The further databases of a deployable that keeps state in several (the
@@ -476,6 +475,16 @@ for (const c of active) {
 
 await oidc?.stop();
 
+// Reading, retrying and discarding a dead letter (dead-letters-mikroorm.mjs):
+// a row parks only after five failed attempts, which outlasts a `test e2e`
+// block's per-request settle.
+let deadLettersBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("dead-letters"))) {
+  process.stdout.write("\n▶ dead-letters  [mikroorm]\n");
+  deadLettersBad = !reportChecks(await runMikroDeadLetterChecks(DATABASE_URL, PORT));
+}
+
 const wireBad = await wire.finish();
 
-process.exit(loop.finish(wireBad));
+const failed = loop.finish(wireBad);
+process.exit(deadLettersBad ? 1 : failed);

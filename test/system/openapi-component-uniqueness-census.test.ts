@@ -182,13 +182,19 @@ describe("no generated OpenAPI document mints one component name twice (F-026, t
     const colliding = `system Probe {
   subdomain Ops {
     context Work {
-      aggregate WorkOrder has crud {
+      aggregate WorkOrder is optimisticallyConcurrent, has crud {
         title: string
         scheduled: bool
         operation schedule(at: string) { this.scheduled := true }
       }
+      command CreateWorkOrder { title: string  scheduled: bool }
+      commandHandler CreateWorkOrder(cmd: CreateWorkOrder): WorkOrder id {
+        let o = WorkOrder.create(title: cmd.title, scheduled: cmd.scheduled)
+        return o.id
+      }
+
       workflow scheduleWorkOrder {
-        create(note: string) { let w = WorkOrder.create(title: note, scheduled: false) }
+        create(note: string) { send CreateWorkOrder { title: note, scheduled: false } }
       }
     }
   }

@@ -35,13 +35,15 @@ import { renderTsType } from "../render-expr.js";
 import {
   aggregateRetrievals,
   deserializeField,
+  docType,
   docTypeAlias,
   entityFromDocFn,
   entityToDocFn,
   serializeField,
 } from "../repository-document-builder.js";
 import { hydrateRootExpr } from "../repository-find-builder.js";
-import { repoPortImportLine, repoPortName } from "../repository-port-builder.js";
+import { deletesByRowVersion } from "../repository-guarded-write.js";
+import { repoPortImportSlot, repoPortRef } from "../repository-port-builder.js";
 import { projectFieldEntries } from "../repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
 import { inRowTenant } from "../row-tenant.js";
@@ -67,6 +69,7 @@ import { AMBIENT_PRINCIPAL, mikroFilterOrRefuse, mikroGetByIdLines } from "./mik
 import {
   mikroPreconditionDeleteMethod,
   mikroPreconditionGuardedWrite,
+  mikroRowVersionDeleteMethod,
 } from "./mikroorm-guarded-write.js";
 import { mikroRetrievalMethod, valueCollFieldsOf } from "./mikroorm-relational.js";
 import { mikroFilterOption } from "./mikroorm-schema-filters.js";
@@ -75,6 +78,7 @@ import {
   mikroClientSortEntry,
   mikroClientSortTieBreak,
   mikroFindOneOptions,
+  rowRef,
   usesRawFragment,
 } from "./mikroorm-shared.js";
 
@@ -119,14 +123,16 @@ function embeddedHydrateLocals(
     const fromDoc = `${N.stem(c.partName)}FromDoc`;
     if (c.collection)
       out.push(
-        `${indent}const ${c.name} = ((${rowVar}.${c.name} ?? []) as ${c.partName}Doc[]).map((x) => ${fromDoc}(x));`,
+        `${indent}const ${c.name} = ((${rowVar}.${c.name} ?? []) as ${docType(c.partName)}[]).map((x) => ${fromDoc}(x));`,
       );
     else if (c.optional)
       out.push(
-        `${indent}const ${c.name} = ${rowVar}.${c.name} == null ? null : ${fromDoc}(${rowVar}.${c.name} as ${c.partName}Doc);`,
+        `${indent}const ${c.name} = ${rowVar}.${c.name} == null ? null : ${fromDoc}(${rowVar}.${c.name} as ${docType(c.partName)});`,
       );
     else
-      out.push(`${indent}const ${c.name} = ${fromDoc}(${rowVar}.${c.name} as ${c.partName}Doc);`);
+      out.push(
+        `${indent}const ${c.name} = ${fromDoc}(${rowVar}.${c.name} as ${docType(c.partName)});`,
+      );
   }
   return out;
 }
@@ -138,7 +144,7 @@ export function renderMikroEmbeddedRepository(
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
 ): string {
-  const row = rowClassOf(agg.name);
+  const row = rowRef(rowClassOf(agg.name));
   const idVar = `${TT.Ids}.${agg.name}Id`;
   const pool = ctx.aggregates;
   /** `<where>[, <options>]` — the call tail of a read. */
@@ -353,15 +359,17 @@ export function renderMikroEmbeddedRepository(
   const deleteMethod = canonicalDestroy(agg)
     ? guarded
       ? lines(...mikroPreconditionDeleteMethod(agg, { idType: idVar, row, cleanup: [] }))
-      : lines(
-          `  async delete(id: ${idVar}): Promise<void> {`,
-          `    await this.em.fork({ keepTransactionContext: true }).nativeDelete(${row}, { id: id as string }, { filters: false });`,
-          `  }`,
-        )
+      : deletesByRowVersion(agg)
+        ? lines(...mikroRowVersionDeleteMethod(agg, { idType: idVar, row, cleanup: [] }))
+        : lines(
+            `  async delete(id: ${idVar}): Promise<void> {`,
+            `    await this.em.fork({ keepTransactionContext: true }).nativeDelete(${row}, { id: id as string }, { filters: false });`,
+            `  }`,
+          )
     : "";
 
   const body = lines(
-    `export class ${agg.name}Repository implements ${repoPortName(agg.name)} {`,
+    `export class ${agg.name}Repository implements ${repoPortRef(agg.name)} {`,
     `  private readonly em: ${TT.EntityManager};`,
     `  private readonly events: ${TT.DomainEventDispatcher};`,
     `  constructor(`,
@@ -476,10 +484,10 @@ export function renderMikroEmbeddedRepository(
     lines(
       "// Auto-generated.  Do not edit by hand.",
       usesDecimal && `import Decimal from "decimal.js";`,
-      repoPortImportLine(agg.name),
+      repoPortImportSlot(),
       usesPrincipal && `import { requireCurrentUser } from "${authModule("middleware")}";`,
       usesRaw && `import { raw } from "@mikro-orm/core";`,
-      `import { ${row} } from "${barrel("entities")}";`,
+      tsImportSlot(barrel("entities")),
       maskUserImport(agg, repo),
       audited && stampImportLine(agg, { update: versioned || guarded }),
       `import { ${[agg.name, ...agg.parts.map((p) => p.name)].join(", ")} } from "${aggregateModule(agg.name)}";`,

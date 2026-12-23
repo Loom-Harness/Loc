@@ -1,16 +1,13 @@
-// The visibility taint of a `mask unless` field (`src/ir/enrich/mask-taint.ts`):
+// The visibility taint of a `mask unless` field (`src/ir/enrich/mask-members.ts`):
 // every sink a masked value flows to inherits the mask or is refused.
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
-import {
-  applyMaskWriteGates,
-  carriesFieldMask,
-  maskedReadPredicates,
-} from "../../src/ir/enrich/mask-taint.js";
+import { applyMaskWriteGates } from "../../src/ir/enrich/mask-gates.js";
+import { carriesFieldMask, maskedReadPredicates } from "../../src/ir/enrich/mask-members.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { ExprIR } from "../../src/ir/types/loom-ir.js";
-import { historyDiffFields } from "../../src/ir/util/audit-history.js";
+import { snapshotFields } from "../../src/ir/util/audit-history.js";
 import { responseMaskPlan, responseWireFor } from "../../src/ir/util/response-wire.js";
 import { walkExprDeep } from "../../src/ir/util/walk.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
@@ -178,11 +175,14 @@ describe("visibility taint — read sinks", () => {
       queryHandler Known(s: string): bool {
         let k = Lookup.known(s)
         return k
-      }`,
+      }
+      queryHandler Direct(s: string): bool { return Lookup.known(s) }`,
       ),
     );
     const h = ctx.queryHandlers!.find((x) => x.name === "Known")!;
     expect(h.statements[0]).toMatchObject({ kind: "requires", readGateOf: "P" });
+    const direct = ctx.queryHandlers!.find((x) => x.name === "Direct")!;
+    expect(direct.statements[0]).toMatchObject({ kind: "requires", readGateOf: "P" });
   });
 
   it("a predicate over two masked fields requires both masks (AND)", async () => {
@@ -243,6 +243,25 @@ describe("visibility taint — write sinks", () => {
       "salary",
       "ssn",
     ]);
+  });
+
+  const gatesOf = async (members: string, op: string) =>
+    (await enriched(sys(members))).agg.operations
+      .find((o) => o.name === op)!
+      .statements.flatMap((s) => (s.kind === "requires" && s.maskWriteOf ? [s.maskWriteOf] : []));
+
+  it("a caller's value handed to a private operation that writes it is gated on the caller", async () => {
+    const inner = "private operation inner(v: string) { ssn := v }";
+    expect(await gatesOf(`${inner} operation put(v: string) { inner(v) }`, "put")).toEqual(["ssn"]);
+    expect(await gatesOf(`${inner} operation put(v: string) { inner(v) }`, "inner")).toEqual([]);
+    expect(
+      await gatesOf(
+        `${inner} private operation mid(v: string) { inner(v) }
+         operation put(v: string) { mid(v) }`,
+        "put",
+      ),
+    ).toEqual(["ssn"]);
+    expect(await gatesOf(`${inner} operation clear() { inner("") }`, "clear")).toEqual([]);
   });
 
   it("a create is not a write sink", async () => {
@@ -564,9 +583,9 @@ describe("visibility taint — contained part fields", () => {
     expect(h.statements[0]).toMatchObject({ kind: "requires", readGateOf: "T" });
   });
 
-  it("the audit-history change entry of the containment carries the part's mask", async () => {
+  it("the containment's member in a snapshot carries the part's mask", async () => {
     const { ctx, agg } = await partEnriched(partSys(""));
-    const reviews = historyDiffFields(ctx.payloads, agg).find((w) => w.name === "comments")!;
+    const reviews = snapshotFields(ctx.payloads, agg).find((w) => w.name === "comments")!;
     expect(reviews.maskUnless).toBeDefined();
   });
 

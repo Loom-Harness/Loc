@@ -15,7 +15,7 @@ const page = (table: string) => `
     subdomain Catalog {
       context C has handlers {
         valueObject PriceBreak { minQty: int  price: money }
-        aggregate Product {
+        aggregate Product is optimisticallyConcurrent {
           name: string
           breaks: PriceBreak[]
           derived display: string = name

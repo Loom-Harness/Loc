@@ -1,4 +1,5 @@
 import type { DesignPackInspector } from "../../util/design-pack-defects.js";
+import { liveHostedContexts, withReadsBeforeWrites } from "../enrich/builtin-hosting.js";
 import type { BoundedContextIR, EnrichedLoomModel, SystemIR } from "../types/loom-ir.js";
 import { allContexts } from "../types/loom-ir.js";
 import { validateAggregateConstructible } from "./checks/aggregate-constructible-checks.js";
@@ -13,15 +14,16 @@ import {
   validateUnservedApis,
 } from "./checks/api-checks.js";
 import { validateAppendOnlyWrites } from "./checks/append-only-checks.js";
+import { validateAuditActorReads } from "./checks/audit-actor-checks.js";
 import { validateBaseReads } from "./checks/base-read-checks.js";
 import {
   validateApplierBodies,
   validatePartConstructionOwner,
 } from "./checks/body-stmt-vocabulary.js";
 import { validateCacheReads, validateCacheTopology } from "./checks/cache-checks.js";
-import { validateElixirBoundMutatingCalls } from "./checks/call-result-checks.js";
 import { validateStampReadsBeforeFlush } from "./checks/capability-checks.js";
 import { validateServerInitialisedFields } from "./checks/constructibility-checks.js";
+import { validateContractNames } from "./checks/contract-name-checks.js";
 import { validateCreateCallSites } from "./checks/create-call-checks.js";
 import { validateDeclaredCreateParams } from "./checks/create-params-checks.js";
 import { validateCrossTenantWrites } from "./checks/cross-tenant-write-checks.js";
@@ -46,6 +48,8 @@ import {
   validateExposures,
   validateMaskSinks,
   validateMigrationMasks,
+  validateProjectionMaskReads,
+  validateSecretFilters,
   validateStateMasks,
 } from "./checks/mask-sink-checks.js";
 import { validateMemberResolution } from "./checks/member-resolution-checks.js";
@@ -118,7 +122,6 @@ import {
   backendPlatformsHostingEachContext,
   validateAbstractProjectionSources,
   validateApiResourceBindings,
-  validateAuditedOperationSupport,
   validateAuth,
   validateAuthUiFramework,
   validateBrowserBackplane,
@@ -183,7 +186,7 @@ import {
 } from "./checks/test-checks.js";
 import { validateTestClock } from "./checks/test-clock-checks.js";
 import { validateTestDelivery } from "./checks/test-delivery-checks.js";
-import { validateTestOrgContexts } from "./checks/test-org-context-checks.js";
+import { validateTestTenantContexts } from "./checks/test-org-context-checks.js";
 import { validateTestPrincipals } from "./checks/test-principal-checks.js";
 import { validateTestThrowShapes } from "./checks/test-throw-checks.js";
 import { validateThemeTokens } from "./checks/theme-token-checks.js";
@@ -204,13 +207,16 @@ import { validateUnionReturnMatch } from "./checks/union-return-match-checks.js"
 import { validateUnknownRepositoryReads } from "./checks/unknown-repo-read-checks.js";
 import { validateUnusedLets } from "./checks/unused-let-checks.js";
 import { validateUpdateGateSuggestions } from "./checks/update-gate-suggestion-checks.js";
+import { validateValueObjectAccess } from "./checks/value-object-access-checks.js";
 import { validateValueObjectNoRequiredField } from "./checks/valueobject-no-required-field-checks.js";
-import { validateWithOrg } from "./checks/with-org-checks.js";
+import { validateWithOrg } from "./checks/with-tenant-checks.js";
+import { validateWorkflowChanges } from "./checks/workflow-changes-checks.js";
 import {
   validateEventChannelAmbiguous,
   validateHandlerCollectionLets,
   validateHandlerCreateCalls,
   validateHandlerInlineRepoCalls,
+  validateHandlerStatements,
   validateWorkflows,
 } from "./checks/workflow-checks.js";
 import { validateWorkflowSends } from "./checks/workflow-send-checks.js";
@@ -229,8 +235,10 @@ export { firstNonQueryableNode } from "./checks/shared.js";
 import { validateCreatePosition } from "./checks/create-position-checks.js";
 import { validateInstanceViews } from "./checks/instance-view-checks.js";
 import { validateLoweringViolations } from "./checks/lowering-checks.js";
+import { validateOrgSwitch } from "./checks/org-switch-checks.js";
 import { validatePageCalls } from "./checks/page-call-checks.js";
 import { validateUnlinkedPages } from "./checks/page-unlinked.js";
+import { validateRequiredContainments } from "./checks/required-containment-checks.js";
 import { validateUnresolvedTypes } from "./checks/unresolved-type-checks.js";
 
 // ---------------------------------------------------------------------------
@@ -290,7 +298,7 @@ export function validateLoomModel(
   validateEventChannelAmbiguous([...allContexts(loom)], diags);
   // The `as { … }` test principals, against each system's `user { … }` block.
   validateTestPrincipals(loom, diags);
-  validateTestOrgContexts(loom, diags);
+  validateTestTenantContexts(loom, diags);
   validateTestClock(loom, diags);
   validateTestDelivery(loom, diags);
   validateTestThrowShapes(loom, diags);
@@ -329,6 +337,7 @@ export function validateLoomModel(
     validateTenancyFilterBypass(sys, diags);
     validateDotnetNameCollisions(sys, diags);
     validateHostedTypeNames(sys, diags);
+    validateContractNames(sys, diags);
     validateModelTextOwners(sys, diags);
     validateReservedFieldNames(sys, diags);
     validateStampSupport(sys, diags);
@@ -350,6 +359,7 @@ export function validateLoomModel(
     // is refused here rather than failing on a generated page.
     validateUiReadsServed(sys, diags);
     validatePageCalls(sys, diags);
+    validateOrgSwitch(sys, diags);
     validateInstanceViews(sys, diags);
     validateUnlinkedPages(sys, diags);
     // Every construct × position a deployable's target cannot render, read off
@@ -398,11 +408,11 @@ export function validateLoomModel(
     // Reactors run as the tenant-scoped system principal (ruling D1): a timer
     // tick has no tenant, so its tenant-owned reads must opt out explicitly.
     validateTimerTenantReads(sys, diags);
-    // Tenant-less bodies do tenant work only inside `with organizationContext.org = o.tenantId { … }`, and
+    // Tenant-less bodies do tenant work only inside `with currentTenant = o.tenantId { … }`, and
     // `crossTenant` events stay in platform places.
     validateTenantScopes(sys, diags);
     validateWithOrg(sys, diags);
-    // The switch outside the caller's top org leaves an access record.
+    // The switch outside the caller's top tenant leaves an access record.
     // Advisory index-suggestion lint (uniqueness-and-indexes.md §11,
     // D-INDEX-SUGGEST) — WARNING-severity `loom.index-suggestion` for a
     // query-filtered column with no covering index.  Never auto-derives; rides
@@ -469,6 +479,7 @@ export function validateLoomModel(
     validatePagedParamNames(c, diags);
     validateUnknownRepositoryReads(c, diags);
     validateHistoryReads(c, diags);
+    validateAuditActorReads(c, diags);
     validateEventStreamReads(c, diags);
     validateEventDefaults(c, diags);
     validateSnapshotCalls(c, diags);
@@ -519,10 +530,14 @@ export function validateLoomModel(
     validateHandlerInlineRepoCalls(c, diags);
     validateHandlerCollectionLets(c, diags);
     validateHandlerCreateCalls(c, diags);
+    validateHandlerStatements(c, diags);
     validateOptionalBindings(c, diags);
     // Ruling D1: a reactor's gates are evaluated against the system principal;
-    // warn on one it can never satisfy.
-    validateReactorGates(c, diags);
+    // warn on one it can never satisfy.  A live backend also runs the read gate
+    // of each row a sent handler loads.
+    const host = systemOfContext.get(c);
+    const live = host !== undefined && liveHostedContexts(host).has(c.name);
+    validateReactorGates(withReadsBeforeWrites(c, live), diags);
     // `ignoring tenantOwned` widens a read; it admits no write outside a
     // tenant block.
     validateCrossTenantWrites(c, diags);
@@ -548,17 +563,13 @@ export function validateLoomModel(
     );
     validateEventSourcedStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateProvenancedStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
-    validateFieldMask(
-      c,
-      diags,
-      backendPlatformsByContext.get(c.name) ?? new Set(),
-      systemOfContext.get(c)?.subdomains.flatMap((sd) => sd.contexts),
-    );
+    validateFieldMask(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateMaskSinks(c, diags);
+    validateSecretFilters(c, systemOfContext.get(c), diags);
+    validateProjectionMaskReads(c, systemOfContext.get(c), diags);
     validateStateMasks(c, diags);
     validateExposures(c, systemOfContext.get(c), diags);
     validateSensitiveFlow(c, diags);
-    validateAuditedOperationSupport(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
   }
   validateExprIntegrity(loom, diags);
   validateMemberResolution(loom, diags);
@@ -589,6 +600,7 @@ export function validateLoomModel(
   // nothing else — the response DTO serves the value in cleartext.  Say so at
   // the declaration until the wire masking lands (M-T3.8 phases 2-4).
   validateSensitiveServed(loom, diags);
+  validateValueObjectAccess(loom, diags);
   validateSensitiveCommandResults(loom, diags);
   validateSensitivityCatalogue(loom, diags);
   // Explicit transport bindings (unfoldable-api-derivation.md, Layer 4): every
@@ -598,6 +610,7 @@ export function validateLoomModel(
   validateApiHttpStatuses(loom, diags);
   validateDeployableOrigins(loom, diags);
   validateWorkflowSends(loom, diags);
+  for (const ctx of allContexts(loom)) validateWorkflowChanges(ctx, diags);
   validateVariantMatch(loom, diags);
   // A find's `X or NotFound` / `X option` (and an `or`-returning operation's
   // result) must be discriminated by a variant `match` before it is read
@@ -618,7 +631,7 @@ export function validateLoomModel(
   // silently dropped by an emitter.
   validateIfStatementPlacement(loom, diags);
   validateElixirMatchStatements(loom, diags);
-  validateElixirBoundMutatingCalls(loom, diags);
+  validateRequiredContainments(loom, diags);
   validateCreatePosition(loom, diags);
   // Last: it speaks only when no check above refused the model.
   validateUnresolvedTypes(loom, diags);

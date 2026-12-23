@@ -9,7 +9,7 @@ system Gatekeeper {
 
   subdomain Ops {
     context Work has handlers {
-      aggregate Job {
+      aggregate Job is optimisticallyConcurrent {
         title: string
         status: string
         operation approve() requires currentUser.role == admin {

@@ -100,16 +100,6 @@ import { modelContents } from "./model-contents.js";
 type ActionLike = Operation | Create | Destroy;
 
 export function checkOperation(op: Operation, agg: Aggregate, accept: ValidationAcceptor): void {
-  // `audited` instruments the operation's HTTP route handler; a private
-  // operation has no route, so the modifier produces no audit record.
-  if (op.audited && op.private) {
-    accept("warning", diagMessage("loom.audited-private-operation", { name: op.name }), {
-      node: op,
-      property: "audited",
-      code: "loom.audited-private-operation",
-    });
-  }
-
   // `when Expr` (canCommand state gate, criterion.md use site 2): a pure
   // bool predicate over the aggregate's OWN state.  It type-checks in the
   // aggregate env — operation parameters are deliberately out of scope

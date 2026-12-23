@@ -18,6 +18,7 @@ export const segments = [
   "api",
   "subdomain",
   "config",
+  "contract",
   "resource",
   "queue",
   "datasource",
@@ -71,6 +72,16 @@ export const messages = {
     params: unknown;
   }) =>
     `${p.site} calls \`${p.api}.${p.operation}(…)\` with '${p.arg}', which is no parameter of that operation.  Its parameters: ${p.params}.`,
+  "loom.api-call-argument#wrong-id": (p: {
+    site: unknown;
+    api: unknown;
+    operation: unknown;
+    arg: unknown;
+    expected: unknown;
+    got: unknown;
+  }) =>
+    `${p.site}: \`${p.api}.${p.operation}(…)\` takes the id of ${p.expected} as '${p.arg}', ` +
+    `and is given a \`${p.got} id\`.`,
   "loom.api-call-argument#missing": (p: {
     site: unknown;
     api: unknown;
@@ -115,7 +126,7 @@ export const messages = {
     `'${p.deployable}' is generated against '${p.backend}', which serves only [${p.served}].  A page ` +
     `calls only operations of the apis its backend serves.  Add '${p.api}' to the \`serves:\` of '${p.backend}', or call an operation of a served api.`,
   "loom.anonymous-route-tenant-data": (p: { route: unknown; names: unknown }) =>
-    `${p.route} is answered without sign-in (its only gate is \`requires true\`), but it reaches the tenant-owned rows of ${p.names}.  An anonymous caller has no tenant, so there is no tenant its reads could be scoped to or its writes stamped with.  Gate the route on the signed-in caller (\`requires currentUser.…\`), or serve data that is not tenant-owned.`,
+    `${p.route} is answered without sign-in (its only gate is \`requires true\`), but it reaches the tenant-owned rows of ${p.names}.  An anonymous caller has no tenant, so there is no tenant its reads could be scoped to or its writes stamped with.  Gate the route on the signed-in caller (\`requires currentUser.…\`), or serve data that is not tenant-owned: store the request in a tenant-less aggregate, and let a listener take it into the tenant.`,
   "loom.cache-read-uncached#event-sourced": (p: { aggregate: unknown; resource: unknown }) =>
     `aggregate '${p.aggregate}' is event-sourced, so cache resource '${p.resource}' does not cache its by-id read: the read folds the stream on every request.  The other aggregates of the context are cached.`,
   "loom.cache-read-uncached#inheritance": (p: { aggregate: unknown; resource: unknown }) =>
@@ -329,6 +340,13 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/duplicates.ts
   // ----------------------------------------------------------------------
+  // ----------------------------------------------------------------------
+  // src/ir/validate/checks/contract-name-checks.ts
+  // ----------------------------------------------------------------------
+  "loom.contract-name-taken": (p: { kind: unknown; name: unknown; what: unknown }) =>
+    `${p.kind} '${p.name}' takes the name the API contract gives ${p.what}. ` +
+    `Clients see both under one name, so one would replace the other. Rename the ${p.kind}.`,
+
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/api-checks.ts
   // ----------------------------------------------------------------------

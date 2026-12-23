@@ -141,7 +141,7 @@ system Lifecycle {
           // A "poison" customer makes the reactor fail every delivery: the
           // consumer must retry it a bounded number of times, then park it.
           precondition p.customerId != "poison"
-          let s = Shipment.create(orderRef: p.order, status: "Pending")
+          send CreateShipmentCommand { orderRef: p.order, status: "Pending" }
         }
       }
       // Writes one object through the object-store resource: the dev stack
@@ -243,7 +243,7 @@ async function call(
  *  reuses it.  Returns the `up` flag to use. */
 function prebuildBehindProxy(out: string, project: string): string {
   // LOOM_E2E_GRADLE_INIT=<init script>: resolve Maven Central through a mirror
-  // (repo.maven.apache.org answers 429 under load), proxy or not.
+  // (repo.maven.apache.tenant answers 429 under load), proxy or not.
   applyGradleMirror(path.join(out, "d"));
   const caDir = process.env.LOOM_E2E_CA_DIR;
   if (!caDir || !fs.existsSync(caDir)) return "--build";

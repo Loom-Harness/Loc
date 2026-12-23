@@ -3,26 +3,44 @@ system Desk {
   user { id: string  customerId: Customer id?  nick: string? }
   subdomain S {
     context C {
-      aggregate Customer has crud { name: string }
-      aggregate Ticket has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string }
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         subject: string
         requester: Customer id immutable
         watcher: Customer id?
         qty: int = 1
       }
+      command CreateTicket { subject: string  requester: Customer id  qty: int }
+      commandHandler CreateTicket(cmd: CreateTicket): Ticket id {
+        let o = Ticket.create(subject: cmd.subject, requester: cmd.requester, qty: cmd.qty)
+        return o.id
+      }
+
       workflow viaTernary {
         create(s: string, c: Customer id, n: int?) requires true {
-          let t = Ticket.create(subject: s, requester: currentUser.customerId != null ? currentUser.customerId : c, qty: n != null ? n : 0)
+          send CreateTicket { subject: s, requester: currentUser.customerId != null ? currentUser.customerId : c, qty: n != null ? n : 0 }
         }
       }
+      command CreateTicket2 { subject: string  requester: Customer id }
+      commandHandler CreateTicket2(cmd: CreateTicket2): Ticket id {
+        let o = Ticket.create(subject: cmd.subject, requester: cmd.requester)
+        return o.id
+      }
+
       workflow viaCoalesce {
         create(s: string, c: Customer id) requires true {
-          let t = Ticket.create(subject: currentUser.nick ?? s, requester: currentUser.customerId ?? c)
+          send CreateTicket2 { subject: currentUser.nick ?? s, requester: currentUser.customerId ?? c }
         }
       }
+      command CreateTicket3 { subject: string  requester: Customer id  watcher: Customer id? }
+      commandHandler CreateTicket3(cmd: CreateTicket3): Ticket id {
+        let o = Ticket.create(subject: cmd.subject, requester: cmd.requester, watcher: cmd.watcher)
+        return o.id
+      }
+
       workflow keepsOptional {
         create(c: Customer id) requires true {
-          let t = Ticket.create(subject: "x", requester: c, watcher: currentUser.customerId != null ? currentUser.customerId : null)
+          send CreateTicket3 { subject: "x", requester: c, watcher: currentUser.customerId != null ? currentUser.customerId : null }
         }
       }
     }

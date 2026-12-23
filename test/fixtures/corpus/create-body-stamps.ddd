@@ -19,7 +19,7 @@ system CreateBodyStamps {
     // Not hosted by the deployable, so the `Directory.Member id` below carries no
     // foreign key (the dev-stub principal names no stored member).
     context Directory has handlers {
-      aggregate Member has crud { name: string }
+      aggregate Member is optimisticallyConcurrent, has crud { name: string }
     }
     context Meetings has handlers {
       enum DecisionCode { Pending, Approved }
@@ -28,7 +28,7 @@ system CreateBodyStamps {
       event Proposed { by: Directory.Member id, proposal: Proposal id }
       channel ProposalFeed { carries: Proposed  delivery: broadcast  retention: ephemeral }
 
-      aggregate Proposal {
+      aggregate Proposal is optimisticallyConcurrent {
         title: string
         slug: string managed
         requestedBy: Directory.Member id unchecked managed

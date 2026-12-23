@@ -21,16 +21,16 @@ const SRC = `
 system Acme {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud { code: string  status: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string  status: string }
     }
   }
   subdomain Fulfilment {
     context Shipping has handlers {
-      aggregate Shipment has crud { orderCode: string  status: string }
+      aggregate Shipment is optimisticallyConcurrent, has crud { orderCode: string  status: string }
       workflow fulfil {
         create(orderId: string) {
           let o = orders.getOrderById(orderId)
-          let s = Shipment.create(orderCode: o.code, status: "Pending")
+          send CreateShipmentCommand { orderCode: o.code, status: "Pending" }
         }
       }
     }
@@ -89,8 +89,8 @@ describe("Hono typed in-system api client", () => {
   it("types a collection operation argument as an array, not unknown", async () => {
     const files = await emit(
       SRC.replace(
-        "aggregate Order has crud { code: string  status: string }",
-        "aggregate Order has crud { code: string  status: string  tags: string[] }",
+        "aggregate Order is optimisticallyConcurrent, has crud { code: string  status: string }",
+        "aggregate Order is optimisticallyConcurrent, has crud { code: string  status: string  tags: string[] }",
       ),
     );
     const src = files.get("shipping_svc/platform/resources/api-clients.ts") ?? "";

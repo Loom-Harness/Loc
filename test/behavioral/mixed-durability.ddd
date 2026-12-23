@@ -5,22 +5,28 @@
 system MixedDurabilitySys {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         status: string = "Draft"
         create() { }
         operation place() { emit OrderPlaced { order: id } }
         operation archive() { emit OrderArchived { order: id } }
       }
-      aggregate Note { orderRef: string }
+      aggregate Note is optimisticallyConcurrent { orderRef: string }
       event OrderPlaced { order: Order id }
       event OrderArchived { order: Order id }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
       channel Store { carries: OrderArchived  delivery: queue  retention: work }
       channel Pings { carries: [OrderPlaced, OrderArchived]  delivery: broadcast  retention: ephemeral }
+      command CreateNote { orderRef: string }
+      commandHandler CreateNote(cmd: CreateNote): Note id {
+        let o = Note.create(orderRef: cmd.orderRef)
+        return o.id
+      }
+
       workflow noteArchived {
         orderId: Order id
         create(e: OrderArchived) by e.order {
-          let n = Note.create(orderRef: "archived")
+          send CreateNote { orderRef: "archived" }
         }
       }
     }

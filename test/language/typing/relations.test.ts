@@ -40,7 +40,7 @@ beforeAll(async () => {
       `system S { subdomain D { context C {
         error NotFound { resource: string }
         response OrderResponse { code: string }
-        aggregate Order { code: string }
+        aggregate Order is optimisticallyConcurrent { code: string }
       } } }`,
       { validate: false },
     )

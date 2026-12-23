@@ -22,7 +22,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 // a childless base serves no read.
 
 const CHILD = `
-      aggregate Lathe extends Asset has crud { spindles: int }
+      aggregate Lathe extends Asset is optimisticallyConcurrent, has crud { spindles: int }
      `;
 
 function src(platform: string, withChild: boolean): string {
@@ -30,8 +30,8 @@ function src(platform: string, withChild: boolean): string {
 system Plant {
   subdomain Shop {
     context Shop has handlers {
-      abstract aggregate Asset { label: string }${withChild ? CHILD : ""}
-      aggregate Note has crud { text: string }
+      abstract aggregate Asset is optimisticallyConcurrent { label: string }${withChild ? CHILD : ""}
+      aggregate Note is optimisticallyConcurrent, has crud { text: string }
     }
   }
   api ShopApi has routes(of: Shop)

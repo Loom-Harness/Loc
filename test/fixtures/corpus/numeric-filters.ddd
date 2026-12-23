@@ -5,7 +5,7 @@
 system NumericFilters {
   subdomain Core {
     context Shop has handlers {
-      aggregate Item has crud {
+      aggregate Item is optimisticallyConcurrent, has crud {
         label: string
         price: money
         ratio: decimal

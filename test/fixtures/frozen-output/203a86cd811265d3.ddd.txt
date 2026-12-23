@@ -16,10 +16,10 @@ system CacheById {
   subdomain Core {
     tenancy using Org
     context Catalog has handlers {
-      aggregate Org {
+      aggregate Org is optimisticallyConcurrent {
         name: string
       }
-      aggregate Item is tenantOwned, softDeletable has crud(updateOnly: true), softDelete {
+      aggregate Item is tenantOwned, softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
         name: string
         cost: int mask unless currentUser.role == manager
         create(name: string, cost: int) {
@@ -30,13 +30,12 @@ system CacheById {
           name := to
         }
       }
-      aggregate Note is tenantOwned, auditable has crud {
+      aggregate Note is tenantOwned, timestamped, attributed, optimisticallyConcurrent has crud {
         body: string
       }
       workflow relabel {
         create(item: Item id, to: string) {
-          let i = Item.get(item)
-          i.rename(to)
+          send RenameItemCommand { id: item, to: to }
         }
       }
       policy {

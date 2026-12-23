@@ -49,11 +49,11 @@ A model that is wrong, unsafe or ambiguous is refused with an error. A warning i
 
 ## 6. Fail closed; only an explicit share widens
 
-Access is denied unless something grants it. An absent claim grants nothing. Row rules only narrow, inside the tenant. Reaching rows outside one's own org takes an explicit share record or the registry rung, and the compiler proves a share record from the rule itself.
+Access is denied unless something grants it. An absent claim grants nothing. Row rules only narrow, inside the tenant. Reaching rows outside one's own tenant takes an explicit share record or the registry rung, and the compiler proves a share record from the rule itself.
 
 ```ddd
 policy {
-  allow on Category as c where exists CategoryShare as s where s.category == c.id && s.grantee == organizationContext.org
+  allow on Category as c where exists CategoryShare as s where s.category == c.id && s.grantee == currentTenant
 }
 ```
 

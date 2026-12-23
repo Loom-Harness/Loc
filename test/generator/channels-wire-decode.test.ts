@@ -75,10 +75,16 @@ system Ops {
         sentAt: datetime
         derived display: string = \`n {workOrder}\`
       }
+      command CreateNotification { workOrder: Work.WorkOrder id  sentAt: datetime }
+      commandHandler CreateNotification(cmd: CreateNotification): Notification id {
+        let o = Notification.create(workOrder: cmd.workOrder, sentAt: cmd.sentAt)
+        return o.id
+      }
+
       workflow onCompleted {
         workOrderId: Work.WorkOrder id
         create(e: Work.WorkOrderCompleted) by e.workOrder {
-          let n = Notification.create(workOrder: e.workOrder, sentAt: e.at)
+          send CreateNotification { workOrder: e.workOrder, sentAt: e.at }
         }
       }
     }
@@ -296,7 +302,7 @@ system Multi {
       }
       channel Lifecycle { carries: Done  delivery: broadcast  retention: ephemeral }
     }
-    context Consumer {
+    context Consumer has handlers {
       aggregate Receipt has crud {
         job: Producer.Job id__UNCHECKED_ON_NODE__
         seenAt: datetime
@@ -304,7 +310,7 @@ system Multi {
       }
       workflow onDone {
         jobId: Producer.Job id
-        create(e: Producer.Done) by e.job { let r = Receipt.create(job: e.job, seenAt: e.at) }
+        create(e: Producer.Done) by e.job { send CreateReceiptCommand { job: e.job, seenAt: e.at } }
       }
     }
   }

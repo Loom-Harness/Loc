@@ -2,15 +2,19 @@
 // used as the author's own name in each place an author can bind one.
 //
 // The names are read off generated output and off the runtime kit's exports, not
-// listed, so a new local, type or kit export joins the sweep by itself.  Many names share one model — each has
-// its own declaration around it — and a model that fails is split to say which
-// name it was.
+// listed, so a new local, type or kit export joins the sweep by itself.  Many
+// names share one model — each has its own declaration around it — and a model
+// that fails is split to say which name it was.
+//
+// `LANDINGS` is the second half, for type names: a model per feature that puts
+// an author's type in modules of its own, tried under every type name those
+// modules hold, the ones built from the model's names (`HDoc`) included.
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isGrammarKeyword, isSoftKeyword } from "../../src/language/soft-keywords.js";
-import { system } from "./axes.js";
+import { type Point, system } from "./axes.js";
 
 interface Slot {
   /** Declarations every name of the slot shares. */
@@ -20,25 +24,25 @@ interface Slot {
 }
 
 const HOST =
-  "event E { h: H id } aggregate H has crud { name: string operation go() { emit E { h: id } } operation rename(v: string) { name := v } } criterion By(v: string) of H = name == v";
+  "event E { h: H id } aggregate H is optimisticallyConcurrent has crud { name: string operation go() { emit E { h: id } } operation rename(v: string) { name := v } } command Ren { h: H id v: string } commandHandler RenH(c: Ren) { let o = H.get(c.h) o.rename(c.v) } criterion By(v: string) of H = name == v";
 
 export const NAME_SLOTS: Readonly<Record<string, Slot>> = {
   workflowLet: {
     shared: HOST,
     one: (n, i) => ({
-      body: `workflow W${i} { create(q9: H id) { let ${n} = H.get(q9) ${n}.rename("x") } }`,
+      body: `workflow W${i} { create(q9: H id) { let ${n} = H.get(q9) send Ren { h: ${n}.id, v: ${n}.name } } }`,
     }),
   },
   workflowParam: {
     shared: HOST,
     one: (n, i) => ({
-      body: `workflow W${i} { create(q8: H id, ${n}: string) { let q9 = H.get(q8) q9.rename(${n}) } }`,
+      body: `workflow W${i} { create(q8: H id, ${n}: string) { let q9 = H.get(q8) send Ren { h: q9.id, v: ${n} } } }`,
     }),
   },
   reactorLet: {
     shared: HOST,
     one: (n, i) => ({
-      body: `workflow W${i} { k: H id create(q8: E) by q8.h { let ${n} = H.get(q8.h) ${n}.rename("x") } }`,
+      body: `workflow W${i} { k: H id create(q8: E) by q8.h { let ${n} = H.get(q8.h) send Ren { h: ${n}.id, v: ${n}.name } } }`,
     }),
   },
   commandHandlerLet: {
@@ -79,41 +83,47 @@ export const NAME_SLOTS: Readonly<Record<string, Slot>> = {
   operationParam: {
     shared: "",
     one: (n, i) => ({
-      body: `aggregate K${i} { name: string operation set(${n}: string) { name := ${n} } }`,
+      body: `aggregate K${i} is optimisticallyConcurrent { name: string operation set(${n}: string) { name := ${n} } }`,
     }),
   },
   operationLet: {
     shared: "",
     one: (n, i) => ({
-      body: `aggregate K${i} { name: string operation set(q8: string) { let ${n} = q8 name := ${n} } }`,
+      body: `aggregate K${i} is optimisticallyConcurrent { name: string operation set(q8: string) { let ${n} = q8 name := ${n} } }`,
     }),
   },
   field: {
     shared: "",
-    one: (n, i) => ({ body: `aggregate K${i} has crud { ${n}: string }` }),
+    one: (n, i) => ({
+      body: `aggregate K${i} is optimisticallyConcurrent has crud { ${n}: string }`,
+    }),
   },
   valueObjectType: {
     shared: "",
-    one: (n, i) => ({ body: `valueObject ${n} { x: int } aggregate K${i} has crud { v: ${n} }` }),
+    one: (n, i) => ({
+      body: `valueObject ${n} { x: int } aggregate K${i} is optimisticallyConcurrent has crud { v: ${n} }`,
+    }),
   },
   enumType: {
     shared: "",
-    one: (n, i) => ({ body: `enum ${n} { Red, Blue } aggregate K${i} has crud { v: ${n} }` }),
+    one: (n, i) => ({
+      body: `enum ${n} { Red, Blue } aggregate K${i} is optimisticallyConcurrent has crud { v: ${n} }`,
+    }),
   },
   aggregateType: {
     shared: "",
     one: (n) => ({
-      body: `aggregate ${n} has crud { name: string operation go() { name := "x" } }`,
+      body: `aggregate ${n} is optimisticallyConcurrent has crud { name: string operation go() { name := "x" } }`,
     }),
   },
   eventType: {
     shared: "",
     one: (n, i) => ({
-      body: `event ${n} { k: K${i} id } aggregate K${i} { name: string operation go() { emit ${n} { k: id } } }`,
+      body: `event ${n} { k: K${i} id } aggregate K${i} is optimisticallyConcurrent { name: string operation go() { emit ${n} { k: id } } }`,
     }),
   },
   payloadType: {
-    shared: "aggregate Zq8 { name: string }",
+    shared: "aggregate Zq8 is optimisticallyConcurrent { name: string }",
     one: (n, i) => ({
       body: `payload ${n} { x: int } queryHandler Q${i}(): ${n} { return ${n} { x: 1 } }`,
       route: `route GET "/q${i}" -> C.Q${i}`,
@@ -137,6 +147,78 @@ export function nameModel(slot: string, names: readonly string[]): string {
 /** The name the harvest models bind: any that no emitter writes. */
 export const NEUTRAL_NAME = "zz9";
 export const NEUTRAL_TYPE = "Zz9";
+
+const ENUM = (n: string): string => `enum ${n} { Red, Blue }`;
+const PARTED = (n: string): string =>
+  `${ENUM(n)} aggregate H has crud { f: ${n} contains lines: Line[] entity Line { g: ${n} } operation set(v: ${n}) { f := v } }`;
+const MOVED = (n: string): string =>
+  `${ENUM(n)} event E { h: H id f: ${n} } aggregate H has crud { f: ${n} operation go() { emit E { h: id, f: f } } }`;
+
+/** Each feature whose modules an author's type reaches: the model that puts a
+ *  type of the given name there. */
+export const LANDINGS: Readonly<Record<string, (name: string) => Point>> = {
+  table: (n) => ({ body: PARTED(n) }),
+  document: (n) => ({ body: PARTED(n), resource: "shape: { H: document }" }),
+  embedded: (n) => ({ body: PARTED(n), resource: "shape: { H: embedded }" }),
+  mikroorm: (n) => ({ body: PARTED(n), platform: "node { persistence: mikroorm }" }),
+  eventLog: (n) => ({
+    body: `${ENUM(n)} event E { h: H id f: ${n} } aggregate H persistedAs: eventLog { f: ${n} create open(v: ${n}) { emit E { h: id, f: v } } apply(e: E) { f := e.f } }`,
+    eventLog: true,
+  }),
+  workflow: (n) => ({
+    body: `${MOVED(n)} workflow W { h: H id f: ${n} create(e: E) by e.h { f := e.f } } command Make { v: ${n} } commandHandler MakeH(cmd: Make) { let o = H.create(f: cmd.v) } workflow Run { create(v: ${n}) { send Make { v: v } } }`,
+  }),
+  folded: (n) => ({
+    body: `${ENUM(n)} event E { h: H id } aggregate H has crud { name: string operation go() { emit E { h: id } } } projection Pj keyed by h { h: H id f: ${n} = Red on(e: E) { f := Blue } }`,
+  }),
+  queried: (n) => ({
+    body: `${ENUM(n)} aggregate H has crud { f: ${n} } projection Pq { f: ${n} c: int from H as x group by x.f select f = x.f, c = count() }`,
+  }),
+  command: (n) => ({
+    body: `${ENUM(n)} error Bad { why: string } aggregate H has crud { f: ${n} operation set(v: ${n}) { f := v } operation swap(v: ${n}): H or Bad { f := v return this } } command Do { h: H id v: ${n} } commandHandler DoH(cmd: Do) { let o = H.get(cmd.h) o.set(cmd.v) }`,
+    routes: 'route POST "/do" -> C.DoH',
+  }),
+  valueObject: (n) => ({
+    body: `valueObject ${n} { x: int } aggregate H has crud { f: ${n} all: ${n}[] contains lines: Line[] entity Line { g: ${n} } }`,
+  }),
+  aggregate: (n) => ({
+    body: `event E { k: ${n} id } aggregate ${n} has crud { name: string contains lines: Line[] entity Line { t: string } operation go() { emit E { k: id } } } aggregate O has crud { k: ${n} id }`,
+  }),
+  event: (n) => ({
+    body: `event ${n} { h: H id } aggregate H has crud { name: string operation go() { emit ${n} { h: id } } } workflow W { h: H id create(e: ${n}) by e.h { } }`,
+  }),
+  commandRecord: (n) => ({
+    body: `aggregate H has crud { f: int operation set(v: int) { f := v } } command ${n} { h: H id v: int } commandHandler DoH(cmd: ${n}) { let o = H.get(cmd.h) o.set(cmd.v) }`,
+    routes: 'route POST "/do" -> C.DoH',
+  }),
+  record: (n) => ({
+    body: `response ${n} { x: int } aggregate H has crud { name: string } queryHandler Q(h: H id): ${n} { let o = H.get(h) return ${n} { x: 1 } }`,
+    routes: 'route GET "/q/{h}" -> C.Q',
+  }),
+};
+
+export const landingModel = (landing: string, name: string): string =>
+  system({ ...LANDINGS[landing]!(name), user: true });
+
+/** The type names of the modules that mention the neutral type: what each
+ *  imports or declares, less the names `source` declares. */
+export function landedNames(source: string, files: ReadonlyMap<string, string>): string[] {
+  const own = new Set(
+    [
+      ...source.matchAll(
+        /\b(?:enum|valueObject|aggregate|entity|event|error|response|command|commandHandler|queryHandler|workflow|projection)\s+(\w+)/g,
+      ),
+    ].map((m) => m[1]!),
+  );
+  const out = new Set<string>();
+  for (const [f, text] of files) {
+    if (!f.endsWith(".ts") || !new RegExp(`\\b${NEUTRAL_TYPE}\\b`).test(text)) continue;
+    const declared = [...text.matchAll(DECLARATIONS)].map((m) => m[1]!);
+    for (const n of [...bindingsOf(text), ...declared])
+      if (/^[A-Z]\w*$/.test(n) && !n.includes(NEUTRAL_TYPE) && !own.has(n)) out.add(n);
+  }
+  return [...out].sort();
+}
 
 /** The names the slots themselves bind beside the one under test. */
 const SLOT_NAMES = new Set(["q8", "q9", NEUTRAL_NAME]);

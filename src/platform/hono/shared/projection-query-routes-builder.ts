@@ -57,6 +57,7 @@ import {
 import { projectionQueryParams } from "../../../ir/plan/index.js";
 import type { ReadMask } from "../../../ir/plan/mask-points.js";
 import { projectionReadTakesCurrentUser } from "../../../ir/plan/read-principal.js";
+import { queryProjectionRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import { rowScopeDiscriminator } from "../../../ir/plan/row-scope.js";
 import type {
   EnrichedAggregateIR,
@@ -94,11 +95,17 @@ import {
   valueObjectPool,
 } from "../../../ir/util/reachable-types.js";
 import { mapExprChildren, walkExprDeep } from "../../../ir/util/walk.js";
-import { wireCode, wireFixedDetail, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
+import {
+  reasonPhrase,
+  wireCode,
+  wireFixedDetail,
+  wireStatus,
+  wireTitle,
+} from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { plural, snake } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { wireToDomainExpr, zodFor } from "./routes-builder.js";
+import { requiredParam, wireToDomainExpr, zodFor } from "./routes-builder.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -461,7 +468,7 @@ export function buildQueryProjectionsFile(
     if (params.length > 0) {
       lines.push(`const ${T}Query = z.object({`);
       for (const param of params) {
-        lines.push(`  ${param.name}: ${zodFor(param.type, "query")},`);
+        lines.push(`  ${param.name}: ${requiredParam(zodFor(param.type, "query"), param.type)},`);
       }
       lines.push(`}).openapi("${T}Query");`);
     }
@@ -543,7 +550,7 @@ export function buildQueryProjectionsFile(
   );
   lines.push(
     // RS-28 — sanitized; the inner exception reaches the log, not the wire.
-    `    if (err instanceof ${T.ExternHandlerError}) { console.error(err); return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: trace_id }); }`,
+    `    if (err instanceof ${T.ExternHandlerError}) { console.error(err instanceof Error ? err.stack : String(err)); return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: trace_id }); }`,
   );
   lines.push(
     // FRAMEWORK fault, not a domain one — hono raises `HTTPException` for the
@@ -552,7 +559,7 @@ export function buildQueryProjectionsFile(
     // generic 500 below, reporting a CLIENT fault as a server fault.
     `    if (err instanceof ${T.HTTPException}) { ${renderHonoLogCall("clientError", "error: err.message, status: err.status")} return c.body(frameworkProblemBody(err.status, err.message, c.req.path), err.status, { "content-type": "application/problem+json", "x-request-id": trace_id }); }`,
   );
-  lines.push(`    console.error(err);`);
+  lines.push(`    console.error(err instanceof Error ? err.stack : String(err));`);
   lines.push(
     `    return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: trace_id });`,
   );
@@ -652,6 +659,11 @@ function emitQueryProjectionRoute(
   out.push(
     `      200: { description: "OK", content: { "application/json": { schema: ${T}Response } } },`,
   );
+  for (const status of queryProjectionRouteStatuses(p, ctx)) {
+    out.push(
+      `      ${status}: { description: ${JSON.stringify(reasonPhrase(status))}, content: { "application/problem+json": { schema: ${TS.ProblemDetails} } } },`,
+    );
+  }
   out.push(`    },`);
   out.push(`  }),`);
   const gate = p.query!.requires;
@@ -796,8 +808,8 @@ function emitQueryProjectionRoute(
       `    qb.orderBy([${groupSql.map((g) => `{ [raw(${JSON.stringify(g)})]: "asc" }`).join(", ")}]);`,
     );
     const rowType = [
-      ...grouped.keys.map((k) => `${snake(k.field)}: unknown`),
-      ...grouped.aggregates.map((sel) => `${snake(sel.field)}: unknown`),
+      ...grouped.keys.map((k) => `${snake(k.field)}: ${groupKeyTs(k.type)}`),
+      ...grouped.aggregates.map((sel) => `${snake(sel.field)}: ${SQL_AGGREGATE_TS}`),
     ].join("; ");
     // `mapResults: false`.  MikroORM's default result mapping renames DB columns
     // back to ENTITY PROPERTY names, which silently rewrites any select alias
@@ -837,7 +849,7 @@ function emitQueryProjectionRoute(
       setup.push(`    if (!(${renderTsExpr(fromGate)})) qb.andWhere({ id: { $in: [] } });`);
     if (mikro.scoped)
       setup.push(`    await qb.applyFilters({${mikro.ignoring ? ` ${mikro.ignoring} ` : ""}});`);
-    const rowType = aggregates.map((sel) => `${snake(sel.field)}: unknown`).join("; ");
+    const rowType = aggregates.map((sel) => `${snake(sel.field)}: ${SQL_AGGREGATE_TS}`).join("; ");
     // `mapResults: false` — see the grouped branch above.
     const query = sourceQuery(setup, `qb.execute<{ ${rowType} }[]>("all", false)`);
     body.push(`    const [row] = await ${query};`);
@@ -991,9 +1003,15 @@ function emitQueryProjectionRoute(
     // An optional join reference (`join V as v on o.vault`, `vault: V id?`)
     // is absent on some rows; only present ids are loaded.
     const optionalRef = join?.idRef.kind === "member" && join.idRef.memberType.kind === "optional";
-    const idsSource = optionalRef
+    const refs = optionalRef
       ? `${idsSourceForAux(aux, pathToMap)}.filter((x) => x != null)`
       : idsSourceForAux(aux, pathToMap);
+    // A join on a plain string (a row's `tenantId`) names a row only when it
+    // is a uuid; anything else matches none and must not reach the id column.
+    const idsSource =
+      join?.idRef.kind === "member" && !isIdRef(join.idRef.memberType)
+        ? uuidRefs(refs, aux.aggName)
+        : refs;
     const port = join ? joinPorts.get(join.alias) : undefined;
     if (join && port) {
       const read = `${aux.mapVar}Read`;
@@ -1239,6 +1257,21 @@ function scopeCallFor(
   const call = drizzleScopeCall(agg, ctx, { ignoring: projectionBypass(p) });
   return call ? { call, fn: drizzleScopeFnName(agg) } : null;
 }
+
+/** What a numeric comes back as from a raw select: Postgres numbers it, or
+ *  spells it as text where a JS number could not hold it.  An aggregate over no
+ *  rows is NULL. */
+const SQL_NUMERIC_TS = "string | number";
+const SQL_AGGREGATE_TS = `${SQL_NUMERIC_TS} | null`;
+
+/** The type a grouping key is read as: a money key is given to `Decimal`, and
+ *  every other one is re-asserted where it is coerced (`coerceGroupKey`). */
+const groupKeyTs = (t: TypeIR): string =>
+  numericKindOf(t) !== "money"
+    ? "unknown"
+    : t.kind === "optional"
+      ? SQL_AGGREGATE_TS
+      : SQL_NUMERIC_TS;
 
 /** The SQL aggregate expression for one `select`, aliased column-qualified so it
  *  is unambiguous inside the QueryBuilder's own FROM alias. */
@@ -1615,6 +1648,15 @@ function joinAbsentGuard(expr: ExprIR, aliasMap: Map<string, JoinAlias>): string
   });
   const conds = [...binds, ...hidden];
   return conds.length === 0 ? null : conds.join(" || ");
+}
+
+function isIdRef(t: TypeIR): boolean {
+  return t.kind === "id" || (t.kind === "optional" && t.inner.kind === "id");
+}
+
+/** The uuid-shaped values of `refs`, branded as `aggName` ids. */
+function uuidRefs(refs: string, aggName: string): string {
+  return `${refs}.filter((x) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(x))).map((x) => ${T.Ids}.${aggName}Id(String(x)))`;
 }
 
 /** Pick the id-source expression for an auxiliary's bulk load.

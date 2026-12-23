@@ -11,7 +11,7 @@
 //   loom.history-read-placement — the read stands outside a queryHandler
 //       `let`.
 //   loom.history-not-audited    — the aggregate keeps no trail: it has no
-//       audited command, or its response record leaves no field to diff.
+//       change trail, or its response record leaves no field to diff.
 //   loom.instance-read-placement — `W.instances()` / `W.instance(k)` outside a
 //       queryHandler `let`.
 //   loom.instance-read-unobservable — the workflow keeps no instance rows to
@@ -35,7 +35,7 @@ import {
   isSingletonProjection,
 } from "../../types/loom-ir.js";
 import { forEachContextExpr } from "../../util/model-exprs.js";
-import { projectionReadShape } from "../../util/projection-read.js";
+import { wholeTableAggregates } from "../../util/projection-aggregate.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -84,7 +84,9 @@ function projectionReadMisfit(
   const unread = p.params?.find((q) => !carried(q.type));
   if (unread)
     return `its parameter '${unread.name}' is not a scalar a query string carries (a primitive, an id or an enum, optionally nullable), which a body read passes as it is`;
-  const shape = projectionReadShape(p);
+  // A body read answers what the projection's route does: one object only for
+  // a whole-table aggregation, rows otherwise (a per-row `select` included).
+  const shape = wholeTableAggregates(p) ? "one" : "many";
   if (shape === "one" && !s.single) return "it answers one row; read it with `get()`";
   if (shape === "many" && s.single) return "it answers rows; read them with `all()`";
   return undefined;
@@ -104,12 +106,12 @@ export function validateHistoryReads(ctx: BoundedContextIR, diags: LoomDiagnosti
   };
 
   // An `AuditEntry[]` return needs the entry record, which a backend emits
-  // beside the history route of an audited aggregate in this context.
-  const audited = ctx.repositories.some((r) => r.historyFind);
+  // beside the history route of a change-audited aggregate in this context.
+  const keepsTrail = ctx.repositories.some((r) => r.historyFind);
   for (const h of ctx.queryHandlers ?? []) {
     const rt = h.returnType;
     if (
-      !audited &&
+      !keepsTrail &&
       rt?.kind === "array" &&
       rt.element.kind === "primitive" &&
       rt.element.name === "AuditEntry"

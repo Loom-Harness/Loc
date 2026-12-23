@@ -1,51 +1,15 @@
 {
   "title": "A workflow a request starts runs each create's `requires` and `policy { write X }` against the caller, and a refused start stores nothing",
   "doc": "auth",
-  "backends": "ALL",
-  "behavioural": {
-    "xfail": {
-      "dapper": {
-        "issue": "#7897",
-        "expect": "fail",
-        "tests": {
-          "a workflow's create refuses the caller": "expected the call to reject, but it resolved"
-        },
-        "reason": "a frozen backend's workflow runs no create gate (#7891 is node-only)"
-      },
-      "dotnet": {
-        "issue": "#7897",
-        "expect": "fail",
-        "tests": {
-          "a workflow's create refuses the caller": "expected the call to reject, but it resolved"
-        },
-        "reason": "a frozen backend's workflow runs no create gate (#7891 is node-only)"
-      },
-      "elixir": {
-        "issue": "#7897",
-        "expect": "fail",
-        "tests": {
-          "a workflow's create refuses the caller": "expected the call to reject, but it resolved"
-        },
-        "reason": "a frozen backend's workflow runs no create gate (#7891 is node-only)"
-      },
-      "java": {
-        "issue": "#7897",
-        "expect": "fail",
-        "tests": {
-          "a workflow's create refuses the caller": "expected the call to reject, but it resolved"
-        },
-        "reason": "a frozen backend's workflow runs no create gate (#7891 is node-only)"
-      },
-      "python": {
-        "issue": "#7897",
-        "expect": "fail",
-        "tests": {
-          "a workflow's create refuses the caller": "expected the call to reject, but it resolved"
-        },
-        "reason": "a frozen backend's workflow runs no create gate (#7891 is node-only)"
-      }
-    }
-  },
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
   "apiCaller": {
     "uncalled": {
       "route:DELETE /api/orgs/{id}": "tenantRegistryRow",

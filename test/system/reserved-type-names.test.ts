@@ -174,7 +174,7 @@ describe("reserved type names — Program.cs declares no top-level local", () =>
       const files = await generateSystemFiles(`system P {
   subdomain S {
     context C has handlers {
-      aggregate Order has crud { label: string }
+      aggregate Order is optimisticallyConcurrent, has crud { label: string }
     }
   }
   api PApi has routes(of: S)

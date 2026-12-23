@@ -22,7 +22,7 @@
 system VanillaRealtimeToast {
   subdomain Shipping {
     context Fulfillment has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
       }

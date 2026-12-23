@@ -16,7 +16,7 @@ system PrincipalRoutes {
   user { id: guid  name: string }
   subdomain Field {
     context Work has handlers {
-      aggregate Job has crud {
+      aggregate Job is optimisticallyConcurrent, has crud {
         owner: guid
         title: string
       }

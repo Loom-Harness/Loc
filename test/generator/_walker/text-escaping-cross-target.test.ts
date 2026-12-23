@@ -151,6 +151,7 @@ const NON_TEXT_PRIMITIVES: Record<string, string> = {
   Nav: "menu container — its label is an aria attribute, its items walk",
   NavSection:
     "menu container — its heading is a localized attribute value on the one target that renders it (React/shadcn)",
+  OrgSwitch: "generated tenant switcher — its operands name api reads, its words are chrome",
   NavLink: "page link — its label is a localized attribute value, not a text literal",
   Card: "layout container",
   Paper: "layout container",
@@ -265,7 +266,7 @@ const phoenixSystem = (): string => `
   system Demo {
     subdomain S {
       context C has handlers {
-        aggregate Doc { name: string  derived display: string = name }
+        aggregate Doc is optimisticallyConcurrent { name: string  derived display: string = name }
       }
     }
     api DemoApi has routes(of: S)

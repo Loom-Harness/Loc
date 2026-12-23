@@ -42,7 +42,7 @@ single source of truth.  Each backend's full surface is `GET /openapi.json`.
 ```ddd
 context Products {
 
-    aggregate Product has crud {
+    aggregate Product is optimisticallyConcurrent, has crud {
         sku: string check skuMustBeUpToFortyUppercaseLettersDigitsOrDashes: sku.matches("^[A-Z0-9][A-Z0-9-]*$") && sku.length <= 40
         price: Money
         invariant skuIsRequired: sku.trim().length > 0
@@ -71,13 +71,13 @@ ASP.NET controllers and Mediator command/query handlers.
 ### Sales — parts, operations, events, a query and a workflow
 
 ```ddd
-context Orders {
+context Orders has handlers {
 
     enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
     event OrderConfirmed { order: Order id, at: datetime }
 
-    aggregate Order has crud {
+    aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string check customerIdIsRequired: customerId.trim().length > 0
         status: OrderStatus
         placedAt: datetime
@@ -118,12 +118,8 @@ context Orders {
     workflow placeOrder {
       create(customerId: string, productId: Product id, quantity: int) {
         precondition quantityMustBePositive: quantity > 0
-          let order = Order.create(
-              customerId: customerId,
-              status: Draft,
-              placedAt: now()
-          )
-          order.addLine(productId, quantity)
+        let order: Order id = send CreateOrderCommand { customerId: customerId, status: Draft, placedAt: now() }
+        send AddLineOrderCommand { id: order, productId: productId, qty: quantity }
       }
     }
 }

@@ -1,5 +1,5 @@
 // Domain types named like names a node unit binds WHERE THE TWO MEET, and an
-// aggregate named like the principal that is `auditable`.
+// aggregate named like the principal that is `attributed`.
 //
 //   - value objects `Map` and `Set` on an aggregate with a containment, a value
 //     collection and a reference collection: the repository imports both and
@@ -7,7 +7,10 @@
 //   - aggregates `NotImplementedError` and `SavePreconditionError`: the routes,
 //     the extern stub and the error ladder name the runtime's error of the same
 //     name beside the aggregate's class.
-//   - `aggregate User is auditable`: `createdBy` / `updatedBy` record the
+//   - enums `AggregateNotFoundError` and `NodePgDatabase` in a folded
+//     projection: its module names the enum, the runtime's error and drizzle's
+//     database type, each through a reference.
+//   - `aggregate User is timestamped, attributed`: `createdBy` / `updatedBy` record the
 //     signed-in principal (a column with no reference to `users`).
 system ShadowedRuntimeNames {
   user { id: guid  role: string }
@@ -18,11 +21,11 @@ system ShadowedRuntimeNames {
       valueObject Map { label: string }
       valueObject Set { size: int }
 
-      aggregate User is auditable has crud {
+      aggregate User is timestamped, attributed, optimisticallyConcurrent has crud {
         email: string
       }
 
-      aggregate Box has crud {
+      aggregate Box is optimisticallyConcurrent, has crud {
         label: string
         map: Map?
         set: Set?
@@ -36,16 +39,37 @@ system ShadowedRuntimeNames {
         operation addRef(user: User id) {
           refs += user
         }
+        operation open() {
+          emit BoxOpened { box: id }
+        }
       }
 
-      aggregate NotImplementedError has crud {
+      aggregate NotImplementedError is optimisticallyConcurrent, has crud {
         label: string
         operation ship() extern { }
       }
 
-      aggregate SavePreconditionError has crud {
+      aggregate SavePreconditionError is optimisticallyConcurrent, has crud {
         label: string
         precondition onUpdate, onDelete persisted.label != "locked" else Locked
+      }
+
+      enum AggregateNotFoundError { Lost, Found }
+      enum NodePgDatabase { Live, Archived }
+
+      event BoxOpened { box: Box id }
+
+      channel Lifecycle {
+        carries: [BoxOpened]
+        delivery: broadcast
+        retention: ephemeral
+      }
+
+      projection BoxBoard keyed by box {
+        box: Box id
+        found: AggregateNotFoundError?
+        store: NodePgDatabase?
+        on(e: BoxOpened) { found := Found  store := Live }
       }
     }
   }

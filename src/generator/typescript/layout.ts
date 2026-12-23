@@ -48,6 +48,7 @@ export const NODE_FILES = {
   workflows: "host/workflows.ts",
   idempotency: "host/idempotency.ts",
   projections: "host/projections.ts",
+  projectionStore: "host/projections.store.ts",
   queryProjections: "host/query-projections.ts",
   channels: "host/channels.ts",
   realtime: "host/realtime.ts",
@@ -66,6 +67,7 @@ export const NODE_FILES = {
   wire: "platform/wire.ts",
   store: "platform/store.ts",
   idempotencyStore: "platform/idempotency.store.ts",
+  timerStore: "platform/timers.store.ts",
   db: "platform/db.ts",
   databases: "platform/databases.ts",
   migrate: "platform/migrate.ts",
@@ -73,9 +75,9 @@ export const NODE_FILES = {
   platformSchema: "platform/schema.ts",
   platformEntities: "platform/entities.ts",
   inboxPurge: "platform/inbox-purge.ts",
+  inboxStore: "platform/inbox.store.ts",
   auditStamp: "platform/audit-stamp.ts",
   entityHistory: "platform/audit/history.ts",
-  auditActor: "platform/audit/actor.ts",
   historyActors: "platform/audit/actors.ts",
   byIdCache: "platform/cache/by-id-cache.ts",
   libSchemas: "platform/lib/schemas.ts",
@@ -154,6 +156,7 @@ export const contextFiles = (context: string) => {
     schema: `${dir}/schema.ts`,
     entities: `${dir}/entities.ts`,
     readScopes: `${dir}/read-scopes.ts`,
+    historyStore: `${dir}/history${STORE_SUFFIX}`,
     readPort: `${dir}/read-port${STORE_SUFFIX}`,
     dispatch: `${dir}/dispatch.ts`,
     bus: `${dir}/bus.ts`,
@@ -305,6 +308,13 @@ export type ModelBarrel =
 
 /** The virtual module of a model barrel. */
 export const barrel = (b: ModelBarrel): string => `~@${b}`;
+/** Whether a virtual module's exports are named by the model: its value objects
+ *  and enums, its domain services, an aggregate's class.  The other barrels
+ *  also export names the runtime owns (`DomainEventDispatcher`). */
+export const isModelModule = (module: string): boolean =>
+  module === barrel("value-objects") ||
+  module === barrel("services") ||
+  /^~@aggregate(-base|-extern)?\//.test(module);
 /** The virtual module of aggregate (or part) `name`'s class. */
 export const aggregateModule = (name: string): string => `~@aggregate/${name}`;
 /** The virtual module of extern aggregate `name`'s generated base. */

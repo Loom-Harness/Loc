@@ -9,17 +9,26 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
 
 const SYS = (opts: { withCommand: boolean; framework: string; design: string }) => `
-  system R { subdomain S { context A {
+  system R { subdomain S { context A has handlers {
     aggregate P has crud { name: string  derived display: string = name  operation go() { emit Went { p: id } } }
     aggregate R2 { p: P id }
     event Went { p: P id }
-    ${opts.withCommand ? "workflow Cmd { create(n: string) { let p = P.create(name: n) } }" : ""}
-    workflow replicatePolicies { p: P id  create(e: Went) by e.p { let r = R2.create(p: e.p) } }
+    ${opts.withCommand ? "workflow Cmd { create(n: string) { send AddP { name: n } } }" : ""}
+    command AddP { name: string }
+    commandHandler AddPHandler(cmd: AddP) { let p = P.create(name: cmd.name) }
+    command AddR2 { p: P id }
+    commandHandler AddR2Handler(cmd: AddR2): R2 id {
+      let o = R2.create(p: cmd.p)
+      return o.id
+    }
+
+    workflow replicatePolicies { p: P id  create(e: Went) by e.p { send AddR2 { p: e.p } } }
   } }
     ui W has scaffold(subdomains: [S]) { framework: ${opts.framework} }
     storage primary { type: postgres }
     resource a { for: A, kind: state, use: primary }
-    deployable api { platform: node, contexts: [A], dataSources: [a], port: 3000, serves: none }
+    api SApi has routes(of: S)
+    deployable api { platform: node, contexts: [A], dataSources: [a], port: 3000, serves: SApi }
     deployable web { platform: web, targets: api, ui: W, port: 3001, design: ${opts.design} }
   }
 `;

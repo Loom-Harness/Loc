@@ -35,7 +35,7 @@ const frameworkClause = (frontend: string): string =>
 const provScaffoldSystem = (frontend: string): string => `
   system ProvDemo {
     subdomain Ordering {
-      context Ordering {
+      context Ordering has handlers {
         aggregate Order has crud {
           reference: string
           quantity: int
@@ -54,8 +54,9 @@ const provScaffoldSystem = (frontend: string): string => `
     ui Web has scaffold(subdomains: [Ordering]) { ${frameworkClause(frontend)} }
     storage primary { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primary }
+    api OrderingApi has routes(of: Ordering)
     deployable api {
-      platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000, serves: none
+      platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000, serves: OrderingApi
     }
     deployable web { platform: ${hostFor(frontend)}${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
   }
@@ -190,7 +191,7 @@ const bareReadHeex = `
     api SalesApi has routes(of: Sales)
     subdomain Sales {
       context Orders has handlers {
-        aggregate Order has crud {
+        aggregate Order is optimisticallyConcurrent, has crud {
           name: string
           total: int provenanced
         }

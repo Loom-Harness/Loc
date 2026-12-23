@@ -14,7 +14,7 @@
     {
       "seq": 1,
       "method": "POST",
-      "path": "/api/workflows/hit_via_second",
+      "path": "/api/hit-via-second",
       "status": 204,
       "body": ""
     },
@@ -33,7 +33,7 @@
     {
       "seq": 3,
       "method": "POST",
-      "path": "/api/workflows/hit_same_twice",
+      "path": "/api/hit-same-twice",
       "status": 204,
       "body": ""
     },
@@ -52,12 +52,12 @@
     {
       "seq": 5,
       "method": "POST",
-      "path": "/api/workflows/hit_twice",
+      "path": "/api/hit-twice",
       "status": 409,
       "body": {
         "code": "problem.version-conflict",
         "detail": "Note {id} was modified by another request",
-        "instance": "/api/workflows/hit_twice",
+        "instance": "/api/hit-twice",
         "status": 409,
         "title": "Conflict",
         "type": "about:blank"
@@ -87,7 +87,7 @@
     {
       "seq": 8,
       "method": "POST",
-      "path": "/api/workflows/withdraw_via_second",
+      "path": "/api/withdraw-via-second",
       "status": 204,
       "body": ""
     },
@@ -105,7 +105,7 @@
     {
       "seq": 10,
       "method": "POST",
-      "path": "/api/workflows/withdraw_same_twice",
+      "path": "/api/withdraw-same-twice",
       "status": 204,
       "body": ""
     },
@@ -123,12 +123,12 @@
     {
       "seq": 12,
       "method": "POST",
-      "path": "/api/workflows/withdraw_twice",
+      "path": "/api/withdraw-twice",
       "status": 409,
       "body": {
         "code": "problem.version-conflict",
         "detail": "Account {id} was modified by another request",
-        "instance": "/api/workflows/withdraw_twice",
+        "instance": "/api/withdraw-twice",
         "status": 409,
         "title": "Conflict",
         "type": "about:blank"

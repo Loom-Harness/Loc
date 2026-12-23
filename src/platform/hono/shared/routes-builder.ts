@@ -22,7 +22,6 @@ import {
 import {
   camelId,
   DOMAIN_NAMES,
-  opCreate,
   opDestroy,
   opFind,
   opGetById,
@@ -37,8 +36,6 @@ import {
   tsIntegerRange,
 } from "../../../generator/typescript/codec-spelling.js";
 import {
-  auditSnapshotMembers,
-  auditTenancyMembers,
   historyMapperName,
   historyNeedsPrincipal,
   historyReaderArgs,
@@ -68,6 +65,7 @@ import {
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
+import { deletesByRowVersion } from "../../../generator/typescript/repository-guarded-write.js";
 import { refsTsSymbol, T, TT } from "../../../generator/typescript/ts-symbols.js";
 import {
   tsErrorVariantExt,
@@ -169,7 +167,6 @@ import {
   relativeOpPath,
   servedOperations,
 } from "../../../ir/util/api-surface.js";
-import { historySource } from "../../../ir/util/audit-history.js";
 import { bytesType } from "../../../ir/util/bytes-type.js";
 import {
   canonicalCreate,
@@ -220,7 +217,7 @@ import { blankTsLiterals, dropUnusedModuleDecls } from "../../../util/ts-scan.js
 import { commandMiddlewareLines } from "./command-entry.js";
 import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
 import { referencedDeleteTest } from "./referenced-delete.js";
-import { wireSchemaRef } from "./wire-schema-decls.js";
+import { voSchemaFields, wireSchemaRef } from "./wire-schema-decls.js";
 
 // ---------------------------------------------------------------------------
 // Hono routes file with OpenAPI annotations.
@@ -441,8 +438,8 @@ function wireResp(agg: AggregateIR, repoVar: string, varExpr: string): string {
 }
 
 /** History-row insert opener, into the table of `context`'s aggregate.
- *  drizzle: `tx.insert(schema.auditRecordsOf.<Ctx>.<Agg>).values({`; mikroorm:
- *  `tx.insert(auditRecordRowOf.<Ctx>.<Agg>, {` (the EntityManager insert takes
+ *  drizzle: `tx.insert(schema.provenanceRecordsOf.<Ctx>.<Agg>).values({`; mikroorm:
+ *  `tx.insert(provenanceRecordRowOf.<Ctx>.<Agg>, {` (the EntityManager insert takes
  *  the entity class + a plain data object).  The row-value entries + `});`
  *  close are identical between backends. */
 function historyInsertCall(
@@ -491,7 +488,6 @@ export function buildRoutesFile(
   agg: EnrichedAggregateIR,
   repo: RepositoryIR | undefined,
   ctx: EnrichedBoundedContextIR,
-  emitAudit = false,
   emitProvenance = false,
   emitTrace = false,
   // `persistence: mikroorm` — the audited / provenanced history flush runs on
@@ -509,26 +505,10 @@ export function buildRoutesFile(
    *  (`ownHandle`): the router's handle is taken through `onDatabase`. */
   database?: string,
 ): string {
-  // An audited public command action instruments its route handler with an
-  // `audit_records` insert; the schema table is only emitted when some
-  // action is audited, so the imports are gated on the same presence to keep
-  // "auditing off pays nothing".
-  const auditOps = emitAudit
-    ? agg.operations.filter((o) => o.audited && o.visibility === "public")
-    : [];
-  // Audited LIFECYCLE actions (`create(...) audited` / `destroy audited`).
-  // The canonical create/destroy drive the POST `/` and DELETE `/{id}`
-  // routes; an ES aggregate's create action is `agg.creates?.[0]`.  A named
-  // create has no route, so only the route-driving action's flag matters.
-  const auditedCreateAction =
-    agg.persistedAs === "eventLog" ? (agg.creates?.[0] ?? null) : (canonicalCreate(agg) ?? null);
-  const auditCreate = emitAudit && !!auditedCreateAction?.audited;
-  const auditDestroy = emitAudit && !!canonicalDestroy(agg)?.audited;
-  const fileHasAudit = auditOps.length > 0 || auditCreate || auditDestroy;
   // A provenanced write needs the same save+flush transaction: the
   // operation's `provenance_records` history rows must commit atomically
   // with the state change.  Detected by presence of a write-site (mirrors
-  // emitProvenance), so an op that's neither audited nor provenanced keeps
+  // emitProvenance), so an op that isn't provenanced keeps
   // the plain non-transactional handler.
   const provOps = emitProvenance
     ? agg.operations.filter((o) => o.visibility === "public" && opHasProvSite(o))
@@ -540,20 +520,15 @@ export function buildRoutesFile(
   // a (perpetually null) column and DTO key.
   // Only a root field can be provenanced (`loom.provenanced-part-field`).
   const fileHasProvField = emitProvenance && agg.fields.some((f) => f.provenanced);
-  // Either feature pulls in the transactional handler + its db/events/
+  // A provenanced write pulls in the transactional handler + its db/events/
   // schema/randomUUID imports.
-  const needsTx = fileHasAudit || fileHasProv;
+  const needsTx = fileHasProv;
   const existsReads = existsReadAggregates(agg);
-  // Entity history (docs/audit.md) — the read side of the trail those inserts
-  // write.  Driven by the enrichment-derived `historyFind` rather than by
-  // re-deriving "is this audited" here, so the read surface can never disagree
-  // with the gate/`ignoring` stance enrichment resolved.  `emitAudit` gates it
-  // too: a deployable with auditing off writes no rows, and a route serving an
-  // always-empty timeline reads as authoritative while saying nothing.
-  // A change-audited aggregate's trail is the built-in store's, written by its
-  // observers whatever `emitAudit` says.
-  const historyFind =
-    emitAudit || historySource(agg) === "audit-entries" ? repo?.historyFind : undefined;
+  // Entity history (docs/audit.md): a change-audited aggregate's trail is the
+  // built-in store's, written by its observers.  Driven by the
+  // enrichment-derived `historyFind`, so the read surface can never disagree
+  // with the gate/`ignoring` stance enrichment resolved.
+  const historyFind = repo?.historyFind;
   // Lifecycle stamps (audit / softDelete) do NOT touch the route handler:
   // stamping happens persist-time in the drizzle save() (db/audit-stamp.ts),
   // reading the principal from the ambient request context.
@@ -583,7 +558,7 @@ export function buildRoutesFile(
   lines.push(`import { recordDomainFault, recordDomainOperation } from "${obsModule("metrics")}";`);
   lines.push(`import { ${agg.name} } from "${aggregateModule(agg.name)}";`);
   lines.push(
-    // Audited / provenanced routes instantiate the repo inside a
+    // Provenanced routes instantiate the repo inside a
     // transaction (`new ${agg.name}Repository(tx, events)`), so the class
     // must be a value import there; otherwise it's only a parameter type.
     needsTx || existsReads.includes(agg.name)
@@ -649,20 +624,16 @@ export function buildRoutesFile(
   // route calls `aggregate.<op>(...)` like any other operation, so there is no
   // handler-registry import.
   if (needsTx) {
-    // Audited / provenanced operations write extra rows per successful
+    // Provenanced operations write extra rows per successful
     // invocation, inside the same transaction as the aggregate save.
     // Needs the schema tables (runtime value), a UUID, and the db/events
     // types for the transactional repo (mirrors the workflow routes' imports).
     lines.push(`import { randomUUID } from "node:crypto";`);
-    if (fileHasAudit) lines.push(`import { auditActor } from "${NODE_MODULES.auditActor}";`);
     if (usingMikro) {
       // MikroORM edition: `db` is the EntityManager and the history rows are
       // its Row entities (`em.insert(<Row>, …)`), so pull the entity classes +
       // the EntityManager type in place of the drizzle schema module.
-      const histRows = [
-        ...(fileHasAudit ? [HISTORY_ROWS_OF.audit] : []),
-        ...(fileHasProv || fileHasProvField ? [HISTORY_ROWS_OF.provenance] : []),
-      ];
+      const histRows = [...(fileHasProv || fileHasProvField ? [HISTORY_ROWS_OF.provenance] : [])];
       lines.push(`import { ${histRows.join(", ")} } from "${barrel("entities")}";`);
       lines.push(`import { requestContext } from "${obsModule("als")}";`);
       lines.push(
@@ -713,9 +684,9 @@ export function buildRoutesFile(
       ...emitWireSchema(
         `const ${vo.name}Schema`,
         `${vo.name}`,
-        vo.fields.map((f) => ({ name: f.name, base: zodFor(f.type) })),
+        voSchemaFields(vo),
         vo.invariants,
-        new Set(vo.fields.map((f) => f.name)),
+        new Set(voSchemaFields(vo).map((f) => f.name)),
         "exact",
       ),
     );
@@ -902,7 +873,7 @@ export function buildRoutesFile(
       if (find.params.length === 0 && !paged) continue;
       lines.push(`const ${upperFirst(find.name)}Query = z.object({`);
       for (const p of find.params) {
-        lines.push(`  ${p.name}: ${zodFor(p.type, "query")},`);
+        lines.push(`  ${p.name}: ${requiredParam(zodFor(p.type, "query"), p.type)},`);
       }
       if (paged) {
         // Server-side pagination + sort controls (M-T2.6).  `sort` is a
@@ -1174,48 +1145,7 @@ export function buildRoutesFile(
     // happens persist-time in the drizzle save() (db/audit-stamp.ts), which
     // reads the principal from the ambient request context, so the handler is
     // just create → save.
-    if (auditCreate) {
-      // Audited create — persist + write the lifecycle audit row in ONE
-      // transaction (mirrors the operation audit path).  Asymmetry: create
-      // has no `before` (JSON null on the not-NULL column), `after` is the
-      // freshly-created wire snapshot, keyed by the generated id.  Actor =
-      // the principal's declared shape (`auditActor`, null when no auth).
-      lines.push(`      const actor = auditActor();`);
-      lines.push(`      const reqCtx = requestContext();`);
-      lines.push(`      const __deferred = deferredDispatcher(events);`);
-      lines.push(`      await ${txWrapperCall(usingMikro)}`);
-      lines.push(`        const repoTx = new ${agg.name}Repository(tx, __deferred);`);
-      lines.push(`        await repoTx.save(created);`);
-      lines.push(`        await ${historyInsertCall(usingMikro, "audit", ctx.name, agg.name)}`);
-      lines.push(`          auditId: randomUUID(),`);
-      lines.push(`          operationId: "${camelId(opCreate(agg.name))}",`);
-      lines.push(`          action: "create",`);
-      lines.push(`          targetType: "${agg.name}",`);
-      lines.push(`          targetId: created.id as string,`);
-      lines.push(`          actor,`);
-      for (const m of auditSnapshotMembers(
-        agg,
-        "null",
-        "repoTx.toWire(created)",
-        `${T.auditSnapshots}`,
-      ))
-        lines.push(`          ${m}`);
-      for (const m of auditTenancyMembers(agg, "created", `${T.auditOperatingOrg}()`))
-        lines.push(`          ${m}`);
-      lines.push(`          at: new Date(),`);
-      lines.push(`          status: "ok",`);
-      lines.push(`          correlationId: reqCtx?.correlationId ?? null,`);
-      lines.push(`          scopeId: reqCtx?.scopeId ?? null,`);
-      lines.push(`          parentId: reqCtx?.parentId ?? null,`);
-      lines.push(`        });`);
-      lines.push(
-        `        ${renderHonoLogCall("auditRecorded", `action: "create", target: "${agg.name}", actor`)}`,
-      );
-      lines.push(`      });`);
-      lines.push(`      await __deferred.flush();`);
-    } else {
-      lines.push(`      await repo.save(created);`);
-    }
+    lines.push(`      await repo.save(created);`);
     lines.push(
       `      ${renderHonoLogCall("aggregateCreated", `aggregate: "${agg.name}", id: created.id as string`)}`,
     );
@@ -1429,7 +1359,7 @@ export function buildRoutesFile(
         else if (step.step === "requires") lines.push(...lifecycleGateLine(step.gate, "      "));
         else if (step.step === "load")
           lines.push(
-            readsRow || destroyIfMatch
+            readsRow || destroyIfMatch || deletesByRowVersion(agg)
               ? `      const __loaded = await repo.getById(${T.Ids}.${agg.name}Id(id));`
               : `      await repo.getById(${T.Ids}.${agg.name}Id(id));`,
           );
@@ -1438,63 +1368,20 @@ export function buildRoutesFile(
         else if (step.step === "version")
           lines.push(...destroyIfMatchLines(agg, "__loaded", "      "));
       }
-    } else if (!auditDestroy) {
-      // Non-audited: the not-found probe stays OUTSIDE the FK-violation
-      // try, byte-identical to the pre-audit baseline.  getById throws
+    } else {
+      // The not-found probe stays OUTSIDE the FK-violation try.  getById throws
       // AggregateNotFoundError (→ 404) when absent.
       lines.push(
-        destroyIfMatch
+        destroyIfMatch || deletesByRowVersion(agg)
           ? `      const __loaded = await repo.getById(${T.Ids}.${agg.name}Id(id));`
           : `      await repo.getById(${T.Ids}.${agg.name}Id(id));`,
       );
       if (destroyIfMatch) lines.push(...destroyIfMatchLines(agg, "__loaded", "      "));
     }
     lines.push(`      try {`);
-    if (auditDestroy) {
-      // Audited destroy — snapshot the loaded wire shape, write the
-      // lifecycle audit row, THEN hard-delete, all in ONE transaction so
-      // the row + deletion commit or roll back together (a failed delete
-      // must not leave a spurious destroy record).  Asymmetry: `before` is
-      // the last wire snapshot, `after` is JSON null (hard delete).  Actor
-      // = the principal's declared shape (`auditActor`, null when no auth).
-      lines.push(`        const actor = auditActor();`);
-      lines.push(`        const reqCtx = requestContext();`);
-      lines.push(`        const __deferred = deferredDispatcher(events);`);
-      lines.push(`        await ${txWrapperCall(usingMikro)}`);
-      lines.push(`          const repoTx = new ${agg.name}Repository(tx, __deferred);`);
-      // getById throws AggregateNotFoundError (→ 404) when absent.
-      lines.push(`          const loaded = await repoTx.getById(${T.Ids}.${agg.name}Id(id));`);
-      if (destroyIfMatch && destroyGates.length === 0)
-        lines.push(...destroyIfMatchLines(agg, "loaded", "          "));
-      lines.push(`          const before = repoTx.toWire(loaded);`);
-      lines.push(`          await ${historyInsertCall(usingMikro, "audit", ctx.name, agg.name)}`);
-      lines.push(`            auditId: randomUUID(),`);
-      lines.push(`            operationId: "${camelId(opDestroy(agg.name))}",`);
-      lines.push(`            action: "destroy",`);
-      lines.push(`            targetType: "${agg.name}",`);
-      lines.push(`            targetId: id,`);
-      lines.push(`            actor,`);
-      for (const m of auditSnapshotMembers(agg, "before", "null", `${T.auditSnapshots}`))
-        lines.push(`            ${m}`);
-      for (const m of auditTenancyMembers(agg, "loaded", `${T.auditOperatingOrg}()`))
-        lines.push(`            ${m}`);
-      lines.push(`            at: new Date(),`);
-      lines.push(`            status: "ok",`);
-      lines.push(`            correlationId: reqCtx?.correlationId ?? null,`);
-      lines.push(`            scopeId: reqCtx?.scopeId ?? null,`);
-      lines.push(`            parentId: reqCtx?.parentId ?? null,`);
-      lines.push(`          });`);
-      lines.push(
-        `          ${renderHonoLogCall("auditRecorded", `action: "destroy", target: "${agg.name}", actor`)}`,
-      );
-      lines.push(
-        `          await repoTx.delete(${T.Ids}.${agg.name}Id(id)${deleteExpectedArg(agg)});`,
-      );
-      lines.push(`        });`);
-      lines.push(`        await __deferred.flush();`);
-    } else {
-      lines.push(`        await repo.delete(${T.Ids}.${agg.name}Id(id)${deleteExpectedArg(agg)});`);
-    }
+    lines.push(
+      `        await repo.delete(${T.Ids}.${agg.name}Id(id)${deleteVersionArg(agg, "__loaded")});`,
+    );
     lines.push(`      } catch (err) {`);
     // The row is still referenced.  Map to the refusal locally so the shared
     // onError (and every other route's behaviour) stays untouched.
@@ -1533,7 +1420,6 @@ export function buildRoutesFile(
           ctx,
           entry,
           reqNameFor({ kind: "operation", aggregate: agg.name, operation: op!.name }),
-          auditOps.includes(op!),
           provOps.includes(op!),
           emitTrace,
           usingMikro,
@@ -1946,6 +1832,12 @@ function deleteExpectedArg(agg: AggregateIR): string {
     : "";
 }
 
+/** The same argument for a row-versioned aggregate: the version the route
+ *  loaded, which its gates and `If-Match` comparison judged. */
+function deleteVersionArg(agg: AggregateIR, loadedVar: string): string {
+  return deletesByRowVersion(agg) ? `, ${loadedVar}.${ROW_VERSION_FIELD}` : deleteExpectedArg(agg);
+}
+
 /** The route's save of the loaded `aggregate`, passing the expected version
  *  `expectedVersionLines` bound when the contract reads `If-Match`. */
 function checkedSaveLine(check: VersionCheck, repoVar: string, pad: string): string {
@@ -1954,27 +1846,25 @@ function checkedSaveLine(check: VersionCheck, repoVar: string, pad: string): str
     : `${pad}await ${repoVar}.save(aggregate);`;
 }
 
-/** The AUDITED / PROVENANCED write path of an operation route, emitted once and
+/** The PROVENANCED write path of an operation route, emitted once and
  *  shared by the void-204 handler and the returning (`X or NotFound`) one.
  *
- *  Load, mutate, save, then write the audit row and/or flush the provenance
- *  history in ONE transaction (built on `db`, mirroring the workflow routes) so
+ *  Load, mutate, save, then flush the provenance history in ONE transaction (built on `db`, mirroring the workflow routes) so
  *  the state change and its derived records commit or roll back atomically —
- *  D-WRITE-TX's "state + audit + provenance in one tx; dispatch after commit".
+ *  D-WRITE-TX's "state + provenance in one tx; dispatch after commit".
  *
  *  `capture: true` makes the transaction RETURN the operation's tagged result
  *  (`db.transaction` / `em.transactional` both resolve to their callback's
  *  value), binding it to `result` outside the transaction so the caller can
  *  translate an error variant to ProblemDetails AFTER the commit.  That is the
- *  whole of what `loom.audited-returning-operation-unsupported` used to refuse:
+
  *  the route shape was the void one, so the declared result was discarded.
  *  Without it the block is byte-identical to what the void handler emitted
  *  before this extraction. */
-function auditProvTxLines(args: {
+function provTxLines(args: {
   agg: AggregateIR;
   op: OperationIR;
   ctx: BoundedContextIR;
-  audit: boolean;
   prov: boolean;
   usingMikro: boolean;
   /** The operation's concurrency contract (`operationVersionCheck`). */
@@ -1985,14 +1875,9 @@ function auditProvTxLines(args: {
    *  transaction before the save, so nothing is written and no event queued. */
   errorTags?: readonly string[];
 }): string[] {
-  const { agg, op, ctx, audit, prov, usingMikro, check, mutation } = args;
+  const { agg, op, ctx, prov, usingMikro, check, mutation } = args;
   const answer = hostReturnProjection(agg, op, "__result", "repoTx", "aggregate");
   const out: string[] = [];
-  if (audit) {
-    // Actor = the principal's declared shape (`auditActor`, null when no
-    // auth) — never the principal object itself, which can carry more.
-    out.push(`    const actor = auditActor();`);
-  }
   // The request correlation id + frame scope id stamped onto every audit /
   // provenance row, tying each to the request (and its causality position)
   // that produced it.  Read from the ambient RequestContext opened by the
@@ -2014,36 +1899,12 @@ function auditProvTxLines(args: {
   out.push(`      const repoTx = new ${agg.name}Repository(tx, __deferred);`);
   out.push(`      const aggregate = await repoTx.getById(${T.Ids}.${agg.name}Id(id));`);
   out.push(...gateLines.afterLoad);
-  if (audit) out.push(`      const before = repoTx.toWire(aggregate);`);
   out.push(...mutation("      "));
   if (args.capture && args.errorTags && args.errorTags.length > 0) {
     const test = args.errorTags.map((t) => `__result.type === ${JSON.stringify(t)}`).join(" || ");
     out.push(`      if (${test}) return __result;`);
   }
   out.push(checkedSaveLine(check, "repoTx", "      "));
-  if (audit) {
-    out.push(`      const after = repoTx.toWire(aggregate);`);
-    out.push(`      await ${historyInsertCall(usingMikro, "audit", ctx.name, agg.name)}`);
-    out.push(`        auditId: randomUUID(),`);
-    out.push(`        operationId: "${camelId(opOperation(agg.name, op.name))}",`);
-    out.push(`        action: "${op.name}",`);
-    out.push(`        targetType: "${agg.name}",`);
-    out.push(`        targetId: id,`);
-    out.push(`        actor,`);
-    for (const m of auditSnapshotMembers(agg, "before", "after", `${T.auditSnapshots}`))
-      out.push(`        ${m}`);
-    for (const m of auditTenancyMembers(agg, "aggregate", `${T.auditOperatingOrg}()`))
-      out.push(`        ${m}`);
-    out.push(`        at: new Date(),`);
-    out.push(`        status: "ok",`);
-    out.push(`        correlationId: reqCtx?.correlationId ?? null,`);
-    out.push(`        scopeId: reqCtx?.scopeId ?? null,`);
-    out.push(`        parentId: reqCtx?.parentId ?? null,`);
-    out.push(`      });`);
-    out.push(
-      `      ${renderHonoLogCall("auditRecorded", `action: "${op.name}", target: "${agg.name}", actor`)}`,
-    );
-  }
   if (prov) {
     // One history row per provenanced write captured during the mutation;
     // traceId + at are stamped here so the domain layer stays pure.
@@ -2110,7 +1971,6 @@ function emitOperationRoute(
   /** The published request-component name — resolved over the WHOLE context by
    *  `buildRoutesFile`, because a collision is a per-document property (F-026). */
   reqName: string,
-  audit: boolean,
   prov: boolean,
   emitTrace: boolean,
   usingMikro = false,
@@ -2122,25 +1982,11 @@ function emitOperationRoute(
   // captures the tagged-union result and translates an `error`-variant to an
   // RFC-7807 ProblemDetails status, a success to HTTP 200 (exception-less.md).
   //
-  // `audited` / `provenanced` returning ops take the SAME route, with the
-  // transactional audit/provenance block wrapped around the call and the result
-  // carried out of the transaction (M-T6.32 — retired
-  // `loom.audited-returning-operation-unsupported`, which existed because they
-  // used to fall through to the void-204 handler and lose the declared result).
-  // `extern` returning ops remain a separate (declared) seam — the body lives
-  // outside the toolchain.
+  // A `provenanced` returning op takes the same route, with the transactional
+  // block wrapped around the call and the result carried out of it.  `extern`
+  // returning ops remain a separate (declared) seam.
   if (op.returnType && !op.extern) {
-    return emitReturningOperationRoute(
-      agg,
-      op,
-      ctx,
-      entry,
-      reqName,
-      emitTrace,
-      audit,
-      prov,
-      usingMikro,
-    );
+    return emitReturningOperationRoute(agg, op, ctx, entry, reqName, emitTrace, prov, usingMikro);
   }
   // Which version the save is checked against is the operation's
   // `operationVersionCheck` contract — never decided here.
@@ -2192,7 +2038,7 @@ function emitOperationRoute(
   }
   // Business-narrative line — what the system was asked to do, before
   // any mutation runs.  Pairs with the audit row / provenance flush
-  // emitted later when the op is audited / provenanced.
+  // emitted later when the op is provenanced.
   out.push(
     `    ${renderHonoLogCall("operationInvoked", `aggregate: "${agg.name}", op: "${op.name}", id`)}`,
   );
@@ -2233,7 +2079,7 @@ function emitOperationRoute(
     `${pad}aggregate.${escapeTargetMember("ts", lowerFirst(op.name))}(${callArgs});`,
   ];
 
-  if (!audit && !prov) {
+  if (!prov) {
     const gateLines = addressedWriteLines({
       agg,
       op,
@@ -2249,11 +2095,10 @@ function emitOperationRoute(
     out.push(checkedSaveLine(check, "repo", "    "));
   } else {
     out.push(
-      ...auditProvTxLines({
+      ...provTxLines({
         agg,
         op,
         ctx,
-        audit,
         prov,
         usingMikro,
         check,
@@ -2286,7 +2131,6 @@ function emitReturningOperationRoute(
   /** See `emitOperationRoute` — resolved over the whole context (F-026). */
   reqName: string,
   emitTrace: boolean,
-  audit = false,
   prov = false,
   usingMikro = false,
 ): string[] {
@@ -2370,16 +2214,15 @@ function emitReturningOperationRoute(
   }
   const baseCallArgs = op.params.map((p) => wireToDomainExpr(`body.${p.name}`, p.type, ctx));
   const callArgs = (usesUser ? [...baseCallArgs, "currentUser"] : baseCallArgs).join(", ");
-  if (audit || prov) {
-    // The audited / provenanced shape: the same transactional block the void
+  if (prov) {
+    // The provenanced shape: the same transactional block the void
     // handler emits, with the tagged result carried out of the transaction so
     // the ProblemDetails translation below runs on the committed value.
     out.push(
-      ...auditProvTxLines({
+      ...provTxLines({
         agg,
         op,
         ctx,
-        audit,
         prov,
         usingMikro,
         check: operationVersionCheck(agg, op),
@@ -2434,15 +2277,15 @@ function emitReturningOperationRoute(
     !u && op.returnType?.kind === "primitive" ? op.returnType.name : undefined;
   const scalarMoneyReturn = scalarReturnName === "money";
   const scalarInstantReturn = scalarReturnName === "datetime";
-  if (!(audit || prov)) out.push(checkedSaveLine(operationVersionCheck(agg, op), "repo", "    "));
+  if (!prov) out.push(checkedSaveLine(operationVersionCheck(agg, op), "repo", "    "));
   // An operation answering its own aggregate (`return this`) answers the
-  // aggregate's wire projection; the audited path projected it inside the
+  // aggregate's wire projection; the provenanced path projected it inside the
   // transaction already.
   const successResult = scalarMoneyReturn
     ? `result === null ? null : ${numericEncode(TS_NUMERIC, "money", "dto-map", "result")}`
     : scalarInstantReturn
       ? `result === null ? null : ${tsInstantWire("result")}`
-      : audit || prov
+      : prov
         ? "result"
         : hostReturnProjection(agg, op, "result", "repo", "aggregate");
   // A `money` field of a payload success variant rides as the fixed-scale
@@ -2902,6 +2745,25 @@ const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
   // The entry schema the history route serves (`audit/history.ts`).
   AuditEntry: T.AuditEntryResponse,
 };
+
+/** What the served document calls a parameter whose schema coerces or
+ *  preprocesses its text: such a schema accepts `undefined`, so the generator
+ *  publishes it as optional and nullable unless told otherwise. */
+const COERCED_PARAM_TYPE: Partial<Record<string, string>> = {
+  int: 'type: "integer"',
+  long: 'type: "integer"',
+  decimal: 'type: "number"',
+  bool: 'type: "boolean"',
+  datetime: 'type: "string", format: "date-time"',
+};
+
+/** `z`, the parse of a path or query parameter of type `t`, published as the
+ *  required, non-null parameter a non-optional `t` is.  Only the document
+ *  changes: what the schema accepts stays. */
+export function requiredParam(z: string, t: TypeIR): string {
+  const published = t.kind === "primitive" ? COERCED_PARAM_TYPE[t.name] : undefined;
+  return published ? `${z}.openapi({ ${published}, param: { required: true } })` : z;
+}
 
 export function zodFor(t: TypeIR, context: "create-body" | "body" | "query" = "body"): string {
   // A `bytes(max: N)` in a JSON body is base64; over its maximum it is a
@@ -3389,7 +3251,7 @@ export function tsMoneyEntry(k: UnionMoneyKey, recv: string): string {
   const access = `${recv}.${k.key}`;
   const wire =
     k.kind === "vo"
-      ? `{ ...${access}, ${k.fields.flatMap((f) => (f.money && tsNeedsEncode(f.money) ? [tsMoneyEntry(f.money, access)] : [])).join(", ")} }`
+      ? `{ ...${k.redacts ? `(${access} as unknown as { toJSON(): object }).toJSON()` : access}, ${k.fields.flatMap((f) => (f.money && tsNeedsEncode(f.money) ? [tsMoneyEntry(f.money, access)] : [])).join(", ")} }`
       : k.kind === "instant"
         ? tsInstantWire(access)
         : numericEncode(TS_NUMERIC, "money", "dto-map", access);

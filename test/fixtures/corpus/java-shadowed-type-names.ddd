@@ -21,14 +21,14 @@ system JavaShadowedTypeNames {
     context Books has handlers {
       valueObject Map { label: string, weight: int }
 
-      aggregate Embedded {
+      aggregate Embedded is optimisticallyConcurrent {
         name: string
         create(name: string) { }
       }
 
       event Objects { holder: Holder id, item: Embedded id, tag: Map }
 
-      aggregate Holder {
+      aggregate Holder is optimisticallyConcurrent {
         item: Embedded id
         note: string
         create(item: Embedded id, note: string) { }
