@@ -1250,7 +1250,7 @@ language Domain { term Customer { plural: Customers } }
         }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               customerId: string
               status: string
               operation cancel() {
@@ -1279,7 +1279,7 @@ language Domain { term Order { plural: Orders } }
         user { id: string }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order { customerId: string }
+            aggregate Order is optimisticallyConcurrent { customerId: string }
           }
         }
         api SalesApi has routes(of: Sales)
@@ -1386,7 +1386,7 @@ language Domain { term Order { plural: Orders } }
         }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               customerId: string
               status: string
             }
@@ -1458,7 +1458,7 @@ language Domain { term Order { plural: Orders } }
           user { id: string  role: string }
           subdomain Sales {
             context Orders has handlers {
-              aggregate Order {
+              aggregate Order is optimisticallyConcurrent {
                 customerId: string
                 status: string
                 operation block() requires currentUser.role == admin {
@@ -1499,7 +1499,7 @@ language Domain { term Order { plural: Orders } }
         }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: string
               operation cancel() requires currentUser.role == manager {
                 status := "cancelled"
@@ -1563,7 +1563,7 @@ language Domain { term Order { plural: Orders } }
         user { id: guid  role: string }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: string
               amount: int
               operation cancel(reason: string)
@@ -1622,7 +1622,7 @@ language Domain { term Order { plural: Orders } }
         user { id: guid  role: string }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: string
               operation abandon(reason: string) requires currentUser.role == manager {
                 status := "cancelled"

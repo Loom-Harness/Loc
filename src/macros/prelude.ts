@@ -111,21 +111,21 @@ function buildSoftDeletable(): Capability {
 }
 
 /** `capability tenantOwned { tenantId (internal) + onCreate stamp from the
- * operating org + filter this.tenantId == organizationContext.org }` — the
+ * operating tenant + filter this.tenantId == currentTenant }` — the
  * tenant-data marker.  Combines `auditable`'s principal-stamp shape with
- * `softDeletable`'s filter shape: every read is scoped to the org the request
+ * `softDeletable`'s filter shape: every read is scoped to the tenant the request
  * operates in, every create is stamped with it, and `internal` keeps `tenantId`
  * out of client create/update inputs.  Rows carry `tenantId` only
  * (D-TENANCY-FLAT).
  *
- * Both sides anchor on `organizationContext.org` — the operating org: the
- * caller's home org (the `tenant: user.<claim>` claim) unless the request's
- * `x-org-context` switch was admitted.  `currentUser` is never rewritten by a
- * switch, so a read of the claim itself still names the home org.
+ * Both sides anchor on `currentTenant` — the operating tenant: the
+ * caller's home tenant (the `tenant: user.<claim>` claim) unless the request's
+ * `x-tenant-context` switch was admitted.  `currentUser` is never rewritten by a
+ * switch, so a read of the claim itself still names the home tenant.
  *
  * A capability is a PRELUDE definition — built once at language-module init,
  * with no system in scope.  When the workspace declares no tenancy, there
- * is no operating org to anchor on, and the expander rebinds both sides to
+ * is no operating tenant to anchor on, and the expander rebinds both sides to
  * `currentUser.tenantId` (`resolveTenancyAnchor` in `src/macros/expander.ts`).
  *
  * The `tenantId` on the LEFT of the filter (and the stamp's target field) is
@@ -134,13 +134,13 @@ function buildTenantOwned(): Capability {
   return capability("tenantOwned", [
     field("tenantId", primType("string"), { access: "internal" }),
     ...contextStamp({
-      onCreate: [{ field: "tenantId", value: memberAccess(nameRef("organizationContext"), "org") }],
+      onCreate: [{ field: "tenantId", value: memberAccess(nameRef("currentTenant"), "org") }],
     }),
     contextFilter(
       binaryExpr(
         memberAccess(thisRef(), "tenantId"),
         "==",
-        memberAccess(nameRef("organizationContext"), "org"),
+        memberAccess(nameRef("currentTenant"), "org"),
       ),
     ),
   ] as CapabilityMember[]);
@@ -148,7 +148,7 @@ function buildTenantOwned(): Capability {
 
 /** `capability tenantRegistry { }` — the tenant-registry marker.  The registry
  * aggregate — the `<Registry>` of `tenancy using <Registry>` — carries `is tenantRegistry`.  The registry is flat: it
- * provides no field and no hierarchy, and cross-org reach comes only from a
+ * provides no field and no hierarchy, and cross-tenant reach comes only from a
  * membership, a share record or the registry rule (D-TENANCY-FLAT).
  *
  * The registry is self-keyed (stance `"registry"`, never `tenantOwned`), so it

@@ -30,11 +30,11 @@ const src = `
 system RP {
   subdomain D {
     context C has handlers {
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         holder: string
         balance: int = 0
       }
-      aggregate Ledger has crud {
+      aggregate Ledger is optimisticallyConcurrent, has crud {
         code: string
       }
       criterion AccountsByHolder(holder: string) of Account = this.holder == holder

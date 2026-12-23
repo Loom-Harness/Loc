@@ -13,7 +13,7 @@
 system HandlerPagedRun {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         region: string
       }

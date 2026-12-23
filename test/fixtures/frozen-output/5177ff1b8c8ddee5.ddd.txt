@@ -9,10 +9,10 @@
 system RefCollectionService {
   subdomain Matching {
     context Matching has handlers {
-      aggregate Speciality has crud {
+      aggregate Speciality is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Provider has crud {
+      aggregate Provider is optimisticallyConcurrent, has crud {
         name: string
         specialities: Speciality id[]
       }
@@ -26,7 +26,7 @@ system RefCollectionService {
         }
       }
 
-      aggregate Match {
+      aggregate Match is optimisticallyConcurrent {
         provider: Provider id
         matched: int
         offersFirst: bool

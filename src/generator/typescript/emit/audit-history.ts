@@ -89,12 +89,12 @@ export function renderAuditActorModule(
     ...body,
     "}",
     "",
-    "/** The audit row's `operating_org`: the org the command ran in, or null. */",
-    "export function auditOperatingOrg(): string | null {",
+    "/** The audit row's `operating_tenant`: the tenant the command ran in, or null. */",
+    "export function auditOperatingTenant(): string | null {",
     ...(auth
       ? [
-          "  const user = requestContext()?.currentUser as { operatingOrg?: string } | null | undefined;",
-          "  return user?.operatingOrg || null;",
+          "  const user = requestContext()?.currentUser as { operatingTenant?: string } | null | undefined;",
+          "  return user?.operatingTenant || null;",
         ]
       : ["  return null;"]),
     "}",
@@ -141,12 +141,12 @@ function renderAuditSnapshotsFn(sensitive: ReadonlyMap<string, readonly string[]
   ];
 }
 
-/** The `tenantId` / `operatingOrg` members of one audit row insert for a row
+/** The `tenantId` / `operatingTenant` members of one audit row insert for a row
  *  of `agg` bound to `subject` (`auditRowTenant`, ruling 249). */
 export function auditTenancyMembers(
   agg: AggregateIR | undefined,
   subject: string,
-  operatingOrg: string,
+  operatingTenant: string,
 ): string[] {
   const t = agg ? auditRowTenant(agg) : undefined;
   const tenant =
@@ -154,8 +154,8 @@ export function auditTenancyMembers(
       ? "null"
       : t.kind === "self"
         ? `String(${subject}.id)`
-        : `(${subject}.${t.field} || ${operatingOrg}) ?? null`;
-  return [`tenantId: ${tenant},`, `operatingOrg: ${operatingOrg},`];
+        : `(${subject}.${t.field} || ${operatingTenant}) ?? null`;
+  return [`tenantId: ${tenant},`, `operatingTenant: ${operatingTenant},`];
 }
 
 /** The `before` / `after` members of one audit row insert: the snapshots as

@@ -63,7 +63,7 @@ const relationalSystem = `
   system Shop {
     subdomain Sales {
       context Ordering has handlers {
-        aggregate Customer {
+        aggregate Customer is optimisticallyConcurrent {
           email: string
           name: string
         }

@@ -181,7 +181,7 @@ describe("generics — monomorphization (P3b)", () => {
   it("synthesizes from the repository's paged list read", async () => {
     const payloads = await payloadsOf(
       `system S { subdomain D { context C {
-         aggregate Order { ref: string }
+         aggregate Order is optimisticallyConcurrent { ref: string }
        } } }`,
       "C",
     );

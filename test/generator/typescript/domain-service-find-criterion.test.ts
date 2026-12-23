@@ -10,7 +10,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 const SRC = `
 system D {
   subdomain S { context Accounts has handlers {
-    aggregate Account has crud { holder: string }
+    aggregate Account is optimisticallyConcurrent, has crud { holder: string }
     criterion ByHolder(holder: string) of Account = this.holder == holder
     domainService Registration {
       operation isHolderFree(holder: string): bool { return Account.find(ByHolder(holder)) == null }

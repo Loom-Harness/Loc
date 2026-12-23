@@ -15,7 +15,7 @@
 //
 // Under a system with a tenancy the aggregate is tenant-owned, exactly as
 // `is tenantOwned` would make it: an internal `tenantId` (the row's tenant)
-// and the tenant floor `this.tenantId == organizationContext.org`.
+// and the tenant floor `this.tenantId == currentTenant`.
 //
 // None of this is Loom source.  The operations' bodies are empty because their
 // effect is the runtime's, and the rows are the relay's: nothing here can be
@@ -40,7 +40,7 @@ import {
 import { appendOnlyMembers } from "../macros/prelude.js";
 import type { BuiltinAggregate, BuiltinField } from "../util/builtin-aggregates.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
-import { ORG_CONTEXT_ACCESSOR, ORG_CONTEXT_ORG } from "../util/principal.js";
+import { CURRENT_TENANT_ACCESSOR, CURRENT_TENANT_MEMBER } from "../util/principal.js";
 import { wire } from "./builtin-parse.js";
 import {
   type Aggregate,
@@ -86,7 +86,7 @@ export function builtinAggregateMembers(b: BuiltinAggregate, tenant: boolean): A
       binaryExpr(
         memberAccess(thisRef(), TENANT_ID),
         "==",
-        memberAccess(nameRef(ORG_CONTEXT_ACCESSOR), ORG_CONTEXT_ORG),
+        memberAccess(nameRef(CURRENT_TENANT_ACCESSOR), CURRENT_TENANT_MEMBER),
       ),
     );
     (filter as { [FILTER_ORIGIN_TAG]?: string })[FILTER_ORIGIN_TAG] = TENANT_OWNED;

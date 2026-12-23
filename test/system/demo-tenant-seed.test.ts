@@ -4,7 +4,7 @@
 // user's tenancy claim as `demo-<claim>` — not a uuid — and ship no registry
 // row.  Every registry repository's self-scope matches `<registry>.id = <claim>`
 // only for a uuid claim, so the demo user's registry list was permanently
-// empty, and creating an org could not fix it (a created row gets a fresh id).
+// empty, and creating a tenant could not fix it (a created row gets a fresh id).
 //
 // Pinned on the three halves that must agree on ONE id: the realm attribute,
 // the first-boot registry row every backend's seeder writes, and the compose

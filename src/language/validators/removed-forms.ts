@@ -124,7 +124,7 @@ export function checkRemovedForms(model: Model, accept: ValidationAcceptor): voi
         code: "loom.removed-cross-tenant",
       });
     }
-    // …and from policy rules: cross-org reach is a share record or the
+    // …and from policy rules: cross-tenant reach is a share record or the
     // registry rung, both spelled without it.
     if (isPolicyReadRule(node) && node.crossTenant) {
       accept(

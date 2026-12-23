@@ -22,10 +22,10 @@ const SRC = `
   system Sys {
     subdomain Billing {
       context Invoicing has handlers {
-        aggregate Invoice {
+        aggregate Invoice is optimisticallyConcurrent is changeAudited {
           total: money
-          create(total: money) audited { total := total }
-          destroy audited { }
+          create(total: money) { total := total }
+          destroy { }
         }
       }
     }

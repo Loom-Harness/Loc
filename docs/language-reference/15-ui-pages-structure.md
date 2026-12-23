@@ -20,7 +20,7 @@ A frontend is generated against the ONE backend its `targets:` names, so every a
 system Frontends {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         operation confirm() { }

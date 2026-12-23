@@ -11,7 +11,7 @@ const SRC = `
 system Shop {
   api A has routes(of: S)
   subdomain S { context C has handlers {
-    aggregate Product {
+    aggregate Product is optimisticallyConcurrent {
       name: string  active: bool
       operation activate() { active := true }
       operation discount(percent: int) requires percent > 0 { }

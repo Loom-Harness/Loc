@@ -4,7 +4,7 @@
 system WorkflowCreatedThenGuard {
   subdomain Stock {
     context Stock has handlers {
-      aggregate Bin has crud {
+      aggregate Bin is optimisticallyConcurrent, has crud {
         name: string
         stock: int
 
@@ -14,7 +14,7 @@ system WorkflowCreatedThenGuard {
         }
       }
 
-      aggregate Receipt has crud {
+      aggregate Receipt is optimisticallyConcurrent, has crud {
         bin: Bin id
         left: int
       }

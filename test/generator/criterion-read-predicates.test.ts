@@ -65,7 +65,7 @@ describe("a whole value object as a criterion operand is refused", () => {
 system X {
   subdomain S { context C {
     valueObject RefId { code: string }
-    aggregate Order has crud { ref: RefId  alt: RefId? }
+    aggregate Order is optimisticallyConcurrent, has crud { ref: RefId  alt: RefId? }
     criterion Q(r: RefId, c: string) of Order = ${body}
     queryHandler H(r: RefId, c: string): Order[] { let x = Order.all(Q(r, c)) return x }
   } }
@@ -105,7 +105,7 @@ system X {
   subdomain S { context C {
     valueObject Inner { code: string }
     valueObject Meta { inner: Inner  alt: Inner?  label: string }
-    aggregate Req has crud { meta: Meta }
+    aggregate Req is optimisticallyConcurrent, has crud { meta: Meta }
     criterion Q(i: Inner, c: string) of Req = ${body}
     queryHandler H(i: Inner, c: string): Req[] { let x = Req.all(Q(i, c)) return x }
   } }

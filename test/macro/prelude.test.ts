@@ -28,7 +28,7 @@ describe("built-in capability prelude (typed-capabilities.md Phase 3)", () => {
       system D {
         user { id: string }
         subdomain M { context C {
-          aggregate Order is auditable { subject: string }
+          aggregate Order is timestamped, attributed, optimisticallyConcurrent { subject: string }
         }}
       }
     `);
@@ -42,7 +42,7 @@ describe("built-in capability prelude (typed-capabilities.md Phase 3)", () => {
   it("the built-in `auditable` needs no `user {}` block — `User` resolves leniently like the old macro", async () => {
     const { errors } = await parseString(`
       system D { subdomain M { context C {
-        aggregate Order is auditable { subject: string }
+        aggregate Order is timestamped, attributed, optimisticallyConcurrent { subject: string }
       }}}
     `);
     expect(errors).toEqual([]);
@@ -55,7 +55,7 @@ describe("built-in capability prelude (typed-capabilities.md Phase 3)", () => {
     // refused at expansion, naming both ways out.
     const { errors } = await parseString(`
       system D { subdomain M { context C {
-        aggregate Order is softDeletable { isDeleted: string }
+        aggregate Order is softDeletable, optimisticallyConcurrent { isDeleted: string }
       }}}
     `);
     expect(errors.some((e) => e.includes("isDeleted") && e.includes("softDeletable"))).toBe(true);
@@ -64,7 +64,7 @@ describe("built-in capability prelude (typed-capabilities.md Phase 3)", () => {
   it("a BOOL user `isDeleted` under softDeletable is the spliced flag — accepted", async () => {
     const ir = await buildLoomModel(`
       system D { subdomain M { context C {
-        aggregate Order is softDeletable { isDeleted: bool }
+        aggregate Order is softDeletable, optimisticallyConcurrent { isDeleted: bool }
       }}}
     `);
     const agg = findAgg(ir, "Order");
@@ -74,7 +74,7 @@ describe("built-in capability prelude (typed-capabilities.md Phase 3)", () => {
   it("`is softDeletable` resolves the built-in (state + filter)", async () => {
     const ir = await buildHostedModel(`
       system D { subdomain M { context C {
-        aggregate Order is softDeletable { subject: string }
+        aggregate Order is softDeletable, optimisticallyConcurrent { subject: string }
       }}}
     `);
     const agg = findAgg(ir, "Order");
@@ -92,8 +92,8 @@ describe("built-in capability prelude (typed-capabilities.md Phase 3)", () => {
       system D {
         user { id: guid  tenantId: string }
         subdomain M { tenancy using Org context C {
-          aggregate Invoice is tenantOwned { number: string }
-          aggregate Org { name: string }
+          aggregate Invoice is tenantOwned, optimisticallyConcurrent { number: string }
+          aggregate Org is optimisticallyConcurrent { name: string }
         }}
       }
     `);

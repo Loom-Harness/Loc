@@ -7,14 +7,14 @@
 system Roster {
   subdomain Roster {
     context Roster has handlers {
-      aggregate Pokemon {
+      aggregate Pokemon is optimisticallyConcurrent {
         species: string
         derived display: string = species
         level: int
         invariant level >= 1
         invariant level <= 100
       }
-      aggregate Trainer {
+      aggregate Trainer is optimisticallyConcurrent {
         name: string
         derived display: string = name
         party: Pokemon id[]

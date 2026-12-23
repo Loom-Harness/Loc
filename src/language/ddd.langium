@@ -470,8 +470,8 @@ Deployable:
             ) ','?)
           | ('port' ':' port=INT ','?)
           | ('auth' ':' auth=AuthMode ','?)
-            // How a request names its org: `tenant: user.tenantId` (claim),
-            // `tenant: header "x-tenant"`, `tenant: path "org"`.
+            // How a request names its tenant: `tenant: user.tenantId` (claim),
+            // `tenant: header "x-tenant"`, `tenant: path "tenant"`.
           | ('tenant' ':' tenant=TenantSource ','?)
           | ('design' ':' design=DesignPack ','?)
             // Optional favicon path — relative to the .ddd source file. The
@@ -481,7 +481,7 @@ Deployable:
         )*
     '}';
 
-// The per-deployable org source.  `user.<claim>` names a claim of the
+// The per-deployable tenant source.  `user.<claim>` names a claim of the
 // system's `user { … }` block; `header "<name>"` / `path "<param>"` name a
 // request header / path parameter (the validator checks the word).
 TenantSource:
@@ -1573,8 +1573,8 @@ PolicyDecl:
 // `allow [write] <level> on <Aggregate> as <row> [when …] where <row predicate>`
 // — the same level, narrowed to the rows the predicate admits.
 // `allow [write] on <Registry> when <caller-only expr>` — the REGISTRY RUNG:
-// the callers its `when` admits read (or write) every org's registry row, and
-// so may switch into any org.  It is valid on the `is tenantRegistry`
+// the callers its `when` admits read (or write) every tenant's registry row, and
+// so may switch into any tenant.  It is valid on the `is tenantRegistry`
 // aggregate only (`loom.policy-rung-not-registry`).  `when` is required
 // (`loom.cross-tenant-rung-ungated`); the grammar leaves it optional so the
 // missing gate reads as that error, not a parse error.
@@ -1655,8 +1655,8 @@ PolicyShareVerb returns string:
 PolicyVerb returns string:
     'write';
 
-// The level of an `allow` rule.  `local` — the caller's own org, the
-// `tenantId ==` floor; `own` — the rows of the operating org the caller created
+// The level of an `allow` rule.  `local` — the caller's own tenant, the
+// `tenantId ==` floor; `own` — the rows of the operating tenant the caller created
 // (the floor AND `createdBy == currentUser.id`).
 ReadLevel returns string:
     'local' | 'own';
@@ -1747,7 +1747,7 @@ TestPrincipalClaim:
 // following statements run as (until the next `as { … }` line) — how one test
 // shows that a second principal cannot read what the first wrote.
 TestStatement:
-    ExpectStmt | PreconditionStmt | LetStmt | EmitStmt | TestPrincipal | TestOrgContext | TestAdvance | TestFailSend | AssignOrCallStmt;
+    ExpectStmt | PreconditionStmt | LetStmt | EmitStmt | TestPrincipal | TestTenantContext | TestAdvance | TestFailSend | AssignOrCallStmt;
 
 // `advance 31d` — move the generated runtime's clock forward (e2e only).  The
 // word is an ordinary identifier checked by the validator, not a keyword, so
@@ -1762,10 +1762,10 @@ TestAdvance:
 TestFailSend:
     verb=('fail' | ID) 'send' target=SendTarget;
 
-// `in { org: acme, reason: "ticket 4711" }` — a bare line sets the operating
-// context of the requests after it: `org` names a row of the registry's `seed`
+// `in { tenant: acme, reason: "ticket 4711" }` — a bare line sets the operating
+// context of the requests after it: `tenant` names a row of the registry's `seed`
 // block (by its `name`), `reason` is the access reason sent with the request.
-TestOrgContext:
+TestTenantContext:
     'in' '{' entries+=TestInEntry (','? entries+=TestInEntry)* ','? '}';
 
 TestInEntry:
@@ -2109,7 +2109,7 @@ Seed:
     '}';
 
 // An optional row label names the row: `Org acme { id: …, name: "Acme" }`.  A
-// `test e2e` names a seeded org by it (`in { org: acme }`).
+// `test e2e` names a seeded tenant by it (`in { tenant: acme }`).
 SeedRow:
     aggregate=[Aggregate:ID] label=ID? value=ObjectLit;
 
@@ -2396,8 +2396,8 @@ Invariant:
 // `softDeletable`) plus a per-backend 23505 → 409 conflict mapping.  Columns
 // are bare aggregate field names (flat list, not cross-refs — the validator
 // resolves them against the aggregate's fields with a did-you-mean hint).  On a
-// `tenantOwned` aggregate the key is unique per org (its index leads with
-// `tenant_id`); `ignoring tenantOwned` keeps it unique across every org.
+// `tenantOwned` aggregate the key is unique per tenant (its index leads with
+// `tenant_id`); `ignoring tenantOwned` keeps it unique across every tenant.
 Unique:
     'unique' '(' columns+=LooseName (',' columns+=LooseName)* ','? ')' ('ignoring' ignoring=ID)?;
 
@@ -2751,7 +2751,7 @@ Statement:
   | WithStmt
   | AssignOrCallStmt;
 
-// `as tenant o { … }` — the removed spelling of `with organizationContext.org
+// `as tenant o { … }` — the removed spelling of `with currentTenant
 // = o.tenantId { … }`.  It still parses so the error lands on the keyword the
 // author wrote (`validators/removed-forms.ts`).  No other statement starts with
 // `as`; `tenant` is soft (a field may still be named `tenant`).
@@ -2761,7 +2761,7 @@ AsTenantStmt:
     '}';
 
 // `with <provider> = <value> { … }` — reconfigures one provider for the block:
-// `organizationContext.org = x` runs the body in org `x` (filters, stamps,
+// `currentTenant = x` runs the body in tenant `x` (filters, stamps,
 // gates, masks, nested calls and local sends read it; `causedBy` never
 // changes) and `currentUser = cause | user X` acts as another principal.  The
 // provider is a dotted name checked by the validator (only those two exist);

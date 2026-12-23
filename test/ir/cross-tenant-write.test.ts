@@ -35,7 +35,7 @@ async function refusals(src: string): Promise<number> {
   return validateLoomModel(loom).filter((d) => d.code === "loom.cross-tenant-write").length;
 }
 
-const BLOCK = "with organizationContext.org = j.tenantId { j.close() }";
+const BLOCK = "with currentTenant = j.tenantId { j.close() }";
 
 describe("loom.cross-tenant-write", () => {
   it("refuses an operation call, a service write and a removal", async () => {
@@ -64,7 +64,7 @@ describe("loom.cross-tenant-write", () => {
     const loop = handler.statements.find((s) => s.kind === "for-each")!;
     if (loop.kind !== "for-each") throw new Error("not a loop");
     const block = loop.body[0]!;
-    if (block.kind !== "with-org") throw new Error("not a tenant block");
+    if (block.kind !== "with-tenant") throw new Error("not a tenant block");
     expect(block.savesInScope.map((s) => s.name)).toEqual(["j"]);
     expect(loop.savesPerIteration).toEqual([]);
   });

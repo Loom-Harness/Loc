@@ -120,7 +120,7 @@ function cacheDir(backend: string, name: string): string {
   mkdirSync(dir, { recursive: true });
   // The Gradle container reads init scripts from its user home's init.d: with
   // LOOM_E2E_GRADLE_INIT set, plugins and dependencies resolve through the
-  // Maven Central mirror (repo.maven.apache.org answers 429 under load).
+  // Maven Central mirror (repo.maven.apache.tenant answers 429 under load).
   const init = process.env.LOOM_E2E_GRADLE_INIT;
   if (name === "gradle" && init) {
     mkdirSync(join(dir, "init.d"), { recursive: true });

@@ -11,7 +11,7 @@
 system NullableLoad {
   subdomain D {
     context Shop has handlers, getHandler(of: ByCode) {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         status: string
         create(code: string, status: string) {
@@ -19,7 +19,7 @@ system NullableLoad {
           status := status
         }
       }
-      aggregate Note {
+      aggregate Note is optimisticallyConcurrent {
         text: string
         create(text: string) { text := text }
       }

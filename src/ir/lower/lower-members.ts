@@ -536,9 +536,9 @@ function collectMutationTargets(
         const arg = args[i];
         if (mutated.has(p.name) && arg?.kind === "ref") serviceMutated.add(arg.name);
       });
-    } else if (st.kind !== "if" && st.kind !== "with-org") {
+    } else if (st.kind !== "if" && st.kind !== "with-tenant") {
       // Every other nested body — a loop's, each branch of an `if let`, each
-      // `match` arm.  An `if` branch and a `with organizationContext.org`
+      // `match` arm.  An `if` branch and a `with currentTenant`
       // block save, at their own end, every binding they dirty
       // (`ifBranchSaves`), so they owe the enclosing scope nothing.
       walkWorkflowStmtChildren(st, {

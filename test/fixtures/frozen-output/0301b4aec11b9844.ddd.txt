@@ -8,7 +8,7 @@ system Sales {
 
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         total: int
         status: string
         operation confirm() requires currentUser.role == manager {

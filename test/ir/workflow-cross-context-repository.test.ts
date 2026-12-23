@@ -32,7 +32,7 @@ const VARIANT_A = `
 system WorkflowCrossContext {
   subdomain Core {
     context Inventory {
-      aggregate Part has crud {
+      aggregate Part is optimisticallyConcurrent, has crud {
         stockLevel: int
         operation decrement(qty: int) {
           precondition stockLevel >= qty
@@ -41,7 +41,7 @@ system WorkflowCrossContext {
       }
     }
     context Dispatch {
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         partId: Inventory.Part id
         note: string
       }
@@ -74,10 +74,10 @@ const VARIANT_B = `
 system CrossContextTest {
   subdomain Core {
     context Directory {
-      aggregate Technician has crud { skills: string[] }
+      aggregate Technician is optimisticallyConcurrent, has crud { skills: string[] }
     }
     context Dispatch {
-      aggregate WorkOrder has crud {
+      aggregate WorkOrder is optimisticallyConcurrent, has crud {
         status: string
         operation assign() { status := "Assigned" }
       }
@@ -107,8 +107,8 @@ const SAME_CONTEXT = `
 system SameContextTest {
   subdomain Core {
     context Dispatch {
-      aggregate Technician has crud { skills: string[] }
-      aggregate WorkOrder has crud {
+      aggregate Technician is optimisticallyConcurrent, has crud { skills: string[] }
+      aggregate WorkOrder is optimisticallyConcurrent, has crud {
         status: string
         operation assign() { status := "Assigned" }
       }
@@ -138,10 +138,10 @@ const IN_NAMED_CREATE = `
 system NamedCreateCrossContext {
   subdomain Core {
     context Directory {
-      aggregate Technician has crud { skills: string[] }
+      aggregate Technician is optimisticallyConcurrent, has crud { skills: string[] }
     }
     context Dispatch {
-      aggregate WorkOrder has crud {
+      aggregate WorkOrder is optimisticallyConcurrent, has crud {
         status: string
         operation assign() { status := "Assigned" }
       }

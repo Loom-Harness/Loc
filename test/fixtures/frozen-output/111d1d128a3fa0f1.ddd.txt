@@ -28,11 +28,11 @@
 system ClaimIntake {
   subdomain Claims {
     context Claims has handlers {
-      aggregate Cargo has crud {
+      aggregate Cargo is optimisticallyConcurrent, has crud {
         code: string
       }
 
-      aggregate Claim has crud {
+      aggregate Claim is optimisticallyConcurrent, has crud {
         cargo: Cargo id
         description: string
         amount: money

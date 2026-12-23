@@ -821,7 +821,7 @@ says what the stored values become. Three things do:
 
 ```ddd
 enum EmploymentType { permanent }          // was { permanent, contractor }
-aggregate Employee { kind: EmploymentType }
+aggregate Employee is optimisticallyConcurrent { kind: EmploymentType }
 ```
 
 ```text
@@ -1011,7 +1011,7 @@ render the shared Postgres SQL.
 
 ```ddd
 // generation 1: aggregate Account has crud { number: string  unique (number) }
-aggregate Account is softDeletable has crud { number: string  owner: string  unique (number) }
+aggregate Account is softDeletable, optimisticallyConcurrent has crud { number: string  owner: string  unique (number) }
 ```
 ```sql
 DROP INDEX "ledger"."accounts_number_uq";
@@ -1188,7 +1188,7 @@ reference is a `restrict` FK, not ownership, so another aggregate removed in the
 same generation is still an ordinary `DROP TABLE`.
 
 ```ddd
-aggregate Cart {
+aggregate Cart is optimisticallyConcurrent {
   owner: string
   lines: Line[]                    // value collection → cart_lines
   contains items: Item[]           // part → items
@@ -1391,7 +1391,7 @@ spelling (`routeSegmentFor`).  The order matters for a name that ends in an acro
 
 ```ddd
 context Sales {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     placedAt: datetime
     customer: Customer id
     status: OrderStatus
@@ -1471,7 +1471,7 @@ path). The builder emits one `CheckShape` per optional VO *node*:
 ```ddd
 valueObject Geo  { lat: decimal  lng: decimal }
 valueObject Addr { line1: string  line2: string?  city: string  geo: Geo? }
-aggregate Order { shipTo: Addr? }
+aggregate Order is optimisticallyConcurrent { shipTo: Addr? }
 ```
 
 ```sql
@@ -1545,7 +1545,7 @@ serving data its own published contract forbids.
 
 ```ddd
 enum Skill { physio, gp, dentist }
-aggregate Appt { skill: Skill  backup: Skill? }
+aggregate Appt is optimisticallyConcurrent { skill: Skill  backup: Skill? }
 ```
 
 ```sql
@@ -1587,7 +1587,7 @@ there is no `ordinal` column. Read-back order is a read-time projection — ever
 backend orders the rows by the target FK id.
 
 ```ddd
-aggregate Order { items: Product id[] }
+aggregate Order is optimisticallyConcurrent { items: Product id[] }
 ```
 
 ```sql
@@ -1653,7 +1653,7 @@ references. `undefined` means the unqualified `public` schema.
 ## Workflow instances under a tenancy
 
 Under a tenancy the `node` backend keys a workflow's instance table by
-`(tenant_id, <correlation key>)` ([tenancy.md](tenancy.md#workflow-instances--rows-carry-the-starters-org)).
+`(tenant_id, <correlation key>)` ([tenancy.md](tenancy.md#workflow-instances--rows-carry-the-starters-tenant)).
 On an existing table the chain adds `tenant_id TEXT NOT NULL DEFAULT '?'`, then
 drops the primary key and adds the composite one. No other table's key is
 replaced.

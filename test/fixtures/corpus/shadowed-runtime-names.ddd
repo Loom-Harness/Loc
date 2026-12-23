@@ -18,11 +18,11 @@ system ShadowedRuntimeNames {
       valueObject Map { label: string }
       valueObject Set { size: int }
 
-      aggregate User is auditable has crud {
+      aggregate User is timestamped, attributed, optimisticallyConcurrent has crud {
         email: string
       }
 
-      aggregate Box has crud {
+      aggregate Box is optimisticallyConcurrent, has crud {
         label: string
         map: Map?
         set: Set?
@@ -38,12 +38,12 @@ system ShadowedRuntimeNames {
         }
       }
 
-      aggregate NotImplementedError has crud {
+      aggregate NotImplementedError is optimisticallyConcurrent, has crud {
         label: string
         operation ship() extern { }
       }
 
-      aggregate SavePreconditionError has crud {
+      aggregate SavePreconditionError is optimisticallyConcurrent, has crud {
         label: string
         precondition onUpdate, onDelete persisted.label != "locked" else Locked
       }

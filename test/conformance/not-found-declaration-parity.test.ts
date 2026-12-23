@@ -49,14 +49,14 @@ const SRC = `
 system NotFoundDecl {
   subdomain N {
     context N has handlers, getHandler(of: Wallet, key: "ownerRef"), getHandler(of: WalletsMaybeByRef) {
-      aggregate Wallet {
+      aggregate Wallet is optimisticallyConcurrent {
         ownerRef: string
         balance: decimal
         unique (ownerRef)
         create(ownerRef: string, balance: decimal) { }
         operation debit(amount: decimal) { balance := balance - amount }
       }
-      aggregate Note {
+      aggregate Note is optimisticallyConcurrent {
         text: string
         create(text: string) { }
       }

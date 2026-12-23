@@ -774,7 +774,7 @@ function auditTable(name: string, tableFactory: string): string {
   scopeId: text("scope_id"),
   parentId: text("parent_id"),
   tenantId: text("tenant_id"),
-  operatingOrg: text("operating_org"),
+  operatingTenant: text("operating_tenant"),
 }, (t) => [
   index("audit_records_target_idx").on(t.targetType, t.targetId),
   index("audit_records_correlation_idx").on(t.correlationId),
@@ -946,7 +946,7 @@ function emitWorkflowStateTable(
       lines.push(...drizzleColumnLines(f, ctx).map((s) => `  ${s}`));
     }
   }
-  // The instance's org, which leads its key (`workflowInstanceRowScope`).
+  // The instance's tenant, which leads its key (`workflowInstanceRowScope`).
   if (scope) {
     const unknown = JSON.stringify(INSTANCE_UNKNOWN_TENANT);
     lines.push(`  ${scope.field}: text("${scope.column}").notNull().default(${unknown}),`);

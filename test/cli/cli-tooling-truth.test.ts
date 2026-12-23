@@ -68,7 +68,7 @@ const PATCH_DDL = `
   system Shop {
     subdomain Sales {
       context Orders {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           total: int
           operation bump() { total := total + 1 }
         }
@@ -138,7 +138,7 @@ const TRACE_DDL = `
   system Shop {
     subdomain Sales {
       context Orders {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           customerName: string
           label: string
           operation confirm() {
@@ -293,7 +293,7 @@ const I18N_DDL = `
   system Shop {
     subdomain Sales {
       context Orders {
-        aggregate Order { label: string }
+        aggregate Order is optimisticallyConcurrent { label: string }
       }
     }
     ui Web {
@@ -440,7 +440,7 @@ const MONEY_DDL = `
   system Shop {
     subdomain Sales {
       context Orders {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           subtotal: money
           derived fee: money = money("1.50")
         }

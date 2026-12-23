@@ -16,7 +16,7 @@ const SRC = `
 system Clinic {
   subdomain Care {
     context Patients has handlers {
-      aggregate Patient audited {
+      aggregate Patient is optimisticallyConcurrent is changeAudited {
         fullName: string
         riskScore: int provenanced
         create() { }

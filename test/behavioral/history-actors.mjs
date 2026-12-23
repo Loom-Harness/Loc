@@ -11,23 +11,23 @@
 //   left         a member who left is still named
 //   erased       an erased membership names nobody: the stored copy, no name
 //   viewed tenant a user's membership in another tenant is not used
-//   other home org an actor whose home org is not the tenant, but who holds a membership there, is a member
+//   other home tenant an actor whose home tenant is not the tenant, but who holds a membership there, is a member
 //   masked       a caller the reader rule refuses sees the name as null
 //   pseudonym    an actor with no membership here, admitted by a crossTenant rule
 //                (a switch with a reason) acts with no membership here, and is
 //                an opaque id with no role and their access reason; their
-//                name, email, raw id and home org are nowhere in the response
+//                name, email, raw id and home tenant are nowhere in the response
 //                body                                           → HMAC id
 //   service      a declared service principal's entry names it `service:<Name>`
 //                with its declared role, from the declaration (no membership row)
 //   batched      one membership statement per history read, however many actors
-//   member switch an active membership in an org admits the switch into it,
-//                whatever the caller's home org; a member needs no reason,
+//   member switch an active membership in a tenant admits the switch into it,
+//                whatever the caller's home tenant; a member needs no reason,
 //                leaves no access record and their entries name them as a
 //                member; a caller
 //                with none there (or one who left) is refused 403
 //
-// Not a corpus `test e2e`: the pseudonym arm needs the `x-org-context` and
+// Not a corpus `test e2e`: the pseudonym arm needs the `x-tenant-context` and
 // `x-access-reason` headers, which that vocabulary cannot send.
 //
 //   node history-actors.mjs        (from test/behavioral, after `npm ci`)
@@ -121,9 +121,9 @@ export async function run() {
     const acct = (await ok(carol, "POST", "/api/accounts", { label: "one" })).id;
     await ok(dana, "POST", "/api/accounts/" + acct + "/update", { label: "two" });
     await ok(erin, "POST", "/api/accounts/" + acct + "/update", { label: "three" });
-    await ok(kim, "POST", "/api/accounts/" + acct + "/update", { label: "four" }, { "x-org-context": A1 });
-    const noReason = await send(sam, "POST", "/api/accounts/" + acct + "/update", { label: "x" }, { "x-org-context": A1 });
-    await ok(sam, "POST", "/api/accounts/" + acct + "/update", { label: "five" }, { "x-org-context": A1, "x-access-reason": "ticket-42" });
+    await ok(kim, "POST", "/api/accounts/" + acct + "/update", { label: "four" }, { "x-tenant-context": A1 });
+    const noReason = await send(sam, "POST", "/api/accounts/" + acct + "/update", { label: "x" }, { "x-tenant-context": A1 });
+    await ok(sam, "POST", "/api/accounts/" + acct + "/update", { label: "five" }, { "x-tenant-context": A1, "x-access-reason": "ticket-42" });
     // Dana leaves; Erin asks to be erased everywhere.
     await ok(dana, "POST", "/api/members/00000000-0000-4000-8000-0000000000a3/leave", {});
     await ok(erin, "POST", "/api/member_erasures", { user: "erin" });
@@ -148,7 +148,7 @@ export async function run() {
     const erasedActor = by(asAdmin, "three");
     check("erased: an erased membership names nobody — the stored copy with no name",
       erasedActor?.kind === "unknown" && erasedActor?.id === "erin" && erasedActor?.name === null && !asAdmin.text.includes("Erin Erased"), erasedActor);
-    // other home org
+    // other home tenant
     check("other home org: an actor whose home org is not the tenant, with a membership here, is a member",
       by(asAdmin, "four")?.kind === "member" && by(asAdmin, "four")?.name === "Kim Kid", by(asAdmin, "four"));
     // viewed tenant
@@ -190,7 +190,7 @@ export async function run() {
     check("batched: one membership read per history read, however many actors", reads === 1, reads);
 
     // rule entry: no membership, so no role — a role gate refuses
-    const samRename = await send(sam, "POST", "/api/members/00000000-0000-4000-8000-0000000000a7/rename", { to: "x" }, { "x-org-context": A1, "x-access-reason": "ticket-42" });
+    const samRename = await send(sam, "POST", "/api/members/00000000-0000-4000-8000-0000000000a7/rename", { to: "x" }, { "x-tenant-context": A1, "x-access-reason": "ticket-42" });
     check("rule entry: a caller admitted by a crossTenant rule acts with no membership, and a role gate refuses them",
       samRename.status === 403 && !/no active membership/.test(samRename.text), samRename.body);
 
@@ -198,7 +198,7 @@ export async function run() {
     const bea = claims("bea", B1, "bea@b1.test");
     const lea = claims("lea", B1, "lea@b1.test");
     const nate = claims("nate", B1, "nate@b1.test");
-    const into = { "x-org-context": A1 };
+    const into = { "x-tenant-context": A1 };
     const asBea = await send(bea, "GET", "/api/accounts", undefined, into);
     check("member switch: an active member of A1 whose home org is B1 operates in A1",
       asBea.status === 200 && JSON.stringify(asBea.body).includes(acct), { status: asBea.status });

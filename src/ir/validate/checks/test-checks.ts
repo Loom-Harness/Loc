@@ -454,7 +454,7 @@ function unsupportedE2EStmtKind(s: TestStmtIR): string | null {
     // An `as { … }` line switches the principal; a ui block carrying one is
     // `loom.e2e-principal-ui`.
     case "principal":
-    // An `in { org }` line sets the operating org (`loom.tenancy-test-org-context-placement`
+    // An `in { tenant }` line sets the operating tenant (`loom.tenancy-test-tenant-context-placement`
     // refuses it in a ui block).
     case "org-context":
     // `advance 31d` moves the clock (`loom.e2e-advance-placement` refuses it in

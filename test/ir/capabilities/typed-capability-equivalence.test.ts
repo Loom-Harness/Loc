@@ -56,7 +56,7 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
     `);
     const handWritten = await buildHostedModel(`
       system Demo { subdomain M { context C {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           subject: string
           isDeleted: bool
           filter !this.isDeleted
@@ -87,7 +87,7 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
     `);
     const handWritten = await buildHostedModel(`
       system Demo { subdomain M { context C {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           subject: string
           createdAt: datetime
           updatedAt: datetime
@@ -209,7 +209,7 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
   it("an unknown `has` name that is no macro errors", async () => {
     const { errors } = await parseString(`
       system Demo { subdomain M { context C {
-        aggregate Order has nope { subject: string }
+        aggregate Order is optimisticallyConcurrent, has nope { subject: string }
       }}}
     `);
     expect(errors.join("\n")).toMatch(/Unknown macro 'nope'/);
@@ -267,7 +267,7 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
   it("an `is` item naming no capability errors", async () => {
     const { errors } = await parseString(`
       system Demo { subdomain M { context C {
-        aggregate Order is nope {  subject: string }
+        aggregate Order is nope, optimisticallyConcurrent {  subject: string }
       }}}
     `);
     expect(errors.join("\n")).toMatch(/Unknown capability 'nope'/);

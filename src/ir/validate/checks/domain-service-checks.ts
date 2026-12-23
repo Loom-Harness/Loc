@@ -458,7 +458,7 @@ function forEachStmtExpr(stmt: StmtIR, visit: (e: ExprIR) => void): void {
 }
 
 /** A domain service is stateless: it never sees the principal.  A read of
- *  `currentUser` / `organizationContext` (both lower to a `current-user` ref)
+ *  `currentUser` / `currentTenant` (both lower to a `current-user` ref)
  *  would need a principal the service is never handed — every backend renders
  *  it unbound.  An authorization gate belongs to the calling operation or
  *  workflow; a principal attribute the calculation needs is a parameter. */

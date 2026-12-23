@@ -14,7 +14,7 @@
 system CoalesceRewrite {
   subdomain Notes {
     context Notes has handlers {
-      aggregate Note has crud {
+      aggregate Note is optimisticallyConcurrent, has crud {
         text: string
         label: string
 

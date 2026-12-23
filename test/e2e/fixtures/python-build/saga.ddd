@@ -10,7 +10,7 @@
 system FulfillmentSys {
   subdomain Fulfillment {
     context Fulfillment has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         total: int
@@ -21,7 +21,7 @@ system FulfillmentSys {
         }
       }
 
-      aggregate Shipment {
+      aggregate Shipment is optimisticallyConcurrent {
         orderRef: Order id
         status: string
         operation markTracked() { status := "Tracked" }

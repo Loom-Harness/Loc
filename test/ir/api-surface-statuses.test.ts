@@ -233,8 +233,8 @@ describe("api-surface — the operation set is the served set", () => {
 system P {
   subdomain D {
     context Orders has handlers {
-      abstract aggregate Party { name: string }
-      aggregate Person extends Party { email: string }
+      abstract aggregate Party is optimisticallyConcurrent { name: string }
+      aggregate Person extends Party is optimisticallyConcurrent { email: string }
     }
   }
   storage pg { type: postgres }

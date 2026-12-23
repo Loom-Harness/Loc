@@ -18,7 +18,7 @@ const BACKEND_ONLY = `
   system Ledger {
     subdomain Core {
       context Accounting {
-        aggregate Entry has crud {
+        aggregate Entry is optimisticallyConcurrent, has crud {
           memo: string
           amount: int
 
@@ -43,7 +43,7 @@ const BACKEND_AND_UI = `
   system Storefront {
     subdomain Core {
       context Catalog {
-        aggregate Product has crud {
+        aggregate Product is optimisticallyConcurrent, has crud {
           sku: string
         }
       }
@@ -68,8 +68,8 @@ const BACKEND_AND_UI = `
 const TWO_BACKENDS = `
   system Split {
     subdomain Core {
-      context Orders { aggregate Order has crud { ref: string } }
-      context Billing { aggregate Invoice has crud { ref: string } }
+      context Orders { aggregate Order is optimisticallyConcurrent, has crud { ref: string } }
+      context Billing { aggregate Invoice is optimisticallyConcurrent, has crud { ref: string } }
     }
     storage ordersDb { type: postgres }
     storage billingDb { type: postgres }
@@ -93,7 +93,7 @@ const TWO_BACKENDS = `
 const DOTNET_BACKEND = `
   system Ledger {
     subdomain Core {
-      context Accounting { aggregate Entry has crud { memo: string } }
+      context Accounting { aggregate Entry is optimisticallyConcurrent, has crud { memo: string } }
     }
     storage pg { type: postgres }
     resource accountingState { for: Accounting, kind: state, use: pg }
@@ -353,7 +353,7 @@ system Shop {
   auth { enforcement: opt  provider: auth0  oidc { issuer: "https://shop.eu.auth0.com/"  clientId: env("OIDC_CLIENT_ID") } }
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud { code: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
     }
   }
   storage primary { type: postgres }

@@ -22,7 +22,7 @@ const VALID = `
   system S {
     subdomain M {
       context C has handlers {
-        aggregate Order { code: string }
+        aggregate Order is optimisticallyConcurrent { code: string }
       }
     }
     api A has routes(of: M)

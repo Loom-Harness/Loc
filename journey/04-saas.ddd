@@ -40,7 +40,7 @@ system Todo {
       event ProjectArchived is tenantOwned { project: Project id, at: datetime }
 
       // The tenant registry — self-keyed, no tenant marker.
-      aggregate Organization has crud {
+      aggregate Organization is optimisticallyConcurrent, has crud {
         name: string
         invariant name.length > 0
         derived display: string = name
@@ -49,7 +49,7 @@ system Todo {
       // tenantOwned  → tenantId column + per-request read filter + create stamp
       // auditable    → createdAt/updatedAt/createdBy/updatedBy + stamps
       // softDeletable→ isDeleted/deletedAt + read filter; softDelete → ops
-      aggregate Project is tenantOwned, auditable, softDeletable has crud, softDelete {
+      aggregate Project is tenantOwned, timestamped, attributed, softDeletable, optimisticallyConcurrent has crud, softDelete {
         name: string
         description: string?
         archived: bool immutable
@@ -68,7 +68,7 @@ system Todo {
       criterion ProjectsActive of Project = this.archived == false
 
       // versioned → optimistic-concurrency `version` column + 409 on conflict
-      aggregate Task is tenantOwned, auditable, softDeletable, versioned has crud, softDelete {
+      aggregate Task is tenantOwned, timestamped, attributed, softDeletable, optimisticallyConcurrent has crud, softDelete {
         project: Project id
         title: string
         status: Status immutable
@@ -103,7 +103,7 @@ system Todo {
         where InProject(projectId) && this.status != Done
         sort:  [priority desc]
       }
-      // Who may found a tenant: the registry's create is the root-org create.
+      // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Organization requires currentUser.role == admin }
     }
   }

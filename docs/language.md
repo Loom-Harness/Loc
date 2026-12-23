@@ -109,7 +109,7 @@ already had, so `valueObject Berth { slot: int }` parses now.  The source of tru
 
 ```ddd
 context Orders {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     state: string        // page-DSL `state {}` keyword — soft as a field
     kind: string         // resource clause key — soft as a field
     payload: string      // context-level `payload` head — soft as a field
@@ -208,7 +208,7 @@ enum Currency { USD, EUR, GBP }
 ```ddd
 // orders.ddd
 context Orders {
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
         total: Money            // root-level Money resolves here
         currency: Currency
     }
@@ -258,7 +258,7 @@ preserved at [`plans/multi-file-source.md`](https://github.com/Loom-Harness/Loc/
 | `roles { admin grants [ordersCancel]  clerk grants [ordersRead] }` | The system's catalogue of roles, one block per system (`loom.roles-duplicate-block`).  A role is named bare and typed by the catalogue — `currentUser.role == clerk`; a string role is `loom.removed-string-role`, a name outside the catalogue `loom.role-unknown`.  See [`auth.md`](auth.md). |
 | `user Janitor { role: janitor }` | A declared service principal: a named non-human actor a workflow or handler body runs as through `with currentUser = Janitor { … }`, with the catalogue role it declares.  See [`auth.md`](auth.md). |
 | `auth { provider: …, oidc { issuer: …, clientId: … }, sessions: cookie\|jwt, claims: { … }, enforcement: denyByDefault\|opt }` | System-wide OIDC configuration: who issues the token and how its claims map onto the `user { … }` shape.  At most one per system; needs a `user` block.  Generates the token verifier + `/auth/*` handshake (PKCE, refresh rotation).  `enforcement:` defaults to `denyByDefault` (every client-reachable command and declared read on an `auth: required` deployable needs a `requires` gate); `enforcement: opt` is the explicit opt-out.  See [`auth.md`](auth.md). |
-| `tenancy using <RegistryAggregate> [{ membership using … partnership using … }]` (subdomain member) + `tenant: user.<claim>` (deployable clause) | Multi-tenant partitioning: the block, in the subdomain that declares the registry, names the aggregate that is the tenant registry; each backend deployable serving tenant data names the claim that partitions data (`tenant: user.<claim>`, or `header "…"` / `path "…"`), and every claim the deployables name must agree (`loom.tenancy-claim-disagreement`).  The system-level `tenancy by …` line is refused (`loom.removed-tenancy-by`).  Pairs with the context macro `has multitenancy` (every aggregate and event of the context carries an org), the `tenantOwned` / `tenantRegistry` capabilities and the `policy { … }` block; an aggregate without `tenantOwned` is shared data, read by every org, with no marker.  Data visibility is flat: a `tenantOwned` row is visible to its own org only.  Backend code may read the ambient **`organizationContext.org`** — the id of the org the request operates *in*: the caller's home org (the tenancy claim), as admitted by the `x-org-context` switch gate (every backend's auth middleware answers any other org with a pre-body 403).  `org` is its only member and it is backend-only (`loom.org-context-surface`); a read needs `auth: required` on its hosting deployables (`loom.org-context-gate-unmet`).  See [`tenancy.md`](tenancy.md) and its [`organizationContext`](tenancy.md#organizationcontext--the-operating-scope-and-its-switch-gate) section. |
+| `tenancy using <RegistryAggregate> [{ membership using … partnership using … }]` (subdomain member) + `tenant: user.<claim>` (deployable clause) | Multi-tenant partitioning: the block, in the subdomain that declares the registry, names the aggregate that is the tenant registry; each backend deployable serving tenant data names the claim that partitions data (`tenant: user.<claim>`, or `header "…"` / `path "…"`), and every claim the deployables name must agree (`loom.tenancy-claim-disagreement`).  The system-level `tenancy by …` line is refused (`loom.removed-tenancy-by`).  Pairs with the context macro `has multitenancy` (every aggregate and event of the context carries a tenant), the `tenantOwned` / `tenantRegistry` capabilities and the `policy { … }` block; an aggregate without `tenantOwned` is shared data, read by every tenant, with no marker.  Data visibility is flat: a `tenantOwned` row is visible to its own tenant only.  Backend code may read the ambient **`currentTenant`** — the id of the tenant the request operates *in*: the caller's home tenant (the tenancy claim), as admitted by the `x-tenant-context` switch gate (every backend's auth middleware answers any other tenant with a pre-body 403).  `tenant` is its only member and it is backend-only (`loom.tenant-context-surface`); a read needs `auth: required` on its hosting deployables (`loom.tenant-context-gate-unmet`).  See [`tenancy.md`](tenancy.md) and its [`currentTenant`](tenancy.md#currenttenant--the-operating-scope-and-its-switch-gate) section. |
 | `theme { primary: "#…", radius: "md", … }` | System-wide visual identity — design tokens consumed by the react / vue / svelte / angular frontends and the Phoenix LiveView shell (feliz and flutter render their own toolkit defaults and ignore it).  At most one per system.  Colour properties (`primary`, `secondary`, `accent`, `success`, `warning`, `error`, `neutral`) accept CSS hex values (`#RGB` / `#RRGGBB` / `#RRGGBBAA`).  `radius` is one of `none / sm / md / lg / xl`.  `fontFamily` and `fontFamilyMono` are free-form strings.  `colorScheme` is `light / dark / auto`.  Unknown property names and invalid values are validator errors. |
 | `api Name has routes(of: <Subdomain>) [{ urlStyle: literal\|resource, <statuses>, <routes> }]` | First-class API contract over a subdomain's domain (aggregates expose `all / byId`, plus whatever lifecycle they DECLARE — `create` / `update` / `delete` appear only for an aggregate that declares an unnamed `create` / `destroy`, by hand or via `has crud`; an aggregate with none exposes reads and its operations only, with no diagnostic, because being constructed solely by a `workflow` is a legitimate design.  See [Identity and `X id`](#identity-and-x-id) and the `create` row in [Aggregate / entity-part members](#aggregate--entity-part-members)).  Repositories expose their finds, workflows expose mutations.  Backend deployables `serves:` an api; UIs reference one via `api X: <ApiName>` parameters; the optional body adds `httpStatus <Error> -> <code>` mappings and hand-written routes (`route GET\|POST\|PUT\|PATCH\|DELETE "/path" send <Ctx>.<Record>`) over `commandHandler` / `queryHandler` declarations, with an optional binding block naming where a field rides: `raw body`, `header "…"`, `query "…"`, `path "…"`, `form "…"` or `part "…"` ([14 · APIs](language-reference/14-apis-storage-resources-channels.md)). `raw body` and `part` serve wire formats a foreign client dictates; an app stores and serves its own files with `File` and `/files`.  See [`architecture.md`](architecture.md). |
 | `storage Name { type: <sourceType>, config: { k: v } }` | Typed physical store / service reusable across deployables.  A `connection:` or `instance:` clause parses but is refused (`loom.reserved-not-emitted`): no backend reads it.  `type:` names the built-in **sourceType**: relational `postgres` / `mysql` / `sqlite` / `inMemory`, `redis`, `kafka`, object stores `s3` / `localDisk`, queue `rabbitmq`, `restApi`, mailers `smtp` / `ses` / `sendgrid` — these bind to a `resource kind:` and activate dev-compose sidecars + client emission per the kind × sourceType matrix in [`resources.md`](resources.md#kinds) (`postgres` is the fully-supported state store).  The name is checked against the sourceType registry, not the grammar: any other name is `loom.storage-type-unknown` ([`resources.md`](resources.md#unknown-storage-types)). |
@@ -352,7 +352,7 @@ order:
 | `enum Name { A, B, C }` | Closed enumeration; values are referenced bare. |
 | `valueObject Name { … }` | Immutable record with optional invariants and derived members. |
 | `[abstract] aggregate Name [extends Base] [persistedAs: eventLog\|state] [audited] [is Cap, … has Macro(...), …] { … }` | Aggregate root with implicit `Name id` field (always a `guid` — there is no `ids` clause; see the identity note below).  `abstract` **leads** (what the declaration *is*); the header region after the name is **order-independent** (how it *participates*): `persistedAs: …` picks the primary truth kind (default `state`); the saving shape (default `relational`) and the inheritance layout are not header clauses — they are per-aggregate maps on the context's `resource` binding (`shape: { Cart: document }`, `inheritanceUsing: { Party: ownTable }`; see the `resource` row of the system-members table): **`relational`** = table-per-entity; **`embedded`** = queryable root row + contained parts folded into one JSONB column; **`document`** = the whole aggregate as one opaque JSONB blob (`id, data, version`), emitted on all five backends (a `shape:` a backend can't emit is a validation error); `inheritanceUsing:` picks TPH vs TPC (below); `audited` records an `audit_records` row for every public command (the aggregate-wide form of the per-command `audited` flag).  A trailing `is` / `has` header mixes in capabilities and macros — `is` names capabilities, `has` names macros (items in any order, either word may repeat, a bare name after a comma continues the previous word; the formatter prints the `is` items first, then the `has` items) ([`capabilities.md`](capabilities.md), [`scaffold-macros.md`](scaffold-macros.md)). |
-| `event Name [is Cap, …] { field: Type, … }` | Flat record raised via `emit`.  The header takes `is` items only (a macro on an event is `loom.macro-word-mismatch`).  In a tenant system, an event carries an org only when it carries `tenantOwned` (`event X is tenantOwned`, or any event of a `has multitenancy` context); every other event is shared ([`tenancy.md`](tenancy.md#an-events-org-and-shared-data)). |
+| `event Name [is Cap, …] { field: Type, … }` | Flat record raised via `emit`.  The header takes `is` items only (a macro on an event is `loom.macro-word-mismatch`).  In a tenant system, an event carries a tenant only when it carries `tenantOwned` (`event X is tenantOwned`, or any event of a `has multitenancy` context); every other event is shared ([`tenancy.md`](tenancy.md#an-events-tenant-and-shared-data)). |
 | `payload Name { … }` / `command` / `query` / `response` / `error` / `payload U = A \| B` | Transport records and discriminated unions — the workflow / handler command surface and `or`-union return arms.  See [`payloads.md`](payloads.md). |
 | `criterion Name(params) of Aggregate = Expr` / `retrieval Name of Aggregate { where Expr sort: [field desc, other asc] }` | Reusable, SQL-inlinable predicate specifications and the named list-read shapes `Agg.all(...)` consumes.  A retrieval also has a one-line form, `retrieval Name of Aggregate = Expr`.  **The block's clauses are NOT comma-separated** — `where` / `sort:` follow one another directly (a newline between them is the readable spelling); only the items *inside* `sort: [...]` take commas.  The grammar also admits a `loads: [path, …]` clause, but declaring one is rejected today (`loom.retrieval-loads-unsupported` — a retrieval loads the whole aggregate).  See [`criterion.md`](criterion.md). |
 | `projection Name[(params)] [keyed by <field>] [requires Expr] { <fields> from <Source> [as x] [where …] [ignoring …] [join Agg as a on …] [group by …] select f = …, … }` / `projection Name keyed by k { <fields> on(e: Event) [by e.key] { … } }` | A read model: **query-time** (a `select` over an aggregate / projection / workflow source — optional `where`, `join`, `group by`, whole-table aggregation, paged reads) or **folded** (`on(e: Event)` arms folding a stream into a keyed row).  Exposed as `GET /projections/<name>` and readable from pages.  The `from` source may be declared in another context of the subdomain; the read applies that source's own scope (tenant floor, capability filters).  In a tenant system a fold over `tenantOwned` producers' events stamps, keys and scopes its rows by the event's tenant ([`tenancy.md`](tenancy.md#folded-projections--rows-carry-the-events-tenant)).  The `loom.projection-*` family gates it; see [`language-reference/10-repositories-and-queries.md`](language-reference/10-repositories-and-queries.md) and [`scaffold-macros.md`](scaffold-macros.md) (`dashboard`). |
@@ -363,7 +363,7 @@ order:
 | `seed [dataset] [raw] { Aggregate { field: value, … } … }` | Declarative first-boot rows (one `Aggregate { … }` object literal per row; `raw` writes table-level inserts).  `loom.seed-*`.  See [`language-reference/23-domain-services-and-seeds.md`](language-reference/23-domain-services-and-seeds.md). |
 | `filter … ` / `stamp … ` / header `is Cap` | Context-level capability contributions (a query filter, a write stamp, a typed capability application) propagated to every aggregate in the context.  See [`capabilities.md`](capabilities.md). |
 | `test "name" for <Aggregate\|ValueObject\|DomainService\|Context> { … }` | A unit test hoisted beside its subject (`for` names the home; a test nested inside its subject needs no `for` — `loom.test-redundant-for` / `loom.test-needs-target`). |
-| `policy [Name] { allow [write] local on Aggregate … }` | The own-org floor for a `tenantOwned` aggregate, spelled out (`local` is also the default); the optional `write` verb selects the write access. Reach beyond the own org is a share or a row rule. The name is optional; one rule per aggregate. See [tenancy.md](tenancy.md) → "The `policy {}` block". |
+| `policy [Name] { allow [write] local on Aggregate … }` | The own-tenant floor for a `tenantOwned` aggregate, spelled out (`local` is also the default); the optional `write` verb selects the write access. Reach beyond the own tenant is a share or a row rule. The name is optional; one rule per aggregate. See [tenancy.md](tenancy.md) → "The `policy {}` block". |
 | `policy [Name] { deny [write] on Aggregate … }` | **Deny-wins carve-out**: removes access to an aggregate. `deny on X` denies READ (X becomes invisible → empty / 404; writes fail too since the write load reuses the read filter); `deny write on X` denies WRITE only (reads stay, mutations 404). All-or-nothing at the aggregate (no level word); applied after the `allow` passes, so deny wins. Not restricted to `tenantOwned`. Diagnostics: `loom.policy-deny-unknown-aggregate`, `loom.policy-deny-duplicate`, `loom.policy-deny-shadows-allow` (warning). See [auth.md](auth.md) → "Deny carve-outs". |
 | `policy [Name] { read Aggregate requires Expr … }` | **Read gate**: who may read the aggregate at all — every read of it (list, by-id, each find's route, audit history, the scaffolded List page, any routed handler whose body reads it) answers 403 before the load unless `Expr` holds. `currentUser` and constants only. Diagnostics: `loom.policy-read-gate-not-current-user`, `loom.policy-duplicate-target`, `loom.policy-unknown-aggregate`. See [auth.md](auth.md) → "Read gates". |
 | `policy Name(params): bool ( = Expr \| { Expr } )` | **Named policy function** (P3.2): a reusable boolean authorization predicate (sees `currentUser` + its own parameters).  It is **context-level**, not ambient: a policy declared in one context does not resolve from another (a call there reports `loom.policy-out-of-scope`: *policy X is declared in context A; policies are context-local — redeclare it in B*), so a gate shared across contexts is declared in each, referenced from a `requires PolicyName(args)` gate and inlined there like a `criterion … of bool`. Parentheses are required (they distinguish it from the `policy {}` block form). See [auth.md](auth.md) → "Named policy functions". |
@@ -501,7 +501,7 @@ up is the first off-happy-path surprise:
 | `aggregate` root | `Order.create(customerId: c, total: m)` — the **`create` factory**, called like a method | An aggregate has identity + invariants; construction must run the `create` action so those are enforced and the create input (not the raw field set) is honoured. |
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   customerId: string
   total: Money
   create(customerId: string, total: Money) { }   // a declared signature
@@ -537,7 +537,7 @@ the **create-input** column of the
   never swap two arguments.
 
 ```ddd
-aggregate Ticket {   // no declared create
+aggregate Ticket is optimisticallyConcurrent {   // no declared create
   title: string
   priority: int
 }
@@ -778,7 +778,7 @@ factory: the language-defined **seed** for its type
 | `T[]` | `[]` |
 
 ```ddd
-aggregate Ticket {
+aggregate Ticket is optimisticallyConcurrent {
   title: string
   openedAt: datetime managed       // no default: created at now
   hits: int managed                // created at 0
@@ -815,7 +815,7 @@ makes it the right modifier for a field whose only legitimate writer is a
 guarded operation:
 
 ```ddd
-aggregate Claim has crud {
+aggregate Claim is optimisticallyConcurrent, has crud {
   status: ClaimStatus immutable          // off the generic update's input …
   description: string
 
@@ -860,7 +860,7 @@ state predicate — what a `when` could say) — so the plain state machine with
 no auth at all is caught too:
 
 ```ddd
-aggregate Ticket has crud {
+aggregate Ticket is optimisticallyConcurrent, has crud {
   status: TicketStatus = New          // ⚠ loom.update-gate-suggestion
   operation resolve() when status == Open { status := Resolved }
   operation close() when status == Resolved { status := Closed }
@@ -915,7 +915,7 @@ The warning says which applies (the `managed` hint appears for `when` /
 Examples:
 
 ```ddd
-aggregate User {
+aggregate User is optimisticallyConcurrent {
   email: string                            // editable (default)
   createdAt: datetime managed              // server stamps it
   passwordHash: string secret              // accepted on create + update; never sent back
@@ -957,7 +957,7 @@ Conventional tag names (not enforced):
 | `audit` | The field's value lineage should be retained for audit. (Tags must not be Loom keywords; `audited` is refused.) |
 
 ```ddd
-aggregate Patient {
+aggregate Patient is optimisticallyConcurrent {
   fullName: string sensitive(pii)
   diagnosis: string sensitive(pii, phi)
   ssn: string sensitive(pii, audit) secret    // sensitive + secret access
@@ -1185,7 +1185,7 @@ function isBlank(s: string): bool = s.trim().length == 0
 function withTax(amount: int, pct: int): int = amount + (amount * pct).divTrunc(100)
 
 context Sales {
-  aggregate Invoice {
+  aggregate Invoice is optimisticallyConcurrent {
     customerName: string
     net: int
     invariant !isBlank(customerName)
@@ -1227,7 +1227,7 @@ uncalled one emits nothing. A user-declared top-level function of the same name
 
 ```ddd
 // no import needed — isBlank / isPresent / truncate are ambient
-aggregate Customer {
+aggregate Customer is optimisticallyConcurrent {
   name: string
   invariant isPresent(name)
   derived initial: string = truncate(name, 1)
@@ -1419,7 +1419,7 @@ There is no `time` (time-of-day) type, by decision: without a date it has no
 ordering across a daylight-saving change.
 
 ```ddd
-aggregate Invoice {
+aggregate Invoice is optimisticallyConcurrent {
   issuedAt: datetime
   derived dueAt: datetime = issuedAt + days(30)
   derived overdue: bool = now() > dueAt
@@ -2106,7 +2106,7 @@ Playwright config in that directory (`npx playwright test` from
 ## Repositories
 
 ```ddd
-aggregate Order has crud { number: string  customerId: Customer id  status: Status  unique (number) }
+aggregate Order is optimisticallyConcurrent, has crud { number: string  customerId: Customer id  status: Status  unique (number) }
 // a single-row or list read over any other predicate is a criterion
 criterion OrdersActiveForCustomer(forCustomer: Customer id) of Order = this.customerId == forCustomer && this.status == Draft
 ```
@@ -2254,7 +2254,7 @@ validator raises is in it).  By family, with the doc that explains each:
 | `loom.projection-*` | Projection sources / `select` / `group by` / `keyed` / folds / paging / per-backend support | [`language-reference/10-repositories-and-queries.md`](language-reference/10-repositories-and-queries.md) |
 | `loom.workflow-*` (~30), `loom.applier-*`, `loom.lifecycle-*` | Workflow bodies, reactors, `create`, appliers, event-sourced lifecycle | [`workflow.md`](workflow.md) |
 | `loom.policy-*`, `loom.permission-*`, `loom.field-mask-*`, `loom.auth-*`, `loom.*-gate-not-current-user`, `loom.guard-principal-without-auth` | `policy {}` rules / deny carve-outs / named policy functions, `implies`, `mask unless`, OIDC config, `requires` gates | [`auth.md`](auth.md) |
-| `loom.tenancy-*`, `loom.tenant-*`, `loom.removed-cross-tenant`, `loom.org-context-*` | Tenant data vs shared data, registry / claim wiring | [`tenancy.md`](tenancy.md) |
+| `loom.tenancy-*`, `loom.tenant-*`, `loom.removed-cross-tenant`, `loom.tenant-context-*` | Tenant data vs shared data, registry / claim wiring | [`tenancy.md`](tenancy.md) |
 | `loom.migration-*`, `loom.rename-*`, `loom.backfill-*`, `loom.unique-*` | `migration { … }` ledger steps, destructive / rebaseline gating, `unique (…)` | [`migrations.md`](migrations.md) |
 | `loom.handler-*`, `loom.command-handler-*`, `loom.query-handler-*`, `loom.route-handler-unresolved`, `loom.extern-*` | `commandHandler` / `queryHandler` contracts, `api` routes, extern pairing | [`extern.md`](extern.md), [`architecture.md`](architecture.md) |
 | `loom.criterion-*`, `loom.retrieval-*`, `loom.find-*`, `loom.findall-*`, `loom.list-find-removed` | Criteria purity / arity / aliasing, retrievals, the queryable subset | [`criterion.md`](criterion.md) |
@@ -2302,18 +2302,18 @@ context Sales {
 
     event OrderConfirmed { order: Order id, at: datetime }
 
-    aggregate Customer {
+    aggregate Customer is optimisticallyConcurrent {
         name: string
         email: string
         derived display: string = name
     }
-    aggregate Product {
+    aggregate Product is optimisticallyConcurrent {
         sku: string
         price: Money
         derived display: string = sku
     }
 
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
         number: string
         customerId: Customer id
         status: OrderStatus

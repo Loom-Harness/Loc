@@ -11,7 +11,7 @@ system EsWorkflowBody {
       event Billed { order: Order id, amount: int }
       event Noted { order: Order id }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         status: string
         total: int
         note: string?

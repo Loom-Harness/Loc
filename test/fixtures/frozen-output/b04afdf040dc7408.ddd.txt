@@ -18,7 +18,7 @@ system WorkflowSend {
       event Collected { acct: Account id, other: Account id }
       event WithdrawRefused { acct: Account id }
 
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         name: string
         bal: int
         last: int
@@ -44,7 +44,7 @@ system WorkflowSend {
         }
       }
 
-      aggregate Entry has crud { n: int }
+      aggregate Entry is optimisticallyConcurrent, has crud { n: int }
 
       workflow Noter {
         a: Account id

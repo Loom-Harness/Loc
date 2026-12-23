@@ -98,9 +98,9 @@ import {
 } from "../../util/observe-ambient.js";
 import { PARSE_SERVICE, parseMethod } from "../../util/parse-methods.js";
 import {
-  ORG_CONTEXT_ACCESSOR,
-  ORG_CONTEXT_ORG,
-  PRINCIPAL_OPERATING_ORG,
+  CURRENT_TENANT_ACCESSOR,
+  CURRENT_TENANT_MEMBER,
+  PRINCIPAL_OPERATING_TENANT,
 } from "../../util/principal.js";
 import { QUEUE_STATS_TYPE } from "../../util/queue-stats.js";
 import {
@@ -691,29 +691,29 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
     }
     return recv;
   }
-  // Probe: `organizationContext.org` — the OPERATING-scope accessor.  One
-  // accessor on the surface, one execution-context frame underneath: `.org`
-  // lowers to the derived principal member `currentUser.operatingOrg`, so every
+  // Probe: `currentTenant` — the OPERATING-scope accessor.  One
+  // accessor on the surface, one execution-context frame underneath: `.tenant`
+  // lowers to the derived principal member `currentUser.operatingTenant`, so every
   // backend's existing principal threading (the `current-user` ref — auth params, ambient
   // accessors, `usesUser` detection) carries it with no new plumbing, and the
   // value itself is set in exactly one place per backend — the auth
   // middleware's fail-closed switch gate.  Unshadowable, like `currentUser`.
-  // Any other shape (a bare `organizationContext`, another member, a call) is
-  // refused at the AST (`loom.org-context-surface`) and left to fall through.
+  // Any other shape (a bare `currentTenant`, another member, a call) is
+  // refused at the AST (`loom.tenant-context-surface`) and left to fall through.
   if (
     first &&
     isMemberSuffix(first) &&
     !first.call &&
     isNameRef(chain.head) &&
-    chain.head.name === ORG_CONTEXT_ACCESSOR &&
-    first.member === ORG_CONTEXT_ORG
+    chain.head.name === CURRENT_TENANT_ACCESSOR &&
+    first.member === CURRENT_TENANT_MEMBER
   ) {
     const userShape: TypeIR = { kind: "entity", name: USER_SHAPE_NAME, declKind: "principal" };
     const memberType: TypeIR = { kind: "primitive", name: "string" };
     let recv: ExprIR = {
       kind: "member",
       receiver: { kind: "ref", name: "currentUser", refKind: "current-user", type: userShape },
-      member: PRINCIPAL_OPERATING_ORG,
+      member: PRINCIPAL_OPERATING_TENANT,
       receiverType: userShape,
       memberType,
     };

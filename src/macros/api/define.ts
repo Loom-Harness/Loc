@@ -175,10 +175,10 @@ export interface MacroFacts {
   /** The names of the `user { … }` block's fields. */
   userFields?: ReadonlySet<string>;
   /** The aggregate the tenancy block's `partnership using` entry binds: its
-   *  rows link orgs. */
+   *  rows link tenants. */
   partnership?: string;
   /** The membership aggregate (the membership macro's host): one person's membership of
-   *  one org, with its `<H>Status` status enum. */
+   *  one tenant, with its `<H>Status` status enum. */
   membership?: string;
 }
 

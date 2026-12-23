@@ -22,7 +22,7 @@ describe("a `tenant:` clause in a channel says a channel names no tenant", () =>
     expect(err).toBe(
       "3:37 `channel Orders` takes no 'tenant' clause — a channel is a topic and names no tenant: " +
         "an event's org comes from the frame that emits it.  To emit into another org, write " +
-        "`with organizationContext.org = x { emit … }`.",
+        "`with currentTenant = x { emit … }`.",
     );
   });
 

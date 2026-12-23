@@ -8,7 +8,7 @@
 system CriterionMatchAll {
   subdomain Catalog {
     context Catalog has handlers {
-      aggregate Item has crud {
+      aggregate Item is optimisticallyConcurrent, has crud {
         name: string
         hits: int
 

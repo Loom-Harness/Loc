@@ -18,7 +18,7 @@ const V1 = withPlurals(`
 system Staffing { subdomain HR { context People has handlers {
   enum Grade { junior, senior }
   valueObject Address { street: string  city: string }
-  aggregate Employee has crud { name: string  grade: Grade  home: Address?  tags: string[]?  unique (name) }
+  aggregate Employee is optimisticallyConcurrent, has crud { name: string  grade: Grade  home: Address?  tags: string[]?  unique (name) }
  } }
   api HrApi has routes(of: HR)  storage primary { type: postgres }
   resource peopleState { for: People, kind: state, use: primary }

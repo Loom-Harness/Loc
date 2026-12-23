@@ -155,7 +155,7 @@ function constructLocals(st: WorkflowStmtIR): string[] {
     case "not-found":
     case "send":
     case "with-user":
-    case "with-org":
+    case "with-tenant":
       return [];
     default: {
       const _exhaustive: never = st;

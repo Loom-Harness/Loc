@@ -45,7 +45,7 @@ system SaaSOvation {
       published event TenantActivated is tenantOwned { tenant: Tenant id }
       published event TenantDeactivated is tenantOwned { tenant: Tenant id }
 
-      aggregate Tenant {
+      aggregate Tenant is optimisticallyConcurrent {
         name: string check tenantNameRequiredAtMost100: name.trim().length >= 1 && name.length <= 100
         description: string check tenantDescriptionRequiredAtMost100: description.trim().length >= 1 && description.length <= 100
         active: bool = true
@@ -145,7 +145,7 @@ system SaaSOvation {
       published event PersonNameChanged is tenantOwned { user: User id, username: string, name: FullName, occurredOn: datetime }
       published event PersonContactInformationChanged is tenantOwned { user: User id, username: string, contactInformation: ContactInformation, occurredOn: datetime }
 
-      aggregate User is tenantOwned {
+      aggregate User is tenantOwned, optimisticallyConcurrent {
         username: string immutable check usernameIs3To250: username.length >= 3 && username.length <= 250
         enablement: Enablement
         // Person is a separate entity upstream (with its own tenantId and a
@@ -195,7 +195,7 @@ system SaaSOvation {
       published event GroupGroupAdded is tenantOwned { group: Group id, groupName: string, nestedGroupName: string }
       published event GroupGroupRemoved is tenantOwned { group: Group id, groupName: string, nestedGroupName: string }
 
-      aggregate Group is tenantOwned {
+      aggregate Group is tenantOwned, optimisticallyConcurrent {
         name: string check groupNameRequiredAtMost100: name.trim().length >= 1 && name.length <= 100
         description: string check groupDescriptionRequiredAtMost250: description.trim().length >= 1 && description.length <= 250
         members: GroupMember[]
@@ -275,7 +275,7 @@ system SaaSOvation {
       published event GroupAssignedToRole is tenantOwned { role: Role id, roleName: string, groupName: string }
       published event GroupUnassignedFromRole is tenantOwned { role: Role id, roleName: string, groupName: string }
 
-      aggregate Role is tenantOwned {
+      aggregate Role is tenantOwned, optimisticallyConcurrent {
         name: string check roleNameRequiredAtMost250: name.trim().length >= 1 && name.length <= 250
         description: string check roleDescriptionRequiredAtMost250: description.trim().length >= 1 && description.length <= 250
         supportsNesting: bool = false
@@ -454,7 +454,7 @@ system SaaSOvation {
       // team/Member.java — abstract base.  Loom forbids behaviour on an
       // abstract base (loom.abstract-aggregate-behavior), so the four change
       // operations are written out twice, once per subtype.
-      abstract aggregate Member is tenantOwned {
+      abstract aggregate Member is tenantOwned, optimisticallyConcurrent {
         username: string check usernameIsValid: username.trim().length > 0 && username.length <= 250
         firstName: string? check firstNameIsShort: firstName == null || firstName.length <= 50
         lastName: string? check lastNameIsShort: lastName == null || lastName.length <= 50
@@ -465,7 +465,7 @@ system SaaSOvation {
         derived display: string = username
       }
 
-      aggregate ProductOwner extends Member {
+      aggregate ProductOwner extends Member is optimisticallyConcurrent {
         create(username: string, firstName: string?, lastName: string?, emailAddress: string?, changeTracker: MemberChangeTracker)
 
         operation changeEmailAddress(emailAddress: string, asOf: datetime) {
@@ -495,7 +495,7 @@ system SaaSOvation {
         }
       }
 
-      aggregate TeamMember extends Member {
+      aggregate TeamMember extends Member is optimisticallyConcurrent {
         create(username: string, firstName: string?, lastName: string?, emailAddress: string?, changeTracker: MemberChangeTracker)
 
         operation changeEmailAddress(emailAddress: string, asOf: datetime) {
@@ -526,7 +526,7 @@ system SaaSOvation {
       }
 
       // team/Team.java
-      aggregate Team is tenantOwned {
+      aggregate Team is tenantOwned, optimisticallyConcurrent {
         name: string check teamNameRequiredAtMost100: name.trim().length > 0 && name.length <= 100
         productOwner: ProductOwner id?
         teamMembers: TeamMember id[]
@@ -657,7 +657,7 @@ system SaaSOvation {
       event ProductReleaseScheduled is tenantOwned { product: Product id, release: Release id, name: string, description: string, begins: datetime, ends: datetime }
       event ProductSprintScheduled is tenantOwned { product: Product id, sprint: Sprint id, name: string, goals: string, begins: datetime, ends: datetime }
 
-      aggregate Product is tenantOwned {
+      aggregate Product is tenantOwned, optimisticallyConcurrent {
         name: string check nameMustBeProvidedAndAtMost100: name.trim().length > 0 && name.length <= 100
         description: string check descriptionMustBeProvidedAndAtMost500: description.trim().length > 0 && description.length <= 500
         // "The productOwner must have the same tenant." — reference admission.
@@ -763,7 +763,7 @@ system SaaSOvation {
       event TaskStatusChanged is tenantOwned { backlogItem: BacklogItem id, task: string, status: TaskStatus }
       event TaskHoursRemainingEstimated is tenantOwned { backlogItem: BacklogItem id, task: string, hoursRemaining: int }
 
-      aggregate BacklogItem is tenantOwned {
+      aggregate BacklogItem is tenantOwned, optimisticallyConcurrent {
         product: Product id immutable
         summary: string check summaryMustBeProvidedAndAtMost100: summary.trim().length > 0 && summary.length <= 100
         story: string? check storyAtMost65000: story == null || story.length <= 65000
@@ -1052,7 +1052,7 @@ system SaaSOvation {
       }
 
       // ================= Release / Sprint =================
-      aggregate Release is tenantOwned {
+      aggregate Release is tenantOwned, optimisticallyConcurrent {
         product: Product id immutable
         name: string check releaseNameMustBeProvidedAndAtMost100: name.trim().length > 0 && name.length <= 100
         description: string check releaseDescriptionAtMost500: description.length <= 500
@@ -1095,7 +1095,7 @@ system SaaSOvation {
         }
       }
 
-      aggregate Sprint is tenantOwned {
+      aggregate Sprint is tenantOwned, optimisticallyConcurrent {
         product: Product id immutable
         name: string check sprintNameMustBeProvidedAndAtMost100: name.trim().length > 0 && name.length <= 100
         goals: string check goalsAtMost500: goals.length <= 500

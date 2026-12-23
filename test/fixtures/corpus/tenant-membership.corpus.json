@@ -1,5 +1,5 @@
 {
-  "title": "`tenantMembership` — one membership row per tenant, a data subject's erasure fanning out across every tenant and blanking each row, and the profile masked from callers the authored reader policy refuses, and a person share only to an active member of the sharing org",
+  "title": "`tenantMembership` — one membership row per tenant, a data subject's erasure fanning out across every tenant and blanking each row, and the profile masked from callers the authored reader policy refuses, and a person share only to an active member of the sharing tenant",
   "doc": "auth",
   "backends": [
     "node"
@@ -31,7 +31,7 @@
     "explicitHandler POST /api/doc_shares/{id}/revoke": "sharedTenancyIdentity",
     "explicitHandler GET /api/doc_shares/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/doc_shares": "sharedTenancyIdentity",
-    "//": "The tenant floor is shared by both harness principals, so it refuses neither; the masked reads answer 200 to both (the mask is a body, not a status).  `leave` and the erasure request compare the caller with a row or request field: the ladder drives each with a subject neither harness principal is, so both arms are refused.  The own-memberships feed reads the caller's own rows across tenants by design, so no harness principal is refused by it.  The share's create gate turns on data (the grantee's membership row in the sharer's org): the e2e drives the refused arms (no membership, an ended one: 403) and the admitted one; revoke reads the row the same way.",
+    "//": "The tenant floor is shared by both harness principals, so it refuses neither; the masked reads answer 200 to both (the mask is a body, not a status).  `leave` and the erasure request compare the caller with a row or request field: the ladder drives each with a subject neither harness principal is, so both arms are refused.  The own-memberships feed reads the caller's own rows across tenants by design, so no harness principal is refused by it.  The share's create gate turns on data (the grantee's membership row in the sharer's tenant): the e2e drives the refused arms (no membership, an ended one: 403) and the admitted one; revoke reads the row the same way.",
     "create POST /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",

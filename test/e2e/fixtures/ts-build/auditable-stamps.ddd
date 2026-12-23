@@ -13,7 +13,7 @@ system AuditStamps {
     context Shop has handlers {
       // `auditable` injects createdAt/createdBy/updatedAt/updatedBy fields
       // plus the onCreate/onUpdate stamps (createdBy/updatedBy := currentUser).
-      aggregate Order is auditable has crud {
+      aggregate Order is timestamped, attributed, optimisticallyConcurrent has crud {
         code: string
       }
     }

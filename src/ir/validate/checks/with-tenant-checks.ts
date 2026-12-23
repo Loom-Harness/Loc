@@ -1,19 +1,19 @@
-// `with organizationContext.org = <org> { … }` (`docs/tenancy.md` → "The
+// `with currentTenant = <tenant> { … }` (`docs/tenancy.md` → "The
 // `with` statement").
 //
-//   loom.with-org-without-tenancy  the system declares no tenancy: there is no
-//                                  org to run in
-//   loom.with-org-value            the value is not an org id (a string or an id)
-//   loom.with-org-override         the block replaces an org the frame already
-//                                  has (warning).  Entering an org from a frame
+//   loom.with-tenant-without-tenancy  the system declares no tenancy: there is no
+//                                  tenant to run in
+//   loom.with-tenant-value            the value is not a tenant id (a string or an id)
+//   loom.with-tenant-override         the block replaces a tenant the frame already
+//                                  has (warning).  Entering a tenant from a frame
 //                                  that has none — a timer tick, a reaction to a
 //                                  `crossTenant` event — is audited at run time
 //                                  and not warned.  Nor is a block whose body is
-//                                  only cross-org emits (`crossOrgEmits`): it
-//                                  reads and writes nothing in the named org,
+//                                  only cross-tenant emits (`crossOrgEmits`): it
+//                                  reads and writes nothing in the named tenant,
 //                                  and the partner check governs each emit.
 //   loom.with-operation            an aggregate operation's block raises its
-//                                  emits in another org only where its save can
+//                                  emits in another tenant only where its save can
 //                                  check and tag them: not on an event-sourced
 //                                  aggregate (`#event-log`), and only on the
 //                                  relational drizzle save (`#persistence`).
@@ -40,13 +40,13 @@ import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
 import { walkStmtsDeep, walkWorkflowStmtChildren } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
-type WithOrg = Extract<WorkflowStmtIR, { kind: "with-org" }>;
+type WithTenant = Extract<WorkflowStmtIR, { kind: "with-tenant" }>;
 
 interface Body {
   readonly label: string;
   readonly statements: readonly WorkflowStmtIR[];
   readonly origin: BoundedContextIR["origin"];
-  /** The frame has no org: the body's first `with` enters one. */
+  /** The frame has no tenant: the body's first `with` enters one. */
   readonly orgless: boolean;
 }
 
@@ -65,7 +65,7 @@ export function validateWithOrg(sys: SystemIR, diags: LoomDiagnostic[]): void {
 }
 
 /** An aggregate operation's `with` blocks, each the emits sharing one `inOrg`
- *  (the lowering hands every emit of a block the block's one org node). */
+ *  (the lowering hands every emit of a block the block's one tenant node). */
 function checkOperation(
   agg: AggregateIR,
   op: OperationIR,
@@ -92,8 +92,8 @@ function checkOperation(
     if (!sys.tenancy) {
       diags.push({
         severity: "error",
-        code: "loom.with-org-without-tenancy",
-        message: diagMessage("loom.with-org-without-tenancy", { system: sys.name }),
+        code: "loom.with-tenant-without-tenancy",
+        message: diagMessage("loom.with-tenant-without-tenancy", { system: sys.name }),
         ...at,
       });
       return;
@@ -102,16 +102,16 @@ function checkOperation(
     if (t !== undefined && !isOrgId(t)) {
       diags.push({
         severity: "error",
-        code: "loom.with-org-value",
-        message: diagMessage("loom.with-org-value", { got: `a value of type ${t.kind}` }),
+        code: "loom.with-tenant-value",
+        message: diagMessage("loom.with-tenant-value", { got: `a value of type ${t.kind}` }),
         ...at,
       });
     }
     if (emits.some((e) => !crossing.has(e))) {
       diags.push({
         severity: "warning",
-        code: "loom.with-org-override",
-        message: diagMessage("loom.with-org-override", { body: label }),
+        code: "loom.with-tenant-override",
+        message: diagMessage("loom.with-tenant-override", { body: label }),
         ...at,
       });
     }
@@ -187,7 +187,7 @@ function checkBody(
   const source = `${ctx.name}/${body.label}`;
   const visit = (stmts: readonly WorkflowStmtIR[], hasOrg: boolean): void => {
     for (const s of stmts) {
-      if (s.kind === "with-org") {
+      if (s.kind === "with-tenant") {
         checkWith(s, hasOrg && !onlyCrossOrgEmits(s, sys), body, source, sys, diags);
         visit(s.body, true);
         continue;
@@ -199,7 +199,7 @@ function checkBody(
 }
 
 function checkWith(
-  s: WithOrg,
+  s: WithTenant,
   hasOrg: boolean,
   body: Body,
   source: string,
@@ -209,8 +209,8 @@ function checkWith(
   if (!sys.tenancy) {
     diags.push({
       severity: "error",
-      code: "loom.with-org-without-tenancy",
-      message: diagMessage("loom.with-org-without-tenancy", { system: sys.name }),
+      code: "loom.with-tenant-without-tenancy",
+      message: diagMessage("loom.with-tenant-without-tenancy", { system: sys.name }),
       source,
       origin: s.origin ?? body.origin,
     });
@@ -220,8 +220,8 @@ function checkWith(
   if (t !== undefined && !isOrgId(t)) {
     diags.push({
       severity: "error",
-      code: "loom.with-org-value",
-      message: diagMessage("loom.with-org-value", { got: `a value of type ${t.kind}` }),
+      code: "loom.with-tenant-value",
+      message: diagMessage("loom.with-tenant-value", { got: `a value of type ${t.kind}` }),
       source,
       origin: s.origin ?? body.origin,
     });
@@ -229,17 +229,17 @@ function checkWith(
   if (hasOrg) {
     diags.push({
       severity: "warning",
-      code: "loom.with-org-override",
-      message: diagMessage("loom.with-org-override", { body: body.label }),
+      code: "loom.with-tenant-override",
+      message: diagMessage("loom.with-tenant-override", { body: body.label }),
       source,
       origin: s.origin ?? body.origin,
     });
   }
 }
 
-/** True when the block's body is one or more emits, each raised across orgs
- *  (`crossOrgEmits`): the block reads and writes nothing in the named org. */
-function onlyCrossOrgEmits(s: WithOrg, sys: SystemIR): boolean {
+/** True when the block's body is one or more emits, each raised across tenants
+ *  (`crossOrgEmits`): the block reads and writes nothing in the named tenant. */
+function onlyCrossOrgEmits(s: WithTenant, sys: SystemIR): boolean {
   const crossing: ReadonlySet<WorkflowStmtIR> = crossOrgEmits(sys, [s]);
   return s.body.length > 0 && s.body.every((st) => crossing.has(st));
 }

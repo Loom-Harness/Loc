@@ -346,7 +346,7 @@ describe(".NET generator", () => {
       system S {
         subdomain Sales {
           context Orders has handlers, getHandler(of: ByCode) {
-            aggregate Order { code: string }
+            aggregate Order is optimisticallyConcurrent { code: string }
             criterion ByCode(code: string) of Order = this.code == code
           }
         }
@@ -1192,7 +1192,7 @@ describe(".NET generator", () => {
         }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               customerId: string
               status: string
               operation cancel() {
@@ -1218,7 +1218,7 @@ describe(".NET generator", () => {
         user { id: string }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order { customerId: string }
+            aggregate Order is optimisticallyConcurrent { customerId: string }
           }
         }
         deployable api {
@@ -1263,7 +1263,7 @@ describe(".NET generator", () => {
         }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: string
               operation cancel() requires currentUser.role == admin {  status := "cancelled" }
             }
@@ -1349,7 +1349,7 @@ describe(".NET generator", () => {
         user { id: string  role: string }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               customerId: string
               status: string
               operation cancel() requires currentUser.role == admin {
@@ -1491,7 +1491,7 @@ describe(".NET generator", () => {
         }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: string
               operation cancel() requires currentUser.role == manager {
                 status := "cancelled"
@@ -1707,8 +1707,8 @@ describe(".NET generator", () => {
         system S {
           subdomain D {
             context Roster {
-              aggregate Pokemon has crud { species: string }
-              aggregate Trainer has crud {
+              aggregate Pokemon is optimisticallyConcurrent, has crud { species: string }
+              aggregate Trainer is optimisticallyConcurrent, has crud {
                 name: string
                 party: Pokemon id[]
               }

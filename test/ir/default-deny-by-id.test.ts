@@ -74,9 +74,9 @@ system S {
   user { id: guid  role: string }
   auth { enforcement: denyByDefault  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain Fleet { context Vehicles has handlers {
-    abstract aggregate Vehicle { name: string }
-    aggregate Car extends Vehicle { doors: int }
-    aggregate Van extends Vehicle { volume: int }
+    abstract aggregate Vehicle is optimisticallyConcurrent { name: string }
+    aggregate Car extends Vehicle is optimisticallyConcurrent { doors: int }
+    aggregate Van extends Vehicle is optimisticallyConcurrent { volume: int }
   } }
   api Api has routes(of: Fleet)
   storage pg { type: postgres }

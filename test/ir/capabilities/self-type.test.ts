@@ -63,7 +63,7 @@ describe("`Self id` anchored capability type (typed-capabilities.md)", () => {
     `);
     const handWritten = await buildLoomModel(`
       system D { subdomain M { context C {
-        aggregate Org { name: string  parent: Org id? }
+        aggregate Org is optimisticallyConcurrent { name: string  parent: Org id? }
       }}}
     `);
     expect(parentType(findAgg(viaCapability, "Org"))).toEqual(
@@ -74,7 +74,7 @@ describe("`Self id` anchored capability type (typed-capabilities.md)", () => {
   it("`Self id` outside a capability is an error", async () => {
     const { errors } = await parseString(`
       system D { subdomain M { context C {
-        aggregate X { parent: Self id }
+        aggregate X is optimisticallyConcurrent { parent: Self id }
       }}}
     `);
     expect(errors.join("\n")).toMatch(/`Self id` is only valid inside a `capability`/);

@@ -18,7 +18,7 @@ Every tab below is from one five-deployable generation (node / dotnet / python /
 
 ```ddd
 context Accounts {
-  aggregate Account has crud {
+  aggregate Account is optimisticallyConcurrent, has crud {
     holder: string
     balance: Money
     operation withdraw(amount: Money) { balance := balance - amount }
@@ -184,7 +184,7 @@ await accounts.save(d);
 | A **write** (`save`/`insert`/`update`/`delete`/`add`/`remove`/`commit`) | `loom.domain-service-no-repo-write` |
 | Start a workflow in the same context | `loom.domain-service-no-workflow-start` |
 | Calling an aggregate operation that carries a `requires` (a service cannot run the gate) | `loom.domain-service-gated-operation` |
-| A read of `currentUser` / `organizationContext` | `loom.domain-service-no-principal` |
+| A read of `currentUser` / `currentTenant` | `loom.domain-service-no-principal` |
 | Read an aggregate of **another context** — the reading tier is scoped to the service's own context | `loom.domain-service-cross-context-read` |
 | A read used as a member **receiver** (`Account.getBy(n: n).n`) — bind it first (`let x = …`) | `loom.domain-service-read-unsupported` |
 | A resource op (`files.put(…)`, `mail.send(…)`) — outbound I/O belongs to the orchestrator | `loom.resource-op-outside-workflow` |
@@ -196,7 +196,7 @@ A `domainService` may also carry unit `test` blocks (see [Testing](18-testing.md
 
 ## `seed` — declarative first-boot data
 
-`seed [dataset] [raw] { Agg { field: value, … } … }` declares typed rows for a context's aggregates. Each row lowers through the aggregate's canonical `create` (per **D-SEED-PATH**), so constructor invariants run — a bad seed throws at boot rather than writing a corrupt row. An unnamed block is the `default` dataset; `default` always runs, other datasets opt in via the `SEED_DATA` env var (comma-separated); same-named blocks merge. Seeding is **idempotent** (per **D-SEED-IDEMPOTENCY**): a `__seed` marker table records each applied dataset under the key `<Context>/<dataset>`, and a present marker makes the dataset a no-op. The key carries the context because deployables bound to one `storage` share its database and marker table: each context's `default` seeds once, however many contexts declare one. A bare `<dataset>` row, as a database seeded before the key carried the context holds, still counts as applied. A row may carry a label (`Org acme { id: "…", name: "Acme" }`): a `test e2e` names a seeded org by it (`in { org: acme }`), and a label no registry row carries is `loom.tenancy-test-org-unknown`.
+`seed [dataset] [raw] { Agg { field: value, … } … }` declares typed rows for a context's aggregates. Each row lowers through the aggregate's canonical `create` (per **D-SEED-PATH**), so constructor invariants run — a bad seed throws at boot rather than writing a corrupt row. An unnamed block is the `default` dataset; `default` always runs, other datasets opt in via the `SEED_DATA` env var (comma-separated); same-named blocks merge. Seeding is **idempotent** (per **D-SEED-IDEMPOTENCY**): a `__seed` marker table records each applied dataset under the key `<Context>/<dataset>`, and a present marker makes the dataset a no-op. The key carries the context because deployables bound to one `storage` share its database and marker table: each context's `default` seeds once, however many contexts declare one. A bare `<dataset>` row, as a database seeded before the key carried the context holds, still counts as applied. A row may carry a label (`Org acme { id: "…", name: "Acme" }`): a `test e2e` names a seeded tenant by it (`in { tenant: acme }`), and a label no registry row carries is `loom.tenancy-test-tenant-unknown`.
 
 ```ddd
 seed default {

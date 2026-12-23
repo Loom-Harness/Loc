@@ -592,7 +592,7 @@ one parameter per writable user field, and a body that assigns each
 parameter to the matching field.
 
 ```ddd
-aggregate Order has crud {
+aggregate Order is optimisticallyConcurrent, has crud {
   subject: string
   total: decimal
 }
@@ -601,7 +601,7 @@ aggregate Order has crud {
 Source-equivalent:
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   subject: string
   total: decimal
 
@@ -660,7 +660,7 @@ not a full replacement: a key the body leaves out keeps the stored value,
 value sets the field.
 
 ```ddd
-aggregate Memo has crud {
+aggregate Memo is optimisticallyConcurrent, has crud {
   title: string
   note: string?
 }
@@ -724,7 +724,7 @@ legitimate thing to keep. Loom raises the advisory `loom.crud-hard-delete`
 (a `Suggestions:` hint, never an error) so the shape is not a surprise:
 
 ```ddd
-aggregate Account is softDeletable has crud { number: string }
+aggregate Account is softDeletable, optimisticallyConcurrent has crud { number: string }
 // DELETE /accounts/{id}  →  DELETE FROM accounts WHERE id = $1   (row removed)
 ```
 
@@ -732,7 +732,7 @@ To make soft delete the only way out, drop the canonical destroy and add the
 operations:
 
 ```ddd
-aggregate Account is softDeletable has crud(updateOnly: true), softDelete {
+aggregate Account is softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
   number: string
   create(number: string) { number := number }
 }
@@ -755,7 +755,7 @@ the macro:
 policy CatalogManager(): bool =
   currentUser.permissions.contains(permissions.catalogManage)
 
-aggregate Product has crud(requires: CatalogManager) {
+aggregate Product is optimisticallyConcurrent, has crud(requires: CatalogManager) {
   sku: string
 
   // A hand-written member still carries its own gate, as always.
@@ -817,7 +817,7 @@ stamping rules that fill them, so there is nothing to declare by hand:
 
 ```ddd
 context Sales {
-  aggregate Order is auditable {
+  aggregate Order is timestamped, attributed, optimisticallyConcurrent {
     subject: string
   }
 }
@@ -844,8 +844,8 @@ capability; the operations are *per-aggregate* (added by `softDelete`).
 
 ```ddd
 context Sales {
-  aggregate Order is softDeletable has softDelete { subject: string }
-  aggregate Public { name: string }            // not soft-deletable
+  aggregate Order is softDeletable, optimisticallyConcurrent has softDelete { subject: string }
+  aggregate Public is optimisticallyConcurrent { name: string }            // not soft-deletable
 }
 ```
 
@@ -855,7 +855,7 @@ context Sales {
 context Sales {
   // filter !this.isDeleted  — carried by the builtin capability
 
-  aggregate Order is softDeletable {
+  aggregate Order is softDeletable, optimisticallyConcurrent {
     subject: string
     isDeleted: bool
     deletedAt: datetime?
@@ -871,7 +871,7 @@ context Sales {
 
   }
 
-  aggregate Public { name: string }
+  aggregate Public is optimisticallyConcurrent { name: string }
 }
 ```
 
@@ -896,20 +896,20 @@ context Sales has softDeleteByDefault(requires: RecordsManager) { … }
 `has sharing` on a `tenantOwned` aggregate X emits its share surface as
 **siblings** of X, into X's context, and tags X `shareable` (what
 `allow share on X` names). Every emitted name carries X. A plain share names
-one person of the row's org; `sharing(partners: P)` adds an org grantee,
+one person of the row's tenant; `sharing(partners: P)` adds a tenant grantee,
 typed by the stdlib's grantee-kind enum `ShareGranteeKind`
 ([`stdlib.md`](stdlib.md#reserved-built-in-names)), so no expansion emits it:
 
 ```ddd
 context Catalog {
-  aggregate Category is tenantOwned has sharing { name: string }
+  aggregate Category is tenantOwned, optimisticallyConcurrent has sharing { name: string }
 }
 ```
 The unfold adds, beside `Category` (abridged — the share aggregate's `create`
 and `revoke()` and the `CategorySharing` rules are elided):
 
 ```ddd
-aggregate CategoryShare is tenantOwned {
+aggregate CategoryShare is tenantOwned, optimisticallyConcurrent {
   category: Category id
   user: string
   write: bool
@@ -918,7 +918,7 @@ aggregate CategoryShare is tenantOwned {
 event CategoryShared { share: CategoryShare id  category: Category id }
 event CategoryUnshared { share: CategoryShare id  category: Category id }
 policy CategoryGranteeIsMe(s: CategoryShare): bool =
-  !s.revoked && (s.user == currentUser.id && s.tenantId == organizationContext.org)
+  !s.revoked && (s.user == currentUser.id && s.tenantId == currentTenant)
 policy CategorySharedWithMe(x: Category): bool =
   exists CategoryShare as s where s.category == x.id && CategoryGranteeIsMe(s)
 ```

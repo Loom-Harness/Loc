@@ -150,7 +150,7 @@ export interface ProbeStep {
  *  with a fresh UUID per principal. */
 export interface PrincipalSpec {
   readonly claims: Readonly<Record<string, unknown>>;
-  /** The caller is a member of org `org` with `role`, invited as `email`; the
+  /** The caller is a member of tenant `tenant` with `role`, invited as `email`; the
    *  probe's setup steps make it so.  The runner offers `email` to them as
    *  `{{member:<principal>}}`. */
   readonly member?: { readonly org: "A" | "B"; readonly role: string; readonly email: string };
@@ -404,7 +404,7 @@ class Generator {
   private readonly sourceKind: string;
   private readonly userFields: { name: string; type: TypeIR; optional: boolean }[];
   /** Set where `currentUser.role` is the caller's membership row: a principal
-   *  of an org is then a member of it, not a set of claims. */
+   *  of a tenant is then a member of it, not a set of claims. */
   private readonly membership: MembershipRolePlan | undefined;
   private readonly exemptRoutes: readonly RegExp[];
   /** What each principal was chosen to pass, to choose another like it. */
@@ -457,14 +457,14 @@ class Generator {
       const denied = this.refusingGates(entry).some((g) => isLiteralFalse(g.expr));
       for (const family of familiesOf(entry.kind)) {
         if (denied && family !== "authn" && family !== "requires") continue;
-        // A header or path source names the org per request and the caller has
-        // no home org: a probe would have to enter an org by membership, which
-        // the planner cannot yet set up.  Only the sign-in probe needs no org.
+        // A header or path source names the tenant per request and the caller has
+        // no home tenant: a probe would have to enter a tenant by membership, which
+        // the planner cannot yet set up.  Only the sign-in probe needs no tenant.
         if (this.orgNamedByRequest && family !== "authn") {
           this.notProbed.push({
             entry: entryLabel(entry),
             rule: { kind: "entry", statement: `${family} on ${entryLabel(entry)}` },
-            reason: `the deployable names its org by ${this.sourceKind} and the caller has no home org: a probe needs an org it is a member of, which the gate cannot set up yet`,
+            reason: `the deployable names its tenant by ${this.sourceKind} and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet`,
           });
           continue;
         }
@@ -656,7 +656,7 @@ class Generator {
     return { claims };
   }
 
-  /** A member of org `tenant` passing `wants`: the role of its membership row
+  /** A member of tenant `tenant` passing `wants`: the role of its membership row
    *  is chosen among the catalogue's (the founder's first), and its
    *  permissions are that role's grants.  A gate on a tenant-less route reads
    *  the token's claims instead, which are solved on their own. */
@@ -777,7 +777,7 @@ class Generator {
   }
 
   /** On the tenant registry a caller is the row it reads: its tenant claim is
-   *  the row's id.  A member's row is its org, so its claim already is. */
+   *  the row's id.  A member's row is its tenant, so its claim already is. */
   private asRegistryRow(spec: PrincipalSpec, aggregate: string, idVar: string): PrincipalSpec {
     const create = this.createEntry(aggregate);
     if (spec.member || !this.tenantField || !create) return spec;
@@ -895,7 +895,7 @@ class Generator {
   /** The steps creating a row of `aggregate` as `principal`, with its
    *  references seeded first; `name` prefixes the variables. */
   private seed(aggregate: string, principal: string, name: string, depth = 0): Seed {
-    // Under membership a registry row a member can reach is its own org, which
+    // Under membership a registry row a member can reach is its own tenant, which
     // the setup steps found.
     if (this.membership && aggregate === this.a.sys.tenancy?.registryName) {
       const { body, markers } = this.founding("A");
@@ -1139,7 +1139,7 @@ class Generator {
             expect: [
               { kind: "status", in: [200] },
               { kind: "absent", values: [`{{${s.idVar}}}`, ...s.markers] },
-              // Under membership B's own org has a row of the registry and of
+              // Under membership B's own tenant has a row of the registry and of
               // the membership.
               ...(!this.isPaged(entry) ||
               (this.membership &&
@@ -2238,7 +2238,7 @@ class Generator {
 
   // ── membership setup ──
 
-  /** The founding of org `org`: the registry create's body, its `owner` the
+  /** The founding of tenant `tenant`: the registry create's body, its `owner` the
    *  e-mail the founding listener invites.  Throws where the model gives the
    *  gate no way to seat a member. */
   private founding(org: "A" | "B"): {
@@ -2275,7 +2275,7 @@ class Generator {
   }
 
   /** `steps` with the setup that makes each member principal a member before
-   *  it acts: the platform caller founds the org, its founder signs in and
+   *  it acts: the platform caller founds the tenant, its founder signs in and
    *  invites, and the invitee's first request binds. */
   private withMembers(
     principals: Readonly<Record<string, PrincipalSpec>>,
@@ -2291,7 +2291,7 @@ class Generator {
     for (const [name, spec] of Object.entries(principals)) {
       if (!spec.member) continue;
       if (acting.has(name)) members.push([name, spec.member]);
-      // A caller no step needs inside an org keeps its claims, on a tenant of
+      // A caller no step needs inside a tenant keeps its claims, on a tenant of
       // its own.
       else if (this.tenantField) {
         out[name] = {
@@ -2300,7 +2300,7 @@ class Generator {
       }
     }
     const orgs = new Set(members.map(([, m]) => m.org));
-    // A step naming an org's id needs it founded even with no member in it.
+    // A step naming a tenant's id needs it founded even with no member in it.
     for (const org of ["A", "B"] as const) {
       if (this.membership && JSON.stringify([steps, out]).includes(`{{org:${org}}}`)) orgs.add(org);
     }

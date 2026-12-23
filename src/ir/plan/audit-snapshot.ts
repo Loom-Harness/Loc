@@ -20,8 +20,8 @@ export const AUDIT_SENSITIVE_MARKER = "__sensitiveChanged";
  *  tenant column, or nowhere (null) for a row outside tenancy.  A tenant-owned
  *  row created by the audited command is stamped at its save, after the
  *  domain object is built, so a writer reading the column before then takes
- *  the operating org the stamp writes.  `operating_org` is the request's
- *  operating org on every row. */
+ *  the operating tenant the stamp writes.  `operating_tenant` is the request's
+ *  operating tenant on every row. */
 export function auditRowTenant(agg: AggregateIR): ScopeTenant | undefined {
   return scopeTenant(agg);
 }

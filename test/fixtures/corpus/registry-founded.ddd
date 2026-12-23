@@ -1,26 +1,26 @@
-// `<Registry>Founded` (docs/tenancy.md → "Founding an org").  Where the tenancy
+// `<Registry>Founded` (docs/tenancy.md → "Founding a tenant").  Where the tenancy
 // binds a membership, the tenancy block writes `published event OrgFounded
-// { org, owner }` beside the registry, and the registry's create takes the
+// { tenant, owner }` beside the registry, and the registry's create takes the
 // founder's e-mail as the input-only param `owner` (never stored) and raises
-// the event with no org.  `unfold` shows both.
+// the event with no tenant.  `unfold` shows both.
 //
-// A member reads the registry row of every org they hold an active membership
-// in, from any operating org (docs/tenancy.md → "The registry").
+// A member reads the registry row of every tenant they hold an active membership
+// in, from any operating tenant (docs/tenancy.md → "The registry").
 //
 // With `founderRole:`, the membership writes the founding listener
-// (`MemberFounding`): an org founded with an owner invites that e-mail as its
+// (`MemberFounding`): a tenant founded with an owner invites that e-mail as its
 // first member, in the founder role; one founded with none invites nobody.
 //
-// The listener runs as the system principal in a frame with no org, where the
-// registry reads every org: it writes one `Founding` row per org `Org.all()`
-// returns there, the seeded orgs included.
+// The listener runs as the system principal in a frame with no tenant, where the
+// registry reads every tenant: it writes one `Founding` row per tenant `Org.all()`
+// returns there, the seeded tenants included.
 //
 // The tenancy block also writes `query SearchOrgs { q: string? }` and its
 // paged handler: `q` matches, ignoring case, a substring of the registry's
 // string fields, and the read runs under the registry's read rules.
 //
 // The shared `Founding` rows written by a listener on the event show what it
-// carried: the new org's id and the owner the create request named, or none
+// carried: the new tenant's id and the owner the create request named, or none
 // when the request names no owner.
 system RegistryFounded {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
@@ -31,19 +31,19 @@ system RegistryFounded {
     permissions { found, membersManage }
     sensitivity { pii }
     context People has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member is tenantOwned { }
+      aggregate Member is tenantOwned, optimisticallyConcurrent { }
 
-      aggregate Founding has crud {
+      aggregate Founding is optimisticallyConcurrent, has crud {
         org: Org id
         owner: string?
         seen: Org id
       }
       // The founder's invite, as the membership's `MemberInvited` carried it.
-      aggregate InviteLog has crud {
+      aggregate InviteLog is optimisticallyConcurrent, has crud {
         email: string
         role: string
       }
@@ -56,10 +56,10 @@ system RegistryFounded {
       criterion Named of Org = this.name != ""
       workflow RecordFounding {
         org: Org id
-        create(e: OrgFounded) by e.org {
+        create(e: OrgFounded) by e.tenant {
           let registered = Org.all(Named, page: { offset: 0, limit: 100 })
           for o in registered {
-            let f = Founding.create(org: e.org, owner: e.owner, seen: o.id)
+            let f = Founding.create(org: e.tenant, owner: e.owner, seen: o.id)
           }
         }
       }
@@ -93,28 +93,28 @@ system RegistryFounded {
     tenant: user.tenantId
   }
 
-  test e2e "a founded org's event carries the owner the create request named" against d {
+  test e2e "a founded tenant's event carries the owner the create request named" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
     let o = api.orgs.create({ name: "Acme", owner: "ann@acme.test" })
     let found = api.foundings.all().items.where(f => f.org == o.id)
     expect(found.first().owner).toBe("ann@acme.test")
   }
 
-  test e2e "the founding listener, with no org, reads every org in the registry" against d {
+  test e2e "the founding listener, with no tenant, reads every tenant in the registry" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
     let o = api.orgs.create({ name: "Hooli" })
     let found = api.foundings.all().items.where(f => f.org == o.id)
     expect(found.length >= 4).toBe(true)
   }
 
-  test e2e "an org founded with no owner raises the event with none" against d {
+  test e2e "a tenant founded with no owner raises the event with none" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
     let o = api.orgs.create({ name: "Solo" })
     let found = api.foundings.all().items.where(f => f.org == o.id)
     expect(found.first().owner).toBe(null)
   }
 
-  test e2e "a member reads the registry row of every org they belong to, from any org" against d {
+  test e2e "a member reads the registry row of every tenant they belong to, from any tenant" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
     expect(api.orgs.getById("00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
     let names = api.orgs.all().items.map(o => o.name)
@@ -123,13 +123,13 @@ system RegistryFounded {
     expect(names.contains("Initech")).toBe(false)
   }
 
-  test e2e "a member reads another org's row but writes only the org they operate in" against d {
+  test e2e "a member reads another tenant's row but writes only the tenant they operate in" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
     expect(api.orgs.update("00000000-0000-4000-8000-0000000000b2", { name: "Globex Corp" })).toThrow(404)
     expect(api.orgs.getById("00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
   }
 
-  test e2e "a member searches the orgs they may read, and no others" against d {
+  test e2e "a member searches the tenants they may read, and no others" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
     let glo = api.people.searchOrgs({ q: "gLo" })
     expect(glo.total).toBe(1)
@@ -145,7 +145,7 @@ system RegistryFounded {
     expect(api.orgs.getById("00000000-0000-4000-8000-0000000000c3")).toThrow(404)
   }
 
-  test e2e "founding an org with an owner invites them as its first member in the founder role" against d {
+  test e2e "founding a tenant with an owner invites them as its first member in the founder role" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
     let o = api.orgs.create({ name: "Umbrella", owner: "fay@umbrella.test" })
     let sent = api.inviteLogs.all().items.where(l => l.email == "fay@umbrella.test")
@@ -153,18 +153,18 @@ system RegistryFounded {
     expect(sent.first().role).toBe("admin")
   }
 
-  test e2e "an org founded with no owner invites nobody" against d {
+  test e2e "a tenant founded with no owner invites nobody" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
     let before = api.inviteLogs.all().items.length
     let o = api.orgs.create({ name: "Quiet" })
     expect(api.inviteLogs.all().items.length).toBe(before)
   }
 
-  test e2e "the founder's first request into the org they founded is admitted" against d {
+  test e2e "the founder's first request into the tenant they founded is admitted" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
     let o = api.orgs.create({ name: "Vandelay", owner: "art@vandelay.test" })
     as { id: "art", tenantId: "00000000-0000-4000-8000-0000000000c3", email: "art@vandelay.test", emailVerified: true, permissions: [] }
-    in { org: o }
+    in { tenant: o }
     expect(api.orgs.getById(o.id).name).toBe("Vandelay")
     let mine = api.people.myMemberships()
     expect(mine.length).toBe(1)

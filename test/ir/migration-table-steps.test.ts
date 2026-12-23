@@ -58,7 +58,7 @@ system Shop {
   subdomain Sales {
     context Orders {
       event OrderPlaced { orderId: Order id, total: int }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         total: int
         operation place() { emit OrderPlaced { orderId: id, total: total } }
       }
@@ -212,7 +212,7 @@ system Shop {
       ? `
   subdomain Archive {
     context B {
-      aggregate Note { text: string  contains lines: Line[]  entity Line { sku: string } }
+      aggregate Note is optimisticallyConcurrent { text: string  contains lines: Line[]  entity Line { sku: string } }
     }
   }`
       : ""

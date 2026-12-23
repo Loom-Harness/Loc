@@ -163,7 +163,7 @@ describe("provenanced — validation", () => {
     // `total` is provenanced but no operation assigns it here.
     const src = `
 system S { subdomain M { context C has handlers {
-  aggregate Cart {
+  aggregate Cart is optimisticallyConcurrent {
     label: string
     derived display: string = label
     total: int provenanced
@@ -472,7 +472,7 @@ const SYSTEM_WF = `
 system S {
   subdomain M {
     context C has handlers {
-      aggregate Cart {
+      aggregate Cart is optimisticallyConcurrent {
         label: string
         total: int provenanced
         discount: int
@@ -537,8 +537,8 @@ const SYSTEM_REACTOR = `
 system S {
   subdomain M {
     context C has handlers {
-      aggregate Order { customerId: string  status: string }
-      aggregate Shipment {
+      aggregate Order is optimisticallyConcurrent { customerId: string  status: string }
+      aggregate Shipment is optimisticallyConcurrent {
         orderRef: Order id
         fee: int provenanced
         operation rate(base: int) { fee := base * 2 }

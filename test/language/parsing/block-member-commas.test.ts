@@ -91,7 +91,7 @@ system S {
   user { id: string, role: string, }
   subdomain D { context C {
     valueObject Money2 { amount: int, currency: string, }
-    aggregate Thing {
+    aggregate Thing is optimisticallyConcurrent {
       name: string,
       entity Part { code: string, },
       contains parts: Part[],
@@ -111,7 +111,7 @@ system S {
     const src = `
 system S {
   subdomain D { context C {
-    aggregate Thing {
+    aggregate Thing is optimisticallyConcurrent {
       a: string, b: int
       c: string, d: int
     }

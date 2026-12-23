@@ -73,8 +73,8 @@ import { setDeclaredPlurals, snake } from "../util/naming.js";
 import { PLANNED_MACRO_NAMES } from "../util/planned-builtin-names.js";
 import {
   ACCESS_RECORD_CAPABILITY,
-  ORG_CONTEXT_ACCESSOR,
-  ORG_CONTEXT_ORG,
+  CURRENT_TENANT_ACCESSOR,
+  CURRENT_TENANT_MEMBER,
 } from "../util/principal.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../util/row-version.js";
 import { readArgBool, readArgInt, readArgRef, readArgRefs, readArgString } from "./api/_read.js";
@@ -652,10 +652,10 @@ function refuseAuthoredRegistryMarker(
 /** The create param that carries the founder's e-mail into `<Registry>Founded`. */
 const FOUNDING_OWNER = "owner";
 
-/** Where the tenancy binds a membership, the registry announces each org it
- *  founds: `published event <Registry>Founded { org: <Registry> id, owner:
+/** Where the tenancy binds a membership, the registry announces each tenant it
+ *  founds: `published event <Registry>Founded { tenant: <Registry> id, owner:
  *  string? }` beside it, and its canonical create takes the founder's e-mail
- *  as the input-only param `owner` and raises the event with no org (the
+ *  as the input-only param `owner` and raises the event with no tenant (the
  *  registry's context holds no tenant data).  The membership's founding
  *  listener reads it.  A declared event of that name, or a create that already
  *  takes `owner` (the text `unfold` ejects), is the author's and is kept. */
@@ -1292,12 +1292,12 @@ function resolveSelfTypes(root: AstNode, hostName: string, buildRef: BuildRef): 
 }
 
 /** Bind `tenantOwned`'s anchor to the system.  Under a tenancy, the
- *  prelude's `organizationContext.org` stays (the operating org), and an
+ *  prelude's `currentTenant` stays (the operating tenant), and an
  *  author-declared `tenantOwned` that spells `currentUser.tenantId` reads the
  *  deployables' claim instead — a member the principal really has.  A tenancy
- *  whose deployables all name the org by header or path has no claim, and
- *  the anchor stays `organizationContext.org`.  With no tenancy there is no
- *  operating org, so `organizationContext.org` falls back to
+ *  whose deployables all name the tenant by header or path has no claim, and
+ *  the anchor stays `currentTenant`.  With no tenancy there is no
+ *  operating tenant, so `currentTenant` falls back to
  *  `currentUser.tenantId`.  The ROW column stays `tenantId`: the capability
  *  owns that name. */
 function resolveTenancyAnchor(root: AstNode, claim: string | undefined, tenancy: boolean): void {
@@ -1309,8 +1309,8 @@ function resolveTenancyAnchor(root: AstNode, claim: string | undefined, tenancy:
       first.member = claim;
     } else if (
       !tenancy &&
-      node.head.name === ORG_CONTEXT_ACCESSOR &&
-      first.member === ORG_CONTEXT_ORG
+      node.head.name === CURRENT_TENANT_ACCESSOR &&
+      first.member === CURRENT_TENANT_MEMBER
     ) {
       node.head.name = "currentUser";
       first.member = "tenantId";

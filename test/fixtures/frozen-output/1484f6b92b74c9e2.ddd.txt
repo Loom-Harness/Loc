@@ -4,7 +4,7 @@ system Shop {
     context Orders has handlers {
       event Confirmed { order: Order id }
       criterion Pending(d: bool) of Order = this.open == d
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         open: bool
         total: int
         tags: string[]

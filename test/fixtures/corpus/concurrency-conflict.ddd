@@ -20,7 +20,7 @@
 system ConcurrencyConflictSystem {
   subdomain Notes {
     context Notes has handlers {
-      aggregate Note is versioned has crud {
+      aggregate Note is optimisticallyConcurrent has crud {
         text: string
       }
     }

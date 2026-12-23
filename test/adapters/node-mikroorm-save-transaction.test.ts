@@ -46,7 +46,7 @@ function sys(shape: string): string {
 const DURABLE_CHANNEL_SYS = `
   system CS {
     subdomain Sales { context Orders has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         status: string
         operation place() {
           precondition status == "Draft"

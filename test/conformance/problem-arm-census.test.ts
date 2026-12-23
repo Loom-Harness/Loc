@@ -205,7 +205,7 @@ describe("M-T9.25 — the 7807 arm census", () => {
 system LadderCensus {
   subdomain S {
     context S has handlers {
-      aggregate Item is versioned has crud {
+      aggregate Item is optimisticallyConcurrent has crud {
         name: string
         qty: int
         unique (name)

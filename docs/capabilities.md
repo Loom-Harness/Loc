@@ -64,7 +64,7 @@ the column plainly and drives the bump itself rather than delegating to JPA
 `@Version`:
 
 ```ddd
-aggregate Order is versioned { subject: string }
+aggregate Order is optimisticallyConcurrent { subject: string }
 ```
 
 The predicate `aggregateIsVersioned()` (`src/ir/util/versioned-capability.ts`) is
@@ -81,7 +81,7 @@ it is what the structural printer and the "unfold macro" action eject for an
 expanded aggregate, so it re-parses as the counter itself:
 
 ```ddd
-aggregate RuleSet has crud {
+aggregate RuleSet is optimisticallyConcurrent, has crud {
   version: int immutable = 1   // plain data — fine
   rowVersion: string           // loom.version-field-collision (`rowVersion: int` is the counter)
 }
@@ -148,7 +148,7 @@ of the host aggregate.  The expression has `this` in scope and is
 type-checked exactly like an invariant body.
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   isDeleted: bool
   subject: string
 
@@ -167,8 +167,8 @@ capability softDeletable {
 }
 
 context Sales {
-  aggregate Order  is softDeletable { subject: string }  // gains the filter
-  aggregate Public { name: string }                        // no filter
+  aggregate Order  is softDeletable, optimisticallyConcurrent { subject: string }  // gains the filter
+  aggregate Public is optimisticallyConcurrent { name: string }                        // no filter
 }
 ```
 
@@ -180,7 +180,7 @@ column on either side.  This is how a filter branches on role — "agents see
 every ticket, customers see their own":
 
 ```ddd
-aggregate Ticket {
+aggregate Ticket is optimisticallyConcurrent {
   customer: Customer id
   filter currentUser.role == agent || this.customer == currentUser.customerId
 }
@@ -210,10 +210,10 @@ by-id route has no `requires` surface; see `loom.default-deny-by-id-ungated`
 in [auth.md](auth.md)).  A filtered-out row reads 404 there.
 
 A typed `kind: api` call to another deployable forwards the caller's own
-credential and its `x-org-context` org switch
+credential and its `x-tenant-context` tenant switch
 ([auth.md](auth.md#calling-an-api-that-requires-auth)), so the callee's
-capability filters and stamps (`currentUser` and `organizationContext`
-included) run against that forwarded principal and operating org.
+capability filters and stamps (`currentUser` and `currentTenant`
+included) run against that forwarded principal and operating tenant.
 
 Only `==` / `!=` qualify — an ordering between two host values has no single
 meaning across the host languages — and only in a capability `filter` (inline,
@@ -357,7 +357,7 @@ A non-optional `updatedAt`-style column is filled on insert only by the
 fresh row.
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   subject: string
   createdAt: datetime
   updatedAt: datetime
@@ -529,8 +529,8 @@ come in any order, either word may repeat, and a bare name after a comma
 continues the previous word:
 
 ```ddd
-aggregate Order is tenantOwned, softDeletable has crud, softDelete { subject: string }
-aggregate Order is tenantOwned, softDeletable has crud, softDelete { subject: string }
+aggregate Order is tenantOwned, softDeletable, optimisticallyConcurrent has crud, softDelete { subject: string }
+aggregate Order is tenantOwned, softDeletable, optimisticallyConcurrent has crud, softDelete { subject: string }
 ```
 
 The formatter prints one canonical form: the `is` items first, then the
@@ -665,7 +665,7 @@ Pairs whose features meet at a deployable, a resource or a field, rather than on
 
 ```ddd
 event Opened { account: Account id, owner: string }
-aggregate Account persistedAs: eventLog, is versioned {
+aggregate Account persistedAs: eventLog, is optimisticallyConcurrent {
   owner: string
   create open(owner: string) { emit Opened { account: id, owner: owner } }
   apply(e: Opened) { owner := e.owner }

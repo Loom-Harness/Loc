@@ -16,8 +16,8 @@
 //   user (optional until bound), role, name, email, invitedAt,
 //   status (`HStatus`: invited | active | left | revoked | erased; default
 //   invited)
-//   derived org: string = tenantId — the row's tenant on the wire (`tenantId`
-//     itself is internal), so the feed below can name each org
+//   derived tenant: string = tenantId — the row's tenant on the wire (`tenantId`
+//     itself is internal), so the feed below can name each tenant
 //   create(email, role) — the invite, whose request carries only these two
 //     (the bind writes `user`): `requires currentUser.isSystem ||
 //     currentUser.permissions.contains(P)`, raises `HInvited`
@@ -31,25 +31,25 @@
 // As siblings of H, in its context:
 //   enum HStatus { invited active left revoked erased }
 //   published event HInvited is tenantOwned { member, email, role } — the hook
-//     an author sends mail from; it carries the invited row's org, and it is
+//     an author sends mail from; it carries the invited row's tenant, and it is
 //     published so a listener in another context (the registry's, say) can
 //     take it
 //   aggregate HErasure — shared data: the data subject's request to erase
 //     every membership they hold; its create emits HUserErased
-//   event HUserErased — shared (no org)
+//   event HUserErased — shared (no tenant)
 //   repository <Hs> for H
 //   criterion HOfUser(u) of H = user == u
 //   criterion ActiveHOfUser(u) of H = user == u && status == HStatus.active
 //   queryHandler MyMemberships(): H[] — the caller's own active memberships in
-//     every tenant (`ignoring tenantOwned`: the org switcher's feed); `routes`
-//     mounts it org-less, `route GET "/me/memberships" -> Ctx.MyMemberships`
+//     every tenant (`ignoring tenantOwned`: the tenant switcher's feed); `routes`
+//     mounts it tenant-less, `route GET "/me/memberships" -> Ctx.MyMemberships`
 //   workflow HFounding — with `founderRole: F`, on <Registry>Founded: unless
-//     the org names no owner, `H.create(email: e.owner, role: F)` inside `with
-//     organizationContext.org = e.org { … }`, so the founder's invite is a row
-//     of the new org
+//     the tenant names no owner, `H.create(email: e.owner, role: F)` inside `with
+//     currentTenant = e.tenant { … }`, so the founder's invite is a row
+//     of the new tenant
 //   workflow HEraseEverywhere — on HUserErased, reads every membership of that
 //     user across tenants (`ignoring tenantOwned`) and runs `erase()` on each
-//     inside `with organizationContext.org = m.tenantId { … }`, the row's own tenant
+//     inside `with currentTenant = m.tenantId { … }`, the row's own tenant
 //
 // The permission `P` and the policy `R` are the author's and are not emitted.
 // Every member is an ordinary declaration: a same-named authored one wins
@@ -161,7 +161,7 @@ export default defineMacro({
      *  member's `name` and `email`; spliced as `mask unless <Policy>()`.
      *  Absent, nobody reads them. */
     profileReaders: { kind: "ref", of: "Policy", optional: true },
-    /** The catalogue role an org's founding owner is invited with. */
+    /** The catalogue role a tenant's founding owner is invited with. */
     founderRole: { kind: "ref", of: "Role", optional: true },
     /** Days a pending membership stays bindable (read by `membership-role.ts`). */
     inviteTtl: { kind: "int", default: INVITE_TTL_DAYS },
@@ -401,7 +401,7 @@ export default defineMacro({
               ),
             ),
             forStmt("m", nameRef("rows"), [
-              withStmt("organizationContext.org", memberAccess(nameRef("m"), "tenantId"), [
+              withStmt("currentTenant", memberAccess(nameRef("m"), "tenantId"), [
                 callStmt(["m", "erase"]),
               ]),
             ]),
@@ -421,7 +421,7 @@ export default defineMacro({
             [param("e", namedType(event))],
             [
               ifStmt(binaryExpr(founded("owner"), "!=", nullLit()), [
-                withStmt("organizationContext.org", founded("org"), [
+                withStmt("currentTenant", founded("org"), [
                   letStmt(
                     "invite",
                     memberAccess(nameRef(host.name), "create", {

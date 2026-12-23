@@ -159,10 +159,10 @@ describe("resource { kind: api } declared at the file root", () => {
   deployable polSvc { platform: node contexts: [Policies] dataSources: [policiesState, catalog] port: 3001  serves: none }`;
     const domain = `
   subdomain Cat { context Products has handlers {
-    aggregate Product has crud { code: string  rate: decimal }
+    aggregate Product is optimisticallyConcurrent, has crud { code: string  rate: decimal }
   } }
   subdomain Pol { context Policies {
-    aggregate Policy has crud { code: string  premium: decimal }
+    aggregate Policy is optimisticallyConcurrent, has crud { code: string  premium: decimal }
     workflow quote {
       create(pid: Product id): Policy id {
         let pr = catalog.getProductById(pid)
