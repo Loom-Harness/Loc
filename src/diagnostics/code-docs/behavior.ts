@@ -50,6 +50,7 @@ export const anchors: Readonly<Record<string, string>> = {
     "09-payloads-and-unions.md#error--httpstatus--exception-less-problemdetails",
   "loom.ignoring-clause-placement":
     "10-repositories-and-queries.md#ignoring--capability-filter-bypass",
+  "loom.statement-receiver": "06-behavior-and-statements.md#call-statements",
   "loom.handler-unrecognised-statement": "13-workflows.md#body-vocabulary",
   "loom.handler-starts-workflow":
     "06-behavior-and-statements.md#handler-bodies--commandhandler--queryhandler",

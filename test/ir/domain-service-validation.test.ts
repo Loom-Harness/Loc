@@ -199,6 +199,21 @@ describe("IR validator — domainService no-infra contract", () => {
     ).toHaveLength(1);
   });
 
+  // Through a second name the caller could not tell that the row changed, so it
+  // was never saved.
+  it("refuses it through a `let` alias of the parameter, and in a service another calls", async () => {
+    const hits = await changes(`
+      domainService Closer {
+        operation viaLet(cart: Cart) { let k = cart  k.clear() }
+        operation nested(cart: Cart) { Closer.direct(cart) }
+        operation direct(cart: Cart) { cart.clear() }
+      }
+    `);
+    expect(hits).toHaveLength(2);
+    expect(hits[0]).toContain("viaLet");
+    expect(hits[1]).toContain("direct");
+  });
+
   it("refuses an operation that only checks: its gates would be skipped", async () => {
     expect(
       await changes(`

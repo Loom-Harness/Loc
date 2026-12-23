@@ -119,6 +119,44 @@ export const messages = {
   // declaration of another context is named with its context.
   "loom.foreign-name-unqualified": (p: { name: unknown; context: unknown; here: unknown }) =>
     `'${p.name}' is declared in context '${p.context}', not in '${p.here}'. Name it '${p.context}.${p.name}'.`,
+  // A foreign type keeps its bare name in what the context generates.
+  "loom.foreign-name-clash": (p: { name: unknown; here: unknown; context: unknown }) =>
+    `Context '${p.here}' declares its own '${p.name}' and also uses the type '${p.context}.${p.name}'. ` +
+    `Both would be generated as '${p.name}' in '${p.here}'. Rename one of them.`,
+  "loom.foreign-name-clash#id": (p: { name: unknown; here: unknown; context: unknown }) =>
+    `Context '${p.here}' declares its own '${p.name}' and also refers to '${p.context}.${p.name} id'. ` +
+    `Its foreign key would reference the '${p.name}' of '${p.here}'. Rename one of them.`,
+  "loom.foreign-name-clash#two-foreign": (p: {
+    name: unknown;
+    here: unknown;
+    first: unknown;
+    context: unknown;
+  }) =>
+    `Context '${p.here}' uses both the type '${p.first}.${p.name}' and the type '${p.context}.${p.name}'. ` +
+    `Both would be generated as '${p.name}' in '${p.here}'. Rename one of them.`,
+  // A subscription is matched by the event's bare name.
+  "loom.foreign-name-clash#local-event": (p: { name: unknown; here: unknown; context: unknown }) =>
+    `Context '${p.here}' declares its own event '${p.name}' and also subscribes to '${p.context}.${p.name}'. ` +
+    `A subscription is matched by the bare name '${p.name}', so a handler for one would run for the other. ` +
+    `Rename one of the two events.`,
+  "loom.foreign-name-clash#two-events": (p: {
+    name: unknown;
+    here: unknown;
+    first: unknown;
+    context: unknown;
+  }) =>
+    `Context '${p.here}' subscribes to both '${p.first}.${p.name}' and '${p.context}.${p.name}'. ` +
+    `A subscription is matched by the bare name '${p.name}', so a handler for one would run for the other. ` +
+    `Rename one of the two events.`,
+  "loom.foreign-name-clash#ui-events": (p: {
+    name: unknown;
+    ui: unknown;
+    first: unknown;
+    context: unknown;
+  }) =>
+    `ui '${p.ui}' listens to both '${p.first}.${p.name}' and '${p.context}.${p.name}'. ` +
+    `A live event arrives under the bare name '${p.name}', so each handler would run for both. ` +
+    `Rename one of the two events.`,
   // src/language/validators/published.ts — what `published` opens and what
   // it requires.
   "loom.published-carries-internal": (p: {
@@ -180,6 +218,8 @@ export const messages = {
     `duplicate root-level value object '${p.name}' — declare it once in the workspace.`,
   "loom.duplicate-enum": (p: { name: unknown }) =>
     `duplicate root-level enum '${p.name}' — declare it once in the workspace.`,
+  "loom.duplicate-enum#value-object": (p: { name: unknown }) =>
+    `'${p.name}' is declared at the model root both as a value object and as an enum.  The two share one type-name namespace — rename one.`,
   "loom.duplicate-system": (p: { name: unknown }) =>
     `duplicate system '${p.name}' — declare each system once across the workspace.`,
   "loom.duplicate-context": (p: { name: unknown }) =>
@@ -466,6 +506,8 @@ export const messages = {
   // SET, so the reply is the nearest legal spelling plus a sample of the set.
   "loom.import-not-found": (p: { path: unknown; resolved: unknown }) =>
     `import "${p.path}" names no file: nothing exists at ${p.resolved}.`,
+  "loom.import-unread": (p: { paths: unknown }) =>
+    `This call reads one source and no other file, so ${p.paths} is not followed and what it declares is unknown here.  Check the project from its entry file on disk: \`ddd parse <entry.ddd> --json\`.`,
   "loom.import-misplaced": () =>
     "An 'import' comes before every declaration of the file.  Move it up, under the 'version' line.",
   "loom.parse-error#unexpected-token": (p: {
@@ -516,8 +558,8 @@ export const messages = {
     `vendor settings go inside its config map: \`config: { ${p.key}: … }\`.`,
   "loom.parse-error#channel-tenant": (p: { channel: unknown }) =>
     `\`channel ${p.channel}\` takes no 'tenant' clause — a channel is a topic and names no tenant: ` +
-    `an event's org comes from the frame that emits it.  To emit into another org, write ` +
-    `\`with organizationContext.org = x { emit … }\`.`,
+    `an event's tenant comes from the frame that emits it.  To emit into another tenant, write ` +
+    `\`with currentTenant = x { emit … }\`.`,
   "loom.parse-error#misplaced-declaration": (p: {
     keyword: unknown;
     where: unknown;
@@ -528,6 +570,13 @@ export const messages = {
   // managed`.  The property ends at the default and the modifier is read as
   // the next field's NAME, so chevrotain reports "Expecting ':'" on the line
   // below.  Say the order (`src/language/parse-errors.ts`).
+  "loom.parse-error#bare-condition": (p: { keyword: unknown }) =>
+    `The condition of '${p.keyword}' ends at the first \`{\`, which opens the body, so it cannot hold a bare \`a ? b : c\`, \`match { … }\`, lambda or \`Name { … }\`. Put that part in parentheses, as in \`${p.keyword} (a ? b : c) { … }\`.`,
+  "loom.parse-error#declared-find":
+    "There is no `find` declaration. Name the condition with `criterion <Name>(…) of <Aggregate> = …` " +
+    "and read through the aggregate in a body: `<Aggregate>.find(<Name>(…))` for one row, " +
+    "`<Aggregate>.all(<Name>(…))` for many; a `queryHandler` serves it. A `repository` block holding " +
+    "the `find` is deleted with it.",
   "loom.parse-error#access-modifier-after-default": (p: { modifier: unknown; fixed: unknown }) =>
     `The access modifier '${p.modifier}' goes before the default: \`${p.fixed}\`.`,
 } satisfies Record<string, MessageEntry>;

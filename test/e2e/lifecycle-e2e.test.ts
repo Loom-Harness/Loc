@@ -243,7 +243,7 @@ async function call(
  *  reuses it.  Returns the `up` flag to use. */
 function prebuildBehindProxy(out: string, project: string): string {
   // LOOM_E2E_GRADLE_INIT=<init script>: resolve Maven Central through a mirror
-  // (repo.maven.apache.org answers 429 under load), proxy or not.
+  // (repo.maven.apache.tenant answers 429 under load), proxy or not.
   applyGradleMirror(path.join(out, "d"));
   const caDir = process.env.LOOM_E2E_CA_DIR;
   if (!caDir || !fs.existsSync(caDir)) return "--build";

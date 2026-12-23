@@ -1,8 +1,8 @@
 import { descriptorFor, factsFor } from "../../platform/metadata.js";
 import { defaultErrorStatus, STRUCTURAL_CONFLICT_ERRORS } from "../../util/error-defaults.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
-import { plural, repositoryName, setDeclaredPlurals, snake } from "../../util/naming.js";
-import { PRINCIPAL_OPERATING_ORG } from "../../util/principal.js";
+import { plural, pluralsOf, repositoryName, setDeclaredPlurals, snake } from "../../util/naming.js";
+import { PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
 import { isKeyLookupOp, retrievalBaseName } from "../../util/repository-contract.js";
 import { defaultInterfaceFor } from "../../util/source-types.js";
 import {
@@ -38,7 +38,9 @@ import type {
   ExprIR,
   FieldIR,
   FindIR,
+  FunctionIR,
   GenericCtorName,
+  InvariantIR,
   LoadPlanIR,
   LoomInterface,
   LoomModel,
@@ -103,19 +105,15 @@ import { applyExistsDerivations } from "./exists-reads.js";
 import { foldTenancyVerdict } from "./fold-tenancy.js";
 import { inheritBaseCapabilities } from "./inherited-capabilities.js";
 import { type KeyLookupRead, synthesizeKeyLookupFinds } from "./key-lookup-finds.js";
-import {
-  applyMaskFindGates,
-  applyMaskHandlerGates,
-  applyMaskWorkflowGates,
-  applyMaskWriteGates,
-  fieldRedactedInInspect,
-} from "./mask-taint.js";
+import { applyMaskReadGates, applyMaskWriteGates } from "./mask-gates.js";
+import { fieldRedactedInInspect } from "./mask-members.js";
 import {
   applyHandlerInstanceReadGates,
   applyHandlerProjectionReadGates,
   applyHandlerReadGates,
   applyPolicyReadGates,
   applyWorkflowReadGates,
+  withBuiltinReadDenials,
 } from "./policy-read-gates.js";
 import { applyPolicyScopes } from "./policy-scopes.js";
 import { applyPolicyWriteGates } from "./policy-write-gates.js";
@@ -151,11 +149,10 @@ import { applyShareGates } from "./share-gates.js";
 // ---------------------------------------------------------------------------
 
 export function enrichLoomModel(loom: RawLoomModel): EnrichedLoomModel {
-  // The merged model carries every file's dictionary; install it before any
-  // emitter names an aggregate's plural.
-  setDeclaredPlurals(
-    new Map(loom.language.flatMap((t) => (t.plural ? [[t.name, t.plural] as const] : []))),
-  );
+  // The merged model carries every file's dictionary.  It stays installed for a
+  // caller that asks a naming helper directly; every entry point handed a model
+  // scopes the registry itself (`inLanguageOf`).
+  setDeclaredPlurals(pluralsOf(loom));
   // Root-level VOs / enums are visible from every context as an
   // implicit shared kernel (see docs/multi-file-source.md).  We fold
   // them into each context's effective VO / enum list so every
@@ -168,15 +165,20 @@ export function enrichLoomModel(loom: RawLoomModel): EnrichedLoomModel {
   const rootEnums = loom.rootEnums;
   const rootPayloads = loom.rootPayloads;
   return {
-    systems: loom.systems.map((s) => enrichSystem(s, enrichedRootVOs, rootEnums, rootPayloads)),
+    systems: loom.systems.map((s) => ({
+      ...enrichSystem(s, enrichedRootVOs, rootEnums, rootPayloads),
+      language: loom.language,
+    })),
     contexts: attachSiblingValueObjects(
-      loom.contexts.map((c) =>
-        enrichContext(
-          withBuiltinsWhereLive(c, false),
-          enrichedRootVOs,
-          rootEnums,
-          "literal",
-          rootPayloads,
+      applyMaskReadGates(
+        loom.contexts.map((c) =>
+          enrichContext(
+            withBuiltinsWhereLive(c, false),
+            enrichedRootVOs,
+            rootEnums,
+            "literal",
+            rootPayloads,
+          ),
         ),
       ),
     ),
@@ -205,7 +207,7 @@ function enrichSystem(
   rootValueObjects: EnrichedValueObjectIR[],
   rootEnums: EnumIR[],
   rootPayloads: PayloadIR[] = [],
-): EnrichedSystemIR {
+): Omit<EnrichedSystemIR, "language"> {
   // Resolve each subdomain's lifecycle URL style from the api(s) that
   // surface it (`api X has routes(of: <subdomain>)`).  An aggregate belongs to one
   // subdomain, so this uniquely determines its actions' route slugs.
@@ -282,7 +284,7 @@ function enrichSystem(
   // First enrich each subdomain's contexts (auto-findAll, wire-shape,
   // routeSlug).
   const live = liveHostedContexts(sys);
-  const subdomains: EnrichedSubdomainIR[] = sys.subdomains.map((m) => ({
+  const ungated: EnrichedSubdomainIR[] = sys.subdomains.map((m) => ({
     ...m,
     contexts: m.contexts.map((c) => ({
       ...enrichContext(
@@ -299,6 +301,10 @@ function enrichSystem(
       structuralErrorStatuses,
     })),
   }));
+  // A read that filters or orders by a masked field inherits the mask as a
+  // gate (`mask-gates.ts`), ahead of the handler's own `policy { read … }` one.
+  const gated = applyMaskReadGates(ungated.flatMap((m) => m.contexts));
+  const subdomains = ungated.map((m) => ({ ...m, contexts: gated.splice(0, m.contexts.length) }));
   // A `valueobject` declared in one context and referenced from another is
   // legal (README Quick Example shape), but the DECLARATION stays where it
   // was written — so hand every context the pool of its siblings' VOs.  See
@@ -514,7 +520,7 @@ function assignMigrationsOwner(
 // Under `tenancy using <Registry>`, the registry aggregate is
 // self-keyed: its "tenant" IS its own primary key (`tenantId ≡ <Registry>.id`).
 // Every read of the registry must therefore be scoped to the caller's own
-// org — `this.id == currentUser.<claim>` — a predicate the author never
+// tenant — `this.id == currentUser.<claim>` — a predicate the author never
 // writes; it falls out of the tenancy declaration as a DERIVED type link.
 //
 // Derived here (the auto-`findAll` analog: a synthesized addition in the one
@@ -552,8 +558,8 @@ function applyFoldTenancy(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdom
   };
 }
 
-/** Under a tenancy a workflow's instance rows carry the org that started them
- *  and are keyed by (org, correlation key) (`workflowInstanceRowScope`,
+/** Under a tenancy a workflow's instance rows carry the tenant that started them
+ *  and are keyed by (tenant, correlation key) (`workflowInstanceRowScope`,
  *  `src/ir/plan/route-scope.ts`).  Recorded here because a backend emitting one
  *  context sees neither the system's `tenancy` nor its role catalogue.  A
  *  context a frozen backend hosts is left alone: its emitters key an instance
@@ -586,9 +592,9 @@ function applyWorkflowTenancy(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSu
 function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
   const tenancy = sys.tenancy;
   if (!tenancy) return m;
-  // A tenancy whose deployables all name the org by header or path has no
-  // claim: the registry is scoped to the operating org instead.
-  const member = tenancy.claimField || PRINCIPAL_OPERATING_ORG;
+  // A tenancy whose deployables all name the tenant by header or path has no
+  // claim: the registry is scoped to the operating tenant instead.
+  const member = tenancy.claimField || PRINCIPAL_OPERATING_TENANT;
   const claimType: TypeIR | undefined = tenancy.claimField
     ? sys.user?.fields.find((f) => f.name === tenancy.claimField)?.type
     : { kind: "primitive", name: "string" };
@@ -610,7 +616,7 @@ function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): Enriched
         // Incompatible claim type: derive nothing — IR validation rejects
         // the model (`loom.tenancy-claim-type-mismatch`).
         if (tenancy.claimField && tenancyClaimBinding(claimType) === "mismatch") return agg;
-        // The system principal in a frame with no org reads (and writes) every
+        // The system principal in a frame with no tenant reads (and writes) every
         // registry row (#7368 Q14); it renders where every host of the registry
         // is a live target, so a frozen host keeps the scope it was locked with.
         const selfScope = (r: typeof agg, ctxName: string): ExprIR => {
@@ -640,13 +646,13 @@ function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): Enriched
   };
 }
 
-/** With a membership, a caller also READS the registry row of every org they
- *  hold an active membership in, from any operating org (#7368 Q12): the
+/** With a membership, a caller also READS the registry row of every tenant they
+ *  hold an active membership in, from any operating tenant (#7368 Q12): the
  *  registry's tenancy slot gains `|| exists <Member> …`
- *  (`buildRegistryMemberRead`).  A write still loads only the operating org's
+ *  (`buildRegistryMemberRead`).  A write still loads only the operating tenant's
  *  row (or one the write rung admits): the write scope is the slot as it stood
  *  before the widening, so a gate reading `currentUser.role` reads the role in
- *  that row's org (Q8).  Runs after the policy composition, which leaves the
+ *  that row's tenant (Q8).  Runs after the policy composition, which leaves the
  *  slot holding the floor and any rung, and before `deny`, whose write
  *  sentinel it keeps. */
 function applyRegistryMemberRead(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
@@ -902,6 +908,47 @@ export function enrichContext(
     const inherited = baseFields.filter((f) => !ownNames.has(f.name));
     return inherited.length > 0 ? [...inherited, ...a.fields] : a.fields;
   };
+  // A base's `derived` getters are members of every concrete below it: they
+  // ride its wire after the containments and may be read by its own bodies.
+  // Same order and shadowing as the fields; `apiReadFields` (macros) builds the
+  // scaffolded response record by the same rule.
+  const mergedDerivedFor = (a: AggregateIR, seen: Set<string>): DerivedIR[] => {
+    if (!a.extendsAggregate || seen.has(a.name)) return a.derived;
+    seen.add(a.name);
+    const base = byName.get(a.extendsAggregate);
+    if (!base) return a.derived;
+    const ownNames = new Set([...a.fields, ...a.derived, ...a.contains].map((m) => m.name));
+    const inherited = mergedDerivedFor(base, seen).filter((d) => !ownNames.has(d.name));
+    return inherited.length > 0 ? [...inherited, ...a.derived] : a.derived;
+  };
+  // `a`'s ancestors, root-most first.
+  const ancestorsOf = (a: AggregateIR): AggregateIR[] => {
+    const chain: AggregateIR[] = [];
+    const seen = new Set<string>([a.name]);
+    for (let next = a.extendsAggregate; next && !seen.has(next); ) {
+      seen.add(next);
+      const base = byName.get(next);
+      if (!base) break;
+      chain.unshift(base);
+      next = base.extendsAggregate;
+    }
+    return chain;
+  };
+  // A base's functions are members of every concrete below it, so its getters,
+  // its rules and the concrete's own bodies can call them.  A nearer function
+  // of the name wins.
+  const inheritedFunctionsFor = (a: AggregateIR): FunctionIR[] => {
+    const byFn = new Map(ancestorsOf(a).flatMap((b) => b.functions.map((f) => [f.name, f])));
+    for (const f of a.functions) byFn.delete(f.name);
+    return [...byFn.values()];
+  };
+  // A base's rules bind every concrete below it.  None shadows another: a rule
+  // is keyed by the aggregate that declares it, so two of one name both hold.
+  // A model enriched before already holds them: the same rule counts once.
+  const inheritedInvariantsFor = (a: AggregateIR): InvariantIR[] => {
+    const own = new Set(a.invariants);
+    return [...new Set(ancestorsOf(a).flatMap((b) => b.invariants))].filter((i) => !own.has(i));
+  };
   // A concrete's writes are bound by every `unique (…)` key an ancestor
   // declares, so the keys land on the concrete too.  Root-most keys first.
   //   * TPC (`ownTable`): the concrete is a standalone table — without the copy
@@ -929,6 +976,9 @@ export function enrichContext(
     if (!a.extendsAggregate) return a;
     const merged = mergedFieldsFor(a, new Set<string>());
     const fieldsChanged = merged !== a.fields;
+    const derived = mergedDerivedFor(a, new Set<string>());
+    const functions = inheritedFunctionsFor(a);
+    const invariants = inheritedInvariantsFor(a);
     const own = a.uniqueKeys ?? [];
     const ownKeys = new Set(own.map((uk) => uk.columns.join(",")));
     const inherited =
@@ -937,15 +987,24 @@ export function enrichContext(
             (uk) => !ownKeys.has(uk.columns.join(",")),
           )
         : [];
-    if (!fieldsChanged && inherited.length === 0) return a;
+    if (
+      !fieldsChanged &&
+      derived === a.derived &&
+      [inherited, functions, invariants].every((m) => m.length === 0)
+    ) {
+      return a;
+    }
     return {
       ...a,
       fields: merged,
+      derived,
+      functions: [...functions, ...a.functions],
+      invariants: [...invariants, ...a.invariants],
       ...(inherited.length > 0 ? { uniqueKeys: [...inherited, ...own] } : {}),
     };
   });
   // A `mask unless` field's write sinks inherit its predicate as a hoisted
-  // gate (`mask-taint.ts`).
+  // gate (`mask-gates.ts`).
   // `allow share on X` gates the lifecycle of X's share (`share-gates.ts`).
   // `write X requires` gates every write of X (`policy-write-gates.ts`).
   const aggregates = applyPolicyWriteGates(
@@ -961,42 +1020,39 @@ export function enrichContext(
   // on top of the auto-`findAll` repositories; the synthesized find is flagged
   // so the aggregate router does NOT auto-expose it (the queryHandler's own
   // route is the exposure).
-  const repositories = applyMaskFindGates(
-    synthesizeBypassReadFinds(
-      synthesizeKeyLookupFinds(
-        synthesizePagedQueryHandlerFinds(
-          // `ensureHistoryFind` layers on top of `ensureFindAll` — it reads the `all`
-          // find's gate + `ignoring` stance, so the implicit `all` must exist first.
-          // `applyPolicyReadGates` sits between them: it puts the
-          // `policy { read X requires … }` gate on the injected `all`, which
-          // history then copies.
-          ensureHistoryFind(
-            aggregates,
-            applyPolicyReadGates(
-              // An abstract base's repository node types and lowers its reads
-              // and ends here: its subtypes' own repositories answer them.
-              ensureFindAll(
-                aggregates,
-                ctx.repositories.filter(
-                  (r) => !aggregates.some((a) => a.isAbstract && a.name === r.aggregateName),
-                ),
+  const repositories = synthesizeBypassReadFinds(
+    synthesizeKeyLookupFinds(
+      synthesizePagedQueryHandlerFinds(
+        // `ensureHistoryFind` layers on top of `ensureFindAll` — it reads the `all`
+        // find's gate + `ignoring` stance, so the implicit `all` must exist first.
+        // `applyPolicyReadGates` sits between them: it puts the
+        // `policy { read X requires … }` gate on the injected `all`, which
+        // history then copies.
+        ensureHistoryFind(
+          aggregates,
+          applyPolicyReadGates(
+            // An abstract base's repository node types and lowers its reads
+            // and ends here: its subtypes' own repositories answer them.
+            ensureFindAll(
+              aggregates,
+              ctx.repositories.filter(
+                (r) => !aggregates.some((a) => a.isAbstract && a.name === r.aggregateName),
               ),
-              ctx.policyReadGates,
             ),
-            ctx.payloads,
+            ctx.policyReadGates,
           ),
-          ctx.queryHandlers,
-          ctx.criteria,
-          ctx.retrievals,
+          ctx.payloads,
         ),
-        aggregates,
-        keyLookupReads(ctx),
+        ctx.queryHandlers,
+        ctx.criteria,
+        ctx.retrievals,
       ),
       aggregates,
-      ctx.criteria,
-      bypassReads(ctx),
+      keyLookupReads(ctx),
     ),
     aggregates,
+    ctx.criteria,
+    bypassReads(ctx),
   );
   // Idempotent: drop any synthesized payloads from a prior enrichment pass
   // before re-appending, so `enrich(enrich(m))` deep-equals `enrich(m)`.
@@ -1046,29 +1102,24 @@ export function enrichContext(
     ctx.commandHandlers,
   );
   const projections = ctx.projections.map((p) => enrichProjection(p, aggregates, ctx.payloads));
-  // A handler read that filters on a masked field inherits the mask as a
-  // leading read gate, like the `policy { read … }` gate beside it.
-  const maskScope = {
+  // The gates a hand-written body answers to: the author's `read` lines, and a
+  // deny gate for each built-in none of them names.
+  const bodyReadGates = withBuiltinReadDenials(ctx.policyReadGates, aggregates);
+  const reads = {
     aggregates,
     repositories,
     criteria: ctx.criteria,
     retrievals,
     domainServices: ctx.domainServices,
   };
-  const queryHandlers = applyMaskHandlerGates(
-    applyHandlerProjectionReadGates(
-      applyHandlerInstanceReadGates(
-        applyHandlerReadGates(ctx.queryHandlers, ctx.policyReadGates, { aggregates, repositories }),
-        ctx.workflows,
-      ),
-      ctx.projections ?? [],
+  const queryHandlers = applyHandlerProjectionReadGates(
+    applyHandlerInstanceReadGates(
+      applyHandlerReadGates(ctx.queryHandlers, bodyReadGates, reads),
+      ctx.workflows,
     ),
-    maskScope,
+    ctx.projections ?? [],
   );
-  const commandHandlers = applyMaskHandlerGates(
-    applyHandlerReadGates(ctx.commandHandlers, ctx.policyReadGates, { aggregates, repositories }),
-    maskScope,
-  );
+  const commandHandlers = applyHandlerReadGates(ctx.commandHandlers, bodyReadGates, reads);
   // One null rule for an ordinary query predicate (`nullSafeFilter`): a
   // negated or inequality filter on an optional column answers what the same
   // criterion answers in memory, on every SQL path.  Applied to the ordinary
@@ -1086,10 +1137,7 @@ export function enrichContext(
       finds: r.finds.map((f) => (f.filter ? { ...f, filter: nullSafeFilter(f.filter) } : f)),
     })),
     payloads,
-    workflows: applyMaskWorkflowGates(
-      applyWorkflowReadGates(workflows, ctx.policyReadGates),
-      maskScope,
-    ),
+    workflows: applyWorkflowReadGates(workflows, bodyReadGates, ctx.domainServices),
     projections: projections.map((p) =>
       p.query?.filter ? { ...p, query: { ...p.query, filter: nullSafeFilter(p.query.filter) } } : p,
     ),
@@ -1652,7 +1700,7 @@ function tailBindType(stmt: WorkflowStmtIR): TypeIR | undefined {
     case "resource-call":
     case "send":
     case "with-user":
-    case "with-org":
+    case "with-tenant":
       return undefined;
     default: {
       const _exhaustive: never = stmt;
@@ -2221,7 +2269,7 @@ function resolveFieldAccess(f: FieldIR): FieldIR {
  *  create/update inputs — a mass-assignment surface.  Promote a stamp target
  *  that's still create-writable (`editable`/`immutable`) to `managed`: dropped
  *  from create/update input by `forCreateInput`/`forUpdateInput` yet kept in
- *  reads (`forApiRead` includes `managed`).  The `auditable` macro
+ *  reads (`forApiRead` includes `managed`).  The `timestamped` / `attributed` macro
  *  already declares its columns `managed`; this closes the gap for a
  *  hand-declared field targeted by a hand-written / capability `stamp`.  A
  *  field the user already narrowed (`internal`/`secret`/`token`/`managed`) is

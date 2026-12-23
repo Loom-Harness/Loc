@@ -19,7 +19,7 @@ system Shop {
     tenancy using Org
     context Orgs has handlers {
       aggregate Org has crud { name: string }
-      policy { write Org requires true }
+      policy { write Org requires currentUser.isSystem == false }
     }
     context Sales has multitenancy, handlers {
       aggregate Quote is tenantOwned {
@@ -63,7 +63,7 @@ async function pushed(source: string, event: Record<string, unknown>): Promise<u
     .replace(/^import .*$/gm, "")
     .replace("function publishRealtime", "function publishRealtimeInner");
   const js = ts.transpileModule(
-    `const requestContext = () => ({ currentUser: { operatingOrg: "o1" } });
+    `const requestContext = () => ({ currentUser: { operatingTenant: "o1" } });
 ${body}
 export function run(event: any): unknown {
   let out: unknown;
@@ -132,8 +132,8 @@ describe("what the model may do with it", () => {
 const shared = (opts: { gated?: boolean; toast?: string } = {}) =>
   model({ rule: false })
     .replace(
-      "      policy { write Org requires true }\n    }",
-      `      policy { write Org requires true }
+      "      policy { write Org requires currentUser.isSystem == false }\n    }",
+      `      policy { write Org requires currentUser.isSystem == false }
     }
     context Catalog has handlers {
       aggregate Product {

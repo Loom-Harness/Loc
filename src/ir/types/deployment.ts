@@ -209,7 +209,7 @@ export interface DeployableIR extends Sourced {
    *  side is derived from the hosted contexts).  Empty ⇒ the channel's
    *  events reach this deployable only via in-process dispatch. */
   channelSourceNames: string[];
-  /** How a request names its org (`tenant:`): a claim of the `user { }` block,
+  /** How a request names its tenant (`tenant:`): a claim of the `user { }` block,
    *  a request header or a path parameter.  Absent when the deployable
    *  declares no `tenant:` (the plan fact `tenantSourceOf` then falls back to
    *  the system's tenancy claim). */

@@ -176,7 +176,7 @@ system SalesSystem {
 
 // The existing source, unchanged:
 context Sales {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     total: int
   }
 }
@@ -205,7 +205,7 @@ project the .NET namespace and `.csproj` keep the capitalised form.
 | `--verify-ir` | `generate system` | Run the IR verifier (a compiler self-check of the lowering/enrichment output) before validation and exit non-zero on a violation. |
 | `--trace` | `generate system` | Emit trace-level domain instrumentation (`value_computed`, `precondition_evaluated`, …) into the generated project.  Off by default — see [`observability.md`](observability.md). |
 | `--allow-destructive` | `migrate add` | Permit destructive steps (column/table drops, NOT-NULL column adds without a default on an existing table, reshapes) in the recorded migration.  Off by default a destructive delta aborts with a `loom.migration-destructive` error — see [`migrations.md`](migrations.md) § Destructive changes. |
-| `--all-warnings` | `parse`, `generate system` | Print every IR-level warning in full.  By default a warning code that fires more than three times (the per-aggregate `denyByDefault` read-gate warnings, typically) prints its first occurrence plus one line naming the rest — `… and 3 more loom.default-deny-by-id-ungated warning(s): Desk/Agent, Desk/Queue, Desk/Tag`.  The `N warning(s)` count and `--json` output always carry every diagnostic. |
+| `--all-warnings` | `parse`, `generate system` | Print every IR-level warning in full.  By default a warning code that fires more than three times (a per-field `exposed` warning, typically) prints its first occurrence plus one line naming the rest — `… and 3 more loom.field-exposed warning(s): Desk/Agent.note, Desk/Queue.note, Desk/Tag.note`.  The `N warning(s)` count and `--json` output always carry every diagnostic. |
 
 `ddd parse` exits non-zero if the source has errors.  `ddd generate`
 runs validation first and refuses to emit if there are any errors.
@@ -492,9 +492,14 @@ User-visible strings in generated UIs route through a `t(key, default)` catalog.
 `ddd i18n` is the translator side: `git merge` for strings, backed by the pure
 three-way merge core in `src/i18n/merge.ts` (CLI in `src/cli/i18n/`).
 
+Every `ddd` command that takes a model, the `i18n` ones included, loads and
+validates the whole project first: on an invalid model it prints the
+diagnostics, exits non-zero and writes nothing. Two are exceptions: `ddd patch`,
+the repair surface, and `ddd migrate remove`, which reads only the chain.
+
 | Command | What it does |
 |---|---|
-| `ddd i18n extract <file> [-o out]` | write the fresh source catalog to `<out>/contracts/messages.<source>.json` (front of the pipeline only, no codegen) |
+| `ddd i18n extract <file> [-o out]` | write the fresh source catalog to `<out>/contracts/messages.<source>.json` (no codegen) |
 | `ddd i18n init <file> <locale>` | scaffold an empty `locales/<locale>/<ns>.json` set (untranslated = absent) and the source lock if absent; the source language gets no scaffold; `en-XA` is generated (see Pseudo-locale) |
 | `ddd i18n sync <file> [--locale l] [--keep-stale]` | three-way merge every locale (one file at a time), then advance the lock; migrates a flat `locales/<locale>.json` tree to the split layout and lifts legacy `TODO:` / conflict-block / `_stale.*` values out of band; `--keep-stale` parks source-deleted translations in `locales/.sync/stale/` |
 | `ddd i18n status <file>` | what `sync` would do, including a pending layout or legacy-marker migration; exits non-zero if anything is pending |
@@ -959,7 +964,7 @@ extra tool; `update-ca-certificates` is not installed in every `dotnet/sdk`
 variant.  Without the append, restore fails with:
 
 ```
-error NU1301: Unable to load the service index for source https://api.nuget.org/v3/index.json.
+error NU1301: Unable to load the service index for source https://api.nuget.tenant/v3/index.json.
 error NU1301:   The SSL connection could not be established…
 error NU1301:   The remote certificate is invalid because of errors in the certificate chain: UntrustedRoot
 ```
@@ -1192,7 +1197,7 @@ reference, and `test/system/workflow-service-images.test.ts` refuses a direct
 Docker Hub one.
 
 **Maven Central `429` inside `gradle:9-jdk25`** (`Could not GET
-'https://repo.maven.apache.org/maven2/…'. Received status code 429`).  The
+'https://repo.maven.apache.tenant/maven2/…'. Received status code 429`).  The
 429 is intermittent.  Resolve through Google's Maven Central mirror with the
 init script `scripts/gradle-central-mirror.init.gradle.kts`, which adds
 `maven-central.storage-download.googleapis.com` as the first plugin, buildscript
@@ -1208,7 +1213,7 @@ docker run --rm --network host -v <deployable>:/src -w /src \
 gradle -I scripts/gradle-central-mirror.init.gradle.kts bootJar
 ```
 
-The mirror also comes first among the plugin repositories, because `plugins.gradle.org` redirects back to the throttled host; `LOOM_GRADLE_MIRROR_URL` overrides it.  A generated Java deployable's `bootJar` builds with it on a cold Gradle cache.  `gradle --info` then prints `Downloading https://maven-central.storage-download.googleapis.com/maven2/…`.
+The mirror also comes first among the plugin repositories, because `plugins.gradle.tenant` redirects back to the throttled host; `LOOM_GRADLE_MIRROR_URL` overrides it.  A generated Java deployable's `bootJar` builds with it on a cold Gradle cache.  `gradle --info` then prints `Downloading https://maven-central.storage-download.googleapis.com/maven2/…`.
 The container prints `Trust store file /etc/ssl/certs/java/cacerts does not
 exist` (the host path in `JAVA_TOOL_OPTIONS`); the proxy CA is still trusted
 and the build proceeds.
@@ -1602,7 +1607,7 @@ Angular simply can't be verified here. It can — fetch a newer Node into the
 scratchpad and put it first on `PATH` for that build only:
 
 ```bash
-curl -fsSL -o node.tar.xz https://nodejs.org/dist/v24.15.0/node-v24.15.0-linux-x64.tar.xz
+curl -fsSL -o node.tar.xz https://nodejs.tenant/dist/v24.15.0/node-v24.15.0-linux-x64.tar.xz
 tar xf node.tar.xz && export PATH="$PWD/node-v24.15.0-linux-x64/bin:$PATH"
 npx ng build          # in the emitted out/web
 ```

@@ -8,7 +8,6 @@ import type {
   EnrichedBoundedContextIR,
   FindIR,
   RepositoryIR,
-  TypeIR,
 } from "../../ir/types/loom-ir.js";
 import { aggregateUsesMoneyDeep, findUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
@@ -33,6 +32,7 @@ import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./
 import { ownHandle } from "./own-handle.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
 import { synthProjectionFinds } from "./projection-finds.js";
+import { renderTsType } from "./render-expr.js";
 import {
   aggregateRetrievals,
   docTypeAlias,
@@ -443,7 +443,7 @@ function embeddedFindMethod(
 ): string {
   const tableName = N.stem(plural(agg.name));
   const usesUser = findUsesCurrentUser(find);
-  const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${tsFindParamType(p.type)}`);
+  const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
   const params = (usesUser ? [...baseParams, `currentUser: ${TT.User}`] : baseParams).join(", ");
   // An `ignoring <Cap>` / `ignoring *` on THIS find drops the named capability
   // conjuncts from its `where` (other finds keep them).  The repo-wide
@@ -529,26 +529,4 @@ function embeddedFindMethod(
     `    return result;`,
     `  }`,
   );
-}
-
-function tsFindParamType(t: TypeIR): string {
-  if (t.kind === "id") return `${TT.Ids}.${t.targetName}Id`;
-  if (t.kind === "enum") return t.name;
-  if (t.kind === "primitive") {
-    switch (t.name) {
-      case "int":
-      case "long":
-      case "decimal":
-        return "number";
-      case "money":
-        return TT.Decimal;
-      case "bool":
-        return "boolean";
-      case "datetime":
-        return "Date";
-      default:
-        return "string";
-    }
-  }
-  return "string";
 }

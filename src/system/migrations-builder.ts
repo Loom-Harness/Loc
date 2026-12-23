@@ -99,6 +99,7 @@ import {
   ownFieldsOf,
   ownUniqueKeysOf,
   rootBaseOf,
+  storingAggregates,
   tableOwnerName,
   tpcConcretesOf,
   tphConcretesOf,
@@ -128,6 +129,7 @@ import {
 import { builtinAggregate, keepsRowsInRuntimeTable } from "../util/builtin-aggregates.js";
 import { OUTBOX_PENDING_PREDICATE } from "../util/channels.js";
 import {
+  inLanguageOf,
   legacyWorkflowStateTableName,
   snake,
   undeclaredEraTableName,
@@ -136,6 +138,7 @@ import {
   workflowStateTableName,
 } from "../util/naming.js";
 import { ROW_VERSION_COLUMN } from "../util/row-version.js";
+import { systemForSchema } from "./deployable-view.js";
 import {
   enumJsonPlaces,
   enumRenameKey,
@@ -388,7 +391,10 @@ export function schemaFromModule(
     // on its EXPLICITLY-named entity's table (an aggregate root or a contained
     // part).  A spec whose entity isn't one of this aggregate's tables belongs
     // to a sibling aggregate — skipped here, applied on its own iteration.
-    applyManualIndexes(produced, [...manualIndexesOf(agg, ctxFor(agg)), ...builtinIndexesOf(agg)]);
+    applyManualIndexes(produced, [
+      ...onStoringEntities(manualIndexesOf(agg, ctxFor(agg)), ctxFor(agg).aggregates),
+      ...builtinIndexesOf(agg),
+    ]);
     tables.push(...produced);
   }
   // Persisted workflow-correlation state tables (workflow-and-applier.md A2-S2):
@@ -872,7 +878,7 @@ function workflowStateTableShape(
       columns.push(mapped.column);
     }
   }
-  // The instance's org leads its key.  A row the column is added under takes
+  // The instance's tenant leads its key.  A row the column is added under takes
   // the unknown-tenant marker, which no read admits.
   const scope = workflowInstanceRowScope(wf);
   if (scope) {
@@ -1166,7 +1172,7 @@ interface DiffBuckets {
 }
 
 /** Replace the primary key of a surviving table whose key may change (a
- *  workflow's instance table, which gains its org), once the new key columns
+ *  workflow's instance table, which gains its tenant), once the new key columns
  *  exist. */
 function rekeyTableSteps(prev: TableShape, next: TableShape): MigrationStep[] {
   if (!next.rekeyable || prev.primaryKey.join(",") === next.primaryKey.join(",")) return [];
@@ -1730,7 +1736,7 @@ export function uniqueOnExistingTableWarnings(
     }
     const cols = new Set(s.index.columns);
     // A baseline unique key over a SUBSET of the new columns already proves
-    // every row unique on the new ones (a per-org key replacing a global one,
+    // every row unique on the new ones (a per-tenant key replacing a global one,
     // or the same key rebuilt).  A baseline FULL unique proves it for a
     // partial one too.
     const rebuild = before.indexes.some(
@@ -2203,8 +2209,10 @@ function capabilityBackfillRefusal(capability: string | undefined): string | und
   switch (capability) {
     case "tenantOwned":
       return diagMessage("loom.migration-destructive#capability-tenant-owned");
-    case "auditable":
-      return diagMessage("loom.migration-destructive#capability-auditable");
+    case "timestamped":
+      return diagMessage("loom.migration-destructive#capability-timestamped");
+    case "attributed":
+      return diagMessage("loom.migration-destructive#capability-attributed");
     default:
       return undefined;
   }
@@ -3118,10 +3126,19 @@ export function deltaRecords(d: MigrationDelta): boolean {
 }
 
 export function buildMigrations(
-  sys: EnrichedSystemIR,
+  authored: EnrichedSystemIR,
   snapshots: SnapshotStore,
   options: BuildMigrationsOptions = {},
 ): MigrationDelta[] {
+  return inLanguageOf(authored, () => buildMigrationsIn(authored, snapshots, options));
+}
+
+function buildMigrationsIn(
+  authored: EnrichedSystemIR,
+  snapshots: SnapshotStore,
+  options: BuildMigrationsOptions = {},
+): MigrationDelta[] {
+  const sys = systemForSchema(authored);
   const allowDestructive = options.allowDestructive ?? false;
   const out: MigrationDelta[] = [];
   // Raw-sql scope pinning (M-T2.3): a block's sql steps run on the module its
@@ -4381,6 +4398,19 @@ function applyManualIndexes(tables: readonly TableShape[], specs: readonly Manua
   }
 }
 
+/** A manual index moved to the entities whose tables hold its columns
+ *  (`storingAggregates`); one naming a contained part stays on the part. */
+function onStoringEntities(
+  specs: readonly ManualIndexIR[],
+  pool: readonly AggregateIR[],
+): ManualIndexIR[] {
+  return specs.flatMap((spec): ManualIndexIR[] => {
+    const agg = pool.find((a) => a.name === spec.entity);
+    if (!agg) return [spec];
+    return storingAggregates(agg, pool).map((a) => ({ ...spec, entity: a.name }));
+  });
+}
+
 /** The indexes a built-in aggregate with a table of its own declares, as the
  *  manual indexes of an authored one. */
 function builtinIndexesOf(agg: AggregateIR): ManualIndexIR[] {
@@ -4449,8 +4479,9 @@ function withTenantIndex(
 const CAPABILITY_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   softDeletable: ["is_deleted", "deleted_at"],
   tenantOwned: ["tenant_id"],
-  auditable: ["created_at", "updated_at", "created_by", "updated_by"],
-  versioned: [ROW_VERSION_COLUMN],
+  timestamped: ["created_at", "updated_at"],
+  attributed: ["created_by", "updated_by"],
+  optimisticallyConcurrent: [ROW_VERSION_COLUMN],
 };
 
 /** The value an EXISTING row unambiguously holds for a capability column the
@@ -4461,8 +4492,8 @@ const CAPABILITY_COLUMNS: Readonly<Record<string, readonly string[]>> = {
  *    - `tenantOwned.tenant_id` — which tenant owns a pre-tenancy row is a
  *      business fact Loom cannot know (a wrong guess leaks the row to another
  *      tenant), so the gate keeps refusing and says so;
- *    - `auditable`'s stamps — the true creation time and author of an old row
- *      are unknown, and `created_by` has no defensible placeholder;
+ *    - `timestamped` / `attributed` stamps — the true times and author of an old
+ *      row are unknown, and `created_by` has no defensible placeholder;
  *    - `versioned.row_version` — a real `DEFAULT 1` column (`CAPABILITY_DB_DEFAULT`), so the
  *      add is never blocking;
  *    - the nullable `deleted_at` — a nullable add needs none.

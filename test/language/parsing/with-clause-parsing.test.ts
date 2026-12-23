@@ -7,13 +7,13 @@ const wrap = (body: string) => `system Demo { ${body} }`;
 // errors (unknown macro etc.) are covered in `expansion.test.ts`.
 
 describe("with-clause grammar", () => {
-  it("parses `is auditable` on an aggregate", () => {
+  it("parses `is timestamped, attributed` on an aggregate", () => {
     expect(
       parseRawOk(
         wrap(`
           subdomain M {
             context C {
-              aggregate Order is auditable {
+              aggregate Order is timestamped, attributed, optimisticallyConcurrent {
                 subject: string
               }
             }
@@ -29,7 +29,7 @@ describe("with-clause grammar", () => {
         wrap(`
           subdomain M {
             context C {
-              aggregate Order is auditable, softDeletable {
+              aggregate Order is timestamped, attributed, softDeletable, optimisticallyConcurrent {
                 subject: string
               }
             }
@@ -45,7 +45,7 @@ describe("with-clause grammar", () => {
         wrap(`
           subdomain M {
             context C {
-              aggregate Order is softDeletable(field: "archivedAt", timestamp: "archivedOn") {
+              aggregate Order is softDeletable(field: "archivedAt", timestamp: "archivedOn"), optimisticallyConcurrent {
                 subject: string
               }
             }
@@ -73,7 +73,7 @@ describe("with-clause grammar", () => {
         wrap(`
           subdomain M {
             context C {
-              aggregate Order is auditable {
+              aggregate Order is timestamped, attributed, optimisticallyConcurrent {
                 subject: string
               }
             }
@@ -90,7 +90,7 @@ describe("with-clause is optional", () => {
       wrap(`
         subdomain M {
           context C {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               subject: string
             }
           }

@@ -16,7 +16,7 @@ system Shop {
     context Orders has handlers {
       enum ShipStatus { Packed, Shipped }
       valueObject Address { street: string  city: string? }
-      aggregate Order has crud { code: string  derived display: string = code }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string  derived display: string = code }
       workflow Ship {
         order: Order id
         status: ShipStatus

@@ -51,7 +51,7 @@ import { type ApiOperationIR, aggregateSegment, servedOperations } from "../util
 import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import { realtimeEventTypes } from "../util/channels.js";
 import { aggregateHasFileField } from "../util/file-field.js";
-import { type HandlerAction, handlerAction } from "../util/handler-action.js";
+import { commandedOperation, type HandlerAction, handlerAction } from "../util/handler-action.js";
 import { lifecycleGates, operationGates, type RequiresStmtIR } from "../util/op-gates.js";
 import { byIdRouteFind } from "../util/read-gates.js";
 import { realtimeRoomPlan } from "../util/realtime-rooms.js";
@@ -532,6 +532,8 @@ export interface EntryOwner {
   readonly projection?: string;
   readonly api?: string;
   readonly handler?: string;
+  /** The operation whose command a handler runs in (`commandedOperation`). */
+  readonly commandOperation?: string;
 }
 
 export interface Entry {
@@ -621,6 +623,7 @@ function commandName({ kind, owner, trigger }: Pick<Entry, "kind" | "owner" | "t
     case "operation":
       if (owner.operation) return owner.operation;
   }
+  if (owner.commandOperation) return owner.commandOperation;
   if (owner.handler) return owner.handler;
   switch (kind) {
     case "workflowStart":
@@ -871,9 +874,17 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       if (action) {
         const agg = action.aggregate;
         const ref = actionRef(action, ctx);
+        // A permission probe's body evaluates the read gate enrichment put in
+        // front of it, so a `requires true` operation alone does not open it.
+        const probeReadGates =
+          action.kind === "gateProbe"
+            ? handler.statements.flatMap((s) =>
+                s.kind === "requires" && s.readGateOf ? [s.expr] : [],
+              )
+            : [];
         http(action.kind, method, path, {
           tenancy: tenancyOn ? classifyTenantStance(agg, sys) : "none",
-          gates: operationEntryGates(ref, agg, ctx),
+          gates: [...probeReadGates, ...operationEntryGates(ref, agg, ctx)],
           owner: {
             context: ctx.name,
             aggregate: agg.name,
@@ -892,10 +903,16 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       // its call-site gates and, on a query, its by-id read deny — on the
       // `domain` rung, the same list its declared statuses read.
       const gates = routedGates(resolved.routed, ctx).map((g) => g.expr);
+      const commandOperation = commandedOperation(handler, ctx);
       http("explicitRoute", method, path, {
         tenancy: callerTenant,
         gates,
-        owner: { context: ctx.name, api: api.name, handler: handler.name },
+        owner: {
+          context: ctx.name,
+          api: api.name,
+          handler: handler.name,
+          ...(commandOperation ? { commandOperation } : {}),
+        },
         rowScopes: bodyTargets(ctx, contexts, [handler.statements]),
         checks: bodyLadder(gates),
         maskPoints: responsePoints(handler.returnType, ctx, contexts),

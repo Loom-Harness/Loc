@@ -372,6 +372,9 @@ export type EnrichedSubdomainIR = Omit<SubdomainIR, "contexts"> & {
 
 export type EnrichedSystemIR = Omit<SystemIR, "subdomains"> & {
   subdomains: EnrichedSubdomainIR[];
+  /** The model's `language` dictionary, on the system because most derivations
+   *  hold a system and not its model (`inLanguageOf`, `src/util/naming.ts`). */
+  language: LanguageTermIR[];
   /** Derived logical needs, one per `(context, required kind)` — the
    *  implicit "need" layer (RFC §3.3).  Populated by `enrichLoomModel`. */
   needs: NeedIR[];

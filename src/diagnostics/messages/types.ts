@@ -135,6 +135,10 @@ export const messages = {
     name: unknown;
     ctxName: unknown;
   }) => `Duplicate payload '${p.name}' in context '${p.ctxName}'.`,
+  "loom.payload-name-conflict#duplicate-payload-at-root": (p: { name: unknown }) =>
+    `Duplicate payload '${p.name}' at the model root — declare it once in the project.`,
+  "loom.payload-name-conflict#root-collides": (p: { name: unknown; peer: unknown }) =>
+    `Payload '${p.name}' collides with a ${p.peer} of the same name at the model root.  Rename one.`,
   "loom.payload-name-conflict#payload-collides-with-a": (p: {
     name: unknown;
     peerNames: unknown;
@@ -424,6 +428,11 @@ export const messages = {
     `'${p.name}' is a named union ('payload ${p.name} = A | B'); it cannot be ${p.position}. ` +
     `A named union may be named only as ${p.positions}. Where a value is one of the variants, ` +
     `write the inline union ('A or B') in a position that admits it: ${p.inline}.`,
+  "loom.union-position#built-variant": (p: { owner: unknown; union: unknown }) =>
+    `${p.owner} answers '${p.union}', a union with no 'error' variant, with a value that is one ` +
+    `variant.  Such a handler may only pass on a result that already is the union ` +
+    `('let r = order.classify(kind)  return r').  Return one record, or add an 'error' variant ` +
+    `to the result.`,
   "loom.union-position#payload-field":
     `An inline 'or' union cannot be a payload field: the tagged union wire is emitted only ` +
     `at the top of an operation or find return, and no backend renders one nested inside a ` +

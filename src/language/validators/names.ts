@@ -39,7 +39,7 @@
 
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
-import { ORG_CONTEXT_ACCESSOR } from "../../util/principal.js";
+import { CURRENT_TENANT_ACCESSOR } from "../../util/principal.js";
 import { CHANGES_FN, SNAPSHOT_FN, TYPE_NAME_FN } from "../../util/snapshot-names.js";
 import { DURATION_UNITS } from "../../util/temporal.js";
 import { builtinsUsedIn, contextMembers } from "../builtin-libraries.js";
@@ -61,14 +61,14 @@ import { modelContents } from "./model-contents.js";
 // `currentUser` is backed by the system `user { … }` block; `permissions`
 // is the module-permissions namespace head (`permissions.<name>`); the A5
 // duration constructors (`days`/`hours`/`minutes`) are free-call
-// builtins; `organizationContext` is the operating-scope peer of
-// `currentUser` (its surface — `.org` only, never on a `ui` — is
-// `loom.org-context-surface`, validators/tenancy.ts).  All admitted unconditionally — a superset is safe (only ever
+// builtins; `currentTenant` is the operating-scope peer of
+// `currentUser` (its surface — `.tenant` only, never on a `ui` — is
+// `loom.tenant-context-surface`, validators/tenancy.ts).  All admitted unconditionally — a superset is safe (only ever
 // masks a report, never invents one; the temporal validator owns the
 // duration arity checks).
 const MAGIC_NAMES: ReadonlySet<string> = new Set([
   "currentUser",
-  ORG_CONTEXT_ACCESSOR,
+  CURRENT_TENANT_ACCESSOR,
   "permissions",
   SNAPSHOT_FN,
   CHANGES_FN,
@@ -149,6 +149,15 @@ export function buildNameUniverse(
     for (const desc of index.allElements()) names.add(desc.name);
   }
   return names;
+}
+
+/** True iff `node` sits inside an allowlisted zone.  A call statement's head is
+ *  checked in every other body, handler and domain-service bodies included:
+ *  their expression refs have their own IR check, their statement heads none. */
+function inSkippedZone(node: AstNode): boolean {
+  for (let cur = node.$container; cur; cur = cur.$container)
+    if (SKIP_CONTAINERS.has(cur.$type)) return true;
+  return false;
 }
 
 /** True iff `node` sits inside an executable domain expression zone and NOT
@@ -256,7 +265,7 @@ export function checkUnknownNameRefs(
     if (!stmtHead && !isNameRef(node)) continue;
     const name = stmtHead ? (node as LValue).head : (node as NameRef).name;
     if (universe.has(name)) continue;
-    if (!inCheckedZone(node)) continue;
+    if (stmtHead ? inSkippedZone(node) : !inCheckedZone(node)) continue;
     const hint = suggest(name, node);
     accept("error", diagMessage("loom.unknown-name", { hint, name }), {
       node,

@@ -29,7 +29,8 @@
 //                                call typed as whatever the receiver fell back
 //                                to — `X.all(C)` as the collection quantifier
 //                                `all(pred)`, a `bool`;
-//   - loom.repo-unknown-call   — a call on an aggregate's (or repository's)
+//   - loom.repo-unknown-call   — a repository verb in a unit `test`, which has
+//                                no repository; and a call on an aggregate's (or repository's)
 //                                name by a member that is neither `create` nor
 //                                a repository verb that position reads with.
 //                                The name is no value, so lowering has nothing
@@ -258,6 +259,23 @@ function checkStaticCall(
   const test = AstUtils.getContainerOfType(node, isTestBlock);
   const contextTest =
     test !== undefined && (isBoundedContext(test.target?.ref) || isBoundedContext(test.$container));
+  const unitTest = test !== undefined && !contextTest;
+  if (unitTest && CONTRACT_VERBS.has(member)) {
+    // A unit test has no repository, so no contract verb renders in one.  A
+    // local of the same name is the receiver instead.
+    if (!envForNode(node).resolve(receiver))
+      accept(
+        "error",
+        diagMessage("loom.repo-unknown-call#unit-test", {
+          receiver,
+          member,
+          agg: target.name,
+          ctx: where.ctx.name,
+        }),
+        { node, code: "loom.repo-unknown-call" },
+      );
+    return;
+  }
   if (test) {
     // A call through the repository's name in a context test is
     // `loom.integration-repository-call`.

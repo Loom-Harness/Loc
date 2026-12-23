@@ -28,6 +28,7 @@ import type {
   SystemIR,
 } from "../ir/types/loom-ir.js";
 import { emissionSink } from "../util/emission-sink.js";
+import { inLanguageOf } from "../util/naming.js";
 import { serviceSlug } from "../util/service-slug.js";
 import { contextForEmission, systemForEmission } from "./deployable-view.js";
 import { renderSystemOpenApi } from "./openapi.js";
@@ -100,6 +101,13 @@ export function systemBriefs(
   sys: EnrichedSystemIR,
   documents: ReadonlyMap<string, string> = renderSystemOpenApi(sys),
 ): { deployable: DeployableIR; slug: string; briefs: Brief[] }[] {
+  return inLanguageOf(sys, () => systemBriefsIn(sys, documents));
+}
+
+function systemBriefsIn(
+  sys: EnrichedSystemIR,
+  documents: ReadonlyMap<string, string> = renderSystemOpenApi(sys),
+): { deployable: DeployableIR; slug: string; briefs: Brief[] }[] {
   const out: { deployable: DeployableIR; slug: string; briefs: Brief[] }[] = [];
   for (const d of sys.deployables) {
     const slug = serviceSlug(d.name);
@@ -123,6 +131,13 @@ export function systemBriefs(
 
 /** {@link systemBriefs} as output paths, with an index per deployable. */
 export function renderSystemBriefs(
+  sys: EnrichedSystemIR,
+  documents: ReadonlyMap<string, string>,
+): Map<string, string> {
+  return inLanguageOf(sys, () => renderSystemBriefsIn(sys, documents));
+}
+
+function renderSystemBriefsIn(
   sys: EnrichedSystemIR,
   documents: ReadonlyMap<string, string>,
 ): Map<string, string> {
@@ -246,9 +261,9 @@ function whoMayCall(sys: SystemIR, e: Entry, r: EntryRules): string[] {
       );
     }
   }
-  if (r.orgContext) {
+  if (r.tenantContext) {
     out.push(
-      "- The request may carry `x-org-context: <org id>` to operate in another org the caller can read in the registry; any other value is refused 403.",
+      "- The request may carry `x-tenant-context: <org id>` to operate in another tenant the caller can read in the registry; any other value is refused 403.",
     );
   }
   for (const g of r.gates.filter((x) => !x.folds)) out.push(`- ${gateLine(g)}`);
@@ -423,7 +438,8 @@ function statusMeanings(e: Entry, r: EntryRules): Map<number, string> {
     out.set(status, prev ? `${prev}; ${text} (\`${c}\`)` : `${text} (\`${c}\`)`);
   };
   if (e.principal === "caller") add("unauthenticated", "not signed in");
-  if (r.gates.some((g) => !g.folds) || r.orgContext) add("forbidden", "a gate refused the caller");
+  if (r.gates.some((g) => !g.folds) || r.tenantContext)
+    add("forbidden", "a gate refused the caller");
   if (e.ladder.some((x) => x.step === "load"))
     add("not-found", "no such row in the caller's scope");
   if (r.concurrency.ifMatch) {

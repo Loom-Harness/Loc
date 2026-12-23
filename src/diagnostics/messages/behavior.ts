@@ -12,6 +12,7 @@ import { type Branched, type MessageEntry, misfitBranch } from "./_shared.js";
 export const segments = [
   "fail",
   "return",
+  "statement",
   "match",
   "can",
   "unused",
@@ -71,7 +72,7 @@ export const messages = {
   }) =>
     `'${p.feature}' is not allowed on ${p.label}. A domain service is a stateless, context-internal calculator: no instance to gate, no route to authorize, no persistence to audit — and its body already refuses repository / extern / emit / this-write. Move the rule to the aggregate operation that owns the state.`,
   "loom.callable-modifier-not-allowed-here#workflow": (p: { feature: unknown; label: unknown }) =>
-    `'${p.feature}' is not allowed on ${p.label}. A workflow member is orchestration, not an aggregate method: there is no 'this' for a 'when' canCommand gate to read, and the aggregate-only modifiers ('private' / 'extern' / 'audited') have no member to attach to. A workflow's command entry ('create') takes 'requires'; the workflow header takes its own 'requires' for the instance READ.`,
+    `'${p.feature}' is not allowed on ${p.label}. A workflow member is orchestration, not an aggregate method: there is no 'this' for a 'when' canCommand gate to read, and the aggregate-only modifiers ('private' / 'extern') have no member to attach to. A workflow's command entry ('create') takes 'requires'; the workflow header takes its own 'requires' for the instance READ.`,
   "loom.callable-modifier-not-allowed-here#page-action": (p: {
     feature: unknown;
     label: unknown;
@@ -501,15 +502,39 @@ export const messages = {
     `it is ${p.reason}. Every backend would render '${p.name}' verbatim as a name the generated ` +
     `handler never binds, so the project would not compile. Use a parameter, a 'let' binding, or ` +
     `a read of this context's own repositories bound to a 'let' ('let x = <Repo>.get(…)').`,
+  "loom.statement-receiver": (p: { shown: unknown; receiver: unknown; kind: unknown }) =>
+    `'${p.shown}(…)' calls nothing: '${p.receiver}' is ${p.kind}, which has no operation to call. Call an operation on an aggregate value (\`let x = <Aggregate>.get(id)\`, then \`x.<operation>(…)\`), or delete the line.`,
+  "loom.statement-receiver#workflow-from-page": (p: { shown: unknown; receiver: unknown }) =>
+    `'${p.shown}(…)' calls nothing: '${p.receiver}' is a workflow, which a page starts with a form — \`WorkflowForm { runs: <workflow> }\` naming '${p.receiver}'.`,
+  "loom.statement-receiver#domain-from-page": (p: { shown: unknown; receiver: unknown }) =>
+    `'${p.shown}(…)' calls nothing: '${p.receiver}' is a domainService, which runs on the server — a page calls no domain code. Call an operation of the api instead, or compute the value in the page.`,
+  "loom.statement-receiver#no-operation": (p: {
+    shown: unknown;
+    kind: unknown;
+    receiver: unknown;
+    member: unknown;
+    ops: unknown;
+  }) =>
+    `'${p.shown}(…)' calls nothing: ${p.kind} '${p.receiver}' has no operation '${p.member}'. Its operations: ${p.ops}.`,
+  "loom.statement-receiver#read-unbound": (p: { receiver: unknown; member: unknown }) =>
+    `'${p.receiver}.${p.member}(…)' on a line of its own drops what it reads. Bind it: \`let x = ${p.receiver}.${p.member}(…)\`.`,
+  "loom.statement-receiver#list-read-unbound": (p: { receiver: unknown }) =>
+    `'${p.receiver}.all(…)' on a line of its own reads rows and drops them. Delete the line, or bind the rows the body uses: \`let xs = ${p.receiver}.all(<Criterion>)\`.`,
+  "loom.statement-receiver#create-unbound": (p: { receiver: unknown; member: unknown }) =>
+    `'${p.receiver}.${p.member}(…)' on a line of its own builds a value and drops it. Bind it: \`let x = ${p.receiver}.${p.member}(…)\` — a bound \`create\` is saved when the body ends.`,
+  "loom.statement-receiver#create-in-workflow": (p: { receiver: unknown; member: unknown }) =>
+    `'${p.receiver}.${p.member}(…)' on a line of its own builds a value and drops it, and a workflow creates nothing itself. Send the command whose handler creates it: \`send Create${p.receiver}Command { … }\`.`,
+  "loom.statement-receiver#bare-in-service": (p: { name: unknown }) =>
+    `'${p.name}(…)' calls nothing: a domain service calls its own and other services' operations by the service's name. Write \`<Service>.${p.name}(…)\`, or delete the line.`,
   "loom.handler-unrecognised-statement": (p: { handler: unknown }) =>
     `${p.handler}: statement isn't a recognised handler form.  Allowed: precondition, requires, ` +
     "let (repo / factory / scalar), name.op(args), emit, and a final `return`.  A handler has " +
     "no state of its own, so it assigns nothing — call an operation on a loaded aggregate " +
     "(`let o = Orders.get(id)` then `o.close()`) instead.",
   "loom.iflet-bad-source": (p: { owner: unknown; var: unknown }) =>
-    `${p.owner}: 'if let ${p.var} = ...' must bind 'Repo.find(<Criterion>)', 'Repo.find(id)' or 'Repo.findBy(…)' (a read that answers 'T?').`,
+    `${p.owner}: 'if let ${p.var} = ...' must bind '<Aggregate>.find(<Criterion>)', '<Aggregate>.find(id)' or '<Aggregate>.findBy(…)' (a read that answers 'T?'), or a 'let' binding of one of these.`,
   "loom.iflet-bad-source#handler": (p: { kind: unknown; name: unknown; var: unknown }) =>
-    `${p.kind} '${p.name}': 'if let ${p.var} = ...' must bind 'Repo.find(<Criterion>)', 'Repo.find(id)' or 'Repo.findBy(…)' (a read that answers 'T?').`,
+    `${p.kind} '${p.name}': 'if let ${p.var} = ...' must bind '<Aggregate>.find(<Criterion>)', '<Aggregate>.find(id)' or '<Aggregate>.findBy(…)' (a read that answers 'T?'), or a 'let' binding of one of these.`,
   "loom.unused-let": (p: { name: unknown; owner: unknown }) =>
     `'let ${p.name}' in ${p.owner} is never read.  Read it, or drop the binding: keep the ` +
     `right-hand side as a bare statement if it has an effect (an operation or resource call), ` +

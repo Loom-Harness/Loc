@@ -30,14 +30,14 @@ system Todo {
 
       event TaskCompleted { task: Task id, at: datetime }
 
-      aggregate Project has crud {
+      aggregate Project is optimisticallyConcurrent, has crud {
         name: string
         archived: bool
         invariant name.length > 0
         derived display: string = name
       }
 
-      aggregate Task has crud {
+      aggregate Task is optimisticallyConcurrent, has crud {
         project: Project id
         title: string
         status: Status immutable

@@ -31,6 +31,7 @@ import type { AstNode, LangiumDocument } from "langium";
 import { AstUtils, DocumentState } from "langium";
 import type { LangiumSharedServices } from "langium/lsp";
 import { diagMessage } from "../diagnostics/messages.js";
+import { composedFor } from "../language/composed-roots.js";
 import { callWord, headerCalls, hostHeader, wordedCalls } from "../language/decl-header.js";
 import {
   type Aggregate,
@@ -67,15 +68,11 @@ import {
   type TypeRef,
   type Ui,
 } from "../language/generated/ast.js";
-import { lowerLanguage } from "../language/language-terms.js";
+import { projectLanguage } from "../language/language-terms.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
-import { setDeclaredPlurals, snake } from "../util/naming.js";
+import { inLanguageOf, snake } from "../util/naming.js";
 import { PLANNED_MACRO_NAMES } from "../util/planned-builtin-names.js";
-import {
-  ACCESS_RECORD_CAPABILITY,
-  ORG_CONTEXT_ACCESSOR,
-  ORG_CONTEXT_ORG,
-} from "../util/principal.js";
+import { ACCESS_RECORD_CAPABILITY, CURRENT_TENANT_ACCESSOR } from "../util/principal.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../util/row-version.js";
 import { readArgBool, readArgInt, readArgRef, readArgRefs, readArgString } from "./api/_read.js";
 import type { MacroDefinition, OriginToken, ParamSpec, ParamType, RefKinds } from "./api/define.js";
@@ -85,6 +82,7 @@ import {
   eventDecl,
   field,
   idRef,
+  memberAccess,
   nameRef,
   param,
   primType,
@@ -112,7 +110,7 @@ type BuildRef = Parameters<typeof AstUtils.copyAstNode>[1];
 // the linker never surfaces a "could not resolve" diagnostic — matching the
 // field/filter/stamp macros these capabilities replace.  A linker-built
 // reference would instead report unresolved targets the macro silently tolerated
-// (e.g. an `auditable` `createdBy: User id` in a model with no `User` aggregate).
+// (e.g. an `attributed` `createdBy: User id` in a model with no `User` aggregate).
 const buildCapabilityRef: BuildRef = (_node, _property, _refNode, refText) =>
   ({ $refText: refText }) as never;
 
@@ -138,6 +136,14 @@ interface ExpansionDiagnostic {
   node: object;
   property?: string;
 }
+
+/** The retired capability name; it answers with the split, whether the
+ *  author applies, declares or bypasses it. */
+export const RETIRED_AUDITABLE = "auditable";
+
+/** The retired spelling of {@link OPTIMISTIC_CONCURRENCY}. */
+const RETIRED_VERSIONED = "versioned";
+const OPTIMISTIC_CONCURRENCY = "optimisticallyConcurrent";
 
 /** Macro names the language dropped, each mapped to the name that replaces it. */
 const RETIRED_MACRO_NAMES: Readonly<Record<string, string>> = {
@@ -180,10 +186,19 @@ function recordDiagnostic(doc: LangiumDocument, d: ExpansionDiagnostic): void {
 
 export function registerMacroExpander(shared: LangiumSharedServices): void {
   // Ensure stdlib is registered before the first document is built.
-  shared.workspace.DocumentBuilder.onDocumentPhase(DocumentState.IndexedContent, async (doc) => {
-    const root = doc.parseResult.value as Model | undefined;
-    if (!root) return;
-    expandModel(root, doc, shared);
+  shared.workspace.DocumentBuilder.onBuildPhase(DocumentState.IndexedContent, async (docs) => {
+    const late: (() => void)[] = [];
+    for (const doc of docs) {
+      const root = doc.parseResult.value as Model | undefined;
+      // Macros name handlers and routes through `plural()`, so each sweep runs
+      // in the dictionary of the document's own project.
+      if (!root) continue;
+      const finish = inLanguageOf(projectLanguage(root), () => expandModel(root, doc, shared));
+      late.push(() => inLanguageOf(projectLanguage(root), finish));
+    }
+    // A `late` macro (`routes(of: S)`, `scaffold(…)`) reads what the other
+    // clauses wrote, which may sit in a document listed after its own.
+    for (const run of late) run();
   });
 }
 
@@ -270,7 +285,7 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
     expanded: new WeakSet(),
     tenancyEntries: new Map(),
   };
-  const scan = (root: Model): void => {
+  const scanNames = (root: Model): void => {
     for (const node of AstUtils.streamAllContents(root)) {
       const named = node as AstNode & { name?: string };
       if (typeof named.name !== "string") continue;
@@ -289,11 +304,14 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       else if (node.$type === "RoleDecl") inv.Role.set(named.name, node);
       else if (node.$type === "Api") inv.Api.set(named.name, node);
       else if (isCapability(node)) inv.Capability.set(named.name, node);
+    }
+  };
+  // What a project states about itself (who it serves, its tenancy, its user).
+  const scanFacts = (root: Model): void => {
+    for (const node of AstUtils.streamAllContents(root)) {
       if (isDeployable(node)) {
         for (const ref of node.contextRefs) inv.servedContexts.add(ref.$refText);
       }
-    }
-    for (const node of AstUtils.streamAllContents(root)) {
       const claim = isDeployable(node) ? node.tenant?.claim?.$refText : undefined;
       if (claim && inv.tenancyClaim === undefined) inv.tenancyClaim = claim;
       if (isTenancyBlock(node)) {
@@ -314,18 +332,22 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       }
     }
   };
-  // Sibling documents first, then the local model — so a local
-  // declaration wins on a name collision.  Scanning the whole import
-  // graph lets a macro ref-list argument (e.g. `scaffold(subdomains:
-  // [Sales])`) resolve a `subdomain` declared in another file, which the
-  // implicit-system composition then folds into the one project system.
-  if (shared) {
-    for (const doc of shared.workspace.LangiumDocuments.all) {
-      const root = doc.parseResult?.value as Model | undefined;
-      if (root && root !== model) scan(root);
-    }
+  // A later scan wins a name collision: the rest of the workspace first, then
+  // the import closure, then this document.  Scanning the closure lets a macro
+  // ref-list argument (e.g. `scaffold(subdomains: [Sales])`) resolve a
+  // `subdomain` declared in another file, which the implicit-system composition
+  // then folds into the one project system.  A file outside the closure is no
+  // part of the project, so it contributes no fact: a copy of the model would
+  // otherwise apply its tenancy entries a second time.
+  const project = composedFor(model);
+  for (const doc of shared?.workspace.LangiumDocuments.all ?? []) {
+    const root = doc.parseResult?.value as Model | undefined;
+    if (root && root !== model && !project.includes(root)) scanNames(root);
   }
-  scan(model);
+  for (const root of [...project, model]) {
+    scanNames(root);
+    scanFacts(root);
+  }
   return inv;
 }
 
@@ -333,24 +355,13 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
 // Walk + expand
 // ---------------------------------------------------------------------------
 
-function installDeclaredPlurals(model: Model, shared?: LangiumSharedServices): void {
-  const models = new Set<Model>([model]);
-  for (const d of shared?.workspace.LangiumDocuments.all ?? []) {
-    const root = d.parseResult.value as Model | undefined;
-    if (root?.$type === "Model") models.add(root);
-  }
-  const terms = [...models].flatMap((m) =>
-    m.members.flatMap((decl) => (decl.$type === "LanguageDecl" ? lowerLanguage(decl) : [])),
-  );
-  setDeclaredPlurals(
-    new Map(terms.flatMap((t) => (t.plural ? [[t.name, t.plural] as const] : []))),
-  );
-}
-
-function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedServices): void {
-  // Macros name handlers and routes through `plural()`, so the workspace's
-  // `language` dictionaries are installed before any of them runs.
-  installDeclaredPlurals(model, shared);
+/** The first sweep of one document: every clause but the `late` ones.  Returns
+ *  the second sweep, to run once every document of the build had its first. */
+function expandModel(
+  model: Model,
+  doc: LangiumDocument,
+  shared?: LangiumSharedServices,
+): () => void {
   // Inventory shared across all macro expansions in this pass —
   // O(N) AST walk once, instead of once per ref-list arg.  Workspace-aware
   // so a macro ref-list can name a declaration in a sibling file.
@@ -382,7 +393,6 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
       });
     }
   }
-  void shared;
   // Every aggregate is read through its own name: give each one its repository
   // node and respell the reads, before any macro looks for a repository.
   if (!hasSyntaxErrors(doc)) {
@@ -399,6 +409,11 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
     else if (isApi(node)) expandHost(node, "api", doc, inv, buildRef);
     else if (isEventDecl(node)) checkEventHeader(node, doc, inv);
   }
+  return () => expandLate(model, doc, inv);
+}
+
+function expandLate(model: Model, doc: LangiumDocument, inv: Inventory): void {
+  const buildRef = buildCapabilityRef;
   // An aggregate the first sweep spliced in (a `<X>Share` of `has sharing`) is
   // read through its own name like any other, and a `late` macro serves only
   // the aggregates that have their repository.
@@ -546,8 +561,13 @@ function expandHost(
   // The items apply in source order; `capability` members a macro adds to its
   // host (`applyCapability`) apply after them, below.
   const inSourceOrder = wordedCalls(host.header);
+  // `optimisticallyConcurrent` written as the last capability puts its counter
+  // last: it applies after everything else that adds members.
+  const lastCapability = inSourceOrder.filter((i) => i.word === "is").at(-1)?.call;
+  const counter = (c: MacroCall) =>
+    kind === "aggregate" && c === lastCapability && c.name === OPTIMISTIC_CONCURRENCY;
   for (const { call } of inSourceOrder) {
-    if (isLateCall(call)) continue;
+    if (isLateCall(call) || counter(call)) continue;
     expandOneCall(call, host, kind, doc, inv, buildRef);
   }
   // A `tenancy using` entry binding this aggregate applies its binding's macro
@@ -601,18 +621,10 @@ function expandHost(
       }
     }
   }
-  // Versioning is default-on infrastructure (expressible-builtins §1): every
-  // aggregate is optimistically versioned by default, exactly the way it
-  // carries a system `id` — so a lost-update bug cannot be introduced by
-  // *forgetting* to opt in.  Applied here, AFTER any explicit `is versioned`
-  // / context-level application, so it stays idempotent (the `versioned` tag is
-  // already present → skip).  Runs last so a subtype's auto-`rowVersion` and its
-  // base's inherited one dedupe by name in `mergedFieldsFor`.  This is a
-  // per-aggregate splice reached during the walk — a context-level contract
-  // macro (`handlers`) that runs BEFORE the aggregate is visited will
-  // not see `rowVersion` in members, so `apiReadFields` re-derives it explicitly
-  // for the read contract (the same default-on rule, keyed on `persistedAs`).
-  if (kind === "aggregate") applyDefaultVersioning(host as Aggregate, doc, inv, buildRef);
+  for (const { call } of inSourceOrder) {
+    if (counter(call)) expandOneCall(call, host, kind, doc, inv, buildRef);
+  }
+  if (kind === "aggregate") tagWrittenCounter(host as Aggregate);
 }
 
 /** The capability the `tenancy using <Registry>` block writes on its registry. */
@@ -652,10 +664,10 @@ function refuseAuthoredRegistryMarker(
 /** The create param that carries the founder's e-mail into `<Registry>Founded`. */
 const FOUNDING_OWNER = "owner";
 
-/** Where the tenancy binds a membership, the registry announces each org it
- *  founds: `published event <Registry>Founded { org: <Registry> id, owner:
+/** Where the tenancy binds a membership, the registry announces each tenant it
+ *  founds: `published event <Registry>Founded { tenant: <Registry> id, owner:
  *  string? }` beside it, and its canonical create takes the founder's e-mail
- *  as the input-only param `owner` and raises the event with no org (the
+ *  as the input-only param `owner` and raises the event with no tenant (the
  *  registry's context holds no tenant data).  The membership's founding
  *  listener reads it.  A declared event of that name, or a create that already
  *  takes `owner` (the text `unfold` ejects), is the author's and is kept. */
@@ -666,7 +678,7 @@ function writeFounding(agg: Aggregate): void {
   if (!ctx.members.some((m) => isEventDecl(m) && m.name === event)) {
     const pii = subdomainDeclaresTag(ctx, "pii");
     const decl = eventDecl(event, [
-      field("org", idRef(agg.name)),
+      field("tenant", idRef(agg.name)),
       field(FOUNDING_OWNER, primType("string", { optional: true }), {
         ...(pii ? { sensitive: ["pii"] } : {}),
       }),
@@ -691,7 +703,7 @@ function writeFounding(agg: Aggregate): void {
   });
   create.params.push(owner);
   const raise = emitStmt(event, [
-    { name: "org", value: selfId() },
+    { name: "tenant", value: selfId() },
     { name: FOUNDING_OWNER, value: nameRef(FOUNDING_OWNER) },
   ]);
   Object.assign(raise, {
@@ -707,33 +719,6 @@ function writeFounding(agg: Aggregate): void {
 function subdomainDeclaresTag(ctx: BoundedContext, tag: string): boolean {
   const sub = ctx.$container;
   return isSubdomain(sub) && sub.sensitivity.some((c) => c.tags.includes(tag));
-}
-
-/** Make an aggregate optimistically versioned by default.  Splices the
- * built-in `versioned` capability (`rowVersion: int token = 1`) unless the
- * aggregate is already versioned or is event-sourced.
- *
- * Skips:
- *   - **event-sourced** aggregates (`persistedAs: eventLog`) — the append-only
- *     `(stream_id, version)` stream IS their optimistic-concurrency control, so
- *     a redundant state-table counter column would be wrong (there is no
- *     state table to carry it).
- *   - aggregates that **already** carry `versioned` (explicit `is versioned`
- *     or a context-level application already ran) — the `CAPABILITIES_TAG`
- *     records it, so re-applying would splice a second counter field. */
-function applyDefaultVersioning(
-  agg: Aggregate,
-  doc: LangiumDocument,
-  inv: Inventory,
-  buildRef: BuildRef,
-): void {
-  if ((agg as { persistedAs?: string }).persistedAs === "eventLog") return;
-  const already = (agg as { [CAPABILITIES_TAG]?: string[] })[CAPABILITIES_TAG] ?? [];
-  if (already.includes("versioned")) return;
-  if (settleRowVersionMember(agg, doc) !== "none") return;
-  const cap = inv.Capability.get("versioned");
-  if (!cap) return; // the prelude always provides it; stay defensive
-  expandCapability(cap, agg, "aggregate", agg, doc, buildRef, inv);
 }
 
 /** The aggregate's own PROPERTY that lands on the concurrency counter — named
@@ -761,16 +746,15 @@ function existingRowVersionMember(agg: Aggregate): Property | undefined {
  *     non-`int` `rowVersion`, or `row_version` / `RowVersion`, a second member
  *     on the same column).  Reported as `loom.version-field-collision`: there
  *     is no reading of it under which the concurrency column is also right.
- *     The tag still applies so the default-on pass does not report it twice.
- *  Either non-`none` outcome tags the aggregate `versioned`; the caller skips
- *  the splice. */
+ *  Either non-`none` outcome tags the aggregate `optimisticallyConcurrent`;
+ *  the caller skips the splice. */
 function settleRowVersionMember(
   agg: Aggregate,
   doc: LangiumDocument,
 ): "none" | "counter" | "collision" {
   const declared = existingRowVersionMember(agg);
   if (!declared) return "none";
-  tagCapability(agg, "versioned");
+  tagCapability(agg, "optimisticallyConcurrent");
   if (declared.name === ROW_VERSION_FIELD && isIntProperty(declared)) return "counter";
   recordDiagnostic(doc, {
     severity: "error",
@@ -785,8 +769,20 @@ function settleRowVersionMember(
   return "collision";
 }
 
+/** An aggregate that writes the counter out — `rowVersion: int token`, the
+ *  members `optimisticallyConcurrent` unfolds to — is versioned as one that
+ *  applies the capability. */
+function tagWrittenCounter(agg: Aggregate): void {
+  if ((agg as { persistedAs?: string }).persistedAs === "eventLog") return;
+  const declared = existingRowVersionMember(agg);
+  if (declared?.name !== ROW_VERSION_FIELD || declared.access !== "token") return;
+  if (!isIntProperty(declared)) return;
+  const tags = (agg as { [CAPABILITIES_TAG]?: string[] })[CAPABILITIES_TAG] ?? [];
+  if (!tags.includes(OPTIMISTIC_CONCURRENCY)) tagCapability(agg, OPTIMISTIC_CONCURRENCY);
+}
+
 /** True iff the property is a plain (non-optional, non-array) `int` — the exact
- *  shape the `versioned` capability would have spliced. */
+ *  shape the `optimisticallyConcurrent` capability would have spliced. */
 function isIntProperty(p: Property): boolean {
   const t = p.type;
   if (!t || t.optional || t.array || t.alternatives.length > 0) return false;
@@ -850,6 +846,26 @@ function expandOneCall(
 ): void {
   const name = call.name;
   if (!name) return;
+  if (name === RETIRED_AUDITABLE) {
+    recordDiagnostic(doc, {
+      severity: "error",
+      code: "loom.removed-auditable",
+      message: diagMessage("loom.removed-auditable", {}),
+      node: call,
+      property: "name",
+    });
+    return;
+  }
+  if (name === RETIRED_VERSIONED) {
+    recordDiagnostic(doc, {
+      severity: "error",
+      code: "loom.removed-versioned",
+      message: diagMessage("loom.removed-versioned", {}),
+      node: call,
+      property: "name",
+    });
+    return;
+  }
   // `is` names a capability and `has` a macro; the removed `with` tried both
   // (macro first), so one removed-form error is all a legacy header reports.
   const word = callWord(call);
@@ -1137,8 +1153,8 @@ function spliceSiblings(
   }
 }
 
-/** Expand a typed-capability reference (`aggregate Order is auditable`, or
- * context-level `context Sales is auditable`): deep-clone each of the
+/** Expand a typed-capability reference (`aggregate Order is timestamped`, or
+ * context-level `context Sales is timestamped`): deep-clone each of the
  * capability's members (`Property` / `FilterDecl` / `StampDecl`) into the
  * implementing aggregate(s)' `members[]`, indistinguishable from hand-written
  * ones.  Cloning (not aliasing) is required because the same capability is
@@ -1193,13 +1209,8 @@ function expandCapability(
           isAggregate,
         );
   for (const agg of targets) {
-    // The counter collision has to be checked HERE too, not only in
-    // `applyDefaultVersioning`: that function returns early when the aggregate
-    // already carries the `versioned` tag, so an EXPLICIT `aggregate X with
-    // versioned { rowVersion: string }` — or a context-level `is versioned`
-    // over an aggregate that declares one — would otherwise never reach the
-    // guard.  Same rule, same message.
-    if (cap.name === "versioned" && settleRowVersionMember(agg, doc) !== "none") continue;
+    if (cap.name === OPTIMISTIC_CONCURRENCY && settleRowVersionMember(agg, doc) !== "none")
+      continue;
     // The `isDeleted` collision — the G2 seam on `softDeletable`'s filter
     // member (corpus-mutation cell M1.aggregate.isDeleted).  The spliced
     // `filter !this.isDeleted` reads whatever member wins the name, so a
@@ -1253,13 +1264,19 @@ function expandCapability(
       resolveSelfTypes(m as AstNode, agg.name, buildRef);
       if (cap.name === "tenantOwned")
         resolveTenancyAnchor(m as AstNode, inv.tenancyClaim, inv.tenancyRegistry !== undefined);
-      // Tag a spliced `filter` / save-time `precondition` / `observe` member with the
+      // Tag a spliced `filter` / `stamp` / save-time `precondition` / `observe` member with the
       // capability that contributed it, so lowering can populate
       // `contextFilterOrigins` (the provenance the `ignoring <Cap>` bypass
-      // surface resolves against) and `SavePreconditionIR.capabilityOrigin`.  Transient ($-key),
+      // surface resolves against), `SavePreconditionIR.capabilityOrigin`, and the
+      // audit-stamp join (`joinAuditStamps`).  Transient ($-key),
       // set after the copy above.
       const t = (m as AstNode).$type;
-      if (t === "FilterDecl" || t === "SavePrecondition" || t === "ObserveDecl") {
+      if (
+        t === "FilterDecl" ||
+        t === "StampDecl" ||
+        t === "SavePrecondition" ||
+        t === "ObserveDecl"
+      ) {
         (m as { [FILTER_ORIGIN_TAG]?: string })[FILTER_ORIGIN_TAG] = cap.name;
       }
     }
@@ -1292,29 +1309,47 @@ function resolveSelfTypes(root: AstNode, hostName: string, buildRef: BuildRef): 
 }
 
 /** Bind `tenantOwned`'s anchor to the system.  Under a tenancy, the
- *  prelude's `organizationContext.org` stays (the operating org), and an
+ *  prelude's `currentTenant` stays (the operating tenant), and an
  *  author-declared `tenantOwned` that spells `currentUser.tenantId` reads the
  *  deployables' claim instead — a member the principal really has.  A tenancy
- *  whose deployables all name the org by header or path has no claim, and
- *  the anchor stays `organizationContext.org`.  With no tenancy there is no
- *  operating org, so `organizationContext.org` falls back to
+ *  whose deployables all name the tenant by header or path has no claim, and
+ *  the anchor stays `currentTenant`.  With no tenancy there is no
+ *  operating tenant, so `currentTenant` falls back to
  *  `currentUser.tenantId`.  The ROW column stays `tenantId`: the capability
  *  owns that name. */
 function resolveTenancyAnchor(root: AstNode, claim: string | undefined, tenancy: boolean): void {
+  const swaps: AstNode[] = [];
   for (const node of [root, ...AstUtils.streamAllContents(root)]) {
-    if (!isPostfixChain(node) || !isNameRef(node.head)) continue;
-    const first = node.suffixes[0];
-    if (!first || !isMemberSuffix(first)) continue;
-    if (claim && node.head.name === "currentUser" && first.member === "tenantId") {
-      first.member = claim;
-    } else if (
-      !tenancy &&
-      node.head.name === ORG_CONTEXT_ACCESSOR &&
-      first.member === ORG_CONTEXT_ORG
-    ) {
-      node.head.name = "currentUser";
-      first.member = "tenantId";
+    if (claim && isPostfixChain(node) && isNameRef(node.head)) {
+      const first = node.suffixes[0];
+      if (
+        first &&
+        isMemberSuffix(first) &&
+        node.head.name === "currentUser" &&
+        first.member === "tenantId"
+      ) {
+        first.member = claim;
+      }
+    } else if (!tenancy && isNameRef(node) && node.name === CURRENT_TENANT_ACCESSOR) {
+      swaps.push(node);
     }
+  }
+  // With no tenancy there is no operating tenant: `currentTenant` is the caller's own.
+  for (const node of swaps) {
+    const container = node.$container;
+    const prop = node.$containerProperty;
+    if (!container || !prop) continue;
+    const repl = memberAccess(nameRef("currentUser"), "tenantId");
+    Reflect.set(repl, "$container", container);
+    Reflect.set(repl, "$containerProperty", prop);
+    const idx = node.$containerIndex;
+    if (idx === undefined) {
+      Reflect.set(container, prop, repl);
+      continue;
+    }
+    Reflect.set(repl, "$containerIndex", idx);
+    const siblings: unknown = Reflect.get(container, prop);
+    if (Array.isArray(siblings)) siblings[idx] = repl;
   }
 }
 

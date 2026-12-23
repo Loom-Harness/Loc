@@ -14,7 +14,7 @@ Everything below was generated from one scratch system (`system Shop` — one `O
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Order { reference: string, total: money }
+      aggregate Order is optimisticallyConcurrent { reference: string, total: money }
     }
   }
   // … apis, storage, deployables …
@@ -44,7 +44,7 @@ A `subdomain` is a **logical grouping** with no code of its own — it clusters 
 subdomain Sales {
   context Orders {
     enum Status { Pending, Shipped }
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       reference: string
       total: money
       status: Status
@@ -59,16 +59,16 @@ No generated tab on its own — the domain inside a context is the subject of [A
 
 ### Foreign names
 
-Inside a context, a declaration of **another** context is written with its context: `Context.Name`. That holds in a type (`box: Directory.Addr`), an `X id` (`customer: Customers.Customer id`), a projection's `from` and `join`, and an event subscription (`on(e: Orders.OrderPlaced)`); `send Billing.ChargeAccount { … }` already spells its context. A bare name names a declaration of the enclosing context, a root-level declaration (the shared kernel, visible everywhere), or a built-in library declaration. A bare name that resolves to another context's declaration is refused (`loom.foreign-name-unqualified`). At system level, outside every context (a `ui`'s types, migration steps, `covers` / `entitles`), a bare name stays legal and an ambiguous one is refused as before.
+Inside a context, a declaration of **another** context is written with its context: `Context.Name`. That holds in a type (`box: Directory.Addr`), an `X id` (`customer: Customers.Customer id`), a projection's `from` and `join`, and an event subscription (`on(e: Orders.OrderPlaced)`); `send Billing.ChargeAccount { … }` already spells its context. A bare name names a declaration of the enclosing context, a root-level declaration (the shared kernel, visible everywhere), or a built-in library declaration. The enclosing context's declaration comes first, whatever its kind: a local `event Thing` is what `Thing` means there even where a sibling context declares a `valueObject Thing` (an `X id` is the exception: it takes a local aggregate or entity part, and otherwise refuses the foreign one with the qualified spelling to write). A bare name that resolves to another context's declaration is refused (`loom.foreign-name-unqualified`). A foreign type keeps its bare name in what the context generates, so a context cannot use `Directory.Addr` beside an `Addr` of its own, or beside another context's `Addr`, nor `Customers.Customer id` beside an aggregate `Customer` of its own (`loom.foreign-name-clash`): rename one. A subscription is matched by the event's bare name, so the same code refuses an `on(e: …)` reactor or fold, or an event-triggered `create(e: …)`, whose foreign event shares its name with an event the context declares or with a subscribed event of a third context, and a `ui` that listens to two events of one name. At system level, outside every context (a `ui`'s types, migration steps, `covers` / `entitles`), a bare name stays legal and an ambiguous one is refused as before.
 
 ```ddd
 subdomain Sales {
   context Customers {
-    aggregate Customer has crud { name: string }
+    aggregate Customer is optimisticallyConcurrent, has crud { name: string }
     published event CustomerJoined { customer: Customer id }
   }
   context Orders {
-    aggregate Order has crud { customer: Customers.Customer id  total: int }
+    aggregate Order is optimisticallyConcurrent, has crud { customer: Customers.Customer id  total: int }
     projection OrdersWithName {
       total: int
       name: string
@@ -104,7 +104,7 @@ subdomain Sales {
     published enum Priority { Low, High }
     enum Stage { Draft, Placed }                       // internal
     published event OrderPlaced { order: Order id  priority: Priority }
-    aggregate Order has crud { priority: Priority  stage: Stage }
+    aggregate Order is optimisticallyConcurrent, has crud { priority: Priority  stage: Stage }
   }
   context Shipping {
     projection Queue keyed by order {
@@ -646,7 +646,7 @@ A system-level design-token block — framework-agnostic visual identity consume
 | `primary` `secondary` `accent` `success` `warning` `error` `neutral` | CSS hex (`#RGB` / `#RRGGBB` / `#RRGGBBAA`) — named colours / `rgb()` / CSS vars rejected; a colour no text colour clears WCAG-AA on warns `loom.a11y-theme-contrast` |
 | `radius` | `none` \| `sm` \| `md` \| `lg` \| `xl` |
 | `colorScheme` | `light` \| `dark` \| `auto` |
-| `fontFamily` `fontFamilyMono` | a CSS font stack; its first family is a [Fontsource](https://fontsource.org) family or a generic one (see [Fonts](#fonts)) |
+| `fontFamily` `fontFamilyMono` | a CSS font stack; its first family is a [Fontsource](https://fontsource.tenant) family or a generic one (see [Fonts](#fonts)) |
 
 ```ddd
 theme {
@@ -790,7 +790,7 @@ TenancyEntry: kind=ID 'using' binding=MacroCall;
 TenantSource: 'user' '.' claim=[UserField] | ('header' | 'path') name=STRING;   // deployable `tenant:` clause
 ```
 
-A subdomain member naming the tenant registry: the block lives in the subdomain that declares the registry (`loom.tenancy-block-registry-elsewhere`), a subdomain holds at most one (`loom.tenancy-block-duplicate`) and a system one, so one registry (`loom.tenancy-registry-duplicate`), and the block writes `is tenantRegistry` on the registry, so the author never marks it. Its entries bind an author's aggregate to a runtime concept: `membership using Member(…)` and `partnership using Partner(…)` (`loom.tenancy-entry-kind`, `loom.tenancy-entry-duplicate`, `loom.tenancy-entry-unknown-aggregate`). How a request names its org is the backend deployable's `tenant:` clause — `tenant: user.<claim>` (the token claim, a `string`: `loom.tenant-owned-claim-type`), `tenant: header "<name>"` or `tenant: path "<param>"`; a deployable that serves tenant data without one is `loom.tenancy-tenant-missing`. A context that `has multitenancy` holds tenant data: every aggregate in it is `tenantOwned` (stamped + filtered) and every event carries an org. `is tenantOwned` marks one aggregate or event of another context the same way. The registry lives outside a `has multitenancy` context (`loom.tenancy-registry-marked`). Every other aggregate is shared reference data, read by every org, with no marker.
+A subdomain member naming the tenant registry: the block lives in the subdomain that declares the registry (`loom.tenancy-block-registry-elsewhere`), a subdomain holds at most one (`loom.tenancy-block-duplicate`) and a system one, so one registry (`loom.tenancy-registry-duplicate`), and the block writes `is tenantRegistry` on the registry, so the author never marks it. Its entries bind an author's aggregate to a runtime concept: `membership using Member(…)` and `partnership using Partner(…)` (`loom.tenancy-entry-kind`, `loom.tenancy-entry-duplicate`, `loom.tenancy-entry-unknown-aggregate`). How a request names its tenant is the backend deployable's `tenant:` clause — `tenant: user.<claim>` (the token claim, a `string`: `loom.tenant-owned-claim-type`), `tenant: header "<name>"` or `tenant: path "<param>"`; a deployable that serves tenant data without one is `loom.tenancy-tenant-missing`. A context that `has multitenancy` holds tenant data: every aggregate in it is `tenantOwned` (stamped + filtered) and every event carries a tenant. `is tenantOwned` marks one aggregate or event of another context the same way. The registry lives outside a `has multitenancy` context (`loom.tenancy-registry-marked`). Every other aggregate is shared reference data, read by every tenant, with no marker.
 
 ```ddd
 system Shop {
@@ -798,20 +798,20 @@ system Shop {
   subdomain Sales {
     tenancy using Org
     context Accounts {
-      aggregate Org { name: string }               // the registry
+      aggregate Org is optimisticallyConcurrent { name: string }               // the registry
     }
     context Orders has multitenancy {
-      aggregate Order { reference: string }        // tenant data
+      aggregate Order is optimisticallyConcurrent { reference: string }        // tenant data
     }
     context Catalog {
-      aggregate Plan { name: string }              // shared data
+      aggregate Plan is optimisticallyConcurrent { name: string }              // shared data
     }
   }
   // storage / resource / an `auth: required`, `tenant: user.tenantId` deployable …
 }
 ```
 
-Data visibility is flat: a `tenantOwned` row is visible to its own org only (`tenant_id = <operating org>`), and `tenantId` is the only column tenancy adds. The registry is flat: it carries no hierarchy, and a registry row is visible to its own org only. The generated filters, stamps, and the `loom.tenancy-*` / `loom.policy-*` gate catalogue are covered in [`../tenancy.md`](../tenancy.md) and [Capabilities, filters & stamps](11-capabilities-filters-stamps.md).
+Data visibility is flat: a `tenantOwned` row is visible to its own tenant only (`tenant_id = <operating tenant>`), and `tenantId` is the only column tenancy adds. The registry is flat: it carries no hierarchy, and a registry row is visible to its own tenant only. The generated filters, stamps, and the `loom.tenancy-*` / `loom.policy-*` gate catalogue are covered in [`../tenancy.md`](../tenancy.md) and [Capabilities, filters & stamps](11-capabilities-filters-stamps.md).
 
 ### Reference admission
 
@@ -826,36 +826,36 @@ it cannot reach is `loom.tenancy-ref-unresolvable` — an error under
 target.  See
 [`../tenancy.md` → "Reference admission"](../tenancy.md#reference-admission).
 
-### `organizationContext` — the operating scope
+### `currentTenant` — the operating scope
 
 Backend code may read one member:
 
-- `organizationContext.org` — the id of the org the request operates *in*: the caller's home org (the tenancy claim) unless the request carries an `x-org-context: <org id>` header naming a registry row the caller can read through the registry's read rules. Every backend's auth middleware resolves the header once, before any handler runs; anything it does not admit — or any header on a token with no tenancy claim — is a 403.
-The `tenantOwned` filter and stamp anchor on `organizationContext.org`; `currentUser` is never rewritten by a switch.
+- `currentTenant` — the id of the tenant the request operates *in*: the caller's home tenant (the tenancy claim) unless the request carries an `x-tenant-context: <tenant id>` header naming a registry row the caller can read through the registry's read rules. Every backend's auth middleware resolves the header once, before any handler runs; anything it does not admit — or any header on a token with no tenancy claim — is a 403.
+The `tenantOwned` filter and stamp anchor on `currentTenant`; `currentUser` is never rewritten by a switch.
 
 ```ddd
-aggregate Account is tenantOwned has crud {     // filter + stamp: organizationContext.org
+aggregate Account is tenantOwned, optimisticallyConcurrent has crud {     // filter + stamp: currentTenant
   label: string
 }
 ```
 
-`.org` lowers to the principal member `currentUser.operatingOrg`, which the gate sets:
+`.tenant` lowers to the principal member `currentUser.operatingTenant`, which the gate sets:
 
 ```ts
 // node — auth/middleware.ts (generated)
-const operatingOrg = await orgContextFor(homeOrg, requestedOrgContext);   // registry read under the home principal
-if (operatingOrg === null) return orgContextForbidden(c, requestedOrgContext ?? "", homeOrg);
-const user: User = { ...homeUser, operatingOrg };
+const operatingTenant = await tenantContextFor(homeOrg, requestedTenantContext);   // registry read under the home principal
+if (operatingTenant === null) return tenantContextForbidden(c, requestedTenantContext ?? "", homeOrg);
+const user: User = { ...homeUser, operatingTenant };
 
 // db/audit-stamp.ts (generated)
-return { ...row, tenantId: currentUser.operatingOrg };
+return { ...row, tenantId: currentUser.operatingTenant };
 ```
 
-`org` is the only member, and it is backend-only (`loom.org-context-surface`); a read needs `auth: required` on every backend deployable hosting it (`loom.org-context-gate-unmet`). The gate table and the per-backend seams are in [`../tenancy.md`](../tenancy.md#organizationcontext--the-operating-scope-and-its-switch-gate).
+`tenant` is the only member, and it is backend-only (`loom.tenant-context-surface`); a read needs `auth: required` on every backend deployable hosting it (`loom.tenant-context-gate-unmet`). The gate table and the per-backend seams are in [`../tenancy.md`](../tenancy.md#currenttenant--the-operating-scope-and-its-switch-gate).
 
 ### The access reason and the access record
 
-A switch to an org other than the caller's home org needs an `x-access-reason` header (400 without one) and writes a row of the built-in `AccessRecord`, per actor, reason and UTC day, in the operating org. The registry's context carries `AccessRecord` wherever the registry has a read rung (`allow on <Registry> when …`); nothing is declared, every read of it answers 403 until a `policy` line gates it, and writing `is accessRecord` on an aggregate is `loom.access-record-builtin`. The rules, the generated middleware and the write are in [`../tenancy.md`](../tenancy.md#the-access-reason-and-the-access-record).
+A switch to a tenant other than the caller's home tenant needs an `x-access-reason` header (400 without one) and writes a row of the built-in `AccessRecord`, per actor, reason and UTC day, in the operating tenant. The registry's context carries `AccessRecord` wherever the registry has a read rung (`allow on <Registry> when …`); nothing is declared, every read of it answers 403 until a `policy` line gates it, and writing `is accessRecord` on an aggregate is `loom.access-record-builtin`. The rules, the generated middleware and the write are in [`../tenancy.md`](../tenancy.md#the-access-reason-and-the-access-record).
 
 ```ddd
 policy {
@@ -866,5 +866,5 @@ policy {
 
 ```ts
 // boot.ts (generated): the switch gate's write
-registerAccessRecorder({ async record(actor, org, reason) { /* lock, UPDATE the day's row, else INSERT */ } });
+registerAccessRecorder({ async record(actor, tenant, reason) { /* lock, UPDATE the day's row, else INSERT */ } });
 ```

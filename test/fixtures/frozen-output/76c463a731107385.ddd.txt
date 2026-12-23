@@ -3,7 +3,7 @@ system Fixture {
 
   context Carts has handlers {
     valueObject Cost { amount: int currency: string }
-    aggregate Cart has crud {
+    aggregate Cart is optimisticallyConcurrent, has crud {
       customer: string
       contains boxes: Box[]
       entity Box {

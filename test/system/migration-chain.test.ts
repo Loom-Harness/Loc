@@ -411,7 +411,7 @@ ${
   withCore
     ? `  subdomain Core {
     context Cx has handlers {
-      aggregate Project has crud { name: string }
+      aggregate Project is optimisticallyConcurrent, has crud { name: string }
     }
   }
 `
@@ -461,7 +461,7 @@ ${withCore ? "  resource cst { for: Cx, kind: state, use: pg }\n" : ""}  deploya
   subdomain Sales {
     context Sales has handlers {
       event Placed { order: Order id }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         label: string
         operation place() { emit Placed { order: this.id } }
       }

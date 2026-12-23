@@ -21,7 +21,6 @@ import {
 import { hasStateRow, isWorkflowSelfType, refsRead } from "../../plan/index.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
 import { isStatelessWorkflow } from "../../plan/workflow-stateless.js";
-import { verbsForKind } from "../../resource-verbs.js";
 import { pagedReturn } from "../../stdlib/generics.js";
 import { variantTag } from "../../stdlib/unions.js";
 import type { EffectKind } from "../../types/effect-ir.js";
@@ -533,7 +532,7 @@ export function validateHandlerCollectionLets(
           severity: "error",
           code: "loom.workflow-load-array-unsupported",
           message: diagMessage("loom.workflow-load-array-unsupported#handler", {
-            repoName: st.repoName,
+            aggName: st.aggName,
           }),
           source: `${ctx.name}/${h.name}`,
         });
@@ -1703,6 +1702,16 @@ function validateWorkflowStatements(
   /** `let`s bound to an optional read (`T?`): not op-call receivers until an
    *  `if let` narrows them. */
   const optionalBindings = new Set<string>();
+  // A call statement whose head is a declaration, not a binding, is refused on
+  // the AST (`loom.statement-receiver`, `loom.repo-unknown-call`); an
+  // aggregate's name reaches the IR spelled as its repository's.
+  const declarationHeads = new Set<string>(
+    [...ctx.repositories, ...ctx.aggregates, ...ctx.enums, ...ctx.valueObjects, ...ctx.events].map(
+      (d) => d.name,
+    ),
+  );
+  /** `let` names bound to a list read this body refuses. */
+  const refusedListReads = new Set<string>();
   const checkCriterionRead = (
     repoName: string,
     critName: string,
@@ -1810,7 +1819,7 @@ function validateWorkflowStatements(
      *  key behind a local is invisible to it — the catalog then reports the
      *  site as inline wording and both keys as orphans (CLAUDE.md,
      *  "Diagnostic wording lives in one catalog"). */
-    nesting: "for" | "if-let" | "if" | "match" | "with-org",
+    nesting: "for" | "if-let" | "if" | "match" | "with-tenant",
   ): void => {
     const bodyLocal: string[] = [];
     /** Check a body nested one level further, with `v` bound for it only (a
@@ -1820,7 +1829,7 @@ function validateWorkflowStatements(
       v: string | undefined,
       agg: string,
       innerVar: string,
-      innerNesting: "for" | "if-let" | "if" | "match" | "with-org",
+      innerNesting: "for" | "if-let" | "if" | "match" | "with-tenant",
     ): void => {
       const shadowed = v === undefined ? undefined : bindingAgg.get(v);
       if (v !== undefined) bindingAgg.set(v, agg);
@@ -1844,7 +1853,8 @@ function validateWorkflowStatements(
           if (
             !bindingAgg.get(inner.target) &&
             !crossContextBindings.has(inner.target) &&
-            !optionalBindings.has(inner.target)
+            !optionalBindings.has(inner.target) &&
+            !declarationHeads.has(inner.target)
           ) {
             if (nesting === "if") {
               diags.push({
@@ -1859,7 +1869,7 @@ function validateWorkflowStatements(
               });
               break;
             }
-            if (nesting === "with-org") {
+            if (nesting === "with-tenant") {
               diags.push({
                 severity: "error",
                 code: "loom.workflow-foreach-unknown-binding",
@@ -1922,8 +1932,8 @@ function validateWorkflowStatements(
           nestedWith(inner.elseBody ?? [], undefined, "", "", "if");
           break;
         case "with-user":
-        case "with-org":
-          nestedWith(inner.body, undefined, "", "", "with-org");
+        case "with-tenant":
+          nestedWith(inner.body, undefined, "", "", "with-tenant");
           break;
         case "variant-match":
           checkMatchArmOpCalls(inner, nestedWith);
@@ -2103,12 +2113,12 @@ function validateWorkflowStatements(
             code: "loom.workflow-load-array-unsupported",
             message: diagMessage("loom.workflow-load-array-unsupported", {
               owner: wf.owner,
-              repoName: st.repoName,
-              method: st.method,
+              aggName: st.aggName,
             }),
             source: `${ctx.name}/${wf.name}`,
             origin: wf.origin,
           });
+          refusedListReads.add(st.name);
           break;
         }
         // An optional read binds `T?`: it is not an op-call receiver until
@@ -2255,7 +2265,9 @@ function validateWorkflowStatements(
         // binding is the supported shape.
         const iterableBinding = st.iterable.kind === "ref" ? st.iterable.name : undefined;
         const isArrayBinding = iterableBinding ? arrayBindingAgg.has(iterableBinding) : false;
-        if (st.varAggName === "Unknown" || !isArrayBinding) {
+        // A binding whose read is already refused above is not refused twice.
+        const readRefused = iterableBinding ? refusedListReads.has(iterableBinding) : false;
+        if (!readRefused && (st.varAggName === "Unknown" || !isArrayBinding)) {
           diags.push({
             severity: "error",
             code: "loom.workflow-foreach-source",
@@ -2322,10 +2334,10 @@ function validateWorkflowStatements(
         checkNestedBodyOpCalls(st.elseBody ?? [], "", "if");
         break;
       case "with-user":
-      case "with-org":
+      case "with-tenant":
         // The block binds nothing: its body's op-calls are checked the way an
         // `if` branch's are.
-        checkNestedBodyOpCalls(st.body, "", "with-org");
+        checkNestedBodyOpCalls(st.body, "", "with-tenant");
         break;
       case "variant-match":
         // Each arm's binding is bound for its own body only; the arm bodies'
@@ -2346,6 +2358,10 @@ function validateWorkflowStatements(
           // An op-call on an un-narrowed optional binding is reported by the
           // nullable-receiver check, which names the actual defect.
           if (optionalBindings.has(st.target)) {
+            markMutated();
+            break;
+          }
+          if (declarationHeads.has(st.target)) {
             markMutated();
             break;
           }
@@ -2446,12 +2462,10 @@ function validateWorkflowStatements(
             origin: wf.origin,
           });
         }
-        // `let x = files.get(k)` — the bound form of a resource-op.
-        checkResourceOpExpr(st.expr, ctx, wf, diags);
         break;
       }
+      // Its verb is checked at every position (`resource-op-positions.ts`).
       case "resource-call":
-        checkResourceOpExpr(st.call, ctx, wf, diags);
         break;
       case "domain-service-call":
         // A service changes nothing, so the call is no effect; `Svc.op(...)`
@@ -2478,38 +2492,5 @@ function validateWorkflowStatements(
         void _exhaustive;
       }
     }
-  }
-}
-
-// Validate a resource-op call expression in a workflow body: the verb must
-// belong to the resource's kind vocabulary (lowering leaves
-// `capability === ""` on an unknown verb).  A call inside a transaction is
-// legal; an effect there is the `loom.effect-in-transaction` advisory.
-// The capability-gap check (need ⊆ sourceType) is handled by
-// `validateNeedCapabilities`, which consumes the usage-derived needs.
-function checkResourceOpExpr(
-  expr: import("../../types/loom-ir.js").ExprIR,
-  ctx: BoundedContextIR,
-  wf: { name: string; transactional: boolean; origin?: import("../../types/origin.js").OriginRef },
-  diags: LoomDiagnostic[],
-): void {
-  if (expr.kind !== "call" || expr.callKind !== "resource-op" || !expr.resourceOp) return;
-  const op = expr.resourceOp;
-  // An api-bound resource has no verb vocabulary at all; its `#api-bound`
-  // refusal is raised (at every position) by `resource-op-positions.ts`.
-  if (op.capability === "" && !op.boundApi) {
-    diags.push({
-      severity: "error",
-      code: "loom.resource-verb-invalid",
-      message: diagMessage("loom.resource-verb-invalid", {
-        name: wf.name,
-        resourceName: op.resourceName,
-        verb: op.verb,
-        resourceKind: op.resourceKind,
-        resourceKind2: verbsForKind(op.resourceKind).join(", ") || "(none)",
-      }),
-      source: `${ctx.name}/${wf.name}`,
-      origin: wf.origin,
-    });
   }
 }

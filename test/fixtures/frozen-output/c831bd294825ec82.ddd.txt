@@ -1,7 +1,7 @@
 
 system MoneyUi {
   subdomain S { context Ops has handlers {
-    aggregate Product { name: string  price: money }
+    aggregate Product is optimisticallyConcurrent { name: string  price: money }
     } }
   api OpsApi has routes(of: S)
   storage pg { type: postgres }

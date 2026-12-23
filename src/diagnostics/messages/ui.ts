@@ -31,16 +31,16 @@ export const messages = {
     `a ui is outside every context, so it listens only to published events: declare '${p.event}' as \`published event\`.`,
   "loom.ui-listener-uncarried": (p: { event: unknown }) =>
     `no \`delivery: broadcast\` channel carries '${p.event}', so no browser ever receives it. Add it to a broadcast channel's \`carries:\`.`,
-  "loom.ui-org-switch-source#no-tenancy": (p: { ui: unknown }) =>
+  "loom.ui-tenant-switch-source#no-tenancy": (p: { ui: unknown }) =>
     `ui '${p.ui}' places \`OrgSwitch\`, which switches between tenants, but the system has no ` +
     "`tenancy using <Registry> { membership using … }` block, so there is nothing to switch between.",
-  "loom.ui-org-switch-source#operand": (p: { ui: unknown; operand: unknown; expected: unknown }) =>
+  "loom.ui-tenant-switch-source#operand": (p: Record<"ui" | "operand" | "expected", unknown>) =>
     `ui '${p.ui}': \`OrgSwitch\` needs \`${p.operand}:\` to name ${p.expected}, ` +
     "as `<Api>.<handler>` with no parentheses.",
-  "loom.ui-org-switch-conflict": (p: { ui: unknown }) =>
+  "loom.ui-tenant-switch-conflict": (p: { ui: unknown }) =>
     `ui '${p.ui}' places \`OrgSwitch\` with different routes.  A ui has one switcher: give every ` +
     "`OrgSwitch` the same `mine:` and `others:`.",
-  "loom.ui-org-switch-path-tenant": (p: { ui: unknown; deployable: unknown }) =>
+  "loom.ui-tenant-switch-path-tenant": (p: { ui: unknown; deployable: unknown }) =>
     `ui '${p.ui}' places \`OrgSwitch\`, but deployable '${p.deployable}' names the tenant in the URL ` +
     "(`tenant: path`), which the switcher does not drive.  Use `tenant: user.<claim>` or " +
     '`tenant: header "<name>"`.',
@@ -198,16 +198,11 @@ export const messages = {
   }) =>
     `Prop '${p.name}' of ${p.label} expects '${p.expected}' but got '${p.actual}'.${misfitBranch(p.branch)}`,
 
-  // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
-  // ----------------------------------------------------------------------
-  // --- the M-T9.56 drain of `structural.ts` -------------------------------
   "loom.slot-out-of-position": (p: { where: unknown }) =>
     `'slot' is only valid on a component's parameter list; found on ${p.where}.`,
 
-  // ----------------------------------------------------------------------
   // src/language/validators/types.ts
-  // ----------------------------------------------------------------------
   // --- the M-T9.56 drain of `types.ts` ------------------------------------
   "loom.slot-member-access": (p: { member: unknown }) =>
     `'${p.member}' is not accessible on a slot value — slots are opaque JSX and have no addressable members.  Use a primitive- or aggregate-typed param if the body needs to read fields off this value.`,
@@ -229,6 +224,13 @@ export const messages = {
     apiName: unknown;
     moduleName: unknown;
   }) => `Aggregate '${p.aggName}' not found in api '${p.apiName}' (subdomain '${p.moduleName}').`,
+  "loom.ui-api-operation-unknown#no-lifecycle": (p: {
+    op: unknown;
+    aggName: unknown;
+    member: unknown;
+    allowed: unknown;
+  }) =>
+    `'${p.aggName}' has no '${p.op}': its api serves none. Declare it — a \`${p.member}\` member, or \`aggregate ${p.aggName} has crud { … }\`. Available: ${p.allowed}.`,
   "loom.ui-api-operation-unknown": (p: { op: unknown; aggName: unknown; allowed: unknown }) =>
     `Operation '${p.op}' is not declared on aggregate '${p.aggName}'. Available: ${p.allowed}.`,
   "loom.component-unknown-arg": (p: {
@@ -256,9 +258,7 @@ export const messages = {
   "loom.ui-handler-statement-unknown": (p: { where: unknown }) =>
     `Unsupported statement in ${p.where}.  A handler body supports 'toast(<message expression>)' (one argument) and 'refetch(<Aggregate>[, …])'.`,
 
-  // ----------------------------------------------------------------------
   // src/ir/validate/checks/store-checks.ts
-  // ----------------------------------------------------------------------
   // Three more backend-body statement forms in a ui body, gated on exactly the
   // reasoning above.  Measured before the gate: each crashed the JS walker with
   // a bare `throw` (raw stack trace, no code) and emitted a silent
@@ -280,11 +280,9 @@ export const messages = {
     `backend operation own the \`precondition\` / \`requires\` / \`return\` — or host this ` +
     `ui on Phoenix LiveView, whose handler renderer is the one that has arms for all three.`,
 
-  // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-body-vocabulary-checks.ts — the frontend body
   // vocabulary.  The first three are modelling errors no frontend can render;
   // the fourth is the per-target table (`UI_BODY_FEATURE_RENDERERS`).
-  // ----------------------------------------------------------------------
   "loom.ui-assign-not-state": (p: {
     where: unknown;
     uiName: unknown;
@@ -361,12 +359,10 @@ export const messages = {
     `(\`operation … requires\`, which is the enforcing half anyway), or host this ui on ` +
     `Phoenix LiveView, whose page gate goes through the general HEEx expression renderer.`,
 
-  // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-framework-checks.ts — the two LiveView
   // component-HOISTING collisions (§18 emitter sentinels).  Both used to be a
   // bare `throw new Error` in `liveview-emit.ts`, raised mid-generate on a
   // `.ddd` that had just validated `0 error(s), 0 warning(s)`.
-  // ----------------------------------------------------------------------
   "loom.component-children-unsupported": (p: {
     what: unknown;
     component: unknown;
@@ -489,9 +485,7 @@ export const messages = {
     `UI-mounting deployable '${p.deployableName}': '${p.source}' references ${p.target} id, but '${p.target}' has no 'derived display' clause.  ` +
     `Add 'derived display: string = <field>' to '${p.target}' so the form's <Select> picker can label options.`,
 
-  // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-render-slot-checks.ts
-  // ----------------------------------------------------------------------
   "loom.markup-primitive-in-collection-lambda": (p: {
     op: unknown;
     primitive: unknown;
@@ -508,9 +502,7 @@ export const messages = {
     `(\`Text { rows.map(r => r.name).join(", ") }\`) — it is only the markup case that has ` +
     `nowhere to go.`,
 
-  // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-checks.ts
-  // ----------------------------------------------------------------------
   "loom.ui-projection-read-unsupported#not-ui-consumable": (p: {
     where: unknown;
     member: unknown;
@@ -523,7 +515,6 @@ export const messages = {
     `its materialized table; neither has a frontend client yet, so this would emit an ` +
     `unresolved receiver.`,
 
-  // --------------------------------------------------------------------
   // The BODY-WALKER GIVE-UP codes (M-T9.55).
   //
   // These four name the conditions under which the frontend body walker
@@ -537,10 +528,9 @@ export const messages = {
   // phase puts it in front of them.  When `generate system` grows a
   // give-up-reporting pass these become ordinary reported diagnostics with
   // no change to the emitters.
-  // --------------------------------------------------------------------
   "loom.ui-read-unresolved": (p: { aggregate: unknown; operation: unknown; known: unknown }) =>
     `reads \`${p.aggregate}.${p.operation}\`, which '${p.aggregate}' does not expose.  A page ` +
-    `read names one of: \`all\` (the auto-\`findAll\`), \`byId\`, \`history\` on an audited ` +
+    `read names one of: \`all\` (the auto-\`findAll\`), \`byId\`, \`history\` on a change-audited ` +
     `aggregate, or a paged read a \`queryHandler\` runs.  ${p.known}  Left to codegen this ` +
     `does not fail loudly — it fails DIFFERENTLY on each frontend: the JSX and Feliz/Flutter ` +
     `clients import a hook that was never emitted (a build error), while Phoenix LiveView ` +

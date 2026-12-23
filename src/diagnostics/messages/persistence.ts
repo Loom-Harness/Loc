@@ -309,6 +309,10 @@ export const messages = {
   "loom.retrieval-where-not-queryable": (p: { name: unknown; offending: unknown }) =>
     `retrieval '${p.name}': where-clause is not queryable (${p.offending}). ` +
     `Allowed: comparisons, &&/||/!, parens, 'this.<column>' / 'this.<vo>.<sub>' refs, parameter refs, literals.`,
+  "loom.retrieval-where-not-queryable#criterion": (p: { name: unknown; offending: unknown }) =>
+    `criterion '${p.name}': a repository read runs its condition in the database, and the ` +
+    `condition is not queryable (${p.offending}). Allowed: comparisons, &&/||/!, parens, ` +
+    `'this.<column>' / 'this.<vo>.<sub>' refs, parameter refs, literals.`,
   "loom.retrieval-where-unknown-field": (p: {
     name: unknown;
     unknown: unknown;
@@ -389,14 +393,14 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.unique-ignoring-invalid": (p: { source: unknown; name: unknown }) =>
     `\`${p.source}\` on '${p.name}': \`ignoring tenantOwned\` keeps a key unique across every ` +
-    `org, so it belongs only on a \`tenantOwned\` aggregate, whose keys are otherwise unique ` +
-    `inside each org. '${p.name}' is not tenant-owned: drop the clause.`,
+    `tenant, so it belongs only on a \`tenantOwned\` aggregate, whose keys are otherwise unique ` +
+    `inside each tenant. '${p.name}' is not tenant-owned: drop the clause.`,
   "loom.unique-ignoring-invalid#capability": (p: {
     source: unknown;
     name: unknown;
     capability: unknown;
   }) =>
-    `\`${p.source}\` on '${p.name}': a unique key ignores only \`tenantOwned\` (the org ` +
+    `\`${p.source}\` on '${p.name}': a unique key ignores only \`tenantOwned\` (the tenant ` +
     `scope of its index); '${p.capability}' scopes no key.`,
 
   // ----------------------------------------------------------------------
@@ -434,6 +438,13 @@ export const messages = {
     instead: unknown;
   }) =>
     `'${p.receiver}.${p.member}(…)' names nothing: aggregate '${p.agg}' has no '${p.member}' to call by name.${p.instead}  On '${p.agg}' you can ${p.offers}.`,
+  "loom.repo-unknown-call#unit-test": (p: {
+    receiver: unknown;
+    member: unknown;
+    agg: unknown;
+    ctx: unknown;
+  }) =>
+    `'${p.receiver}.${p.member}(…)' needs a repository, and a unit test has none. Build the value with '${p.agg}.create(…)', or move the test into a context test: a \`test\` declared in context '${p.ctx}'.`,
   "loom.repo-unknown-call#foreign": (p: {
     receiver: unknown;
     member: unknown;
@@ -446,7 +457,7 @@ export const messages = {
     `Move it into a queryHandler: \`let h = Orders.history(id)\` then \`return h\`.`,
   "loom.history-not-audited": (p: { handler: unknown; repoName: unknown; aggName: unknown }) =>
     `queryHandler '${p.handler}' reads '${p.repoName}.history(…)', but '${p.aggName}' keeps no history: ` +
-    `it needs an \`audited\` command and a response record with at least one field that is not managed or secret.`,
+    `the aggregate must be \`is changeAudited\`, with a response record with at least one field that is not managed or secret.`,
   "loom.findall-criterion-mismatch": (p: {
     owner: unknown;
     critName: unknown;

@@ -19,7 +19,7 @@ import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends }
 const SRC = `
 system S {
   subdomain D { context Shop has handlers {
-    aggregate Item has crud { sku: string  qty: int }
+    aggregate Item is optimisticallyConcurrent, has crud { sku: string  qty: int }
     event Touched { qty: int }
     commandHandler Touch(itemId: Item id) { let i = Item.get(itemId)  emit Touched { qty: i.qty } }
   }}

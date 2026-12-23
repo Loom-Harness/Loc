@@ -71,6 +71,7 @@ import { AUTH_BASE_PATH } from "../util/api-base.js";
 import { DEV_AUTH_ENV } from "../util/dev-claims.js";
 import { type EmissionSink, emissionSink } from "../util/emission-sink.js";
 import { type HatchFile, splitHatches } from "../util/hatch.js";
+import { inLanguageOf } from "../util/naming.js";
 import {
   resourceEnvEndpointVar,
   resourceEnvUrlVar,
@@ -89,7 +90,7 @@ import { ARTIFACT_PATHS, messageCatalogPath, openApiPath } from "./artifact-path
 import { renderAsyncApi } from "./asyncapi.js";
 import { renderSystemBriefs } from "./briefs.js";
 import { renderDataSourcesMd } from "./datasources.js";
-import { contextForEmission, systemForEmission } from "./deployable-view.js";
+import { contextForEmission, systemForEmission, systemForSchema } from "./deployable-view.js";
 import { type DevIdpTokenSource, type DevIdpUser, renderE2EFile } from "./e2e-render.js";
 import { healthPath, renderGatewayProject } from "./gateway.js";
 import { collectGiveUps, type GiveUpReport } from "./give-up-report.js";
@@ -271,10 +272,20 @@ export function generateSystems(model: Model, options: GenerateSystemOptions = {
  *  above is the single-document shorthand that still does its own
  *  lower + enrich. */
 export function generateSystemsFromLoom(
-  loom: EnrichedLoomModel,
+  authored: EnrichedLoomModel,
   options: GenerateSystemOptions = {},
 ): SystemEmission {
-  if (options.verifyIr) assertLoomModelVerifies(loom, "generateSystemsFromLoom");
+  return inLanguageOf(authored, () => generateSystemsFromLoomIn(authored, options));
+}
+
+function generateSystemsFromLoomIn(
+  authored: EnrichedLoomModel,
+  options: GenerateSystemOptions = {},
+): SystemEmission {
+  if (options.verifyIr) assertLoomModelVerifies(authored, "generateSystemsFromLoom");
+  // What only frozen backends host is composed from its lowered view
+  // everywhere (schema, catalogs, docs), not in the backend's tree alone.
+  const loom: EnrichedLoomModel = { ...authored, systems: authored.systems.map(systemForSchema) };
   const out = emissionSink("system/index");
   // One recorder for the whole model — systems share one flat output map
   // (same pattern as traceability below), so a single recorder's paths
@@ -1337,7 +1348,7 @@ function renderKeycloakRealm(sys: SystemIR): string {
     //
     // The TENANCY claim is a uuid, not `demo-<field>` (#26): every registry's
     // self-scope matches `<registry>.id = <claim>` only for a uuid claim, so a
-    // `demo-org-id` tenant could never see its own registry row.  It is the
+    // `demo-tenant-id` tenant could never see its own registry row.  It is the
     // same `DEMO_TENANT_ID` enrichment seeds a first-boot registry row with
     // (`src/ir/enrich/demo-tenant.ts`), so the demo user starts with a tenant.
     demoAttributes[f.name] =

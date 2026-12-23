@@ -214,6 +214,26 @@
       "status": 200,
       "body": [
         {
+          "action": "create",
+          "actor": null,
+          "at": "<timestamp>",
+          "auditId": "<volatile:key>",
+          "changes": [
+            {
+              "after": "SH-1",
+              "before": null,
+              "field": "code"
+            },
+            {
+              "after": false,
+              "before": null,
+              "field": "dispatched"
+            }
+          ],
+          "correlationId": "<volatile:key>",
+          "operationId": "<volatile:key>"
+        },
+        {
           "action": "dispatch",
           "actor": null,
           "at": "<timestamp>",

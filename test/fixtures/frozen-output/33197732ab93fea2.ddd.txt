@@ -4,7 +4,7 @@ system FulfillmentSys {
       event OrderPlaced { order: Order id, at: datetime }
       event PaymentRegistered { order: Order id, amount: int }
       event FulfillmentCancelled { order: Order id }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         status: string
         create() { }
       }

@@ -22,7 +22,7 @@ import { generateSystemFilesUnchecked } from "../../_helpers/generate.js";
 const sys = (alphaRoute: string, betaRoute: string) => `
 system RouteFloor {
   subdomain Work { context Ops has handlers {
-    aggregate Job has crud { name: string }
+    aggregate Job is optimisticallyConcurrent, has crud { name: string }
   } }
   api OpsApi has routes(of: Work)
   storage pg { type: postgres }

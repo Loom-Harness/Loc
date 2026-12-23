@@ -5,9 +5,9 @@
 system Roster {
   subdomain Core {
     context Teams has handlers {
-      aggregate Player has crud { name: string }
+      aggregate Player is optimisticallyConcurrent, has crud { name: string }
       valueObject Rank { tier: string  points: int }
-      aggregate Team has crud {
+      aggregate Team is optimisticallyConcurrent, has crud {
         name: string
         roster: Player id[]
         contains badges: Badge[]

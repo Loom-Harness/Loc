@@ -21,7 +21,7 @@
 // its own `JSON.parse(JSON.stringify(…))`.
 
 import { isBuiltinShared } from "../../util/builtin-type-names.js";
-import { snake } from "../../util/naming.js";
+import { inLanguageOf, snake } from "../../util/naming.js";
 import { PRINCIPAL_ROLE } from "../../util/principal.js";
 import { createRequestRecord } from "../plan/create-request.js";
 import { instanceReadsOf } from "../plan/instance-view.js";
@@ -240,7 +240,9 @@ export interface ContractValueObject {
   context?: string;
   /** A built-in (`Money`, `Currency`): the contexts that carry a copy of it. */
   carriers?: string[];
-  fields: ContractField[];
+  /** An `internal` field is not here.  `writeOnly`: a `secret` field, which a
+   *  client sends and no read answers. */
+  fields: (ContractField & { writeOnly?: true })[];
   derived: ContractField[];
   /** The invariants a client validates before sending (`classifyForWire`). */
   invariants: { expr: ExprIR; guard?: ExprIR; message?: MessageIR }[];
@@ -551,6 +553,14 @@ export function buildFrontendContract(
   model: EnrichedLoomModel,
   sys: EnrichedSystemIR,
   reads?: ReadonlySet<string>,
+): FrontendContract {
+  return inLanguageOf(model, () => buildFrontendContractIn(model, sys, reads));
+}
+
+function buildFrontendContractIn(
+  model: EnrichedLoomModel,
+  sys: EnrichedSystemIR,
+  reads: ReadonlySet<string> | undefined,
 ): FrontendContract {
   const at = `system ${sys.name}`;
   const served = exposedContexts(sys);
@@ -878,12 +888,16 @@ function valueObjectContract(
   at: string,
   carriers?: readonly string[],
 ): ContractValueObject {
-  const available = new Set(vo.fields.map((f) => f.name));
+  const fields = vo.fields.filter((f) => f.access !== "internal");
+  const available = new Set(fields.map((f) => f.name));
   return {
     name: vo.name,
     ...(context !== undefined ? { context } : {}),
     ...(carriers !== undefined ? { carriers: [...carriers] } : {}),
-    fields: vo.fields.map((f) => as<ContractField>(fieldIR, f, `${at}.${f.name}`)),
+    fields: fields.map((f) => ({
+      ...as<ContractField>(fieldIR, f, `${at}.${f.name}`),
+      ...(f.access === "secret" ? { writeOnly: true as const } : {}),
+    })),
     derived: vo.derived.map((d) =>
       as<ContractField>(
         field,

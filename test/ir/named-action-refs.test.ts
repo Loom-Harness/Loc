@@ -87,7 +87,7 @@ describe("action→action lowering (Fix 1)", () => {
   it('lowers a bare sibling-action call to `target: "action"` (not private-operation)', async () => {
     const page = await buildPage(`
       system Demo {
-        subdomain S { context C has handlers { aggregate Order { code: string } } }
+        subdomain S { context C has handlers { aggregate Order is optimisticallyConcurrent { code: string } } }
         ui Web {
           page P {
             route: "/p"
@@ -112,7 +112,7 @@ describe("action→action lowering (Fix 1)", () => {
   it("keeps a non-matching bare call as a function / private-operation (no over-capture)", async () => {
     const page = await buildPage(`
       system Demo {
-        subdomain S { context C has handlers { aggregate Order { code: string } } }
+        subdomain S { context C has handlers { aggregate Order is optimisticallyConcurrent { code: string } } }
         ui Web {
           page P {
             route: "/p"
@@ -136,7 +136,7 @@ describe("action→action lowering (Fix 1)", () => {
   it('resolves a 3-action transitive chain A→B→C, each arm a `target: "action"` call', async () => {
     const page = await buildPage(`
       system Demo {
-        subdomain S { context C has handlers { aggregate Order { code: string } } }
+        subdomain S { context C has handlers { aggregate Order is optimisticallyConcurrent { code: string } } }
         ui Web {
           page P {
             route: "/p"
@@ -227,8 +227,8 @@ describe("loom.missing-effect-marker (async-actions-and-effects.md Stage 2b)", (
     expect(diags).toContain("loom.missing-effect-marker");
   });
 
-  it("does NOT flag a repository finder call (`Order.active()` — a read)", async () => {
-    const diags = await actionDiags(withApi(`action go() { Order.active() }`));
+  it("does NOT flag a repository finder call (`Order.all()` — a read)", async () => {
+    const diags = await actionDiags(withApi(`action go() { Order.all() }`));
     expect(diags).not.toContain("loom.missing-effect-marker");
   });
 
@@ -290,11 +290,11 @@ describe("loom.missing-effect-marker (async-actions-and-effects.md Stage 2b)", (
   });
 
   it("does NOT flag a PRIVATE operation (only public mutating ops require a marker)", async () => {
-    const diags = await actionDiags(`
+    const { model, errors } = await parseString(`
       system Demo {
         subdomain S {
           context C has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               code: string
               status: string
               private operation touch() { status := "x" }
@@ -322,6 +322,9 @@ describe("loom.missing-effect-marker (async-actions-and-effects.md Stage 2b)", (
         }
       }
     `);
+    // A private operation has no api route, so the page may not call it at all.
+    expect(errors.join("\n")).toContain("Operation 'touch' is not declared");
+    const diags = validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code);
     expect(diags).not.toContain("loom.missing-effect-marker");
   });
 
@@ -405,7 +408,7 @@ describe("loom.effect-in-lambda (fable-elmish-frontend.md §8)", () => {
       withApi(
         `action go() { toast("x") }`,
         ``,
-        `body: Stack { Table { rows: Order.active(), Column { "Code", o => Text { o.code } } } }`,
+        `body: Stack { Table { rows: Order.all(), Column { "Code", o => Text { o.code } } } }`,
       ),
     );
     expect(diags).not.toContain("loom.effect-in-lambda");
@@ -417,7 +420,7 @@ describe("loom.effect-in-lambda (fable-elmish-frontend.md §8)", () => {
     // scope, so it is exempt — the gate must not break this feature.
     const diags = await lambdaDiags(`
       system S {
-        subdomain M { context C has handlers { aggregate Order { status: string } } }
+        subdomain M { context C has handlers { aggregate Order is optimisticallyConcurrent { status: string } } }
         api CApi has routes(of: M)
         ui WebApp {
           api C: CApi
@@ -442,7 +445,7 @@ describe("loom.effect-in-lambda (fable-elmish-frontend.md §8)", () => {
     // Button.onClick in the same page is still gated.
     const diags = await lambdaDiags(`
       system S {
-        subdomain M { context C has handlers { aggregate Order { status: string } } }
+        subdomain M { context C has handlers { aggregate Order is optimisticallyConcurrent { status: string } } }
         api CApi has routes(of: M)
         ui WebApp {
           api C: CApi
@@ -495,12 +498,12 @@ describe("loom.effect-in-lambda (fable-elmish-frontend.md §8)", () => {
     expect(diags).toContain("loom.effect-in-lambda");
   });
 
-  it("does NOT fire on a READ (finder) call in a lambda (`e => Order.active()`)", async () => {
+  it("does NOT fire on a READ (finder) call in a lambda (`e => Order.all()`)", async () => {
     // Only a MUTATING command (operation / create / destroy) is a remote write;
     // a `find` is a read and stays legal inside a value lambda — the arm must
     // not over-fire and reject data access.
     const diags = await lambdaDiags(
-      withApi(``, ``, `body: Stack { Button { "Go", onClick: e => Order.active() } }`),
+      withApi(``, ``, `body: Stack { Button { "Go", onClick: e => Order.all() } }`),
     );
     expect(diags).not.toContain("loom.effect-in-lambda");
   });

@@ -17,6 +17,7 @@ export {
   checkRecordTypeCalls,
 } from "./builder-call.js";
 export { checkBypassPlacement } from "./bypass-placement.js";
+export { checkCallStatements } from "./call-statement.js";
 export { checkCallableBodies } from "./callable-bodies.js";
 export { checkCallableSites } from "./callable-sites.js";
 export { checkCanExprs } from "./can-expr.js";
@@ -36,7 +37,7 @@ export {
 export { checkDuplicateNames } from "./duplicates.js";
 export { checkEventStreamNames } from "./event-stream.js";
 export { checkFailStatements } from "./fail-statement.js";
-export { checkForeignNames } from "./foreign-names.js";
+export { checkForeignNames, checkSubscriptionNameClashes } from "./foreign-names.js";
 export { checkFrames } from "./frame.js";
 export { checkGenericCarriers, checkSelfType } from "./generics.js";
 export { checkHandlerBodies } from "./handlers.js";
@@ -106,8 +107,8 @@ export {
 export { checkTemplateHoles } from "./template.js";
 export { checkDurationConstructors } from "./temporal.js";
 export {
-  checkOrgContextSurface,
   checkTenancyDecls,
+  checkTenantContextSurface,
 } from "./tenancy.js";
 export { checkTestPlacement } from "./test-placement.js";
 export { checkTimers } from "./timer.js";
@@ -143,6 +144,7 @@ export {
   checkTheme,
   checkUi,
 } from "./ui.js";
+export { checkUiAggregateCalls } from "./ui-aggregate-calls.js";
 export { checkUnhandledResults } from "./unhandled-result.js";
 export { checkUnions } from "./unions.js";
 export { checkUseHandles } from "./use-handle.js";

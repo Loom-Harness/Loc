@@ -200,12 +200,24 @@ export function lowerUi(
       return;
     }
     const none = v.$type === "NameRef" && v.name === "none";
-    const env: Env = { locals: new Map(), user, stores: storeIndex, ui: true };
+    const env: Env = {
+      locals: new Map(),
+      user,
+      stores: storeIndex,
+      modulePermissions,
+      ui: true,
+    };
     frames.push(none ? { area } : { area, markup: lowerExpr(v, env) });
   };
   const subframes: SubframeIR[] = [];
   const lowerSubframe = (clause: SubframeClause, area: string[]): void => {
-    const env: Env = { locals: new Map(), user, stores: storeIndex, ui: true };
+    const env: Env = {
+      locals: new Map(),
+      user,
+      stores: storeIndex,
+      modulePermissions,
+      ui: true,
+    };
     subframes.push({ area, markup: lowerExpr(clause.value, env) });
   };
   const collectArea = (
@@ -230,9 +242,16 @@ export function lowerUi(
     if (m.$type === "Page") pages.push(lowerPage(m, user, storeIndex, modulePermissions));
     else if (m.$type === "Area") collectArea(m, []);
     else if (m.$type === "FrameClause") lowerFrame(m, []);
-    else if (m.$type === "Component") components.push(lowerComponent(m, user, storeIndex));
+    else if (m.$type === "Component")
+      components.push(lowerComponent(m, user, storeIndex, modulePermissions));
     else if (m.$type === "Store") {
-      const env: Env = { locals: new Map(), user, stores: storeIndex, ui: true };
+      const env: Env = {
+        locals: new Map(),
+        user,
+        stores: storeIndex,
+        modulePermissions,
+        ui: true,
+      };
       stores.push(lowerStore(m, env));
     } else if (m.$type === "UiApiParam") {
       apiParams.push({
@@ -422,7 +441,12 @@ function lowerPage(
   };
 }
 
-export function lowerComponent(c: Component, user?: UserIR, stores?: Env["stores"]): ComponentIR {
+export function lowerComponent(
+  c: Component,
+  user?: UserIR,
+  stores?: Env["stores"],
+  modulePermissions?: PermissionDeclIR[],
+): ComponentIR {
   const params = c.params.map((param) => ({
     name: param.name,
     type: lowerType(param.type),
@@ -450,7 +474,7 @@ export function lowerComponent(c: Component, user?: UserIR, stores?: Env["stores
   // `currentUser` read in a component body is the same session read and
   // must lower to a resolved `current-user` ref — otherwise it stays
   // unresolved and escapes `loom.current-user-needs-auth-ui`.
-  let env: Env = { locals: new Map(), user, stores, ui: true };
+  let env: Env = { locals: new Map(), user, stores, modulePermissions, ui: true };
   for (const param of c.params) {
     env = withLocal(env, param.name, "param", lowerType(param.type));
   }

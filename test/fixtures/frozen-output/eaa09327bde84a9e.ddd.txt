@@ -3,7 +3,7 @@ system Files {
   api FApi has routes(of: S)
   subdomain S {
     context Ctx has handlers {
-      aggregate Doc has crud {
+      aggregate Doc is optimisticallyConcurrent, has crud {
         name: string
         blob: File
         thumb: File?

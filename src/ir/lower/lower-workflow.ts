@@ -98,6 +98,7 @@ import {
   lowerExprInContext,
   lowerPortCall,
   passType,
+  remoteApiCall,
 } from "./lower-expr.js";
 import {
   computeSaves,
@@ -903,7 +904,7 @@ function lowerWorkflowStatementInner(
     return { stmt: null, pre: body.statements, envAfter: body.envAfter };
   }
   if (isWithStmt(stmt)) {
-    // `organizationContext.org` and `currentUser` lower; the AST validator
+    // `currentTenant` and `currentUser` lower; the AST validator
     // refuses every other provider, and a `currentUser` value that is neither
     // `cause` nor a declared service principal.
     if (stmt.provider === "currentUser") {
@@ -923,11 +924,11 @@ function lowerWorkflowStatementInner(
     const body = lowerWorkflowStatements(stmt.body, env, aggsByName, reposByName, repoForAgg);
     return {
       stmt: {
-        kind: "with-org",
+        kind: "with-tenant",
         org,
         body: body.statements,
         // A block saves what it dirties at its own end, rows bound before it
-        // included: the save then runs in the block's org.
+        // included: the save then runs in the block's tenant.
         savesInScope: ifBranchSaves(body.statements, repoForAgg, outerAggregate(env, aggsByName)),
       },
       envAfter: env,
@@ -1571,6 +1572,12 @@ function lowerWorkflowStatementInner(
         const verb = lv.tail[0]!;
         const verbDef = findVerb(resourceKind, verb);
         const args = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
+        // An operation of an in-system api the resource is bound to is the
+        // typed call, its answer discarded.
+        const api = boundApiOf(lv.head, env).boundApi;
+        const argNames = (lv.args ?? []).map((a) => a.name || undefined);
+        const remote = api ? remoteApiCall(api, lv.head, verb, args, argNames) : undefined;
+        if (remote) return { stmt: { kind: "resource-call", call: remote.call }, envAfter: env };
         return {
           stmt: {
             kind: "resource-call",

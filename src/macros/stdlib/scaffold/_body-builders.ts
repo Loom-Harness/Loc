@@ -53,6 +53,8 @@ import {
   callExpr,
   canExpr,
   cloneTypeHead,
+  declaredProperties,
+  inheritedDerived,
   intLit,
   lambda,
   memberAccess,
@@ -1149,7 +1151,7 @@ function valueObjectColumns(
   vo: ValueObject,
 ): PartColumn[] {
   const out: PartColumn[] = [];
-  for (const lf of propertiesOf(vo.members)) {
+  for (const lf of propertiesOf(vo.members).filter(isApiVisible)) {
     if (lf.type.array) continue;
     const name = String(lf.name);
     const label = `${labelPrefix} ${humanize(name)}`;
@@ -1176,7 +1178,7 @@ function valueObjectRows(
   vo: ValueObject,
 ): Array<{ name?: string; value: Expression }> {
   const out: Array<{ name?: string; value: Expression }> = [];
-  for (const lf of propertiesOf(vo.members)) {
+  for (const lf of propertiesOf(vo.members).filter(isApiVisible)) {
     if (lf.type.array) continue;
     const name = String(lf.name);
     const label = `${labelPrefix} ${humanize(name)}`;
@@ -1376,8 +1378,12 @@ function propertiesOf(members: readonly { $type: string }[]): Property[] {
   return members.filter((m): m is Property => m.$type === "Property");
 }
 
+/** The getters of `agg`, inherited ones first, as its response carries them. */
 function derivedPropsOf(agg: Aggregate): DerivedProp[] {
-  return agg.members.filter((m): m is DerivedProp => m.$type === "DerivedProp");
+  return [
+    ...inheritedDerived(agg),
+    ...agg.members.filter((m): m is DerivedProp => m.$type === "DerivedProp"),
+  ];
 }
 
 /** The most columns a scaffolded LIST shows beside its label column.  The list
@@ -1423,18 +1429,18 @@ export interface ListShape {
  *    field would as readily pick a foreign key as a name).
  *  - The stored fields `display` reads directly are already on screen inside
  *    the label, so they do not get a column of their own.
- *  - The `auditable` bookkeeping fields in {@link AUDIT_LIST_HIDDEN} drop.
+ *  - The `timestamped` / `attributed` bookkeeping fields in {@link AUDIT_LIST_HIDDEN} drop.
  *  - At most {@link MAX_LIST_COLUMNS} data columns remain, in declaration
  *    order. */
 export function listShapeForAggregate(agg: Aggregate): ListShape {
   const label = listLabelFor(agg);
   const caps = (agg as { [CAPABILITIES_TAG]?: string[] })[CAPABILITIES_TAG] ?? [];
-  const audited = caps.includes("auditable");
+  const stamped = caps.includes("timestamped") || caps.includes("attributed");
   const shown = new Set<string>(label ? [label.name, ...labelReads(agg, label)] : []);
   const props = userFacingProperties(agg).filter(
     (p) =>
       !shown.has(String(p.name)) &&
-      !(audited && p.access === "managed" && AUDIT_LIST_HIDDEN.has(String(p.name))),
+      !(stamped && p.access === "managed" && AUDIT_LIST_HIDDEN.has(String(p.name))),
   );
   return { label, columns: columnsFromProperties(props).slice(0, MAX_LIST_COLUMNS) };
 }
@@ -1458,7 +1464,7 @@ function listLabelFor(agg: Aggregate): ListLabel | undefined {
   const label: ListLabel = { name: "display", derived: true };
   const reads = [...new Set(labelReads(agg, label))];
   const only =
-    reads.length === 1 ? propertiesOf(agg.members).find((p) => p.name === reads[0]) : undefined;
+    reads.length === 1 ? declaredProperties(agg).find((p) => p.name === reads[0]) : undefined;
   return only
     ? { ...label, sortField: String(only.name), sortFieldServerSortable: serverSortable(only) }
     : label;
@@ -1471,7 +1477,7 @@ function labelReads(agg: Aggregate, label: ListLabel): string[] {
   if (!label.derived) return [];
   const d = derivedPropsOf(agg).find((x) => x.name === label.name);
   if (!d) return [];
-  const props = new Set(propertiesOf(agg.members).map((p) => String(p.name)));
+  const props = new Set(declaredProperties(agg).map((p) => String(p.name)));
   const out: string[] = [];
   for (const node of AstUtils.streamAst(d.expr)) {
     if (node.$type === "NameRef") {
@@ -1492,8 +1498,13 @@ function labelReads(agg: Aggregate, label: ListLabel): string[] {
  *  scaffold` over a `tenantOwned`/`softDeletable` aggregate would otherwise
  *  emit an uncompilable frontend.  Applied at the crud aggregate
  *  list/detail sites. */
-function apiVisibleProperties(members: readonly { $type: string }[]): Property[] {
-  return propertiesOf(members).filter((p) => p.access !== "internal" && p.access !== "secret");
+function apiVisibleProperties(agg: Aggregate): Property[] {
+  return declaredProperties(agg).filter(isApiVisible);
+}
+
+/** Whether the wire carries `p`: neither `internal` nor `secret`. */
+function isApiVisible(p: Property): boolean {
+  return p.access !== "internal" && p.access !== "secret";
 }
 
 /** The aggregate-root properties a scaffold LIST column / DETAIL row renders:
@@ -1504,7 +1515,7 @@ function apiVisibleProperties(members: readonly { $type: string }[]): Property[]
  *  column on every list is noise.  It stays on the wire, the DTOs, and the
  *  update forms' precondition plumbing; only the display bodies drop it. */
 function userFacingProperties(agg: Aggregate): Property[] {
-  return apiVisibleProperties(agg.members).filter((p) => !isConcurrencyToken(agg, p));
+  return apiVisibleProperties(agg).filter((p) => !isConcurrencyToken(agg, p));
 }
 
 /** True iff `p` is the field the `versioned` capability contributes (spliced by
@@ -1516,7 +1527,11 @@ function userFacingProperties(agg: Aggregate): Property[] {
  *  renders. */
 function isConcurrencyToken(agg: Aggregate, p: Property): boolean {
   const caps = (agg as { [CAPABILITIES_TAG]?: string[] })[CAPABILITIES_TAG] ?? [];
-  return caps.includes("versioned") && p.access === "token" && p.name === VERSIONED_TOKEN_FIELD;
+  return (
+    caps.includes("optimisticallyConcurrent") &&
+    p.access === "token" &&
+    p.name === VERSIONED_TOKEN_FIELD
+  );
 }
 
 /** Dispatch a field's display `kind` from its AST type.  Arrays never have a
@@ -1532,7 +1547,7 @@ function kindForType(type: TypeRef, voAsText: boolean): ColumnKind | null {
     // cell/row renders as `IdLink(of: <Agg>)`, whose markup is a link to the
     // aggregate's conventional `/<plural-snake>/{id}` detail route — but the
     // principal has no `aggregate User`, so no `/users` route is ever
-    // registered and `auditable`'s `createdBy`/`updatedBy` link straight into
+    // registered and `timestamped` / `attributed`'s `createdBy`/`updatedBy` link straight into
     // the router's catch-all.  (Live today on a checked-in model:
     // `https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/models/claimshub-v3.ddd` emits eight `/users/${…}` links
     // across its list and detail pages.)  Render it for what it is instead —

@@ -36,7 +36,6 @@ import {
 } from "../../util/observe-ambient.js";
 import {
   camelId,
-  listCallName,
   opCreate,
   opDestroy,
   opGetById,
@@ -45,10 +44,9 @@ import {
 } from "../../util/openapi-ids.js";
 import { PARSE_SERVICE, parseMethod } from "../../util/parse-methods.js";
 import {
-  ORG_CONTEXT_ACCESSOR,
-  ORG_CONTEXT_ORG,
+  CURRENT_TENANT_ACCESSOR,
   PRINCIPAL_IS_SYSTEM,
-  PRINCIPAL_OPERATING_ORG,
+  PRINCIPAL_OPERATING_TENANT,
   PRINCIPAL_ROLE,
 } from "../../util/principal.js";
 import { PROVENANCE_LINEAGE_FIELD } from "../../util/provenance-carrier.js";
@@ -70,6 +68,7 @@ import { apiCoveredSubdomain } from "../api-subdomain.js";
 import { declaredInheritanceOf, declaredShapeOf } from "../binding-layout.js";
 import { auditEntryCandidate, isAuditEntryKeyword } from "../builtin-audit-entries.js";
 import { catalogueEntry, isPermissionPosition } from "../catalogue.js";
+import { projectSystemMembers } from "../composed-roots.js";
 import { eventStreamUnionAggregate } from "../event-stream-ast.js";
 import { declaredCreateParams, factoryArgs, namedEventLogCreate } from "../factory-call.js";
 import type {
@@ -1040,8 +1039,8 @@ export class Elaborator {
           ...(enums.length > 1 ? { candidates: enums } : {}),
         };
     }
-    if (name === "currentUser" || name === ORG_CONTEXT_ACCESSOR)
-      return Ty.record({ of: "principal", ref: user });
+    if (name === "currentUser") return Ty.record({ of: "principal", ref: user });
+    if (name === CURRENT_TENANT_ACCESSOR) return Ty.prim("string");
     // A bare role / permission of the catalogues is its wire string.
     if (catalogueEntry(name, node) || (!isPermissionPosition(node) && this.index.hasRole(name)))
       return Ty.prim("string");
@@ -1695,7 +1694,7 @@ export class Elaborator {
         )
           return row;
         if (opId === camelId(opDestroy(agg.name))) return Ty.never;
-        if (opId === listCallName(agg.name)) {
+        if (opId === this.index.listCall(agg.name)) {
           return implicitAllPaged(agg)
             ? { kind: "generic", ctor: "paged", arg: row }
             : Ty.array(row);
@@ -2000,12 +1999,13 @@ export class Elaborator {
     // `Sales.permissions.x` — another subdomain's permission (row 373).
     if (!ms.call && ms.member === "permissions" && !scope.lookup(name)) {
       const next = e.suffixes[1];
-      const sys = AstUtils.getContainerOfType(node, isSystem);
       if (
         next &&
         isMemberSuffix(next) &&
         !next.call &&
-        sys?.members.some((m) => m.$type === "Subdomain" && (m as { name?: string }).name === name)
+        projectSystemMembers(node).some(
+          (m) => m.$type === "Subdomain" && (m as { name?: string }).name === name,
+        )
       ) {
         this.types.set(ms, Ty.unknown("not-a-value"));
         return { t: Ty.prim("string"), consumed: 2 };
@@ -2434,7 +2434,7 @@ export class Elaborator {
         );
       }
       case "principal": {
-        if (name === PRINCIPAL_OPERATING_ORG || name === ORG_CONTEXT_ORG) return Ty.prim("string");
+        if (name === PRINCIPAL_OPERATING_TENANT) return Ty.prim("string");
         // `currentUser.isSystem` — the built-in system-principal flag (ruling D1).
         if (name === PRINCIPAL_IS_SYSTEM) return Ty.prim("bool");
         // `currentUser.copy` in an `observe` body: the copy of the caller.

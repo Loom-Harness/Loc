@@ -14,6 +14,7 @@ import {
   type ValidationChecks,
 } from "langium";
 import { diagMessage } from "../diagnostics/messages.js";
+import { inLanguageOf } from "../util/naming.js";
 import { apiCoveredSubdomainName } from "./api-subdomain.js";
 import type { DddServices } from "./ddd-module.js";
 import type {
@@ -32,6 +33,7 @@ import type {
   Ui,
 } from "./generated/ast.js";
 import { isSystem, isUserBlock } from "./generated/ast.js";
+import { projectLanguage } from "./language-terms.js";
 import { checkBuiltinAggregateUses } from "./validators/builtin-aggregates.js";
 import { composedRoots } from "./validators/composition.js";
 import { checkImportPlacement, checkLanguageVersion } from "./validators/file-statements.js";
@@ -50,6 +52,7 @@ import {
   checkBytesTypes,
   checkCallableBodies,
   checkCallableSites,
+  checkCallStatements,
   checkCanExprs,
   checkChannels,
   checkComponent,
@@ -91,7 +94,6 @@ import {
   checkMigrations,
   checkModelText,
   checkNullableReceivers,
-  checkOrgContextSurface,
   checkPageLinks,
   checkPayloads,
   checkPermissionImplies,
@@ -123,8 +125,10 @@ import {
   checkStorageType,
   checkStoreActionCallArgs,
   checkStringPlaceholders,
+  checkSubscriptionNameClashes,
   checkTemplateHoles,
   checkTenancyDecls,
+  checkTenantContextSurface,
   checkTernaryExprs,
   checkTestBodyCallArgs,
   checkTestPlacement,
@@ -138,6 +142,7 @@ import {
   checkTransportTypePositions,
   checkTypeReferences,
   checkUi,
+  checkUiAggregateCalls,
   checkUncheckedPlacement,
   checkUnhandledResults,
   checkUnions,
@@ -146,6 +151,7 @@ import {
   checkUseHandles,
   checkUserVisibleConcat,
   checkValueMenus,
+  checkValueObject,
   checkWorkflowExplicitSave,
 } from "./validators/index.js";
 import { withModelContentsCache } from "./validators/model-contents.js";
@@ -539,12 +545,13 @@ export class DddValidator {
     guard("unknown-name-refs", model, () => checkUnknownNameRefs(model, accept, this.services));
     // Row 510: a declaration of another context is named `Context.Name`.
     guard("foreign-names", model, () => checkForeignNames(model, accept));
+    guard("subscription-names", model, () => checkSubscriptionNameClashes(model, accept));
     // `published`: what a context opens to the others, and what it requires.
     guard("published", model, () => checkPublished(model, accept));
     guard("foreign-internal", model, () => checkForeignInternal(model, accept));
-    // `organizationContext` — the operating-scope accessor admits `.org`
+    // `currentTenant` — the operating-scope accessor admits `.tenant`
     // only, and never on a `ui` (no switch gate there).
-    guard("org-context-surface", model, () => checkOrgContextSurface(model, accept));
+    guard("current-tenant-surface", model, () => checkTenantContextSurface(model, accept));
     // Primitive conversion expressions (`string(x)`, `money(d)`):
     // restrict to the infallible (source, target) pairs.  Fallible
     // parses (`int("42")`) and narrowing (`int(longValue)`) are
@@ -577,6 +584,8 @@ export class DddValidator {
     // The repository verbs' shape rules and the retired-verb cutover
     // (D-REPO-VERBS).  See `validators/repo-verbs.ts`.
     guard("repo-verbs", model, () => checkRepoVerbs(model, accept));
+    guard("call-statements", model, () => checkCallStatements(model, accept));
+    guard("ui-aggregate-calls", model, () => checkUiAggregateCalls(model, accept));
     // The callable legality table: the grammar's callable fragments
     // accept the whole modifier/clause surface at every site, so an excluded
     // modifier reports WHY (`CALLABLE_SITES`) instead of failing as an
@@ -596,6 +605,11 @@ export class DddValidator {
     for (const m of model.members) {
       if (m.$type === "BoundedContext") {
         guard("context", m, () => checkContext(m, accept));
+      }
+      // A value object at the model root is the one declaration `checkContext`
+      // checks that may also stand outside a context.
+      if (m.$type === "ValueObject") {
+        guard("value-object", m, () => checkValueObject(m, accept));
       }
     }
     // Bare top-level `context` keeps its legacy loose meaning and is checked
@@ -846,7 +860,8 @@ export function registerValidationChecks(services: DddServices): void {
   const registry = services.validation.ValidationRegistry;
   const validator = services.validation.DddValidator;
   const checks: ValidationChecks<DddAstType> = {
-    Model: validator.check.bind(validator),
+    Model: (model, accept) =>
+      inLanguageOf(projectLanguage(model), () => validator.check(model, accept)),
   };
   registry.register(checks, validator);
 }

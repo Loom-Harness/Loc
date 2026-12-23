@@ -36,6 +36,7 @@ import { area } from "../../macros/api/ui-factories.js";
 import { resolveMacroArgs } from "../../macros/expander.js";
 import { builtinCapabilities } from "../../macros/prelude.js";
 import { lookupMacro } from "../../macros/registry.js";
+import { inLanguageOf } from "../../util/naming.js";
 import { renderHeader, wordedCalls } from "../decl-header.js";
 import {
   type Aggregate,
@@ -55,6 +56,7 @@ import {
   type Page,
   type Ui,
 } from "../generated/ast.js";
+import { projectLanguage } from "../language-terms.js";
 import { atColumn, joinDecls, printStructural } from "../print/index.js";
 
 const DEST_PROP = "$destination" as const;
@@ -92,6 +94,11 @@ export interface UnfoldResult {
  * etc.) — the caller should fall back to no action rather than
  * surfacing a broken refactor. */
 export function unfoldMacro(document: LangiumDocument, call: MacroCall): UnfoldResult | undefined {
+  // The macro runs again here, so it names things in the project's dictionary.
+  return inLanguageOf(projectLanguage(call), () => unfoldMacroIn(document, call));
+}
+
+function unfoldMacroIn(document: LangiumDocument, call: MacroCall): UnfoldResult | undefined {
   const host = findCallHost(call);
   if (!host) return undefined;
   const hostKind = hostKindOf(host);
@@ -233,7 +240,7 @@ export function unfoldMacro(document: LangiumDocument, call: MacroCall): UnfoldR
 }
 
 /** Unfold a typed-capability application (`is tenantOwned` /
- * `is auditable` — typed-capabilities.md) into its member source: the
+ * `is timestamped, attributed` — typed-capabilities.md) into its member source: the
  * capability's fields / filter / stamp members are printed into the
  * implementing aggregate's body and the name is removed from the `with`
  * clause.  Mirrors the expander's `expandCapability` semantics:
@@ -299,7 +306,7 @@ function capabilityNameIsReferenced(document: LangiumDocument, name: string): bo
 
 /** Resolve a capability name the way the expander's inventory does:
  * a `capability <name>` declared in this document wins; the built-in
- * prelude (`auditable` / `softDeletable` / `tenantOwned`) is the
+ * prelude (`timestamped` / `attributed` / `softDeletable` / `tenantOwned`) is the
  * fallback default. */
 function resolveCapabilityForUnfold(
   document: LangiumDocument,
@@ -668,6 +675,10 @@ export function enumerateScaffoldPageUnfolds(
   document: LangiumDocument,
   call: MacroCall,
 ): PageUnfoldOption[] {
+  return inLanguageOf(projectLanguage(call), () => scaffoldPageUnfolds(document, call));
+}
+
+function scaffoldPageUnfolds(document: LangiumDocument, call: MacroCall): PageUnfoldOption[] {
   const host = findCallHost(call);
   if (!host || hostKindOf(host) !== "ui") return [];
   const macro = lookupMacro(call.name);

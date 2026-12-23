@@ -97,11 +97,7 @@ import {
   PRINCIPAL_COPY_MEMBER,
 } from "../../util/observe-ambient.js";
 import { PARSE_SERVICE, parseMethod } from "../../util/parse-methods.js";
-import {
-  ORG_CONTEXT_ACCESSOR,
-  ORG_CONTEXT_ORG,
-  PRINCIPAL_OPERATING_ORG,
-} from "../../util/principal.js";
+import { CURRENT_TENANT_ACCESSOR, PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
 import { QUEUE_STATS_TYPE } from "../../util/queue-stats.js";
 import {
   CHANGES_FN,
@@ -157,6 +153,7 @@ import {
   findPortByName,
   findValueObjectByName,
   inAggregate,
+  inheritedFunction,
   lowerAtom,
   lowerCandidate,
   lowerType,
@@ -599,10 +596,9 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
     const sub = subdomainNamed(chain, chain.head.name);
     if (sub) {
       const decl = subdomainPermissions(sub).find((d) => d.name === second.member);
-      let recv: ExprIR = lit(
-        "string",
-        decl ? decl.runtimeString : `__unknown_permission__:${second.member}`,
-      );
+      let recv: ExprIR = decl
+        ? lit("string", decl.runtimeString)
+        : unknownPermissionLit(second.member, chain);
       let recvType: TypeIR = { kind: "primitive", name: "string" };
       for (let i = 2; i < chain.suffixes.length; i++) {
         const out = applySuffixToRecv(recv, recvType, chain.suffixes[i]!, env);
@@ -633,7 +629,7 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
       // Unknown permission name — leave a sentinel string so the
       // validator surfaces a clear diagnostic; downstream rendering
       // still has a typed expression.
-      permIR = lit("string", `__unknown_permission__:${first.member}`);
+      permIR = unknownPermissionLit(first.member, chain);
     }
     let recv = permIR;
     let recvType: TypeIR = { kind: "primitive", name: "string" };
@@ -678,40 +674,6 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
         type: recvType,
       };
     }
-    for (let i = 1; i < chain.suffixes.length; i++) {
-      const out = applySuffixToRecv(recv, recvType, chain.suffixes[i]!, env);
-      recv = out.recv;
-      recvType = out.recvType;
-    }
-    return recv;
-  }
-  // Probe: `organizationContext.org` — the OPERATING-scope accessor.  One
-  // accessor on the surface, one execution-context frame underneath: `.org`
-  // lowers to the derived principal member `currentUser.operatingOrg`, so every
-  // backend's existing principal threading (the `current-user` ref — auth params, ambient
-  // accessors, `usesUser` detection) carries it with no new plumbing, and the
-  // value itself is set in exactly one place per backend — the auth
-  // middleware's fail-closed switch gate.  Unshadowable, like `currentUser`.
-  // Any other shape (a bare `organizationContext`, another member, a call) is
-  // refused at the AST (`loom.org-context-surface`) and left to fall through.
-  if (
-    first &&
-    isMemberSuffix(first) &&
-    !first.call &&
-    isNameRef(chain.head) &&
-    chain.head.name === ORG_CONTEXT_ACCESSOR &&
-    first.member === ORG_CONTEXT_ORG
-  ) {
-    const userShape: TypeIR = { kind: "entity", name: USER_SHAPE_NAME, declKind: "principal" };
-    const memberType: TypeIR = { kind: "primitive", name: "string" };
-    let recv: ExprIR = {
-      kind: "member",
-      receiver: { kind: "ref", name: "currentUser", refKind: "current-user", type: userShape },
-      member: PRINCIPAL_OPERATING_ORG,
-      receiverType: userShape,
-      memberType,
-    };
-    let recvType: TypeIR = memberType;
     for (let i = 1; i < chain.suffixes.length; i++) {
       const out = applySuffixToRecv(recv, recvType, chain.suffixes[i]!, env);
       recv = out.recv;
@@ -1218,34 +1180,14 @@ function applySuffixToRecv(
       }
     }
     if (recv.kind === "ref" && recv.refKind === "resource" && recv.resourceApiName) {
-      const ops = findApiOperations(recv.resourceApiName);
-      const opDef = ops?.find((o) => operationCallName(o) === ms.member);
-      if (opDef) {
-        const callIR: ExprIR = {
-          kind: "call",
-          callKind: "remote-api-op",
-          name: ms.member,
-          args,
-          ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
-          remoteApiOp: {
-            resourceName: recv.resourceName ?? recv.name,
-            apiName: recv.resourceApiName,
-            operationId: opDef.id,
-            method: opDef.method,
-            path: opDef.path,
-            params: opDef.params.map((p) => ({ name: p.name, location: p.location, type: p.type })),
-            errorStatuses: [...opDef.errorStatuses],
-          },
-        };
-        // A 204 (destroy) has no success body.  There is no `void` primitive in
-        // the IR, so it falls back to `string` exactly as the existing void
-        // resource verbs (`put` / `enqueue` / `send`) do in `verbResultType`.
-        // Consistent, but a known wart: `let x = orders.destroyOrder(id)` will
-        // type-check against a value that isn't there.  Minting a real `void`
-        // primitive touches every backend's TypeTarget — its own change.
-        const resultType: TypeIR = opDef.responseType ?? { kind: "primitive", name: "string" };
-        return { recv: callIR, recvType: resultType };
-      }
+      const remote = remoteApiCall(
+        recv.resourceApiName,
+        recv.resourceName ?? recv.name,
+        ms.member,
+        args,
+        argNames,
+      );
+      if (remote) return { recv: remote.call, recvType: remote.resultType };
       // Unknown operation: fall through so the call lowers as a `free` call and
       // the IR validator reports it precisely, rather than lowering silently.
     }
@@ -3038,6 +2980,42 @@ function hasIdBinding(env: Env): boolean {
   );
 }
 
+/** The typed call `<resource>.<operationId>(…)` on a resource bound to an
+ *  in-system api, or `undefined` when the api serves no such operation.  Read
+ *  by the expression path and by a workflow's bare call statement, so the two
+ *  lower to the same node. */
+export function remoteApiCall(
+  apiName: string,
+  resourceName: string,
+  operationId: string,
+  args: ExprIR[],
+  argNames: (string | undefined)[],
+): { call: ExprIR; resultType: TypeIR } | undefined {
+  const opDef = findApiOperations(apiName)?.find((o) => operationCallName(o) === operationId);
+  if (!opDef) return undefined;
+  const call: ExprIR = {
+    kind: "call",
+    callKind: "remote-api-op",
+    name: operationId,
+    args,
+    ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
+    remoteApiOp: {
+      resourceName,
+      apiName,
+      operationId: opDef.id,
+      method: opDef.method,
+      path: opDef.path,
+      params: opDef.params.map((p) => ({ name: p.name, location: p.location, type: p.type })),
+      errorStatuses: [...opDef.errorStatuses],
+    },
+  };
+  // A 204 (destroy) has no success body.  There is no `void` primitive in the
+  // IR, so it falls back to `string` as the void resource verbs (`put` /
+  // `enqueue` / `send`) do in `verbResultType`: `let x = orders.destroyOrder(id)`
+  // type-checks against a value that is not there.
+  return { call, resultType: opDef.responseType ?? { kind: "primitive", name: "string" } };
+}
+
 /** `{ boundApi }` when the resource handle `name` binds an in-system `api`
  *  (M-T4.8), else `{}` — spread into a `resourceOp` so the IR validator can
  *  refuse a raw verb on such a resource (`loom.resource-verb-invalid`). */
@@ -3128,6 +3106,25 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   // A page's `use` handle is the read it names.
   const use = env.uses?.get(name);
   if (use) return use;
+  // `currentTenant` — the OPERATING-scope accessor: the id of the tenant the
+  // request operates in.  One accessor on the surface, one execution-context
+  // frame underneath: it lowers to the derived principal member
+  // `currentUser.operatingTenant`, so every backend's existing principal
+  // threading (the `current-user` ref — auth params, ambient accessors,
+  // `usesUser` detection) carries it with no new plumbing, and the value is set
+  // in exactly one place per backend — the auth middleware's fail-closed switch
+  // gate.  Unshadowable, like `currentUser`.  A member or call on it is refused
+  // at the AST (`loom.tenant-context-surface`).
+  if (name === CURRENT_TENANT_ACCESSOR) {
+    const userShape: TypeIR = { kind: "entity", name: USER_SHAPE_NAME, declKind: "principal" };
+    return {
+      kind: "member",
+      receiver: { kind: "ref", name: "currentUser", refKind: "current-user", type: userShape },
+      member: PRINCIPAL_OPERATING_TENANT,
+      receiverType: userShape,
+      memberType: { kind: "primitive", name: "string" },
+    };
+  }
   // `currentUser` magic identifier — resolves to a synthetic entity
   // shape backed by the system's `user { ... }` block.  Always wins
   // over locals so a let-binding can't shadow it.  When no user block
@@ -3287,7 +3284,7 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   //   `exprUsesCurrentUser()` tests `refKind === "current-user"`, so an
   //   `unknown` here makes `loom.stamp-principal-without-auth` (phase ⑦,
   //   principal-guard-checks.ts) blind to the very model it exists to refuse.
-  //   `aggregate X is auditable` on a deployable with no auth then validated
+  //   `aggregate X is attributed` on a deployable with no auth then validated
   //   `0 error(s), 0 warning(s)` and emitted a DANGLING principal reference on
   //   all five backends — elixir `undefined variable "current_user"`, node
   //   `TS2304`, dotnet `CS0103`, java `cannot find symbol`, python a
@@ -3320,6 +3317,17 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
     };
   }
   return { kind: "ref", name, refKind: "unknown" };
+}
+
+/** The literal an undeclared `permissions.<name>` lowers to: a sentinel string
+ *  no principal holds, which `loom.unknown-permission` refuses. */
+function unknownPermissionLit(name: string, node: AstNode): ExprIR {
+  return {
+    kind: "literal",
+    lit: "string",
+    value: `__unknown_permission__:${name}`,
+    origin: originFor(node),
+  };
 }
 
 /** The target of a call `resolveCallKind` classified, with the payload its
@@ -3376,6 +3384,7 @@ function resolveCallKind(
       }
     }
   }
+  if (inheritedFunction(env.aggregate, name)) return "function";
   // Value-object constructor (only when a context is in scope).
   if (env.ctx) {
     for (const m of env.ctx.members) {

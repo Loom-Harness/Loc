@@ -88,10 +88,11 @@ export const messages = {
     declared: unknown;
   }) =>
     `Workflow '${p.workflow}': '${p.create}' declares result type '${p.declared}', which a workflow ` +
-    `route cannot answer yet. Supported: an 'X id', 'string', 'int', 'long' or 'bool', a payload ` +
-    `record, an aggregate (answered as its response), the workflow itself ('return this', its ` +
-    `instance state), or a union of these with at least one 'error' variant.  A value-object, ` +
-    `money, decimal or date/time result is not answered yet — return it inside a payload.`,
+    `route cannot answer yet. Supported on its own: an 'X id', 'string', 'int', 'long' or ` +
+    `'bool', or the workflow itself ('return this', its instance state).  A payload record or an ` +
+    `aggregate (answered as its response) is supported only as a success variant of a union ` +
+    `with an 'error' variant ('T or E').  A value-object, money, decimal or date/time result is ` +
+    `not answered yet in either form.`,
   "loom.workflow-return-type-unsupported#handler": (p: { label: unknown; declared: unknown }) =>
     `${p.label} declares result '${p.declared}', which its route cannot answer yet.  An expected-` +
     `failure result's success variants may be an 'X id', 'string', 'int', 'long' or 'bool', a ` +
@@ -368,12 +369,8 @@ export const messages = {
     suggestion?: unknown;
   }) =>
     `${p.owner}: repository '${p.repoName}' has no method '${p.method}'.${didYouMean(p.suggestion)}  A repository declares no reads of its own: read with get / find(id), getBy / findBy over a declared \`unique (…)\` key, or find / all over a criterion or retrieval.`,
-  "loom.workflow-load-array-unsupported": (p: {
-    owner: unknown;
-    repoName: unknown;
-    method: unknown;
-  }) =>
-    `${p.owner}: '${p.repoName}.${p.method}(...)' returns an array; a 'let' over a repository read binds a single row (or none, as 'T?').  Iterate the rows with 'for x in ${p.repoName}.all(…) { … }', or use get.`,
+  "loom.workflow-load-array-unsupported": (p: { owner: unknown; aggName: unknown }) =>
+    `${p.owner}: '${p.aggName}.all()' reads the whole table, and a workflow reads a list only through a criterion or a retrieval.  Read the rows with '${p.aggName}.all(<Criterion>(…))', bound by a 'let' or written straight after 'for x in'; to read every row, declare 'criterion Every of ${p.aggName} = true' and write '${p.aggName}.all(Every)'.  To bind one row, use get / getBy / find.`,
   "loom.workflow-run-unknown-repository#workflow-a-criterion-query": (p: {
     owner: unknown;
     repoName: unknown;
@@ -398,7 +395,7 @@ export const messages = {
   }) =>
     `${p.owner}: retrieval '${p.retrievalName}' is over '${p.target}', but '${p.repoName}' is a repository for '${p.aggName}'.`,
   "loom.workflow-foreach-source": (p: { owner: unknown; var: unknown }) =>
-    `${p.owner}: 'for ${p.var} in ...' must iterate a 'let xs = Repo.all(...)' result (the only aggregate array in v1).`,
+    `${p.owner}: 'for ${p.var} in …' iterates only the rows of a criterion or retrieval read: write '<Aggregate>.all(<Criterion>(…))' straight after 'in', or bind it with a 'let' first and iterate that name ('criterion Every of <Aggregate> = true' reads every row).  No other value can be iterated here.`,
   "loom.workflow-foreach-unknown-binding#workflow-in-for-references": (p: {
     owner: unknown;
     var: unknown;
@@ -528,8 +525,8 @@ export const messages = {
     joined: unknown;
   }) =>
     `${p.owner}: 'send ${p.record}' reaches '${p.handler}', which names 'isolation(${p.level})', but the send joins the block's transaction, which runs at ${p.joined}.  Declare the workflow 'transactional(${p.level})', or drop the handler's 'isolation'.`,
-  "loom.workflow-load-array-unsupported#handler": (p: { repoName: unknown }) =>
-    `'${p.repoName}.all()' in a handler body reads the whole table, and no repository emits an unbounded load to run it (the implicit 'all()' is paged).  Read the rows with '${p.repoName}.all(<Criterion>(…))'.`,
+  "loom.workflow-load-array-unsupported#handler": (p: { aggName: unknown }) =>
+    `'${p.aggName}.all()' in a handler body reads the whole table, and no repository emits an unbounded load to run it (the implicit 'all()' is paged).  Read the rows with '${p.aggName}.all(<Criterion>(…))'; to read every row, declare 'criterion Every of ${p.aggName} = true' and write '${p.aggName}.all(Every)'.`,
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-framework-checks.ts — the Flutter action-body
   // gap (§18 sentinels: the `TODO(flutter full-parity)` arms in

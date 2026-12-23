@@ -4,7 +4,8 @@
 //
 // `Orders` reads three aggregates of its sibling `Customers`:
 //   - `Customer` masks `email` unless the caller is a manager, and its
-//     `contact()` answers the masked value, so a call of it is masked too;
+//     `contact()` answers the masked value, so a call of it is masked too, while
+//     `greeting()` reads no masked field and is answered to everyone;
 //   - `Vault` is read-gated to managers (`policy { read Vault requires … }`);
 //   - `Dossier` has a row rule that hides the sealed ones.
 // All are `tenantOwned`, so their tenant floor applies to the read too.
@@ -28,11 +29,11 @@ system SiblingReadPolicy {
   subdomain Sales {
     tenancy using Org
     context Accounts has handlers {
-      aggregate Org { name: string }
+      aggregate Org is optimisticallyConcurrent { name: string }
     }
 
     context Customers has handlers {
-      aggregate Customer is tenantOwned {
+      aggregate Customer is tenantOwned, optimisticallyConcurrent {
         name: string
         email: string mask unless currentUser.role == manager
         create(name: string, email: string) {
@@ -40,14 +41,15 @@ system SiblingReadPolicy {
           email := email
         }
         function contact(): string = email
+        function greeting(): string = "Dear " + name
       }
-      aggregate Vault is tenantOwned {
+      aggregate Vault is tenantOwned, optimisticallyConcurrent {
         code: string
         create(code: string) {
           code := code
         }
       }
-      aggregate Dossier is tenantOwned {
+      aggregate Dossier is tenantOwned, optimisticallyConcurrent {
         title: string
         pages: int
         sealed: bool
@@ -65,7 +67,7 @@ system SiblingReadPolicy {
     }
 
     context Orders has handlers {
-      aggregate Order is tenantOwned {
+      aggregate Order is tenantOwned, optimisticallyConcurrent {
         item: string
         customer: Customers.Customer id
         vault: Customers.Vault id?
@@ -86,6 +88,7 @@ system SiblingReadPolicy {
         customerEmail: string?
         emailLength: int?
         contact: string?
+        greeting: string?
         vaultCode: string?
         dossierTitle: string?
         from Order as o
@@ -97,6 +100,7 @@ system SiblingReadPolicy {
                customerEmail = c.email,
                emailLength = c.email.length,
                contact = c.contact(),
+               greeting = c.greeting(),
                vaultCode = v.code,
                dossierTitle = d.title
       }
@@ -175,6 +179,7 @@ system SiblingReadPolicy {
     expect(lamp.customerEmail).toBe("ada@acme.test")
     expect(lamp.emailLength).toBe(13)
     expect(lamp.contact).toBe("ada@acme.test")
+    expect(lamp.greeting).toBe("Dear Ada")
     expect(lamp.vaultCode).toBe("V-1")
     expect(lamp.dossierTitle).toBe("open")
     expect(api.vaultCount.list().n).toBe(1)
@@ -211,6 +216,8 @@ system SiblingReadPolicy {
     expect(lamp2.customerEmail).toBe(null)
     expect(lamp2.emailLength).toBe(null)
     expect(lamp2.contact).toBe(null)
+    // A function that reads no masked field is not hidden with the others.
+    expect(lamp2.greeting).toBe("Dear Ada")
     expect(lamp2.vaultCode).toBe(null)
     expect(api.vaultCount.list().n).toBe(0)
   }

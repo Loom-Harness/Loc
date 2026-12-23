@@ -6,6 +6,7 @@
 
 export const anchors: Readonly<Record<string, string>> = {
   "loom.import-not-found": "01-lexical-structure.md#import--multi-file-source",
+  "loom.import-unread": "01-lexical-structure.md#import--multi-file-source",
   "loom.import-misplaced": "01-lexical-structure.md#import--multi-file-source",
   "loom.block-key-missing": "01-lexical-structure.md#separators",
   "loom.block-key-duplicate": "01-lexical-structure.md#separators",
@@ -38,6 +39,7 @@ export const anchors: Readonly<Record<string, string>> = {
 
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
   "loom.foreign-name-unqualified": "02-systems-and-topology.md#foreign-names",
+  "loom.foreign-name-clash": "02-systems-and-topology.md#foreign-names",
   "loom.published-carries-internal": "02-systems-and-topology.md#published-declarations",
   "loom.published-root-level": "02-systems-and-topology.md#published-declarations",
   "loom.foreign-internal-declaration": "02-systems-and-topology.md#published-declarations",

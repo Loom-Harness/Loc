@@ -15,13 +15,13 @@ The stdlib ships three families:
 - **Cross-cutting capabilities** — `softDelete` /
   `softDeleteByDefault`.  Add soft-delete behaviour via
   the [capability surface](capabilities.md).  (Audit is the builtin
-  `capability auditable`, not a macro; see below.)
+  `capability timestamped` / `attributed`, not a macro; see below.)
 
 Macros are applied with `has <macro>(<args>)` on the host
 declaration:
 
 ```ddd
-aggregate Order is auditable has crud {   // `is`: builtin capability; `has`: macro
+aggregate Order is timestamped, attributed has crud {   // `is`: builtin capability; `has`: macro
   subject: string
 }
 
@@ -66,7 +66,7 @@ ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: react }
 
 ```ddd
 QueryView { of: SalesApi.getOrderById(id: id), single: true, … }
-QueryView { of: SalesApi.getOrderHistory(id: id), … }     // `has handlers`, audited aggregate
+QueryView { of: SalesApi.getOrderHistory(id: id), … }     // `has handlers`, change-audited aggregate
 QueryView { of: SalesApi.listFulfillmentInstances(), … }  // `has handlers`, observable workflow
 ```
 
@@ -130,7 +130,7 @@ Every choice below is derived from the aggregate and its repository — nothing
 is configured, and `unfold` shows the result as ordinary page source.
 
 ```ddd
-aggregate Ticket is auditable {
+aggregate Ticket is timestamped, attributed {
   number: string
   subject: string
   status: TicketStatus = Open
@@ -146,7 +146,7 @@ policy { read Ticket requires currentUser.role == agent }
 - **List columns.** The row's label — `derived display: string`, the name
   every `X id` picker already shows — is the first column and the link to
   Detail, so there is no raw-id column (an aggregate with no `display` keeps
-  one).  The fields `display` reads (`number`, `subject`) and `auditable`'s
+  one).  The fields `display` reads (`number`, `subject`) and `timestamped` / `attributed`'s
   `updatedAt` / `createdBy` / `updatedBy` get no column, and at most six data
   columns follow in declaration order.  Detail still shows every field.
 
@@ -465,7 +465,7 @@ ordinary query handlers, and `routes` routes them at the paths the derived
 surface serves them on, so the explicit route owns the slot:
 
 ```ddd
-// an audited aggregate `Order`
+// an change-audited aggregate `Order`
 query GetOrderHistoryQuery { id: Order id }
 queryHandler GetOrderHistory(query: GetOrderHistoryQuery): AuditEntry[] {
   let h = Order.history(query.id)
@@ -606,7 +606,7 @@ one parameter per writable user field, and a body that assigns each
 parameter to the matching field.
 
 ```ddd
-aggregate Order has crud {
+aggregate Order is optimisticallyConcurrent, has crud {
   subject: string
   total: decimal
 }
@@ -615,7 +615,7 @@ aggregate Order has crud {
 Source-equivalent:
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   subject: string
   total: decimal
 
@@ -648,7 +648,7 @@ modifier matrix in [`language.md`](language.md)):
 - `secret` **stays on both** — write-only fields still belong in the
   create/update input.
 - Fields contributed by another capability or macro (`createdAt` from
-  `auditable`, `isDeleted` from `softDeletable`, …) are excluded
+  `timestamped`, `isDeleted` from `softDeletable`, …) are excluded
   regardless of access modifier.
 
 `update` mass-assigns **every** field left after those rules, which is
@@ -674,7 +674,7 @@ not a full replacement: a key the body leaves out keeps the stored value,
 value sets the field.
 
 ```ddd
-aggregate Memo has crud {
+aggregate Memo is optimisticallyConcurrent, has crud {
   title: string
   note: string?
 }
@@ -726,6 +726,22 @@ canonical `create`/`destroy`.  Use it when another macro owns the
 create/delete lifecycle, e.g. `has crud(updateOnly: true),
 softDeletable` leaves the soft-delete terminator uncontested.
 
+`crud`'s `update` takes every writable field, containments included, and no
+public operation can take an entity part (`loom.entity-part-param-unsupported`).
+On an aggregate with parts, declare `update` yourself over the other fields:
+a declared member replaces the macro's one of the same name, and `crud` still
+adds `create` and `destroy`.
+
+```ddd
+aggregate Order is optimisticallyConcurrent, has crud {
+  ref: string
+  lines: Line[]
+  entity Line { sku: string  qty: int }
+  operation update(ref: string) { this.ref := ref }
+  operation addLine(sku: string, qty: int) { lines += Line { sku: sku, qty: qty } }
+}
+```
+
 ### `crud` delete under `softDeletable` — `loom.crud-hard-delete`
 
 `softDeletable` is a pure mixin: it adds `isDeleted`/`deletedAt` and the
@@ -738,7 +754,7 @@ legitimate thing to keep. Loom raises the advisory `loom.crud-hard-delete`
 (a `Suggestions:` hint, never an error) so the shape is not a surprise:
 
 ```ddd
-aggregate Account is softDeletable has crud { number: string }
+aggregate Account is softDeletable, optimisticallyConcurrent has crud { number: string }
 // DELETE /accounts/{id}  →  DELETE FROM accounts WHERE id = $1   (row removed)
 ```
 
@@ -746,7 +762,7 @@ To make soft delete the only way out, drop the canonical destroy and add the
 operations:
 
 ```ddd
-aggregate Account is softDeletable has crud(updateOnly: true), softDelete {
+aggregate Account is softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
   number: string
   create(number: string) { number := number }
 }
@@ -769,7 +785,7 @@ the macro:
 policy CatalogManager(): bool =
   currentUser.permissions.contains(permissions.catalogManage)
 
-aggregate Product has crud(requires: CatalogManager) {
+aggregate Product is optimisticallyConcurrent, has crud(requires: CatalogManager) {
   sku: string
 
   // A hand-written member still carries its own gate, as always.
@@ -820,18 +836,18 @@ gate as a `policy` and hand it to the macro
 hand-write the member with its own `requires`.
 ```
 
-## Audit — now the builtin `capability auditable`
+## Audit columns — the builtin `timestamped` / `attributed`
 
-> **Not a macro.** Audit ships as the **builtin `capability auditable`**
-> declared in `src/macros/prelude.ts`; apply it with `is auditable`. See [`capabilities.md`](capabilities.md).
+> **Not macros.** The audit columns ship as **builtin capabilities** declared in
+> `src/macros/prelude.ts`; apply them with `is timestamped, attributed`. See [`capabilities.md`](capabilities.md).
 
-The capability contributes the four canonical audit fields (`createdAt`,
+The capabilities contribute the four canonical audit fields (`createdAt`,
 `updatedAt`, `createdBy`, `updatedBy` — the last two name the principal) and the
 stamping rules that fill them, so there is nothing to declare by hand:
 
 ```ddd
 context Sales {
-  aggregate Order is auditable {
+  aggregate Order is timestamped, attributed, optimisticallyConcurrent {
     subject: string
   }
 }
@@ -858,8 +874,8 @@ capability; the operations are *per-aggregate* (added by `softDelete`).
 
 ```ddd
 context Sales {
-  aggregate Order is softDeletable has softDelete { subject: string }
-  aggregate Public { name: string }            // not soft-deletable
+  aggregate Order is softDeletable, optimisticallyConcurrent has softDelete { subject: string }
+  aggregate Public is optimisticallyConcurrent { name: string }            // not soft-deletable
 }
 ```
 
@@ -869,7 +885,7 @@ context Sales {
 context Sales {
   // filter !this.isDeleted  — carried by the builtin capability
 
-  aggregate Order is softDeletable {
+  aggregate Order is softDeletable, optimisticallyConcurrent {
     subject: string
     isDeleted: bool
     deletedAt: datetime?
@@ -885,7 +901,7 @@ context Sales {
 
   }
 
-  aggregate Public { name: string }
+  aggregate Public is optimisticallyConcurrent { name: string }
 }
 ```
 
@@ -910,20 +926,20 @@ context Sales has softDeleteByDefault(requires: RecordsManager) { … }
 `has sharing` on a `tenantOwned` aggregate X emits its share surface as
 **siblings** of X, into X's context, and tags X `shareable` (what
 `allow share on X` names). Every emitted name carries X. A plain share names
-one person of the row's org; `sharing(partners: P)` adds an org grantee,
+one person of the row's tenant; `sharing(partners: P)` adds a tenant grantee,
 typed by the stdlib's grantee-kind enum `ShareGranteeKind`
 ([`stdlib.md`](stdlib.md#reserved-built-in-names)), so no expansion emits it:
 
 ```ddd
 context Catalog {
-  aggregate Category is tenantOwned has sharing { name: string }
+  aggregate Category is tenantOwned, optimisticallyConcurrent has sharing { name: string }
 }
 ```
 The unfold adds, beside `Category` (abridged — the share aggregate's `create`
 and `revoke()` and the `CategorySharing` rules are elided):
 
 ```ddd
-aggregate CategoryShare is tenantOwned {
+aggregate CategoryShare is tenantOwned, optimisticallyConcurrent {
   category: Category id
   user: string
   write: bool
@@ -932,7 +948,7 @@ aggregate CategoryShare is tenantOwned {
 event CategoryShared { share: CategoryShare id  category: Category id }
 event CategoryUnshared { share: CategoryShare id  category: Category id }
 policy CategoryGranteeIsMe(s: CategoryShare): bool =
-  !s.revoked && (s.user == currentUser.id && s.tenantId == organizationContext.org)
+  !s.revoked && (s.user == currentUser.id && s.tenantId == currentTenant)
 policy CategorySharedWithMe(x: Category): bool =
   exists CategoryShare as s where s.category == x.id && CategoryGranteeIsMe(s)
 ```
@@ -994,7 +1010,7 @@ badly is a printer bug — fix it there, not in the macro.
 ## Cross-references
 
 - [`capabilities.md`](capabilities.md) — the `filter` / `stamp` /
-  `is` surface the builtin `auditable` capability and the
+  `is` surface the builtin `timestamped` capability and the
   `softDelete` macro target.
 - [`page-metamodel.md`](page-metamodel.md) — the page DSL the
   scaffold macros emit.
