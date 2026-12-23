@@ -337,7 +337,6 @@ export function field(
       type,
       provenanced: opts.provenanced ?? false,
       unchecked: false,
-      exposed: false,
       ...(opts.access ? { access: opts.access } : {}),
       ...(sensitivity ? { sensitivity } : {}),
       ...(opts.default ? { default: opts.default } : {}),
@@ -2150,7 +2149,10 @@ export function selfId(): IdRef {
  *  enclosing operator would otherwise rebind. */
 export function paren(inner: Expression): ParenExpr {
   const origin = currentOrigin();
-  const node: ParenExpr = tag(mkAst<ParenExpr>({ $type: "ParenExpr", inner }), origin);
+  const node: ParenExpr = tag(
+    mkAst<ParenExpr>({ $type: "ParenExpr", exposed: false, inner }),
+    origin,
+  );
   setContainer(inner, node, "inner");
   return node;
 }

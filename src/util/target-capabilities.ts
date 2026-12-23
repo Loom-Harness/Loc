@@ -698,7 +698,7 @@ const COMMON_PAIRS: Pick<
   "field:valueobject-collection@entity-part": SUPPORTED,
   "invariant:nested-valueobject@valueobject": SUPPORTED,
   // A channel subscriber holds no principal to evaluate the mask against.
-  "emit:masked-value@channel-event": owned("loom.field-mask-event-channel"),
+  "emit:masked-value@channel-event": owned("loom.mask-flow"),
   // A duplicate-key rejection tells an unprivileged writer the value exists;
   // the check passes a create gated on the mask's own predicate.
   "unique:masked-field@aggregate": owned("loom.field-mask-unique-oracle"),

@@ -13,12 +13,7 @@ export const anchors: Readonly<Record<string, string>> = {
   // --- src/language/validators/types.ts (M-T9.56 drain) --------------------
   "loom.field-mask-principal-without-auth":
     "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
-  "loom.field-mask-event-channel":
-    "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
   "loom.field-mask-event-broker":
-    "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
-  "loom.field-exposed": "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
-  "loom.field-exposed-without-mask":
     "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
   "loom.field-mask-on-part": "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
   "loom.field-mask-on-value-object":

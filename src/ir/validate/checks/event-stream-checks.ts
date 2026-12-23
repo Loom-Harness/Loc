@@ -101,49 +101,6 @@ export function validateEventStreamReads(ctx: BoundedContextIR, diags: LoomDiagn
   });
 }
 
-/** `loom.applier-mask-unmasked-source` — an applier of an event-sourced
- *  aggregate assigns a `mask unless` state field from an event field that
- *  carries no mask.  The event's field answers in clear on the aggregate's
- *  event stream, so the masked value can be read or rebuilt there.  `exposed`
- *  on the state field accepts it; nothing is inferred onto the event field. */
-export function validateApplierMaskSources(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
-  for (const agg of ctx.aggregates) {
-    if (agg.persistedAs !== "eventLog") continue;
-    const masked = new Set(agg.fields.filter((f) => f.maskUnless && !f.exposed).map((f) => f.name));
-    if (masked.size === 0) continue;
-    for (const ap of agg.appliers) {
-      const ev = ctx.events.find((e) => e.name === ap.event);
-      if (!ev) continue;
-      const unmasked = new Set(ev.fields.filter((f) => !f.maskUnless).map((f) => f.name));
-      const reported = new Set<string>();
-      for (const top of ap.statements)
-        walkStmtsDeep(top, (st) => {
-          if (st.kind !== "assign") return;
-          const field = st.target.segments[0];
-          if (field === undefined || !masked.has(field)) return;
-          walkExprDeep(st.value, (e) => {
-            if (e.kind !== "member" || e.receiver.kind !== "ref" || e.receiver.name !== ap.param)
-              return;
-            if (!unmasked.has(e.member) || reported.has(`${field}/${e.member}`)) return;
-            reported.add(`${field}/${e.member}`);
-            diags.push({
-              severity: "error",
-              code: "loom.applier-mask-unmasked-source",
-              message: diagMessage("loom.applier-mask-unmasked-source", {
-                aggregate: agg.name,
-                field,
-                event: ev.name,
-                eventField: e.member,
-              }),
-              source: `${ctx.name}/${agg.name}`,
-              origin: agg.origin ?? ctx.origin,
-            });
-          });
-        });
-    }
-  }
-}
-
 export function validateEventDefaults(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   const stored = new Set(storedEventNames(ctx));
   for (const e of ctx.events) {

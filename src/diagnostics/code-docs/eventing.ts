@@ -42,8 +42,6 @@ export const anchors: Readonly<Record<string, string>> = {
     "10-repositories-and-queries.md#eventsid--an-event-sourced-rows-stream",
   "loom.event-stream-read-placement":
     "10-repositories-and-queries.md#eventsid--an-event-sourced-rows-stream",
-  "loom.applier-mask-unmasked-source":
-    "10-repositories-and-queries.md#eventsid--an-event-sourced-rows-stream",
   "loom.event-stream-not-event-sourced":
     "10-repositories-and-queries.md#eventsid--an-event-sourced-rows-stream",
   "loom.reactor-without-starter": "13-workflows.md#one-event--the-event-reactor",

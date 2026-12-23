@@ -1246,7 +1246,6 @@ function printProperty(node: Property): string {
     node.sensitivity && node.sensitivity.tags.length > 0
       ? ` sensitive(${node.sensitivity.tags.join(", ")})`
       : "";
-  const exposed = node.exposed ? " exposed" : "";
   const access = node.access ? ` ${node.access}` : "";
   // `= <expr>` default clause — grammar places it after the access modifier
   // and before `check` (ddd.langium Property rule), so the expression can't
@@ -1257,7 +1256,7 @@ function printProperty(node: Property): string {
     : "";
   // `mask unless <expr>` — the read mask, grammar-last (after `check`).
   const mask = node.maskUnless ? ` mask unless ${printExpr(node.maskUnless)}` : "";
-  return `${node.name}: ${printTypeRef(node.type)}${provenanced}${exposed}${sensitivity}${access}${def}${check}${mask}`;
+  return `${node.name}: ${printTypeRef(node.type)}${provenanced}${sensitivity}${access}${def}${check}${mask}`;
 }
 
 function printContainment(node: Containment): string {

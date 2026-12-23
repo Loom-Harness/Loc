@@ -1,0 +1,346 @@
+// What a body leaves of a masked value where somebody else reads it: a stored
+// field, an event, or something outside the model.
+//
+// The present caller's right to a masked value says nothing of the next reader,
+// so no `requires` admits one of these.  A value is accepted only where the
+// field that takes it carries at least the same masks, or where it is written
+// `exposed(…)`, which accepts that one exit and warns on every build.
+//
+// `mask-answers.ts` is the other half: what the present caller is answered.
+
+import {
+  conjunctsOf,
+  exprKey,
+  followStores,
+  type Label,
+  type MaskStore,
+} from "../enrich/mask-flow.js";
+import type {
+  BoundedContextIR,
+  ExprIR,
+  FieldIR,
+  StmtIR,
+  SystemIR,
+  WorkflowStmtIR,
+} from "../types/loom-ir.js";
+import type { OriginRef } from "../types/origin.js";
+import { type Body, type BodyKind, eachContextBody } from "../util/bodies.js";
+import { forEachContextExpr } from "../util/model-exprs.js";
+import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
+import { brokerChannelBindings } from "./channel-bindings.js";
+import { type MaskScope, maskScope } from "./mask-scope.js";
+
+type Exit = MaskStore["exit"];
+
+/** Whether an exit can take a masked value: a declared field may carry the
+ *  masks itself; nothing outside the model, and no command, can. */
+const TAKES: Record<Exit, "field" | "nothing"> = {
+  field: "field",
+  newRow: "field",
+  state: "field",
+  event: "field",
+  send: "nothing",
+  resource: "nothing",
+  remoteApi: "nothing",
+  port: "nothing",
+};
+
+/** One masked value left where a reader its mask refuses can read it. */
+export interface MaskedStore {
+  exit: Exit;
+  /** The body that writes it. */
+  unit: string;
+  /** What takes it: `<Entity>.<field>`, or the outside name. */
+  target: string;
+  /** `<Entity>.<member>` of the masked field it was computed from. */
+  via: string;
+}
+
+/** One `exposed(…)` as written. */
+export interface Exposure {
+  /** Where it is written, as a diagnostic names it. */
+  source: string;
+  /** The masked fields it accepts the exit of; empty when it waives none and
+   *  no other rule asks for it. */
+  waives: string[];
+  /** It answers a rule about the field that takes the value (an event log, a
+   *  broker), whatever the value was computed from. */
+  asked: boolean;
+  origin?: OriginRef;
+}
+
+const FOLLOWED = "followed";
+const NO_WRITE = "writes nothing";
+const LISTED_AGAIN = "listed again under the entry point that declares it";
+const NOT_AT_RUN_TIME = "runs in no request";
+const BROWSER = "the browser holds only responses already redacted";
+
+/** Whether a body of each kind can leave a value for somebody else.  Total
+ *  over the kinds, so a new kind of body says which it is. */
+const STORES: Record<BodyKind, typeof FOLLOWED | { not: string }> = {
+  operation: FOLLOWED,
+  create: FOLLOWED,
+  destroy: FOLLOWED,
+  applier: FOLLOWED,
+  observer: FOLLOWED,
+  stamp: FOLLOWED,
+  "domain-service": FOLLOWED,
+  "command-handler": FOLLOWED,
+  "query-handler": FOLLOWED,
+  "workflow-create": FOLLOWED,
+  "workflow-reactor": FOLLOWED,
+  "projection-fold": FOLLOWED,
+  derived: FOLLOWED,
+  function: FOLLOWED,
+  criterion: FOLLOWED,
+  "workflow-primary": { not: LISTED_AGAIN },
+  "handler-answer": { not: LISTED_AGAIN },
+  "create-answer": { not: LISTED_AGAIN },
+  test: { not: NOT_AT_RUN_TIME },
+  "e2e-test": { not: NOT_AT_RUN_TIME },
+  seed: { not: NOT_AT_RUN_TIME },
+  backfill: { not: NOT_AT_RUN_TIME },
+  "field-default": { not: NO_WRITE },
+  "field-mask": { not: NO_WRITE },
+  "param-default": { not: NO_WRITE },
+  invariant: { not: NO_WRITE },
+  "operation-gate": { not: NO_WRITE },
+  "context-filter": { not: NO_WRITE },
+  "write-scope": { not: NO_WRITE },
+  "save-precondition": { not: NO_WRITE },
+  "observer-guard": { not: NO_WRITE },
+  "find-gate": { not: NO_WRITE },
+  "find-filter": { not: NO_WRITE },
+  "criterion-argument": { not: NO_WRITE },
+  "retrieval-filter": { not: NO_WRITE },
+  "projection-filter": { not: NO_WRITE },
+  "projection-gate": { not: NO_WRITE },
+  "projection-shape": { not: NO_WRITE },
+  correlation: { not: NO_WRITE },
+  "workflow-read-gate": { not: NO_WRITE },
+  "policy-gate": { not: NO_WRITE },
+  "policy-condition": { not: NO_WRITE },
+  "policy-row": { not: NO_WRITE },
+  "page-body": { not: BROWSER },
+  "page-title": { not: BROWSER },
+  "page-gate": { not: BROWSER },
+  "menu-meta": { not: BROWSER },
+  "state-init": { not: BROWSER },
+  "component-body": { not: BROWSER },
+  action: { not: BROWSER },
+  frame: { not: BROWSER },
+  notification: { not: BROWSER },
+};
+
+const EXCEPT = Object.fromEntries(
+  Object.entries(STORES).flatMap(([kind, a]) => (a === FOLLOWED ? [] : [[kind, a.not]])),
+);
+
+/** Whether every term of `pred` is among the masks `field` declares. */
+function carries(field: FieldIR | undefined, pred: ExprIR): boolean {
+  if (!field?.maskUnless) return false;
+  const own = new Set(conjunctsOf(field.maskUnless).map(exprKey));
+  return conjunctsOf(pred).every((t) => own.has(exprKey(t)));
+}
+
+const unitOf = (b: Body): string => b.source.split("/").slice(1).join(".");
+
+/** The entity, projection or workflow a body's own members belong to. */
+function ownerOf(b: Body): string | undefined {
+  if (b.kind === "criterion") {
+    return b.decl.targetType.kind === "entity" ? b.decl.targetType.name : undefined;
+  }
+  if (b.kind === "projection-fold") return b.source.split("/")[1];
+  // A part's derived or function sits one level below its aggregate.
+  const path = b.source.split("/");
+  if (b.aggregate) {
+    const part = b.aggregate.parts.find((p) => p.name === path[2]);
+    return part?.name ?? b.aggregate.name;
+  }
+  return b.workflow?.name;
+}
+
+/** Follow every body of `ctx`: what each leaves for somebody else, and the
+ *  `exposed(…)`s each reaches with what they waive. */
+function follow(ctx: BoundedContextIR, scope: MaskScope) {
+  const stores: { store: MaskStore; unit: string }[] = [];
+  const waived = new Map<ExprIR, Label>();
+  eachContextBody(ctx, EXCEPT, (b) => {
+    const unit = unitOf(b);
+    const owner = ownerOf(b);
+    const sinks = {
+      store: (store: MaskStore) => stores.push({ store, unit }),
+      accept: (e: ExprIR, l: Label) => {
+        if (l.size > 0 || !waived.has(e)) waived.set(e, l);
+      },
+    };
+    if (b.form === "stmts") followStores({ stmts: b.stmts }, owner, scope, sinks);
+    else if (b.form === "workflow") {
+      const answers = "returnValue" in b.decl ? b.decl.returnValue : undefined;
+      const body = { workflow: b.stmts, ...(answers ? { answers } : {}) };
+      followStores(body, owner, scope, sinks);
+    } else if (b.form === "expr") {
+      const carried = followStores({ expr: b.expr }, owner, scope, sinks);
+      if (b.kind !== "stamp" || owner === undefined) return;
+      for (const a of b.decl.assignments) {
+        if (a.value !== b.expr || carried.size === 0) continue;
+        stores.push({ store: { exit: "field", owner, field: a.field, carried }, unit });
+      }
+    }
+  });
+  return { stores, waived };
+}
+
+/** Every masked value a body of `ctx` leaves where its mask does not follow,
+ *  once per place written, target and field. */
+export function maskedStores(ctx: BoundedContextIR): MaskedStore[] {
+  const scope = maskScope(ctx, { forOthers: true });
+  const out = new Map<string, MaskedStore>();
+  for (const { store, unit } of follow(ctx, scope).stores) {
+    const field = store.field === undefined ? undefined : scope.fieldOf(store.owner, store.field);
+    for (const [via, pred] of store.carried) {
+      if (TAKES[store.exit] === "field" && carries(field, pred)) continue;
+      const target = store.field === undefined ? store.owner : `${store.owner}.${store.field}`;
+      const key = `${store.at ?? unit}>${target}<${via}`;
+      if (!out.has(key)) out.set(key, { exit: store.exit, unit: store.at ?? unit, target, via });
+    }
+  }
+  return [...out.values()];
+}
+
+/** True when `e` is written `exposed(…)`. */
+const isExposed = (e: ExprIR): boolean => e.kind === "paren" && e.exposed === true;
+
+// ── The event log ────────────────────────────────────────────────────────────
+
+/** One masked state field an applier fills from a readable event field. */
+export interface LoggedInClear {
+  aggregate: string;
+  field: string;
+  event: string;
+  eventField: string;
+}
+
+/** The appliers of `ctx` that fill a masked state field from an event field
+ *  without the mask.  An event-sourced row is stored as its events, and the
+ *  event stream answers each field as declared, so the value is readable there
+ *  whatever the state field says.  The reads written `exposed(…)` are
+ *  returned beside them. */
+export function maskedStateLoggedInClear(ctx: BoundedContextIR): {
+  leaks: LoggedInClear[];
+  accepted: ReadonlySet<ExprIR>;
+} {
+  const leaks = new Map<string, LoggedInClear>();
+  const accepted = new Set<ExprIR>();
+  for (const agg of ctx.aggregates) {
+    if (agg.persistedAs !== "eventLog") continue;
+    for (const ap of agg.appliers) {
+      const event = ctx.events.find((e) => e.name === ap.event);
+      const visit = (field: string, e: ExprIR): void => {
+        const reads: string[] = [];
+        walkExprDeep(e, (n) => {
+          const fromEvent =
+            n.kind === "member" && n.receiver.kind === "ref" && n.receiver.name === ap.param;
+          const clear = fromEvent && event?.fields.find((f) => f.name === n.member);
+          if (clear && !clear.maskUnless) reads.push(clear.name);
+        });
+        if (reads.length === 0) return;
+        if (isExposed(e)) {
+          accepted.add(e);
+          return;
+        }
+        for (const eventField of reads) {
+          const leak = { aggregate: agg.name, field, event: ap.event, eventField };
+          leaks.set(JSON.stringify(leak), leak);
+        }
+      };
+      for (const top of ap.statements) {
+        walkStmtsDeep(top, (s: StmtIR) => {
+          if (s.kind !== "assign") return;
+          const name = s.target.segments[0];
+          const state = agg.fields.find((f) => f.name === name);
+          if (state?.maskUnless) visit(state.name, s.value);
+        });
+      }
+    }
+  }
+  return { leaks: [...leaks.values()], accepted };
+}
+
+// ── The broker ───────────────────────────────────────────────────────────────
+
+/** One masked event field a broker carries. */
+export interface BrokerMask {
+  context: string;
+  channel: string;
+  storage: string;
+  event: string;
+  field: FieldIR;
+  /** The values every `emit` of the event writes into it. */
+  writes: ExprIR[];
+}
+
+/** Whether every `emit` accepts that the field's value is published in clear.
+ *  An event no `emit` raises comes from hand-written code, where nothing can
+ *  be marked, so it is not accepted. */
+export const brokerAccepted = (m: BrokerMask): boolean =>
+  m.writes.length > 0 && m.writes.every(isExposed);
+
+/** Every masked field of an event a deployable's broker carries.  The message
+ *  is published in clear, and the deployable that reads it applies its own
+ *  rules; delivery inside one deployable is not affected. */
+export function brokerMasks(sys: SystemIR): BrokerMask[] {
+  const contexts = new Map(sys.subdomains.flatMap((sd) => sd.contexts).map((c) => [c.name, c]));
+  const out = new Map<string, BrokerMask>();
+  for (const d of sys.deployables) {
+    for (const b of brokerChannelBindings(d, sys)) {
+      const ctx = contexts.get(b.contextName);
+      for (const event of ctx?.events.filter((e) => b.events.includes(e.name)) ?? []) {
+        for (const field of event.fields.filter((f) => f.maskUnless)) {
+          const key = `${b.contextName}/${b.channelName}/${event.name}/${field.name}`;
+          if (out.has(key)) continue;
+          out.set(key, {
+            context: b.contextName,
+            channel: b.channelName,
+            storage: b.storageName,
+            event: event.name,
+            field,
+            writes: emittedInto(ctx!, event.name, field.name),
+          });
+        }
+      }
+    }
+  }
+  return [...out.values()];
+}
+
+/** Every value an `emit` in `ctx` writes into `event`'s `field`. */
+function emittedInto(ctx: BoundedContextIR, event: string, field: string): ExprIR[] {
+  const out: ExprIR[] = [];
+  const take = (s: StmtIR | WorkflowStmtIR): void => {
+    if (s.kind !== "emit" || s.eventName !== event) return;
+    for (const f of s.fields) if (f.name === field) out.push(f.value);
+  };
+  eachContextBody(ctx, EXCEPT, (b) => {
+    if (b.form === "stmts") for (const s of b.stmts) walkStmtsDeep(s, take);
+    if (b.form === "workflow") for (const s of b.stmts) walkWorkflowStmtsDeep(s, take);
+  });
+  return out;
+}
+
+// ── `exposed(…)` ─────────────────────────────────────────────────────────────
+
+/** Every `exposed(…)` in `ctx`'s bodies, with what it accepts. */
+export function exposures(ctx: BoundedContextIR, sys: SystemIR | undefined): Exposure[] {
+  const { waived } = follow(ctx, maskScope(ctx, { forOthers: true }));
+  const asked = new Set<ExprIR>(maskedStateLoggedInClear(ctx).accepted);
+  for (const m of sys ? brokerMasks(sys) : []) for (const w of m.writes) asked.add(w);
+  const out = new Map<ExprIR, Exposure>();
+  forEachContextExpr(ctx, ({ expr, source }) => {
+    if (!isExposed(expr) || out.has(expr)) return;
+    const waives = [...(waived.get(expr)?.keys() ?? [])];
+    const at = expr.origin ? { origin: expr.origin } : {};
+    out.set(expr, { source, waives, asked: asked.has(expr), ...at });
+  });
+  return [...out.values()];
+}
