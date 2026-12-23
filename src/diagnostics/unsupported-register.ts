@@ -139,12 +139,11 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
   {
     code: "loom.datasource-several-databases-unsupported",
     kind: "gap",
-    site: "src/ir/validate/checks/datasource-checks.ts#validateSeveralDatabases",
+    site: "src/ir/validate/checks/workflow-send-checks.ts#checkDelivery",
     what:
-      "a projection reading a context of another database of the same node deployable (the " +
-      "producer's read port is not generated), and a workflow `send` to another database of a " +
-      "`persistence: mikroorm` deployable (the effect-keyed send renders on drizzle only)",
-    mission: "#7514",
+      "a workflow `send` to another database of a `persistence: mikroorm` deployable (the " +
+      "effect-keyed send renders on drizzle only)",
+    mission: "#7843",
   },
   {
     code: "loom.workflow-send-outbox-unsupported",
