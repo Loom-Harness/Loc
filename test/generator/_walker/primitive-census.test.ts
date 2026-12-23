@@ -253,6 +253,12 @@ const DOMAIN = `
 
 // --- cells -------------------------------------------------------------------
 
+/** Primitives a page of this census's one-tenant model cannot place, and the
+ *  fixture that renders each. */
+const PROBED_ELSEWHERE: Readonly<Record<string, string>> = {
+  OrgSwitch: "test/behavioral/org-switch-ui.ddd (needs a tenancy with a membership)",
+};
+
 interface Cell {
   readonly id: string;
   readonly platform: string;
@@ -489,7 +495,7 @@ function censusCell(files: ReadonlyMap<string, string>, cell: Cell, probes: read
 describe("driven-primitive census — every primitive × frontend × pack (M-T9.29)", () => {
   it("the probe table covers every walker primitive exactly", () => {
     const declared = [...WALKER_LAYOUT_PRIMITIVES, ...WALKER_SUB_PRIMITIVES].sort();
-    expect(Object.keys(PROBES).sort()).toEqual(declared);
+    expect([...Object.keys(PROBES), ...Object.keys(PROBED_ELSEWHERE)].sort()).toEqual(declared);
   });
 
   it("every register row names a real primitive and cell", () => {
