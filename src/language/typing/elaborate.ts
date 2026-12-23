@@ -2967,10 +2967,12 @@ function stringifiable(t: Ty): boolean {
 //     this.path != null ? this.bump() + this.path : ""
 //
 // with `private operation bump(): string { path := null }` nulls the field
-// between the test and the use.  (A `function` cannot: it is gated pure by
-// `loom.function-block-impure`.)  So `branchBlocksNarrowing` refuses to narrow
-// any branch carrying a call it cannot prove pure — and, in a chain, any
-// operand between the test and the use carrying one.
+// between the test and the use.  Every other bare call is pure: a `function`
+// is gated so by `loom.function-block-impure`, and a value-object constructor,
+// a duration (`minutes(n)`), a criterion and a policy function change nothing.
+// So `branchBlocksNarrowing` refuses to narrow any branch carrying a call it
+// cannot prove pure (`callMayChangeState`) — and, in a chain, any operand
+// between the test and the use carrying one.
 
 function simplePathKey(e: AstNode | undefined): string | undefined {
   if (!e) return undefined;
@@ -3033,21 +3035,38 @@ function narrowedInChain(chain: BinaryChain, child: AstNode, key: string): boole
   return false;
 }
 
-function branchBlocksNarrowing(branch: AstNode): boolean {
-  const opNames = new Set<string>();
-  for (let c: AstNode | undefined = branch; c; c = c.$container) {
-    if (isAggregate(c) || isEntityPart(c))
-      for (const m of c.members) if (isOperation(m)) opNames.add(m.name);
+/** The operations a bare or `this.` call in `at` can reach: those of the
+ *  enclosing aggregate and part, the aggregate's inherited ones included. */
+function reachableOperations(at: AstNode): Set<string> {
+  const names = new Set<string>();
+  for (let c: AstNode | undefined = at; c; c = c.$container) {
+    if (!isAggregate(c) && !isEntityPart(c)) continue;
+    for (const o of ownerChain(c))
+      for (const m of o.members as AstNode[]) if (isOperation(m)) names.add(m.name);
   }
+  return names;
+}
+
+/** Can the call `n` makes change aggregate state?  A bare call does only when
+ *  it names an operation; a member call is trusted only when it is a scalar
+ *  intrinsic or a collection op that no operation shares its name with. */
+function callMayChangeState(n: AstNode, opNames: ReadonlySet<string>): boolean {
+  if (isCallSuffix(n)) {
+    const chain = n.$container;
+    const head = isPostfixChain(chain) && chain.suffixes[0] === n ? chain.head : undefined;
+    return !isNameRef(head) || opNames.has(head.name);
+  }
+  if (!isMemberSuffix(n) || !n.call) return false;
+  if (opNames.has(n.member)) return true;
+  return !isIntrinsicName(n.member) && !isCollectionOp(n.member) && n.member !== "matches";
+}
+
+function branchBlocksNarrowing(branch: AstNode): boolean {
+  const opNames = reachableOperations(branch);
   const stack: AstNode[] = [branch];
   while (stack.length > 0) {
     const n = stack.pop()!;
-    if (isCallSuffix(n)) return true;
-    if (isMemberSuffix(n) && n.call) {
-      if (opNames.has(n.member)) return true;
-      if (!isIntrinsicName(n.member) && !isCollectionOp(n.member) && n.member !== "matches")
-        return true;
-    }
+    if (callMayChangeState(n, opNames)) return true;
     for (const [k, v] of Object.entries(n)) {
       if (k.startsWith("$")) continue;
       if (Array.isArray(v)) for (const x of v) if (isAstNode(x)) stack.push(x);
@@ -3150,6 +3169,7 @@ function isStatePath(key: string, at: AstNode): boolean {
 function regionKeeps(stmts: readonly Statement[], key: string, at: AstNode): boolean {
   const target = storageKey(key);
   const state = isStatePath(key, at);
+  const opNames = reachableOperations(at);
   const stack: AstNode[] = [...stmts];
   while (stack.length > 0) {
     const n = stack.pop()!;
@@ -3161,8 +3181,7 @@ function regionKeeps(stmts: readonly Statement[], key: string, at: AstNode): boo
         if (target === written || target.startsWith(`${written}.`)) return false;
       }
     }
-    if (state && (isCallSuffix(n) || (isMemberSuffix(n) && n.call && !isPureMemberCall(n))))
-      return false;
+    if (state && callMayChangeState(n, opNames)) return false;
     for (const [k, v] of Object.entries(n)) {
       if (k.startsWith("$")) continue;
       if (Array.isArray(v)) for (const x of v) if (isAstNode(x)) stack.push(x);
@@ -3170,10 +3189,6 @@ function regionKeeps(stmts: readonly Statement[], key: string, at: AstNode): boo
     }
   }
   return true;
-}
-
-function isPureMemberCall(n: MemberSuffix): boolean {
-  return isIntrinsicName(n.member) || isCollectionOp(n.member) || n.member === "matches";
 }
 
 export type { Model, Statement };

@@ -1099,9 +1099,11 @@ Deliberately **not** narrowed — each is conservative, never unsound:
   narrows, since it names no stable location.
 - **A branch containing a call that could mutate the field.** A ternary branch
   is an expression and cannot assign, but it *can* call a sibling `operation`,
-  whose body assigns freely — so a branch carrying any call other than a scalar
-  intrinsic or a collection op does not narrow.  (A block-form `function`
-  is gated pure by the IR validator, but is still excluded for now.)
+  whose body assigns freely — so a branch that calls an operation, or any
+  member that is not a scalar intrinsic or a collection op, does not narrow.  A
+  bare call of anything but an operation changes nothing (a `function`, a
+  value-object constructor, `minutes(n)`), so
+  `limit != null ? t + minutes(limit) : null` narrows.
 
 #### Comparing a nullable money or decimal
 
