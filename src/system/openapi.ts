@@ -337,6 +337,9 @@ interface Used {
   /** The deployable's server refuses a `guid` input that is no uuid, and says
    *  `format: uuid` for it (a frozen backend does neither). */
   uuidGuids: boolean;
+  /** The deployable's platform is not frozen: its server fills a request
+   *  record's defaults and answers a union at the route's declared status. */
+  live: boolean;
 }
 
 /** An object schema over `fields`, `required` listing the ones a client must send. */
@@ -693,6 +696,10 @@ function explicitRoutes(
       const h = routed.handler;
       const paged = routedPagedRun(h);
       const slots = routedParamBindings(route, h, ctx).flatMap((b) => b.slots);
+      // A defaulted field may be left out where the server fills it (a frozen
+      // backend requires it).
+      const mustSend = (s: (typeof slots)[number]): boolean =>
+        s.type.kind !== "optional" && !(doc.used.live && s.default);
       // A parameter is named by its wire name; the raw body and a form's
       // fields and parts are the request body.
       const parameters: Schema[] = slots
@@ -700,7 +707,7 @@ function explicitRoutes(
         .map((s) => ({
           name: s.wire,
           in: s.source,
-          required: s.source === "path" || s.type.kind !== "optional",
+          required: s.source === "path" || mustSend(s),
           schema: schemaFor(s.type, "query", doc.used),
         }));
       if (paged) {
@@ -738,7 +745,7 @@ function explicitRoutes(
               ? new Set(createRequestRequiredNames(ctx.payloads, slot.aggregate))
               : request.patched
                 ? new Set<string>()
-                : new Set(body.filter((b) => b.type.kind !== "optional").map((b) => b.name));
+                : new Set(body.filter(mustSend).map((b) => b.name));
           doc.schemas.set(
             name,
             objectSchema(body, (n) => required.has(n), "request", doc.used),
@@ -754,7 +761,7 @@ function explicitRoutes(
           content: json(
             objectSchema(
               body,
-              (n) => body.some((b) => b.name === n && b.type.kind !== "optional"),
+              (n) => body.some((b) => b.name === n && mustSend(b)),
               "request",
               doc.used,
             ),
@@ -771,7 +778,7 @@ function explicitRoutes(
             s.source === "part" && bytesType(s.type.kind === "optional" ? s.type.inner : s.type)
               ? { type: "string", format: "binary" }
               : schemaFor(s.type, "query", doc.used);
-        const required = parts.filter((s) => s.type.kind !== "optional").map((s) => s.wire);
+        const required = parts.filter(mustSend).map((s) => s.wire);
         operation.requestBody = {
           required: true,
           content: {
@@ -809,6 +816,19 @@ function explicitRoutes(
           description: success.status === 201 ? "Created" : "OK",
           content: json(ref(name)),
         };
+      }
+      // A declared 201 moves the success answer there.  A paged read has one
+      // status, and a frozen backend answers a union at 200.
+      if (
+        success.status === 201 &&
+        success.body !== "id-object" &&
+        !paged &&
+        (h.returnType?.kind !== "union" || doc.used.live)
+      ) {
+        const { content } = (responses[200] ?? {}) as Schema;
+        delete responses[200];
+        delete responses[204];
+        responses[201] = { description: "Created", ...(content ? { content } : {}) };
       }
       const reply = routeReplyPlan(route, h, ctx);
       if (reply) {
@@ -1287,6 +1307,7 @@ function renderOpenApi(
       payloads: new Set(),
       audit: false,
       uuidGuids: factsFor(d.platform)?.frozen === false,
+      live: factsFor(d.platform)?.frozen === false,
     },
   };
   const reqName = requestComponentNamer(merged);

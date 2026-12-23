@@ -8,6 +8,11 @@
 // and the door coalesces it: the body's value when sent, else the default
 // evaluated for this request.
 //
+// A handler route binds a record field by field, off the query string, a header
+// or a form as well as the body, and fills every declared default at the door,
+// a constant included (`requestDefaults`); only the derived request component
+// applies its constants in its own schema.
+//
 // Every door that binds a create request reads this one fact — the derived
 // create route's factory arguments and a handler route's materialised command
 // record alike — so a request answers the same whichever door it comes through.
@@ -52,4 +57,17 @@ export function serverDefaultedFields<F extends RequestFieldWithDefault>(
  *  needs no principal). */
 export function serverDefaultsReadPrincipal(fields: readonly RequestFieldWithDefault[]): boolean {
   return serverDefaultedFields(fields).some((f) => exprUsesCurrentUser(f.default));
+}
+
+/** Every default a request declares, saying which are server-sourced.  A field
+ *  with one may be left off the wire, whichever part of the request carries it;
+ *  the door fills it. */
+export function requestDefaults<F extends RequestFieldWithDefault>(
+  fields: readonly F[],
+): (F & { default: ExprIR; serverSourced: boolean })[] {
+  return fields.flatMap((f) =>
+    f.default === undefined
+      ? []
+      : [{ ...f, default: f.default, serverSourced: isServerSourcedDefault(f.default) }],
+  );
 }

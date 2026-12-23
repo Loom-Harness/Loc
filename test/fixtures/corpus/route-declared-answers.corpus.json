@@ -1,0 +1,6 @@
+{
+  "title": "a hand-written route answers its declarations: `httpStatus -> 201` on a `T or E` result, and a defaulted request field left off the wire",
+  "doc": "payloads",
+  "backends": ["node"],
+  "frozenRefused": ["dotnet", "java", "python", "vanilla"]
+}
