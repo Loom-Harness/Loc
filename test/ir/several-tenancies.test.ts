@@ -86,10 +86,19 @@ describe("the view a tenancy gets", () => {
 
   it("the declared system carries no single tenancy, and a reader that cannot choose throws", async () => {
     const sys = await system(BOTH);
-    expect("tenancy" in sys).toBe(false);
     expect(sys.tenancies.map((t) => t.registryName)).toEqual(["Clinic", "Lab"]);
     expect(() => onlyTenancyView(sys, "this test")).toThrow(/this test reads one tenancy/);
     expect(() => contextView(sys, "Visits")).not.toThrow();
+  });
+
+  it.each([
+    ["one tenancy", twoTenancies(["Lab"])],
+    ["two tenancies", BOTH],
+  ])("reading `tenancy` off the declared system throws, with %s", async (_, src) => {
+    // What a plain-JavaScript caller does; the type refuses it.
+    const sys = await system(src);
+    expect(() => Reflect.get(sys, "tenancy")).toThrow(/is the declared one and has no single tenancy/);
+    expect(Object.keys(sys)).not.toContain("tenancy");
   });
 
   it("with one tenancy the view is the whole system", async () => {

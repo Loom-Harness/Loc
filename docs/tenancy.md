@@ -979,7 +979,8 @@ const homeOrg = String(claims.labId ?? "");
 
 The IR keeps the two apart by type: the declared system (`DeclaredSystemIR`) has
 `tenancies` and no `tenancy`, and every reader of a tenant fact takes a view
-(`SystemIR`, built by `src/ir/util/tenancy-view.ts`). A frozen target refuses
+(`SystemIR`, built by `src/ir/util/tenancy-view.ts`). Reading `tenancy` off the
+declared system throws, for a caller the types don't reach. A frozen target refuses
 several tenancies (`loom.target-frozen-unsupported`).
 
 **Tests.** A `test e2e` block runs in the tenancy of the deployable it names, so

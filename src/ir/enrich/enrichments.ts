@@ -238,6 +238,23 @@ function foldStructuralStatuses(apis: readonly ApiIR[]): Record<string, number> 
   return structuralErrorStatuses;
 }
 
+/** Make reading `tenancy` off the declared system throw.  The type refuses it
+ *  already, but a plain-JavaScript caller of the compiled output would read
+ *  `undefined`, which every tenant fact takes for "this system has no tenancy".
+ *  The property isn't enumerable, so a view (`{ ...sys, tenancy }`) replaces it. */
+function refuseTenancyRead(sys: EnrichedDeclaredSystemIR): EnrichedDeclaredSystemIR {
+  return Object.defineProperty(sys, "tenancy", {
+    enumerable: false,
+    configurable: true,
+    get(): never {
+      throw new Error(
+        `system '${sys.name}' is the declared one and has no single tenancy; ` +
+          "take a view of it (`deployableView`, src/ir/util/tenancy-view.ts)",
+      );
+    },
+  });
+}
+
 /** Enrich `sys` once per tenancy that sees it (`tenancyViews`), so every
  *  derivation below reads a system with one tenancy.  With at most one tenancy
  *  that is the whole system, enriched once.
@@ -257,7 +274,7 @@ function enrichDeclaredSystem(
     enrichSystem(view, rootValueObjects, rootEnums, rootPayloads);
   if (sys.tenancies.length <= 1) {
     const { tenancy: _tenancy, ...enriched } = enrich(tenancyViews(sys)[0]!);
-    return enriched;
+    return refuseTenancyRead(enriched);
   }
   // A second pass over an enriched system starts from its declared contexts.
   const { tenancyViews: _views, ...declared } = sys as EnrichedDeclaredSystemIR;
@@ -271,7 +288,7 @@ function enrichDeclaredSystem(
       .subdomains.flatMap((s) => s.contexts)
       .filter((c) => c.name === name);
   const deployables = enrichDeployables(sys.deployables);
-  return {
+  return refuseTenancyRead({
     ...declared,
     deployables,
     // A view drops the routes to built-ins no live backend serves.
@@ -288,7 +305,7 @@ function enrichDeclaredSystem(
     resourceInterfaces: Object.assign({}, ...views.map((v) => v.resourceInterfaces)),
     structuralErrorStatuses: foldStructuralStatuses(sys.apis),
     tenancyViews: views,
-  };
+  });
 }
 
 function enrichSystem(
