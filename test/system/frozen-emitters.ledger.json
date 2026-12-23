@@ -107,7 +107,6 @@
     "why": "A switch over the call kinds takes the post-freeze port-op arm in its plain-call fall-through; phase 7 refuses a port on every frozen target (decl:port@context), so the arm is unreachable. These contents also carry the page-api-op flow-through and the ReadRepo rename, which this one supersedes for these files.",
     "reviewUntil": "2027-01-19",
     "files": {
-      "src/generator/dotnet/render-expr.ts": "3a231096f3d2dd8c0a3e5d233e832218c8d57bfb7f64ec96daf879665ebf7dac",
       "src/generator/java/render-expr.ts": "f10038046f26cec75560c06f7606c3e39ab9529ad87ddcc3be050ff4a45f1dc0",
       "src/generator/python/render-expr.ts": "c549aebce7a8311af4089ee5412eef21f38ba24fb655ffb219cb5d3c50e8e283"
     }
@@ -145,7 +144,6 @@
     "files": {
       "src/generator/dotnet/workflow-emit.ts": "452e22f6308076bcffba9733a5192f064b6ee5348e2a4353d7584d148ef7566f",
       "src/generator/elixir/domain-service-emit.ts": "55dbeb3189eb84460c015a7279550660991b9a32bbeca0a4f5a3d402af311355",
-      "src/generator/elixir/render-expr.ts": "0701aaba72d00ad1531cb7295fdeb48671d01fd174d367b7a00b78a065e0f6e4",
       "src/generator/elixir/vanilla/save-plan.ts": "6d8a5d6323a9334b48f887b94af3d6f019e5f41f8d1122d8e43cb7db8d9579f1",
       "src/generator/elixir/vanilla/workflow-execution-emit.ts": "17a2d688c6e1f1952d730acbe583be00455930084b3b04d8413b62caf2c09bf8",
       "src/generator/java/emit/workflow.ts": "3b2f39303d57c9734e3bd528c5ed1b9de3351082cc7e274419d90d47582fc814",
@@ -218,11 +216,7 @@
     "files": {
       "src/generator/dotnet/emit/domain-service.ts": "919a16ad7c6e0228867194e3c3a6d0c687e6d016f7c461bbbd9f09ac0ae29dc9",
       "src/generator/dotnet/explicit-handlers-emit.ts": "5584c702f846141da8627c9c18d5f25817b0d6ac51965449a0c3f2abb49659f2",
-      "src/generator/dotnet/workflow-emit.ts": "4b69edf392e593598cd45c4a1f4b52b5902356f9fd13d6e3246aeca718eda365",
-      "src/generator/elixir/domain-service-emit.ts": "bb14307b4a84adac2d64ce3440f3667dd9630c5138fe0ca81f76a3d02bd918d2",
-      "src/generator/elixir/vanilla/workflow-execution-emit.ts": "0744a18d658ed5d5bd75359ce719e77bfa49ed6d2ddeac4c56044e5c2e928df1",
       "src/generator/java/emit/domain-service.ts": "18ec27e40b083b2437c416c02bc044560d30b6627eccfb63d00b27c24300ade7",
-      "src/generator/java/emit/workflow.ts": "cc5b16fdbe7b33b521e90b4d802ae2bb8e1481e40f62f37635f3a77be61b2142",
       "src/generator/java/explicit-handlers-emit.ts": "e7e9ff2bac6ddb9911596f12e601d40d540b03e5f573f0399b3890081de2ac8b",
       "src/generator/python/emit/domain-service.ts": "938d4123ef5a5cd84f7cd87ce983f60fbf24cd8356e7844ea664a127b3fc87b4",
       "src/generator/python/repository-port-builder.ts": "3ac31d801d472d86d790c1521fc1017a357346057f172d96188d2aef680ed48a"
@@ -250,7 +244,6 @@
       "src/generator/dotnet/index.ts": "ce53c37991f45c0cb712a45ef537a014d6efedb77ea14b62f85334e09e8d654b",
       "src/generator/dotnet/render-expr.ts": "d51da30264138df646ebb03fa35206bf378f6a87cf51a73effb2d72a4d078e6f",
       "src/generator/elixir/auth-emit.ts": "c833c963bb02b14ce3ecf9e8424ffbbd14eeb5f4794a01ca70a792283371b037",
-      "src/generator/elixir/render-expr.ts": "5e5b0083d16547168057d4cf3d0c5029dd736b273b9db28d9cf56bb826dc726b",
       "src/generator/feliz/auth-gate.ts": "d922586fe6fb8d29590d30788fab27c8ecd6e51046f2f671f32246e27d8b8dbe",
       "src/generator/java/adapters/api-client.ts": "24255895dca7c6aa582d8ae3041d8113cfbe55ea27ee60b822b135fab3b1c98c",
       "src/generator/java/emit/auth.ts": "16774b92be88e65d7fa630421cd72bc8116f3f911b88d9bf9084bbda794ae9f6",
@@ -267,6 +260,14 @@
       "src/generator/python/by-id-cache-builder.ts": "904001a7fab2689746507539dc4d23fb04a0c64d305bc15d86ca1887559b6fc9",
       "src/generator/python/find-predicate.ts": "7e104ba72d783e51bde2b36de7c22148b138341918354e05c0deeff3dcc9875e",
       "src/generator/python/index.ts": "e149d1e24e9a195cd33d7b5082744451308a416b64148976e5ba9635347054d6"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "one word, tenant (#7204): the header, log fields, OpenAPI text and comments a frozen backend spells follow the shared names; nothing else in the emitted code changes",
+    "reviewUntil": "2027-01-22",
+    "files": {
+      "src/generator/elixir/render-expr.ts": "fc6093bea57916f80060b7e4eedb82811783a281e8f39d94d49782f23a9eee2e"
     }
   }
 ]
