@@ -79,3 +79,8 @@ system EsTenantBypass {
     expect(api.orders.orderEvents(b)).toThrow(404)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Organization { plural: Organizations }
+}

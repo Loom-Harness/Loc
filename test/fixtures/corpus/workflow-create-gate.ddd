@@ -75,3 +75,12 @@ system WorkflowCreateGate {
     expect(api.badges.getById(b).title).toBe("direct")
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Grant { plural: Grants }
+  term Badge { plural: Badges }
+  term Granting { plural: Grantings }
+  term Badging { plural: Badgings }
+  term Both { plural: Boths }
+}

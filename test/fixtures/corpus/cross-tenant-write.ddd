@@ -78,3 +78,8 @@ system CrossTenantWrite {
     expect(api.jobs.close(a)).toThrow(404)
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Job { plural: Jobs }
+}
