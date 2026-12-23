@@ -63,3 +63,15 @@ describe("shadcn v4 chart colours", () => {
     );
   });
 });
+
+// A grouped projection's `<Name>Response` already is the array, so the route hook the
+// chart reads parses with it as it stands (a second `z.array` does not type-check; no
+// compiled or booted tier renders this chart).
+describe("a chart over a grouped projection's route read", () => {
+  it("does not wrap the list schema in a second array", async () => {
+    const files = await generateSystemFiles(forReferencePair(SRC));
+    const routes = files.get("web/src/api/routes.ts")!;
+    expect(routes).toContain("SalesByStatusResponse.parse(r)");
+    expect(routes).not.toContain("z.array(SalesByStatusResponse)");
+  });
+});
