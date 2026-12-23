@@ -872,6 +872,11 @@ function zodForResponseInner(t: TypeIR): string {
   // Inline discriminated union (`A or B`) → its emitted `<Name>Schema` (the
   // schema is emitted per find return that uses it).
   if (t.kind === "union") return unionInstanceName(t.variants);
+  // A `T paged` answer read off an explicit route: the envelope, inline.
+  const paged = pagedReturn(t);
+  if (paged) {
+    return `z.object({ items: z.array(${zodForResponseInner(paged.arg)}), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() })`;
+  }
   const info = wireTypeInfo(t, "response");
   if (info.isNullable) return `${zodForResponseInner(peelNullable(t))}.nullish()`;
   if (info.isCollection) return `z.array(${zodForResponseInner(peelCollection(t))})`;
