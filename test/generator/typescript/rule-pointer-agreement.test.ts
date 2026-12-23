@@ -18,6 +18,7 @@ system Shop {
         invariant withinBudget: spent <= budget * 2
         invariant evenBudget: budget % 2 == 0
         invariant titled: title.length > 0
+        invariant funded: spent > 0 when budget > 0
       }
     }
   }
@@ -33,6 +34,7 @@ describe("node: the wire rung and the domain floor point a rule at the same plac
     ["withinBudget", ""],
     ["evenBudget", "/budget"],
     ["titled", "/title"],
+    ["funded", "/spent"],
   ])("%s → %j", async (rule, pointer) => {
     const all = [...(await generateSystemFiles(SRC)).values()].join("\n");
     const key = `Projects.Project.rule.${rule}`;

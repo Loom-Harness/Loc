@@ -137,7 +137,7 @@ export function domainFloorCode(message: MessageIR | undefined): string | undefi
 
 /** The pointer of a node server's domain-floor entry: the same member its wire
  *  rung names (`ruleMember`). */
-export function nodeRulePointer(rule: Pick<InvariantIR, "expr" | "guard">): string {
+export function nodeRulePointer(rule: Pick<InvariantIR, "expr">): string {
   const member = ruleMember(rule);
   return member === null ? "" : `/${member.replace(/~/g, "~0").replace(/\//g, "~1")}`;
 }

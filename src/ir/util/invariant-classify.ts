@@ -606,10 +606,11 @@ export function pickErrorPath(inv: InvariantIR): string | null {
 }
 
 /** The member a node server's refusal of a rule points at, on the wire rung and
- *  the domain floor alike: the one member the rule (its `when` included) reads,
- *  or null for a rule that reads several, which names no single member.  A form
+ *  the domain floor alike: the one member the rule reads, or null for a rule
+ *  that reads several, which names no single member.  The `when` guard does not
+ *  count: it decides whether the rule applies, not what it judges.  A form
  *  still shows such a rule under a field ({@link pickErrorPath}). */
-export function ruleMember(rule: Pick<InvariantIR, "expr" | "guard">): string | null {
+export function ruleMember(rule: Pick<InvariantIR, "expr">): string | null {
   const members = new Set<string>();
   // A derived field or a `function` of the row reads members the rule does not
   // spell, so the rule names no single one.
@@ -623,7 +624,6 @@ export function ruleMember(rule: Pick<InvariantIR, "expr" | "guard">): string | 
     }
   };
   walkExprDeep(rule.expr, visit);
-  walkExprDeep(rule.guard, visit);
   const [only] = members;
   return members.size === 1 && !readsMore ? only! : null;
 }

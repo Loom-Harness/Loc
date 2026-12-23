@@ -42,7 +42,7 @@
           {
             "code": "problem.domain-floor",
             "message": "Business rule violated",
-            "pointer": "/stay/checkOut"
+            "pointer": "/stay"
           }
         ],
         "instance": "/api/bookings",
@@ -63,7 +63,7 @@
           {
             "code": "problem.domain-floor",
             "message": "Business rule violated",
-            "pointer": "/stay/checkOut"
+            "pointer": "/stay"
           }
         ],
         "instance": "/api/bookings",
@@ -111,7 +111,7 @@
           {
             "code": "problem.domain-floor",
             "message": "Business rule violated",
-            "pointer": "/window/closes"
+            "pointer": "/window"
           }
         ],
         "instance": "/api/bookings",
@@ -158,7 +158,7 @@
           {
             "code": "problem.domain-floor",
             "message": "Business rule violated",
-            "pointer": "/stay/checkOut"
+            "pointer": "/stay"
           }
         ],
         "instance": "/api/bookings/{id}/update",
