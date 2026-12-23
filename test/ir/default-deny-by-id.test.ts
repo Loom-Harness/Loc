@@ -7,9 +7,8 @@
 // The by-id read is gated by the aggregate's read gate —
 // `policy { read T requires <expr> }`, the same line that gates the list read
 // and every find — and an UNGATED one fails closed at runtime (403 on every
-// backend, via the deny gate enrichment synthesises).  The diagnostic stays a
-// WARNING for one release (owner decision 2026-10-11) so existing models keep
-// building.  A read gate silences it.  See the call-site comment in
+// backend, via the deny gate enrichment synthesises), and the diagnostic is an
+// error.  A read gate silences it.  See the call-site comment in
 // `src/ir/validate/checks/default-deny-checks.ts`.
 
 import { describe, expect, it } from "vitest";
@@ -49,14 +48,12 @@ system S {
 }`;
 }
 
-describe("loom.default-deny-by-id-ungated — the ungated by-id read warns (and 403s at runtime)", () => {
+describe("loom.default-deny-by-id-ungated — the ungated by-id read is an error (and 403s at runtime)", () => {
   it("fires under denyByDefault on an aggregate with no read gate", async () => {
     const diags = await diagnose(vault({ enforcement: "denyByDefault" }));
-    // Non-breaking for one release: NOTHING is an error.
-    expect(diags.filter((d) => d.severity === "error")).toEqual([]);
     const byId = diags.filter((d) => d.code === CODE);
     expect(byId).toHaveLength(1);
-    expect(byId[0]!.severity).toBe("warning");
+    expect(byId[0]!.severity).toBe("error");
     // Says plainly what happens now and what fixes it.
     expect(byId[0]!.message).toContain("REFUSED AT RUNTIME (403)");
     expect(byId[0]!.message).toContain("policy { read Secret requires <expr> }");
