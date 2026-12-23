@@ -173,6 +173,20 @@ describe("validator: duplicate handler names — negatives (loom.duplicate-handl
     ).toBe(true);
   });
 
+  it.each([
+    ["workflow W { create(a: Order id, a: string) { } }", "create"],
+    ["criterion Named(a: string, a: string) of Order = code == a", "criterion 'Named'"],
+    ["domainService Calc { operation sum(a: int, a: int): int { return a } }", "operation 'sum'"],
+  ])("flags a duplicate parameter in `%s`", async (member, owner) => {
+    const { errors } = await parse(`
+      system S { subdomain M { context C {
+        aggregate Order { code: string }
+        ${member}
+      } } }
+    `);
+    expect(errors.join("\n")).toContain(`Duplicate parameter 'a' in ${owner}.`);
+  });
+
   it("flags a duplicate commandHandler / queryHandler parameter (loom.duplicate-parameter)", async () => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
