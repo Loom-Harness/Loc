@@ -256,6 +256,80 @@ describe("a reference reaches its target in another file of the project", () => 
     expect(errors).toContain("Could not resolve reference to EventDecl named 'Ping'.");
   });
 
+  // The entry's imports may be written in any order.  Each project is loaded
+  // once per order; what it reports and what it lowers to are compared with the
+  // order of declarations set aside, which is the one thing the order of files
+  // decides.
+  const qualifiedTypes = {
+    domain: `subdomain Reference { context Geo {
+      aggregate Country has crud { code: string }
+      published event Added { country: Country id } } }`,
+    reactors: `subdomain Clinics { context Visits {
+      aggregate Visit has crud { country: Geo.Country id unchecked }
+      projection Seen keyed by k { k: Geo.Country id  n: int  on(e: Geo.Added) by e.country { n := n + 1 } } } }`,
+    deploy: `storage pg { type: postgres }
+      resource s1 { for: Visits, kind: state, use: pg }`,
+  };
+  const ordered = (x: unknown): unknown => {
+    if (Array.isArray(x))
+      return x
+        .map(ordered)
+        .map((v) => [JSON.stringify(v), v] as const)
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([, v]) => v);
+    if (x instanceof Map) return ordered([...x]);
+    if (x instanceof Set) return ordered([...x]);
+    if (x && typeof x === "object")
+      return Object.fromEntries(
+        Object.keys(x)
+          .sort()
+          .map((k) => [k, ordered((x as Record<string, unknown>)[k])]),
+      );
+    return x;
+  };
+  const orders = <T>(xs: T[]): T[][] =>
+    xs.length < 2
+      ? [xs]
+      : xs.flatMap((x, i) => orders(xs.filter((_, j) => j !== i)).map((rest) => [x, ...rest]));
+
+  for (const [label, m] of Object.entries({
+    events,
+    resources,
+    pages,
+    authorization,
+    qualifiedTypes,
+  })) {
+    it(`${label}: every order of the imports reads the same`, async () => {
+      const dir = path.join(tmp, "p");
+      fs.mkdirSync(dir);
+      const files = ["domain", "reactors", "deploy"] as const;
+      for (const f of files) fs.writeFileSync(path.join(dir, `${f}.ddd`), m[f]);
+      const inSystem = "inSystem" in m ? m.inSystem : "";
+      const read = async (order: readonly string[]) => {
+        const imports = order.map((f) => `import "./${f}.ddd"`).join("\n");
+        fs.writeFileSync(path.join(dir, "main.ddd"), `${imports}\nsystem S { ${inSystem} }`);
+        const project = await parseProject(path.join(dir, "main.ddd"));
+        // an import line's position moves with the order, nothing else does
+        const reported = project.diagnostics.map((d) => d.replace(/main\.ddd:\d+/, "main.ddd"));
+        const ir = project.errorCount === 0 ? validateLoomModel(project.loom) : [];
+        const model = JSON.stringify(ordered(project.errorCount === 0 ? project.loom : null));
+        return {
+          diagnostics: [...reported, ...ir.map((d) => `${d.severity} ${d.message}`)].sort(),
+          // a `with currentUser` site is named by its source offset
+          model: model.replace(/"site":"(\w+):\d+"/g, '"site":"$1"'),
+        };
+      };
+      const [first, ...rest] = orders([...files]);
+      const expected = await read(first!);
+      expect(expected.diagnostics.filter((d) => /^error | error: /.test(d))).toEqual([]);
+      for (const order of rest) {
+        const got = await read(order);
+        expect(got.diagnostics, order.join()).toEqual(expected.diagnostics);
+        expect(got.model === expected.model, `lowered model, imports ${order.join()}`).toBe(true);
+      }
+    }, 60_000);
+  }
+
   for (const [label, m] of Object.entries({ events, resources, pages, authorization })) {
     it(label, async () => {
       const inSystem = "inSystem" in m ? m.inSystem : "";
