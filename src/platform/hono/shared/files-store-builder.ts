@@ -27,6 +27,7 @@ import { ref } from "../../../generator/_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import {
   type FilePath,
+  type FileStep,
   filePaths,
   filesInFields,
   filesInParts,
@@ -100,9 +101,13 @@ function holdersOf(contexts: readonly EnrichedBoundedContextIR[]): Holder[] {
 function holding(path: FilePath, key: string): string {
   const [step, ...below] = path;
   if (!step) return `jsonb_build_object('key', ${key})`;
+  return `jsonb_build_object('${step.name}', ${memberHolding(step, below, key)})`;
+}
+
+/** The JSON the value of member `step` itself contains when it holds `key`. */
+function memberHolding(step: FileStep, below: FilePath, key: string): string {
   const inner = holding(below, key);
-  const value = step.many ? `jsonb_build_array(${inner})` : inner;
-  return `jsonb_build_object('${step.name}', ${value})`;
+  return step.many ? `jsonb_build_array(${inner})` : inner;
 }
 
 /** The columns of a table row `t` that store the `File`s of `fields`, each as
@@ -162,20 +167,28 @@ function candidateSelects(h: Holder, sys: SystemIR, key: string): string[] {
     return [`select t.id as id from ${root} t where ${any(inside)}`];
   }
   if (shape === "embedded") {
-    // The row as one value: its columns are the members, and each list of parts
-    // is a JSON column beside them.
-    const column = (path: FilePath): FilePath => [
-      { ...path[0]!, name: snake(path[0]!.name) },
-      ...path.slice(1),
-    ];
+    // The root's fields are columns, and each containment is one JSON column.
     const own = agg.fields.flatMap((f) => {
       const leaves = voLeaves(f.name, f.type, ctx);
-      const parts = leaves.length > 0 ? leaves.map((l) => ({ name: l.column, type: l.type })) : [f];
-      return filesInFields(parts as FieldIR[], ctx);
+      if (leaves.length === 0 && !isValueCollectionType(f.type)) {
+        return columnConditions([f], ctx, key);
+      }
+      // The migration and the row type name a root value object's columns
+      // differently, so its member is looked up in the row as one value: a
+      // column that is not there holds nothing, where naming it would fail
+      // the lookup for every holder.
+      const members =
+        leaves.length > 0
+          ? leaves.map((l) => ({ name: l.column, type: l.type }))
+          : [{ name: snake(f.name), type: f.type }];
+      return filesInFields(members as FieldIR[], ctx).map(
+        (path) => `to_jsonb(t) @> ${holding(path, key)}`,
+      );
     });
-    const inside = [...own, ...filesInParts(agg, agg, ctx)].map(
-      (path) => `to_jsonb(t) @> ${holding(column(path), key)}`,
+    const parts = filesInParts(agg, agg, ctx).map(
+      ([step, ...below]) => `t."${snake(step!.name)}" @> ${memberHolding(step!, below, key)}`,
     );
+    const inside = [...own, ...parts];
     return [`select t.id as id from ${root} t where ${any(inside)}`];
   }
   const out: string[] = [];
