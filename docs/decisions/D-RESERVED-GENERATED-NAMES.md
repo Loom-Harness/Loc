@@ -18,6 +18,16 @@ validator reports `loom.reserved-type-name` on every platform, so a model that
 validates stays portable across the backend matrix. Nothing is renamed or
 escaped, and shipped models that used a refused name were rewritten.
 
+- A name in a deployable's API contract cannot be spelled around: every client
+  imports it. A value object or enum that takes the name of a component the
+  generator derives (`CreateOrderRequest`, `OrderPaged`,
+  `PlaceOrderInstanceResponse`) is refused on every platform with
+  `loom.contract-name-taken`. Which names those are depends on the model, so
+  they are not in the table: `contractComponents`
+  (`src/ir/plan/contract-components.ts`) lists them, the validator reads that
+  list, the OpenAPI renderer publishes a derived component only from it, and
+  `test/conformance/contract-names-served.test.ts` holds the node server's own
+  schema names to it.
 - The table shrinks by fixing emitters, not by waiving entries (owner ruling
   412). Where a domain type shares a simple name with a framework or runtime
   type, the backend spells the framework side another way and the name is
