@@ -8,6 +8,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { memberGateSource } from "../conformance/member-model.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const CORPUS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/corpus");
@@ -196,5 +197,23 @@ describe("a scaffolded create or operation route", () => {
         expect(content["application/json"]?.schema, id).toHaveProperty("$ref");
       }
     }
+  });
+
+  // `<Name>Response` of a query-time projection is the list its own route
+  // answers, so a handler's list names the row: a list of lists fails a correct
+  // server under `ddd conform`.
+  it("spells the rows a handler returns from a query-time projection by the row", async () => {
+    const doc = JSON.parse([...(await documents(memberGateSource())).values()][0]!) as Doc;
+    const answer = (path: string) =>
+      (doc.paths[path]!.get!.responses as Record<string, { content: unknown }>)["200"]!.content;
+    expect(answer("/api/me/memberships")).toEqual({
+      "application/json": {
+        schema: { type: "array", items: { $ref: "#/components/schemas/MyOrgRow" } },
+      },
+    });
+    expect(answer("/api/projections/my_org")).toEqual({
+      "application/json": { schema: { $ref: "#/components/schemas/MyOrgResponse" } },
+    });
+    expect(doc.components.schemas.MyOrgResponse).toMatchObject({ type: "array" });
   });
 });
