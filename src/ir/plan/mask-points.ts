@@ -67,11 +67,11 @@ export function aggregateWireMasked(agg: {
   return carriesFieldMask(agg);
 }
 
-/** A member of an aggregate a read of its ROW redacts, with the predicate the
- *  caller must satisfy to see it. */
+/** A member of an aggregate a read of its ROW redacts. */
 export interface ReadMask {
   name: string;
-  maskUnless: ExprIR;
+  /** The predicate the caller must satisfy to see the member. */
+  seenWhen: ExprIR;
   /** The member is a `function`, read by calling it. */
   call?: true;
 }
@@ -82,13 +82,13 @@ export interface ReadMask {
  *  record or not.  Empty for a mask-free aggregate. */
 export function readMasks(agg: AggregateIR): ReadMask[] {
   if (!aggregateWireMasked(agg)) return [];
-  const members = [...maskedReadPredicates(agg)].map(([name, maskUnless]) => ({
+  const members = [...maskedReadPredicates(agg)].map(([name, seenWhen]) => ({
     name,
-    maskUnless,
+    seenWhen,
   }));
   const functions = agg.functions.flatMap((f) => {
-    const maskUnless = functionMask(agg, f);
-    return maskUnless ? [{ name: f.name, maskUnless, call: true as const }] : [];
+    const seenWhen = functionMask(agg, f);
+    return seenWhen ? [{ name: f.name, seenWhen, call: true as const }] : [];
   });
   return [...members, ...functions];
 }

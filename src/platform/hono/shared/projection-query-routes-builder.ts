@@ -1056,7 +1056,7 @@ function emitQueryProjectionRoute(
         // A `function` is masked only where the projection calls it.
         if (m.call && usedMasks([m], p, join.alias).length === 0) continue;
         const v = `${bindVar}_${m.name}_seen`;
-        const pred = renderTsExpr(m.maskUnless, {
+        const pred = renderTsExpr(m.seenWhen, {
           thisName: "this",
           principalExpr: "currentUser",
         });
