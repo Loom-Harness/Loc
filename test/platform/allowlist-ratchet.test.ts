@@ -382,7 +382,7 @@ const REGISTERED: Ratchet[] = [
     file: "test/behavioral/registers.mjs",
     name: "HARNESS_WAITS",
     kind: "record",
-    max: 1,
+    max: 0,
   },
   // The Elixir corpus compile tier's skip map — the fifth leg of the per-backend
   // set registered above (java / python / dotnet / tsc), left out only because

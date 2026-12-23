@@ -2739,6 +2739,19 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] port: 8080   serves: none
 }
 }`,
+  // A masked value copied out of its aggregate into a handler's result.
+  "loom.handler-mask-leak": `
+system S {
+  user { id: string  role: string }
+  subdomain M { context C has handlers {
+    aggregate P has crud { cost: int? mask unless currentUser.role == "a" }
+    query Q { p: P id }
+    queryHandler H(q: Q): int? { let p = P.get(q.p)  return p.cost }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
+}`,
   // A handler `return` nested in a branch would not stop the statements after
   // it; only a trailing single-row guard may hold one.
   "loom.handler-return-not-last": `

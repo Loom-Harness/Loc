@@ -87,7 +87,7 @@ export const messages = {
   // --- the M-T9.56 drain of `structural.ts` -------------------------------
   "loom.on-duplicate-subscription": (p: { name: unknown; o: unknown }) =>
     `Workflow '${p.name}' declares more than one on(...) reactor for event '${p.o}'. ` +
-    `Each inbound event routes to one reactor; if these are intentional alternates, distinguish them by their 'by' clause.`,
+    `On node every one of them runs for each such event: 'by' picks the workflow instance, not the reactor. Merge them into one unless both effects are meant.`,
   "loom.applier-on-non-event-sourced#ast": (p: { name: unknown }) =>
     `Aggregate '${p.name}' declares apply(...) but is not event-sourced. ` +
     `Appliers fold events into state; add 'persistedAs: eventLog' to the aggregate header, or remove the applier.`,
