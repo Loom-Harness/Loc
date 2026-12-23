@@ -10,9 +10,16 @@
 // running.  A claim
 // whose request never answered (its process died) is taken over once it
 // expires.
+//
+// Two modules: the store (`platform/idempotency.store.ts`) holds every statement
+// over the claims, and the middleware (`host/idempotency.ts`) decides the answer.
+// The claims are platform rows: they name a caller only by digest, and no tenant
+// owns them.
 
-import { jsGlobal } from "../../../generator/_imports/ts.js";
+import { ref } from "../../../generator/_imports/symbol.js";
+import { jsGlobal, refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { NODE_MODULES } from "../../../generator/typescript/layout.js";
+import { TT } from "../../../generator/typescript/ts-symbols.js";
 import {
   EFFECT_KEY_HEADER,
   IDEMPOTENCY_CLAIM_MS,
@@ -27,25 +34,85 @@ import type { SystemTables } from "../../../ir/plan/system-tables.js";
 /** A query: literal SQL chunks and the parameters between them. */
 type Query = readonly (string | { readonly p: string })[];
 
-/** The middleware module for the deployable's persistence. */
-export function renderIdempotencyModule(
+/** `platform/idempotency.store.ts`: the claims, for the deployable's persistence. */
+export function renderIdempotencyStore(
   persistence: "drizzle" | "mikroorm",
   tables: SystemTables,
 ): string {
   const t = tables.ref("idempotencyKey");
   const mikro = persistence === "mikroorm";
+  const store = (name: string): string => ref(tsNamed(NODE_MODULES.store, name));
+  const storeType = (name: string): string => refType(tsNamed(NODE_MODULES.store, name));
   // drizzle binds through its `sql` template; MikroORM's connection takes `?`
   // placeholders and a parameter list.
-  const q = (parts: Query): string =>
+  const rows = (parts: Query): string =>
     mikro
-      ? `await db.getConnection().execute(${JSON.stringify(parts.map((x) => (typeof x === "string" ? x : "?")).join(""))}, [${parts
+      ? `(await conn.getConnection().execute(${JSON.stringify(parts.map((x) => (typeof x === "string" ? x : "?")).join(""))}, [${parts
           .filter((x): x is { p: string } => typeof x !== "string")
           .map((x) => x.p)
-          .join(", ")}])`
-      : `(await db.execute(sql\`${parts.map((x) => (typeof x === "string" ? x : `\${${x.p}}`)).join("")}\`)).rows`;
+          .join(", ")}])) as unknown[]`
+      : `(await conn.execute(sql\`${parts.map((x) => (typeof x === "string" ? x : `\${${x.p}}`)).join("")}\`)).rows as unknown[]`;
   // A statement: the query run for its effect only.
-  const x = (parts: Query): string =>
-    mikro ? q(parts) : q(parts).replace(/^\(await (.*)\)\.rows$/s, "await $1");
+  const run = (parts: Query): string =>
+    rows(parts).replace(/^\((await .*)\)(?:\.rows)? as unknown\[\]$/s, "$1");
+  const own: Query = [` where scope = `, { p: "scope" }, ` and key = `, { p: "key" }];
+  return [
+    `// The request keys: one row per claimed key, naming its caller by digest.  Keys`,
+    `// are kept ${IDEMPOTENCY_KEY_TTL_HOURS} hours.`,
+    ...(mikro ? [] : [`import { sql } from "drizzle-orm";`]),
+    ``,
+    `interface Row {`,
+    `  request_hash: string;`,
+    `  status: number | null;`,
+    `  content_type: string | null;`,
+    `  body: string | null;`,
+    `}`,
+    ``,
+    `export function openRequestKeys(db: ${storeType("Db")}, _within: ${storeType("SystemScope")}) {`,
+    `  const conn = ${store("sqlOf")}<${mikro ? TT.EntityManager : TT.NodePgDatabase}>(db);`,
+    `  return {`,
+    `    /** Drop every key past its time. */`,
+    `    async expire(): Promise<void> {`,
+    `      ${run([`delete from ${t} where created_at < now() - interval '${IDEMPOTENCY_KEY_TTL_HOURS} hours'`])};`,
+    `    },`,
+    `    /** Another caller holds \`key\`. */`,
+    `    async heldByAnother(scope: string, key: string): Promise<boolean> {`,
+    `      const taken = ${rows([`select 1 from ${t} where key = `, { p: "key" }, ` and scope <> `, { p: "scope" }, ` limit 1`])};`,
+    `      return taken.length > 0;`,
+    `    },`,
+    `    /** Take \`key\` for this request, or take over a claim whose request died. */`,
+    `    async claim(scope: string, key: string, requestHash: string): Promise<boolean> {`,
+    `      const claimed = ${rows([
+      `insert into ${t} (scope, key, request_hash, locked_until) values (`,
+      { p: "scope" },
+      `, `,
+      { p: "key" },
+      `, `,
+      { p: "requestHash" },
+      `, now() + interval '${IDEMPOTENCY_CLAIM_MS} milliseconds') on conflict (scope, key) do update set locked_until = excluded.locked_until where ${t}.status is null and ${t}.locked_until < now() and ${t}.request_hash = excluded.request_hash returning key`,
+    ])};`,
+    `      return claimed.length > 0;`,
+    `    },`,
+    `    async find(scope: string, key: string): Promise<Row | undefined> {`,
+    `      const found = ${rows([`select request_hash, status, content_type, body from ${t}`, ...own])};`,
+    `      return found[0] as Row | undefined;`,
+    `    },`,
+    `    /** Give up a claim that has no answer, so a retry runs again. */`,
+    `    async release(scope: string, key: string): Promise<void> {`,
+    `      ${run([`delete from ${t}`, ...own, ` and status is null`])};`,
+    `    },`,
+    `    async answer(scope: string, key: string, status: number, contentType: string | null, body: string | null): Promise<void> {`,
+    `      ${run([`update ${t} set status = `, { p: "status" }, `, content_type = `, { p: "contentType" }, `, body = `, { p: "body" }, `, locked_until = null`, ...own])};`,
+    `    },`,
+    `  };`,
+    `}`,
+    ``,
+  ].join("\n");
+}
+
+/** `host/idempotency.ts`: the middleware that answers a repeated request. */
+export function renderIdempotencyModule(): string {
+  const store = (name: string): string => ref(tsNamed(NODE_MODULES.store, name));
   const methods = ["POST", "PUT", "PATCH", "DELETE"].filter(idempotentMethod);
   return [
     `// The request-key store: a request that carries an \`${EFFECT_KEY_HEADER}\``,
@@ -56,10 +123,7 @@ export function renderIdempotencyModule(
     `import { createHash } from "node:crypto";`,
     `import type { Context } from "hono";`,
     `import { createMiddleware } from "hono/factory";`,
-    ...(mikro ? [] : [`import { sql } from "drizzle-orm";`]),
     `import { frameworkProblemBody } from "${NODE_MODULES.problemDetails}";`,
-    ``,
-    `type Row = { request_hash: string; status: number | null; content_type: string | null; body: string | null };`,
     ``,
     `const MUTATING = new ${jsGlobal("Set")}(${JSON.stringify(methods)});`,
     ``,
@@ -71,8 +135,8 @@ export function renderIdempotencyModule(
     `  return new Response(frameworkProblemBody(status, detail, c.req.path), { status, headers: { "content-type": "application/problem+json" } });`,
     `}`,
     ``,
-    `// biome-ignore lint/suspicious/noExplicitAny: the database handle of either persistence`,
-    `export function idempotencyKeys(db: any) {`,
+    `export function idempotencyKeys(db: ${refType(tsNamed(NODE_MODULES.store, "Db"))}) {`,
+    `  const keys = ${ref(tsNamed(NODE_MODULES.idempotencyStore, "openRequestKeys"))}(db, ${store("systemScope")}("request keys"));`,
     `  return createMiddleware(async (c, next) => {`,
     `    const key = c.req.header(${JSON.stringify(EFFECT_KEY_HEADER)});`,
     `    if (!key || !MUTATING.has(c.req.method)) return next();`,
@@ -83,42 +147,28 @@ export function renderIdempotencyModule(
     `      .update(c.req.method + " " + url.pathname + url.search + "\\n")`,
     `      .update(Buffer.from(await c.req.raw.clone().arrayBuffer()))`,
     `      .digest("hex");`,
-    `    ${x([`delete from ${t} where created_at < now() - interval '${IDEMPOTENCY_KEY_TTL_HOURS} hours'`])};`,
-    `    const taken = (${q([`select 1 from ${t} where key = `, { p: "key" }, ` and scope <> `, { p: "scope" }, ` limit 1`])}) as unknown[];`,
-    `    if (taken.length > 0)`,
+    `    await keys.expire();`,
+    `    if (await keys.heldByAnother(scope, key))`,
     `      return problem(c, ${IDEMPOTENCY_OTHER_CALLER_STATUS}, "the ${EFFECT_KEY_HEADER} belongs to another caller");`,
-    `    const claimed = (${q([
-      `insert into ${t} (scope, key, request_hash, locked_until) values (`,
-      { p: "scope" },
-      `, `,
-      { p: "key" },
-      `, `,
-      { p: "requestHash" },
-      `, now() + interval '${IDEMPOTENCY_CLAIM_MS} milliseconds') on conflict (scope, key) do update set locked_until = excluded.locked_until where ${t}.status is null and ${t}.locked_until < now() and ${t}.request_hash = excluded.request_hash returning key`,
-    ])}) as unknown[];`,
-    `    if (claimed.length === 0) {`,
-    `      const [row] = (${q([`select request_hash, status, content_type, body from ${t} where scope = `, { p: "scope" }, ` and key = `, { p: "key" }])}) as Row[];`,
+    `    if (!(await keys.claim(scope, key, requestHash))) {`,
+    `      const row = await keys.find(scope, key);`,
     `      if (row !== undefined && row.request_hash !== requestHash)`,
     `        return problem(c, ${IDEMPOTENCY_MISMATCH_STATUS}, "the ${EFFECT_KEY_HEADER} was used with a different request");`,
     `      if (row === undefined || row.status === null)`,
     `        return problem(c, ${IDEMPOTENCY_IN_FLIGHT_STATUS}, "a request with this ${EFFECT_KEY_HEADER} is still running");`,
     `      return new Response(row.body, { status: row.status, headers: row.content_type ? { "content-type": row.content_type } : {} });`,
     `    }`,
-    `    const release = async (): Promise<void> => {`,
-    `      ${x([`delete from ${t} where scope = `, { p: "scope" }, ` and key = `, { p: "key" }, ` and status is null`])};`,
-    `    };`,
     `    try {`,
     `      await next();`,
     `    } catch (err) {`,
-    `      await release();`,
+    `      await keys.release(scope, key);`,
     `      throw err;`,
     `    }`,
     `    const res = c.res;`,
-    `    if (res.status >= 500) return release();`,
+    `    if (res.status >= 500) return keys.release(scope, key);`,
     `    const body = res.body === null ? null : await res.clone().text();`,
     `    const contentType = res.headers.get("content-type");`,
-    `    const status = res.status;`,
-    `    ${x([`update ${t} set status = `, { p: "status" }, `, content_type = `, { p: "contentType" }, `, body = `, { p: "body" }, `, locked_until = null where scope = `, { p: "scope" }, ` and key = `, { p: "key" }])};`,
+    `    await keys.answer(scope, key, res.status, contentType, body);`,
     `  });`,
     `}`,
     ``,

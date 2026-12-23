@@ -40,6 +40,11 @@ const ENTRY_SCOPES = {
   info: "none",
   // Empties every table over the real connection; it exists in test mode only.
   testReset: "none",
+  // Test mode only too: they move the clock and drain the queues. What a drain
+  // delivers opens its own entry's scope.
+  testClock: "none",
+  testSettle: "none",
+  testFailSend: "none",
   authMe: "none",
   authLogin: "none",
   authCallback: "none",

@@ -4,15 +4,16 @@
 //
 // An event reactor — a workflow's event-triggered `create(e) by …` starter or
 // an `on(e)` subscription — has no request principal.  It runs as the SYSTEM
-// principal: `currentUser.isSystem` is true, every claim is empty, and the
-// tenant is the triggering event's.  Gates are evaluated against it normally,
-// so two things become statically knowable, and both are reported here:
+// principal: `currentUser.isSystem` is true, every claim is absent, and the
+// tenant is the triggering event's.  A gate admits it only through `isSystem`
+// (`systemAdmits`), so two things become statically knowable, and both are
+// reported here:
 //
 //   1. `loom.reactor-gate-unsatisfiable` (warning) — a reactor reaches a
 //      `requires` gate (its own, or the hoisted gate of an operation it calls)
-//      that reads `currentUser` and never mentions `currentUser.isSystem`.
-//      With every claim empty that gate cannot pass, so the reactor 403s at
-//      runtime on every event.  The fix is a disjunct:
+//      that reads `currentUser` and that no data lets the system principal
+//      pass, so the reactor 403s at runtime on every event.  The fix is a
+//      disjunct:
 //      `requires currentUser.isSystem || …`.
 //
 //   2. `loom.timer-tenant-read` (error) — a reactor on a TIMER tick reads a
@@ -33,15 +34,16 @@ import {
   type WorkflowStmtIR,
 } from "../../types/loom-ir.js";
 import { operationGates } from "../../util/op-gates.js";
-import { exprMentionsIsSystem, reactorBodies } from "../../util/system-principal.js";
+import { systemRefuses } from "../../util/row-scope.js";
+import { reactorBodies } from "../../util/system-principal.js";
 import { hasTenantOwned, TENANT_OWNED_CAPABILITY } from "../../util/tenant-stance.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
-/** A gate the system principal can never satisfy: it reads the principal and
- *  never admits `isSystem`. */
+/** A gate the system principal can never satisfy: it reads the principal, and
+ *  no data admits a caller whose claims are absent (`systemRefuses`). */
 function gateExcludesSystem(e: ExprIR): boolean {
-  return exprUsesCurrentUser(e) && !exprMentionsIsSystem(e);
+  return exprUsesCurrentUser(e) && systemRefuses(e);
 }
 
 /** Visit every statement of a reactor body, at any depth. */

@@ -1,5 +1,5 @@
 {
-  "harnessContract": 1,
+  "harnessContract": 3,
   "requirements": [
     {
       "id": "H1-base-url",
@@ -50,6 +50,26 @@
         "reset.token",
         "reset.path"
       ]
+    },
+    {
+      "id": "H6-clock",
+      "title": "Test clock entry",
+      "level": "optional",
+      "statement": "`POST <baseUrl>/__test/clock` with header `x-test-reset-token: <token>`: the body `{ \"ms\": n }` moves the server's clock forward by n milliseconds and answers 2xx once what came due has run (each timer whose boundary fell inside fires once); `{ \"reset\": true }` puts the clock back on the wall clock. Token expiry stays on the wall clock. A wrong token answers 403. Served only when the operator enables it, never in production.",
+      "why": "Needed only by a model whose `test e2e` suite writes `advance` (run with `--suite`): without it those blocks fail. The probes never move time.",
+      "config": [
+        "reset.token"
+      ]
+    },
+    {
+      "id": "H7-delivery",
+      "title": "Delivery test entries",
+      "level": "optional",
+      "statement": "With header `x-test-reset-token: <token>`: `POST <baseUrl>/__test/settle` with `{}` answers once no listener is still owed a delivery, as `{ \"settled\": true, \"parked\": [{ \"type\", \"destination\", \"error\" }] }` listing what parked since the last answer (`settled: false` when it gave up waiting; `{ \"forget\": true }` reports nothing and forgets what parked); `POST <baseUrl>/__test/fail-send` makes the workflow sends named in `{ \"records\": [\"<Context>.<Record>\"] }` fail until `{ \"clear\": true }`. A wrong token answers 403. Served only when the operator enables it, never in production.",
+      "why": "Needed only by a model whose `test e2e` suite writes `settle`, `toPark` or `fail send` (run with `--suite`): without them those blocks fail. The probes use neither.",
+      "config": [
+        "reset.token"
+      ]
     }
   ],
   "notRequired": [
@@ -99,7 +119,11 @@
     },
     "properties": {
       "harnessContract": {
-        "const": 1
+        "enum": [
+          1,
+          2,
+          3
+        ]
       },
       "baseUrl": {
         "type": "string",

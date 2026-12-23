@@ -632,8 +632,7 @@ inside a payload.
 > but a non-database effect a reactor or broadcast performs —
 > Phoenix PubSub / LiveView, realtime push, mail — escapes before
 > commit.  **java** does not publish workflow-raised events at all
-> (neither aggregate-level nor workflow-level).  Tracked in
-> [`docs/new-plan/T4-eventing-temporal.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/new-plan/T4-eventing-temporal.md) (M-T4.3 item 6).
+> (neither aggregate-level nor workflow-level).
 
 ## Transactional vs non-transactional
 
@@ -876,10 +875,6 @@ POST /api/tickets/{id}/resolve      → 204   (status = Resolved, committed)
 GET  /api/workflows/ask_for_rating/instances/{id} → 404   (no saga row, no Survey)
 ```
 
-Before H-28, the same model answered 500 after the commit (node, elixir) or 422
-after the commit (.NET), so a client retry then hit the `precondition`. On
-java and python it answered 422 and the reactor rolled the command back.
-
 Every reaction runs in **one transaction** on every backend, however its event
 arrived: a loop that saved rows before a later row failed rolls them back with
 the rest of the reaction, and the events its saves raised are dispatched only
@@ -1058,8 +1053,8 @@ second workflow started by the event the first one emits.
 > **Principal.** A reactor / event starter has no request, so it runs as the
 > **system principal** ([D-REACTOR-SYSTEM-PRINCIPAL](decisions/D-REACTOR-SYSTEM-PRINCIPAL.md)): `currentUser.isSystem` is true, every claim is
 > empty, and the tenant is the triggering event's.  Gates on the operations it
-> calls are evaluated against it — `requires currentUser.isSystem || …` admits
-> it; a gate that reads `currentUser` without that disjunct is warned
+> calls admit it only through `currentUser.isSystem` — `requires
+> currentUser.isSystem || …`; a gate that no data lets it pass is warned
 > (`loom.reactor-gate-unsatisfiable`).  See [`language-reference/17-auth.md` § Reactors](language-reference/17-auth.md#reactors--the-system-principal-currentuserissystem).
 
 > **Status.** The parameter surface above parses, resolves, and

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { sentinelIn } from "../_helpers/output-sentinels.js";
 import { BACKEND_LABEL, BACKENDS } from "../fixtures/corpus/backends.js";
 import { generateCorpusCase } from "../fixtures/corpus/harness.js";
 import { CORPUS } from "../fixtures/corpus/manifest.js";
@@ -39,19 +40,6 @@ import { CORPUS } from "../fixtures/corpus/manifest.js";
 // in ALLOW below with the file it lands in and the reason.
 // ---------------------------------------------------------------------------
 
-/** Unfinished-work markers.  `\b…\b` so `UnsupportedOperationException` (one
- *  token, no trailing boundary after "Unsupported") is NOT matched — only a
- *  standalone `unsupported` comment is. */
-const SENTINEL = /\b(?:TODO|FIXME|XXX|HACK|unsupported|unimplemented)\b/i;
-
-/** Phrases that CONTAIN a sentinel word but are not unfinished work — scrubbed
- *  from the line before the sentinel test, so a genuine `TODO` sharing the line
- *  still trips.  Today: the IANA reason phrase for 415, which every backend
- *  emits as an OpenAPI `description` and an RFC 7807 `title` once a
- *  body-carrying route declares the media-type refusal (schemathesis F1) —
- *  and that refusal's wire code, `problem.unsupported-media-type`. */
-const LEGIT_PHRASES = [/Unsupported Media Type/g, /problem\.unsupported-media-type/g];
-
 /** Legitimate emitted collisions, pinned so the surface can't grow silently.
  *  Keyed by emitted file suffix; value is the reason.  EMPTY — the corpus is
  *  clean; an entry here is a documented, reviewed exception, not a TODO. */
@@ -77,8 +65,7 @@ describe("generated output carries no unfinished-work sentinels (M-T9.8)", () =>
       if (isAllowed(rel)) continue;
       const lines = content.split("\n");
       for (let i = 0; i < lines.length; i++) {
-        const scrubbed = LEGIT_PHRASES.reduce((s, r) => s.replace(r, ""), lines[i]);
-        if (SENTINEL.test(scrubbed)) {
+        if (sentinelIn(lines[i]) !== undefined) {
           offenders.push(`${rel}:${i + 1}  ${lines[i].trim().slice(0, 100)}`);
         }
       }
