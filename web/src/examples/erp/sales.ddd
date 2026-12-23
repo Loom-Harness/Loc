@@ -155,18 +155,18 @@ subdomain Sales {
     criterion SalesOrdersByCustomer(customerId: Customer id) of SalesOrder = this.customerId == customerId
     criterion QuotesByCustomer(customerId: Customer id) of Quote = this.customerId == customerId
 
-    command CreateSalesOrder { reference: string  customerId: Customer id  status: SalesOrderStatus  priority: Priority  shipTo: Address }
-    commandHandler CreateSalesOrder(cmd: CreateSalesOrder): SalesOrder id {
-      let o = SalesOrder.create(reference: cmd.reference, customerId: cmd.customerId, status: cmd.status, priority: cmd.priority, shipTo: cmd.shipTo)
+    command StartOrder { reference: string  customerId: Customer id  status: SalesOrderStatus  shipTo: Address }
+    commandHandler StartOrderHandler(cmd: StartOrder): SalesOrder id {
+      let o = SalesOrder.create(reference: cmd.reference, customerId: cmd.customerId, status: cmd.status, priority: Normal, shipTo: cmd.shipTo)
       return o.id
     }
-    command AddLineSalesOrder { id: SalesOrder id  productRef: string  description: string  unitPrice: Money  qty: int }
-    commandHandler AddLineSalesOrder(cmd: AddLineSalesOrder) {
+    command AddOrderLine { id: SalesOrder id  productRef: string  description: string  unitPrice: Money  qty: int }
+    commandHandler AddOrderLineHandler(cmd: AddOrderLine) {
       let o = SalesOrder.get(cmd.id)
       o.addLine(cmd.productRef, cmd.description, cmd.unitPrice, cmd.qty)
     }
-    command ConfirmSalesOrder { id: SalesOrder id }
-    commandHandler ConfirmSalesOrder(cmd: ConfirmSalesOrder) {
+    command ConfirmOrder { id: SalesOrder id }
+    commandHandler ConfirmOrderHandler(cmd: ConfirmOrder) {
       let o = SalesOrder.get(cmd.id)
       o.confirm()
     }
@@ -183,9 +183,9 @@ subdomain Sales {
         shipTo: Address
       ) {
         precondition quantityMustBePositive: qty > 0
-        let order: SalesOrder id = send CreateSalesOrder { reference: reference, customerId: customerId, status: Draft, priority: Normal, shipTo: shipTo }
-        send AddLineSalesOrder { id: order, productRef: productRef, description: "Ordered item", unitPrice: unitPrice, qty: qty }
-        send ConfirmSalesOrder { id: order }
+        let order: SalesOrder id = send StartOrder { reference: reference, customerId: customerId, status: Draft, shipTo: shipTo }
+        send AddOrderLine { id: order, productRef: productRef, description: "Ordered item", unitPrice: unitPrice, qty: qty }
+        send ConfirmOrder { id: order }
       }
     }
 

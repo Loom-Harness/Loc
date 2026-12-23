@@ -117,13 +117,13 @@ subdomain Procurement {
     criterion PurchaseOrdersBySupplier(supplierId: Supplier id) of PurchaseOrder = this.supplierId == supplierId
     criterion GoodsReceiptsByPurchaseOrder(poId: PurchaseOrder id) of GoodsReceipt = this.poId == poId
 
-    command CreateGoodsReceipt { poId: PurchaseOrder id  warehouseRef: string }
-    commandHandler CreateGoodsReceipt(cmd: CreateGoodsReceipt): GoodsReceipt id {
+    command RecordReceipt { poId: PurchaseOrder id  warehouseRef: string }
+    commandHandler RecordReceiptHandler(cmd: RecordReceipt): GoodsReceipt id {
       let o = GoodsReceipt.create(poId: cmd.poId, warehouseRef: cmd.warehouseRef)
       return o.id
     }
-    command MarkReceivedPurchaseOrder { id: PurchaseOrder id }
-    commandHandler MarkReceivedPurchaseOrder(cmd: MarkReceivedPurchaseOrder) {
+    command ReceivePurchaseOrder { id: PurchaseOrder id }
+    commandHandler ReceivePurchaseOrderHandler(cmd: ReceivePurchaseOrder) {
       let o = PurchaseOrder.get(cmd.id)
       o.markReceived()
     }
@@ -133,8 +133,8 @@ subdomain Procurement {
     // back too.
     workflow receiveGoods transactional {
       create(poId: PurchaseOrder id, warehouseRef: string) {
-        send CreateGoodsReceipt { poId: poId, warehouseRef: warehouseRef }
-        send MarkReceivedPurchaseOrder { id: poId }
+        send RecordReceipt { poId: poId, warehouseRef: warehouseRef }
+        send ReceivePurchaseOrder { id: poId }
       }
     }
 
