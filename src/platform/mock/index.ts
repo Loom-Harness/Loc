@@ -9,7 +9,8 @@
 // ---------------------------------------------------------------------------
 
 import { assertNoMarkers } from "../../generator/_imports/symbol.js";
-import { finalizeTsModule } from "../../generator/_imports/ts.js";
+import { assertNoSlots, finalizeTsModule } from "../../generator/_imports/ts.js";
+import { NODE_MODULES } from "../../generator/typescript/layout.js";
 import { anyRouteReadsIfMatch } from "../../ir/enrich/version-check.js";
 import type { DeployableIR, EnrichedBoundedContextIR, SystemIR } from "../../ir/types/loom-ir.js";
 import { mergeContexts } from "../../ir/util/merge-contexts.js";
@@ -39,6 +40,26 @@ import {
 } from "./surface-routes.js";
 
 export { MOCK_HEALTH_PATH, MOCK_LISTEN_PORT } from "./project.js";
+
+/** `text` with the node backend's runtime modules named where this project
+ *  keeps them: the node emitters it borrows reference them by node's layout. */
+const mockModules = (text: string): string =>
+  text
+    .replaceAll(NODE_MODULES.problemDetails, "~/http/problem-details")
+    .replaceAll(NODE_MODULES.libSchemas, "~/lib/schemas");
+
+/** The Hono builders reference library and runtime names through `ref()`
+ *  markers; the finalizer spells each one and imports what no hand-written
+ *  import already provides, exactly as the node backend's emitter does.  A
+ *  marker or slot left in any file fails generation rather than the project's
+ *  build. */
+function finalizeModules(out: ReturnType<typeof emissionSink>): void {
+  for (const [path, content] of out) {
+    if (path.endsWith(".ts")) out.replace(path, finalizeTsModule(mockModules(content), { path }));
+    assertNoMarkers(path, out.get(path)!);
+    assertNoSlots(path, out.get(path)!);
+  }
+}
 
 /** Every file of one mock deployable's project, keyed by path relative to the
  *  deployable's folder. */
@@ -107,10 +128,14 @@ export function generateMockProject(args: {
   );
   out.set("http/mock-runtime.ts", mockRuntimeTs());
   out.set("http/index.ts", renderHttpIndex({ models, routers, auth }));
-  const sources = [...out.values()];
-  const money = sources.some((s) => /\bmoneySchema\b/.test(s));
+  finalizeModules(out);
+  // What the routers import decides which shared module and package the project
+  // carries.
+  const imported = (module: string): boolean =>
+    [...out.values()].some((text) => text.includes(`from "${module}"`));
+  const money = imported("../lib/schemas");
   if (money) out.set("lib/schemas.ts", LIB_SCHEMAS_MONEY_TS);
-  const decimal = money || sources.some((s) => s.includes('from "decimal.js"'));
+  const decimal = money || imported("decimal.js");
   out.set("boot.ts", renderBootTs());
   out.set("index.ts", renderIndexTs(deployable));
   out.set("package.json", renderPackageJson(deployable, pins, decimal));
@@ -118,13 +143,6 @@ export function generateMockProject(args: {
   out.set("tsup.config.ts", renderTsupConfig());
   out.set("Dockerfile", renderDockerfile());
   out.set(".dockerignore", DOCKERIGNORE);
-  // The Hono builders reference library and runtime names through `ref()`
-  // markers; the finalizer spells each one and imports what no hand-written
-  // import already provides, exactly as the node backend's emitter does.  A
-  // marker left in any file fails generation rather than the project's build.
-  for (const [path, content] of out) {
-    if (path.endsWith(".ts")) out.replace(path, finalizeTsModule(content, { path }));
-    assertNoMarkers(path, out.get(path)!);
-  }
+  finalizeModules(out);
   return out;
 }

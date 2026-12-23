@@ -18,6 +18,7 @@ import type {
 } from "../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, isQueryTimeProjection } from "../../ir/types/loom-ir.js";
 import { projectionSourceTable } from "../../ir/util/inheritance.js";
+import { joinReadFieldNames } from "../../ir/util/join-read.js";
 import {
   type AggregateSelect,
   aggregateCoercion,
@@ -37,7 +38,6 @@ import { queryProjectionArm } from "../../ir/util/query-projection-arm.js";
 import { plural, snake, upperFirst } from "../../util/naming.js";
 import { PG_INTRINSIC_SQL } from "../_expr/pg-intrinsics.js";
 import { numericEncode } from "../_numeric/target.js";
-import { joinReadFieldNames } from "../_projection/join-read.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import type { SourceMapRecorder } from "../_trace/sourcemap.js";
 import { CS, CS_NAME, CS_PERSISTENCE_USINGS, sortedCsUsings } from "./cs-symbols.js";
