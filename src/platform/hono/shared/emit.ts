@@ -1906,6 +1906,7 @@ export function generateTypeScriptForContexts(
         authRequired && system
           ? hostedMembershipRole(system.sys, system.deployable.contextNames)
           : undefined,
+      membershipDatabase: databaseOfContext(membershipRole(system.sys)?.context.name),
       // A cross-org emit's partner check reads the partner rows where they are
       // hosted; elsewhere it has none to read and refuses (fail-closed).
       partnerLink:
