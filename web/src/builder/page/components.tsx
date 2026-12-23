@@ -1,6 +1,6 @@
 import type { ComponentType, ElementType, ReactNode } from "react";
-import { useNode } from "@craftjs/core";
-import { PRIMITIVES, isContainer, propFields, type PrimitiveName } from "./model";
+import { useNode, type Node } from "@craftjs/core";
+import { PRIMITIVES, canReceive, isContainer, propFields, type PrimitiveName } from "./model";
 
 // craft.js User Components for the page-builder primitives.  Each renders a
 // lightweight structural stand-in (not the real design-pack output — the canvas
@@ -132,6 +132,14 @@ function renderLeaf(name: PrimitiveName, p: Props): ReactNode {
   }
 }
 
+/** craft asks this before a drag moves or creates a node inside another. */
+const DROP_RULES = {
+  canMoveIn: (incoming: Node[], self: Node, helpers: (id: string) => unknown): boolean => {
+    const existing = self.data.nodes.map((id) => (helpers(id) as { get(): Node }).get().data.displayName);
+    return incoming.every((n) => canReceive(self.data.displayName, existing, n.data.displayName));
+  },
+};
+
 function makeContainer(name: PrimitiveName): ComponentType<{ children?: ReactNode }> {
   const propKeys = propFields(name).map((f) => f.key);
   const C = ({ children }: { children?: ReactNode }): JSX.Element => {
@@ -154,7 +162,7 @@ function makeContainer(name: PrimitiveName): ComponentType<{ children?: ReactNod
   };
   C.displayName = name;
   // isCanvas so programmatically-added containers accept children.
-  (C as { craft?: unknown }).craft = { displayName: name, isCanvas: true };
+  (C as { craft?: unknown }).craft = { displayName: name, isCanvas: true, rules: DROP_RULES };
   return C;
 }
 
@@ -174,7 +182,8 @@ function makeLeaf(name: PrimitiveName): ComponentType<Props> {
     );
   };
   C.displayName = name;
-  (C as { craft?: unknown }).craft = { displayName: name };
+  // A leaf is a canvas once it holds a slot child, so it needs the same rules.
+  (C as { craft?: unknown }).craft = { displayName: name, rules: DROP_RULES };
   return C;
 }
 
@@ -188,7 +197,7 @@ export function Root({ children }: { children?: ReactNode }): JSX.Element {
     </div>
   );
 }
-Root.craft = { displayName: "Root" };
+Root.craft = { displayName: "Root", rules: DROP_RULES };
 
 export function Opaque({ raw }: { raw?: string }): JSX.Element {
   const { ref, selected, props } = useBox();

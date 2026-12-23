@@ -28,10 +28,10 @@ test("Agent tab plays the prose → .ddd → generate → green demo", async ({ 
     page.getByTestId("agent-tool-call").filter({ hasText: "loom_validate" }),
   ).toContainText("0 errors", { timeout: 20_000 });
 
-  // …and `loom_generate` reports the deployable manifest (node api + react board).
+  // …and `loom_generate` reports the deployable manifest (node api + web board).
   await expect(
     page.getByTestId("agent-tool-call").filter({ hasText: "loom_generate" }),
-  ).toContainText("react", { timeout: 20_000 });
+  ).toContainText("board (web:3001)", { timeout: 20_000 });
 
   // The agent authored the model — it's now in the editor.
   await expect(page.locator(".view-lines")).toContainText("aggregate Task", { timeout: 10_000 });

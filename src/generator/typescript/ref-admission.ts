@@ -12,7 +12,9 @@
 //
 // A reference into another context the deployable reaches on the same storage
 // (`foreignReferences`) is probed the same way, as the producer's by-id read
-// as the caller: its read gate first, then a lookup under its read scope.
+// as the caller: its read gate first, then a lookup under its read scope.  The
+// tenancy registry is global from any context (a row legitimately names orgs
+// other than its own), so a reference to it asks only whether the org exists.
 
 import {
   admittedReferences,
@@ -25,6 +27,7 @@ import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
 } from "../../ir/types/loom-ir.js";
+import { hasTenantRegistry } from "../../ir/util/tenant-stance.js";
 import { wireFixedDetail } from "../../ir/util/wire-policy.js";
 import { escapeTargetFieldMember } from "../../util/target-identifiers.js";
 import { jsGlobal } from "../_imports/ts.js";
@@ -114,14 +117,14 @@ export function refAdmissionLines(
   foreign.forEach(({ ref, target, producer }, i) => {
     const table = `schema.${repoTableName(target, producer)}`;
     const values = `admitForeign${i}`;
-    const scope = drizzleScopeCall(target, producer);
+    const scope = hasTenantRegistry(target) ? undefined : drizzleScopeCall(target, producer);
     const where = scope
       ? `and(inArray(${table}.id, ${values}), ${scope})`
       : `inArray(${table}.id, ${values})`;
     out.push(
       `      const ${values} = ${valuesExpr(ref)};`,
       `      if (${values}.length > 0) {`,
-      ...foreignGateLines(ref, "        "),
+      ...foreignGateLines(ref, target, "        "),
       `        const found = await tx.select({ id: ${table}.id }).from(${table}).where(${where});`,
       `        if (new ${jsGlobal("Set")}(found.map((row) => row.id as string)).size !== new ${jsGlobal("Set")}(${values}).size) throw ${REFUSE}();`,
       `      }`,
@@ -132,8 +135,8 @@ export function refAdmissionLines(
 
 /** The producer's read gate on a foreign reference, as the caller: a refused
  *  caller names no row of it. */
-function foreignGateLines(ref: ForeignReference, pad: string): string[] {
-  if (!ref.gate) return [];
+function foreignGateLines(ref: ForeignReference, target: AggregateIR, pad: string): string[] {
+  if (!ref.gate || hasTenantRegistry(target)) return [];
   const gate = renderTsExpr(ref.gate, { thisName: "this", principalExpr: "requireCurrentUser()" });
   return [`${pad}if (!(${gate})) throw ${REFUSE}();`];
 }
@@ -178,13 +181,13 @@ export function mikroRefAdmissionLines(
       `    }`,
     );
   });
-  foreign.forEach(({ ref }, i) => {
+  foreign.forEach(({ ref, target }, i) => {
     const values = `admitForeign${i}`;
     out.push(
       `    const ${values} = ${valuesExpr(ref)};`,
       `    if (${values}.length > 0) {`,
-      ...foreignGateLines(ref, "      "),
-      `      const found = await em.count(${rowClassOf(ref.target)}, { id: { $in: [...new ${jsGlobal("Set")}(${values})] } });`,
+      ...foreignGateLines(ref, target, "      "),
+      `      const found = await em.count(${rowClassOf(ref.target)}, { id: { $in: [...new ${jsGlobal("Set")}(${values})] } }${hasTenantRegistry(target) ? ", { filters: false }" : ""});`,
       `      if (found !== new ${jsGlobal("Set")}(${values}).size) throw ${REFUSE}();`,
       `    }`,
     );

@@ -23,7 +23,9 @@ system MockedCatalog {
     }
   }
 
-  ui Backoffice has scaffold(subdomains: [Catalog]) {
+  api CatalogApi has routes(of: Catalog)
+
+  ui Backoffice has scaffold(subdomains: [Catalog], api: [CatalogApi]) {
   }
 
   api CatalogApi has routes(of: Catalog)
