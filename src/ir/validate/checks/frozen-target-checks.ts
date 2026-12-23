@@ -1040,6 +1040,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     label: "an audited aggregate's history with each actor resolved from the tenant's memberships",
     backend: (ctx, sys) => {
       const plan = historyActor(sys);
+      if (!plan?.membership) return [];
       return ctx.aggregates
         .filter((a) => resolvesHistoryActors(plan, ctx, a))
         .map((a) => ({

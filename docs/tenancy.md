@@ -1696,7 +1696,10 @@ copy of the principal (`id`, `homeOrg`, `operatingOrg`, …), never a name. In a
 system whose tenancy block binds `membership using Member(…)` the name is
 looked up when the history is **read**, from the membership rows of the tenant
 that owns the viewed row, and is never written back: renaming a member renames
-them in every past entry.
+them in every past entry. In a tenancy that binds no membership, or on a
+deployable that does not host its context, nobody can be named and only the
+`pseudonym` arm below applies: another tenant's actor is hidden all the same,
+and every other entry keeps the stored copy, with no `kind` and no `name`.
 
 ```ddd
 subdomain People {
@@ -1729,18 +1732,20 @@ Each actor resolves to one of four kinds, tried in this order:
 A pseudonym entry replaces the stored copy: the actor's name, email, raw id and
 home org never enter the tenant's response. Its `id` is the first 24 hex digits
 of HMAC-SHA256 over `<viewed tenant> NUL <user id>`, prefixed `actor_`, keyed by
-the server secret `HISTORY_PSEUDONYM_KEY` (the read fails while it is unset): the
+the server secret `HISTORY_PSEUDONYM_KEY`: the
 same user is the same id for one tenant and a different one for another, and the
-id says nothing about the user without the key. The reason is the one on the
+id says nothing about the user without the key. While the key is unset the actor
+is hidden outright: the entry is the same with `id: null`, the read still
+answers, and the app logs `history_pseudonyms_off` once when it starts. The reason is the one on the
 actor's access record for the entry's UTC day in force at the entry's time (the
 day's latest record first seen by then, else the day's earliest).
 
 The viewed tenant is the tenant that owns the viewed row (the registry row's own
 id, or a tenant-owned row's `tenantId`); an audited aggregate outside tenancy
 keeps the stored copy. One membership read covers the distinct actors of a
-response, however many entries it holds, and a deployable resolves actors only
-where it hosts the membership's context. The frozen backends refuse an audited
-aggregate in such a system (`loom.target-frozen-unsupported`). The runtime proof
+response, however many entries it holds. The frozen backends refuse an audited
+aggregate in a system with a membership (`loom.target-frozen-unsupported`) and
+keep the stored copy in one without. The runtime proof
 is `test/behavioral/history-actors.mjs`, which asserts each arm against the
 generated node app, and that the pseudonym's name, email, raw id and home org are
 nowhere in the raw response body.
