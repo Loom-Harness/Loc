@@ -398,10 +398,9 @@ a \`requires <expr>\` gate, or the build fails with
 - Reads need a gate too — one line per aggregate in the context's
   \`policy\` block, \`policy { read <T> requires <expr> }\`, gates every read
   of it (\`GET /api/<plural>\`, \`GET /api/<plural>/{id}\`, each find).
-  Ungated, the list and by-id reads are refused at runtime (403) and the
-  build *warns*
+  Without that line the build fails
   (\`loom.default-deny-list-ungated\` / \`loom.default-deny-by-id-ungated\`);
-  the warnings become errors in a later release.
+  \`requires false\` keeps a read closed.
 - An aggregate marked \`changeAudited\` appends every change to the built-in
   \`AuditEntry\` trail; gate the trail like any read, with a permission only
   auditors hold: \`policy { read AuditEntry requires

@@ -206,8 +206,8 @@ not give, so no backend leaves the comparison to SQL), and the term is never
 true without a principal.  Because a capability filter is installed on every
 read of the aggregate, the synthesised `GET /<plural>/{id}` included, a
 principal term is the way to scope single-record reads by role today (the
-by-id route has no `requires` surface; see `loom.default-deny-by-id-ungated`
-in [auth.md](auth.md)).  A filtered-out row reads 404 there.
+by-id route takes its `requires` from `policy { read … }` alone; see
+[auth.md](auth.md)).  A filtered-out row reads 404 there.
 
 A typed `kind: api` call to another deployable forwards the caller's own
 credential and its `x-org-context` org switch
