@@ -6,10 +6,10 @@
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
-import { withPlurals } from "../../_helpers/plurals.js";
 
 const model = (members: string) =>
-  withPlurals(`
+  `
+language Domain { term Note { plural: Notes } }
 system Desk {
   roles { agent manager }
   user { id: string  role: string  team: string? }
@@ -24,7 +24,7 @@ system Desk {
   resource st { for: Notes, kind: state, use: pg }
   deployable desk { platform: node contexts: [Notes] dataSources: [st] serves: A port: 3000 auth: required }
 }
-`);
+`;
 
 /** Every emitted `throw new ForbiddenError` line, per handler function. */
 async function gateRuns(src: string): Promise<string[][]> {

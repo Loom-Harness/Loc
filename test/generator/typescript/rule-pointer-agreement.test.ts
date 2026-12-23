@@ -5,9 +5,9 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
-import { withPlurals } from "../../_helpers/plurals.js";
 
-const SRC = withPlurals(`
+const SRC = `
+language Domain { term Project { plural: Projects } }
 system Shop {
   subdomain D {
     context Projects has handlers {
@@ -26,7 +26,7 @@ system Shop {
   resource st { for: Projects, kind: state, use: pg }
   deployable d { platform: node contexts: [Projects] dataSources: [st] serves: A port: 3000 }
 }
-`);
+`;
 
 describe("node: the wire rung and the domain floor point a rule at the same place", () => {
   it.each([
