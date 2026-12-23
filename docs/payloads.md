@@ -408,8 +408,8 @@ pass on a result that already is the union, which arrives tagged; the handlers
 commandHandler Classify(id: Ticket id, kind: string): Repaired or Replaced {
   let t = Ticket.get(id)
   let r = t.resolve(kind)
-  return r                          # ok: the operation tagged it
-  # return Repaired { notes: "" }   # refused: the handler builds the variant
+  return r                           // ok: the operation tagged it
+  // return Repaired { notes: "" }   // refused: the handler builds the variant
 }
 ```
 

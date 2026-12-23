@@ -940,8 +940,11 @@ export function enrichContext(
   };
   // A base's rules bind every concrete below it.  None shadows another: a rule
   // is keyed by the aggregate that declares it, so two of one name both hold.
-  const inheritedInvariantsFor = (a: AggregateIR): InvariantIR[] =>
-    ancestorsOf(a).flatMap((b) => b.invariants);
+  // A model enriched before already holds them: the same rule counts once.
+  const inheritedInvariantsFor = (a: AggregateIR): InvariantIR[] => {
+    const own = new Set(a.invariants);
+    return [...new Set(ancestorsOf(a).flatMap((b) => b.invariants))].filter((i) => !own.has(i));
+  };
   // A concrete's writes are bound by every `unique (…)` key an ancestor
   // declares, so the keys land on the concrete too.  Root-most keys first.
   //   * TPC (`ownTable`): the concrete is a standalone table — without the copy

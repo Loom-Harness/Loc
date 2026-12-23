@@ -11,6 +11,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { variantTag } from "../../stdlib/unions.js";
 import type { BoundedContextIR, ExprIR, TypeIR } from "../../types/loom-ir.js";
+import { eachContextBody } from "../../util/bodies.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 /** The values `e` may answer: each branch of a conditional, else `e`. */
@@ -27,31 +28,27 @@ function answers(e: ExprIR): ExprIR[] {
 
 /** `e` already is a union: a bound result, or the call that answers it. */
 function isUnionValue(e: ExprIR): boolean {
-  if (e.kind === "ref") return e.type?.kind === "union";
-  if (e.kind === "call" || e.kind === "method-call") return e.resultType?.kind === "union";
-  return false;
+  const type = "type" in e ? e.type : "resultType" in e ? e.resultType : undefined;
+  return type?.kind === "union";
 }
 
 const isError = (t: TypeIR): boolean => t.kind === "entity" && t.declKind === "error";
 
 export function validateHandlerUnionAnswer(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
-  const handlers = [
-    ...ctx.commandHandlers.map((h) => ({ kind: "commandHandler", h })),
-    ...ctx.queryHandlers.map((h) => ({ kind: "queryHandler", h })),
-  ];
-  for (const { kind, h } of handlers) {
-    if (h.extern || !h.returnValue || h.returnType?.kind !== "union") continue;
-    if (h.returnType.variants.some(isError)) continue;
-    if (answers(h.returnValue).every(isUnionValue)) continue;
+  eachContextBody(ctx, {}, (b) => {
+    if (b.form !== "expr" || b.kind !== "handler-answer") return;
+    const h = b.decl;
+    if (h.returnType?.kind !== "union" || h.returnType.variants.some(isError)) return;
+    if (answers(b.expr).every(isUnionValue)) return;
     diags.push({
       severity: "error",
       code: "loom.union-position",
       message: diagMessage("loom.union-position#built-variant", {
-        owner: `${kind} '${h.name}'`,
+        owner: `handler '${h.name}'`,
         union: h.returnType.variants.map(variantTag).join(" or "),
       }),
       source: `${ctx.name}/${h.name}`,
       ...(h.origin ? { origin: h.origin } : {}),
     });
-  }
+  });
 }
