@@ -1886,6 +1886,9 @@ system P {
   "loom.dunder-field-name": repoOnly(`    aggregate Thing has crud { __meta__: string }
    `),
   "loom.duplicate-api": systemScope("  api Api has routes(of: D)\n  api Api has routes(of: D)"),
+  "loom.duplicate-context-type": `
+enum V { p, q }
+system S { subdomain D { context C { valueObject V { n: int }  aggregate A { v: V } } } }`,
   "loom.duplicate-derived": aggShape(
     "",
     "      name: string\n      derived display: string = name\n      derived display: string = name",
@@ -1921,6 +1924,10 @@ system P {
   "loom.duplicate-theme-block": systemScope(
     '  theme { primary: "#3b82f6" }\n  theme { neutral: "#64748b" }',
   ),
+  "loom.duplicate-toplevel-function": `
+function f(n: int): int = n
+function f(n: int): int = n + 1
+system S { subdomain D { context C { aggregate A { n: int  derived m: int = f(n) } } } }`,
   // The five system-scope declaration rules live on one `systemScope(...)`
   // base; the aggregate-shape rules and the one forwarding helper live on
   // `aggShape(...)`.

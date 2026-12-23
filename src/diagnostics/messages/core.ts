@@ -220,6 +220,17 @@ export const messages = {
     `duplicate root-level enum '${p.name}' — declare it once in the workspace.`,
   "loom.duplicate-enum#value-object": (p: { name: unknown }) =>
     `'${p.name}' is declared at the model root both as a value object and as an enum.  The two share one type-name namespace — rename one.`,
+  "loom.duplicate-context-type#root": (p: {
+    name: unknown;
+    kind: unknown;
+    ctxName: unknown;
+    root: unknown;
+  }) =>
+    `context '${p.ctxName}' declares ${p.kind} '${p.name}', and the model root declares ${p.root} '${p.name}', ` +
+    `which every context sees under that bare name. Rename one of them.`,
+  "loom.duplicate-toplevel-function": (p: { name: unknown }) =>
+    `top-level function '${p.name}' is declared more than once in the project. ` +
+    `A call names one body, so rename or delete the others.`,
   "loom.duplicate-system": (p: { name: unknown }) =>
     `duplicate system '${p.name}' — declare each system once across the workspace.`,
   "loom.duplicate-context": (p: { name: unknown }) =>

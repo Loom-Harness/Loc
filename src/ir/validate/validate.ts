@@ -24,6 +24,7 @@ import {
 import { validateCacheReads, validateCacheTopology } from "./checks/cache-checks.js";
 import { validateStampReadsBeforeFlush } from "./checks/capability-checks.js";
 import { validateServerInitialisedFields } from "./checks/constructibility-checks.js";
+import { validateContextRootNames } from "./checks/context-root-name-checks.js";
 import { validateCreateCallSites } from "./checks/create-call-checks.js";
 import { validateDeclaredCreateParams } from "./checks/create-params-checks.js";
 import { validateCrossTenantWrites } from "./checks/cross-tenant-write-checks.js";
@@ -297,6 +298,7 @@ function validateLoomModelIn(
   // …and the model root's type names across kinds (value object / enum /
   // payload), wherever each file declares them.
   validateRootTypeNames(loom, diags);
+  validateContextRootNames(loom, diags);
   // `unique (...)` value-object column rejection (needs the resolved IR type).
   validateUniqueColumns(loom, diags);
   // TPC base `unique (...)`: per-table, not hierarchy-wide (warning).

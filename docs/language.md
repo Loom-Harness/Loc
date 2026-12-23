@@ -214,9 +214,11 @@ Rules:
   (`Context.Name id`); a bare `X id` names the enclosing context's
   aggregate.
 - Workspace-level uniqueness: root-level VO / enum names, system
-  names, and context names must each be unique across the whole
-  project.  A context-local VO / enum that shadows a root-level one
-  is a hard error.
+  names, context names and top-level `function` names must each be
+  unique across the whole project (a repeated function is
+  `loom.duplicate-toplevel-function`).  A context's aggregate, value
+  object, enum, event or record may not take the name of a root-level
+  value object, enum or record (`loom.duplicate-context-type`).
 - `generate system <main.ddd>` is the multi-file-aware entry point.
 
 See [`tools.md`](tools.md) for the CLI side; the original design
