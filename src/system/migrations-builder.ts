@@ -121,7 +121,7 @@ import {
   AUDIT_RECORDS_PK,
   AUDIT_RECORDS_TABLE,
 } from "../util/audit-records-table.js";
-import { builtinAggregate, runtimeTableStore } from "../util/builtin-aggregates.js";
+import { builtinAggregate, keepsRowsInRuntimeTable } from "../util/builtin-aggregates.js";
 import { OUTBOX_PENDING_PREDICATE } from "../util/channels.js";
 import {
   legacyWorkflowStateTableName,
@@ -4138,8 +4138,7 @@ function collectAggregatePairs(module: EnrichedSubdomainIR): AggCtxPair[] {
   for (const ctx of ctxs) {
     const aggs = [...ctx.aggregates].sort((a, b) => a.name.localeCompare(b.name));
     // A built-in's rows live in a runtime table: it derives no table.
-    for (const agg of aggs)
-      if (!(agg.builtin && runtimeTableStore(agg.name))) acc.push({ agg, ctx });
+    for (const agg of aggs) if (!keepsRowsInRuntimeTable(agg)) acc.push({ agg, ctx });
   }
   return acc;
 }

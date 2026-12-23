@@ -1,0 +1,6 @@
+d: concurrency on GET /api/docs/{id} :: a gate is outside what the generator evaluates: <exists>
+d: leak-scan on GET /api/docs/passed :: a gate is outside what the generator evaluates: <exists>
+d: requires on POST /api/docs :: a gate is outside what the generator evaluates: <exists>
+d: tenancy-floor on GET /api/docs :: a gate is outside what the generator evaluates: <exists>
+d: tenancy-floor on GET /api/docs/{id} :: a gate is outside what the generator evaluates: <exists>
+d: tenancy-floor on POST /api/docs :: a gate is outside what the generator evaluates: <exists>

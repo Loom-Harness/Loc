@@ -79,6 +79,7 @@ export {
   create,
   createInputProperties,
   criterionDecl,
+  declaredProperties,
   derivedProp,
   destroy,
   emitStmt,

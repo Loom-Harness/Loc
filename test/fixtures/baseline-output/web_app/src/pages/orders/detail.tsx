@@ -1,5 +1,5 @@
 // Auto-generated.  Do not edit by hand.
-import { useParams, useNavigate, Link as RouterLink } from "react-router";
+import { useParams, Link as RouterLink } from "react-router";
 import { AddLineOrderRequest, ConfirmOrderRequest, OrderResponse, UpdateOrderRequest, type AddLineOrderFormState, useAddLineOrder, useConfirmOrder, useUpdateOrder } from "../../api/order";
 import { useProductsOptions } from "../../api/product";
 import { t } from "../../i18n";
@@ -8,14 +8,12 @@ import { fieldErrorText } from "../../lib/field-error";
 import { FormFailure } from "../../lib/form-failure";
 import { DateTimeValue, IdValue, KeyValueRow } from "../../lib/format";
 import { LoomRefLabel } from "../../lib/ref-label";
-import { showRefusalToast } from "../../lib/refusal-toast";
 import { zodResolver } from "../../lib/zod-resolver";
 import { Alert, Anchor, Badge, Breadcrumbs, Button, Card, Group, Select, Skeleton, Stack, Table, Text, TextInput, Title } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
 import { Controller, useForm } from "react-hook-form";
 import { useOrderById } from "../../api/order";
-import { useDeleteOrder } from "../../api/order";
 function openAddLineModal(mut: ReturnType<typeof useAddLineOrder>): void {
   modals.open({
     title: t("Orders.Order.op.addLine", "Add Line"),
@@ -157,9 +155,7 @@ function UpdateForm({ mut, record, onClose }: { mut: ReturnType<typeof useUpdate
 
 export default function OrderDetail() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
   const orderById = useOrderById(id);
-  const deleteOrder = useDeleteOrder();
   const addLine = useAddLineOrder(id ?? "");
   const confirm = useConfirmOrder(id ?? "");
   const update = useUpdateOrder(id ?? "");
@@ -223,7 +219,6 @@ export default function OrderDetail() {
               <Button variant="light" onClick={() => openUpdateModal(update, orderById.data!)} data-testid="orders-op-update">{t("Orders.Order.op.update", "Update")}</Button>
     
             </Group>
-            <Button onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Order", "Delete this order?"))) void deleteOrder.mutateAsync(id ?? "").then(() => { navigate("/orders"); }, showRefusalToast); }} loading={deleteOrder.isPending} data-testid="orders-destroy">{t("chrome.deleteEntity.Order", "Delete Order")}</Button>
           </Stack>
         ) }
       </>

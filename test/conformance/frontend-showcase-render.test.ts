@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { GIVE_UP_SENTINEL } from "../../src/generator/_walker/give-up.js";
 import { analyzeFlutterParity } from "../../src/generator/flutter/parity.js";
+import { forReferencePair } from "../_helpers/api-reads.js";
 import type { AnyBackendPlatform } from "../_helpers/backend-system.js";
 import { repoRoot } from "../_helpers/examples.js";
 import { generateSystemFiles, generateSystemFilesOnBackends } from "../_helpers/generate.js";
@@ -247,7 +248,6 @@ const FRONTENDS: ReadonlyArray<Frontend> = [
 // requirement/solution/migration blocks that bracket it.
 const ADMIN_WEB_ANCHOR = `        ui: Admin
         port: 3003
-        auth: ui
         design: shadcn
     }`;
 
@@ -291,7 +291,7 @@ async function renderCell(frontend: Frontend, ui: string): Promise<string | null
     const source = sourceFor(frontend, ui);
     files = frontend.selfHosted
       ? await generateSystemFilesOnBackends(source, "api", { [frontend.selfHosted]: "feCell" })
-      : await generateSystemFiles(source);
+      : await generateSystemFiles(forReferencePair(source));
   } catch (e) {
     return `THROW: ${(e as Error).message}`;
   }

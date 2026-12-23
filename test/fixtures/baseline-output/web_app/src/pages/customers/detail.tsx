@@ -1,19 +1,17 @@
 // Auto-generated.  Do not edit by hand.
-import { useParams, useNavigate, Link as RouterLink } from "react-router";
+import { useParams, Link as RouterLink } from "react-router";
 import { CustomerResponse, UpdateCustomerRequest, type UpdateCustomerFormState, useUpdateCustomer } from "../../api/customer";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
 import { fieldErrorText } from "../../lib/field-error";
 import { FormFailure } from "../../lib/form-failure";
 import { KeyValueRow } from "../../lib/format";
-import { showRefusalToast } from "../../lib/refusal-toast";
 import { zodResolver } from "../../lib/zod-resolver";
 import { Alert, Anchor, Breadcrumbs, Button, Card, Group, Skeleton, Stack, Text, TextInput, Title } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
 import { Controller, useForm } from "react-hook-form";
 import { useCustomerById } from "../../api/customer";
-import { useDeleteCustomer } from "../../api/customer";
 function openUpdateModal(mut: ReturnType<typeof useUpdateCustomer>, record: CustomerResponse): void {
   modals.open({
     title: t("Customers.Customer.op.update", "Update"),
@@ -65,9 +63,7 @@ function UpdateForm({ mut, record, onClose }: { mut: ReturnType<typeof useUpdate
 
 export default function CustomerDetail() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
   const customerById = useCustomerById(id);
-  const deleteCustomer = useDeleteCustomer();
   const update = useUpdateCustomer(id ?? "");
   return (
     <Stack gap="md" data-testid="customers-detail">
@@ -105,7 +101,6 @@ export default function CustomerDetail() {
               <Button variant="filled" onClick={() => openUpdateModal(update, customerById.data!)} data-testid="customers-op-update">{t("Customers.Customer.op.update", "Update")}</Button>
     
             </Group>
-            <Button onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Customer", "Delete this customer?"))) void deleteCustomer.mutateAsync(id ?? "").then(() => { navigate("/customers"); }, showRefusalToast); }} loading={deleteCustomer.isPending} data-testid="customers-destroy">{t("chrome.deleteEntity.Customer", "Delete Customer")}</Button>
           </Stack>
         ) }
       </>

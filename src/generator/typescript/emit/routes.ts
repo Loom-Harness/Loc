@@ -430,18 +430,20 @@ export function renderHttpIndex(
   // dispatcher (or Noop) does the actual handler fan-out.
   // Request-path instance: reactor failures are isolated (H-28) — the command
   // that raised the event has already committed when its reactors run.
+  // What a reactor raises passes through the same layers: folded, streamed and
+  // captured, never handed to the bare dispatcher.
+  const layered = (base: string): string => {
+    const folded = hasProjections ? `${T.projectionTee}(db, ${base})` : base;
+    const streamed = wireRealtime ? `${T.realtimeTee}(${folded})` : folded;
+    return wireOutbox ? `${T.createOutboxDispatcher}(db, ${streamed})` : streamed;
+  };
+  const raise = layered("self") === "self" ? "" : `, raise: (self) => ${layered("self")}`;
   const inProcessExpr = wireDispatcher
-    ? `${T.createInProcessDispatcher}(db, { isolateReactorFailures: true })`
+    ? `${T.createInProcessDispatcher}(db, { isolateReactorFailures: true${raise} })`
     : T.NoopDomainEventDispatcher;
   // The projection tee wraps the in-process/Noop base so folds run on every
   // dispatched event before the (workflow) fan-out; realtime + outbox wrap that.
-  const withProjections = hasProjections
-    ? `${T.projectionTee}(db, ${inProcessExpr})`
-    : inProcessExpr;
-  const innerExpr = wireRealtime ? `${T.realtimeTee}(${withProjections})` : withProjections;
-  const defaultEventsExpr = wireOutbox
-    ? `${T.createOutboxDispatcher}(db, ${innerExpr})`
-    : innerExpr;
+  const defaultEventsExpr = layered(inProcessExpr);
   const workflowMount = hasWorkflows
     ? `  app.route("${API_BASE_PATH}/workflows", ${T.workflowsRoutes}(db, events));`
     : null;

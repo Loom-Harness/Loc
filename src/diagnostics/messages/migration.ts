@@ -135,6 +135,15 @@ export const messages = {
     deployables: unknown;
   }) =>
     `migration step '${p.step}' moves tables from context '${p.from}' to context '${p.to}', but deployable ${p.deployables} applies '${p.to}' migrations to its own database, which never held '${p.from}' tables, so there is nothing there to move. Host both contexts on one deployable, or migrate the data with a raw \`sql\` step.`,
+  "loom.migration-move-across-deployable-databases": (p: {
+    step: unknown;
+    from: unknown;
+    fromDb: unknown;
+    to: unknown;
+    toDb: unknown;
+    deployable: unknown;
+  }) =>
+    `migration step '${p.step}' moves tables from context '${p.from}' to context '${p.to}', but deployable '${p.deployable}' keeps them in two databases ('${p.fromDb}' and '${p.toDb}'). A move is a schema change inside one database, and '${p.toDb}' never held '${p.from}' tables, so there is nothing there to move. Remove the step and move the rows in three steps: add the declaration to '${p.to}' as a new table, copy the rows across, and drop it from '${p.from}' in a later release.`,
   // src/ir/plan/migration-chains.ts — `chainHistories`, where the chains are
   // put in apply order.
   "loom.migration-context-changes-database": (p: {

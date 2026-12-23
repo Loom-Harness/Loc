@@ -26,6 +26,7 @@ import {
   skeletonTarget,
 } from "../../system/skeleton.js";
 import type { HatchFile } from "../../util/hatch.js";
+import { UndeclaredNameError } from "../../util/undeclared-name.js";
 import { checkGenerated, GeneratedLineError, mergeGenerated } from "../generated-line.js";
 import { loadSourceOverrides, loadTranslations } from "../i18n/index.js";
 import { readMigrationChain } from "../migrate.js";
@@ -322,8 +323,10 @@ async function renderModel(file: string, options: RunOptions): Promise<Rendered 
     // derivation refuses is a recoverable operator problem, not a compiler
     // crash — report it as a clean CLI failure (with the recovery hint from
     // the error message).  Re-throw anything else for the top-level handler.
-    if (isMigrationRefusal(err)) {
-      console.error(`${file}: ${refusalText(err)}`);
+    if (isMigrationRefusal(err) || err instanceof UndeclaredNameError) {
+      console.error(
+        `${file}: ${err instanceof UndeclaredNameError ? err.message : refusalText(err)}`,
+      );
       if (!options.continueOnError) process.exit(1);
       return undefined;
     }

@@ -13,6 +13,7 @@ import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { headerCalls } from "../../../language/decl-header.js";
 import type { Aggregate, BoundedContext, Projection } from "../../../language/generated/ast.js";
 import { isBoundedContext, isProjection, isProperty } from "../../../language/generated/ast.js";
+import { declaredProperties } from "../../api/factories.js";
 
 /** Whether this aggregate can carry a dashboard at all — the precondition for
  *  every tile, since all of them are direct-table aggregations computed in SQL.
@@ -90,8 +91,7 @@ export const SERIES_COUNT = "rowCount";
 export function seriesDateField(agg: Aggregate): string | null {
   if (!fieldsAreColumns(agg)) return null;
   const datetimes: string[] = [];
-  for (const m of agg.members) {
-    if (!isProperty(m)) continue;
+  for (const m of declaredProperties(agg)) {
     const t = m.type;
     if (!t || t.array || t.optional) continue;
     const base = t.base;
@@ -168,8 +168,7 @@ const SUMMABLE: ReadonlySet<string> = new Set<Summable>(["money", "int", "long",
 export function summableFields(agg: Aggregate): Array<{ name: string; primitive: Summable }> {
   if (!fieldsAreColumns(agg)) return [];
   const out: Array<{ name: string; primitive: Summable }> = [];
-  for (const m of agg.members) {
-    if (!isProperty(m)) continue;
+  for (const m of declaredProperties(agg)) {
     const t = m.type;
     // A `TypeRef` wraps the atom: `array`/`optional` live on the ref, the
     // primitive name on its `base`.  Only a BARE primitive sums.

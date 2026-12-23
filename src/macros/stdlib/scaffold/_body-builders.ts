@@ -778,6 +778,9 @@ export function scaffoldDetailsParts(
      *  read as `SalesApi.getOrderById(id: id)`. */
     api?: string;
     withOperations?: boolean;
+    /** Offer the hard delete.  Set for a ui on the reference pair only: a
+     *  frozen target takes no new rendering. */
+    withDelete?: boolean;
   } = {},
 ): Array<{ name?: string; value: Expression }> {
   const slug = routeSegmentFor(agg.name);
@@ -798,7 +801,7 @@ export function scaffoldDetailsParts(
   // The hard delete the api serves (`DELETE /<plural>/{id}`).  A soft-deletable
   // aggregate already offers its delete as an operation above, and a second
   // button that destroys the row for good would sit beside it.
-  if (opts.withOperations && hasCanonicalDestroy(agg) && !softDeletes(agg))
+  if (opts.withDelete && hasCanonicalDestroy(agg) && !softDeletes(agg))
     dataExtras.push(
       callExpr("DestroyForm", [
         { name: "of", value: nameRefExpr(agg.name) },

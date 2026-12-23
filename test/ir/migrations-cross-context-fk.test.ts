@@ -21,6 +21,7 @@ const fk: FKShape = {
 const lines = (foreignKeys: FKShape[]): TableShape => ({
   name: "order_lines",
   schema: "ordering",
+  ownerModule: "Ordering",
   columns: [
     { name: "id", type: { kind: "uuid" }, nullable: false },
     { name: "product", type: { kind: "uuid" }, nullable: false },
