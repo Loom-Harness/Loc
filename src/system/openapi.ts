@@ -116,7 +116,7 @@ import {
   commandCreateResult,
   workflowRunPath,
 } from "../ir/util/workflow-command-route.js";
-import { descriptorFor } from "../platform/metadata.js";
+import { descriptorFor, factsFor } from "../platform/metadata.js";
 import { API_BASE_PATH } from "../util/api-base.js";
 import { EVENT_STREAM_META_FIELDS } from "../util/event-stream.js";
 import { snake, upperFirst } from "../util/naming.js";
@@ -210,7 +210,12 @@ function schemaFor(t: TypeIR, dir: Direction, used: Used): Schema {
   const bytes = bytesType(t);
   if (bytes) return bytes.optional ? nullable(BYTES_JSON) : BYTES_JSON;
   const info = wireTypeInfo(t, dir === "response" ? "response" : "request");
-  if (info.isNullable) return nullable(schemaFor(peelNullable(t), dir, used));
+  if (info.isNullable) {
+    const s = schemaFor(peelNullable(t), dir, used);
+    return used.nullRefs && typeof s.$ref === "string"
+      ? { anyOf: [s, { type: "null" }] }
+      : nullable(s);
+  }
   if (info.isCollection) return { type: "array", items: schemaFor(peelCollection(t), dir, used) };
   switch (info.refKind) {
     case "primitive":
@@ -334,6 +339,10 @@ interface Used {
   entities: Set<string>;
   payloads: Set<string>;
   audit: boolean;
+  /** An absent named value is published as `$ref` or `null`: what the server
+   *  answers (`docs/decisions/D-ABSENCE-MODEL.md`).  A frozen backend's
+   *  reference keeps the bare `$ref`. */
+  nullRefs: boolean;
 }
 
 /** An object schema over `fields`, `required` listing the ones a client must send. */
@@ -1283,6 +1292,7 @@ function renderOpenApi(
       entities: new Set(),
       payloads: new Set(),
       audit: false,
+      nullRefs: factsFor(d.platform)?.frozen !== true,
     },
   };
   const reqName = requestComponentNamer(merged);
