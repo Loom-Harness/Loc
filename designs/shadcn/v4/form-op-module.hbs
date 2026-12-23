@@ -1,6 +1,6 @@
 function {{opPascal}}{{aggregateName}}Dialog({ mutation{{#if recordVar}}, record{{/if}}{{#if gated}}, disabled, disabledReason{{/if}} }: { mutation: ReturnType<typeof use{{opPascal}}{{aggregateName}}>{{#if recordVar}}; record: {{recordType}}{{/if}}{{#if gated}}; disabled: boolean; disabledReason: string{{/if}} }) {
   const [open, setOpen] = useState(false);
-{{#each idTargets}}  const {{this.hookVar}} = use{{this.namePlural}}Options();
+{{#each idTargets}}  const {{this.hookVar}} = use{{this.name}}Options();
 {{/each}}  const form = useForm<{{{formGenerics}}}>({
     resolver: zodResolver({{opPascal}}{{aggregateName}}Request),
     defaultValues: {{{defaultValuesTs}}},
@@ -17,9 +17,9 @@ function {{opPascal}}{{aggregateName}}Dialog({ mutation{{#if recordVar}}, record
         </DialogHeader>
         <Form {...form}>
           <form
-            onSubmit={form.handleSubmit(async (vals) => {
+            onSubmit={form.handleSubmit(async (values) => {
               try {
-                {{#if onResultSuccessJs}}const result = {{/if}}await mutation.mutateAsync(vals);
+                {{#if onResultSuccessJs}}const result = {{/if}}await mutation.mutateAsync(values);
                 {{#if onResultSuccessJs}}{{{onResultSuccessJs}}}{{else}}sonnerToast.success({{{successMessage}}});
                 setOpen(false);{{/if}}
               } catch (e) {

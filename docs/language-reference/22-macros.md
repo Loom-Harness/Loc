@@ -270,14 +270,14 @@ Generating the full system materialises the leaf pages — a Home plus per-aggre
 == react
 ```
 web_app/src/pages/home.tsx
-web_app/src/pages/products/list.tsx     ← useAllProducts(), Table, "New product" button, pager
+web_app/src/pages/products/list.tsx     ← useProductList(), Table, "New product" button, pager
 web_app/src/pages/products/new.tsx
 web_app/src/pages/products/detail.tsx
 ```
 ```tsx
 // pages/products/list.tsx (excerpt) — the List page binds the aggregate's paged findAll hook
 export default function ProductList() {
-  const products = useAllProducts({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
+  const products = useProductList({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
   return (
     <Stack data-testid="products-list">
       {/* breadcrumbs, title, "New product" → navigate("/products/new") */}

@@ -11,7 +11,7 @@
 // ---------------------------------------------------------------------------
 
 import type { AggregateIR, PageIR } from "../../../../ir/types/loom-ir.js";
-import { humanize, plural, snake } from "../../../../util/naming.js";
+import { humanize, kebabFile, plural, snake } from "../../../../util/naming.js";
 import { routeSegmentFor } from "../../../../util/storage-names.js";
 import { requiresJsField } from "../../../_frontend/menu-emitter.js";
 import { JSX_NAV_LABELS, withNavLabelTokens } from "../../../_frontend/nav-labels.js";
@@ -212,7 +212,7 @@ export function prepareAppShellVM(
   /** Where the page filling `slot` actually landed, else the conventional
    *  path. */
   const moduleFor = (slot: string, conventional: string): string =>
-    pageModules.get(slot) ?? conventional;
+    pageModules.get(slot) ?? kebabFile(conventional);
   const imports: ImportVM[] = [];
   /** Routed page components.  Each becomes a `React.lazy(() => import(...))`
    *  binding rather than a static import, so the bundler splits every page

@@ -363,7 +363,7 @@ web_app/
 │   └── pages/
 │       ├── home.tsx                 # link cards per aggregate
 │       ├── orders/
-│       │   ├── list.tsx             # /orders — Mantine <Table> from useAllOrders
+│       │   ├── list.tsx             # /orders — Mantine <Table> from useOrderList
 │       │   ├── new.tsx              # /orders/new — Mantine form on Create<Agg>Request
 │       │   └── detail.tsx           # /orders/:id — fields + parts + operation buttons (modal-form per op)
 │       └── products/
@@ -663,7 +663,7 @@ generator uses (`src/generator/_walker/walker-core.ts`) with
 | Concern | Emission |
 |---|---|
 | Routing | SvelteKit file routing — `/orders/:id` → `src/routes/(app)/orders/[id]/+page.svelte` (one chunk per route, by SvelteKit's own splitting); route group `(app)` carries the chrome. |
-| Data | `@tanstack/svelte-query` v6 factories with the React hook names (`useAllCustomers`, …) — `createQuery(() => opts)` returns a runes-reactive object with the `.data`/`.isPending`/`.mutate` surface.  Zod schemas are byte-identical with the react modules (shared `src/generator/_frontend/zod-schemas.ts`). |
+| Data | `@tanstack/svelte-query` v6 factories with the React hook names (`useCustomerList`, …) — `createQuery(() => opts)` returns a runes-reactive object with the `.data`/`.isPending`/`.mutate` surface.  Zod schemas are byte-identical with the react modules (shared `src/generator/_frontend/zod-schemas.ts`). |
 | State | `let x = $state<T>(init)`; walker `:=` writes lower to plain assignments; page `title:` becomes a `$effect`.  Money page-state imports `decimal.js` so `Decimal` initial values compile (matches the react fix). |
 | Forms | Hand-rolled runes + zod helper (`src/lib/forms.svelte.ts`): `createForm(schema, defaults)` → `values` (deep-reactive bind targets), `errors` (dotted-path map), `submit`, `applyServerErrors` (RFC 7807 422 decode).  Field templates bind `form.values.<path>`. |
 | Operation modals | Page-scope `{#snippet <op>OpModal(form)}` blocks after the markup — one component per `.svelte` file means module scope lands in the template; `primitive-modal` renders `{@render <op>OpModal(<op>Form)}`. |

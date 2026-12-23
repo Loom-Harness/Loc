@@ -379,7 +379,7 @@ function relayRevivedValueObjects(
 function principalBinding(body: { reaction: boolean }, indent: string): string {
   return sendPrincipal(body) === "system"
     ? `${indent}const currentUser = systemPrincipal();`
-    : `${indent}const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`;
+    : `${indent}const currentUser = (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`;
 }
 
 /** How a start's body renders as its record's `dispatch<Record>`. */
@@ -1457,17 +1457,17 @@ function emitWorkflowRoute(
     }
     out.push(`    },`);
     out.push(`  }),`);
-    out.push(`  async (httpCtx) => {`);
+    out.push(`  async (__c) => {`);
     // A foreign Content-Type SKIPS hono's zod body validator, leaving `body`
     // undefined for the param bindings below — refuse it explicitly with the
     // declared 415 instead (schemathesis F1).
-    out.push(`    requireJsonContentType(httpCtx);`);
-    out.push(`    const body = httpCtx.req.valid("json");`);
+    out.push(`    requireJsonContentType(__c);`);
+    out.push(`    const body = __c.req.valid("json");`);
   }
   // Workflow narrative — `workflow_started` at the command-route entry; the
   // shared catalog identity (field `workflow`) means a dashboard pivots on one
   // event name across every backend.  ALS-backed (`renderHonoStoreLogCall`)
-  // since the handler param is `httpCtx`, not the `c` the per-request renderer
+  // since the handler param is `__c`, not the `c` the per-request renderer
   // hardcodes; the request-bound child logger still resolves via ALS.
   out.push(`    ${renderHonoStoreLogCall("workflowStarted", `workflow: "${wf.name}"`)}`);
   // The name this run is announced under, parked on the request context so the
@@ -1477,7 +1477,7 @@ function emitWorkflowRoute(
   // cannot close over `wf` — and an instance READ is not a run, which is why
   // only the command route sets this.  Typed by the emitted
   // `ContextVariableMap` augmentation in `obs/log.ts`.
-  if (!dispatch) out.push(`    httpCtx.set("workflow", ${JSON.stringify(wf.name)});`);
+  if (!dispatch) out.push(`    __c.set("workflow", ${JSON.stringify(wf.name)});`);
   // Param-name → domain expression; precomputed so factory/repo/op-call
   // and emit references all resolve to the wire-converted body field.
   // A record start reads its one parameter from the whole (flat) body.  A
@@ -1622,7 +1622,7 @@ function emitWorkflowRoute(
   // key, else this execution (`EFFECT_KEY_BASES`).
   if (apiCallSteps(wf.statements).length > 0)
     out.push(
-      `    beginEffectKeys(${dispatch ? "randomUUID()" : `httpCtx.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}) ?? randomUUID()`});`,
+      `    beginEffectKeys(${dispatch ? "randomUUID()" : `__c.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}) ?? randomUUID()`});`,
     );
   // A send to another database is keyed under the request's own key first
   // (`SEND_EFFECT_KEY_BASES`).
@@ -1633,7 +1633,7 @@ function emitWorkflowRoute(
         sendsOfBody,
         dispatch
           ? "randomUUID()"
-          : `httpCtx.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}) ?? randomUUID()`,
+          : `__c.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}) ?? randomUUID()`,
         "    ",
       ),
     );
@@ -1880,9 +1880,7 @@ function emitWorkflowRoute(
       : result && commandCreateReturnsSelf(wf)
         ? `workflowResult as z.infer<typeof ${SCHEMA_NAMES.instanceResponse(wf.name)}>`
         : "workflowResult";
-  out.push(
-    result ? `    return httpCtx.json(${answered}, 200);` : `    return httpCtx.body(null, 204);`,
-  );
+  out.push(result ? `    return __c.json(${answered}, 200);` : `    return __c.body(null, 204);`);
   out.push(`  },`);
   out.push(`);`);
   return out;
@@ -2015,7 +2013,7 @@ export function entryErrorAnswer(
   ctx: BoundedContextIR,
   ind: string,
   v = "workflowResult",
-  c = "httpCtx",
+  c = "__c",
 ): string[] {
   const out: string[] = [];
   for (const tag of entryErrorTags(er)) {
@@ -2207,7 +2205,7 @@ function emitInstanceRoutes(
     const gl: string[] = [];
     if (exprUsesCurrentUser(gate)) {
       gl.push(
-        `${pad}const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
+        `${pad}const currentUser = (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
       );
     }
     gl.push(
@@ -2236,9 +2234,9 @@ function emitInstanceRoutes(
   out.push(...statuses.list.map(problemLine));
   out.push(`    },`);
   out.push(`  }),`);
-  out.push(`  async (httpCtx) => {`);
+  out.push(`  async (__c) => {`);
   out.push(...gateLines("    "));
-  out.push(`    return httpCtx.json(await ${instancesReaderName(wf)}(db), 200);`);
+  out.push(`    return __c.json(await ${instancesReaderName(wf)}(db), 200);`);
   out.push(`  },`);
   out.push(`);`);
   if (routes.list) all.push(...out);
@@ -2260,8 +2258,8 @@ function emitInstanceRoutes(
   out.push(...statuses.byId.map(problemLine));
   out.push(`    },`);
   out.push(`  }),`);
-  out.push(`  async (httpCtx) => {`);
-  out.push(`    const { id } = httpCtx.req.valid("param");`);
+  out.push(`  async (__c) => {`);
+  out.push(`    const { id } = __c.req.valid("param");`);
   // Gate BEFORE the lookup: a denied caller must not be able to tell an
   // existing correlation id from an absent one.
   out.push(...gateLines("    "));
@@ -2269,7 +2267,7 @@ function emitInstanceRoutes(
   // RS-27: an instance read is addressed by id, so its 404 carries the same
   // sentence the aggregate getById route does.
   out.push(`    if (!row) ${tsNotFoundThrow(T, "id")}`);
-  out.push(`    return httpCtx.json(row, 200);`);
+  out.push(`    return __c.json(row, 200);`);
   out.push(`  },`);
   out.push(`);`);
   if (routes.byId) all.push(...out);
@@ -4712,7 +4710,7 @@ export function honoWorkflowStmtTarget(
     // counts a history read as a read of the row); an absent or out-of-scope
     // row answers the getById 404.  A history read stands only in a
     // `queryHandler` body (`loom.history-read-placement`), which runs inside
-    // the route closure over `httpCtx` on the request `db`.
+    // the route closure over `__c` on the request `db`.
     historyLet: (st, indent) => {
       const agg = ctx.aggregates.find((a) => a.name === st.aggName);
       if (!agg) throw new Error(`history read over unknown aggregate '${st.aggName}'`);
@@ -4723,7 +4721,7 @@ export function honoWorkflowStmtTarget(
       return [
         ...(masked
           ? [
-              `${indent}const ${user} = (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser") ?? null;`,
+              `${indent}const ${user} = (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser") ?? null;`,
             ]
           : []),
         `${indent}const ${name} = await ${reader}(${historyReaderArgs(ctx.payloads, agg, "db", handleOf(st.repoName), renderArg(st.id), user)});`,

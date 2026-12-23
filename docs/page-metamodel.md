@@ -839,7 +839,7 @@ QueryView { of: SalesApi.listOrders(page: pageNum, pageSize: 10, sortKey: sortKe
 ```
 
 ```tsx
-const orders = useAllOrders({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
+const orders = useOrderList({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
 ```
 
 An `OperationForm` takes a write on an aggregate by name, with no argument list; the form supplies the
@@ -1195,7 +1195,7 @@ QueryView {
 ```
 
 ```tsx
-const orders = useAllOrders();
+const orders = useOrderList();
 …
 <Text>{orders.data.total}</Text>
 <Table>{ orders.data.items.map((row) => ( … )) }</Table>
@@ -1441,7 +1441,7 @@ The area path is not cosmetic — **it is half of a page's identity**:
   `area Ops { page Dashboard }` emits the React component `OpsDashboard`, the
   Angular `OpsDashboardComponent`, the Feliz `Page` case `OpsDashboard`, the
   Phoenix `OpsDashboardLive`, the Flutter `OpsDashboardPage`, and the Playwright
-  page object `e2e/pages/ops_dashboard.ts`.  A page with no area keeps its bare
+  page object `e2e/pages/ops-dashboard.ts`.  A page with no area keeps its bare
   name.  Scaffold aggregate pages are the one exception: their role name
   (`List`) is replaced by the aggregate-qualified `OrderList`, which is already
   unique.  (`pageEmitName` / `pageFileBase`, `src/ir/util/page-kind.ts` +

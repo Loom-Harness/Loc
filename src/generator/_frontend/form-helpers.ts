@@ -126,7 +126,7 @@ export function needsController(
 
 /** Collect every aggregate referenced by an `X id` field anywhere in
  * the field set (recursing into value objects and arrays).  Drives
- * `useAll<X>()` hook calls + imports in the form component, plus
+ * `use<X>List()` hook calls + imports in the form component, plus
  * the option-label resolution (each target's `display`-marked field). */
 export function idTargetsInFields<A extends PickerTarget>(
   fields: { type: TypeIR }[],
@@ -156,7 +156,7 @@ export function idTargetsInFields<A extends PickerTarget>(
   return out;
 }
 
-/** Local-variable name for the `useAll<X>()` query inside a form
+/** Local-variable name for the `use<X>List()` query inside a form
  * component.  e.g. Product → `__products`. */
 export function idTargetHookVar(target: { readonly name: string }): string {
   return `__${lowerFirst(plural(target.name))}`;

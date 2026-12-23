@@ -1,6 +1,4 @@
-import { isGrammarKeyword, isSoftKeyword } from "../../../language/soft-keywords.js";
 import { EVENT_STREAM_VERB, eventStreamUnionName } from "../../../util/event-stream.js";
-import { lowerFirst } from "../../../util/naming.js";
 import { repoOpVerb } from "../../../util/repository-contract.js";
 import type { BoundedContext } from "../../api/index.js";
 import {
@@ -58,6 +56,7 @@ import {
   projectionReadTargets,
   queryProjectionReadTargets,
   queryRecordName,
+  recordLocal,
   scaffoldNameTakenMessages,
   targetHandlerName,
   targetRecordName,
@@ -80,7 +79,7 @@ import {
  *   ↓ Ordering gains
  *
  *   queryHandler   GetOrderById(id: Order id): OrderResponse  { let order = Orders.get(id)  return order }
- *   queryHandler   ByStatusOrder(query: ByStatusOrderQuery): OrderResponse[] { let r = Orders.byStatus(query.status)  return r }
+ *   queryHandler   ByStatusOrder(query: ByStatusOrderQuery): OrderResponse[] { let result = Orders.byStatus(query.status)  return result }
  *   commandHandler CreateOrder(cmd: CreateOrderCommand): Order id {
  *     let order = Order.create(code: cmd.code, status: cmd.status)
  *     return order.id
@@ -89,7 +88,7 @@ import {
  *     let order = Orders.get(id)
  *     order.cancel()
  *   }
- *   queryHandler   ListOrders(): Order paged { let r = Orders.all()  return r }
+ *   queryHandler   ListOrders(): Order paged { let result = Orders.all()  return result }
  *   queryHandler   canShipOrder(id: Order id): CanResult {   // `ship` has a `when`
  *     let order = Orders.get(id)
  *     return CanResult { allowed: can order.ship() }
@@ -148,10 +147,10 @@ export default defineMacro({
       .map(({ agg, repo }) =>
         queryHandler(listHandlerName(agg), [], namedType(agg.name, { paged: true }), [
           letStmt(
-            "r",
+            "result",
             memberAccess(nameRef(repo.name), repoOpVerb("select-many"), { call: true, args: [] }),
           ),
-          returnStmt(nameRef("r")),
+          returnStmt(nameRef("result")),
         ]),
       );
     const unpagedLists = unpagedListTargets(ctx)
@@ -159,10 +158,10 @@ export default defineMacro({
       .map(({ agg, repo }) =>
         queryHandler(listHandlerName(agg), [], namedType(`${agg.name}Response`, { array: true }), [
           letStmt(
-            "r",
+            "result",
             memberAccess(nameRef(repo.name), repoOpVerb("select-many"), { call: true, args: [] }),
           ),
-          returnStmt(nameRef("r")),
+          returnStmt(nameRef("result")),
         ]),
       );
     const canTargets = permissionQueryTargets(ctx).filter(
@@ -225,18 +224,18 @@ export default defineMacro({
         namedType(eventStreamUnionName(agg.name), { paged: true }),
         [
           letStmt(
-            "e",
+            "events",
             memberAccess(nameRef(repo.name), EVENT_STREAM_VERB, {
               call: true,
               args: [nameRef(ID_PARAM)],
             }),
           ),
-          returnStmt(nameRef("e")),
+          returnStmt(nameRef("events")),
         ],
       ),
     );
-    // A folded projection's reads: `ListTotals() { let r = Totals.all() }` and
-    // `GetTotals(query) { let r = Totals.get(query.key) }`.
+    // A folded projection's reads: `ListTotals() { let result = Totals.all() }` and
+    // `GetTotals(query) { let result = Totals.get(query.key) }`.
     const projections = projectionReadTargets(ctx).filter(
       ({ projection: p }) =>
         !taken.has(projectionListHandlerName(p.name)) &&
@@ -250,8 +249,8 @@ export default defineMacro({
     );
     const projectionReads = projections.flatMap(({ projection: p }) => [
       queryHandler(projectionListHandlerName(p.name), [], namedType(p.name, { array: true }), [
-        letStmt("r", memberAccess(nameRef(p.name), "all", { call: true, args: [] })),
-        returnStmt(nameRef("r")),
+        letStmt("result", memberAccess(nameRef(p.name), "all", { call: true, args: [] })),
+        returnStmt(nameRef("result")),
       ]),
       queryHandler(
         projectionGetHandlerName(p.name),
@@ -259,19 +258,19 @@ export default defineMacro({
         namedType(p.name),
         [
           letStmt(
-            "r",
+            "result",
             memberAccess(nameRef(p.name), "get", {
               call: true,
               args: [memberAccess(nameRef(QUERY), PROJECTION_KEY_PARAM)],
             }),
           ),
-          returnStmt(nameRef("r")),
+          returnStmt(nameRef("result")),
         ],
       ),
     ]);
-    // A query-time projection's read: `ListCheap() { let r = Cheap.all() }`,
-    // `GetStats() { let r = Stats.get() }`, and with parameters
-    // `ListUnder(query) { let r = Under(query.max).all() }`.
+    // A query-time projection's read: `ListCheap() { let result = Cheap.all() }`,
+    // `GetStats() { let result = Stats.get() }`, and with parameters
+    // `ListUnder(query) { let result = Under(query.max).all() }`.
     const queryTimeReads = queryProjectionReadTargets(ctx).filter(
       ({ handler, params }) =>
         !taken.has(handler) && (params.length === 0 || !taken.has(queryRecordName(handler))),
@@ -299,12 +298,12 @@ export default defineMacro({
         handler,
         params.length > 0 ? [param(QUERY, namedType(queryRecordName(handler)))] : [],
         namedType(p.name, shape === "many" ? { array: true } : {}),
-        [letStmt("r", read), returnStmt(nameRef("r"))],
+        [letStmt("result", read), returnStmt(nameRef("result"))],
       );
     });
     // A workflow's instance reads, answered as its `<W>Instance` record:
-    // `ListShipInstances() { let r = Ship.instances() }` and
-    // `GetShipInstance(query) { let i = Ship.instance(query.id) }`.
+    // `ListShipInstances() { let result = Ship.instances() }` and
+    // `GetShipInstance(query) { let instance = Ship.instance(query.id) }`.
     const instances = instanceReadTargets(ctx).filter(
       ({ workflow: w }) =>
         !taken.has(instanceRecordName(w.name)) &&
@@ -327,8 +326,8 @@ export default defineMacro({
         [],
         namedType(instanceRecordName(w.name), { array: true }),
         [
-          letStmt("r", memberAccess(nameRef(w.name), "instances", { call: true, args: [] })),
-          returnStmt(nameRef("r")),
+          letStmt("result", memberAccess(nameRef(w.name), "instances", { call: true, args: [] })),
+          returnStmt(nameRef("result")),
         ],
       ),
       queryHandler(
@@ -337,13 +336,13 @@ export default defineMacro({
         namedType(instanceRecordName(w.name)),
         [
           letStmt(
-            "i",
+            "instance",
             memberAccess(nameRef(w.name), "instance", {
               call: true,
               args: [memberAccess(nameRef(QUERY), ID_PARAM)],
             }),
           ),
-          returnStmt(nameRef("i")),
+          returnStmt(nameRef("instance")),
         ],
       ),
     ]);
@@ -394,44 +393,46 @@ function buildHandler(t: HandlerTarget, errors: ReadonlySet<string>) {
         // bound and every variant returned from its own arm, so an error answers
         // its mapped status and rolls the command back, as a hand-written
         // handler of the same shape does.
-        //   let r = <agg>.<op>(cmd.<p>, …)
-        //   match r { <Variant> v => { return v } …  <Error> v => { fail v } … }
+        //   let result = <agg>.<op>(cmd.<p>, …)
+        //   match result { <Variant> value => { return value } …  <Error> value => { fail value } … }
         const call = letStmt(
-          "r",
+          "result",
           memberAccess(nameRef(recordLocal(t.agg.name)), t.op.name, { call: true, args: args() }),
         );
         const arms = [result, ...result.alternatives].map((variant) => ({
           variant: cloneTypeHead(variant),
-          binding: "v",
+          binding: "value",
           body: [
-            isErrorVariant(variant, errors) ? failStmt(nameRef("v")) : returnStmt(nameRef("v")),
+            isErrorVariant(variant, errors)
+              ? failStmt(nameRef("value"))
+              : returnStmt(nameRef("value")),
           ],
         }));
         return commandHandler(
           targetHandlerName(t),
           params,
-          [load, call, matchStmt(nameRef("r"), arms)],
+          [load, call, matchStmt(nameRef("result"), arms)],
           { returnType: cloneTypeRef(result) },
         );
       }
       if (result) {
         // A value result is the handler's answer, declared with the operation's
         // own type, so the route answers `200 <value>` as a derived one does.
-        //   let r = <agg>.<op>(cmd.<p>, …)
-        //   return r
+        //   let result = <agg>.<op>(cmd.<p>, …)
+        //   return result
         return commandHandler(
           targetHandlerName(t),
           params,
           [
             load,
             letStmt(
-              "r",
+              "result",
               memberAccess(nameRef(recordLocal(t.agg.name)), t.op.name, {
                 call: true,
                 args: args(),
               }),
             ),
-            returnStmt(nameRef("r")),
+            returnStmt(nameRef("result")),
           ],
           { returnType: cloneTypeRef(result) },
         );
@@ -514,16 +515,6 @@ const QUERY = "query";
  * (`cmd: CancelOrderCommand`, `query: GetOrderByIdQuery`). */
 function recordParam(t: HandlerTarget) {
   return param(t.kind === "getById" ? QUERY : CMD, namedType(targetRecordName(t)));
-}
-
-/** The name a handler binds the record it works on to: the aggregate's own
- *  (`order.confirm()`).  An aggregate called like the handler's parameter, like
- *  its `r`, or like a word `let` refuses, binds `record`. */
-function recordLocal(aggName: string): string {
-  const name = lowerFirst(aggName);
-  const taken = name === CMD || name === QUERY || name.length === 1;
-  const refused = isGrammarKeyword(name) && !isSoftKeyword(name);
-  return taken || refused ? "record" : name;
 }
 
 /** `let <agg> = <Repo>.get(<record>.id)` — load the aggregate a record addresses. */

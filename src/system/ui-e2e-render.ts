@@ -71,6 +71,8 @@ export function renderUIE2EFile(
   modulesByName: Map<string, SubdomainIR>,
   reactDeployable: DeployableIR,
   steps: boolean,
+  /** How the frontend spells its page-object paths. */
+  spellPath: (path: string) => string = (path) => path,
 ): string | null {
   // Only emit a spec for the UI tests that target THIS frontend.
   const uiTests = sys.e2eTests.filter(
@@ -123,7 +125,9 @@ export function renderUIE2EFile(
   for (const wf of workflows) {
     const cap = upperFirst(wf.name);
     if (refs(`${cap}WorkflowPage`)) {
-      lines.push(`import { ${cap}WorkflowPage } from "./pages/workflows/${snake(wf.name)}";`);
+      lines.push(
+        `import { ${cap}WorkflowPage } from "./pages/workflows/${spellPath(snake(wf.name))}";`,
+      );
     }
   }
   lines.push("");

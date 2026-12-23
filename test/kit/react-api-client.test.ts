@@ -1,6 +1,12 @@
 // The React kit's API client run as the real source the project ships.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, api, CORRELATION_ID, ifMatch, seg } from "../../kit/react/src/api/client";
+import {
+  ApiError,
+  api,
+  CORRELATION_ID,
+  ifMatch,
+  pathSegment,
+} from "../../kit/react/src/api/client";
 
 const reply = (status: number, body: string) =>
   vi.fn().mockResolvedValue({
@@ -46,7 +52,7 @@ describe("react kit: api client", () => {
   });
 
   it("encodes path segments and quotes the If-Match version", () => {
-    expect(seg("a/b?c")).toBe("a%2Fb%3Fc");
+    expect(pathSegment("a/b?c")).toBe("a%2Fb%3Fc");
     expect(ifMatch(3)).toEqual({ "If-Match": '"3"' });
     expect(ifMatch(undefined)).toBeUndefined();
   });

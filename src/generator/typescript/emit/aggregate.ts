@@ -285,7 +285,7 @@ export function renderAggregate(
 function invariantHelperName(e: EntityShape): string {
   const taken = new Set<string>([
     ...e.fields.map((f) => `_${f.name}`),
-    ...e.fields.filter((f) => f.provenanced).map((f) => `_${f.name}_provenance`),
+    ...e.fields.filter((f) => f.provenanced).map((f) => `_${tsProvSibling(f.name)}`),
     ...e.contains.map((c) => `_${c.name}`),
   ]);
   let name = "_assertInvariants";
@@ -466,7 +466,7 @@ function renderEntity(
   // every field, then every containment.  Used in three places: the
   // private ctor signature, the static `_create` signature, and (for
   // the root) the static `create` factory body.
-  // Provenanced fields carry a co-located `_<field>_provenance` backing
+  // Provenanced fields carry a co-located `_<field>Provenance` backing
   // field (current lineage, persisted on the row) threaded through the
   // ctor state so repository hydration can restore it.  `_provTraces`
   // (the append-only history buffer drained by the route handler) is
@@ -487,7 +487,7 @@ function renderEntity(
     `id: ${TT.Ids}.${e.name}Id`,
     parentIdField(isNested),
     ...e.fields.map((f) => `${f.name}: ${renderTsType(f.type)}`),
-    ...provFields.map((f) => `${f.name}_provenance: ProvLineage | null`),
+    ...provFields.map((f) => `${tsProvSibling(f.name)}: ProvLineage | null`),
     ...e.contains.map((c) => `${c.name}: ${containsType(c)}`),
   ].filter((s): s is string => s != null);
   const stateLiteral = `{ ${stateFields.join("; ")} }`;
@@ -519,7 +519,7 @@ function renderEntity(
           ...e.fields.map(
             (f) => `${f.name}${f.type.kind === "optional" ? "?" : ""}: ${renderTsType(f.type)}`,
           ),
-          ...provFields.map((f) => `${f.name}_provenance: ProvLineage | null`),
+          ...provFields.map((f) => `${tsProvSibling(f.name)}: ProvLineage | null`),
           ...e.contains.map((c) => `${c.name}?: ${containsType(c)}`),
         ]
           .filter((s): s is string => s != null)
@@ -550,7 +550,7 @@ function renderEntity(
     fieldDecls.push(`  ${fieldVis} _${f.name}: ${renderTsType(f.type)};`);
   }
   for (const f of provFields) {
-    fieldDecls.push(`  ${fieldVis} _${f.name}_provenance: ProvLineage | null;`);
+    fieldDecls.push(`  ${fieldVis} _${tsProvSibling(f.name)}: ProvLineage | null;`);
   }
   for (const c of e.contains) {
     fieldDecls.push(`  ${fieldVis} _${c.name}: ${containsType(c)};`);
@@ -575,7 +575,7 @@ function renderEntity(
     ctorAssignments.push(`    this._${f.name} = state.${f.name};`);
   }
   for (const f of provFields) {
-    ctorAssignments.push(`    this._${f.name}_provenance = state.${f.name}_provenance;`);
+    ctorAssignments.push(`    this._${tsProvSibling(f.name)} = state.${tsProvSibling(f.name)};`);
   }
   for (const c of e.contains) {
     ctorAssignments.push(`    this._${c.name} = state.${c.name};`);
@@ -609,7 +609,7 @@ function renderEntity(
   }
   for (const f of provFields) {
     getters.push(
-      `  get ${f.name}_provenance(): ProvLineage | null { return this._${f.name}_provenance; }`,
+      `  get ${tsProvSibling(f.name)}(): ProvLineage | null { return this._${tsProvSibling(f.name)}; }`,
     );
   }
   for (const c of e.contains) {
@@ -1114,7 +1114,7 @@ function renderEntity(
           `    ${createBodyName ? "const inst = " : "return "}${newSelfCallee}({`,
           `      id: ${T.Ids}.new${e.name}Id(),`,
           ...e.fields.map((f) => `      ${f.name}: ${fieldInit(f)},`),
-          ...provFields.map((f) => `      ${f.name}_provenance: null,`),
+          ...provFields.map((f) => `      ${tsProvSibling(f.name)}: null,`),
           ...e.contains.map((c) => `      ${c.name}: ${c.collection ? "[]" : "null"},`),
           "    });",
           // The create body (`createBodyStatements`) runs against the
@@ -1167,9 +1167,9 @@ function renderEntity(
   const pullEvents = e.isRoot
     ? [
         "  pullEvents(): Events.DomainEvent[] {",
-        "    const out = this._events;",
+        "    const events = this._events;",
         "    this._events = [];",
-        "    return out;",
+        "    return events;",
         "  }",
         "",
       ]

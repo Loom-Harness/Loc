@@ -27,7 +27,7 @@ import {
 } from "../../ir/util/value-collections.js";
 import { builtinDescriptor, runtimeTableStore } from "../../util/builtin-aggregates.js";
 import { lines } from "../../util/code-builder.js";
-import { plural } from "../../util/naming.js";
+import { nestedKey, plural } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { PERSISTED_NAME } from "../../util/save-precondition.js";
 import { jsGlobal } from "../_imports/ts.js";
@@ -39,6 +39,7 @@ import { observerStep } from "./emit/observe.js";
 import { camelizeSnake } from "./emit/schema.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
+import { tsProvSibling } from "./prov-names.js";
 import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admission.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import {
@@ -547,7 +548,10 @@ export function provColumnEntries(
 ): { fieldName: string; expr: string }[] {
   return fields
     .filter((f) => f.provenanced)
-    .map((f) => ({ fieldName: `${f.name}_provenance`, expr: `${varExpr}.${f.name}_provenance` }));
+    .map((f) => ({
+      fieldName: tsProvSibling(f.name),
+      expr: tsProvSibling(`${varExpr}.${f.name}`),
+    }));
 }
 
 export function projectFieldEntries(
@@ -633,7 +637,7 @@ function projectValueEntries(
         // group, and a subfield that is optional IN THE VO re-enters the
         // `t.kind === "optional"` arm on its own and gets its own inner guard.
         projectValueEntries(
-          `${fieldName}_${vf.name}`,
+          nestedKey(fieldName, vf.name),
           vf.type,
           `${valueExpr}!.${N.prop(vf.name)}`,
           ctx,
@@ -643,7 +647,7 @@ function projectValueEntries(
     }
     return vo.fields.flatMap((vf) =>
       projectValueEntries(
-        `${fieldName}_${vf.name}`,
+        nestedKey(fieldName, vf.name),
         vf.type,
         `${valueExpr}.${N.prop(vf.name)}`,
         ctx,

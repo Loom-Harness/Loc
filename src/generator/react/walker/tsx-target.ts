@@ -259,13 +259,13 @@ export const tsxTarget: LiveWalkerTarget = {
     return renderReactDataGridChild(spec, ctx);
   },
 
-  /** `<LoomRefLabel>` from `src/lib/ref-label.tsx` (`react/ref-label-runtime.ts`)
+  /** `<RefLabel>` from `src/lib/ref-label.tsx` (`react/ref-label-runtime.ts`)
    *  — the pack's `IdValue` becomes its children, i.e. the fallback. */
   renderRefLabelWrap(spec, ctx) {
-    addImport(ctx, "../lib/ref-label", "LoomRefLabel");
+    addImport(ctx, "../lib/ref-label", "RefLabel");
     return {
-      open: `<LoomRefLabel path=${JSON.stringify(spec.apiPath)} id={ ${spec.idExpr} }>`,
-      close: "</LoomRefLabel>",
+      open: `<RefLabel path=${JSON.stringify(spec.apiPath)} id={ ${spec.idExpr} }>`,
+      close: "</RefLabel>",
     };
   },
 
@@ -285,7 +285,7 @@ export const tsxTarget: LiveWalkerTarget = {
       const isAll = detected.operation === "all";
       return {
         varName: isAll ? `all${wf}Instances` : `${lowerFirstName(detected.aggregateName)}Instance`,
-        hookName: isAll ? `useAll${wf}Instances` : `use${wf}InstanceById`,
+        hookName: isAll ? `use${wf}InstanceList` : `use${wf}InstanceById`,
         importFrom: "../api/workflows",
         argsRendered: detected.args.map(renderArg),
       };

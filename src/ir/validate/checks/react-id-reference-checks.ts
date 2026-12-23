@@ -16,7 +16,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // `X id` validation for deployables that render a React ui.
 //
 // The React form generator renders an `X id` form field as a `<Select>`
-// populated by `useAll<X>()` with the target aggregate's `display`-marked
+// populated by `use<X>List()` with the target aggregate's `display`-marked
 // field as the option label.  Two preconditions must hold for the form
 // to be usable:
 //
@@ -25,7 +25,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 //      with a placeholder explaining the gap, but the user only sees
 //      that at render time).
 //   2. The target aggregate is mounted by this deployable's targeted
-//      backend (otherwise `useAll<X>()` is not importable and the API
+//      backend (otherwise `use<X>List()` is not importable and the API
 //      can't fetch the list).
 //
 // We check both up-front per deployable rendering a React ui.  Backends-only
@@ -156,7 +156,7 @@ function checkIdReference(
     return;
   }
   // 2. Target aggregate must be mounted by this deployable's modules
-  //    so `useAll<Target>()` is importable + the backend can serve
+  //    so `use<Target>List()` is importable + the backend can serve
   //    the list.
   if (!mounted.has(target)) {
     diags.push({

@@ -310,7 +310,7 @@ page OrderDetail {
 ```
 
 ```tsx
-// src/pages/order_detail.tsx — the marker lowers to await + a tagged-union switch
+// src/pages/order-detail.tsx — the marker lowers to await + a tagged-union switch
 const orderConfirm = useConfirmOrder(id ?? "");
 const confirm = async () => {
   let result: ConfirmOrderResponse;
@@ -428,7 +428,7 @@ page OrderConsole {
 ::: tabs frontend
 == react
 ```tsx
-// src/pages/order_console.tsx
+// src/pages/order-console.tsx
 export default function OrderConsole() {
   const { id } = useParams<{ id: string }>();
   const order = useOrderById(id);
@@ -771,7 +771,7 @@ So `scaffold(aggregates: [Order])` alone produces `OrderList`, `OrderNew`, `Orde
 // src/pages/orders/list.tsx (excerpt) — synthesised by the scaffold macro
 export default function OrderList() {
   const navigate = useNavigate();
-  const orders = useAllOrders();
+  const orders = useOrderList();
   return (
     <Stack data-testid="orders-list">
       <Breadcrumbs>

@@ -10,7 +10,7 @@ import { namedInstanceWritesOf } from "../../ir/util/named-instance-writes.js";
 import { classifyPage } from "../../ir/util/page-kind.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { emissionSink } from "../../util/emission-sink.js";
-import { humanize, lowerFirst, snake } from "../../util/naming.js";
+import { humanize, kebabFile, lowerFirst, snake } from "../../util/naming.js";
 import {
   BASELINE_SECURITY_HEADERS,
   HSTS_HEADER,
@@ -337,7 +337,10 @@ export function generateReactFromContract(
   }
   const pages = emitPagesForUi(ui, emitCtx);
   for (const [path, content] of pages) out.set(path, content);
-  const pageObjects = emitPageObjectsForUi(ui, emitCtx, { walkerTarget: tsxTarget });
+  const pageObjects = emitPageObjectsForUi(ui, emitCtx, {
+    walkerTarget: tsxTarget,
+    spellPath: kebabFile,
+  });
   for (const [path, content] of pageObjects) out.set(path, content);
 
   // Store modules (named-actions-and-stores.md §3, Stage 5) — one Zustand
@@ -345,7 +348,7 @@ export function generateReactFromContract(
   // shells import these (`../stores/cart`) and bind the hook per used member.
   for (const store of ui.stores) {
     out.set(
-      `src/stores/${snake(store.name)}.ts`,
+      `src/stores/${kebabFile(snake(store.name))}.ts`,
       renderZustandStoreModule(store, systemNamespace(host.system)),
     );
   }

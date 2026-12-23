@@ -744,13 +744,13 @@ function emitQueryProjectionRoute(
     ];
     // The route binds the query string, checks the gate, then calls the reader.
     const gateParams = params.filter((q) => new RegExp(`\\b${q.name}\\b`).test(gateText));
-    out.push(`  async (httpCtx) => {`);
-    if (params.length > 0) out.push(`    const args = httpCtx.req.valid("query");`);
+    out.push(`  async (__c) => {`);
+    if (params.length > 0) out.push(`    const args = __c.req.valid("query");`);
     if (gateParams.length > 0)
       out.push(`    const { ${gateParams.map((q) => q.name).join(", ")} } = args;`);
     if (routeUsesUser) {
       out.push(
-        `    const currentUser = (httpCtx as unknown as { get(k: "currentUser"): ${userType} }).get("currentUser");`,
+        `    const currentUser = (__c as unknown as { get(k: "currentUser"): ${userType} }).get("currentUser");`,
       );
     }
     if (gate) {
@@ -765,7 +765,7 @@ function emitQueryProjectionRoute(
       routeUsesUser ? "currentUser" : "undefined",
     ];
     out.push(
-      `    return httpCtx.json(await ${queryProjectionReaderName(p)}(${callArgs.join(", ")}), 200);`,
+      `    return __c.json(await ${queryProjectionReaderName(p)}(${callArgs.join(", ")}), 200);`,
     );
     out.push(`  },`);
     out.push(`);`);
@@ -1320,8 +1320,8 @@ function drizzleAggregate(agg: ProjectionAggregateIR, sourceTable: string, col: 
  *  lowered against the source candidate, so `sum(o.qty)` is `this.qty`.
  *
  *  The member name is NOT the schema key in general: drizzle FLATTENS a value
- *  object to one key per leaf (`${f.name}_${voField.name}`, emit/schema.ts), so
- *  `sum(b.amount.amount)` is `schema.bills.amount_amount`.  Emitting the
+ *  object to one key per leaf (`nestedKey`, emit/schema.ts), so
+ *  `sum(b.amount.amount)` is `schema.bills.amountAmount`.  Emitting the
  *  outermost member here was `TS2339: Property 'amount' does not exist` —
  *  generate-clean, `tsc`-red. */
 function aggregateColumn(arg: ExprIR, sourceTable: string, col: ColumnOf): string {

@@ -258,9 +258,9 @@ a published naming rule (a local the page already uses is numbered, `orders2`):
 So `Sales.Customer.all.data` becomes:
 
 ```tsx
-import { useAllCustomers } from "../api/customer";
+import { useCustomerList } from "../api/customer";
 
-const customers = useAllCustomers();
+const customers = useCustomerList();
 // ... customers.data ...
 ```
 

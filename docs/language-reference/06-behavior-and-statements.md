@@ -1101,7 +1101,7 @@ The `await` is the **effect marker**. A bare `Orders.Order.place()` in an action
 ::: tabs frontend
 == react
 ```tsx
-// src/pages/order_page.tsx — the awaited mutation, the ProblemDetails → variant
+// src/pages/order-page.tsx — the awaited mutation, the ProblemDetails → variant
 // re-tagging, and one switch case per arm
 const orderPlace = usePlaceOrder(id ?? "");
 const place = async () => { {

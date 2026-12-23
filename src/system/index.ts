@@ -73,6 +73,7 @@ import { AUTH_BASE_PATH } from "../util/api-base.js";
 import { DEV_AUTH_ENV } from "../util/dev-claims.js";
 import { type EmissionSink, emissionSink } from "../util/emission-sink.js";
 import { type HatchFile, splitHatches } from "../util/hatch.js";
+import { kebabFile } from "../util/naming.js";
 import {
   resourceEnvEndpointVar,
   resourceEnvUrlVar,
@@ -562,7 +563,13 @@ function emitSystem(
     const framework = sys.uis.find((u) => u.name === d.uiName)?.framework ?? d.uiFramework;
     const frozen =
       platformFor(d.platform).facts.frozen || frameworkFacts(framework)?.frozen === true;
-    const uiSpec = renderUIE2EFile(sys, modulesByName, d, !frozen);
+    const uiSpec = renderUIE2EFile(
+      sys,
+      modulesByName,
+      d,
+      !frozen,
+      frameworkFacts(framework)?.dashedFiles ? kebabFile : undefined,
+    );
     if (uiSpec) {
       const slug = serviceSlug(d.name);
       out.set(`${slug}/e2e/${sys.name}.ui.spec.ts`, frozen ? uiSpec : spellLocals(uiSpec));

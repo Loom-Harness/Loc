@@ -455,3 +455,31 @@ export function respell(src: string): Spelling {
   }
   return { reserved: src, text: out + src.slice(at), edits };
 }
+
+/** `src` with each binding named in `words` under the reserved spelling of its
+ *  word, for `spellLocals` to settle: the emitters write `aggregate` in every
+ *  repository, and the file says `order`.  Only a binding the text declares is
+ *  renamed, with the occurrences that read it. */
+export function renameBindings(src: string, words: Readonly<Record<string, string>>): string {
+  const names = Object.keys(words).filter((name) => new RegExp(`\\b${name}\\b`).test(src));
+  if (names.length === 0) return src;
+  const s = scan(src);
+  const tokens = s.tokens.filter((t) => names.includes(t.name));
+  const uses = new Map(tokens.map((t) => [t, readingOf(t, s)]));
+  const scopes = tokens.flatMap((t) => {
+    const scope = uses.get(t) === "key" || uses.get(t) === "member" ? undefined : declaredIn(t, s);
+    return scope ? [{ name: t.name, scope }] : [];
+  });
+  let out = "";
+  let at = 0;
+  for (const t of tokens) {
+    const use = uses.get(t);
+    if (use === "key" || use === "member") continue;
+    if (!scopes.some((d) => d.name === t.name && t.start >= d.scope.from && t.start <= d.scope.to))
+      continue;
+    const local = `__${words[t.name]}__${names.indexOf(t.name)}`;
+    out += src.slice(at, t.start) + (use === "shorthand" ? `${t.name}: ${local}` : local);
+    at = t.start + t.name.length;
+  }
+  return out + src.slice(at);
+}

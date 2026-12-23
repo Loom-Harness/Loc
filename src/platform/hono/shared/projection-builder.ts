@@ -539,7 +539,7 @@ function renderFoldStep(
       const field = step.field;
       const rendered = renderTsExpr(step.value, ctx);
       // A VALUE-OBJECT field is not one column — the row holds one prop per leaf
-      // (`st_atTime` / `st_who`, see `ir/plan/value-object-columns.ts`), so the write fans out over
+      // (`stAtTime` / `stWho`, see `ir/plan/value-object-columns.ts`), so the write fans out over
       // the leaves the same derivation the read route nests back.  The domain
       // value is bound once rather than re-rendered per leaf.
       if (voFields && step.type && isFlattenedValueObject(step.type, voFields)) {
@@ -746,7 +746,7 @@ function gateLines(p: ProjectionIR, pad: string): string[] {
   const out: string[] = [];
   if (exprUsesCurrentUser(gate)) {
     out.push(
-      `${pad}const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
+      `${pad}const currentUser = (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
     );
   }
   out.push(
@@ -929,7 +929,7 @@ function emitProjectionRoutes(
       );
     }
     out.push(`    }),`);
-    out.push(`    async (httpCtx) => {`);
+    out.push(`    async (__c) => {`);
     out.push(...gateLines(p, "      "));
     out.push(`      const rows = await ${projectionRowsReaderName(p)}(db);`);
     // RS-4 — the rows go out RAW (no repository `toWire` on this path), so a
@@ -944,7 +944,7 @@ function emitProjectionRoutes(
         ? `rows.map(${projectionWireName(p)})`
         : "rows";
     out.push(
-      `      return httpCtx.json(${rowsExpr} as unknown as z.infer<typeof ${SCHEMA_NAMES.listResponse(p.name)}>, 200);`,
+      `      return __c.json(${rowsExpr} as unknown as z.infer<typeof ${SCHEMA_NAMES.listResponse(p.name)}>, 200);`,
     );
     out.push(`    },`);
     out.push(`  );`);
@@ -965,8 +965,8 @@ function emitProjectionRoutes(
     out.push(...statuses.byKey.map(problemLine));
     out.push(`      },`);
     out.push(`    }),`);
-    out.push(`    async (httpCtx) => {`);
-    out.push(`      const { key } = httpCtx.req.valid("param");`);
+    out.push(`    async (__c) => {`);
+    out.push(`      const { key } = __c.req.valid("param");`);
     // The gate precedes the read: a caller who fails it must not learn whether
     // the key exists.
     out.push(...gateLines(p, "      "));
@@ -975,7 +975,7 @@ function emitProjectionRoutes(
     // by-id read.
     out.push(`      if (!row) ${tsNotFoundThrow(T, "key")}`);
     out.push(
-      `      return httpCtx.json(${projectionWireName(p)}(row) as unknown as z.infer<typeof ${T}Response>, 200);`,
+      `      return __c.json(${projectionWireName(p)}(row) as unknown as z.infer<typeof ${T}Response>, 200);`,
     );
     out.push(`    },`);
     out.push(`  );`);

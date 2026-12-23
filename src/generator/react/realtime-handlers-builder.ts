@@ -51,7 +51,7 @@ export function buildRealtimeHandlers(ui: UiIR, pack: LoadedPack): string {
     ...importLines,
     "",
     "export function RealtimeHandlers(): null {",
-    ...(needsQc ? ["  const qc = useQueryClient();"] : []),
+    ...(needsQc ? ["  const queryClient = useQueryClient();"] : []),
     ...(setup ? [`  ${setup}`] : []),
     // The toast closure (chakra v2's hook-returned `toast`) is reference-
     // stable per provider; subscribing once on mount is the contract.

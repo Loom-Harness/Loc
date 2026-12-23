@@ -845,7 +845,7 @@ export function generateVueFromContract(
   // The `IdLink` reference-label child — emitted only when a rendered page or
   // component actually wraps a link in it, so its file and its import cannot
   // dangle apart.
-  if ([...out.values()].some((c) => c.includes("<LoomRefLabel"))) {
+  if ([...out.values()].some((c) => c.includes("<RefLabel"))) {
     out.set(VUE_REF_LABEL_PATH, VUE_REF_LABEL);
   }
   emitShellFiles(pack, out);

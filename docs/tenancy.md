@@ -991,8 +991,8 @@ context People has handlers {
   //   query SearchOrgs { q: string? }
   //   criterion SearchOrgsMatch(q: string) of Org = this.name.toLower().contains(q.toLower())
   //   queryHandler SearchOrgs(query: SearchOrgs): Org paged {
-  //     let r = Org.all(SearchOrgsMatch(query.q ?? ""))
-  //     return r
+  //     let result = Org.all(SearchOrgsMatch(query.q ?? ""))
+  //     return result
   //   }
 }
 api PeopleApi has routes(of: Core)

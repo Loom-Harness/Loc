@@ -56,12 +56,13 @@ import {
 } from "../../../language/generated/ast.js";
 import { originOf } from "../../../language/macro-origin.js";
 import { gatesReadRepository, hasPermissionQuery } from "../../../language/op-gate-params.js";
+import { isGrammarKeyword, isSoftKeyword } from "../../../language/soft-keywords.js";
 import {
   astProjectionReadShape,
   astProjectionWireShape,
 } from "../../../language/typing/projection-shape.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
-import { plural, snake, upperFirst } from "../../../util/naming.js";
+import { lowerFirst, plural, snake, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { createInputProperties } from "../../api/index.js";
 /** The id parameter name a generated handler takes, and the path parameter
@@ -328,7 +329,7 @@ function isOwnTableSubtype(agg: Aggregate): boolean {
 }
 
 /** The served aggregates whose every row a `List<Aggs>` query handler pages
- *  through (`let r = <Repo>.all()  return r`): the relational ones, `sharedTable`
+ *  through (`let result = <Repo>.all()  return result`): the relational ones, `sharedTable`
  *  subtypes included, whose list read orders and slices in SQL — the ones
  *  enrichment pages `all` for.  An event-log, a non-relational saving shape, an
  *  `ownTable` subtype or an abstract base is left out. */
@@ -345,7 +346,7 @@ export function listReadTargets(
 
 /** The served concrete aggregates whose list read is not paged in SQL — an
  *  event-log, document-shape or `ownTable` subtype one: its `List<Aggs>`
- *  handler answers every row unpaged (`let r = <Repo>.all()  return r`, returning `<Agg>[]`). */
+ *  handler answers every row unpaged (`let result = <Repo>.all()  return result`, returning `<Agg>[]`). */
 export function unpagedListTargets(
   ctx: BoundedContext,
 ): readonly { readonly agg: Aggregate; readonly repo: Repository }[] {
@@ -834,4 +835,14 @@ function workflowStartRecordName(workflow: string, createName?: string | null): 
 /** `/workflows/<w>` — a workflow's command route path. */
 export function workflowStartRoutePath(workflow: string, createName?: string): string {
   return `/workflows/${snake(workflow)}${createName ? `/${snake(createName)}` : ""}`;
+}
+
+/** The name a handler binds the record it works on to: the aggregate's own
+ *  (`order.confirm()`).  An aggregate called like the handler's parameter, like
+ *  its `result`, or like a word `let` refuses, binds `record`. */
+export function recordLocal(aggName: string): string {
+  const name = lowerFirst(aggName);
+  const taken = name === "cmd" || name === "query" || name === "result";
+  const refused = isGrammarKeyword(name) && !isSoftKeyword(name);
+  return taken || refused ? "record" : name;
 }
