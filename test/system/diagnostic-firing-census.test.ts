@@ -2669,7 +2669,12 @@ system P {
     context Local { event Kind { n: int }  aggregate Use has crud { k: A.Kind } }
     context Ids { aggregate Use has crud { u: Local.Use id } }
     context Both { aggregate Use2 has crud { k: A.Kind  l: B.Kind } }
+    context E1 { published event Ev { n: int } }
+    context E2 { published event Ev { n: int } }
+    context Two { workflow W1 { k: int  on(e: E1.Ev) by e.n { } on(e: E2.Ev) by e.n { } } }
+    context Own { event Ev { n: int }  workflow W2 { k: int  on(e: E1.Ev) by e.n { } } }
   }
+  ui U { on E1.Ev(e) { toast("a") }  on E2.Ev(e) { toast("b") } }
 }`,
   // Inside a context, another context's declaration named bare (row 510).
   "loom.foreign-name-unqualified": `

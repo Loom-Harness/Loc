@@ -13,6 +13,10 @@
 // local `Kind`, or beside `F.Kind`, is refused (`loom.foreign-name-clash`).
 // So is `P.Order id` beside a local aggregate `Order`: the id type and the
 // table its foreign key references are found by that name.
+//
+// A subscription is matched by the event's bare name too, so one context cannot
+// subscribe to a foreign event that shares its name with a local event or with a
+// subscribed event of a third context, and one ui cannot listen to two of a name.
 
 import { type AstNode, AstUtils, type Reference, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
@@ -24,10 +28,16 @@ import {
   isEntityPart,
   isEnumDecl,
   isEventDecl,
+  isNamedType,
+  isOnDecl,
+  isParameter,
   isPayloadDecl,
   isProjection,
+  isProjectionOn,
+  isUiNotification,
   isValueObject,
   isWorkflow,
+  isWorkflowCreateDecl,
   type Model,
 } from "../generated/ast.js";
 import { modelContents } from "./model-contents.js";
@@ -94,6 +104,78 @@ export function checkForeignNames(model: Model, accept: ValidationAcceptor): voi
         code: "loom.foreign-name-unqualified",
         data: { context: home.name },
       },
+    );
+  }
+}
+
+/** The event `node` subscribes to, and the reference slot naming it: an
+ *  `on(e: …)` reactor or fold, an event-typed workflow `create` parameter, or a
+ *  ui `on Ctx.Event(e)` handler. */
+function subscribedEvent(node: AstNode): { target: AstNode; property: string } | undefined {
+  if (isOnDecl(node) || isProjectionOn(node) || isUiNotification(node)) {
+    const target = node.event?.ref;
+    return target && { target, property: "event" };
+  }
+  if (!isNamedType(node)) return undefined;
+  const param = node.$container?.$container;
+  if (!isParameter(param) || !isWorkflowCreateDecl(param.$container)) return undefined;
+  const target = node.target?.ref;
+  return isEventDecl(target) ? { target, property: "target" } : undefined;
+}
+
+/** Refuse a subscription whose event shares its bare name with another event of
+ *  the same subscriber: a context (its own events, then what its workflows and
+ *  projections subscribe to, in source order) or a ui. */
+export function checkSubscriptionNameClashes(model: Model, accept: ValidationAcceptor): void {
+  const seen = new Map<AstNode, Map<string, AstNode>>();
+  for (const node of modelContents(model)) {
+    const sub = subscribedEvent(node);
+    if (!sub) continue;
+    const ui = isUiNotification(node) ? node.$container : undefined;
+    const here = AstUtils.getContainerOfType(node, isBoundedContext);
+    const subscriber = ui ?? here;
+    const home = AstUtils.getContainerOfType(sub.target, isBoundedContext);
+    const name = (sub.target as { name?: string }).name;
+    if (!subscriber || !home || !name) continue;
+    let known = seen.get(subscriber);
+    if (!known) {
+      known = new Map();
+      for (const m of here?.members ?? []) if (isEventDecl(m)) known.set(m.name, m);
+      seen.set(subscriber, known);
+    }
+    const holder = known.get(name);
+    if (!holder) known.set(name, sub.target);
+    const other = holder && AstUtils.getContainerOfType(holder, isBoundedContext);
+    if (!other || other === home) continue;
+    const property = sub.property as never;
+    if (ui) {
+      accept(
+        "error",
+        diagMessage("loom.foreign-name-clash#ui-events", {
+          name,
+          ui: (ui as { name?: string }).name,
+          first: other.name,
+          context: home.name,
+        }),
+        { node, property, code: "loom.foreign-name-clash" },
+      );
+      continue;
+    }
+    accept(
+      "error",
+      other === here || home === here
+        ? diagMessage("loom.foreign-name-clash#local-event", {
+            name,
+            here: here?.name,
+            context: home === here ? other.name : home.name,
+          })
+        : diagMessage("loom.foreign-name-clash#two-events", {
+            name,
+            here: here?.name,
+            first: other.name,
+            context: home.name,
+          }),
+      { node, property, code: "loom.foreign-name-clash" },
     );
   }
 }

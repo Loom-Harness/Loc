@@ -134,6 +134,29 @@ export const messages = {
   }) =>
     `Context '${p.here}' uses both the type '${p.first}.${p.name}' and the type '${p.context}.${p.name}'. ` +
     `Both would be generated as '${p.name}' in '${p.here}'. Rename one of them.`,
+  // A subscription is matched by the event's bare name.
+  "loom.foreign-name-clash#local-event": (p: { name: unknown; here: unknown; context: unknown }) =>
+    `Context '${p.here}' declares its own event '${p.name}' and also subscribes to '${p.context}.${p.name}'. ` +
+    `A subscription is matched by the bare name '${p.name}', so a handler for one would run for the other. ` +
+    `Rename one of the two events.`,
+  "loom.foreign-name-clash#two-events": (p: {
+    name: unknown;
+    here: unknown;
+    first: unknown;
+    context: unknown;
+  }) =>
+    `Context '${p.here}' subscribes to both '${p.first}.${p.name}' and '${p.context}.${p.name}'. ` +
+    `A subscription is matched by the bare name '${p.name}', so a handler for one would run for the other. ` +
+    `Rename one of the two events.`,
+  "loom.foreign-name-clash#ui-events": (p: {
+    name: unknown;
+    ui: unknown;
+    first: unknown;
+    context: unknown;
+  }) =>
+    `ui '${p.ui}' listens to both '${p.first}.${p.name}' and '${p.context}.${p.name}'. ` +
+    `A live event arrives under the bare name '${p.name}', so each handler would run for both. ` +
+    `Rename one of the two events.`,
   // src/language/validators/published.ts — what `published` opens and what
   // it requires.
   "loom.published-carries-internal": (p: {

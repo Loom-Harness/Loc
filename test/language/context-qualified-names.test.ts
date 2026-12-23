@@ -287,15 +287,19 @@ describe("an unqualified name means the local declaration first", () => {
     expect(errors.join("\n")).toContain("'Thing' is an event, a transport record");
   });
 
+  // The qualified spelling links to the foreign event, past the local one (its
+  // field `sm` types), and the subscription is then refused for the shared name.
   it("`Context.Event` reaches another context's event past a local one of that name", async () => {
-    const { errors } = await parseString(
+    const { diagnostics } = await parseString(
       system(
         "context P { published event Thing { sm: int } }",
         `context L { event Thing { lm: int }
            workflow Wf { k: int  create(e: P.Thing) by e.sm { let z: int = e.sm } } }`,
       ),
     );
-    expect(errors).toEqual([]);
+    expect(diagnostics.filter((d) => d.severity === 1).map((d) => d.code)).toEqual([
+      "loom.foreign-name-clash",
+    ]);
   });
 });
 
@@ -315,5 +319,59 @@ describe("by-name lookups that leave the context", () => {
     for (const f of leaving) {
       expect(f, f.split("(")[0]).toContain("declaresLocally(env, name)");
     }
+  });
+});
+
+// A subscription is matched by the event's bare name, so one subscriber cannot
+// hold two events of a name.
+describe("loom.foreign-name-clash on a subscription", () => {
+  const event = "published event Accepted { n: int }";
+  const clashes = async (body: string, ui = "") =>
+    (
+      await parseString(`system S { subdomain D {
+        context P { ${event} }
+        context F { ${event} }
+        context W { ${body} }
+      } ${ui} }`)
+    ).diagnostics
+      .filter((d) => d.code === "loom.foreign-name-clash")
+      .map((d) => String(d.message));
+  const create = (ev: string) => `workflow C { k: int  create(e: ${ev}) by e.n { } }`;
+  const on = (ev: string) => `workflow R { k: int  on(e: ${ev}) by e.n { } }`;
+  const fold = (ev: string) =>
+    `aggregate Log has crud { } projection V keyed by ref { ref: Log id  on(e: ${ev}) { } }`;
+  const forms = [
+    ["on(e: …)", on],
+    ["an event-triggered create", create],
+    ["a projection fold", fold],
+  ] as const;
+
+  it.each(forms)("refuses a foreign event beside a local one of its name: %s", async (_, sub) => {
+    const found = await clashes(`event Accepted { n: int }  ${sub("P.Accepted")}`);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain(
+      "Context 'W' declares its own event 'Accepted' and also subscribes to 'P.Accepted'",
+    );
+  });
+
+  it.each(forms)("refuses two contexts' events of one name: %s", async (_, sub) => {
+    const found = await clashes(`${on("P.Accepted").replace("R", "First")}  ${sub("F.Accepted")}`);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain("subscribes to both 'P.Accepted' and 'F.Accepted'");
+  });
+
+  it("admits one event subscribed many times, and a local one subscribed", async () => {
+    expect(await clashes(`${on("P.Accepted")} ${create("P.Accepted")}`)).toEqual([]);
+    expect(await clashes(`event Accepted { n: int }  ${on("Accepted")}`)).toEqual([]);
+    expect(await clashes("event Accepted { n: int }")).toEqual([]);
+  });
+
+  it("refuses a ui that listens to two events of one name", async () => {
+    const listen = (...evs: string[]) =>
+      `ui U { ${evs.map((e) => `on ${e}(e) { toast("x") }`).join("  ")} }`;
+    const found = await clashes("", listen("P.Accepted", "F.Accepted"));
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain("ui 'U' listens to both 'P.Accepted' and 'F.Accepted'");
+    expect(await clashes("", listen("P.Accepted", "P.Accepted"))).toEqual([]);
   });
 });

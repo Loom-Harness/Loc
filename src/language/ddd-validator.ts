@@ -125,6 +125,7 @@ import {
   checkStorageType,
   checkStoreActionCallArgs,
   checkStringPlaceholders,
+  checkSubscriptionNameClashes,
   checkTemplateHoles,
   checkTenancyDecls,
   checkTernaryExprs,
@@ -540,6 +541,7 @@ export class DddValidator {
     guard("unknown-name-refs", model, () => checkUnknownNameRefs(model, accept, this.services));
     // Row 510: a declaration of another context is named `Context.Name`.
     guard("foreign-names", model, () => checkForeignNames(model, accept));
+    guard("subscription-names", model, () => checkSubscriptionNameClashes(model, accept));
     // `published`: what a context opens to the others, and what it requires.
     guard("published", model, () => checkPublished(model, accept));
     guard("foreign-internal", model, () => checkForeignInternal(model, accept));
