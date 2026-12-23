@@ -51,12 +51,14 @@ describe("access-record plan census", () => {
   });
 
   it("the node emitters read the plan", () => {
-    for (const f of [
-      "src/platform/hono/shared/auth-emit.ts",
-      "src/platform/hono/shared/adapters/api-client.ts",
-      "src/generator/_persistence/access-record-sql.ts",
-    ]) {
-      expect(fs.readFileSync(path.join(ROOT, f), "utf8")).toMatch(/\baccessRecord\(/);
+    for (const [file, asks] of [
+      // The org gate's plan says whether an entry is recorded.
+      ["src/platform/hono/shared/auth-emit.ts", /\borgAdmission\(/],
+      ["src/ir/plan/org-admission.ts", /\baccessRecord\(/],
+      ["src/platform/hono/shared/adapters/api-client.ts", /\baccessRecord\(/],
+      ["src/generator/_persistence/access-record-sql.ts", /\baccessRecord\(/],
+    ] as const) {
+      expect(fs.readFileSync(path.join(ROOT, file), "utf8"), file).toMatch(asks);
     }
   });
 });
