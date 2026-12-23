@@ -25,7 +25,8 @@ ${opts.ctxTest ?? ""}
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${opts.platform ?? "node"} contexts: [C] dataSources: [st] serves: A port: 3000 }
 ${opts.e2e ?? ""}
-}`;
+}
+language D { term Note { plural: Notes } }`;
 
 const block = (body: string) => `  test e2e "t" against d { ${body} }`;
 const E2E = block("fail send Stamp  settle  expect(settle).toPark()");
