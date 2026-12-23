@@ -59,9 +59,11 @@ system Billder {
 - **`tenant:`** — a `deployable` clause saying how a request names its org:
   `tenant: user.tenantId` (the token claim), `tenant: header
   "x-tenant"` or `tenant: path "org"` (`GET /<org id>/api/notes`; the value is
-  the org id). A header or path value only names the org: it passes the same
-  switch gate as `x-org-context` (membership, share record, registry rung), so
-  the deployable needs `auth: required` and hosts the registry
+  the org id). A header or path value only names the org and admits nobody by
+  itself: it passes the same switch gate as `x-org-context` (membership,
+  registry rung), so with no membership only a registry rung admits a caller,
+  and such an entry carries `x-access-reason`.  The deployable needs
+  `auth: required` and hosts the registry
   (`loom.tenancy-registry-remote-unsupported` otherwise). Such a deployable has
   no home org and `x-org-context` is not used on it; a path source serves
   org-less routes outside the `/<org id>` prefix. The contract records the
