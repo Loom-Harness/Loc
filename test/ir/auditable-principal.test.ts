@@ -13,8 +13,8 @@ system S {
   user { id: guid  role: string }
   subdomain D {
     context C has handlers {
-      aggregate User is timestamped, attributed has crud { email: string }
-      aggregate Note is timestamped, attributed has crud { author: User id }
+      aggregate User is timestamped, attributed, optimisticallyConcurrent has crud { email: string }
+      aggregate Note is timestamped, attributed, optimisticallyConcurrent has crud { author: User id }
     }
   }
   api A has routes(of: D)

@@ -134,12 +134,12 @@ describe("node (mikroorm): tenant-scoped fold", async () => {
   const projections = file(files, "http/projections.ts");
 
   it("keys, stamps and scopes the fold row", () => {
-    expect(projections).toContain("db.findOne(TotalsRow, { acct: key, tenantId: tenant })");
+    expect(projections).toContain("db.findOne(_TotalsRow, { acct: key, tenantId: tenant })");
     expect(projections).toContain(
-      "db.fork().find(TotalsRow, { tenantId: String(requireCurrentUser().operatingTenant) })",
+      "db.fork().find(_TotalsRow, { tenantId: String(requireCurrentUser().operatingTenant) })",
     );
     expect(projections).toContain(
-      "db.fork().findOne(TotalsRow, { acct: key, tenantId: String(requireCurrentUser().operatingTenant) })",
+      "db.fork().findOne(_TotalsRow, { acct: key, tenantId: String(requireCurrentUser().operatingTenant) })",
     );
   });
 });

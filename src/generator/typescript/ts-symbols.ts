@@ -143,7 +143,9 @@ const TS_SYM = {
   PortCallsOf: tsNamed(resourceModule("port-kit"), "PortCallsOf"),
   ProblemDetails: tsNamed(NODE_MODULES.problemDetails, "ProblemDetails"),
   UuidString: tsNamed(NODE_MODULES.problemDetails, "UuidString"),
+  problemParams: tsNamed(NODE_MODULES.problemDetails, "problemParams"),
   moneySchema: tsNamed(NODE_MODULES.libSchemas, "moneySchema"),
+  Events: tsNamespace(barrel("events"), "Events"),
   EntityManager: tsNamed("@mikro-orm/postgresql", "EntityManager"),
 } as const;
 

@@ -71,7 +71,7 @@ describe("allow share on X", () => {
       system(`policy {
         allow share on Doc when currentUser.role == manager
         allow write own on Doc when currentUser.role == manager
-      }`).replace("tenantOwned, shareable", "tenantOwned, auditable, shareable"),
+      }`).replace("tenantOwned, shareable", "tenantOwned, timestamped, attributed, shareable"),
     );
     const ctx = m.systems[0]!.subdomains[0]!.contexts[0]!;
     const s = ctx.aggregates.find((a) => a.name === "DocShare")!;

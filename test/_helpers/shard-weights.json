@@ -1181,7 +1181,6 @@
  "test/ir/branch-nested-gate-reach.test.ts": 0.2,
  "test/ir/browser-backplane.test.ts": 0.1,
  "test/ir/can-permission-query.test.ts": 0.1,
- "test/ir/capabilities/audited-operation-support.test.ts": 0.1,
  "test/ir/capabilities/context-filter-hono-support.test.ts": 0.3,
  "test/ir/capabilities/context-filter-selectability.test.ts": 0.1,
  "test/ir/capabilities/filter-bypass.test.ts": 1.1,
