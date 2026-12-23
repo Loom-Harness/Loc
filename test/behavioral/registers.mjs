@@ -219,12 +219,18 @@ function baseReads({ passes = [], pins = {} } = {}) {
  *  each to `__authzLadder`; the authz gate census reads the same map.  A
  *  `"//"` key is the ladder's comment and is not part of the spec. */
 export const AUTHZ_LADDERS = Object.fromEntries(
-  corpusSidecars().flatMap(([id, side]) => {
+  [...corpusSidecars(), ...broadCases()].flatMap(([id, side]) => {
     if (side.authzLadder === undefined) return [];
     const { "//": _comment, ...ladder } = side.authzLadder;
     return [[id, ladder]];
   }),
 );
+
+/** `[name, entry]` for every `corpus.json` case, which carries its own ladder
+ *  as `authzLadder`. */
+function broadCases() {
+  return JSON.parse(readFileSync(join(HERE, "corpus.json"), "utf8")).cases.map((c) => [c.name, c]);
+}
 
 /** `[id, parsed sidecar]` for every corpus fixture, sorted by id. */
 function corpusSidecars() {
