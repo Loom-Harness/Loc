@@ -22,7 +22,6 @@ const WIRING: ReadonlySet<string> = new Set([
  *  takes its rows (#7878).  The list only shrinks: an entry no generated app
  *  needs fails `store-imports-census.test.ts`. */
 export const UNCONVERTED: readonly { readonly file: RegExp; readonly rows: string }[] = [
-  { file: /^host\/projections\.ts$/, rows: "folded projection rows" },
   { file: /^host\/query-projections\.ts$/, rows: "a query-time projection's sources" },
   { file: /^host\/workflows\.ts$/, rows: "workflow instances and the outbox" },
   { file: /^host\/boot\.ts$/, rows: "the tenant registry" },
