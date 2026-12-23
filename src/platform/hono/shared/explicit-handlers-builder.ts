@@ -1403,7 +1403,6 @@ function emitRouteHandlerBody(
   const announcer = handlerAnnouncer(ctx, h.statements, h.savesAtExit, {
     handle,
     handleOf,
-    usingMikro,
   });
   const chunks = renderWorkflowStmtChunks(
     h.statements,
@@ -1771,7 +1770,6 @@ function entryHandlerBody(
   const announcer = handlerAnnouncer(ctx, h.statements, h.savesAtExit, {
     handle: "tx",
     handleOf,
-    usingMikro,
   });
   const body = renderWorkflowStmtChunks(
     h.statements,

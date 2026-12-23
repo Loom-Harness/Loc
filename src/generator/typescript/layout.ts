@@ -66,6 +66,7 @@ export const NODE_FILES = {
   wire: "platform/wire.ts",
   store: "platform/store.ts",
   idempotencyStore: "platform/idempotency.store.ts",
+  timerStore: "platform/timers.store.ts",
   db: "platform/db.ts",
   databases: "platform/databases.ts",
   migrate: "platform/migrate.ts",
@@ -75,7 +76,7 @@ export const NODE_FILES = {
   inboxPurge: "platform/inbox-purge.ts",
   auditStamp: "platform/audit-stamp.ts",
   entityHistory: "platform/audit/history.ts",
-  historyActors: "platform/audit/actors.ts",
+  historyActors: "platform/audit/actors.store.ts",
   byIdCache: "platform/cache/by-id-cache.ts",
   libSchemas: "platform/lib/schemas.ts",
   decimalSetup: "platform/lib/decimal-setup.ts",
@@ -289,8 +290,8 @@ export const contextLayoutAdapter = {
 //   `~@aggregate/<Name>`, `~@repository/<Name>`
 //       the class / repository module of an aggregate or entity part, in
 //       the context declaring it.
-//   `~@dispatch/<Context>`, `~@bus/<Context>`
-//       a context's command dispatch and bus.
+//   `~@history-store/<Context>`, `~@dispatch/<Context>`, `~@bus/<Context>`
+//       a context's history store, command dispatch and bus.
 // ---------------------------------------------------------------------------
 
 export type ModelBarrel =
@@ -320,6 +321,8 @@ export const routesModule = (name: string): string => `~@routes/${name}`;
 /** The virtual module of `context`'s extern handler implementation `slug`. */
 export const handlerImplModule = (context: string, slug: string): string =>
   `~@handler-impl/${context}/${slug}`;
+/** The virtual module of `context`'s history store. */
+export const historyStoreModule = (context: string): string => `~@history-store/${context}`;
 /** The virtual module of `context`'s command dispatch. */
 export const dispatchModule = (context: string): string => `~@dispatch/${context}`;
 /** The virtual module of `context`'s command bus. */
@@ -388,6 +391,8 @@ export function nodeModuleResolver(
         return contextModules(owner(name!)).repository(name!);
       case "aggregate-wire":
         return contextModules(owner(name!)).aggregateWire(name!);
+      case "history-store":
+        return mod(contextFiles(name!).historyStore);
       case "dispatch":
         return contextModules(name!).dispatch;
       case "bus":
