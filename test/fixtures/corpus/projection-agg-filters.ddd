@@ -53,7 +53,7 @@ system ProjectionAggFilters {
 
   subdomain Sales {
     tenancy using Organization
-    context Orders has handlers {
+    context Orders has handlers, multitenancy {
       enum OrderStatus { Draft Confirmed Cancelled }
 
       // `softDelete` (the MACRO) joins the capability deliberately.  A
@@ -64,7 +64,7 @@ system ProjectionAggFilters {
       // runtime: `crud`'s `destroy` is a hard delete, which removes the row
       // and moves every count equally whether the predicate is emitted or not.
       // Same shape, same fix, same reason as `scaffold-macros`' `Item` (#2468).
-      aggregate Order is tenantOwned, softDeletable, optimisticallyConcurrent has softDelete, crud {
+      aggregate Order is softDeletable, optimisticallyConcurrent has softDelete, crud {
         code: string
         total: money
         lineCount: int

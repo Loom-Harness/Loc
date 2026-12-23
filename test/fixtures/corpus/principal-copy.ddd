@@ -25,13 +25,22 @@ system PrincipalCopy {
     tenancy using Org
     permissions { file }
     sensitivity { pii }
-    context Notes has handlers {
+    context Directory has handlers {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
       // A new tenant is founded by an admin only.
       policy { write Org requires currentUser.role == admin }
-      aggregate Note is changeAudited, tenantOwned, timestamped, attributed, optimisticallyConcurrent {
+    }
+    context Topics has handlers {
+      // Seeded at first boot: no user is behind the save at all.
+      aggregate Topic is timestamped, attributed, optimisticallyConcurrent has crud {
+        title: string
+      }
+      seed { Topic { title: "general" } }
+    }
+    context Notes has handlers, multitenancy {
+      aggregate Note is changeAudited, timestamped, attributed, optimisticallyConcurrent {
         body: string
         phone: string? sensitive(pii) mask unless currentUser.role == clerk
         create(body: string) {
@@ -43,15 +52,10 @@ system PrincipalCopy {
           emit NoteFiled { note: id, body: body }
         }
       }
-      event NoteFiled is tenantOwned { note: Note id  body: string }
-      aggregate Receipt is tenantOwned, timestamped, attributed, optimisticallyConcurrent has crud {
+      event NoteFiled { note: Note id  body: string }
+      aggregate Receipt is timestamped, attributed, optimisticallyConcurrent has crud {
         note: string
       }
-      // Seeded at first boot: no user is behind the save at all.
-      aggregate Topic is timestamped, attributed, optimisticallyConcurrent has crud {
-        title: string
-      }
-      seed { Topic { title: "general" } }
       workflow acknowledge {
         note: Note id
         create(e: NoteFiled) by e.note {
@@ -62,11 +66,13 @@ system PrincipalCopy {
   }
   api NotesApi has routes(of: Core)
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource topicsState { for: Topics, kind: state, use: primary }
   resource notesState { for: Notes, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Notes]
-    dataSources: [notesState]
+    contexts: [Directory, Topics, Notes]
+    dataSources: [directoryState, topicsState, notesState]
     serves: NotesApi
     port: 4000
     auth: required
