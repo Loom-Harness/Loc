@@ -381,7 +381,7 @@ function indentBy(s: string, pad: string): string {
  *  field.  Stamped onto the carrier as `actorId` (the who-computed slice
  *  audit / provenance read); only the id rides it, the full principal stays
  *  on `currentUser`. */
-function actorIdField(user: UserIR): string | null {
+export function actorIdField(user: UserIR): string | null {
   const field = user.fields.find((f) => f.name === "id") ?? user.fields[0];
   return field ? field.name : null;
 }
