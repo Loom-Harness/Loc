@@ -18,7 +18,7 @@ system RecordDefaults {
           box := Box { width: 1 }
           items += Line { sku: large }
         }
-        operation label(): Label or Closed { return Label { memo: name } }
+        operation summarize(): Label or Closed { return Label { memo: name } }
       }
 
       command Omit { n: int }
@@ -61,7 +61,7 @@ system RecordDefaults {
     expect(read.box.note).toBe("std")
     expect(read.items.first().sku).toBe("sku-1")
     expect(read.items.first().qty).toBe(3)
-    let l = api.parcels.label(p)
+    let l = api.parcels.summarize(p)
     expect(l.text).toBe("none")
     expect(l.copies).toBe(2)
     expect(l.memo).toBe("p")
