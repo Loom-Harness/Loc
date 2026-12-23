@@ -22,6 +22,7 @@
 import { describe, expect, it } from "vitest";
 import { scopeFn } from "../../_helpers/drizzle-scope.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // TPH is a HOSTED capability — `validateInheritanceStorage` reports
 // `loom.tph-backend-unsupported` when no TPH-capable backend deployable hosts
@@ -30,7 +31,8 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 // so every assertion below reads a project-relative path.  Same
 // disposition as the sibling `hono-tph-capability-filter.test.ts`.
 async function gen(contextSrc: string): Promise<Map<string, string>> {
-  const files = await generateSystemFiles(`
+  const files = await generateSystemFiles(
+    withPlurals(`
     system Fleets {
       subdomain D {
         ${contextSrc}
@@ -45,7 +47,8 @@ async function gen(contextSrc: string): Promise<Map<string, string>> {
       serves: none
       }
     }
-  `);
+  `),
+  );
   return new Map([...files].map(([k, v]) => [k.replace(/^api\//, ""), v]));
 }
 

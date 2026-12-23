@@ -184,3 +184,10 @@ system DatetimeWire {
     expect(api.rosters.getById(rost)).toThrow(404)
   }
 }
+
+language Domain {
+  term Venue { plural: Venues }
+  term Slot { plural: Slots }
+  term Roster { plural: Rosters }
+  term SlotBoard { plural: SlotBoards }
+}

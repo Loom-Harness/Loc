@@ -50,6 +50,8 @@ const sys = (body: string) => `
       ${body}
     }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 async function errorsFor(body: string): Promise<string[]> {

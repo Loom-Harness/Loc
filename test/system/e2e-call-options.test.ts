@@ -37,6 +37,8 @@ const sys = (body: string): string => `
       ${body}
     }
   }
+
+language Domain { term Note { plural: Notes } }
 `;
 
 async function codesFor(src: string): Promise<string[]> {
@@ -112,7 +114,9 @@ describe("e2e call options — `{ ifMatch: v }`", () => {
           api.accounts.rename(a, { owner: "b" }, { ifMatch: 1 })
         }
       }
-    `;
+    
+language Domain { term Account { plural: Accounts } }
+`;
     expect(await codesFor(src)).toEqual(["loom.e2e-call-options"]);
   });
 });

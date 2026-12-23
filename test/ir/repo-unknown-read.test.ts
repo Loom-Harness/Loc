@@ -16,6 +16,8 @@ const src = (body: string) => `
       operation taken(c: string): bool { return ${body} != null }
     }
   }}}
+
+language Domain { term Order { plural: Orders } }
 `;
 
 async function codes(body: string): Promise<string[]> {

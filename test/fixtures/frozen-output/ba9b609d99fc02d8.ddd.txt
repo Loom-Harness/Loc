@@ -53,3 +53,13 @@ system W {
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: python, contexts: [C], dataSources: [st], serves: A, port: 3020, auth: required }
 }
+
+language Domain {
+  term Ticket { plural: Tickets }
+  term Note { plural: Notes }
+  term Tag { plural: Tags }
+  term Pin { plural: Pins }
+  term openTicket { plural: openTickets }
+  term escalateTicket { plural: escalateTickets }
+  term noteOnEscalation { plural: noteOnEscalations }
+}

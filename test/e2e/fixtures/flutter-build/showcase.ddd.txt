@@ -228,3 +228,12 @@ system Storefront {
   deployable api { platform: node contexts: [Cat] dataSources: [catState, catFiles] serves: ShopApi port: 3000 }
   deployable app { platform: flutter targets: api ui: MobileApp { Shop: api } port: 3006 }
 }
+
+language Domain {
+  term Category { plural: Categories }
+  term addCategory { plural: addCategories }
+  term Product { plural: Products }
+  term CatalogSize { plural: CatalogSizes }
+  term ProductsByStatus { plural: ProductsByStatuses }
+  term RevenueByStatus { plural: RevenueByStatuses }
+}

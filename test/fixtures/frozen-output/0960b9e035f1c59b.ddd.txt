@@ -36,3 +36,12 @@ system R {
   resource ev { for: C, kind: eventLog, use: pg }
   deployable api { platform: dotnet { persistence: dapper }, contexts: [C], dataSources: [st, ev], port: 3000, serves: none }
 }
+
+language Domain {
+  term Acct { plural: Accts }
+  term Transfer { plural: Transfers }
+  term Note { plural: Notes }
+  term Ledger { plural: Ledgers }
+  term onDebit { plural: onDebits }
+  term pay { plural: pays }
+}

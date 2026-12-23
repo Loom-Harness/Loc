@@ -6,8 +6,10 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
-const model = (body: string, route: string): string => `
+const model = (body: string, route: string): string =>
+  withPlurals(`
 system S {
   subdomain D {
     context C has handlers {
@@ -21,7 +23,7 @@ system S {
   resource st { for: C, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
   deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 4000 }
 }
-`;
+`);
 
 const EVERYONE = "queryHandler Everyone(): Party paged { let r = Party.all()  return r }";
 

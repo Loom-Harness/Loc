@@ -25,3 +25,7 @@ system S {
   resource st { for: Shop, kind: state, use: primary }
   deployable d { platform: dotnet, contexts: [Shop], dataSources: [st], serves: A, port: 3000 }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

@@ -47,6 +47,8 @@ system Notes {
   resource notesState { for: Notes, kind: state, use: pg }
   deployable nodeApi   { platform: node,   contexts: [Notes], dataSources: [notesState], serves: NotesApi, port: 3000 }
 }
+
+language Domain { term Note { plural: Notes } }
 `;
 
 const generate = (): Promise<Map<string, string>> =>
@@ -67,6 +69,8 @@ const NARROW_SRC = `
       derived len: int = note2 != null ? note2.length : 0
     }
   }
+
+language Domain { term Note { plural: Notes } }
 `;
 
 /** The `method-call` node inside the guarded derived expression, by name. */

@@ -43,7 +43,9 @@ system S {
     serves: OrdersApi
     port: 4000
   }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 }
 
 type Backend = {

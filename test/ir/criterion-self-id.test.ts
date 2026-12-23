@@ -38,6 +38,8 @@ ${members}
   resource r { for: C, kind: state, use: p }
   deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
 }
+
+language Domain { term Part { plural: Parts } }
 `;
 
 const CRITERION = `      criterion ById(i: Part id) of Part = this.id == i`;

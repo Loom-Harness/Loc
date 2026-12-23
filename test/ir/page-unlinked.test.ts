@@ -16,7 +16,9 @@ system S {
     page Home { route: "/"  title: "Home"  body: Text { "h" } }
     ${members}
   }
-}`;
+}
+language Domain { term Thing { plural: Things } }
+`;
 
 async function unlinked(members: string): Promise<string[]> {
   const { model, errors } = await parseString(ui(members));

@@ -34,3 +34,7 @@ system S {
     port: 4000
   }
 }
+
+language Domain {
+  term Note { plural: Notes }
+}

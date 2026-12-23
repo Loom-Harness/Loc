@@ -33,3 +33,7 @@ system Probe {
     port: 5000
   }
 }
+
+language Domain {
+  term Item { plural: Items }
+}

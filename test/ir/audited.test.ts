@@ -62,6 +62,8 @@ ${extra}
   api MApi has routes(of: M)
   deployable api { platform: ${platformSource(platform)}, ${targets || "contexts: [C], dataSources: [cState],"} port: 3000, serves: MApi }
 }
+
+language Domain { term Cart { plural: Carts } }
 `;
 
 describe("audited — grammar", () => {
@@ -146,6 +148,8 @@ system S {
   api MApi has routes(of: M)
   deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
+
+language Domain { term Cart { plural: Carts } }
 `;
 
 describe("audited — aggregate-wide form", () => {
@@ -206,6 +210,8 @@ system S {
   api MApi has routes(of: M)
   deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
+
+language Domain { term Cart { plural: Carts } }
 `;
     const { warnings } = await parseModel(src);
     expect(warnings.some((w) => w.includes("no public command action"))).toBe(true);
@@ -335,6 +341,8 @@ system S {
   api MApi has routes(of: M)
   deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
+
+language Domain { term Cart { plural: Carts } }
 `;
 
 describe("audited — workflow capture", () => {
@@ -411,6 +419,8 @@ system S {
   api MApi has routes(of: M)
   deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
+
+language Domain { term Order { plural: Orders } term Shipment { plural: Shipments } term Fulfillment { plural: Fulfillments } }
 `;
 
 describe("audited — reactor capture", () => {

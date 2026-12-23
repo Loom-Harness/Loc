@@ -108,4 +108,7 @@ system VoRootKernel {
     expect(api.shipments.getById(sh)).toThrow(404)
   }
 }
+language Domain {
+  term Shipment { plural: Shipments }
+}
 // loom-test-source: test/fixtures/corpus/vo-root-kernel.ddd

@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
   context Logistics {
@@ -27,7 +28,7 @@ const SRC = `
 
 describe("typescript generator — part-in-part containment", () => {
   it("FKs a nested part to its direct parent (schema + domain branding)", async () => {
-    const files = await generateBackendFiles(SRC, "node");
+    const files = await generateBackendFiles(withPlurals(SRC), "node");
 
     const schema = nodeFile(files, "db/schema.ts")!;
     // Shipment (root-level) → order_id → orders; Label (nested) → shipment_id → shipments.
@@ -44,7 +45,7 @@ describe("typescript generator — part-in-part containment", () => {
   });
 
   it("recursively saves + hydrates the nested level keyed by the direct parent", async () => {
-    const files = await generateBackendFiles(SRC, "node");
+    const files = await generateBackendFiles(withPlurals(SRC), "node");
     const repo = nodeFile(files, "db/repositories/order-repository.ts")!;
 
     // Save: labels diff-synced under each shipment, keyed by child.id (the
@@ -63,7 +64,7 @@ describe("typescript generator — part-in-part containment", () => {
 
   it("supports INLINE nested construction (parentId omitted, stamped on save)", async () => {
     const files = await generateBackendFiles(
-      `
+      withPlurals(`
       context Logistics {
         aggregate Order {
           code: string
@@ -75,7 +76,7 @@ describe("typescript generator — part-in-part containment", () => {
           entity Label { zpl: string }
         }
       }
-    `,
+    `),
       "node",
     );
     const domain = nodeFile(files, "domain/order.ts")!;

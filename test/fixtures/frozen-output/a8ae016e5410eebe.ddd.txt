@@ -18,3 +18,7 @@ system Shop {
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
   deployable app { platform: flutter targets: api ui: App { Shop: api } port: 3006 }
 }
+
+language Domain {
+  term Product { plural: Products }
+}

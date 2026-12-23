@@ -43,7 +43,9 @@ system S {
   storage primary { type: postgres }
   resource st { for: Desk, kind: state, use: primary }
   deployable api { platform: ${platformSource(platform)}, contexts: [Desk], dataSources: [st], serves: DeskApi, port: 3000 }
-}`;
+}
+language Domain { term Ticket { plural: Tickets } term Survey { plural: Surveys } term Poll { plural: Polls } }
+`;
 
 const NAMED = "Survey.create(ticket: e.ticket, note: e.subject)";
 const BACKENDS = ["node", "dotnet", "java", "python", "elixir"] as const;
@@ -109,7 +111,9 @@ system S {
   storage primary { type: postgres }
   resource st { for: Desk, kind: state, use: primary }
   deployable api { platform: ${platformSource(platform)}, contexts: [Desk], dataSources: [st], serves: DeskApi, port: 3000 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 describe("unit-test factory call — positional and named are one create", () => {
   for (const platform of BACKENDS) {

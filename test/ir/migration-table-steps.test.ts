@@ -9,6 +9,7 @@ import { memorySnapshotStore } from "../../src/system/snapshot.js";
 import { generateEvolvedSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
@@ -34,8 +35,8 @@ function baselines(loom: EnrichedModel): Record<string, SchemaSnapshot> {
 }
 
 async function derive(oldSrc: string, newSrc: string, opts: { allowDestructive?: boolean } = {}) {
-  const base = baselines(await buildLoomModel(oldSrc));
-  const loom = await buildLoomModel(newSrc);
+  const base = baselines(await buildLoomModel(withPlurals(oldSrc)));
+  const loom = await buildLoomModel(withPlurals(newSrc, oldSrc));
   return contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, base), {
     tableRenameIntents: loom.tableRenameIntents,
     allowDestructive: opts.allowDestructive,
@@ -183,7 +184,7 @@ describe("table step — cross-context move (one module)", () => {
 
   it("is inert once the move is in the baseline", async () => {
     const moved = `${NOTES("B")}\nmigration "move-note" { A.Note -> B.Note }`;
-    const loom = await buildLoomModel(moved);
+    const loom = await buildLoomModel(withPlurals(moved));
     const deltas = contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, baselines(loom)), {
       tableRenameIntents: loom.tableRenameIntents,
     });
@@ -372,8 +373,8 @@ describe("table step — a move to a new context through the migration chain", (
         s.replace("platform: node", `platform: ${platformSource(platform)}`);
       const files = await generateEvolvedSystemFiles(
         [
-          src(SPLIT("Notes")),
-          `${src(SPLIT("Archive"))}\nmigration "move-note" { A.Note -> B.Note }`,
+          withPlurals(src(SPLIT("Notes"))),
+          withPlurals(`${src(SPLIT("Archive"))}\nmigration "move-note" { A.Note -> B.Note }`),
         ],
         { allowDestructive: false },
       );
@@ -426,7 +427,7 @@ describe("table step — the migration-evolution move fixtures render on every D
 // --- phase ⑦ target resolution ----------------------------------------------
 
 async function irCodes(src: string): Promise<string[]> {
-  return validateLoomModel(await buildLoomModel(src))
+  return validateLoomModel(await buildLoomModel(withPlurals(src)))
     .map((d) => d.code ?? "")
     .filter((c) => c.startsWith("loom.migration-"));
 }

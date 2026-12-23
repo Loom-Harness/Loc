@@ -46,4 +46,5 @@ system RouteReadUiSystem {
 
 language Domain {
   term Ticket { plural: Tickets }
+  term TicketTotals { plural: TicketTotalses }
 }

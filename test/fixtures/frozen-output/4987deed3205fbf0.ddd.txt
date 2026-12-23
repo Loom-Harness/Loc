@@ -33,3 +33,10 @@ system Fleet {
     port: 4000
   }
 }
+
+language Domain {
+  term Vehicle { plural: Vehicles }
+  term Car { plural: Cars }
+  term Truck { plural: Trucks }
+  term Org { plural: Orgs }
+}

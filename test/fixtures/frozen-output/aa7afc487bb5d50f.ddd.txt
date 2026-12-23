@@ -204,4 +204,7 @@ system IntrinsicsSystem {
     api.products.destroy(other)
   }
 }
+language Domain {
+  term Product { plural: Products }
+}
 // loom-test-source: test/fixtures/corpus/intrinsics.ddd

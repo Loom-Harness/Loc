@@ -27,3 +27,11 @@ system S { subdomain D { context Community has handlers {
 } } api A has routes(of: D) storage pg { type: postgres }
   resource st { for: Community, kind: state, use: pg }
   deployable api { platform: elixir design: coreComponents contexts: [Community] serves: A dataSources: [st] port: 4000 } }
+
+language Domain {
+  term Member { plural: Members }
+  term Post { plural: Posts }
+  term Follow { plural: Follows }
+  term Note { plural: Notes }
+  term FanOut { plural: FanOuts }
+}

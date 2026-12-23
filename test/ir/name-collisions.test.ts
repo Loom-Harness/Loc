@@ -47,7 +47,9 @@ ${aggregateBody}
     }
   } }
 ${TAIL(platform, "C", "  resource st { for: C, kind: state, use: pg }")}
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 describe("loom.member-name-collision — one member namespace per aggregate", () => {
   it("refuses an operation named like a field (the node TS2300 shape)", async () => {
@@ -136,7 +138,9 @@ ${
     : `  deployable d { platform: ${platformSource(depPlatform)}  contexts: [Sales]  serves: A  dataSources: [s]  port: 8080 }
   deployable e { platform: ${platformSource(depPlatform)}  contexts: [Billing]  dataSources: [b]  port: 8081 }`
 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 describe("loom.hosted-type-name-collision — one deployable, one namespace per kind", () => {
   const codes = (ds: { code?: string; message: string }[]) =>
@@ -175,7 +179,9 @@ system S {
   resource s1 { for: Sales, kind: state, use: pg }
   resource s2 { for: Billing, kind: state, use: pg }
   deployable d { platform: node  contexts: [Sales, Billing]  serves: A  dataSources: [s1, s2]  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
     const all = await irDiagnostics(src);
     expect(codes(all).map((d) => d.message.split(" ").slice(0, 2).join(" "))).toEqual([
       "aggregate 'Order'",
@@ -282,7 +288,9 @@ system S {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable d { platform: dotnet  contexts: [O]  serves: A  dataSources: [s]  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
   it("PascalCases a lower-case handler, so it replaces the operation's command instead of duplicating it", async () => {
     const files = await generateSystemFiles(src("bump"));

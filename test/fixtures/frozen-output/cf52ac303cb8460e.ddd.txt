@@ -19,3 +19,7 @@ system S {
     port: 8080
   }
 }
+
+language Domain {
+  term Application { plural: Applications }
+}

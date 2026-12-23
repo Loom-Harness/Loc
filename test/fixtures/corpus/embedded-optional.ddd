@@ -57,3 +57,9 @@ system EmbOpt {
     expect(empty.length).toBe(0)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term LineItem { plural: LineItems }
+  term Memo { plural: Memos }
+}

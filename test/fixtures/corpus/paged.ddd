@@ -91,3 +91,7 @@ system PagedShop {
     expect(api.orders.all({ page: 3, pageSize: 1, sort: "region", dir: "desc" }).items.first().id).toBe(r3.id)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}
