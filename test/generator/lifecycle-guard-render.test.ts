@@ -99,7 +99,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
       },
       gate: 'if (!((!currentUser.isSystem) && ((currentUser.permissions).includes("ops.manage") && o.quantity === 0))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage) && quantity == 0");',
       after: ["const o = await shipments.getById(cmd.id);"],
-      before: ["await shipments.delete(o.id);"],
+      before: ["await shipments.delete(o.id, o.rowVersion);"],
     },
     ungatedCreate: {
       file: "warehouse/dispatch.ts",
@@ -116,7 +116,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
       before: [
         "await crates.getById(cmd.id);",
         "tx.insert(schema.auditRecordsOf.Warehouse.Crate)",
-        "await crates.delete(o.id);",
+        "await crates.delete(o.id, o.rowVersion);",
       ],
     },
   },
