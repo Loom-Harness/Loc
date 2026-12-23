@@ -55,7 +55,7 @@ A second agent got only a ten-line brief and planned a first version, without co
 |---|---|---|---|
 | Model lines | 313 | 260 | |
 | Hand-written TypeScript | 13 | 75 | about 1,400 |
-| Load check | 8 to 11 s | 6 to 7 s | about 2 s |
+| Load check | 8 to 11 s | about 6 s | about 2 s |
 
 It passes the same scenarios, load checks, race checks and probe (67 of 71). The hatch gets typed repositories inside the handler's transaction, so the rules are a pure function and all their writes commit together.
 
