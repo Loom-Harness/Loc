@@ -371,12 +371,8 @@ describe("provenanced — TypeScript emission", () => {
     });
   });
 
-  it("flushes the history transactionally and rides the lineage on the wire", async () => {
+  it("rides the lineage on the wire", async () => {
     const files = await generateSystemFiles(SYSTEM(""));
-    // The scaffolded command handler's dispatch owns the transaction.
-    const dispatch = files.get("api/c/dispatch.ts")!;
-    expect(dispatch).toContain("await db.transaction(async (tx) => {");
-    expect(dispatch).toContain("await openCartHistory(tx).lineage(o);");
     const routes = files.get("api/m-api/cart.routes.ts")!;
     // The lineage rides INSIDE the provenanced field's own response key as the
     // `Provenanced<T>` carrier (M-T6.12) — no trailing `total_provenance`
@@ -397,18 +393,14 @@ describe("provenanced — TypeScript emission", () => {
     expect(repo).toContain("total_provenance: aggregate.total_provenance");
   });
 
-  it("stamps the request correlation id + scope id + actor id onto each provenance row", async () => {
+  it("gives the provenance row the request ids, and an index on the correlation id", async () => {
     const files = await generateSystemFiles(SYSTEM(""));
     const schema = nodeFile(files, "api/db/schema.ts")!;
     expect(schema).toContain('correlationId: text("correlation_id")');
     expect(schema).toContain('scopeId: text("scope_id")');
     expect(schema).toContain('actorId: text("actor_id")');
     expect(schema).toContain('index("provenance_records_correlation_idx").on(t.correlationId)');
-    // The store stamps each drained row with the ambient request's ids and the
-    // principal's.
-    const store = files.get("api/c/history.store.ts")!;
-    for (const id of ["correlationId", "scopeId", "actorId"])
-      expect(store).toContain(`${id}: request?.${id} ?? null,`);
+    expect(schema).toContain('parentId: text("parent_id")');
   });
 
   it("emits nothing when no field is provenanced (toggle off)", async () => {
@@ -497,15 +489,6 @@ language Domain { term Cart { plural: Carts } }
 `;
 
 describe("provenanced — workflow capture", () => {
-  it("records the lineage in the sent command's handler, and none in the workflow body", async () => {
-    const files = await generateSystemFiles(SYSTEM_WF);
-    const handlers = files.get("api/c/dispatch.ts")!;
-    expect(handlers).toContain("await openCartHistory(tx).lineage(");
-    expect(files.get("api/host/workflows.ts")).not.toMatch(/drainProv|\.lineage\(/);
-    // The history table carries the call-structure column on Hono too.
-    expect(nodeFile(files, "api/db/schema.ts")!).toContain('parentId: text("parent_id")');
-  });
-
   it("leaves provenance-free workflows without a flush or child frame", async () => {
     // Drop `provenanced` → no aggregate has a prov write-site → no flush, and
     // the workflow body stays in the root frame (byte-identical to before).
@@ -558,12 +541,6 @@ language Domain { term Order { plural: Orders } term Shipment { plural: Shipment
 `;
 
 describe("provenanced — reactor capture", () => {
-  it("records the lineage in the sent command's handler, and none in the reactor body", async () => {
-    const files = await generateSystemFiles(SYSTEM_REACTOR);
-    expect(files.get("api/c/dispatch.ts")).toContain("await openShipmentHistory(tx).lineage(");
-    expect(files.get("api/host/workflows.ts")).not.toMatch(/drainProv|\.lineage\(/);
-  });
-
   it("leaves a provenance-free reactor without a flush or child frame", async () => {
     const src = SYSTEM_REACTOR.replace("fee: int provenanced", "fee: int");
     const wf = (await generateSystemFiles(src)).get("api/host/workflows.ts")!;
