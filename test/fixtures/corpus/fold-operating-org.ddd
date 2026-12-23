@@ -58,6 +58,9 @@ system FoldOperatingOrg {
 
   test e2e "a fold's row is written and read in the org the caller works in" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1" }
+    // The other org the caller may switch to, found by name.
+    expect(api.people.searchOrgs({ q: "glo" }).total).toBe(1)
+
     let basic = api.plans.create({ code: "basic" })
     api.plans.view(basic)
     api.plans.view(basic)
