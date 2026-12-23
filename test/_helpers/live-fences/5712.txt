@@ -1,1 +1,0 @@
-node: a producer-only redis channel serves before its publisher connects
