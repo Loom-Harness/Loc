@@ -20,6 +20,7 @@ import type {
   SystemIR,
   TenantSourceIR,
   TypeIR,
+  ValueObjectIR,
   WorkflowIR,
 } from "../ir/types/loom-ir.js";
 import {
@@ -84,6 +85,9 @@ export interface HiddenColumn {
   readonly unless?: ExprIR;
   /** The scalar the sweep can write a marker into, when it is one. */
   readonly scalar?: "string" | "integer" | "decimal";
+  /** A value object's member: its column is null where the row holds no value
+   *  object, and takes no marker there. */
+  readonly member?: true;
 }
 
 /** Who may write a table's rows, by kind of write.  Each entry is one declared
@@ -180,7 +184,7 @@ export function sweepFacts(
         notJudged.push(`${agg.name}: tenancy of its parts, because a share opens its rows`);
       }
       const read = ctx.policyReadGates.filter((g) => g.aggregate === agg.name).map((g) => g.gate);
-      const hidden = hiddenColumns(agg.fields, sys);
+      const hidden = hiddenColumns(agg.fields, sys, ctx.valueObjects);
       const writes = writeGates(ctx, agg);
       const bySystem = system.has(agg.name);
       if (bySystem && gated(writes)) {
@@ -213,7 +217,7 @@ export function sweepFacts(
           ...(crossTenant ? { crossTenant } : {}),
           ...(reach?.read?.length === 0 ? { reach: { read: [] } } : {}),
           read,
-          hidden: hiddenColumns(part.fields, sys),
+          hidden: hiddenColumns(part.fields, sys, ctx.valueObjects),
         });
       }
       predicates.push(
@@ -341,7 +345,7 @@ function workflowTable(sys: SystemIR, ctx: BoundedContextIR, wf: WorkflowIR): Ta
     ownership: owned ? "tenant" : "shared",
     ...(events.length > 0 || wf.subscriptions.length > 0 ? { byEvents: true as const } : {}),
     read: wf.instanceReadGate ? [wf.instanceReadGate] : [],
-    hidden: hiddenColumns(wf.stateFields, sys),
+    hidden: hiddenColumns(wf.stateFields, sys, ctx.valueObjects),
   };
 }
 
@@ -364,23 +368,54 @@ function foldTable(
     ownership: sys.tenancy && !orgless ? "tenant" : "shared",
     byEvents: true,
     read: p.query?.requires ? [p.query.requires] : [],
-    hidden: hiddenColumns(p.stateFields, sys),
+    hidden: hiddenColumns(p.stateFields, sys, contexts.flatMap((c) => c.valueObjects)),
   };
 }
 
 /** The fields some caller may not read.  The tenant field `tenantOwned` adds is
  *  not one of them: it holds the tenant, which its own callers know. */
-function hiddenColumns(fields: readonly FieldIR[], sys: SystemIR): HiddenColumn[] {
+function hiddenColumns(
+  fields: readonly FieldIR[],
+  sys: SystemIR,
+  valueObjects: readonly ValueObjectIR[],
+): HiddenColumn[] {
   return fields.flatMap((f) => {
     if (sys.tenancy && f.name === TENANT_OWNED_TENANT_ID_FIELD) return [];
     const never = f.access === "secret" || f.access === "internal";
-    if (!never && !f.maskUnless) return [];
+    if (!never && !f.maskUnless) return voHiddenColumns(f.name, f.type, valueObjects);
     const scalar = markerScalar(f.type);
     return [
       {
         field: f.name,
         column: snake(f.name),
         ...(never || !f.maskUnless ? {} : { unless: f.maskUnless }),
+        ...(scalar ? { scalar } : {}),
+      },
+    ];
+  });
+}
+
+/** The `internal` / `secret` members of a value object the row stores flat:
+ *  one column each, `<field>_<member>`. */
+function voHiddenColumns(
+  path: string,
+  t: TypeIR,
+  valueObjects: readonly ValueObjectIR[],
+): HiddenColumn[] {
+  const inner = t.kind === "optional" ? t.inner : t;
+  if (inner.kind !== "valueobject") return [];
+  const vo = valueObjects.find((v) => v.name === inner.name);
+  return (vo?.fields ?? []).flatMap((m) => {
+    const at = `${path}.${m.name}`;
+    if (m.access !== "secret" && m.access !== "internal") {
+      return voHiddenColumns(at, m.type, valueObjects);
+    }
+    const scalar = markerScalar(m.type);
+    return [
+      {
+        field: at,
+        column: at.split(".").map(snake).join("_"),
+        member: true as const,
         ...(scalar ? { scalar } : {}),
       },
     ];

@@ -1,3 +1,4 @@
+import { voSchemaFields } from "./wire-schema-decls.js";
 import { OUTBOX_RELAY } from "../../../generator/_channels/delivery-policy.js";
 import { workflowPreconditionThrowArgs } from "../../../generator/_i18n/domain-floor.js";
 import { ref } from "../../../generator/_imports/symbol.js";
@@ -541,9 +542,9 @@ export function buildWorkflowsFile(
       ...emitWireSchema(
         `const ${vo.name}Schema`,
         `${vo.name}`,
-        vo.fields.map((f) => ({ name: f.name, base: zodFor(f.type) })),
+        voSchemaFields(vo),
         vo.invariants,
-        new Set(vo.fields.map((f) => f.name)),
+        new Set(voSchemaFields(vo).map((f) => f.name)),
         // Exact decimal refines: this file's decimal.js import is body-scanned.
         "exact",
       ),

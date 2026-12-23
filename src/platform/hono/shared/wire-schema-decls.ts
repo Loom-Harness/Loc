@@ -38,6 +38,22 @@ export function enumSchemaDecls(enums: readonly EnumIR[]): TsDeclaration[] {
   }));
 }
 
+/** The members of a `<Vo>Schema`.  One component serves requests and
+ *  responses: a `secret` field is marked `writeOnly` (sent, never answered),
+ *  and an `internal` one is in neither (phase ⑦ refuses a value object with one
+ *  as client input). */
+export function voSchemaFields(vo: ValueObjectIR): { name: string; base: string }[] {
+  return vo.fields
+    .filter((f) => f.access !== "internal")
+    .map((f) => ({
+      name: f.name,
+      base:
+        f.access === "secret"
+          ? `${zodFor(f.type)}.openapi({ writeOnly: true })`
+          : zodFor(f.type),
+    }));
+}
+
 /** The schema declarations of `valueObjects`. */
 export function valueObjectSchemaDecls(
   valueObjects: readonly ValueObjectIR[],
@@ -53,9 +69,9 @@ export function valueObjectSchemaDecls(
     lines: emitWireSchema(
       `const ${schemaName(vo.name)}`,
       vo.name,
-      vo.fields.map((f) => ({ name: f.name, base: zodFor(f.type) })),
+      voSchemaFields(vo),
       opts.rules?.(vo) ?? vo.invariants,
-      new Set(vo.fields.map((f) => f.name)),
+      new Set(voSchemaFields(vo).map((f) => f.name)),
       opts.decimal,
     ),
   }));

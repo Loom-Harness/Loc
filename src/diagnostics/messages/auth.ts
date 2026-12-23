@@ -336,6 +336,38 @@ export const messages = {
     `payloads and every aggregate that holds it, so no serializer could apply the mask ` +
     `everywhere it goes. Mask the aggregate or entity field that holds the value object ` +
     `instead (\`address: ${p.vo} mask unless …\`).`,
+  "loom.field-access-on-value-object#frozen": (p: { vo: unknown; deployable: unknown }) =>
+    `value object '${p.vo}' carries an \`internal\` or \`secret\` field, and deployable ` +
+    `'${p.deployable}' is a frozen target that serves every field of a value object. Host the ` +
+    `context on \`platform: node\` with a React ui, or move the field to an aggregate or ` +
+    `entity, whose modifiers every target honours.`,
+  "loom.field-access-on-value-object#event": (p: { event: unknown; field: unknown }) =>
+    `event '${p.event}' field '${p.field}' carries a value object with an \`internal\` or ` +
+    `\`secret\` field. An event takes the whole value to its consumers and its stream, so ` +
+    `the field would leave with it. Carry the readable members the consumer needs as event ` +
+    `fields of their own, or the aggregate's id.`,
+  "loom.field-access-on-value-object#workflow-state": (p: {
+    workflow: unknown;
+    field: unknown;
+  }) =>
+    `workflow '${p.workflow}' state field '${p.field}' holds a value object with an ` +
+    `\`internal\` or \`secret\` field. An instance read serves the stored state row as it ` +
+    `is, so the field would be served with it. Keep the owning aggregate's id in the state ` +
+    `and read the value from the aggregate, or keep its readable members as state fields.`,
+  "loom.field-access-on-value-object#internal-input": (p: { at: unknown }) =>
+    `'${p.at}' takes from a client a value object with an \`internal\` field. An ` +
+    `\`internal\` field is no part of create or update input, and a value object is ` +
+    `replaced whole, so the client could neither send the field nor keep it. Declare it ` +
+    `\`secret\` (the client sends it, no read answers it), or move it to the aggregate.`,
+  "loom.field-access-on-value-object#api-call": (p: {
+    at: unknown;
+    deployable: unknown;
+    resource: unknown;
+  }) =>
+    `deployable '${p.deployable}' calls another deployable through '${p.resource}', and ` +
+    `'${p.at}' takes a value object with an \`internal\` or \`secret\` field: the request ` +
+    `body would be the serialized value object, which leaves that field out. Pass the ` +
+    `members as parameters of their own.`,
   "loom.field-mask-on-payload": (p: { kind: unknown; payload: unknown; field: unknown }) =>
     `${p.kind} '${p.payload}' field '${p.field}' declares \`mask unless\`, but a read mask ` +
     `belongs to the aggregate or entity field that holds the value: every response serializer ` +

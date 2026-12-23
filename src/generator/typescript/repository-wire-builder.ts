@@ -8,6 +8,7 @@ import type {
   PayloadIR,
   TypeIR,
 } from "../../ir/types/loom-ir.js";
+import { forApiRead } from "../../ir/util/wire-access.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import type { WireMaskPlan } from "../../ir/util/response-wire.js";
 import { responseWireFor } from "../../ir/util/response-wire.js";
@@ -211,7 +212,7 @@ export function wireProjectionValue(
   if (t.kind === "valueobject") {
     const vo = findValueObjectInScope(ctx, t.name);
     if (!vo) return expr;
-    const fields = vo.fields
+    const fields = forApiRead(vo.fields)
       .map(
         (vf) =>
           `${vf.name}: ${wireProjectionValue(`${expr}.${N.prop(vf.name)}`, vf.type, ctx, false)}`,

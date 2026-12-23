@@ -1127,7 +1127,7 @@ function valueObjectColumns(
   vo: ValueObject,
 ): PartColumn[] {
   const out: PartColumn[] = [];
-  for (const lf of propertiesOf(vo.members)) {
+  for (const lf of apiVisibleProperties(vo.members)) {
     if (lf.type.array) continue;
     const name = String(lf.name);
     const label = `${labelPrefix} ${humanize(name)}`;
@@ -1154,7 +1154,7 @@ function valueObjectRows(
   vo: ValueObject,
 ): Array<{ name?: string; value: Expression }> {
   const out: Array<{ name?: string; value: Expression }> = [];
-  for (const lf of propertiesOf(vo.members)) {
+  for (const lf of apiVisibleProperties(vo.members)) {
     if (lf.type.array) continue;
     const name = String(lf.name);
     const label = `${labelPrefix} ${humanize(name)}`;
