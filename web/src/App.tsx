@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { AppShell } from "@mantine/core";
-import { useMediaQuery } from "@mantine/hooks";
+import { useElementSize, useMediaQuery } from "@mantine/hooks";
 import type { EditorHandle } from "./editor/editor-handle";
 import { ConfirmHost, confirmSites, requestConfirm } from "./util/confirm";
 // Type-only.  `lsp/client.ts` imports `monaco-languageclient` and
@@ -136,7 +136,7 @@ import { usePersistedState } from "./util/usePersistedState";
 // M-T8.18 — the palette, the shortcut sheet, app-level hotkeys, F8.
 import { CommandPalette, openPalette } from "./layout/CommandPalette";
 import { RecordMigrationDialog } from "./layout/RecordMigrationDialog";
-import { AUTO_INITIAL_MIGRATION, awaitsInitialRecord, describePendingMigration } from "./layout/pending-migration";
+import { AUTO_INITIAL_MIGRATION, awaitsInitialRecord } from "./layout/pending-migration";
 import { ShortcutSheet } from "./layout/ShortcutSheet";
 import { hotkeyAction, isTextEntry } from "./util/hotkeys";
 import { inDocumentOrder, stepIndex, toEditorRange } from "./layout/problem-nav";
@@ -257,6 +257,10 @@ export default function App(): JSX.Element {
   // (768 px) we render `MobileShell` (bottom-tab nav, fullscreen
   // panes).  Default `true` keeps SSR + Playwright's 1280-px default
   // viewport on the desktop branch — no flicker for the e2e suite.
+  // The desktop header wraps when its controls outgrow one row (a narrow
+  // window, a long workspace name, the migration badge), so the shell sizes it
+  // from what it holds: a fixed height paints the second row over the panes.
+  const { ref: headerContentRef, height: headerContentHeight } = useElementSize();
   const isDesktop = useMediaQuery("(min-width: 768px)", true) ?? true;
 
   const workspace = useWorkspace({ viewOnly: viewFlags.view });
@@ -3495,18 +3499,8 @@ export default function App(): JSX.Element {
 
   return (
     <AppShell
-      // The desktop toolbar wraps onto a second row below ~1200 px (a
-      // common laptop width); a fixed 48 px header then paints that row
-      // over the Explorer / editor.  Give the wrapped layout its own
-      // height instead of clipping it.
-      // The migration badge widens the pipeline strip past one row at any
-      // common width, so while it shows the header keeps the two-row height.
       // Mobile: the 48 px row plus the pipeline dots under it.
-      header={{
-        height: isDesktop
-          ? { base: 88, lg: describePendingMigration(pendingMigration) ? 88 : 48 }
-          : 74,
-      }}
+      header={{ height: isDesktop ? Math.max(48, Math.ceil(headerContentHeight)) : 74 }}
       footer={{ height: isDesktop ? 28 : 0 }}
       padding={0}
     >
@@ -3524,7 +3518,13 @@ export default function App(): JSX.Element {
         {problemAnnouncement}
       </div>
       <AppShell.Header>
-        {isDesktop ? <DesktopHeader ctx={shellCtx} /> : <MobileHeader ctx={shellCtx} />}
+        {isDesktop ? (
+          <div ref={headerContentRef}>
+            <DesktopHeader ctx={shellCtx} />
+          </div>
+        ) : (
+          <MobileHeader ctx={shellCtx} />
+        )}
       </AppShell.Header>
       <AppShell.Main
         style={{
