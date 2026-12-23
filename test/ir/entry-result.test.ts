@@ -172,24 +172,23 @@ describe("expected-failure result — validation", () => {
     ).toEqual([]);
   });
 
-  it("refuses an arm's return that reads an arm-local let", async () => {
-    const codes = await errorCodes(
-      SYS(
-        PAY(
-          "Receipt or Declined",
-          `int left => { let k = left + 1  return Receipt { left: k } }
-           Insufficient e => { fail Declined { available: e.needed } }`,
-        ),
+  it("answers from an arm's own let, and from the arms of a plain result", async () => {
+    const pay = (result: string, arms: string) => errorCodes(SYS(PAY(result, arms)));
+    expect(
+      await pay(
+        "Receipt or Declined",
+        `int left => { let k = left + 1  return Receipt { left: k } }
+         Insufficient e => { fail Declined { available: e.needed } }`,
       ),
+    ).toEqual([]);
+    expect(await pay("int", `int left => { return left } Insufficient e => { return 0 }`)).toEqual(
+      [],
     );
-    expect(codes).toContain("loom.workflow-return-not-last");
   });
 
-  it("keeps refusing an arm return when the result declares no error", async () => {
-    const codes = await errorCodes(
-      SYS(PAY("int", `int left => { return left } Insufficient e => { return 0 }`)),
-    );
-    expect(codes).toContain("loom.workflow-return-not-last");
+  it("refuses an arm return when another arm falls through or a statement follows", async () => {
+    const arms = `int left => { return left } Insufficient e => { }`;
+    expect(await errorCodes(SYS(PAY("int", arms)))).toContain("loom.workflow-return-not-last");
   });
 
   it("keeps refusing a union with no error variant", async () => {

@@ -86,6 +86,7 @@ import {
   tsNotFoundThrow,
   tsRuleParams,
 } from "../../../generator/typescript/wire-policy-ts.js";
+import { type BranchAnswer, branchAnswer } from "../../../ir/plan/branch-answer.js";
 import { crossOrgEmits, systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import { crossTenantWrites } from "../../../ir/plan/cross-tenant-writes.js";
 import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
@@ -1790,6 +1791,9 @@ function emitWorkflowRoute(
     }
   }
   out.push(...stateLoad(inTx ? "tx" : "db", bodyInd));
+  const answer = branchAnswer(wf.statements, result?.value);
+  const carried = carriedLetLines(answer, bodyInd);
+  out.push(...carried.head);
   const renderBody = (on: "db" | "tx", sends: SendRendering | undefined, pad: string) =>
     renderWorkflowStmtChunks(
       wf.statements,
@@ -1810,6 +1814,8 @@ function emitWorkflowRoute(
         true,
         routeCrossOrg,
         handleOf,
+        undefined,
+        answer,
       ),
       pad,
       wf.savesAtExit,
@@ -1849,6 +1855,7 @@ function emitWorkflowRoute(
       .filter((stem) => rest.some((l) => new RegExp(`\\b${stem}\\b`).test(l)));
     out.push(...reads.flat(), ...openLate([...used, ...answerRepos]), ...rest);
   }
+  out.push(...carried.tail);
   // The transaction opens between the reads and the rest, so each half is its
   // own contiguous text.
   if (!dispatch) {
@@ -4178,6 +4185,38 @@ function listReadMethod(
   return all && !pagedReturn(all.returnType) ? all.name : st.method;
 }
 
+/** The body-level variable a branch-local the answer reads is carried in. */
+const carriedVar = (name: string): string => `__from_${name}`;
+
+/** The declarations of the carried locals (`head`, ahead of the body) and
+ *  their bindings under their own names (`tail`, ahead of the answer). */
+export function carriedLetLines(
+  answer: BranchAnswer,
+  indent: string,
+): { head: string[]; tail: string[] } {
+  // A record has no declared TypeScript type, and one name two branches type
+  // differently has none in common.
+  const tsType = (t: TypeIR | undefined): string => {
+    if (!t) return "any";
+    const inner = t.kind === "array" ? t.element : t.kind === "optional" ? t.inner : t;
+    const declared =
+      inner.kind === "primitive" ||
+      inner.kind === "id" ||
+      inner.kind === "enum" ||
+      inner.kind === "valueobject" ||
+      (inner.kind === "entity" && inner.declKind === "aggregate");
+    return declared ? renderTsType(t) : "any";
+  };
+  return {
+    head: answer.carried.map(
+      ({ name, type }) => `${indent}let ${carriedVar(name)}!: ${tsType(type)};`,
+    ),
+    tail: answer.carried.map(
+      ({ name }) => `${indent}const ${DOMAIN_NAMES.ts.binding(name)} = ${carriedVar(name)};`,
+    ),
+  };
+}
+
 export function honoWorkflowStmtTarget(
   ctx: BoundedContextIR,
   /** Where each call gate of the body runs (`bodyGatePlan`): at the call, or
@@ -4230,7 +4269,14 @@ export function honoWorkflowStmtTarget(
   /** The local the entry point's `T or E` answer is assigned to, which a
    *  `fail` ahead of the body's own answer assigns before it rolls back. */
   resultVar = "workflowResult",
+  /** The locals the body's answer reads out of the branches of its last
+   *  statement (`branchAnswer`). */
+  answer: BranchAnswer = branchAnswer([], undefined),
 ): LiveWorkflowStmtTarget {
+  const carry = (body: readonly WorkflowStmtIR[] | undefined, pad: string): string[] =>
+    (body ? (answer.byBranch.get(body) ?? []) : []).map(
+      ({ name }) => `${pad}${carriedVar(name)} = ${DOMAIN_NAMES.ts.binding(name)};`,
+    );
   // Read-repo wiring (domain-services.md rev. 4): a `reading`-tier
   // domain-service call is supplied its repository handle(s) ahead of the user
   // args.  The handle var is the repository stem — the SAME var the workflow
@@ -4659,8 +4705,8 @@ export function honoWorkflowStmtTarget(
             : st.op === "load-optional"
               ? `await ${repoVar}.findById(${args.join(", ")})`
               : firstRowOf(handleOf(st.repoName), st.retrievalName, args);
-      const thenSaves = blockSaves(inner, st.savesInThen);
-      const elseSaves = blockSaves(inner, st.savesInElse);
+      const thenSaves = [...blockSaves(inner, st.savesInThen), ...carry(st.thenBody, inner)];
+      const elseSaves = [...blockSaves(inner, st.savesInElse), ...carry(st.elseBody, inner)];
       // A by-id source runs its read gates before the read (`gates`).
       const readGateLines = gates
         .beforeRead(st)
@@ -4760,6 +4806,7 @@ export function honoWorkflowStmtTarget(
                   : []),
                 ...side.lines,
                 ...savesAt(inner, side.saves),
+                ...carry(side.body, inner),
               ]
             : [];
         const out = [`${indent}if (${subject} != null) {`, ...lines(present)];
@@ -4779,6 +4826,7 @@ export function honoWorkflowStmtTarget(
             : []),
           ...shift(armLines[i]!),
           ...savesAt(inner, arm.savesInArm),
+          ...carry(arm.body, inner),
           `${inner}break;`,
           `${indent}  }`,
         );
@@ -4788,6 +4836,7 @@ export function honoWorkflowStmtTarget(
           `${indent}  default: {`,
           ...shift(elseLines),
           ...savesAt(inner, st.savesInElse),
+          ...carry(st.elseBody, inner),
           `${inner}break;`,
           `${indent}  }`,
         );

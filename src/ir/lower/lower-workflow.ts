@@ -6,12 +6,14 @@ import type {
   BoundedContext,
   CommandHandler,
   Expression,
+  IfLetStmt,
   LetStmt,
   LoadPath,
   MatchStmt,
   OnDecl,
   QueryHandler,
   Repository,
+  ReturnStmt,
   SendRhs,
   Statement,
   TypeRef,
@@ -50,11 +52,8 @@ import {
   isWorkflow,
   isWorkflowCreateDecl,
 } from "../../language/generated/ast.js";
-import {
-  handlerReturnGuard,
-  isEarlyFail,
-  terminalMatchReturns,
-} from "../../language/handler-return.js";
+import type { TerminalReturns } from "../../language/handler-return.js";
+import { handlerReturnGuard, isEarlyFail, terminalReturns } from "../../language/handler-return.js";
 import { queryNamesOf } from "../../language/repo-query-arg.js";
 import { repositoryName, upperFirst } from "../../util/naming.js";
 import {
@@ -251,7 +250,7 @@ function lowerWorkflowCreate(
     false,
   );
   statements.push(...lowered.statements);
-  const { returnValue, returnTags } = lowered;
+  const { returnValue, returnTags, branchAnswer } = lowered;
   return {
     name: c.name ?? null,
     triggerKind,
@@ -263,6 +262,7 @@ function lowerWorkflowCreate(
     ...(eventRef ? { eventRef } : {}),
     ...(declared ? { returnType: declared } : {}),
     ...(returnValue ? { returnValue } : {}),
+    ...(branchAnswer ? { branchAnswer } : {}),
     returnTags: returnTags ?? [],
   };
 }
@@ -330,7 +330,7 @@ export function lowerCommandHandler(
   // statement renderer has no `return` arm (workflow handles never return a
   // value), so a return left in `statements` lowers to the `__bad__` sentinel.
   const declared = h.returnType ? lowerType(h.returnType, env) : undefined;
-  const { statements, returnValue, returnTags } = lowerEntryBody(
+  const { statements, returnValue, returnTags, branchAnswer } = lowerEntryBody(
     gatedBody(h),
     inner,
     { aggsByName, reposByName, repoForAgg },
@@ -347,6 +347,7 @@ export function lowerCommandHandler(
     statements,
     savesAtExit: computeSaves(statements, repoForAgg),
     ...(returnValue ? { returnValue } : {}),
+    ...(branchAnswer ? { branchAnswer } : {}),
     returnTags: returnTags ?? [],
     extern: false,
   };
@@ -393,7 +394,7 @@ export function lowerQueryHandler(h: QueryHandler, env: Env, ctx: BoundedContext
     };
   }
   const declared = lowerType(h.returnType, env);
-  const { statements, returnValue, returnTags } = lowerEntryBody(
+  const { statements, returnValue, returnTags, branchAnswer } = lowerEntryBody(
     gatedBody(h),
     inner,
     { aggsByName, reposByName, repoForAgg },
@@ -409,6 +410,7 @@ export function lowerQueryHandler(h: QueryHandler, env: Env, ctx: BoundedContext
     statements,
     savesAtExit: computeSaves(statements, repoForAgg),
     ...(returnValue ? { returnValue } : {}),
+    ...(branchAnswer ? { branchAnswer } : {}),
     returnTags: returnTags ?? [],
     extern: false,
   };
@@ -425,13 +427,14 @@ export function lowerQueryHandler(h: QueryHandler, env: Env, ctx: BoundedContext
  *     notFound }` (`handlerReturnGuard`).  Its `else` cannot fall through, so it
  *     lowers as a GUARD — an `if-let` with an empty then-branch, after which `x`
  *     stays bound — and its `return` becomes the `returnValue`;
- *   - for an expected-failure result (`T or E`), a terminal statement `match`
- *     whose arms end in `return` or `notFound` (`terminalMatchReturns`).  The
- *     statement `match` keeps each arm's other statements (and the saves and
- *     discards its arms carry), and the `returnValue` is a value `match` over
- *     the same subject whose arms are the arms' returned values — answered
- *     after the body, which is why an arm's return may not read an arm-local
- *     `let`.  A `notFound` arm answers nothing, so it has no value arm.
+ *   - a final `if let … else` or statement `match` whose branches end in
+ *     `return` or `notFound` (`terminalReturns`).  The statement keeps each
+ *     branch's other statements (and the saves and discards they carry), and
+ *     the `returnValue` is a value `match` over the same subject whose arms are
+ *     the branches' returned values, each lowered in its own branch's scope and
+ *     answered after the body.  A block-scoped target carries the locals those
+ *     values read out of their branch (`branchAnswer`,
+ *     `src/ir/plan/branch-answer.ts`).  A `notFound` branch has no value arm.
  *
  *  For a `T or E` result each answered value is tagged with the declared
  *  variant it produces (`returnTags`), as an operation's `return` is.  A tail
@@ -448,7 +451,12 @@ function lowerEntryBody(
   },
   declared: TypeIR | undefined,
   handler: boolean,
-): { statements: WorkflowStmtIR[]; returnValue?: ExprIR; returnTags?: string[] } {
+): {
+  statements: WorkflowStmtIR[];
+  returnValue?: ExprIR;
+  returnTags?: string[];
+  branchAnswer?: true;
+} {
   const { aggsByName, reposByName, repoForAgg } = maps;
   const statements: WorkflowStmtIR[] = [];
   let returnValue: ExprIR | undefined;
@@ -465,7 +473,10 @@ function lowerEntryBody(
       ? declared.variants
       : undefined;
   const guard = handler ? handlerReturnGuard(body) : undefined;
-  const armForm = variants ? terminalMatchReturns(body) : undefined;
+  const branches = guard ? undefined : terminalReturns(body);
+  // Where each branch's lets stand after its statements: its `return` reads them.
+  const branchEnvs = new Map<readonly Statement[], Env>();
+  if (branches) inner = { ...inner, branchEnvs };
   const tagOf = (value: Expression, at: Env): string | undefined =>
     variants ? resultVariantTag(passType(value, at), variants) : undefined;
   for (const s of body) {
@@ -510,9 +521,12 @@ function lowerEntryBody(
       if (tag) returnTags = [tag];
       continue;
     }
-    if (armForm && s === armForm.match) {
+    if (branches && s === body[body.length - 1]) {
       if (l.stmt) statements.push(l.stmt);
-      const r = lowerArmResults(armForm.match, inner, tagOf);
+      const r =
+        branches.kind === "match"
+          ? lowerArmResults(branches.match, inner, tagOf)
+          : lowerIfLetResults(branches, l, inner, tagOf);
       returnValue = r.match;
       returnTags = r.tags;
       continue;
@@ -524,6 +538,59 @@ function lowerEntryBody(
     statements,
     ...(returnValue ? { returnValue } : {}),
     ...(returnTags && variants ? { returnTags } : {}),
+    ...(branches && answersPastFreeze(branches, variants !== undefined)
+      ? { branchAnswer: true }
+      : {}),
+  };
+}
+
+/** True for the branch answers only the live targets render: every one but a
+ *  `match` of a `T or E` result whose returns read no let of their own arm. */
+function answersPastFreeze(b: TerminalReturns, expectedFailure: boolean): boolean {
+  if (b.kind === "if-let" || !expectedFailure) return true;
+  return b.returns.some((ret) => {
+    const own = new Set<string>();
+    for (const s of (ret.$container as { body?: Statement[]; elseBody?: Statement[] }).body ??
+      b.match.elseBody)
+      if (isLetStmt(s)) own.add(s.name);
+    return [ret.value, ...AstUtils.streamAllContents(ret.value)].some(
+      (n) => isNameRef(n) && own.has(n.name),
+    );
+  });
+}
+
+/** The answer of a final `if let x = … { …; return v } else { …; return w }`:
+ *  a value `match` on whether `x` was found.  A branch that ends the body
+ *  (`notFound`, `fail`) leaves the other's answer alone. */
+function lowerIfLetResults(
+  { ifLet, hit, miss }: Extract<TerminalReturns, { kind: "if-let" }>,
+  lowered: LoweredWorkflowStmt,
+  env: Env,
+  tagOf: (value: Expression, at: Env) => string | undefined,
+): { match: ExprIR; tags: string[] } {
+  const aggName = lowered.stmt?.kind === "if-let" ? lowered.stmt.aggName : "Unknown";
+  const varType: TypeIR = { kind: "entity", name: aggName, declKind: "aggregate" };
+  const answerOf = (ret: ReturnStmt | undefined, at: Env) =>
+    ret ? { value: lowerExpr(ret.value, at), tag: tagOf(ret.value, at) ?? "" } : undefined;
+  const thenAnswer = answerOf(
+    hit,
+    withLocal(env.branchEnvs?.get(ifLet.thenBody) ?? env, ifLet.var, "let", varType),
+  );
+  const elseAnswer = answerOf(miss, env.branchEnvs?.get(ifLet.elseBody) ?? env);
+  const only = thenAnswer && elseAnswer ? undefined : (thenAnswer ?? elseAnswer);
+  if (only) return { match: only.value, tags: [only.tag] };
+  const subjectType: TypeIR = { kind: "optional", inner: varType };
+  return {
+    match: {
+      kind: "match",
+      subject: { kind: "ref", name: ifLet.var, refKind: "let", type: subjectType },
+      subjectType,
+      subjectShape: "absence",
+      arms: [],
+      variantArms: [{ varType, value: thenAnswer!.value, isError: false }],
+      otherwise: elseAnswer!.value,
+    },
+    tags: [thenAnswer!.tag, elseAnswer!.tag],
   };
 }
 
@@ -576,17 +643,18 @@ function lowerArmResults(
     const ret = arm.body[arm.body.length - 1];
     if (!ret || !isReturnStmt(ret)) continue;
     const varType = lowerAtom(arm.varType, env);
+    const own = env.branchEnvs?.get(arm.body) ?? env;
     const armEnv = !arm.binding
-      ? env
+      ? own
       : absence && subject.kind === "ref"
         ? {
-            ...env,
+            ...own,
             refAliases: new Map([
-              ...(env.refAliases ?? []),
+              ...(own.refAliases ?? []),
               [arm.binding, { ...subject, type: varType }],
             ]),
           }
-        : withLocal(env, arm.binding, "match-binding", varType);
+        : withLocal(own, arm.binding, "match-binding", varType);
     variantArms.push({
       varType,
       ...(arm.binding ? { binding: arm.binding } : {}),
@@ -596,8 +664,10 @@ function lowerArmResults(
     tags.push(tagOf(ret.value, armEnv) ?? "");
   }
   const elseRet = stmt.elseBody[stmt.elseBody.length - 1];
-  const otherwise = elseRet && isReturnStmt(elseRet) ? lowerExpr(elseRet.value, env) : undefined;
-  if (elseRet && isReturnStmt(elseRet)) tags.push(tagOf(elseRet.value, env) ?? "");
+  const elseEnv = env.branchEnvs?.get(stmt.elseBody) ?? env;
+  const otherwise =
+    elseRet && isReturnStmt(elseRet) ? lowerExpr(elseRet.value, elseEnv) : undefined;
+  if (elseRet && isReturnStmt(elseRet)) tags.push(tagOf(elseRet.value, elseEnv) ?? "");
   return {
     match: {
       kind: "match",
@@ -776,6 +846,27 @@ type BodyMaps = {
   reposByName: Map<string, Repository>;
   repoForAgg: Map<string, string>;
 };
+
+/** The statements of a branch of an `if let` or a `match`.  A trailing `return`
+ *  (or an answering `fail`) is the body's answer, lowered by `lowerEntryBody`
+ *  in the env recorded here. */
+function lowerAnsweringBranch(
+  body: readonly Statement[],
+  env: Env,
+  maps: BodyMaps,
+): WorkflowStmtIR[] {
+  const tail = body[body.length - 1];
+  const answers = tail !== undefined && isReturnStmt(tail) && !isEarlyFail(tail);
+  const { statements, envAfter } = lowerWorkflowStatements(
+    answers ? body.slice(0, -1) : body,
+    env,
+    maps.aggsByName,
+    maps.reposByName,
+    maps.repoForAgg,
+  );
+  env.branchEnvs?.set(body, envAfter);
+  return statements;
+}
 
 /** Bind each read in `reads` to a fresh local, in order, through the `let`
  *  lowering (`hoist-reads.ts`): the `let` statements go to `into`, and the
@@ -1022,20 +1113,16 @@ function lowerWorkflowStatementInner(
     const repoName = repo?.name ?? (boundLocal ? (repoForAgg.get(aggName) ?? "") : "");
     const saveRepoName = repoForAgg.get(aggName) ?? repositoryName(aggName);
     const varType: TypeIR = { kind: "entity", name: aggName, declKind: "aggregate" };
-    const { statements: thenBody } = lowerWorkflowStatements(
-      stmt.thenBody,
-      withLocal(env, stmt.var, "let", varType),
+    const thenBody = lowerAnsweringBranch(stmt.thenBody, withLocal(env, stmt.var, "let", varType), {
       aggsByName,
       reposByName,
       repoForAgg,
-    );
-    const { statements: loweredElse } = lowerWorkflowStatements(
-      stmt.elseBody ?? [],
-      env,
+    });
+    const loweredElse = lowerAnsweringBranch(stmt.elseBody ?? [], env, {
       aggsByName,
       reposByName,
       repoForAgg,
-    );
+    });
     // A `notFound` directly in the `else` is the miss of THIS lookup, so its
     // default sentence names the lookup's aggregate (`Ticket not found`).
     const elseBody = loweredElse.map((s) =>
@@ -1135,16 +1222,8 @@ function lowerWorkflowStatementInner(
     // An arm's trailing `return` or `fail` in a terminal match of a `T or E`
     // entry point is the answered value, lowered apart by `lowerEntryBody`.  A
     // `fail` anywhere else ends the body where it stands.
-    const isArmAnswer = (s: Statement | undefined): boolean =>
-      s !== undefined && isReturnStmt(s) && !isEarlyFail(s);
     const lowerBranch = (body: readonly Statement[], branchEnv: Env) =>
-      lowerWorkflowStatements(
-        isArmAnswer(body[body.length - 1]) ? body.slice(0, -1) : body,
-        branchEnv,
-        aggsByName,
-        reposByName,
-        repoForAgg,
-      ).statements;
+      lowerAnsweringBranch(body, branchEnv, { aggsByName, reposByName, repoForAgg });
     // A subject bound to an error-carrying mutating call's result: the call's
     // mutations commit only where the result is not an error, so each such arm
     // saves them at its end and an error arm saves nothing for them.

@@ -229,6 +229,8 @@ export interface PresenceSide {
   binding?: string;
   lines: string[];
   saves: readonly { name: string; aggName: string; repoName: string }[];
+  /** The side's statement list in the IR. */
+  body: readonly WorkflowStmtIR[];
 }
 
 /** Split a presence `match` into the side that runs when the subject holds a
@@ -249,9 +251,12 @@ export function presenceSides(
         ...(!absent && arm.binding ? { binding: arm.binding } : {}),
         lines: renderedArms[i]!,
         saves: arm.savesInArm,
+        body: arm.body,
       };
     }
-    return st.elseBody ? { lines: renderedElse, saves: st.savesInElse } : undefined;
+    return st.elseBody
+      ? { lines: renderedElse, saves: st.savesInElse, body: st.elseBody ?? [] }
+      : undefined;
   };
   const present = side(false);
   // An absent side with nothing to run renders no `else` at all.

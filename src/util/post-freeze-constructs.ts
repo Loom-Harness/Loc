@@ -83,6 +83,13 @@ export type PostFreezeConstruct =
    *  variants of a `T or E` result: each arm answers its own tag
    *  (`EntryResultLeaf.cond`, `src/ir/util/entry-result.ts`). */
   | "result:perArmMatch@entry"
+  /** A command or query handler, or a workflow `create`, that answers from the
+   *  branches of its last statement: an `if let … else` whose branches
+   *  `return`, a `match` that does for a result with no expected failure, or a
+   *  `return` reading a `let` of its own arm (`terminalReturns`,
+   *  `src/language/handler-return.ts`; `branchAnswer`,
+   *  `src/ir/plan/branch-answer.ts`). */
+  | "result:branchReturn@entry"
   /** One deployable writing the audit (or provenance) history of contexts in
    *  more than one schema: each context keeps its own history table in its
    *  own schema (`src/ir/plan/history-tables.ts`), and a frozen backend maps
@@ -253,6 +260,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "result:declaredError@externHandler",
   "result:multiSuccess@handler",
   "result:perArmMatch@entry",
+  "result:branchReturn@entry",
   "history:multiSchema@deployable",
   "read:eventStream@queryHandler",
   "verb:stats@queue",

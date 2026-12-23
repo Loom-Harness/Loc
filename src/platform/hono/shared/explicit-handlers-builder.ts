@@ -26,6 +26,7 @@ import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import { redactWire } from "../../../generator/typescript/repository-wire-builder.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
+import { branchAnswer } from "../../../ir/plan/branch-answer.js";
 import { type CachedHandlerRead, cachedHandlerRead } from "../../../ir/plan/cache.js";
 import { crossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import { EFFECT_KEY_HEADER } from "../../../ir/plan/effect-key.js";
@@ -245,6 +246,7 @@ import {
   zodForResponseInner,
 } from "./routes-builder.js";
 import {
+  carriedLetLines,
   collectReposForWorkflow,
   dispatchWorkflowEvents,
   entryErrorAnswer,
@@ -1398,6 +1400,9 @@ function emitRouteHandlerBody(
   const historyScope = { handle, repoVarByAgg, usingMikro };
   const announcer = handlerAnnouncer(ctx, h.savesAtExit, h.statements, historyScope);
   out.push(...announcer.head("    "));
+  const answer = branchAnswer(h.statements, h.returnValue);
+  const carried = carriedLetLines(answer, "    ");
+  out.push(...carried.head);
   const chunks = renderWorkflowStmtChunks(
     h.statements,
     announcer.wrap(
@@ -1422,6 +1427,8 @@ function emitRouteHandlerBody(
           hostPrincipal,
           routeCrossOrg,
           handleOf,
+          undefined,
+          answer,
         ),
       ),
     ),
@@ -1453,6 +1460,7 @@ function emitRouteHandlerBody(
       (save) => `await ${handleOf(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
     ),
   );
+  out.push(...carried.tail);
   if (hasReturn) {
     const retExpr = renderExprWithParams(h.returnValue!, paramExprs, "this", readRepoArgs);
     // A domain entity/part return projects to its wire shape via the owning
@@ -1776,6 +1784,9 @@ function entryHandlerBody(
   const historyScope = { handle: "tx", repoVarByAgg, usingMikro };
   const announcer = handlerAnnouncer(ctx, h.savesAtExit, h.statements, historyScope);
   out.push(...announcer.head("        "));
+  const answer = branchAnswer(h.statements, h.returnValue);
+  const carried = carriedLetLines(answer, "        ");
+  out.push(...carried.head);
   const body = renderWorkflowStmtChunks(
     h.statements,
     announcer.wrap(
@@ -1798,6 +1809,7 @@ function entryHandlerBody(
           crossOrg,
           handleOf,
           "handlerResult",
+          answer,
         ),
       ),
     ),
@@ -1829,6 +1841,7 @@ function entryHandlerBody(
       (save) => `await ${handleOf(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
     ),
   );
+  out.push(...carried.tail);
   const errorTest = entryErrorTags(er)
     .map((t) => `handlerResult.type === ${JSON.stringify(t)}`)
     .join(" || ");

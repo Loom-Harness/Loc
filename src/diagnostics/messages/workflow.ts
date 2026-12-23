@@ -51,23 +51,14 @@ export const messages = {
     `caller receives it. Move the ': T' and 'return' to the unnamed create, or drop them.`,
   "loom.workflow-return-not-last": (p: { workflow: unknown; create: unknown }) =>
     `Workflow '${p.workflow}': 'return' in '${p.create}' must be the last top-level statement of the ` +
-    `body. The result is answered after every step (and the transaction) completes, so an earlier or ` +
+    `body, or the last statement of every branch of a final 'if let … else' or 'match'. The result is answered after every step (and the transaction) completes, so an earlier or ` +
     `nested 'return' would not stop the steps after it.`,
   "loom.workflow-return-not-last#match-arm": (p: { workflow: unknown; create: unknown }) =>
     `Workflow '${p.workflow}': 'return' in '${p.create}' sits inside a 'match' arm.  An arm may ` +
-    `end in 'return' only when the 'match' is the body's last statement, every arm ends in ` +
-    `'return', 'fail' or 'notFound', and the result declares an expected failure ('T or E').  Otherwise ` +
+    `end in 'return' only when the 'match' is the body's last statement and every arm ends in ` +
+    `'return', 'fail' or 'notFound'.  Otherwise ` +
     `compute the result with the value form — 'let r = match x { A a => …, B b => … }' — and end ` +
     `the body with 'return r'.`,
-  "loom.workflow-return-not-last#arm-local-let": (p: {
-    workflow: unknown;
-    create: unknown;
-    name: unknown;
-  }) =>
-    `Workflow '${p.workflow}': the 'return' of a 'match' arm in '${p.create}' reads '${p.name}', ` +
-    `a 'let' declared inside the arm.  The result is answered once, after the 'match', where ` +
-    `only the arm's binding and the lets declared before the 'match' are in scope.  Compute the ` +
-    `value in the 'return' itself, or declare the 'let' before the 'match'.`,
   "loom.workflow-return-untyped": (p: { workflow: unknown; create: unknown }) =>
     `Workflow '${p.workflow}': '${p.create}' ends in 'return' but declares no result type. ` +
     `Annotate it — 'create(…): T { … return <expr> }' — so the route publishes what it answers.`,
