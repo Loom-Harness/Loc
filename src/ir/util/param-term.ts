@@ -45,11 +45,14 @@ export function isParamTerm(e: ExprIR): boolean {
   return left.onlyValues && right.onlyValues && left.params + right.params > 0;
 }
 
-/** Does any leaf of the predicate `e` read the parameters alone? */
+/** Does any leaf of the predicate `e` read the parameters alone?  Only
+ *  predicate positions are leaves: the `d` of `this.open == d` is an operand
+ *  of a column comparison, not a condition of its own. */
 export function hasParamTerm(e: ExprIR): boolean {
-  let found = false;
-  walkExprDeep(e, (n) => {
-    if (n.kind !== "paren" && isParamTerm(n)) found = true;
-  });
-  return found;
+  if (isParamTerm(e)) return true;
+  if (e.kind === "paren") return hasParamTerm(e.inner);
+  if (e.kind === "unary") return e.op === "!" && hasParamTerm(e.operand);
+  if (e.kind === "exists") return hasParamTerm(e.where);
+  if (e.kind !== "binary" || (e.op !== "&&" && e.op !== "||")) return false;
+  return hasParamTerm(e.left) || hasParamTerm(e.right);
 }
