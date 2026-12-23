@@ -429,6 +429,9 @@ export function renderHttpIndex(
      *  request that is an org id names the org and is stripped before routing. */
     tenantPath?: boolean;
     persistence?: string;
+    /** The boot migrator ships with drizzle: `/ready` also compares the
+     *  database's tables and columns with the ones the app was built with. */
+    checkSchema?: boolean;
     /** Explicit `route <M> <p> -> <Ctx>.<Handler>` routers (A2) — mounted after
      *  the aggregate/workflow routers, before `/openapi.json`.  Empty /
      *  absent → byte-identical to the pre-A2 output. */
@@ -479,6 +482,7 @@ export function renderHttpIndex(
   // threads is drizzle's `NodePgDatabase` by default, or a MikroORM
   // `EntityManager` when `persistence: mikroorm`.
   const usingMikro = options.persistence === "mikroorm";
+  const checkSchema = !usingMikro && options.checkSchema === true;
   // Abstract bases (aggregate-inheritance.md) own only the shared TPH table —
   // no domain module, repository, or routes — so they're never mounted here.
   const aggregates = ctx.aggregates.filter((a) => !a.isAbstract);
@@ -911,11 +915,34 @@ export function renderHttpIndex(
       "  // db_error (error) + health_degraded (debug) so an operator can",
       "  // pin the cause without exec'ing into the pod; the 503 envelope",
       "  // still carries the message for the probe log.",
+      ...(checkSchema
+        ? [
+            "  // Also answers 503 while the database lacks what the app reads or writes:",
+            "  // an applied migration is never re-run, so an unrecorded model change would",
+            "  // otherwise serve errors behind a green probe.  Checked until it first passes.",
+            "  let schemaMatches = false;",
+          ]
+        : []),
       '  app.get("/ready", async (c) => {',
       "    try {",
       usingMikro
         ? '      await db.getConnection().execute("select 1");'
         : `      await db.execute(${T.sql}\`select 1\`);`,
+      ...(checkSchema
+        ? [
+            "      if (!schemaMatches) {",
+            options.severalDatabases
+              ? `        const dbs = ${T.DATABASES}.map(({ name }) => ${T.databaseHandle}(name));`
+              : "        const dbs = [db];",
+            `        const gaps = await ${T.schemaGaps}(dbs, ${T.schema});`,
+            "        if (gaps.length > 0) {",
+            `          ${renderHonoLogCall("dbError", 'error: `database does not match the model: ${gaps.join("; ")}. Record the change with \\`ddd migrate add\\` and redeploy.`')}`,
+            '          return c.json({ status: "not_ready", error: "database does not match the model; see the server log" }, 503);',
+            "        }",
+            "        schemaMatches = true;",
+            "      }",
+          ]
+        : []),
       `      ${renderHonoLogCall("healthOk", `checks: ["readiness", "db"]`)}`,
       '      return c.json({ status: "ready" });',
       "    } catch (err) {",

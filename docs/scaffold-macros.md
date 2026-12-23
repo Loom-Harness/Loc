@@ -182,6 +182,19 @@ policy { read Ticket requires currentUser.role == agent }
   <%= if ((@current_user.role == "agent")) do %><.button phx-click={show_modal("ticket-op-assign-modal")} …>Assign</.button> … <% end %>
   ```
 
+- **Delete.** The Detail page of an aggregate with an unnamed `destroy` (written,
+  or added by `has crud`) ends with a `DestroyForm`: it confirms, deletes and
+  returns to the list, and a refused delete (a row still referenced) shows the
+  refusal.  It follows the delete's `requires` like the operation buttons on
+  React.  A soft-deletable aggregate has its delete as an operation instead.
+
+  ```ddd
+  DestroyForm { of: Order, testid: "orders-destroy" }
+  ```
+  ```tsx
+  <Button onClick={() => { if (window.confirm(…)) void deleteOrder.mutateAsync(id ?? "")…; }} data-testid="orders-destroy">Delete Order</Button>
+  ```
+
 ### `dashboard` — KPIs computed by the database
 
 ```ddd

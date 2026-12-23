@@ -253,7 +253,7 @@ interface OperationFacts {
   /** On a `create`: the declared command record its body is, when the context
    *  declares one (`createRequestRecord`). */
   request?: string;
-  /** On an `operation`: its action gates, when every one reads only
+  /** On an `operation` or `destroy`: its action gates, when every one reads only
    *  `currentUser` and constants (`clientActionGates`) — a frontend with a
    *  verified session hides the trigger of a caller they refuse. */
   clientGates?: ExprIR[];
@@ -862,7 +862,9 @@ function operationFacts(
   if (!domain) return {};
   const optional = [...maskedPatchParams(domain)];
   const clientGates =
-    op.kind === "operation" ? clientActionGates(domain, serverOnlyRole) : undefined;
+    op.kind === "operation" || op.kind === "destroy"
+      ? clientActionGates(domain, serverOnlyRole)
+      : undefined;
   const paramDefaults =
     op.kind === "operation"
       ? domain.params.flatMap((p) => (p.default ? [{ name: p.name, value: p.default }] : []))
