@@ -2453,6 +2453,16 @@
   ],
   "unique": [],
   "unless": [],
+  "updated": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "urlStyle": [
     "fieldName",
     "fieldNameAfterField",

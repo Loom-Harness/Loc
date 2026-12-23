@@ -6268,6 +6268,20 @@ system S {
     on C.Noted(e) { toast("x") }
   }
 }`,
+  "loom.ui-listener-not-read-model": `
+system S {
+  subdomain Sub { context C {
+    aggregate Order { code: string }
+    projection Totals {
+      orders: int
+      from Order as o
+      select orders = count()
+    }
+  } }
+  ui WebApp {
+    on Totals.updated(k) { toast("x") }
+  }
+}`,
   // A ui listener reading a field of such an event.
   "loom.ui-listener-row-ruled-field": `
 system S {
