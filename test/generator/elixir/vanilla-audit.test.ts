@@ -14,9 +14,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 //
 // The shared `<App>.Audit` sink (Record schema + the `Json` Ecto type + the
 // transactional `record/2` insert) and a high-versioned migration (one above
-// the provenance migration) ride along.  The Ash foundation has no audit
-// runtime — only `foundation: vanilla` un-gates it (the validator rejects
-// audited actions on Ash; see test/ir/capabilities/audited-operation-support).
+// the provenance migration) ride along.
 // ---------------------------------------------------------------------------
 
 const SOURCE = `
