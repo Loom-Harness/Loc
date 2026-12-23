@@ -45,6 +45,7 @@ import { projectionQueryParams } from "../ir/plan/projection-params.js";
 import {
   historyRouteStatuses,
   projectionRouteStatuses,
+  queryProjectionRouteStatuses,
   workflowInstanceRouteStatuses,
 } from "../ir/plan/read-route-status.js";
 import { contextOperations, routedPolymorphicRead } from "../ir/plan/repo-polymorphic.js";
@@ -985,7 +986,13 @@ function projectionRoutes(ctx: EnrichedBoundedContextIR, doc: Document): void {
         tags: ["projections", routeSegmentFor(p.query.source)],
         operationId: camelId(opProjection(T)),
         ...(params.length > 0 ? { parameters: params } : {}),
-        responses: { 200: { description: "OK", content: json(ref(`${T}Response`)) } },
+        responses: {
+          200: { description: "OK", content: json(ref(`${T}Response`)) },
+          // A frozen backend's reference declares the success row alone.
+          ...(doc.used.live
+            ? Object.fromEntries(queryProjectionRouteStatuses(p, ctx).map((s) => [s, problem(s)]))
+            : {}),
+        },
       });
     }
   }
