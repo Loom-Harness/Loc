@@ -14,7 +14,6 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { foldTenancyVerdict } from "../../enrich/fold-tenancy.js";
 import { entrySurface, requiresSignIn } from "../../plan/entry-surface.js";
 import type { BoundedContextIR, SystemIR } from "../../types/loom-ir.js";
-import { projectionSourceContext } from "../../util/projection-source.js";
 import { classifyTenantStance } from "../../util/tenant-stance.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -29,25 +28,16 @@ export function validateAnonymousRoutes(sys: SystemIR, diags: LoomDiagnostic[]):
     if (contexts.length === 0) continue;
     for (const e of entrySurface({ deployable: d, contexts, sys }).entries) {
       if (e.principal !== "anonymous" || e.role !== "api" || e.trigger.via !== "http") continue;
-      const foldOwned = (context: string | undefined, name: string): string[] => {
-        const fold = ctxByName.get(context ?? "")?.projections.find((p) => p.name === name);
-        return fold && foldTenancyVerdict(fold, sys) === "exempt" ? [] : [name];
-      };
       const tenantOwned = e.rowScopes.flatMap((t) => {
         // A workflow's instance rows carry the org of what started them.
         if (t.kind === "workflowInstance") return [t.workflow];
-        if (t.kind === "projectionRows") return foldOwned(t.context, t.projection);
+        if (t.kind === "projectionRows") {
+          const fold = ctxByName.get(t.context)?.projections.find((p) => p.name === t.projection);
+          return fold && foldTenancyVerdict(fold, sys) === "exempt" ? [] : [t.projection];
+        }
         const agg = ctxByName.get(t.context)?.aggregates.find((a) => a.name === t.aggregate);
         return agg && classifyTenantStance(agg, sys) === "tenantOwned" ? [t.aggregate] : [];
       });
-      // A projection over another projection's rows (`from Board as b`) names
-      // them in its query, not in its row scopes.
-      const host = ctxByName.get(e.owner.context ?? "");
-      const read = host?.projections.find((p) => p.name === e.owner.projection);
-      if (host && read?.query?.sourceKind === "projection" && read.query.source) {
-        const home = projectionSourceContext(read, host, [...ctxByName.values()]);
-        tenantOwned.push(...foldOwned(home?.name, read.query.source));
-      }
       if (e.tenancy === "tenantOwned" && e.owner.aggregate) tenantOwned.unshift(e.owner.aggregate);
       const names = [...new Set(tenantOwned)];
       if (names.length === 0) continue;
