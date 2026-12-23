@@ -30,3 +30,7 @@ system DevRealm {
     tenant: user.tenantId
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+}
