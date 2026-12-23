@@ -28,12 +28,12 @@ import type { LoadedPack } from "../_packs/loader.js";
 
 /** Render `src/components/RealtimeHandlers.tsx` for a ui with at least
  *  one `on` handler.  Caller gates on `ui.notifications?.length`. */
-export function buildRealtimeHandlers(ui: UiIR, pack: LoadedPack): string {
+export function buildRealtimeHandlers(ui: UiIR, pack: LoadedPack, routeReads = false): string {
   const importLines = toastImports(pack);
   const setup = pack.templates.has("realtime-toast-setup")
     ? pack.render("realtime-toast-setup", {}).trim()
     : null;
-  const cases = buildRealtimeSwitchCases(ui, pack, "        ");
+  const cases = buildRealtimeSwitchCases(ui, pack, "        ", routeReads);
   // A `refetch(<Agg>)` handler needs the react-query client — invalidation
   // mirrors the mutation `onSuccess` path.  Toast-only uis skip it.
   const needsQc = realtimeNeedsQueryClient(ui);

@@ -110,7 +110,14 @@ export function realtimeNeedsQueryClient(ui: UiIR): boolean {
  *  `["<tag>"]` key, so both hit the same cache entries).  `indent` is
  *  the case-keyword column (react's component nests two levels deeper
  *  than svelte's script). */
-export function buildRealtimeSwitchCases(ui: UiIR, pack: LoadedPack, indent: string): string[] {
+export function buildRealtimeSwitchCases(
+  ui: UiIR,
+  pack: LoadedPack,
+  indent: string,
+  /** The app reads explicit routes (React's `src/api/routes.ts`): an event that
+   *  refetches an aggregate refetches those too. */
+  routeReads = false,
+): string[] {
   const notifications = ui.notifications ?? [];
   const byEvent = new Map<string, UiNotificationIR[]>();
   for (const n of notifications) {
@@ -139,6 +146,9 @@ export function buildRealtimeSwitchCases(ui: UiIR, pack: LoadedPack, indent: str
           `${indent}  qc.invalidateQueries({ queryKey: [${JSON.stringify(r.queryTag)}] });`,
         );
       }
+    }
+    if (routeReads && handlers.some((n) => (n.refetches?.length ?? 0) > 0)) {
+      cases.push(`${indent}  qc.invalidateQueries({ queryKey: ["route"] });`);
     }
     cases.push(`${indent}  break;`);
   }
