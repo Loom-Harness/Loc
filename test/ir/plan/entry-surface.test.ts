@@ -132,14 +132,13 @@ language Domain { term Product { plural: Products } }
 
 // Every derived route kind a context can carry, on a deployable that hosts the
 // context and serves no api, so no corpus fixture (each serves its api) reaches
-// it: the plan lists exactly what the generated app mounts.
+// it: the plan lists exactly what the generated app mounts.  The api says
+// `routes(of:)`, which is what makes a served api cover the subdomain.
 describe("a hosted context no served api covers", () => {
   const source = (serves: string): string => `
 system Unserved {
   subdomain Shop {
-    context Sales {
-      query Ping { n: int }
-      queryHandler Pinged(q: Ping): int { return q.n }
+    context Sales has handlers {
       aggregate Order audited has crud {
         code: string
         operation place() { emit Placed { order: id } }
@@ -158,8 +157,7 @@ system Unserved {
       projection Totals { orders: int  from Order as o  select orders = count() }
     }
   }
-  // One hand-written route covers the subdomain and takes no derived slot.
-  api ShopApi { route GET "/ping" send Sales.Ping }
+  api ShopApi has routes(of: Shop) { }
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }
   deployable d { platform: node, contexts: [Sales], dataSources: [salesState], ${serves} port: 4000 }
