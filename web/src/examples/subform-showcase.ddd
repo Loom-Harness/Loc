@@ -82,7 +82,7 @@ system SubformShowcase {
       // The workflow form is the third form declaration of a pack.
       workflow OpenOrder {
         create(reference: string, courier: Courier?, tags: string[]) {
-          let o = Order.create(reference: reference, items: [], courier: courier, tags: tags)
+          send CreateOrderCommand { reference: reference, items: [], courier: courier, tags: tags }
         }
       }
     }

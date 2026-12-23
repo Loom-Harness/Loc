@@ -77,7 +77,7 @@ function feedContext(indent: string): string {
     "  seen: int",
     "  create(e: Catalog.ProductLogged) by e.product {",
     "    seen := 1",
-    '    let n = Note.create(text: "fed")',
+    '    send CreateNoteCommand { text: "fed" }',
     "  }",
     "}",
     "projection Tally keyed by product {",

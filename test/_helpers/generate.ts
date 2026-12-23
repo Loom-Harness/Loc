@@ -149,6 +149,19 @@ export async function generateSystemFiles(
   );
 }
 
+/** {@link generateSystemFiles}, with the enriched model of the same parse: for
+ *  a test that compares the emitted tree with the IR and would otherwise parse
+ *  and validate the source twice. */
+export async function generateSystemFilesAndLoom(
+  source: string,
+): Promise<{ files: Map<string, string>; loom: EnrichedLoomModel }> {
+  const model = await assertGeneratable(source);
+  // `generateSystems` is exactly this lowering and then the emission.
+  const loom = enrichLoomModel(lowerModel(model));
+  const { generateSystemsFromLoom } = await import("../../src/system/index.js");
+  return { files: withHatchStubs(generateSystemsFromLoom(loom, withOverrides(source, {}))), loom };
+}
+
 /** {@link generateSystemFiles}, with every python deployable also listed under
  *  the flat-layout paths the context-first tree replaced (see
  *  `withLegacyPyPaths`): for a test that reads a module by its role. */

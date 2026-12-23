@@ -1,13 +1,4 @@
-// The binding-flow plan facts on the `workflow-loop-carried` corpus body:
-//
-//   let t = Tallies.get(tally)
-//   let rows = Buckets.all(…)
-//   for b in rows {
-//     b.visit()
-//     let members = Items.all(InBucket(b.name), …)
-//     for i in members { i.see(); t.bump() }
-//   }
-//
+// The binding-flow plan facts on a command handler's nested loops (`MODEL`):
 // `t` is bound outside both loops and changed inside the inner one, so the
 // outer loop threads it out; `b` and `i` are the loops' own variables and never
 // leave them.
@@ -22,20 +13,36 @@ import {
   unreadBindings,
 } from "../../../src/ir/plan/index.js";
 import type { WorkflowStmtIR } from "../../../src/ir/types/loom-ir.js";
-import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
+import { buildLoomModel, enrichedContexts, hostSource } from "../../_helpers/ir.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
+const MODEL = hostSource(`
+  context Counting {
+    aggregate Tally has crud {
+      label: string
+      count: int
+      operation bump() { count := count + 1 }
+    }
+    commandHandler tallyAll(tally: Tally id) {
+      let t = Tally.get(tally)
+      let rows = Tally.all(AnyTally, page: { offset: 0, limit: 100 })
+      for b in rows {
+        b.bump()
+        let members = Tally.all(Labelled(b.label), page: { offset: 0, limit: 100 })
+        for i in members { i.bump()  t.bump() }
+      }
+    }
+    criterion AnyTally of Tally = true
+    criterion Labelled(label: string) of Tally = this.label == label
+  }
+  language Domain { term Tally { plural: Tallies } }`);
+
 async function body(): Promise<WorkflowStmtIR[]> {
-  const text = readFileSync("test/fixtures/corpus/workflow-loop-carried.ddd", "utf8").replaceAll(
-    "__PLATFORM__",
-    platformSource("node"),
-  );
-  const loom = await buildLoomModel(text);
-  const wf = enrichedContexts(loom)
-    .flatMap((c) => c.workflows)
-    .find((w) => w.name === "tallyAll");
-  if (!wf) throw new Error("tallyAll not found");
-  return wf.statements;
+  const handler = enrichedContexts(await buildLoomModel(MODEL))
+    .flatMap((c) => c.commandHandlers)
+    .find((h) => h.name === "tallyAll");
+  if (!handler) throw new Error("tallyAll not found");
+  return handler.statements;
 }
 
 type ForEach = Extract<WorkflowStmtIR, { kind: "for-each" }>;

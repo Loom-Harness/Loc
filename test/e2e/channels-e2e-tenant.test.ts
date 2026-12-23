@@ -5,7 +5,7 @@
 // carries the raiser's tenant and the consumer runs the reactor as the system
 // principal of that tenant (`runAsEventOrigin`).  Boots the GENERATED producer
 // and consumer against docker postgres + rabbitmq with dev auth, raises one
-// event per tenant and proves the reactor's `Shipment.create` is stamped with
+// event per tenant and proves the `Shipment` the reactor's command creates is stamped with
 // the raiser's tenant: each tenant reads only its own shipment and no row has
 // an empty `tenant_id`.
 //
@@ -63,7 +63,7 @@ system Acme {
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
-          let s = Shipment.create(orderRef: p.order, status: "Pending")
+          send CreateShipmentCommand { orderRef: p.order, status: "Pending" }
         }
       }
     }

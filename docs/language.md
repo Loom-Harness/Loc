@@ -635,13 +635,11 @@ aggregate Account persistedAs: eventLog {
   changed twice does not conflict with itself.
 
 ```
-workflow withdrawTwice transactional {
-  create(a: Account id, amount: int) {
-    let first = Account.get(a)
-    let second = Account.get(a)
-    first.withdraw(amount)
-    second.withdraw(amount)   // stale fold → 409, neither withdrawal kept
-  }
+commandHandler WithdrawTwice(cmd: WithdrawTwice) {
+  let first = Account.get(cmd.a)
+  let second = Account.get(cmd.a)
+  first.withdraw(cmd.amount)
+  second.withdraw(cmd.amount)   // stale fold → 409, neither withdrawal kept
 }
 ```
 
@@ -1066,12 +1064,10 @@ tests it:
 
 ```ddd
 user { customerId: Customer id? }
-workflow openTicket {
-  create(subject: string, onBehalfOf: Customer id) requires currentUser.customerId != null || IsAgent() {
-    // requester: currentUser.customerId            ← loom.create-field-type
-    let t = Ticket.create(subject: subject,
-      requester: currentUser.customerId != null ? currentUser.customerId : onBehalfOf)
-  }
+commandHandler OpenTicket(cmd: OpenTicket) requires currentUser.customerId != null || IsAgent() {
+  // requester: currentUser.customerId            ← loom.create-field-type
+  let t = Ticket.create(subject: cmd.subject,
+    requester: currentUser.customerId != null ? currentUser.customerId : cmd.onBehalfOf)
 }
 ```
 

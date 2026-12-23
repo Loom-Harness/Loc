@@ -913,9 +913,9 @@ function workflowBinding(s: WorkflowStmtIR): string | undefined {
     case "if-let":
       return s.var;
     case "op-call":
-    case "domain-service-call":
     case "send":
       return s.result?.name;
+    case "domain-service-call":
     case "precondition":
     case "requires":
     case "emit":
