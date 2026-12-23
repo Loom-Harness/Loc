@@ -39,6 +39,9 @@ import { walkExprChildren } from "../util/walk.js";
 /** Masked member key → the predicate that reveals it, in first-read order. */
 export type Label = ReadonlyMap<string, ExprIR>;
 
+/** What reveals a `secret`: nothing does. */
+export const NOBODY: ExprIR = { kind: "literal", lit: "bool", value: "false" };
+
 /** What an expression's names resolve against.  An `owner` is the entity a
  *  body belongs to or a value is typed as; undefined names the entity the
  *  asked expression itself belongs to. */

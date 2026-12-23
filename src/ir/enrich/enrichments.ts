@@ -2018,7 +2018,7 @@ function synthesizeInspect(agg: AggregateIR, voLookup: Map<string, ValueObjectIR
     for (const f of vo.fields) {
       if (!first) pieces.push(lit(", "));
       pieces.push(lit(`${f.name}: `));
-      const isSensitive = !!f.sensitivity && f.sensitivity.length > 0;
+      const isSensitive = fieldRedactedInInspect(f);
       const access: ExprIR = {
         kind: "member",
         receiver: parentRef,
@@ -2084,7 +2084,7 @@ function synthesizeInspect(agg: AggregateIR, voLookup: Map<string, ValueObjectIR
 
   // Stored properties.
   for (const f of agg.fields) {
-    // A `mask unless` field is as sensitive as a declared one: `inspect` is what
+    // A `mask unless` or `secret` field is as sensitive as a declared one: `inspect` is what
     // `toString()` / `Inspect` delegate to — the text a log line or an
     // exception carries, which no principal check guards.
     const isSensitive = fieldRedactedInInspect(f);
