@@ -4235,8 +4235,8 @@ system S {
   "loom.projection-read-shape": repoOnly(`    aggregate Thing has crud { name: string }
     projection Names { total: int  from Thing as t select total = count }
     queryHandler NameCount(): int {
-      let n = Names.get()
-      return 1
+      let xs = Names.all()
+      return xs.count
     }`),
   // A folded projection over an event whose source has a row rule.
   "loom.projection-row-ruled-source": `
