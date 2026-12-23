@@ -59,7 +59,7 @@ system Carting {
         // the controller translates to HTTP; the fall-through success projects the
         // in-memory wire, an error variant maps to RFC-7807.
         operation tryCheckOut(): Cart or AlreadyClosed {
-          return AlreadyClosed { message: "cart already checked out" }
+          fail AlreadyClosed { message: "cart already checked out" }
         }
       }
       // Scalar custom finds (DEBT-07) — in-memory filter over loaded rows.

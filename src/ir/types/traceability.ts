@@ -217,7 +217,17 @@ export interface VerificationIR {
   >;
   /** The built-in promise requirements the model uses, by promise id; present
    *  once a conformance report has been joined (or its absence noted). */
-  promises?: Record<string, { verdict: PromiseVerdict; probes: number; failingProbes: string[] }>;
+  promises?: Record<
+    string,
+    {
+      verdict: PromiseVerdict;
+      probes: number;
+      failingProbes: string[];
+      /** Why the conformance gate's attack sweep did not run, when it did not:
+       *  the probes alone do not verify a promise it covers. */
+      sweepNotRun?: string;
+    }
+  >;
   summary: {
     verified: number;
     failing: number;
