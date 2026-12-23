@@ -25,7 +25,7 @@ system TenantGate {
       }
       workflow Jot {
         create(text: string) {
-          let n = Note.create(text: text)
+          send CreateNoteCommand { text: text }
         }
       }
 
