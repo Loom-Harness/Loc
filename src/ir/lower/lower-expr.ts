@@ -1843,7 +1843,10 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
     }
     return inner;
   }
-  if (isParenExpr(expr)) return { kind: "paren", inner: lowerExpr(expr.inner, env) };
+  if (isParenExpr(expr)) {
+    const inner = lowerExpr(expr.inner, env);
+    return expr.exposed ? { kind: "paren", inner, exposed: true } : { kind: "paren", inner };
+  }
   if (isUnaryExpr(expr)) {
     return {
       kind: "unary",
