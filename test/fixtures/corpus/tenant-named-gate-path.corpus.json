@@ -32,6 +32,7 @@
     "explicitHandler POST /api/notes/{id}/update": "sharedTenancyIdentity",
     "explicitHandler DELETE /api/notes/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/access_records/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/audit_entries/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
     "explicitHandler GET /api/notes": "sharedTenancyIdentity",
     "explicitHandler GET /api/access_records": "sharedTenancyIdentity",

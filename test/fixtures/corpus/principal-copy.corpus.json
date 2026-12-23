@@ -78,6 +78,7 @@
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
     "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
     "find GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/audit_entries/{id}": "trailGate",
     "create POST /api/notes": "sharedTenancyIdentity",
     "operation POST /api/notes/{id}/edit": "sharedTenancyIdentity",
     "operation POST /api/notes/{id}/file": "sharedTenancyIdentity",
