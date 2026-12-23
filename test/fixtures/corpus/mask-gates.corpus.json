@@ -1,0 +1,8 @@
+{
+  "title": "The gates of a `mask unless` field: a write handed on to a called operation, and a read through a service",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "note": "Node only: the frozen backends take no new rendering; the gates come from the shared enrichment and flow to them as an ordinary `requires`."
+}
