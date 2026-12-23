@@ -29,7 +29,7 @@ describe("an inline reactor runs as the system principal", () => {
       );
       const wf = files.get("d/host/workflows.ts") ?? "";
       expect(dispatchOf(wf, "OrderPlaced")).toContain(
-        "runAsEventOrigin(currentEventOrigin(), () => acknowledgeStartOrderPlaced(db, dispatcher, event))",
+        "runAsEventOrigin(currentEventOrigin(), () => acknowledgeStartOrderPlaced(db, raised, event))",
       );
     });
   }

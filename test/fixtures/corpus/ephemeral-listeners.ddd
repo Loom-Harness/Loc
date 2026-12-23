@@ -14,6 +14,7 @@
 // `Shipments` fold) is delivered through a delivery row after the commit, as in
 // `delivered-event.ddd`.
 system EphemeralListenersSys {
+  roles { operator }
   user { id: string  role: string }
   subdomain Shop {
     context Orders has handlers {
@@ -42,8 +43,11 @@ system EphemeralListenersSys {
         bySystem: bool
       }
       // Receipts are the listener's to write: a caller is refused on every
-      // write route.
-      policy { write Receipt requires currentUser.isSystem }
+      // write route.  An operator reads the parked rows.
+      policy {
+        write Receipt requires currentUser.isSystem
+        read DeadLetter requires currentUser.role == operator
+      }
       // Refuses one customer: the deterministic stand-in for a listener failure.
       workflow Acknowledge {
         order: Order id
@@ -80,6 +84,7 @@ system EphemeralListenersSys {
   }
 
   test e2e "an ephemeral-only event's listener runs once inline, and a durable channel keeps it durable" against d {
+    as { id: "olga", role: "operator" }
     // Shape A: the listener ran once, after the commit, as the system principal.
     let ok = api.orders.create({ customer: "c-1", status: "Draft" })
     api.orders.place(ok)

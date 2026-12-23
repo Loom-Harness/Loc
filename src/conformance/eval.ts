@@ -91,6 +91,17 @@ function evalExpr(e: ExprIR, env: EvalEnv): unknown {
   }
 }
 
+/** Whether `e` holds in `env`; `"undecidable"` when it falls outside the
+ *  evaluator or does not come out as a bool. */
+export function holds(e: ExprIR, env: EvalEnv): boolean | "undecidable" {
+  try {
+    return truthy(evalExpr(e, env));
+  } catch (err) {
+    if (err instanceof Undecidable) return "undecidable";
+    throw err;
+  }
+}
+
 function truthy(v: unknown): boolean {
   if (typeof v !== "boolean") throw new Undecidable("a condition that is not a bool");
   return v;
@@ -213,6 +224,9 @@ export function rowFieldsRead(e: ExprIR): Set<string> {
 export interface Want {
   readonly expr: ExprIR;
   readonly want: boolean;
+  /** `token`: the gate runs on a tenant-less route, where `currentUser` is the
+   *  token's own claims even for a member of an org. */
+  readonly frame?: "token";
 }
 
 /** The most assignments {@link solve} tries. */

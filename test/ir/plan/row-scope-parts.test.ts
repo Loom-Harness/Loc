@@ -66,10 +66,15 @@ function scopes(): { name: string; scope: RowScope }[] {
               access: "read",
               base: [],
               floor: atom("F"),
-              reachArms,
+              // A cross-tenant rule is a reach arm that carries no floor.
+              reachArms: [
+                ...reachArms,
+                ...across.map(
+                  (a): ReachArm => ({ level: "crossTenant", when: [atom(a)], fallback: false }),
+                ),
+              ],
               ...(own ? { ownCreator: atom("O") } : {}),
               shares: shares.map(atom),
-              crossTenantRules: across.map(atom),
               deny: false,
             },
           });

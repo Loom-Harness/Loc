@@ -1,0 +1,7 @@
+{
+  "title": "what a `create` body and its caller see of lifecycle stamps and construction defaults: a principal stamp before the body, a self-reading stamp after the save, a value-object literal default, a named create-body precondition",
+  "doc": "capabilities",
+  "backends": ["node"],
+  "frozenRefused": ["dotnet", "java", "python", "vanilla"],
+  "note": "the principal stamp writes an `unchecked` reference (the dev-stub principal names no stored member), a construct the frozen backends refuse"
+}

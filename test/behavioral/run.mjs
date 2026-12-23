@@ -32,7 +32,6 @@ import { fileURLToPath } from "node:url";
 import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, mountsFileRoutes, otherTenantCredentials, sharedSystemCases, unauthorizedCredentials } from "./cases.mjs";
 import { copyHatches, localesBeside, writeCaseSource } from "./case-source.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
-import { HARNESS_WAITS } from "./registers.mjs";
 const { OUTBOX_PENDING_PREDICATE } = await import(new URL("../../out/util/channels.js", import.meta.url).href);
 import { authzLadderTail, makeWireGate, recorderPreamble } from "./wire-differential.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
@@ -46,14 +45,19 @@ import {
 import { optInTestReset } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
 import { runBrowserBackplaneChecks } from "./browser-backplane.mjs";
+import { runRealtimeGateChecks } from "./realtime-gate.mjs";
 import { runRealtimeOrgChecks } from "./realtime-org.mjs";
 import { runDeadLetterChecks } from "./dead-letters.mjs";
 import { runHistoryActorChecks } from "./history-actors.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
 import { runMixedDurabilityChecks } from "./mixed-durability.mjs";
+import { runReactorEmitChecks } from "./reactor-emits.mjs";
+import { runRedisPublishReadyChecks } from "./redis-publish-ready.mjs";
 import { runApiCallStepChecks } from "./api-call-steps.mjs";
 import { runWorkflowReactionChecks } from "./workflow-reactions.mjs";
 import { runCrossDatabaseSendChecks } from "./cross-database-sends.mjs";
+import { runMaskResultChecks } from "./mask-results.mjs";
+import { runRequestDedupeChecks } from "./request-dedupe.mjs";
 import { coverageProblems, parseShard, partition, shardOf } from "./shard.mjs";
 
 // The generated reset seam is opt-in and token-gated (H-30, src/util/test-reset.ts);
@@ -181,13 +185,8 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, aut
     ? `import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};`
     : `import { createApp } from ${J(join(deplDir, "host/app.ts"))};`;
   const bootedDecl = channelBoot ? "\n  let booted;" : "";
-  // A producer-only deployable's broker publisher connects asynchronously
-  // and nothing holds boot for it, so the harness gives it a moment before
-  // the first request — a registered, expiring wait (HARNESS_WAITS), since it
-  // masks the defect.
-  const settleMs = HARNESS_WAITS["#5712"]?.ms ?? 0;
   const appBoot = channelBoot
-    ? `\n  booted = await bootApp(db${dbNames.length > 1 ? `, { databases: { ${dbNames.slice(1).map((n, i) => `${J(n)}: __db${i + 1}`).join(", ")} } }` : ""});${settleMs ? `\n  await new Promise((r) => setTimeout(r, ${settleMs}));` : ""}\n  const app = booted.app;`
+    ? `\n  booted = await bootApp(db${dbNames.length > 1 ? `, { databases: { ${dbNames.slice(1).map((n, i) => `${J(n)}: __db${i + 1}`).join(", ")} } }` : ""});\n  const app = booted.app;`
     : "";
   const appCreate = channelBoot ? "" : "\n  const app = createApp(db);";
   // A durable event leaves through the outbox relay, on its own poll; the
@@ -628,6 +627,28 @@ if (runsCheck("delivery-relay")) {
   deliveryFailed = checks.length === 0 || checks.some((c) => !c.ok) ? 1 : 0;
 }
 
+// A publish ahead of the broker connection waits for it (redis-publish-ready.mjs).
+if (runsCheck("redis-publish-ready")) {
+  process.stdout.write("\n▶ redis-publish-ready\n");
+  const checks = await runRedisPublishReadyChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// What a reactor raises reaches its channel (reactor-emits.mjs).
+if (runsCheck("reactor-emits")) {
+  process.stdout.write("\n▶ reactor-emits\n");
+  const checks = await runReactorEmitChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 // One event on a durable and an ephemeral channel (mixed-durability.mjs): which
 // channel receives it, which no `test e2e` block can see without a broker.
 if (runsCheck("mixed-durability")) {
@@ -704,11 +725,46 @@ if (runsCheck("cross-database-sends")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
+// The masked-result checks (mask-results.mjs): the same route asked by a
+// caller the mask admits and one it refuses.
+if (runsCheck("mask-results")) {
+  process.stdout.write("\n▶ mask-results\n");
+  const checks = await runMaskResultChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The request-dedupe checks (request-dedupe.mjs): a request repeated with its
+// key, which a `test e2e` block cannot send.
+if (runsCheck("request-dedupe")) {
+  process.stdout.write("\n▶ request-dedupe\n");
+  const checks = await runRequestDedupeChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 // The browser-backplane checks (browser-backplane.mjs): two replicas over one
 // broker, a browser on each, which a single-app \`test e2e\` block cannot boot.
 if (runsCheck("browser-backplane")) {
   process.stdout.write("\n▶ browser-backplane\n");
   const checks = await runBrowserBackplaneChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// A read gate holds on the event stream too (realtime-gate.mjs).
+if (runsCheck("realtime-gate")) {
+  process.stdout.write("\n▶ realtime-gate\n");
+  const checks = await runRealtimeGateChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

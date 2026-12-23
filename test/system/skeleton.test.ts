@@ -201,3 +201,22 @@ describe("ddd generate skeleton", () => {
     }
   });
 });
+
+describe("skeleton form C: the reference fill matches the shell", () => {
+  // The proof itself (`test/conformance/skeleton-form-c.test.ts`) needs a
+  // Postgres and runs on request, so a renamed operation would leave the
+  // hand-written fill stale unnoticed.
+  it("names only operations the shell's contract declares", async () => {
+    const dir = fileURLToPath(new URL("../fixtures/skeleton-form-c/", import.meta.url));
+    const report = await skeleton(fs.readFileSync(path.join(dir, "shop.ddd"), "utf8"), {
+      form: "c",
+    });
+    expect(report.error).toBeUndefined();
+    const contract = report.files.find((f) => f.path === "src/contract.ts")!.content;
+    const declared = [...contract.matchAll(/^ {2}(\w+): \{$/gm)].map((m) => m[1]);
+    const fill = fs.readFileSync(path.join(dir, "routes.fill.ts"), "utf8");
+    const used = [...new Set([...fill.matchAll(/\boperations\.(\w+)/g)].map((m) => m[1]))];
+    // Both directions: an operation the fill misses is one the proof cannot pass.
+    expect(used.sort()).toEqual(declared.sort());
+  });
+});

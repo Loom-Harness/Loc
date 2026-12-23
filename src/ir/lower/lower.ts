@@ -793,6 +793,10 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
         if (entry.kind === "membership" && ttl?.$type === "MacroArgInt") {
           tenancy.inviteTtlDays = ttl.int;
         }
+        const founder = entry.binding?.args.find((a) => a.name === "founderRole")?.value;
+        if (entry.kind === "membership" && founder?.$type === "MacroArgRef") {
+          tenancy.founderRole = founder.ref;
+        }
       }
     }
   }

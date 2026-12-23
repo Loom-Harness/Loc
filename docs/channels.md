@@ -254,6 +254,14 @@ On node every listener of an event no broker carries is durable unless only
 `ephemeral` channels carry the event; pick `retention: work` for a reaction
 that must eventually happen, such as sending a CSAT survey mail.
 
+**What a reactor raises** takes the same routes as what a command raises,
+whichever path ran the reactor (on the request, from the outbox relay, or from
+the broker consumer): a projection folds it, a durable channel stores it in
+`__outbox`, a wired binding publishes it and a browser feed receives it. On node
+the generated boot passes `createInProcessDispatcher` a `raise` wrapper that
+holds those layers, so a handler never publishes into the bare in-process
+dispatcher.
+
 ### Delivery rows on node
 
 On node with its default persistence (drizzle), a durable event's commit
@@ -338,9 +346,10 @@ delivery row at a time, above):
 
 On `platform: node` a context's parked rows are its dead letters: the built-in
 aggregate `DeadLetter` ([stdlib reference](stdlib.md#built-in-aggregates)),
-listed and read by id when the context is served, gated by
-`policy { read DeadLetter requires … }`, and acted on through its operations
-under `policy { write DeadLetter requires … }`.  `retry()` gives the row a
+listed and read by id when the context is served, and acted on through its
+operations.  Both are refused (403) until a `policy` line opens them: `read
+DeadLetter requires …` for the reads, `write DeadLetter requires …` for
+`retry()` and `discard()`.  `retry()` gives the row a
 fresh attempt budget and the relay delivers it as its original origin;
 `discard()` drops it, releasing the later rows it held back.
 
