@@ -57,14 +57,16 @@ export function renderClosedOrgStore(
 }
 
 /** The statement `createApp` binds the middleware's closed-org read with.
- *  `database` names the registry's database on a deployable with several. */
+ *  `database` names the registry's database on a deployable with several: the
+ *  asking body's transaction may be on another. */
 export function bindClosedOrgsLine(database: string | undefined): string {
-  const given = "(handle ?? db) as typeof db";
-  const on =
-    database === undefined ? given : `${T.onDatabase}(${JSON.stringify(database)}, ${given})`;
   const bind = ref(tsNamed(authModule("middleware"), "bindClosedOrgs"));
   const open = ref(tsNamed(NODE_MODULES.closedOrgStore, "openClosedOrgs"));
   const scope = ref(tsNamed(NODE_MODULES.store, "systemScope"));
+  const on =
+    database === undefined
+      ? "(handle ?? db) as typeof db"
+      : `${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(${JSON.stringify(database)}, handle)`;
   return `  ${bind}((org, handle) => ${open}(${on}, ${scope}("is the org closed")).isClosed(org));`;
 }
 
