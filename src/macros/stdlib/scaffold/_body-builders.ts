@@ -1151,7 +1151,7 @@ function valueObjectColumns(
   vo: ValueObject,
 ): PartColumn[] {
   const out: PartColumn[] = [];
-  for (const lf of apiVisibleProperties(vo.members)) {
+  for (const lf of apiVisible(propertiesOf(vo.members))) {
     if (lf.type.array) continue;
     const name = String(lf.name);
     const label = `${labelPrefix} ${humanize(name)}`;
@@ -1178,7 +1178,7 @@ function valueObjectRows(
   vo: ValueObject,
 ): Array<{ name?: string; value: Expression }> {
   const out: Array<{ name?: string; value: Expression }> = [];
-  for (const lf of apiVisibleProperties(vo.members)) {
+  for (const lf of apiVisible(propertiesOf(vo.members))) {
     if (lf.type.array) continue;
     const name = String(lf.name);
     const label = `${labelPrefix} ${humanize(name)}`;
@@ -1498,8 +1498,8 @@ function labelReads(agg: Aggregate, label: ListLabel): string[] {
  *  scaffold` over a `tenantOwned`/`softDeletable` aggregate would otherwise
  *  emit an uncompilable frontend.  Applied at the crud aggregate
  *  list/detail sites. */
-function apiVisibleProperties(agg: Aggregate): Property[] {
-  return declaredProperties(agg).filter((p) => p.access !== "internal" && p.access !== "secret");
+function apiVisible(props: readonly Property[]): Property[] {
+  return props.filter((p) => p.access !== "internal" && p.access !== "secret");
 }
 
 /** The aggregate-root properties a scaffold LIST column / DETAIL row renders:
@@ -1510,7 +1510,7 @@ function apiVisibleProperties(agg: Aggregate): Property[] {
  *  column on every list is noise.  It stays on the wire, the DTOs, and the
  *  update forms' precondition plumbing; only the display bodies drop it. */
 function userFacingProperties(agg: Aggregate): Property[] {
-  return apiVisibleProperties(agg).filter((p) => !isConcurrencyToken(agg, p));
+  return apiVisible(declaredProperties(agg)).filter((p) => !isConcurrencyToken(agg, p));
 }
 
 /** True iff `p` is the field the `versioned` capability contributes (spliced by
