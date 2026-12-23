@@ -302,6 +302,10 @@ export type ExprIR = (
        *  gates are inlined, so this is the one place the query's target
        *  survives lowering (`src/ir/util/handler-action.ts` reads it). */
       can?: { readonly aggName: string; readonly op: string };
+      /** Written `exposed(…)`: the author accepts that a masked value inside
+       *  leaves by this exit.  Read by the label flow only
+       *  (`src/ir/enrich/mask-flow.ts`); every target renders the grouping. */
+      exposed?: true;
     }
   | { kind: "unary"; op: "-" | "!"; operand: ExprIR }
   /**

@@ -31,11 +31,7 @@ import type { LoomDiagnostic } from "./checks/diagnostic.js";
 import { validateDomainServices } from "./checks/domain-service-checks.js";
 import { validateElixirMatchStatements } from "./checks/elixir-match-stmt-checks.js";
 import { validateEntityPartParams } from "./checks/entity-part-param-checks.js";
-import {
-  validateApplierMaskSources,
-  validateEventDefaults,
-  validateEventStreamReads,
-} from "./checks/event-stream-checks.js";
+import { validateEventDefaults, validateEventStreamReads } from "./checks/event-stream-checks.js";
 import { validateExistsQuantifiers } from "./checks/exists-checks.js";
 import { validateFrozenTargets } from "./checks/frozen-target-checks.js";
 import { validateGatewayParts } from "./checks/gateway-checks.js";
@@ -47,8 +43,9 @@ import { validateIndexSuggestions } from "./checks/index-suggestion-checks.js";
 import { validateLoopGateImplication } from "./checks/loop-gate-implication-checks.js";
 import {
   validateBrokerEventMasks,
-  validateExposedFields,
+  validateExposures,
   validateMaskSinks,
+  validateMigrationMasks,
   validateStateMasks,
 } from "./checks/mask-sink-checks.js";
 import { validateMemberResolution } from "./checks/member-resolution-checks.js";
@@ -478,7 +475,6 @@ export function validateLoomModel(
     validateEventStreamReads(c, diags);
     validateEventDefaults(c, diags);
     validateSnapshotCalls(c, diags);
-    validateApplierMaskSources(c, diags);
     validatePersistedTableCollisions(c, diags);
     validateReservedTableNames(c, diags);
     validateEntityPartParams(c, diags);
@@ -563,7 +559,7 @@ export function validateLoomModel(
     );
     validateMaskSinks(c, diags);
     validateStateMasks(c, diags);
-    validateExposedFields(c, diags);
+    validateExposures(c, systemOfContext.get(c), diags);
     validateSensitiveFlow(c, diags);
     validateAuditedOperationSupport(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
   }
@@ -582,6 +578,7 @@ export function validateLoomModel(
   validateTableSteps(loom, diags);
   validateRowRuledEvents(loom, diags);
   validateProjectionFills(loom, diags);
+  validateMigrationMasks(loom, diags);
   // A declared migration block on a SELF-PROVISIONING persistence adapter
   // (dapper / mikroorm): both skip the phase-⑨ chain entirely, so the step
   // would silently no-op (dapper) or drop+add the column (mikroorm).
