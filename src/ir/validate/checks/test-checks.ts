@@ -22,6 +22,7 @@ import type {
   TestStmtIR,
   TypeIR,
 } from "../../types/loom-ir.js";
+import { eachContextBody } from "../../util/bodies.js";
 import { canonicalDestroy } from "../../util/canonical-lifecycle.js";
 import {
   E2E_WORKFLOW_VERBS,
@@ -79,9 +80,7 @@ export function validateAggregateTestBodies(ctx: BoundedContextIR, diags: LoomDi
       );
     }
   }
-  for (const subject of [...ctx.aggregates, ...ctx.valueObjects, ...ctx.domainServices]) {
-    for (const test of subject.tests) checkUnitTestReads(ctx, subject.name, test, diags);
-  }
+  checkUnitTestReads(ctx, diags);
   for (const agg of ctx.aggregates) {
     for (const test of agg.tests) {
       checkMatcherSubjects(
@@ -114,10 +113,19 @@ export function validateAggregateTestBodies(ctx: BoundedContextIR, diags: LoomDi
  *  (`Agg.create`, or a named create) is a member of the aggregate itself.  A
  *  context `test` and a `test e2e` read through a real store and are not
  *  unit tests. */
-function checkUnitTestReads(
+function checkUnitTestReads(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  const integration = new Set(ctx.tests);
+  eachContextBody(ctx, {}, (b) => {
+    if (b.kind !== "test" || b.form !== "test" || integration.has(b.decl)) return;
+    checkOneUnitTest(ctx, b.source.split("/")[1] ?? "", b.decl, b.stmts, diags);
+  });
+}
+
+function checkOneUnitTest(
   ctx: BoundedContextIR,
   subject: string,
   test: TestIR,
+  stmts: readonly TestStmtIR[],
   diags: LoomDiagnostic[],
 ): void {
   const reads = new Set<string>();
@@ -130,7 +138,7 @@ function checkUnitTestReads(
     if (!agg || member === "create" || agg.creates.some((c) => c.name === member)) return;
     reads.add(`${agg.name}.${member}`);
   };
-  for (const stmt of test.statements) walkTestStmtExprsDeep(stmt, visit);
+  for (const stmt of stmts) walkTestStmtExprsDeep(stmt, visit);
   for (const call of reads) {
     diags.push({
       severity: "error",

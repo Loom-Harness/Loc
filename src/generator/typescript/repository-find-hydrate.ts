@@ -24,6 +24,7 @@ import {
 } from "../../ir/util/value-collections.js";
 import { numericEncode } from "../_numeric/target.js";
 import { type PositionTable, renderAt, renderElementAt } from "../_type/position.js";
+import { storedValueObject } from "./emit/value-objects.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
 import { renderTsType } from "./render-expr.js";
 import { T } from "./ts-symbols.js";
@@ -72,7 +73,7 @@ export function valueCollectionElementExpr(
   const args = (vo?.fields ?? [])
     .map((vf) => hydrateValueExpr(vf.name, vf.type, rowVar, ctx, vf.optional))
     .join(", ");
-  return `new ${vc.voName}(${args})`;
+  return storedValueObject(vo, vc.voName, args);
 }
 
 /** Hydrate a TPH concrete directly from a shared-table row — used by the
@@ -310,9 +311,9 @@ function hydrateValueObject(name: string, cx: ColumnRead): string {
       probe.length === 0
         ? `${rowVar}.${fieldName} == null`
         : probe.map((l) => `${rowVar}.${l.prop} == null`).join(" && ");
-    return `(${absent} ? null : new ${name}(${args}))`;
+    return `(${absent} ? null : ${storedValueObject(vo, name, args)})`;
   }
-  return `new ${name}(${args})`;
+  return storedValueObject(vo, name, args);
 }
 
 /** Variant of `hydrateRootExpr` where ALL containments

@@ -1,0 +1,62 @@
+// The `<Name>Schema` zod declarations of an emitted node module.
+//
+// `zodFor` / `zodForResponse` name an enum's or value object's schema through
+// `wireSchemaRef`, a reference to a name the module itself declares.  A module
+// places `tsDeclSlot(wireSchemaDecls(…))` and the finalizer writes the
+// declarations those references reach, so no emitter works out a second time
+// which types its text named.  This file is the one place that spells either
+// side.
+
+import { ref } from "../../../generator/_imports/symbol.js";
+import { type TsDeclaration, tsLocal } from "../../../generator/_imports/ts.js";
+import type { RefineDecimalMode } from "../../../generator/zod-refine.js";
+import type { EnumIR, InvariantIR, ValueObjectIR } from "../../../ir/types/loom-ir.js";
+import { emitWireSchema, zodFor } from "./routes-builder.js";
+
+const schemaName = (type: string): string => `${type}Schema`;
+
+/** A reference to the schema of the enum or value object `type`. */
+export function wireSchemaRef(type: string): string {
+  return ref(tsLocal(schemaName(type), type));
+}
+
+/** The first type of each name: contexts pooled into one module may hold the
+ *  same type twice. */
+function byName<T extends { name: string }>(types: readonly T[]): T[] {
+  const seen = new Map<string, T>();
+  for (const t of types) if (!seen.has(t.name)) seen.set(t.name, t);
+  return [...seen.values()];
+}
+
+/** The schema declarations of `enums`: an enum travels as one of its names. */
+export function enumSchemaDecls(enums: readonly EnumIR[]): TsDeclaration[] {
+  return byName(enums).map((e) => ({
+    name: schemaName(e.name),
+    lines: [
+      `const ${schemaName(e.name)} = z.enum([${e.values.map((v) => `"${v}"`).join(", ")}]).openapi("${e.name}");`,
+    ],
+  }));
+}
+
+/** The schema declarations of `valueObjects`. */
+export function valueObjectSchemaDecls(
+  valueObjects: readonly ValueObjectIR[],
+  opts: {
+    /** How a refine computes `decimal` arithmetic, as `emitWireSchema` takes it. */
+    decimal?: RefineDecimalMode;
+    /** The rules a schema enforces; every invariant by default. */
+    rules?: (vo: ValueObjectIR) => InvariantIR[];
+  } = {},
+): TsDeclaration[] {
+  return byName(valueObjects).map((vo) => ({
+    name: schemaName(vo.name),
+    lines: emitWireSchema(
+      `const ${schemaName(vo.name)}`,
+      vo.name,
+      vo.fields.map((f) => ({ name: f.name, base: zodFor(f.type) })),
+      opts.rules?.(vo) ?? vo.invariants,
+      new Set(vo.fields.map((f) => f.name)),
+      opts.decimal,
+    ),
+  }));
+}

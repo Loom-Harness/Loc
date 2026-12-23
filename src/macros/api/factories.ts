@@ -1487,7 +1487,13 @@ export function targetFields(target: Aggregate): readonly Property[] {
   return (target.members ?? []).filter(isProperty);
 }
 
-/** Subset of `targetFields` suitable for use as `update`-operation
+/** Every value property an instance of `target` holds: the ones it inherits
+ * through `extends`, root-most first, then its own ({@link targetFields}). */
+export function declaredProperties(target: Aggregate): readonly Property[] {
+  return [...inheritedProperties(target), ...targetFields(target)];
+}
+
+/** Subset of {@link declaredProperties} suitable for use as `update`-operation
  * parameters.  Two filters compose:
  *
  *   1. **Origin tag** — exclude fields contributed by other macros.
@@ -1522,7 +1528,7 @@ export function targetFields(target: Aggregate): readonly Property[] {
  * `src/ir/types/loom-ir.ts` (`FieldAccess`) for the canonical semantics. */
 export function writableUpdateFields(target: Aggregate): readonly Property[] {
   const stamped = stampTargetNames(target);
-  return targetFields(target).filter((f) => {
+  return declaredProperties(target).filter((f) => {
     if ((f as { [ORIGIN_PROP]?: OriginToken })[ORIGIN_PROP] !== undefined) return false;
     if (stamped.has(f.name)) return false;
     const access = (f as { access?: FieldAccess }).access;
@@ -2057,17 +2063,18 @@ export function policyBlock(
   return node as PolicyDecl & ContextMember;
 }
 
-/** `event <name> { <fields…> }` — a domain event declaration. */
+/** `event <name> { <fields…> }` — a domain event declaration;
+ *  `published: true` writes `published event`, which other contexts may use. */
 export function eventDecl(
   name: string,
   fields: Property[],
-  opts: { is?: readonly string[] } = {},
+  opts: { is?: readonly string[]; published?: boolean } = {},
 ): EventDecl & ContextMember {
   const origin = currentOrigin();
   const node: EventDecl = tag(
     mkAst<EventDecl>({
       $type: "EventDecl",
-      published: false,
+      published: opts.published ?? false,
       name,
       crossTenant: false,
       fields,

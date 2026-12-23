@@ -112,6 +112,7 @@ import {
   requiredStateFields,
   resourceCalls,
   type SendIR,
+  savesOwedAtExit,
   sendPrincipal,
   sendsIn,
   serviceOpReadRepos,
@@ -2353,7 +2354,11 @@ function emitSubscriptionHandlers(
       byEvent,
       usingMikro,
       delivery.size > 0 ? destinations : undefined,
-      usingMikro && carriesOrigin,
+      // Every reactor the dispatcher runs inline runs as the system principal.
+      // On drizzle a durable event reaches it only from the relay, which
+      // already opened that frame; an event carried only by ephemeral
+      // channels is dispatched inline and needs its own.
+      carriesOrigin ? (event) => usingMikro || !durable.has(event) : () => false,
       commands,
       carriesOrigin && sys !== undefined ? orglessEventNames(sys) : new Set(),
     ),
@@ -3360,6 +3365,7 @@ function emitHandlerFn(
       handleOf,
     ),
     bi,
+    saves,
   );
   const audits = auditAfterSaveLines(stmtChunks.flat(), bi);
   out.push(...audits.head);
@@ -3373,10 +3379,21 @@ function emitHandlerFn(
       });
     }
   }
-  for (const save of saves)
+  // A created parent a later loop writes under is saved ahead of it, with its
+  // lineage; only what is still owed follows the body.
+  const owed = new Set(savesOwedAtExit(statements, saves).map((s) => s.name));
+  for (const save of saves.filter((s) => owed.has(s.name)))
     out.push(`${bi}await ${handleOf(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`);
   out.push(...audits.tail);
-  out.push(...renderProvFlush(provSaves, bi, "db", usingMikro, historyContextOf));
+  out.push(
+    ...renderProvFlush(
+      provSaves.filter((s) => owed.has(s.name)),
+      bi,
+      "db",
+      usingMikro,
+      historyContextOf,
+    ),
+  );
   if (wrapsFrame) out.push(`  });`);
   if (persisted) out.push(`  await save${DOMAIN_NAMES.ts.type(wf.name)}(db, state);`);
   // A reactor runs inside its consumer-claim transaction: a durable emit's
@@ -3549,6 +3566,7 @@ function emitEventSourcedHandlerFn(
       handleOf,
     ),
     bi,
+    saves,
   );
   const audits = auditAfterSaveLines(stmtChunks.flat(), bi);
   out.push(...audits.head);
@@ -3562,10 +3580,21 @@ function emitEventSourcedHandlerFn(
       });
     }
   }
-  for (const save of saves)
+  // A created parent a later loop writes under is saved ahead of it, with its
+  // lineage; only what is still owed follows the body.
+  const owed = new Set(savesOwedAtExit(statements, saves).map((s) => s.name));
+  for (const save of saves.filter((s) => owed.has(s.name)))
     out.push(`${bi}await ${handleOf(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`);
   out.push(...audits.tail);
-  out.push(...renderProvFlush(provSaves, bi, "db", usingMikro, historyContextOf));
+  out.push(
+    ...renderProvFlush(
+      provSaves.filter((s) => owed.has(s.name)),
+      bi,
+      "db",
+      usingMikro,
+      historyContextOf,
+    ),
+  );
   if (wrapsFrame) out.push(`  });`);
   // Append the workflow's OWN events (the ones it folds) to its stream,
   // gap-free; every emitted event (own + choreography) is then re-published.
@@ -3646,11 +3675,14 @@ function emitDispatcherFactory(
    *  event names its row's destination and runs only that handler; an inline
    *  dispatch names none and runs every handler. */
   destinations?: ReadonlyMap<string, string>,
-  /** An inline reactor runs in a frame of its own whose principal is the
-   *  system principal of the dispatching request (ruling D1), as a relayed
-   *  delivery does: audit and history rows it writes name the system
-   *  principal `causedBy` the caller, never the caller. */
-  systemFrame = false,
+  /** Whether a reactor to `event` runs in a frame of its own whose principal
+   *  is the system principal of the dispatching frame (ruling D1), as a
+   *  relayed delivery does: audit and history rows it writes name the system
+   *  principal `causedBy` the caller, never the caller.  The dispatching
+   *  frame of an event raised in another org is the org it was raised in
+   *  (`runAsRaised` at the dispatch site), so the reactor runs there, with
+   *  no user. */
+  systemFrame: (event: string) => boolean = () => false,
   /** The command each handler runs in, by handler name; a handler absent
    *  from it runs in none. */
   commands: ReadonlyMap<string, string> = new Map(),
@@ -3675,6 +3707,11 @@ function emitDispatcherFactory(
   out.push(`export interface InProcessDispatchOptions {`);
   out.push(`  /** Log + swallow a reactor's failure instead of rethrowing it. */`);
   out.push(`  isolateReactorFailures?: boolean;`);
+  // Declared with no handler too: boot passes it to every factory.
+  out.push(`  /** The dispatcher a reactor raises its own events through, over this one:`);
+  out.push(`   *  the boot script's captures them in the outbox and publishes them.`);
+  out.push(`   *  Absent, they are delivered in-process. */`);
+  out.push(`  raise?: (self: ${TT.DomainEventDispatcher}) => ${TT.DomainEventDispatcher};`);
   out.push(`}`);
   out.push(``);
   if (hasHandlers) {
@@ -3707,6 +3744,7 @@ function emitDispatcherFactory(
   out.push(`      switch (event.type) {`);
   for (const [event, fns] of byEvent) {
     out.push(`        case "${event}": {`);
+    out.push(`          const raised = opts.raise?.(dispatcher) ?? dispatcher;`);
     if (destinations)
       out.push(
         `          const __destination = (event as { ${DELIVERY_ENVELOPE.destinationKey}?: string }).${DELIVERY_ENVELOPE.destinationKey};`,
@@ -3715,11 +3753,11 @@ function emitDispatcherFactory(
       const command = commands.get(fn);
       const call =
         command === undefined
-          ? `${fn}(db, dispatcher, event)`
-          : `${ref(tsNamed(obsModule("command"), "runCommand"))}(${JSON.stringify(command)}, () => ${fn}(db, dispatcher, event))`;
+          ? `${fn}(db, raised, event)`
+          : `${ref(tsNamed(obsModule("command"), "runCommand"))}(${JSON.stringify(command)}, () => ${fn}(db, raised, event))`;
       const frame = orgless.has(event)
         ? `runAsEventOrigin(${ref(tsNamed(authModule("middleware"), "orglessOrigin"))}(currentEventOrigin()), () => ${call})`
-        : systemFrame
+        : systemFrame(event)
           ? `runAsEventOrigin(currentEventOrigin(), () => ${call})`
           : call;
       const run = `await runReactor(opts, "${fn}", event, () => ${frame});`;

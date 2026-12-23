@@ -95,8 +95,8 @@ describe("hono event-sourced workflows", () => {
   it("wires both handlers into the in-process dispatcher", async () => {
     const wf = file(await gen(), "host/workflows.ts");
     expect(wf).toContain("export function createInProcessDispatcher(");
-    expect(wf).toContain("() => tallyStartOrderPlaced(db, dispatcher, event));");
-    expect(wf).toContain("() => tallyOnPaymentReceived(db, dispatcher, event));");
+    expect(wf).toContain("() => tallyStartOrderPlaced(db, raised, event));");
+    expect(wf).toContain("() => tallyOnPaymentReceived(db, raised, event));");
   });
 
   it("types a `string[]` state field as `string[]` so the applier's `+=` compiles", async () => {

@@ -341,7 +341,7 @@ export function addReach(reach: SurfaceReach, model: Model): void {
 function isNameRole(keyword: GrammarAST.Keyword): boolean {
   const rule = AstUtils.getContainerOfType(keyword, GrammarAST.isParserRule);
   if (rule && SOFT_KEYWORD_RULES.has(rule.name)) return true;
-  const parent = keyword.$container;
+  const parent: AstNode = keyword.$container;
   return (
     GrammarAST.isAlternatives(parent) &&
     parent.elements.some((e) => GrammarAST.isRuleCall(e) && e.rule.ref?.name === "ID")

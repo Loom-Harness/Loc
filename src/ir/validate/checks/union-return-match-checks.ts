@@ -11,8 +11,9 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { typeKey, variantTag } from "../../stdlib/unions.js";
-import type { EnrichedLoomModel, ExprIR, ReturnTag, StmtIR, TypeIR } from "../../types/loom-ir.js";
+import type { EnrichedLoomModel, ExprIR, ReturnTag, TypeIR } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
+import { eachContextBody } from "../../util/bodies.js";
 import { entryResult } from "../../util/entry-result.js";
 import { walkStmtsDeep } from "../../util/walk.js";
 import { commandCreateResult, commandStarts } from "../../util/workflow-command-route.js";
@@ -72,28 +73,19 @@ export function validateUnionReturnMatch(loom: EnrichedLoomModel, diags: LoomDia
         });
       }
     };
-    const check = (
-      owner: string,
-      op: { name: string; returnType?: TypeIR },
-      body: StmtIR[],
-    ): void => {
-      const type = op.returnType;
+    eachContextBody(ctx, {}, (b) => {
+      if (b.form !== "stmts" || !("returnType" in b.decl)) return;
+      const type = b.decl.returnType;
       if (type?.kind !== "union") return;
-      for (const top of body) {
+      const owner = b.source.slice(ctx.name.length + 1).replace("/", ".");
+      for (const top of b.stmts) {
         walkStmtsDeep(top, (s) => {
           if (s.kind !== "return") return;
           const m = matchOf(s.value);
-          if (m) report(`${owner}.${op.name}`, type, m, s.armVariants !== undefined);
+          if (m) report(owner, type, m, s.armVariants !== undefined);
         });
       }
-    };
-    for (const agg of ctx.aggregates) {
-      for (const op of [...agg.operations, ...(agg.creates ?? []), ...(agg.destroys ?? [])]) {
-        check(agg.name, op, op.statements);
-      }
-    }
-    for (const svc of ctx.domainServices)
-      for (const op of svc.operations) check(svc.name, op, op.body);
+    });
     // A routed entry point answering a `T or E` result (`returnTags`).
     const entries = [
       ...[...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]

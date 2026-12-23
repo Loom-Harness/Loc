@@ -81,6 +81,7 @@ import { SECURE_TRANSPORT_ENV } from "../util/security-headers.js";
 import { serviceSlug } from "../util/service-slug.js";
 import { SOURCE_MAP_PATH } from "../util/source-map-path.js";
 import { projectPackageName } from "../util/system-namespace.js";
+import { UndeclaredNameError } from "../util/undeclared-name.js";
 import { ARTIFACT_PATHS, messageCatalogPath, openApiPath } from "./artifact-paths.js";
 import { renderAsyncApi } from "./asyncapi.js";
 import { renderSystemBriefs } from "./briefs.js";
@@ -740,25 +741,30 @@ function emitDeployable(
   // none.  The style is the backend's single fixed emission style (no user
   // knob) — `resolveStyle(_, null)` picks the default.
   const resolvedStyle = hasAdapters(d.platform) ? resolveStyle(d.platform, null) : undefined;
-  const files = platform.emitProject({
-    contexts,
-    deployable: d,
-    sys,
-    migrations: options.migrations,
-    emitTrace,
-    topLevelComponents: options.topLevelComponents,
-    frontendContract: options.frontendContract,
-    styleAdapter: resolvedStyle,
-    // Scoped so paths the platform records land pre-prefixed with `sub`,
-    // matching the final written path exactly (see the loop below).
-    sourcemap: options.sourcemap?.scope(sub),
-    // Passed verbatim (no scoping — it's keyed by `.ddd` source path, not
-    // generated output path).
-    sourceTexts: options.sourceTexts,
-    // Locale catalogs from the translator tree; each frontend scopes them to
-    // its own ui's keys.  Absent for every backend platform, which ignore it.
-    translations: options.translations,
-  });
+  let files: ReturnType<typeof platform.emitProject>;
+  try {
+    files = platform.emitProject({
+      contexts,
+      deployable: d,
+      sys,
+      migrations: options.migrations,
+      emitTrace,
+      topLevelComponents: options.topLevelComponents,
+      frontendContract: options.frontendContract,
+      styleAdapter: resolvedStyle,
+      // Scoped so paths the platform records land pre-prefixed with `sub`,
+      // matching the final written path exactly (see the loop below).
+      sourcemap: options.sourcemap?.scope(sub),
+      // Passed verbatim (no scoping — it's keyed by `.ddd` source path, not
+      // generated output path).
+      sourceTexts: options.sourceTexts,
+      // Locale catalogs from the translator tree; each frontend scopes them to
+      // its own ui's keys.  Absent for every backend platform, which ignore it.
+      translations: options.translations,
+    });
+  } catch (err) {
+    throw err instanceof UndeclaredNameError ? err.under(sub) : err;
+  }
   out.copyFrom(files, `${sub}/`);
 }
 

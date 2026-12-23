@@ -30,7 +30,7 @@ system SharedBuiltinNames {
   ui WebApp {
     page Home {
       route: "/"
-      body: QueryView { of: Cart.all, data: rows => Text { "carts" } }
+      body: QueryView { of: SalesApi.allCart(), data: rows => Text { "carts" } }
     }
   }
 

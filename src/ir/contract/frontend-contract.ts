@@ -60,6 +60,7 @@ import {
 } from "../util/declared-response.js";
 import { exposedContexts } from "../util/exposed-contexts.js";
 import { classifyForWire } from "../util/invariant-classify.js";
+import { joinReadFieldNames } from "../util/join-read.js";
 import { clientActionGates, maskedPatchParams } from "../util/op-gates.js";
 import { pagedFindRoutes } from "../util/paged-find-routes.js";
 import { isFrontendReadableProjection, projectionReadShape } from "../util/projection-read.js";
@@ -621,6 +622,7 @@ export function buildFrontendContract(
     }
     for (const proj of ctx.projections ?? []) {
       if (!isFrontendReadableProjection(proj)) continue;
+      const joined = joinReadFieldNames(proj);
       projections.push(
         as(
           projectionRule,
@@ -631,7 +633,7 @@ export function buildFrontendContract(
             fields: (proj.wireShape ?? []).map((f) => ({
               name: f.name,
               type: f.type,
-              optional: !!f.optional,
+              optional: !!f.optional || joined.has(f.name),
             })),
           },
           `${at}.projections.${proj.name}`,

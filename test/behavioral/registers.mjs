@@ -279,14 +279,7 @@ export const RACE_PROBE_TEST = "two writers with the same If-Match";
  * in its open-issue set, or whose `reviewUntil` has passed.  Delete the entry
  * (and its read site) in the fix's PR.
  */
-export const HARNESS_WAITS = {
-  "#5712": {
-    reviewUntil: "2027-02-15",
-    ms: 1000,
-    what:
-      "the node leg settles after bootApp for a channel-bound deployable: a producer's broker publisher connects asynchronously and nothing holds boot for it, so a request served at once loses its ephemeral event",
-  },
-};
+export const HARNESS_WAITS = {};
 
 export const BEHAVIOURAL_XFAIL = Object.fromEntries(LEGS.map((leg) => [leg, sidecarExpectedFailures(leg)]));
 
