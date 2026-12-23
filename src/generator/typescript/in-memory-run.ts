@@ -15,6 +15,7 @@
 // Only the LOAD differs between the two adapters and the two carriers; the
 // caller supplies it as lines that bind every candidate instance to `all`.
 
+import { queryMethodName } from "../../ir/plan/query-method.js";
 import type { ReadBypass } from "../../ir/plan/row-scope.js";
 import type {
   EnrichedAggregateIR,
@@ -27,7 +28,6 @@ import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { runBypassesByRetrieval } from "../_persistence/run-bypass.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { findParamBindings, pagedLocalNames } from "./paged-locals.js";
-import { queryMethodName } from "./query-method.js";
 import { renderTsExpr, renderTsType } from "./render-expr.js";
 import { aggregateRetrievals, inMemoryFieldCompare } from "./repository-document-builder.js";
 

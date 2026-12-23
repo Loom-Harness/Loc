@@ -171,9 +171,9 @@ import {
 } from "../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../generator/_workflow/stmt-target.js";
 import { renderOperationReturnType } from "../../../generator/typescript/emit/aggregate.js";
-import { pageMethodName } from "../../../generator/typescript/query-method.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { dispatchedRecord } from "../../../ir/plan/command-bus.js";
+import { pageMethodName } from "../../../ir/plan/query-method.js";
 import {
   PAGED_DEFAULT_PAGE,
   PAGED_DEFAULT_PAGE_SIZE,

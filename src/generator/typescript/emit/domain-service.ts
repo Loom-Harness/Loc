@@ -27,6 +27,7 @@
 // enums / aggregate classes the signatures and bodies actually reference are
 // imported, so the file passes `tsc --noEmit` with no unused locals.
 
+import { queryMethodName } from "../../../ir/plan/query-method.js";
 import type {
   BoundedContextIR,
   DomainServiceIR,
@@ -49,7 +50,6 @@ import { spellMarkers } from "../../_imports/symbol.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES, tsServiceOpFn, tsServiceSiblingScope } from "../../_symbols/plan.js";
 import { aggregateModule, barrel, NODE_MODULES } from "../layout.js";
-import { queryMethodName } from "../query-method.js";
 import { renderTsType, type TsRenderContext } from "../render-expr.js";
 import { renderTsStatements } from "../render-stmt.js";
 import { PORT_POOL_MODULE, repoPortName } from "../repository-port-builder.js";

@@ -14,6 +14,7 @@
 // module stays the single import surface the sibling repository builders
 // already reference.
 
+import { queryMethodName } from "../../ir/plan/query-method.js";
 import { hasIgnoring } from "../../ir/plan/row-scope.js";
 import { codePointSortFields } from "../../ir/plan/sort-order.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
@@ -38,7 +39,6 @@ import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
-import { queryMethodName } from "./query-method.js";
 import { renderTsType } from "./render-expr.js";
 import { associationMapLines, associationsOf } from "./repository-associations-builder.js";
 import {

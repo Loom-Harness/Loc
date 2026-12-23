@@ -37,9 +37,9 @@
 // `authz-emitted-census.test.ts` / `authz-emitted-census-pins.ts`.  Pure text
 // over `generateSystems` output — no boot, no docker.
 
-import { pageMethodName, queryMethodName } from "../../src/generator/typescript/query-method.js";
 import { maskedReadPredicates } from "../../src/ir/enrich/mask-members.js";
 import { polymorphicReadFor } from "../../src/ir/enrich/read-scope.js";
+import { pageMethodName, queryMethodName } from "../../src/ir/plan/query-method.js";
 import { resolveRoute } from "../../src/ir/plan/route-handler.js";
 import { pagedReturn } from "../../src/ir/stdlib/generics.js";
 import {

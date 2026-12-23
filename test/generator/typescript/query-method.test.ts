@@ -6,7 +6,7 @@ import {
   pageMethodName,
   queryMethodName,
   withPageMethodNames,
-} from "../../../src/generator/typescript/query-method.js";
+} from "../../../src/ir/plan/query-method.js";
 import type { BoundedContextIR } from "../../../src/ir/types/loom-ir.js";
 import { setDeclaredPlurals } from "../../../src/util/naming.js";
 

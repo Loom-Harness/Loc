@@ -162,7 +162,6 @@ import {
   schedulerFile,
 } from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
-import { withPageMethodNames } from "../../../generator/typescript/query-method.js";
 import {
   type ReadScopeSpec,
   renderReadScopesFile,
@@ -197,6 +196,7 @@ import { handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import { linkOnlyRoutes } from "../../../ir/plan/link-tenant.js";
+import { withPageMethodNames } from "../../../ir/plan/query-method.js";
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";

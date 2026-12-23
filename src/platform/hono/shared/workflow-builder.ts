@@ -61,7 +61,6 @@ import {
 } from "../../../generator/typescript/emit/mikroorm.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
-import { queryMethodName } from "../../../generator/typescript/query-method.js";
 import {
   RAW_INSTANT_FN,
   rawInstantFields,
@@ -134,6 +133,7 @@ import {
   workflowWritePoint,
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
+import { queryMethodName } from "../../../ir/plan/query-method.js";
 import { workflowInstanceRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import {
   referencedDeleteAnswer,

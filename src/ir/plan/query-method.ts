@@ -1,34 +1,39 @@
 // ---------------------------------------------------------------------------
-// The name a retrieval's repository method carries on node.
+// The name a retrieval's repository method carries on every backend.
 //
 // A retrieval reaches the IR under a name built for uniqueness across a
 // context (`findAllByWalletsByOwner` for `Wallets.all(WalletsByOwner(o))`).
 // On the wallet repository the aggregate goes without saying, so the method
 // reads as one phrase: `wallets.findByOwner(o)`.
 //
-// The method is DEFINED by the repository builders and CALLED from workflow,
-// handler and domain-service bodies.  Both sides read this module, so a call
+// Each backend cases the name its own way (`FindByOwnerAsync`,
+// `find_by_owner`).  The method is DEFINED by the repository builders and CALLED
+// from workflow, handler and domain-service bodies.  Both sides read this module, so a call
 // always names a method that exists.
 // ---------------------------------------------------------------------------
 
-import type { BoundedContextIR, RepositoryIR, RetrievalIR } from "../../ir/types/loom-ir.js";
 import { plural, upperFirst } from "../../util/naming.js";
-import { EVENT_STREAM_METHOD } from "./event-stream-read.js";
+import type { BoundedContextIR, RepositoryIR, RetrievalIR } from "../types/loom-ir.js";
 
-/** The methods every generated repository may define itself. */
+/** The methods a generated repository may define or inherit itself, on any
+ *  backend (Spring Data declares `findAllById` and `findOne`). */
 const OWN_METHODS: readonly string[] = [
   "all",
   "canRead",
   "delete",
   "findAll",
+  "findAllById",
+  "findAllByTenant",
   "findById",
+  "findByIdForUpdate",
   "findManyByIds",
+  "findOne",
   "findPage",
   "getById",
   "hydrate",
   "save",
   "toWire",
-  EVENT_STREAM_METHOD,
+  "readEventStream",
 ];
 
 /** `text` without a leading `word`, when another capitalised word follows it —
