@@ -1,0 +1,3 @@
+{
+  "test/e2e/fixtures/ts-build/paged-principal.ddd :: unknown{unresolved-name}": {"n": 1, "why": "a read `pagedHandler` synthesizes (no source position): a name inside it the pass does not resolve"}
+}

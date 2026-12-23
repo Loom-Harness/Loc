@@ -1,6 +1,7 @@
-// IR-validator coverage for the `domainService` no-infra contract, rev. 4
-// tiers (domain-services.md; the `reading` tier is Slice 1).  Diagnostic codes:
+// IR-validator coverage for the `domainService` contract: it calculates and may
+// read (domain-services.md).  Diagnostic codes:
 //   loom.domain-service-no-emit, loom.domain-service-no-mutation,
+//   loom.domain-service-changes-aggregate,
 //   loom.domain-service-no-repo-write (recast from -no-repo: reads now allowed,
 //   writes still rejected), loom.domain-service-no-workflow-start,
 //   loom.domain-service-infra-call-from-aggregate, and the
@@ -154,68 +155,75 @@ describe("IR validator — domainService no-infra contract", () => {
     expect(w!.severity).toBe("warning");
   });
 
-  // ── mutating tier (domain-services.md rev. 4, Slice 2) ──
-  // A `mutating` service mutates the aggregates the orchestrator PASSES IN, by
-  // calling a MUTATING operation on an aggregate PARAMETER (`cart.clear()`).
-  // The param-op call is a `method-call`, not an assign/add/remove STATEMENT, so
-  // it never trips `no-mutation`; the service stays orchestrator-only.
+  // ── a service changes no aggregate ──
+  // The refusal keys on the receiver's aggregate and the operation, not on who
+  // holds the row or whether the operation writes: its gates belong to the
+  // caller that loads the row.
+  const CHANGES = "loom.domain-service-changes-aggregate";
+  const changes = async (body: string) =>
+    (await diags(body)).filter((x) => x.code === CHANGES).map((x) => x.message);
 
-  it("accepts a mutating-tier service calling a mutating op on an aggregate param", async () => {
-    const d = await diags(`
+  it("refuses an operation call on a passed-in aggregate, once per call", async () => {
+    const hits = await changes(`
       domainService CartReset {
         operation reset(cart: Cart, other: Cart) {
+          cart.clear()
           cart.clear()
           other.clear()
         }
       }
     `);
+    expect(hits).toHaveLength(2);
+    expect(hits[0]).toContain("calls an operation of 'Cart'");
+    expect(hits[0]).toContain("command handler");
+  });
+
+  it("refuses it on a row the service read, in a branch, and bound with `let`", async () => {
     expect(
-      d.filter((x) => (x.code ?? "").startsWith("loom.domain-service-")).map((x) => x.code),
+      await changes(`
+        domainService CartReset {
+          operation reset(id: Cart id, live: bool) {
+            let cart = Cart.get(id)
+            if live { cart.clear() }
+          }
+        }
+      `),
+    ).toHaveLength(1);
+    expect(
+      await changes(`
+        aggregate Box { n: int  operation take(): int { n := n - 1  return n } }
+        domainService Taker {
+          operation run(box: Box, q: int): int { let left = box.take()  return left + q }
+        }
+      `),
+    ).toHaveLength(1);
+  });
+
+  it("refuses an operation that only checks: its gates would be skipped", async () => {
+    expect(
+      await changes(`
+        aggregate Box { n: int  operation assertFull() { precondition n > 0 } }
+        domainService Taker { operation run(box: Box, q: int) { box.assertFull() } }
+      `),
+    ).toHaveLength(1);
+  });
+
+  it("admits a `function` and a derived read of a passed-in aggregate", async () => {
+    expect(
+      await changes(`
+        aggregate Box {
+          n: int
+          derived full: bool = n > 0
+          function plus(q: int): int = n + q
+        }
+        domainService Counter {
+          operation run(box: Box, q: int): int {
+            precondition box.full
+            return box.plus(q)
+          }
+        }
+      `),
     ).toEqual([]);
-  });
-
-  it("rejects a mutating-tier service called from an aggregate operation body", async () => {
-    // The mutating tier reaches beyond the aggregate boundary (it mutates other
-    // passed-in aggregates), so it must be orchestrated by the application layer.
-    const d = await diags(`
-      aggregate Account {
-        holder: string
-        operation rename(name: string) { holder := name }
-        operation wipe() {
-          AccountReset.reset(this)
-        }
-      }
-      domainService AccountReset {
-        operation reset(acct: Account) {
-          acct.rename("")
-        }
-      }
-    `);
-    expect(d.some((x) => x.code === "loom.domain-service-infra-call-from-aggregate")).toBe(true);
-  });
-
-  it("still rejects a repository WRITE inside a mutating-tier service", async () => {
-    const d = await diags(`
-      domainService CartReset {
-        operation reset(cart: Cart) {
-          cart.clear()
-          let r = Carts.save(cart)
-        }
-      }
-    `);
-    expect(d.some((x) => x.code === "loom.domain-service-no-repo-write")).toBe(true);
-  });
-
-  it("still rejects an emit inside a mutating-tier service", async () => {
-    const d = await diags(`
-      domainService CartReset {
-        operation reset(cart: Cart) {
-          cart.clear()
-          emit Quoted { at: now() }
-        }
-      }
-    `);
-    expect(d.some((x) => x.code === "loom.domain-service-no-emit")).toBe(true);
   });
 
   it("accepts a clean pure-calculator service (no diagnostics from this leaf)", async () => {

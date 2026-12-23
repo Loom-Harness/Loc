@@ -37,6 +37,7 @@ import {
   JAVA_LIBRARY_TYPE_NAMES,
   PYTHON_WIRE_MODEL_SUFFIX,
 } from "../../../util/unspellable-type-names.js";
+import { maskedMembersRead } from "../../enrich/mask-members.js";
 import { isTenantScopedStream, streamTenancyFor } from "../../enrich/stream-tenancy.js";
 import { cacheStoragesOf } from "../../plan/cache.js";
 import { maskedStores } from "../../plan/mask-stores.js";
@@ -71,7 +72,7 @@ import {
   resolveDataSourceConfig,
 } from "../../util/resolve-datasource.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
-import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
+import { walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { payloadArrayWorkflowForms } from "../../util/workflow-form-params.js";
 import { bodyWriteScopeGuards, writeScopeContext } from "../../util/write-scope-guards.js";
 import {
@@ -79,7 +80,7 @@ import {
   opSelfCallHits,
   unvalidatedInvariants,
 } from "./backend-syntax-checks.js";
-import { boundMutatingCalls, callText, expectedFailureEntryPoints } from "./call-result-checks.js";
+import { expectedFailureEntryPoints } from "./call-result-checks.js";
 import { documentResidue } from "./datasource-checks.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { matchArmShapeRefusals } from "./elixir-match-stmt-checks.js";
@@ -454,12 +455,10 @@ export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetecto
   "derived:reads-masked-field@aggregate": (ctx) => {
     const out: ConstructUse[] = [];
     for (const agg of ctx.aggregates) {
-      const masked = new Set(agg.fields.filter((f) => f.maskUnless).map((f) => f.name));
-      if (masked.size === 0) continue;
       // The synthesized `inspect` derived is a log sink, not a wire field.
       for (const der of agg.derived.filter((x) => x.name !== agg.inspectDerived?.name)) {
-        const field = ownFieldsRead(der.expr).find((n) => masked.has(n));
-        if (!field) continue;
+        const [field] = maskedMembersRead(agg, der.expr).keys();
+        if (field === undefined) continue;
         out.push({
           what: `derived '${agg.name}.${der.name}' (reads masked field '${field}')`,
           source: `${ctx.name}/aggregate ${agg.name}.${der.name}`,
@@ -475,9 +474,8 @@ export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetecto
       const target = crit.targetType.kind === "entity" ? crit.targetType.name : undefined;
       const agg = ctx.aggregates.find((a) => a.name === target);
       if (!agg) continue;
-      const masked = new Set(agg.fields.filter((f) => f.maskUnless).map((f) => f.name));
-      const field = ownFieldsRead(crit.body).find((n) => masked.has(n));
-      if (!field) continue;
+      const [field] = maskedMembersRead(agg, crit.body).keys();
+      if (field === undefined) continue;
       out.push({
         what: `criterion '${crit.name}' (filters on masked field '${agg.name}.${field}')`,
         source: `${ctx.name}/criterion ${crit.name}`,
@@ -520,12 +518,6 @@ export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetecto
     }
     return out;
   },
-  "call:bound-mutating@entry-body": (ctx) =>
-    boundMutatingCalls(ctx).map(({ where, st }) => ({
-      what: `${where}: \`let ${st.result.name} = ${callText(st)}(…)\``,
-      source: `${ctx.name}/${where}`,
-      origin: st.origin,
-    })),
   "return:expected-failure@entry-point": (ctx) =>
     expectedFailureEntryPoints(ctx).map(({ where }) => ({
       what: `${where} answering an expected failure`,
@@ -696,16 +688,6 @@ function emittedEvents(stmts: readonly StmtIR[]): string[] {
       if (x.kind === "emit") out.push(x.eventName);
     });
   }
-  return out;
-}
-
-/** The own fields an expression reads, by name. */
-function ownFieldsRead(e: ExprIR): string[] {
-  const out: string[] = [];
-  walkExprDeep(e, (x) => {
-    if (x.kind === "ref" && x.refKind === "this-prop") out.push(x.name);
-    else if (x.kind === "member" && x.receiver.kind === "this") out.push(x.member);
-  });
   return out;
 }
 

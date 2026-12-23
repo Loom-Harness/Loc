@@ -37,7 +37,7 @@
 // `authz-emitted-census.test.ts` / `authz-emitted-census-pins.ts`.  Pure text
 // over `generateSystems` output — no boot, no docker.
 
-import { maskedReadPredicates } from "../../src/ir/enrich/mask-taint.js";
+import { maskedReadPredicates } from "../../src/ir/enrich/mask-members.js";
 import { polymorphicReadFor } from "../../src/ir/enrich/read-scope.js";
 import { resolveRoute } from "../../src/ir/plan/route-handler.js";
 import { pagedReturn } from "../../src/ir/stdlib/generics.js";
@@ -1816,7 +1816,7 @@ const MASK_LOCATORS: Record<VariantId, MaskLocator> = {
     partRecord: (part) => new RegExp(`\\b${esc(part)}Response(?:::|\\.)fromMasked\\b`),
     partMapper: (part) => new RegExp(`\\bstatic\\s+${esc(part)}Response\\s+fromMasked\\(`),
     rawUse: (agg) => new RegExp(`\\b${esc(agg)}Response(?:\\.from|::from)\\b(?!Masked)`),
-    snapshot: /\bvar\s+__(?:before|after)\s*=/,
+    snapshot: /\bvar\s+__(?:before|after|auditBefore\d+)\s*=/,
     historyKey: (f) => new RegExp(`snapshotValue\\([^,]+,\\s*"${esc(f)}"\\)`),
   },
   python: {
@@ -1998,6 +1998,10 @@ export function maskSweep(
         // this.toWire(root)`, `d = self.to_wire(root)`) is the one use that is
         // neither a snapshot nor an egress.
         if (maskedSpans.some(([a, b]) => at >= a && at < b)) continue;
+        // java: the audit row's constructor takes the `after` snapshot as the
+        // argument following the captured `before` one.
+        const before = text.slice(text.lastIndexOf("\n", lineStart - 2) + 1, lineStart);
+        if (/^\s*__auditBefore\d+,\s*$/.test(before)) continue;
         if (!m.snapshot.test(line)) {
           findings.push(
             `M2 ${variant} ${fact.aggregate}: raw serializer used outside an audit snapshot at ${short}:${lineOf(text, at)}: ${line.trim().slice(0, 120)}`,

@@ -1397,7 +1397,8 @@ function emitRouteHandlerBody(
   // target (handlers carry no `this` state, so the default `thisName` is inert).
   const readRepoArgs = readRepoResolver(ctx, handleOf);
   const historyScope = { handle, repoVarByAgg, usingMikro };
-  const announcer = handlerAnnouncer(ctx, h.savesAtExit, historyScope);
+  const announcer = handlerAnnouncer(ctx, h.savesAtExit, h.statements, historyScope);
+  out.push(...announcer.head("    "));
   const chunks = renderWorkflowStmtChunks(
     h.statements,
     announcer.wrap(
@@ -1774,7 +1775,8 @@ function entryHandlerBody(
     (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command",
   );
   const historyScope = { handle: "tx", repoVarByAgg, usingMikro };
-  const announcer = handlerAnnouncer(ctx, h.savesAtExit, historyScope);
+  const announcer = handlerAnnouncer(ctx, h.savesAtExit, h.statements, historyScope);
+  out.push(...announcer.head("        "));
   const body = renderWorkflowStmtChunks(
     h.statements,
     announcer.wrap(

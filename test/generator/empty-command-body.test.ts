@@ -49,12 +49,12 @@ system Rs43 {
       }
       workflow Housekeeping {
         create() {
-          let o = Order.create(name: "auto")
+          send CreateOrderCommand { name: "auto" }
         }
       }
       workflow Escalate {
         create(note: string) {
-          let o = Order.create(name: note)
+          send CreateOrderCommand { name: note }
         }
       }
       aggregate Ticket {

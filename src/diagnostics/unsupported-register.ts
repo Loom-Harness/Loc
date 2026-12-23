@@ -104,19 +104,6 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
   // gap — real parity TODOs.  This is the sprint backlog.  Drains to zero.
   // -------------------------------------------------------------------------
   {
-    code: "loom.elixir-bound-mutating-call-unsupported",
-    kind: "scope",
-    site: "src/ir/validate/checks/call-result-checks.ts#validateElixirBoundMutatingCalls",
-    what:
-      "A `mutating` domain-service call bound with `let` in a workflow / handler body an " +
-      "elixir deployable emits — `let r = Transfer.run(…)`.  The other four backends render it " +
-      "as the call plus a binding and save the mutated arguments at exit or in the non-error " +
-      "arms of the `match` over it; Phoenix inlines a mutating service clause by clause, which " +
-      "computes no value to bind.  A bound aggregate op call is rendered." +
-      "  Elixir is frozen, so the limit stands with no owning work while it is.",
-    verified: false,
-  },
-  {
     code: "loom.paged-list-unsupported",
     kind: "scope",
     site: "src/ir/validate/checks/projection-backend-checks.ts#validatePagedQueryHandlerShape",
@@ -823,6 +810,13 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "would be silently dropped and every generated signature would still require the " +
       "argument.  Lifting it is a capability change on every target, not a fix at one site",
     mission: "#7259",
+    verified: true,
+  },
+  {
+    code: "loom.tenancy-registry-event-sourced-unsupported",
+    kind: "scope",
+    site: "src/ir/validate/checks/tenancy-checks.ts#validateTenancy",
+    what: "the tenancy registry is stored as state: an event-stream read applies no org self-scope, so an event-sourced registry is refused until one has a use",
     verified: true,
   },
   {

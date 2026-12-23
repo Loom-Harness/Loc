@@ -132,7 +132,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     issue: "#7864",
     what: "a workflow that reads it only in an argument or its answer",
     error: /host\/workflows\.ts:\d+ TS2304 Cannot find name 'currentUser'/,
-    cells: ["currentUser/{workflowBody,workflowReturn}"],
+    cells: ["currentUser/workflowReturn"],
   },
 
   // ── Node: an author's name an emitter's own local takes ─────────────────
@@ -140,11 +140,11 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     issue: "#7733",
     what: "the emitter's local and the author's binding meet in one function",
     error:
-      /(?:routes|dispatch|workflows)\.ts:\d+ TS(?:2300|2339|2345|2349|2448|2451|2454|2698|7006|7022) /,
+      /(?:routes|dispatch|workflows)\.ts:\d+ TS(?:2300|2322|2339|2345|2349|2448|2451|2454|2698|7006|7022) /,
     cells: [
-      "name/{workflowLet,workflowParam}.{body,deferredDispatcher,httpCtx,ownCopies,requestLog,requireJsonContentType}",
-      "name/workflowLet.tx",
-      "name/reactorLet.{saveW0,state}",
+      "name/{workflowLet,workflowParam}.{body,deferredDispatcher,dispatchRen,httpCtx,requestLog,requireJsonContentType}",
+      "name/{workflowLet,workflowParam}.tx",
+      "name/reactorLet.{dispatchRen,loadW0,saveW0,state}",
       "name/commandHandlerLet.{parseIfMatch,recordDomainOperation,requestLog,tx}",
       "name/handlerParam.{deferredDispatcher,httpCtx,params,parseIfMatch,recordDomainOperation}",
       "name/handlerParam.{requestLog,requireJsonContentType,tx}",
@@ -178,7 +178,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     error: /host\/app\.ts:\d+ TS2345 .*'EntityName</,
     cells: [
       "corpus/{effective-permissions,registry-founded,support-cause,tenant-membership}",
-      "corpus/tenant-source-path",
+      "corpus/{tenant-source-path,tenant-with-role}",
     ],
   },
   {

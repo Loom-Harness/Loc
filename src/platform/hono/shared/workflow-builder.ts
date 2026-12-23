@@ -1644,7 +1644,7 @@ function emitWorkflowRoute(
   // post-hoc re-indent transform like the .NET transactional path), so the
   // chunk texts collected here are already the exact text that lands in
   // `http/workflows.ts`.
-  const pushFragment = (stmtChunks: string[][]): void => {
+  const pushFragment = (stmtChunks: string[][], statements = wf.statements): void => {
     if (!opFragments) return;
     // CAREFUL: `buildWorkflowsFile`'s single call site wraps this function's
     // ENTIRE return value in a uniform +2-space indent
@@ -1655,7 +1655,7 @@ function emitWorkflowRoute(
     if (chunkTexts.length === 0) return;
     opFragments.push({
       fragmentText: chunkTexts.join("\n"),
-      subRegions: statementSubRegions(wf.statements, chunkTexts, `${ctx.name}.${wf.name}`),
+      subRegions: statementSubRegions(statements, chunkTexts, `${ctx.name}.${wf.name}`),
     });
   };
   // The saga-row load / save run on the SAME handle the body's repositories do
@@ -1835,7 +1835,12 @@ function emitWorkflowRoute(
       .filter((stem) => rest.some((l) => new RegExp(`\\b${stem}\\b`).test(l)));
     out.push(...reads.flat(), ...openLate([...used, ...answerRepos]), ...rest);
   }
-  if (!dispatch) pushFragment(stmtChunks);
+  // The transaction opens between the reads and the rest, so each half is its
+  // own contiguous text.
+  if (!dispatch) {
+    pushFragment(stmtChunks.slice(0, reads.length), wf.statements.slice(0, reads.length));
+    pushFragment(stmtChunks.slice(reads.length), wf.statements.slice(reads.length));
+  }
   if (endTx) {
     // The write point: one short transaction for everything the body wrote.
     out.push(...openLate(answerRepos));
@@ -4581,7 +4586,8 @@ export function honoWorkflowStmtTarget(
         `${indent}  void currentUser;`,
         ...bodyLines,
         ...blockSaves(`${indent}  `, st.savesInScope),
-        `${indent}});`,
+        // The entry's own reads run in the body's transaction.
+        `${indent}}, ${existsHandle ?? "db"});`,
       ];
     },
     withUser: (st, indent, bodyLines) => {
@@ -4677,17 +4683,10 @@ export function honoWorkflowStmtTarget(
     // Bare resource-op statement (`files.put(k, v)`).  `renderArg` renders
     // the call as `(await files$put(...))`; emit it as a statement.
     resourceCall: (st, indent) => [`${indent}${renderArg(st.call)};`],
-    // Bare `Transfer.run(src, dst, amount)` domain-service call
-    // (domain-services.md rev. 4, the `mutating` tier).  `renderArg` produces
-    // the backend call (read-repo-aware; `(await …)` for a reading service);
-    // emit as a statement (`const r = …` when bound).  The mutated aggregate
-    // args persist via the workflow's exit-saves (`savesAtExit`), emitted after
-    // the body — or, for a guarded result, at the end of the `match` arms
-    // that are not errors.
-    domainServiceCall: (st, indent) => [
-      ...tenantGuardLines(st, indent),
-      `${indent}${st.result ? `const ${DOMAIN_NAMES.ts.binding(st.result.name)} = ` : ""}${renderArg(st.call)};`,
-    ],
+    // Bare `Policy.check(order)` domain-service call, run for its guards.
+    // `renderArg` produces the backend call (read-repo-aware; `(await …)` for a
+    // reading service).
+    domainServiceCall: (st, indent) => [`${indent}${renderArg(st.call)};`],
     // The row's trail through the aggregate's history reader — the function
     // the derived history route calls, exported from the aggregate's routes
     // module.  The read gate is a leading `requires` (`applyHandlerReadGates`

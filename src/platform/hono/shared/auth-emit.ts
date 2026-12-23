@@ -1263,6 +1263,8 @@ function renderSystemPrincipal(
     "  org: unknown,",
     "  entry: { site: string },",
     "  fn: (currentUser: User) => Promise<T>,",
+    "  /** The body's transaction: the entry's own reads run in it. */",
+    "  handle?: unknown,",
     "): Promise<T> {",
     "  const target = String(org);",
     "  const ctx = requestContext();",
@@ -1279,7 +1281,13 @@ function renderSystemPrincipal(
           principals.list.length > 0
             ? `    if (orgRoleLookup !== null && !Object.hasOwn(SERVICE_PRINCIPALS, String(user.${idField}))) {`
             : "    if (orgRoleLookup !== null) {",
-          `      (next as { role?: string | null }).role = await orgRoleLookup(String(user.${idField}), target);`,
+          "      // Asked inside the org's own frame: the membership read keeps its tenant",
+          "      // floor, which there is this org.",
+          "      const roleIn = orgRoleLookup;",
+          "      (next as { role?: string | null }).role = await requestContextStore.run(",
+          "        { ...ctx!, currentUser: next },",
+          `        () => roleIn(String(user.${idField}), target, handle),`,
+          "      );",
           ...(grants?.source === "membership"
             ? ["      applyRolePermissions(next, (next as { role?: string | null }).role ?? null);"]
             : []),

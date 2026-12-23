@@ -3,10 +3,10 @@
 // aggregate LIST read (`GET /api/<plural>`, backed by the enrichment-injected
 // `find all`) served every row to any authenticated caller with no diagnostic:
 // an admin-gated create + operation and no explicit `find all` validated with
-// only the by-id warning.  Now `loom.default-deny-list-ungated` (a WARNING, the
+// only the by-id warning.  `loom.default-deny-list-ungated` (an error, the
 // by-id read's tier) names the route and the policy line that gates it, and
-// the ungated list read is REFUSED at runtime (403): enrichment stamps the
-// deny gate on it.  Warning for one release, then an error.
+// enrichment stamps the deny gate on the ungated list read, so output emitted
+// from a model that skips validation still refuses it (403).
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
@@ -44,13 +44,12 @@ system S {
 }`;
 }
 
-describe("loom.default-deny-list-ungated — the ungated list read is reported", () => {
+describe("loom.default-deny-list-ungated — the ungated list read is an error", () => {
   it("fires under denyByDefault when the list read is the injected `find all`", async () => {
     const diags = await diagnose(vault({ enforcement: "denyByDefault" }));
-    expect(diags.filter((d) => d.severity === "error")).toEqual([]);
     const list = diags.filter((d) => d.code === CODE);
     expect(list).toHaveLength(1);
-    expect(list[0]!.severity).toBe("warning");
+    expect(list[0]!.severity).toBe("error");
     expect(list[0]!.source).toBe("Vault/Secret/all");
     // Names the route and the exact line that gates it — spelled `paged`,
     // the shape the injected read already answers, so following the advice

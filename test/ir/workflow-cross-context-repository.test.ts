@@ -81,12 +81,17 @@ system CrossContextTest {
         status: string
         operation assign() { status := "Assigned" }
       }
+      command AssignWorkOrder { id: WorkOrder id }
+      commandHandler AssignWorkOrder(cmd: AssignWorkOrder) {
+        let o = WorkOrder.get(cmd.id)
+        o.assign()
+      }
+
       workflow scheduleWorkOrder transactional {
         create(workOrderId: WorkOrder id, assignTo: Directory.Technician id) {
           let tech = Technician.get(assignTo)
-          let wo = WorkOrder.get(workOrderId)
           precondition tech.skills.count > 0
-          wo.assign()
+          send AssignWorkOrder { id: workOrderId }
         }
       }
     }
@@ -112,12 +117,17 @@ system SameContextTest {
         status: string
         operation assign() { status := "Assigned" }
       }
+      command AssignWorkOrder { id: WorkOrder id }
+      commandHandler AssignWorkOrder(cmd: AssignWorkOrder) {
+        let o = WorkOrder.get(cmd.id)
+        o.assign()
+      }
+
       workflow scheduleWorkOrder transactional {
         create(workOrderId: WorkOrder id, assignTo: Technician id) {
           let tech = Technician.get(assignTo)
-          let wo = WorkOrder.get(workOrderId)
           precondition tech.skills.count > 0
-          wo.assign()
+          send AssignWorkOrder { id: workOrderId }
         }
       }
     }
@@ -145,11 +155,16 @@ system NamedCreateCrossContext {
         status: string
         operation assign() { status := "Assigned" }
       }
+      command AssignWorkOrder { id: WorkOrder id }
+      commandHandler AssignWorkOrder(cmd: AssignWorkOrder) {
+        let o = WorkOrder.get(cmd.id)
+        o.assign()
+      }
+
       workflow scheduleWorkOrder {
         workOrderId: WorkOrder id
         create(workOrderId: WorkOrder id) {
-          let wo = WorkOrder.get(workOrderId)
-          wo.assign()
+          send AssignWorkOrder { id: workOrderId }
         }
         create reassign(workOrderId: WorkOrder id, assignTo: Directory.Technician id) {
           let tech = Technician.get(assignTo)
@@ -205,10 +220,9 @@ describe("workflow reading a repository from another context", () => {
   it("both variants report ONE diagnostic, and the same code — the inconsistency is the bug", async () => {
     const a = await diagnose(VARIANT_A);
     const b = await diagnose(VARIANT_B);
-    // Exactly one diagnostic each, of either severity: the cross-context error
-    // and nothing else.  Before the fix A produced `workflow-unknown-binding` +
-    // a `transactional-no-effect` warning, and B produced nothing at all.
-    expect(a.map((d) => d.code)).toEqual([CODE]);
+    // The cross-context error and nothing derived from it.  A also changes the
+    // row it read, which a workflow body never does itself.
+    expect(a.map((d) => d.code)).toEqual([CODE, "loom.workflow-changes-aggregate"]);
     expect(b.map((d) => d.code)).toEqual([CODE]);
   });
 
