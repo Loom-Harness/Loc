@@ -12,7 +12,7 @@ const src = `
 system S {
   subdomain D {
     context C has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         stock: int
         capped: int
         invariant stock >= 0

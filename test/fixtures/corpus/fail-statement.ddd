@@ -15,7 +15,7 @@ system FailStatement {
       error Refused { reason: string }
       event Moved { acct: Account id, amt: int }
 
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         name: string
         bal: int
         operation deposit(n: int) { bal := bal + n }
@@ -26,7 +26,7 @@ system FailStatement {
         }
       }
 
-      aggregate Entry has crud { amt: int }
+      aggregate Entry is optimisticallyConcurrent, has crud { amt: int }
 
       command Charge { acct: Account id, n: int }
       commandHandler Charge(cmd: Charge): int or Refused or Short {

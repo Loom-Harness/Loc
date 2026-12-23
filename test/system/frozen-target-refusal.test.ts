@@ -32,7 +32,7 @@ const STAND_IN: PostFreezeRow = {
 const domain = `
   subdomain Sales {
     context Orders has handlers {
-      aggregate Customer { name: string }
+      aggregate Customer is optimisticallyConcurrent { name: string }
     }
   }
   api SalesApi has routes(of: Sales)

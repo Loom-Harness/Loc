@@ -34,10 +34,10 @@ system Desk {
       ordersArchive implies ordersRead
     }
     context Sales has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Order is tenantOwned, auditable has sharing, crud {
+      aggregate Order is tenantOwned, timestamped, attributed, optimisticallyConcurrent has sharing, crud {
         title: string
         archived: bool immutable = false
 
@@ -45,14 +45,14 @@ system Desk {
           archived := true
         }
       }
-      aggregate Note is tenantOwned has crud {
+      aggregate Note is tenantOwned, optimisticallyConcurrent has crud {
         body: string
         draft: string? mask unless currentUser.role == clerk
         // `exposed(…)`: the author accepts that a masked value leaves by this
         // one exit.  It warns on every build.
         operation publishDraft() { body := exposed(draft ?? "") }
       }
-      aggregate Secret is tenantOwned has crud {
+      aggregate Secret is tenantOwned, optimisticallyConcurrent has crud {
         body: string
       }
 

@@ -29,10 +29,14 @@ export const RENAMED = [
   /^[a-z]\w*FindAllBy\w+$/, // `customerFindAllByWithEmail` → `customersWithEmail`
   /^run[A-Z]\w*$/, // `runFindAllByBig` → `findBig`
   /^findAllBy[A-Z]\w*$/, // `findAllByInRegion` → `pageInRegion`
-  /^existsFor[A-Z]\w*$/, // → `findFor…`
-  /^[a-z]\w*_[a-z]\w*$/, // `pricing_quote` → `pricingQuote`
+  /^existsFor[A-Z]\w*$/, // → `findBy…`
+  /^use[A-Z]\w*$/, // a hook: `useAllOrders` → `useOrderList`
+  /^[A-Z]\w*Query(Input)?$/, // a list's search schema: `ListQuery` → `OrderListQuery`
+  /^[a-z]\w*_[a-z]\w*$/, // `pricing_quote` → `pricingQuote`, `order_list.tsx` → `order-list.tsx`
   /^child(Action|\d*)$/,
   /^(referenceNotAdmitted|trustStore|mut|ConfirmOpModal)$/,
+  /^(seg|qs|qc|pd|nf|out|frac)$/, // `seg` → `pathSegment`, `qc` → `queryClient`
+  /^\w*Loom[A-Z]\w*$/, // the tool's name: `LoomRefLabel` → `RefLabel`
 ];
 
 // The letter after a backslash is an escape (`\\n`, `\\b`), not a name.
@@ -56,7 +60,9 @@ export function renamesFor(expected, received) {
     const seen = groups.get(m[0]);
     const group = seen ?? `name${groups.size}`;
     groups.set(m[0], group);
-    pattern += seen === undefined ? `(?<${group}>[A-Za-z_$][\\w$]*)` : `\\k<${group}>(?![\\w$])`;
+    // Only a snake_case name can be a file's, whose words take dashes.
+    const name = m[0].includes("_") ? "[A-Za-z_$][\\w$]*(?:-\\w+)*" : "[A-Za-z_$][\\w$]*";
+    pattern += seen === undefined ? `(?<${group}>${name})` : `\\k<${group}>(?![\\w$])`;
     at = m.index + m[0].length;
   }
   if (groups.size === 0) return undefined;

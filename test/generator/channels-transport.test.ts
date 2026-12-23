@@ -21,7 +21,7 @@ const FIXTURE = `
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order { customerId: string }
+      aggregate Order is optimisticallyConcurrent { customerId: string }
       published event OrderPlaced { orderId: Order id }
       channel Lifecycle { carries: OrderPlaced  retention: ephemeral }
       workflow placeOrder {
@@ -32,7 +32,7 @@ system Acme {
       }
     }
     context Shipping {
-      aggregate Shipment { orderRef: string }
+      aggregate Shipment is optimisticallyConcurrent { orderRef: string }
       command CreateShipment { orderRef: string }
       commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
         let o = Shipment.create(orderRef: cmd.orderRef)
@@ -155,7 +155,7 @@ describe("redis broker transport (M-T4.4 slice 2)", () => {
 system Bare {
   subdomain S {
     context C {
-      aggregate Item has crud { name: string }
+      aggregate Item is optimisticallyConcurrent, has crud { name: string }
     }
   }
   storage primary { type: postgres }

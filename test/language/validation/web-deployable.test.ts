@@ -11,7 +11,7 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
 // ---------------------------------------------------------------------------
 
 const BASE = `
-  subdomain M { context C { aggregate A { x: int } } }
+  subdomain M { context C { aggregate A is optimisticallyConcurrent { x: int } } }
 `;
 
 const sys = (body: string): string => `
@@ -42,7 +42,7 @@ describe("validator: web deployable", () => {
       system S {
         subdomain M {
           context C {
-            aggregate A { name: string  derived display: string = name }
+            aggregate A is optimisticallyConcurrent { name: string  derived display: string = name }
           }
         }
         ui WebApp has scaffold(subdomains: [M]) { }

@@ -22,7 +22,7 @@ requirement AC-001 parent US-001 {
 system Shop {
   subdomain Identity {
     context Auth has handlers {
-      aggregate LoginSession {
+      aggregate LoginSession is optimisticallyConcurrent {
         reference: string
         attempts: int
         operation start() { attempts := attempts + 1 }
@@ -269,7 +269,7 @@ TestE2E:   'test' 'e2e' name=STRING 'against' deployable=[Deployable:LooseName] 
 An executable `test` (inside an aggregate / value object / domain service / context, or hoisted with `for`) — or a top-level `test e2e` — back-links to a test case with `verifies`. This is the edge that turns *coverage* ("a test case exists") into *verification* ("its test ran and passed").
 
 ```ddd
-aggregate LoginSession {
+aggregate LoginSession is optimisticallyConcurrent {
   attempts: int
   operation start() { attempts := attempts + 1 }
   test "successful login" verifies TC-001 {

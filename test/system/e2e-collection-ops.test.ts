@@ -22,7 +22,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const SRC = `system S {
   subdomain M {
     context C has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         reference: string
         quantity: int
         create(reference: string, quantity: int) {

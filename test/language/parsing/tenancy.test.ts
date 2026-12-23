@@ -48,7 +48,7 @@ describe("tenancy using — the subdomain block and the deployable claim", () =>
         subdomain Billing {
           tenancy using Organization
           context Accounts {
-            aggregate Organization { name: string }
+            aggregate Organization is optimisticallyConcurrent { name: string }
           }
         }
         deployable api { platform: node contexts: [Accounts] port: 3000 auth: required tenant: user.tenantId serves: none }
@@ -73,7 +73,7 @@ describe("tenancy using — the subdomain block and the deployable claim", () =>
       system D {
         user { id: guid  orgId: string }
         subdomain M { tenancy using Org context C {
-          aggregate Org { name: string }
+          aggregate Org is optimisticallyConcurrent { name: string }
         }}
         deployable api { platform: node contexts: [C] port: 3000 auth: required tenant: user.orgId serves: none }
       }
@@ -95,7 +95,7 @@ describe("crossTenant — a removed stance word", () => {
     const { model, errors } = await parseString(`
       system D {
         subdomain M { context C {
-          aggregate Plan crossTenant { code: string }
+          aggregate Plan crossTenant is optimisticallyConcurrent { code: string }
         }}
       }
     `);
@@ -118,7 +118,7 @@ describe("crossTenant — a removed stance word", () => {
     const { model, errors } = await parseString(`
       system D {
         subdomain M { context C {
-          aggregate Order { subject: string }
+          aggregate Order is optimisticallyConcurrent { subject: string }
         }}
       }
     `);
@@ -135,8 +135,8 @@ describe("tenancy surface — structural printer roundtrip", () => {
         subdomain Billing {
           tenancy using Organization
           context Catalog {
-            aggregate Plan { code: string }
-            aggregate Organization { name: string }
+            aggregate Plan is optimisticallyConcurrent { code: string }
+            aggregate Organization is optimisticallyConcurrent { name: string }
           }
         }
       }
@@ -159,7 +159,7 @@ describe("tenancy / crossTenant stay legal as ordinary identifiers (soft keyword
     const { errors } = await parseString(`
       system D {
         subdomain M { context C {
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             tenancy: string
             crossTenant: bool
             derived hasTenancy: bool = this.tenancy != ""
@@ -175,7 +175,7 @@ describe("tenancy / crossTenant stay legal as ordinary identifiers (soft keyword
     const { errors } = await parseString(`
       system D {
         subdomain M { context C {
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             subject: string
             operation rename(tenancy: string) {
               subject := tenancy

@@ -28,7 +28,7 @@
 system VanillaI18nIcu {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         total: money
         invariant code.length > 0

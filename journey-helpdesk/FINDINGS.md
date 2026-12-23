@@ -74,7 +74,7 @@ open PR covers it. **PLANNED M-x** = a `docs/new-plan` mission tracks it.
 | # | Finding | Status |
 |---|---|---|
 | M1 | Adding `unique (number)` to a populated table produced a migration that failed at boot on existing duplicate rows, with no generate-time warning. The boot log line was just `Failed query: CREATE UNIQUE INDEX …` without the Postgres `detail` (which row and which key). The migration was correctly transactional and rolled back. | IN FLIGHT #3141 (unique-on-existing-table warning); the log-detail half is NEW |
-| M2 | `is auditable` on an existing aggregate needs four hand-written backfills (`updatedAt` / `createdBy` / `updatedBy`). The capability could carry its own backfill defaults (`now()` / `"system"`). | IN FLIGHT #3248 (capability-column backfill) |
+| M2 | `is timestamped, attributed` on an existing aggregate needs four hand-written backfills (`updatedAt` / `createdBy` / `updatedBy`). The capability could carry its own backfill defaults (`now()` / `"system"`). | IN FLIGHT #3248 (capability-column backfill) |
 | M3 | Adding `tags: string[]` cannot be backfilled (`loom.backfill-target-invalid`: collection). `--allow-destructive` then emits `-- TODO backfill` followed by `SET NOT NULL`, which **is guaranteed to fail** on a populated table. An empty array is the natural default for a collection column. I hand-edited the SQL, and regeneration kept my edit: emitted migrations are immutable, which is good. | NEW |
 | M4 | There is no "discard the unapplied last migration" command (cf. `ef migrations remove`). After G2, recovering meant deleting snapshots, migrations and ledger by hand. The snapshot is overwritten in place, so without git there is no previous baseline to go back to. | NEW |
 | M5 | A backfill cannot use a `duration` (`createdAt + hours(24)`), so I fell back to a raw `sql` step. | NEW (minor) |
@@ -139,7 +139,7 @@ open PR covers it. **PLANNED M-x** = a `docs/new-plan` mission tracks it.
 - `when` gates → 409 plus `can_<op>` endpoints, and the UI disables buttons from them. That holds for an operation none of whose gates reads a parameter: `comment`, whose `requires` reads `internal`, has no `can_comment`, so its button stays enabled on a Closed ticket and the submit answers the 409.
 - Problem details are consistent: a dangling `X id` → 422, a referenced delete → 409, a unique violation → 409, field-level `errors[]` with `msg.<hash>` codes.
 - Migration safety: rename detection, `migration` blocks, backfills, raw `sql`, immutable emitted migrations, transactional apply, and `--allow-destructive` as an explicit opt-in.
-- `stamp onCreate { … }` with an expression, `is auditable`, grouped projections done in SQL.
+- `stamp onCreate { … }` with an expression, `is timestamped, attributed`, grouped projections done in SQL.
 - The timer → workflow → `Repo.run` loop → `emit` → reactor → operation chain worked end to end (T-2 breached, escalated Low→Normal, deadline recomputed).
 - Diagnostics are mostly excellent: actionable, with the fix spelled out (`lifecycle-guard-unreadable`, the nullable-narrowing hint, `current-user-needs-auth-ui`, the rename suggestion that names the exact `migration` block to add).
 

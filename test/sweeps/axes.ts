@@ -282,7 +282,7 @@ const READS: Readonly<Record<string, Point>> = Object.fromEntries(
   }).map(([kind, [type, read, answer]]) => [
     kind,
     {
-      body: `event E { h: H id n: int } aggregate H { name: string n: int operation go() { emit E { h: id, n: n } } operation tag(v: string) audited { name := v } } criterion Named(v: string) of H = name == v projection Board keyed by h { h: H id n: int on(e: E) { n := e.n } } projection Rows { name: string c: int from H as x group by x.name select name = x.name, c = count() } workflow Saga { h: H id n: int create(e: E) by e.h { n := e.n } } queryHandler R(h: H id): ${type} { let r = ${read} return ${answer ?? "r"} }`,
+      body: `event E { h: H id n: int } aggregate H is changeAudited, optimisticallyConcurrent { name: string n: int operation go() { emit E { h: id, n: n } } operation tag(v: string) { name := v } } criterion Named(v: string) of H = name == v projection Board keyed by h { h: H id n: int on(e: E) { n := e.n } } projection Rows { name: string c: int from H as x group by x.name select name = x.name, c = count() } workflow Saga { h: H id n: int create(e: E) by e.h { n := e.n } } queryHandler R(h: H id): ${type} { let r = ${read} return ${answer ?? "r"} }`,
       routes: 'route GET "/r/{h}" -> C.R',
       cached: kind === "byIdCached",
     },

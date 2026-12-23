@@ -81,8 +81,8 @@ const SHIPPED: readonly MacroDefinition[] = [
   sharing,
   // Tenant membership: the member surface plus the erase-everywhere fan-out.
   tenantMembership,
-  // Partnership between orgs: the `partnership using` aggregate, a row in each
-  // org, written in pairs.
+  // Partnership between tenants: the `partnership using` aggregate, a row in each
+  // tenant, written in pairs.
   partnership,
 ];
 

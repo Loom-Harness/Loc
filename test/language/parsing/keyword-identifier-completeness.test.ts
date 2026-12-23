@@ -250,7 +250,7 @@ describe("keyword-as-identifier completeness (M-T5.18 Track B)", () => {
     const doc = await parse(
       withPlurals(`system S {
       subdomain D { context C has handlers {
-        aggregate Claim has crud { title: string }
+        aggregate Claim is optimisticallyConcurrent, has crud { title: string }
       } }
       api A has routes(of: D)
       storage pg { type: postgres }

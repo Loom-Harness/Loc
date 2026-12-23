@@ -22,13 +22,13 @@ system P {
   subdomain S {
     context C has handlers {
       event Opened { ledger: Ledger id, owner: string }
-      aggregate Emb has crud {
+      aggregate Emb is optimisticallyConcurrent, has crud {
         owner: string
         total: money
         contains lines: Line[]
         entity Line { label: string }
       }
-      aggregate Doc has crud { region: string  total: money }
+      aggregate Doc is optimisticallyConcurrent, has crud { region: string  total: money }
       aggregate Ledger persistedAs: eventLog {
         owner: string
         create open(owner: string) { emit Opened { ledger: id, owner: owner } }

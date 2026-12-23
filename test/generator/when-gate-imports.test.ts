@@ -25,7 +25,7 @@ const SRC = `
 system WhenImports {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         owner: string
         operation lock() when this.owner == "system" && this.code.matches("^sys") {

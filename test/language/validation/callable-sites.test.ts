@@ -145,7 +145,7 @@ describe("loom.callable-modifier-not-allowed-here — the declared legality tabl
       `
 system Demo {
   subdomain S { context C {
-    aggregate Thing has crud { name: string }
+    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
   } }
   ui Web {
     page Home {

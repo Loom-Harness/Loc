@@ -3,7 +3,7 @@
 // `src/ir/plan/tenant-scope.ts`).
 //
 //   loom.tenantless-tenant-work     a tenant-less body does tenant work outside
-//                                   a `with organizationContext.org = … { … }` block: creates a
+//                                   a `with currentTenant = … { … }` block: creates a
 //                                   tenant-owned row (`#create`), raises a tenant
 //                                   event (`#emit`), sends a command that may do
 //                                   either (`#send`), or — in a
@@ -15,7 +15,7 @@
 //                                   platform places: its timer, a `crossTenant`
 //                                   aggregate, a reaction to a `crossTenant`
 //                                   event
-//   loom.cross-tenant-event-ui      a ui listens to an org-less event that is not
+//   loom.cross-tenant-event-ui      a ui listens to a tenant-less event that is not
 //                                   `published`, or that carries a masked field
 
 import { diagMessage } from "../../../diagnostics/messages.js";
@@ -57,7 +57,7 @@ function eachStmt(
   for (const s of stmts) {
     visit(s, scoped);
     walkWorkflowStmtChildren(s, {
-      workflowStmt: (child) => eachStmt([child], visit, scoped || s.kind === "with-org"),
+      workflowStmt: (child) => eachStmt([child], visit, scoped || s.kind === "with-tenant"),
     });
   }
 }
@@ -83,7 +83,7 @@ function checkTenantlessBody(
     return agg !== undefined && hasTenantOwned(agg);
   };
   eachStmt(body.statements, (s, scoped) => {
-    if (s.kind === "with-org") return;
+    if (s.kind === "with-tenant") return;
     if (scoped) return;
     switch (s.kind) {
       case "factory-let":
@@ -214,9 +214,9 @@ function checkCrossTenantRaises(
   }
 }
 
-/** A ui may listen to an org-less event: its channel is `delivery:
+/** A ui may listen to a tenant-less event: its channel is `delivery:
  *  broadcast`, so one message reaches every signed-in browser.  The event is
- *  then seen by every org, so it carries no masked field: no caller-specific
+ *  then seen by every tenant, so it carries no masked field: no caller-specific
  *  redaction applies to a broadcast. */
 function checkUiListeners(sys: SystemIR, diags: LoomDiagnostic[]): void {
   if (sys.tenancy === undefined) return;

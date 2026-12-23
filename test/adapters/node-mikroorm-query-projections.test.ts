@@ -52,7 +52,7 @@ system M {
   subdomain Sales {
     context Orders has handlers {
       enum OrderStatus { Draft Confirmed }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         total: money
         lineCount: int
@@ -321,8 +321,8 @@ system M {
   api A has routes(of: Sales)
   subdomain Sales {
     context Orders has handlers {
-      aggregate Tag has crud { label: string }
-      aggregate Order has crud {
+      aggregate Tag is optimisticallyConcurrent, has crud { label: string }
+      aggregate Order is optimisticallyConcurrent, has crud {
         owner: string
         total: money
         tags: Tag id[]
@@ -389,8 +389,8 @@ system M2 {
   api A has routes(of: Sales)
   subdomain Sales {
     context Orders has handlers {
-      aggregate Tag has crud { label: string }
-      aggregate Order has crud { owner: string  tags: Tag id[] }
+      aggregate Tag is optimisticallyConcurrent, has crud { label: string }
+      aggregate Order is optimisticallyConcurrent, has crud { owner: string  tags: Tag id[] }
       criterion OrdersTagged(t: Tag id) of Order = this.tags.contains(t)
       queryHandler ListOrdersTagged(t: Tag id): Order[] {
         let r = Order.all(OrdersTagged(t))

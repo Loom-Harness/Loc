@@ -90,7 +90,7 @@ describe("an unknown type reports as a type, not as a dangling reference", () =>
     // deployable's `contexts:`, … — is untouched.
     const { doc } = await parseString(`system T {
       subdomain S { context C {
-        aggregate Doc { title: string  derived display: string = "x" }
+        aggregate Doc is optimisticallyConcurrent { title: string  derived display: string = "x" }
       } }
       storage p { type: postgres }  resource r { for: C, kind: state, use: p }
       deployable api { platform: node, contexts: [C, Nope], dataSources: [r], port: 3000, serves: none
@@ -115,7 +115,7 @@ describe("an enum value in a variant-match arm points at the predicate form", ()
   const SRC = `system T {
     subdomain S { context C {
       enum Priority { Low, Urgent }
-      aggregate Ticket {
+      aggregate Ticket is optimisticallyConcurrent {
         priority: Priority
         derived display: string = "x"
         function slaHours(p: Priority): int = match p { Urgent => 4, Low => 48 }

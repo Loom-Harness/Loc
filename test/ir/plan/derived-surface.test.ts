@@ -16,12 +16,12 @@ const SRC = `
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order has crud { code: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
     }
   }
   subdomain Fulfilment {
     context Shipping has handlers {
-      aggregate Shipment has crud { carrier: string }
+      aggregate Shipment is optimisticallyConcurrent, has crud { carrier: string }
     }
   }
   api SalesApi has routes(of: Sales)

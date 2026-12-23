@@ -63,7 +63,7 @@ describe("provenanced-field storage capability validation", () => {
 system Shop {
   subdomain Core {
     context Ordering {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         total: int provenanced
         operation bump() { total := total + 1 }
       }

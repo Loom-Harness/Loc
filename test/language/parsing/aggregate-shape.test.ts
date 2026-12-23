@@ -88,7 +88,7 @@ describe("shape threads to the IR (aggregate + dataSource)", () => {
 system Sys {
   subdomain Sales {
     context Shopping {
-      aggregate Cart { name: string }
+      aggregate Cart is optimisticallyConcurrent { name: string }
       aggregate Ledger persistedAs: eventLog { note: string }
     }
   }

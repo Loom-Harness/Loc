@@ -84,10 +84,13 @@ describe("expected-failure entry result — node on MikroORM", () => {
   // `transactional`; drizzle's `transaction` does not exist on it.
   it("runs a routed handler's command in the EntityManager's transaction", async () => {
     const all = await generateSystemFiles(
-      readFileSync("test/fixtures/corpus/workflow-expected-failure.ddd", "utf8").replace(
-        "__PLATFORM__",
-        platformSource("node { persistence: mikroorm }"),
-      ),
+      // MikroORM renders no observer, so the fixture runs here without its
+      // change trail.
+      readFileSync("test/fixtures/corpus/workflow-expected-failure.ddd", "utf8")
+        .replace("is changeAudited, ", "is ")
+        // The fixture's own tests read the trail, so they stay behind.
+        .replace(/\n {2}test e2e[\s\S]*\n}\s*$/, "\n}\n")
+        .replace("__PLATFORM__", platformSource("node { persistence: mikroorm }")),
     );
     const key = [...all.keys()].find(
       (k) => /\/[\w-]+\/routes\.ts$/.test(k) && all.get(k)!.includes("handlerResult"),

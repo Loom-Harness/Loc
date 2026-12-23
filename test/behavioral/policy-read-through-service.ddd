@@ -13,10 +13,10 @@ system PolicyReadThroughService {
   user { id: string  role: string }
   subdomain Books {
     context Ledger has handlers {
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         holder: string
       }
-      aggregate Note has crud {
+      aggregate Note is optimisticallyConcurrent, has crud {
         text: string
       }
       policy {

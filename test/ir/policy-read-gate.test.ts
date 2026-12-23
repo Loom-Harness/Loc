@@ -22,7 +22,7 @@ system Sys {
   user { id: string role: string }
   subdomain S {
     context Tickets has handlers {
-      aggregate Ticket audited has crud { subject: string open: bool }
+      aggregate Ticket is changeAudited has crud { subject: string open: bool }
       ${policy}
     }
   }

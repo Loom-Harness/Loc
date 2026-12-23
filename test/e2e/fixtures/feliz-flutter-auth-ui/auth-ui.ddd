@@ -30,7 +30,7 @@ system Gatekeeper {
 
   subdomain Ops {
     context Work has handlers {
-      aggregate Job has crud {
+      aggregate Job is optimisticallyConcurrent, has crud {
         title: string
         status: string
         operation approve() requires currentUser.role == admin {
