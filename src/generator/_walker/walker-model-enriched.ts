@@ -11,6 +11,7 @@
 // (`test/system/walker-model-census.test.ts`).
 
 import { createRequestFields } from "../../ir/plan/create-request.js";
+import { instanceReadsOf } from "../../ir/plan/instance-view.js";
 import { createWireInvariants, operationWireInvariants } from "../../ir/plan/wire-invariants.js";
 import { workflowRequestParams } from "../../ir/plan/workflow-request.js";
 import type {
@@ -45,6 +46,7 @@ import {
   type WalkerModel,
   type WalkerOperation,
   type WalkerWorkflow,
+  walkerInstanceRead,
 } from "./walker-model.js";
 
 /** The model of a ui that reaches the given contexts.  `bcByAggregate` /
@@ -155,6 +157,19 @@ function buildModel(opts: {
         ?.repositories.find((r) => r.aggregateName === aggregate)
         ?.finds.find((f) => f.name === name),
     isPagedAll: (aggregate) => isPagedAllRead(aggregate, bcByAggregate),
+    instanceRead: (operation) => {
+      for (const { wf, home } of [...workflows.values()].sort((a, b) =>
+        a.wf.name.localeCompare(b.wf.name),
+      )) {
+        const bc = bcOf(home);
+        const read = instanceReadsOf(bc, wf.name).find((r) => r.operation === operation);
+        const record = read && bc.payloads.find((p) => p.name === read.record);
+        if (!record) continue;
+        const instance = bc.workflows.find((x) => x.name === wf.name)?.instanceWireShape ?? [];
+        return walkerInstanceRead(wf.name, home, record.fields, instance);
+      }
+      return undefined;
+    },
     readableProjectionSet: readableProjectionNames(contexts),
     listShapedProjections: listShapedProjectionNames(contexts),
     createRequestFields: (home, aggregate) => {
