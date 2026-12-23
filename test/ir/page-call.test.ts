@@ -91,6 +91,12 @@ describe("a page's call on an api operation", () => {
     ]);
   });
 
+  it("answers the list read's emitted token with the name a caller writes", async () => {
+    const diags = validateLoomModel(await lowered(system("NotesApi.allNote()")));
+    const hit = diags.find((d) => d.code === "loom.api-call-unknown-operation");
+    expect(hit?.message).toContain("The list read is `NotesApi.listNotes(");
+  });
+
   it("refuses a positional argument, an unknown name and a missing parameter", async () => {
     expect(await codes('NotesApi.createNote("x")')).toContain("loom.api-call-argument");
     expect(await codes('NotesApi.createNote(title: "x", colour: "r")')).toEqual([

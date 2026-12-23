@@ -797,7 +797,9 @@ Split the problem by where the rule lives:
 ### Calling an api operation
 
 A page or component calls an operation of an `api` through the api's own name, by the operation's
-operationId, with named arguments:
+operationId, with named arguments. The list read is named like its handler: `SalesApi.listOrders()`,
+where the plural is the one the `language` block declares, and the aggregate name as written without one.
+An api-bound resource calls it the same way (`orders.listOrders()`).
 
 ```ddd
 page Board {

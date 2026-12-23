@@ -320,6 +320,13 @@ system AC {
     expect(hits[0]!.message).toContain("no raw 'bogus' verb");
   });
 
+  it("the list read's emitted token is refused with the name a caller writes", async () => {
+    const diags = validateLoomModel(await enriched(apiSrc(`orders.allOrder()`)));
+    const hits = diags.filter((d) => d.code === "loom.resource-verb-invalid");
+    expect(hits).toHaveLength(1);
+    expect(hits[0]!.message).toContain("The list read is `orders.listOrder");
+  });
+
   it("the typed spelling is clean", async () => {
     const diags = validateLoomModel(await enriched(apiSrc(`orders.listOrder()`)));
     expect(diags.filter((d) => d.severity === "error")).toEqual([]);
