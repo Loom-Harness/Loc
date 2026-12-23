@@ -1,0 +1,40 @@
+// A command starts an event-sourced workflow: what its `create` emits is
+// appended to the instance's stream, so the instance reads back as their fold.
+system EventsourcedWorkflowCommandStart {
+  subdomain Shop {
+    context Sales has handlers {
+      aggregate Item { code: string  create(code: string) { code := code } }
+      event Counted { item: Item id, n: int }
+      workflow Tally persistedAs: eventLog {
+        itemId: Item id
+        total: int
+        create(itemId: Item id, n: int) { emit Counted { item: itemId, n: n } }
+        apply(c: Counted) { total := total + c.n }
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a command-started event-sourced workflow folds what its create emits" against d {
+    let item = api.items.create({ code: "a" })
+    api.tally.run({ itemId: item.id, n: 4 })
+    expect(api.tally.instances().count()).toBe(1)
+    expect(api.tally.instance(item).total).toBe(4)
+    expect(api.items.getById(item).code).toBe("a")
+    expect(api.items.all().items.length).toBe(1)
+  }
+}
+
+language Domain {
+  term Item { plural: Items }
+  term Tally { plural: Tallies }
+}

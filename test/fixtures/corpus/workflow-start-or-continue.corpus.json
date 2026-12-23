@@ -1,0 +1,5 @@
+{
+  "title": "`create(e: X)` and `on(e: X)` on one state-based workflow: the first event starts the instance, every later one continues it",
+  "doc": "workflow",
+  "backends": ["node"]
+}

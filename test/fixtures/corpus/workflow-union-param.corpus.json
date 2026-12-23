@@ -1,0 +1,5 @@
+{
+  "title": "a workflow `create` parameter of a named union is validated and decoded",
+  "doc": "workflow",
+  "backends": ["node"]
+}

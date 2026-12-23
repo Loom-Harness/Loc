@@ -1,0 +1,5 @@
+{
+  "title": "a root-level record as a workflow parameter, and text parsing, used by two contexts of one deployable",
+  "doc": "workflow",
+  "backends": ["node"]
+}

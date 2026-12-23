@@ -1,0 +1,5 @@
+{
+  "title": "a command-started `create` on a `persistedAs: eventLog` workflow appends the events it emits, and the instance folds them",
+  "doc": "workflow",
+  "backends": ["node"]
+}

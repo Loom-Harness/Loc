@@ -1,0 +1,48 @@
+// A workflow started by a command takes a named union: the tagged value is
+// validated on the wire, as on a handler route, and a body that is none of its
+// variants is refused before the workflow runs.
+system WorkflowUnionParam {
+  subdomain Shop {
+    context Sales has handlers {
+      payload Add { n: int }
+      payload Drop { m: int }
+      payload Change = Add or Drop
+      aggregate Item { qty: int  create(qty: int) { qty := qty }  operation add(n: int) { qty := qty + n } }
+      workflow Adjust {
+        create(item: Item id, change: Change) {
+          let x = Item.get(item)
+          x.add(1)
+        }
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a union parameter is decoded by its tag and a malformed one refused" against d {
+    let item = api.items.create({ qty: 5 })
+    api.adjust.run({ item: item.id, change: { type: "Add", n: 3 } })
+    expect(api.items.getById(item).qty).toBe(6)
+    api.adjust.run({ item: item.id, change: { type: "Drop", m: 2 } })
+    expect(api.items.getById(item).qty).toBe(7)
+    expect(api.adjust.run({ item: item.id, change: { type: "Other", n: 1 } })).toThrow(422)
+    expect(api.adjust.run({ item: item.id, change: { type: "Add" } })).toThrow(422)
+    expect(api.adjust.run({ item: item.id, change: "Add" })).toThrow(422)
+    expect(api.items.getById(item).qty).toBe(7)
+    api.items.add(item, { n: 1 })
+    expect(api.items.all().items.length).toBe(1)
+  }
+}
+
+language Domain {
+  term Item { plural: Items }
+  term Adjust { plural: Adjusts }
+}
