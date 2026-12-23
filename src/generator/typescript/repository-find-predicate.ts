@@ -48,14 +48,14 @@ import { DURATION_UNIT_MS, type DurationUnit } from "../../util/temporal.js";
 import { pgRoundHalfEven } from "../_expr/pg-intrinsics.js";
 import { renderPrincipalTest } from "../_expr/principal-term.js";
 import { refuseOutOfVocabulary } from "../_expr/target.js";
-import { ref } from "../_imports/symbol.js";
+import { ref, spellMarkers } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { barrel } from "./layout.js";
 import { TS_INTRINSIC_RENDERERS } from "./render-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
-import { TT } from "./ts-symbols.js";
+import { T, TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -70,46 +70,46 @@ const N = DOMAIN_NAMES.ts;
 // for the intrinsic completeness test.
 /** Half-even `round` as a drizzle `sql` tag over the rendered JS operands. */
 function drizzleRoundHalfEven(recv: string, places: string | undefined): string {
-  return `sql\`${pgRoundHalfEven(`\${${recv}}`, places === undefined ? undefined : `\${${places}}`)}\``;
+  return `${T.sql}\`${pgRoundHalfEven(`\${${recv}}`, places === undefined ? undefined : `\${${places}}`)}\``;
 }
 
 export const DRIZZLE_INTRINSIC_SQL: Record<string, (recv: string, args: string[]) => string> = {
-  "string.trim": (recv) => `sql\`trim(\${${recv}})\``,
-  "string.toUpper": (recv) => `sql\`upper(\${${recv}})\``,
-  "string.toLower": (recv) => `sql\`lower(\${${recv}})\``,
+  "string.trim": (recv) => `${T.sql}\`trim(\${${recv}})\``,
+  "string.toUpper": (recv) => `${T.sql}\`upper(\${${recv}})\``,
+  "string.toLower": (recv) => `${T.sql}\`lower(\${${recv}})\``,
   // Prefix match (tenancy-authorization-final-surface decision 2).  Anchored
   // `strpos` rather than `LIKE ${arg} || '%'`: the argument is a VALUE, so a
   // `%`/`_` inside it must match literally, and an anchored position test needs
   // no ESCAPE discipline to guarantee that.  `strpos(col, '')` is 1 on
   // Postgres, matching every host language's `startsWith("")`.
-  "string.startsWith": (recv, args) => `sql\`strpos(\${${recv}}, \${${args[0]}}) = 1\``,
-  "string.contains": (recv, args) => `sql\`strpos(\${${recv}}, \${${args[0]}}) > 0\``,
+  "string.startsWith": (recv, args) => `${T.sql}\`strpos(\${${recv}}, \${${args[0]}}) = 1\``,
+  "string.contains": (recv, args) => `${T.sql}\`strpos(\${${recv}}, \${${args[0]}}) > 0\``,
   // Numerics (A3) — int/long map to integer/bigint columns, decimal/money
   // both to `numeric`, so the same Postgres function applies per op.
   // `round` is half-even (`pgRoundHalfEven`: Postgres's own `round(numeric)`
   // rounds a half away from zero); LEAST/GREATEST are the two-value forms.
-  "int.abs": (recv) => `sql\`abs(\${${recv}})\``,
-  "long.abs": (recv) => `sql\`abs(\${${recv}})\``,
-  "decimal.abs": (recv) => `sql\`abs(\${${recv}})\``,
-  "money.abs": (recv) => `sql\`abs(\${${recv}})\``,
-  "int.min": (recv, args) => `sql\`least(\${${recv}}, \${${args[0]}})\``,
-  "long.min": (recv, args) => `sql\`least(\${${recv}}, \${${args[0]}})\``,
-  "decimal.min": (recv, args) => `sql\`least(\${${recv}}, \${${args[0]}})\``,
-  "money.min": (recv, args) => `sql\`least(\${${recv}}, \${${args[0]}})\``,
-  "int.max": (recv, args) => `sql\`greatest(\${${recv}}, \${${args[0]}})\``,
-  "long.max": (recv, args) => `sql\`greatest(\${${recv}}, \${${args[0]}})\``,
-  "decimal.max": (recv, args) => `sql\`greatest(\${${recv}}, \${${args[0]}})\``,
-  "money.max": (recv, args) => `sql\`greatest(\${${recv}}, \${${args[0]}})\``,
+  "int.abs": (recv) => `${T.sql}\`abs(\${${recv}})\``,
+  "long.abs": (recv) => `${T.sql}\`abs(\${${recv}})\``,
+  "decimal.abs": (recv) => `${T.sql}\`abs(\${${recv}})\``,
+  "money.abs": (recv) => `${T.sql}\`abs(\${${recv}})\``,
+  "int.min": (recv, args) => `${T.sql}\`least(\${${recv}}, \${${args[0]}})\``,
+  "long.min": (recv, args) => `${T.sql}\`least(\${${recv}}, \${${args[0]}})\``,
+  "decimal.min": (recv, args) => `${T.sql}\`least(\${${recv}}, \${${args[0]}})\``,
+  "money.min": (recv, args) => `${T.sql}\`least(\${${recv}}, \${${args[0]}})\``,
+  "int.max": (recv, args) => `${T.sql}\`greatest(\${${recv}}, \${${args[0]}})\``,
+  "long.max": (recv, args) => `${T.sql}\`greatest(\${${recv}}, \${${args[0]}})\``,
+  "decimal.max": (recv, args) => `${T.sql}\`greatest(\${${recv}}, \${${args[0]}})\``,
+  "money.max": (recv, args) => `${T.sql}\`greatest(\${${recv}}, \${${args[0]}})\``,
   "decimal.round": (recv, args) => drizzleRoundHalfEven(recv, args[0]),
   "money.round": (recv, args) => drizzleRoundHalfEven(recv, args[0]),
-  "decimal.floor": (recv) => `sql\`floor(\${${recv}})\``,
-  "money.floor": (recv) => `sql\`floor(\${${recv}})\``,
-  "decimal.ceil": (recv) => `sql\`ceil(\${${recv}})\``,
-  "money.ceil": (recv) => `sql\`ceil(\${${recv}})\``,
+  "decimal.floor": (recv) => `${T.sql}\`floor(\${${recv}})\``,
+  "money.floor": (recv) => `${T.sql}\`floor(\${${recv}})\``,
+  "decimal.ceil": (recv) => `${T.sql}\`ceil(\${${recv}})\``,
+  "money.ceil": (recv) => `${T.sql}\`ceil(\${${recv}})\``,
   // ---- datetime — midnight-UTC bucket (the daily-series grouping key).
   // `timestamptz` columns are stored in UTC, so `date_trunc('day', …)` cuts
   // the day at the UTC boundary, matching the in-memory snippet.
-  "datetime.startOfDay": (recv) => `sql\`date_trunc('day', \${${recv}})\``,
+  "datetime.startOfDay": (recv) => `${T.sql}\`date_trunc('day', \${${recv}})\``,
 };
 
 // IR expression → Drizzle expression
@@ -130,6 +130,9 @@ export const DRIZZLE_INTRINSIC_SQL: Record<string, (recv: string, args: string[]
 // the condition is a coded refusal, not a silent comment.  This sentence was
 // the last trace of the old behaviour.
 // ---------------------------------------------------------------------------
+
+/** A drizzle operator or aggregate function, as a symbol. */
+export const drizzleOp = (name: string): string => ref(tsNamed("drizzle-orm", name));
 
 const COMPARE_OP_TO_DRIZZLE: Record<string, string> = {
   "==": "eq",
@@ -199,22 +202,31 @@ function quantified(
   return undefined;
 }
 
-export function lowerToDrizzle(
+export interface DrizzleLoweringOptions {
+  /** How a `currentUser.<field>` reference renders.  Defaults to the bare
+   *  `currentUser` parameter (the per-find `where` path threads it in).  The
+   *  always-on capability-filter path passes `"requireCurrentUser()"` — the
+   *  ambient principal accessor — so no read method needs a `currentUser`
+   *  parameter (DEBT-01; the Drizzle analogue of EF Core reading
+   *  `RequestContext.Current` inside `HasQueryFilter`). */
+  principalAccessor?: string;
+}
+
+/** {@link lowerToDrizzle} for a module whose imports are derived from use: each
+ *  drizzle operator and the `schema` namespace is a symbol. */
+export function lowerToDrizzleSymbols(
   expr: ExprIR,
   tableName: string,
   ctx: EnrichedBoundedContextIR,
-  opts?: {
-    /** How a `currentUser.<field>` reference renders.  Defaults to the bare
-     *  `currentUser` parameter (the per-find `where` path threads it in).  The
-     *  always-on capability-filter path passes `"requireCurrentUser()"` — the
-     *  ambient principal accessor — so no read method needs a `currentUser`
-     *  parameter (DEBT-01; the Drizzle analogue of EF Core reading
-     *  `RequestContext.Current` inside `HasQueryFilter`). */
-    principalAccessor?: string;
-  },
+  opts?: DrizzleLoweringOptions,
 ): DrizzleLowering | null {
   const principal = opts?.principalAccessor ?? "currentUser";
   const ops = new Set<string>();
+  /** A drizzle operator, as a symbol. */
+  const op = (name: string): string => {
+    ops.add(name);
+    return drizzleOp(name);
+  };
   /** The table each in-scope `exists … as <row>` binding reads. */
   const rows = new Map<string, string>();
   // The match-everything filter (`criterion All of T = true`): a whole `where`
@@ -223,11 +235,16 @@ export function lowerToDrizzle(
   const whole = expr.kind === "paren" ? expr.inner : expr;
   if (whole.kind === "literal" && whole.lit === "bool" && whole.value === "true") {
     ops.add("sql");
-    return { expr: "sql`true`", ops };
+    return { expr: `${T.sql}\`true\``, ops };
   }
   const text = lowerExpr(expr);
   if (text === null) return null;
   return { expr: text, ops };
+
+  /** The term no row satisfies: a column that is both NULL and not. */
+  function noRow(col: string): string {
+    return `${op("and")}(${op("isNull")}(${col}), ${op("isNotNull")}(${col}))`;
+  }
 
   function lowerExpr(e: ExprIR): string | null {
     if (e.kind === "paren") return lowerExpr(e.inner);
@@ -235,15 +252,11 @@ export function lowerToDrizzle(
     // a missing arm is a `tsc` error here, not a silent authorization bypass.
     if (e.kind === "authz-filter") {
       switch (e.filter.kind) {
-        // DENY carve-out (authorization — deny-wins).  An always-false
-        // term: a column can't be both NULL and NOT NULL, so
-        // `and(isNull(id), isNotNull(id))` matches no row.  Self-contained (uses
-        // the always-present `id` column and standard Drizzle ops), so it needs
-        // no `sql` import and works on any table.
+        // DENY carve-out (authorization — deny-wins): the always-present `id`
+        // column under `noRow`, which works on any table.
         case "deny": {
-          for (const op of ["and", "isNull", "isNotNull"]) ops.add(op);
-          const idCol = `schema.${tableName}.id`;
-          return `and(isNull(${idCol}), isNotNull(${idCol}))`;
+          const idCol = `${T.schema}.${tableName}.id`;
+          return noRow(idCol);
         }
         default: {
           const _exhaustive: never = e.filter.kind;
@@ -263,12 +276,11 @@ export function lowerToDrizzle(
     {
       const selfScope = guidFromStringSelfScope(e);
       if (selfScope) {
-        for (const op of ["eq", "and", "isNull", "isNotNull"]) ops.add(op);
-        const idCol = `schema.${tableName}.id`;
+        const idCol = `${T.schema}.${tableName}.id`;
         const claim = `${principal}.${selfScope.claim}`;
         return (
-          `(${GUID_CLAIM_RE_LITERAL}.test(${claim}) ? eq(${idCol}, ${claim}) ` +
-          `: and(isNull(${idCol}), isNotNull(${idCol})))`
+          `(${GUID_CLAIM_RE_LITERAL}.test(${claim}) ? ${op("eq")}(${idCol}, ${claim}) ` +
+          `: ${noRow(idCol)})`
         );
       }
     }
@@ -279,8 +291,7 @@ export function lowerToDrizzle(
         const r = lowerExpr(e.right);
         if (l === null || r === null) return null;
         const fn = e.op === "&&" ? "and" : "or";
-        ops.add(fn);
-        return `${fn}(${l}, ${r})`;
+        return `${op(fn)}(${l}, ${r})`;
       }
       // An id column against the operating org compares as text (see
       // `idColumnVsOperatingOrg`).
@@ -291,7 +302,7 @@ export function lowerToDrizzle(
           const org = renderValue(orgCmp.org);
           if (col === null || org === null) return null;
           ops.add("sql");
-          return `sql\`\${${col}}::text ${orgCmp.negated ? "<>" : "="} \${${org}}\``;
+          return `${T.sql}\`\${${col}}::text ${orgCmp.negated ? "<>" : "="} \${${org}}\``;
         }
       }
       // An id column against a row's `tenantId` compares as text too (see
@@ -303,7 +314,7 @@ export function lowerToDrizzle(
           const tenant = renderColumnRef(tenantCmp.tenant);
           if (col === null || tenant === null) return null;
           ops.add("sql");
-          return `sql\`\${${col}}::text ${tenantCmp.negated ? "<>" : "="} \${${tenant}}\``;
+          return `${T.sql}\`\${${col}}::text ${tenantCmp.negated ? "<>" : "="} \${${tenant}}\``;
         }
       }
       // A principal term (`currentUser.role == agent`) reads no column: its
@@ -322,7 +333,7 @@ export function lowerToDrizzle(
           });
           if (test === null) return null;
           ops.add("sql");
-          return `(${test} ? sql\`true\` : sql\`false\`)`;
+          return `(${test} ? ${T.sql}\`true\` : ${T.sql}\`false\`)`;
         }
       }
       const drizzleFn = COMPARE_OP_TO_DRIZZLE[e.op];
@@ -340,8 +351,7 @@ export function lowerToDrizzle(
           const col = renderColumnRef(nullTest.operand);
           if (col === null) return null;
           const fn = nullTest.negated ? "isNotNull" : "isNull";
-          ops.add(fn);
-          return `${fn}(${col})`;
+          return `${op(fn)}(${col})`;
         }
       }
       // A5 temporal — a `datetime ± duration` side is an sql`…` fragment
@@ -357,8 +367,7 @@ export function lowerToDrizzle(
           const l = lT ?? renderColumnRef(e.left) ?? renderValue(e.left);
           const r = rT ?? renderColumnRef(e.right) ?? renderValue(e.right);
           if (l === null || r === null) return null;
-          ops.add(drizzleFn);
-          return `${drizzleFn}(${l}, ${r})`;
+          return `${op(drizzleFn)}(${l}, ${r})`;
         }
       }
       // Drizzle's operator vocabulary is `<fn>(<column>, <value>)` — there is
@@ -382,7 +391,6 @@ export function lowerToDrizzle(
       // value, so the other side renders as its column reference.
       const valueExpr = renderValue(oriented.value) ?? renderColumnRef(oriented.value);
       if (colExpr === null || valueExpr === null) return null;
-      ops.add(orientedFn);
       // A NULLABLE value operand — `this.techId == currentUser.techId` with the
       // claim declared `Technician id?`, or an optional find param.  Drizzle
       // types the value slot `column | value` with no `null`, so binding it
@@ -396,23 +404,20 @@ export function lowerToDrizzle(
       if (isNullableValue(oriented.value)) {
         let onNull: string;
         if (oriented.op === "==") {
-          ops.add("isNull");
-          onNull = `isNull(${colExpr})`;
+          onNull = `${op("isNull")}(${colExpr})`;
         } else if (oriented.op === "!=") {
-          ops.add("isNotNull");
-          onNull = `isNotNull(${colExpr})`;
+          onNull = `${op("isNotNull")}(${colExpr})`;
         } else {
-          for (const op of ["and", "isNull", "isNotNull"]) ops.add(op);
-          onNull = `and(isNull(${colExpr}), isNotNull(${colExpr}))`;
+          onNull = noRow(colExpr);
         }
         // TS narrows a member chain rooted at an identifier (`currentUser.x`)
         // but not one rooted at a CALL (`requireCurrentUser().x`, the
         // capability-filter accessor), so the non-null branch asserts what the
         // ternary just tested.
         const narrowed = valueExpr.includes("(") ? `${valueExpr}!` : valueExpr;
-        return `(${valueExpr} == null ? ${onNull} : ${orientedFn}(${colExpr}, ${numericBinding(oriented.value, narrowed, colExpr)}))`;
+        return `(${valueExpr} == null ? ${onNull} : ${op(orientedFn)}(${colExpr}, ${numericBinding(oriented.value, narrowed, colExpr)}))`;
       }
-      return `${orientedFn}(${colExpr}, ${numericBinding(oriented.value, valueExpr, colExpr)})`;
+      return `${op(orientedFn)}(${colExpr}, ${numericBinding(oriented.value, valueExpr, colExpr)})`;
     }
     if (e.kind === "unary" && e.op === "!") {
       // A bare boolean column under `!` — `!this.isDeleted` — has no
@@ -421,14 +426,11 @@ export function lowerToDrizzle(
       // by the bare-boolean fallback at the end of this function.)
       const col = booleanColumnRef(e.operand);
       if (col) {
-        ops.add("not");
-        ops.add("eq");
-        return `not(eq(${col}, true))`;
+        return `${op("not")}(${op("eq")}(${col}, true))`;
       }
       const inner = lowerExpr(e.operand);
       if (inner === null) return null;
-      ops.add("not");
-      return `not(${inner})`;
+      return `${op("not")}(${inner})`;
     }
     // `this.<refColl>.contains(x)` — membership over a reference
     // collection.  Lowers to a subquery over the field's join table:
@@ -451,13 +453,11 @@ export function lowerToDrizzle(
       const joinConst = joinTableConstName(assoc);
       const ownerCol = joinColumnName(assoc.ownerFk);
       const targetCol = joinColumnName(assoc.targetFk);
-      ops.add("inArray");
-      ops.add("eq");
       ops.add("sql");
       // A `sql` subquery, not `db.select(…)`: the predicate is also rendered
       // where no repository handle is in scope (a reified criterion function,
       // the `db/read-scopes` helpers).
-      return `inArray(schema.${tableName}.id, sql\`(select \${schema.${joinConst}.${ownerCol}} from \${schema.${joinConst}} where \${eq(schema.${joinConst}.${targetCol}, ${arg})})\`)`;
+      return `${op("inArray")}(${T.schema}.${tableName}.id, ${T.sql}\`(select \${${T.schema}.${joinConst}.${ownerCol}} from \${${T.schema}.${joinConst}} where \${${op("eq")}(${T.schema}.${joinConst}.${targetCol}, ${arg})})\`)`;
     }
     // A bool-returning queryable intrinsic standing alone in a boolean
     // position (`filter this.code.startsWith(p)`).  Its SQL snippet already
@@ -477,8 +477,7 @@ export function lowerToDrizzle(
     // (`filter this.isActive`) — lower to `eq(col, true)`.
     const boolCol = booleanColumnRef(e);
     if (boolCol) {
-      ops.add("eq");
-      return `eq(${boolCol}, true)`;
+      return `${op("eq")}(${boolCol}, true)`;
     }
     return null;
   }
@@ -502,16 +501,15 @@ export function lowerToDrizzle(
     if (shadowed === undefined) rows.delete(e.binding);
     else rows.set(e.binding, shadowed);
     if (pred === null) return null;
-    const scope = drizzleScopeConjuncts(inner, innerCtx);
+    const scope = scopeConjuncts(inner, innerCtx);
     const dropped = new Set(e.ignoring ?? []);
     const filters = scope.filters.filter(
       (f) => f.capability === undefined || !dropped.has(f.capability),
     );
     const terms = [pred, ...(scope.kind ? [scope.kind] : []), ...filters.map((f) => f.expr)];
     ops.add("sql");
-    const where = terms.length === 1 ? pred : `and(${terms.join(", ")})`;
-    if (terms.length > 1) ops.add("and");
-    return `sql\`exists (select 1 from \${schema.${innerTable}} where \${${where}})\``;
+    const where = terms.length === 1 ? pred : `${op("and")}(${terms.join(", ")})`;
+    return `${T.sql}\`exists (select 1 from \${${T.schema}.${innerTable}} where \${${where}})\``;
   }
 
   /** A `this.<field>` (or bare `this-prop` ref) whose type is the
@@ -530,7 +528,7 @@ export function lowerToDrizzle(
     // column in a boolean slot stays the (correctly rejected) shape it was.
     if (e.kind === "member" && isBool(e.memberType)) return renderColumnRef(e);
     if (e.kind === "ref" && e.refKind === "this-prop" && isBool(e.type)) {
-      return `schema.${tableName}.${e.name}`;
+      return `${T.schema}.${tableName}.${e.name}`;
     }
     return null;
   }
@@ -565,7 +563,7 @@ export function lowerToDrizzle(
     // by the table, and a nested interval fragment must NOT be cast — the
     // suffix would bind to `make_interval(...)`, not to the sum.
     const sideSql = column !== null ? `\${${side}}` : `\${${side}}::timestamptz`;
-    return `sql\`${sideSql} ${e.op} make_interval(${MAKE_INTERVAL_ARG[dur.unit]} => \${${amount}})\``;
+    return `${T.sql}\`${sideSql} ${e.op} make_interval(${MAKE_INTERVAL_ARG[dur.unit]} => \${${amount}})\``;
   }
 
   function renderColumnRef(e: ExprIR): string | null {
@@ -593,13 +591,13 @@ export function lowerToDrizzle(
     // `this.field` — direct column access.  In the IR this is a
     // `member` over the `this` literal.
     if (e.kind === "member" && e.receiver.kind === "this") {
-      return `schema.${tableName}.${e.member}`;
+      return `${T.schema}.${tableName}.${e.member}`;
     }
     // `s.field` / `s.vo.sub` on an `exists … as s` row — a column of the
     // quantified aggregate's table.
     if (e.kind === "member" && e.receiver.kind === "ref" && e.receiver.refKind === "row") {
       const t = rows.get(e.receiver.name);
-      return t ? `schema.${t}.${e.member}` : null;
+      return t ? `${T.schema}.${t}.${e.member}` : null;
     }
     if (
       e.kind === "member" &&
@@ -608,7 +606,7 @@ export function lowerToDrizzle(
       e.receiver.receiver.refKind === "row"
     ) {
       const t = rows.get(e.receiver.receiver.name);
-      return t ? `schema.${t}.${e.receiver.member}_${e.member}` : null;
+      return t ? `${T.schema}.${t}.${e.receiver.member}_${e.member}` : null;
     }
     // `this.field.subField` (value-object member access).  Schema
     // flattens VO fields into `<field>_<subField>` columns.
@@ -617,12 +615,12 @@ export function lowerToDrizzle(
       e.receiver.kind === "member" &&
       e.receiver.receiver.kind === "this"
     ) {
-      return `schema.${tableName}.${e.receiver.member}_${e.member}`;
+      return `${T.schema}.${tableName}.${e.receiver.member}_${e.member}`;
     }
     // Bare-identifier reference to a `this` property (the validator
     // resolves these to `this-prop`).
     if (e.kind === "ref" && e.refKind === "this-prop") {
-      return `schema.${tableName}.${e.name}`;
+      return `${T.schema}.${tableName}.${e.name}`;
     }
     return null;
   }
@@ -645,7 +643,7 @@ export function lowerToDrizzle(
    *  intrinsic, `round(price, 2)`) drizzle takes any value, so it binds as
    *  rendered — as does anything else. */
   function numericBinding(e: ExprIR, rendered: string, column: string): string {
-    if (column.startsWith("sql`")) return rendered;
+    if (column.startsWith(T.sql)) return rendered;
     if (e.kind === "paren") return numericBinding(e.inner, rendered, column);
     if (e.kind === "literal") {
       return e.lit === "decimal" && rendered === e.value ? JSON.stringify(e.value) : rendered;
@@ -752,6 +750,18 @@ export function lowerToDrizzle(
     void ctx;
     return null;
   }
+}
+
+/** An expression as a drizzle predicate in plain text, for a module that keeps
+ *  its own import lines.  Null for a shape drizzle cannot express. */
+export function lowerToDrizzle(
+  expr: ExprIR,
+  tableName: string,
+  ctx: EnrichedBoundedContextIR,
+  opts?: DrizzleLoweringOptions,
+): DrizzleLowering | null {
+  const lowered = lowerToDrizzleSymbols(expr, tableName, ctx, opts);
+  return lowered && { expr: spellMarkers(lowered.expr), ops: lowered.ops };
 }
 
 // ---------------------------------------------------------------------------
@@ -899,6 +909,13 @@ export interface DrizzleScopeConjunct {
   capability?: string;
 }
 
+/** Every conjunct of one aggregate's read scope. */
+export interface DrizzleScopeConjuncts {
+  kind: string | null;
+  filters: DrizzleScopeConjunct[];
+  guarded: DrizzleScopeConjunct[];
+}
+
 /** The lowered conjuncts of `agg`'s read scope, for the helper's body, bypass not
  *  applied:
  *
@@ -914,14 +931,33 @@ export interface DrizzleScopeConjunct {
 export function drizzleScopeConjuncts(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
-): { kind: string | null; filters: DrizzleScopeConjunct[]; guarded: DrizzleScopeConjunct[] } {
+): DrizzleScopeConjuncts {
+  const { kind, filters, guarded } = scopeConjuncts(agg, ctx);
+  const spelled = (c: DrizzleScopeConjunct): DrizzleScopeConjunct => ({
+    ...c,
+    expr: spellMarkers(c.expr),
+  });
+  return {
+    kind: kind === null ? null : spellMarkers(kind),
+    filters: filters.map(spelled),
+    guarded: guarded.map(spelled),
+  };
+}
+
+/** The same conjuncts, each imported name a symbol. */
+function scopeConjuncts(
+  agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
+): DrizzleScopeConjuncts {
   const tableName = repoTableName(agg, ctx);
   const scope = drizzleReadScope(agg, ctx);
   const kind = readDiscriminator(scope);
   const runtimeStore = agg.builtin ? runtimeTableStore(agg.name) : undefined;
   const lower = (predicate: ExprIR, on: string): string =>
     (
-      lowerToDrizzle(predicate, tableName, ctx, { principalAccessor: "requireCurrentUser()" }) ??
+      lowerToDrizzleSymbols(predicate, tableName, ctx, {
+        principalAccessor: `${T.requireCurrentUser}()`,
+      }) ??
       // Dropping this would ship unfiltered reads — a hard stop, not a fallback.
       refuseOutOfVocabulary("drizzle-predicate", `read restriction on '${on}'`)
     ).expr;
@@ -938,7 +974,7 @@ export function drizzleScopeConjuncts(
       ...cap(r.capability),
     })),
     guarded: scope.subtypeRestrictions.map((g) => ({
-      expr: `or(not(${drizzleDiscriminatorEq(tableName, g.discriminator)}), ${lower(g.restriction.predicate!, g.restriction.declaredOn)})`,
+      expr: `${drizzleOp("or")}(${drizzleOp("not")}(${drizzleDiscriminatorEq(tableName, g.discriminator)}), ${lower(g.restriction.predicate!, g.restriction.declaredOn)})`,
       ...cap(g.restriction.capability),
     })),
   };
@@ -959,7 +995,7 @@ function builtinRowsScope(
   tableName: string,
 ): string {
   const events = JSON.stringify(ctx.events.map((e) => e.name));
-  return `and(isNotNull(schema.${tableName}.${b.presentWhen}), inArray(schema.${tableName}.${b.eventField}, ${events}))`;
+  return `${T.and}(${drizzleOp("isNotNull")}(${T.schema}.${tableName}.${b.presentWhen}), ${drizzleOp("inArray")}(${T.schema}.${tableName}.${b.eventField}, ${events}))`;
 }
 
 // ---------------------------------------------------------------------------
@@ -1034,7 +1070,7 @@ export function drizzleStreamScopeConjuncts(
 /** The one drizzle spelling of a TPH discriminator scope: `kind = '<value>'`
  *  over the shared table. */
 export function drizzleDiscriminatorEq(tableName: string, kind: string): string {
-  return `eq(schema.${tableName}.kind, ${JSON.stringify(kind)})`;
+  return `${T.eq}(${T.schema}.${tableName}.kind, ${JSON.stringify(kind)})`;
 }
 
 /** True when any restriction a read of `agg` applies reads the principal
