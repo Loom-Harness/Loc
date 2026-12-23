@@ -149,6 +149,13 @@ resource ordersDb {
 }
 ```
 
+An entry names a field stored as a column of that name. A field with none is
+refused (`loom.resource-index-no-column`): a reference collection (`X id[]`, a
+join table already indexed on the referenced id), a value object (one column per
+field) or a value-object collection (a child table), any field of a
+`shape: document` or event-sourced aggregate, and a contained part's field under
+`shape: embedded`.
+
 These feed `manualIndexes` in the IR and land as `CREATE INDEX` in the derived
 migration. The advisory lint `loom.index-suggestion` (D-INDEX-SUGGEST) flags
 frequently-filtered columns that have no covering index — a hint to add one here.
