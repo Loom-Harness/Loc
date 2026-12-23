@@ -39,7 +39,7 @@
     {
       "seq": 3,
       "method": "POST",
-      "path": "/api/workflows/bump_all",
+      "path": "/api/bump-all",
       "status": 204,
       "body": ""
     },
@@ -143,37 +143,9 @@
           "auditId": "<volatile:key>",
           "changes": [
             {
-              "after": 112,
+              "after": 1,
               "before": 0,
               "field": "n"
-            },
-            {
-              "after": {
-                "lineage": {
-                  "computedValue": 336,
-                  "inputs": [
-                    {
-                      "path": "n",
-                      "value": 112
-                    },
-                    {
-                      "path": "per",
-                      "value": 3
-                    }
-                  ],
-                  "snapshotId": "<volatile:key>",
-                  "target": {
-                    "field": "total",
-                    "type": "Counter"
-                  }
-                },
-                "value": 336
-              },
-              "before": {
-                "lineage": null,
-                "value": 0
-              },
-              "field": "total"
             }
           ],
           "correlationId": "<volatile:key>",
@@ -186,37 +158,9 @@
           "auditId": "<volatile:key>",
           "changes": [
             {
-              "after": 112,
+              "after": 11,
               "before": 1,
               "field": "n"
-            },
-            {
-              "after": {
-                "lineage": {
-                  "computedValue": 336,
-                  "inputs": [
-                    {
-                      "path": "n",
-                      "value": 112
-                    },
-                    {
-                      "path": "per",
-                      "value": 3
-                    }
-                  ],
-                  "snapshotId": "<volatile:key>",
-                  "target": {
-                    "field": "total",
-                    "type": "Counter"
-                  }
-                },
-                "value": 336
-              },
-              "before": {
-                "lineage": null,
-                "value": 0
-              },
-              "field": "total"
             }
           ],
           "correlationId": "<volatile:key>",
@@ -229,22 +173,17 @@
           "auditId": "<volatile:key>",
           "changes": [
             {
-              "after": 112,
-              "before": 11,
-              "field": "n"
-            },
-            {
               "after": {
                 "lineage": {
-                  "computedValue": 336,
+                  "computedValue": 22,
                   "inputs": [
                     {
                       "path": "n",
-                      "value": 112
+                      "value": 11
                     },
                     {
                       "path": "per",
-                      "value": 3
+                      "value": 2
                     }
                   ],
                   "snapshotId": "<volatile:key>",
@@ -253,7 +192,7 @@
                     "type": "Counter"
                   }
                 },
-                "value": 336
+                "value": 22
               },
               "before": {
                 "lineage": null,
@@ -272,54 +211,9 @@
           "auditId": "<volatile:key>",
           "changes": [
             {
-              "after": 112,
+              "after": 12,
               "before": 11,
               "field": "n"
-            },
-            {
-              "after": {
-                "lineage": {
-                  "computedValue": 336,
-                  "inputs": [
-                    {
-                      "path": "n",
-                      "value": 112
-                    },
-                    {
-                      "path": "per",
-                      "value": 3
-                    }
-                  ],
-                  "snapshotId": "<volatile:key>",
-                  "target": {
-                    "field": "total",
-                    "type": "Counter"
-                  }
-                },
-                "value": 336
-              },
-              "before": {
-                "lineage": {
-                  "computedValue": 22,
-                  "inputs": [
-                    {
-                      "path": "n",
-                      "value": 11
-                    },
-                    {
-                      "path": "per",
-                      "value": 2
-                    }
-                  ],
-                  "snapshotId": "<volatile:key>",
-                  "target": {
-                    "field": "total",
-                    "type": "Counter"
-                  }
-                },
-                "value": 22
-              },
-              "field": "total"
             }
           ],
           "correlationId": "<volatile:key>",
@@ -335,51 +229,6 @@
               "after": 112,
               "before": 12,
               "field": "n"
-            },
-            {
-              "after": {
-                "lineage": {
-                  "computedValue": 336,
-                  "inputs": [
-                    {
-                      "path": "n",
-                      "value": 112
-                    },
-                    {
-                      "path": "per",
-                      "value": 3
-                    }
-                  ],
-                  "snapshotId": "<volatile:key>",
-                  "target": {
-                    "field": "total",
-                    "type": "Counter"
-                  }
-                },
-                "value": 336
-              },
-              "before": {
-                "lineage": {
-                  "computedValue": 22,
-                  "inputs": [
-                    {
-                      "path": "n",
-                      "value": 11
-                    },
-                    {
-                      "path": "per",
-                      "value": 2
-                    }
-                  ],
-                  "snapshotId": "<volatile:key>",
-                  "target": {
-                    "field": "total",
-                    "type": "Counter"
-                  }
-                },
-                "value": 22
-              },
-              "field": "total"
             }
           ],
           "correlationId": "<volatile:key>",

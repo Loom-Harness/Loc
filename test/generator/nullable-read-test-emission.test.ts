@@ -21,7 +21,7 @@ system NS {
       aggregate Order has crud {
         code: string
         note: string?
-        contains shipment: Shipment
+        contains shipment: Shipment?
         entity Shipment { carrier: string  trackingCode: string }
         operation ship(carrier: string, tracking: string) {
           shipment := Shipment { carrier: carrier, trackingCode: tracking }

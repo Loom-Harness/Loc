@@ -9,54 +9,5 @@
     "unattributed": [
       "api.archiveRun.run (no such aggregate)"
     ]
-  },
-  "behavioural": {
-    "xfail": {
-      "dotnet": {
-        "//": "A frozen backend saves at each loop iteration and branch end, so the failure keeps the earlier write.",
-        "issue": "#6914",
-        "expect": "fail",
-        "tests": {
-          "a workflow that fails part-way keeps none of its writes and leaves no instance row": "archived"
-        },
-        "reason": "frozen target: a workflow body's one end commit renders on node only"
-      },
-      "dapper": {
-        "//": "A frozen backend saves at each loop iteration and branch end, so the failure keeps the earlier write.",
-        "issue": "#6914",
-        "expect": "fail",
-        "tests": {
-          "a workflow that fails part-way keeps none of its writes and leaves no instance row": "archived"
-        },
-        "reason": "frozen target: a workflow body's one end commit renders on node only"
-      },
-      "java": {
-        "//": "A frozen backend saves at each loop iteration and branch end, so the failure keeps the earlier write.",
-        "issue": "#6914",
-        "expect": "fail",
-        "tests": {
-          "a workflow that fails part-way keeps none of its writes and leaves no instance row": "archived"
-        },
-        "reason": "frozen target: a workflow body's one end commit renders on node only"
-      },
-      "python": {
-        "//": "A frozen backend saves at each loop iteration and branch end, so the failure keeps the earlier write.",
-        "issue": "#6914",
-        "expect": "fail",
-        "tests": {
-          "a workflow that fails part-way keeps none of its writes and leaves no instance row": "archived"
-        },
-        "reason": "frozen target: a workflow body's one end commit renders on node only"
-      },
-      "elixir": {
-        "//": "A frozen backend saves at each loop iteration and branch end, so the failure keeps the earlier write.",
-        "issue": "#6914",
-        "expect": "fail",
-        "tests": {
-          "a workflow that fails part-way keeps none of its writes and leaves no instance row": "archived"
-        },
-        "reason": "frozen target: a workflow body's one end commit renders on node only"
-      }
-    }
   }
 }

@@ -1,11 +1,11 @@
-// A workflow that calls a provenanced operation on a row it saves INSIDE a
+// A command handler that calls a provenanced operation on a row it saves INSIDE a
 // block — a `for-each` iteration, an `if let` branch — must drain that row's
 // lineage into `provenance_records` where the binding is still in scope, right
 // after its save.  The exit flush only sees `savesAtExit`, so without the
 // block-level flush those writes are silently dropped.
 //
-// String tier: provenance rows have no wire surface a behavioural leg can read
-// back, and the flush is wiring no booted leg observes today.
+// String tier: the `if let` arm's wiring, which no booted leg observes; the loop's
+// rows are read back in `test/behavioral/handler-history.mjs`.
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
@@ -25,22 +25,20 @@ system OrderingSystem {
       retrieval ByRef(r: string) of Order {
         where RefIs(r)
       }
-      workflow repriceAll transactional {
-        create(ref: string, price: int) {
-          let xs = Order.all(ByRef(ref))
+      command RepriceAll { ref: string  price: int }
+      commandHandler RepriceAll(cmd: RepriceAll) {
+          let xs = Order.all(ByRef(cmd.ref))
           for o in xs {
-            o.reprice(price)
+            o.reprice(cmd.price)
           }
-        }
       }
-      workflow repriceOne {
-        create(orderId: Order id, price: int) {
-          if let o = Order.find(orderId) {
-            o.reprice(price)
+      command RepriceOne { orderId: Order id  price: int }
+      commandHandler RepriceOne(cmd: RepriceOne) {
+          if let o = Order.find(cmd.orderId) {
+            o.reprice(cmd.price)
           } else {
             notFound
           }
-        }
       }
     }
   }
@@ -50,35 +48,23 @@ system OrderingSystem {
   deployable d { platform: node, contexts: [Ordering], dataSources: [orderingState], port: 4000 serves: OrderingApi }
 }`;
 
-async function workflowsTs(): Promise<string> {
+/** The body of one record's dispatch function. */
+async function dispatchOf(record: string): Promise<string> {
   const files = await generateSystemFiles(withPlurals(model));
-  const key = [...files.keys()].find((k) => k.endsWith("host/workflows.ts"));
-  expect(key, "host/workflows.ts emitted").toBeDefined();
-  return files.get(key!)!;
+  const src = files.get("d/ordering/dispatch.ts") ?? "";
+  const start = src.indexOf(`function dispatch${record}(`);
+  expect(start, `dispatch${record} emitted`).toBeGreaterThan(-1);
+  return src.slice(start, src.indexOf("\n}\n", start));
 }
 
-/** The text of one workflow's route, from its started log to the next one. */
-function routeOf(file: string, wf: string): string {
-  const start = file.indexOf(`workflow: "${wf}"`);
-  expect(start, `${wf} route emitted`).toBeGreaterThan(-1);
-  const next = file.indexOf(`event: "workflow_started"`, start + 1);
-  return file.slice(start, next === -1 ? undefined : next);
-}
+const FLUSH =
+  "o\\.reprice\\(cmd\\.price\\);\\s*await orders\\.save\\(o\\);\\s*const __prov\\d+ = o\\.drainProv\\(\\);\\s*const __provCtx\\d+ = requestContext\\(\\);\\s*for \\(const t of __prov\\d+\\) \\{\\s*await tx\\.insert\\(schema\\.provenanceRecordsOf\\.Ordering\\.Order\\)";
 
-describe("node workflow — provenance flush for a save inside a block", () => {
-  it("a for-each iteration's save drains the row's lineage on the transaction, inside the loop", async () => {
-    const route = routeOf(await workflowsTs(), "repriceAll");
-    expect(route).toMatch(
-      /for \(const o of xs\) \{\s*o\.reprice\(price\);\s*await orders\.save\(o\);\s*const reqCtx = requestContext\(\);\s*for \(const t of o\.drainProv\(\)\) \{\s*await tx\.insert\(schema\.provenanceRecordsOf\.Ordering\.Order\)/,
-    );
-    expect(route).toContain("await runInChildContext(async () => {");
-  });
-
-  it("an if-let branch's save stages the row and its lineage for the end commit", async () => {
-    const route = routeOf(await workflowsTs(), "repriceOne");
-    expect(route).toMatch(
-      /if \(o !== null\) \{\s*o\.reprice\(price\);\s*orders\.keep\(o\);\s*__writes\.push\(async \(tx\) => \{\s*await new OrderRepository\(tx, __deferred\)\.save\(o\);\s*const reqCtx = requestContext\(\);\s*for \(const t of o\.drainProv\(\)\) \{\s*await tx\.insert\(schema\.provenanceRecordsOf\.Ordering\.Order\)/,
-    );
-    expect(route).toContain("await runInChildContext(async () => {");
+describe("node command handler — provenance flush for a save inside a block", () => {
+  it.each([
+    ["RepriceAll", "for \\(const o of xs\\) \\{"],
+    ["RepriceOne", "if \\(o !== null\\) \\{"],
+  ])("%s drains the row's lineage right after its save, inside the block", async (record, open) => {
+    expect(await dispatchOf(record)).toMatch(new RegExp(`${open}[^}]*\\}\\);[\\s\\S]*?${FLUSH}`));
   });
 });

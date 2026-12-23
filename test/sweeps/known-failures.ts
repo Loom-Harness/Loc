@@ -11,18 +11,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   // ── Node: a type in a position ──────────────────────────────────────────
   {
     issue: "#7864",
-    what: "a `File[]` read back from its column is `unknown[]`",
-    error: /repository\.ts:\d+ TS23(?:22|45) .*'unknown\[\]'/,
-    cells: [
-      "type/{aggregateField,partField,valueObjectField,payloadField,unionPayloadField,eventField}.File.list",
-      "type/{operationParam,operationReturn,createParam,domainService,functionAndDerived}.File.list",
-      "type/{workflowParam,commandField,handlerParam,handlerReturn,criterionParam}.File.list",
-      "type/{foldedProjection,queryProjection,workflowState}.File.list",
-      "storage/{embedded,mikroorm}.File.list",
-    ],
-  },
-  {
-    issue: "#7864",
     what: "a list in a GET request is read off one query string value",
     error: /routes\.ts:\d+ TS2339 Property 'map' does not exist on type 'string'/,
     cells: ["type/{queryField,criterionParam}.*.list"],
@@ -77,24 +65,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   // ── Node: storage shapes ────────────────────────────────────────────────
   {
     issue: "#7864",
-    what: "an event-sourced aggregate casts a `File` payload it does not decode",
-    error: /repository\.ts:\d+ TS2352 /,
-    cells: ["storage/eventLog.File.{plain,list}"],
-  },
-  {
-    issue: "#7864",
-    what: "a document stores a `File` as a string",
-    error: /repository\.ts:\d+ TS2322 /,
-    cells: ["storage/document.File.*"],
-  },
-  {
-    issue: "#7864",
-    what: "a MikroORM `Colour[]` property is a `string[]`",
-    error: /repository\.ts:\d+ TS2322 Type 'string\[\]' is not assignable to type 'Colour\[\]'/,
-    cells: ["storage/mikroorm.enum.list"],
-  },
-  {
-    issue: "#7864",
     what: "the MikroORM row hydrates a list column as its element type",
     error: /host\/entities\.ts:\d+ TS23(?:58|67) /,
     cells: ["storage/mikroorm.{datetime,bool}.list"],
@@ -132,7 +102,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     issue: "#7864",
     what: "a workflow that reads it only in an argument or its answer",
     error: /host\/workflows\.ts:\d+ TS2304 Cannot find name 'currentUser'/,
-    cells: ["currentUser/{workflowBody,workflowReturn}"],
+    cells: ["currentUser/workflowReturn"],
   },
 
   // ── Node: an author's name an emitter's own local takes ─────────────────
@@ -140,11 +110,11 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     issue: "#7733",
     what: "the emitter's local and the author's binding meet in one function",
     error:
-      /(?:routes|dispatch|workflows)\.ts:\d+ TS(?:2300|2339|2345|2349|2448|2451|2454|2698|7006|7022) /,
+      /(?:routes|dispatch|workflows)\.ts:\d+ TS(?:2300|2322|2339|2345|2349|2448|2451|2454|2698|7006|7022) /,
     cells: [
-      "name/{workflowLet,workflowParam}.{body,deferredDispatcher,httpCtx,ownCopies,requestLog,requireJsonContentType}",
-      "name/workflowLet.tx",
-      "name/reactorLet.{saveW0,state}",
+      "name/{workflowLet,workflowParam}.{body,deferredDispatcher,dispatchRen,httpCtx,requestLog,requireJsonContentType}",
+      "name/{workflowLet,workflowParam}.tx",
+      "name/reactorLet.{dispatchRen,state}",
       "name/commandHandlerLet.{parseIfMatch,recordDomainOperation,requestLog,tx}",
       "name/handlerParam.{deferredDispatcher,httpCtx,params,parseIfMatch,recordDomainOperation}",
       "name/handlerParam.{requestLog,requireJsonContentType,tx}",
@@ -191,41 +161,22 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     ],
   },
   {
-    issue: "#7931",
-    what: "a repository read types a `money` or `decimal` parameter as a string",
-    error:
-      /(?:routes|query-projections)\.ts:\d+ TS2345 Argument of type '(?:Decimal|number)' .* type 'string'/,
-    cells: ["corpus/{intrinsics,money-nullable,projection-params,scaffold-projection-params}"],
-  },
-  {
-    issue: "#7931",
-    what: "a repository read types an optional parameter as required",
-    error: /dispatch\.ts:\d+ TS2345 .*'OrgId \| null'/,
-    cells: ["corpus/tenant-links-sharing"],
-  },
-  {
-    issue: "#7931",
-    what: "an enum list is read back as a `string[]`",
-    error: /repository\.ts:\d+ TS2322 Type 'string\[\]' is not assignable to type 'Skill\[\]'/,
-    cells: ["corpus/enum-collection"],
-  },
-  {
     issue: "#7934",
     what: "a workflow answers its saga row through a cast the row class does not allow",
     error: /host\/workflows\.ts:\d+ TS2352 .*'HoldRow'/,
     cells: ["corpus/{workflow-expected-failure,workflow-tx-continuation}"],
   },
   {
+    issue: "#7931",
+    what: "a find compares a `decimal` column, a string on its row, with a number",
+    error: /repository\.ts:\d+ TS2345 .*'FilterQuery</,
+    cells: ["corpus/{projection-params,scaffold-projection-params}"],
+  },
+  {
     issue: "#7934",
     what: "a fresh saga row leaves out an optional state field",
     error: /host\/workflows\.ts:\d+ TS2345 .*'FulfilmentRow/,
     cells: ["corpus/projection-implicit-sub"],
-  },
-  {
-    issue: "#7934",
-    what: "a record handler writes its provenance rows through drizzle's `schema`",
-    error: /dispatch\.ts:\d+ TS2(?:304 Cannot find name 'schema'|339 Property 'values')/,
-    cells: ["corpus/provenance"],
   },
   {
     issue: "#7934",
