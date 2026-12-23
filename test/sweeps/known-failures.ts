@@ -231,11 +231,71 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     error: /(?:host\/entities|lexicon\/keywords\.repository)\.ts:\d+ TS/,
     cells: ["corpus/target-reserved-words"],
   },
+
+  // ── Node: a type name the modules it lands in already hold ──────────────
   {
-    issue: "#8050",
-    what: "a repository declares a `Db` of its own beside the author's",
-    error: /c\/(?:dispatch|\w+\.repository)\.ts:\d+ TS2\d+ /,
-    cells: ["name/{enumType,valueObjectType,aggregateType}.Db"],
+    issue: "#8065",
+    what: "an author's type named like one a repository module also holds",
+    error:
+      /^(?:a\/h\.routes|c\/h\.repository|c\/repository-ports|host\/query-projections|host\/workflows)\.ts:\d+ TS\d+ /,
+    cells: [
+      "landing/aggregate.ORepositoryPort",
+      "landing/command.HRepositoryPort",
+      "landing/document.{HDoc,HRepository,HRepositoryPort,LineDoc}",
+      "landing/embedded.{HRepository,HRepositoryPort,LineDoc}",
+      "landing/eventLog.{HRepository,HRepositoryPort}",
+      "landing/mikroorm.{HRepository,HRepositoryPort,HRow}",
+      "landing/queried.{HRepository,HRepositoryPort}",
+      "landing/table.{HRepository,HRepositoryPort}",
+      "landing/valueObject.{HRepository,HRepositoryPort}",
+      "landing/workflow.{HRepository,HRepositoryPort}",
+    ],
+  },
+  {
+    issue: "#8065",
+    what: "an author's type named like one an api module also holds",
+    error: /^(?:a\/h\.routes|a\/routes)\.ts:\d+ TS\d+ /,
+    cells: [
+      "landing/command.{BadProblem,CreateHRequest,CreateHResponse,HOrBadSuccess,HPaged,SetHRequest,SwapHRequest,UpdateHRequest}",
+      "landing/document.{CreateHRequest,SetHRequest,UpdateHRequest}",
+      "landing/embedded.{CreateHRequest,SetHRequest,UpdateHRequest}",
+      "landing/eventLog.CreateHRequest",
+      "landing/mikroorm.{CreateHRequest,HPaged,SetHRequest,UpdateHRequest}",
+      "landing/queried.{CreateHRequest,HPaged,UpdateHRequest}",
+      "landing/table.{CreateHRequest,HPaged,SetHRequest,UpdateHRequest}",
+      "landing/valueObject.{CreateHRequest,CreateHResponse,HListResponse,HPaged,UpdateHRequest}",
+      "landing/workflow.{CreateHRequest,HPaged,UpdateHRequest}",
+    ],
+  },
+  {
+    issue: "#8065",
+    what: "an author's type named like one the workflows module also holds",
+    error: /^(?:host\/app|host\/boot|host\/workflows)\.ts:\d+ TS\d+ /,
+    cells: [
+      "landing/event.NoopDomainEventDispatcher",
+      "landing/workflow.{DELIVERY_TARGETS,DURABLE_EVENT_TYPES,DeliveryTarget,EventOrigin,FRAME_DESTINATION,InProcessDispatchOptions,OutboxClaim,PARK_UNDESTINED,PICK_DELIVERY,ReferencedInUseError,RunRequest,WInstanceListResponse,WInstanceResponse,WState}",
+    ],
+  },
+  {
+    issue: "#8065",
+    what: "an author's type named like one a projection module also holds",
+    error: /^(?:host\/projections|host\/query-projections)\.ts:\d+ TS\d+ /,
+    cells: [
+      "landing/folded.{PjListResponse,PjResponse,PjRow,PjState}",
+      "landing/queried.{PqResponse,PqRow}",
+    ],
+  },
+  {
+    issue: "#8065",
+    what: "an author's type named like one the bus also holds",
+    error: /^(?:c\/bus)\.ts:\d+ TS\d+ /,
+    cells: ["landing/commandRecord.{BusRequest,NodePgDatabase}"],
+  },
+  {
+    issue: "#8065",
+    what: "an aggregate named like a part's response record",
+    error: /has no declared '\w+Response' record/,
+    cells: ["landing/aggregate.LineResponse"],
   },
 
   // ── React on shadcn ─────────────────────────────────────────────────────
