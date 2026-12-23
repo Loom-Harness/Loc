@@ -23,9 +23,11 @@
 // `loom.default-deny-by-id-ungated`) and tells the author which declaration
 // restores access.
 
+import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import type { EnrichedSubdomainIR, QueryHandlerIR, SystemIR } from "../types/loom-ir.js";
 import { type HandlerActionContext, handlerAction } from "../util/handler-action.js";
 import { DEFAULT_DENY_GATE, defaultDenyGuardedContexts } from "../util/read-gates.js";
+import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { applyPolicyWriteGates } from "./policy-write-gates.js";
 
 export function applyDefaultDenyReads(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
@@ -67,7 +69,9 @@ export function applyDefaultDenyReads(m: EnrichedSubdomainIR, sys: SystemIR): En
         ...c,
         aggregates: applyPolicyWriteGates(c.aggregates, unwritten),
         repositories,
-        queryHandlers: c.queryHandlers.map((h) => withListDenyGate(h, ctx)),
+        queryHandlers: c.queryHandlers.map((h) =>
+          withTrailDenyGate(withListDenyGate(h, ctx), builtins.has(AUDIT_ENTRY_AGGREGATE)),
+        ),
       };
     }),
   };
@@ -91,6 +95,33 @@ function withListDenyGate<H extends QueryHandlerIR>(h: H, ctx: HandlerActionCont
         expr: DEFAULT_DENY_GATE(),
         source: `find ${action.find.name}`,
         readGateOf: action.aggregate.name,
+      },
+      ...h.statements,
+    ],
+  };
+}
+
+/** A query handler that reads a row's history (`Repo.history(id)`) reads
+ *  `AuditEntry` rows: with no `policy { read AuditEntry … }` line on the body
+ *  already, it is refused, as every read of that store is. */
+function withTrailDenyGate(h: QueryHandlerIR, keepsStore: boolean): QueryHandlerIR {
+  if (!keepsStore || h.extern) return h;
+  let readsTrail = false;
+  for (const st of h.statements)
+    walkWorkflowStmtsDeep(st, (n) => {
+      if (n.kind === "history-let") readsTrail = true;
+    });
+  if (!readsTrail) return h;
+  if (h.statements.some((s) => s.kind === "requires" && s.readGateOf === AUDIT_ENTRY_AGGREGATE))
+    return h;
+  return {
+    ...h,
+    statements: [
+      {
+        kind: "requires",
+        expr: DEFAULT_DENY_GATE(),
+        source: "find history",
+        readGateOf: AUDIT_ENTRY_AGGREGATE,
       },
       ...h.statements,
     ],

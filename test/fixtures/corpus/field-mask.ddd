@@ -34,6 +34,8 @@ system MaskedAudit {
   subdomain People {
     permissions { unmask }
     context Staff has handlers, getHandler(of: ByName), getHandler(of: ByNationalId) {
+      policy { read AuditEntry requires currentUser.permissions.contains(permissions.unmask) }
+
       aggregate Employee is changeAudited, optimisticallyConcurrent, has crud {
         name: string
         // Two masked fields: both wraps land in the SAME projection expression.

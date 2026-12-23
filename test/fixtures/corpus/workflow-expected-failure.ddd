@@ -22,6 +22,9 @@
 system WorkflowExpectedFailure {
   subdomain Banking {
     context Ledger has handlers {
+      // No caller signs in here, so everyone may read the trail.
+      policy { read AuditEntry requires true }
+
       error Insufficient { needed: int }
       error PaymentDeclined { available: int }
       error NegativeDeposit { amount: int }

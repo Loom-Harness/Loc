@@ -29,6 +29,8 @@ system TenantNamedGate {
         allow write on Org when currentUser.role == support
         write Org requires currentUser.role == support
         read AccessRecord requires currentUser.role == support
+        // Open, so that a refused history read below is the tenant gate's refusal.
+        read AuditEntry requires true
       }
     }
   }

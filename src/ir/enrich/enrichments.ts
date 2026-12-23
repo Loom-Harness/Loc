@@ -45,6 +45,7 @@ import type {
   NeedIR,
   OperationIR,
   PayloadIR,
+  PolicyReadGateIR,
   ProjectionIR,
   QueryHandlerIR,
   RawLoomModel,
@@ -108,6 +109,7 @@ import {
   applyMaskHandlerGates,
   applyMaskWorkflowGates,
   applyMaskWriteGates,
+  conjoinPredicates,
   fieldRedactedInInspect,
 } from "./mask-taint.js";
 import {
@@ -116,6 +118,7 @@ import {
   applyHandlerReadGates,
   applyPolicyReadGates,
   applyWorkflowReadGates,
+  auditTrailGate,
 } from "./policy-read-gates.js";
 import { applyPolicyScopes } from "./policy-scopes.js";
 import { applyPolicyWriteGates } from "./policy-write-gates.js";
@@ -984,6 +987,7 @@ export function enrichContext(
               ctx.policyReadGates,
             ),
             ctx.payloads,
+            ctx.policyReadGates,
           ),
           ctx.queryHandlers,
           ctx.criteria,
@@ -2324,6 +2328,10 @@ function ensureFindAll(
  *      exactly as it scopes the list, and an `ignoring` that widens the list
  *      widens history identically rather than diverging silently.
  *
+ *  The rows are `AuditEntry` rows, so whoever may not read that store may not read
+ *  them here either: the gate of `policy { read AuditEntry requires … }` joins the
+ *  list read's (`auditTrailGate`).
+ *
  *  Copying `all` rather than deriving a gate of its own is what keeps the two
  *  surfaces from drifting: there is one place an author writes the aggregate's
  *  read gate, and history is downstream of it by construction.  When `all`
@@ -2334,8 +2342,10 @@ function ensureHistoryFind(
   aggregates: EnrichedAggregateIR[],
   existing: RepositoryIR[],
   payloads: readonly PayloadIR[],
+  gates: readonly PolicyReadGateIR[] | undefined,
 ): RepositoryIR[] {
   const out = existing.map((r) => ({ ...r, finds: [...r.finds] }));
+  const trail = auditTrailGate(aggregates, gates);
   for (const agg of aggregates) {
     // Abstract bases own no repository and emit no table (see `ensureFindAll`);
     // they also carry no audited command of their own to trail.
@@ -2350,7 +2360,7 @@ function ensureHistoryFind(
     // place must not rewrite the other).
     const history = buildHistoryFind(
       agg,
-      listRead?.requires ? structuredClone(listRead.requires) : undefined,
+      conjoinPredicates([listRead?.requires, trail].filter((g) => g !== undefined)),
     );
     if (listRead?.bypassAll) history.bypassAll = true;
     if (listRead?.bypassCaps) history.bypassCaps = [...listRead.bypassCaps];

@@ -11,6 +11,9 @@
 system WorkflowSaveOnceEffects {
   subdomain Shop {
     context Shop has handlers {
+      // No caller signs in here, so everyone may read the trail.
+      policy { read AuditEntry requires true }
+
       event Bumped { counter: Counter id, n: int }
 
       aggregate Counter is changeAudited, optimisticallyConcurrent, has crud {

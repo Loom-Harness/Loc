@@ -15,8 +15,10 @@
 // `queryHandler` mints) are not reads of their own — the handler's route and
 // its own `requires` are the exposure — so they are left alone.
 
+import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { findVerb } from "../../util/resource-verbs.js";
 import type {
+  AggregateIR,
   CommandHandlerIR,
   ExprIR,
   PolicyReadGateIR,
@@ -27,7 +29,7 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { type HandlerActionContext, handlerAction } from "../util/handler-action.js";
-import { BY_ID_FIND_NAME } from "../util/read-gates.js";
+import { BY_ID_FIND_NAME, DEFAULT_DENY_GATE } from "../util/read-gates.js";
 import { walkWorkflowStmtExprsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 
 export function applyPolicyReadGates(
@@ -81,9 +83,13 @@ export function handlerReadAggregates(statements: WorkflowStmtIR[]): string[] {
       switch (n.kind) {
         case "repo-let":
         case "repo-run":
-        case "history-let":
         case "event-stream-let":
           note(n.aggName);
+          break;
+        // A row's trail is `AuditEntry` rows, so it is a read of both.
+        case "history-let":
+          note(n.aggName);
+          note(AUDIT_ENTRY_AGGREGATE);
           break;
         case "if-let":
           if (n.op !== "bound") note(n.aggName);
@@ -135,6 +141,21 @@ export function bodyReadResources(statements: readonly WorkflowStmtIR[]): string
       if (!out.includes(op.resourceName)) out.push(op.resourceName);
     });
   return out;
+}
+
+/** The gate of `policy { read AuditEntry requires … }`, as a row's history takes
+ *  it: its entries are the rows that line guards.  With no such line the store
+ *  refuses every read (a built-in's default), and so does the history.  A context
+ *  only frozen backends host carries no store: the line gates its history all the
+ *  same, and without one nothing is added. */
+export function auditTrailGate(
+  aggregates: readonly Pick<AggregateIR, "name" | "builtin">[],
+  gates: readonly PolicyReadGateIR[] | undefined,
+): ExprIR | undefined {
+  const line = gates?.find((g) => g.aggregate === AUDIT_ENTRY_AGGREGATE);
+  if (line) return line.gate;
+  const store = aggregates.some((a) => a.builtin && a.name === AUDIT_ENTRY_AGGREGATE);
+  return store ? DEFAULT_DENY_GATE() : undefined;
 }
 
 const withoutOrigin = (k: string, v: unknown): unknown => (k === "origin" ? undefined : v);

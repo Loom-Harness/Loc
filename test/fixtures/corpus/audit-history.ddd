@@ -56,6 +56,9 @@ system AuditHistorySystem {
   }
   subdomain Ordering {
     context Ordering has handlers, getHandler(of: ByReference) {
+      // No caller signs in here, so everyone may read the trail.
+      policy { read AuditEntry requires true }
+
       aggregate Order is changeAudited, optimisticallyConcurrent, timestamped {
         reference: string
         quantity: int

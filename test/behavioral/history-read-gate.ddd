@@ -1,0 +1,65 @@
+// Who may read a row's history (docs/audit.md → "Who may read the trail"): the
+// entries are `AuditEntry` rows, so `policy { read AuditEntry requires … }`
+// decides it on every door to them.
+//
+//   - `Ledger` declares the line: an auditor reads the trail, nobody else does;
+//   - `Vault` declares none, so its history is refused to everyone.
+system HistoryReadGate {
+  roles { auditor  clerk }
+  user { id: string  role: string }
+
+  subdomain Ledgers {
+    context Ledger has handlers {
+      policy { read AuditEntry requires currentUser.role == auditor }
+      aggregate Account is changeAudited has crud {
+        label: string
+        pin: string mask unless currentUser.role == auditor
+      }
+      query AccountTrail { account: Account id }
+      queryHandler AccountTrailHandler(query: AccountTrail): AuditEntry[] {
+        let h = Account.history(query.account)
+        return h
+      }
+    }
+  }
+  subdomain Vaults {
+    context Vault has handlers {
+      aggregate Box is changeAudited has crud { label: string }
+      query BoxTrail { box: Box id }
+      queryHandler BoxTrailHandler(query: BoxTrail): AuditEntry[] {
+        let h = Box.history(query.box)
+        return h
+      }
+    }
+  }
+  api LedgerApi has routes(of: Ledgers) {
+    route GET "/account-trail" -> Ledger.AccountTrailHandler
+  }
+  api VaultApi has routes(of: Vaults) {
+    route GET "/box-trail" -> Vault.BoxTrailHandler
+  }
+  storage primary { type: postgres }
+  resource ledgerState { for: Ledger, kind: state, use: primary }
+  resource vaultState { for: Vault, kind: state, use: primary }
+  deployable ledger {
+    platform: node
+    contexts: [Ledger]
+    dataSources: [ledgerState]
+    serves: LedgerApi
+    port: 4000
+    auth: required
+  }
+  deployable vault {
+    platform: node
+    contexts: [Vault]
+    dataSources: [vaultState]
+    serves: VaultApi
+    port: 4001
+    auth: required
+  }
+}
+
+language Domain {
+  term Account { plural: Accounts }
+  term Box { plural: Boxes }
+}

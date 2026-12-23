@@ -31,6 +31,7 @@ system PrincipalCopy {
       }
       // A new tenant is founded by an admin only.
       policy { write Org requires currentUser.role == admin }
+      policy { read AuditEntry requires currentUser.role == clerk }
       aggregate Note is changeAudited, tenantOwned, timestamped, attributed, optimisticallyConcurrent {
         body: string
         phone: string? sensitive(pii) mask unless currentUser.role == clerk

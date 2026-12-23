@@ -22,6 +22,9 @@
 system AuditingSystem {
   subdomain Ordering {
     context Ordering has handlers, getHandler(of: ByReference), getHandler(of: ByCode) {
+      // No caller signs in here, so everyone may read the trail.
+      policy { read AuditEntry requires true }
+
       // Aggregate-wide: create, cancel and destroy all audited; `recalc` is
       // private and therefore never audited.
       aggregate Order is changeAudited, optimisticallyConcurrent {

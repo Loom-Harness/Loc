@@ -44,6 +44,9 @@ system AuditHistoryGuarded {
   subdomain Ops {
     permissions { manage }
     context Staff has handlers {
+      // The trail holds what a mask hides, so reading it is a grant of its own.
+      policy { read AuditEntry requires currentUser.permissions.contains(permissions.manage) }
+
       aggregate Employee is changeAudited, optimisticallyConcurrent, timestamped, attributed {
         name: string
         salary: int mask unless currentUser.permissions.contains(permissions.manage)

@@ -42,6 +42,8 @@ system LifecycleGuard {
     permissions { manage }
 
     context Warehouse has handlers {
+      policy { read AuditEntry requires currentUser.permissions.contains(permissions.manage) }
+
       aggregate Shipment is optimisticallyConcurrent {
         reference: string
         quantity: int = 0

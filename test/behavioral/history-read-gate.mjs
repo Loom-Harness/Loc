@@ -1,0 +1,125 @@
+// Who may read a row's history (docs/audit.md → "Who may read the trail"),
+// checked on the generated node apps against PGlite.
+//
+// A row's history is `AuditEntry` rows, so `policy { read AuditEntry requires … }`
+// decides who reads it, on every door to them.  `history-read-gate.ddd` has one
+// deployable whose context declares the line and one whose context does not:
+//
+//   refused     a caller the line refuses gets 403 and no value, from the derived
+//               route and from a query handler that reads `history(id)`
+//   admitted    a caller it admits reads the entries on both
+//   no line     with no such line both doors refuse everyone, as every read of the
+//               store does; the row itself is still served
+//   before      a refusal comes before the row is looked up, so it does not tell
+//               whether the row exists
+//
+// Not a corpus `test e2e`: one model, two deployables, and what a refusal's body
+// must not hold.
+//
+//   node history-read-gate.mjs        (from test/behavioral, after `npm ci`)
+//
+// `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
+
+import { build } from "esbuild";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO = resolve(HERE, "..", "..");
+const J = JSON.stringify;
+
+function entrySource(dir) {
+  return `
+${MIGRATOR_IMPORT}
+import { drizzle } from "drizzle-orm/pglite";
+import { PGlite } from "@electric-sql/pglite";
+import * as schema from ${J(join(dir, "host/schema.ts"))};
+import { bootApp } from ${J(join(dir, "host/boot.ts"))};
+
+/** Boot the app and hand \`fn\` a caller-bound request function. */
+export async function withApp(fn) {
+  const pg = new PGlite();
+  const db = drizzle(pg, { schema });
+  ${applyMigrationsStmt(dir, "pg")}
+  const booted = await bootApp(db, { verifier: "dev-stub", infra: "in-process" });
+  try {
+    return await fn(async (role, method, path, body) => {
+      const r = await booted.app.fetch(new Request("http://x" + path, {
+        method,
+        headers: { "content-type": "application/json", "x-dev-claims": Buffer.from(JSON.stringify({ id: "u-" + role, role })).toString("base64") },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      }));
+      const text = await r.text();
+      return { status: r.status, text, body: text ? JSON.parse(text) : null };
+    });
+  } finally {
+    await booted.stop();
+    await pg.close();
+  }
+}
+`;
+}
+
+async function ledger(send, check) {
+  const id = (await send("auditor", "POST", "/api/accounts", { label: "LABEL-1", pin: "PIN-1" })).body.id;
+  await send("auditor", "POST", `/api/accounts/${id}/update`, { label: "LABEL-2", pin: "PIN-2" });
+  for (const path of [`/api/accounts/${id}/history`, `/api/account-trail?account=${id}`]) {
+    const door = path.includes("trail") ? "handler" : "route";
+    const no = await send("clerk", "GET", path);
+    check(`refused: the ${door} answers a caller the policy refuses 403 and no value`,
+      no.status === 403 && !/LABEL|PIN|u-auditor/.test(no.text), no);
+    const yes = await send("auditor", "GET", path);
+    check(`admitted: the ${door} answers a caller the policy admits both entries`,
+      yes.status === 200 && yes.body.length === 2 && yes.text.includes("LABEL-1") && yes.text.includes("LABEL-2"), yes);
+  }
+  const gone = await send("clerk", "GET", "/api/accounts/00000000-0000-4000-8000-000000000000/history");
+  check("before: a refused caller is not told that the row is absent", gone.status === 403, gone);
+}
+
+async function vault(send, check) {
+  const id = (await send("auditor", "POST", "/api/boxes", { label: "LABEL-1" })).body.id;
+  const row = await send("auditor", "GET", `/api/boxes/${id}`);
+  check("no line: the row itself is served", row.status === 200 && row.body.label === "LABEL-1", row);
+  for (const path of [`/api/boxes/${id}/history`, `/api/box-trail?box=${id}`]) {
+    const r = await send("auditor", "GET", path);
+    check(`no line: the ${path.includes("trail") ? "handler" : "route"} refuses everyone`,
+      r.status === 403 && !r.text.includes("LABEL"), r);
+  }
+}
+
+/** Generate the model, bundle both apps, run the checks; returns the checks. */
+export async function runHistoryReadGateChecks() {
+  const genDir = mkdtempSync(join(tmpdir(), "loom-history-read-gate-"));
+  const workDir = join(HERE, ".work", "history-read-gate");
+  mkdirSync(workDir, { recursive: true });
+  const checks = [];
+  const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
+  try {
+    const src = join(HERE, "history-read-gate.ddd");
+    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
+    process.env.LOG_LEVEL ??= "silent";
+    for (const [name, run] of Object.entries({ ledger, vault })) {
+      const entry = join(workDir, `${name}.mts`);
+      const bundle = join(workDir, `${name}-${Date.now()}.mjs`);
+      writeFileSync(entry, entrySource(join(genDir, name)));
+      await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
+      const { withApp } = await import(pathToFileURL(bundle).href);
+      await withApp((send) => run(send, check)).catch((err) => check(`${name}: harness`, false, err instanceof Error ? err.stack : String(err)));
+    }
+    return checks;
+  } finally {
+    rmSync(genDir, { recursive: true, force: true });
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const checks = await runHistoryReadGateChecks();
+  for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}`);
+  const failed = checks.filter((c) => !c.ok).length;
+  console.log(`${checks.length - failed}/${checks.length} history-read-gate checks passed`);
+  process.exit(failed === 0 && checks.length > 0 ? 0 : 1);
+}
