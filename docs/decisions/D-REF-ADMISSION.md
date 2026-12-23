@@ -7,9 +7,11 @@ the repository save, inside the write transaction, under the target's read
 scope (`src/ir/plan/ref-scope.ts`). A miss is refused exactly like a reference
 to a row that does not exist. A shared target (no `tenantOwned`) and the tenancy registry
 are checked by the foreign key alone: a row may name another org (a share's
-grantee). A `tenantOwned` target in another context has no table beside the
-row, so it cannot be checked: `loom.tenancy-ref-unresolvable` is an error under
-`enforcement: denyByDefault` and a warning under `opt`.
+grantee). A target in another context of the deployable is checked too: by the
+same probe on the writer's storage, through the producer's read port
+(`src/ir/plan/read-port.ts`) on another one. A `tenantOwned` target the
+deployable does not host cannot be checked: `loom.tenancy-ref-unresolvable` is
+an error under `enforcement: denyByDefault` and a warning under `opt`.
 
 **Why.** Admission under the read scope reuses the restriction every read of
 the target already applies (the tenant floor on the operating org, row rules,

@@ -98,7 +98,7 @@ describe("ref-scope plan", () => {
     expect(reached.map((r) => [r.field, r.target, r.context, r.reach])).toEqual([
       ["invoice", "Invoice", "Main", "checked"],
     ]);
-    // Another storage: nothing to probe.
+    // Another storage: the producer's read port answers.
     const split = {
       ...sys,
       dataSources: sys.dataSources.map((d) =>
@@ -106,7 +106,7 @@ describe("ref-scope plan", () => {
       ),
     };
     expect(foreignReferences(claim, other, ctxs, { sys: split, dep }).map((r) => r.reach)).toEqual([
-      "unreachable",
+      "port",
     ]);
     // A deployable not hosting the producer: nothing to probe.
     const alone = { ...dep, contextNames: ["Other"] };
