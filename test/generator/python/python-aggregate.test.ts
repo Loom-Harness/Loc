@@ -120,7 +120,7 @@ describe("python aggregate emission", () => {
     const fixture = `system PyCreate {
       subdomain Ops {
         context Ops has handlers {
-          aggregate Widget {
+          aggregate Widget is optimisticallyConcurrent {
             label: string
             createdAt: datetime managed
             note: string?

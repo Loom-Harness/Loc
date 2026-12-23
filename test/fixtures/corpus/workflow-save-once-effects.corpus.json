@@ -10,7 +10,60 @@
     "python",
     "vanilla"
   ],
-  "apiCaller": {
-    "//": "The workflow run and the entity-history read are not-lifted route classes (workflow route, audit history)."
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "//": "The frozen lowering records one audit row per public operation call, where the reference records one entry per row change.",
+        "issue": "#7277",
+        "expect": "fail",
+        "tests": {
+          "a workflow saves a row once and delivers what each call's tail owes against d": "expected 7 to be 2"
+        },
+        "reason": "one audit_records row per audited call, not per save"
+      },
+      "dapper": {
+        "//": "The frozen lowering records one audit row per public operation call, where the reference records one entry per row change.",
+        "issue": "#7277",
+        "expect": "fail",
+        "tests": {
+          "a workflow saves a row once and delivers what each call's tail owes against d": "expected 7 to be 2"
+        },
+        "reason": "one audit_records row per audited call, not per save"
+      },
+      "java": {
+        "//": "An audited operation called inline from a workflow writes no audit row.",
+        "issue": "#5226",
+        "expect": "fail",
+        "tests": {
+          "a workflow saves a row once and delivers what each call's tail owes against d": "expected 1 to be 2"
+        },
+        "reason": "an audited op called from a workflow body records no audit_records row"
+      },
+      "python": {
+        "//": "An audited operation called inline from a workflow writes no audit row.",
+        "issue": "#5226",
+        "expect": "fail",
+        "tests": {
+          "a workflow saves a row once and delivers what each call's tail owes against d": "expected 1 to be 2"
+        },
+        "reason": "an audited op called from a workflow body records no audit_records row"
+      },
+      "elixir": {
+        "//": "The frozen lowering records one audit row per public operation call, where the reference records one entry per row change.",
+        "issue": "#7277",
+        "expect": "fail",
+        "tests": {
+          "a workflow saves a row once and delivers what each call's tail owes against d": "expected 7 to be 2"
+        },
+        "reason": "one audit_records row per audited call, not per save"
+      },
+      "mikroorm": {
+        "//": "The node observer renders on the drizzle save only; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",
+        "issue": "#7261",
+        "expect": "error",
+        "match": "loom\\.observe-persistence-unsupported",
+        "reason": "an `observe` member renders on the drizzle save only; `persistence: mikroorm` refuses it honestly at generate time"
+      }
+    }
   }
 }

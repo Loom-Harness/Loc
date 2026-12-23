@@ -64,7 +64,7 @@ const ALL_TOTHROW_FORMS = `
 system Probe {
   subdomain Ops {
     context Work has handlers {
-      aggregate W has crud {
+      aggregate W is optimisticallyConcurrent, has crud {
         code: string
         open: bool = true
         invariant code != ""

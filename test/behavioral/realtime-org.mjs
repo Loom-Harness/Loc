@@ -1,10 +1,10 @@
-// The realtime room is keyed on the org the request operates in, checked on the
-// generated code of `realtime-org.ddd` (`tenant: header`, so no home org): two
-// members of two orgs each stream `/api/realtime/events`, and a note touched in
-// one org reaches that org's browser only.  A room keyed on the token's tenant
+// The realtime room is keyed on the tenant the request operates in, checked on the
+// generated code of `realtime-tenant.ddd` (`tenant: header`, so no home tenant): two
+// members of two tenants each stream `/api/realtime/events`, and a note touched in
+// one tenant reaches that tenant's browser only.  A room keyed on the token's tenant
 // claim — the same for both callers — would deliver it to both.
 //
-//   node realtime-org.mjs     (from test/behavioral, after `npm ci`)
+//   node realtime-tenant.mjs     (from test/behavioral, after `npm ci`)
 //
 // `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
 
@@ -45,7 +45,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const claimsOf = (id) =>
   Buffer.from(JSON.stringify({ id, tenantId: "shared", email: `${id}@x.test` })).toString("base64");
 
-/** A browser of `org` on the stream: counts the frames it reads per event type. */
+/** A browser of `tenant` on the stream: counts the frames it reads per event type. */
 async function browser(app, user, org) {
   const abort = new AbortController();
   const res = await app.fetch(

@@ -340,8 +340,8 @@ export function saveMethod(
   ctx: EnrichedBoundedContextIR,
   emitTrace = false,
   foreign: readonly ForeignProbe[] = [],
-  /** An operation of `agg` raises events in another org
-   *  (`aggregateCrossOrgEmits`): the save checks them and keeps their org. */
+  /** An operation of `agg` raises events in another tenant
+   *  (`aggregateCrossOrgEmits`): the save checks them and keeps their tenant. */
   crossOrg = false,
 ): string {
   if (agg.builtin && runtimeTableStore(agg.name)) return builtinSaveMethod(agg, ctx);

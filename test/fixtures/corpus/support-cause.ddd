@@ -1,7 +1,7 @@
 // `with currentUser = cause` when the cause is a support person (#7378 Q5).
 //
-// Sam's home org is the platform's Support org.  The registry rung `allow on
-// Org when …` admits its staff into any org, so Sam enters Acme with a reason
+// Sam's home tenant is the platform's Support tenant.  The registry rung `allow on
+// Org when …` admits its staff into any tenant, so Sam enters Acme with a reason
 // and no membership there.  A block run as the cause re-reads that rule under
 // Sam's copy: it still admits Sam, so the block runs with no role and Sam's
 // token permissions only.  Ann, an Acme member, runs as herself with her
@@ -20,12 +20,12 @@ system SupportCause {
     permissions { membersManage  ordersArchive  ordersRead }
     sensitivity { pii }
     context Sales has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Member is tenantOwned { }
+      aggregate Member is tenantOwned, optimisticallyConcurrent { }
 
-      aggregate Order is tenantOwned has crud {
+      aggregate Order is tenantOwned, optimisticallyConcurrent has crud {
         title: string
         archived: bool immutable = false
 
@@ -74,7 +74,7 @@ system SupportCause {
 
   test e2e "a support person's cause runs with their token permissions and no role" against d {
     as { id: "sam", tenantId: "00000000-0000-4000-8000-0000000000c3", permissions: ["shop.ordersArchive"] }
-    in { org: acme, reason: "ticket 42" }
+    in { tenant: acme, reason: "ticket 42" }
     let o = api.orders.create({ title: "Desk" })
     expect(api.sales.sweepAsCause({ order: o.id })).toBe(1)
     expect(api.orders.getById(o).archived).toBe(true)

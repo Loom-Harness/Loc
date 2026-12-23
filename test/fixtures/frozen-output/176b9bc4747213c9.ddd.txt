@@ -2,9 +2,9 @@
 system Ports {
   subdomain Harbour { context Docking has handlers {
     enum Size { Small, Large }
-    aggregate Ship has crud { name: string  size: Size }
+    aggregate Ship is optimisticallyConcurrent, has crud { name: string  size: Size }
     valueObject Berth { ship: Ship id  position: int }
-    aggregate Dock has crud { name: string  berth: Berth }
+    aggregate Dock is optimisticallyConcurrent, has crud { name: string  berth: Berth }
     test "a dock holds a berth naming a ship" {
       let s = Ship.create(name: "Aurora", size: Size.Large)
       let d = Dock.create(name: "North", berth: Berth { ship: s.id, position: 3 })

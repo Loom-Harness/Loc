@@ -40,6 +40,7 @@ import {
 import { apiResourceBindings } from "../../ir/util/api-resource-binding.js";
 import { contextStaticSubpathRoutes, deriveContextOperations } from "../../ir/util/api-surface.js";
 import { realtimeEventTypes } from "../../ir/util/channels.js";
+import { tenantContextPlan } from "../../ir/util/current-tenant.js";
 import { CONSTANT_FORBIDDEN_DETAIL } from "../../ir/util/denial-detail.js";
 import { entryResult } from "../../ir/util/entry-result.js";
 import { aggregateHasFileField } from "../../ir/util/file-field.js";
@@ -57,7 +58,6 @@ import {
 } from "../../ir/util/foreign-ids.js";
 import { isTphConcrete } from "../../ir/util/inheritance.js";
 import { mergeContexts } from "../../ir/util/merge-contexts.js";
-import { orgContextPlan } from "../../ir/util/org-context.js";
 import { valueObjectPool } from "../../ir/util/reachable-types.js";
 import {
   effectiveSavingShape,
@@ -668,7 +668,7 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
       out,
       oidc,
       args.sys.tenancy?.claimField,
-      orgContextPlan(args.sys, args.deployable.contextNames),
+      tenantContextPlan(args.sys, args.deployable.contextNames),
     );
   // First-boot seeding (database-seeding.md): emitted only when a
   // dataset survives filtering (rows on concrete aggregates); the

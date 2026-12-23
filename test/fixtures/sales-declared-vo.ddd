@@ -22,7 +22,7 @@ context Sales has handlers {
     quantity: int
   }
 
-  aggregate Customer has crud {
+  aggregate Customer is optimisticallyConcurrent, has crud {
     name: string check nameIsRequired: name.trim().length > 0
     email: string
     verified: bool
@@ -30,12 +30,12 @@ context Sales has handlers {
     operation verify() { verified := true }
   }
 
-  aggregate Product has crud {
+  aggregate Product is optimisticallyConcurrent, has crud {
     sku: string check skuIsRequired: sku.trim().length > 0
     price: Cost
   }
 
-  aggregate Order has crud {
+  aggregate Order is optimisticallyConcurrent, has crud {
     customerId: Customer id
     status: OrderStatus
     placedAt: datetime

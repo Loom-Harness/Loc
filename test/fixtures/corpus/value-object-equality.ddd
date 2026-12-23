@@ -14,7 +14,7 @@ system ValueObjectEquality {
         zip: int
       }
 
-      aggregate Person has crud {
+      aggregate Person is optimisticallyConcurrent, has crud {
         home: Address?
         work: Address
         sameAsGiven: bool

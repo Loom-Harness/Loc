@@ -299,7 +299,7 @@
           "operationId": "<volatile:key>"
         },
         {
-          "action": "deposit",
+          "action": "Topup",
           "actor": null,
           "at": "<timestamp>",
           "auditId": "<volatile:key>",

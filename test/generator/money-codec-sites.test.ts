@@ -74,7 +74,7 @@ describe("ui e2e money literals (#3434)", () => {
     const files = await gen(`system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Rate has crud { label: string  hourly: money }
+      aggregate Rate is optimisticallyConcurrent, has crud { label: string  hourly: money }
     }
   }
   ui WebApp has scaffold(subdomains: [Sales]) { }

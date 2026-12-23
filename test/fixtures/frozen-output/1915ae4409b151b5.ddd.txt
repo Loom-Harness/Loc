@@ -2,7 +2,7 @@
 system Demo {
   subdomain M {
     context C has handlers {
-      aggregate Doc {
+      aggregate Doc is optimisticallyConcurrent {
         name: string
         derived display: string = name
       }

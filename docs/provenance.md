@@ -18,7 +18,7 @@ snapshot capture runs across all backends.
 ## Surface
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   quantity: int
   unitPrice: int
   discount: int
@@ -388,7 +388,7 @@ Phoenix/HEEx server render: **React** (`<details>` + JSX), **Vue**
 
 ```ddd
 // A scaffolded aggregate with a provenanced field (examples/provenance.ddd):
-aggregate Order has crud {
+aggregate Order is optimisticallyConcurrent, has crud {
   quantity: int
   unitPrice: int
   discount: int

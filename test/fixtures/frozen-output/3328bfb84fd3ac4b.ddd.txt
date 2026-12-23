@@ -21,7 +21,7 @@ system ServiceDecimalChain {
         }
       }
 
-      aggregate Policy has crud {
+      aggregate Policy is optimisticallyConcurrent, has crud {
         base: decimal
         usage: decimal
         premium: decimal = 0

@@ -33,7 +33,7 @@ const SRC = `system S {
   subdomain M {
     permissions { unmask }
     context C {
-      aggregate Employee audited is versioned {
+      aggregate Employee is changeAudited, optimisticallyConcurrent {
         name: string
         salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
         ssn: string secret
@@ -50,7 +50,7 @@ const SRC = `system S {
       }
       criterion EmployeesByName(name: string) of Employee = this.name == name
 
-      aggregate Plain has crud {
+      aggregate Plain is optimisticallyConcurrent, has crud {
         code: string
       }
     }

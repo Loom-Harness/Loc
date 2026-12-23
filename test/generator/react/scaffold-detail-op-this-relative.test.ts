@@ -58,7 +58,7 @@ describe("scaffolded Detail op-modal this-relative seeding", () => {
       system S {
         subdomain Sales {
           context Sales has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: string
               operation flag(label: string = "urgent") { status := label }
             }

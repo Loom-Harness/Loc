@@ -135,7 +135,7 @@ it("the emitted node snapshot line names the leaf behind the convert", async () 
 system ProvSys {
   subdomain Ordering {
     context Ordering has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         reference: string
         subtotal: decimal
         factor: decimal

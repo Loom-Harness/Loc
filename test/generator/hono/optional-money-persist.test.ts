@@ -10,7 +10,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const FIXTURE = `system Shop {
   subdomain Sales {
     context Billing has handlers {
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         number: string
         cost: money?
         discount: decimal?

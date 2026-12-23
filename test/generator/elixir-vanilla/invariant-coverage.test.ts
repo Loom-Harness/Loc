@@ -139,7 +139,7 @@ system S {
   user { id: string  role: string  permissions: string[] }
   subdomain Shop {
     context Shop {
-      aggregate Order { sku: string  owner: string  invariant owner == currentUser.id }
+      aggregate Order is optimisticallyConcurrent { sku: string  owner: string  invariant owner == currentUser.id }
     }
   }
   storage pg { type: postgres }

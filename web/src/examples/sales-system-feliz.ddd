@@ -40,7 +40,7 @@ system SalesSystem {
 
       event OrderConfirmed { order: Order id, at: datetime }
 
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string check nameIsRequired: name.trim().length > 0
         email: string
         invariant emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
@@ -48,7 +48,7 @@ system SalesSystem {
         derived display: string = name
       }
 
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         sku: string
         price: Money
         // The NUMERIC surface (M-T9.38).  Four host types whose WIRE spellings
@@ -67,7 +67,7 @@ system SalesSystem {
         derived display: string = sku
       }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: Customer id
         status: OrderStatus
         placedAt: datetime

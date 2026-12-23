@@ -4,7 +4,7 @@
 // used to be seeded `demo-<claim>` — not a uuid.  Every registry repository's
 // self-scope reads `<registry>.id = <claim>` only when the claim parses as a
 // uuid (else it matches nothing), so the demo user's registry list was
-// permanently empty, and no amount of creating orgs could fix it: a created
+// permanently empty, and no amount of creating tenants could fix it: a created
 // row gets a fresh server-side id that is never the claim.
 //
 // The fix has two halves that must agree on ONE value, so both read it here:

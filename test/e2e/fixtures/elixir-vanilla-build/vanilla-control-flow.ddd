@@ -19,14 +19,14 @@ system ControlFlow {
     context Shop has handlers, pagedHandler(of: OrdersByCode) {
       enum Stage { Draft, Placed }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         stage: Stage
         derived display: string = code
       }
 
 
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string
         derived display: string = name
       }

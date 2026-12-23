@@ -20,7 +20,7 @@
 system KeyShop {
   subdomain Sales {
     context Catalog has handlers {
-      aggregate Product is softDeletable has crud {
+      aggregate Product is softDeletable, optimisticallyConcurrent has crud {
         sku: string
         name: string
         region: string

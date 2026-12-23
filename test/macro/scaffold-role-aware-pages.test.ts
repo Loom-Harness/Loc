@@ -25,7 +25,7 @@ const DOMAIN = `
       name: string
       derived display: string = name
     }
-    aggregate Ticket is auditable {
+    aggregate Ticket is timestamped, attributed {
       number: string
       subject: string
       status: St = Open

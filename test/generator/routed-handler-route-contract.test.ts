@@ -79,7 +79,7 @@ describe("a routed `T?` entity return answers its miss as the find-absence 404",
 system S {
   subdomain Sales {
     context Orders has handlers, getHandler(of: ByCode) {
-      aggregate Order has crud { code: string  total: int }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string  total: int }
       criterion ByCode(code: string) of Order = this.code == code
     }
   }

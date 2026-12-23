@@ -34,8 +34,6 @@ const SYNTH_DDL_ALLOWED: Record<string, string> = {
   "web/src/runtime/runtime.worker.ts":
     "the playground's in-browser boot of a source with no system, which records no migrations",
   "web/scripts/test-ddl.mjs": "unit test of synthDDL itself",
-  "test/generator/hono/audit-schema-ddl-agreement.test.ts":
-    "asserts synthDDL AGREES with the emitted migration (keeps the playground honest)",
   "test/generator/hono/provenance-schema-ddl-agreement.test.ts":
     "asserts synthDDL AGREES with the emitted migration (keeps the playground honest)",
   "src/generator/typescript/emit/schema.ts": "comment cross-reference only",

@@ -94,7 +94,7 @@ system S {
   user { id: string  permissions: string[]  customerId: Customer id }
   subdomain D {
     context Shop {
-      aggregate Customer has crud { name: string }
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string }
     }
   }
   storage primary { type: postgres }

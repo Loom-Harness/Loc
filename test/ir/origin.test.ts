@@ -20,7 +20,7 @@ const SOURCE = `
         event OrderPlaced {
           orderId: string
         }
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           reference: string
           total: Cost
           operation confirm() {}
@@ -111,7 +111,7 @@ describe("statement origins", () => {
           event OrderPlaced {
             order: Order id
           }
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             reference: string
             operation confirm(): string {
               let tag = reference
@@ -213,7 +213,7 @@ describe("expression origins", () => {
     system Shop {
       subdomain Sales {
         context Orders {
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             reference: string
             a: int
             b: int
@@ -299,7 +299,7 @@ describe("origin spine — macro-synthesized pages", () => {
     system Demo {
       subdomain Sales {
         context Orders {
-          aggregate Order { subject: string }
+          aggregate Order is optimisticallyConcurrent { subject: string }
         }
       }
       deployable Api { platform: node  contexts: [Orders]   serves: none

@@ -266,7 +266,7 @@ const phoenixSystem = (): string => `
   system Demo {
     subdomain S {
       context C has handlers {
-        aggregate Doc { name: string  derived display: string = name }
+        aggregate Doc is optimisticallyConcurrent { name: string  derived display: string = name }
       }
     }
     api DemoApi has routes(of: S)
