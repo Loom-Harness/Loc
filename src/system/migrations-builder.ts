@@ -4214,11 +4214,22 @@ function applyManualIndexes(tables: readonly TableShape[], specs: readonly Manua
     const target = tableNameFor(spec.entity);
     const table = tables.find((t) => t.name === target);
     if (!table) continue;
-    const columns = spec.columns.map((c) => snake(c));
+    const columns = spec.columns.flatMap((c) => indexColumnsOf(table, snake(c)));
+    // A field with no column here is a reference collection, whose join table
+    // is already indexed by both its keys (the validator refuses the rest).
+    if (columns.length === 0) continue;
     const name = `${table.name}_${columns.join("_")}_idx`;
     if (table.indexes.some((i) => i.name === name)) continue;
     table.indexes.push({ name, table: table.name, columns, unique: false });
   }
+}
+
+/** The columns of `table` that hold field `field` (snake-cased): its own, or
+ *  the flattened columns of a value object. */
+function indexColumnsOf(table: TableShape, field: string): string[] {
+  const own = table.columns.find((c) => c.name === field && !c.valueArrayChildTable);
+  if (own) return [field];
+  return table.columns.filter((c) => c.voGroup === field).map((c) => c.name);
 }
 
 /** The indexes a built-in aggregate with a table of its own declares, as the
