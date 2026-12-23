@@ -67,7 +67,7 @@ describe("a folded projection added to a recorded chain", () => {
   it("is recorded with the copy of the source's rows", async () => {
     const chain = await record(await v1(), model({ projection: BOARD, step: FILL }), "board");
     expect(sqlOf(chain)).toEqual([
-      'INSERT INTO "sales"."order_boards" ("order", "total") SELECT "id", ("total" * 2) FROM "sales"."orders" WHERE ("total" > 0)',
+      'INSERT INTO "sales"."order_board" ("order", "total") SELECT "id", ("total" * 2) FROM "sales"."order" WHERE ("total" > 0)',
     ]);
   });
 
@@ -91,7 +91,7 @@ describe("a folded projection added to a recorded chain", () => {
     const base = await record(EMPTY_CHAIN, model(tenant), "initial");
     const chain = await record(base, model({ ...tenant, projection: BOARD, step: FILL }), "board");
     expect(sqlOf(chain)[0]).toContain('("order", "total", "tenant_id") SELECT');
-    expect(sqlOf(chain)[0]).toContain('"tenant_id" FROM "sales"."orders"');
+    expect(sqlOf(chain)[0]).toContain('"tenant_id" FROM "sales"."order"');
   });
 });
 
