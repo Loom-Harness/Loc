@@ -1,5 +1,5 @@
 import { ref } from "../../../generator/_imports/symbol.js";
-import { refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { refType, tsImportSlot, tsNamed, tsPrivate } from "../../../generator/_imports/ts.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
 import { tsInstantWire } from "../../../generator/typescript/codec-spelling.js";
@@ -24,7 +24,7 @@ import {
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import { redactWire } from "../../../generator/typescript/repository-wire-builder.js";
-import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { DB, T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
 import { type CachedHandlerRead, cachedHandlerRead } from "../../../ir/plan/cache.js";
 import { crossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
@@ -2466,7 +2466,8 @@ export function buildContextBusFile(
   const db = usingMikro ? TT.EntityManager : `NodePgDatabase<typeof ${TT.schema}>`;
   const user = usesUser ? `, currentUser?: ${userType}` : "";
   const out: string[] = [...imports, ""];
-  out.push(`type Db = ${db};`, "");
+  const results = tsPrivate("BusResults");
+  out.push(`type ${DB} = ${db};`, "");
   out.push(`/** Every request the ${ctx.name} bus accepts, tagged by its record. */`);
   out.push("export type BusRequest =");
   entries.forEach((e, i) => {
@@ -2476,13 +2477,13 @@ export function buildContextBusFile(
   // The result of each record, read off its dispatch function.  `send` answers
   // `BusResults[R["type"]]`, so a caller sees its record's own result type
   // without an overload set (which would declare `send` once per record).
-  out.push("type BusResults = {");
+  out.push(`type ${results} = {`);
   for (const e of entries) {
     out.push(`  ${e.record}: Awaited<ReturnType<typeof ${e.fn}>>;`);
   }
   out.push("};", "");
   out.push(
-    `export async function send<R extends BusRequest>(db: Db, events: DomainEventDispatcher, request: R${user}): Promise<BusResults[R["type"]]> {`,
+    `export async function send<R extends BusRequest>(db: ${DB}, events: DomainEventDispatcher, request: R${user}): Promise<${results}[R["type"]]> {`,
   );
   out.push(`  const bus: BusRequest = request;`);
   out.push(`  const tag = bus.type;`);
@@ -2490,7 +2491,7 @@ export function buildContextBusFile(
   for (const e of entries) {
     out.push(
       `    case "${e.record}":`,
-      `      return (await ${e.fn}(db, events, bus.record${e.usesUser ? ", currentUser" : ""})) as BusResults[R["type"]];`,
+      `      return (await ${e.fn}(db, events, bus.record${e.usesUser ? ", currentUser" : ""})) as ${results}[R["type"]];`,
     );
   }
   out.push(`    default: {`);

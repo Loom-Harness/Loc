@@ -48,7 +48,7 @@ import {
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
 import { repoPortImportLine, repoPortName } from "./repository-port-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
-import { T, TT } from "./ts-symbols.js";
+import { DB, T, TT } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -137,10 +137,10 @@ export function buildEventSourcedRepositoryFile(
     `export class ${agg.name}Repository implements ${repoPortName(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
     // parameter properties — see emit/value-objects.ts's renderValueObject.
-    `  private readonly db: Db;`,
+    `  private readonly db: ${DB};`,
     `  private readonly events: ${TT.DomainEventDispatcher};`,
     `  constructor(`,
-    `    db: Db,`,
+    `    db: ${DB},`,
     `    events: ${TT.DomainEventDispatcher},`,
     `  ) {`,
     `    this.db = ${ownHandle(database)};`,
@@ -386,7 +386,7 @@ export function buildEventSourcedRepositoryFile(
     `import type { DomainEventDispatcher } from "${barrel("events")}";`,
     `import { requestLog } from "${obsModule("als")}";`,
     "",
-    `type Db = ${TT.NodePgDatabase}<typeof schema>;`,
+    `type ${DB} = ${TT.NodePgDatabase}<typeof schema>;`,
     "",
     bodyStr,
     "",

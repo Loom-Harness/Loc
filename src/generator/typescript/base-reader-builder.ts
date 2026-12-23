@@ -66,7 +66,7 @@ import {
   repoTableName,
 } from "./repository-find-predicate.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
-import { T, TT } from "./ts-symbols.js";
+import { DB, T, TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -223,9 +223,9 @@ export function buildBaseReaderFile(
     `// kind-guarded, in one global order; each row hydrates as its \`kind\`.`,
     `// Read-only; writes go through the per-concrete repos.`,
     `export class ${base.name}Repository {`,
-    `  private readonly db: Db;`,
+    `  private readonly db: ${DB};`,
     ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoCtor(c.name)};`),
-    `  constructor(db: Db, events: ${TT.DomainEventDispatcher}) {`,
+    `  constructor(db: ${DB}, events: ${TT.DomainEventDispatcher}) {`,
     `    this.db = ${ownHandle(database)};`,
     ...concretes.map((c) => `    this.${repoField(c.name)} = new ${repoCtor(c.name)}(db, events);`),
     `  }`,
@@ -273,7 +273,7 @@ export function buildBaseReaderFile(
     ...new Set(concretes.flatMap((c) => [...collectValueObjects(c, ctx), ...collectEnums(c, ctx)])),
   ];
   const isValueUsed = (n: string): boolean => new RegExp(`new\\s+${n}\\(|\\b${n}\\.\\w`).test(scan);
-  const fullBody = lines(`type Db = ${TT.NodePgDatabase}<typeof schema>;`, "", body);
+  const fullBody = lines(`type ${DB} = ${TT.NodePgDatabase}<typeof schema>;`, "", body);
   return lines(
     "// Auto-generated.  Do not edit by hand.",
     tsImportSlot("decimal.js"),
@@ -347,14 +347,16 @@ export function buildTpcBaseReaderFile(
 ): string {
   const mikro = persistence === "mikroorm";
   const body = lines(
-    mikro ? `type Db = ${TT.EntityManager};` : `type Db = ${TT.NodePgDatabase}<typeof schema>;`,
+    mikro
+      ? `type ${DB} = ${TT.EntityManager};`
+      : `type ${DB} = ${TT.NodePgDatabase}<typeof schema>;`,
     "",
     `// Polymorphic ${base.name} reader (TPC / ownTable): each concrete's own read`,
     `// applies that concrete's whole scope; the reads merge in one global \`id\``,
     `// order before paging.  Read-only; writes go through the per-concrete repos.`,
     `export class ${base.name}Repository {`,
     ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoCtor(c.name)};`),
-    `  constructor(db: Db, events: ${TT.DomainEventDispatcher}) {`,
+    `  constructor(db: ${DB}, events: ${TT.DomainEventDispatcher}) {`,
     ...concretes.map((c) => `    this.${repoField(c.name)} = new ${repoCtor(c.name)}(db, events);`),
     `  }`,
     "",
