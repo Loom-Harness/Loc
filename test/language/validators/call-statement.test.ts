@@ -129,7 +129,8 @@ function expected(pos: Position, head: Head): string {
       if (test) return VERB;
       if (pos === "operation") return "loom.repository-access-outside-workflow";
       if (pos === "domainService") return "loom.domain-service-no-repo-write";
-      // `Item` has `crud`, so a handler or workflow may delete.
+      // `Item` has `crud`, so a command handler may delete.
+      if (pos.startsWith("workflow")) return "loom.workflow-changes-aggregate";
       return pos === "queryHandler" ? "loom.query-handler-saves" : "ok";
     case "workflow":
       if (pos === "domainService") return "loom.domain-service-no-workflow-start";
@@ -170,8 +171,8 @@ describe("call statements — every position against every head", () => {
     ["commandHandler", "let x = Item.find(k)"],
     ["commandHandler", 'let x = Item.all(Named("a"))'],
     ["commandHandler", 'let x = Item.create(name: "a")'],
-    ["workflowCreate", 'let x = Item.create(name: "a")'],
-    ["workflowIf", "let o = Item.get(k) o.update(name: o.name)"],
+    ["workflowCreate", 'send CreateItemCommand { name: "a" }'],
+    ["workflowIf", "let o = Item.get(k) send UpdateItemCommand { id: k, name: o.name }"],
     ["contextTest", "let x = Item.get(k)"],
     ["unitTest", 'let x = Item.create(name: "a")'],
   ] as const)("the fix the message recommends validates: %s `%s`", async (pos, s) => {

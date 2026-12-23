@@ -522,6 +522,8 @@ export const messages = {
     `'${p.receiver}.all(…)' on a line of its own reads rows and drops them. Delete the line, or bind the rows the body uses: \`let xs = ${p.receiver}.all(<Criterion>)\`.`,
   "loom.statement-receiver#create-unbound": (p: { receiver: unknown; member: unknown }) =>
     `'${p.receiver}.${p.member}(…)' on a line of its own builds a value and drops it. Bind it: \`let x = ${p.receiver}.${p.member}(…)\` — a bound \`create\` is saved when the body ends.`,
+  "loom.statement-receiver#create-in-workflow": (p: { receiver: unknown; member: unknown }) =>
+    `'${p.receiver}.${p.member}(…)' on a line of its own builds a value and drops it, and a workflow creates nothing itself. Send the command whose handler creates it: \`send Create${p.receiver}Command { … }\`.`,
   "loom.statement-receiver#bare-in-service": (p: { name: unknown }) =>
     `'${p.name}(…)' calls nothing: a domain service calls its own and other services' operations by the service's name. Write \`<Service>.${p.name}(…)\`, or delete the line.`,
   "loom.handler-unrecognised-statement": (p: { handler: unknown }) =>

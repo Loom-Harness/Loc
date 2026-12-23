@@ -171,10 +171,13 @@ function checkDeclarationReceiver(lv: LValue, decl: AstNode, accept: ValidationA
     // cross-context read gate's.
     if (decl.$container !== AstUtils.getContainerOfType(lv, isBoundedContext)) return;
     if (isFactoryMember(decl, member)) {
+      // A workflow changes aggregates only through commands.
       report(
         accept,
         lv,
-        diagMessage("loom.statement-receiver#create-unbound", { receiver, member }),
+        AstUtils.getContainerOfType(lv, isWorkflow)
+          ? diagMessage("loom.statement-receiver#create-in-workflow", { receiver, member })
+          : diagMessage("loom.statement-receiver#create-unbound", { receiver, member }),
       );
     } else if (member === "all") {
       report(accept, lv, diagMessage("loom.statement-receiver#list-read-unbound", { receiver }));
