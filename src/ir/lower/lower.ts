@@ -1515,17 +1515,22 @@ function preLowerBoundApiOperations(allMembers: readonly AstNode[]): {
     // An explicit route is named by the handler it reaches.  One at a derived
     // operation's slot under its name is that operation, not a second one; one
     // elsewhere takes the name, because the written route is what the api serves.
-    const derived = new Map(ops.map((o) => [operationCallName(o), o]));
-    const explicit = routeOperationsOf((api.routes ?? []).map(lowerRoute), enrichedContexts).filter(
-      (o) => {
-        const d = derived.get(o.id);
-        return !d || routeSlot(d.method, d.path) !== routeSlot(o.method, o.path);
-      },
-    );
+    const written = routeOperationsOf((api.routes ?? []).map(lowerRoute), enrichedContexts);
+    // Without `routes(of:)` an api serves its written routes and nothing else, so
+    // a derived operation is callable only where one of them is that operation.
+    const writtenAt = new Set(written.map((o) => `${o.id} ${routeSlot(o.method, o.path)}`));
+    const served = apiCoveredSubdomain(api)
+      ? ops
+      : ops.filter((o) => writtenAt.has(`${operationCallName(o)} ${routeSlot(o.method, o.path)}`));
+    const derived = new Map(served.map((o) => [operationCallName(o), o]));
+    const explicit = written.filter((o) => {
+      const d = derived.get(o.id);
+      return !d || routeSlot(d.method, d.path) !== routeSlot(o.method, o.path);
+    });
     const taken = new Set(explicit.map((o) => o.id));
     out.set(
       name,
-      ops.filter((o) => !taken.has(operationCallName(o))),
+      served.filter((o) => !taken.has(operationCallName(o))),
     );
     if (explicit.length > 0) routeOps.set(name, explicit);
   }
@@ -1657,22 +1662,9 @@ function lowerContext(
     else if (isProjection(m)) projections.push(lowerProjection(m, env));
     else if (isRetrieval(m)) retrievals.push(lowerRetrieval(m, env));
     else if (isSeed(m)) seeds.push(lowerSeed(m, env, ctx.name));
-  }
-  // Workflows lower in a SECOND pass so they can see the context's already-
-  // lowered `aggregates` + `domainServices` (domain-services.md rev. 4, the
-  // `mutating` tier): a workflow's exit-saves must include the aggregates a
-  // called `mutating` service writes (`computeSaves` derives WHICH args are
-  // mutated from the resolved service op + aggregate ops).  Aggregates and
-  // domain services never reference workflows, so deferring is safe.
-  for (const m of ctx.members) {
-    if (isWorkflow(m)) workflows.push(lowerWorkflow(m, env, ctx, { aggregates, domainServices }));
-    // Application-layer handlers (unfoldable-api-derivation.md, Layer 3) lower in
-    // this same second pass — like workflows, their exit-saves must see the
-    // context's already-lowered aggregates + domain services.
-    else if (isCommandHandler(m))
-      commandHandlers.push(lowerCommandHandler(m, env, ctx, { aggregates, domainServices }));
-    else if (isQueryHandler(m))
-      queryHandlers.push(lowerQueryHandler(m, env, ctx, { aggregates, domainServices }));
+    else if (isWorkflow(m)) workflows.push(lowerWorkflow(m, env, ctx));
+    else if (isCommandHandler(m)) commandHandlers.push(lowerCommandHandler(m, env, ctx));
+    else if (isQueryHandler(m)) queryHandlers.push(lowerQueryHandler(m, env, ctx));
   }
   // `policy {}` rules — a pure structural projection (`lower-policy.ts`);
   // composition is enrichment, validation phase ⑦.

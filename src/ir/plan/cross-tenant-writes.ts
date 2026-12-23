@@ -16,7 +16,6 @@ import type {
   TypeIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
-import { aggregateOpResolver, mutatedParamNames } from "../util/domain-service-tier.js";
 import { hasTenantOwned, TENANT_OWNED_CAPABILITY } from "../util/tenant-stance.js";
 import { walkExprDeep, walkStmtExprsDeep, walkWorkflowStmtChildren } from "../util/walk.js";
 
@@ -146,29 +145,6 @@ function serviceOp(services: readonly DomainServiceIR[], ref: { service: string;
   return services.find((s) => s.name === ref.service)?.operations.find((o) => o.name === ref.op);
 }
 
-/** The rows a domain-service call changes: the tainted arguments it passes to
- *  a parameter the service mutates. */
-function serviceWrites(
-  ctx: CrossTenantCtx,
-  e: ExprIR,
-  rows: ReadonlySet<string>,
-): CrossTenantWrite[] {
-  const out: CrossTenantWrite[] = [];
-  walkExprDeep(e, (n) => {
-    if (n.kind !== "call" || n.callKind !== "domain-service" || !n.serviceRef) return;
-    const op = serviceOp(ctx.domainServices, n.serviceRef);
-    if (!op) return;
-    const mutated = mutatedParamNames(op, aggregateOpResolver(ctx));
-    n.args.forEach((arg, i) => {
-      const param = op.params[i]?.name;
-      if (arg.kind === "ref" && rows.has(arg.name) && param && mutated.has(param)) {
-        out.push({ row: arg.name, what: `${n.serviceRef!.service}.${n.serviceRef!.op}(…)` });
-      }
-    });
-  });
-  return out;
-}
-
 interface Walk {
   readonly ctx: CrossTenantCtx;
   /** The bindings in scope that hold a row (or rows) of any tenant. */
@@ -241,10 +217,9 @@ const STMT: {
     return [];
   },
   "expr-let": (s, w) => {
-    const writes = serviceWrites(w.ctx, s.expr, w.rows);
     // A value read off a row (`j.code`) is not the row.
     bind(w, s.name, holdsRow(s.type) && carries(w.ctx, s.expr, w.rows));
-    return writes;
+    return [];
   },
   "op-call": (s, w) => {
     const across = w.rows.has(s.target);
@@ -257,11 +232,8 @@ const STMT: {
       ? [{ row: s.entity.name, what: `remove(${s.entity.name})` }]
       : [{ what: "remove(…)" }];
   },
-  "domain-service-call": (s, w) => {
-    const writes = serviceWrites(w.ctx, s.call, w.rows);
-    bindResult(w, s.result, carries(w.ctx, s.call, w.rows));
-    return writes;
-  },
+  // A service changes nothing, and a bare call drops what it gives back.
+  "domain-service-call": () => [],
   precondition: () => [],
   requires: () => [],
   emit: () => [],

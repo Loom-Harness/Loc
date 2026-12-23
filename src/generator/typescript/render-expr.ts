@@ -115,6 +115,10 @@ export interface TsRenderContext {
   /** Text a domain service's namespace renders as.  A test file spells it as a
    *  derived-import symbol; unset, the bare name the file already imports. */
   serviceName?: (service: string) => string;
+  /** Rendering an event-sourced root's applier or function: a part built
+   *  while an event is folded takes its id from where the fold builds it
+   *  (`_foldPartId`), so every fold of the stream gives it the same one. */
+  foldPartIds?: boolean;
   /** Text the class of a value object, or the object of an enum, renders as.  A
    *  module whose imports are derived spells it as a symbol (`domainTypeRef`);
    *  unset, the bare name the file imports by hand. */
@@ -659,7 +663,9 @@ function renderNew(
   // part keeps the ambient parent id (byte-identical).
   const parentRef = ctx.thisName === "this" ? "this._id" : `${ctx.thisName}.id`;
   const inits = [
-    `id: ${T.Ids}.new${e.partName}Id()`,
+    ctx.foldPartIds
+      ? `id: ${T.Ids}.${e.partName}Id(this._foldPartId() ?? ${T.Ids}.new${e.partName}Id())`
+      : `id: ${T.Ids}.new${e.partName}Id()`,
     ...(e.nested ? [] : [`parentId: ${parentRef}`]),
     ...fields.map((f) => `${f.name}: ${f.value}`),
   ];

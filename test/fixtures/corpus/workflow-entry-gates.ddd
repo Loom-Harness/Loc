@@ -64,30 +64,26 @@ system WorkflowEntryGates {
 
       workflow PurgeLedger {
         create(id: Ledger id) {
-          let row = Ledger.get(id)
-          Ledger.remove(row)
+          send DestroyLedgerCommand { id: id }
         }
       }
 
       workflow DropDraft {
         create(id: Draft id) {
-          let row = Draft.get(id)
-          Draft.remove(row)
+          send DestroyDraftCommand { id: id }
         }
       }
 
       workflow PokeVault {
         create(id: Vault id) {
-          let v = Vault.get(id)
-          v.touch()
+          send TouchVaultCommand { id: id }
         }
       }
 
       workflow Sweep {
         ticketId: Ticket id
         create(e: TicketClosed) by e.ticket {
-          let row = Ticket.get(e.ticket)
-          Ticket.remove(row)
+          send DestroyTicketCommand { id: e.ticket }
         }
       }
     }

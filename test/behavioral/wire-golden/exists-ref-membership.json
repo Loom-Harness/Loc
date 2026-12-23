@@ -1,0 +1,569 @@
+{
+  "case": "exists-ref-membership",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/profiles",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/profiles",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/profiles",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/articles",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/articles",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/articles/by_name/ann",
+      "status": 200,
+      "body": [
+        {
+          "favoritedBy": [
+            "<uuid>"
+          ],
+          "id": "<volatile:key>",
+          "rowVersion": 1,
+          "title": "First"
+        }
+      ]
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/articles/by_name/ann",
+      "status": 200,
+      "body": [
+        {
+          "favoritedBy": [
+            "<uuid>"
+          ],
+          "id": "<volatile:key>",
+          "rowVersion": 1,
+          "title": "First"
+        }
+      ]
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/articles/by_name/bob",
+      "status": 200,
+      "body": [
+        {
+          "favoritedBy": [
+            "<uuid>",
+            "<uuid>"
+          ],
+          "id": "<volatile:key>",
+          "rowVersion": 1,
+          "title": "Second"
+        }
+      ]
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/articles/by_name/nobody",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/articles/by_profile/{id}",
+      "status": 200,
+      "body": [
+        {
+          "favoritedBy": [
+            "<uuid>",
+            "<uuid>"
+          ],
+          "id": "<volatile:key>",
+          "rowVersion": 1,
+          "title": "Second"
+        }
+      ]
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/articles/by_profile/{id}",
+      "status": 200,
+      "body": [
+        {
+          "favoritedBy": [
+            "<uuid>",
+            "<uuid>"
+          ],
+          "id": "<volatile:key>",
+          "rowVersion": 1,
+          "title": "Second"
+        }
+      ]
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/articles/while_named/{id}/bob",
+      "status": 200,
+      "body": [
+        {
+          "favoritedBy": [
+            "<uuid>"
+          ],
+          "id": "<volatile:key>",
+          "rowVersion": 1,
+          "title": "First"
+        }
+      ]
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/articles/while_named/{id}/bob",
+      "status": 200,
+      "body": [
+        {
+          "favoritedBy": [
+            "<uuid>"
+          ],
+          "id": "<volatile:key>",
+          "rowVersion": 1,
+          "title": "First"
+        }
+      ]
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/articles/while_named/{id}/nobody",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/racks",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/racks",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/racks",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/racks",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "label": "Open",
+            "owners": [
+              "<uuid>",
+              "<uuid>"
+            ],
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/racks/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "Open",
+        "owners": [
+          "<uuid>",
+          "<uuid>"
+        ],
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/racks/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Rack {id} not found",
+        "instance": "/api/racks/{id}",
+        "params": {
+          "type": "Blog.Rack"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/racks/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Rack {id} not found",
+        "instance": "/api/racks/{id}",
+        "params": {
+          "type": "Blog.Rack"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/articles/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/articles/by_name/ann",
+      "status": 200,
+      "body": [
+        {
+          "favoritedBy": [
+            "<uuid>"
+          ],
+          "id": "<volatile:key>",
+          "rowVersion": 1,
+          "title": "First"
+        },
+        {
+          "favoritedBy": [
+            "<uuid>"
+          ],
+          "id": "<volatile:key>",
+          "rowVersion": 2,
+          "title": "Second"
+        }
+      ]
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/articles/by_profile/{id}",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 24,
+      "method": "DELETE",
+      "path": "/api/racks/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Rack {id} not found",
+        "instance": "/api/racks/{id}",
+        "params": {
+          "type": "Blog.Rack"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/racks/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/racks",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/racks",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "DELETE",
+      "path": "/api/racks/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/racks/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Rack {id} not found",
+        "instance": "/api/racks/{id}",
+        "params": {
+          "type": "Blog.Rack"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/profiles/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 31,
+      "method": "GET",
+      "path": "/api/profiles/{id}",
+      "status": 200,
+      "body": {
+        "hidden": true,
+        "id": "<volatile:key>",
+        "rowVersion": 2,
+        "username": "eve"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/articles/{id}",
+      "status": 200,
+      "body": {
+        "favoritedBy": [
+          "<uuid>"
+        ],
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "title": "First"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/articles",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "favoritedBy": [
+              "<uuid>"
+            ],
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "title": "First"
+          },
+          {
+            "favoritedBy": [
+              "<uuid>"
+            ],
+            "id": "<volatile:key>",
+            "rowVersion": 2,
+            "title": "Second"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 34,
+      "method": "DELETE",
+      "path": "/api/articles/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 35,
+      "method": "GET",
+      "path": "/api/articles",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "favoritedBy": [
+              "<uuid>"
+            ],
+            "id": "<volatile:key>",
+            "rowVersion": 2,
+            "title": "Second"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 36,
+      "method": "POST",
+      "path": "/api/profiles",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "DELETE",
+      "path": "/api/profiles/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 38,
+      "method": "GET",
+      "path": "/api/profiles",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "hidden": false,
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "username": "ann"
+          },
+          {
+            "hidden": false,
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "username": "bob"
+          },
+          {
+            "hidden": true,
+            "id": "<volatile:key>",
+            "rowVersion": 2,
+            "username": "eve"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 39,
+      "method": "PATCH",
+      "path": "/api/profiles",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/profiles",
+        "instance": "/api/profiles",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 40,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "POST",
+      "path": "/api/profiles",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/profiles",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

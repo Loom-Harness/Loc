@@ -2496,15 +2496,10 @@ export function csWorkflowStmtTarget(
     // 4c: bare resource-op statement (`files.put(k, v)`) → awaited async
     // helper call.
     resourceCall: (st, indent) => [`${indent}await ${renderArg(st.call)};`],
-    // Bare `Transfer.Run(src, dst, amount)` domain-service call
-    // (domain-services.md rev. 4, the `mutating` tier).  `renderArg` emits the
-    // static call (pure/mutating) or `(await _svc.OpAsync(...))` (reading) — the
-    // await wrapping is internal, so no `await` prefix here (mutating is a
-    // synchronous static call).  The mutated args are EF-tracked entities →
-    // they flush at the orchestrator's single `await db.SaveChangesAsync()`.
-    domainServiceCall: (st, indent) => [
-      `${indent}${st.result ? `var ${DOMAIN_NAMES.csharp.binding(st.result.name)} = ` : ""}${renderArg(st.call)};`,
-    ],
+    // Bare `Policy.Check(order)` domain-service call, run for its guards.
+    // `renderArg` emits the static call (pure) or `(await _svc.OpAsync(...))`
+    // (reading); the await wrapping is internal, so no `await` prefix here.
+    domainServiceCall: (st, indent) => [`${indent}${renderArg(st.call)};`],
     // The exception a by-id miss throws, so `DomainExceptionFilter`'s
     // not-found arm renders the identical ProblemDetails.
     notFound: (st, indent) => [
