@@ -92,7 +92,7 @@ import {
   ladderPredicates,
 } from "../../../ir/plan/gate-ladder.js";
 import {
-  type ByIdLoadScope,
+  type ByIdLoadScopes,
   bodyIsolation,
   bodyPorts,
   byIdLoadScope,
@@ -1789,7 +1789,8 @@ function emitWorkflowRoute(
         ctx,
         bodyGatePlan(wf.statements, ctx, "start"),
         paramExprs,
-        byIdLoadScope("workflow"),
+        byIdLoadScope(wf, ctx),
+        on,
         wfThis,
         { dbHandle: on, repoVarByAgg, usingMikro },
         writeScope,
@@ -1798,7 +1799,6 @@ function emitWorkflowRoute(
         endTx,
         historyContextOf,
         ownCopyRepos,
-        undefined,
         true,
         routeCrossOrg,
         handleOf,
@@ -3514,7 +3514,8 @@ function emitHandlerFn(
       ctx,
       bodyGatePlan(statements, ctx, "in-process"),
       noParams,
-      byIdLoadScope("reaction"),
+      byIdLoadScope({ statements, savesAtExit: saves }, ctx),
+      "db",
       thisName,
       { dbHandle: "db", repoVarByAgg, usingMikro },
       undefined,
@@ -3523,7 +3524,6 @@ function emitHandlerFn(
       false,
       historyContextOf,
       new Map(),
-      undefined,
       true,
       bodyCrossOrg,
       handleOf,
@@ -3726,7 +3726,8 @@ function emitEventSourcedHandlerFn(
       ctx,
       bodyGatePlan(statements, ctx, "in-process"),
       noParams,
-      byIdLoadScope("reaction"),
+      byIdLoadScope({ statements, savesAtExit: saves }, ctx),
+      "db",
       "state",
       { dbHandle: "db", repoVarByAgg, usingMikro },
       undefined,
@@ -3735,7 +3736,6 @@ function emitEventSourcedHandlerFn(
       false,
       historyContextOf,
       new Map(),
-      undefined,
       true,
       bodyCrossOrg,
       handleOf,
@@ -4100,8 +4100,12 @@ export function honoWorkflowStmtTarget(
    *  decides the gates each call owes (`callGates`). */
   gates: BodyGatePlan,
   paramExprs: Map<string, string>,
-  /** The row scope the body's by-id loads read through (`byIdLoadScope`). */
-  loadScope: ByIdLoadScope,
+  /** The row scope each by-id load of the body reads through (`byIdLoadScope`). */
+  loadScope: ByIdLoadScopes,
+  /** The handle the body's repositories are built over, which a call gate's
+   *  in-app `exists` read takes too: in a body holding a transaction, a read
+   *  through the pool would wait on the transaction's own connection. */
+  handle: string,
   thisName = "this",
   /** Present only on the command-route path: enables staging an audit_records
    *  row for an inline `audited` op-call (the reactor path passes none). */
@@ -4130,9 +4134,6 @@ export function honoWorkflowStmtTarget(
    *  (`ownCopyAggregates`), aggregate name → repository variable: a created or
    *  staged row is kept there, a staged delete forgets it. */
   ownCopyRepos: ReadonlyMap<string, string> = new Map(),
-  /** The handle a gate's in-app `exists` read constructs its repository over,
-   *  for a body that runs its gates inside an open transaction. */
-  existsHandle?: string,
   /** False in a deployable that resolves no caller (`requiresSignIn`): the
    *  principal module is not emitted there, so a query-time projection reader
    *  is handed no principal. */
@@ -4175,7 +4176,7 @@ export function honoWorkflowStmtTarget(
     const rendered = renderTsExpr(expr, {
       thisName: receiver,
       ...(paramExpr ? { paramExpr } : {}),
-      ...(existsHandle ? { existsHandle } : {}),
+      existsHandle: handle,
     });
     const pred = widen && expr.kind !== "literal" ? `(${rendered}) as boolean` : rendered;
     const cond = present === undefined ? `!(${pred})` : `${present} !== undefined && !(${pred})`;
@@ -4332,7 +4333,7 @@ export function honoWorkflowStmtTarget(
       // delivery and dispatch that run after the block has closed.
       const mw = (name: string) => ref(tsNamed(authModule("middleware"), name));
       return [
-        `${indent}if (!(await ${mw("crossOrgAllowed")}(${existsHandle ?? "db"}, ${JSON.stringify(st.eventName)}))) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.eventName} crosses to an org that is not a partner of the sending org`)});`,
+        `${indent}if (!(await ${mw("crossOrgAllowed")}(${handle}, ${JSON.stringify(st.eventName)}))) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.eventName} crosses to an org that is not a partner of the sending org`)});`,
         `${indent}workflowEvents.push(${mw("raiseInFrame")}<Events.DomainEvent>({ ${fieldList} }));`,
       ];
     },
@@ -4368,7 +4369,7 @@ export function honoWorkflowStmtTarget(
       // A read-scope by-id load is the optional read plus its own not-found,
       // as the derived by-id route reads; the write-scope one is `getById`.
       const load =
-        st.op === "load" && loadScope === "read"
+        st.op === "load" && loadScope(st.name) === "read"
           ? [
               `${indent}const ${name} = await ${repo}.${repoVerbMethod(repoOpVerb("load-optional", "id"))}(${args});`,
               `${indent}if (!${name}) ${tsNotFoundThrow(st.aggName, args)}`,
@@ -4416,7 +4417,7 @@ export function honoWorkflowStmtTarget(
       if (op?.when && readsRepository(op.when)) {
         const pred = renderTsExpr(op.when, {
           thisName: st.target,
-          ...(existsHandle ? { existsHandle } : {}),
+          existsHandle: handle,
         });
         gateLines.push(
           `${indent}if (!(${pred})) throw new ${T.DisallowedError}(${JSON.stringify(disallowedDetail(op.name, st.aggName))});`,
@@ -4628,7 +4629,7 @@ export function honoWorkflowStmtTarget(
         ...bodyLines,
         ...blockSaves(`${indent}  `, st.savesInScope),
         // The cause's lookups read through the body's own transaction.
-        `${indent}}${st.principal.kind === "cause" ? `, ${existsHandle ?? "db"}` : ""});`,
+        `${indent}}${st.principal.kind === "cause" ? `, ${handle}` : ""});`,
       ];
     },
     if: (st, indent, thenLines, elseLines) => {

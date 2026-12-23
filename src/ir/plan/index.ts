@@ -178,7 +178,7 @@ export {
   historyActorTenant,
   resolvesHistoryActors,
 } from "./history-actor.js";
-export { type ByIdLoadScope, byIdLoadScope } from "./load-scope.js";
+export { type ByIdLoadScopes, byIdLoadScope } from "./load-scope.js";
 export {
   type MembershipRolePlan,
   membershipAdmitsSwitch,

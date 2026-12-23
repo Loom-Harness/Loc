@@ -1,0 +1,5 @@
+{
+  "title": "an operation gate that reads the database, called inside a handler's transaction",
+  "doc": "workflow",
+  "backends": ["node"]
+}

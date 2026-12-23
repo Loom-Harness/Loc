@@ -1,0 +1,173 @@
+{
+  "case": "exists-gate-in-transaction",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/seats",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/seats/take",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/seats/take",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/seats/leave",
+      "status": 409,
+      "body": {
+        "code": "problem.state-gate",
+        "detail": "operation 'free' is not allowed in the current state of Seat.",
+        "instance": "/api/seats/leave",
+        "params": {
+          "type": "Desks.Seat"
+        },
+        "status": 409,
+        "title": "Disallowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/seats",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/seats/take",
+      "status": 200,
+      "body": {
+        "type": "string",
+        "value": "A1"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/seats/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "A1",
+        "rowVersion": 2,
+        "taken": true
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/seats/take",
+      "status": 409,
+      "body": {
+        "code": "Desks.AlreadyTaken.message",
+        "detail": "Already Taken",
+        "instance": "/api/seats/take",
+        "name": "A1",
+        "params": {
+          "name": "A1"
+        },
+        "status": 409,
+        "title": "Already Taken",
+        "type": "/errors/already-taken"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/seats/take",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/seats/take",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/seats/leave",
+      "status": 200,
+      "body": {
+        "type": "string",
+        "value": "A1"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/seats/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "A1",
+        "rowVersion": 3,
+        "taken": false
+      }
+    },
+    {
+      "seq": 10,
+      "method": "PATCH",
+      "path": "/api/seats",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/seats",
+        "instance": "/api/seats",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/seats",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/seats",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

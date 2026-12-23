@@ -1,0 +1,5 @@
+{
+  "title": "a workflow or handler that only reads a row loads it under the read scope",
+  "doc": "workflow",
+  "backends": ["node"]
+}
