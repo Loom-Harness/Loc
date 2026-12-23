@@ -58,7 +58,14 @@ const workRoot = fs.mkdtempSync(path.join(os.tmpdir(), "loom-tsc-deps-"));
 const linkDependencies = sharedDependencies(workRoot);
 
 function compileCase(name: string, body: () => Promise<void>): void {
-  it.concurrent(name, () => limit(body), CASE_TIMEOUT);
+  it.concurrent(
+    name,
+    async () => {
+      // A compile that fails throws out of `body`.
+      await expect(limit(body)).resolves.toBeUndefined();
+    },
+    CASE_TIMEOUT,
+  );
 }
 
 describe.skipIf(!ENABLED)(
