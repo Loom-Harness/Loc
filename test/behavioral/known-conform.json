@@ -195,6 +195,21 @@
     "issue": "#8031"
   },
   {
+    "app": "two-tenancies/clinics",
+    "failure": "tenancy: Doctor tenantOwned under `tenant: user.clinicId` @ POST /api/doctors/{id}/change_role",
+    "issue": "#8149"
+  },
+  {
+    "app": "two-tenancies/clinics",
+    "failure": "tenancy: Doctor tenantOwned under `tenant: user.clinicId` @ POST /api/doctors/{id}/revoke",
+    "issue": "#8149"
+  },
+  {
+    "app": "two-tenancies/clinics",
+    "failure": "tenancy: Doctor tenantOwned under `tenant: user.clinicId` @ POST /api/doctors/{id}/erase",
+    "issue": "#8149"
+  },
+  {
     "app": "value-object-equality/d",
     "failure": "wire: GET /api/persons/{id} /home: null is not allowed",
     "issue": "#8026"
