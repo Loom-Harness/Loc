@@ -191,6 +191,7 @@ import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
+import { linkOnlyRoutes } from "../../../ir/plan/link-tenant.js";
 import {
   announcedReadModels,
   noticeBackplane,
@@ -1884,6 +1885,7 @@ export function generateTypeScriptForContexts(
     renderHttpIndex(merged, {
       systemTables,
       ...(databases ? { severalDatabases: true } : {}),
+      ...(system && !system.migrations?.length ? { noMigrator: true } : {}),
       ...(system && usesTestClock(system.sys)
         ? { testClock: { timerTables: claimedTimerTables(system, systemTables) } }
         : {}),
@@ -2355,6 +2357,7 @@ export function generateTypeScriptForContexts(
       anonymousRoutes(surface),
       membershipRoleExemptRoutes(surface, system.sys),
       tenantSourceOf(system.sys, system.deployable),
+      linkOnlyRoutes(system.sys.apis, contexts, system.sys.subdomains).map((r) => r.path),
     );
   }
   // The OTel `service.name` resource attribute default — the deployable's

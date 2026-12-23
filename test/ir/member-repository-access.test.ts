@@ -145,11 +145,16 @@ language Domain { term Customer { plural: Customers } term Job { plural: Jobs } 
       }
     `,
       `
+      command AssignJob { id: Job id  assignTo: Technician id  skilled: bool }
+      commandHandler AssignJob(cmd: AssignJob) {
+        let job = Job.get(cmd.id)
+        job.assign(cmd.assignTo, cmd.skilled)
+      }
       workflow assignJob {
         create(jobId: Job id, techId: Technician id) {
           let tech = Technician.get(techId)
           let job = Job.get(jobId)
-          job.assign(techId, tech.skills.contains(job.requiredSkill))
+          send AssignJob { id: jobId, assignTo: techId, skilled: tech.skills.contains(job.requiredSkill) }
         }
       }
     `,

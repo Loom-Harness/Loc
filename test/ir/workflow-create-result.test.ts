@@ -32,6 +32,11 @@ const src = (members: string) => `
 system S {
   subdomain D { context Bank has handlers {
     aggregate Account has crud { number: string  balance: int }
+    command NewAccount { number: string  balance: int }
+    commandHandler NewAccount(cmd: NewAccount): Account id {
+      let a = Account.create(number: cmd.number, balance: cmd.balance)
+      return a.id
+    }
     workflow open {
       ${members}
     }
@@ -46,8 +51,8 @@ language Domain { term Account { plural: Accounts } }
 
 const OPEN = `
       create(n: string): Account id {
-        let a = Account.create(number: n, balance: 0)
-        return a.id
+        let a: Account id = send NewAccount { number: n, balance: 0 }
+        return a
       }`;
 
 describe("workflow create(…): T — parse, print, lower", () => {
@@ -58,7 +63,7 @@ describe("workflow create(…): T — parse, print, lower", () => {
     expect(wf).toBeDefined();
     const printed = printStructural(wf!);
     expect(printed).toContain("create(n: string): Account id {");
-    expect(printed).toContain("return a.id");
+    expect(printed).toContain("return a");
   });
 
   it("lowers the terminal return apart from the body", async () => {
@@ -66,15 +71,15 @@ describe("workflow create(…): T — parse, print, lower", () => {
     const wf = allContexts(lowerModel(model))[0]!.workflows[0]!;
     const create = wf.creates[0]!;
     expect(create.returnType).toMatchObject({ kind: "id", targetName: "Account" });
-    expect(create.returnValue).toMatchObject({ kind: "member", member: "id" });
-    // The body keeps only the factory — no `__bad__` sentinel for the return.
-    expect(create.statements.map((s) => s.kind)).toEqual(["factory-let"]);
+    expect(create.returnValue).toMatchObject({ kind: "ref", name: "a" });
+    // The body keeps only the send — no `__bad__` sentinel for the return.
+    expect(create.statements.map((s) => s.kind)).toEqual(["send"]);
     expect(commandCreateResult(wf)?.type.kind).toBe("id");
   });
 
   it("a create without `: T` carries no result (the 204 path)", async () => {
     const { model } = await parseString(
-      src(`create(n: string) { let a = Account.create(number: n, balance: 0) }`),
+      src(`create(n: string) { send NewAccount { number: n, balance: 0 } }`),
     );
     const wf = allContexts(lowerModel(model))[0]!.workflows[0]!;
     expect(commandCreateResult(wf)).toBeUndefined();
@@ -89,10 +94,10 @@ describe("workflow create(…): T — the routed-create rule (phase ⑦)", () =>
 
   it("refuses a result on a NAMED command create beside the unnamed one", async () => {
     const codes = await irCodes(`
-      create(n: string) { let a = Account.create(number: n, balance: 0) }
+      create(n: string) { send NewAccount { number: n, balance: 0 } }
       create other(n: string): Account id {
-        let a = Account.create(number: n, balance: 1)
-        return a.id
+        let a: Account id = send NewAccount { number: n, balance: 1 }
+        return a
       }`);
     expect(codes).toContain("loom.workflow-return-no-caller");
   });
@@ -109,10 +114,10 @@ describe("workflow create(…): T — every backend answers 200 with the value",
       expect(t).toContain(
         `200: { description: "OK", content: { "application/json": { schema: z.string() } } },`,
       );
-      expect(t).toContain("workflowResult = account.id;");
+      expect(t).toContain("workflowResult = account;");
       expect(t).toContain("return httpCtx.json(workflowResult, 200);");
       // transactional: the value is read INSIDE the tx callback.
-      expect(t).toMatch(/workflowResult = source\.balance;\n\s+\}\);/);
+      expect(t).toMatch(/workflowResult = sourceNow\.balance;\n\s+\}\);/);
       // the result-less sibling keeps its 204.
       expect(t).toContain("return httpCtx.body(null, 204);");
     },
@@ -125,13 +130,13 @@ describe("workflow create(…): T — every backend answers 200 with the value",
         "public sealed record TopUpCommand(AccountId Acct, int Amount) : ICommand;",
       );
       // transactional: assigned before CommitAsync, returned after it.
-      expect(t).toMatch(/workflowResult = source\.Balance;\n\s+await tx\.CommitAsync/);
+      expect(t).toMatch(/workflowResult = sourceNow\.Balance;\n\s+await tx\.CommitAsync/);
     },
     java: (t) => {
       expect(t).toContain(
         "public UUID openAccount(@Valid @RequestBody OpenAccountRequest request) {",
       );
-      expect(t).toContain("var workflowResult = account.id().value();");
+      expect(t).toContain("var workflowResult = account.value();");
       expect(t).toContain("public int transfer(TransferRequest request) {");
       expect(t).toContain("@ResponseStatus(HttpStatus.NO_CONTENT)\n    public void topUp(");
     },
@@ -144,17 +149,12 @@ describe("workflow create(…): T — every backend answers 200 with the value",
       expect(t).toMatch(/@router\.post\("\/top_up", status_code=204,/);
     },
     vanilla: (t) => {
-      expect(t).toContain("{:ok, account.id}");
-      // each op target runs in memory and is rebound to the changed struct…
-      expect(t).toContain("{:ok, source} <- Context.__apply_withdraw_account(source,");
-      expect(t).toContain("{:ok, target} <- Context.__apply_deposit_account(target,");
-      // …the save of the one the result reads rebinds it to the saved row, and
-      // the save of one it does not read keeps the discard.
-      expect(t).toContain("{:ok, source} <- Context.__save_account(source)");
-      expect(t).toContain("{:ok, _} <- Context.__save_account(target)");
-      expect(t).toContain("respond_result(conn, D.Banking.Workflows.OpenAccount.run(params))");
+      expect(t).toContain("{:ok, account}");
+      expect(t).toContain(
+        "respond_result(conn, D.Banking.Workflows.OpenAccount.run(params, current_user))",
+      );
       expect(t).toContain("def respond_result(conn, other), do: respond(conn, other)");
-      expect(t).toContain("respond(conn, D.Banking.Workflows.TopUp.run(params))");
+      expect(t).toContain("respond(conn, D.Banking.Workflows.TopUp.run(params, current_user))");
     },
   };
   it("java: the controller's `UUID` result type derives its own import", async () => {

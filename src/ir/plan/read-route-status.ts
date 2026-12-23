@@ -12,6 +12,7 @@
 import type { BoundedContextIR, FindIR, ProjectionIR, WorkflowIR } from "../types/loom-ir.js";
 import { wireStatus } from "../util/wire-policy.js";
 import { findLadder, instanceLadder, ladderPredicates, projectionLadder } from "./gate-ladder.js";
+import { projectionQueryParams } from "./projection-params.js";
 
 const ascending = (statuses: readonly number[]): number[] =>
   [...new Set(statuses)].sort((a, b) => a - b);
@@ -49,6 +50,17 @@ export function projectionRouteStatuses(
     list: ascending(forbidden),
     byKey: ascending([...forbidden, wireStatus("not-found", ctx.structuralErrorStatuses)]),
   };
+}
+
+/** The statuses of a query-time projection's read: forbidden where it is
+ *  gated, field-invalid where it parses query parameters. */
+export function queryProjectionRouteStatuses(p: ProjectionIR, ctx: BoundedContextIR): number[] {
+  const forbidden =
+    ladderPredicates(projectionLadder(p)).length > 0
+      ? [wireStatus("forbidden", ctx.structuralErrorStatuses)]
+      : [];
+  const refusable = projectionQueryParams(p, ctx).length > 0;
+  return ascending([...forbidden, ...(refusable ? [wireStatus("field-invalid")] : [])]);
 }
 
 /** The statuses of an aggregate's history read (`GET …/{id}/history`). */

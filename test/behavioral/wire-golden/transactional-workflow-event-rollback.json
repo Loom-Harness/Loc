@@ -53,13 +53,13 @@
       "seq": 4,
       "method": "POST",
       "path": "/api/workflows/debit_twice",
-      "status": 409,
+      "status": 422,
       "body": {
-        "code": "problem.version-conflict",
-        "detail": "Acct {id} was modified by another request",
+        "code": "problem.domain-floor",
+        "detail": "Business rule violated",
         "instance": "/api/workflows/debit_twice",
-        "status": 409,
-        "title": "Conflict",
+        "status": 422,
+        "title": "Unprocessable Entity",
         "type": "about:blank"
       }
     },
