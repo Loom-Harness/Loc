@@ -42,8 +42,9 @@ import { exEctoIdType, exEctoScalarType } from "./codec-spelling-ex.js";
 // as their names, absent and nil fields alike — and every VO `==` / `!=` the
 // expression renderers emit routes through it.
 //
-// Fixed `Loom.` namespace, app-independent, like `Loom.Datetime`: every
-// type-mapping site and every renderer names it without the app module.
+// The module sits under the app (`Shop.ValueObject`).  Every type-mapping site
+// and every renderer writes it as `Loom.ValueObject`, without the app module at
+// hand; `spellElixirNames` puts the app in, as for `Loom.Datetime`.
 // ---------------------------------------------------------------------------
 
 /** The fixed module single-VO columns are typed as and VO equality calls. */
@@ -152,7 +153,7 @@ function fieldSpec(
   }
 }
 
-/** `lib/<app>/loom_value_object.ex`. */
+/** `lib/<app>/kernel/value_object.ex`. */
 export function renderLoomValueObjectModule(): string {
   return `# Auto-generated.
 defmodule ${LOOM_VALUE_OBJECT_MODULE} do

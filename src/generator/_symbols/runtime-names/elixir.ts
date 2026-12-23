@@ -1,7 +1,9 @@
-/** The names the generated elixir runtime declares for itself.  A function or
- *  option key that lives beside user names takes a leading `__`; a local a
- *  generated `case`/`fn` clause binds takes a trailing `_` (a used variable
- *  with a leading `_` warns). */
+/** The names the generated elixir runtime declares for itself.  A function,
+ *  option key or local that lives beside user names takes a leading `__`.  For
+ *  a function or a local that is the spelling the emitters write, not the one a
+ *  reader sees: `spellElixirNames` (`../elixir-names.ts`) gives it a word, and
+ *  a function keeps the prefix only where the module already uses the word.
+ *  An option key, an assign and an event keep it. */
 export const ELIXIR_RUNTIME = {
   // ── private helper functions ───────────────────────────────────
   /** `defp` validating an int32 column's range (`validate_change/3` callback). */
@@ -116,17 +118,17 @@ export const ELIXIR_RUNTIME = {
 
   // ── generated locals ───────────────────────────────────────────
   /** The tuple a refused workflow payload answers. */
-  payloadRefusal: "payload_refusal",
+  payloadRefusal: "__refusal",
   /** The record a `find` answers, bound in its `case`. */
-  found: "found_",
+  found: "__found",
   /** One element of an enum list parameter, bound in its `fn`. */
-  enumElem: "m_",
+  enumElem: "__member",
   /** A datetime parameter already decoded, bound in its `case`. */
-  datetime: "dt_",
+  datetime: "__datetime",
   /** A datetime parameter's ISO string, bound in its `case`. */
-  isoString: "s_",
+  isoString: "__text",
   /** The datetime an ISO string parses to, bound in its `case`. */
-  parsed: "d_",
+  parsed: "__parsed",
   /** Any other datetime parameter value, bound in its `case`. */
-  other: "other_",
+  other: "__other",
 } as const;

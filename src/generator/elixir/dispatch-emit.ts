@@ -1007,7 +1007,7 @@ function renderProjectionFoldStep(
       const field = N.prop(step.field);
       return write(
         field,
-        `Enum.reject(state.${field} || [], fn loom_el -> loom_el == ${expr(step.value)} end)`,
+        `Enum.reject(state.${field} || [], fn __item -> __item == ${expr(step.value)} end)`,
       );
     }
     default: {

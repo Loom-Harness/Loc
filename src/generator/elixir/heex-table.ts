@@ -98,7 +98,7 @@ export function renderTable(expr: Extract<ExprIR, { kind: "call" }>, ctx: WalkCo
   //    event-sourced / inheritance aggregate's non-paged `find all`, and every
   //    hand-written `Table`) — the bound rows are the WHOLE list, so the
   //    filter, the sort and the page window are applied IN THE TEMPLATE over
-  //    the shared `LoomTable` helper module, which is what the four JSX
+  //    the shared `DataTable` helper module, which is what the four JSX
   //    frontends do in the browser for the very same `.ddd`.  Dropping these
   //    args here would render an unsorted, unpaged, unfiltered table for a
   //    model that sorts, pages and filters everywhere else (the
@@ -117,7 +117,7 @@ export function renderTable(expr: Extract<ExprIR, { kind: "call" }>, ctx: WalkCo
   // and `loom.table-filter-server-paged` refuses the shape upstream.
   const filterRef = serverPaged ? undefined : stateRefArg(expr, "filter", ctx);
   const pageSize = intArg(expr, "pageSize") ?? 10;
-  const helpers = `${ctx.appModule}Web.Components.LoomTable`;
+  const helpers = `${ctx.appModule}Web.Components.DataTable`;
 
   // Client-side transforms, in the SAME order the shared walker applies them
   // (filter → sort → slice), so both engines page over the same row set.
@@ -185,7 +185,7 @@ export function renderTable(expr: Extract<ExprIR, { kind: "call" }>, ctx: WalkCo
   // tolerates multiple roots, so no fragment wrapper is needed — the JSX
   // `wrapMultiRoot` seam has no HEEx analogue).  Server mode reads the page
   // count off the envelope's `totalPages`; client mode counts the filtered
-  // rows itself, which is what `LoomTable.total_pages/2` exists for.
+  // rows itself, which is what `DataTable.total_pages/2` exists for.
   const totalPagesArg = namedArg(expr, "totalPages");
   let pager = "";
   if (pageActive && serverPaged && totalPagesArg) {
@@ -204,7 +204,7 @@ export function renderTable(expr: Extract<ExprIR, { kind: "call" }>, ctx: WalkCo
  *  Same shape as every other bound input on this target (`bindStateInput`):
  *  an `<.input>` whose `phx-change` writes the bound assign, with the
  *  write-back clause hoisted once into the host LiveView.  The re-render that
- *  follows re-runs `LoomTable.filter_rows/2` in the template — there is
+ *  follows re-runs `DataTable.filter_rows/2` in the template — there is
  *  nothing to refetch, which is why `withQueryReload` leaves this clause alone
  *  (no list read depends on the assign).
  *
@@ -227,7 +227,7 @@ function renderTableFilterInput(field: string, ctx: WalkContext): string {
 }
 
 /** Every `sortable:` column's `(wire key, Elixir struct field)` pair, in
- *  declaration order — the whitelist `LoomTable.sort_rows/4` matches the
+ *  declaration order — the whitelist `DataTable.sort_rows/4` matches the
  *  clicked `sort_field` against.  The two spellings differ: the header sends
  *  the `.ddd` field name (`unitPrice`, what the server path also receives),
  *  while the row is an Ecto struct keyed `:unit_price`. */

@@ -397,7 +397,7 @@ ${
     # transaction but this relay's own row updates.
     case ${appModule}.Repo.transaction(fn ->
            ${platformModule(appModule, "RepoRecords")}.all(
-             from(o in ${appModule}.Platform.LoomOutbox,
+             from(o in ${appModule}.Platform.Outbox,
                where: is_nil(o.dispatched_at) and is_nil(o.dead_at)${typeWhere},
                order_by: [asc: o.occurred_at],
                limit: @batch,
@@ -416,7 +416,7 @@ ${
     end
 `
     : `    ${platformModule(appModule, "RepoRecords")}.all(
-      from(o in ${appModule}.Platform.LoomOutbox,
+      from(o in ${appModule}.Platform.Outbox,
         where: is_nil(o.dispatched_at) and is_nil(o.dead_at)${typeWhere},
         order_by: [asc: o.occurred_at],
         limit: @batch
@@ -439,13 +439,13 @@ ${
     cutoff = DateTime.add(DateTime.utc_now(), -retention_days() * 86_400, :second)
 
     expired =
-      from(o in ${appModule}.Platform.LoomOutbox,
+      from(o in ${appModule}.Platform.Outbox,
         where: o.dispatched_at < ^cutoff,
         select: o.id,
         limit: @purge_batch
       )
 
-    ${appModule}.Repo.delete_all(from(o in ${appModule}.Platform.LoomOutbox, where: o.id in subquery(expired)))
+    ${appModule}.Repo.delete_all(from(o in ${appModule}.Platform.Outbox, where: o.id in subquery(expired)))
   rescue
     error ->
       ${purgeErrorLog}
@@ -462,7 +462,7 @@ ${
 ${deliverBody}
 
     ${appModule}.Repo.update_all(
-      from(o in ${appModule}.Platform.LoomOutbox, where: o.id == ^row.id),
+      from(o in ${appModule}.Platform.Outbox, where: o.id == ^row.id),
       set: [dispatched_at: DateTime.utc_now()]
     )
 
@@ -479,7 +479,7 @@ ${deliverBody}
       dead_at = if attempts >= @max_attempts, do: DateTime.utc_now()
 
       ${appModule}.Repo.update_all(
-        from(o in ${appModule}.Platform.LoomOutbox, where: o.id == ^row.id),
+        from(o in ${appModule}.Platform.Outbox, where: o.id == ^row.id),
         set: [attempts: attempts, dead_at: dead_at]
       )
 
@@ -506,7 +506,7 @@ export function emitElixirStandaloneOutbox(
    *  delivers each as its system principal (ruling D1). */
   carriesOrigin = false,
   /** On a broker-wired deployable the broker tee owns `<App>.Platform.Channels` and the
-   *  `LoomOutbox` schema: this tier is then `<App>.Platform.LocalOutbox`, the broker
+   *  `Outbox` schema: this tier is then `<App>.Platform.LocalOutbox`, the broker
    *  tee's local fallthrough, and its relay takes only its own event types. */
   besideBroker?: { emitsSchema: boolean },
 ): ElixirChannelFiles {
@@ -549,7 +549,7 @@ defmodule ${appModule}.Platform.${tee} do
   end
 
   defp record_durable(type, ev) do
-    %${appModule}.Platform.LoomOutbox{
+    %${appModule}.Platform.Outbox{
       type: type,
       payload: ${carriesOrigin ? "with_origin(encode_data(ev))" : "encode_data(ev)"},
       occurred_at: DateTime.utc_now()
@@ -599,14 +599,14 @@ end
   );
   if (!besideBroker || besideBroker.emitsSchema)
     files.set(
-      platformFile(appName, "LoomOutbox"),
+      platformFile(appName, "Outbox"),
       `# Auto-generated.  One owed durable event (docs/channels.md):
 # written by \`${appModule}.Platform.${tee}.dispatch/2\` inside the caller's Repo
 # transaction (an aggregate-writing emit site opens one around persist+dispatch,
 # so the row commits with the state change), drained by
 # \`${appModule}.Platform.LocalOutboxRelay\`.  Maps the shared
 # ${RUNTIME_TABLES.outbox} table the module migrations own.
-defmodule ${appModule}.Platform.LoomOutbox do
+defmodule ${appModule}.Platform.Outbox do
   use Ecto.Schema
 
   @primary_key {:id, :binary_id, autogenerate: true}
@@ -702,7 +702,7 @@ export function emitElixirChannelFiles(
   const transportByEnv = new Map<string, string>();
   for (const b of unique) {
     if (!connByEnv.has(b.envVar)) {
-      connByEnv.set(b.envVar, `:loom_channels_${connByEnv.size}`);
+      connByEnv.set(b.envVar, `:channel_broker_${connByEnv.size}`);
       transportByEnv.set(b.envVar, b.transport);
     }
   }
@@ -830,7 +830,7 @@ ${
   opts.durableBroker
     ? `
   defp record_durable(type, ev) do
-    %${appModule}.Platform.LoomOutbox{
+    %${appModule}.Platform.Outbox{
       type: type,
       payload: ${carriesOrigin ? "with_origin(encode_data(ev))" : "encode_data(ev)"},
       occurred_at: DateTime.utc_now()
@@ -1200,14 +1200,14 @@ end
 
   if (opts.durableBroker) {
     files.set(
-      platformFile(appName, "LoomOutbox"),
+      platformFile(appName, "Outbox"),
       `# Auto-generated.  One owed durable event (docs/channels.md):
 # written by \`${appModule}.Platform.Channels.dispatch/2\` inside the caller's Repo
 # transaction (an aggregate-writing emit site opens one around persist+dispatch,
 # so the row commits with the state change), drained by
 # \`${appModule}.Platform.OutboxRelay\`.
 # Maps the shared ${RUNTIME_TABLES.outbox} table the module migrations own.
-defmodule ${appModule}.Platform.LoomOutbox do
+defmodule ${appModule}.Platform.Outbox do
   use Ecto.Schema
 
   @primary_key {:id, :binary_id, autogenerate: true}
@@ -1314,7 +1314,7 @@ ${elixirOutboxRelayModule(
     const kafkaConsumeLines = [...kafkaEnvBindings.entries()].flatMap(([envVar, bs]) =>
       bs.map(
         (x) =>
-          `    {:ok, _} = ${appModule}.Platform.KafkaConsumer.start(${JSON.stringify(envVar)}, :loom_kafka_sub_${kafkaSub++}, ${JSON.stringify(x.address)}, ${JSON.stringify(x.group)}, ${x.earliest ? ":earliest" : ":latest"})`,
+          `    {:ok, _} = ${appModule}.Platform.KafkaConsumer.start(${JSON.stringify(envVar)}, :kafka_subscriber_${kafkaSub++}, ${JSON.stringify(x.address)}, ${JSON.stringify(x.group)}, ${x.earliest ? ":earliest" : ":latest"})`,
       ),
     );
     const hasRabbitConsumer = rabbitEnvBindings.size > 0;

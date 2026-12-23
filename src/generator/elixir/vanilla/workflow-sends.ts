@@ -5,7 +5,7 @@
 // the body's own commit makes it durable.  `sendPrincipal` says whose
 // `currentUser` the dispatch is given.
 //
-// A sent handler runs through its `run_in_tx/2` body, never its own
+// A sent handler runs through its `run_in_transaction/2` body, never its own
 // `Repo.transaction`, because a rollback inside a nested Ecto transaction
 // aborts the OUTER one.  `WorkflowSends.join/1` holds a savepoint around it, so
 // a handler that answers an expected failure undoes its own work and the
@@ -95,7 +95,7 @@ export function sendsNeedUser(
 
 /** The request map a send builds: its given fields, the declared default of an
  *  omitted one, `nil` for an omitted optional one — string-keyed, as the
- *  handler's `run_in_tx/2` reads it off the wire. */
+ *  handler's `run_in_transaction/2` reads it off the wire. */
 export function sentRecordLiteral(
   st: Extract<WorkflowStmtIR, { kind: "send" }>,
   sent: SentRecordElixir,

@@ -29,13 +29,11 @@ import {
 import type { EnrichedBoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { exFieldCode } from "../wire-policy-ex.js";
 
-/** The bound names the `with` clauses below introduce.  Deliberately
- *  `_arg`-SUFFIXED rather than `__`-prefixed: a LEADING underscore tells Elixir
- *  the value is meant to be ignored, so `mix compile --warnings-as-errors`
- *  rejects `__page` the moment the read consumes it.  The suffix keeps them
- *  clear of `page`/`page_size`, which are legal Loom find-param names. */
-export const PAGE_VAR = "page_arg";
-export const PAGE_SIZE_VAR = "page_size_arg";
+/** The bound names the `with` clauses below introduce, under the reserved
+ *  prefix: `page` / `page_size` are legal find-param names, so
+ *  `spellElixirNames` settles the word per action. */
+export const PAGE_VAR = "__page";
+export const PAGE_SIZE_VAR = "__page_size";
 
 /** The two `with` clauses that validate the paging controls, in the order the
  *  published OpenAPI parameters appear.  Prepended to a paged read's existing
