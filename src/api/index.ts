@@ -25,7 +25,7 @@ import type {
 } from "../diagnostics/contract.js";
 import { diagMessage } from "../diagnostics/messages.js";
 import { enrichLoomModel } from "../ir/enrich/enrichments.js";
-import { lowerModel, mergeLoomModels } from "../ir/lower/lower.js";
+import { lowerModel, lowerProject, mergeLoomModels } from "../ir/lower/lower.js";
 import type { EnrichedBoundedContextIR, TypeIR } from "../ir/types/loom-ir.js";
 import { declaredResponseFor } from "../ir/util/declared-response.js";
 import { responseWireFor } from "../ir/util/response-wire.js";
@@ -53,13 +53,8 @@ import {
   skeletonTarget,
 } from "../system/skeleton.js";
 import { WALKER_LAYOUT_PRIMITIVES, WALKER_SUB_PRIMITIVES } from "../util/walker-primitive-names.js";
-import { renameRefusal } from "./rename-check.js";
-import {
-  buildGenerateReport,
-  buildValidateReport,
-  irDiagnosticToJson,
-  langiumDiagnosticToJson,
-} from "./report.js";
+import { type CheckSource, renameRefusal } from "./rename-check.js";
+import { buildGenerateReport, buildValidateReport, projectDiagnosticsToJson } from "./report.js";
 import { planTestStubs, type TestStubPlan, type TestStubResult } from "./test-stubs.js";
 
 export type {
@@ -186,15 +181,17 @@ function withoutUnresolvedBackstop(langium: Diagnostic[], ir: LoomDiagnostic[]):
   );
 }
 
-/** Run the IR phases (lower → enrich → IR-validate) over a parsed model,
+/** Run the IR phases (lower → enrich → IR-validate) over a parsed project,
  *  surfacing an internal failure as a single diagnostic rather than throwing. */
 function irDiagnosticsFor(
-  model: Model,
+  models: Model[],
   path: string,
   options: ValidateLoomModelOptions,
 ): LoomDiagnostic[] {
   try {
-    return validateLoomModel(enrichLoomModel(mergeLoomModels([lowerModel(model)])), options);
+    return validateLoomModel(enrichLoomModel(lowerProject(models)), {
+      designPacks: options.designPacks,
+    });
   } catch (err) {
     return [
       {
@@ -226,22 +223,47 @@ export interface ToolkitOptions {
  * `ValidateReport` (coded, phase-attributed diagnostics + the outline).
  */
 export async function validate(source: string, opts: ToolkitOptions = {}): Promise<ValidateReport> {
+  return withParsed(source, ({ doc }) => validateDocuments({ entry: doc, all: [doc] }, opts));
+}
+
+/** A built project: the entry document and every document it reaches through
+ *  `import` (the entry among them).  A host that can read files loads one
+ *  (`loadProject`); a source-only call is a project of one document. */
+export interface ProjectDocuments {
+  entry: LangiumDocument<Model>;
+  all: readonly LangiumDocument<Model>[];
+}
+
+/** The diagnostics of a built project, phases ①–⑦. */
+function diagnose(project: ProjectDocuments, path: string, opts: ToolkitOptions) {
+  const models = project.all.map((doc) => doc.parseResult.value as Model | undefined);
+  const langium = project.all.map((doc) => ({ doc, diagnostics: [...(doc.diagnostics ?? [])] }));
+  const flat = langium.flatMap((d) => d.diagnostics);
+  const ir =
+    models.every((m): m is Model => !!m) && !hasParseError(flat)
+      ? withoutUnresolvedBackstop(flat, irDiagnosticsFor(models, path, opts))
+      : [];
+  return { models, langium, ir };
+}
+
+/** `validate()` over a whole project: every document's diagnostics, the IR
+ *  checks over the merged model, and the outline of all of it. */
+export function validateDocuments(
+  project: ProjectDocuments,
+  opts: ToolkitOptions = {},
+): ValidateReport {
   const path = opts.path ?? "<source>";
-  return withParsed(source, ({ doc, model, diagnostics }) => {
-    const irDiagnostics =
-      model && !hasParseError(diagnostics)
-        ? withoutUnresolvedBackstop(
-            diagnostics,
-            irDiagnosticsFor(model, path, { designPacks: opts.designPacks }),
-          )
-        : [];
-    return buildValidateReport({
-      modelPath: path,
-      langiumDiagnostics: diagnostics,
-      doc,
-      irDiagnostics,
-      model,
-    });
+  const { models, langium, ir } = diagnose(project, path, opts);
+  const imported = langium.flatMap((d, i) =>
+    d.doc === project.entry ? [] : [{ ...d, model: models[i] }],
+  );
+  return buildValidateReport({
+    modelPath: path,
+    doc: project.entry,
+    langiumDiagnostics: [...(project.entry.diagnostics ?? [])],
+    model: project.entry.parseResult.value,
+    imported,
+    irDiagnostics: ir,
   });
 }
 
@@ -268,27 +290,29 @@ export async function outline(source: string): Promise<Outline> {
  * (use the CLI `generate system -o` to emit a tree).
  */
 export async function generate(source: string, opts: ToolkitOptions = {}): Promise<GenerateReport> {
+  return withParsed(source, ({ doc }) => generateDocuments({ entry: doc, all: [doc] }, opts));
+}
+
+/** `generate()` over a whole project. */
+export function generateDocuments(
+  project: ProjectDocuments,
+  opts: ToolkitOptions = {},
+): GenerateReport {
   const path = opts.path ?? "<source>";
-  return withParsed(source, ({ doc, model, diagnostics }) => {
-    const langiumJson = diagnostics.map((d) => langiumDiagnosticToJson(d, doc));
-
-    if (!model || hasParseError(diagnostics)) {
-      return buildGenerateReport({ modelPath: path, diagnostics: langiumJson, deployables: [] });
-    }
-
-    const loom = enrichLoomModel(mergeLoomModels([lowerModel(model)]));
-    const irJson = withoutUnresolvedBackstop(
-      diagnostics,
-      validateLoomModel(loom, { designPacks: opts.designPacks }),
-    ).map((d) => irDiagnosticToJson(d, doc));
-    const deployables = loom.systems.flatMap((sys) =>
-      sys.deployables.map((d) => ({ name: d.name, platform: d.platform, port: d.port })),
-    );
-    return buildGenerateReport({
-      modelPath: path,
-      diagnostics: [...langiumJson, ...irJson],
-      deployables,
-    });
+  const { models, langium, ir } = diagnose(project, path, opts);
+  const flat = langium.flatMap((d) => d.diagnostics);
+  const deployables =
+    !models.every((m): m is Model => !!m) ||
+    hasParseError(flat) ||
+    ir.some((d) => d.code === "loom.ir-internal")
+      ? []
+      : enrichLoomModel(lowerProject(models)).systems.flatMap((sys) =>
+          sys.deployables.map((d) => ({ name: d.name, platform: d.platform, port: d.port })),
+        );
+  return buildGenerateReport({
+    modelPath: path,
+    diagnostics: projectDiagnosticsToJson(langium, ir),
+    deployables,
   });
 }
 
@@ -423,8 +447,14 @@ export async function scaffoldTestStubs(
 }
 
 /** Apply `patches` to `source` atomically (`language/model-patch.ts`), then
- *  refuse the batch when a `rename` in it left the model invalid. */
-export async function applyPatches(source: string, patches: ModelPatch[]): Promise<PatchResult> {
+ *  refuse the batch when a `rename` in it left the model invalid.  `check`
+ *  judges that; a host that can read the files `source` imports passes one
+ *  that checks the whole project. */
+export async function applyPatches(
+  source: string,
+  patches: ModelPatch[],
+  check?: CheckSource,
+): Promise<PatchResult> {
   const result = await applyPatchesTo(source, patches);
   const renames = patches.filter((p) => p.op === "rename");
   if (!result.ok || renames.length === 0) return result;
@@ -436,6 +466,7 @@ export async function applyPatches(source: string, patches: ModelPatch[]): Promi
     result.text,
     only ? (only.target.split(/[ .]/).pop() ?? "") : "\u0000",
     only?.source ?? "\u0000",
+    check,
   );
   if (!refusal) return result;
   return {

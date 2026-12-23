@@ -41,6 +41,13 @@ unfoldMacro(source: string, macro: string, on: string): Promise<UnfoldMacroResul
 
 `validate` runs the Langium phases (lex → parse → link → AST-validate) **and** the IR validator (lower → enrich → IR-validate), then returns the full `ValidateReport`. A parse/lex error short-circuits the IR phases — the AST is incomplete and lowering could throw — and any internal IR failure is surfaced as a single `loom.ir-internal` diagnostic rather than a thrown exception. `generate` adds the deployable manifest (name / platform / port) but **writes no files** — file emission stays in the CLI's `generate system -o`. `outline` is cheap (parse + walk, no IR phases) and always returns a valid object, even on a broken AST.
 
+A source is one file. A call that reads it cannot follow an `import`, so a source that has one is refused with `loom.import-unread`. A host that reads files loads the project (`loadProject`) and calls `validateDocuments` / `generateDocuments` over it, which is what `ddd parse --json` and `ddd generate system --json` do; `validate` and `generate` are those two over a project of one document.
+
+```ts
+validateDocuments(project: { entry, all }, opts?): ValidateReport
+generateDocuments(project: { entry, all }, opts?): GenerateReport
+```
+
 The diagnostic/outline serializers themselves live in `src/api/report.ts` (`buildValidateReport`, `buildGenerateReport`, `langiumDiagnosticToJson`, `irDiagnosticToJson`, `sortDiagnostics`) — pure, no Node imports. `sortDiagnostics` gives a total deterministic order (ranged diagnostics first by `(line, character)` — CST-backed ones plus every IR diagnostic whose check attached the IR node's `origin`, which `irDiagnosticToJson` resolves to the declaration's span — then rangeless IR diagnostics, tie-broken by `(code, node)`) so two runs over the same model are byte-identical. `LOOM_VERSION` (`"0.1.0"`) is the single source for the report `loomVersion` field and the CLI `.version()`.
 
 ## The wire contract
@@ -73,6 +80,7 @@ interface JsonDiagnostic {
   severity: "error" | "warning" | "info";
   phase: "parse" | "macro-expand" | "scope-link" | "ast-validate" | "ir-validate" | "generate";
   message: string;
+  file?: string;              // the `.ddd` file, when the project has more than one
   advisory?: true;            // advice, not a verdict — see below
   node?: string;              // canonical address "<keyword> <Context>.<Decl>[.<member>]"
   range?: JsonRange;          // present for CST-backed diagnostics; absent for IR ones

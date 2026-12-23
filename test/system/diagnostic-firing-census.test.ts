@@ -2980,6 +2980,8 @@ system P {
 
   // An import after a declaration: imports head the file.
   "loom.import-misplaced": 'system S {}\nimport "other.ddd"\n',
+  // A source-only call cannot follow an `import`, and says so.
+  "loom.import-unread": `import "./lib.ddd"\nsystem S { }`,
   // A workflow instance read in a command handler — it binds only in a
   // queryHandler.
   "loom.instance-read-placement": repoOnly(`    aggregate Thing has crud { name: string }

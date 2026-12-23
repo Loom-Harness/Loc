@@ -6,6 +6,7 @@
 
 export const anchors: Readonly<Record<string, string>> = {
   "loom.import-not-found": "01-lexical-structure.md#import--multi-file-source",
+  "loom.import-unread": "01-lexical-structure.md#import--multi-file-source",
   "loom.import-misplaced": "01-lexical-structure.md#import--multi-file-source",
   "loom.block-key-missing": "01-lexical-structure.md#separators",
   "loom.block-key-duplicate": "01-lexical-structure.md#separators",
