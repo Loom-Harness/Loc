@@ -144,16 +144,17 @@
   },
   {
     "kind": "flow-through",
-    "why": "the mutating tier of a domainService is refused (loom.domain-service-changes-aggregate), so the frozen emitters lose its rendering; the live-let fact counts the workflow's own answer, so python keeps a returned send bound; the elixir workflow dispatcher answers a sent handler's missing row with 404; the .NET handler of a sent command imports the services its gates call, and a workflow route keeps If-Match from the handlers it sends to",
+    "why": "the mutating tier of a domainService is refused (loom.domain-service-changes-aggregate), so the frozen emitters lose its rendering; the live-let fact counts the workflow's own answer, so python keeps a returned send bound; the elixir workflow dispatcher answers a sent handler's missing row with 404; the .NET handler of a sent command imports the services its gates call, and a workflow route keeps If-Match from the handlers it sends to; a .NET workflow guards every load, since the row's operations now run in the handler it sends to; a java workflow's result switch reads a sent handler's wire union",
     "reviewUntil": "2027-01-22",
     "files": {
-      "src/generator/dotnet/explicit-handlers-emit.ts": "349bf9da007800319b023e0e82f01d5e67d69c99509c2bdc0a250defe7e1c8f7",
-      "src/generator/dotnet/workflow-emit.ts": "b99ccb3018520bbbe04affdaded0d76fab705d8e4af7d26cbadeea240d50b68e",
+      "src/generator/dotnet/explicit-handlers-emit.ts": "15eb1e6eecbaa11dda5756ae5fb82b5977d0c52e0ca6a6f1c69cfe1222fedcf4",
+      "src/generator/dotnet/hatch-wrapper.ts": "e73f8a275073c45ae0d7194ddf0ea5a1cac92970140fb744277e8eedd53a13fe",
+      "src/generator/dotnet/workflow-emit.ts": "e6b70e3228bbe9aa7fb6a7c46c2a83999b65abb90d4305611a6a41b463032964",
       "src/generator/elixir/domain-service-emit.ts": "55dbeb3189eb84460c015a7279550660991b9a32bbeca0a4f5a3d402af311355",
       "src/generator/elixir/render-expr.ts": "0701aaba72d00ad1531cb7295fdeb48671d01fd174d367b7a00b78a065e0f6e4",
       "src/generator/elixir/vanilla/save-plan.ts": "6d8a5d6323a9334b48f887b94af3d6f019e5f41f8d1122d8e43cb7db8d9579f1",
       "src/generator/elixir/vanilla/workflow-execution-emit.ts": "f902bf95f8fdfee284230845224437ff08adec47eee0fe2b3ce8ab3338c02fa9",
-      "src/generator/java/emit/workflow.ts": "3b2f39303d57c9734e3bd528c5ed1b9de3351082cc7e274419d90d47582fc814",
+      "src/generator/java/emit/workflow.ts": "a4378030fe906ff8479ba20104f931545da681b556a4b05eef54e3d4722a3ee4",
       "src/generator/python/workflows-builder.ts": "76b3635c451ca691507ba33d40daa41f9f806011fed555473b6ae64725a5e590"
     }
   },

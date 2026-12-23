@@ -1,5 +1,33 @@
 {
   "title": "workflow saves a row once while its calls answer values — the version moves once and each answer is its own call's",
   "doc": "workflow",
-  "backends": "ALL"
+  "backends": "ALL",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8225",
+        "expect": "fail",
+        "tests": {
+          "a handler saves a row once and reads each call's own answer": "→ 422"
+        },
+        "reason": "frozen target: a hand-written route's body record holds the domain id type, which its JSON binding refuses"
+      },
+      "dapper": {
+        "issue": "#8225",
+        "expect": "fail",
+        "tests": {
+          "a handler saves a row once and reads each call's own answer": "→ 422"
+        },
+        "reason": "frozen target: a hand-written route's body record holds the domain id type, which its JSON binding refuses"
+      },
+      "java": {
+        "issue": "#8225",
+        "expect": "fail",
+        "tests": {
+          "a handler saves a row once and reads each call's own answer": "→ 400"
+        },
+        "reason": "frozen target: a hand-written route's body record holds the domain id type, which its JSON binding refuses"
+      }
+    }
+  }
 }
