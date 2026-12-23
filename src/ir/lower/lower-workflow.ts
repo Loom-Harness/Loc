@@ -914,7 +914,10 @@ function lowerWorkflowStatementInner(
           kind: "with-user",
           principal: name === "cause" ? { kind: "cause" } : { kind: "service", name },
           body: body.statements,
-          savesInScope: computeSaves(body.statements, repoForAgg),
+          // A block saves what it dirties at its own end, rows bound before it
+          // included: the save records who made the change, which is the block's
+          // principal.
+          savesInScope: ifBranchSaves(body.statements, repoForAgg, outerAggregate(env, aggsByName)),
         },
         envAfter: env,
       };
