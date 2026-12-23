@@ -75,6 +75,7 @@ const READERS: Readonly<Record<string, ReaderRole>> = {
   "src/generator/python/routes-builder.ts": "renders",
   "src/generator/typescript/emit/audit-history.ts": "renders",
   "src/generator/typescript/emit/history-actors.ts": "renders",
+  "src/generator/typescript/emit/read-port.ts": "renders",
   "src/generator/typescript/event-stream-read.ts": "renders",
   "src/ir/enrich/enrichments.ts": "carries",
   "src/ir/enrich/mask-gates.ts": "flow",

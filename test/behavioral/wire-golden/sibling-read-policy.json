@@ -366,6 +366,7 @@
           "customerName": "Ada",
           "dossierTitle": null,
           "emailLength": 13,
+          "greeting": "Dear Ada",
           "item": "lamp",
           "vaultCode": "V-1"
         }

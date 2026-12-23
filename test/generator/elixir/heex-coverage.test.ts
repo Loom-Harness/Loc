@@ -12,7 +12,7 @@ import {
 } from "../../../scripts/heex-coverage.mjs";
 import { WALKER_PRIMITIVES } from "../../../src/generator/_walker/registry.js";
 import type { WalkResult } from "../../../src/generator/elixir/heex-walker.js";
-import { FRAME_PRIMITIVES } from "../../../src/util/post-freeze-constructs.js";
+import { POST_FREEZE_CALLS } from "../../../src/util/post-freeze-constructs.js";
 import { uiCapability } from "../../../src/util/target-capabilities.js";
 import { repoRoot } from "../../_helpers/examples.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
@@ -62,7 +62,7 @@ describe("HEEx showcase coverage", () => {
   beforeAll(async () => {
     recorder = installHeexCoverage(
       WALKER_PRIMITIVES,
-      heexRenderedPrimitives(WALKER_PRIMITIVES, uiCapability, FRAME_PRIMITIVES),
+      heexRenderedPrimitives(WALKER_PRIMITIVES, uiCapability, POST_FREEZE_CALLS),
     );
     recorder.setInput("heex-showcase");
     try {
