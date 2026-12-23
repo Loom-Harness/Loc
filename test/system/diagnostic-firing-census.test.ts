@@ -611,6 +611,43 @@ ${opts.web ?? ""}
 ${opts.e2e ?? ""}
 }`;
 
+// A ui placing `OrgSwitch`, for its three codes.
+const orgSwitchSystem = (switcher: string, tenant: string, extra = "") => `
+system S {
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  roles { admin grants [membersManage] }
+  subdomain Core {
+    tenancy using Org { membership using Member(manage: membersManage, founderRole: admin) }
+    permissions { membersManage, found }
+    sensitivity { pii }
+    context People has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Member is tenantOwned { }
+      policy { write Org requires currentUser.permissions.contains(permissions.found) }
+    }
+  }
+  api PeopleApi has routes(of: Core) { route GET "/orgs/search" send People.SearchOrgs }
+  ${extra}
+  storage primary { type: postgres }
+  resource state { for: People, kind: state, use: primary }
+  ui Web { page Home { route: "/" body: Stack { ${switcher} } } }
+  deployable d {
+    platform: node, contexts: [People], dataSources: [state], serves: PeopleApi, port: 4000
+    auth: required
+    tenant: ${tenant}
+  }
+  deployable w { platform: web, design: shadcn, targets: d, ui: Web, port: 3001, auth: ui }
+}
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+  term MemberFounding { plural: MemberFoundings }
+}
+`;
+const ORG_SWITCH = "OrgSwitch { mine: PeopleApi.myMemberships, others: PeopleApi.searchOrgs }";
+
 const FIRING_FIXTURES: Record<string, string> = {
   // `toBeAbsent()` rewrites onto the receiver (`"<key>" in <obj>`), so it needs
   // a FIELD READ to name a key.  A bare let-bound name supplies none — and in
@@ -1327,6 +1364,10 @@ system P {
   "loom.containment-optional-collection": aggShape(
     "",
     "      entity Part { n: int }\n      contains parts: Part[]?",
+  ),
+  "loom.containment-required-unset": aggShape(
+    "",
+    "      n: int\n      entity Part { n: int }\n      contains part: Part",
   ),
   "loom.convert-aggregate-no-display": orderTypes("derived self: string = string(this)"),
   "loom.convert-non-primitive": orderTypes("derived bad: string = string(tag)"),
@@ -4194,8 +4235,8 @@ system S {
   "loom.projection-read-shape": repoOnly(`    aggregate Thing has crud { name: string }
     projection Names { total: int  from Thing as t select total = count }
     queryHandler NameCount(): int {
-      let xs = Names.all()
-      return xs.count
+      let n = Names.get()
+      return 1
     }`),
   // A folded projection over an event whose source has a row rule.
   "loom.projection-row-ruled-source": `
@@ -4934,6 +4975,20 @@ system S {
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 8080 }
 }`,
+  "loom.route-tenant-param-reserved": orgSwitchSystem(ORG_SWITCH, "user.tenantId")
+    .replace(
+      'route GET "/orgs/search" send People.SearchOrgs',
+      `route GET "/orgs/search" send People.SearchOrgs
+    httpStatus WhereOrg -> 302
+    route GET "/orgs/where" send People.WhereOrg { tenant: query "tenant" } reply { url: header "Location" }`,
+    )
+    .replace(
+      "context People has handlers {",
+      `context People has handlers {
+      response Seen { url: string }
+      query WhereOrg { tenant: string? }
+      queryHandler WhereOrg(q: WhereOrg): Seen { return Seen { url: "/x" } }`,
+    ),
   // A cross-aggregate invariant that reads through a repository.  It validated
   // clean and emitted `Technicians.get(...)` into the per-instance floor —
   // TS2304 on hono, the same unresolvable symbol on .NET/java, and on elixir the
@@ -6420,6 +6475,16 @@ system S {
   deployable web { platform: web, targets: apiOne, ui: U { O: apiOne, T: apiTwo }, port: 3002, design: mantine }
 }
 `,
+  "loom.ui-org-switch-conflict": orgSwitchSystem(
+    `${ORG_SWITCH}, ${ORG_SWITCH.replace("PeopleApi.searchOrgs", "OtherApi.searchOrgs")}`,
+    "user.tenantId",
+    'api OtherApi { route GET "/orgs/find" send People.SearchOrgs }',
+  ),
+  "loom.ui-org-switch-path-tenant": orgSwitchSystem(ORG_SWITCH, 'path "org"'),
+  "loom.ui-org-switch-source": orgSwitchSystem(
+    "OrgSwitch { mine: PeopleApi.myMemberships }",
+    "user.tenantId",
+  ),
   "loom.ui-page-duplicate": uiMembers(
     'page Twin { route: "/a"  body: Stack { Text { "hi" } } }\n' +
       '    page Twin { route: "/b"  body: Stack { Text { "hi" } } }',
