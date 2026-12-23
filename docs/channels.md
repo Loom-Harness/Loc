@@ -365,6 +365,38 @@ A deployable hosts the durable channels of at most one context: a second one
 brings a second `DeadLetter`, which the generated project cannot hold
 (`loom.hosted-type-name-collision`).
 
+To retry many at once, write a command handler over a filtered, paged read and
+a loop.  The filters are `DeadLetter`'s own fields, and the `precondition`
+requires at least one:
+
+```ddd
+criterion DeadLetterBy(type: string?, destination: string?) of DeadLetter =
+  (type == null || this.type == type) && (destination == null || this.destination == destination)
+command RetryDeadLettersCommand { type: string?  destination: string? }
+response Retried { retried: int  more: bool }
+commandHandler RetryDeadLetters(cmd: RetryDeadLettersCommand): Retried {
+  precondition cmd.type != null || cmd.destination != null
+  let letters = DeadLetter.all(DeadLetterBy(cmd.type, cmd.destination), page: { limit: 500 })
+  for letter in letters { letter.retry() }
+  return Retried { retried: letters.count, more: letters.count == 500 }
+}
+
+// in the api:
+route POST "/dead_letters/retry" send Orders.RetryDeadLettersCommand {
+  type: query "type", destination: query "destination"
+}
+```
+
+`POST /api/dead_letters/retry?type=OrderPlaced` answers
+`{ "retried": 500, "more": true }`; call it again while `more` is true.  The
+caller needs both grants: `read DeadLetter` for the read and `write
+DeadLetter` for each `retry()`.  Only the caller's tenant's rows are read, and a
+row already retried is no longer a dead letter, so a repeat counts none.  The
+read locks the rows it takes and skips rows another transaction holds, so two
+people retrying at once share the rows and neither counts the other's.
+
+A bulk discard is left out on purpose: it cannot be undone.
+
 On the other backends, replay a dead row by clearing its marker and its attempt
 count. The relay picks it up on the next poll:
 

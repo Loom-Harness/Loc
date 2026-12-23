@@ -31,6 +31,7 @@ import { exprUsesCurrentUser, findUsesCurrentUser } from "../../ir/types/loom-ir
 import { defaultSortOrder, sortableFields } from "../../ir/util/sortable-fields.js";
 import { valueCollectionsFor } from "../../ir/util/value-collections.js";
 import { FIND_ABSENT_DETAIL } from "../../ir/util/wire-policy.js";
+import { runtimeTableStore } from "../../util/builtin-aggregates.js";
 import { indent, lines } from "../../util/code-builder.js";
 import { plural } from "../../util/naming.js";
 import { refuseOutOfVocabulary } from "../_expr/target.js";
@@ -771,11 +772,16 @@ export function runMethod(
   // and the author's half rode along.  This fixture deliberately declares no
   // tenancy capability, so nothing masks it.
   const bindsPrincipal = exprUsesCurrentUser(retrieval.where);
+  // A run over a runtime table's rows (dead letters) is read to act on them:
+  // inside a command's transaction each caller takes the rows it locks, so two
+  // concurrent bulk retries never count one row twice.
+  const claim =
+    agg.builtin && runtimeTableStore(agg.name) ? `.for("update", { skipLocked: true })` : "";
   return lines(
     `  async ${methodName}(${params}): Promise<${agg.name}[]> {`,
     bindsPrincipal && `    const ${L.currentUser} = requireCurrentUser();`,
     // `page` is optional — apply limit / offset only when supplied.
-    `    let ${L.query} = this.db.select().from(schema.${tableName})${whereClause}${orderByClause}.$dynamic();`,
+    `    let ${L.query} = this.db.select().from(schema.${tableName})${whereClause}${orderByClause}${claim}.$dynamic();`,
     `    if (${L.page}?.limit !== undefined) ${L.query} = ${L.query}.limit(${L.page}.limit);`,
     `    if (${L.page}?.offset !== undefined) ${L.query} = ${L.query}.offset(${L.page}.offset);`,
     `    const ${L.rootRows} = ${rootRowsOf(L.query, "this.db", actorTenant)};`,
