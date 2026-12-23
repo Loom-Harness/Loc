@@ -75,3 +75,8 @@ system ValueCollectionOpParam {
 
   }
 }
+
+language Domain {
+  term Provider { plural: Providers }
+  term grant { plural: grants }
+}

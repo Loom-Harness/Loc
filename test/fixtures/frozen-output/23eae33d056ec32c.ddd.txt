@@ -18,3 +18,7 @@ system R {
   ui W has scaffold(subdomains: [S]) { api S: A }
   deployable api { platform: elixir design: coreComponents contexts: [C] dataSources: [st] serves: A port: 3000 auth: required ui: W { S: api } }
 }
+
+language Domain {
+  term Patient { plural: Patients }
+}

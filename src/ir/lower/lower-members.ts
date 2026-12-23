@@ -35,7 +35,7 @@ import {
 // Re-exported so this leaf and its `lower-workflow` sibling share the one
 // conservative plural rule set (`y→ies`, `s/x/z/ch/sh→es`, else `+s`) from
 // `util/naming` rather than a hand-copied twin.
-import { plural } from "../../util/naming.js";
+import { plural, repositoryName } from "../../util/naming.js";
 import type {
   ApplyIR,
   ContainmentIR,
@@ -145,6 +145,7 @@ export function lowerField(p: Property, env?: Env): FieldIR {
     ...(declared ? { access: declared, accessSource: "declared" as const } : {}),
     ...(defaultExpr ? { default: defaultExpr } : {}),
     ...(maskUnless ? { maskUnless } : {}),
+    ...(p.exposed ? { exposed: true } : {}),
     origin: originFor(p),
   };
 }
@@ -580,7 +581,7 @@ export function computeSaves(
   }
   for (const st of statements) {
     if (st.kind === "factory-let") {
-      const repoName = repoForAgg.get(st.aggName) ?? plural(st.aggName);
+      const repoName = repoForAgg.get(st.aggName) ?? repositoryName(st.aggName);
       saves.push({ name: st.name, aggName: st.aggName, repoName });
     } else if (
       st.kind === "repo-let" &&
@@ -617,7 +618,7 @@ export function ifBranchSaves(
   for (const name of new Set([...opCallTargets, ...serviceMutated])) {
     const aggName = outerAgg(name);
     if (!aggName || saves.some((s) => s.name === name)) continue;
-    saves.push({ name, aggName, repoName: repoForAgg.get(aggName) ?? plural(aggName) });
+    saves.push({ name, aggName, repoName: repoForAgg.get(aggName) ?? repositoryName(aggName) });
   }
   return saves;
 }

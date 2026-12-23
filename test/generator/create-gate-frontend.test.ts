@@ -13,6 +13,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const DOMAIN = `
     aggregate Product has crud { sku: string  price: decimal }
@@ -53,13 +54,13 @@ const file = (files: Map<string, string>, re: RegExp): string =>
 
 describe("create gate — frontend scaffold (DEBT-09)", () => {
   it("React: the constructible aggregate keeps its New page + list button", async () => {
-    const files = await generateSystemFiles(reactSys);
+    const files = await generateSystemFiles(withPlurals(reactSys));
     expect(has(files, /products\/new\.tsx$/)).toBe(true);
     expect(file(files, /products\/list\.tsx$/)).toContain("products-list-create");
   });
 
   it("React: the non-constructible aggregate drops its New page + list button", async () => {
-    const files = await generateSystemFiles(reactSys);
+    const files = await generateSystemFiles(withPlurals(reactSys));
     expect(has(files, /ledgers\/new\.tsx$/)).toBe(false);
     const list = file(files, /ledgers\/list\.tsx$/);
     expect(list).not.toContain("ledgers-list-create");
@@ -70,7 +71,7 @@ describe("create gate — frontend scaffold (DEBT-09)", () => {
 
 describe("create gate — Phoenix/vanilla (DEBT-09)", () => {
   it("emits a change_create changeset for the constructible aggregate only", async () => {
-    const files = await generateSystemFiles(phoenixSys);
+    const files = await generateSystemFiles(withPlurals(phoenixSys));
     // The constructible aggregate's changeset carries the create builder …
     expect(file(files, /product_changeset\.ex$/)).toContain("def change_create");
     // … the non-constructible one does not.

@@ -138,7 +138,7 @@ export function bodyReadResources(statements: readonly WorkflowStmtIR[]): string
 }
 
 const withoutOrigin = (k: string, v: unknown): unknown => (k === "origin" ? undefined : v);
-const sameExpr = (a: unknown, b: unknown): boolean =>
+export const sameExpr = (a: unknown, b: unknown): boolean =>
   JSON.stringify(a, withoutOrigin) === JSON.stringify(b, withoutOrigin);
 
 function withReadGates<H extends QueryHandlerIR | CommandHandlerIR>(

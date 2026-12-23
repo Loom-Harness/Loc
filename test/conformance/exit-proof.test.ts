@@ -9,6 +9,10 @@
 // applies each plant in `planted-leaks.ts` to the generated output, runs the
 // gate again, and restores the file.
 //
+// The second model (`member-model.ts`) proves the member probes: on a
+// membership tenancy the gate founds each org, the founder invites the
+// principals, and the gates that read the membership row are probed.
+//
 // Opt-in: it needs a Postgres the generated server can migrate and network
 // access for `npm install`.
 //
@@ -34,17 +38,70 @@ import type { HarnessConfig } from "../../src/conformance/harness-contract.js";
 import type { EnrichedLoomModel } from "../../src/ir/types/loom-ir.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { exitGateSource } from "./exit-model.js";
-import { PLANTED_LEAKS } from "./planted-leaks.js";
+import { memberGateSource } from "./member-model.js";
+import { MEMBER_PLANTED_LEAKS, PLANTED_LEAKS, type PlantedLeak } from "./planted-leaks.js";
 
 const ENABLED = process.env.LOOM_CONFORMANCE_GATE === "1";
 const DB = process.env.LOOM_CONFORMANCE_DATABASE_URL ?? "";
 const REPO = join(__dirname, "..", "..");
 const PORT = 4300 + (process.pid % 500);
 
-describe.skipIf(!ENABLED)("conformance gate on the exit model (node)", () => {
+/** Create the model's database afresh, through the generated app's `pg`. */
+function createDatabase(app: string, admin: string, url: string): void {
+  const name = new URL(url).pathname.slice(1);
+  execFileSync(
+    "node",
+    [
+      "-e",
+      `const { Client } = require("pg");
+       const c = new Client({ connectionString: ${JSON.stringify(admin)} });
+       c.connect()
+         .then(() => c.query('DROP DATABASE IF EXISTS "${name}" WITH (FORCE)'))
+         .then(() => c.query('CREATE DATABASE "${name}"'))
+         .then(() => c.end());`,
+    ],
+    { cwd: app, stdio: "pipe" },
+  );
+}
+
+interface GateModel {
+  readonly name: string;
+  readonly source: () => string;
+  /** Rule kinds a pass must carry, so it is not vacuous. */
+  readonly kinds: readonly string[];
+  readonly leaks: readonly PlantedLeak[];
+}
+
+const MODELS: readonly GateModel[] = [
+  {
+    name: "exit",
+    source: exitGateSource,
+    kinds: [
+      "authn",
+      "tenancy",
+      "reference",
+      "requires",
+      "invariant",
+      "mask",
+      "concurrency",
+      "merge-patch",
+    ],
+    leaks: PLANTED_LEAKS,
+  },
+  {
+    name: "member",
+    source: memberGateSource,
+    kinds: ["authn", "tenancy", "requires", "concurrency"],
+    leaks: MEMBER_PLANTED_LEAKS,
+  },
+];
+
+describe.skipIf(!ENABLED).each(MODELS)("conformance gate on the $name model (node)", (model) => {
   let work = "";
   let app = "";
   let loom: EnrichedLoomModel;
+  // A database per model: each server migrates its own schema.
+  const database = DB.replace(/\/([^/?]*)(\?|$)/, `/$1_${model.name}$2`);
   const config = (): HarnessConfig => ({
     harnessContract: 1,
     baseUrl: `http://127.0.0.1:${PORT}`,
@@ -53,7 +110,7 @@ describe.skipIf(!ENABLED)("conformance gate on the exit model (node)", () => {
       cwd: app,
       env: {
         PORT: String(PORT),
-        DATABASE_URL: DB,
+        DATABASE_URL: database,
         OIDC_ISSUER: "{issuer}",
         OIDC_CLIENT_ID: "{clientId}",
         SECURE_TRANSPORT: "false",
@@ -70,7 +127,7 @@ describe.skipIf(!ENABLED)("conformance gate on the exit model (node)", () => {
       throw new Error("set LOOM_CONFORMANCE_DATABASE_URL to a Postgres the server can migrate");
     work = mkdtempSync(join(tmpdir(), "loom-conform-"));
     const src = join(work, "model.ddd");
-    writeFileSync(src, exitGateSource());
+    writeFileSync(src, model.source());
     execFileSync(
       "node",
       [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", join(work, "gen")],
@@ -80,7 +137,8 @@ describe.skipIf(!ENABLED)("conformance gate on the exit model (node)", () => {
     );
     app = join(work, "gen", "d");
     execFileSync("npm", ["install", "--no-audit", "--no-fund"], { cwd: app, stdio: "pipe" });
-    loom = await buildLoomModel(exitGateSource());
+    createDatabase(app, DB, database);
+    loom = await buildLoomModel(model.source());
   }, 600_000);
 
   afterAll(() => {
@@ -95,24 +153,11 @@ describe.skipIf(!ENABLED)("conformance gate on the exit model (node)", () => {
     ).toEqual([]);
     expect(report.wire).toEqual([]);
     expect(report.verdict).toBe("pass");
-    // Every rule kind the exit model carries is probed, so a pass is not
-    // vacuous.
     const kinds = new Set(report.results.map((r) => r.rule.kind));
-    for (const k of [
-      "authn",
-      "tenancy",
-      "reference",
-      "requires",
-      "invariant",
-      "mask",
-      "concurrency",
-      "merge-patch",
-    ]) {
-      expect(kinds, k).toContain(k);
-    }
+    for (const k of model.kinds) expect(kinds, k).toContain(k);
   }, 300_000);
 
-  for (const leak of PLANTED_LEAKS) {
+  for (const leak of model.leaks) {
     it(`fails the planted leak "${leak.name}", naming ${leak.rule}`, async () => {
       const backups = new Map<string, string>();
       try {

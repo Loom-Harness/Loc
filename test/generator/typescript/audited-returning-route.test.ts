@@ -51,7 +51,9 @@ function source(persistence?: string): string {
     serves: YardApi
     port: 4000
   }
-}`;
+}
+language Domain { term Parcel { plural: Parcels } }
+`;
 }
 
 const fileEnding = (files: Map<string, string>, suffix: string): string => {
@@ -174,7 +176,9 @@ describe("an audited operation that returns a value gets the returning route", (
     serves: YardApi
     port: 4000
   }
-}`,
+}
+language Domain { term Parcel { plural: Parcels } }
+`,
     );
     const start = routes.indexOf('operationId: "retotalParcel"');
     expect(start, "no retotalParcel route emitted").toBeGreaterThan(-1);

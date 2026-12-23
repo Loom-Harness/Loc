@@ -22,3 +22,8 @@ system Freight {
     serves: OpsApi, hosts: Web, port: 4300
   }
 }
+
+language Domain {
+  term Location { plural: Locations }
+  term Cargo { plural: Cargos }
+}

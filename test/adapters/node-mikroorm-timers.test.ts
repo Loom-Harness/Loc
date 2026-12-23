@@ -41,7 +41,7 @@ system M {
     context Orders has handlers {
       aggregate Sweep { runId: string firedAt: datetime }
       event SweepTick { sweep: Sweep id, at: datetime }
-      channel Ticks { carries: SweepTick }
+      channel Ticks { carries: SweepTick  retention: ephemeral }
       workflow SweepRun {
         sweep: Sweep id
         firedAt: datetime
@@ -205,7 +205,7 @@ system M {
       aggregate Sweep { runId: string firedAt: datetime }
       event SweepTick { sweep: Sweep id, at: datetime }
       event SweepRan  { sweep: Sweep id, at: datetime }
-      channel Ticks { carries: SweepTick }
+      channel Ticks { carries: SweepTick  retention: ephemeral }
       workflow SweepRun persistedAs: eventLog {
         sweep: Sweep id
         firedAt: datetime

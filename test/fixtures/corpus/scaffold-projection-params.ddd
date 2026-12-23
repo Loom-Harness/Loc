@@ -140,3 +140,12 @@ system ScaffoldProjectionParamsSys {
     api.runs.destroy(r2)
   }
 }
+
+language Domain {
+  term Run { plural: Runs }
+  term MatchResult { plural: MatchResults }
+  term RunOutcome { plural: RunOutcomes }
+  term TopRanked { plural: TopRankeds }
+  term ByTier { plural: ByTiers }
+  term Qualifying { plural: Qualifyings }
+}

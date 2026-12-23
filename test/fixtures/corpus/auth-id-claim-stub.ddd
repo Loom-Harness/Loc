@@ -60,3 +60,7 @@ system StubShop {
     auth: required
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+}

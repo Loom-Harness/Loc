@@ -25,6 +25,12 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  "loom.ui-listener-row-ruled-field": (p: { ui: unknown; event: unknown; field: unknown }) =>
+    `ui '${p.ui}' reads '${p.field}' of '${p.event}', whose source not every signed-in user may read (a row rule, or a read gate on an event no tenant owns), so the browser receives a notice with no payload. Show text that reads no field, or \`refetch(<Aggregate>)\` and read the row through the page.`,
+  "loom.ui-listener-internal-event": (p: { event: unknown }) =>
+    `a ui is outside every context, so it listens only to published events: declare '${p.event}' as \`published event\`.`,
+  "loom.ui-listener-uncarried": (p: { event: unknown }) =>
+    `no \`delivery: broadcast\` channel carries '${p.event}', so no browser ever receives it. Add it to a broadcast channel's \`carries:\`.`,
   "loom.link-unknown-page": (p: { link: unknown; ui: unknown }) =>
     `\`${p.link}(…)\` names no page of ui '${p.ui}'.  A link spells the page's path from the ui: ` +
     `\`Board()\` for a page declared in the ui, \`Admin.Users()\` for a page in \`area Admin\`.`,
@@ -208,8 +214,6 @@ export const messages = {
   // The ui's api and channel parameters share ONE namespace, so this fires for
   // a channel param colliding with either kind — hence "parameter", not
   // "channel parameter".
-  "loom.ui-param-duplicate": (p: { name: unknown; param: unknown }) =>
-    `ui '${p.name}' declares parameter '${p.param}' more than once.`,
   "loom.ui-function-duplicate": (p: { name: unknown; fnName: unknown }) =>
     `ui '${p.name}' declares function '${p.fnName}' more than once.`,
   "loom.ui-api-aggregate-unknown": (p: {
@@ -228,8 +232,6 @@ export const messages = {
     `${p.label} has no parameter '${p.name}' (parameters: ${p.known}).` + didYouMean(p.suggestion),
   "loom.component-missing-body": (p: { name: unknown }) =>
     `Component '${p.name}' requires a 'body:' (or mark it 'extern from "<path>"' to hand rendering to a hand-written module).`,
-  "loom.ui-channel-not-broadcast": (p: { name: unknown; chName: unknown; delivery: unknown }) =>
-    `ui '${p.name}' subscribes to channel '${p.chName}', but its delivery is '${p.delivery}'.  Only 'delivery: broadcast' channels are UI-observable; 'queue' is work distribution.`,
   "loom.component-shadows-stdlib": (p: { name: unknown }) =>
     `component '${p.name}' shadows a walker-stdlib primitive — the page-body dispatcher ` +
     `resolves '${p.name}(...)' to the primitive, so this component is emitted and never ` +
@@ -549,6 +551,10 @@ export const messages = {
     `404s.  Expose it: add \`pagedRoute(of: <read>)\` (or a \`route GET … -> <handler>\` ` +
     `with no path tokens) to an api the backend \`serves:\`.  (Feliz and Flutter do not ` +
     `reach these reads yet; read the aggregate's \`all\` there.)`,
+  "loom.ui-read-api-shaped": (p: { primitive: unknown; spelling: unknown }) =>
+    `\`${p.primitive} { of: ${p.spelling} }\` reads an aggregate or a workflow's instances by name, ` +
+    `which this ui's target does not render.  A page there reads an api: \`SalesApi.allOrder(…)\`, ` +
+    `\`SalesApi.getOrderById(id: id)\`, or the route's handler (\`SalesApi.getOrderHistory(id: id)\`).`,
   "loom.ui-read-unresolved#unbound": (p: {
     primitive: unknown;
     spelling: unknown;

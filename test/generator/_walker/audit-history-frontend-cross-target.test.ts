@@ -71,6 +71,8 @@ const scaffoldSystem = (frontend: string, audited: boolean): string => {
     }
     deployable web { platform: ${platform}${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 };
 

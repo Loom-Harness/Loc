@@ -119,4 +119,10 @@ migration "observe-isolation" {
   sql "CREATE FUNCTION stock.stamp_isolation() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN NEW.level := current_setting(''transaction_isolation''); RETURN NEW; END'"
   sql "CREATE TRIGGER stamp_isolation BEFORE INSERT OR UPDATE ON stock.items FOR EACH ROW EXECUTE FUNCTION stock.stamp_isolation()"
 }
+language Domain {
+  term Bin { plural: Bins }
+  term Item { plural: Items }
+  term Pinned { plural: Pinneds }
+  term Unpinned { plural: Unpinneds }
+}
 // loom-test-source: test/fixtures/corpus/workflow-reaction-isolation.ddd

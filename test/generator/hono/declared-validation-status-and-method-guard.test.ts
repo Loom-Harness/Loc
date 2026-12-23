@@ -53,6 +53,8 @@ system Acme {
     port: 3001
   }
 }
+
+language Domain { term Order { plural: Orders } term Tag { plural: Tags } }
 `;
 
 /** The per-aggregate routers, and the api's routed reads, from one generation.

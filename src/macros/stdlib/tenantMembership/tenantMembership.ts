@@ -30,8 +30,10 @@
 //
 // As siblings of H, in its context:
 //   enum HStatus { invited active left revoked erased }
-//   event HInvited is tenantOwned { member, email, role } — the hook an author
-//     sends mail from; it carries the invited row's org
+//   published event HInvited is tenantOwned { member, email, role } — the hook
+//     an author sends mail from; it carries the invited row's org, and it is
+//     published so a listener in another context (the registry's, say) can
+//     take it
 //   aggregate HErasure — shared data: the data subject's request to erase
 //     every membership they hold; its create emits HUserErased
 //   event HUserErased — shared (no org)
@@ -56,7 +58,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { headerCalls } from "../../../language/decl-header.js";
 import { type Aggregate, isBoundedContext } from "../../../language/generated/ast.js";
-import { plural } from "../../../util/naming.js";
+import { repositoryName } from "../../../util/naming.js";
 import {
   INVITE_EMAIL_CLAIM,
   INVITE_TTL_DAYS,
@@ -114,7 +116,7 @@ function names(host: string) {
     invited: `${host}Invited`,
     erasure: `${host}Erasure`,
     erased: `${host}UserErased`,
-    repository: plural(host),
+    repository: repositoryName(host),
     criterion: `${host}OfUser`,
     activeCriterion: `Active${host}OfUser`,
     feed: MEMBERSHIP_FEED_HANDLER,
@@ -322,7 +324,7 @@ export default defineMacro({
           field("email", primType("string"), { sensitive: ["pii"] }),
           field("role", primType("string")),
         ],
-        { is: ["tenantOwned"] },
+        { is: ["tenantOwned"], published: true },
       ),
       aggregate(n.erasure, [
         field("user", userType(uid)),

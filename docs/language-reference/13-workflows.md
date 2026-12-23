@@ -823,10 +823,10 @@ Both body forms ship: `= expr` and `{ return … }` emit the same helper on all 
 
 ## `on(e: Event)` — the event reactor
 
-`on(param: Event) [by <expr>] { body }` reacts to a fact dispatched from outside the workflow. Routing keys off the correlation field: the `by` expression must yield the correlation field's id type (`loom.correlation-type-mismatch`), or — if `by` is omitted — the event must carry a field named like the correlation field (`loom.correlation-uninferrable`). A `channel` is **not** required: an `on(e: E)` is itself the subscription, and an in-process handler in the same deployable as the emitter is dispatched whether or not a channel carries the event (**D-PROJECTION-IMPLICIT-SUB**). A `channel` is what makes delivery cross-deployable or durable.
+`on(param: Event) [by <expr>] { body }` reacts to a fact dispatched from outside the workflow. Routing keys off the correlation field: the `by` expression must yield the correlation field's id type (`loom.correlation-type-mismatch`), or — if `by` is omitted — the event must carry a field named like the correlation field (`loom.correlation-uninferrable`). A `channel` is **not** required: an `on(e: E)` is itself the subscription, and an in-process handler in the same deployable as the emitter is dispatched whether or not a channel carries the event (**D-PROJECTION-IMPLICIT-SUB**). A `channel` is what makes delivery cross-deployable, and its required `retention:` decides durability: an event carried only by `retention: ephemeral` channels has at-most-once listeners, this one included, and a `work` or `log` channel keeps them durable — so a saga's bus is `work`.
 
 ```ddd
-channel sagaBus { carries: [OrderPlaced, PaymentReceived, Settled] }
+channel sagaBus { carries: [OrderPlaced, PaymentReceived, Settled]  retention: work }
 
 workflow fulfillment {
   orderId: Order id
@@ -953,7 +953,7 @@ A `timerSource` is system-scope — the clock twin of `channelSource`: it fires 
 ```ddd
 context Orders {
   event SweepTick { sweep: Sweep id, at: datetime }   // the tick: a fact carrying the fire time
-  channel Ticks { carries: SweepTick }
+  channel Ticks { carries: SweepTick  retention: ephemeral }
   workflow sweepRun {
     sweep: Sweep id
     create(t: SweepTick) by t.sweep { … }             // ordinary event-triggered starter

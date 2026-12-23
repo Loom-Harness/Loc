@@ -39,6 +39,11 @@ export interface BodyCheckCtx {
    *  instance hook (`tryDetectApiHook`) or a declared handle — a valid
    *  method-call receiver root even though it lowers to an `unknown` ref. */
   handles: ReadonlySet<string>;
+  /** The ui's `api <Handle>: <Api>` params.  A member read off one names an
+   *  aggregate, a projection or the `workflows` namespace. */
+  apiHandles: ReadonlySet<string>;
+  /** Every declared workflow name in the model. */
+  workflowNames: ReadonlySet<string>;
   /** Names bound in the current lexical scope (lambda params + form
    *  shell-locals) that resolve cleanly even though they lower to an
    *  `unknown` ref. */
@@ -566,6 +571,7 @@ function checkMethodCallReceiver(
   const root = rootRef(call.receiver);
   // The receiver root is well-resolved unless it's an `unknown` ref.
   if (root?.refKind !== "unknown") return;
+  if (checkHandleMember(call, root.name, ctx, diags)) return;
   // `unknown` is fine when the root is a resolvable handle (api /
   // aggregate / workflow — `Sales.Customer.create(…)`, `Customer.byId(…)`,
   // `Views.x`) or an in-scope lambda param / form shell-local.
@@ -581,6 +587,51 @@ function checkMethodCallReceiver(
     }),
     source: ctx.where,
   });
+}
+
+/** `<handle>.<Member>.<op>(…)` whose `Member` is nothing an api handle offers.
+ *  The walker would read it as an aggregate call, and import a client module no
+ *  generator writes.  Returns true when it flagged the call. */
+function checkHandleMember(
+  call: Extract<ExprIR, { kind: "method-call" }>,
+  handle: string,
+  ctx: BodyCheckCtx,
+  diags: LoomDiagnostic[],
+): boolean {
+  if (!ctx.apiHandles.has(handle) || ctx.scope.has(handle)) return false;
+  const segments: string[] = [];
+  let cur: ExprIR = call.receiver;
+  while (cur.kind === "member" || cur.kind === "method-call" || cur.kind === "paren") {
+    if (cur.kind === "member") segments.unshift(cur.member);
+    cur = cur.kind === "paren" ? cur.inner : cur.receiver;
+  }
+  const [first, second] = segments;
+  if (first === undefined) return false;
+  if (ctx.aggByName.has(first) || ctx.projectionNames.has(first)) return false;
+  if (first === "workflows" && (second === undefined || ctx.workflowNames.has(second)))
+    return false;
+  const bad = first === "workflows" ? (second as string) : first;
+  const receiver = describeReceiver(call.receiver);
+  const member = call.member;
+  diags.push({
+    severity: "error",
+    code: "loom.method-call-unresolved-receiver",
+    message: ctx.workflowNames.has(first)
+      ? diagMessage("loom.method-call-unresolved-receiver#workflow-off-handle", {
+          receiver,
+          member,
+          name: handle,
+          bad,
+        })
+      : diagMessage("loom.method-call-unresolved-receiver#handle-member", {
+          receiver,
+          member,
+          name: handle,
+          bad,
+        }),
+    source: ctx.where,
+  });
+  return true;
 }
 
 /** The deepest root ref of a member / method-call receiver chain. */
@@ -877,7 +928,7 @@ function toastMessageProblem(
 
 export function checkToastMessages(ui: UiIR, diags: LoomDiagnostic[]): void {
   for (const n of ui.notifications ?? []) {
-    const where = `ui '${ui.name}': \`on ${n.paramName}.${n.eventType}\` handler`;
+    const where = `ui '${ui.name}': \`on ${n.contextName}.${n.eventType}\` handler`;
     for (const t of n.toasts) {
       const problem = toastMessageProblem(t, n.bind);
       if (!problem) continue;

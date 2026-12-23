@@ -110,9 +110,7 @@
       "src/generator/java/emit/workflow.ts": "cc5b16fdbe7b33b521e90b4d802ae2bb8e1481e40f62f37635f3a77be61b2142",
       "src/generator/java/explicit-handlers-emit.ts": "e7e9ff2bac6ddb9911596f12e601d40d540b03e5f573f0399b3890081de2ac8b",
       "src/generator/python/emit/domain-service.ts": "938d4123ef5a5cd84f7cd87ce983f60fbf24cd8356e7844ea664a127b3fc87b4",
-      "src/generator/python/explicit-handlers-emit.ts": "a2fbd8a9dbf180087e5ffc422cf4132dcada6a76ef5eb272cc8365f158fa4bf4",
-      "src/generator/python/repository-port-builder.ts": "3ac31d801d472d86d790c1521fc1017a357346057f172d96188d2aef680ed48a",
-      "src/generator/python/workflows-builder.ts": "c7b0189f6af32182a7ab6029e9daa6fc5c8060ac410b54a3ea7870a7ea213255"
+      "src/generator/python/repository-port-builder.ts": "3ac31d801d472d86d790c1521fc1017a357346057f172d96188d2aef680ed48a"
     }
   },
   {
@@ -124,6 +122,33 @@
       "src/generator/elixir/render-expr.ts": "d2235699882829e866650d63ab51142332801fcd7ab4ca9ac26494534e80edb9",
       "src/generator/java/render-expr.ts": "f10038046f26cec75560c06f7606c3e39ab9529ad87ddcc3be050ff4a45f1dc0",
       "src/generator/python/render-expr.ts": "c549aebce7a8311af4089ee5412eef21f38ba24fb655ffb219cb5d3c50e8e283"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "#7712: the synthesised repository is named by the shared repositoryName (plural, else <Agg>Repository); output is unchanged for declared plurals (frozen-output lock). Supersedes the ReadRepo rename entry for these two files.",
+    "reviewUntil": "2027-01-21",
+    "files": {
+      "src/generator/python/explicit-handlers-emit.ts": "2d19a5aef1adf54a63bc00e2b18ae85d543941c141b9c9e4e6121c5371a76e99",
+      "src/generator/python/workflows-builder.ts": "d4442e45a9db79470ec6fdeed546487c14784e75ee7acff47bfb02276770cf72"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "The elixir LiveView listener reads the event's context from the listener itself (on Ctx.Event replaced the ui channel parameter); output for a rewritten model is unchanged",
+    "reviewUntil": "2027-01-21",
+    "files": {
+      "src/generator/elixir/liveview-emit.ts": "9b6241aaefd454f0c05bdfb5a24cef7b03569bb4f74a47657f2e36edc28c0953"
+    }
+  },
+  {
+    "kind": "byte-identical",
+    "why": "import path only: joinReadFieldNames moved to src/ir/util/join-read.ts",
+    "reviewUntil": "2027-01-21",
+    "files": {
+      "src/generator/dotnet/query-projection-emit.ts": "c15ef576255b1d15cd9851bfe57c8dd742fcead5bfdc1974da0849fe7e6a4e7e",
+      "src/generator/java/emit/query-projection-reads.ts": "1c628c7dfcb078c1ebc7f29b90c7aedbd2e82916a25ff46f0db0ccb4fda5d5db",
+      "src/generator/python/query-projections-builder.ts": "ca3c859c76523632343f89dd6cf0090ca4a9e4b81307faac0b179aea78e9a5fc"
     }
   }
 ]

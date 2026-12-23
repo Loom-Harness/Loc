@@ -21,6 +21,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.correlation-type-mismatch": "13-workflows.md#one-event--the-event-reactor",
   "loom.correlation-uninferrable": "13-workflows.md#one-event--the-event-reactor",
   "loom.correlation-field-ambiguous": "13-workflows.md#workflow--state",
+  "loom.channel-retention-missing": "14-apis-storage-resources-channels.md#channel--channelsource",
   "loom.channel-key-missing-field": "14-apis-storage-resources-channels.md#channel--channelsource",
   "loom.channelsource-incompatible":
     "14-apis-storage-resources-channels.md#transport-compatibility",
@@ -29,6 +30,10 @@ export const anchors: Readonly<Record<string, string>> = {
 
   // --- the event-stream read (src/language/validators/event-stream.ts,
   //     type-positions.ts, src/ir/validate/checks/event-stream-checks.ts) ---
+  "loom.event-default-unstored":
+    "../migrations.md#a-stored-event-changes-only-compatibly--loommigration-stored-event",
+  "loom.event-default-not-constant":
+    "../migrations.md#a-stored-event-changes-only-compatibly--loommigration-stored-event",
   "loom.event-stream-name-reserved":
     "10-repositories-and-queries.md#eventsid--an-event-sourced-rows-stream",
   "loom.event-stream-field-reserved":

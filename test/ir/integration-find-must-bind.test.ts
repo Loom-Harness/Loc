@@ -26,6 +26,8 @@ const wrap = (body: string): string => `
     aggregate Order { code: string }
     test "t" { ${body} }
   } } }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 describe("IR: loom.integration-find-must-bind", () => {

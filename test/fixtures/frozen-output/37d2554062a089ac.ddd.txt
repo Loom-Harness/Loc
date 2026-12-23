@@ -19,3 +19,8 @@ system X {
   resource st2 { for: Sales, kind: state, use: pg }
   deployable api { platform: elixir design: coreComponents, contexts: [Ops, Sales], dataSources: [st, st2], serves: XApi, port: 4000 }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term Job { plural: Jobs }
+}

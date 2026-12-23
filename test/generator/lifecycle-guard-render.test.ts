@@ -1,5 +1,6 @@
-// The canonical `create` / `destroy` `requires` gate — ENFORCEMENT, on all five
-// backends, from the shared corpus fixture.
+// The canonical `create` / `destroy` `requires` gate — ENFORCEMENT, from the
+// shared corpus fixture, on the backends `SPECS` lists.  Java and Python have no
+// row: their gates are observed by the fixture's booted `authzLadder` alone.
 //
 // WHY THIS GATE IS SHAPED THE WAY IT IS.  The first attempt at this emission
 // (#2450) shipped a gate that PASSED FOUR SEEDED DEFECTS: a polarity inversion
@@ -16,8 +17,8 @@
 //      inverted condition, a gate rendered against the wrong receiver, a
 //      dropped conjunct, and a drifted 7807 `detail` are all one diff away from
 //      the expected string, so all four fail here rather than in production.
-//      (The strings are per-backend on purpose: five independent observations,
-//      not one shared helper that could be wrong in the same way five times.)
+//      (The strings are per-backend on purpose: independent observations, not
+//      one shared helper that could be wrong in the same way every time.)
 //   2. ORDERING, by INDEX arithmetic in the emitted text.  The create gate must
 //      precede the factory (a guard that runs after construction is not a
 //      gate); a destroy gate that reads the row must FOLLOW the by-id load, one
@@ -79,7 +80,7 @@ interface BackendSpec {
   readonly extra?: (files: ReadonlyMap<string, string>) => void;
 }
 
-const SPECS: Record<Backend, BackendSpec> = {
+const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
   node: {
     create: {
       region: {
@@ -364,7 +365,9 @@ system P {
   resource st { for: Orders, kind: state, use: pg }
   deployable d { platform: node contexts: [Orders] dataSources: [st] port: 3000 auth: required   serves: none
 }
-}`,
+}
+language Domain { term Order { plural: Orders } }
+`,
         { validate: false },
       );
       const codes = validateLoomModel(toLoomModel(model))

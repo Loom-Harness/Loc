@@ -72,3 +72,9 @@ system WorkflowCreatedThenGuard {
     api.receipts.destroy(extra.id)
   }
 }
+
+language Domain {
+  term Bin { plural: Bins }
+  term Receipt { plural: Receipts }
+  term settle { plural: settles }
+}

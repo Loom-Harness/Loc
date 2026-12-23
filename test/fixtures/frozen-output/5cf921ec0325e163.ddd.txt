@@ -88,4 +88,7 @@ system OpReturnThis {
     expect(api.accounts.getById(a)).toThrow(404)
   }
 }
+language Domain {
+  term Account { plural: Accounts }
+}
 // loom-test-source: test/fixtures/corpus/op-return-this.ddd

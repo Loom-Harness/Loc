@@ -1,7 +1,7 @@
 import { descriptorFor, factsFor } from "../../platform/metadata.js";
 import { defaultErrorStatus, STRUCTURAL_CONFLICT_ERRORS } from "../../util/error-defaults.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
-import { plural, setDeclaredPlurals, snake } from "../../util/naming.js";
+import { plural, repositoryName, setDeclaredPlurals, snake } from "../../util/naming.js";
 import { PRINCIPAL_OPERATING_ORG } from "../../util/principal.js";
 import { isKeyLookupOp, retrievalBaseName } from "../../util/repository-contract.js";
 import { defaultInterfaceFor } from "../../util/source-types.js";
@@ -89,7 +89,12 @@ import {
   walkWorkflowStmtExprsDeep,
   walkWorkflowStmtsDeep,
 } from "../util/walk.js";
-import { liveHostedContexts, withBuiltinsWhereLive } from "./builtin-hosting.js";
+import { applyBaseReadGates } from "./base-read-gates.js";
+import {
+  liveHostedContexts,
+  withBuiltinsWhereLive,
+  withoutDroppedBuiltinRoutes,
+} from "./builtin-hosting.js";
 import { type BypassRead, synthesizeBypassReadFinds } from "./bypass-read-finds.js";
 import { applyDefaultDenyReads } from "./default-deny-reads.js";
 import { applyDemoTenantSeed } from "./demo-tenant.js";
@@ -327,7 +332,10 @@ function enrichSystem(
     .map((m) => applyDemoTenantSeed(m, sys))
     // M-T3.19: under denyByDefault the undeclared list / by-id reads of a
     // context served by an `auth: required` backend fail closed (403).
-    .map((m) => applyDefaultDenyReads(m, sys));
+    .map((m) => applyDefaultDenyReads(m, sys))
+    // A handler reading an abstract base passes each subtype's list gate, so it
+    // takes the gates the passes above put on their finds.
+    .map((m) => ({ ...m, contexts: m.contexts.map(applyBaseReadGates) }));
   // `exists … for write` takes the write scope composed above, and an in-app
   // `exists` its synthesized repository read (`exists-reads.ts`), over the
   // whole system: the quantified aggregate may sit in another context.
@@ -359,6 +367,11 @@ function enrichSystem(
   // the existing pages unchanged).
   return {
     ...sys,
+    apis: withoutDroppedBuiltinRoutes(
+      sys.apis,
+      sys.subdomains.flatMap((m) => m.contexts),
+      live,
+    ),
     subdomains: subdomainsWithOwner,
     deployables,
     needs,
@@ -925,7 +938,17 @@ export function enrichContext(
           // history then copies.
           ensureHistoryFind(
             aggregates,
-            applyPolicyReadGates(ensureFindAll(aggregates, ctx.repositories), ctx.policyReadGates),
+            applyPolicyReadGates(
+              // An abstract base's repository node types and lowers its reads
+              // and ends here: its subtypes' own repositories answer them.
+              ensureFindAll(
+                aggregates,
+                ctx.repositories.filter(
+                  (r) => !aggregates.some((a) => a.isAbstract && a.name === r.aggregateName),
+                ),
+              ),
+              ctx.policyReadGates,
+            ),
             ctx.payloads,
           ),
           ctx.queryHandlers,
@@ -2197,7 +2220,7 @@ function ensureFindAll(
     if (agg.isAbstract) continue;
     let repo = out.find((r) => r.aggregateName === agg.name);
     if (!repo) {
-      repo = { name: `${agg.name}s`, aggregateName: agg.name, finds: [] };
+      repo = { name: repositoryName(agg.name), aggregateName: agg.name, finds: [] };
       out.push(repo);
     }
     if (!repo.finds.some((f) => f.name === "all")) {

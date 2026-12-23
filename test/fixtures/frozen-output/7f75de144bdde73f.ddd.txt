@@ -146,3 +146,12 @@ system Sales {
   api SalesApi has routes(of: Sales)
   deployable sales { platform: dotnet, contexts: [Sales], dataSources: [salesState], serves: SalesApi }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term Product { plural: Products }
+  term Order { plural: Orders }
+  term OrderLine { plural: OrderLines }
+  term verifyByName { plural: verifyByNames }
+  term placeOrder { plural: placeOrders }
+}

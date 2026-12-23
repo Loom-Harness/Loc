@@ -15,12 +15,13 @@ import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import {
   needsWireProjection,
   RAW_INSTANT_FN,
+  rawDecimalFields,
   rawInstantFields,
   rawRowWireExpr,
   rawRowWireObject,
   renderRawInstantHelper,
 } from "../../../generator/typescript/raw-row-wire.js";
-import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
+import { renderTsExpr, type TsRenderContext } from "../../../generator/typescript/render-expr.js";
 import { refsTsSymbol, T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
 import {
@@ -83,21 +84,31 @@ import {
   OUTBOX_RETENTION_ENV,
 } from "../../../util/channels.js";
 import { plural, snake } from "../../../util/naming.js";
+import { PRINCIPAL_OPERATING_ORG } from "../../../util/principal.js";
 import { emitWireSchema, zodFor, zodForResponse } from "./routes-builder.js";
 
 const N = DOMAIN_NAMES.ts;
 
+/** The principal member a fold's tenant floor compares against.  With the
+ *  operating-scope switch gate on, that is the org the request operates in, as
+ *  every `tenantOwned` table's filter reads it; a header or path tenant has no
+ *  claim at all.  Without the gate the home org's claim is the only org. */
+const floorMember = (claim: string, operatingScope: boolean): string =>
+  operatingScope ? PRINCIPAL_OPERATING_ORG : claim;
+
 /** A scoped fold row's read scope as a drizzle condition over `table`
- *  (`eq(table.tenantId, String(requireCurrentUser().<claim>))`), or null when
+ *  (`eq(table.tenantId, String(requireCurrentUser().<member>))`), or null when
  *  the fold is unscoped. */
 function drizzleFoldScope(
   t: FoldTenancy | undefined,
   table: string,
   rungs: readonly ExprIR[],
+  operatingScope: boolean,
 ): string | null {
   if (!t) return null;
   const terms = foldFloorTerms(t).map(
-    (f) => `${TS.eq}(${table}.${f.field}, String(${TS.requireCurrentUser}().${f.claim}))`,
+    (f) =>
+      `${TS.eq}(${table}.${f.field}, String(${TS.requireCurrentUser}().${floorMember(f.claim, operatingScope)}))`,
   );
   const floor = terms.length === 1 ? terms[0]! : `${TS.and}(${terms.join(", ")})`;
   const across = foldRungTest(rungs);
@@ -117,10 +128,14 @@ function foldRungTest(rungs: readonly ExprIR[]): string | undefined {
 }
 
 /** The same scope as MikroORM filter-object entries. */
-function mikroFoldScope(t: FoldTenancy | undefined, rungs: readonly ExprIR[]): string[] {
+function mikroFoldScope(
+  t: FoldTenancy | undefined,
+  rungs: readonly ExprIR[],
+  operatingScope: boolean,
+): string[] {
   if (!t) return [];
   const terms = foldFloorTerms(t).map(
-    (f) => `${f.field}: String(${TS.requireCurrentUser}().${f.claim})`,
+    (f) => `${f.field}: String(${TS.requireCurrentUser}().${floorMember(f.claim, operatingScope)})`,
   );
   const across = foldRungTest(rungs);
   return across === undefined ? terms : [`...(${across} ? {} : { ${terms.join(", ")} })`];
@@ -180,6 +195,9 @@ export function buildProjectionsFile(
   /** The database a projection's folds and readers run on, on a deployable
    *  keeping state in several (`ownHandle`); absent with one. */
   databaseOf: (p: ProjectionIR) => string | undefined = () => undefined,
+  /** The deployable emits the operating-scope switch gate
+   *  (`orgContextPlan(...).gate`). */
+  operatingScope = false,
 ): string {
   // FOLDED (materialized) projections only — the event-folded read model with a
   // physical row table + by-key routes.  Query-time projections
@@ -223,7 +241,7 @@ export function buildProjectionsFile(
     }
   }
   body.push(...emitProjectionTee(folded, foldHandlers, usingMikro, delivery), "");
-  body.push(...emitProjectionRoutes(folded, usingMikro, ctx, databaseOf));
+  body.push(...emitProjectionRoutes(folded, usingMikro, ctx, databaseOf, operatingScope));
   const bodyText = body.join("\n");
 
   // Enum zod schemas are inlined (a `<E>Schema` referenced by a response DTO);
@@ -508,7 +526,9 @@ function emitFoldHandler(
   ];
   const apply = (handle: string, indent: string): string[] => [
     `${indent}const state = (await load${T}(${handle}, __key${cols ? ", __tenant" : ""})) ?? ${allocate};`,
-    ...foldSteps(p, h).map((step) => `${indent}${renderFoldStep(step, ctxDecls).trimStart()}`),
+    ...foldSteps(p, h).map(
+      (step) => `${indent}${renderFoldStep(step, foldContext(p), ctxDecls).trimStart()}`,
+    ),
     `${indent}await save${T}(${handle}, state);`,
   ];
   if (consumerKey === undefined) {
@@ -572,13 +592,31 @@ function tsRowSeed(sd: FoldRowSeed): string {
 }
 
 /** One fold step (`foldSteps`) as TypeScript against the loaded row `state`. */
+/** The fold's render context: a state field read in an expression is the
+ *  domain value, decoded from the column representation `toColumn` stores. */
+function foldContext(p: ProjectionIR): TsRenderContext {
+  const types = new Map(p.stateFields.map((f) => [f.name, f.type] as const));
+  return {
+    thisName: "state",
+    propExpr: (name) => {
+      const t = types.get(name);
+      const prim = unwrapOptional(t);
+      if (prim?.kind !== "primitive" || (prim.name !== "money" && prim.name !== "decimal"))
+        return undefined;
+      const column = `state.${name}`;
+      const value = numericEncode(TS_NUMERIC, prim.name, "repo-read", `${column} ?? 0`);
+      return t?.kind === "optional" ? `(${column} == null ? null : ${value})` : value;
+    },
+  };
+}
+
 function renderFoldStep(
   step: FoldStep,
+  ctx: TsRenderContext,
   /** The hosting context — needed only to resolve a value-object field's leaf
    *  columns (`ir/plan/value-object-columns.ts`); absent leaves every field on its single prop. */
   voFields?: EnrichedBoundedContextIR,
 ): string {
-  const ctx = { thisName: "state" } as const;
   switch (step.kind) {
     case "set": {
       const field = step.field;
@@ -801,15 +839,17 @@ function emitProjectionReaders(
   usingMikro: boolean,
   ctx: EnrichedBoundedContextIR,
   database?: string,
+  operatingScope = false,
 ): string[] {
   const table = `schema.${N.stem(plural(p.name))}`;
   const rowClass = mikroProjectionRowClass(p);
   const corr = p.correlationField;
   const instants = rawInstantFields(p.wireShape);
+  const decimals = rawDecimalFields(p.wireShape);
   const tenancy = foldTenancyFor(p);
   const rungs = foldReadRungs(p.name, ctx);
-  const mikroScope = mikroFoldScope(tenancy, rungs);
-  const drizzleScope = drizzleFoldScope(tenancy, table, rungs);
+  const mikroScope = mikroFoldScope(tenancy, rungs, operatingScope);
+  const drizzleScope = drizzleFoldScope(tenancy, table, rungs, operatingScope);
   const nest = needsWireProjection(p.wireShape, ctx) || tenancy !== undefined;
   const db = projDbType(usingMikro);
   const stored = usingMikro ? rowClass : `typeof ${table}.$inferSelect`;
@@ -850,9 +890,9 @@ function emitProjectionReaders(
   // A masked row is copied before it is redacted, never nulled in place.
   const wire = nest
     ? rawRowWireObject("row", p.wireShape ?? [], ctx)
-    : masks.length > 0 && instants.length === 0
+    : masks.length > 0 && instants.length === 0 && decimals.length === 0
       ? "{ ...row }"
-      : rawRowWireExpr("row", instants);
+      : rawRowWireExpr("row", instants, decimals);
   return [
     rowAlias,
     "",
@@ -908,6 +948,7 @@ function emitProjectionRoutes(
   usingMikro: boolean,
   ctx: EnrichedBoundedContextIR,
   databaseOf: (p: ProjectionIR) => string | undefined = () => undefined,
+  operatingScope = false,
 ): string[] {
   const forbiddenStatus = wireStatus("forbidden", ctx.structuralErrorStatuses);
   // RS-27: a projection row read by its correlation KEY is a by-id read, so its
@@ -916,7 +957,9 @@ function emitProjectionRoutes(
   const notFoundStatus = wireStatus("not-found", ctx.structuralErrorStatuses);
   const anyGate = projections.some((p) => ladderPredicates(projectionLadder(p)).length > 0);
   const out = [
-    ...projections.flatMap((p) => emitProjectionReaders(p, usingMikro, ctx, databaseOf(p))),
+    ...projections.flatMap((p) =>
+      emitProjectionReaders(p, usingMikro, ctx, databaseOf(p), operatingScope),
+    ),
     `export function projectionsRoutes(db: ${projDbType(usingMikro)}): ${TS.OpenAPIHono} {`,
     `  const app = new ${TS.OpenAPIHono}();`,
     "",
@@ -968,7 +1011,10 @@ function emitProjectionRoutes(
     // through `toJSON`'s padded `.000` fraction.  A datetime-free projection
     // keeps the verbatim `rows` expression.
     const rowsExpr =
-      nest || instants.length > 0 || projectionRowMasks(p).length > 0
+      nest ||
+      instants.length > 0 ||
+      rawDecimalFields(p.wireShape).length > 0 ||
+      projectionRowMasks(p).length > 0
         ? `rows.map(${projectionWireName(p)})`
         : "rows";
     out.push(

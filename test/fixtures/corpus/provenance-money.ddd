@@ -82,3 +82,7 @@ system LeasingSystem {
     expect(api.leases.getById(l)).toThrow(404)
   }
 }
+
+language Domain {
+  term Lease { plural: Leases }
+}

@@ -204,3 +204,7 @@ system IntrinsicsSystem {
     api.products.destroy(other)
   }
 }
+
+language Domain {
+  term Product { plural: Products }
+}

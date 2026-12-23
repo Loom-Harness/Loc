@@ -1,0 +1,29 @@
+// Every command is deduped on a repeated `Idempotency-Key`, on a deployable no
+// other deployable calls.  Checked by `request-dedupe.mjs`.
+system RequestDedupe {
+  user { id: string  role: string }
+  subdomain Shop {
+    context Counters has handlers {
+      aggregate Counter has crud {
+        code: string
+        total: int = 0
+        operation bump(by: int) { total := total + by }
+      }
+    }
+  }
+  api CountersApi has routes(of: Shop)
+  storage pg { type: postgres }
+  resource state { for: Counters, kind: state, use: pg }
+  deployable api {
+    platform: node
+    contexts: [Counters]
+    dataSources: [state]
+    serves: CountersApi
+    port: 3000
+    auth: required
+  }
+}
+
+language Domain {
+  term Counter { plural: Counters }
+}

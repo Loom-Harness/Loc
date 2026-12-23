@@ -212,3 +212,12 @@ system WorkflowExpectedFailure {
     expect(api.accounts.getById(a)).toThrow(404)
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+  term Wallet { plural: Wallets }
+  term Note { plural: Notes }
+  term Pay { plural: Pays }
+  term Audit { plural: Audits }
+  term Hold { plural: Holds }
+}

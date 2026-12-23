@@ -58,6 +58,8 @@ const SRC = `
       }
     }
   }
+
+language Domain { term Account { plural: Accounts } term MoveMoney { plural: MoveMoneys } term LookAtIt { plural: LookAtIts } }
 `;
 
 async function ctx() {

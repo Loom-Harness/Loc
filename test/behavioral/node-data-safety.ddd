@@ -1,0 +1,132 @@
+// Node behaviour that the frozen backends are not rendered: an `X id[]` as a
+// set, a fold reading the column it writes, a reactor saving a parent before
+// the rows under it, and `has crud` on a subtype writing inherited fields.
+system NodeDataSafety {
+  subdomain Core {
+    context Core has handlers {
+      // --- ref-collection-set ---
+      aggregate Profile has crud {
+        handle: string
+      }
+      aggregate Article has crud {
+        title: string
+        favoritedBy: Profile id[]
+
+        // Answers the count held in memory, before any reload.
+        operation favorite(by: Profile id): int {
+          favoritedBy += by
+          favoritedBy += by
+          return favoritedBy.count
+        }
+      }
+      // --- projection-fold-self-read ---
+      event Paid { acct: Account id, amount: money, rate: decimal }
+      aggregate Account has crud {
+        owner: string
+        operation pay(amount: money, rate: decimal) { emit Paid { acct: id, amount: amount, rate: rate } }
+      }
+      channel Payments { carries: Paid  retention: ephemeral }
+      channel Asks { carries: Asked  retention: ephemeral }
+      projection Totals keyed by acct {
+        acct: Account id
+        paid: money
+        rates: decimal
+        times: int
+        on(e: Paid) {
+          paid := paid + e.amount
+          rates := rates + e.rate
+          times := times + 1
+        }
+      }
+      // --- reactor-parent-first ---
+      event Asked { id2: Trigger id, name: string }
+      aggregate Trigger has crud { name: string
+        operation ask() { emit Asked { id2: id, name: name } }
+      }
+      aggregate Batch has crud { name: string }
+      aggregate Seed has crud { label: string }
+      aggregate Line has crud { batch: Batch id  label: string }
+      criterion AnySeed of Seed = label != ""
+      workflow fanOut {
+        key: Trigger id
+        create(a: Asked) by a.id2 {
+          let b = Batch.create(name: a.name)
+          let rows = Seed.all(AnySeed, sort: [label asc], page: { offset: 0, limit: 100 })
+          for s in rows { let l = Line.create(batch: b.id, label: s.label) }
+        }
+      }
+      // --- inherited-crud-update ---
+      abstract aggregate Unit {
+        code: string
+        rent: money
+      }
+      aggregate Flat extends Unit has crud {
+        beds: int
+      }
+    }
+  }
+
+  api CoreApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource coreState { for: Core, kind: state, use: primary, inheritanceUsing: { Unit: sharedTable } }
+  deployable d {
+    platform: node
+    contexts: [Core]
+    dataSources: [coreState]
+    serves: CoreApi
+    port: 4000
+  }
+
+  test e2e "appending a held member leaves the set unchanged" against d {
+    let ann = api.profiles.create({ handle: "ann" })
+    let post = api.articles.create({ title: "t", favoritedBy: [] })
+
+    expect(api.articles.favorite(post.id, { by: ann.id })).toBe(1)
+    expect(api.articles.favorite(post.id, { by: ann.id })).toBe(1)
+    expect(api.articles.getById(post.id).favoritedBy.count()).toBe(1)
+  }
+  test e2e "a fold accumulates into the column it reads" against d {
+    let a = api.accounts.create({ owner: "ann" })
+    api.accounts.pay(a.id, { amount: money("10.50"), rate: 0.25 })
+    api.accounts.pay(a.id, { amount: money("1.25"), rate: 0.5 })
+    let row = api.totals.byKey(a.id)
+    expect(row.times).toBe(2)
+    expect(row.paid).toBe("11.7500")
+    expect(row.rates).toBe(0.75)
+  }
+  test e2e "a reactor saves the parent before the rows that reference it" against d {
+    api.seeds.create({ label: "a" })
+    api.seeds.create({ label: "b" })
+    let t = api.triggers.create({ name: "first" })
+    api.triggers.ask(t.id)
+    expect(api.batches.all().total).toBe(1)
+    expect(api.lines.all().total).toBe(2)
+  }
+  test e2e "an update writes the inherited fields" against d {
+    let flat = api.flats.create({ code: "F-1", rent: money("100.00"), beds: 1 })
+    api.flats.update(flat, { code: "F-2", rent: money("200.00"), beds: 5 })
+    let read = api.flats.getById(flat)
+    expect(read.code).toBe("F-2")
+    expect(read.rent).toBe("200.0000")
+    expect(read.beds).toBe(5)
+    expect(api.flats.all().total).toBe(1)
+    expect(api.units.getById(flat).code).toBe("F-2")
+    expect(api.units.all().total).toBe(1)
+    api.flats.destroy(flat)
+    expect(api.flats.getById(flat)).toThrow(404)
+  }
+}
+
+language Domain {
+  term Profile { plural: Profiles }
+  term Article { plural: Articles }
+  term Account { plural: Accounts }
+  term Totals { plural: Totalses }
+  term Trigger { plural: Triggers }
+  term Batch { plural: Batches }
+  term Seed { plural: Seeds }
+  term Line { plural: Lines }
+  term fanOut { plural: fanOuts }
+  term Unit { plural: Units }
+  term Flat { plural: Flats }
+}

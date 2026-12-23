@@ -96,7 +96,9 @@ system M {
     serves: A
     port: 8080
   }
-}`;
+}
+language Domain { term Order { plural: Orders } term SalesTotals { plural: SalesTotalses } term SalesByDay { plural: SalesByDays } term OpenOrders { plural: OpenOrderses } }
+`;
 
 /** A WORKFLOW-sourced query-time projection with a plain `select` — the
  *  raw-table arm (a PROJECTION source takes the identical path, reading the
@@ -142,7 +144,9 @@ ${filtered ? '        where f.stage == "Open"' : ""}
     serves: A
     port: 8080
   }
-}`;
+}
+language Domain { term Order { plural: Orders } term Fulfillment { plural: Fulfillments } term OpenFulfillments { plural: OpenFulfillmentses } }
+`;
 
 describe("MikroORM query-time projections", () => {
   it("emits host/query-projections.ts over the EntityManager", async () => {
@@ -342,7 +346,9 @@ system M {
     serves: A
     port: 8080
   }
-}`;
+}
+language Domain { term Tag { plural: Tags } term Order { plural: Orders } term MyTotals { plural: MyTotalses } }
+`;
 
   async function projectionDiags(
     persistence: string,
@@ -403,7 +409,9 @@ system M2 {
     serves: A
     port: 8080
   }
-}`);
+}
+language Domain { term Tag { plural: Tags } term Order { plural: Orders } }
+`);
     const repo = [...files.entries()].find(([k]) => k.endsWith("/order.repository.ts"))?.[1];
     expect(repo, "no order-repository.ts emitted").toBeDefined();
     expect(repo).toContain(

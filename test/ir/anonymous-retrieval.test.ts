@@ -35,7 +35,9 @@ system S {
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: node  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }
-}`;
+}
+language Domain { term Order { plural: Orders } term W { plural: Ws } }
+`;
 
 async function retrievals(body: string) {
   const { model } = await parseString(SYS(body), { validate: false });

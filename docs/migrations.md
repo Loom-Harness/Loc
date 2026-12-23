@@ -197,6 +197,9 @@ such flag.
     Order -> PurchaseOrder
   }
   ```
+  The old table name is read from the chain, so the old name needs no term.
+  A [changed plural](language-reference/24-language-dictionary.md#renaming-and-changing-a-plural)
+  is a table rename too, derived with no step.
   ```sql
   ALTER TABLE "orders" RENAME TO "purchase_orders";
   ALTER TABLE "order_charges" RENAME TO "purchase_order_charges";
@@ -470,6 +473,12 @@ bad one is a phase-⑦ error:
   hosted by different deployables: each deployable migrates its own database,
   so the target's database never held the source's tables (see
   [Databases and who migrates them](#databases-and-who-migrates-them)).
+- **`loom.migration-move-across-deployable-databases`** — a move between two
+  contexts of one deployable whose state lives in two of its databases: a move
+  is a schema change inside one database, so the target database has nothing
+  to move. Move the rows in three steps instead: add the declaration to the
+  target context as a new table, copy the rows across, and drop the old one in
+  a later release.
 
 What each target takes along:
 
@@ -834,6 +843,52 @@ and the chain's baseline moves with the model. A baseline recorded before member
 lists were kept has nothing to compare against, so its first generation is not
 checked on those columns.
 
+### A stored event changes only compatibly — `loom.migration-stored-event`
+
+The events an event-sourced aggregate or an `eventSourced` workflow folds are
+its history: no migration rewrites them, so the current model reads every
+payload ever appended. A context's chain records the shape of each stored event
+(`storedEvents` in the entry's `schema`), and a change under which a logged
+payload no longer reads is **breaking-for-data**. `ddd diff` reports it, and
+`ddd migrate add` refuses it.
+
+Compatible:
+
+- a new field that is optional, or that has a constant default;
+- a new enum value, or a value object renamed with its fields unchanged.
+
+Refused: a field removed, renamed or retyped; an optional field made required;
+an enum value removed; a field added inside a stored value object that is not
+optional; the default of an added field changed or removed; and an event that
+is no longer declared and applied. The fix is a new event name, with the old
+event still declared, with its `apply`, while the log holds it.
+
+```ddd
+// release 1
+event Deposited { account: Account id, amount: int }
+// release 2 — compatible: a logged deposit reads `channel` as "legacy"
+event Deposited { account: Account id, amount: int, note: string?, channel: string = "legacy" }
+```
+
+The node fold reads an absent field as its default:
+
+```ts
+return { type: "Deposited", account: Ids.AccountId(d.account), amount: d.amount,
+  note: (d.note == null ? null : d.note),
+  channel: d.channel === undefined ? "legacy" : d.channel } as Events.Deposited;
+```
+
+The default is what a stored payload lacking the field reads, and nothing else:
+an `emit` still gives every field. It is a literal, an enum value or `[]`
+(`loom.event-default-not-constant`), and only an event a log holds takes one
+(`loom.event-default-unstored`). A compatible shape change has no DDL; `ddd
+migrate add` still records it, as an entry with no step, so that later changes
+are checked against it.
+
+`--allow-destructive` records an incompatible change, the author asserting that
+no log holds the old shape. A published event that no log holds is under no such
+rule.
+
 ### Enum value renames — `Enum.Old -> New`
 
 A stored enum value is the value's **name** (`status = 'Draft'`), so renaming a
@@ -1145,7 +1200,8 @@ The chains are the plan fact `migrationChains`
 - **A deployable chain**, `deployables/<deployable>/`, for each needsDb
   deployable: every [system table](#system-tables) the migration chain creates
   — the outbox, the inbox, the timer claim, idempotency keys. A
-  deployable with none of them records no entry.
+  deployable with none of them records no entry.  A `node` deployable with a
+  database that `serves:` an api has the idempotency-key table.
 
 ```text
 app.ddd

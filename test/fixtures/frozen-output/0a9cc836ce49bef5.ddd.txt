@@ -120,4 +120,8 @@ system ProjectionSys {
     expect(boardAfter.status).toBe("Shipped")
   }
 }
+language Domain {
+  term Order { plural: Orders }
+  term OrderBoard { plural: OrderBoards }
+}
 // loom-test-source: test/fixtures/corpus/projection.ddd

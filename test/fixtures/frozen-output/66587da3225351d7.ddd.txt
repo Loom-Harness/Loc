@@ -20,3 +20,8 @@
     resource cState { for: C, kind: state, use: primary }
     deployable d { platform: dotnet { persistence: dapper }  contexts: [C]  dataSources: [cState]  port: 3000  serves: none }
   }
+
+language Domain {
+  term Secret { plural: Secrets }
+  term Sweep { plural: Sweeps }
+}

@@ -29,7 +29,9 @@ system Shop {
   }
   deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
   deployable web { platform: web design: mantine targets: api ui: WebApp { Shop: api } port: 3005 }
-}`;
+}
+language Domain { term Product { plural: Products } }
+`;
 
 const TWO_PAGES = `
     page Home {

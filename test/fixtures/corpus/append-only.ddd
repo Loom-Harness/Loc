@@ -42,3 +42,7 @@ system AppendOnlyLedger {
     expect(api.entries.all().total).toBe(1)
   }
 }
+
+language Domain {
+  term Entry { plural: Entries }
+}

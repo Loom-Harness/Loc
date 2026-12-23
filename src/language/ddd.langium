@@ -863,16 +863,13 @@ ConnectionSource:
 UiApiParam:
     'api' name=ID ':' apiRef=[Api:ID];
 
-// ---- channel subscription (ui surface) --------------------------
+// ---- removed: the ui channel parameter --------------------------------
 //
-//   channel Orders: Sales.Lifecycle
-//
-// Subscribes this UI to a context's `delivery: broadcast` channel.
-// The wire format (SSE vs WebSocket) is an infra fact derived from
-// the frontend's platform — never stated here; the scope provider
-// resolves `channel` within the named context.
+// A ui listens to published events directly (`on Sales.OrderPlaced(e)`).
+// The old `channel Orders: Sales.Lifecycle` member still parses, so
+// `loom.removed-ui-channel` can name the replacement.
 UiChannelParam:
-    'channel' name=ID ':' context=[BoundedContext:ID] '.' channel=[Channel:ID];
+    'channel' name=ID ':' context=LooseName '.' channel=LooseName;
 
 // Frontend logic escape hatch:
 //
@@ -893,12 +890,13 @@ UiFunction:
 //
 //   on Orders.OrderShipped(e) { toast("Order " + e.order + " shipped") }
 //
-// Renders the event itself (toast / feed / badge) when it arrives on
-// the subscribed channel's realtime wire.  Restricts the body to
+// `Orders` is a bounded context and `OrderShipped` one of its `published`
+// events.  The handler renders the event as it arrives on the realtime
+// wire.  Restricts the body to
 // `toast(<expr>)` calls (validator rule `loom.ui-handler-statement-unknown`).
 // A live READ needs no marker — an ordinary cached query auto-freshens.
 UiNotification:
-    'on' param=[UiChannelParam:ID] '.' event=[EventDecl:ID]
+    'on' context=[BoundedContext:ID] '.' event=[EventDecl:ID]
         '(' bind=ID ')' '{' body+=AssignOrCallStmt* '}';
 
 // ---- page ---------------------------------------------------------------
@@ -1410,8 +1408,14 @@ WordedItem returns HeaderItem:
 BareItem returns HeaderItem:
     call=MacroCall;
 
+// A call takes named args, or one positional registry name —
+// `has multitenancy(Lab)`, `has multitenancy(Directory.Lab)`.  Only
+// `multitenancy` reads it (`loom.macro-positional-arg`).
 MacroCall:
-    name=ID ('(' (args+=MacroArg (',' args+=MacroArg)* ','?)? ')')?;
+    name=ID ('(' (registry=MacroRegistryName | (args+=MacroArg (',' args+=MacroArg)* ','?))? ')')?;
+
+MacroRegistryName returns string:
+    ID ('.' ID)?;
 
 // Arg names accept the same soft-keyword set as LooseName so
 // macros may use `modules:`, `aggregates:`, etc. as parameter
@@ -2289,7 +2293,10 @@ fragment PropertyTail:
     // forbid.)
     // `unchecked` (on an `X id` / `X id?` / `X id[]` field) opts the reference
     // out of the save-time existence check and the database foreign key.
+    // `exposed` (on a `mask unless` field) accepts that the value is readable in
+    // clear along a path the mask cannot follow; it warns on every build.
     ( provenanced?='provenanced'
+      | exposed?='exposed'
       | unchecked?='unchecked'
       | sensitivity=SensitivityClause
       | access=FieldAccess
@@ -2536,7 +2543,7 @@ SoftKeywordsExceptSort returns string:
       | 'command' | 'commandHandler' | 'component' | 'config' | 'connection' | 'context' | 'contexts'
       | 'cookie' | 'covers' | 'criterion' | 'cron' | 'crossTenant'
       | 'dataSources' | 'date' | 'delivery' | 'deny' | 'denyByDefault' | 'deployable' | 'desc' | 'description'
-      | 'design' | 'document' | 'domainService' | 'dotnet' | 'e2e' | 'elixir'
+      | 'design' | 'document' | 'domainService' | 'dotnet' | 'e2e' | 'elixir' | 'exposed'
       | 'embedded' | 'enforcement' | 'entitles' | 'env' | 'ephemeral' | 'error' | 'event'
       | 'eventLog' | 'eventSourced' | 'every' | 'exists' | 'extern' | 'favicon' | 'feliz' | 'filter'
       | 'flutter' | 'footer' | 'form' | 'frame' | 'framework' | 'gateway' | 'gathers' | 'grants' | 'group' | 'has' | 'header' | 'hosts' | 'httpStatus'

@@ -21,7 +21,7 @@ system Quartet {
         operation approve() requires currentUser.role == admin { code := code }
         derived display: string = code
       }
-      event OrderPlaced { order: Order id, at: datetime }
+      published event OrderPlaced { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }
   }
@@ -34,11 +34,10 @@ system Quartet {
   ui MobileApp {
     framework: flutter
     api Shop: ShopApi
-    channel Live: Orders.Lifecycle
     // `e.order.id` is MULTI-LEVEL on purpose: it emits the null-aware
     // index chain (`payload['order']?['id'] ?? ''`), which only a real
     // `flutter build` typechecks.  `e.at` keeps the depth-1 arm covered.
-    on Live.OrderPlaced(e) { toast("Order " + e.order.id + " placed at " + e.at) refetch(Order) }
+    on Orders.OrderPlaced(e) { toast("Order " + e.order.id + " placed at " + e.at) refetch(Order) }
     // `note: string?` / `meta: json` / `seenAt: datetime?` / `extra: json`
     // are the codecs wave C2 added to the persist ladder.  Before
     // them a nullable cell and a `json` cell were REFUSED on Flutter
@@ -95,4 +94,8 @@ system Quartet {
     }
   }
   deployable app { platform: flutter targets: api ui: MobileApp { Shop: api } port: 3006 auth: ui }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

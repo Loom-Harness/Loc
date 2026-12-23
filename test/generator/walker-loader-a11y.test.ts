@@ -11,6 +11,7 @@
 // (feliz/display-primitives.test.ts).
 
 import { describe, expect, it } from "vitest";
+import { forReferencePair } from "../_helpers/api-reads.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 
 // A one-page ui whose loading branch renders a standalone Loader.
@@ -51,7 +52,7 @@ const RAW_PACKS: ReadonlyArray<{ pack: string; framework: string }> = [
 describe("Loader role=status — raw-element packs", () => {
   for (const { pack, framework } of RAW_PACKS) {
     it(`${pack} (${framework}): the raw spinner carries role=status + an accessible name`, async () => {
-      const files = await generateSystemFiles(system(pack, framework));
+      const files = await generateSystemFiles(forReferencePair(system(pack, framework)));
       const all = [...files.values()].join("\n");
       expect(all).toContain('role="status"');
       // The accessible name is "Loading" — a raw `aria-label="Loading"` when the

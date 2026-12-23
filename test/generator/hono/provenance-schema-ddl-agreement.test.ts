@@ -22,6 +22,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system Acme {
@@ -92,7 +93,7 @@ function columnsFromDrizzle(schema: string): Map<string, boolean> {
 
 describe("hono provenance_records — the SQL migration and the Drizzle schema agree", () => {
   it("declares the same columns with the same nullability on both runtime paths", async () => {
-    const files = await generateSystemFiles(SRC);
+    const files = await generateSystemFiles(withPlurals(SRC));
     const schema = nodeFile(files, "api/db/schema.ts");
     const sql = [...files.entries()]
       .filter(([p]) => p.startsWith("api/migrations/") && p.endsWith(".sql"))
@@ -125,9 +126,9 @@ describe("hono provenance_records — the SQL migration and the Drizzle schema a
   });
 
   it("creates the table and the co-located column from the MigrationsIR chain alone", async () => {
-    const files = await generateSystemFiles(SRC);
+    const files = await generateSystemFiles(withPlurals(SRC));
     const sqlFiles = [...files.keys()].filter(
-      (p) => p.startsWith("api/migrations/") && p.endsWith(".sql"),
+      (p) => p.startsWith("api/migrations/contexts/") && p.endsWith(".sql"),
     );
     // The context chain's one generation, no out-of-chain migration beside
     // it: the history table is the context's, in its schema.
