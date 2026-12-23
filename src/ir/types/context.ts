@@ -1,4 +1,4 @@
-import type { AggregateIR, TestIR } from "./aggregate.js";
+import type { AggregateIR, ReadObserverIR, TestIR } from "./aggregate.js";
 import type { ExprIR } from "./expr.js";
 import type { DerivedIR, FieldIR, FunctionIR, InvariantIR, ParamIR, Returns } from "./members.js";
 import type { ProjectionIR } from "./projection.js";
@@ -378,6 +378,9 @@ export interface BoundedContextIR extends Sourced {
   /** Ports declared in this context (target-language.md §10): the outside
    *  systems its handlers and workflows reach through a hand-written adapter. */
   ports: PortIR[];
+  /** `observe onRead | onDisclose` members of the context: each reaches every
+   *  shape the context serves.  Read through `src/ir/plan/read-observers.ts`. */
+  readObservers?: ReadObserverIR[];
   /** Channel declarations in this context (channels.md) — the
    *  publisher-side transport contracts over this context's events. */
   channels: ChannelIR[];

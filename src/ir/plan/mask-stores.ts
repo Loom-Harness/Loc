@@ -83,6 +83,7 @@ const LISTED_AGAIN = "listed again under the entry point that declares it";
 const NOT_AT_RUN_TIME = "runs in no request";
 const MIGRATION = "a migration declares it, outside every context (`migrationCopies`)";
 const BROWSER = "the browser holds only responses already redacted";
+const SERVED_NAMES = "reads `served`, which names a row and its fields and holds no value of them";
 
 /** Whether a body of each kind can leave a value for somebody else.  Total
  *  over the kinds, so a new kind of body says which it is. */
@@ -92,6 +93,7 @@ const STORES: Record<BodyKind, typeof FOLLOWED | { not: string }> = {
   destroy: FOLLOWED,
   applier: FOLLOWED,
   observer: FOLLOWED,
+  "read-observer": { not: SERVED_NAMES },
   stamp: FOLLOWED,
   "domain-service": FOLLOWED,
   "command-handler": FOLLOWED,
@@ -119,6 +121,7 @@ const STORES: Record<BodyKind, typeof FOLLOWED | { not: string }> = {
   "write-scope": { not: NO_WRITE },
   "save-precondition": { not: NO_WRITE },
   "observer-guard": { not: NO_WRITE },
+  "read-observer-guard": { not: NO_WRITE },
   "find-gate": { not: NO_WRITE },
   "find-filter": { not: NO_WRITE },
   "criterion-argument": { not: NO_WRITE },

@@ -32,7 +32,10 @@ import {
 import {
   COMMAND_MEMBERS,
   COMMAND_NAME,
+  observesReads,
   PRINCIPAL_COPY_MEMBER,
+  SERVED_MEMBERS,
+  SERVED_NAME,
 } from "../../util/observe-ambient.js";
 import {
   camelId,
@@ -250,6 +253,8 @@ export type BindingKind =
   | "persisted"
   /** `command` in an `observe` body: the invocation the write runs in. */
   | "command"
+  /** `served` in a read observer's body: the row an answer serves. */
+  | "served"
   | "event-param"
   | "state"
   | "derived"
@@ -314,6 +319,15 @@ const COMMAND_TY: Ty = Ty.record({
   name: "Command",
   fields: Object.fromEntries(
     Object.entries(COMMAND_MEMBERS).map(([k, t]) => [k, Ty.prim(t)]),
+  ) as Record<string, Ty>,
+});
+
+/** `served` in a read observer's body (`src/util/observe-ambient.ts`). */
+const SERVED_TY: Ty = Ty.record({
+  of: "fields",
+  name: "Served",
+  fields: Object.fromEntries(
+    Object.entries(SERVED_MEMBERS).map(([k, t]) => [k, Ty.prim(t)]),
   ) as Record<string, Ty>,
 });
 
@@ -394,7 +408,7 @@ export class Elaborator {
       (node.$type === "FilterDecl" ||
         node.$type === "StampDecl" ||
         node.$type === "SavePrecondition" ||
-        node.$type === "ObserveDecl") &&
+        (isObserveDecl(node) && !observesReads(node.events))) &&
       isBoundedContext(node.$container) &&
       !scope.frame.owner
     ) {
@@ -647,6 +661,14 @@ export class Elaborator {
     // has no owner on its first visit; each per-host re-visit binds it.
     // An `observe` body reads the row before the write as `persisted` too.
     // It also reads `command`, the invocation the write runs in.
+    // A read observer has no host row: `served` is the row an answer serves,
+    // and neither `this`, a bare field nor `persisted` names anything.
+    if (isObserveDecl(node) && observesReads(node.events)) {
+      const s = scope.child({ owner: undefined });
+      s.bind(SERVED_NAME, SERVED_TY, node, "served");
+      s.bind(COMMAND_NAME, COMMAND_TY, node, "command");
+      return s;
+    }
     if (isSavePrecondition(node) || isObserveDecl(node)) {
       const owner = scope.frame.owner;
       if (!owner || !isAggregate(owner)) return scope;
