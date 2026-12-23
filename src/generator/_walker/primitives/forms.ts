@@ -189,7 +189,6 @@ export function emitDestroyForm(
   // instead of the shared `actionMutations` + `window.confirm` path).
   const override = ctx.target.renderDestroyForm?.(call, ctx, depth);
   if (override != null) return override;
-  void depth;
   const ofArg = namedArgValue(call, "of");
   if (ofArg?.kind !== "ref") {
     return giveUp(
@@ -249,7 +248,10 @@ export function emitDestroyForm(
   const onClick = `() => { if (window.confirm(${confirmMsg})) void ${localVar}.mutateAsync(id ?? "").then(() => { ${thenJs}; }, showRefusalToast); }`;
   const testidNamespace = stringNamed(call, "testid") ?? `${routeSegmentFor(agg.name)}-destroy`;
   ctx.collectedTestids.add(testidNamespace);
-  return renderPrimitive(ctx, "primitive-button", {
+  // A caller the destroy's `requires` refuses does not see the button, as with
+  // the operation triggers.
+  const clientGate = opRequiresClientGate({ clientGates: agg.destroyGates }, ctx);
+  const button = renderPrimitive(ctx, "primitive-button", {
     label: localizedPageChromeText(ctx, sentenceChromeName("deleteEntity", agg.name)),
     onClick,
     hasOnClick: true,
@@ -262,6 +264,9 @@ export function emitDestroyForm(
     // Delete button's visible text is its accessible name — no aria-label.
     a11yAttr: "",
   });
+  return clientGate === null
+    ? button
+    : ctx.target.renderConditionalChild(clientGate, button, "null", depth);
 }
 
 /** `WorkflowForm(runs: <Wf>)` — the workflow-run form.  Delegates
