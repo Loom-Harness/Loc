@@ -259,8 +259,7 @@ export const messages = {
   // src/ir/validate/checks/member-resolution-checks.ts
   // ----------------------------------------------------------------------
   "loom.member-unresolved#api-create-answer": (p: { member: unknown; aggregate: unknown }) =>
-    `'.${p.member}' is read off what a \`create\` call over an api answers, which is only the ` +
-    `\`{ id }\` of the new ${p.aggregate}. Read the record with \`getById\` first.`,
+    `'.${p.member}' is read off what a \`create\` call over an api answers, which is only the \`{ id }\` of the new ${p.aggregate}. Read the record with \`getById\` first.`,
   "loom.member-unresolved": (p: { member: unknown; shape: unknown; known: unknown }) =>
     `'${p.member}' is not a member of '${p.shape}' (it has: ${p.known}). ` +
     `The type checker could not see the receiver's type here, so this was not caught earlier. ` +
