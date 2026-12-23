@@ -87,6 +87,7 @@ import {
   workflowRunsInTransaction,
 } from "../../../ir/plan/index.js";
 import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
+import { sentHandler } from "../../../ir/plan/route-handler.js";
 import { valueObjectParams } from "../../../ir/plan/value-object-params.js";
 import { isScalarVariant } from "../../../ir/stdlib/unions.js";
 import {
@@ -406,7 +407,13 @@ export function emitVanillaWorkflowsController(
   if (nonEmpty.length === 0) return;
   out.set(
     apiFile(appName, api, "workflows_controller.ex"),
-    renderWorkflowsController(appModule, api, nonEmpty, uses),
+    renderWorkflowsController(
+      appModule,
+      api,
+      nonEmpty,
+      groups.map((g) => g.ctx),
+      uses,
+    ),
   );
 }
 
@@ -2212,8 +2219,6 @@ end
   return { content: withRecordsAlias(appModule, content), statementRegions };
 }
 
-/** Does any body of this workflow load through `getById` or answer `notFound`
- *  (at any depth)?  Gates the dispatcher's `{:not_found, detail}` arm. */
 /** A statement whose miss reaches the dispatcher as the detail-carrying
  *  `{:not_found, detail}` term: a by-id or natural-key load (tagged under
  *  `tagGetByIdMiss`), or `notFound` itself. */
@@ -2228,18 +2233,31 @@ export function tagsNotFoundMiss(s: WorkflowStmtIR): boolean {
   );
 }
 
-function workflowLoadsById(wf: WorkflowIR): boolean {
-  const lists: readonly (readonly WorkflowStmtIR[])[] = [
+/** Does any body of this workflow, or a handler of `contexts` it sends to (at
+ *  any depth), answer that term?  A sent handler tags its own misses the same
+ *  way, and its answer is the workflow's.  Gates the dispatcher's
+ *  `{:not_found, detail}` arm. */
+function workflowLoadsById(wf: WorkflowIR, contexts: readonly BoundedContextIR[]): boolean {
+  const bodies: (readonly WorkflowStmtIR[])[] = [
     wf.statements,
     ...wf.creates.map((c) => c.statements),
     ...(wf.subscriptions ?? []).map((o) => o.statements),
   ];
+  const seen = new Set(bodies);
   let found = false;
-  for (const list of lists) {
-    for (const top of list) {
+  // `bodies` grows while it is walked: a sent handler's own sends count too.
+  for (const body of bodies) {
+    for (const top of body) {
       walkWorkflowStmtsDeep(top, (s) => {
         if (tagsNotFoundMiss(s)) found = true;
       });
+    }
+    for (const send of sendsIn(body)) {
+      const target = contexts.find((c) => c.name === send.context);
+      const sent = target && sentHandler(target, send.record);
+      if (!sent || seen.has(sent.handler.statements)) continue;
+      seen.add(sent.handler.statements);
+      bodies.push(sent.handler.statements);
     }
   }
   return found;
@@ -2249,6 +2267,8 @@ function renderWorkflowsController(
   appModule: string,
   api: string,
   groups: WorkflowControllerGroup[],
+  /** Every context the deployable hosts, one without a workflow included. */
+  hosted: readonly BoundedContextIR[],
   uses: ElixirHelperUses,
 ): string {
   const webModule = `${appModule}Web`;
@@ -2386,7 +2406,7 @@ ${respondErrorTail(
   groups[0] ? denialOverrides(groups[0].ctx) : undefined,
   contextsHaveWireDenials(groups.map((g) => g.ctx)),
   true,
-  groups.some((g) => g.workflows.some(workflowLoadsById)),
+  groups.some((g) => g.workflows.some((wf) => workflowLoadsById(wf, hosted))),
   groups.some((g) => aggregatesNeedConcurrency(g.ctx.aggregates)),
 )}${resultResponder}${entryResponder}
 end

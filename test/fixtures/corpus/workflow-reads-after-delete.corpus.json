@@ -8,5 +8,15 @@
     "unattributed": [
       "api.deleteThenRead.run (no such aggregate)"
     ]
+  },
+  "behavioural": {
+    "xfail": {
+      "python": {
+        "issue": "#8215",
+        "expect": "error",
+        "match": "exited early",
+        "reason": "frozen target: a project whose only `money` is a workflow input imports an alias its wire models do not declare, so it does not boot"
+      }
+    }
   }
 }
