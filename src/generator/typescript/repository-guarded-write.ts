@@ -2,6 +2,7 @@
 // (relational and embedded saving shapes, whose root scalars are columns; a
 // document row reads them out of its `data` column).
 
+import { destroyVersionCheck } from "../../ir/enrich/version-check.js";
 import { savePreconditionTokenField } from "../../ir/plan/index.js";
 import type { AggregateIR } from "../../ir/types/loom-ir.js";
 import {
@@ -17,6 +18,7 @@ import {
   storedColumn,
   storedDocumentField,
 } from "./save-precondition-sql.js";
+import { T } from "./ts-symbols.js";
 
 /** Where the root's scalars live: their own columns, or the `data` document. */
 export type GuardedShape = "columns" | "document";
@@ -144,5 +146,44 @@ export function wrapInTransaction(observe: DeleteObserve | undefined, body: stri
     ...observe.inTx,
     `    });`,
     ...observe.after,
+  ];
+}
+
+/** Whether this aggregate's destroy compares the built-in row version: its
+ *  `delete` then takes the version the caller loaded and removes only that one. */
+export function deletesByRowVersion(agg: AggregateIR): boolean {
+  const check = destroyVersionCheck(agg);
+  return check.checksVersion !== "none" && check.guard === "row-version";
+}
+
+/** `delete(id, expectedVersion?)` of a row-versioned aggregate: a row that moved
+ *  (or went) since it was loaded matches nothing and is a conflict, so a gate
+ *  judged against the loaded row never removes another version of it. */
+export function rowVersionDeleteMethod(
+  agg: AggregateIR,
+  opts: {
+    idType: string;
+    tableName: string;
+    kindPred?: string | null;
+    observe?: DeleteObserve;
+  },
+): string[] {
+  const { tableName, observe } = opts;
+  const t = `schema.${tableName}`;
+  const conjuncts = [
+    `eq(${t}.id, id)`,
+    `expectedVersion === undefined ? undefined : eq(${t}.rowVersion, expectedVersion)`,
+    ...(opts.kindPred ? [opts.kindPred] : []),
+  ];
+  return [
+    `  async delete(id: ${opts.idType}, expectedVersion?: number): Promise<void> {`,
+    ...(observe?.before ?? []),
+    ...wrapInTransaction(observe, [
+      `    const deleted = await ${observe ? "tx" : "this.db"}.delete(${t}).where(and(${conjuncts.join(", ")})).returning({ id: ${t}.id });`,
+      `    if (expectedVersion !== undefined && deleted.length === 0) {`,
+      `      throw new ${T.ConcurrencyError}("${agg.name}", id as string);`,
+      `    }`,
+    ]),
+    `  }`,
   ];
 }

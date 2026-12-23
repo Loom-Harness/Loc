@@ -8,7 +8,13 @@
 // route.  `test/system/route-handler-census.test.ts` keeps it the only reader
 // of a route's binding.
 
-import type { CommandHandlerIR, QueryHandlerIR, RouteIR, WorkflowIR } from "../types/loom-ir.js";
+import type {
+  CommandHandlerIR,
+  QueryHandlerIR,
+  RouteIR,
+  WorkflowIR,
+  WorkflowStmtIR,
+} from "../types/loom-ir.js";
 import { emitsCommandRoute, workflowRunPath } from "../util/workflow-command-route.js";
 import { type CommandBusContext, handlerFor, workflowCommandPath } from "./command-bus.js";
 import { sendsIn } from "./workflow-sends.js";
@@ -70,6 +76,16 @@ export function sentHandler(ctx: CommandBusContext, record: string): RoutedHandl
   return caught && caught.handler.form !== "workflow-create"
     ? declaredHandler(caught.handler.name, ctx)
     : undefined;
+}
+
+/** The body a `send` of `record` runs in `ctx` (`sentHandler`), with whether it
+ *  answers a read or a write. */
+export function sentBody(
+  ctx: CommandBusContext,
+  record: string,
+): { name: string; entry: "command" | "query"; statements: readonly WorkflowStmtIR[] } | undefined {
+  const sent = sentHandler(ctx, record);
+  return sent && { name: sent.handler.name, entry: sent.kind, statements: sent.handler.statements };
 }
 
 /** The context a route dispatches into, among `contexts`, with the handler it

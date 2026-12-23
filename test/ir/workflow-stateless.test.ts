@@ -21,6 +21,7 @@ system S {
   subdomain D { context Ops {
     aggregate Order { ref: string }
     event OrderPaid { order: Order id }
+    event OrderSeen { order: Order id }
     channel bus { carries: OrderPaid  delivery: broadcast  retention: ephemeral }
 ${body}
   } }
@@ -38,7 +39,7 @@ const errs = (ds: { severity: string; code?: string; message: string }[]) =>
   ds.filter((d) => d.severity === "error");
 
 describe("stateless reactions — field-less workflow with only `on` handlers", () => {
-  const stateless = `workflow Ship { on(e: OrderPaid) { let o = Order.create(ref: "x") } }`;
+  const stateless = `workflow Ship { on(e: OrderPaid) { emit OrderSeen { order: e.order } } }`;
 
   it("compiles clean: no starter, no correlation field, no route", async () => {
     const { diags, ir } = await check(stateless);
@@ -59,7 +60,7 @@ describe("stateless reactions — field-less workflow with only `on` handlers", 
 
   it("`on … by` is refused: nothing to correlate", async () => {
     const { diags } = await check(
-      `workflow Ship { on(e: OrderPaid) by e.order { let o = Order.create(ref: "x") } }`,
+      `workflow Ship { on(e: OrderPaid) by e.order { emit OrderSeen { order: e.order } } }`,
     );
     const d = errs(diags).find((x) => x.code === "loom.workflow-correlation-required");
     expect(d?.message).toContain("no instance to correlate");
@@ -67,7 +68,7 @@ describe("stateless reactions — field-less workflow with only `on` handlers", 
 
   it("`eventSourced` is refused, naming what would make it stateful", async () => {
     const { diags } = await check(
-      `workflow Ship persistedAs: eventLog { on(e: OrderPaid) { let o = Order.create(ref: "x") } }`,
+      `workflow Ship persistedAs: eventLog { on(e: OrderPaid) { emit OrderSeen { order: e.order } } }`,
     );
     const d = errs(diags).find((x) => x.code === "loom.workflow-correlation-required");
     expect(d?.message).toContain("declares no state field");
@@ -76,7 +77,7 @@ describe("stateless reactions — field-less workflow with only `on` handlers", 
 
   it("a header `requires` is refused", async () => {
     const { diags } = await check(
-      `workflow Ship requires currentUser.role == admin { on(e: OrderPaid) { let o = Order.create(ref: "x") } }`,
+      `workflow Ship requires currentUser.role == admin { on(e: OrderPaid) { emit OrderSeen { order: e.order } } }`,
       { user: true },
     );
     const d = errs(diags).find((x) => x.code === "loom.workflow-gate-not-current-user");

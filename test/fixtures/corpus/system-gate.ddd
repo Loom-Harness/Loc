@@ -48,29 +48,28 @@ system SystemGate {
       workflow markCard {
         card: Card id
         create(e: CardFiled) by e.card {
-          let c = Cards.get(e.card)
-          c.mark()
+          send MarkCardCommand { id: e.card }
         }
       }
       // Its own gate, with the same test: nothing is written.
       workflow traceRefused {
         card: Card id
         create(e: CardFiled) by e.card requires !currentUser.permissions.contains(permissions.blocked) {
-          let t = Trace.create(label: "refused")
+          send CreateTraceCommand { label: "refused" }
         }
       }
       // The gate says the system principal passes it.
       workflow traceAdmitted {
         card: Card id
         create(e: CardFiled) by e.card requires currentUser.isSystem || !currentUser.permissions.contains(permissions.blocked) {
-          let t = Trace.create(label: "admitted")
+          send CreateTraceCommand { label: "admitted" }
         }
       }
       // `isSystem` alone is not enough when a claim test stands beside it.
       workflow traceBoth {
         card: Card id
         create(e: CardFiled) by e.card requires currentUser.isSystem && !currentUser.permissions.contains(permissions.blocked) {
-          let t = Trace.create(label: "both")
+          send CreateTraceCommand { label: "both" }
         }
       }
     }
