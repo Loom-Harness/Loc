@@ -5,25 +5,6 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
-  "loom.link-unknown-page": "15-ui-pages-structure.md#typed-page-links",
-  "loom.link-position": "15-ui-pages-structure.md#typed-page-links",
-  "loom.link-no-route": "15-ui-pages-structure.md#typed-page-links",
-  "loom.link-params-undeclared": "15-ui-pages-structure.md#typed-page-links",
-  "loom.link-args": "15-ui-pages-structure.md#typed-page-links",
-  "loom.link-arg-type": "15-ui-pages-structure.md#typed-page-links",
-  "loom.frame-duplicate": "15-ui-pages-structure.md#frames",
-  "loom.frame-local-state": "15-ui-pages-structure.md#frames",
-  "loom.frame-value": "15-ui-pages-structure.md#frames",
-  "loom.frame-misplaced": "15-ui-pages-structure.md#frames",
-  "loom.frame-banner-field": "15-ui-pages-structure.md#frames",
-  "loom.frame-not-found-area": "15-ui-pages-structure.md#frames",
-  "loom.frame-subframe-ui": "15-ui-pages-structure.md#sub-frames",
-  "loom.frame-subframe-value": "15-ui-pages-structure.md#sub-frames",
-  "loom.frame-subframe-with-frame": "15-ui-pages-structure.md#sub-frames",
-  "loom.frame-subframe-region": "15-ui-pages-structure.md#sub-frames",
-  "loom.link-navlink-target": "15-ui-pages-structure.md#frames",
-  "loom.link-navlink-params": "15-ui-pages-structure.md#frames",
-  "loom.link-navlink-label": "15-ui-pages-structure.md#frames",
   "loom.ui-listener-row-ruled-field": "15-ui-pages-structure.md#live-events--on-contextevent",
   "loom.ui-listener-internal-event": "15-ui-pages-structure.md#live-events--on-contextevent",
   "loom.ui-listener-not-read-model": "15-ui-pages-structure.md#live-events--on-contextevent",
@@ -57,6 +38,7 @@ export const anchors: Readonly<Record<string, string>> = {
   // --- src/language/validators/traceability.ts (M-T9.56 drain) ------------
   "loom.ui-multi-backend-unsupported": "15-ui-pages-structure.md#ui-block--deployable-binding",
   "loom.ui-aggregate-unserved": "15-ui-pages-structure.md#ui-block--deployable-binding",
+  "loom.ui-instance-view-of": "16-ui-walker-primitives.md#instanceview--a-workflow-instances-state",
   "loom.ui-read-api-shaped": "16-ui-walker-primitives.md#queryview--async-data-branching",
   "loom.ui-read-unresolved": "16-ui-walker-primitives.md#queryview--async-data-branching",
   "loom.bindable-input-value-arg":

@@ -16,12 +16,7 @@ export const segments = [
   "markup",
   "bindable",
   "a11y",
-  "layout",
-  "menu",
   "button",
-  "sub",
-  "link",
-  "frame",
 ] as const;
 
 export const messages = {
@@ -33,76 +28,6 @@ export const messages = {
     `'on ${p.name}.updated' listens for what finishes under a key, and '${p.name}' finishes none: it is a projection that folds no event, or a workflow with no state. Listen to the event that changes its source and \`refetch\` there.`,
   "loom.ui-listener-uncarried": (p: { event: unknown }) =>
     `no \`delivery: broadcast\` channel carries '${p.event}', so no browser ever receives it. Add it to a broadcast channel's \`carries:\`.`,
-  "loom.link-unknown-page": (p: { link: unknown; ui: unknown }) =>
-    `\`${p.link}(…)\` names no page of ui '${p.ui}'.  A link spells the page's path from the ui: ` +
-    `\`Board()\` for a page declared in the ui, \`Admin.Users()\` for a page in \`area Admin\`.`,
-  "loom.link-position": (p: { link: unknown }) =>
-    `\`${p.link}(…)\` is a page link, and a page link goes only where a link target does: ` +
-    `the \`to:\` of an \`Anchor\` or \`Button\`, the page of a \`NavLink\`, or the first argument of \`navigate(…)\`.`,
-  "loom.link-no-route": (p: { link: unknown }) =>
-    `\`${p.link}(…)\` links to a page with no \`route:\`, so there is no address to go to.  ` +
-    `Give the page a \`route:\`.`,
-  "loom.link-params-undeclared": (p: {
-    link: unknown;
-    page: unknown;
-    route: unknown;
-    placeholders: unknown;
-  }) =>
-    `\`${p.link}(…)\` links to page '${p.page}', whose route '${p.route}' has the placeholders ` +
-    `${p.placeholders} but which declares no parameters, so the link cannot be checked.  ` +
-    `Declare them on the page — \`page ${p.page}(id: Customer id) { … }\` — and pass them in the link.`,
-  "loom.link-args": (p: { link: unknown; expected: unknown; count: unknown }) =>
-    `\`${p.link}(…)\` must pass the page's ${p.count} declared parameter(s), in order and ` +
-    `unnamed: (${p.expected}).`,
-  "loom.link-arg-type": (p: {
-    branch?: unknown;
-    link: unknown;
-    param: unknown;
-    actual: unknown;
-    declared: unknown;
-  }) =>
-    `\`${p.link}(…)\` passes ${p.actual} for parameter '${p.param}', which the page declares as ${p.declared}.${misfitBranch(p.branch)}`,
-  "loom.link-navlink-target": () =>
-    "`NavLink` takes one page link: `NavLink { Settings.Profile() }`, with an optional `label:`.",
-  "loom.link-navlink-params": (p: { page: unknown }) =>
-    `\`NavLink\` links to page '${p.page}', which takes parameters, and a menu link has no value to pass.  ` +
-    "Link to a page without parameters, or use an `Anchor` where the value is at hand.",
-  "loom.link-navlink-label": (p: { page: unknown }) =>
-    `\`NavLink\` to page '${p.page}' has no label: the page's title is not constant text.  ` +
-    'Give the link a `label: "…"`, or the page a constant `title:`.',
-  "loom.frame-duplicate": (p: { scope: unknown; clause?: unknown }) =>
-    p.clause === "subframe"
-      ? `${p.scope} declares more than one \`subframe:\`.  An area has one sub-frame; a sub-frame in a nested area stacks inside it.`
-      : `${p.scope} declares more than one \`frame:\`.  A scope has one frame; an area's \`frame:\` replaces the inherited one.`,
-  "loom.frame-local-state": (p: { component: unknown; region: unknown }) =>
-    `The frame's \`${p.region}\` region renders component '${p.component}', which holds local \`state\`. ` +
-    "A frame stays mounted across navigation, so that state would outlive every page; keep it in a `store`.",
-  "loom.frame-value": () =>
-    'A `frame:` is `Frame { banner: …, nav: …, … }`, `extern from "<path>"` for a hand-written frame, or `none` to render the pages below it without a frame.',
-  "loom.frame-misplaced": (p: { primitive?: unknown }) =>
-    p.primitive === "Subframe"
-      ? "`Subframe` is the value of a `subframe:` clause on an area, and appears nowhere else: " +
-        "the sub-frame outlives navigation inside its area, so a page or component cannot render one."
-      : "`Frame` is the value of a `frame:` clause on a ui or an area, and appears nowhere else: " +
-        "the frame outlives navigation, so a page or component cannot render one.",
-  "loom.frame-subframe-ui": (p: { ui: unknown }) =>
-    `ui '${p.ui}' declares a \`subframe:\`, which belongs to an area: the ui's own wrapper is its \`frame:\`.`,
-  "loom.frame-subframe-value": () =>
-    "A `subframe:` is `Subframe { side: …, top: …, loading: … }`; there is no `subframe: none`, " +
-    "since an area's `frame:` already replaces everything inherited.",
-  "loom.frame-subframe-with-frame": (p: { area: unknown }) =>
-    `area '${p.area}' declares both \`frame:\` and \`subframe:\`.  An area has one shell clause: ` +
-    "a `frame:` replaces the inherited frame, a `subframe:` adds to it.",
-  "loom.frame-subframe-region": (p: { region: unknown }) =>
-    `\`Subframe\` has no \`${p.region}:\` region: an area adds no route prefix, so no unknown address belongs to it, ` +
-    "and the crash panel around the routed page is always generated.  Its regions are `side`, `top` and `loading`.",
-  "loom.frame-banner-field": (p: { field: unknown }) =>
-    p.field === ""
-      ? "`banner:` is `{ start: …, center: …, end: … }`, each region optional."
-      : `\`banner:\` has no region '${p.field}'; its regions are \`start\`, \`center\` and \`end\`.`,
-  "loom.frame-not-found-area": (p: { area: unknown }) =>
-    `The frame of area '${p.area}' declares \`notFound:\`, but an area adds no route prefix, so no unknown address ` +
-    "belongs to it.  Put `notFound:` on the ui's frame.",
   "loom.ui-event-single-replica": (p: { ui: unknown; event: unknown }) =>
     `ui '${p.ui}' listens to '${p.event}', which no broadcast channel bound to a broker carries, so it reaches only the browsers connected to the replica that raised it.  With more than one replica, carry it on a \`delivery: broadcast\` channel, bind that channel to a broker storage with a \`channelSource\`, and list it in the deployable's \`channels:\`.`,
   "loom.ui-event-single-replica#notice": (p: { ui: unknown; name: unknown; deployable: unknown }) =>
@@ -558,6 +483,11 @@ export const messages = {
     `404s.  Expose it: add \`pagedRoute(of: <read>)\` (or a \`route GET … -> <handler>\` ` +
     `with no path tokens) to an api the backend \`serves:\`.  (Feliz and Flutter do not ` +
     `reach these reads yet; read the aggregate's \`all\` there.)`,
+  "loom.ui-instance-view-of": (p: { site: unknown }) =>
+    `${p.site}: \`InstanceView\` shows the state of one workflow instance, so its \`of:\` names an ` +
+    `api read that answers one: \`InstanceView { of: SalesApi.getShipInstance(id: id) }\`.  That ` +
+    `read is a query handler returning \`Ship.instance(…)\`, routed by the api; \`has handlers\` ` +
+    `and \`has routes(of: …)\` write both.  Show any other read with \`QueryView\`.`,
   "loom.ui-read-api-shaped": (p: { primitive: unknown; spelling: unknown }) =>
     `\`${p.primitive} { of: ${p.spelling} }\` reads an aggregate or a workflow's instances by name, ` +
     `which this ui's target does not render.  A page there reads an api: \`SalesApi.listOrders(…)\`, ` +
@@ -583,10 +513,4 @@ export const messages = {
     `compile error on React and Feliz, and nothing at all on Vue / Svelte / Angular / ` +
     `Flutter.  Move the shared markup into a \`component … { body: … Slot { } }\` and ` +
     `have the page call it with the content as extra positional arguments.`,
-  "loom.sub-primitive-misplaced": (p: { where: unknown; name: unknown; parents: unknown }) =>
-    `\`${p.name}\` is a sub-element of ${p.parents} and has no renderer of its ` +
-    `own — its parent consumes it inline.  Spelled anywhere else it degrades to a comment on ` +
-    `every frontend (\`{/* ${p.name}: not supported … */}\` on React/Vue/Svelte/Angular/Feliz/` +
-    `Flutter, \`<%!-- ${p.name}: … --%>\` on Phoenix LiveView), so the element and everything ` +
-    `nested inside it silently disappear from the page.  Make it a direct child of ${p.parents}.`,
 } satisfies Record<string, MessageEntry>;

@@ -1,0 +1,60 @@
+// A started workflow's page, in a browser (`instance-view-ui.mjs`).
+//
+// `ShipDetail` shows the `Ship` instance the api's `getShipInstance` read
+// answers, through `InstanceView`: one labelled row per state field, each with
+// the rendering a scaffolded detail page gives its type.  The probe starts a
+// `Ship` over the api and reads the page: an id link labelled by the order's
+// `display`, an enum label, an amount, and a dash for the two fields `create`
+// leaves absent.  React with the `shadcn` pack only: every frozen target refuses
+// `InstanceView`.
+system InstanceViewUi {
+  subdomain Sales {
+    context Orders has handlers {
+      enum ShipStatus { ReadyToGo, Delivered }
+      aggregate Order has crud {
+        code: string
+        derived display: string = code
+      }
+      workflow Ship {
+        order: Order id
+        status: ShipStatus
+        fee: money
+        express: bool
+        carrier: string?
+        deliveredAt: datetime?
+        create(order: Order id, fee: money) {
+          order := order
+          status := ReadyToGo
+          fee := fee
+          express := true
+        }
+      }
+    }
+  }
+  api SalesApi has routes(of: Sales)
+  storage primary { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: primary }
+
+  ui Web {
+    page Home { route: "/" title: "Home" body: Text { "home" } }
+    page ShipDetail(id: Order id) {
+      route: "/ships/:id"
+      title: "Shipment"
+      body: InstanceView { of: SalesApi.getShipInstance(id: id) }
+    }
+  }
+
+  deployable api {
+    platform: node
+    contexts: [Orders]
+    dataSources: [ordersState]
+    serves: SalesApi
+    port: 3000
+  }
+  deployable web { platform: web  design: shadcn  targets: api  ui: Web  port: 3001 }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Ship { plural: Ships }
+}

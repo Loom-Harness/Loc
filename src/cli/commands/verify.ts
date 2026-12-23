@@ -365,11 +365,14 @@ async function runVerify(
 
 /** `Promises: 3 verified, 1 failing, 4 unproved.` — empty when every promise the
  *  model uses is unproved, so a model with no proved promise reads as before. */
-function promiseSummary(v: { promises?: Record<string, { verdict: string }> }): string {
+function promiseSummary(v: {
+  promises?: Record<string, { verdict: string; sweepNotRun?: string }>;
+}): string {
   const all = Object.values(v.promises ?? {});
   if (all.every((p) => p.verdict === "UNPROVED")) return "";
   const n = (verdict: string): number => all.filter((p) => p.verdict === verdict).length;
-  return `Promises: ${n("VERIFIED")} verified, ${n("FAILING")} failing, ${n("UNTESTED")} untested, ${n("UNPROVED")} unproved.`;
+  const notRun = all.find((p) => p.sweepNotRun !== undefined)?.sweepNotRun;
+  return `Promises: ${n("VERIFIED")} verified, ${n("FAILING")} failing, ${n("UNTESTED")} untested, ${n("UNPROVED")} unproved.${notRun ? ` The attack sweep did not run: ${notRun}.` : ""}`;
 }
 
 /** Registers `ddd verify` on the CLI program. */

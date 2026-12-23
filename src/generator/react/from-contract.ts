@@ -379,7 +379,11 @@ export function generateReactFromContract(
       "src/api/projections.ts",
       buildProjectionsApiModule(
         clientProjs,
-        { enums: contract.wire.enums, usesMoney: contractUsesMoney(contract, contextNames) },
+        {
+          enums: contract.wire.enums,
+          valueObjects: contract.wire.valueObjects,
+          usesMoney: contractUsesMoney(contract, contextNames),
+        },
         { rowsOnly },
       ),
     );
