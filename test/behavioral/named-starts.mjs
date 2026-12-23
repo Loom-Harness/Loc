@@ -65,6 +65,16 @@ export async function run() {
       { itemId: id, to: 500 }, 409, 40);
     await start("a named create beside an event starter is routed", "watch/poke", { item: id }, 204, 9);
 
+    const settled = await start("a named create answers from its branch's own let", "restock/settle",
+      { itemId: id }, 200, 9);
+    check("the branch answers the live quantity", JSON.parse(settled).value === 9, settled);
+    await start("its other branch answers the declared error", "restock/settle",
+      { itemId: "01900000-0000-7000-8000-000000000000" }, 409, 9);
+    await start("an event-sourced workflow's own start appends", "tally", { item: id }, 204, 9);
+    await start("a named start appends to the same stream", "tally/recount", { item: id, n: 4 }, 204, 9);
+    const tally = await (await send("GET", "/api/workflows/tally/instances/" + id)).json();
+    check("the instance folds what both starts emitted", tally.total === 5, tally);
+
     const served = await (await send("GET", "/openapi.json")).json();
     const reference = ${J(reference)};
     const starts = (doc) => Object.entries(doc.paths)
@@ -73,7 +83,7 @@ export async function run() {
         item.post.requestBody.content["application/json"].schema.$ref, Object.keys(item.post.responses).sort()])
       .sort();
     check("served and reference OpenAPI publish the same starts",
-      starts(served).length === 4 && JSON.stringify(starts(served)) === JSON.stringify(starts(reference)),
+      starts(served).length === 7 && JSON.stringify(starts(served)) === JSON.stringify(starts(reference)),
       { served: starts(served), reference: starts(reference) });
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));

@@ -2,7 +2,6 @@ import { OUTBOX_RELAY } from "../../../generator/_channels/delivery-policy.js";
 import { workflowPreconditionThrowArgs } from "../../../generator/_i18n/domain-floor.js";
 import { ref } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
-import { numericKindOf } from "../../../generator/_numeric/codec.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoLogCall, renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { requestComponentNamer } from "../../../generator/_openapi/request-component-names.js";
@@ -27,7 +26,10 @@ import {
   TS_RUNTIME,
 } from "../../../generator/_symbols/plan.js";
 import { statementSubRegions } from "../../../generator/_trace/sourcemap.js";
-import { commandCreateCorrelationParam } from "../../../generator/_workflow/create-state.js";
+import {
+  commandCreateCorrelationParam,
+  commandCreateKeyParam,
+} from "../../../generator/_workflow/create-state.js";
 import {
   type PostBodyLeaves,
   renderPostBody,
@@ -73,10 +75,7 @@ import { renderTsStatements } from "../../../generator/typescript/render-stmt.js
 import { hydrateFieldExpr } from "../../../generator/typescript/repository-find-hydrate.js";
 import { deletesByRowVersion } from "../../../generator/typescript/repository-guarded-write.js";
 import { projectFieldEntries } from "../../../generator/typescript/repository-save-builder.js";
-import {
-  needsWireAnswer,
-  wireProjectionValue,
-} from "../../../generator/typescript/repository-wire-builder.js";
+import { wireProjectionValue } from "../../../generator/typescript/repository-wire-builder.js";
 import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
 import { refsTsSymbol, T, T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
 import { domainFloorAnswer } from "../../../generator/typescript/value-object-problem.js";
@@ -85,6 +84,7 @@ import {
   tsNotFoundThrow,
   tsRuleParams,
 } from "../../../generator/typescript/wire-policy-ts.js";
+import { type BranchAnswer, branchAnswer } from "../../../ir/plan/branch-answer.js";
 import { crossOrgEmits, systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import { crossTenantWrites } from "../../../ir/plan/cross-tenant-writes.js";
 import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
@@ -106,10 +106,11 @@ import {
   callsAuditedOp,
   commandCreateReturnsSelf,
   contextReceivesDurable,
-  esStarterSharesEvent,
+  continuations,
   eventSourcedWorkflows,
   hasStateRow,
   inboxClaimSql,
+  isContinuation,
   isStatelessWorkflow,
   lookupOp,
   nestedSaves,
@@ -126,6 +127,7 @@ import {
   sendsIn,
   serviceOpReadRepos,
   serviceReadRepos,
+  starterSharesEvent,
   stateZero,
   subscriptionHandler,
   subscriptionOrdinal,
@@ -162,6 +164,7 @@ import { isScalarVariant, variantTag } from "../../../ir/stdlib/unions.js";
 import {
   type BoundedContextIR,
   type EnrichedBoundedContextIR,
+  type EventSubscriptionIR,
   type ExprIR,
   exprUsesCurrentUser,
   type FieldIR,
@@ -188,6 +191,7 @@ import {
   entryErrorTags,
 } from "../../../ir/util/entry-result.js";
 import { readsRepository } from "../../../ir/util/in-app-exists.js";
+import { provenancedPatchFields } from "../../../ir/util/merge-patch.js";
 import {
   bodyCreatesNeedCurrentUser,
   createBodyUsesCurrentUser,
@@ -202,6 +206,7 @@ import {
   orderValueObjectsByDependency,
   valueObjectPool,
 } from "../../../ir/util/reachable-types.js";
+import { wholeRecord } from "../../../ir/util/request-record.js";
 import { reactorNeedsPrincipal } from "../../../ir/util/system-principal.js";
 import { TENANT_OWNED_TENANT_ID_FIELD as TENANT_ROW_FIELD } from "../../../ir/util/tenant-stance.js";
 import { walkExprDeep, walkWorkflowStmtsDeep, workflowEmits } from "../../../ir/util/walk.js";
@@ -228,6 +233,7 @@ import {
   OUTBOX_RETENTION_DEFAULT_DAYS,
   OUTBOX_RETENTION_ENV,
 } from "../../../util/channels.js";
+import { dedupeByName } from "../../../util/dedupe.js";
 import { plural, repositoryName, snake, workflowFnCamel } from "../../../util/naming.js";
 import {
   REPOSITORY_CONTRACT,
@@ -239,8 +245,10 @@ import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { commandMiddlewareLines, commandNameIn } from "./command-entry.js";
 import { writesCanTripDanglingReference } from "./dangling-reference.js";
 import { nodeHasDomainFloorAnswer } from "./domain-floor.js";
+import { reviveTs } from "./json-revive.js";
 import { projectionRowReaderName, projectionRowsReaderName } from "./projection-builder.js";
 import { queryProjectionReaderName } from "./projection-query-routes-builder.js";
+import { bodyZod, recordFieldSeeds, recordSchemaDecl } from "./record-body.js";
 import { referencedDeleteArmLines } from "./referenced-delete.js";
 import {
   emitWireSchema,
@@ -320,38 +328,6 @@ function bodySends(
   return hasSend(statements)
     ? { body: scope, records, ...(database === undefined ? {} : { database }) }
     : undefined;
-}
-
-/** `json` (a value read back from a run's saved inputs) as the value of type
- *  `t`: a datetime and a money amount are rebuilt from their JSON text, a value
- *  object through its constructor, a record field by field; the rest are the
- *  JSON value itself. */
-function reviveTs(t: TypeIR, json: string, contexts: readonly BoundedContextIR[]): string {
-  switch (t.kind) {
-    case "primitive":
-      if (t.name === "datetime") return `new Date(${json} as string)`;
-      if (t.name === "money")
-        return numericEncode(TS_NUMERIC, "money", "repo-read", `(${json} as string)`);
-      return `${json} as ${renderTsType(t)}`;
-    case "optional":
-      return `(${json} == null ? null : ${reviveTs(t.inner, json, contexts)})`;
-    case "array":
-      return `(${json} as unknown[]).map((__v) => ${reviveTs(t.element, "__v", contexts)})`;
-    case "valueobject": {
-      const vo = contexts.flatMap((c) => c.valueObjects).find((v) => v.name === t.name);
-      if (!vo) return `${json} as ${renderTsType(t)}`;
-      const o = `(${json} as Record<string, unknown>)`;
-      return `new ${t.name}(${vo.fields.map((f) => reviveTs(f.optional ? { kind: "optional", inner: f.type } : f.type, `${o}[${JSON.stringify(f.name)}]`, contexts)).join(", ")})`;
-    }
-    case "entity": {
-      const rec = contexts.flatMap((c) => c.payloads).find((p) => p.name === t.name);
-      if (!rec || rec.variants) return `${json} as ${renderTsType(t)}`;
-      const o = `(${json} as Record<string, unknown>)`;
-      return `{ ${rec.fields.map((f) => `${f.name}: ${reviveTs(f.optional ? { kind: "optional", inner: f.type } : f.type, `${o}[${JSON.stringify(f.name)}]`, contexts)}`).join(", ")} }`;
-    }
-    default:
-      return `${json} as ${renderTsType(t)}`;
-  }
 }
 
 /** `json` (an event a reaction run saved) as the event `event`: its fields
@@ -584,7 +560,15 @@ export function buildWorkflowsFile(
       ),
     );
   }
-  if (workflowVOs.length > 0 || workflowEnumsUsed.length > 0 || workflowPayloads.length > 0) {
+  const workflowUnions = requestUnions(ctx);
+  for (const u of workflowUnions) body.push(recordSchemaDecl(u, ctx));
+  if (
+    workflowVOs.length +
+      workflowEnumsUsed.length +
+      workflowPayloads.length +
+      workflowUnions.length >
+    0
+  ) {
     body.push("");
   }
 
@@ -1493,7 +1477,7 @@ function emitWorkflowRoute(
     paramExprs.set(
       p.name,
       !dispatch
-        ? wireToDomainExpr(startRecord ? "body" : `body.${p.name}`, p.type, ctx)
+        ? wireToDomainExpr(startRecord ? "body" : `body.${p.name}`, p.type, ctx, true)
         : dispatch.whole === p.name
           ? "__record"
           : `__record.${p.name}`,
@@ -1555,7 +1539,10 @@ function emitWorkflowRoute(
   // omitted-`by` rule.  Stateless / event-sourced / key-less workflows keep the
   // `this` receiver and emit nothing here (byte-identical).
   const corrParam = commandCreateCorrelationParam(wf);
-  const wfThis = corrParam ? "state" : "this";
+  // An event-sourced start addresses its stream the same way: it folds what
+  // the stream holds into `state` and appends the events it folds.
+  const streamParam = wf.eventSourced ? commandCreateKeyParam(wf) : undefined;
+  const wfThis = corrParam || streamParam ? "state" : "this";
   // Provenanced writes accumulated during the workflow's steps are flushed to
   // provenance_records by the post-body's `provenance-flush` step — the
   // per-operation route flushes them, but a workflow calls ops inline.
@@ -1586,7 +1573,11 @@ function emitWorkflowRoute(
   }
   const renderValue = (e: ExprIR) =>
     renderExprWithParams(e, paramExprs, wfThis, readRepoResolver(ctx, handleOf));
-  const selfRow = rawRowWireExpr("state", rawInstantFields(wf.instanceWireShape));
+  // `return this` answers the row the state is stored as.
+  const selfRow =
+    corrParam && codecStateFields(wf, ctx).length > 0
+      ? `((row) => (${instanceRowWire(wf, ctx, "row")}))(${stateHelper("rowOf", wf)}(state))`
+      : instanceRowWire(wf, ctx, "state");
   const resultAssign = (ind: string): string[] =>
     er
       ? [
@@ -1671,19 +1662,31 @@ function emitWorkflowRoute(
   // (`tx` inside a transactional workflow), so the instance write commits or
   // rolls back with the aggregates it orchestrates.
   const tenantArg = workflowInstanceRowScope(wf) ? ", __tenant" : "";
+  const stream = esHelperNames(wf);
+  const streamKey = `${DOMAIN_NAMES.ts.binding(streamParam?.name ?? "")} as string`;
   const stateLoad = (handle: string, ind: string): string[] =>
     corrParam
       ? [
           ...(tenantArg ? [`${ind}const __tenant = ${instanceTenantExpr()};`] : []),
-          `${ind}const state = (await ${stateHelper("load", wf)}(${handle}, ${corrParam.name}${tenantArg})) ?? ${allocateLiteral(
+          `${ind}const state: ${DOMAIN_NAMES.ts.type(wf.name)}State = (await ${stateHelper("load", wf)}(${handle}, ${corrParam.name}${tenantArg})) ?? ${allocateLiteral(
             wf,
             ctx,
             { keyExpr: corrParam.name },
           )};`,
         ]
-      : [];
+      : streamParam
+        ? [
+            ...(tenantArg ? [`${ind}const __tenant = ${instanceTenantExpr()};`] : []),
+            `${ind}const state = ${stream.fold}(${streamKey}, await ${stream.load}(${handle}, ${streamKey}${tenantArg}));`,
+            `${ind}void state;`,
+          ]
+        : [];
   const stateSave = (handle: string, ind: string): string[] =>
-    corrParam ? [`${ind}await ${stateHelper("save", wf)}(${handle}, state);`] : [];
+    corrParam
+      ? [`${ind}await ${stateHelper("save", wf)}(${handle}, state);`]
+      : [
+          `${ind}await ${stream.append}(${handle}, ${streamKey}, workflowEvents.filter((e) => ${stream.foldedSet}.has(e.type))${tenantArg});`,
+        ];
   // An `error` answer leaves the body, and the transaction open at that point,
   // by throwing the request's rollback marker.
   if (er) out.push(`${bi}const __rollback = new Error("expected failure");`);
@@ -1785,6 +1788,9 @@ function emitWorkflowRoute(
     }
   }
   out.push(...stateLoad(inTx ? "tx" : "db", bodyInd));
+  const answer = branchAnswer(wf.statements, result?.value);
+  const carried = carriedLetLines(answer, bodyInd);
+  out.push(...carried.head);
   const renderBody = (on: "db" | "tx", sends: SendRendering | undefined, pad: string) =>
     renderWorkflowStmtChunks(
       wf.statements,
@@ -1805,6 +1811,8 @@ function emitWorkflowRoute(
         true,
         routeCrossOrg,
         handleOf,
+        undefined,
+        answer,
       ),
       pad,
       wf.savesAtExit,
@@ -1837,6 +1845,7 @@ function emitWorkflowRoute(
       .filter((stem) => rest.some((l) => new RegExp(`\\b${stem}\\b`).test(l)));
     out.push(...reads.flat(), ...openLate([...used, ...answerRepos]), ...rest);
   }
+  out.push(...carried.tail);
   // The transaction opens between the reads and the rest, so each half is its
   // own contiguous text.
   if (!dispatch) {
@@ -2088,9 +2097,26 @@ export function emitInstanceResponseSchemas(wf: WorkflowIR): string[] {
  *  table; an event-sourced one folds its per-correlation stream.  RS-4: an
  *  instance row goes out raw (no repository `toWire`), so a `datetime` state
  *  column is rewritten to the canonical instant spelling. */
+/** `row` — a stored instance, or an event-sourced one's folded state — as its
+ *  response: a value object nested from its columns, an instant in its wire
+ *  spelling, a `decimal` as a number. */
+function instanceRowWire(wf: WorkflowIR, ctx: BoundedContextIR, row: string): string {
+  const shape = wf.instanceWireShape;
+  if (wf.eventSourced && shape && codecStateFields(wf, ctx).length > 0) {
+    // The folded state is in the domain form a record's values are.
+    const entries = shape.map(
+      (f) => `${f.name}: ${wireProjectionValue(`${row}.${f.name}`, f.type, ctx, f.optional)}`,
+    );
+    return `{ ${entries.join(", ")} }`;
+  }
+  return shape && needsWireProjection(shape, ctx)
+    ? rawRowWireObject(row, shape, ctx)
+    : rawRowWireExpr(row, rawInstantFields(shape), wf.eventSourced ? [] : rawDecimalFields(shape));
+}
+
 function emitInstanceReaders(
   wf: WorkflowIR,
-  ctx: EnrichedBoundedContextIR,
+  ctx: BoundedContextIR,
   usingMikro: boolean,
   database?: string,
 ): string[] {
@@ -2098,13 +2124,6 @@ function emitInstanceReaders(
   const rowClass = mikroWorkflowRowClass(wf);
   const corr = wf.correlationField as string;
   const helpers = esHelperNames(wf);
-  const instants = rawInstantFields(wf.instanceWireShape);
-  // A folded state holds a `decimal` as the number the wire carries; a row
-  // holds its text.
-  const decimals = wf.eventSourced ? [] : rawDecimalFields(wf.instanceWireShape);
-  // A row holds a value object as its leaf columns: the object the response
-  // declares is rebuilt from them, field by field.
-  const nested = !wf.eventSourced && needsWireProjection(wf.instanceWireShape, ctx);
   const db = wfDbType(usingMikro);
   // On a deployable with several databases a reader takes its handle through
   // `onDatabase` before it reads.
@@ -2131,10 +2150,7 @@ function emitInstanceReaders(
       ]
     : [];
   const wireRow = (row: string): string => {
-    if (nested) return rawRowWireObject(row, wf.instanceWireShape ?? [], ctx);
-    const expr = wf.eventSourced
-      ? foldedStateWire(row, wf, ctx)
-      : rawRowWireExpr(row, instants, decimals);
+    const expr = instanceRowWire(wf, ctx, row);
     return scope && !wf.eventSourced ? `{ ...${expr}, ${scope!.field}: undefined }` : expr;
   };
   const list = wf.eventSourced
@@ -2190,15 +2206,6 @@ function emitInstanceReaders(
     `  return ${wireRow("row")} as unknown as z.infer<typeof ${SCHEMA_NAMES.instanceResponse(wf.name)}>;`,
     `}`,
   ];
-}
-
-/** The wire form of an event-sourced workflow's folded state: it holds domain
- *  values, so each field that serializes otherwise is written out. */
-function foldedStateWire(row: string, wf: WorkflowIR, ctx: BoundedContextIR): string {
-  const encoded = (wf.instanceWireShape ?? [])
-    .filter((f) => f.source !== "id" && needsWireAnswer(f.type, ctx))
-    .map((f) => `${f.name}: ${wireProjectionValue(`${row}.${f.name}`, f.type, ctx, !!f.optional)}`);
-  return encoded.length === 0 ? row : `{ ...${row}, ${encoded.join(", ")} }`;
 }
 
 /** `read<Wf>Instances` — the instance list reader. */
@@ -2395,13 +2402,31 @@ function emitSubscriptionHandlers(
   const destinations = new Map<string, string>();
   // The command each handler runs in, by handler name (`command-entry.ts`).
   const commands = new Map<string, string>();
+  const handlerOf = (s: EventSubscriptionIR): string =>
+    handlerName(s.workflow, s.trigger, s.event, subscriptionOrdinal(s, subs));
+  const commandOf = (s: EventSubscriptionIR): string | undefined =>
+    commandNameIn(ctx, {
+      kind: s.trigger === "on" ? "reactor" : "workflowEventStart",
+      owner: { workflow: s.workflow },
+      trigger: { via: "event", event: s.event },
+    });
   for (const sub of subs) {
     const wf = ctx.workflows.find((w) => w.name === sub.workflow);
     if (!wf) continue;
+    // A reactor its workflow's starter runs (`continuations`) is a body of
+    // that listener: no transaction, claim or dispatch of its own.
+    const continues = isContinuation(wf, sub, subs);
+    const started: StartedInstance = {
+      guarded: sub.trigger === "create" && starterSharesEvent(wf, sub.event),
+      reactors: continuations(wf, sub, subs).map((s) => ({
+        fn: handlerOf(s),
+        command: commandOf(s),
+      })),
+    };
     const handler = subscriptionHandler(wf, sub, subscriptionOrdinal(sub, subs, true));
     if (!handler) continue;
     const { statements, saves, correlation } = handler;
-    const fn = handlerName(sub.workflow, sub.trigger, sub.event, subscriptionOrdinal(sub, subs));
+    const fn = handlerOf(sub);
     const isolation = bodyIsolation({ kind: "reaction", wf }, ctx, sys).level;
     out.push(
       ...(wf.eventSourced
@@ -2416,7 +2441,8 @@ function emitSubscriptionHandlers(
             statements,
             saves,
             ctx,
-            sub.trigger === "create" && esStarterSharesEvent(wf, sub.event),
+            started,
+            continues,
             opFragments,
             usingMikro,
             reactionBoundary(wf, receivesDurable).claimsInbox
@@ -2439,6 +2465,8 @@ function emitSubscriptionHandlers(
             statements,
             saves,
             ctx,
+            started,
+            continues,
             reactionBoundary(wf, receivesDurable).claimsInbox
               ? workflowConsumerKey(sys, ctx, sub, subs)
               : undefined,
@@ -2452,14 +2480,11 @@ function emitSubscriptionHandlers(
           )),
     );
     out.push("");
+    if (continues) continue;
     const list = byEvent.get(sub.event) ?? [];
     list.push(fn);
     byEvent.set(sub.event, list);
-    const command = commandNameIn(ctx, {
-      kind: sub.trigger === "on" ? "reactor" : "workflowEventStart",
-      owner: { workflow: sub.workflow },
-      trigger: { via: "event", event: sub.event },
-    });
+    const command = commandOf(sub);
     if (command !== undefined) commands.set(fn, command);
     const row = (delivery.get(sub.event) ?? []).find((r) => r.subscription === sub);
     if (row) destinations.set(fn, row.destination);
@@ -3100,9 +3125,10 @@ function instanceTenantExpr(): string {
   return `${TS.currentEventOrigin}()?.tenant ?? ${JSON.stringify(INSTANCE_NO_TENANT)}`;
 }
 
-/** The name of a workflow's `loadX` / `saveX` helper.  A body that binds the
+/** The name of a workflow's `loadX` / `saveX` helper, or of `rowOfX`, its state
+ *  in domain form as the row it is stored as.  A body that binds the
  *  helper's own name would shadow it at the call, so there the helper gives way. */
-function stateHelper(verb: "load" | "save", wf: WorkflowIR): string {
+function stateHelper(verb: "load" | "save" | "rowOf", wf: WorkflowIR): string {
   const name = `${verb}${DOMAIN_NAMES.ts.type(wf.name)}`;
   const entries = [...wf.creates, ...wf.subscriptions];
   const taken = new Set([
@@ -3124,8 +3150,8 @@ function emitWorkflowStateHelpers(
   const T = DOMAIN_NAMES.ts.type(wf.name);
   const table = `schema.${DOMAIN_NAMES.ts.stem(plural(wf.name))}`;
   const dbType = wfDbType(usingMikro);
-  const codec = stateCodecFields(wf, ctx);
-  if (codec.length > 0) return emitCodecStateHelpers(wf, codec, ctx, usingMikro);
+  const codec = codecStateFields(wf, ctx);
+  if (codec.length > 0) return emitCodecStateHelpers(wf, codec, usingMikro, ctx);
   const key = instanceKey(wf, table);
   if (usingMikro) {
     // MikroORM store: the correlation Row IS the state type; load reads by the
@@ -3162,71 +3188,55 @@ function emitWorkflowStateHelpers(
   ];
 }
 
-/** A state field whose PERSISTED form differs from its DOMAIN form, which the
- *  workflow body works on: a `money` is a `Decimal` and a `decimal` a JS
- *  `number`, where both adapters hand a `numeric` back as a string; a value
- *  object is its class, where the row holds its leaf columns. */
-interface StateCodecField {
-  field: FieldIR;
-  nullable: boolean;
-  domainType: string;
+/** A state field whose STORED form differs from its DOMAIN form: a `numeric`
+ *  column reads back as a string while a `money` is a `Decimal` and a `decimal`
+ *  a number, and a value object is its leaf columns.  The body computes on the
+ *  domain form (`state.credit.minus(…)`), so a row loaded raw breaks the first
+ *  handler that touches the field. */
+function isCodecState(t: TypeIR, ctx: BoundedContextIR): boolean {
+  if (t.kind === "optional") return isCodecState(t.inner, ctx);
+  const scalar = t.kind === "array" ? t.element : t;
+  if (scalar.kind === "primitive") return scalar.name === "money" || scalar.name === "decimal";
+  return isFlattenedValueObject(t, ctx);
 }
 
-function stateCodecFields(wf: WorkflowIR, ctx: BoundedContextIR): StateCodecField[] {
-  const out: StateCodecField[] = [];
-  for (const f of wf.stateFields ?? []) {
-    if (f.name === wf.correlationField) continue;
-    const kind = numericKindOf(f.type);
-    const inner = f.type.kind === "optional" ? f.type.inner : f.type;
-    const domainType =
-      kind === "money"
-        ? TT.Decimal
-        : kind === "decimal"
-          ? "number"
-          : isFlattenedValueObject(f.type, ctx) && inner.kind === "valueobject"
-            ? inner.name
-            : undefined;
-    if (domainType === undefined) continue;
-    out.push({ field: f, nullable: !!f.optional || f.type.kind === "optional", domainType });
-  }
-  return out;
+function codecStateFields(wf: WorkflowIR, ctx: BoundedContextIR): FieldIR[] {
+  return (wf.stateFields ?? []).filter(
+    (f) => f.name !== wf.correlationField && isCodecState(f.type, ctx),
+  );
 }
 
-/** `loadX` / `saveX` for a row carrying state in another form than the body
- *  works on (`stateCodecFields`): the two helpers convert at the persistence
- *  boundary, as an aggregate's repository does.  Load builds a fresh object
- *  rather than mutating the row: under MikroORM the row is the managed entity,
- *  and a domain value written into it would ride the identity map into every
- *  later read of the instance. */
+/** `loadX` / `saveX` for a state row holding fields whose stored form differs
+ *  (`isCodecState`): the in-memory state is the DOMAIN form, converted at the
+ *  persistence boundary exactly as a repository converts an aggregate's row.
+ *  Load builds a fresh object rather than mutating the row: under MikroORM the
+ *  row is the managed entity, and a `Decimal` written into it would ride the
+ *  identity map into every later read of the instance. */
 function emitCodecStateHelpers(
   wf: WorkflowIR,
-  codec: readonly StateCodecField[],
-  ctx: BoundedContextIR,
+  codec: readonly FieldIR[],
   usingMikro: boolean,
+  ctx: BoundedContextIR,
 ): string[] {
   const T = DOMAIN_NAMES.ts.type(wf.name);
   const table = `schema.${DOMAIN_NAMES.ts.stem(plural(wf.name))}`;
   const dbType = wfDbType(usingMikro);
   const rowType = usingMikro ? mikroWorkflowRowClass(wf) : `typeof ${table}.$inferInsert`;
-  const names = codec.map((c) => c.field.name);
-  const toRow = codec.map((c) =>
-    projectFieldEntries({ ...c.field, optional: c.nullable }, "state", ctx),
-  );
-  const columns = toRow.flat().map((e) => JSON.stringify(e.fieldName));
+  const domainType = (f: FieldIR): string =>
+    f.type.kind === "optional"
+      ? `${renderTsType(f.type.inner)} | null`
+      : `${renderTsType(f.type)}${f.optional ? " | null" : ""}`;
   const key = instanceKey(wf, table);
-  const loadEntries = codec
-    .map(
-      (c) =>
-        `${c.field.name}: ${hydrateFieldExpr({ ...c.field, optional: c.nullable }, "row", ctx)}`,
-    )
-    .join(", ");
-  const saveEntries = toRow
-    .flat()
-    .map((e) => `${e.fieldName}: ${e.expr}`)
-    .join(", ");
-  // A value object has no column of its own name: it is left out of the row.
-  const nested = names.filter((n) => !columns.includes(JSON.stringify(n)));
-  const held = nested.length > 0 ? "held" : "state";
+  const stored = codec.flatMap((f) => projectFieldEntries(f, "state", ctx));
+  const names = codec.map((f) => f.name);
+  const omitted = stored.map((e) => JSON.stringify(e.fieldName)).join(" | ");
+  const loadEntries = codec.map((f) => `${f.name}: ${hydrateFieldExpr(f, "row", ctx)}`).join(", ");
+  // A value object's own key names no column.
+  const objects = names.filter((n) => !stored.some((e) => e.fieldName === n));
+  const rest =
+    objects.length > 0
+      ? [`  const { ${objects.map((n) => `${n}: _${n}`).join(", ")}, ...rest } = state;`]
+      : [];
   const read = usingMikro
     ? [`  const row = await db.findOne(${mikroWorkflowRowClass(wf)}, ${key.mikro});`]
     : [
@@ -3239,7 +3249,7 @@ function emitCodecStateHelpers(
         `  await db.insert(${table}).values(row).onConflictDoUpdate({ target: ${key.target}, set: row });`,
       ];
   return [
-    `type ${T}State = Omit<${rowType}, ${columns.join(" | ")}> & { ${codec.map((c) => `${c.field.name}: ${c.domainType}${c.nullable ? " | null" : ""}`).join("; ")} };`,
+    `type ${T}State = Omit<${rowType}, ${omitted}> & { ${codec.map((f) => `${f.name}: ${domainType(f)}`).join("; ")} };`,
     `async function ${stateHelper("load", wf)}(`,
     `  db: ${dbType},`,
     `  key: string,`,
@@ -3248,11 +3258,12 @@ function emitCodecStateHelpers(
     ...read,
     `  return row ? { ...row, ${loadEntries} } : undefined;`,
     `}`,
+    `function ${stateHelper("rowOf", wf)}(state: ${T}State): ${rowType} {`,
+    ...rest,
+    `  return { ...${rest.length > 0 ? "rest" : "state"}, ${stored.map((e) => `${e.fieldName}: ${e.expr}`).join(", ")} };`,
+    `}`,
     `async function ${stateHelper("save", wf)}(db: ${dbType}, state: ${T}State): Promise<void> {`,
-    ...(nested.length > 0
-      ? [`  const { ${nested.map((n) => `${n}: _${n}`).join(", ")}, ...held } = state;`]
-      : []),
-    `  const row: ${rowType} = { ...${held}, ${saveEntries} };`,
+    `  const row = ${stateHelper("rowOf", wf)}(state);`,
     ...write,
     `}`,
   ];
@@ -3274,10 +3285,9 @@ function allocateLiteral(
   for (const f of requiredStateFields(wf)) {
     parts.push(`${f.name}: ${defaultLiteralFor(f.type, ctx)}`);
   }
-  // An absent codec field is `null` in the state's type, never missing.
-  for (const c of stateCodecFields(wf, ctx)) {
-    if (c.nullable) parts.push(`${c.field.name}: null`);
-  }
+  // An absent value is null in the domain form.
+  const required = new Set(requiredStateFields(wf));
+  for (const f of codecStateFields(wf, ctx)) if (!required.has(f)) parts.push(`${f.name}: null`);
   // `__tenant` is the tenant the load was keyed by.
   const scope = workflowInstanceRowScope(wf);
   if (scope) parts.push(`${scope.field}: __tenant`);
@@ -3320,16 +3330,12 @@ function defaultLiteralFor(t: TypeIR, ctx: BoundedContextIR): string {
       return "[]";
     case "enum":
       return z.first !== undefined ? JSON.stringify(z.first) : `""`;
-    // Built as a stored value is: the zero need not hold the type's rules.
     case "valueobject": {
+      // Built as a stored one is: a zero need not satisfy its invariants.
       const vo = findValueObjectInScope(ctx, z.name);
-      const args = (vo?.fields ?? []).map((f) => {
-        const inner = f.type.kind === "optional" ? f.type.inner : f.type;
-        if (f.optional || f.type.kind === "optional") return "null";
-        return inner.kind === "id"
-          ? `${T.Ids}.${inner.targetName}Id("")`
-          : defaultLiteralFor(f.type, ctx);
-      });
+      const args = (vo?.fields ?? []).map((f) =>
+        f.optional || f.type.kind === "optional" ? "null" : defaultLiteralFor(f.type, ctx),
+      );
       return storedValueObject(vo, z.name, args.join(", "));
     }
     default:
@@ -3405,6 +3411,44 @@ function emitReactionWrapper(
   return out;
 }
 
+/** What an event-started `create` does when its key already has an instance. */
+interface StartedInstance {
+  /** The workflow also reacts to the event (`starterSharesEvent`): the start's
+   *  own body leaves an existing instance alone. */
+  guarded: boolean;
+  /** The reactors that continue it (`continuations`), each with the command it
+   *  runs in. */
+  reactors: readonly { fn: string; command: string | undefined }[];
+}
+
+/** The start's early exit when `exists`: the reactors that continue the
+ *  instance run in the start's transaction, or, when every reactor reads
+ *  another key, the event is not this instance's. */
+function continueInstance(
+  exists: string,
+  started: StartedInstance,
+  wf: WorkflowIR,
+  eventName: string,
+  paramName: string,
+): string[] {
+  const runs = started.reactors.map(({ fn, command }) => {
+    const call = `${fn}Apply(db, events, ${paramName})`;
+    return command === undefined
+      ? `    await ${call};`
+      : `    await ${ref(tsNamed(obsModule("command"), "runCommand"))}(${JSON.stringify(command)}, () => ${call});`;
+  });
+  return [
+    `  if (${exists}) {`,
+    ...(runs.length > 0
+      ? runs
+      : [
+          `    ${renderHonoStoreLogCall("eventUnrouted", `workflow: "${wf.name}", event_type: "${eventName}", key: __key`)}`,
+        ]),
+    `    return;`,
+    `  }`,
+  ];
+}
+
 /** One reactor / event-create handler.  The inbound event instance binds as
  *  the body's event param directly (it is already domain-typed in-process —
  *  no wire→domain conversion, unlike the HTTP command path); repos are built
@@ -3429,6 +3473,9 @@ function emitHandlerFn(
   statements: WorkflowStmtIR[],
   saves: { name: string; aggName: string; repoName: string }[],
   ctx: BoundedContextIR,
+  started: StartedInstance,
+  /** The body is one its workflow's starter runs: `<fn>Apply` alone. */
+  continues: boolean,
   /** The handler's consumer-inbox key (`workflowConsumerKey`) when it claims
    *  durably delivered events; absent, it claims nothing. */
   consumerKey: string | undefined,
@@ -3457,18 +3504,19 @@ function emitHandlerFn(
   // body.  A frame with no event id applies directly.
   // A body's sends join the reaction's transaction: its own `db` / `events`.
   const sendsOfBody = bodySends(statements, { handle: "db", events: "events" }, records, database);
-  out.push(
-    ...emitReactionWrapper(
-      fn,
-      tables,
-      consumerKey,
-      eventName,
-      paramName,
-      usingMikro,
-      isolation,
-      database,
-    ),
-  );
+  if (!continues)
+    out.push(
+      ...emitReactionWrapper(
+        fn,
+        tables,
+        consumerKey,
+        eventName,
+        paramName,
+        usingMikro,
+        isolation,
+        database,
+      ),
+    );
   out.push(`async function ${fn}Apply(`);
   out.push(`  db: ${wfDbType(usingMikro)},`);
   out.push(`  events: ${TT.DomainEventDispatcher},`);
@@ -3499,6 +3547,7 @@ function emitHandlerFn(
   let thisName = "this";
   if (persisted) {
     const load = stateHelper("load", wf);
+    const stateType = `${DOMAIN_NAMES.ts.type(wf.name)}State`;
     out.push(
       `  const __key = ${renderOrderKey(workflowOrderKey(wf, correlation, paramName) as ListenerOrderKey, noParams)};`,
     );
@@ -3514,14 +3563,21 @@ function emitHandlerFn(
     const legacy = `await ${load}(db, __key, ${JSON.stringify(INSTANCE_UNKNOWN_TENANT)})`;
     if (trigger === "create") {
       // Load-or-allocate: a starter creates the instance if its key is new.
-      if (tenantArg) {
+      if (started.guarded) {
+        out.push(`  const __found = await ${load}(db, __key${tenantArg});`);
+        out.push(...continueInstance("__found", started, wf, eventName, paramName));
+        if (tenantArg) out.push(`  if (${legacy}) {`, `    ${unresumed}`, `  }`);
+        out.push(`  const state: ${stateType} = ${allocateLiteral(wf, ctx)};`);
+      } else if (tenantArg) {
         out.push(`  const __found = await ${load}(db, __key${tenantArg});`);
         out.push(`  if (!__found && (${legacy})) {`);
         out.push(`    ${unresumed}`);
         out.push(`  }`);
-        out.push(`  const state = __found ?? ${allocateLiteral(wf, ctx)};`);
+        out.push(`  const state: ${stateType} = __found ?? ${allocateLiteral(wf, ctx)};`);
       } else {
-        out.push(`  const state = (await ${load}(db, __key)) ?? ${allocateLiteral(wf, ctx)};`);
+        out.push(
+          `  const state: ${stateType} = (await ${load}(db, __key)) ?? ${allocateLiteral(wf, ctx)};`,
+        );
       }
     } else {
       // Route-to-existing, else drop + log: a continuation needs a started
@@ -3645,13 +3701,9 @@ function emitEventSourcedHandlerFn(
   statements: WorkflowStmtIR[],
   saves: { name: string; aggName: string; repoName: string }[],
   ctx: BoundedContextIR,
-  /** A `create` starter that shares its event with an `on` reactor on the SAME
-   *  workflow (the event-sourced-saga double-append case, S5b): the starter must
-   *  no-op when the stream ALREADY exists (the `on` reactor owns that event), the
-   *  inverse of the `on` handler's emptiness guard.  Without it both handlers
-   *  append and the workflow event folds twice.  A create with no paired `on`
-   *  stays byte-identical (guard omitted). */
-  guardStreamExists = false,
+  started: StartedInstance,
+  /** The body is one its workflow's starter runs: `<fn>Apply` alone. */
+  continues: boolean,
   /** Source-map — see `emitWorkflowRoute`'s `opFragments`; same
    *  fragment-only discipline and construct id. */
   opFragments?: OpFragment[],
@@ -3675,18 +3727,19 @@ function emitEventSourcedHandlerFn(
   const helpers = esHelperNames(wf);
   // A body's sends join the reaction's transaction: its own `db` / `events`.
   const sendsOfBody = bodySends(statements, { handle: "db", events: "events" }, records, database);
-  out.push(
-    ...emitReactionWrapper(
-      fn,
-      tables,
-      consumerKey,
-      eventName,
-      paramName,
-      usingMikro,
-      isolation,
-      database,
-    ),
-  );
+  if (!continues)
+    out.push(
+      ...emitReactionWrapper(
+        fn,
+        tables,
+        consumerKey,
+        eventName,
+        paramName,
+        usingMikro,
+        isolation,
+        database,
+      ),
+    );
   out.push(`async function ${fn}Apply(`);
   out.push(`  db: ${wfDbType(usingMikro)},`);
   out.push(`  events: ${TT.DomainEventDispatcher},`);
@@ -3735,16 +3788,8 @@ function emitEventSourcedHandlerFn(
     );
     out.push(`    return;`);
     out.push(`  }`);
-  } else if (guardStreamExists) {
-    // Inverse of the `on` guard (S5b): the paired `on` reactor already handles
-    // this event once the saga has started, so the starter must NOT re-append —
-    // a non-empty stream means it exists.  Mirrors the `on` telemetry inverted.
-    out.push(`  if (__stream.length !== 0) {`);
-    out.push(
-      `    ${renderHonoStoreLogCall("eventUnrouted", `workflow: "${wf.name}", event_type: "${eventName}", key: __key`)}`,
-    );
-    out.push(`    return;`);
-    out.push(`  }`);
+  } else if (started.guarded) {
+    out.push(...continueInstance("__stream.length !== 0", started, wf, eventName, paramName));
   }
   out.push(`  const state = ${helpers.fold}(__key as string, __stream);`);
   // `state` is read by the body's `this.<field>` refs (thisName: "state"); a
@@ -4118,6 +4163,38 @@ function listReadMethod(
   return all && !pagedReturn(all.returnType) ? all.name : st.method;
 }
 
+/** The body-level variable a branch-local the answer reads is carried in. */
+const carriedVar = (name: string): string => `__from_${name}`;
+
+/** The declarations of the carried locals (`head`, ahead of the body) and
+ *  their bindings under their own names (`tail`, ahead of the answer). */
+export function carriedLetLines(
+  answer: BranchAnswer,
+  indent: string,
+): { head: string[]; tail: string[] } {
+  // A record has no declared TypeScript type, and one name two branches type
+  // differently has none in common.
+  const tsType = (t: TypeIR | undefined): string => {
+    if (!t) return "any";
+    const inner = t.kind === "array" ? t.element : t.kind === "optional" ? t.inner : t;
+    const declared =
+      inner.kind === "primitive" ||
+      inner.kind === "id" ||
+      inner.kind === "enum" ||
+      inner.kind === "valueobject" ||
+      (inner.kind === "entity" && inner.declKind === "aggregate");
+    return declared ? renderTsType(t) : "any";
+  };
+  return {
+    head: answer.carried.map(
+      ({ name, type }) => `${indent}let ${carriedVar(name)}!: ${tsType(type)};`,
+    ),
+    tail: answer.carried.map(
+      ({ name }) => `${indent}const ${DOMAIN_NAMES.ts.binding(name)} = ${carriedVar(name)};`,
+    ),
+  };
+}
+
 export function honoWorkflowStmtTarget(
   ctx: BoundedContextIR,
   /** Where each call gate of the body runs (`bodyGatePlan`): at the call, or
@@ -4171,7 +4248,14 @@ export function honoWorkflowStmtTarget(
   /** The local the entry point's `T or E` answer is assigned to, which a
    *  `fail` ahead of the body's own answer assigns before it rolls back. */
   resultVar = "workflowResult",
+  /** The locals the body's answer reads out of the branches of its last
+   *  statement (`branchAnswer`). */
+  answer: BranchAnswer = branchAnswer([], undefined),
 ): LiveWorkflowStmtTarget {
+  const carry = (body: readonly WorkflowStmtIR[] | undefined, pad: string): string[] =>
+    (body ? (answer.byBranch.get(body) ?? []) : []).map(
+      ({ name }) => `${pad}${carriedVar(name)} = ${DOMAIN_NAMES.ts.binding(name)};`,
+    );
   // Read-repo wiring (domain-services.md rev. 4): a `reading`-tier
   // domain-service call is supplied its repository handle(s) ahead of the user
   // args.  The handle var is the repository stem — the SAME var the workflow
@@ -4417,10 +4501,19 @@ export function honoWorkflowStmtTarget(
       // method runs preconditions → hook → invariants internally.
       // A currentUser-gated op takes a trailing `currentUser` argument
       // (appended to the method signature); thread the in-scope binding.
-      const callArgs =
-        op && operationBodyUsesCurrentUser(op)
-          ? [args, "currentUser"].filter(Boolean).join(", ")
-          : args;
+      // A merge patch then says which provenanced fields it carries
+      // (`provenancedPatchFields`): one it leaves out keeps its lineage.
+      const patch = op ? mergePatchArgs(ctx, st) : undefined;
+      const carries = (op && patch ? provenancedPatchFields(op) : []).map(
+        (n) => `${n}: ${renderArg(st.args[patch!.findIndex((a) => a.field === n)]!)} !== undefined`,
+      );
+      const callArgs = [
+        args,
+        op && operationBodyUsesCurrentUser(op) ? "currentUser" : "",
+        carries.length > 0 ? `{ ${carries.join(", ")} }` : "",
+      ]
+        .filter(Boolean)
+        .join(", ");
       // The operation's authorization gate is hoisted out of the entity
       // (op-gates.ts), so EVERY caller owns it — an inline workflow / explicit
       // handler op-call included.  Emitting it here is what keeps the hoist
@@ -4537,8 +4630,8 @@ export function honoWorkflowStmtTarget(
             : st.op === "load-optional"
               ? `await ${repoVar}.findById(${args.join(", ")})`
               : firstRowOf(handleOf(st.repoName), st.retrievalName, args);
-      const thenSaves = blockSaves(inner, st.savesInThen);
-      const elseSaves = blockSaves(inner, st.savesInElse);
+      const thenSaves = [...blockSaves(inner, st.savesInThen), ...carry(st.thenBody, inner)];
+      const elseSaves = [...blockSaves(inner, st.savesInElse), ...carry(st.elseBody, inner)];
       // A by-id source runs its read gates before the read (`gates`).
       const readGateLines = gates
         .beforeRead(st)
@@ -4639,6 +4732,7 @@ export function honoWorkflowStmtTarget(
                   : []),
                 ...side.lines,
                 ...savesAt(inner, side.saves),
+                ...carry(side.body, inner),
               ]
             : [];
         const out = [`${indent}if (${subject} != null) {`, ...lines(present)];
@@ -4658,6 +4752,7 @@ export function honoWorkflowStmtTarget(
             : []),
           ...shift(armLines[i]!),
           ...savesAt(inner, arm.savesInArm),
+          ...carry(arm.body, inner),
           `${inner}break;`,
           `${indent}  }`,
         );
@@ -4667,6 +4762,7 @@ export function honoWorkflowStmtTarget(
           `${indent}  default: {`,
           ...shift(elseLines),
           ...savesAt(inner, st.savesInElse),
+          ...carry(st.elseBody, inner),
           `${inner}break;`,
           `${indent}  }`,
         );
@@ -4944,7 +5040,8 @@ function pgIsolationLevel(level: IsolationLevel): string {
  *  the same declared-payload exception on the response side. */
 export function zodForWorkflowParam(t: TypeIR, ctx: BoundedContextIR): string {
   const pl = recordPayloadOf(t, ctx);
-  if (!pl) return zodFor(t);
+  // A named union is its tagged wire, declared by `recordSchemaDecl`.
+  if (!pl) return bodyZod(t, ctx);
   const info = wireTypeInfo(t, "request");
   let z = `${pl.name}Response`;
   if (info.isCollection) z = `z.array(${z})`;
@@ -4995,6 +5092,7 @@ function* workflowSchemaSeeds(ctx: BoundedContextIR): Generator<TypeIR> {
   for (const pl of requestPayloads(ctx)) {
     for (const f of pl.fields) yield f.type;
   }
+  for (const u of requestUnions(ctx)) yield* recordFieldSeeds(u, ctx);
   // A workflow's declared result publishes its variants' fields in the same
   // file (`opUnionResponses`), a value object among them.
   for (const { wf } of ctx.workflows.flatMap(commandStarts)) {
@@ -5019,7 +5117,19 @@ function requestPayloads(ctx: BoundedContextIR): PayloadIR[] {
       if (pl) named.add(pl.name);
     }
   }
-  return workflowParamPayloads(ctx).filter((pl) => named.has(pl.name));
+  // A root-level record is every hosted context's: one declaration.
+  return dedupeByName(workflowParamPayloads(ctx).filter((pl) => named.has(pl.name)));
+}
+
+/** The named unions a workflow's request body carries whole, once each. */
+function requestUnions(ctx: BoundedContextIR): PayloadIR[] {
+  return dedupeByName(
+    ctx.workflows
+      .filter(emitsCommandRoute)
+      .flatMap((wf) => workflowRequestParams(wf, ctx))
+      .flatMap((p) => wholeRecord(p.type, ctx) ?? [])
+      .filter((r) => r.variants),
+  );
 }
 
 function collectUsedValueObjects(ctx: BoundedContextIR) {

@@ -12,19 +12,19 @@ const model = (layout: string) => `
   system S {
     subdomain D {
       context C has handlers {
-        abstract aggregate Party {
+        abstract aggregate Party is optimisticallyConcurrent {
           name: string
           function loud(): string = name + "?"
           derived display: string = loud()
         }
-        abstract aggregate Person extends Party {
+        abstract aggregate Person extends Party is optimisticallyConcurrent {
           derived shout: string = name + "!"
           derived nick: string = name
         }
-        aggregate Driver extends Person has crud { license: string }
-        aggregate Cook extends Person has crud { dish: string  derived shout: string = dish }
-        aggregate Clerk extends Person has crud { nick: string }
-        aggregate Policy has crud { holder: Driver id }
+        aggregate Driver extends Person is optimisticallyConcurrent, has crud { license: string }
+        aggregate Cook extends Person is optimisticallyConcurrent, has crud { dish: string  derived shout: string = dish }
+        aggregate Clerk extends Person is optimisticallyConcurrent, has crud { nick: string }
+        aggregate Policy is optimisticallyConcurrent, has crud { holder: Driver id }
       }
     }
     api A has routes(of: D)

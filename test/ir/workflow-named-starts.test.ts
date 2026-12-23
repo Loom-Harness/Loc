@@ -84,6 +84,30 @@ describe("named workflow starts", () => {
     ).toContain("loom.workflow-create-correlation-unsupplied");
   });
 
+  it("requires a named create of an event-sourced workflow to name its stream", async () => {
+    const tally = (key: string): string =>
+      src(OWN).replace(
+        "workflow w {",
+        `event Counted { account: Account id, n: int }
+    workflow t persistedAs: eventLog {
+      ref: Account id
+      n: int
+      create(ref: Account id) { emit Counted { account: ref, n: 1 } }
+      create more(${key}: Account id) { emit Counted { account: ${key}, n: 2 } }
+      apply(c: Counted) { n := n + c.n }
+    }
+    workflow w {`,
+      );
+    const codes = async (source: string): Promise<(string | undefined)[]> => {
+      const { model } = await parseString(source, { validate: false });
+      return validateLoomModel(enrichLoomModel(lowerModel(model)))
+        .filter((d) => d.severity === "error")
+        .map((d) => d.code);
+    };
+    expect(await codes(tally("other"))).toEqual(["loom.workflow-create-correlation-unsupplied"]);
+    expect(await codes(tally("ref"))).toEqual([]);
+  });
+
   it("is refused on a frozen backend, and only the further start", async () => {
     const extra = `${OWN}
       create again(ref: Account id) { let a = Account.get(ref) }`;

@@ -77,8 +77,8 @@ detail pages show the inherited fields and getters, and an inherited `display`
 is the list's label.
 
 ```ddd
-abstract aggregate Person { name: string  invariant longEnough: name.length > 3 }
-aggregate Driver extends Person has crud { license: string }
+abstract aggregate Person is optimisticallyConcurrent { name: string  invariant longEnough: name.length > 3 }
+aggregate Driver extends Person is optimisticallyConcurrent, has crud { license: string }
 ```
 
 ```ts

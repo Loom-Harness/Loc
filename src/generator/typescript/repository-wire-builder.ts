@@ -279,7 +279,7 @@ function recordOf(
  *  form: a `money` loses its scale and a `datetime` keeps an empty fraction
  *  (RS-12, RS-4), and a value object is a class instance, not the record its
  *  response declares.  Read through optionals, lists and payload records. */
-export function needsWireAnswer(t: TypeIR, ctx: BoundedContextIR): boolean {
+function needsWireAnswer(t: TypeIR, ctx: BoundedContextIR): boolean {
   switch (t.kind) {
     case "optional":
       return needsWireAnswer(t.inner, ctx);

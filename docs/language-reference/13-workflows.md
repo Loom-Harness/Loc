@@ -229,7 +229,7 @@ workflow openAccount {
 | The result type is an `X id`, `string`, `int`, `long` or `bool`, the workflow itself (`return this`, its instance state — a correlated workflow only, `loom.workflow-return-this-uncorrelated`), or an expected failure `T or E` (below).  A value object / decimal / money / datetime result needs a wire projection the route doesn't have yet — return it inside a payload | `loom.workflow-return-type-unsupported` |
 | The returned value is assignable to the declared type | `loom.workflow-return-type-mismatch` |
 | A `: T` needs a terminal `return`, and a `return` needs a `: T` | `loom.workflow-return-missing` / `loom.workflow-return-untyped` |
-| `return` is the last top-level statement (not nested in `if` / `for`, not mid-body) — or, for a `T or E` result, the last statement of every arm of a terminal `match` | `loom.workflow-return-not-last` |
+| `return` is the last top-level statement (not nested in `if` / `for`, not mid-body) — or the last statement of every branch of a final `if let … else` or `match` | `loom.workflow-return-not-last` |
 | Only a command-triggered create may declare one, not an event-triggered `create(e: E) by …` | `loom.workflow-return-no-caller` |
 | An `persistedAs: eventLog` workflow's create may only `emit`, so it declares no result | `loom.workflow-return-event-sourced` |
 
@@ -335,7 +335,41 @@ The answer is the operation's `or E` translation: a success variant answers **20
 
 **An error answer rolls the whole command back** (D-FAILURE-MODEL).  The block is ONE transaction, with or without `transactional`: the rows its commands saved, the saga row, outbox / audit / provenance rows and the error arm's own sends (the `Note` above) are discarded, and no event is dispatched — neither the workflow's `emit`s nor the aggregates' events.  A success commits, then dispatches.
 
-The body answers once, after the `match`: lowering keeps each arm's statements in the statement `match` and answers a value `match` over the same subject, so an arm's `return` may read the arm's binding and the lets declared before the `match`, not a `let` declared inside the arm (`loom.workflow-return-not-last#arm-local-let`; `loom.handler-return-not-last#arm-local-let` on a handler).  A create whose union has no `error` variant is refused (`loom.union-position`).  A `commandHandler` or `queryHandler` may have one, but only to pass on a result that already is the union (`let r = t.resolve(kind)  return r`); a variant it builds itself would carry no tag and is refused with the same code.  An `on(…)` reactor, an event-triggered create, and an `persistedAs: eventLog` workflow keep refusing a result.
+The body answers once, after the `match`: lowering keeps each arm's statements in the statement `match` and answers a value `match` over the same subject.  An arm's `return` reads the arm's binding and its own lets, and may itself answer a `match`.  A create whose union has no `error` variant is refused (`loom.union-position`).  A `commandHandler` or `queryHandler` may have one, but only to pass on a result that already is the union (`let r = t.resolve(kind)  return r`); a variant it builds itself would carry no tag and is refused with the same code.  An `on(…)` reactor, an event-triggered create, and an `persistedAs: eventLog` workflow keep refusing a result.
+
+A plain result answers from its branches too, and so does a final `if let … else`; a branch may end in `notFound` or `fail` instead.  That makes a create idempotent with nothing but `unique`:
+
+```ddd
+aggregate Order is optimisticallyConcurrent {
+  key: string
+  customer: string
+  unique (key)
+  create(key: string, customer: string) { }
+}
+commandHandler Place(cmd: PlaceOrder): Order id {
+  if let existing = Order.findBy(key: cmd.key) {
+    return existing.id
+  } else {
+    let placed = Order.create(key: cmd.key, customer: cmd.customer)
+    return placed.id
+  }
+}
+```
+
+```ts
+// sales/dispatch.ts (node)
+let __from_placed!: Order;
+const existing = await orders.findByKey(cmd.key);
+if (existing === null) {
+  const placed = Order.create({ key: cmd.key, customer: cmd.customer });
+  await orders.save(placed);
+  __from_placed = placed;
+}
+const placed = __from_placed;
+return existing !== null ? existing.id : placed.id;
+```
+
+Two requests that race on one key leave one row: the later insert breaks the `unique` rule and answers 409 (`problem.unique-conflict`), and its retry answers the stored record.  A frozen platform refuses a body that answers this way (`loom.target-frozen-unsupported`).
 
 ::: tabs backend
 == node
@@ -823,6 +857,29 @@ workflow fulfillment {
 
 The reactor lowers to a handler that **loads or allocates** the persisted saga-instance row by correlation key, then runs the body; a missing instance on an `on` reactor drops + logs `event_unrouted`. The per-context in-process dispatcher fans each emitted event to every matching reactor / starter.
 
+A workflow that declares both `create(e: X)` and `on(e: X)` is **start-or-continue**: `create` runs when the event's key has no instance, `on` when it has one, never both.
+
+```ddd
+workflow Restock {
+  itemId: Item id
+  restocks: int
+  create(e: Stocked) by e.item { restocks := 1 }
+  on(e: Stocked) by e.item { restocks := restocks + 1 }
+}
+```
+
+```ts
+// host/workflows.ts (node) — one listener, one transaction
+const __found = await loadRestock(db, __key);
+if (__found) {
+  await restockOnStockedApply(db, events, e);
+  return;
+}
+const state: RestockState = { itemId: __key, restocks: 0 };
+state.restocks = 1;
+await saveRestock(db, state);
+```
+
 ::: tabs backend
 == node
 ```ts
@@ -1049,7 +1106,7 @@ workflow settlement persistedAs: eventLog {
 }
 ```
 
-The fold rehydrates instance state from the stream; the `on` reactor folds the existing stream, runs, and appends the new events (filtered to the folded set) before re-dispatching them.
+The fold rehydrates instance state from the stream; the `on` reactor folds the existing stream, runs, and appends the new events (filtered to the folded set) before re-dispatching them. A command `create` does the same to the stream its key parameter names; one that emits a folded event with no parameter named like the id field is refused (`loom.workflow-create-correlation-unsupplied`).
 
 ::: tabs backend
 == node

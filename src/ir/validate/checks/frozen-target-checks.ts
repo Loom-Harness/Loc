@@ -780,6 +780,23 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         })),
     ],
   },
+  "result:branchReturn@entry": {
+    label: "a body that answers from the branches of its last statement",
+    backend: (ctx) => [
+      ...[...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]
+        .filter((h) => h.branchAnswer)
+        .map((h) => ({
+          what: `handler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+        })),
+      ...ctx.workflows
+        .filter((wf) => wf.creates.some((c) => c.branchAnswer))
+        .map((wf) => ({
+          what: `workflow '${ctx.name}.${wf.name}'`,
+          source: `${ctx.name}/workflow/${wf.name}`,
+        })),
+    ],
+  },
   "result:nestedMatch@return": {
     label: "a returned `match` with a `match` or a union-typed value in an arm",
     backend: (ctx) => {

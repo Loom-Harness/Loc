@@ -1242,7 +1242,9 @@ function verifyProjection(p: ProjectionIR, index: ContextIndex, out: LoweringVio
       index,
       self: sourceSelf,
       params: names(p.params),
-      functions: new Set(),
+      // A call through the `from` alias (`p.initials()`) is a self-call on the
+      // source row, so it names one of the source aggregate's functions.
+      functions: sourceFunctions(q, index),
       operations: new Set(),
       origin: p.origin,
     },
@@ -1260,6 +1262,19 @@ function verifyProjection(p: ProjectionIR, index: ContextIndex, out: LoweringVio
     ],
     out,
     [...(q.sourceAlias ? [q.sourceAlias] : []), ...q.joins.map((j) => j.alias)],
+  );
+}
+
+/** The functions of the aggregate a projection query selects from, inherited
+ *  ones included; a workflow or projection source has none a row can call. */
+function sourceFunctions(
+  q: NonNullable<ProjectionIR["query"]>,
+  index: ContextIndex,
+): ReadonlySet<string> {
+  if (!q.source || q.sourceKind !== "aggregate") return new Set();
+  const agg = index.aggregates.get(q.source) ?? index.modelWide.aggregates.get(q.source);
+  return new Set(
+    agg ? aggregateChain(agg, index).flatMap((a) => a.functions.map((f) => f.name)) : [],
   );
 }
 

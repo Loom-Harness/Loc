@@ -9,12 +9,14 @@ import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { sendEffectStep, sendsIn } from "../../../ir/plan/workflow-sends.js";
 import { variantTag } from "../../../ir/stdlib/unions.js";
 import type {
+  BoundedContextIR,
   ExprIR,
   FieldIR,
   PayloadIR,
   TypeIR,
   WorkflowStmtIR,
 } from "../../../ir/types/loom-ir.js";
+import { needsRevival, reviveTs } from "./json-revive.js";
 
 // ---------------------------------------------------------------------------
 // Workflow `send` → Hono.
@@ -44,6 +46,21 @@ export interface SentRecord {
   /** The TypeScript type of the handler's declared result, with each payload
    *  and error record spelled as its fields (node declares no type for them). */
   readonly resultTs?: string;
+  /** The result in domain form, as a function of what the dispatch answers;
+   *  absent when the two are one value.  A dispatch answers the wire form, the
+   *  one its route sends, and the body that bound it computes on domain values:
+   *  a money amount is a `Decimal`, an instant a `Date`. */
+  readonly revive?: string;
+}
+
+/** The {@link SentRecord.revive} of a handler that answers `t`. */
+export function resultRevival(
+  t: TypeIR | undefined,
+  contexts: readonly BoundedContextIR[],
+): { revive?: string } {
+  return t && needsRevival(t, contexts)
+    ? { revive: `(json: unknown) => (json == null ? json : ${reviveTs(t, "json", contexts)})` }
+    : {};
 }
 
 /** `t` as a TypeScript type in which a `payload` / `error` record is its own
@@ -161,6 +178,10 @@ export function honoSendLeaf(
     return `{ ${parts.join(", ")} }`;
   };
 
+  /** What a `let r = send …` binds: the answer of `run` in domain form. */
+  const bound = (type: TypeIR, sent: SentRecord, run: string): string =>
+    `${sent.revive ? `(${sent.revive})` : ""}(${run}) as unknown as ${sent.resultTs ?? renderTsType(type)}`;
+
   let seq = 0;
   return {
     send: (st, indent) => {
@@ -186,14 +207,12 @@ export function honoSendLeaf(
         const keyLine = `${indent}const ${key} = __sendBase + ${sep} + __sendPosition++;`;
         if (!st.result) return [...gate, keyLine, `${indent}${run};`];
         const name = DOMAIN_NAMES.ts.binding(st.result.name);
-        const typed = sent.resultTs ?? renderTsType(st.result.type);
-        return [...gate, keyLine, `${indent}const ${name} = (${run}) as unknown as ${typed};`];
+        return [...gate, keyLine, `${indent}const ${name} = ${bound(st.result.type, sent, run)};`];
       }
       const call = `await ${dispatch}(${cx.body.handle}, ${cx.body.events}, ${recordLiteral(st, sent)}${user})`;
       if (!st.result) return [...gate, `${indent}${call};`];
       const name = DOMAIN_NAMES.ts.binding(st.result.name);
-      const value = `(${call}) as unknown as ${sent.resultTs ?? renderTsType(st.result.type)}`;
-      return [...gate, `${indent}const ${name} = ${value};`];
+      return [...gate, `${indent}const ${name} = ${bound(st.result.type, sent, call)};`];
     },
   };
 }

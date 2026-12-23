@@ -38,7 +38,7 @@
 //   * the EVENT binding of an event-triggered `create(e: Event) by …` — `by
 //     e.field` routes on it in the header, so a body that only needs the
 //     correlation never reads the binding, and that is correct;
-//   * the command create's CORRELATION parameter (`commandCreateCorrelationParam`,
+//   * the command create's CORRELATION parameter (`commandCreateKeyParam`,
 //     `ir/util/workflow-own-state.ts`) — `create(orderId: Order id)` supplies
 //     the workflow's correlation field by NAME MATCH, and the emitters
 //     load-or-allocate the saga row from it before the first statement runs.
@@ -56,7 +56,7 @@ import type {
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
 import { commandStarts } from "../../util/workflow-command-route.js";
-import { commandCreateCorrelationParam, facadeCreate } from "../../util/workflow-own-state.js";
+import { commandCreateKeyParam, facadeCreate } from "../../util/workflow-own-state.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 /** Every `param`-kind name read anywhere in a command entry's body.
@@ -105,10 +105,10 @@ function checkEntry(
 
 export function validateWorkflowUnusedParams(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   for (const wf of ctx.workflows) {
-    // The correlation parameter is read by the route of the create that takes
+    // The key parameter is read by the route of the create that takes
     // it, so each command start exempts its own.
     const keys = new Map(
-      commandStarts(wf).map((s) => [facadeCreate(s.wf), commandCreateCorrelationParam(s.wf)?.name]),
+      commandStarts(wf).map((s) => [facadeCreate(s.wf), commandCreateKeyParam(s.wf)?.name]),
     );
     for (const cr of wf.creates) {
       const exempt = keys.get(cr);

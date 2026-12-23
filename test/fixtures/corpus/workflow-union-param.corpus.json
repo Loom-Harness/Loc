@@ -1,0 +1,47 @@
+{
+  "title": "a workflow `create` parameter of a named union is validated and decoded",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "apiCaller": {
+    "//": "The workflow routes the fixture runs; same not-lifted workflow-route class.",
+    "unattributed": [
+      "api.adjust.run (no such aggregate)"
+    ]
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8231",
+        "expect": "error",
+        "match": "'Change'",
+        "reason": "frozen target: a union parameter of a workflow create is not declared"
+      },
+      "dapper": {
+        "issue": "#8231",
+        "expect": "error",
+        "match": "'Change'",
+        "reason": "frozen target: a union parameter of a workflow create is not declared"
+      },
+      "java": {
+        "issue": "#8231",
+        "expect": "error",
+        "match": "AdjustRequest\\.java",
+        "reason": "frozen target: a union parameter of a workflow create is not declared"
+      },
+      "python": {
+        "issue": "#8231",
+        "expect": "error",
+        "match": "ChangeResponse",
+        "reason": "frozen target: a union parameter of a workflow create is not declared"
+      },
+      "elixir": {
+        "issue": "#8231",
+        "expect": "error",
+        "match": "ChangeResponse",
+        "reason": "frozen target: a union parameter of a workflow create is not declared"
+      }
+    }
+  }
+}

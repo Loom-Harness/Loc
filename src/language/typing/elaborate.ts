@@ -94,6 +94,7 @@ import type {
   PostfixSuffix,
   Projection,
   Property,
+  SendRhs,
   Statement,
   TypeAtom,
   TypeRef,
@@ -197,6 +198,7 @@ import {
   type PayloadDecl,
 } from "../generated/ast.js";
 import { resolvePageLink } from "../page-link.js";
+import { sentRecordAnswer } from "../route-target.js";
 import { stdFunction } from "../stdlib.js";
 import type { DeclIndex } from "./decl-index.js";
 import {
@@ -597,16 +599,25 @@ export class Elaborator {
       if (isLetStmt(n)) {
         // A declared type is the binding's type; the value is checked against
         // it by the validator (`loom.let-type-mismatch`).
-        // A `let` bound to a `send` has no expression here: its type is the
-        // sent record's handler result, resolved in lowering.
+        // A `let` bound to a `send` has no expression here: its type is what
+        // the sent record's one catcher answers.
         const t = n.type
           ? this.resolveType(n.type, block)
           : n.expr
             ? (this.types.get(n.expr) ?? Ty.unknown("no-rule"))
-            : Ty.unknown("no-rule");
+            : this.sentAnswer(n.send, block);
         block.bind(n.name, t, n, "let");
       }
     }
+  }
+
+  /** The type a `let r = send …` binds, read in the record's own context. */
+  private sentAnswer(send: SendRhs | undefined, scope: Scope): Ty {
+    const ctx = send?.target.context?.ref ?? scope.frame.ctx;
+    const answer = send && ctx ? sentRecordAnswer(send.target.record, ctx) : undefined;
+    return answer
+      ? this.resolveType(answer, scope.child({ ctx, owner: undefined }))
+      : Ty.unknown("no-rule");
   }
 
   /** The binder table: what entering a node of each `$type` puts in scope. */

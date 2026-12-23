@@ -1,7 +1,8 @@
 // Every command `create` of a workflow has its own route: the unnamed one at
 // `/workflows/<workflow>`, each named one at `/workflows/<workflow>/<name>`,
 // also where the workflow's own starter is event-driven (`Watch`).  A named
-// start's `T or E` answer rolls its writes back.
+// start's `T or E` answer rolls its writes back, one may answer from its
+// branches, and one on an event-sourced workflow appends to its own stream.
 //
 // `named-starts.mjs` drives the routes: a `test e2e` block calls a workflow by
 // its name alone, so it has no spelling for a named start.
@@ -11,7 +12,7 @@ system NamedStarts {
       enum Reason { Manual, Audit }
       valueObject Amount { units: int }
       error TooMany { limit: int }
-      aggregate Item has crud { name: string  qty: int
+      aggregate Item is optimisticallyConcurrent, has crud { name: string  qty: int
         operation setQty(to: int) { qty := to }
       }
       event Arrived { item: Item id }
@@ -29,6 +30,23 @@ system NamedStarts {
           if to > 100 { fail TooMany { limit: 100 } }
           return to
         }
+        create settle(itemId: Item id): int or TooMany {
+          if let item = Item.find(itemId) {
+            let held = item.qty
+            return match { held > 5 => held, else => 0 - 1 }
+          } else {
+            let limit = 7
+            fail TooMany { limit: limit }
+          }
+        }
+      }
+      event Counted { item: Item id, n: int }
+      workflow Tally persistedAs: eventLog {
+        item: Item id
+        total: int
+        create(item: Item id) { emit Counted { item: item, n: 1 } }
+        create recount(item: Item id, n: int) { emit Counted { item: item, n: n } }
+        apply(c: Counted) { total := total + c.n }
       }
       workflow Watch {
         item: Item id
@@ -46,5 +64,6 @@ system NamedStarts {
 language Domain {
   term Item { plural: Items }
   term Restock { plural: Restocks }
+  term Tally { plural: Tallies }
   term Watch { plural: Watches }
 }

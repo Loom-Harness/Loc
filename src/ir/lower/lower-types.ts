@@ -21,6 +21,7 @@ import type {
   Projection,
   Repository,
   Retrieval,
+  Statement,
   TypeAtom,
   TypeRef,
   ValueObject,
@@ -243,6 +244,9 @@ export interface Env {
    *  local never repeats a name another block of the same body declares
    *  (C# refuses the shadowing). */
   bodyNames?: Set<string>;
+  /** In a body that answers from the branches of its last statement: the env
+   *  each branch ends in, by its statement list.  Shared by the whole body. */
+  branchEnvs?: Map<readonly Statement[], Env>;
 }
 
 export function newEnv(

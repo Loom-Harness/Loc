@@ -154,6 +154,9 @@ export interface CommandHandlerIR extends Answering {
    *  Read through `entryResult` (src/ir/util/entry-result.ts).  Empty when
    *  the result declares no expected failure. */
   returnTags: ReturnTag[];
+  /** The body answers from the branches of its last statement in a form only
+   *  the live targets render (`result:branchReturn@entry`). */
+  branchAnswer?: true;
   /** `isolation(<level>)`: the level the handler's own transaction pins.  Read
    *  through `bodyIsolation` (src/ir/plan/workflow-transaction.ts). */
   isolation?: IsolationLevel;
@@ -187,6 +190,9 @@ export interface QueryHandlerIR extends Answering {
    *  Read through `entryResult` (src/ir/util/entry-result.ts).  Empty when
    *  the result declares no expected failure. */
   returnTags: ReturnTag[];
+  /** The body answers from the branches of its last statement in a form only
+   *  the live targets render (`result:branchReturn@entry`). */
+  branchAnswer?: true;
 }
 
 /** A workflow starter declared via `create [name](params) [by <expr>] { … }`
@@ -214,6 +220,9 @@ export interface CreateIR extends Answering, Correlated {
    *  Read through `entryResult` (src/ir/util/entry-result.ts).  Empty when
    *  the result declares no expected failure. */
   returnTags: ReturnTag[];
+  /** The body answers from the branches of its last statement in a form only
+   *  the live targets render (`result:branchReturn@entry`). */
+  branchAnswer?: true;
 }
 
 /** A `on(e: Event) [by <expr>] { … }` reactor on a workflow — an extrinsic
