@@ -1326,6 +1326,7 @@ function emitRouteHandlerBody(
         cc,
         hostPrincipal,
         tenancyHost,
+        !!routeCc?.sendsETag,
       );
       dispatchSink.push(
         dispatchFunction(ctx.name, recordParam.name, onlyParam, body, usingMikro, ENTRY_RESULT_TS),
@@ -1337,6 +1338,7 @@ function emitRouteHandlerBody(
       out.push(
         `    const handlerResult = await ${dispatchName(recordParam.name)}(db, events, ${DOMAIN_NAMES.ts.binding(onlyParam.name)}${userArg}${routeCc ? ", __cc" : ""});`,
         ...entryErrorAnswer(er, ctx, "    ", "handlerResult"),
+        ...(routeCc?.sendsETag ? [ROW_ETAG_LINE] : []),
         ...entrySuccessAnswer(h, ctx),
       );
     } else {
@@ -1352,6 +1354,7 @@ function emitRouteHandlerBody(
           cc,
           hostPrincipal,
           tenancyHost,
+          !!routeCc?.sendsETag,
         ),
       );
     }
@@ -1601,6 +1604,9 @@ function emitRouteHandlerBody(
  *  route binds the record and answers the result; a later caller (the
  *  command bus, a workflow `send`) calls the same function. */
 /** The tagged value an expected-failure handler's dispatch answers. */
+/** A route's `ETag` from the version its body carried out in `__cc`. */
+const ROW_ETAG_LINE = `    httpCtx.header("etag", versionETag(__cc.${ROW_VERSION_FIELD}!));`;
+
 /** What a concurrency-aware route shares with its dispatch: the request's
  *  `If-Match` going in, the loaded row's version coming back for the `ETag`. */
 const CONCURRENCY_CARRIER_TS = `{ ifMatch?: string; ${ROW_VERSION_FIELD}?: number }`;
@@ -1742,6 +1748,9 @@ function entryHandlerBody(
   principal = true,
   /** The system's tenancy, which decides the body's cross-tenant emits. */
   sys?: Pick<SystemIR, "tenancy" | "dataSources">,
+  /** The route answers the loaded row's version as its `ETag`.  It is carried
+   *  out of the transaction and set on the success answer alone. */
+  sendsETag = false,
 ): string[] {
   const crossOrg = sys ? crossOrgEmits(sys, h.statements) : NO_CROSS_ORG;
   const out: string[] = [];
@@ -1807,7 +1816,7 @@ function entryHandlerBody(
           ...concurrencyLines(cc, {
             loaded: DOMAIN_NAMES.ts.binding(cc.loadedVar),
             id: renderExprWithParams(cc.idArg, paramExprs, "this", readRepoArgs),
-            viaDispatch: mode === "dispatch",
+            viaDispatch: mode === "dispatch" || sendsETag,
             sendsETag: false,
             pad: "        ",
           }),
@@ -1847,6 +1856,7 @@ function entryHandlerBody(
   out.push(...entryErrorAnswer(er, ctx, "    ", "handlerResult"));
   out.push(`    await __deferred.flush();`);
   if (hasEmit) out.push(dispatchWorkflowEvents("    ", crossOrg.size > 0));
+  if (sendsETag) out.push(ROW_ETAG_LINE);
   out.push(...entrySuccessAnswer(h, ctx));
   return out;
 }
