@@ -7,6 +7,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { backendProbeSets } from "../../src/conformance/model.js";
+import { DEMO_OTHER_TENANT_ID, DEMO_TENANT_ID } from "../../src/ir/util/demo-tenant.js";
 import { generateSystemFiles, generateSystemFilesFromProject } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { type Tenancy, twoTenancies } from "../_helpers/two-tenancies.js";
@@ -98,6 +99,26 @@ describe("the conformance gate", () => {
     const both = await probes(["Clinic", "Lab"]);
     expect(both.set.probes.length).toBeGreaterThan(5);
     expect(both.set).toEqual((await probes([tenancy])).set);
+  });
+});
+
+describe("the bundled dev sign-in", () => {
+  // Compose-only wiring: no booted tier reads the realm back.
+  it("puts each demo user in its tenant in every tenancy", async () => {
+    const src = twoTenancies(["Clinic", "Lab"]).replace(
+      "roles { owner }",
+      'roles { owner }\n  auth { enforcement: opt  oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") } }',
+    );
+    const files = await generateSystemFiles(src);
+    const { users } = JSON.parse(files.get("keycloak/realm.json")!) as {
+      users: { username: string; attributes: Record<string, string[]> }[];
+    };
+    const tenants = (name: string) => {
+      const a = users.find((u) => u.username === name)!.attributes;
+      return [a.clinicId, a.labId];
+    };
+    expect(tenants("demo")).toEqual([[DEMO_TENANT_ID], [DEMO_TENANT_ID]]);
+    expect(tenants("demo-other")).toEqual([[DEMO_OTHER_TENANT_ID], [DEMO_OTHER_TENANT_ID]]);
   });
 });
 

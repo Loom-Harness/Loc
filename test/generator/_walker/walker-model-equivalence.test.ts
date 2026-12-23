@@ -207,9 +207,10 @@ async function cells(): Promise<Cell[]> {
   for (const { file, model } of await trackedFrontendModels()) {
     for (const sys of systemsOf(model)) {
       if (sys.uis.length === 0) continue;
-      const contract = buildFrontendContract(model, sys);
       for (const d of sys.deployables) {
         if (!d.uiName || !CONTRACT_FRAMEWORKS.has(d.uiFramework ?? "")) continue;
+        // The contract a deployable is emitted from: built over the contexts it reads.
+        const contract = buildFrontendContract(model, sys, new Set(d.contextNames));
         out.push({
           file,
           deployable: d.name,

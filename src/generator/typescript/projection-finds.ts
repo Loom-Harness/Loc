@@ -18,8 +18,14 @@
 // '<Agg>Repository'").  The one synthesis lives here and every builder reads
 // it; reusing the `FindIR` shape means each builder's find-method emitter
 // (predicate lowering, capability-filter AND, hydration) applies for free.
+//
+// A projection `from <abstract base>` has no table-owning repository to read
+// through: each concrete of the base's polymorphic read synthesises the find
+// (so its whole read scope and the `ignoring` clause apply to it), and the base
+// reader merges them (`base-reader-builder.ts`).
 // ---------------------------------------------------------------------------
 
+import { polymorphicReadFor } from "../../ir/enrich/read-scope.js";
 import type { EnrichedBoundedContextIR, FindIR } from "../../ir/types/loom-ir.js";
 import { isQueryTimeProjection, PLAIN_FIND_FLAGS } from "../../ir/types/loom-ir.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
@@ -29,8 +35,18 @@ const N = DOMAIN_NAMES.ts;
 /** The synthesised repository finds for every query-time projection in `ctx`
  *  sourced from the aggregate named `aggName`, in declaration order. */
 export function synthProjectionFinds(aggName: string, ctx: EnrichedBoundedContextIR): FindIR[] {
+  const bases = new Set<string | undefined>(
+    ctx.aggregates
+      .filter((base) =>
+        polymorphicReadFor(base, ctx.aggregates)?.variants.some((v) => v.aggregate === aggName),
+      )
+      .map((base) => base.name),
+  );
   return (ctx.projections ?? [])
-    .filter((p) => isQueryTimeProjection(p) && p.query?.source === aggName)
+    .filter(
+      (p) =>
+        isQueryTimeProjection(p) && (p.query?.source === aggName || bases.has(p.query?.source)),
+    )
     .map((p) => ({
       ...PLAIN_FIND_FLAGS,
       name: N.stem(p.name),

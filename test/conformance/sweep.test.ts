@@ -612,6 +612,33 @@ describe("the attack sweep", () => {
     ]);
   });
 
+  // A server lists a required query number's type as `["integer", "null"]`.
+  it("fills a query number whose type is a list, and no refused tenant switch hides why it failed", async () => {
+    const f = await facts();
+    const app = fakeApp();
+    const param = { name: "min", in: "query", required: true };
+    const withTop = (accepts: RegExp): SweepHost => ({
+      ...app,
+      openapi: {
+        ...app.openapi,
+        paths: {
+          ...app.openapi.paths,
+          "/top": { get: { parameters: [{ ...param, schema: { type: ["integer", "null"] } }] } },
+        },
+      } as unknown as OpenApiDoc,
+      send: async (c, q) => {
+        if (!c.claims || !q.path.startsWith("/top")) return app.send(c, q);
+        const own = !Object.keys(q.headers ?? {}).some((h) => /org/i.test(h));
+        const status = own ? (accepts.test(q.path) ? 200 : 422) : 403;
+        return { status, headers: {}, body: "[]" };
+      },
+    });
+    expect((await runSweep(f, withTop(/min=\d+$/))).notReached).toEqual([]);
+    expect((await runSweep(f, withTop(/never/))).notReached).toEqual([
+      { route: "GET /top", why: "input" },
+    ]);
+  });
+
   it("names a mounted route the document leaves out", async () => {
     const r = await runSweep(await facts(), fakeApp("route missing from the document"));
     expect(r.unlisted).toEqual(["GET /events", "GET /debug"]);

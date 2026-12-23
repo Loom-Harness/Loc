@@ -42,7 +42,10 @@ const ORM_TABLE: Record<Backend, { file: RegExp; table: RegExp }> = {
 
 /** Known disagreements, per backend and feature, each naming its owning issue.
  *  It ratchets: a feature that now agrees fails until its entry is deleted. */
-const KNOWN: Partial<Record<Backend, { issue: string; features: readonly string[] }>> = {};
+const KNOWN: Partial<Record<Backend, { issue: string; features: readonly string[] }>> = {
+  // A part of an event-sourced aggregate still carries its `@Entity`/`@Table`.
+  java: { issue: "#7825", features: ["eventlog-collections"] },
+};
 
 function migrationTables(files: Map<string, string>): Set<string> {
   const out = new Set<string>();

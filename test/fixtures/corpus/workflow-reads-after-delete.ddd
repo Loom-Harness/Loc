@@ -1,6 +1,8 @@
 // A workflow body without `transactional` writes once, at its end, yet a row
 // it has removed reads as absent for the rest of the body: the read answers
 // from the body's own copies, not from the database the delete has not reached.
+// `tip` is the project's only `money`: the workflow route's request schema names
+// the shared money schema, so the project has to emit that module.
 system WorkflowReadsAfterDelete {
   subdomain Shop {
     context Shop has handlers {
@@ -13,7 +15,7 @@ system WorkflowReadsAfterDelete {
 
       // A deleted row reads as absent: `boom` never runs.
       workflow DeleteThenRead {
-        create(o: Order id) {
+        create(o: Order id, tip: money?) {
           let gone = Order.get(o)
           Order.remove(gone)
           if let back = Order.find(o) { back.boom() }
@@ -36,7 +38,7 @@ system WorkflowReadsAfterDelete {
   test e2e "a workflow body reads a row it removed as absent" against d {
     let kept = api.orders.create({ code: "k" })
     let d = api.orders.create({ code: "d" })
-    api.deleteThenRead.run({ o: d.id })
+    api.deleteThenRead.run({ o: d.id, tip: "1.5" })
     expect(api.orders.all().total).toBe(1)
 
     // The remaining derived routes.

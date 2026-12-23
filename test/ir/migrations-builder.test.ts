@@ -16,6 +16,7 @@ import {
   diffSchema,
   MigrationAmbiguousRenameError,
   MigrationBackfillDiscardedError,
+  MigrationBackfillRequiredError,
   MigrationDestructiveError,
   MigrationShapeChangeError,
   type MigrationWarning,
@@ -1044,10 +1045,10 @@ describe("buildMigrations", () => {
     }));
     const baseline: SchemaSnapshot = stale;
     // Re-adding the non-optional `total` column is a NOT-NULL add on a
-    // pre-existing table → destructive; allow it so this test exercises only
-    // the delta.
+    // pre-existing table with nothing to fill it → refused; classify it, so this
+    // test exercises only the delta.
     const out = contextDeltas(sys, chainStore(sys, { Sales: baseline }), {
-      allowDestructive: true,
+      destructiveRefusals: [],
     });
     expect(out[0]!.steps.length).toBeGreaterThan(0);
     expect(out[0]!.name).not.toBe("Initial");
@@ -1630,7 +1631,29 @@ describe("A8.3 — destructive-change gate", () => {
     ).toThrow(/migration-destructive|destructive/i);
   });
 
-  it("--allow-destructive rewrites the NOT-NULL add into add-nullable + backfill-TODO + SET NOT NULL", () => {
+  it("refuses a NOT-NULL add with no backfill even under --allow-destructive", () => {
+    const prev = { schemaVersion: 1 as const, tables: [tbl("orders", [idCol])] };
+    const next = {
+      schemaVersion: 1 as const,
+      tables: [
+        tbl("orders", [
+          idCol,
+          { name: "status", type: { kind: "text" as const }, nullable: false },
+        ]),
+      ],
+    };
+    const refused = () =>
+      applyDestructivePolicy(diffSchema(prev, next), prev, {
+        allowDestructive: true,
+        module: "M",
+        fieldOf: () => "Order.status",
+      });
+    expect(refused).toThrow(MigrationBackfillRequiredError);
+    // The message spells out the block to add.
+    expect(refused).toThrow('migration "backfill-status" { Order.status := <value> }');
+  });
+
+  it("classifies the same add as add-nullable + backfill-TODO + SET NOT NULL when nothing is written", () => {
     const prev = { schemaVersion: 1 as const, tables: [tbl("orders", [idCol])] };
     const next = {
       schemaVersion: 1 as const,
@@ -1643,6 +1666,7 @@ describe("A8.3 — destructive-change gate", () => {
     };
     const steps = applyDestructivePolicy(diffSchema(prev, next), prev, {
       allowDestructive: true,
+      classifyOnly: true,
       module: "M",
     });
     expect(steps.map((s) => s.op)).toEqual(["addColumn", "sqlComment", "alterColumnNullable"]);
@@ -1749,7 +1773,7 @@ describe("applyDestructivePolicy — silent-rename data-loss guard", () => {
 
   it("rename+type-change under --allow-destructive is the explicit opt-in drop+add (accepted loss)", () => {
     const prev = users([{ name: "age", type: { kind: "text" }, nullable: false }]);
-    const next = users([{ name: "years", type: { kind: "int" }, nullable: false }]);
+    const next = users([{ name: "years", type: { kind: "int" }, nullable: true }]);
     const steps = applyDestructivePolicy(diffSchema(prev, next), prev, {
       allowDestructive: true,
       module: "M",

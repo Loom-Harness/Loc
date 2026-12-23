@@ -53,11 +53,14 @@ import { apiResourceBindings } from "../ir/util/api-resource-binding.js";
 import { databasesOf, systemDatabases } from "../ir/util/databases.js";
 import {
   bundlesDevKeycloak,
+  DEMO_OTHER_TENANT_ID,
+  DEMO_OTHER_USER,
   DEMO_TENANT_DATASET,
   DEMO_TENANT_ID,
   demoRoleEmail,
   demoRoleUser,
   demoTenantClaim,
+  hasOnlyLiveBackends,
 } from "../ir/util/demo-tenant.js";
 import { gatewaysOf } from "../ir/util/gateway.js";
 import { catalogueRoleNames } from "../ir/util/role-names.js";
@@ -90,7 +93,7 @@ import { renderAsyncApi } from "./asyncapi.js";
 import { renderSystemBriefs } from "./briefs.js";
 import { renderDataSourcesMd } from "./datasources.js";
 import { contextForEmission, systemForEmission } from "./deployable-view.js";
-import { type DevIdpTokenSource, renderE2EFile } from "./e2e-render.js";
+import { type DevIdpTokenSource, type DevIdpUser, renderE2EFile } from "./e2e-render.js";
 import { healthPath, renderGatewayProject } from "./gateway.js";
 import { collectGiveUps, type GiveUpReport } from "./give-up-report.js";
 import { renderHelmChart } from "./helm.js";
@@ -442,7 +445,11 @@ function emitSystem(
       emitTrace: options.emitTrace,
       migrations: ownedMigrations,
       topLevelComponents: loom.components,
-      frontendContract: frontendContractOf(view),
+      // A client resolves the contract's entries by name, so one bound to a ui
+      // gets the contract as the contexts it reads see it.
+      frontendContract: d.uiName
+        ? buildFrontendContract(loom, view, new Set(d.contextNames))
+        : frontendContractOf(view),
       sourcemap: options.sourcemap,
       sourceTexts: options.sourceTexts,
       translations: options.translations,
@@ -800,10 +807,9 @@ function systemMigrations(
       }),
     );
   }
-  // Drift is a fact about the model, not a decision: whether a drop is allowed
-  // was settled when the generation was recorded, so the check diffs as if it
-  // were and only asks whether anything is left to record.
-  const drift = pendingMigrations(loom, chain, { allowDestructive: true });
+  // Drift is a fact about the model, not a decision: the check only classifies
+  // (a `destructiveRefusals` sink collects what `migrate add` would refuse).
+  const drift = pendingMigrations(loom, chain, { destructiveRefusals: [] });
   const drifted = drift.filter(deltaRecords).map((d) => `${d.chain} ${d.module}`);
   if (drifted.length > 0 && options.unrecordedChanges !== "render-chain") {
     throw new MigrationDriftError(drifted);
@@ -1144,7 +1150,28 @@ function devIdpTokenSource(sys: DeclaredSystemIR): DevIdpTokenSource | undefined
   return {
     tokenUrl: `http://localhost:${hostPort}/realms/${realm}/protocol/openid-connect/token`,
     clientId,
+    // The realm's users, so a `test e2e … as { … }` block can sign in as the
+    // one whose claims it names.
+    ...(hasOnlyLiveBackends(sys) ? { users: devRealmUsers(sys) } : {}),
   };
+}
+
+/** The bundled realm's password users and the claims their tokens carry, read
+ *  off the realm document itself. */
+function devRealmUsers(sys: DeclaredSystemIR): DevIdpUser[] {
+  const { users } = JSON.parse(renderKeycloakRealm(sys)) as {
+    users: {
+      username: string;
+      email: string;
+      credentials: { value: string }[];
+      attributes?: Record<string, string[]>;
+    }[];
+  };
+  return users.map((u) => ({
+    username: u.username,
+    password: u.credentials[0]!.value,
+    claims: { ...u.attributes, email: [u.email] },
+  }));
 }
 
 function renderKeycloakService(sys: DeclaredSystemIR): string[] {
@@ -1414,6 +1441,10 @@ function renderKeycloakRealm(sys: DeclaredSystemIR): string {
         }
       : {};
 
+  // The second demo tenant's user is in it in every tenancy, as `demo` is in the first.
+  const secondTenantClaims = hasOnlyLiveBackends(sys)
+    ? [...tenancyClaims].filter((c): c is string => !!c)
+    : [];
   const clientMappers = [...audienceMappers, ...claimMappers];
   const doc = {
     realm,
@@ -1510,6 +1541,26 @@ function renderKeycloakRealm(sys: DeclaredSystemIR): string {
           ]
         : []),
       ...roleUsers,
+      // The second demo tenant's user (`src/ir/util/demo-tenant.ts`), holding
+      // no permission.
+      ...(secondTenantClaims.length > 0
+        ? [
+            {
+              username: DEMO_OTHER_USER,
+              enabled: true,
+              email: `${DEMO_OTHER_USER}@example.com`,
+              firstName: "Demo",
+              lastName: "Other",
+              emailVerified: true,
+              credentials: [{ type: "password", value: DEMO_OTHER_USER, temporary: false }],
+              realmRoles: ["user", "offline_access"],
+              attributes: {
+                ...demoAttributes,
+                ...Object.fromEntries(secondTenantClaims.map((c) => [c, [DEMO_OTHER_TENANT_ID]])),
+              },
+            },
+          ]
+        : []),
     ],
   };
   return `${JSON.stringify(doc, null, 2)}\n`;

@@ -586,6 +586,7 @@ export function generateVueFromContract(
         clientProjs,
         {
           enums: contract.wire.enums,
+          valueObjects: contract.wire.valueObjects,
           usesMoney: contractUsesMoney(contract, contextNames),
         },
         { queryPackage: "@tanstack/vue-query" },
