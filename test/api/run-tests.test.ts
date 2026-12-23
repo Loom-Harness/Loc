@@ -17,8 +17,8 @@ import {
 import { migrationStatements } from "../../src/cli/fast/host.js";
 import { dependencySet, fastCacheDir } from "../../src/cli/fast/modules.js";
 import { createServer } from "../../src/mcp/server.js";
-import { generateSystemsFromLoom } from "../../src/system/index.js";
 import { runTestsTool, TOOLS } from "../../src/tools/index.js";
+import { generateSystemResult } from "../_helpers/generate.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 
 // ---------------------------------------------------------------------------
@@ -34,7 +34,7 @@ const FAST_RUN = fs.readFileSync(path.join(REPO, "test/behavioral/fast-run.ddd")
 async function planned(source: string, input = {}) {
   const loaded = await loadMigratableSource(source);
   if ("error" in loaded) throw new Error(loaded.error.map((d) => d.message).join("\n"));
-  const emission = generateSystemsFromLoom(loaded.loom);
+  const emission = await generateSystemResult(source);
   return { loom: loaded.loom, emission, plan: planTestRun(loaded.loom, emission, input) };
 }
 

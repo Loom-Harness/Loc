@@ -416,6 +416,10 @@ function assertRunnerBounded(caseName, ms) {
   process.exit(1);
 }
 
+/** What the current case's normal run answered; the fast run is compared with it. */
+let normal = null;
+let fastFailed = 0;
+
 /** Load the typed feature corpus (`test/fixtures/corpus/manifest.ts`) via a
  *  one-shot esbuild bundle — the SAME single source of truth the generation and
  *  compile tiers iterate, so the behavioural tier needs no hand-maintained
@@ -525,7 +529,8 @@ async function runCase(c) {
     // A gated broker counts the backend's boot from here (the worker boots it).
     fakes.backendStarting();
     const out = await runInWorker(bundle, fakes.env);
-    return { ...out, waits: !!outboxDrain?.settle, effects: await fakes.effects() };
+    normal = { results: out.results, waits: !!outboxDrain?.settle };
+    return { ...out, effects: await fakes.effects() };
   } finally {
     await fakes?.stop();
     rmSync(genDir, { recursive: true, force: true });
@@ -643,7 +648,6 @@ const wire = makeWireGate("node", WORK, {
   sharded: SHARD.count > 1,
 });
 const loop = makeCaseLoop("node", wire);
-let fastFailed = 0;
 for (const c of corpus) {
   // A unit-only case (a `test` block, no `test e2e`) stays OUT of the wire
   // differential: the oracle's auto probes still exercise it, but recording
@@ -652,12 +656,9 @@ for (const c of corpus) {
   // static coverage gates require goldens only of e2e-declaring cases.  One
   // rule, all seven legs.
   const t0 = Date.now();
-  let normal = null;
-  const kept = async (k) => {
-    normal = await runCase(k);
-    return normal;
-  };
-  await loop.run(c, kept, { header: "node", compareWire: declaresE2e(c.source), extra: requirementFailures });
+  normal = null;
+  await loop.run(c, runCase, { header: "node", compareWire: declaresE2e(c.source), extra: requirementFailures });
+  assertRunnerBounded(c.name, Date.now() - t0);
   // The same model through `ddd test`'s in-process run gets the same verdicts.
   if (normal && comparesFast(c.name)) {
     const fast = await compareFastRun(c, normal);
@@ -667,7 +668,6 @@ for (const c of corpus) {
     if (fast.problems.length === 0) process.stdout.write(`  ⟐ fast run: same verdicts${fast.waited.length > 0 ? " otherwise" : ""} (${fast.ms} ms)\n`);
     else fastFailed = 1;
   }
-  assertRunnerBounded(c.name, Date.now() - t0);
 }
 
 await oidc?.stop();
