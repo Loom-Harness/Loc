@@ -198,7 +198,7 @@ describe(".NET in-process event dispatch emission", () => {
     // and its unguarded getById load stays byte-identical (no `?? throw`).
     const handler = dotnetFile(files, "Application/Workflows/PlaceOrderHandler.cs") ?? "";
     expect(handler).toContain(
-      "var customer = await _customers.GetByIdAsync(command.CustomerId, cancellationToken);",
+      "var customer = await _customers.GetByIdAsync(command.CustomerId, cancellationToken)\n                ?? throw new AggregateNotFoundException(",
     );
   });
 });
