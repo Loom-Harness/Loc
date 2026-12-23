@@ -80,6 +80,9 @@ export interface LoomModel {
    *  destructive gate.  Naturally ledger-inert: fires only when the diff
    *  contains the matching structural step.  Empty when none are declared. */
   backfillIntents: BackfillIntentIR[];
+  /** Initial fills of added folded projections.  Consumed only by the
+   *  migration builder.  Empty when none are declared. */
+  projectionFillIntents: ProjectionFillIntentIR[];
   /** Raw `sql "…"` migration steps (M-T2.3), in declaration order.  Consumed
    *  only by the migration builder, which emits each exactly once (recording
    *  `"<migration>#<index>"` in the snapshot's `appliedDataMigrations`
@@ -199,6 +202,27 @@ export interface BackfillIntentIR extends Sourced {
   /** The backfill expression, restricted to the SQL-renderable subset
    *  (`sqlRenderableExpr` — validated at phase ⑦, rendered at phase ⑨). */
   value: ExprIR;
+}
+
+/** One initial-fill step for a folded projection
+ *  (`P := from A as x select …`, or `P empty`).  Names are resolved against
+ *  the merged model by the phase-⑦ check and the migration builder. */
+export interface ProjectionFillIntentIR extends Sourced {
+  /** Block label — the `"<name>"` on the owning `migration` block. */
+  migration: string;
+  projection: string;
+  /** Absent on the `empty` form. */
+  fill?: {
+    /** Source aggregate and its context. */
+    source: string;
+    sourceContext: string;
+    /** `where`, lowered in the source aggregate's scope. */
+    filter?: ExprIR;
+    selects: { field: string; value: ExprIR }[];
+  };
+  /** The word of a step with no fill, as written; only `empty` means
+   *  anything (`loom.projection-fill-word`). */
+  word?: string;
 }
 
 /** One `Enum.Old -> New` step lowered from a `migration` block.  `from` is

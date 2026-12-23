@@ -86,6 +86,9 @@ const SUPPRESSION_BASELINE: Record<string, number> = {
   // A member that does not exist on a nullable receiver: the member and
   // intrinsic checks report the name, which outranks its nullability.
   "src/language/validators/nullable-receiver.ts": 1,
+  // A `fail` of a value, or in a body whose declared result, did not resolve:
+  // the name is reported where it is written, so its error is not checked.
+  "src/language/validators/fail-statement.ts": 2,
   // A permission query whose receiver name did not resolve: the name is
   // reported where it is written, so the aggregate / operation checks stand
   // down.

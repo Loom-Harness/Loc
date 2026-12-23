@@ -72,7 +72,7 @@ export function renderVerificationMd(loom: EnrichedLoomModel, v: VerificationIR)
 
   const promiseRows = Object.entries(v.promises ?? {}).map(([id, p]) => {
     const def = promiseDef(id as PromiseId);
-    return `| ${id} | ${def.name} | ${p.verdict} | ${p.probes} | ${p.failingProbes.join(", ") || "—"} |`;
+    return `| ${id} | ${def.name} | ${p.verdict} | ${p.probes} | ${p.failingProbes.join(", ") || (p.sweepNotRun ? `attack sweep not run: ${p.sweepNotRun}` : "—")} |`;
   });
 
   const diag = v.diagnostics;

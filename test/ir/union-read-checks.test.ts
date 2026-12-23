@@ -22,7 +22,7 @@ system S {
     aggregate Order has crud {
       code: string
       operation touch() { code := code }
-      operation locate(): Order or NotFound { return NotFound { resource: "Order" } }
+      operation locate(): Order or NotFound { fail NotFound { resource: "Order" } }
     }
     aggregate Note has crud { text: string }
 ${body}

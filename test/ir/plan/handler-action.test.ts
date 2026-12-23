@@ -39,7 +39,7 @@ system Shop {
 
 const AUTHORED = `
       commandHandler CloseTwice(id: Order id) {
-        let o = Orders.getById(id)
+        let o = Orders.get(id)
         o.close()
         o.close()
       }`;

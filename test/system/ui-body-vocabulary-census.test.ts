@@ -300,7 +300,7 @@ system Census {
       aggregate Order has crud {
         customerId: string
         operation reserve(): Order or OrderMissing {
-          return OrderMissing { missingRef: customerId }
+          fail OrderMissing { missingRef: customerId }
         }
       }
       criterion OrdersByCustomer(customerId: string) of Order = this.customerId == customerId

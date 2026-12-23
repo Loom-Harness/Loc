@@ -91,6 +91,29 @@ describe("a page's call on an api operation", () => {
     ]);
   });
 
+  it("answers the list read's emitted token with the name a caller writes", async () => {
+    const diags = validateLoomModel(await lowered(system("NotesApi.allNote()")));
+    const hit = diags.find((d) => d.code === "loom.api-call-unknown-operation");
+    expect(hit?.message).toContain("The list read is `NotesApi.listNotes(");
+  });
+
+  it("serves a page only what a hand-written api routes", async () => {
+    const byHand = system('NotesApi.createNote(title: "x")').replace(
+      "api NotesApi has routes(of: Notes)",
+      'api NotesApi { route GET "/notes" -> NotesCtx.ListNotes }',
+    );
+    const diags = validateLoomModel(await lowered(byHand));
+    expect(diagCodes(diags).filter((c) => c.startsWith("loom.api-call-"))).toEqual([
+      "loom.api-call-unknown-operation",
+    ]);
+    const list = byHand.replace('createNote(title: "x")', "listNotes()");
+    expect(
+      diagCodes(validateLoomModel(await lowered(list))).filter((c) =>
+        c.startsWith("loom.api-call-"),
+      ),
+    ).toEqual([]);
+  });
+
   it("refuses a positional argument, an unknown name and a missing parameter", async () => {
     expect(await codes('NotesApi.createNote("x")')).toContain("loom.api-call-argument");
     expect(await codes('NotesApi.createNote(title: "x", colour: "r")')).toEqual([
@@ -100,7 +123,7 @@ describe("a page's call on an api operation", () => {
   });
 
   it("takes the paging controls on a paged find, and only there", async () => {
-    expect(await codes('NotesApi.allNote(page: 2, pageSize: 10, sortKey: "title")')).toEqual([]);
+    expect(await codes('NotesApi.listNotes(page: 2, pageSize: 10, sortKey: "title")')).toEqual([]);
     expect(await codes('NotesApi.getNoteById(id: "n-1", page: 2)')).toEqual([
       "loom.api-call-argument",
     ]);
