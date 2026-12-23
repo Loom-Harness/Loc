@@ -50,7 +50,7 @@ import {
   workflowInstanceRouteStatuses,
 } from "../ir/plan/read-route-status.js";
 import { contextOperations, routedPolymorphicRead } from "../ir/plan/repo-polymorphic.js";
-import { routedRequestSlot } from "../ir/plan/request-slot.js";
+import { handlerPatchedTypes, routedRequestSlot } from "../ir/plan/request-slot.js";
 import { resolveRoute } from "../ir/plan/route-handler.js";
 import { routeSuccess } from "../ir/plan/route-success.js";
 import { tenantSourceOf } from "../ir/plan/tenant-source.js";
@@ -774,12 +774,15 @@ function explicitRoutes(
           content: json(ref(name)),
         };
       } else if (body.length > 0) {
+        // A field the handler passes on to a `patch(…)` update may be left out.
+        const patched = handlerPatchedTypes(ctx, h);
         operation.requestBody = {
           required: true,
           content: json(
             objectSchema(
-              body,
-              (n) => body.some((b) => b.name === n && b.type.kind !== "optional"),
+              body.map((b) => ({ ...b, type: patched.get(b.name) ?? b.type })),
+              (n) =>
+                !patched.has(n) && body.some((b) => b.name === n && b.type.kind !== "optional"),
               "request",
               doc.used,
             ),

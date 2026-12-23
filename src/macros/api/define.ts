@@ -128,7 +128,7 @@ type ParamValue<T extends ParamType> = T extends { kind: "string" }
  * the factories use to tag synthesised nodes for diagnostics.
  * `invokeMacro` lets a context-level macro programmatically run an
  * aggregate-level macro against a child aggregate — the outside-in
- * composition pattern used by `softDeleteByDefault` to fan
+ * composition pattern the context `softDelete` uses to fan
  * `softDeletable` across every aggregate in a context.  Returned
  * AST nodes are tagged with the passed target so the expander
  * splices them into that target's `members[]` rather than the

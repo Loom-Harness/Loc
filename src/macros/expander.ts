@@ -157,6 +157,7 @@ const RETIRED_MACRO_NAMES: Readonly<Record<string, string>> = {
   shareable: "sharing",
   scaffoldDisclosures: "disclosuresHandler",
   scaffoldDisclosuresApi: "disclosuresRoute",
+  softDeleteByDefault: "softDelete",
 };
 
 const _diagnosticsByDoc = new WeakMap<LangiumDocument, ExpansionDiagnostic[]>();
@@ -859,7 +860,7 @@ function expandOneCall(
   // `is` names a capability and `has` a macro; the removed `with` tried both
   // (macro first), so one removed-form error is all a legacy header reports.
   const word = callWord(call);
-  const macro = word === "is" ? undefined : lookupMacro(name);
+  const macro = word === "is" ? undefined : lookupMacro(name, hostKind);
   if (!macro) {
     // A typed capability (typed-capabilities.md).  A macro wins on a name
     // collision; `loom.capability-shadowed-by-macro` refuses the colliding
@@ -971,7 +972,8 @@ function expandOneCall(
     childName: string,
     opts: { target: object; args?: Record<string, unknown> },
   ): unknown[] => {
-    const child = lookupMacro(childName);
+    // A child macro is invoked on a declaration inside the host.
+    const child = lookupMacro(childName, "aggregate");
     if (!child) {
       recordDiagnostic(doc, {
         severity: "error",
@@ -1864,6 +1866,6 @@ function describeRefKinds(kinds: RefKinds): string {
 }
 
 function listMacroNames(): string {
-  const names = allMacros().map((m) => m.name);
+  const names = [...new Set(allMacros().map((m) => m.name))];
   return names.length ? names.join(", ") : "(none registered)";
 }

@@ -233,6 +233,9 @@ export type PostFreezeConstruct =
    *  contract verb (`operation find()`, `enum E { import }`).  Only the live
    *  targets are checked to spell them. */
   | "name:keyword@member"
+  /** An `update` with `patch(…)` whose body does more than gates and the
+   *  patch: the frozen backends' update seam runs the patch alone. */
+  | "stmt:patch@operationBody"
   /** `advance <duration>` in a `test e2e` body: the generated runtime carries
    *  the test clock, moved through a hook the reference renders
    *  (`src/ir/plan/test-clock.ts`). */
@@ -305,6 +308,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "key:ignoringTenant@unique",
   "param:inputOnly@create",
   "name:keyword@member",
+  "stmt:patch@operationBody",
   "realtime:rowRuledNotice@channel",
   "default:storedEvent@replay",
   "mask:projectionRow@projection",
