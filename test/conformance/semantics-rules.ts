@@ -1351,7 +1351,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     //
     // CLOSED (wave C5 moment 5b, D-ABSENT-JOIN-DATETIME-WIRE): the .NET row
     // record widens every join-read member to nullable and the absent branch is
-    // `null` (`joinReadFieldNames`, src/generator/_projection/join-read.ts) — and
+    // `null` (`joinReadFieldNames`, src/ir/util/join-read.ts) — and
     // the runtime witness that closed it found the SAME value-typed gap on two
     // backends listed as conforming: python's row model declared the joined
     // member non-nullable, so FastAPI's response validation turned the absent
