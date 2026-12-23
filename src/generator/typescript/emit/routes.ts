@@ -19,7 +19,6 @@ import { canonicalCreate, canonicalDestroy } from "../../../ir/util/canonical-li
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
 import { existsReadAggregates } from "../../../ir/util/in-app-exists.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
-import { TENANT_OWNED_CAPABILITY } from "../../../ir/util/tenant-stance.js";
 import {
   MISSING_FILE_PART_DETAIL,
   wireCode,
@@ -358,9 +357,9 @@ function renderTestResetRoute(
 /** The registry-style object `membershipRoleMiddleware` is given: `roleOf` reads
  *  the role of the user's active membership row in the org it is given (the
  *  request's operating org, or the one a `with` block enters), or null; `bind` claims the pending rows invited by the caller's e-mail.
- *  `roleOf` names that org itself and drops the tenant floor: a `with` block
- *  asks before its frame opens, while the floor still reads the org the caller
- *  came from.  Every other restriction of the aggregate stays.  `bind` crosses orgs by design (an invite binds wherever it was made),
+ *  `roleOf` names that org AND reads through the aggregate's own read scope,
+ *  whose tenant floor is the ambient operating org: a caller asking from
+ *  another org's frame gets no role, never a role held elsewhere.  `bind` crosses orgs by design (an invite binds wherever it was made),
  *  so under mikroorm it turns the entity's tenant filter off — left on, the
  *  filter narrows the update to the operating org and an invite made in any
  *  other org never binds. */
@@ -379,7 +378,7 @@ function renderMembershipRoleLookup(
     return [
       "{",
       "    async roleOf(userId, org) {",
-      `      return (await db.fork().findOne<{ ${plan.roleField}: string }>(${row}, { ${plan.tenantField}: org, ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)} }, { filters: { ${TENANT_OWNED_CAPABILITY}: false } }))?.${plan.roleField} ?? null;`,
+      `      return (await db.fork().findOne<{ ${plan.roleField}: string }>(${row}, { ${plan.tenantField}: org, ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)} }))?.${plan.roleField} ?? null;`,
       "    },",
       "    async bind(userId, email, name) {",
       `      await db.fork().nativeUpdate(${row}, { ${plan.statusField}: ${JSON.stringify(b.invitedValue)}, ${b.emailField}: { $ilike: email.replace(/[\\\\%_]/g, (m) => "\\\\" + m) }, $or: [{ ${b.invitedAtField}: null }, { ${b.invitedAtField}: { $gt: ${cutoff} } }] }, { ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)}, ${nameSet("name")} }, { filters: false });`,
@@ -397,7 +396,7 @@ function renderMembershipRoleLookup(
     "{",
     // A lookup inside a body reads through the body's transaction.
     "    async roleOf(userId, org, handle) {",
-    `      return (await ${on}.select({ role: ${t}.${plan.roleField} }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.userField}, userId), ${T.eq}(${t}.${plan.tenantField}, org), ${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(plan.activeValue)}), ${scope}({ ignoring: [${JSON.stringify(TENANT_OWNED_CAPABILITY)}] }))).limit(1))[0]?.role ?? null;`,
+    `      return (await ${on}.select({ role: ${t}.${plan.roleField} }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.userField}, userId), ${T.eq}(${t}.${plan.tenantField}, org), ${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(plan.activeValue)}), ${scope}())).limit(1))[0]?.role ?? null;`,
     "    },",
     "    async bind(userId, email, name) {",
     `      await db.update(${t}).set({ ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)}, ${nameSet("name")} }).where(${T.and}(${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(b.invitedValue)}), ${T.sql}\`lower(\${${t}.${b.emailField}}) = lower(\${email})\`, ${T.sql}\`(\${${t}.${b.invitedAtField}} is null or \${${t}.${b.invitedAtField}} > \${${cutoff}})\`));`,
