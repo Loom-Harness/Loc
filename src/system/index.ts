@@ -1101,10 +1101,25 @@ function bundlesKeycloak(sys: SystemIR): boolean {
   return bundlesDevKeycloak(sys);
 }
 
-/** Realm + client identifiers + the issuer URL the bundled Keycloak serves.
- *  The issuer uses `host.docker.internal` so the browser (redirects) and the
- *  backend (JWKS / token exchange) resolve the SAME issuer URL — avoiding the
- *  classic Docker localhost-vs-service-name issuer mismatch. */
+/** The hostname both the browser and the backends reach the bundled Keycloak
+ *  by, so they see the SAME issuer URL (the classic Docker
+ *  localhost-vs-service-name mismatch).
+ *
+ *  `keycloak.localhost`: a browser resolves `*.localhost` to loopback by
+ *  itself, so sign-in works on any host, and inside the compose network it is
+ *  an alias of the keycloak service.  A frozen backend keeps
+ *  `host.docker.internal` (some runtimes send `*.localhost` to loopback), which
+ *  a Linux browser does not resolve. */
+function keycloakHost(sys: SystemIR): "keycloak.localhost" | "host.docker.internal" {
+  const frozenBackend = sys.deployables.some((d) => {
+    const platform = platformFor(d.platform);
+    return !platform.isFrontend && platform.facts.frozen;
+  });
+  return frozenBackend ? "host.docker.internal" : "keycloak.localhost";
+}
+
+/** Realm + client identifiers + the issuer URL the bundled Keycloak serves
+ *  (see {@link keycloakHost}). */
 function keycloakConfig(sys: SystemIR): {
   realm: string;
   clientId: string;
@@ -1116,7 +1131,7 @@ function keycloakConfig(sys: SystemIR): {
   return {
     realm,
     clientId: `${realm}-app`,
-    issuer: `http://host.docker.internal:${hostPort}/realms/${realm}`,
+    issuer: `http://${keycloakHost(sys)}:${hostPort}/realms/${realm}`,
     hostPort,
   };
 }
@@ -1126,7 +1141,7 @@ function keycloakConfig(sys: SystemIR): {
  *  realm's public client.  `undefined` when no backend requires auth or no
  *  realm is bundled — the suite then emits no minting code at all.
  *
- *  `localhost`, not `host.docker.internal`: the suite runs on the host.  The
+ *  `localhost`, not the issuer's name: the suite runs on the host.  The
  *  token's `iss` is still the `KC_HOSTNAME` URL the backends verify against,
  *  because Keycloak stamps its configured hostname, not the request's. */
 function devIdpTokenSource(sys: SystemIR): DevIdpTokenSource | undefined {
@@ -1162,7 +1177,19 @@ function devRealmUsers(sys: SystemIR): DevIdpUser[] {
 
 function renderKeycloakService(sys: SystemIR): string[] {
   const hostPort = keycloakHostPort(sys);
+  const host = keycloakHost(sys);
+  // As a `*.localhost` name the same address has to work inside the network,
+  // where the alias reaches the container itself, so Keycloak listens on the
+  // published port.
+  const local = host === "keycloak.localhost";
   return [
+    ...(local
+      ? [
+          "# Sign-in goes to http://keycloak.localhost, which most browsers resolve",
+          "# themselves; where yours does not, add `127.0.0.1 keycloak.localhost`",
+          "# to /etc/hosts.",
+        ]
+      : []),
     "keycloak:",
     "  image: quay.io/keycloak/keycloak:26.0",
     '  command: ["start-dev", "--import-realm"]',
@@ -1171,14 +1198,16 @@ function renderKeycloakService(sys: SystemIR): string[] {
     "    KC_BOOTSTRAP_ADMIN_PASSWORD: admin",
     // KC_HOSTNAME pins the issuer/endpoint URLs Keycloak advertises in its
     // discovery doc to the host-reachable address (see keycloakConfig).
-    `    KC_HOSTNAME: http://host.docker.internal:${hostPort}`,
+    `    KC_HOSTNAME: http://${host}:${hostPort}`,
+    ...(local ? [`    KC_HTTP_PORT: "${hostPort}"`] : []),
     '    KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"',
     "  ports:",
-    `    - "${hostPort}:8080"`,
+    `    - "${hostPort}:${local ? hostPort : 8080}"`,
     "  volumes:",
     "    - ./keycloak:/opt/keycloak/data/import:ro",
-    "  extra_hosts:",
-    '    - "host.docker.internal:host-gateway"',
+    ...(local
+      ? ["  networks:", "    default:", "      aliases:", `        - ${host}`]
+      : ["  extra_hosts:", '    - "host.docker.internal:host-gateway"']),
   ];
 }
 
@@ -1962,7 +1991,7 @@ function renderDeployableService(d: DeployableIR, sys: SystemIR): string[] {
       lines.push(`      condition: ${condition}`);
     }
   }
-  if (oidc) {
+  if (oidc && keycloakHost(sys) === "host.docker.internal") {
     // The backend reaches Keycloak (JWKS / token exchange) via the same
     // host-reachable address the browser uses for redirects.
     lines.push(`  extra_hosts:`);
