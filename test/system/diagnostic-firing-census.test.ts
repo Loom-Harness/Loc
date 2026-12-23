@@ -7321,9 +7321,13 @@ system S {
  * in UNCOVERED.  Each entry must say what preempts the arm, so the next reader
  * can re-test the claim instead of inheriting it.
  */
-/** How many codes the `FIRING_FIXTURES` table may hold.  It takes no new key:
- *  a new fixture is a file. */
-const TABLE_CEILING = 680;
+/** The codes the `FIRING_FIXTURES` table holds, one per line.  The list only
+ *  shrinks: the table takes no new key, a new fixture is a file. */
+const TABLE_KEYS_FILE = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "diagnostic-firing-table-keys.txt",
+);
+const tableKeys = readFileSync(TABLE_KEYS_FILE, "utf8").split("\n").filter(Boolean);
 
 const FIXTURE_DIR = join(dirname(fileURLToPath(import.meta.url)), "diagnostic-firing-fixtures");
 const FIXTURE_SUFFIX = ".ddd.txt";
@@ -7731,11 +7735,17 @@ describe("diagnostic firing census", () => {
   });
 
   it("a new fixture is a file named by its code, not a new table key", () => {
-    expect(
-      Object.keys(FIRING_FIXTURES).length,
-      "FIRING_FIXTURES takes no new key: put the source in " +
-        "test/system/diagnostic-firing-fixtures/<code>.ddd.txt",
-    ).toBeLessThanOrEqual(TABLE_CEILING);
+    const listed = new Set(tableKeys);
+    const added = Object.keys(FIRING_FIXTURES)
+      .filter((code) => !listed.has(code))
+      .map(
+        (code) =>
+          `move the \`${code}\` source out of FIRING_FIXTURES into ` +
+          `test/system/diagnostic-firing-fixtures/${code}${FIXTURE_SUFFIX}`,
+      );
+    expect(added, "FIRING_FIXTURES takes no new key").toEqual([]);
+    const gone = tableKeys.filter((code) => !(code in FIRING_FIXTURES));
+    expect(gone, "delete these lines from diagnostic-firing-table-keys.txt").toEqual([]);
     const misnamed = fixtureFiles.filter((f) => !/^loom\.[a-z0-9-]+\.ddd\.txt$/.test(f));
     expect(misnamed, "fixture files are named <code>.ddd.txt").toEqual([]);
     const twice = fixtureFiles
