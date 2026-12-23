@@ -44,6 +44,7 @@ import {
 } from "../util/tenant-stance.js";
 import { walkStmtsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 import { wireCode, wireStatus } from "../util/wire-policy.js";
+import { handlerFor } from "./command-bus.js";
 import type { Entry } from "./entry-surface.js";
 import { type CallDoor, callGates, routedGates } from "./gate-ladder.js";
 import { declaringContext } from "./gathered-read.js";
@@ -51,6 +52,7 @@ import { type ScopedReference, scopedReferences } from "./ref-scope.js";
 import { declaredHandler, type RoutedHandler } from "./route-handler.js";
 import { savePreconditionsOf } from "./save-preconditions.js";
 import { type EntryConcurrency, entryConcurrency, tenantContextDeclared } from "./version-rung.js";
+import { sendsIn } from "./workflow-sends.js";
 import { workflowRunsInTransaction } from "./workflow-transaction.js";
 
 export { tenantContextDeclared } from "./version-rung.js";
@@ -213,7 +215,10 @@ export function entryRules(entry: Entry, args: EntryRulesArgs): EntryRules {
     ...(agg && sys.tenancy ? { floor: entryFloor(agg, sys) } : {}),
     tenantContext: entry.principal === "caller" && tenantContextDeclared(sys),
     commits: commitsOf(entry, saves.length > 0, ctx),
-    emits: emitsOf(op, entryBodies(entry, contexts)),
+    emits: emitsOf(
+      op,
+      reachedBodies(entry, contexts).map((r) => r.body),
+    ),
   };
 }
 
@@ -225,13 +230,13 @@ function operationNamed(agg: AggregateIR, name: string): OperationIR | undefined
 
 /** The aggregates an entry writes, once each: a derived route's `write` row
  *  scopes, and the aggregates a handler or workflow body creates, mutates,
- *  saves or deletes (`bodyEffects`). */
+ *  saves or deletes (`bodyEffects`), itself or through the commands it
+ *  sends. */
 function writtenAggregates(
   entry: Entry,
   contexts: readonly BoundedContextIR[],
 ): { ctx: BoundedContextIR; agg: AggregateIR; writes: RowWrite[] }[] {
   const out = new Map<string, { ctx: BoundedContextIR; agg: AggregateIR; writes: RowWrite[] }>();
-  const host = contexts.find((c) => c.name === entry.owner.context);
   const add = (ctxName: string | undefined, aggName: string, write: RowWrite): void => {
     const named = contexts.find((c) => c.name === ctxName);
     const ctx = named ? declaringContext(aggName, named, contexts) : undefined;
@@ -247,13 +252,13 @@ function writtenAggregates(
   for (const t of entry.rowScopes) {
     if (t.kind === "aggregate" && t.access === "write") add(t.context, t.aggregate, routeWrite);
   }
-  for (const body of entryBodies(entry, contexts)) {
+  for (const { context, body } of reachedBodies(entry, contexts)) {
     for (const e of bodyEffects(body, undefined)) {
-      if (e.kind === "create") add(host?.name, e.aggName, "insert");
-      else if (e.kind === "delete") add(host?.name, e.aggName, "delete");
-      else if (e.kind === "persist") add(host?.name, e.aggName, "update");
+      if (e.kind === "create") add(context, e.aggName, "insert");
+      else if (e.kind === "delete") add(context, e.aggName, "delete");
+      else if (e.kind === "persist") add(context, e.aggName, "update");
       else if (e.kind === "mutate" && e.target.kind === "aggregate") {
-        add(host?.name, e.target.aggName, "update");
+        add(context, e.target.aggName, "update");
       }
     }
   }
@@ -369,6 +374,39 @@ function entryBodies(entry: Entry, contexts: readonly BoundedContextIR[]): Effec
     default:
       return [];
   }
+}
+
+/** The bodies an entry runs, and those its sends reach: a workflow changes
+ *  aggregates only through the commands it sends, so what the entry writes and
+ *  raises is written in their handlers.  Each body comes once, with the context
+ *  that declares it. */
+function reachedBodies(
+  entry: Entry,
+  contexts: readonly BoundedContextIR[],
+): { context: string; body: EffectBodyIR }[] {
+  const out = entryBodies(entry, contexts).map((body) => ({
+    context: entry.owner.context ?? "",
+    body,
+  }));
+  const seen = new Set<EffectBodyIR>(out.map((r) => r.body));
+  // `out` grows while it is walked: a sent handler's own sends are reached too.
+  for (const { body } of out) {
+    for (const send of sendsIn(body.statements)) {
+      const ctx = contexts.find((c) => c.name === send.context);
+      const target = ctx && handlerFor(ctx, send.record)?.handler;
+      if (!ctx || !target) continue;
+      const handler =
+        target.form === "workflow-create"
+          ? ctx.workflows
+              .find((w) => w.name === target.workflow)
+              ?.creates.find((c) => (c.name ?? "create") === target.name)
+          : declaredHandler(target.name, ctx)?.handler;
+      if (!handler || seen.has(handler)) continue;
+      seen.add(handler);
+      out.push({ context: ctx.name, body: handler });
+    }
+  }
+  return out;
 }
 
 function aggregateSave(

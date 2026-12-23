@@ -217,7 +217,13 @@ describe("timerSource IR validation", () => {
         ${channel ? "channel Ticks { carries: Tick  retention: ephemeral }" : ""} } }
       subdomain Down { context Billing {
         aggregate Cut has crud { at: datetime }
-        workflow OnTick { run: Run id  create(t: Tick) by t.run { let c = Cut.create(at: t.at) } } } }
+        command CreateCut { at: datetime }
+        commandHandler CreateCut(cmd: CreateCut): Cut id {
+          let o = Cut.create(at: cmd.at)
+          return o.id
+        }
+
+        workflow OnTick { run: Run id  create(t: Tick) by t.run { send CreateCut { at: t.at } } } } }
       storage pg { type: postgres }
       storage bus { type: redis }
       resource clockState { for: Clock, kind: state, use: pg }

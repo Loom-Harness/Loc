@@ -82,8 +82,7 @@ system ContainedPartRemoval {
 
       workflow dropVia {
         create(c: Cart id, sku: string) {
-          let cart = Cart.get(c)
-          cart.drop(sku)
+          send DropCartCommand { id: c, sku: sku }
         }
       }
     }

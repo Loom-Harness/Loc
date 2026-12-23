@@ -34,8 +34,7 @@ system AuthSys {
 
       workflow CancelOrderRequest {
         create(order: Order id) requires currentUser.role == admin {
-          let o = Order.get(order)
-          o.cancel()
+          send CancelOrderCommand { id: order }
         }
       }
     }

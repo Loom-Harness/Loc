@@ -8,9 +8,10 @@ system Storefront {
       aggregate Category is optimisticallyConcurrent {
         name: string
         derived display: string = name
+        create(name: string) { name := name }
       }
       workflow addCategory transactional {
-        create(label: string) { let c = Category.create(name: label) }
+        create(label: string) { send CreateCategoryCommand { name: label } }
       }
       error OutOfStock { detail: string }
       // `has crud` gives Product the create NewProduct's

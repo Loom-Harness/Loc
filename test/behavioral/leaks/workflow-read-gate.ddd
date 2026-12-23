@@ -15,8 +15,7 @@ system LeakReadGate {
       policy { read Order requires currentUser.role == hr }
       workflow Touching {
         create(order: Order id, to: string) {
-          let o = Order.get(order)
-          o.touch(to)
+          send TouchOrderCommand { id: order, to: to }
         }
       }
     }

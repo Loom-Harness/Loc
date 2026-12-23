@@ -161,10 +161,8 @@ system BankingSystem {
         create(fromAccount: Account id, toAccount: Account id, amount: Money) {
           precondition transferAmountMustBePositive: amount.amount > 0
           precondition transferMustBeBetweenTwoDifferentAccounts: fromAccount != toAccount
-          let src = Account.get(fromAccount)
-          let dst = Account.get(toAccount)
-          src.withdraw(amount)
-          dst.deposit(amount)
+          send WithdrawAccountCommand { id: fromAccount, amount: amount }
+          send DepositAccountCommand { id: toAccount, amount: amount }
         }
       }
     }

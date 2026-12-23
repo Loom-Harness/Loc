@@ -1,16 +1,7 @@
 // ---------------------------------------------------------------------------
-// Item 3 / ruling D1 (docs/decisions.md D-REACTOR-SYSTEM-PRINCIPAL): an event
-// reactor that calls a `requires`-gated operation binds the SYSTEM principal
-// and evaluates the gate against it — on all five backends.
-//
-// Before: the `.ddd` below validated `0 error(s)` and generated a reactor that
-//   - node:   read an undeclared `currentUser` (tsc TS2304);
-//   - .NET:   the same (CS0103);
-//   - java:   the same (javac: cannot find symbol);
-//   - python: called `o.finish()` with the gate silently DROPPED (fail-open —
-//             the dispatcher never looked the operation up);
-//   - elixir: called `finish_order(o, %{})`, so the context function's gate
-//             read `nil.permissions` and crashed.
+// D-REACTOR-SYSTEM-PRINCIPAL: an event reactor that sends a command whose
+// handler calls a `requires`-gated operation runs that handler as the SYSTEM
+// principal, which the gate is evaluated against.
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
@@ -39,11 +30,16 @@ system S {
         derived display: string = label
         operation ship(o: Order id) { emit Shipped { order: o, at: now() } }
       }
+      command FinishOrder { id: Order id }
+      commandHandler FinishOrder(cmd: FinishOrder) {
+        let o = Order.get(cmd.id)
+        o.finish()
+      }
+
       workflow closeOrder {
         orderRef: Order id
         create(e: Shipped) by e.order {
-          let o = Order.get(e.order)
-          o.finish()
+          send FinishOrder { id: e.order }
         }
       }
     }
@@ -71,7 +67,7 @@ describe("reactor binds the system principal (ruling D1)", () => {
     expect(wf).toMatch(
       /import \{[^}]*\bsystemPrincipal\b[^}]*\} from "\.\.\/platform\/auth\/middleware";/,
     );
-    expect(wf).toContain("(currentUser.isSystem === true) ||");
+    expect(files.get("api/ord/dispatch.ts") ?? "").toContain("(currentUser.isSystem === true) ||");
     const mw = files.get("api/platform/auth/middleware.ts") ?? "";
     expect(mw).toContain("export function systemPrincipal(): User {");
     expect(mw).toContain("    isSystem: true,");
@@ -87,7 +83,7 @@ describe("reactor binds the system principal (ruling D1)", () => {
     );
     expect(d).toContain("import com.loom.api.platform.auth.User;");
     expect(d).toContain("import com.loom.api.platform.auth.CurrentUserAccessor;");
-    expect(d).toContain("currentUser.isSystem() ||");
+    expect(await file("java", "FinishOrderHandler.java")).toContain("currentUser.isSystem() ||");
   });
 
   it("node: a NON-optional id claim is the empty id, cast — no unbound `Ids`", async () => {

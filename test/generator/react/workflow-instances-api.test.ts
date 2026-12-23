@@ -34,8 +34,14 @@ const SAGA = `
 const COMMAND_ONLY = `
   system S { subdomain M { context C {
     aggregate Order is optimisticallyConcurrent { total: int }
+    command CreateOrder { total: int }
+    commandHandler CreateOrder(cmd: CreateOrder): Order id {
+      let o = Order.create(total: cmd.total)
+      return o.id
+    }
+
     workflow placeOrder transactional {
-      create(total: int) { let o = Order.create(total: total) }
+      create(total: int) { send CreateOrder { total: total } }
     }
   }}
     deployable api { platform: node, contexts: [C], port: 3000, serves: none

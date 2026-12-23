@@ -27,7 +27,7 @@ system CrossDatabaseSend {
       workflow Checkout {
         create(ref: string, amt: int) {
           let b = send Billing.OpenBill { ref: ref, amt: amt }
-          let o = Order.create(ref: ref, bill: b)
+          send CreateOrderCommand { ref: ref, bill: b }
         }
       }
     }

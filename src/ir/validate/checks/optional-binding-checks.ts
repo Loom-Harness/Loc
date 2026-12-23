@@ -104,10 +104,10 @@ function checkBody(
         checkBody(st.elseBody ?? [], new Set(scope), report);
         break;
       }
-      case "domain-service-call":
       case "send":
         bindResult(st.result);
         break;
+      case "domain-service-call":
       case "precondition":
       case "requires":
       case "emit":

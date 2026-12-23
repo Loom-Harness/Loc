@@ -61,8 +61,7 @@ system ExternShowcase {
       // dance the auto HTTP route does.
       workflow confirmOrder {
         create(orderId: Order id) {
-          let order = Order.get(orderId)
-          order.confirm()
+          send ConfirmOrderCommand { id: orderId }
         }
       }
     }

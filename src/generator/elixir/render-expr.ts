@@ -113,14 +113,14 @@ export interface RenderCtx {
   contextModule: string;
   /** Set by a COMMAND body (a workflow's `run`, an explicit handler): the
    *  body's write-scope requirement (`ir/util/write-scope-guards.ts`), so each
-   *  op-call / delete / mutating service call re-loads the rows it writes
+   *  op-call / delete re-loads the rows it writes
    *  through `get_<agg>_for_write` first.  Unset on a reactor. */
   writeScope?: WriteScopeContext;
   /** Set by the workflow `run/1` and explicit-handler bodies: a `getById` load
    *  tags its miss `{:not_found, "<Agg> <id> not found"}` (and a natural-key
    *  `getBy` its miss `{:not_found, "not_found"}`) so the dispatcher answers
-   *  the 404 with that detail.  Unset on the mutating domain-service path,
-   *  whose callers only know the bare `{:error, :not_found}` term. */
+   *  the 404 with that detail.  Unset where
+   *  the callers only know the bare `{:error, :not_found}` term. */
   tagGetByIdMiss?: boolean;
   /** Variant-`match` binding side-channel (variant-match.md) — maps a bound
    *  name to its `case`-clause pattern variable while rendering an arm value. */
@@ -192,7 +192,7 @@ export interface RenderCtx {
    *  tier, or undefined when the renderer has no domain-service index (unit
    *  tests / paths that never call a service) → falls back to the pure module
    *  shape, so a non-workflow render context is byte-identical to before. */
-  domainServiceTier?: (service: string, op: string) => "pure" | "reading" | "mutating" | undefined;
+  domainServiceTier?: (service: string, op: string) => "pure" | "reading" | undefined;
   /** Fully-qualified context module (`Api.Accounts`) a single-context
    *  `reading` service fn is emitted onto, used to render the CALL site
    *  (`Api.Accounts.is_email_available(holder)`).  Threaded by the workflow

@@ -27,8 +27,8 @@ system VoParamInvariant {
       }
       workflow openLot {
         create(label: string, s: Span): Lot id {
-          let l = Lot.create(label: label, span: s)
-          return l.id
+          let l: Lot id = send CreateLotCommand { label: label, span: s }
+          return l
         }
       }
     }

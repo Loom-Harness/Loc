@@ -417,7 +417,7 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
       // "domain-service"` + the structured `serviceRef` — backends emit a real
       // call without re-resolving, and the `infra-call-from-aggregate` validator
       // gate (which scans for `callKind === "domain-service"`) can see a
-      // reading/mutating service reached from inside an aggregate body.  Checked
+      // reading service reached from inside an aggregate body.  Checked
       // before the generic chained-call path so a service name isn't mistaken
       // for an aggregate-local receiver.
       if (lv.call && lv.tail.length === 1 && !env.locals.has(lv.head)) {
@@ -483,12 +483,11 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
       //     in-scope local — receiver stays an `unknown` ref / string types, as
       //     before;
       //   - a `param.op(args)` call on an in-scope aggregate-typed LOCAL
-      //     (`src.withdraw(amount)` — the domain-services.md rev. 4 mutating
-      //     tier).  When the head names a local, RESOLVE it so the receiver
+      //     (`src.withdraw(amount)`).  When the head names a local, RESOLVE it so the receiver
       //     carries its real `refKind` (`param`/`let`) and entity type — the IR
       //     stays fully resolved (architecture invariant: backends never
-      //     re-resolve), and the domain-service tier classifier can see that the
-      //     call targets a mutating op on a passed-in aggregate.
+      //     re-resolve), and the validator can refuse the call in a domain
+      //     service body (`loom.domain-service-changes-aggregate`).
       if (lv.call && lv.tail.length > 0) {
         const headLocal = env.locals.get(lv.head);
         const stringType: TypeIR = { kind: "primitive", name: "string" };

@@ -30,13 +30,15 @@ system Shop {
                 }
                 derived display: string = "Order"
             }
+            command CreateOrder { customerId: Customer id  status: OrderStatus  placedAt: datetime }
+            commandHandler CreateOrder(cmd: CreateOrder): Order id {
+              let o = Order.create(customerId: cmd.customerId, status: cmd.status, placedAt: cmd.placedAt)
+              return o.id
+            }
+
             workflow placeOrder {
                 create(customerId: Customer id) {
-                    let order = Order.create(
-                        customerId: customerId,
-                        status: Draft,
-                        placedAt: now()
-                    )
+                    send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
                 }
             }
         }

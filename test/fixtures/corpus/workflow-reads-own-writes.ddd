@@ -30,37 +30,33 @@ system WorkflowReadsOwnWrites {
       // The second read sees the first change: qty + 2, not + 1.
       workflow ReadTwice {
         create(o: Order id) {
-          if let first = Order.find(o) { first.touch() }
+          if let first = Order.find(o) { send TouchOrderCommand { id: first.id } }
           let again = Order.find(o)
-          if let a = again { a.touch() }
+          if let a = again { send TouchOrderCommand { id: a.id } }
         }
       }
 
       // The same on a versioned row: both changes, one write, no 409.
       workflow ReadNoteTwice {
         create(id: Note id) {
-          let first = Note.get(id)
-          first.touch()
-          let again = Note.get(id)
-          again.touch()
+          send TouchNoteCommand { id: id }
+          send TouchNoteCommand { id: id }
         }
       }
 
       // A list read returns the body's own copies as well.
       workflow TouchThenList {
         create(o: Order id, code: string) {
-          let first = Order.get(o)
-          first.touch()
-          for each in Order.all(WithCode(code), page: { offset: 0, limit: 50 }) { each.touch() }
+          send TouchOrderCommand { id: o }
+          for each in Order.all(WithCode(code), page: { offset: 0, limit: 50 }) { send TouchOrderCommand { id: each.id } }
         }
       }
 
       // A created row is found by its id before the end write.
       workflow CreateThenRead {
         create(code: string) {
-          let made = Order.create(code: code, qty: 0)
-          let found = Order.get(made.id)
-          found.touch()
+          let made: Order id = send CreateOrderCommand { code: code, qty: 0 }
+       send TouchOrderCommand { id: made }
         }
       }
     }

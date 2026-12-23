@@ -81,7 +81,7 @@ system HeexShowcase {
 
       workflow PlaceOrder {
         create(code: string) {
-          let c = Customer.create(name: code)
+          send CreateCustomerCommand { name: code }
         }
       }
     }

@@ -199,15 +199,17 @@ describe("parsing & validation of examples", () => {
         }
         event OrderPlaced { order: Order id, at: datetime }
 
+        command CreateOrder { customerId: Customer id  status: OrderStatus  placedAt: datetime }
+        commandHandler CreateOrder(cmd: CreateOrder): Order id {
+          let o = Order.create(customerId: cmd.customerId, status: cmd.status, placedAt: cmd.placedAt)
+          return o.id
+        }
+
         workflow placeOrder {
       create(customerId: Customer id, placedAt: datetime) {
           let customer = Customer.get(customerId)
-          let order = Order.create(
-            customerId: customerId,
-            status: Draft,
-            placedAt: placedAt
-          )
-          emit OrderPlaced { order: order.id, at: placedAt }
+          let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: placedAt }
+          emit OrderPlaced { order: order, at: placedAt }
         }
     }
 

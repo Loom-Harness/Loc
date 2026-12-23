@@ -53,10 +53,16 @@ system Acme {
         orderRef: Orders.Order id
         status: string
       }
+      command CreateShipment { orderRef: Orders.Order id  status: string }
+      commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+        let o = Shipment.create(orderRef: cmd.orderRef, status: cmd.status)
+        return o.id
+      }
+
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
-          let s = Shipment.create(orderRef: p.order, status: "Pending")
+          send CreateShipment { orderRef: p.order, status: "Pending" }
         }
       }
     }
@@ -186,10 +192,16 @@ system Acme {
         orderRef: Order id
         status: string
       }
+      command CreateShipment { orderRef: Order id  status: string }
+      commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+        let o = Shipment.create(orderRef: cmd.orderRef, status: cmd.status)
+        return o.id
+      }
+
       workflow Fulfil {
         orderId: Order id
         create(p: OrderPlaced) by p.order {
-          let s = Shipment.create(orderRef: p.order, status: "Pending")
+          send CreateShipment { orderRef: p.order, status: "Pending" }
         }
       }
     }
@@ -255,10 +267,16 @@ ${channels}
         orderRef: Order id
         status: string
       }
+      command CreateShipment { orderRef: Order id  status: string }
+      commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+        let o = Shipment.create(orderRef: cmd.orderRef, status: cmd.status)
+        return o.id
+      }
+
       workflow Fulfil {
         orderId: Order id
         create(p: OrderPlaced) by p.order {
-          let s = Shipment.create(orderRef: p.order, status: "Pending")
+          send CreateShipment { orderRef: p.order, status: "Pending" }
         }
       }
     }

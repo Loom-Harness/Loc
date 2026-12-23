@@ -114,13 +114,19 @@ subdomain Inventory {
     criterion StockItemsByProduct(productId: Product id) of StockItem = this.productId == productId
     criterion StockMovementsByProduct(productId: Product id) of StockMovement = this.productId == productId
 
+    command MarkCountedStockItem { id: StockItem id }
+    commandHandler MarkCountedStockItem(cmd: MarkCountedStockItem) {
+      let o = StockItem.get(cmd.id)
+      o.markCounted()
+    }
+
     // Non-transactional cycle-count sweep: page a warehouse's stock and
     // stamp each row's count time (per-iteration save commits as it goes).
     workflow recountWarehouse {
       create(w: Warehouse id) {
         let items = StockItem.all(ItemsToRecount(w), page: { offset: 0, limit: 100 })
         for s in items {
-          s.markCounted()
+          send MarkCountedStockItem { id: s.id }
         }
       }
     }

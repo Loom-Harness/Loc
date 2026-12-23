@@ -83,7 +83,7 @@ system S {
       }
       workflow Pay {
         create(total: Cost) {
-          let o = Order.create(sku: "x", placedAt: now())
+          send CreateOrderCommand { sku: "x", placedAt: now() }
         }
       }
     }

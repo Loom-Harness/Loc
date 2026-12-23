@@ -95,6 +95,7 @@ import {
 } from "./route-scope.js";
 import { usesTestClock } from "./test-clock.js";
 import { usesSendFaults, usesSettle } from "./test-delivery.js";
+import { sentHandlers } from "./workflow-route-status.js";
 
 /** Which surface an entry belongs to.
  *
@@ -780,7 +781,15 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
           tenancy: callerTenant,
           gates: workflowGates(wf.statements, ctx, "start"),
           owner,
-          checks: bodyLadder(workflowGates(wf.statements, ctx, "start")),
+          // The gates of a handler the body sends to refuse this route's
+          // caller, so the ladder names them; the route's own gates alone say
+          // whether it is open to a caller who is not signed in.
+          checks: bodyLadder([
+            ...workflowGates(wf.statements, ctx, "start"),
+            ...sentHandlers(wf, contexts).flatMap((s) =>
+              routedGates(s.routed, s.context).map((g) => g.expr),
+            ),
+          ]),
           maskPoints: responsePoints(wf.returnType, ctx, contexts),
           rowScopes: bodyTargets(
             ctx,

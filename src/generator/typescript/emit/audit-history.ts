@@ -46,7 +46,7 @@ import { authModule, NODE_MODULES } from "../layout.js";
 import { renderTsExpr } from "../render-expr.js";
 import { canonicalIsoExpr } from "../repository-wire-builder.js";
 import { TT } from "../ts-symbols.js";
-import { historyRowOf, historyTableOf } from "./history-tables.js";
+import { HISTORY_ROWS_OF, historyTableOf } from "./history-tables.js";
 
 /** Name of the per-aggregate row → wire-entry mapper emitted into the route
  *  file. */
@@ -335,42 +335,69 @@ export function historySelectStatement(
    *  operators in the importing module — the store read names them. */
   refs: { schema: string; and: string; eq: string },
 ): string[] {
-  if (historySource(agg) === "audit-entries") return auditEntriesSelect(agg, refs);
-  if (usingMikro) {
-    return [
-      `const __rows = await db.find(${historyRowOf("audit", context, agg.name)}, { targetType: ${JSON.stringify(agg.name)}, targetId: id }, { orderBy: { at: "asc" } });`,
-    ];
-  }
-  const table = historyTableOf("audit", context, agg.name, "schema");
-  return [
-    `const __rows = await db`,
-    `  .select()`,
-    `  .from(${table})`,
-    `  .where(and(eq(${table}.targetType, ${JSON.stringify(agg.name)}), eq(${table}.targetId, id)))`,
-    `  .orderBy(${table}.at);`,
-  ];
+  const entries = historySource(agg) === "audit-entries";
+  const typed = entries ? ": AuditHistoryRow[]" : "";
+  // The routes module imports the names of the `audit_records` read by hand.
+  const [first, ...rest] = historyRowsExpr(context, agg, usingMikro, {
+    ...(entries ? refs : { and: "and", eq: "eq", schema: "schema" }),
+    db: "db",
+    id: "id",
+    rows: HISTORY_ROWS_OF.audit,
+  });
+  return [`const __rows${typed} = ${first}`, ...rest];
 }
 
-/** A change-audited aggregate's history: the `change` entries of the row in
- *  the context's built-in `audit_entries` table, oldest first, as the rows the
- *  shared mapper diffs.  The entry's `commandId` is the operation id.
- *  Observers render on the drizzle save only
- *  (`loom.observe-persistence-unsupported` refuses MikroORM), so this read is
- *  drizzle's. */
-function auditEntriesSelect(
+/** How a module that reads history rows spells what the read names. */
+export interface HistoryReadSpelling {
+  readonly schema: string;
+  readonly and: string;
+  readonly eq: string;
+  readonly db: string;
+  /** The row's id, as text. */
+  readonly id: string;
+  /** The MikroORM row-entity lookup (`auditRecordRowOf`). */
+  readonly rows: string;
+}
+
+/** The read of one row's history as an expression over several lines, the last
+ *  one closing the statement. */
+export function historyRowsExpr(
+  context: string,
   agg: EnrichedAggregateIR,
-  refs: { schema: string; and: string; eq: string },
+  usingMikro: boolean,
+  { schema, and, eq, db, id, rows }: HistoryReadSpelling,
 ): string[] {
-  const table = `${refs.schema}.auditEntries`;
-  const { and, eq } = refs;
+  const type = JSON.stringify(agg.name);
+  // A change-audited aggregate's history: the `change` entries of the row in
+  // the context's built-in `audit_entries` table, as the rows the shared mapper
+  // diffs.  The entry's `commandId` is the operation id.
+  // Observers render on the drizzle save only
+  // (`loom.observe-persistence-unsupported` refuses MikroORM), so this read is
+  // drizzle's.
+  if (historySource(agg) === "audit-entries") {
+    const table = `${schema}.auditEntries`;
+    return [
+      "(",
+      `  await ${db}`,
+      `    .select()`,
+      `    .from(${table})`,
+      `    .where(${and}(${eq}(${table}.kind, ${JSON.stringify(CHANGE_KIND)}), ${eq}(${table}.targetType, ${type}), ${eq}(${table}.targetId, ${id})))`,
+      `    .orderBy(${table}.at)`,
+      `).map((r) => ({ auditId: r.id, operationId: r.commandId, action: r.action, actor: r.actor, before: r.before, after: r.after, at: r.at, correlationId: r.correlationId }));`,
+    ];
+  }
+  if (usingMikro) {
+    return [
+      `await ${db}.find(${rows}.${context}.${agg.name}, { targetType: ${type}, targetId: ${id} }, { orderBy: { at: "asc" } });`,
+    ];
+  }
+  const table = historyTableOf("audit", context, agg.name, schema);
   return [
-    `const __rows: AuditHistoryRow[] = (`,
-    `  await db`,
-    `    .select()`,
-    `    .from(${table})`,
-    `    .where(${and}(${eq}(${table}.kind, ${JSON.stringify(CHANGE_KIND)}), ${eq}(${table}.targetType, ${JSON.stringify(agg.name)}), ${eq}(${table}.targetId, id)))`,
-    `    .orderBy(${table}.at)`,
-    `).map((r) => ({ auditId: r.id, operationId: r.commandId, action: r.action, actor: r.actor, before: r.before, after: r.after, at: r.at, correlationId: r.correlationId }));`,
+    `await ${db}`,
+    `  .select()`,
+    `  .from(${table})`,
+    `  .where(${and}(${eq}(${table}.targetType, ${type}), ${eq}(${table}.targetId, ${id})))`,
+    `  .orderBy(${table}.at);`,
   ];
 }
 

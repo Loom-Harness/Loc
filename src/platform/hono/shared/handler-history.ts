@@ -1,84 +1,187 @@
 // What a handler's body announces about its writes: the log line and counter of
 // each domain operation, and the provenance lineage of each provenanced save, spelled as the derived routes
 // spell them (`routes-builder.ts`) and decided by the plan
-// (`ir/plan/handler-observation.ts`, `ir/plan/handler-audit.ts`).
+// (`ir/plan/handler-observation.ts`, `ir/plan/handler-audit.ts`).  A
+// change-audited row is recorded by the save itself, through its observers.
 //
-// An aggregate the body saves at exit is announced right after that save, so a
-// failed save leaves no line and no row behind; one saved anywhere else is announced where the statement runs.
+// Every write is announced after the save that persists it, wherever that save
+// stands (`ir/plan/after-save.ts`): a failed save leaves no line behind.  This module therefore
+// spells the handler's saves too, the exit's and every block's.
 
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
-import { afterSavePlacement } from "../../../generator/_workflow/after-save.js";
-import type { WorkflowStmtTarget } from "../../../generator/_workflow/stmt-target.js";
+import type { LiveWorkflowStmtTarget } from "../../../generator/_workflow/stmt-target.js";
 import { historyTableOf } from "../../../generator/typescript/emit/history-tables.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
-import { provenancedSaves } from "../../../ir/plan/handler-audit.js";
+import { type AnnouncingSave, announcementPlan } from "../../../ir/plan/after-save.js";
+import { leavesLineage } from "../../../ir/plan/handler-audit.js";
 import type { ObservedOperation } from "../../../ir/plan/handler-observation.js";
 import type { SaveEntry } from "../../../ir/plan/workflow-saves.js";
 import type { BoundedContextIR, WorkflowStmtIR } from "../../../ir/types/loom-ir.js";
 
-/** Where the lineage rows go. */
+/** Where the rows go and how a repository projects an aggregate. */
 export interface HistoryScope {
   /** The persistence handle the rows insert through: `tx`, never `db`, because
    *  the rows commit with the write. */
   readonly handle: string;
+  /** Repository name → the variable that holds it (`repoHandles`). */
+  readonly handleOf: (repoName: string) => string;
   readonly usingMikro: boolean;
 }
 
 export interface HandlerAnnouncer {
-  /** `target`, announcing what each statement writes. */
-  wrap(target: WorkflowStmtTarget): WorkflowStmtTarget;
-  /** The lines that follow the exit save of `name`, at `indent`. */
-  afterSave(name: string, indent: string): string[];
+  /** `target`, saving and announcing what each statement writes. */
+  wrap(target: LiveWorkflowStmtTarget): LiveWorkflowStmtTarget;
+  /** The queues the rendered body fills, declared ahead of it.  Ask once the
+   *  body is rendered. */
+  queues(indent: string): string[];
+  /** The exit saves, each followed by what it announces. */
+  exitSaves(saves: readonly SaveEntry[], indent: string): string[];
 }
 
-/** The announcer of a handler body whose exit saves are `saves`. */
-export function handlerAnnouncer(saves: readonly SaveEntry[]): HandlerAnnouncer {
-  const { place, afterSave } = afterSavePlacement(saves);
+/** Lines at an indent chosen when they are placed. */
+type Lines = (indent: string) => string[];
+
+/** The announcer of a handler body whose end saves are `saves`. */
+export function handlerAnnouncer(
+  ctx: Pick<BoundedContextIR, "name" | "aggregates">,
+  stmts: readonly WorkflowStmtIR[],
+  saves: readonly SaveEntry[],
+  scope: HistoryScope,
+): HandlerAnnouncer {
+  const plan = announcementPlan(stmts, saves);
+  const lineage = leavesLineage(stmts, ctx);
+  /** What each write announces after its save, until the save is rendered. */
+  const held = new Map<WorkflowStmtIR, Lines[]>();
+  const queued = new Set<AnnouncingSave>();
+  const queue = (s: AnnouncingSave): string => `__afterSave${s.index}`;
+  let seq = 0;
+
+  /** `lines` where the plan announces the write `st`: held for its save, or
+   *  queued when the save stands outside the block `st` runs in. */
+  const place = (st: WorkflowStmtIR, lines: Lines, indent: string): string[] => {
+    const at = plan.savesOf(st);
+    if (at.length === 0) return lines(indent);
+    const outer = at.find((s) => s.queued);
+    if (outer) {
+      queued.add(outer);
+      return [
+        `${indent}${queue(outer)}.push(async () => {`,
+        ...lines(`${indent}  `),
+        `${indent}});`,
+      ];
+    }
+    held.set(st, [...(held.get(st) ?? []), lines]);
+    return [];
+  };
+
+  const announce = (at: AnnouncingSave | undefined, indent: string): string[] => {
+    if (!at) return [];
+    if (at.queued) {
+      return queued.has(at)
+        ? [`${indent}for (const announce of ${queue(at)}.splice(0)) await announce();`]
+        : [];
+    }
+    return at.writes.flatMap((w) => (held.get(w) ?? []).flatMap((l) => l(indent)));
+  };
+
+  const saveLines = (e: SaveEntry, at: AnnouncingSave | undefined, indent: string): string[] => [
+    `${indent}await ${scope.handleOf(e.repoName)}.save(${DOMAIN_NAMES.ts.binding(e.name)});`,
+    ...announce(at, indent),
+    ...(lineage(e) ? provenanceFlushLines(e, seq++, indent, scope, ctx.name) : []),
+  ];
+
+  /** `lines`, a block's rendered body, then the saves the block owes. */
+  const saved = (
+    lines: string[],
+    list: readonly WorkflowStmtIR[] | undefined,
+    owed: readonly SaveEntry[],
+    indent: string,
+  ): string[] => [
+    ...lines,
+    ...owed.flatMap((e) => saveLines(e, plan.atEnd(list ?? [], e.name), `${indent}  `)),
+  ];
 
   return {
-    afterSave,
+    exitSaves: (owed, indent) =>
+      owed.flatMap((e) => saveLines(e, plan.atEnd(stmts, e.name), indent)),
+    queues: (indent) =>
+      [...queued].map((s) => `${indent}const ${queue(s)}: (() => Promise<void>)[] = [];`),
     wrap: (target) => ({
       ...target,
-      // A save the plan moves ahead of a loop (parents first) takes the
-      // audit rows that would have followed it at the exit.
-      saveBefore: (entries, indent) => [
-        ...target.saveBefore(entries, indent),
-        ...entries.flatMap((e) => afterSave(e.name, indent)),
-      ],
-      observe: (op: ObservedOperation, indent) => {
+      saveBefore: (entries, indent) => entries.flatMap((e) => saveLines(e, plan.early(e), indent)),
+      // Each block's saves are rendered into its body, so the target finds none
+      // left to add.
+      forEach: (st, indent, body) =>
+        target.forEach(
+          { ...st, savesPerIteration: [] },
+          indent,
+          saved(body, st.body, st.savesPerIteration, indent),
+        ),
+      if: (st, indent, then, other) =>
+        target.if(
+          { ...st, savesInElse: [], savesInThen: [] },
+          indent,
+          saved(then, st.thenBody, st.savesInThen, indent),
+          saved(other, st.elseBody, st.savesInElse, indent),
+        ),
+      ifLet: (st, indent, then, other) =>
+        target.ifLet(
+          { ...st, savesInElse: [], savesInThen: [] },
+          indent,
+          saved(then, st.thenBody, st.savesInThen, indent),
+          saved(other, st.elseBody, st.savesInElse, indent),
+        ),
+      variantMatch: (st, indent, arms, other) =>
+        target.variantMatch(
+          { ...st, arms: st.arms.map((a) => ({ ...a, savesInArm: [] })), savesInElse: [] },
+          indent,
+          st.arms.map((a, i) => saved(arms[i]!, a.body, a.savesInArm, indent)),
+          saved(other, st.elseBody, st.savesInElse, indent),
+        ),
+      withTenant: (st, indent, body) =>
+        target.withTenant(
+          { ...st, savesInScope: [] },
+          indent,
+          saved(body, st.body, st.savesInScope, indent),
+        ),
+      withUser: (st, indent, body) =>
+        target.withUser(
+          { ...st, savesInScope: [] },
+          indent,
+          saved(body, st.body, st.savesInScope, indent),
+        ),
+      observe: (op: ObservedOperation, indent, st) => {
         const subject = `${DOMAIN_NAMES.ts.binding(op.subject)}.id as string`;
         const fields =
           op.event === "aggregateCreated"
             ? `aggregate: ${JSON.stringify(op.aggregate)}, id: ${subject}`
             : `aggregate: ${JSON.stringify(op.aggregate)}, op: ${JSON.stringify(op.op)}, id: ${subject}`;
-        return place(
-          op.subject,
-          op.announce,
-          (i) => [
-            `${i}${renderHonoStoreLogCall(op.event, fields, T.requestLog)}`,
-            `${i}${T.recordDomainOperation}(${JSON.stringify(op.aggregate)}, ${JSON.stringify(op.op)});`,
-          ],
-          indent,
-        );
+        const line: Lines = (i) => [
+          `${i}${renderHonoStoreLogCall(op.event, fields, T.requestLog)}`,
+          `${i}${T.recordDomainOperation}(${JSON.stringify(op.aggregate)}, ${JSON.stringify(op.op)});`,
+        ];
+        return op.announce === "after" ? place(st, line, indent) : line(indent);
       },
     }),
   };
 }
 
-/** The lineage a provenanced exit save drains into `provenance_records`, at
- *  `indent`, right after its save. */
+/** The lineage a provenanced save drains into `provenance_records`, at
+ *  `indent`, right after it.  `n` tells the locals of two saves in one block
+ *  apart. */
 function provenanceFlushLines(
   save: SaveEntry,
+  n: number,
   indent: string,
   scope: HistoryScope,
   context: string,
 ): string[] {
   const v = DOMAIN_NAMES.ts.binding(save.name);
   return [
-    `${indent}const __prov_${v} = ${v}.drainProv();`,
-    `${indent}const __provCtx_${v} = ${T.requestContext}();`,
-    `${indent}for (const t of __prov_${v}) {`,
+    `${indent}const __prov${n} = ${v}.drainProv();`,
+    `${indent}const __provCtx${n} = ${T.requestContext}();`,
+    `${indent}for (const t of __prov${n}) {`,
     scope.usingMikro
       ? `${indent}  await ${scope.handle}.insert(${T.provenanceRecordRowOf}.${context}.${save.aggName}, {`
       : `${indent}  await ${scope.handle}.insert(${historyTableOf("provenance", context, save.aggName, `${T.schema}`)}).values({`,
@@ -89,33 +192,14 @@ function provenanceFlushLines(
     `${indent}    inputs: t.inputs,`,
     `${indent}    computedValue: t.computedValue,`,
     `${indent}    at: new Date(),`,
-    `${indent}    correlationId: __provCtx_${v}?.correlationId ?? null,`,
-    `${indent}    scopeId: __provCtx_${v}?.scopeId ?? null,`,
-    `${indent}    actorId: __provCtx_${v}?.actorId ?? null,`,
-    `${indent}    parentId: __provCtx_${v}?.parentId ?? null,`,
+    `${indent}    correlationId: __provCtx${n}?.correlationId ?? null,`,
+    `${indent}    scopeId: __provCtx${n}?.scopeId ?? null,`,
+    `${indent}    actorId: __provCtx${n}?.actorId ?? null,`,
+    `${indent}    parentId: __provCtx${n}?.parentId ?? null,`,
     `${indent}  });`,
     `${indent}}`,
-    `${indent}if (__prov_${v}.length > 0) {`,
-    `${indent}  ${renderHonoStoreLogCall("provenanceRecorded", `aggregate: ${JSON.stringify(save.aggName)}, count: __prov_${v}.length`, T.requestLog)}`,
+    `${indent}if (__prov${n}.length > 0) {`,
+    `${indent}  ${renderHonoStoreLogCall("provenanceRecorded", `aggregate: ${JSON.stringify(save.aggName)}, count: __prov${n}.length`, T.requestLog)}`,
     `${indent}}`,
   ];
-}
-
-/** The exit saves of a body, each followed by what it announces and its
- *  provenance lineage. */
-export function exitSaveLines(
-  saves: readonly SaveEntry[],
-  stmts: readonly WorkflowStmtIR[],
-  indent: string,
-  announcer: HandlerAnnouncer,
-  scope: HistoryScope,
-  ctx: Pick<BoundedContextIR, "name" | "aggregates">,
-  save: (s: SaveEntry) => string,
-): string[] {
-  const flushed = new Set(provenancedSaves(saves, stmts, ctx).map((s) => s.name));
-  return saves.flatMap((s) => [
-    `${indent}${save(s)}`,
-    ...announcer.afterSave(s.name, indent),
-    ...(flushed.has(s.name) ? provenanceFlushLines(s, indent, scope, ctx.name) : []),
-  ]);
 }

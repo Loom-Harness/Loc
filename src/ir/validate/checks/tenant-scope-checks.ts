@@ -5,7 +5,8 @@
 //   loom.tenantless-tenant-work     a tenant-less body does tenant work outside
 //                                   a `with currentTenant = … { … }` block: creates a
 //                                   tenant-owned row (`#create`), raises a tenant
-//                                   event (`#emit`), sends (`#send`), or — in a
+//                                   event (`#emit`), sends a command that may do
+//                                   either (`#send`), or — in a
 //                                   reaction to a `crossTenant` event — reads a
 //                                   tenant-owned aggregate without `ignoring
 //                                   tenantOwned` (`#read`; a timer's read is
@@ -20,6 +21,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import {
   isCrossTenantEvent,
+  sendIsTenantFree,
   type TenantlessBody,
   tenantlessBodies,
 } from "../../plan/tenant-scope.js";
@@ -105,6 +107,7 @@ function checkTenantlessBody(
           );
         return;
       case "send":
+        if (s.context === ctx.name && sendIsTenantFree(s.record, ctx, sys)) return;
         work(
           diagMessage("loom.tenantless-tenant-work#send", {
             reactor: body.label,

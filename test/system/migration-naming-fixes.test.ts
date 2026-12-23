@@ -31,7 +31,13 @@ system R { subdomain S { context A {
   aggregate P is optimisticallyConcurrent, has crud { name: string  derived display: string = name  operation go() { emit Went { p: id } } }
   aggregate R2 is optimisticallyConcurrent { p: P id  unique (p) }
   event Went { p: P id }
-  workflow replicatePolicies { p: P id  create(e: Went) by e.p { let r = R2.create(p: e.p) } }
+  command CreateR2 { p: P id }
+  commandHandler CreateR2(cmd: CreateR2): R2 id {
+    let o = R2.create(p: cmd.p)
+    return o.id
+  }
+
+  workflow replicatePolicies { p: P id  create(e: Went) by e.p { send CreateR2 { p: e.p } } }
   workflow fulfillOrder { p: P id  create(e: Went) by e.p { } }
 } }
   storage primary { type: postgres }

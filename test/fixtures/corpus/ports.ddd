@@ -62,7 +62,7 @@ system Ports {
           match r {
             ChargeRef c => {
               PaymentGateway.notify(ref: c.ref)
-              let rc = Receipt.create(ref: c.ref)
+              send CreateReceiptCommand { ref: c.ref }
             }
             CardDeclined d => { }
           }

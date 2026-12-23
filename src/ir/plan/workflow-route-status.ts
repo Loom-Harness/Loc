@@ -16,8 +16,10 @@ import { errorStatuses } from "../util/openapi-errors.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { errorVariantResponse, wireStatusResolver } from "../util/wire-policy.js";
 import { commandCreateEntryResult, commandCreateResult } from "../util/workflow-command-route.js";
-import { callGates } from "./gate-ladder.js";
+import { callGates, routedGates } from "./gate-ladder.js";
 import { referencedDeleteAnswer, workflowReachesDelete } from "./referenced-delete.js";
+import { type RoutedHandler, sentHandler } from "./route-handler.js";
+import { sendsIn } from "./workflow-sends.js";
 
 /** The rung resolver every route of `ctx` threads into `errorStatuses`. */
 export function routeStatusResolver(
@@ -46,20 +48,56 @@ export function workflowEntryErrorStatuses(wf: WorkflowIR, ctx: BoundedContextIR
 }
 
 /** Every non-2xx status the workflow's command route declares, ascending and
- *  de-duplicated. */
-export function workflowRouteErrorStatuses(wf: WorkflowIR, ctx: BoundedContextIR): number[] {
+ *  de-duplicated.  `contexts` are those the body's sends resolve among: the
+ *  deployable's, or `ctx` alone when it is their merged view. */
+export function workflowRouteErrorStatuses(
+  wf: WorkflowIR,
+  ctx: BoundedContextIR,
+  contexts: readonly BoundedContextIR[] = [ctx],
+): number[] {
   // A create or `remove` in the body runs the aggregate's lifecycle gates, so it answers 403
   // like a `requires` of the body's own.
-  const guarded = workflowIsGuarded(wf) || callIsGated(wf, ctx);
+  // So does the handler of a command it sends, which answers the route's caller.
+  const sent = sentHandlers(wf, contexts);
+  const guarded =
+    workflowIsGuarded(wf) ||
+    callIsGated(wf, ctx) ||
+    sent.some(({ routed, context }) => routedGates(routed, context).length > 0);
   const base = errorStatuses("workflow", guarded, routeStatusResolver(ctx), {
-    readsAggregate: workflowCanAnswerNotFound(wf, ctx),
+    readsAggregate:
+      workflowCanAnswerNotFound(wf, ctx) ||
+      sent.some(({ routed, context }) => workflowCanAnswerNotFound(routed.handler, context)),
   });
   // A body that sends to a deleting handler answers its still-referenced
   // refusal (`referenced-delete.ts`).
-  const referenced = workflowReachesDelete(wf, [ctx]) ? [referencedDeleteAnswer(ctx).status] : [];
+  const referenced = workflowReachesDelete(wf, contexts)
+    ? [referencedDeleteAnswer(ctx).status]
+    : [];
   return [...new Set([...base, ...referenced, ...workflowEntryErrorStatuses(wf, ctx)])].sort(
     (a, b) => a - b,
   );
+}
+
+/** The handlers the workflow's command body sends to, once each, with the
+ *  context that hosts each: a refusal or a missing row of theirs is the answer
+ *  of this route.  A record resolves in its declaring context when that is
+ *  among `contexts`, else in a merged context (a deployable's union, which
+ *  keeps one member's name) that hosts the handler. */
+export function sentHandlers(
+  wf: WorkflowIR,
+  contexts: readonly BoundedContextIR[],
+): { routed: RoutedHandler; context: BoundedContextIR }[] {
+  const out = new Map<string, { routed: RoutedHandler; context: BoundedContextIR }>();
+  for (const send of sendsIn(wf.statements)) {
+    const named = contexts.find((c) => c.name === send.context);
+    for (const context of named ? [named] : contexts) {
+      const routed = sentHandler(context, send.record);
+      if (!routed) continue;
+      out.set(`${send.context}.${send.record}`, { routed, context });
+      break;
+    }
+  }
+  return [...out.values()];
 }
 
 /** True when a `remove` or (on a live backend, `readsBeforeWrites`) a create of

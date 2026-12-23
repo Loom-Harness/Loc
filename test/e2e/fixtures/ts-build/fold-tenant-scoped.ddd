@@ -45,8 +45,7 @@ system FoldTenancy {
 
       workflow topUp {
         create(l: Ledger id, a: Acct id, amount: int) {
-          let ledger = Ledger.get(l)
-          ledger.deposit(a, amount)
+          send DepositLedgerCommand { id: l, acct: a, amount: amount }
         }
       }
 

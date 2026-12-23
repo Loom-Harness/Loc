@@ -44,12 +44,13 @@
 //     every tenant (`ignoring tenantOwned`: the tenant switcher's feed); `routes`
 //     mounts it tenant-less, `route GET "/me/memberships" -> Ctx.MyMemberships`
 //   workflow HFounding — with `founderRole: F`, on <Registry>Founded: unless
-//     the tenant names no owner, `H.create(email: e.owner, role: F)` inside `with
+//     the tenant names no owner, `send HInviteFounder` inside `with
 //     currentTenant = e.tenant { … }`, so the founder's invite is a row
-//     of the new tenant
+//     of the new tenant; its handler runs `H.create(email, role: F)`
 //   workflow HEraseEverywhere — on HUserErased, reads every membership of that
-//     user across tenants (`ignoring tenantOwned`) and runs `erase()` on each
-//     inside `with currentTenant = m.tenantId { … }`, the row's own tenant
+//     user across tenants (`ignoring tenantOwned`) and sends `HEraseOne` for each
+//     inside `with currentTenant = m.tenantId { … }`, the row's own
+//     tenant; its handler loads the row and runs `erase()`
 //
 // The permission `P` and the policy `R` are the author's and are not emitted.
 // Every member is an ordinary declaration: a same-named authored one wins
@@ -74,6 +75,8 @@ import {
   callExpr,
   callStmt,
   cloneTypeRef,
+  command,
+  commandHandler,
   create,
   criterionDecl,
   defineMacro,
@@ -103,6 +106,7 @@ import {
   requiresStmt,
   returnStmt,
   selfId,
+  sendStmt,
   stringLit,
   withStmt,
   workflowCreate,
@@ -122,6 +126,8 @@ function names(host: string) {
     feed: MEMBERSHIP_FEED_HANDLER,
     workflow: `${host}EraseEverywhere`,
     founding: `${host}Founding`,
+    eraseOne: `${host}EraseOne`,
+    inviteFounder: `${host}InviteFounder`,
   };
 }
 
@@ -376,6 +382,21 @@ export default defineMacro({
         ),
         returnStmt(nameRef("r")),
       ]),
+      command(n.eraseOne, [field("member", idRef(host.name))]),
+      commandHandler(
+        `${n.eraseOne}Handler`,
+        [param("cmd", namedType(n.eraseOne))],
+        [
+          letStmt(
+            "m",
+            memberAccess(nameRef(host.name), "get", {
+              call: true,
+              args: [memberAccess(nameRef("cmd"), "member")],
+            }),
+          ),
+          callStmt(["m", "erase"]),
+        ],
+      ),
       workflowDecl(n.workflow, [
         field("erasure", idRef(n.erasure)),
         workflowCreate(
@@ -402,7 +423,7 @@ export default defineMacro({
             ),
             forStmt("m", nameRef("rows"), [
               withStmt("currentTenant", memberAccess(nameRef("m"), "tenantId"), [
-                callStmt(["m", "erase"]),
+                sendStmt(n.eraseOne, [{ name: "member", value: memberAccess(nameRef("m"), "id") }]),
               ]),
             ]),
           ],
@@ -414,7 +435,28 @@ export default defineMacro({
     if (founderRole) {
       const event = `${ctx.facts.tenancyRegistry}Founded`;
       const founded = (member: string): Expression => memberAccess(nameRef("e"), member);
+      const sent = (member: string): Expression => memberAccess(nameRef("cmd"), member);
       siblings.push(
+        command(n.inviteFounder, [
+          field("email", primType("string", { optional: true })),
+          field("role", primType("string")),
+        ]),
+        commandHandler(
+          `${n.inviteFounder}Handler`,
+          [param("cmd", namedType(n.inviteFounder))],
+          [
+            letStmt(
+              "invite",
+              memberAccess(nameRef(host.name), "create", {
+                call: true,
+                namedArgs: [
+                  { name: "email", value: sent("email") },
+                  { name: "role", value: sent("role") },
+                ],
+              }),
+            ),
+          ],
+        ),
         workflowDecl(n.founding, [
           field("tenant", idRef(ctx.facts.tenancyRegistry)),
           workflowCreate(
@@ -422,16 +464,10 @@ export default defineMacro({
             [
               ifStmt(binaryExpr(founded("owner"), "!=", nullLit()), [
                 withStmt("currentTenant", founded("tenant"), [
-                  letStmt(
-                    "invite",
-                    memberAccess(nameRef(host.name), "create", {
-                      call: true,
-                      namedArgs: [
-                        { name: "email", value: founded("owner") },
-                        { name: "role", value: nameRef(founderRole) },
-                      ],
-                    }),
-                  ),
+                  sendStmt(n.inviteFounder, [
+                    { name: "email", value: founded("owner") },
+                    { name: "role", value: nameRef(founderRole) },
+                  ]),
                 ]),
               ]),
             ],

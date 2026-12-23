@@ -21,9 +21,8 @@ system WorkflowCreatedThenGuard {
 
       workflow settle {
         create(b: Bin id, n: int) {
-          let r = Receipt.create(bin: b, left: 0)
-          let x = Bin.get(b)
-          x.take(n)
+          send CreateReceiptCommand { bin: b, left: 0 }
+          send TakeBinCommand { id: b, n: n }
         }
       }
     }

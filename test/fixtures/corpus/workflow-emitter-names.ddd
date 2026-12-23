@@ -44,31 +44,43 @@ system WorkflowEmitterNames {
       event Poked { order: Order id }
       event Rechecked { order: Order id }
 
+      command CreateSeen { origin: string  n: int }
+      commandHandler CreateSeen(cmd: CreateSeen): Seen id {
+        let o = Seen.create(origin: cmd.origin, n: cmd.n)
+        return o.id
+      }
+
       workflow Watch {
         order: Order id
         create(e: Poked) by e.order {
-          let s = Seen.create(origin: "start", n: Counting.count("a"))
+          send CreateSeen { origin: "start", n: Counting.count("a") }
         }
         on(r: Rechecked) by r.order {
-          let s = Seen.create(origin: "react", n: Counting.count("b"))
+          send CreateSeen { origin: "react", n: Counting.count("b") }
         }
+      }
+
+      command CreateSecond { n: int }
+      commandHandler CreateSecond(cmd: CreateSecond): Second id {
+        let o = Second.create(n: cmd.n)
+        return o.id
       }
 
       workflow Bill {
         order: Order id
         create(p: Poked) by p.order { }
         on(q: Rechecked) by q.order {
-          let s = Seen.create(origin: "first", n: 1)
+          send CreateSeen { origin: "first", n: 1 }
         }
         on(q: Rechecked) by q.order {
-          let s = Second.create(n: 2)
+          send CreateSecond { n: 2 }
         }
       }
 
       workflow Tally {
         create(start: Bucket id) {
           let buckets = Bucket.all(AnyBucket, page: { offset: 0, limit: 100 })
-          for b in buckets { b.visit() }
+          for b in buckets { send VisitBucketCommand { id: b.id } }
         }
       }
 

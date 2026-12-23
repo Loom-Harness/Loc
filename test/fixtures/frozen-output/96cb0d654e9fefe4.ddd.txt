@@ -54,11 +54,17 @@ system EmptyListTernary {
         mean: decimal
       }
 
+      command CreateScore { provider: Provider id  label: string  total: decimal  best: decimal  bonuses: int  mean: decimal }
+      commandHandler CreateScore(cmd: CreateScore): Score id {
+        let o = Score.create(provider: cmd.provider, label: cmd.label, total: cmd.total, best: cmd.best, bonuses: cmd.bonuses, mean: cmd.mean)
+        return o.id
+      }
+
       workflow scoreProvider {
         create(provider: Provider id): Score id {
           let p = Provider.get(provider)
-          let s = Score.create(provider: provider, label: p.name, total: Scoring.total(p), best: Scoring.best(p), bonuses: Scoring.bonuses(p), mean: Scoring.mean(p))
-          return s.id
+          let s: Score id = send CreateScore { provider: provider, label: p.name, total: Scoring.total(p), best: Scoring.best(p), bonuses: Scoring.bonuses(p), mean: Scoring.mean(p) }
+          return s
         }
       }
     }

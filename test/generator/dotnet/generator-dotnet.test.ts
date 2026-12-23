@@ -861,17 +861,18 @@ describe(".NET generator", () => {
           placedAt: datetime
         }
         event OrderPlaced { order: Order id, at: datetime }
+        command CreateOrder { customerId: Customer id  status: OrderStatus  placedAt: datetime }
+        commandHandler CreateOrder(cmd: CreateOrder): Order id {
+          let o = Order.create(customerId: cmd.customerId, status: cmd.status, placedAt: cmd.placedAt)
+          return o.id
+        }
+
         workflow placeOrder {
       create(customerId: Customer id, amount: decimal, placedAt: datetime) {
           precondition amount > 0
-          let customer = Customer.get(customerId)
-          customer.deductCredit(amount)
-          let order = Order.create(
-            customerId: customerId,
-            status: Draft,
-            placedAt: placedAt
-          )
-          emit OrderPlaced { order: order.id, at: placedAt }
+          send DeductCreditCustomerCommand { id: customerId, amount: amount }
+          let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: placedAt }
+          emit OrderPlaced { order: order, at: placedAt }
         }
     }
       }
@@ -897,11 +898,8 @@ describe(".NET generator", () => {
       /public sealed record PlaceOrderCommand\(CustomerId CustomerId, decimal Amount, DateTime PlacedAt\)/,
     );
 
-    // Handler injects both repositories + event dispatcher; statement
-    // ordering preserved; saves at exit; event drain after saves.
+    // The body guards, sends, then drains its own events.
     const handler = dotnetFile(files, "Application/Workflows/PlaceOrderHandler.cs")!;
-    expect(handler).toMatch(/private readonly ICustomerRepository _customers;/);
-    expect(handler).toMatch(/private readonly IOrderRepository _orders;/);
     expect(handler).toMatch(/private readonly IDomainEventDispatcher _events;/);
     // Literal `0` opposite a decimal-typed `command.Amount` is elaborated
     // to a decimal IR literal (`lit("decimal", "0")`) by the general
@@ -909,28 +907,11 @@ describe(".NET generator", () => {
     // (canonical C# decimal literal) — still valid C#, just more
     // type-honest than the old implicit-conversion form.
     expect(handler).toMatch(/if \(!\(command\.Amount > 0m\)\) throw new DomainException/);
-    // The load is dereferenced (`customer.DeductCredit(...)`), so the nullable
-    // `GetByIdAsync` result is guarded with `?? throw` — otherwise CS8602 under
-    // /warnaserror.  (A load that's only read to seed a `create`, like sales'
-    // `placeOrder`, stays unguarded — see dotnet-dispatch-emission.test.ts.)
-    expect(handler).toMatch(
-      /var customer = await _customers\.GetByIdAsync\(command\.CustomerId, cancellationToken\)\s*\?\? throw new AggregateNotFoundException\(\$"Customer \{command\.CustomerId\} not found"\);/,
-    );
-    expect(handler).toMatch(/customer\.DeductCredit\(command\.Amount\);/);
-    expect(handler).toMatch(
-      /var order = Order\.Create\(customerId: command\.CustomerId, status: OrderStatus\.Draft/,
-    );
     expect(handler).toMatch(/_workflowEvents\.Add\(new OrderPlaced\(/);
-    // Saves ordered: customer first (declared first), then order.
-    const saveCustIdx = handler.indexOf("await _customers.SaveAsync(customer");
-    const saveOrderIdx = handler.indexOf("await _orders.SaveAsync(order");
-    expect(saveCustIdx).toBeGreaterThan(0);
-    expect(saveOrderIdx).toBeGreaterThan(saveCustIdx);
-    // Event drain after saves.
     const drainIdx = handler.indexOf("foreach (var ev in _workflowEvents)");
-    expect(drainIdx).toBeGreaterThan(saveOrderIdx);
-    // Non-transactional: no BeginTransactionAsync.
-    expect(handler).not.toMatch(/BeginTransactionAsync/);
+    expect(drainIdx).toBeGreaterThan(handler.indexOf("CreateOrder"));
+    // The block is one transaction at the connection's own level.
+    expect(handler).toContain("BeginTransactionAsync(cancellationToken)");
 
     // Controller exposes POST /api/workflows/place_order — the served api mounts at /api.
     const ctrl = dotnetFile(files, "Api/SalesWorkflowsController.cs")!;
@@ -944,9 +925,9 @@ describe(".NET generator", () => {
     expect(ctrl).toMatch(/new PlaceOrderCommand\(\s*new CustomerId\(request\.CustomerId\)/);
   });
 
-  it("fills omitted create inputs in a workflow factory-let with their omission values", async () => {
+  it("fills omitted create inputs in a handler's factory-let with their omission values", async () => {
     // The .NET Create(...) factory takes the full canonical create-input
-    // set as required params (no C# default). A workflow `create` that
+    // set as required params (no C# default). An `Agg.create(…)` that
     // names only a subset must still supply every other create input, or
     // the call fails with CS7036. Each omitted field gets its omission
     // value: an optional → null, a `= default` → the default literal.
@@ -958,57 +939,27 @@ describe(".NET generator", () => {
           memo: string?
           rank: int = 3
         }
+        command CreateTicket { subject: string }
+        commandHandler CreateTicket(cmd: CreateTicket): Ticket id {
+          let o = Ticket.create(subject: cmd.subject)
+          return o.id
+        }
+
         workflow openTicket {
       create(subject: string) {
-          let ticket = Ticket.create(subject: subject)
+          send CreateTicket { subject: subject }
         }
     }
       }
     `),
       "dotnet",
     );
-    const handler = dotnetFile(files, "Application/Workflows/OpenTicketHandler.cs")!;
+    const handler = dotnetFile(files, "Application/Tickets/Commands/CreateTicketHandler.cs")!;
     // Provided field first, then the omitted optional (null) and the
     // omitted defaulted field (its literal) — all named, so order-free.
     expect(handler).toMatch(/Ticket\.Create\(subject: command\.Subject/);
     expect(handler).toMatch(/memo: null/);
     expect(handler).toMatch(/rank: 3/);
-  });
-
-  it("workflow op-call to a parameterless extern calls the aggregate method directly", async () => {
-    // extern (b) Phase 2: an extern op is an ordinary aggregate method (it runs
-    // preconditions, calls its `<Op>Core` hook, re-asserts invariants), so a
-    // workflow op-call is `order.Confirm()` — no injected handler, no dispatch.
-    const files = await generateBackendFiles(
-      withPlurals(`
-      context Sales {
-        enum OrderStatus { Draft, Confirmed }
-        aggregate Order {
-          customerId: string
-          status: OrderStatus
-          function isMutable(): bool = status == Draft
-          operation confirm() extern { precondition isMutable() }
-        }
-        workflow placeAndConfirm {
-      create(orderId: Order id) {
-          let order = Order.get(orderId)
-          order.confirm()
-        }
-    }
-      }
-    `),
-      "dotnet",
-    );
-    const handler = dotnetFile(files, "Application/Workflows/PlaceAndConfirmHandler.cs")!;
-
-    // Direct method call — no injected `IConfirmOrderHandler`, no dispatch dance.
-    expect(handler).toMatch(/order\.Confirm\(\);/);
-    expect(handler).not.toMatch(/IConfirmOrderHandler/);
-    expect(handler).not.toMatch(/\.HandleAsync\(/);
-    expect(handler).not.toMatch(/CheckConfirm/);
-    expect(handler).not.toMatch(/ConfirmOrderRequest/);
-    // Save still happens at workflow exit.
-    expect(handler).toMatch(/await _orders\.SaveAsync\(order, cancellationToken\);/);
   });
 
   it("auto Mediator handler for a parameterized extern calls the aggregate method with domain args", async () => {
@@ -1053,35 +1004,6 @@ describe(".NET generator", () => {
     );
   });
 
-  it("workflow op-call to a parameterized extern calls the aggregate method with cmd-param args", async () => {
-    const files = await generateBackendFiles(
-      withPlurals(`
-      context Sales {
-        aggregate Order {
-          customerId: string
-          status: string
-          function isMutable(): bool = status == "Draft"
-          operation deduct(amount: decimal) extern {
-            precondition isMutable()
-            precondition amount > 0
-          }
-        }
-        workflow chargeOrder {
-      create(orderId: Order id, amount: decimal) {
-          let order = Order.get(orderId)
-          order.deduct(amount)
-        }
-    }
-      }
-    `),
-      "dotnet",
-    );
-    const handler = dotnetFile(files, "Application/Workflows/ChargeOrderHandler.cs")!;
-    expect(handler).toMatch(/order\.Deduct\(command\.Amount\);/);
-    expect(handler).not.toMatch(/HandleAsync/);
-    expect(handler).not.toMatch(/DeductOrderRequest/);
-  });
-
   it("emits explicit IsolationLevel for transactional(level) workflows", async () => {
     const files = await generateBackendFiles(
       withPlurals(`
@@ -1097,32 +1019,27 @@ describe(".NET generator", () => {
         }
         workflow ser transactional(serializable) {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customer.get(customerId)
-          c.addCredit(amount)
+          send AddCreditCustomerCommand { id: customerId, amount: amount }
         }
     }
         workflow rr transactional(repeatableRead) {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customer.get(customerId)
-          c.addCredit(amount)
+          send AddCreditCustomerCommand { id: customerId, amount: amount }
         }
     }
         workflow ru transactional(readUncommitted) {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customer.get(customerId)
-          c.addCredit(amount)
+          send AddCreditCustomerCommand { id: customerId, amount: amount }
         }
     }
         workflow rc transactional(readCommitted) {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customer.get(customerId)
-          c.addCredit(amount)
+          send AddCreditCustomerCommand { id: customerId, amount: amount }
         }
     }
         workflow plain transactional {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customer.get(customerId)
-          c.addCredit(amount)
+          send AddCreditCustomerCommand { id: customerId, amount: amount }
         }
     }
       }
@@ -1359,9 +1276,15 @@ describe(".NET generator", () => {
                 status := "touched"
               }
             }
+            command CreateOrder { customerId: string  status: string }
+            commandHandler CreateOrder(cmd: CreateOrder): Order id {
+              let o = Order.create(customerId: cmd.customerId, status: cmd.status)
+              return o.id
+            }
+
             workflow archiveAll {
       create() requires currentUser.role == admin {
-              let o = Order.create(customerId: "c", status: "archived")
+              send CreateOrder { customerId: "c", status: "archived" }
             }
     }
           }

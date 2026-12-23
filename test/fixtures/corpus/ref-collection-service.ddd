@@ -32,11 +32,17 @@ system RefCollectionService {
         offersFirst: bool
       }
 
+      command CreateMatch { provider: Provider id  matched: int  offersFirst: bool }
+      commandHandler CreateMatch(cmd: CreateMatch): Match id {
+        let o = Match.create(provider: cmd.provider, matched: cmd.matched, offersFirst: cmd.offersFirst)
+        return o.id
+      }
+
       workflow matchProvider {
         create(provider: Provider id, first: Speciality id, second: Speciality id): Match id {
           let p = Provider.get(provider)
-          let m = Match.create(provider: provider, matched: Coverage.matched([first, second], p.specialities), offersFirst: Coverage.offers(p, first))
-          return m.id
+          let m: Match id = send CreateMatch { provider: provider, matched: Coverage.matched([first, second], p.specialities), offersFirst: Coverage.offers(p, first) }
+          return m
         }
       }
     }

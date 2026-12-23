@@ -14,11 +14,17 @@ system Acme {
     }
     context Shipping {
       aggregate Shipment is optimisticallyConcurrent { orderRef: string }
+      command CreateShipment { orderRef: string }
+      commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+        let o = Shipment.create(orderRef: cmd.orderRef)
+        return o.id
+      }
+
       workflow Fulfil {
         orderId: Orders.Order id
         create(orderId: Orders.Order id) { }
         on(e: Orders.OrderPlaced) by e.orderId {
-          let s = Shipment.create(orderRef: "from-broker")
+          send CreateShipment { orderRef: "from-broker" }
         }
       }
     }

@@ -83,7 +83,7 @@ system Shop {
         operation rename(newName: string) { name := newName }
       }
       workflow restock transactional {
-        create(sku: string, qty: int) { precondition qty > 0  let p = Product.create(name: sku, price: 0, status: Status.active, contact: Contact { email: sku, phone: sku }) }
+        create(sku: string, qty: int) { precondition qty > 0  send CreateProductCommand { name: sku, price: 0, inStock: true, status: Status.active, contact: Contact { email: sku, phone: sku } } }
       }
     }
   }

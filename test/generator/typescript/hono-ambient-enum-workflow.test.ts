@@ -24,9 +24,15 @@ const SRC = `
           title: string
           priority: Priority
         }
+        command CreateTask { title: string  priority: Priority }
+        commandHandler CreateTask(cmd: CreateTask): Task id {
+          let o = Task.create(title: cmd.title, priority: cmd.priority)
+          return o.id
+        }
+
         workflow makeTask transactional {
           create(title: string) {
-            let t = Task.create(title: title, priority: Normal)
+            send CreateTask { title: title, priority: Normal }
           }
         }
       }

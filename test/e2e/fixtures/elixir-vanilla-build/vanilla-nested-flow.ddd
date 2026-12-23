@@ -19,7 +19,7 @@ system Shop {
       }
       retrieval PendingQ(d: bool) of Order { where this.open == d }
       domainService Adjust {
-        operation run(target: Order) { target.confirm() }
+        operation verify(target: Order) { precondition target.total >= 0 }
       }
 
       // (1) if-let nested inside a for-each body.
@@ -27,7 +27,7 @@ system Shop {
         create(d: bool) {
           let xs = Order.all(PendingQ(d), page: { offset: 0, limit: 50 })
           for x in xs {
-            if let o = Order.find(Pending(d)) { x.confirm() }
+            if let o = Order.find(Pending(d)) { send ConfirmOrderCommand { id: x.id } }
           }
         }
       }
@@ -37,7 +37,7 @@ system Shop {
         create(d: bool) {
           if let o = Order.find(Pending(d)) {
             let ys = Order.all(PendingQ(d))
-            for y in ys { y.confirm() }
+            for y in ys { send ConfirmOrderCommand { id: y.id } }
           }
         }
       }
@@ -46,7 +46,7 @@ system Shop {
       workflow ifLetInIfLet {
         create(d: bool) {
           if let o = Order.find(Pending(d)) {
-            if let p = Order.find(Pending(d)) { p.confirm() }
+            if let p = Order.find(Pending(d)) { send ConfirmOrderCommand { id: p.id } }
           }
         }
       }
@@ -58,25 +58,22 @@ system Shop {
           let xs = Order.all(PendingQ(d))
           for x in xs {
             let ys = Order.all(PendingQ(d))
-            for y in ys { y.confirm() }
+            for y in ys { send ConfirmOrderCommand { id: y.id } }
           }
         }
       }
 
-      // (5) a `mutating` domain-service call as an if-let BRANCH statement.
-      //     The flat branch renderer used to drop this kind (and `assign`) as
-      //     `# TODO: lower if-let branch statement kind '<kind>'` — an ELIXIR
-      //     COMMENT, so `mix compile --warnings-as-errors` accepted the
-      //     mutilated output and the call vanished at runtime.  It now inlines
-      //     the same context mutating-fn call the loop-body arm emits.
-      //     (`assign` is the sibling arm; it has no compiled case here because a
-      //     COMMAND workflow's `run/1` binds no `state` var at all — a separate,
-      //     pre-existing gap that the top-level and loop-body `assign` arms share.
-      //     It is covered by test/generator/elixir/workflow-if-let-branch-stmts.test.ts.)
+      // (5) a bare domain-service call as an if-let BRANCH statement: it runs
+      //     for its guards.  A branch statement the renderer drops becomes an
+      //     Elixir comment, which `mix compile --warnings-as-errors` accepts, so
+      //     the call would vanish at runtime.  (`assign` is the sibling arm; it
+      //     has no compiled case here because a COMMAND workflow's `run/1` binds
+      //     no `state` var.  It is covered by
+      //     test/generator/elixir/workflow-if-let-branch-stmts.test.ts.)
       workflow serviceInIfLet {
         create(d: bool) {
           if let o = Order.find(Pending(d)) {
-            Adjust.run(o)
+            Adjust.verify(o)
           }
         }
       }

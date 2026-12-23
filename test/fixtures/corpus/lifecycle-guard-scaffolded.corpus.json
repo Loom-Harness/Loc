@@ -4,6 +4,12 @@
   "backends": [
     "node"
   ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
   "note": "the twin of `lifecycle-guard` spelled with `handlers` + `routes(of:)`; the frozen backends do not render a handler's lifecycle gates",
   "authzLadder": {
     "//": [

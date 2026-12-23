@@ -167,10 +167,10 @@ describe("structured expression editor — model", () => {
   });
 
   it("structures named call arguments", () => {
-    // placeOrder: let order = Order.create(customerId: …, status: Draft, placedAt: …)
-    const tree = seedExpr(
-      slotExpr(parse(sales), { kind: "wfStmt", owner: "placeOrder", index: 1 })!,
-    );
+    const src = `context C { workflow place { create(customerId: Customer id, placedAt: datetime) {
+      let order = Order.create(customerId: customerId, status: Draft, placedAt: placedAt)
+    } } }`;
+    const tree = seedExpr(slotExpr(parse(src), { kind: "wfStmt", owner: "place", index: 0 })!);
     if (tree.kind !== "member") throw new Error("expected a member call");
     expect(tree.args.map((a) => a.name)).toEqual(["customerId", "status", "placedAt"]);
     expect(tree.args[1]!.value).toMatchObject({ kind: "raw", text: "Draft" });
@@ -380,7 +380,7 @@ describe("structured expression editor — bare call argument slots", () => {
 describe("structured expression editor — workflow statement slots", () => {
   it("lists a workflow's single-expression statements", () => {
     const opts = workflowSlotOptions(owner<Workflow>(parse(sales), "Workflow", "placeOrder"));
-    expect(opts.map((o) => o.value)).toEqual(["wf:0", "wf:1"]);
+    expect(opts.map((o) => o.value)).toEqual(["wf:0"]);
     expect(opts[0].label).toBe("let customer = Customer.get(customerId)");
   });
 

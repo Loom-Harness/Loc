@@ -49,11 +49,17 @@ system DecimalCallReductions {
         boosted: decimal
       }
 
+      command CreateScoreCard { provider: Provider id  label: string  total: decimal  mean: decimal?  boosted: decimal }
+      commandHandler CreateScoreCard(cmd: CreateScoreCard): ScoreCard id {
+        let o = ScoreCard.create(provider: cmd.provider, label: cmd.label, total: cmd.total, mean: cmd.mean, boosted: cmd.boosted)
+        return o.id
+      }
+
       workflow scoreProvider {
         create(provider: Provider id): ScoreCard id {
           let p = Provider.get(provider)
-          let card = ScoreCard.create(provider: provider, label: p.name, total: Scoring.total(p), mean: Scoring.mean(p), boosted: Scoring.boostedTotal(p))
-          return card.id
+          let card: ScoreCard id = send CreateScoreCard { provider: provider, label: p.name, total: Scoring.total(p), mean: Scoring.mean(p), boosted: Scoring.boostedTotal(p) }
+          return card
         }
       }
     }

@@ -839,7 +839,7 @@ workflow sweepRun {
   sweep: Sweep id
   create(t: SweepTick) by t.sweep {
     let js = Job.all(ByCode("x")) ignoring tenantOwned   // without `ignoring`: loom.timer-tenant-read
-    for j in js { with currentTenant = j.tenantId { j.close() } }
+    for j in js { with currentTenant = j.tenantId { send CloseJobCommand { id: j.id } } }
   }
 }
 ```
@@ -1076,7 +1076,7 @@ commandHandler PingHandler(cmd: Ping): int {
   return 1
 }
 workflow Notify {
-  on(e: Pinged) { let n = Notice.create(text: e.text) }   // runs in `cmd.to`
+  on(e: Pinged) { send CreateNoticeCommand { text: e.text } }   // runs in `cmd.to`
 }
 ```
 
@@ -1407,8 +1407,10 @@ as the system principal with no tenant, whichever tenant raised the event (its
 frame, the outbox row and the channel envelope all carry no tenant). It reads
 every registry row, so a per-tenant job iterates the registry, and every
 tenant's rows under `ignoring tenantOwned`, and does tenant work — creates a tenant-owned row,
-raises a tenant event, sends — only inside a tenant scope block
-(`loom.tenantless-tenant-work`):
+raises a tenant event, sends a command — only inside a tenant scope block
+(`loom.tenantless-tenant-work`). A command whose handler touches shared data
+only, and raises shared events only, does no tenant work, so it may be sent
+without one:
 
 ```ddd
 event PlanRepriced { plan: Plan id }            // shared: carries no tenant
@@ -1417,7 +1419,7 @@ workflow remind {
   create(e: PlanRepriced) by e.plan {
     let owing = Invoice.all(Owing) ignoring tenantOwned
     for o in owing {
-      with currentTenant = o.tenantId { let reminder = Reminder.create(invoice: o.number, note: "repriced") }
+      with currentTenant = o.tenantId { send CreateReminderCommand { invoice: o.number, note: "repriced" } }
     }
   }
 }
@@ -1428,8 +1430,7 @@ Inside `with currentTenant = o.tenantId { … }` the body runs in `o`'s tenant �
 ```ts
 await runInOrg(o.tenantId, { site: "Billing:1584" }, async (currentUser) => {
   void currentUser;
-  const reminder = Reminder.create(…);
-  await reminders.save(reminder);
+  await dispatchCreateReminderCommand(db, events, { invoice: o.number, note: "repriced" });
 });
 ```
 
@@ -1635,7 +1636,10 @@ copy of the principal (`id`, `homeOrg`, `operatingTenant`, …), never a name. I
 system whose tenancy block binds `membership using Member(…)` the name is
 looked up when the history is **read**, from the membership rows of the tenant
 that owns the viewed row, and is never written back: renaming a member renames
-them in every past entry.
+them in every past entry. In a tenancy that binds no membership, or on a
+deployable that does not host its context, nobody can be named and only the
+`pseudonym` arm below applies: another tenant's actor is hidden all the same,
+and every other entry keeps the stored copy, with no `kind` and no `name`.
 
 ```ddd
 subdomain People {
@@ -1668,18 +1672,20 @@ Each actor resolves to one of four kinds, tried in this order:
 A pseudonym entry replaces the stored copy: the actor's name, email, raw id and
 home tenant never enter the tenant's response. Its `id` is the first 24 hex digits
 of HMAC-SHA256 over `<viewed tenant> NUL <user id>`, prefixed `actor_`, keyed by
-the server secret `HISTORY_PSEUDONYM_KEY` (the read fails while it is unset): the
+the server secret `HISTORY_PSEUDONYM_KEY`: the
 same user is the same id for one tenant and a different one for another, and the
-id says nothing about the user without the key. The reason is the one on the
+id says nothing about the user without the key. While the key is unset the actor
+is hidden outright: the entry is the same with `id: null`, the read still
+answers, and the app logs `history_pseudonyms_off` once when it starts. The reason is the one on the
 actor's access record for the entry's UTC day in force at the entry's time (the
 day's latest record first seen by then, else the day's earliest).
 
 The viewed tenant is the tenant that owns the viewed row (the registry row's own
 id, or a tenant-owned row's `tenantId`); a change-audited aggregate outside tenancy
 keeps the stored copy. One membership read covers the distinct actors of a
-response, however many entries it holds, and a deployable resolves actors only
-where it hosts the membership's context. The frozen backends refuse an audited
-aggregate in such a system (`loom.target-frozen-unsupported`). The runtime proof
+response, however many entries it holds. The frozen backends refuse an audited
+aggregate in a system with a membership (`loom.target-frozen-unsupported`) and
+keep the stored copy in one without. The runtime proof
 is `test/behavioral/history-actors.mjs`, which asserts each arm against the
 generated node app, and that the pseudonym's name, email, raw id and home tenant are
 nowhere in the raw response body.

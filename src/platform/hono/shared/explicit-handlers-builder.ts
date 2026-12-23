@@ -31,7 +31,6 @@ import { crossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import { EFFECT_KEY_HEADER } from "../../../ir/plan/effect-key.js";
 import { type EntryKind, requiresSignIn } from "../../../ir/plan/entry-surface.js";
 import { type BodyEntry, bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
-import { handlerWritesHistory } from "../../../ir/plan/handler-audit.js";
 import { type HatchHost, handlerHatch } from "../../../ir/plan/handler-hatch.js";
 import {
   bodyIsolation,
@@ -78,7 +77,7 @@ import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { blankTsLiterals, dropUnusedModuleDecls } from "../../../util/ts-scan.js";
 import { commandMiddlewareLines } from "./command-entry.js";
 import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
-import { exitSaveLines, handlerAnnouncer } from "./handler-history.js";
+import { handlerAnnouncer } from "./handler-history.js";
 import {
   failureArms,
   hatchCtxName,
@@ -1362,10 +1361,10 @@ function emitRouteHandlerBody(
   const writeScope = writeScopeContext(h.statements, ctx);
   const role = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command";
   const scope = handlerScope(h, role);
+  // A command handler runs in one transaction, so its history rows commit with
+  // the change they record.
   const isolation = bodyIsolation(handlerScope(h, role), ctx, tenancyHost);
-  // A body that owes history rows (an audited write, a provenanced save) runs in
-  // one transaction too, so the rows commit with the change.
-  const inTx = isolation.holdsTransaction || handlerWritesHistory(h, ctx);
+  const inTx = isolation.holdsTransaction;
   const head = out;
   out = [];
   const [handle, dispatcher] = inTx ? ["tx", "__deferred"] : ["db", "events"];
@@ -1395,8 +1394,11 @@ function emitRouteHandlerBody(
   // Load → mutate → save body, rendered through the shared Hono workflow stmt
   // target (handlers carry no `this` state, so the default `thisName` is inert).
   const readRepoArgs = readRepoResolver(ctx, handleOf);
-  const historyScope = { handle, repoVarByAgg, usingMikro };
-  const announcer = handlerAnnouncer(h.savesAtExit);
+  const announcer = handlerAnnouncer(ctx, h.statements, h.savesAtExit, {
+    handle,
+    handleOf,
+    usingMikro,
+  });
   const chunks = renderWorkflowStmtChunks(
     h.statements,
     announcer.wrap(
@@ -1409,10 +1411,7 @@ function emitRouteHandlerBody(
           "this",
           undefined,
           writeScope,
-          // A save inside a branch (a matched operation result's success arm)
-          // drains its lineage where the binding is in scope, as a derived
-          // operation route's save does.
-          handle,
+          undefined,
           undefined,
           false,
           undefined,
@@ -1427,6 +1426,7 @@ function emitRouteHandlerBody(
     "    ",
     h.savesAtExit,
   );
+  out.push(...announcer.queues("    "));
   chunks.forEach((chunk, i) => {
     out.push(...chunk);
     if (cc && i === cc.loadIndex) {
@@ -1441,17 +1441,7 @@ function emitRouteHandlerBody(
       );
     }
   });
-  out.push(
-    ...exitSaveLines(
-      savesOwedAtExit(h.statements, h.savesAtExit),
-      h.statements,
-      "    ",
-      announcer,
-      historyScope,
-      ctx,
-      (save) => `await ${handleOf(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
-    ),
-  );
+  out.push(...announcer.exitSaves(savesOwedAtExit(h.statements, h.savesAtExit), "    "));
   if (hasReturn) {
     const retExpr = renderExprWithParams(h.returnValue!, paramExprs, "this", readRepoArgs);
     // A domain entity/part return projects to its wire shape via the owning
@@ -1772,8 +1762,11 @@ function entryHandlerBody(
     h,
     (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command",
   );
-  const historyScope = { handle: "tx", usingMikro };
-  const announcer = handlerAnnouncer(h.savesAtExit);
+  const announcer = handlerAnnouncer(ctx, h.statements, h.savesAtExit, {
+    handle: "tx",
+    handleOf,
+    usingMikro,
+  });
   const body = renderWorkflowStmtChunks(
     h.statements,
     announcer.wrap(
@@ -1786,7 +1779,7 @@ function entryHandlerBody(
           "this",
           undefined,
           undefined,
-          "tx",
+          undefined,
           undefined,
           false,
           undefined,
@@ -1815,18 +1808,8 @@ function entryHandlerBody(
         ]
       : chunk,
   );
-  out.push(...body);
-  out.push(
-    ...exitSaveLines(
-      savesOwedAtExit(h.statements, h.savesAtExit),
-      h.statements,
-      "        ",
-      announcer,
-      historyScope,
-      ctx,
-      (save) => `await ${handleOf(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
-    ),
-  );
+  out.push(...announcer.queues("        "), ...body);
+  out.push(...announcer.exitSaves(savesOwedAtExit(h.statements, h.savesAtExit), "        "));
   const errorTest = entryErrorTags(er)
     .map((t) => `handlerResult.type === ${JSON.stringify(t)}`)
     .join(" || ");

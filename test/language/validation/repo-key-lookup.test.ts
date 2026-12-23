@@ -72,8 +72,14 @@ describe("natural-key reads — accepted", () => {
       system S { subdomain M { context C {
         abstract aggregate Item is optimisticallyConcurrent { sku: string  unique (sku) }
         aggregate Book extends Item is optimisticallyConcurrent, has crud { title: string  operation retitle(t: string) { title := t } }
+        command RetitleBook { id: Book id  t: string }
+        commandHandler RetitleBook(cmd: RetitleBook) {
+          let o = Book.get(cmd.id)
+          o.retitle(cmd.t)
+        }
+
         workflow w { create(s: string) { let b = Book.getBy(sku: s)
-          b.retitle("x") } }
+          send RetitleBook { id: b.id, t: "x" } } }
       }}}`;
     expect(await errors(src)).toEqual([]);
   });

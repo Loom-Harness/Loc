@@ -34,10 +34,16 @@ system ChannelsBrokerMixedDurableSys {
         delivery: queue
         retention: work
       }
+      command CreateNote { orderRef: string }
+      commandHandler CreateNote(cmd: CreateNote): Note id {
+        let o = Note.create(orderRef: cmd.orderRef)
+        return o.id
+      }
+
       workflow noteIt {
         orderId: Order id
         create(e: OrderNoted) by e.order {
-          let n = Note.create(orderRef: "noted")
+          send CreateNote { orderRef: "noted" }
         }
       }
     }

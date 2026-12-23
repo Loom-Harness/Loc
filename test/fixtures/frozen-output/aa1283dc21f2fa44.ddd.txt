@@ -65,11 +65,10 @@ system WorkflowSaveOnceReturning {
 
       workflow drain {
         create(b: Bin id) {
-          let x = Bin.get(b)
-          let left = x.take(2)
-          x.take(3)
-          x.takeOne()
-          let r = Receipt.create(bin: b, left: left)
+          let left: int = send TakeBinCommand { id: b, n: 2 }
+          send TakeBinCommand { id: b, n: 3 }
+          send TakeOneBinCommand { id: b }
+          send CreateReceiptCommand { bin: b, left: left }
         }
       }
     }

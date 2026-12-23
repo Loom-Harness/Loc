@@ -1,4 +1,4 @@
-// shape: two `getById` loads of ONE row inside a workflow, on the two
+// shape: two `getById` loads of ONE row inside a command handler, on the two
 // non-relational saving shapes — a `shape: document` aggregate and a
 // `persistedAs: eventLog` stream (M-T6.95, M-T6.98).
 //
@@ -7,7 +7,7 @@
 // event append writes the versions AFTER the one the handle folded, so a stale
 // handle's append collides with the `(stream_type, stream_id, version)` key.
 // Either way the second save of two handles that both changed the row is stale,
-// answers the RS-40 409, and the `transactional` workflow persists neither.
+// answers the RS-40 409, and the handler persists neither.
 //
 // The pre-fix shapes this pins: java's document upsert had no version guard at
 // all, EF's document save compared against the re-read row instead of the
@@ -16,7 +16,7 @@
 // balance the other handle had already spent) was kept.
 //
 // One handle changed twice is NOT a conflict.  Four backends save it once at
-// the end of the workflow; elixir persists each op call, and rebinds the handle
+// the end of the handler; elixir persists each op call, and rebinds the handle
 // to the record that call saved so its next save carries the moved version.
 system WorkflowTwoHandlesDocumentEventlog {
   subdomain Bank {
@@ -47,65 +47,66 @@ system WorkflowTwoHandlesDocumentEventlog {
       }
 
       // Only the SECOND handle is touched: it saves at the version it read.
-      workflow hitViaSecond {
-        create(n: Note id) {
-          let first = Note.get(n)
-          let second = Note.get(n)
-          second.hit()
-        }
+      command HitViaSecond { n: Note id }
+      commandHandler HitViaSecond(cmd: HitViaSecond) {
+        let first = Note.get(cmd.n)
+        let second = Note.get(cmd.n)
+        second.hit()
       }
 
       // One handle, two changes: never a conflict with itself.
-      workflow hitSameTwice {
-        create(n: Note id) {
-          let only = Note.get(n)
-          only.hit()
-          only.hit()
-        }
+      command HitSameTwice { n: Note id }
+      commandHandler HitSameTwice(cmd: HitSameTwice) {
+        let only = Note.get(cmd.n)
+        only.hit()
+        only.hit()
       }
 
       // Both handles change the row: the second save is stale (409) and the
-      // transactional workflow persists neither hit.
-      workflow hitTwice transactional {
-        create(n: Note id) {
-          let first = Note.get(n)
-          let second = Note.get(n)
-          first.hit()
-          second.hit()
-        }
+      // handler persists neither hit.
+      command HitTwice { n: Note id }
+      commandHandler HitTwice(cmd: HitTwice) {
+        let first = Note.get(cmd.n)
+        let second = Note.get(cmd.n)
+        first.hit()
+        second.hit()
       }
 
-      workflow withdrawViaSecond {
-        create(a: Account id, amount: int) {
-          let first = Account.get(a)
-          let second = Account.get(a)
-          second.withdraw(amount)
-        }
+      command WithdrawViaSecond { a: Account id  amount: int }
+      commandHandler WithdrawViaSecond(cmd: WithdrawViaSecond) {
+        let first = Account.get(cmd.a)
+        let second = Account.get(cmd.a)
+        second.withdraw(cmd.amount)
       }
 
-      workflow withdrawSameTwice {
-        create(a: Account id) {
-          let only = Account.get(a)
-          only.withdraw(10)
-          only.withdraw(10)
-        }
+      command WithdrawSameTwice { a: Account id }
+      commandHandler WithdrawSameTwice(cmd: WithdrawSameTwice) {
+        let only = Account.get(cmd.a)
+        only.withdraw(10)
+        only.withdraw(10)
       }
 
       // Both handles withdraw against the balance each folded: the second
       // append is stale (409) and neither withdrawal survives — without the
       // check both land and the account overdraws past its precondition.
-      workflow withdrawTwice transactional {
-        create(a: Account id, amount: int) {
-          let first = Account.get(a)
-          let second = Account.get(a)
-          first.withdraw(amount)
-          second.withdraw(amount)
-        }
+      command WithdrawTwice { a: Account id  amount: int }
+      commandHandler WithdrawTwice(cmd: WithdrawTwice) {
+        let first = Account.get(cmd.a)
+        let second = Account.get(cmd.a)
+        first.withdraw(cmd.amount)
+        second.withdraw(cmd.amount)
       }
     }
   }
 
-  api LedgerApi has routes(of: Bank)
+  api LedgerApi has routes(of: Bank) {
+    route POST "/hit-via-second" send Ledger.HitViaSecond
+    route POST "/hit-same-twice" send Ledger.HitSameTwice
+    route POST "/hit-twice" send Ledger.HitTwice
+    route POST "/withdraw-via-second" send Ledger.WithdrawViaSecond
+    route POST "/withdraw-same-twice" send Ledger.WithdrawSameTwice
+    route POST "/withdraw-twice" send Ledger.WithdrawTwice
+  }
   storage pg { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: pg, shape: { Note: document } }
   resource ledgerLog { for: Ledger, kind: eventLog, use: pg }
@@ -121,29 +122,29 @@ system WorkflowTwoHandlesDocumentEventlog {
   test e2e "two handles on one document row or one event stream: the stale save answers 409" against d {
     let n = api.notes.create({ text: "n", hits: 0 })
 
-    api.hitViaSecond.run({ n: n.id })
+    api.ledger.hitViaSecond({ n: n.id })
     let afterSecond = api.notes.getById(n)
     expect(afterSecond.hits).toBe(1)
 
-    api.hitSameTwice.run({ n: n.id })
+    api.ledger.hitSameTwice({ n: n.id })
     let afterSame = api.notes.getById(n)
     expect(afterSame.hits).toBe(3)
 
-    expect(api.hitTwice.run({ n: n.id })).toThrow(409)
+    expect(api.ledger.hitTwice({ n: n.id })).toThrow(409)
     let afterTwice = api.notes.getById(n)
     expect(afterTwice.hits).toBe(3)
 
     let a = api.accounts.create({ owner: "o" })
 
-    api.withdrawViaSecond.run({ a: a.id, amount: 10 })
+    api.ledger.withdrawViaSecond({ a: a.id, amount: 10 })
     let w1 = api.accounts.getById(a)
     expect(w1.balance).toBe(90)
 
-    api.withdrawSameTwice.run({ a: a.id })
+    api.ledger.withdrawSameTwice({ a: a.id })
     let w2 = api.accounts.getById(a)
     expect(w2.balance).toBe(70)
 
-    expect(api.withdrawTwice.run({ a: a.id, amount: 60 })).toThrow(409)
+    expect(api.ledger.withdrawTwice({ a: a.id, amount: 60 })).toThrow(409)
     let w3 = api.accounts.getById(a)
     expect(w3.balance).toBe(70)
 
@@ -166,10 +167,4 @@ system WorkflowTwoHandlesDocumentEventlog {
 language Domain {
   term Note { plural: Notes }
   term Account { plural: Accounts }
-  term hitViaSecond { plural: hitViaSeconds }
-  term hitSameTwice { plural: hitSameTwices }
-  term hitTwice { plural: hitTwices }
-  term withdrawViaSecond { plural: withdrawViaSeconds }
-  term withdrawSameTwice { plural: withdrawSameTwices }
-  term withdrawTwice { plural: withdrawTwices }
 }

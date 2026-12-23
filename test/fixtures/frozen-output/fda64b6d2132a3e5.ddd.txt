@@ -49,8 +49,7 @@ system ClaimIntake {
 
       workflow ClaimInspection {
         create(c: InspectClaim) {
-          let claim = Claim.get(c.id)
-          claim.annotate(c.text)
+          send AnnotateClaimCommand { id: c.id, text: c.text }
         }
       }
 
@@ -64,13 +63,7 @@ system ClaimIntake {
 
       workflow ClaimHandling {
         create(c: FileClaim) {
-          let claim = Claim.create(
-            cargo: c.cargo,
-            description: c.description,
-            amount: c.amount,
-            priority: c.priority,
-            note: c.note
-          )
+          send CreateClaimCommand { cargo: c.cargo, description: c.description, amount: c.amount, priority: c.priority, note: c.note }
         }
       }
     }

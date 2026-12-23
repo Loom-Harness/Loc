@@ -12,10 +12,16 @@ system VanillaMultiCtxWf {
         code: string
         active: bool
       }
+      command CreateOrder { code: string  active: bool }
+      commandHandler CreateOrder(cmd: CreateOrder): Order id {
+        let o = Order.create(code: cmd.code, active: cmd.active)
+        return o.id
+      }
+
       workflow placeOrder {
         create(code: string) {
           precondition code.length > 0
-          let o = Order.create(code: code, active: true)
+          send CreateOrder { code: code, active: true }
         }
       }
     }
@@ -25,10 +31,16 @@ system VanillaMultiCtxWf {
       aggregate Shipment is optimisticallyConcurrent {
         tracking: string
       }
+      command CreateShipment { tracking: string }
+      commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+        let o = Shipment.create(tracking: cmd.tracking)
+        return o.id
+      }
+
       workflow scheduleShipment {
         create(tracking: string) {
           precondition tracking.length > 0
-          let s = Shipment.create(tracking: tracking)
+          send CreateShipment { tracking: tracking }
         }
       }
     }

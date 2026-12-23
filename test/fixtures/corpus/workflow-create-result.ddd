@@ -38,27 +38,32 @@ system WorkflowCreateResult {
         }
       }
 
+      command CreateAccount { owner: Customer id  number: string  balance: int }
+      commandHandler CreateAccount(cmd: CreateAccount): Account id {
+        let o = Account.create(owner: cmd.owner, number: cmd.number, balance: cmd.balance)
+        return o.id
+      }
+
       workflow openAccount {
         create(owner: Customer id, number: string, opening: int): Account id {
-          let account = Account.create(owner: owner, number: number, balance: opening)
-          return account.id
+          let account: Account id = send CreateAccount { owner: owner, number: number, balance: opening }
+          return account
         }
       }
 
       workflow transfer transactional {
         create(fromAccount: Account id, toAccount: Account id, amount: int): int {
           let source = Account.get(fromAccount)
-          let target = Account.get(toAccount)
-          source.withdraw(amount)
-          target.deposit(amount)
-          return source.balance
+          send WithdrawAccountCommand { id: fromAccount, amount: amount }
+          send DepositAccountCommand { id: toAccount, amount: amount }
+          let sourceNow = Account.get(fromAccount)
+          return sourceNow.balance
         }
       }
 
       workflow topUp {
         create(acct: Account id, amount: int) {
-          let a = Account.get(acct)
-          a.deposit(amount)
+          send DepositAccountCommand { id: acct, amount: amount }
         }
       }
     }

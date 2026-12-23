@@ -17,10 +17,16 @@ system MixedDurabilitySys {
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
       channel Store { carries: OrderArchived  delivery: queue  retention: work }
       channel Pings { carries: [OrderPlaced, OrderArchived]  delivery: broadcast  retention: ephemeral }
+      command CreateNote { orderRef: string }
+      commandHandler CreateNote(cmd: CreateNote): Note id {
+        let o = Note.create(orderRef: cmd.orderRef)
+        return o.id
+      }
+
       workflow noteArchived {
         orderId: Order id
         create(e: OrderArchived) by e.order {
-          let n = Note.create(orderRef: "archived")
+          send CreateNote { orderRef: "archived" }
         }
       }
     }

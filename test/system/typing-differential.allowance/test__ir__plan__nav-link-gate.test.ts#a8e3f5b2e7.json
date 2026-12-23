@@ -1,3 +1,0 @@
-{
-  "test/ir/plan/nav-link-gate.test.ts#a8e3f5b2e7 :: ir-differs": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

@@ -131,12 +131,8 @@ system Acme {
             workflow placeOrder {
               create(customerId: string, productId: Products.Product id, quantity: int) {
                 precondition quantityMustBePositive: quantity > 0
-                  let order = Order.create(
-                      customerId: customerId,
-                      status: Draft,
-                      placedAt: now()
-                  )
-                  order.addLine(productId, quantity)
+                  let order: Order id = send CreateOrderCommand { customerId: customerId, status: Draft, placedAt: now() }
+                  send AddLineOrderCommand { id: order, productId: productId, qty: quantity }
               }
             }
         }

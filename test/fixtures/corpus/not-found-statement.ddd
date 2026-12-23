@@ -45,7 +45,7 @@ system NotFoundStatement {
       workflow escalateFirst {
         create(customer: string) {
           if let t = Ticket.find(OpenFor(customer)) {
-            t.escalate()
+            send EscalateTicketCommand { id: t.id }
           } else {
             notFound
           }

@@ -149,7 +149,7 @@ describe("workflow-body data-flow checks (IR, phase ⑦)", () => {
     const c = await codes(
       "let o = Orders.get(orderId)\n        if o.total > 0 { o.bump() } else { let w = Widgets.get(orderId)  w.grow() }",
     );
-    expect(c).toEqual([]);
+    expect(new Set(c)).toEqual(new Set(["loom.workflow-changes-aggregate"]));
   });
 
   it("flags an op-call in an `if` branch on a name no branch bound", async () => {

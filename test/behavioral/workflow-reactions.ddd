@@ -36,8 +36,7 @@ system WorkflowReactions {
       workflow Settle {
         on(e: Paid) {
           send Credit { acct: e.other, n: 100 }
-          let a = Account.get(e.acct)
-          a.debit(10)
+          send DebitAccountCommand { id: e.acct, n: 10 }
         }
       }
     }

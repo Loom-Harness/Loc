@@ -139,7 +139,7 @@ const NODE_POSITIONS: Readonly<Record<string, (t: string) => Point>> = {
     body: `aggregate H { f: ${t} function same(v: ${t}): ${t} = v derived d: ${t} = same(f) }`,
   }),
   workflowParam: (t) => ({
-    body: `aggregate H { f: ${t} create(f: ${t}) { f := f } } workflow W { create(v: ${t}) { let o = H.create(f: v) } }`,
+    body: `aggregate H { f: ${t} create(f: ${t}) { f := f } } command Mk { f: ${t} } commandHandler MkH(c: Mk) { let o = H.create(f: c.f) } workflow W { create(v: ${t}) { send Mk { f: v } } }`,
   }),
   workflowReturn: (t) => ({
     body: `aggregate H { f: ${t} } workflow W { create(h: H id): ${t} { let o = H.get(h) return o.f } }`,
@@ -311,7 +311,7 @@ const TWO_CONTEXTS: Readonly<Record<string, (field: string) => Point["body"]>> =
   handler: (f) =>
     `aggregate @ { n: int } payload P@ { ${f} } queryHandler Same(): P@ { return P@ { ${f.split(":")[0]}: 1 } }`,
   workflow: (f) =>
-    `aggregate @ { n: int create(n: int) { n := n } } workflow Same { create(${f}) { let o = @.create(n: ${f.split(":")[0]}) } }`,
+    `aggregate @ { n: int create(n: int) { n := n } } command Mk@ { n: int } commandHandler MkH@(c: Mk@) { let o = @.create(n: c.n) } workflow Same { create(${f}) { send Mk@ { n: ${f.split(":")[0]} } } }`,
   criterion: (f) =>
     `aggregate @ { n: int } criterion Same(${f}) of @ = n == ${f.split(":")[0]} queryHandler L@(): @[] { let r = @.all(Same(1)) return r }`,
   domainService: (f) =>
@@ -398,7 +398,7 @@ const PRINCIPAL: Readonly<Record<string, Point>> = {
   },
   rowFilter: { body: "aggregate K has crud { owner: guid filter this.owner == currentUser.id }" },
   workflowBody: {
-    body: "workflow W { create(h: H id) { let o = H.get(h) o.rename(currentUser.name) } }",
+    body: "command Ren { h: H id v: string } commandHandler RenH(c: Ren) { let o = H.get(c.h) o.rename(c.v) } workflow W { create(h: H id) { send Ren { h: h, v: currentUser.name } } }",
   },
   workflowReturn: { body: "workflow W { create(h: H id): string { return currentUser.name } }" },
 };

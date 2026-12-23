@@ -29,15 +29,20 @@ system RealtimeShop {
     event OrderPlaced is tenantOwned { order: Order id, at: datetime }
     event ShipmentRequested is tenantOwned { shipment: Shipment id, order: Order id, at: datetime }
 ${channel}
+    command CreateShipment { orderRef: Order id  status: string }
+    commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+      let o = Shipment.create(orderRef: cmd.orderRef, status: cmd.status)
+      return o.id
+    }
+
     workflow OrderFulfillment {
       orderId: Order id
       create(p: OrderPlaced) by p.order {
-        let ship = Shipment.create(orderRef: p.order, status: "Pending")
-        emit ShipmentRequested { shipment: ship.id, order: p.order, at: now() }
+        let ship: Shipment id = send CreateShipment { orderRef: p.order, status: "Pending" }
+        emit ShipmentRequested { shipment: ship, order: p.order, at: now() }
       }
       on(s: ShipmentRequested) by s.order {
-        let ship = Shipment.get(s.shipment)
-        ship.markTracked()
+        send MarkTrackedShipmentCommand { id: s.shipment }
       }
     }
   }

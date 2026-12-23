@@ -71,10 +71,10 @@ system OptionalLet {
         orderId: Order id
         create(orderId: Order id) { }
         on(e: Pinged) by e.order {
-          if let o = Order.find(e.order) { o.touch() }
-          if let q = Order.findBy(code: e.code) { q.touch() }
+          if let o = Order.find(e.order) { send TouchOrderCommand { id: o.id } }
+          if let q = Order.findBy(code: e.code) { send TouchOrderCommand { id: q.id } }
           let k = Order.findBy(code: e.code)
-          if let p = k { p.touch() }
+          if let p = k { send TouchOrderCommand { id: p.id } }
         }
       }
 
@@ -82,9 +82,9 @@ system OptionalLet {
         create(c: Place) {
           let cust = Customer.find(ByEmail(c.e))
           precondition cust != null
-          if let o = Order.find(c.oid) { o.touch() }
+          if let o = Order.find(c.oid) { send TouchOrderCommand { id: o.id } }
           let again = Order.find(c.oid)
-          if let a = again { a.touch() }
+          if let a = again { send TouchOrderCommand { id: a.id } }
         }
       }
     }

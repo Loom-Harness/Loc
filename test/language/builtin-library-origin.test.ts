@@ -17,7 +17,7 @@ system Shop {
       event OrderPlaced { order: Order id }
       channel Feed { carries: OrderPlaced  delivery: queue  retention: work }
       aggregate Order is optimisticallyConcurrent, has crud { code: string }
-      workflow Acknowledge { on(e: OrderPlaced) { let o = Order.create(code: "again") } }
+      workflow Acknowledge { on(e: OrderPlaced) { send CreateOrderCommand { code: "again" } } }
     }
   }
   api SalesApi has routes(of: Sales)

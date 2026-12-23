@@ -39,7 +39,7 @@
     {
       "seq": 3,
       "method": "POST",
-      "path": "/api/workflows/bump_all",
+      "path": "/api/bump-all",
       "status": 204,
       "body": ""
     },
@@ -143,37 +143,9 @@
           "auditId": "<volatile:key>",
           "changes": [
             {
-              "after": 112,
+              "after": 1,
               "before": 0,
               "field": "n"
-            },
-            {
-              "after": {
-                "lineage": {
-                  "computedValue": 336,
-                  "inputs": [
-                    {
-                      "path": "n",
-                      "value": 112
-                    },
-                    {
-                      "path": "per",
-                      "value": 3
-                    }
-                  ],
-                  "snapshotId": "<volatile:key>",
-                  "target": {
-                    "field": "total",
-                    "type": "Counter"
-                  }
-                },
-                "value": 336
-              },
-              "before": {
-                "lineage": null,
-                "value": 0
-              },
-              "field": "total"
             }
           ],
           "correlationId": "<volatile:key>",

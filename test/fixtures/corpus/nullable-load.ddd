@@ -29,7 +29,7 @@ system NullableLoad {
         create(c: string) {
           let o = Order.find(ByCode(c))
           let text = o != null ? o.status : "missing"
-          let n = Note.create(text: text)
+          send CreateNoteCommand { text: text }
         }
       }
 

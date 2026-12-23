@@ -155,6 +155,22 @@ subdomain Sales {
     criterion SalesOrdersByCustomer(customerId: Customer id) of SalesOrder = this.customerId == customerId
     criterion QuotesByCustomer(customerId: Customer id) of Quote = this.customerId == customerId
 
+    command CreateSalesOrder { reference: string  customerId: Customer id  status: SalesOrderStatus  priority: Priority  shipTo: Address }
+    commandHandler CreateSalesOrder(cmd: CreateSalesOrder): SalesOrder id {
+      let o = SalesOrder.create(reference: cmd.reference, customerId: cmd.customerId, status: cmd.status, priority: cmd.priority, shipTo: cmd.shipTo)
+      return o.id
+    }
+    command AddLineSalesOrder { id: SalesOrder id  productRef: string  description: string  unitPrice: Money  qty: int }
+    commandHandler AddLineSalesOrder(cmd: AddLineSalesOrder) {
+      let o = SalesOrder.get(cmd.id)
+      o.addLine(cmd.productRef, cmd.description, cmd.unitPrice, cmd.qty)
+    }
+    command ConfirmSalesOrder { id: SalesOrder id }
+    commandHandler ConfirmSalesOrder(cmd: ConfirmSalesOrder) {
+      let o = SalesOrder.get(cmd.id)
+      o.confirm()
+    }
+
     // ── Transactional workflow: create + confirm an order atomically.
     // If `confirm`'s precondition throws, the whole creation rolls back.
     workflow placeOrder transactional {
@@ -167,15 +183,9 @@ subdomain Sales {
         shipTo: Address
       ) {
         precondition quantityMustBePositive: qty > 0
-        let order = SalesOrder.create(
-          reference: reference,
-          customerId: customerId,
-          status: Draft,
-          priority: Normal,
-          shipTo: shipTo
-        )
-        order.addLine(productRef, "Ordered item", unitPrice, qty)
-        order.confirm()
+        let order: SalesOrder id = send CreateSalesOrder { reference: reference, customerId: customerId, status: Draft, priority: Normal, shipTo: shipTo }
+        send AddLineSalesOrder { id: order, productRef: productRef, description: "Ordered item", unitPrice: unitPrice, qty: qty }
+        send ConfirmSalesOrder { id: order }
       }
     }
 

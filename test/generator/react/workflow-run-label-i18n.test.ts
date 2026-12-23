@@ -12,7 +12,7 @@ system Shop {
       aggregate Order is optimisticallyConcurrent, has crud { code: string }
       workflow PlaceOrder transactional {
         create(ref: string) {
-          let o = Order.create(code: ref)
+          send CreateOrderCommand { code: ref }
         }
       }
     }

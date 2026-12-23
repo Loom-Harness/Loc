@@ -84,12 +84,17 @@ const HAND = `
         let r = Member.all(ActiveMemberOfUser(currentUser.id)) ignoring tenantOwned
         return r
       }
+      command MemberEraseOne { member: Member id }
+      commandHandler MemberEraseOneHandler(cmd: MemberEraseOne) {
+        let m = Member.get(cmd.member)
+        m.erase()
+      }
       workflow MemberEraseEverywhere {
         erasure: MemberErasure id
         create(e: MemberUserErased) by e.erasure {
           let rows = Member.all(MemberOfUser(e.user), page: { offset: 0, limit: 1000 }) ignoring tenantOwned
           for m in rows {
-            with currentTenant = m.tenantId { m.erase() }
+            with currentTenant = m.tenantId { send MemberEraseOne { member: m.id } }
           }
         }
       }`;

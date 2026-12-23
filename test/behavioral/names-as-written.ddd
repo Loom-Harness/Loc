@@ -28,8 +28,7 @@ system NamesAsWritten {
       }
       workflow restock {
         create(box: Box id, position: int) {
-          let found = Box.get(box)
-          found.addSlot(position)
+          send AddSlotBoxCommand { id: box, position: position }
         }
       }
     }

@@ -18,8 +18,8 @@ const src = `
           quoteId: Quote id
           shipmentId: Shipment id?
           create(e: Accepted) by e.quote {
-            let s = Shipment.create(quote: e.quote)
-            shipmentId := s.id
+            let s: Shipment id = send CreateShipmentCommand { quote: e.quote }
+            shipmentId := s
           }
         }
       }
