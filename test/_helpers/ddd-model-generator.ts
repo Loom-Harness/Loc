@@ -473,7 +473,7 @@ function emitWorkflow(wf: WorkflowSpec, aggs: readonly AggSpec[]): string {
   );
 }
 
-function emitPage(p: PageSpec, ui: UiSpec): string {
+function emitPage(p: PageSpec): string {
   const meta =
     `    page ${p.name} {\n` + `      route: "${p.route}"\n` + `      title: "${p.title}"\n`;
   const body =
@@ -492,7 +492,7 @@ function emitPage(p: PageSpec, ui: UiSpec): string {
 }
 
 function emitUi(ui: UiSpec, backend: string): string {
-  const pages = ui.pages.map((p) => emitPage(p, ui)).join("\n");
+  const pages = ui.pages.map((p) => emitPage(p)).join("\n");
   const links = ui.pages.map((p) => `NavLink { ${p.name}(), label: "${p.label}" }`).join(", ");
   return (
     `  ui ${ui.name} {\n` +
