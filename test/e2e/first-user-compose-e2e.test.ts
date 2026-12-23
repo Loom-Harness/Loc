@@ -126,7 +126,8 @@ function firstUserProject(template: "crud" | "tenant") {
 async function json(path: string, init?: { method: string; body: unknown }): Promise<unknown> {
   const res = await fetch(`${API}${path}`, {
     method: init?.method ?? "GET",
-    headers: { "content-type": "application/json" },
+    // The API container is replaced mid-suite, so no socket is kept alive.
+    headers: { "content-type": "application/json", connection: "close" },
     body: init ? JSON.stringify(init.body) : undefined,
   });
   const text = await res.text();
@@ -209,7 +210,11 @@ describe.skipIf(!RUN)("first user: sign-in and two tenants", () => {
 
   it("signs in through Keycloak and creates a project in the UI", async () => {
     const { chromium } = await import("playwright");
+    // The image's browser, where the installed `playwright` expects a
+    // revision it does not carry.
+    const image = "/opt/pw-browsers/chromium";
     const browser = await chromium.launch({
+      executablePath: existsSync(image) ? image : undefined,
       args: ["--host-resolver-rules=MAP host.docker.internal 127.0.0.1"],
     });
     try {
