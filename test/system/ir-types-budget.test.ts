@@ -127,7 +127,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   "ui.ts": 18,
 
   // `QueryHandlerIR.origin`: present only on a handler a macro wrote.
-  "workflow.ts": 11,
+  // `WorkflowIR.instanceTenancy`: present only on a workflow whose instance
+  // rows carry an org.
+  "workflow.ts": 12,
 
   // `projection-let`'s `args` (only a parameterised query-time projection) and
   // `single` (only `P.get()`).

@@ -305,20 +305,13 @@ export const messages = {
     resources: unknown;
   }) =>
     `Deployable '${p.name}' binds ${p.resources} of context '${p.context}' to ${p.storages}.  A context lives in one database: its state, snapshot and eventLog tables are in its one migration chain.  Bind every database resource of '${p.context}' to one storage.`,
-  "loom.datasource-several-databases-unsupported#send": (p: {
+  "loom.datasource-several-databases-unsupported": (p: {
     owner: unknown;
     record: unknown;
     database: unknown;
     deployable: unknown;
   }) =>
     `${p.owner}: \`send ${p.record}\` commits in database '${p.database}' by itself, which deployable '${p.deployable}' renders on \`persistence: drizzle\` only.  Bind both contexts' state resources to one storage, or use the default persistence.`,
-  "loom.datasource-several-databases-unsupported#projection": (p: {
-    projection: unknown;
-    source: unknown;
-    producer: unknown;
-    name: unknown;
-  }) =>
-    `Projection '${p.projection}' reads '${p.source}' of context '${p.producer}', which keeps its state in another database of deployable '${p.name}'.  A read across two databases goes through the producer's read port, which is not generated yet.  Bind both contexts' state resources to one storage, or read '${p.producer}' through an event the projection folds.`,
   "loom.deployable-shares-context": (p: { ctxName: unknown; deployables: unknown }) =>
     `Context '${p.ctxName}' is hosted by ${p.deployables}. A context belongs to exactly one deployable: its tables, migrations and rows live in that deployable's database. Host it on one; another deployable calls its api or receives its events.`,
   "loom.serves-on-frontend": (p: { backends: unknown; platform: unknown }) =>
