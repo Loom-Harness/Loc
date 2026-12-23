@@ -82,7 +82,7 @@ describe("frontend ACL shared files — content", () => {
     // Reads the ApiError shape the generated client actually throws
     // (`{ status, body }`), not an axios-style `.response` envelope (the bug
     // that left this path dormant).  Only a 422 with `errors[]` is field-level.
-    expect(src).toMatch(/e\.status === 422 && Array\.isArray\(pd\.errors\)/);
+    expect(src).toMatch(/failure\.status === 422 && Array\.isArray\(problem\.errors\)/);
     expect(src).not.toContain(".response");
     // The JSON pointer → flat key translator is the linchpin of the ACL.
     expect(src).toMatch(/pointerToFlat/);

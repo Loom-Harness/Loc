@@ -55,11 +55,11 @@ describe("typescript generator — part-in-part containment", () => {
 
     // Hydrate: labels loaded by inArray on the shipment row ids, grouped, and
     // referenced from the Shipment rehydrate.
-    expect(repo).toContain("inArray(schema.labels.parentId, shipmentsRows.map((r) => r.id))");
+    expect(repo).toContain("inArray(schema.labels.parentId, shipmentRows.map((row) => row.id))");
     expect(repo).toContain("const labelsByParent = new Map<string, Label[]>();");
-    expect(repo).toContain("labels: labelsByParent.get(r.id) ?? []");
+    expect(repo).toContain("labels: labelsByParent.get(row.id) ?? []");
     // Nested label brands to ShipmentId on hydrate.
-    expect(repo).toContain("parentId: Ids.ShipmentId(r.parentId)");
+    expect(repo).toContain("parentId: Ids.ShipmentId(row.parentId)");
   });
 
   it("supports INLINE nested construction (parentId omitted, stamped on save)", async () => {

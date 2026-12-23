@@ -64,7 +64,7 @@ describe("node checksVersion census — source", () => {
       read(rel)
         .split("\n")
         .map((line, i) => ({ rel, line: i + 1, text: line }))
-        .filter((l) => l.text.includes('c.req.header("if-match")')),
+        .filter((l) => /\bc\.req\.header\("if-match"\)/.test(l.text)),
     );
     expect(sites.map((s) => s.rel)).toEqual(["src/platform/hono/shared/routes-builder.ts"]);
     const routes = read("src/platform/hono/shared/routes-builder.ts");
@@ -116,9 +116,7 @@ describe("node checksVersion census — emitted routes and saves", () => {
       const block = blocks.get(opId);
       const fn = dispatchFn(opId);
       if (!block || !fn) return false;
-      expect(block.includes('httpCtx.req.header("if-match")'), `${label} reads If-Match`).toBe(
-        wants,
-      );
+      expect(block.includes('c.req.header("if-match")'), `${label} reads If-Match`).toBe(wants);
       expect(
         /parseIfMatch\(concurrency\.ifMatch, \w+\.rowVersion\)/.test(fn) &&
           /!== \w+\.rowVersion\) throw new ConcurrencyError\(/.test(fn),

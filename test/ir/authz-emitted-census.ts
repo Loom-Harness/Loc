@@ -2004,11 +2004,15 @@ export function maskSweep(
           !/=/.test(line.split("(")[0] ?? "")
         )
           continue;
-        if (/^\s*toWire\(root:/.test(line)) continue;
+        const own = `(\\w+): ${esc(fact.aggregate)}\\): unknown \\{$`;
+        if (new RegExp(`^\\s*toWire\\(${own}`).test(line)) continue;
         // node: the snapshot function's declaration, and the one line of the
         // repository's `toWire` that calls it.
         if (/^export function \w+Snapshot\(/.test(line)) continue;
-        if (/^\s*return \w+Snapshot\(root\);$/.test(line)) continue;
+        const above = text.slice(text.lastIndexOf("\n", lineStart - 2) + 1, lineStart - 1);
+        const passed = /^\s*return \w+Snapshot\((\w+)\);$/.exec(line)?.[1];
+        const taken = new RegExp(`^\\s*toWire\\(${own}`).exec(above)?.[1];
+        if (passed !== undefined && passed === taken) continue;
         rawUses++;
         // The masked serializer's own base projection (`const wire =
         // this.toWire(root)`, `d = self.to_wire(root)`) is the one use that is

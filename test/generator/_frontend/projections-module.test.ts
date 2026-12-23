@@ -194,7 +194,7 @@ describe("buildProjectionsApiModule — one hook per readable projection", () =>
   it("parses the response at the boundary, per hook", async () => {
     const module = await ordersModule();
     for (const name of ["SalesTotals", "SalesByStatus", "BigOrders"]) {
-      expect(module).toContain(`return ${name}Response.parse(r);`);
+      expect(module).toContain(`return ${name}Response.parse(response);`);
     }
   });
 

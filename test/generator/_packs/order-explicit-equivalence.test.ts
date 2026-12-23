@@ -13,7 +13,7 @@
 //      e2e test could use against scaffold output also works
 //      against the explicit output.
 //   3. Both pages auto-inject the same React Query hooks
-//      (`useAllOrders` / `useCreateOrder`).
+//      (`useOrderList` / `useCreateOrder`).
 //   4. Both pages compile under strict tsc (covered indirectly
 //      by `npm run test:tsc-react`; this test pins the surface).
 //
@@ -87,18 +87,18 @@ describe("explicit Order DSL ↔ scaffold Order equivalence", () => {
     }
   });
 
-  it("explicit OrderList auto-injects useAllOrders — with the SAME query bag as scaffold", async () => {
+  it("explicit OrderList auto-injects useOrderList — with the SAME query bag as scaffold", async () => {
     const explicit = await generateFromFile("examples/acme-order-explicit.ddd");
     const tsx = explicit.get("web/src/pages/order-list.tsx")!;
-    expect(tsx).toMatch(/import \{ useAllOrders \} from "\.\.\/api\/order"/);
-    // This used to assert the PARAMLESS `useAllOrders()`, which is what an
+    expect(tsx).toMatch(/import \{ useOrderList \} from "\.\.\/api\/order"/);
+    // This used to assert the PARAMLESS `useOrderList()`, which is what an
     // explicit page emitted before a bare `Table` over a paged read was
     // auto-upgraded — i.e. the assertion pinned the very divergence this file
     // exists to rule out.  `.all` is paged, so the scaffold has always sent the
     // page/sort bag; the explicit page now does too, and the two are equivalent
     // in the way the header claims rather than only in file paths and testids.
     expect(tsx).toMatch(
-      /useAllOrders\(\{ page: pageNum, pageSize: \d+, sort: sortKey, dir: sortDir \}\)/,
+      /useOrderList\(\{ page: pageNum, pageSize: \d+, sort: sortKey, dir: sortDir \}\)/,
     );
   });
 
@@ -139,12 +139,12 @@ describe("explicit Order DSL ↔ scaffold Order equivalence", () => {
   it("explicit walker page-objects (e2e/pages/<name>.ts) emit alongside scaffold's aggregate-keyed ones", async () => {
     const explicit = await generateFromFile("examples/acme-order-explicit.ddd");
     // Walker page-objects keyed off the page name (snake).
-    expect(explicit.has("web/e2e/pages/order_list.ts")).toBe(true);
-    expect(explicit.has("web/e2e/pages/order_new.ts")).toBe(true);
-    const listPo = explicit.get("web/e2e/pages/order_list.ts")!;
+    expect(explicit.has("web/e2e/pages/order-list.ts")).toBe(true);
+    expect(explicit.has("web/e2e/pages/order-new.ts")).toBe(true);
+    const listPo = explicit.get("web/e2e/pages/order-list.ts")!;
     expect(listPo).toMatch(/export class OrderListPage/);
     expect(listPo).toMatch(/static readonly url = "\/orders"/);
-    const newPo = explicit.get("web/e2e/pages/order_new.ts")!;
+    const newPo = explicit.get("web/e2e/pages/order-new.ts")!;
     expect(newPo).toMatch(/export class OrderNewPage/);
     expect(newPo).toMatch(/static readonly url = "\/orders\/new"/);
     // The explicit OrderList uses CreateForm { of: }'s synthesised testids

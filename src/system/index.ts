@@ -571,7 +571,7 @@ function emitSystem(
       modulesByName,
       d,
       !frozen,
-      frameworkFacts(framework)?.dashedFiles ? kebabFile : undefined,
+      frameworkFacts(framework)?.dashedFiles ? kebabFile : (path) => path,
     );
     if (uiSpec) {
       const slug = serviceSlug(d.name);

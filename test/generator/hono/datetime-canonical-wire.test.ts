@@ -16,7 +16,7 @@
 // The repository read path was the FIRST half of that fix and this file pinned
 // only that half — which is why the RAW-ROW read routes kept shipping `.000Z`
 // for another wave: a folded projection / workflow instance / raw-table query
-// projection hands a persistence row straight to `httpCtx.json(...)`, so a
+// projection hands a persistence row straight to `c.json(...)`, so a
 // `datetime` column reaches `JSON.stringify` as a JS `Date` and serialises
 // through `Date.prototype.toJSON` — a bare `toISOString()`.  It surfaced as a
 // `behavioral-mikroorm` failure on #3023 (`GET /api/projections/order_board/
@@ -90,7 +90,7 @@ describe("node datetime wire form", () => {
 });
 
 // The RAW-ROW read surfaces: no repository `toWire` stands between the
-// persistence row and `httpCtx.json`, so each emitter must canonicalise the
+// persistence row and `c.json`, so each emitter must canonicalise the
 // `datetime` props itself.  One source (`src/generator/typescript/
 // raw-row-wire.ts`) builds the helper from `canonicalIsoExpr`, so the trim
 // literal below is still the only spelling in the tree.

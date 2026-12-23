@@ -63,7 +63,7 @@ describe("auto-paged table", () => {
     // …fed back into the request, which is what makes the pager REAL rather
     // than a control that writes state nothing reads.
     expect(tsx).toContain(
-      "useAllTasks({ page: pageNum, pageSize: 20, sort: sortKey, dir: sortDir })",
+      "useTaskList({ page: pageNum, pageSize: 20, sort: sortKey, dir: sortDir })",
     );
   });
 
@@ -130,7 +130,7 @@ describe("auto-paged table", () => {
       data: rows => Table { rows: rows.items, Column { "Title", o => Text { o.title } } }
     }`);
     expect(tsx).not.toContain("pageNum");
-    expect(tsx).toContain("useAllTasks()");
+    expect(tsx).toContain("useTaskList()");
   });
 
   it("leaves a Table that already binds `page:` alone", async () => {
@@ -139,7 +139,7 @@ describe("auto-paged table", () => {
       data: rows => Table { rows: rows, page: pageNum, pageSize: 5, Column { "Title", o => Text { o.title } } }
     }`);
     // The author is driving the pager themselves — the read stays paramless.
-    expect(tsx).toContain("useAllTasks()");
+    expect(tsx).toContain("useTaskList()");
   });
 
   it("leaves a read that already passes arguments alone", async () => {

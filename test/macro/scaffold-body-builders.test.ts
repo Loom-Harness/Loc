@@ -101,13 +101,13 @@ describe("scaffold body-builders — AST → printable source", () => {
     // dispatched through its type renderer (plain text here → `Text(...)`).
     // Every column is `sortable:` with an explicit `field:` (M-T1.1).
     expect(src).toContain(
-      'Column("ID", o => IdLink(o.id, of: Order), sortable: true, field: "id")',
+      'Column("ID", row => IdLink(row.id, of: Order), sortable: true, field: "id")',
+    );
+    expect(src).toMatch(
+      /Column\(\s*label\(Order\.reference\),\s*row => Text\(row\.reference\),\s*sortable: true,\s*field: "reference",?\s*\)/,
     );
     expect(src).toContain(
-      'Column(label(Order.reference), o => Text(o.reference), sortable: true, field: "reference")',
-    );
-    expect(src).toContain(
-      'Column(label(Order.status), o => Text(o.status), sortable: true, field: "status")',
+      'Column(label(Order.status), row => Text(row.status), sortable: true, field: "status")',
     );
     // Server-paged rows (M-T2.6): the Table consumes the `Paged<T>` envelope's
     // `.items` + `.totalPages` (no client-side `pageSize` slice) and flags
@@ -146,25 +146,25 @@ describe("scaffold body-builders — AST → printable source", () => {
       { name: "blob", kind: { tag: "file" } },
     ];
     const src = printExpr(scaffoldList("Order", cols));
-    expect(flat(src)).toContain("Column(label(Order.ref), o => IdLink(o.ref, of: Customer))");
+    expect(flat(src)).toContain("Column(label(Order.ref), row => IdLink(row.ref, of: Customer))");
     expect(flat(src)).toContain(
-      'Column(label(Order.createdAt), o => DateDisplay(o.createdAt), sortable: true, field: "createdAt")',
+      'Column(label(Order.createdAt), row => DateDisplay(row.createdAt), sortable: true, field: "createdAt")',
     );
     expect(flat(src)).toContain(
-      'Column(label(Order.active), o => Text(o.active ? "Yes" : "No"), sortable: true, field: "active")',
+      'Column(label(Order.active), row => Text(row.active ? "Yes" : "No"), sortable: true, field: "active")',
     );
     expect(flat(src)).toContain(
-      'Column(label(Order.total), o => Text(o.total), sortable: true, field: "total")',
+      'Column(label(Order.total), row => Text(row.total), sortable: true, field: "total")',
     );
     expect(flat(src)).toContain(
-      'Column(label(Order.status), o => EnumBadge(o.status), sortable: true, field: "status")',
+      'Column(label(Order.status), row => EnumBadge(row.status), sortable: true, field: "status")',
     );
     expect(flat(src)).toContain(
-      'Column(label(Order.note), o => Text(o.note), sortable: true, field: "note")',
+      'Column(label(Order.note), row => Text(row.note), sortable: true, field: "note")',
     );
     // A `File` column renders a `FileLink` download anchor (the FileRef object
     // is not a ReactNode) — see `typedCell` "file".
-    expect(flat(src)).toContain("Column(label(Order.blob), o => FileLink(o.blob))");
+    expect(flat(src)).toContain("Column(label(Order.blob), row => FileLink(row.blob))");
     expect(
       parseRawResult(withPlurals(inPage(src)))
         .parserErrors.map((e) => e.message)
@@ -536,7 +536,7 @@ describe("scaffold instance builders — observable workflow pages", () => {
       'Column(label(Fulfillment.orderId), i => Anchor(i.orderId, to: "/workflows/fulfillment/instances/" + i.orderId))',
     );
     expect(src).toContain("Column(label(Fulfillment.status), i => EnumBadge(i.status))");
-    expect(src).toContain('rowTestid: r => "fulfillment-instances-row-" + r.orderId');
+    expect(src).toContain('rowTestid: row => "fulfillment-instances-row-" + row.orderId');
     expect(src).toContain("of: Fulfillment.instances.all,");
     expect(src).toContain('Heading("Fulfillment instances", level: 2)');
     expect(src).toContain('testid: "fulfillment-instances-list"');

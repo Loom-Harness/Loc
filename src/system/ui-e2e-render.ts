@@ -72,7 +72,7 @@ export function renderUIE2EFile(
   reactDeployable: DeployableIR,
   steps: boolean,
   /** How the frontend spells its page-object paths. */
-  spellPath: (path: string) => string = (path) => path,
+  spellPath: (path: string) => string,
 ): string | null {
   // Only emit a spec for the UI tests that target THIS frontend.
   const uiTests = sys.e2eTests.filter(

@@ -107,10 +107,10 @@ describe("MikroORM folded-projection read model", () => {
     const files = await emit(sys("mikroorm"));
     const routes = files.get("api/a/routes.ts")!;
     expect(routes).toContain('path: "/projections/order_board",');
-    expect(routes).toContain("const r = await readOrderBoardRows(db);");
+    expect(routes).toContain("const result = await readOrderBoardRows(db);");
     expect(routes).toContain('path: "/projections/order_board/{key}",');
     expect(files.get("api/o/dispatch.ts")!).toContain(
-      "const r = await readOrderBoardRow(db, query.key);",
+      "const result = await readOrderBoardRow(db, query.key);",
     );
   });
 
@@ -126,7 +126,9 @@ describe("MikroORM folded-projection read model", () => {
   it("stays byte-identical to drizzle's projection routes on the default adapter", async () => {
     const drizzle = await emit(sys("drizzle"));
     const proj = drizzle.get("api/host/projections.ts")!;
-    expect(drizzle.get("api/a/routes.ts")!).toContain("const r = await readOrderBoardRows(db);");
+    expect(drizzle.get("api/a/routes.ts")!).toContain(
+      "const result = await readOrderBoardRows(db);",
+    );
     // The default adapter is untouched: Drizzle table select/insert, no EntityManager.
     // `Lifecycle` is the only carrier and it is ephemeral, so the fold runs inline
     // with no inbox claim and needs no `sql`.
