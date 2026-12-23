@@ -1150,7 +1150,7 @@ const __response = await db.transaction(async (tx) => { … });
 
 ### On an operation or an aggregate
 
-A limit follows its operation, as a `requires` gate does. Every handler a route reaches counts each limited operation its body calls, once per request, whether `has handlers` wrote the handler or you did. On an aggregate header the clause is one bucket shared by the public operations, crud's `update` among them; `create` and `destroy` are not operations and are not counted. An operation with its own clause uses that one instead.
+A limit follows its operation, as a `requires` gate does. Every handler a route reaches counts each limited operation its body calls, whether `has handlers` wrote the handler or you did. It counts once per request, even when the body calls the operation in a loop. On an aggregate header the clause is one bucket shared by the public operations, crud's `update` among them; `create` and `destroy` are not operations and are not counted; to limit one, put the clause on its handler. An operation with its own clause uses that one instead.
 
 ```ddd
 aggregate Report rateLimited(20, per: minutes(1), by: currentUser.id) has crud {
