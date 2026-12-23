@@ -42,9 +42,8 @@ import { enumPool } from "../../ir/util/reachable-types.js";
 import { gateForAnyPrincipal } from "../../ir/util/row-scope.js";
 import { lines } from "../../util/code-builder.js";
 import { lowerFirst, upperFirst } from "../../util/naming.js";
-import { refType, tsNamed } from "../_imports/ts.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
-import { aggregateModule, barrel, repositoryModule } from "./layout.js";
+import { aggregateModule, barrel } from "./layout.js";
 import { renderTsExpr, renderTsType } from "./render-expr.js";
 import { T, TT } from "./ts-symbols.js";
 
