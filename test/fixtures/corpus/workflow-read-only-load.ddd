@@ -50,13 +50,23 @@ system WorkflowReadOnlyLoad {
     expect(api.badges.getById(b).name).toBe("Dana")
     api.copyName.run({ badge: b.id })
     expect(api.seats.all().items.first().name).toBe("Dana")
-    expect(api.desks.readName(b)).toBe("Dana")
+    expect(api.desks.readName(b.id)).toBe("Dana")
 
     // The sent command's own load refuses the change, and the seat goes with it.
     expect(api.relabel.run({ badge: b.id, to: "Kim" })).toThrow(404)
     expect(api.badges.rename(b, { to: "Kim" })).toThrow(404)
     expect(api.seats.all().total).toBe(1)
     expect(api.badges.getById(b).name).toBe("Dana")
+    expect(api.badges.update(b, { name: "Kim" })).toThrow(404)
+    expect(api.badges.destroy(b)).toThrow(404)
+    expect(api.badges.all().total).toBe(1)
+
+    // A seat carries no such policy.
+    let s = api.seats.create({ name: "Bo" })
+    api.seats.update(s, { name: "Cy" })
+    expect(api.seats.getById(s).name).toBe("Cy")
+    api.seats.destroy(s)
+    expect(api.seats.all().total).toBe(1)
   }
 }
 

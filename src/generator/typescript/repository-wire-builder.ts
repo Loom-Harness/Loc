@@ -290,8 +290,20 @@ export function needsWireAnswer(t: TypeIR, ctx: BoundedContextIR): boolean {
       return true;
     case "entity":
       return !!recordOf(t, ctx)?.fields.some((f) => needsWireAnswer(f.type, ctx));
-    default:
+    // Text already, or an answer another step encodes (a union per variant, a
+    // page per row).
+    case "id":
+    case "enum":
+    case "union":
+    case "genericInstance":
+    case "none":
+    case "slot":
+    case "action":
       return false;
+    default: {
+      const unreachable: never = t;
+      return unreachable;
+    }
   }
 }
 

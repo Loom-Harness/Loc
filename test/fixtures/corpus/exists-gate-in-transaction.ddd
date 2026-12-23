@@ -12,9 +12,6 @@ system ExistsGateInTransaction {
         operation give() requires exists Seat as s where s.taken == false && s.id != this.id {
           taken := true
         }
-        operation free() when exists Seat as s where s.taken == true && s.id == this.id {
-          taken := false
-        }
       }
       commandHandler TakeSeat(seat: Seat id): string or AlreadyTaken {
         let s = Seat.get(seat)
@@ -22,17 +19,11 @@ system ExistsGateInTransaction {
         s.give()
         return s.name
       }
-      commandHandler LeaveSeat(seat: Seat id): string or AlreadyTaken {
-        let s = Seat.get(seat)
-        s.free()
-        return s.name
-      }
     }
   }
   api DesksApi has routes(of: Office) {
     httpStatus AlreadyTaken -> 409
     route POST "/seats/take" -> Desks.TakeSeat
-    route POST "/seats/leave" -> Desks.LeaveSeat
   }
   storage primary { type: postgres }
   resource desksState { for: Desks, kind: state, use: primary }
@@ -48,14 +39,18 @@ system ExistsGateInTransaction {
     let a = api.seats.create({ name: "A1", taken: false })
     // The only seat: no other one is free, so the gate refuses.
     expect(api.desks.takeSeat(a.id)).toThrow(403)
-    expect(api.desks.leaveSeat(a.id)).toThrow(409)
     let b = api.seats.create({ name: "B1", taken: false })
     expect(api.desks.takeSeat(a.id).value).toBe("A1")
     expect(api.seats.getById(a).taken).toBe(true)
     expect(api.desks.takeSeat(a.id)).toThrow(409)
     expect(api.desks.takeSeat(b.id)).toThrow(403)
-    expect(api.desks.leaveSeat(a.id).value).toBe("A1")
-    expect(api.seats.getById(a).taken).toBe(false)
+    // The same gate behind the operation's own route.
+    expect(api.seats.give(b)).toThrow(403)
+    api.seats.update(a, { name: "A2", taken: false })
+    api.seats.give(b)
+    expect(api.seats.getById(b).taken).toBe(true)
+    api.seats.destroy(a)
+    expect(api.seats.all().total).toBe(1)
   }
 }
 

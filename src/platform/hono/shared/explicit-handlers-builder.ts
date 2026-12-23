@@ -33,6 +33,7 @@ import { type EntryKind, requiresSignIn } from "../../../ir/plan/entry-surface.j
 import { type BodyEntry, bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
 import { type HatchHost, handlerHatch } from "../../../ir/plan/handler-hatch.js";
 import {
+  answersWireValue,
   bodyIsolation,
   bodyPorts,
   byIdLoadScope,
@@ -66,7 +67,6 @@ import { handlerAction } from "../../../ir/util/handler-action.js";
 import { bodyCreatesNeedCurrentUser } from "../../../ir/util/op-gates.js";
 import { wholeRecord } from "../../../ir/util/request-record.js";
 import { responseMaskPlan, responseWireFor } from "../../../ir/util/response-wire.js";
-import { walkExprDeep, walkWorkflowStmtsDeep } from "../../../ir/util/walk.js";
 import {
   reasonPhrase,
   successPhrase,
@@ -1500,7 +1500,7 @@ function emitRouteHandlerBody(
             : typedResponseName
               ? `${wireRespH(retMasked, retRepoVar!, projected)} as z.infer<typeof ${typedResponseName}>`
               : `${wireRespH(retMasked, retRepoVar!, projected)}`
-          : `${castable((answersWireForm(h) ? undefined : wireAnswer(retExpr, h.returnType, ctx)) ?? encodedScalar(h.returnType, retExpr))} as ${scalar?.ts ?? bodyCast}`;
+          : `${castable((answersWireValue(h) ? undefined : wireAnswer(retExpr, h.returnType, ctx)) ?? encodedScalar(h.returnType, retExpr))} as ${scalar?.ts ?? bodyCast}`;
     if (!inTx) out.push(...dispatchEmits);
     const inlineCache = cached && !dispatchesRecord ? cachedIdExpr(cached) : undefined;
     if (cached && inlineCache && success.body !== "id-object") {
@@ -2764,29 +2764,6 @@ function encodedScalar(t: TypeIR | undefined, v: string): string {
   }
   if (scalar.name === "datetime") return `(${v} === null ? null : ${tsInstantWire(v)})`;
   return v;
-}
-
-/** Whether `h` answers a value that reached its body in wire form already: a
- *  workflow instance, a projection row, the result of a sent query or of a
- *  remote api call, or a value built from one. */
-function answersWireForm(h: Handler): boolean {
-  const wire = new Set<string>();
-  const holdsWire = (e: ExprIR): boolean => {
-    let found = false;
-    walkExprDeep(e, (x) => {
-      if (x.kind === "ref" && wire.has(x.name)) found = true;
-      if (x.kind === "call" && x.callKind === "remote-api-op") found = true;
-    });
-    return found;
-  };
-  for (const top of h.statements) {
-    walkWorkflowStmtsDeep(top, (s) => {
-      if (s.kind === "instance-let" || s.kind === "projection-let") wire.add(s.name);
-      if (s.kind === "send" && s.result) wire.add(s.result.name);
-      if (s.kind === "expr-let" && holdsWire(s.expr)) wire.add(s.name);
-    });
-  }
-  return !!h.returnValue && holdsWire(h.returnValue);
 }
 
 /** Whether a route's 200/201 body is a JSON object (`wire_out` logs its keys;

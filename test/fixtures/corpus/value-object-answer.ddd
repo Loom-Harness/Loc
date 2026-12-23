@@ -77,6 +77,14 @@ system ValueObjectAnswer {
     expect(deal.agreed.price).toBe("4.5000")
     expect(deal.agreed.window.from).toBe("2026-01-02T03:04:05Z")
     expect(deal.total).toBe("4.5000")
+    expect(api.deal.instances().first().agreed.price).toBe("4.5000")
+
+    api.offers.update(o, { title: "B", terms: { price: "5",
+      window: { from: "2026-01-02T03:04:05Z", factor: 1.5 }, fallback: null } })
+    expect(api.offers.all().items.first().terms.price).toBe("5.0000")
+    expect(api.offers.termsOf(o).price).toBe("5.0000")
+    api.offers.destroy(o)
+    expect(api.offers.termsOf(o)).toThrow(404)
   }
 }
 

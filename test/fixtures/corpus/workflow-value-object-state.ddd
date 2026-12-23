@@ -89,6 +89,13 @@ system WorkflowValueObjectState {
     expect(left.first).toBe(null)
     expect(left.last.name).toBe("Bo")
     expect(left.calls).toBe(102)
+    expect(api.track.instances().count()).toBe(1)
+    expect(api.hire.instance(p).main.name).toBe("Dana")
+
+    api.persons.update(p, { handle: "ann" })
+    expect(api.persons.getById(p).handle).toBe("ann")
+    api.persons.destroy(p)
+    expect(api.persons.all().total).toBe(0)
   }
 }
 

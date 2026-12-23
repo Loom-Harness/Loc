@@ -34,6 +34,64 @@
     },
     {
       "seq": 4,
+      "method": "GET",
+      "path": "/api/members",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "handle": "dana",
+            "id": "<volatile:key>",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/members/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/members/{id}",
+      "status": 200,
+      "body": {
+        "handle": "kim",
+        "id": "<volatile:key>",
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/handles/check",
+      "status": 200,
+      "body": "free"
+    },
+    {
+      "seq": 8,
+      "method": "DELETE",
+      "path": "/api/members/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/handles/check",
+      "status": 200,
+      "body": "free"
+    },
+    {
+      "seq": 10,
       "method": "PATCH",
       "path": "/api/members",
       "status": 405,
@@ -47,7 +105,7 @@
       }
     },
     {
-      "seq": 5,
+      "seq": 11,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -61,7 +119,7 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 12,
       "method": "POST",
       "path": "/api/members",
       "status": 400,
@@ -71,6 +129,23 @@
         "instance": "/api/members",
         "status": 400,
         "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/members/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Member {id} not found",
+        "instance": "/api/members/{id}/update",
+        "params": {
+          "type": "Members.Member"
+        },
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     }

@@ -79,7 +79,7 @@ const CASES: { backend: string; path: string; expect: string[]; never: string[] 
     path: "api/a/routes.ts",
     expect: [
       "const readItems = await items.getBySku(sku);",
-      "const readItems2 = await items.getById(itemId);",
+      "const readItems2 = await items.findById(itemId);",
       "const readItems = await items.runFindAllByBig(n);",
       "readItems.length",
       "readItems.sku",

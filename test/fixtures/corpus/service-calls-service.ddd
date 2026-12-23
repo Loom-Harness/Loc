@@ -38,6 +38,12 @@ system ServiceCallsService {
     api.members.create({ handle: "dana" })
     expect(api.members.checkHandle("dana")).toBe("taken")
     expect(api.members.checkHandle("al")).toBe("short")
+    let m = api.members.all().items.first()
+    api.members.update(m, { handle: "kim" })
+    expect(api.members.getById(m).handle).toBe("kim")
+    expect(api.members.checkHandle("dana")).toBe("free")
+    api.members.destroy(m)
+    expect(api.members.checkHandle("kim")).toBe("free")
   }
 }
 
