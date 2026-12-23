@@ -92,7 +92,14 @@ import {
 } from "../util/principal.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../util/row-version.js";
 import { readArgBool, readArgInt, readArgRef, readArgRefs, readArgString } from "./api/_read.js";
-import type { MacroDefinition, OriginToken, ParamSpec, ParamType, RefKinds } from "./api/define.js";
+import type {
+  MacroDefinition,
+  MacroFacts,
+  OriginToken,
+  ParamSpec,
+  ParamType,
+  RefKinds,
+} from "./api/define.js";
 import {
   _withOrigin,
   emitStmt,
@@ -102,7 +109,6 @@ import {
   memberAccess,
   nameRef,
   nullLit,
-  originOf,
   param,
   preconditionStmt,
   primType,
@@ -1087,12 +1093,7 @@ function expandOneCall(
         error: (code, message) =>
           recordDiagnostic(doc, { severity: "error", code, message, node: call, property: "name" }),
         sibling: markSibling,
-        // Assigned onto, never spread: a refusing fact is a getter.
-        facts: Object.assign(tenancyFacts(host, inv.tenancies), {
-          userIdType: inv.userIdType,
-          userFields: inv.userFields,
-          roles: [...inv.Role.keys()],
-        }),
+        facts: factsOf(host, inv),
       }),
     );
   } catch (err) {
@@ -1915,6 +1916,22 @@ export function collectUnresolvedMacroRefs(
     });
   });
   _macroDepsByDoc.set(AstUtils.getDocument(model), { unresolved, providers });
+}
+
+/** The workspace facts a macro on `host` reads (`ExpandContext.facts`). */
+function factsOf(host: AstNode, inv: Inventory): MacroFacts {
+  // Assigned onto, never spread: a refusing fact is a getter.
+  return Object.assign(tenancyFacts(host, inv.tenancies), {
+    userIdType: inv.userIdType,
+    userFields: inv.userFields,
+    roles: [...inv.Role.keys()],
+  });
+}
+
+/** The facts an expansion over `model` hands a macro on `host`, for a caller
+ *  that re-runs one (`unfold`). */
+export function macroFacts(host: AstNode, model: Model): MacroFacts {
+  return factsOf(host, buildInventory(model));
 }
 
 function resolveRef(inv: Inventory, kinds: RefKinds, name: string): AstNode | undefined {

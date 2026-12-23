@@ -478,6 +478,7 @@ export function component(opts: {
         name: a.name,
         params: [],
         gates: [],
+        limits: [],
         stmts: a.stmts,
         audited: false,
         extern: false,

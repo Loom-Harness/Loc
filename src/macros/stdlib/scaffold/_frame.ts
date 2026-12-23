@@ -159,7 +159,10 @@ function brand(ui: Ui, pages: readonly SitePage[]): Expression {
  *  api of the ui routes both reads.  A backend that takes its tenant from the
  *  path names it in the address, which the switcher does not drive. */
 function orgSwitch(ui: Ui, opts: { apis: readonly Api[]; facts?: MacroFacts }): Expression[] {
-  const { membership, tenancyRegistry: registry } = opts.facts ?? {};
+  // A ui belongs to no one tenancy, so a project with several names its own switch.
+  const only = (names?: ReadonlySet<string>) => (names?.size === 1 ? [...names][0] : undefined);
+  const membership = only(opts.facts?.memberships);
+  const registry = only(opts.facts?.registries);
   if (!membership || !registry) return [];
   const byPath = uiHosts(ui).some((d) => {
     const target = d.targets?.$refText;
