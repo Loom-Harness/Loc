@@ -541,7 +541,7 @@ describe("the attack sweep", () => {
     expect(known.leaks.length).toBe(22);
     expect(known.declared.length).toBe(8);
     expect(known.notReachedAtMost).toEqual({
-      "no row": 45,
+      "no row": 44,
       refused: 24,
       "wrong state": 5,
       input: 4,
