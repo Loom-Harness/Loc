@@ -36,11 +36,18 @@
 import { kitFile } from "../../../generator/_kit/kit.js";
 import { obsFile } from "../../../generator/typescript/layout.js";
 
-export function emitObservabilityFiles(out: Map<string, string>, serviceName: string): void {
+export function emitObservabilityFiles(
+  out: Map<string, string>,
+  serviceName: string,
+  /** MikroORM's errors carry no bound values, and its projects no drizzle. */
+  usingMikro = false,
+): void {
   // The model-independent runtime ships as kit source (`kit/node/platform/obs`);
   // the deployable's service name is the one input, carried by this wiring file.
   out.set(obsFile("service"), `export const SERVICE_NAME = ${JSON.stringify(serviceName)};\n`);
   for (const name of ["log", "als", "request-id", "metrics", "tracing"]) {
     out.set(obsFile(name), kitFile("node", obsFile(name)));
   }
+  const queryError = obsFile("query-error");
+  out.set(queryError, usingMikro ? "export {};\n" : kitFile("node", queryError));
 }

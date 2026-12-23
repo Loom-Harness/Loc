@@ -243,7 +243,7 @@ system Mem {
     expect(mine.first().tenant).toBe("globex")
   }
 
-  test e2e "history reads for a member, for a masked caller and after the actor's membership is erased" against d {
+  test e2e "history reads for an admin, before and after the actor's membership is erased, and for nobody else" against d {
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
     let t = api.members.create({ email: "tess@x.test", role: "admin" })
     as { id: "tess", tenantId: "acme", email: "tess@x.test", emailVerified: true }
@@ -251,7 +251,7 @@ system Mem {
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
     expect(api.members.history(t).count).toBe(2)
     as { id: "anon", tenantId: "acme" }
-    expect(api.members.history(t).count).toBe(2)
+    expect(api.members.history(t)).toThrow(403)
     as { id: "tess", tenantId: "acme", email: "tess@x.test", emailVerified: true }
     api.memberErasures.create({ user: "tess" })
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }

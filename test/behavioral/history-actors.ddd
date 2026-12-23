@@ -70,6 +70,7 @@ system HistoryActors {
         write Org requires currentUser.tenantId == "root"
         allow on Org when currentUser.staff == true
         read AccessRecord requires currentUser.role == admin
+        read AuditEntry requires currentUser.id != ""
       }
     }
   }

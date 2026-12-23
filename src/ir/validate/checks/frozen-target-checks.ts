@@ -21,6 +21,7 @@ import {
   uiFrameworkNames,
 } from "../../../platform/target-facts.js";
 import { parseBuiltinDesignRef } from "../../../util/builtin-formats.js";
+import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import {
   FRAME_PRIMITIVES,
   POST_FREEZE_CONSTRUCTS,
@@ -638,9 +639,16 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
   "aggregate:builtin@context": {
     label: "the built-in aggregates (`DeadLetter`, `AuditEntry`)",
     // The built-in's own declarations are not a use: a context a live backend
-    // also serves keeps them.
+    // also serves keeps them.  Nor is `policy { read AuditEntry … }` where the
+    // context serves a history: it gates that read, which every backend renders.
     backend: (ctx) => {
-      const names = builtinNamesIn(withBuiltinsWhereLive(ctx, false));
+      const history = ctx.repositories.some((r) => r.historyFind);
+      const names = builtinNamesIn({
+        ...withBuiltinsWhereLive(ctx, false),
+        policyReadGates: (ctx.policyReadGates ?? []).filter(
+          (g) => !history || g.aggregate !== AUDIT_ENTRY_AGGREGATE,
+        ),
+      });
       return names.length === 0
         ? []
         : [
