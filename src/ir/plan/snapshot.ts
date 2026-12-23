@@ -4,8 +4,8 @@
 // A snapshot is the aggregate's declared wire record (`<Agg>Response`) without
 // the stamp churn (`managed` / `token` rows); a `sensitive(…)` row enters it in
 // the form `snapshotMemberForm` names.  `internal` and `secret` fields are not
-// rows of the response, so they are absent by construction.  A mask travels with the member, as it does on the
-// history entry (`maskedHistoryFields`).
+// rows of the response, so they are absent by construction.  A mask travels with the member, also of a
+// change-audited aggregate, whose history shows its values as recorded.
 //
 // `changes(a, b)` lists one entry per member whose value differs.  A member
 // absent on either side reads as absent (null), so snapshots taken before and
@@ -15,7 +15,7 @@
 
 import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import type { AggregateIR, BoundedContextIR, PayloadIR, WireField } from "../types/loom-ir.js";
-import { historyDiffFields } from "../util/audit-history.js";
+import { snapshotFields } from "../util/audit-history.js";
 import { forEachContextExpr } from "../util/model-exprs.js";
 import { auditSensitiveFields } from "./audit-snapshot.js";
 
@@ -48,7 +48,7 @@ export function snapshotMembers(
   agg: AggregateIR,
 ): SnapshotMember[] {
   const tagged = new Set(auditSensitiveFields(agg));
-  return historyDiffFields(payloads, agg).map((wire) => ({
+  return snapshotFields(payloads, agg).map((wire) => ({
     name: wire.name,
     wire,
     sensitive: tagged.has(wire.name),
