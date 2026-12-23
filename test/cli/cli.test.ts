@@ -25,6 +25,19 @@ function runCli(args: string[]): { stdout: string; stderr: string; status: numbe
   }
 }
 
+/** Files under `dir`, so a run's reported count is held to what is on disk. */
+const filesOnDisk = (dir: string): number =>
+  fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).length;
+
+/** The count a run reports, e.g. `Wrote 12 file(s) in <dir>, unchanged: 3`. */
+const reported = (stdout: string): { written: number; unchanged: number } => {
+  const m = /^(?:Wrote|Would write) (\d+) file\(s\) in [^,\n]+(?:, unchanged: (\d+))?$/m.exec(
+    stdout,
+  );
+  if (!m) throw new Error(`no file count in:\n${stdout}`);
+  return { written: Number(m[1]), unchanged: Number(m[2] ?? 0) };
+};
+
 describe("CLI", () => {
   it("`--dry-run` writes nothing and reports each path", () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "loom-dry-"));
@@ -60,13 +73,16 @@ describe("CLI", () => {
     // `src/system/manifest.ts`).  No `LICENSE`: the licence belongs to
     // `ddd new`, the command that OWNS the project shell
     // (test/system/generation-defaults.test.ts § G9).
-    expect(real.stdout).toMatch(/Wrote 94 file\(s\)/);
+    const total = filesOnDisk(tmp);
+    expect(total).toBeGreaterThan(0);
+    expect(reported(real.stdout)).toEqual({ written: total, unchanged: 0 });
 
     // A dry run over the up-to-date tree must classify everything as
     // unchanged — 0 would-writes, matching what a real re-run does.
     const dry = runCli(["generate", "system", example, "-o", tmp, "--dry-run"]);
     expect(dry.status).toBe(0);
-    expect(dry.stdout).toMatch(/Would write 0 file\(s\) in [^,]+, unchanged: 94/);
+    expect(dry.stdout).toMatch(/Would write 0 file/);
+    expect(reported(dry.stdout)).toEqual({ written: 0, unchanged: total });
     fs.rmSync(tmp, { recursive: true });
   });
 
@@ -130,7 +146,9 @@ describe("CLI", () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "loom-inc-"));
     const first = runCli(["generate", "system", example, "-o", tmp]);
     expect(first.status).toBe(0);
-    expect(first.stdout).toMatch(/Wrote 94 file\(s\)/);
+    const total = filesOnDisk(tmp);
+    expect(total).toBeGreaterThan(0);
+    expect(reported(first.stdout)).toEqual({ written: total, unchanged: 0 });
     // Capture mtimes after the first run so we can verify the second
     // run doesn't re-touch anything.
     const sample = path.join(tmp, proj, "sales", "order.ts");
@@ -138,7 +156,7 @@ describe("CLI", () => {
 
     const second = runCli(["generate", "system", example, "-o", tmp]);
     expect(second.status).toBe(0);
-    expect(second.stdout).toMatch(/Wrote 0 file\(s\) in [^,]+, unchanged: 94$/m);
+    expect(reported(second.stdout)).toEqual({ written: 0, unchanged: total });
     const mtimeAfter = fs.statSync(sample).mtimeMs;
     expect(mtimeAfter).toBe(mtimeBefore);
     fs.rmSync(tmp, { recursive: true });
@@ -165,7 +183,7 @@ describe("CLI", () => {
 
     const result = runCli(["generate", "system", example, "-o", tmp]);
     expect(result.status).toBe(0);
-    expect(result.stdout).toMatch(/Wrote 1 file\(s\) in [^,]+, unchanged: 93$/m);
+    expect(reported(result.stdout)).toEqual({ written: 1, unchanged: filesOnDisk(tmp) - 1 });
     expect(fs.statSync(idsPath).mtimeMs).toBeGreaterThan(idsMtimeBefore);
     expect(fs.statSync(orderPath).mtimeMs).toBe(orderMtimeBefore);
     fs.rmSync(tmp, { recursive: true });
