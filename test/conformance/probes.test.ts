@@ -538,7 +538,10 @@ describe("what a probe sends to a server that is right", async () => {
 
   it("does not make up an uploaded file", async () => {
     const source = exitGateSource()
-      .replace("aggregate Note is tenantOwned has crud {", "$& scan: File")
+      .replace(
+        "aggregate Note is tenantOwned, optimisticallyConcurrent has crud {",
+        "$& scan: File",
+      )
       .replace("  storage ", "  storage disk { type: localDisk }\n  storage ");
     const set = probesOf(await loadSource(source));
     const create = "POST /api/notes";
