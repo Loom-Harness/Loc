@@ -313,7 +313,7 @@ export function buildProjectionsFile(
       'import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";',
       ...persistenceImports,
       `import { type DomainEventDispatcher } from "${barrel("events")}";`,
-      tsImportSlot("~/host/realtime"),
+      tsImportSlot(NODE_MODULES.realtime),
       // The `Events.<Name>` namespace is referenced only by fold handlers and
       // the tee's `switch`.  With no CARRIED fold the tee is the identity
       // decorator, so nothing names it — and an unused import is an error under
@@ -798,7 +798,7 @@ function emitProjectionTee(
         noticed.has(p.name)
           ? call.replaceAll(
               `await ${fn}(db, event as Events.${h.event});`,
-              `${ref(tsNamed("~/host/realtime", "publishNotice"))}("${noticeType(p.name)}", await ${fn}(db, event as Events.${h.event}));`,
+              `${ref(tsNamed(NODE_MODULES.realtime, "publishNotice"))}("${noticeType(p.name)}", await ${fn}(db, event as Events.${h.event}));`,
             )
           : call,
       );
