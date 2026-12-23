@@ -1,0 +1,9 @@
+// string literals about a declaration that occurred elsewhere on base and occur nowhere now
+import {execSync} from "node:child_process"; import fs from "node:fs"; import path from "node:path"; import {createRequire} from "node:module"; const ts=createRequire(path.resolve("package.json"))("typescript");
+const base=process.argv[2]; const X=(c)=>execSync(c,{encoding:"utf8",maxBuffer:1<<30});
+const list=X("git ls-files 'test/**' 'examples/**' 'web/**' 'journey/**' 'scripts/**' '*.ddd' '*.ddd.txt'").trim().split("\n").filter(f=>/\.(ts|mts|mjs|ddd|txt|tsx)$/.test(f)&&fs.existsSync(f));
+const now=list.map(f=>[f,fs.readFileSync(f,"utf8")]);
+execSync(`rm -rf /tmp/basetree && mkdir /tmp/basetree && git archive ${base} test examples web journey scripts spikes docs | tar x -C /tmp/basetree`,{maxBuffer:1<<30});
+const old=list.filter(f=>fs.existsSync("/tmp/basetree/"+f)).map(f=>fs.readFileSync("/tmp/basetree/"+f,"utf8")).join("\n\0"); const cur=now.map(x=>x[1]).join("\n\0");
+const seen=new Set(); for(const [f,src] of now){ if(!/\.(ts|mts|mjs)$/.test(f)||!/aggregate |capability |operation |has |is /.test(src))continue; const sf=ts.createSourceFile("x.ts",src,ts.ScriptTarget.Latest,true);
+ const v=n=>{ if(ts.isStringLiteral(n)&&/\b(aggregate|abstract|operation|create|destroy) ?\w*.*/.test(n.text)&&/^\s*(abstract |aggregate |operation |create|destroy|\w+ (is|has) )/.test(n.text)&&n.text.length>12){ const t=n.text; const key=f+t; if(!seen.has(key)){seen.add(key); const raw=src.slice(n.getStart()+1,n.getEnd()-1); const own=src.split(t).length-1; const o=old.split(t).length-1, c=cur.split(t).length-1; const quoted=(s)=>s.split('"'+t+'"').length-1; if(o-quoted(old)>0 && c-quoted(cur)<=0) console.log(`${f}:${sf.getLineAndCharacterOfPosition(n.getStart()).line+1} ${JSON.stringify(t).slice(0,140)}`);} } ts.forEachChild(n,v)}; v(sf);}
