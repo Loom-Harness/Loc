@@ -116,21 +116,20 @@ system DomainSvc {
       workflow RegisterAccount transactional {
         create(holder: string, balance: Money) {
           precondition Registration.isHolderFree(holder)
-          let acct = Account.create(holder: holder, balance: balance)
+          send CreateAccountCommand { holder: holder, balance: balance }
         }
       }
 
       workflow MoveMoney transactional {
         create(source: Account id, dest: Account id, amount: Money) {
           let s = Account.get(source)
-          let d = Account.get(dest)
           // The cross-aggregate `function` call (see `tier` above).  Always
           // true — `tier` returns "gold" or "bronze" — so the precondition
           // never changes what this workflow does; the point is that the call
           // is EMITTED, and compiles.
           precondition s.tier(money("0")) != ""
-          s.withdraw(amount)
-          d.deposit(amount)
+          send WithdrawAccountCommand { id: source, amount: amount }
+          send DepositAccountCommand { id: dest, amount: amount }
         }
       }
     }

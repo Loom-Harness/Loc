@@ -76,9 +76,15 @@ system TenantLinks {
         }
         return 1
       }
+      command CreateNotice { text: string }
+      commandHandler CreateNotice(cmd: CreateNotice): Notice id {
+        let o = Notice.create(text: cmd.text)
+        return o.id
+      }
+
       workflow Notify {
         on(e: Pinged) {
-          let n = Notice.create(text: e.text)
+          send CreateNotice { text: e.text }
         }
       }
       // A bulletin an org tells a partner about: the operation raises `Told`
@@ -98,9 +104,15 @@ system TenantLinks {
         text: string
       }
       event Told is tenantOwned { text: string }
+      command CreateHeard { text: string }
+      commandHandler CreateHeard(cmd: CreateHeard): Heard id {
+        let o = Heard.create(text: cmd.text)
+        return o.id
+      }
+
       workflow Listen {
         on(e: Told) {
-          let h = Heard.create(text: e.text)
+          send CreateHeard { text: e.text }
         }
       }
       // Who may found a tenant: the registry's create is the root-org create.

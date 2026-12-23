@@ -111,7 +111,7 @@ context Sales has handlers {
     create(needle: string) {
       let matched = Customer.all(ByName(needle), page: { offset: 0, limit: 100 })
       for c in matched {
-        c.verify()
+        send VerifyCustomerCommand { id: c.id }
       }
     }
   }
@@ -129,12 +129,7 @@ context Sales has handlers {
   // See docs/workflow.md for the full surface.
   workflow placeOrder {
     create(customerId: Customer id, placedAt: datetime) {
-      let customer = Customer.get(customerId)
-      let order = Order.create(
-        customerId: customerId,
-        status: Draft,
-        placedAt: placedAt
-      )
+      send CreateOrderCommand { customerId: customerId, status: Draft, placedAt: placedAt }
     }
   }
 }

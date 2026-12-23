@@ -14,9 +14,8 @@ system WorkflowReadsAfterDelete {
       // A deleted row reads as absent: `boom` never runs.
       workflow DeleteThenRead {
         create(o: Order id) {
-          let gone = Order.get(o)
-          Order.remove(gone)
-          if let back = Order.find(o) { back.boom() }
+          send DestroyOrderCommand { id: o }
+          if let back = Order.find(o) { send BoomOrderCommand { id: back.id } }
         }
       }
     }

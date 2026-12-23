@@ -46,7 +46,7 @@ system TenantWith {
           let owing = Invoice.all(Owing) ignoring tenantOwned
           for o in owing {
             with organizationContext.org = o.tenantId {
-              let reminder = Reminder.create(invoice: o.number, note: "repriced")
+              send CreateReminderCommand { invoice: o.number, note: "repriced" }
             }
           }
         }

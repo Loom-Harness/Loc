@@ -460,7 +460,13 @@ class WorkflowRewrite {
         return;
       }
       case "ForStmt": {
-        const agg = s.iterable.$type === "NameRef" ? this.lists.get(s.iterable.name) : undefined;
+        const read = this.callIn(s.iterable);
+        const agg =
+          s.iterable.$type === "NameRef"
+            ? this.lists.get(s.iterable.name)
+            : read?.member === "all"
+              ? this.through.get(read.head)
+              : undefined;
         this.reads(s, [s.iterable], scope);
         const inner = this.nested(scope);
         if (agg) inner.set(s.var, this.row(agg, `${s.var}.id`, s.var));

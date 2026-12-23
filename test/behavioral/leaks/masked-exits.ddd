@@ -36,7 +36,7 @@ system LeakMaskedExits {
         create(emp: Emp id): int { let e = Emp.get(emp) return e.pay }
       }
       workflow CopyPay {
-        create(emp: Emp id) { let e = Emp.get(emp) let n = Note.create(amount: e.pay) }
+        create(emp: Emp id) { let e = Emp.get(emp) send CreateNoteCommand { amount: e.pay } }
       }
     }
   }

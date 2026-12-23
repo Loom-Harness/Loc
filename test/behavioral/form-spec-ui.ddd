@@ -88,12 +88,18 @@ system FormSpecUi {
         }
       }
 
+      command CreateProvider { name: string }
+      commandHandler CreateProvider(cmd: CreateProvider): Provider id {
+        let o = Provider.create(name: cmd.name)
+        return o.id
+      }
+
       // A workflow whose start answers the created record's id: its form opens
       // that record.
       workflow openProvider {
         create(name: string): Provider id {
-          let provider = Provider.create(name: name)
-          return provider.id
+          let provider: Provider id = send CreateProvider { name: name }
+          return provider
         }
       }
 
@@ -110,8 +116,8 @@ system FormSpecUi {
       }
       workflow enrolProvider {
         create(name: string, contact: ContactInput): Provider id {
-          let provider = Provider.create(name: name + " <" + contact.email + "> " + contact.postal.city)
-          return provider.id
+          let provider: Provider id = send CreateProvider { name: name + " <" + contact.email + "> " + contact.postal.city }
+          return provider
         }
       }
 
