@@ -963,9 +963,6 @@ projection-agg-filters.ddd d/orders-api/routes.ts repository orders/order.reposi
 projection-aggregation.ddd d/orders-api/order.routes.ts repository orders/order.repository
 projection-aggregation.ddd d/orders-api/routes.ts host-schema host/schema
 projection-aggregation.ddd d/orders-api/routes.ts repository orders/order.repository
-projection-derived-routes.ddd d/staff-api/employee.routes.ts aggregate staff/employee
-projection-derived-routes.ddd d/staff-api/employee.routes.ts repository staff/employee.repository
-projection-derived-routes.ddd d/staff-api/routes.ts host-schema host/schema
 projection-document-aggregation.ddd d/cms-api/article.routes.ts repository cms/article.repository
 projection-document-aggregation.ddd d/cms-api/routes.ts host-schema host/schema
 projection-document-aggregation.ddd d/cms-api/routes.ts repository cms/article.repository
