@@ -2,6 +2,10 @@
 // in its repository, so the switch gate (`x-tenant-context`) reads the requested
 // tenant through that: support, whom the registry rung lets read every tenant, may
 // enter one, and a clerk may not.
+//
+// `Memo` and `Slip` are tenant-owned and stored `shape: embedded`, with and
+// without a row version: their save stamps the tenant and the author, or the
+// creator cannot read the row back.
 system TenancyRegistryDocument {
   roles { founder support clerk }
   user { id: string  tenantId: string  role: string }
@@ -10,6 +14,8 @@ system TenancyRegistryDocument {
     context Books has handlers {
       aggregate Org is optimisticallyConcurrent { name: string  create(name: string) { name := name } }
       aggregate Note is tenantOwned, optimisticallyConcurrent { text: string  create(text: string) { text := text } }
+      aggregate Memo is tenantOwned, attributed, has crud { title: string  contains pages: MemoPage[]  entity MemoPage { text: string } }
+      aggregate Slip is tenantOwned, attributed, optimisticallyConcurrent, has crud { title: string  contains pages: SlipPage[]  entity SlipPage { text: string } }
       policy {
         write Org requires currentUser.role == founder
         allow on Org when currentUser.role == support
@@ -19,7 +25,7 @@ system TenancyRegistryDocument {
   }
   api BooksApi has routes(of: Core)
   storage primary { type: postgres }
-  resource booksState { for: Books, kind: state, use: primary, shape: { Org: document } }
+  resource booksState { for: Books, kind: state, use: primary, shape: { Org: document, Memo: embedded, Slip: embedded } }
   deployable d {
     platform: __PLATFORM__
     contexts: [Books]
@@ -46,10 +52,27 @@ system TenancyRegistryDocument {
     let note = api.notes.create({ text: "entered" })
     expect(api.notes.getById(note).text).toBe("entered")
     expect(api.notes.all().items.length).toBe(1)
+
+    // The embedded rows are stored under the caller's tenant, so the caller
+    // reads them back, and an update leaves the creator on the row.
+    let memo = api.memos.create({ title: "m" })
+    expect(api.memos.getById(memo).createdBy).toBe("sam")
+    api.memos.update(memo, { title: "m2" })
+    expect(api.memos.getById(memo).title).toBe("m2")
+    expect(api.memos.getById(memo).createdBy).toBe("sam")
+    let slip = api.slips.create({ title: "s" })
+    expect(api.slips.getById(slip).createdBy).toBe("sam")
+    api.slips.update(slip, { title: "s2" })
+    expect(api.slips.getById(slip).title).toBe("s2")
+    expect(api.slips.getById(slip).createdBy).toBe("sam")
   }
 }
 
 language Domain {
   term Org { plural: Orgs }
   term Note { plural: Notes }
+  term Memo { plural: Memos }
+  term Slip { plural: Slips }
+  term MemoPage { plural: MemoPages }
+  term SlipPage { plural: SlipPages }
 }
