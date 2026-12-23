@@ -86,6 +86,17 @@ system StoredRows {
     api.products.judge(p)
     expect(api.recentRatings.list().first().verdict).toBe("Good")
     expect(api.openReviews.list().first().verdict).toBe("Good")
+
+    expect(api.ratingBoard.list().count()).toBe(1)
+    expect(api.ratingBoard.byKey(p).score).toBe(4.5)
+    expect(api.review.instances().count()).toBe(1)
+    expect(api.review.instance(p).verdict).toBe("Good")
+    api.products.update(p, { name: "Desk lamp" })
+    expect(api.products.getById(p).name).toBe("Desk lamp")
+    expect(api.products.all().total).toBe(1)
+    api.products.destroy(p)
+    expect(api.products.getById(p)).toThrow(404)
+    expect(api.recentRatings.list().count()).toBe(1)
   }
 }
 

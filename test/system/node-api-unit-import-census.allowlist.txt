@@ -969,6 +969,9 @@ projection-join.ddd d/orders-api/order.routes.ts repository orders/order.reposit
 projection-join.ddd d/orders-api/routes.ts host-schema host/schema
 projection-join.ddd d/orders-api/routes.ts repository orders/customer.repository
 projection-join.ddd d/orders-api/routes.ts repository orders/order.repository
+projection-over-stored-rows.ddd d/shop-api/product.routes.ts repository shop/product.repository
+projection-over-stored-rows.ddd d/shop-api/routes.ts host-schema host/schema
+projection-over-stored-rows.ddd d/shop-api/routes.ts repository shop/product.repository
 projection-params.ddd d/runs-api/matchResult.routes.ts repository runs/matchResult.repository
 projection-params.ddd d/runs-api/routes.ts host-schema host/schema
 projection-params.ddd d/runs-api/routes.ts repository runs/matchResult.repository
