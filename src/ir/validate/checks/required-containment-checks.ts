@@ -4,34 +4,53 @@
 // of a part.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import type { AggregateIR, ContainmentIR, EnrichedLoomModel } from "../../types/loom-ir.js";
+import type {
+  AggregateIR,
+  BoundedContextIR,
+  ContainmentIR,
+  EnrichedLoomModel,
+} from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
+import { eachContextBody } from "../../util/bodies.js";
 import { forEachModelExpr } from "../../util/model-exprs.js";
 import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
-export const REQUIRED_CONTAINMENT_CODE = "loom.containment-required-unset";
+const REQUIRED_CONTAINMENT_CODE = "loom.containment-required-unset";
 
 const required = (contains: readonly ContainmentIR[]): ContainmentIR[] =>
   contains.filter((c) => !c.collection && !c.optional);
+
+/** The names each body that makes or folds an aggregate's state assigns by a
+ *  statement of its own, per aggregate: its creates, and its appliers. */
+function assignedByBody(
+  ctx: BoundedContextIR,
+): Map<string, Record<"create" | "applier", Set<string>[]>> {
+  const out = new Map<string, Record<"create" | "applier", Set<string>[]>>();
+  eachContextBody(ctx, {}, (b) => {
+    if (b.form !== "stmts" || !b.aggregate || b.alias) return;
+    if (b.kind !== "create" && b.kind !== "applier") return;
+    const of = out.get(b.aggregate.name) ?? { create: [], applier: [] };
+    out.set(b.aggregate.name, of);
+    of[b.kind].push(
+      new Set(b.stmts.flatMap((s) => (s.kind === "assign" ? [s.target.segments[0]!] : []))),
+    );
+  });
+  return out;
+}
 
 /** Whether every way of creating `agg` sets `name`.  A create sets it by a
  *  statement of its own body; an event-sourced aggregate's creates raise events,
  *  and its appliers hold the state.  An aggregate with no declared create is
  *  built from its fields alone. */
-function createsSet(agg: AggregateIR, name: string): boolean {
-  if (agg.persistedAs === "eventLog") {
-    return (agg.appliers ?? []).some((a) =>
-      a.statements.some((s) => s.kind === "assign" && s.target.segments[0] === name),
-    );
-  }
-  const creates = agg.creates ?? [];
-  return (
-    creates.length > 0 &&
-    creates.every((c) =>
-      c.statements.some((s) => s.kind === "assign" && s.target.segments[0] === name),
-    )
-  );
+function createsSet(
+  agg: AggregateIR,
+  name: string,
+  bodies: Record<"create" | "applier", Set<string>[]> | undefined,
+): boolean {
+  if (agg.persistedAs === "eventLog") return !!bodies?.applier.some((set) => set.has(name));
+  const creates = bodies?.create ?? [];
+  return creates.length > 0 && creates.every((set) => set.has(name));
 }
 
 export function validateRequiredContainments(
@@ -39,11 +58,12 @@ export function validateRequiredContainments(
   diags: LoomDiagnostic[],
 ): void {
   for (const ctx of allContexts(loom)) {
+    const assigned = assignedByBody(ctx);
     const parts = new Map(ctx.aggregates.flatMap((a) => a.parts.map((p) => [p.name, p])));
     for (const agg of ctx.aggregates) {
       if (agg.isAbstract || agg.builtin) continue;
       for (const c of required(agg.contains)) {
-        if (createsSet(agg, c.name)) continue;
+        if (createsSet(agg, c.name, assigned.get(agg.name))) continue;
         diags.push({
           severity: "error",
           code: REQUIRED_CONTAINMENT_CODE,
