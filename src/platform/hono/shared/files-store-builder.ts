@@ -43,7 +43,7 @@ import {
 import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { aggregateTableName, partTableName } from "../../../ir/enrich/storage-names.js";
-import { eventLogTable } from "../../../ir/plan/event-log.js";
+import { eventLogTable, foldedEventNames } from "../../../ir/plan/event-log.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { voLeaves } from "../../../ir/plan/value-object-columns.js";
 import type {
@@ -142,9 +142,9 @@ function candidateSelects(h: Holder, sys: SystemIR, key: string): string[] {
   const any = (conditions: readonly string[]): string => `(${conditions.join(" or ")})`;
   if (agg.persistedAs === "eventLog") {
     const table = qualified(eventLogTable(ctx.name), resolveContextSchema(ctx, sys));
-    const raised = new Set((agg.appliers ?? []).map((a) => a.event));
+    const folded = new Set(foldedEventNames(agg));
     const recorded = ctx.events
-      .filter((e) => raised.has(e.name))
+      .filter((e) => folded.has(e.name))
       .flatMap((e) =>
         filesInFields(e.fields, ctx).map(
           (path) => `t.type = '${e.name}' and t.data @> ${holding(path, key)}`,
