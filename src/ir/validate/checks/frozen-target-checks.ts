@@ -86,11 +86,23 @@ import { uiSignOutHosts } from "../../util/sign-out-effect.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
+import { forApiRead } from "../../util/wire-access.js";
 import { commandCreateEntryResult, commandStarts } from "../../util/workflow-command-route.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { foreignExists, guardedOpCalls } from "./exists-checks.js";
 import type { ConstructUse } from "./target-capability-checks.js";
 import { mountedUis } from "./ui-framework-checks.js";
+
+const hiddenValueObjectFields = (ctx: BoundedContextIR): ConstructUse[] =>
+  ctx.valueObjects.flatMap((vo) =>
+    vo.fields
+      .filter((f) => forApiRead([f]).length === 0)
+      .map((f) => ({
+        what: `value object '${ctx.name}.${vo.name}' field '${f.name}'`,
+        source: `${ctx.name}/${vo.name}`,
+        origin: f.origin,
+      })),
+  );
 
 const perArm = (r: EntryResult | undefined): boolean => r !== undefined && answersPerArm(r);
 
@@ -100,7 +112,7 @@ export interface PostFreezeRow {
   /** The construct as the author wrote it, for the message (`` `undo` steps``). */
   readonly label: string;
   readonly backend?: (ctx: BoundedContextIR, sys: SystemIR, d: DeployableIR) => ConstructUse[];
-  readonly ui?: (ui: UiIR, sys: SystemIR) => ConstructUse[];
+  readonly ui?: (ui: UiIR, sys: SystemIR, d: DeployableIR) => ConstructUse[];
 }
 
 /** Where each post-freeze construct is used.  A `Record` over the union, so a
@@ -166,6 +178,20 @@ function keywordNamedMembers(ctx: BoundedContextIR): ConstructUse[] {
 }
 
 export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRow>> = {
+  "member:hiddenField@valueObject": {
+    label: "an `internal` or `secret` value object field",
+    backend: (ctx) => hiddenValueObjectFields(ctx),
+    ui: (ui, sys, d) =>
+      sys.subdomains
+        .flatMap((sd) => sd.contexts)
+        .filter((ctx) => d.contextNames.includes(ctx.name))
+        .flatMap((ctx) =>
+          hiddenValueObjectFields(ctx).map((u) => ({
+            ...u,
+            what: `ui '${ui.name}' reading ${u.what}`,
+          })),
+        ),
+  },
   "name:keyword@member": {
     label: "a member named by a keyword or contract verb (`operation find()`, `enum E { type }`)",
     backend: (ctx) => keywordNamedMembers(ctx),
@@ -1182,7 +1208,7 @@ export function validateFrozenTargets(
         for (const { ui, fw } of uis) {
           const target = frozenUiTarget(fw, d);
           if (target === undefined) continue;
-          for (const use of row.ui(ui, sys)) refuse(diags, row, use, d, target, liveUiTargets());
+          for (const use of row.ui(ui, sys, d)) refuse(diags, row, use, d, target, liveUiTargets());
         }
       }
     }

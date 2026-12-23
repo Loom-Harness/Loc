@@ -32,6 +32,7 @@ import type {
   WireField,
 } from "../types/loom-ir.js";
 import { declaredResponseFor } from "./declared-response.js";
+import { forApiRead } from "./wire-access.js";
 
 /** The API-read wire rows of `ent`, read from its declared response record.
  *  Throws when `ent` has no declared record. */
@@ -160,10 +161,11 @@ export function responseWireIn(sys: SystemIR, agg: AggregateIR | EntityPartIR): 
  *  — it crosses inside the record of whatever holds it — so its declaration
  *  is its wire.  A field keeps its domain type: a value object has no row and
  *  no write-site instrumentation, so no backend emits a lineage carrier for a
- *  VO member. */
+ *  VO member.  An `internal` / `secret` field is not on it: a read of the
+ *  value object discloses no more than a read of an aggregate does. */
 export function valueObjectWire(vo: ValueObjectIR): WireField[] {
   return [
-    ...vo.fields.map(
+    ...forApiRead(vo.fields).map(
       (f): WireField => ({
         name: f.name,
         type: f.type,

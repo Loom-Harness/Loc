@@ -51,16 +51,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     error: /host\/projections\.ts:\d+ TS2531 /,
     cells: ["type/foldedProjection.money.opt"],
   },
-  {
-    issue: "#7864",
-    what: "workflow state of this type is not on the state a create builds",
-    error:
-      /host\/workflows\.ts:\d+ TS2(?:339 Property 'f' does not exist|345 .*'WState|345 .*\{ h: HId; f: string; \}')/,
-    cells: [
-      "type/workflowState.{money,decimal}.opt",
-      "type/workflowState.{vo,voMoney,voNest}.{plain,opt}",
-    ],
-  },
 
   // ── Node: storage shapes ────────────────────────────────────────────────
   {
@@ -139,6 +129,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
       "corpus/{contained-part-removal,datetime-wire,decimal-call-reductions,empty-list-ternary}",
       "corpus/{guarded-not-null,list-equality,money-ops,shadowed-runtime-names,vo-id-reference}",
       "corpus/{value-collections,value-collection-copy,value-collection-invariants}",
+      "corpus/value-object-secret",
       "corpus/value-collection-op-param",
     ],
   },
