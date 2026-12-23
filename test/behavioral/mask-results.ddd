@@ -1,0 +1,45 @@
+// A masked value leaves a handler only the ways phase ⑦ allows
+// (`loom.handler-mask-leak`), checked on a booted app by `mask-results.mjs`.
+system MaskResults {
+  user { id: string  role: string  permissions: string[] }
+  subdomain Shop {
+    permissions { unmask }
+    context Catalog has handlers {
+      aggregate Product has crud {
+        name: string
+        cost: int? mask unless currentUser.permissions.contains(permissions.unmask)
+      }
+      response Card { name: string }
+      query CardQ { product: Product id }
+      queryHandler ProductCard(q: CardQ): Card {
+        let p = Product.get(q.product)
+        return Card { name: p.name }
+      }
+      query CostQ { product: Product id }
+      queryHandler ProductCost(q: CostQ): int? requires currentUser.permissions.contains(permissions.unmask) {
+        let p = Product.get(q.product)
+        return p.cost
+      }
+      query WholeQ { product: Product id }
+      queryHandler ProductWhole(q: WholeQ): ProductResponse {
+        let p = Product.get(q.product)
+        return p
+      }
+    }
+  }
+  api CatalogApi has routes(of: Shop) {
+    route GET "/card/{product}" send Catalog.CardQ
+    route GET "/cost/{product}" send Catalog.CostQ
+    route GET "/whole/{product}" send Catalog.WholeQ
+  }
+  storage pg { type: postgres }
+  resource state { for: Catalog, kind: state, use: pg }
+  deployable api {
+    platform: node
+    contexts: [Catalog]
+    dataSources: [state]
+    serves: CatalogApi
+    port: 3000
+    auth: required
+  }
+}

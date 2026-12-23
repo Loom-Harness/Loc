@@ -3358,8 +3358,8 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   const inProcessChain = (handle: string): string =>
     withInProcess
       ? hasRealtime
-        ? `${T.realtimeTee}(${folding(`${T.createInProcessDispatcher}(${handle})`, handle)})`
-        : folding(`${T.createInProcessDispatcher}(${handle})`, handle)
+        ? `${T.realtimeTee}(${folding(`${inProcessOpts(handle)}`, handle)})`
+        : folding(`${inProcessOpts(handle)}`, handle)
       : hasRealtime
         ? `${T.realtimeTee}(${folding(`${T.NoopDomainEventDispatcher}`, handle)})`
         : folding(`${T.NoopDomainEventDispatcher}`, handle);
@@ -3380,6 +3380,28 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   // mikroorm relay (the drizzle relay builds its own chain per handle).
   const readsInProcessEvents =
     !withInProcess || hasChannelConsumers || hasTimers || (outboxRelay && usingMikro);
+  // A reactor's own events leave it as a command's do: published to their
+  // channel, captured in the outbox, streamed and folded.
+  const raises =
+    withInProcess && (outboxRelay || hasChannels || hasRealtime || projectionTeeEmitted);
+  const raisedOn = (handle: string): string => (raises ? `raise: raisedOn(${handle})` : "");
+  const inProcessOpts = (handle: string, extra = ""): string => {
+    const opts = [extra, raisedOn(handle)].filter((o) => o !== "").join(", ");
+    return `${T.createInProcessDispatcher}(${handle}${opts === "" ? "" : `, { ${opts} }`})`;
+  };
+  const raisedChain = (): string => {
+    const local = hasRealtime
+      ? `${T.realtimeTee}(${folding("self", "handle")})`
+      : folding("self", "handle");
+    const captured = outboxRelay ? `${T.createOutboxDispatcher}(handle, ${local})` : local;
+    return hasChannels ? `${T.channelPublishTee}(channelTransports, ${captured})` : captured;
+  };
+  const raisedDecl = raises
+    ? `// What a reactor raises goes out the way a command's events do.
+const raisedOn = (handle: typeof db) => (self: ${TT.DomainEventDispatcher}) =>
+  ${raisedChain()};
+`
+    : "";
   const wiring = !needsDispatcher
     ? "const app = createApp(db);\n"
     : `${
@@ -3393,13 +3415,13 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
           : `// In-process event dispatcher — shared with the timer scheduler
 // (scheduling.md): tick events dispatch through the same routing sagas use.
 `
-      }${readsInProcessEvents ? "const inProcessEvents = " : ""}${
+      }${raisedDecl}${readsInProcessEvents ? "const inProcessEvents = " : ""}${
         !readsInProcessEvents
           ? ""
           : withInProcess
             ? hasRealtime
-              ? `${T.realtimeTee}(${folding(`${T.createInProcessDispatcher}(db)`)})`
-              : folding(`${T.createInProcessDispatcher}(db)`)
+              ? `${T.realtimeTee}(${folding(inProcessOpts("db"))})`
+              : folding(inProcessOpts("db"))
             : hasRealtime
               ? `${T.realtimeTee}(${folding(`${T.NoopDomainEventDispatcher}`)})`
               : folding(`${T.NoopDomainEventDispatcher}`)
@@ -3414,8 +3436,8 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
             }
 const requestEvents = ${
               hasRealtime
-                ? `${T.realtimeTee}(${folding(`${T.createInProcessDispatcher}(db, { isolateReactorFailures: true })`)})`
-                : folding(`${T.createInProcessDispatcher}(db, { isolateReactorFailures: true })`)
+                ? `${T.realtimeTee}(${folding(inProcessOpts("db", "isolateReactorFailures: true"))})`
+                : folding(inProcessOpts("db", "isolateReactorFailures: true"))
             };
 `
           : ""
