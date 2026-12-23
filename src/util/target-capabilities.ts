@@ -530,8 +530,8 @@ const JS_FRONTEND_UI: Readonly<Record<UiConstruct, CapabilityVerdict>> = {
   "read:entity-history@body": SUPPORTED,
   "stmt:match-await-standard-op@action": SUPPORTED,
   "form:payload-array-param@workflow-form": SUPPORTED,
-  // The api module names the success payload's response type and never
-  // declares it, so the client does not compile.
+  // Only React declares the success payload's response schema in its api
+  // module; the other clients name it and do not compile.
   "return:payload-or-error@api-client": refused("feature-composition-broken"),
   ...COMMON_OWNED,
 };
@@ -820,8 +820,13 @@ const JAVA_BACKEND: TargetCapabilityTable = {
 
 const REACT_UI: UiTable = {
   frameworks: ["react"],
-  // All four React packs render the menu button through their library's own menu.
-  constructs: { ...JS_FRONTEND_UI, "primitive:Dropdown@body": SUPPORTED },
+  constructs: {
+    ...JS_FRONTEND_UI,
+    // All four React packs render the menu button through their library's own menu.
+    "primitive:Dropdown@body": SUPPORTED,
+    // The api module declares the success payload's `<Name>Response` schema.
+    "return:payload-or-error@api-client": SUPPORTED,
+  },
   scopes: ["props:typescript", "forms:shared-local-scope"],
 };
 

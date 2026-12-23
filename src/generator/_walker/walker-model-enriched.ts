@@ -103,7 +103,14 @@ function walkerAggregateOf(agg: AggregateIR, payloads?: readonly PayloadIR[]): W
     operations: agg.operations.map((op) => walkerOperationOf(op, agg)),
     display: !!agg.displayDerived,
     destroyable: canonicalDestroy(agg) !== null,
+    ...destroyGatesOf(agg),
   };
+}
+
+function destroyGatesOf(agg: AggregateIR): { destroyGates?: ReturnType<typeof clientActionGates> } {
+  const destroy = canonicalDestroy(agg);
+  const gates = destroy ? clientActionGates(destroy) : undefined;
+  return gates ? { destroyGates: gates } : {};
 }
 
 function buildModel(opts: {

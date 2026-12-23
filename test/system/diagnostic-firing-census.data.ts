@@ -245,6 +245,7 @@ export const COVERED_ELSEWHERE: readonly string[] = [
   "loom.resource-api-self-call",
   "loom.resource-api-target-kind",
   "loom.resource-api-unserved",
+  "loom.resource-index-no-column",
   "loom.resource-index-non-state",
   "loom.resource-index-unknown-column",
   "loom.resource-index-unknown-entity",

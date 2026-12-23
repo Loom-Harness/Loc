@@ -661,7 +661,7 @@ Pairs whose features meet at a deployable, a resource or a field, rather than on
 | a value object field whose type is a value object with an invariant | elixir (the inner invariant never runs) |
 | an event field carrying a `mask unless` value without that mask | every backend (`loom.mask-flow`) |
 | a unique key over a `mask unless` field whose create is not gated on the mask | every backend (`loom.field-mask-unique-oracle`) |
-| an operation answering `<payload> or <error>`, served to a ui | react, vue, svelte, angular (the api client does not compile) |
+| an operation answering `<payload> or <error>`, served to a ui | vue, svelte, angular (the api client does not compile) |
 
 ```ddd
 event Opened { account: Account id, owner: string }

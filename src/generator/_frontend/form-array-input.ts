@@ -28,6 +28,9 @@ export interface ArrayInputField {
    *  `{ value: string; label: string }[]`).  `scalar`: a list input whose items
    *  are of `element`. */
   input: { kind: "choice"; optionsTs: string } | { kind: "scalar"; element: FormScalarKind };
+  /** The JS expression naming the form's react-hook-form control where the
+   *  input renders (the React renderer's `<Controller control={…}>`). */
+  control: string;
 }
 
 export type ArrayInputRenderer = (f: ArrayInputField) => string;
@@ -47,7 +50,7 @@ const label = (f: ArrayInputField, open: string, close: string): string =>
 const react: ArrayInputRenderer = (f) => {
   if (f.input.kind === "choice") {
     return [
-      `<Controller control={control} name="${f.path}" render={({ field: __list }) => (`,
+      `<Controller control={${f.control}} name="${f.path}" render={({ field: __list }) => (`,
       `            <fieldset data-testid="${f.testId}"><legend>${label(f, "{", "}")}</legend>`,
       `              {(${f.input.optionsTs}).map((__o) => (`,
       `                <label key={__o.value}><input type="checkbox" data-testid={\`${f.testId}-option-\${__o.value}\`} checked={((__list.value ?? []) as string[]).includes(__o.value)} onChange={(e) => __list.onChange(e.currentTarget.checked ? [...((__list.value ?? []) as string[]), __o.value] : ((__list.value ?? []) as string[]).filter((__v) => __v !== __o.value))} /> {__o.label}</label>`,
@@ -57,7 +60,7 @@ const react: ArrayInputRenderer = (f) => {
     ].join("\n");
   }
   return [
-    `<Controller control={control} name="${f.path}" render={({ field: __list }) => (`,
+    `<Controller control={${f.control}} name="${f.path}" render={({ field: __list }) => (`,
     `            <label>${label(f, "{", "}")} <input data-testid="${f.testId}" defaultValue={((__list.value ?? []) as unknown[]).join(", ")} onChange={(e) => __list.onChange(${splitItems("e.currentTarget.value", f.input.element)})} /></label>`,
     "          )} />",
   ].join("\n");
