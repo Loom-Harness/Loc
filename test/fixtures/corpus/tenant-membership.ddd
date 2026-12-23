@@ -273,3 +273,12 @@ system Mem {
     expect(api.docs.getById(doc).title).toBe("Plan")
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term Doc { plural: Docs }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+  term DocShare { plural: DocShares }
+}

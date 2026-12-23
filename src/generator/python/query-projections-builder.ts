@@ -8,6 +8,7 @@ import type {
   WireField,
 } from "../../ir/types/loom-ir.js";
 import { isQueryTimeProjection, queryProjectionUsesCurrentUser } from "../../ir/types/loom-ir.js";
+import { joinReadFieldNames } from "../../ir/util/join-read.js";
 import {
   type AggregateSelect,
   aggregateCoercion,
@@ -25,7 +26,6 @@ import { refuseOutOfVocabulary } from "../_expr/target.js";
 import { pyRef } from "../_imports/python.js";
 import { numericKindOf } from "../_numeric/codec.js";
 import { numericEncode } from "../_numeric/target.js";
-import { joinReadFieldNames } from "../_projection/join-read.js";
 import { camelId, DOMAIN_NAMES, opProjection } from "../_symbols/plan.js";
 import { pyCalendarDateWire } from "./codec-spelling.js";
 import { paramPyType, responsePyType } from "./emit/http-models.js";

@@ -39,3 +39,8 @@ system ShopJournal {
     port: 4000
   }
 }
+
+language Domain {
+  term Product { plural: Products }
+  term Invoice { plural: Invoices }
+}

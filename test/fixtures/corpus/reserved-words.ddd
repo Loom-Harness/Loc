@@ -144,3 +144,7 @@ system ReservedWords {
   // `java-reserved-words.ddd` (M-T6.36), whose names are reserved in JAVA and
   // ordinary in Postgres, exactly so the two classes stay apart.
 }
+
+language Domain {
+  term Ticket { plural: Tickets }
+}

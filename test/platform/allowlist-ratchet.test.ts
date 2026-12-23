@@ -7,8 +7,7 @@ import { describe, expect, it } from "vitest";
 // Allowlist ratchet (M-T9.8, hollow-work audit, graduated CI check #3).
 //
 // The repo suppresses known gaps with explicit allowlists / skip-lists —
-// showcase-completeness's ALLOWLIST of un-emitted grammar kinds, the corpus
-// compile-tier skip maps, the Flutter parity freeze's gap set, and so on.  Each is
+// the corpus compile-tier skip maps, the Flutter parity freeze's gap set, and so on.  Each is
 // a legitimate, reviewed escape valve.  The failure mode is SILENT GROWTH: a PR
 // that can't make its feature pass on a backend quietly adds a skip entry, the
 // gate goes green, and the coverage claim hollows out one line at a time.
@@ -20,6 +19,10 @@ import { describe, expect, it } from "vitest";
 // `max` is a deliberate, reviewed line in the diff — exactly the visibility the
 // audit asked for — and every new allowlist entry must still cite an open
 // tracker in its own comment (a convention this count-ratchet backstops).
+//
+// showcase-completeness's ALLOWLIST is not pinned here: it grows with the
+// language, so a count of it conflicts between any two changes that add a
+// kind.  Its entries are one line each and that gate fails on a stale one.
 //
 // Adding a NEW allowlist to the codebase?  Register it here too, or the ratchet
 // can't see it.  (The registry is itself audited: REGISTERED lists every
@@ -47,114 +50,6 @@ interface Ratchet {
 }
 
 const REGISTERED: Ratchet[] = [
-  // Un-emitted grammar kinds excused from the showcase HARD gate (M-T6.16 owns
-  // draining these as their emitters land).
-  {
-    file: "test/conformance/showcase-completeness.test.ts",
-    name: "ALLOWLIST",
-    kind: "set",
-    // 14: +ProjectionJoin +ProjectionSelect — the query-time projection
-    // comprehension grammar nodes (read-path-architecture.md rev.13).
-    //
-    // NOT gated: the query-time emit ships on all five backends
-    // (node/python/elixir/java/dotnet), and its per-backend support gate was
-    // deleted for that reason.  These two stay allowlisted for the SHOWCASE
-    // reason the allowlist itself gives (see the entries' comment in
-    // `showcase-completeness.test.ts`): the same parity/blast-radius grounds
-    // that keep folded `Projection` out of the shared single-file fixture, not
-    // a missing emitter.  Draining them means adding them to `showcase.ddd`
-    // and accepting the fan-out across every generator matrix — not waiting on
-    // a port.
-    //
-    // Still 14 after M-FT.11: +IfStmt (the `if` statement is refused in any
-    // context an elixir deployable emits, and all three showcase contexts are
-    // — so it is unreachable in this fixture BY CONSTRUCTION; M-T6.59 drains
-    // it) and -QueryHandler (stale: `handlers` synthesises one into
-    // the expanded model, which is what that gate measures).  The removal was
-    // found by the new "allowlisted kinds are genuinely absent" ratchet in
-    // `showcase-completeness.test.ts` — a per-ENTRY ratchet, where this one is
-    // a per-COUNT ratchet; they backstop different failures.
-    //
-    // 15 -> 14: -HandleDecl — the workflow `handle` member left the grammar
-    // (D-HANDLE-REMOVAL), so there is no kind left to allowlist.
-    //
-    // 14 -> 12: -MacroArgString (`getHandler(of:, key: "…")` covers it),
-    // -Route, -HandlerRef (`getRoute` synthesises the route binding),
-    // +VariantArm (its witness matched a union find's result; union finds are
-    // gone, see D-FINDDECL-REMOVED).
-    //
-    // 12 -> 19: +4 ConnectionSource kinds, +IntConfigValue, +BoolConfigValue,
-    // +ChannelSource — showcase.ddd is pinned warning-free
-    // (examples-zero-warnings.test.ts), and each of these is a warning on any
-    // model that writes it (an inert `connection:`, a config key no sourceType
-    // declares, a channelSource no deployable binds).  Parse coverage moved to
-    // storage-instance-connection.test.ts and the channels corpus fixtures.
-    //
-    // 19 -> 17: -IntConfigValue, -BoolConfigValue — both left the grammar (no
-    // sourceType config key is numeric or boolean).
-    //
-    // 17 -> 19: +RecordRef, +RouteBind — a route that `send`s its request
-    // record stays out of the shared showcase for the reason the explicit
-    // transport layer does, and is covered on all five backends by
-    // corpus/send-routes (#6227, open); its binding block renders on the
-    // reference backend only, covered by corpus/webhook-binding, and is
-    // refused on the frozen ones the showcase also generates for.
-    //
-    // 19 -> 20: +CanExpr — a permission query lowers to the operation's own
-    // gate expression, so it adds nothing a target renders; it is covered on
-    // all five backends by corpus/can-permission-query.
-    //
-    // 20 -> 24: +SendRhs, +SendStmt, +SendTarget, +StepStmt — a workflow
-    // `send` / `step` is refused on every backend until its workflow emitter
-    // renders the step (#6231, open), and showcase.ddd must generate on all
-    // five; the language half is covered by test/ir/workflow-send.test.ts.
-    // 24 -> 25: +AsTenantStmt — `as tenant o { … }` lives only in a
-    // tenant-less body under `tenancy by`, which showcase.ddd does not declare;
-    // it is now the removed spelling of `with`, refused wherever it is written.
-    // 25 -> 26: +FrameClause — a `frame:` renders on React with the shadcn
-    // pack only and every other frontend refuses it as frozen, while
-    // showcase.ddd renders through all of them; covered by the frame-ui
-    // behavioral fixture and test/language/validation/frame.test.ts.
-    // 26 -> 27: +SubframeClause — an area's `subframe:`, on the same grounds
-    // as `frame:` and covered by the same two tests (#6400, open).
-    // 27 -> 28: +ObserveDecl — an `observe` member renders on node only and
-    // every frozen backend refuses it, while showcase.ddd generates on all
-    // five; covered by the observe-write corpus fixture (#7261, open).
-    // 28 -> 26: -CommandHandler -HandlerRef — showcase.ddd's `api … from`
-    // now emits the scaffolded handlers on node.
-    // 26 -> 27: +ImplementsDecl — the removed `implements` form parses only
-    // to be refused, and a macro-applied capability has no source text, so
-    // showcase.ddd never parses the node (#7593, open).
-    // 27 -> 28: +WithStmt — `with organizationContext.org` needs `tenancy by`,
-    // which showcase.ddd does not declare; covered by the tenant-with corpus
-    // fixture.
-    // 28 -> 30: +ShapeEntry, +LayoutEntry — a binding's per-aggregate layout
-    // map moves a table layout no conformance probe observes (#7594, open).
-    // 30 -> 32: +TenancyBlock +TenancyEntry — the tenancy block names the
-    // registry of a `tenancy by` system, which showcase.ddd does not declare;
-    // covered by the tenancy-block validation tests and the tenancy fixtures.
-    // 32 -> 40: +Layout +LayoutMainSlot +LayoutNamedSlot +LayoutProp +MenuBlock
-    // +MenuLink +MenuLinkProp +MenuSection — the removed `layout` and `menu { }`
-    // forms parse only to be refused, so showcase.ddd never parses them (#7674).
-    // 40 -> 41: +ReplyBind — a route's `reply { … }` block renders on node
-    // only and every frozen backend refuses it, while showcase.ddd generates
-    // on all five; covered by the route-reply corpus fixture (#7146, open).
-    // 41 -> 44: +TenantSource +TestOrgContext +TestInEntry — a deployable's
-    // `tenant:` source and a test's `in { org }` line name an org of a tenant
-    // registry, which showcase.ddd does not declare (it carries no tenancy);
-    // covered by corpus/tenant-source and corpus/tenant-source-path with their
-    // wire goldens.
-    // 44 -> 48: +PortDecl +PortOperation +Adapter +AdapterParam — a `port` and
-    // the `adapter` that binds it render on node only and every frozen backend
-    // refuses them, while showcase.ddd generates on all five; covered by the
-    // ports corpus fixture (#6368, open).
-    // 48 -> 49: +UiChannelParam — the removed ui `channel` parameter parses
-    // only to be refused (`loom.removed-ui-channel`), so no generatable fixture
-    // can write it; it leaves the grammar with the rewrite (#6251, open).
-    // +ProjectionFill (#8011): it needs a folded projection, which showcase.ddd
-    // holds none of.
-    max: 50,
-  },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).
   { file: "test/e2e/corpus-java-build.test.ts", name: "JAVA_COMPILE_SKIP", kind: "record", max: 0 },

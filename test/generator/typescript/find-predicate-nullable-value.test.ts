@@ -15,6 +15,7 @@
 import { describe, expect, it } from "vitest";
 import { DOCKERFILE_TS } from "../../../src/platform/hono/shared/emit.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const src = `
 system X {
@@ -58,7 +59,7 @@ system X {
 `;
 
 async function repo(): Promise<string> {
-  const files = await generateSystemFiles(src);
+  const files = await generateSystemFiles(withPlurals(src));
   const key = [...files.keys()].find((k) => k.endsWith("/c/workOrder.repository.ts"));
   expect(key, "workOrder.repository.ts not emitted").toBeDefined();
   return files.get(key!)!;

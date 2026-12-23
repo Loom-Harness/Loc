@@ -21,6 +21,7 @@ import {
 } from "../../src/system/migration-chain.js";
 import type { MigrationDelta } from "../../src/system/migrations-builder.js";
 import { generateSystemFiles, recordChain } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 // ---------------------------------------------------------------------------
 // The committed migration chains (`src/system/migration-chain.ts`): numbering
@@ -366,8 +367,8 @@ describe("generate system with a chain", () => {
   resource st { for: Sales, kind: state, use: pg }
   deployable api { platform: node  contexts: [Sales]  dataSources: [st]  serves: SalesApi  port: 3000 }
 }`;
-  const V1 = model("label: string");
-  const V2 = model("label: string  note: string?");
+  const V1 = withPlurals(model("label: string"));
+  const V2 = withPlurals(model("label: string  note: string?"));
 
   it("renders every recorded generation, from the chain alone", async () => {
     const out = await generateSystemFiles(V2, { migrationChain: await recordChain([V1, V2]) });
@@ -399,7 +400,8 @@ describe("generate system with a chain", () => {
   });
 
   describe("a context the model no longer declares", () => {
-    const two = (withCore: boolean) => `system S {
+    const two = (withCore: boolean) =>
+      withPlurals(`system S {
   subdomain Ware {
     context Wx has handlers {
       aggregate Product has crud { name: string }
@@ -418,7 +420,7 @@ ${
 ${withCore ? "  api CoreApi has routes(of: Core)\n" : ""}  storage pg { type: postgres }
   resource wst { for: Wx, kind: state, use: pg }
 ${withCore ? "  resource cst { for: Cx, kind: state, use: pg }\n" : ""}  deployable api { platform: node  contexts: [${withCore ? "Wx, Cx" : "Wx"}]  dataSources: [${withCore ? "wst, cst" : "wst"}]  serves: [${withCore ? "WareApi, CoreApi" : "WareApi"}]  port: 3000 }
-}`;
+}`);
 
     it("is refused by the destructive gate, not silently dropped from the chain", async () => {
       // Mutation-checked: without `removedContextDeltas` the removal derives no
@@ -482,7 +484,7 @@ ${withCore ? "  resource cst { for: Cx, kind: state, use: pg }\n" : ""}  deploya
 }`;
 
   it("records the runtime tables in the deployable's chain, the context's in its own", async () => {
-    const chain = await recordChain([durable]);
+    const chain = await recordChain([withPlurals(durable)]);
     expect(chain.entries.map((e) => entryPath(e))).toEqual([
       `deployables/api/${BASE_VERSION}_initial.json`,
       `contexts/Sales/${String(BigInt(BASE_VERSION) + INITIAL_RESERVATION)}_initial.json`,

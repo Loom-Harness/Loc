@@ -179,3 +179,14 @@ system Conduit {
     port: 3001
   }
 }
+
+language Domain {
+  term Profile { plural: Profiles }
+  term Follow { plural: Follows }
+  term Article { plural: Articles }
+  term Tagging { plural: Taggings }
+  term Favorite { plural: Favorites }
+  term Comment { plural: Comments }
+  term TagCloud { plural: TagClouds }
+  term FavoriteCounts { plural: FavoriteCountses }
+}

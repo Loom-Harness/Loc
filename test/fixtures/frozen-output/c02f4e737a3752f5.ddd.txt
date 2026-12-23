@@ -23,3 +23,8 @@
     }
     deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp { Sales: api }, port: 3004 }
   }
+
+language Domain {
+  term Item { plural: Items }
+  term Note { plural: Notes }
+}

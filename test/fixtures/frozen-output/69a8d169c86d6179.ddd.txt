@@ -22,3 +22,7 @@ system Fixture {
     serves: FixtureApi
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

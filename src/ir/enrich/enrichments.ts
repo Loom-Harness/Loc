@@ -1,7 +1,7 @@
 import { descriptorFor, factsFor } from "../../platform/metadata.js";
 import { defaultErrorStatus, STRUCTURAL_CONFLICT_ERRORS } from "../../util/error-defaults.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
-import { plural, setDeclaredPlurals, snake } from "../../util/naming.js";
+import { plural, repositoryName, setDeclaredPlurals, snake } from "../../util/naming.js";
 import { PRINCIPAL_OPERATING_ORG } from "../../util/principal.js";
 import { isKeyLookupOp, retrievalBaseName } from "../../util/repository-contract.js";
 import { defaultInterfaceFor } from "../../util/source-types.js";
@@ -2220,7 +2220,7 @@ function ensureFindAll(
     if (agg.isAbstract) continue;
     let repo = out.find((r) => r.aggregateName === agg.name);
     if (!repo) {
-      repo = { name: `${agg.name}s`, aggregateName: agg.name, finds: [] };
+      repo = { name: repositoryName(agg.name), aggregateName: agg.name, finds: [] };
       out.push(repo);
     }
     if (!repo.finds.some((f) => f.name === "all")) {

@@ -197,4 +197,11 @@ system Sharing {
     expect(api.racks.all().total).toBe(1)
   }
 }
+language Domain {
+  term Category { plural: Categories }
+  term CategoryShare { plural: CategoryShares }
+  term Product { plural: Products }
+  term Rack { plural: Racks }
+  term Seal { plural: Seals }
+}
 // loom-test-source: test/fixtures/corpus/exists-quantifier.ddd

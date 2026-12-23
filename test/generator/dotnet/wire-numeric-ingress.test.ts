@@ -59,6 +59,8 @@ system Mon {
     port: 4000
   }
 }
+
+language Domain { term Order { plural: Orders } term Settle { plural: Settles } }
 `;
 
 function bySuffix(files: Map<string, string>, suffix: string): string {

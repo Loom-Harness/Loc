@@ -53,6 +53,8 @@ system Shop {
     expect(string(read.placedAt).contains("2026-08-01")).toBe(true)
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 async function spec(): Promise<string> {

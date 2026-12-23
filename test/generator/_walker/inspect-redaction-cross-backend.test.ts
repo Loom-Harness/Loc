@@ -37,6 +37,7 @@
 import { describe, expect, it } from "vitest";
 import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFilesOnBackends } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // Deployable names use a `*Api` suffix instead of bare `dotnet` /
 // `elixir` — the bare platform keywords clash with the grammar when
@@ -74,7 +75,7 @@ const REDACTION_SOURCE = `
 
 /** REDACTION_SOURCE generated once per backend, each under its own directory. */
 const generateRedaction = () =>
-  generateSystemFilesOnBackends(REDACTION_SOURCE, "honoApi", {
+  generateSystemFilesOnBackends(withPlurals(REDACTION_SOURCE), "honoApi", {
     node: "honoApi",
     dotnet: "dotnetApi",
     elixir: "elixirApi",

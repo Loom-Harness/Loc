@@ -80,3 +80,7 @@ system MoneyCompareUi {
     port: 3001
   }
 }
+
+language Domain {
+  term Invoice { plural: Invoices }
+}

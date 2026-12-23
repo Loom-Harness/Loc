@@ -131,3 +131,7 @@ system MoneyOps {
     expect(api.invoices.getById(i)).toThrow(422)
   }
 }
+
+language Domain {
+  term Invoice { plural: Invoices }
+}

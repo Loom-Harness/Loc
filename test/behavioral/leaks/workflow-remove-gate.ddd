@@ -36,3 +36,9 @@ system LeakRemove {
     tenant: user.tenantId
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Article { plural: Articles }
+  term Unpublish { plural: Unpublishes }
+}

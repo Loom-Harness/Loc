@@ -8,7 +8,7 @@ system Intervals {
       }
       event SweepTick { sweep: Sweep id, at: datetime }
       event SweepRan  { sweep: Sweep id, at: datetime }
-      channel Ticks { carries: SweepTick }
+      channel Ticks { carries: SweepTick  retention: ephemeral }
       workflow SweepRun persistedAs: eventLog {
         sweep: Sweep id
         firedAt: datetime
@@ -22,4 +22,9 @@ system Intervals {
   api A has routes(of: Ops)
   deployable d { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [opsState], serves: A, port: 4000 }
   timerSource healthz { for: SweepTick, every: 30s }
+}
+
+language Domain {
+  term Sweep { plural: Sweeps }
+  term SweepRun { plural: SweepRuns }
 }

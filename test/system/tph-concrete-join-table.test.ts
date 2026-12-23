@@ -10,6 +10,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const SRC = `
 system Tj {
@@ -34,7 +35,7 @@ system Tj {
 
 describe("TPH concrete reference collection → join table", () => {
   it("is created, its owner FK on the shared base table", async () => {
-    const files = await generateSystemFiles(SRC);
+    const files = await generateSystemFiles(withPlurals(SRC));
     const sql = [...files.entries()]
       .filter(([p]) => /^d\/(?:[^/]+\/Infrastructure|Host)\/Migrations\//.test(p))
       .map(([, c]) => c.replace(/""/g, '"'))

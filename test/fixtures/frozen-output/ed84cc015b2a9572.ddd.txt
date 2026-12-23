@@ -143,4 +143,7 @@ system PythonReservedWords {
     expect(api.things.getById(a)).toThrow(404)
   }
 }
+language Domain {
+  term Thing { plural: Things }
+}
 // loom-test-source: test/fixtures/corpus/python-reserved-words.ddd

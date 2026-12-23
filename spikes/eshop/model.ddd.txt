@@ -537,3 +537,25 @@ system EShop {
   }
   deployable webapp { platform: web design: shadcn targets: catalog ui: CatalogAdmin { Catalog: catalog } port: 5100 }
 }
+
+language Domain {
+  term CatalogBrand { plural: CatalogBrands }
+  term CatalogType { plural: CatalogTypes }
+  term CatalogItem { plural: CatalogItems }
+  term ItemsPerBrand { plural: ItemsPerBrands }
+  term ItemsPerType { plural: ItemsPerTypes }
+  term StockForOrders { plural: StockForOrderses }
+  term Buyer { plural: Buyers }
+  term PaymentMethod { plural: PaymentMethods }
+  term Order { plural: Orders }
+  term OrderItem { plural: OrderItems }
+  term ClientRequest { plural: ClientRequests }
+  term Checkout { plural: Checkouts }
+  term OrderProcess { plural: OrderProcesses }
+  term Charge { plural: Charges }
+  term CustomerBasket { plural: CustomerBaskets }
+  term BasketItem { plural: BasketItems }
+  term ClearBasket { plural: ClearBaskets }
+  term WebhookSubscription { plural: WebhookSubscriptions }
+  term Notify { plural: Notifies }
+}

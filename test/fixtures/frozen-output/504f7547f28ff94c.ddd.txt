@@ -32,3 +32,10 @@
     resource bLog { for: B, kind: eventLog, use: primary }
     deployable api { platform: python  contexts: [A, B]  dataSources: [aState, bState, bLog]  port: 3000  serves: none }
   }
+
+language Domain {
+  term Holder { plural: Holders }
+  term Ledger { plural: Ledgers }
+  term Party { plural: Parties }
+  term Shipper { plural: Shippers }
+}

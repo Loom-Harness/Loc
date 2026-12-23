@@ -80,6 +80,8 @@ system Census {
     auth: required
   }
 }
+
+language Domain { term Item { plural: Items } }
 `;
 
 const PLATFORMS = ["node", "dotnet", "java", "python", "elixir"] as const;
@@ -399,6 +401,8 @@ system Census {
     auth: required
   }
 }
+
+language Domain { term Item { plural: Items } }
 `;
 
 describe("the audit-history 403 detail agrees across the five backends", () => {

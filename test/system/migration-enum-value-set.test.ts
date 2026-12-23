@@ -47,7 +47,9 @@ const NODE = (decl: string, field: string) => `system M {
   } }
   storage p { type: postgres }  resource r { for: C, kind: state, use: p }
   deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
-}`;
+}
+language Domain { term Appt { plural: Appts } }
+`;
 
 const ENUM3 = "enum Skill { physio, gp, dentist }";
 
@@ -96,7 +98,9 @@ describe("an enum's value set reaches the schema", () => {
       } }
       storage p { type: postgres }  resource r { for: C, kind: state, use: p }
       deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
-    }`);
+    }
+language Domain { term Appt { plural: Appts } }
+`);
     expect(sql).toContain(`CHECK ("skill" IS NULL OR "skill" IN ('physio', 'gp', 'dentist'))`);
   });
 
@@ -116,7 +120,9 @@ describe("an enum's value set reaches the schema", () => {
       storage p { type: postgres }  resource r { for: C, kind: state, use: p }
       deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none
 }
-    }`);
+    }
+language Domain { term Appt { plural: Appts } }
+`);
     // The VO flattens into `ship_to_line1` / `ship_to_country`; the enum leaf
     // is constrained under its flattened column name.
     expect(sql).toContain(
@@ -321,7 +327,9 @@ describe("loom.migration-enum-narrowed on an unchecked column", () => {
   } }
   storage p { type: postgres }  resource r { for: C, kind: state, use: p }
   deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
-}`;
+}
+language Domain { term Appt { plural: Appts } }
+`;
   const PROJECTION = (decl: string) => `system M {
   subdomain S { context C {
     ${decl}
@@ -335,7 +343,9 @@ describe("loom.migration-enum-narrowed on an unchecked column", () => {
   } }
   storage p { type: postgres }  resource r { for: C, kind: state, use: p }
   deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
-}`;
+}
+language Domain { term Appt { plural: Appts } term SkillByAppt { plural: SkillByAppts } }
+`;
 
   async function derive(v1: string, v2: string, opts: { allowDestructive?: boolean } = {}) {
     const first = contextDeltas((await buildLoomModel(v1)).systems[0]!, memorySnapshotStore());

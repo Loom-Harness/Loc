@@ -60,6 +60,7 @@ import {
 } from "../../src/ir/util/api-surface.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel, enrichedContexts } from "../_helpers/ir.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const CTX = `
@@ -92,7 +93,7 @@ function fileEndingWith(m: Map<string, string>, suffix: string): string {
 
 /** The single lowered context this fixture declares. */
 async function shopContext() {
-  const model = await buildLoomModel(CTX);
+  const model = await buildLoomModel(withPlurals(CTX));
   const ctx = model.contexts.find((c) => c.name === "Shop");
   expect(ctx, "context Shop did not lower").toBeDefined();
   return ctx as NonNullable<typeof ctx>;
@@ -111,7 +112,7 @@ describe("the shared derivation", () => {
   });
 
   it("an explicit route on a static sub-path joins the table", async () => {
-    const model = await buildLoomModel(src("node"));
+    const model = await buildLoomModel(withPlurals(src("node")));
     const ctx = enrichedContexts(model).find((c) => c.name === "Shop");
     expect(ctx, "context Shop did not lower").toBeDefined();
     const shop = ctx as NonNullable<typeof ctx>;
@@ -143,7 +144,7 @@ describe("each backend mounts the guard ahead of routing", () => {
     // Wiring (string tier): the order of registration is what makes the guard
     // run before the `/{id}` param validator, and nothing a booted request
     // answers says which router carried the guard.
-    const files = await generateSystemFiles(src("node"));
+    const files = await generateSystemFiles(withPlurals(src("node")));
     const index = fileEndingWith(files, "host/app.ts");
     expect(index).toContain(
       'const staticSubpathMethods: Record<string, string[]> = { "/api/customers/by_email": ["GET"] }',
@@ -164,7 +165,7 @@ describe("each backend mounts the guard ahead of routing", () => {
   });
 
   it("python — ASGI middleware, added first so it is innermost", async () => {
-    const files = await generateSystemFiles(src("python"));
+    const files = await generateSystemFiles(withPlurals(src("python")));
     const main = fileEndingWith(files, "app/main.py");
     expect(main).toContain('"/api/customers/by_email": ["GET"],');
     expect(main).toContain("async def _static_subpath_method_guard(");

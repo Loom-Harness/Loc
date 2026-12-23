@@ -54,3 +54,12 @@ system Fixture {
     serves: FixtureApi
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term ser { plural: sers }
+  term rr { plural: rrs }
+  term ru { plural: rus }
+  term rc { plural: rcs }
+  term plain { plural: plains }
+}

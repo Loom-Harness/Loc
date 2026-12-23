@@ -5,6 +5,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { withPlurals } from "../_helpers/plurals.js";
 import { requireDocker } from "./support/docker-probe.js";
 
 // ---------------------------------------------------------------------------
@@ -112,7 +113,7 @@ describe.skipIf(!ENABLED)(
 
       const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-obs-java-"));
       const srcFile = path.join(outDir, "obs.ddd");
-      fs.writeFileSync(srcFile, SRC);
+      fs.writeFileSync(srcFile, withPlurals(SRC));
       const httpPort = await freePort();
       let pgContainer: string | null = null;
       let app: ChildProcess | null = null;

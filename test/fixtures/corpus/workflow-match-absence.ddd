@@ -60,3 +60,9 @@ system WorkflowMatchAbsence {
     api.accts.destroy(x)
   }
 }
+
+language Domain {
+  term Acct { plural: Accts }
+  term Bonus { plural: Bonuses }
+  term creditViaMatch { plural: creditViaMatches }
+}

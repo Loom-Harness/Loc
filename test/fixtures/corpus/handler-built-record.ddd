@@ -51,3 +51,7 @@ system HandlerBuiltRecord {
     expect(api.tickets.all().items.length).toBe(0)
   }
 }
+
+language Domain {
+  term Ticket { plural: Tickets }
+}

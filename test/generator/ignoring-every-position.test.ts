@@ -59,7 +59,9 @@ system S {
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  serves: SApi  dataSources: [cState]  port: 3000 }
-}`;
+}
+language Domain { term Order { plural: Orders } term Sweep { plural: Sweeps } }
+`;
 
 const cache = new Map<string, Map<string, string>>();
 async function gen(src: string, platform: string): Promise<Map<string, string>> {
@@ -194,7 +196,9 @@ system T {
     route GET "/orders/mine" -> C.MyFirst
   }
   deployable api { platform: node  contexts: [C]  serves: CApi  dataSources: [cState]  port: 3000  auth: required tenant: user.tenantId }
-}`;
+}
+language Domain { term Organization { plural: Organizations } term Order { plural: Orders } }
+`;
 
 describe("python — a widened currentUser criterion read reads the ambient principal", () => {
   it("the method takes no `current_user` its body-side callers cannot pass", async () => {
@@ -224,7 +228,9 @@ system Shop {
   storage db { type: postgres }
   resource st { for: Ordering, kind: state, use: db }
   deployable api { platform: node contexts: [Ordering] serves: ShopApi dataSources: [st] port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 describe("context integration test — `Agg.find(id) ignoring …` reads through the widened method", () => {
   const cases: [string, string, string][] = [
@@ -295,7 +301,9 @@ system S {
   resource cState { for: C, kind: state, use: pg }
   deployable api { platform: node  contexts: [C]  dataSources: [cState]  port: 3000   serves: none
 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 describe("domainService — a widened list read runs its own retrieval, on every backend", () => {
   it("node: the service calls the widened retrievals, which drop the bypassed filter", async () => {

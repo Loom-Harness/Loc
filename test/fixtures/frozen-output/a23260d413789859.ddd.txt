@@ -30,3 +30,11 @@ system Sales {
   deployable api { platform: node contexts: [Sales] dataSources: [st] serves: SalesApi port: 3000 }
   deployable web { platform: feliz design: corporate targets: api ui: WebApp { Sales: api } port: 3005 }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term Product { plural: Products }
+  term Order { plural: Orders }
+  term OrderLine { plural: OrderLines }
+  term placeOrder { plural: placeOrders }
+}

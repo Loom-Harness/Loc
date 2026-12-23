@@ -43,10 +43,11 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
     const files = await generate("test/fixtures/dispatch-sample.ddd");
     const idx = files.get("host/app.ts") ?? "";
     expect(idx).toContain('import {\n  realtimeRoutes,\n  realtimeTee,\n} from "./realtime";');
-    // The fixture's reactors are listeners, durable on node: the outbox wraps
-    // the tee, and the relay re-enters through it.
+    // Only the ephemeral channel carries the fixture's events, so its
+    // reactors are at most once: the tee wraps the in-process dispatcher, with
+    // no outbox around it.
     expect(idx).toContain(
-      "events: DomainEventDispatcher = createOutboxDispatcher(db, realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true, raise: (self) => createOutboxDispatcher(db, realtimeTee(self)) }))),",
+      "events: DomainEventDispatcher = realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true, raise: (self) => realtimeTee(self) })),",
     );
     expect(idx).toContain('app.route("/api/realtime", realtimeRoutes());');
   });
@@ -113,6 +114,8 @@ system TenantRealtime {
     tenant: user.tenantId
   }
 }
+
+language Domain { term Order { plural: Orders } term Plan { plural: Plans } term Organization { plural: Organizations } }
 `;
 
 describe("realtime rooms — Hono (tenant-scoped delivery)", () => {
@@ -223,6 +226,8 @@ system RealtimeShop {
     port: 3001
   }
 }
+
+language Domain { term Order { plural: Orders } term Shipment { plural: Shipments } term OrderFulfillment { plural: OrderFulfillments } }
 `;
 
 describe("realtime SSE client — React", () => {
@@ -346,7 +351,9 @@ system Clin {
   resource state { for: Clinic, kind: state, use: primary }
   deployable d { platform: node  contexts: [Clinic]  dataSources: [state]  port: 4000  auth: required   serves: none
 }
-}`;
+}
+language Domain { term Visit { plural: Visits } }
+`;
 
   it("drops sensitive and masked fields from every frame", async () => {
     const files = await generateBackendFromSource(source, "node");
