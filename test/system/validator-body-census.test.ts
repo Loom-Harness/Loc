@@ -65,7 +65,7 @@ const LEFT_TO_MIGRATE: Readonly<Record<string, number>> = {
   "src/ir/validate/checks/domain-service-checks.ts": 6,
   "src/ir/validate/checks/e2e-route-checks.ts": 4,
   "src/ir/validate/checks/elixir-match-stmt-checks.ts": 8,
-  "src/ir/validate/checks/event-stream-checks.ts": 5,
+  "src/ir/validate/checks/event-stream-checks.ts": 4,
   "src/ir/validate/checks/exists-checks.ts": 6,
   "src/ir/validate/checks/frozen-target-checks.ts": 15,
   "src/ir/validate/checks/history-read-checks.ts": 6,

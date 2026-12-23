@@ -571,7 +571,7 @@ describe("the attack sweep", () => {
       refused: { model: string; code: string }[];
       gaps: { what: string; why: string }[];
     };
-    expect(known.leaks.length).toBe(2);
+    expect(known.leaks.length).toBe(0);
     expect(known.declared.length).toBe(8);
     for (const g of known.gaps) expect(g.why.length, g.what).toBeGreaterThan(20);
     for (const l of known.leaks) expect(l.issue, l.finding).toMatch(/^#\d+$/);
@@ -603,6 +603,33 @@ describe("the attack sweep", () => {
     };
     expect((await runSweep(f, closed)).notReached).toEqual([
       { route: "DELETE /emps/{id}", why: "refused" },
+    ]);
+  });
+
+  // A server lists a required query number's type as `["integer", "null"]`.
+  it("fills a query number whose type is a list, and no refused tenant switch hides why it failed", async () => {
+    const f = await facts();
+    const app = fakeApp();
+    const param = { name: "min", in: "query", required: true };
+    const withTop = (accepts: RegExp): SweepHost => ({
+      ...app,
+      openapi: {
+        ...app.openapi,
+        paths: {
+          ...app.openapi.paths,
+          "/top": { get: { parameters: [{ ...param, schema: { type: ["integer", "null"] } }] } },
+        },
+      } as unknown as OpenApiDoc,
+      send: async (c, q) => {
+        if (!c.claims || !q.path.startsWith("/top")) return app.send(c, q);
+        const own = !Object.keys(q.headers ?? {}).some((h) => /org/i.test(h));
+        const status = own ? (accepts.test(q.path) ? 200 : 422) : 403;
+        return { status, headers: {}, body: "[]" };
+      },
+    });
+    expect((await runSweep(f, withTop(/min=\d+$/))).notReached).toEqual([]);
+    expect((await runSweep(f, withTop(/never/))).notReached).toEqual([
+      { route: "GET /top", why: "input" },
     ]);
   });
 
