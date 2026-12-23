@@ -3590,7 +3590,7 @@ ${
   backplane
     ? // Before the port opens: a notice published ahead of the subscription
       // would not come back to this replica.
-      `await ${ref(tsNamed("~/host/realtime", "connectNoticeBackplane"))}(channelTransports.get(${JSON.stringify(backplane.csName)})!, ${JSON.stringify(backplane.subject)});\n`
+      `await ${ref(tsNamed(NODE_MODULES.realtime, "connectNoticeBackplane"))}(channelTransports.get(${JSON.stringify(backplane.csName)})!, ${JSON.stringify(backplane.subject)});\n`
     : ""
 }`
           : ""
