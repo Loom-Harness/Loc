@@ -27,12 +27,12 @@ const source = (platform: string, shape = ""): string => `system Desk {
   subdomain S {
     context Support has handlers {
       enum Priority { Low, Urgent }
-      aggregate Note has crud {
+      aggregate Note is optimisticallyConcurrent, has crud {
         body: string
         author: string managed
         stamp onCreate { author := currentUser.id }
       }
-      aggregate Ticket has crud is auditable {
+      aggregate Ticket has crud is timestamped, attributed, optimisticallyConcurrent {
         subject: string
         priority: Priority = Low
         dueAt: datetime managed

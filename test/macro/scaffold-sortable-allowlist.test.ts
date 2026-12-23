@@ -16,7 +16,7 @@ system SortShop {
   user { id: string  role: string }
   subdomain Sales { context Orders has handlers {
     enum Tier { Gold, Silver }
-    aggregate Customer is versioned has crud {
+    aggregate Customer is optimisticallyConcurrent has crud {
       name: string
       tier: Tier
       salary: money mask unless currentUser.role == admin

@@ -13,7 +13,7 @@ const SOURCE = `
 system EmbOpt {
   subdomain Shop {
     context Shop has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         contains lines: LineItem[]
         contains note: Memo?

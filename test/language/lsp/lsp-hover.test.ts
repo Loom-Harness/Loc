@@ -39,7 +39,7 @@ describe("DddHoverProvider", () => {
         }`,
       index: 0,
       // 2 properties: the declared `customerId` + the default-on `version` token (M-T3.4).
-      hover: /aggregate Order[\s\S]*2 propert/,
+      hover: /aggregate Order[\s\S]*1 propert/,
     });
   });
 
@@ -47,7 +47,7 @@ describe("DddHoverProvider", () => {
     await expectHoverFor({
       text: `
         context Sales {
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             <|>customerId: string
           }
         }`,
@@ -60,7 +60,7 @@ describe("DddHoverProvider", () => {
     await expectHoverFor({
       text: `
         context Sales {
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             entity OrderLine {
               qty: int
             }
@@ -104,10 +104,10 @@ describe("DddHoverProvider", () => {
     await expectHoverFor({
       text: `
         context Sales {
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             customerId: string
           }
-          aggregate Customer {
+          aggregate Customer is optimisticallyConcurrent {
             primaryOrder: <|>Order id
           }
         }`,
@@ -120,7 +120,7 @@ describe("DddHoverProvider", () => {
     await expectHoverFor({
       text: `
         context Sales {
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             entity <|>OrderLine {
               qty: int
             }
@@ -136,7 +136,7 @@ describe("DddHoverProvider", () => {
     await expectHoverFor({
       text: `
         context Sales {
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             qty: int
             function double(): int = qty * 2
             function <|>doubled(): int = qty * 2
@@ -154,7 +154,7 @@ describe("DddHoverProvider", () => {
     await expectHoverFor({
       text: `
         context Sales {
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             contains <|>lines: Missing[]
           }
         }`,

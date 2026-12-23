@@ -58,10 +58,10 @@ describe("seed — validation (negative)", () => {
     const { errors } = await parseString(
       `system S { subdomain M {
         context Other {
-          aggregate Widget { name: string = "x" }
+          aggregate Widget is optimisticallyConcurrent { name: string = "x" }
         }
         context Home {
-          aggregate Thing { name: string = "x" }
+          aggregate Thing is optimisticallyConcurrent { name: string = "x" }
           seed demo {
             Widget { name: "nope" }
           }

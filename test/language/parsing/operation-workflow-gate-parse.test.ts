@@ -122,7 +122,7 @@ describe("operation / workflow requires gate parsing", () => {
     const src = `
   system S { roles { supervisor agent } user { role: string } }
   context Sales {
-    aggregate Ticket { open: bool }
+    aggregate Ticket is optimisticallyConcurrent { open: bool }
     workflow Escalation requires currentUser.role == supervisor {
       ticket: Ticket id
       stage: string

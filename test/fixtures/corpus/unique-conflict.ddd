@@ -19,12 +19,12 @@
 system UniqueConflictSystem {
   subdomain Directory {
     context Directory has handlers {
-      aggregate Member has crud {
+      aggregate Member is optimisticallyConcurrent, has crud {
         email: string
         name: string
         unique (email)
       }
-      aggregate Listing has crud {
+      aggregate Listing is optimisticallyConcurrent, has crud {
         sku: string
         region: string
         title: string

@@ -59,14 +59,14 @@ These cover a single language feature each.  Each one is self-contained.
 | [`resources.md`](resources.md) | `storage` / `resource`, source types, the `objectStore` / `queue` / `api` kinds, the `config` map, and workflow-level resource consumption (`files.put`, `jobs.enqueue`, `rates.get`). |
 | [`extern.md`](extern.md) | `extern` operations and their per-backend handler registries. |
 | [`criterion.md`](criterion.md) | `criterion` — reusable named predicate specifications, shared across queries, validation, and permissions. |
-| [`capabilities.md`](capabilities.md) | `filter`, `stamp`, the `is` header — cross-aggregate behaviours like soft-delete, audit, tenant-ownership, and optimistic concurrency (`versioned`). |
+| [`capabilities.md`](capabilities.md) | `filter`, `stamp`, the `is` header — cross-aggregate behaviours like soft-delete, audit, tenant-ownership, and optimistic concurrency (`optimisticallyConcurrent`). |
 | [`tenancy.md`](tenancy.md) | Multi-tenancy — the `tenancy using <Registry>` block and the deployable `tenant:` clause, `has multitenancy`, the `tenantOwned` capability, and tenant data vs shared data. |
 | [`domain-services.md`](domain-services.md) | `domainService` — stateless cross-aggregate pure calculators, the no-infra contract, and per-backend emission. |
-| [`scaffold-macros.md`](scaffold-macros.md) | The `scaffold`, `crud`, and `softDelete` macros — what they expand to (auditing is the `auditable` capability). |
+| [`scaffold-macros.md`](scaffold-macros.md) | The `scaffold`, `crud`, and `softDelete` macros — what they expand to (the audit columns are the `timestamped` / `attributed` capabilities). |
 | [`stdlib.md`](stdlib.md) | The standard library — Layer-0 scalar intrinsics, collection operations, and the ambient prelude. Generated from the registries. |
 | [`promises.md`](promises.md) | The promise register — the guarantees generated code makes (P-1 … P-10), the conformance probes that prove each, and the unproved ones behind expiring fences. Generated from `src/ir/plan/promises.ts`. |
 | [`i18n.md`](i18n.md) | Translating a generated app — what is translated, key families, the `locales/` tree, the `ddd i18n` workflow, runtime locale, and per-target support (CLI reference: [`tools.md`](tools.md#i18n-translator-workflow-ddd-i18n)). |
-| [`audit.md`](audit.md) | `audited` — the append-only command trail, and the derived entity-history read (`GET /<agg>/{id}/history`): the read-time field diff, what it excludes, and how the read gate, capability filters and `mask unless` compose onto it. |
+| [`audit.md`](audit.md) | `changeAudited` — the append-only change trail, and the derived entity-history read (`GET /<agg>/{id}/history`): the read-time field diff, what it excludes, and how the read gate, capability filters and `mask unless` compose onto it. |
 | [`provenance.md`](provenance.md) | `provenanced` field modifier, the `ddd snapshot` capture step, and the Hono runtime trace SDK. |
 | [`observability.md`](observability.md) | The catalog envelope, per-backend log emission, the catalog extension surface. |
 | [`traceability.md`](traceability.md) | `requirement` / `solution` / `testCase` artefacts and the generated coverage report. |

@@ -7,7 +7,7 @@ import { applyMaskWriteGates } from "../../src/ir/enrich/mask-gates.js";
 import { carriesFieldMask, maskedReadPredicates } from "../../src/ir/enrich/mask-members.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { ExprIR } from "../../src/ir/types/loom-ir.js";
-import { historyDiffFields } from "../../src/ir/util/audit-history.js";
+import { snapshotFields } from "../../src/ir/util/audit-history.js";
 import { responseMaskPlan, responseWireFor } from "../../src/ir/util/response-wire.js";
 import { walkExprDeep } from "../../src/ir/util/walk.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
@@ -583,9 +583,9 @@ describe("visibility taint — contained part fields", () => {
     expect(h.statements[0]).toMatchObject({ kind: "requires", readGateOf: "T" });
   });
 
-  it("the audit-history change entry of the containment carries the part's mask", async () => {
+  it("the containment's member in a snapshot carries the part's mask", async () => {
     const { ctx, agg } = await partEnriched(partSys(""));
-    const reviews = historyDiffFields(ctx.payloads, agg).find((w) => w.name === "comments")!;
+    const reviews = snapshotFields(ctx.payloads, agg).find((w) => w.name === "comments")!;
     expect(reviews.maskUnless).toBeDefined();
   });
 

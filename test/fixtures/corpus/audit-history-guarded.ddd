@@ -20,7 +20,7 @@
 //     `changes` list.  The e2e block below is the privileged half; the ladder
 //     (`AUTHZ_LADDERS["audit-history-guarded"]`) records the other.
 //   - STAMPS.  `auditable` stamps `createdAt`/`createdBy` on create and
-//     `updatedAt`/`updatedBy` on every command, and `versioned` bumps `version`
+//     `updatedAt`/`updatedBy` on every command, and `optimisticallyConcurrent` bumps `version`
 //     on every command.  None of them, nor `id`, is ever a change: left in,
 //     they would be most of the timeline.  So `rename` is one change (`name`).
 //   - GATES.  `raise` carries its own `requires`; `Payslip`'s list read is
@@ -44,7 +44,10 @@ system AuditHistoryGuarded {
   subdomain Ops {
     permissions { manage }
     context Staff has handlers {
-      aggregate Employee audited is versioned, auditable {
+      // The trail holds what a mask hides, so reading it is a grant of its own.
+      policy { read AuditEntry requires currentUser.permissions.contains(permissions.manage) }
+
+      aggregate Employee is changeAudited, optimisticallyConcurrent, timestamped, attributed {
         name: string
         salary: int mask unless currentUser.permissions.contains(permissions.manage)
         grade: int = 1
@@ -85,7 +88,7 @@ system AuditHistoryGuarded {
       // Gated AND masked, so one route reads the principal twice — once to
       // refuse (the gate), once to drop (the mask) — and each backend has to
       // bind both readers in the same handler.
-      aggregate Payslip audited {
+      aggregate Payslip is changeAudited, optimisticallyConcurrent {
         period: string
         amount: int mask unless currentUser.permissions.contains(permissions.manage)
         create(period: string, amount: int) {
@@ -96,7 +99,7 @@ system AuditHistoryGuarded {
       policy { read Payslip requires currentUser.role == agent }
 
       // The UNAUDITED sibling — same context, same deployable, no history.
-      aggregate Desk {
+      aggregate Desk is optimisticallyConcurrent {
         label: string
         create(label: string) { label := label }
       }
@@ -116,13 +119,12 @@ system AuditHistoryGuarded {
     auth: required
   }
 
-  test e2e "history keeps stamps out of the diff and shows the masked field to the principal the mask admits" against d {
+  test e2e "the guarded aggregates answer the principal every guard admits" against d {
     let e = api.employees.create({ name: "Ada", salary: 1000 })
     api.employees.rename(e, { name: "Ada L" })
     api.employees.raise(e, { amount: 50 })
 
-    // The entity read shows the stamps and the counter — the contrast every
-    // assertion on the trail is drawn against.
+    // The entity read shows the counter the trail leaves out.
     let read = api.employees.getById(e)
     expect(read.name).toBe("Ada L")
     expect(read.salary).toBe(1050)
@@ -132,6 +134,35 @@ system AuditHistoryGuarded {
     expect(staff.total).toBe(1)
     expect(staff.items.first().salary).toBe(1050)
 
+    // The gated reads, for the principal the gate names.
+    let p = api.payslips.create({ period: "2026-10", amount: 3000 })
+    let allSlips = api.payslips.all()
+    expect(allSlips.total).toBe(1)
+    expect(api.payslips.getById(p).amount).toBe(3000)
+
+    // The gated `promote`, called from a workflow's `if let` branch: the gate
+    // admits this principal and the row moves.
+    api.promoteIfPresent.run({ employee: e.id })
+    expect(api.employees.getById(e).grade).toBe(2)
+    // …and through its own route, which renders the same gate.
+    api.employees.promote(e)
+    expect(api.employees.getById(e).grade).toBe(3)
+    // …and through a routed command handler.
+    api.staff.promoteNow(e)
+    expect(api.employees.getById(e).grade).toBe(4)
+
+    // The unaudited sibling round-trips like any aggregate; its (absent)
+    // history route is probed by the authz ladder.
+    let d = api.desks.create({ label: "D-1" })
+    expect(api.desks.getById(d).label).toBe("D-1")
+    let desks = api.desks.all()
+    expect(desks.total).toBe(1)
+  }
+
+  test e2e "history keeps stamps out of the diff and shows the masked field to the principal the mask admits" against d {
+    let e = api.employees.create({ name: "Ada", salary: 1000 })
+    api.employees.rename(e, { name: "Ada L" })
+    api.employees.raise(e, { amount: 50 })
     let trail = api.employees.history(e)
     expect(trail.count).toBe(3)
 
@@ -173,28 +204,6 @@ system AuditHistoryGuarded {
     expect(slips.count).toBe(1)
     expect(slips.first().changes.count).toBe(2)
     expect(slips.first().changes.where(c => c.field == "amount").first().after).toBe(3000)
-    let allSlips = api.payslips.all()
-    expect(allSlips.total).toBe(1)
-    expect(api.payslips.getById(p).amount).toBe(3000)
-
-    // The gated `promote`, called from a workflow's `if let` branch: the gate
-    // admits this principal and the row moves.  (Driven after every trail read
-    // above, so the employee's trail is not re-read here.)
-    api.promoteIfPresent.run({ employee: e.id })
-    expect(api.employees.getById(e).grade).toBe(2)
-    // …and through its own route, which renders the same gate.
-    api.employees.promote(e)
-    expect(api.employees.getById(e).grade).toBe(3)
-    // …and through a routed command handler.
-    api.staff.promoteNow(e)
-    expect(api.employees.getById(e).grade).toBe(4)
-
-    // The unaudited sibling round-trips like any aggregate; its (absent)
-    // history route is probed by the authz ladder.
-    let d = api.desks.create({ label: "D-1" })
-    expect(api.desks.getById(d).label).toBe("D-1")
-    let desks = api.desks.all()
-    expect(desks.total).toBe(1)
   }
 }
 

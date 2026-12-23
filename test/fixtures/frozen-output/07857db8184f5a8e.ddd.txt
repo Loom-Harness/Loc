@@ -29,7 +29,7 @@ system Bank {
           expect(a.deposit(0)).toThrow()
         }
       }
-      aggregate Statement has crud {
+      aggregate Statement is optimisticallyConcurrent, has crud {
         title: string
         test "a sibling event-sourced create" {
           let a = Account.create(owner: "Bob", balance: 0)

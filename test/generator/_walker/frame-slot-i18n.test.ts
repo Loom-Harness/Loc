@@ -8,7 +8,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const system = (pageBody: string): string => `
 system S {
-  subdomain Shop { context Cart has handlers { aggregate Item has crud { name: string } } }
+  subdomain Shop { context Cart has handlers { aggregate Item is optimisticallyConcurrent, has crud { name: string } } }
   api ShopApi has routes(of: Shop)
   storage primary { type: postgres }
   resource cartState { for: Cart, kind: state, use: primary }

@@ -19,11 +19,11 @@
 system ShopArity {
   subdomain Sales {
     context Shop has handlers {
-      abstract aggregate Sale { code: string }
-      aggregate Order extends Sale has crud {
+      abstract aggregate Sale is optimisticallyConcurrent { code: string }
+      aggregate Order extends Sale is optimisticallyConcurrent, has crud {
         total: int
       }
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         number: string
         amount: int
       }

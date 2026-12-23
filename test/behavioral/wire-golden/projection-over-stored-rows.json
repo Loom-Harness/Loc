@@ -151,8 +151,7 @@
       "status": 200,
       "body": {
         "id": "<volatile:key>",
-        "name": "Desk lamp",
-        "rowVersion": 4
+        "name": "Desk lamp"
       }
     },
     {
@@ -164,8 +163,7 @@
         "items": [
           {
             "id": "<volatile:key>",
-            "name": "Desk lamp",
-            "rowVersion": 4
+            "name": "Desk lamp"
           }
         ],
         "page": 1,

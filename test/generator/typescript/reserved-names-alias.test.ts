@@ -49,14 +49,14 @@ function model(variant: Variant, names: readonly string[], scaffolded = false): 
   }
   if (variant === "aggregate") {
     for (const n of names) {
-      decls.push(`      aggregate ${n} has crud {\n${rich}\n      }`);
+      decls.push(`      aggregate ${n} is optimisticallyConcurrent, has crud {\n${rich}\n      }`);
       decls.push(``);
     }
   } else {
     const field = (n: string, i: number): string =>
       variant === "valueobject" ? `        f${i}: ${n}?` : `        f${i}: ${n}`;
     decls.push(
-      `      aggregate Holder has crud {\n${rich}\n${names.map(field).join("\n")}\n      }`,
+      `      aggregate Holder is optimisticallyConcurrent, has crud {\n${rich}\n${names.map(field).join("\n")}\n      }`,
       "     ",
     );
   }

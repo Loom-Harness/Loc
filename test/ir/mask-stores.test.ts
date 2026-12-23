@@ -64,6 +64,30 @@ const flow = (body: string, trigger = "emp: Emp id, note: Note id") =>
   `workflow W transactional { create(${trigger}) { ${body} } }`;
 const LOAD = "let e = Emp.get(emp)  let n = Note.get(note)";
 
+describe("the audit trail", () => {
+  const audited = (observer: string) => `aggregate Pay is changeAudited has crud {
+      salary: int ${MASK}
+      ${observer}
+    }`;
+
+  it("takes a recorded row of a masked aggregate: `read AuditEntry` is the grant to it", async () => {
+    expect(await leaks(audited(""))).toEqual([]);
+  });
+
+  const entry = (args: string) => `observe onUpdate {
+        AuditEntry.create(kind: disclosure, targetType: typeName(this), targetId: this.id,
+          commandId: command.id, at: now(), ${args})
+      }`;
+
+  it.each([
+    ["a masked value", 'action: "x", after: salary', "AuditEntry.after"],
+    ["a snapshot in another column", 'action: "x", fields: snapshot(this)', "AuditEntry.fields"],
+    ["a template around a masked value", "action: `paid ${salary}`", "AuditEntry.action"],
+  ])("does not take %s", async (_what, args, target) => {
+    expect(await leaks(audited(entry(args)))).toEqual([target]);
+  });
+});
+
 describe("a masked value left where its mask does not follow is refused", () => {
   it.each([
     ["an assignment", "Emp.rate", "", "operation go() { rate := pay }"],
