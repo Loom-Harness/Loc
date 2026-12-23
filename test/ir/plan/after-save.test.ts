@@ -4,15 +4,22 @@
 
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
+import { queuedAuditSubjects } from "../../../src/ir/plan/handler-audit.js";
 import { announcementPlan, nestedSaves, observedOperation } from "../../../src/ir/plan/index.js";
-import type { CommandHandlerIR, WorkflowStmtIR } from "../../../src/ir/types/loom-ir.js";
+import type {
+  CommandHandlerIR,
+  EnrichedBoundedContextIR,
+  WorkflowStmtIR,
+} from "../../../src/ir/types/loom-ir.js";
 import { walkWorkflowStmtsDeep } from "../../../src/ir/util/walk.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
 
 let handlers: readonly CommandHandlerIR[];
+let ctx: EnrichedBoundedContextIR;
 beforeAll(async () => {
   const loom = await buildLoomModel(readFileSync("test/behavioral/handler-history.ddd", "utf8"));
-  handlers = enrichedContexts(loom).flatMap((c) => c.commandHandlers ?? []);
+  ctx = enrichedContexts(loom).find((c) => c.name === "Ordering")!;
+  handlers = ctx.commandHandlers ?? [];
 });
 
 /** Each write of the handler with the saves it is announced after. */
@@ -67,5 +74,19 @@ describe("announcementPlan", () => {
     const [success, error] = match.arms;
     expect(at("tryCharge")).toEqual([plan.atEnd(success!.body, "o")]);
     expect(plan.atEnd(error!.body, "o")).toBeUndefined();
+  });
+});
+
+describe("queuedAuditSubjects", () => {
+  // What the frozen backends refuse: the shapes whose rows node queues.
+  it.each([
+    ["ChargeRepeatedly", ["o"]],
+    ["ChargeAll", []],
+    ["ChargeMaybe", []],
+    ["OpenBatch", []],
+    ["TryCharge", []],
+  ])("%s queues %j", (name, subjects) => {
+    const { h } = placed(name);
+    expect([...queuedAuditSubjects(h.statements, h.savesAtExit, ctx)]).toEqual(subjects);
   });
 });
