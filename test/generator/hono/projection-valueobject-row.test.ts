@@ -111,23 +111,22 @@ describe("node folded projection — a value-object row field", () => {
 
       it("rebuilds the nest in the row's wire object, and canonicalises a datetime leaf", async () => {
         const files = await generateSystemFiles(SOURCE(persistence));
-        const proj = files.get("d/host/projections.ts")!;
-        // A REQUIRED value object is built unconditionally; its `datetime` leaf
-        // rides the RS-4 instant helper exactly as a top-level one does.
-        expect(proj).toContain("st: { atTime: __wireInstant(row.st_atTime), who: row.st_who }");
-        // A DECLARED-OPTIONAL one answers `null` when it was never written —
-        // absent exactly when every leaf it requires is NULL (`absenceProbe`).
-        expect(proj).toContain(
-          "seen: row.seen_atTime == null && row.seen_who == null ? null : { atTime: __wireInstant(row.seen_atTime), who: row.seen_who }",
-        );
+        const wire = files.get("d/host/projections.wire.ts")!;
+        const iso = (at: string) => `(${at}! as Date).toISOString().replace(/\\.000Z$/, "Z")`;
+        // Null when never written: absent exactly when every leaf it requires is
+        // NULL (`absenceProbe`).  A required one is no different: a row folded
+        // before the field was added holds NULL in its leaves.
+        for (const f of ["st", "seen"])
+          expect(wire).toContain(
+            `${f}: r.${f}_atTime == null && r.${f}_who == null ? null : { atTime: ${iso(`r.${f}_atTime`)}, who: r.${f}_who! }`,
+          );
         // Nested, and not double-guarded.
-        expect(proj).toContain(
-          "au: { made: { atTime: __wireInstant(row.au_made_atTime), who: row.au_made_who }, note: row.au_note }",
+        expect(wire).toContain(
+          `? null : { made: { atTime: ${iso("r.au_made_atTime")}, who: r.au_made_who! }, note: `,
         );
         // The spread cannot serve this shape: it would ship the LEAF props and no
         // `st` at all.
-        expect(proj).not.toContain("{ ...row,");
-        expect(proj).not.toContain("{ ...r,");
+        expect(wire).not.toMatch(/\.\.\.r(ow)?\b/);
         // Both routes project through the wire function, not just the by-key one.
         expect(files.get("d/a/routes.ts")!).toContain("r.map(orderBoardWire)");
         expect(files.get("d/c/dispatch.ts")!).toContain("return orderBoardWire(r) as unknown;");
@@ -135,9 +134,7 @@ describe("node folded projection — a value-object row field", () => {
     });
   }
 
-  it("a projection with no value object keeps the row spread byte-identically", async () => {
-    // The churn half: only a shape that actually needs the explicit projection
-    // gets it, so every other emitted tree is untouched.
+  it("a projection with no value object declares no value-object schema", async () => {
     const proj = (
       await generateSystemFiles(`
 system N {
@@ -163,7 +160,6 @@ system N {
 language Domain { term Order { plural: Orders } term Plain { plural: Plains } }
 `)
     ).get("d/host/projections.ts")!;
-    expect(proj).toContain("{ ...row, at: __wireInstant(row.at) }");
     expect(proj).not.toContain("Schema = z.object({");
   });
 

@@ -153,13 +153,12 @@ describe("node datetime wire form — raw persistence rows", () => {
       it("canonicalises a folded projection's list and by-key rows", async () => {
         const files = await generateSystemFiles(RAW_SOURCE(persistence));
         const proj = files.get("d/host/projections.ts")!;
-        // Declared once at module level, built from `canonicalIsoExpr` …
-        expect(proj).toContain(RAW_HELPER);
-        // … and called on EVERY datetime prop of the row's wire object — the
-        // required one and the optional one — which BOTH routes serve through.
-        expect(proj).toContain(
-          "{ ...row, at: __wireInstant(row.at), seenAt: __wireInstant(row.seenAt) }",
-        );
+        const wire = files.get("d/host/projections.wire.ts")!;
+        // EVERY datetime of the row's serializer, which BOTH routes answer
+        // through; a column no event has written stays null.
+        expect(wire).toContain(`at: r.at == null ? null : (r.at as Date)${TRIM}`);
+        expect(wire).toContain(`seenAt: r.seenAt == null ? null : (r.seenAt as Date)${TRIM}`);
+        expect(proj).toContain("return orderBoardRowWire(row);");
         // The list route maps the rows through it, the by-key read answers
         // the one row through it.
         const routes = files.get("d/a/routes.ts")!;
@@ -214,10 +213,7 @@ describe("node datetime wire form — raw persistence rows", () => {
     });
   }
 
-  it("emits no helper, and no re-spread, for a datetime-free read model", async () => {
-    // The byte-identity half: a projection whose row carries no instant keeps the
-    // verbatim `rows` / `row` expression it has always had, so this fix churns
-    // only the trees that actually had the defect.
+  it("names every field of a datetime-free read model, and spreads no row", async () => {
     const files = await generateSystemFiles(`
 system N {
   subdomain S {
@@ -246,14 +242,14 @@ system N {
   }
 }`);
     const proj = files.get("d/host/projections.ts")!;
-    expect(proj).not.toContain("__wireInstant");
-    // Both reads go through the wire function, which hands the row over verbatim.
+    // Both reads go through the row's serializer.
     expect(files.get("d/a/routes.ts")!).toContain("r.map(labelsWire)");
     expect(files.get("d/c/dispatch.ts")!).toContain("return labelsWire(r) as unknown;");
-    expect(proj).toContain(
-      "export function labelsWire(row: LabelsRow): unknown {\n  return row;\n}",
-    );
-    expect(proj).not.toContain("{ ...row,");
+    expect(proj).toContain("return labelsRowWire(row);");
+    const wire = files.get("d/host/projections.wire.ts")!;
+    expect(wire).toContain("orderRef: r.orderRef,");
+    expect(wire).toContain("label: r.label == null ? null : r.label,");
+    expect(proj + wire).not.toMatch(/\.\.\.r(ow)?\b/);
   });
 });
 
