@@ -5,7 +5,10 @@
 //
 // The marks are types only: at run time `wire()` and `snapshot()` return the
 // value they are given.
-import type { Context, TypedResponse } from "hono";
+import type {
+  Context,
+  TypedResponse,
+} from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { JSONParsed } from "hono/utils/types";
 
@@ -56,9 +59,9 @@ export function answerEmpty<S extends 201 | 202 | 204>(c: Context, status: S) {
   return c.body(null, status);
 }
 
-/** A list of serialized rows. */
-export function wireList<T>(rows: readonly Wire<T>[]): Wire<T[]> {
-  return rows as unknown as Wire<T[]>;
+/** A list of serialized rows, or of scalars. */
+export function wireList<B>(rows: readonly B[] & Door<B>): Wire<B[]> {
+  return rows as unknown as Wire<B[]>;
 }
 
 /** One page: each item through `row`, the counts beside them. */
@@ -72,6 +75,19 @@ export function wirePage<I, T, P extends { readonly items: readonly I[] }>(
 /** One arm of a tagged union: a serialized record under its discriminator. */
 export function wireArm<const K extends string, T>(type: K, body: Wire<T>): Wire<{ type: K } & T> {
   return wire({ type, ...body }) as never;
+}
+
+/** One arm of a tagged union whose variant is a scalar or a list. */
+export function wireValueArm<const K extends string, B>(
+  type: K,
+  value: B & Door<B>,
+): Wire<{ type: K; value: B }> {
+  return wire({ type, value }) as never;
+}
+
+/** The arm of a tagged union that carries nothing. */
+export function wireUnit<const K extends string>(type: K): Wire<{ type: K }> {
+  return wire({ type });
 }
 
 /** What a problem body may carry: scalars, and plain records and lists of them.

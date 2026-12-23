@@ -1,0 +1,3 @@
+{
+  "test/fixtures/unnamed-rules/sales.ddd :: unknown{unresolved-name}": {"n": 1, "why": "the frozen unnamed-rule copy of examples/sales.ddd, carrying the counts its legacy entry carries: a name inside the paged-read object literal the pass does not resolve"}
+}
