@@ -48,7 +48,7 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     edits: [
       {
         file: "billing/dispatch.ts",
-        find: 'new InvoiceRepository(tx, __deferred);\n    if (!(currentUser.role === "agent"))',
+        find: 'new InvoiceRepository(tx, __deferred);\n    if (!((!currentUser.isSystem) && (currentUser.role === "agent")))',
         replace: "new InvoiceRepository(tx, __deferred);\n    if (false)",
       },
     ],
@@ -84,7 +84,7 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     edits: [
       {
         file: "billing/dispatch.ts",
-        find: 'await tickets.getById(cmd.id);\n    if (!(currentUser.role === "agent"))',
+        find: 'await tickets.getById(cmd.id);\n    if (!((!currentUser.isSystem) && (currentUser.role === "agent")))',
         replace: "await tickets.getById(cmd.id);\n    if (false)",
       },
     ],
@@ -96,9 +96,9 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     sweep: "mask read Note.secret GET /api/notes/{id}",
     edits: [
       {
-        file: "billing/note.repository.ts",
-        find: "wire.secret = null;",
-        replace: "",
+        file: "billing/note.wire.ts",
+        find: 'secret: currentUser !== null && (currentUser.role === "agent") ? root.secret : null',
+        replace: "secret: root.secret",
       },
     ],
   },
@@ -138,7 +138,7 @@ export const MEMBER_PLANTED_LEAKS: readonly PlantedLeak[] = [
     edits: [
       {
         file: "people/dispatch.ts",
-        find: 'if (!(currentUser.role === "admin")) throw new ForbiddenError',
+        find: 'if (!((!currentUser.isSystem) && (currentUser.role === "admin"))) throw new ForbiddenError',
         replace: "if (false) throw new ForbiddenError",
       },
     ],
