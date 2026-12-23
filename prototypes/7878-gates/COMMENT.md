@@ -1,8 +1,8 @@
 ## Step 9 prototype: two ways to make a gated operation impossible to run without its gate (ARCHB9)
 
-**Recommendation: (b), generated functions like `shipOrder(caller, order, "DHL")` over a read-only row.** Both spellings work, cost about the same, and give the same answers as today on a booted app. (b) leaves fewer ways to get it wrong, and the domain class stays as it is.
+**Recommendation: (b), generated functions like `shipOrder(caller, order, "DHL")` over a read-only row.** The other option, (a), passes a proof to the operation. Its weakness decides it: the compiler does not catch a proof made for another order (that fails only when it runs), or one used after the order has changed (that simply runs). In (b) neither can be written, and the domain class stays as it is. Both work on a booted app and cost about the same.
 
-**The problem.** The check on who may ship an order sits in each caller, and nothing forces a caller to have it. A hand-written handler that forgets it compiles and answers 200:
+**The problem.** The check on who may ship an order sits in each caller, and nothing forces a caller to have it. A hand-written handler that forgets it compiles and answers 200 (#8101):
 
 ```ts
 const order = await orders.getById(request.order);
@@ -100,23 +100,31 @@ await orders.insert(order);                 // takes only that; `save` takes onl
 
 ### Costs of (b)
 
-- **Some gates are checked twice.** A route must answer 403 before it compares versions (409) or looks for the row (404). So the generated route calls `mayShipOrder(caller, order)` early, and `shipOrder` checks again. If a hand-written handler leaves out the early call, the act is still gated, but a refused caller can see 404 or 409 instead of 403. (a) does not have this problem.
-- **Operations without a gate become functions too** (`reopenOrder(order)`), so that a loaded row has none.
+- **Some gates are checked twice.** A route must answer 403 before it compares versions (409) or looks for the row (404). So the generated route calls `mayShipOrder(caller, order)` early, and `shipOrder` checks again. For most gates that is a comparison in memory; I did not measure it. A gate with `exists` would run its query twice (see below). If a hand-written handler leaves out the early call, the act is still gated, but a refused caller can see 404 or 409 instead of 403. (a) does not have this problem.
+- **Every operation becomes a function**, with or without a gate (`reopenOrder(order)`), so a loaded row is read-only with no exceptions.
 
 (a) has its own cost: every unit test of the model that calls a gated operation needs a proof, and the domain class imports authorization types.
 
-### Not covered by either
+### Not covered yet
 
+What I expect for each is judgement, not something I built.
+
+| Gap | In the corpus | Does (b) carry over? |
+|---|---|---|
+| Generic update (`crudish`) | 54 of 147 gated operations | **Needs its own shape.** Its gate reads merged values, and some checks depend on which fields were sent |
+| `remove` | 50 gated deletes | **Small shape of its own**, like `insert`: the store takes only the result of the gate (the design note above did this by hand) |
+| Event-sourced aggregates | none with a gate | Operations: probably unchanged. Create: **its own shape**, because its gate runs inside the creation fold |
+| Gates that query the database (`requires exists …`) | 12 of 263 gated operations, creates and deletes | Same shape, but `async` and with a database handle. The prototype's output for these would not compile. A forgotten `await` is a new mistake to guard against; in (a) the compiler would catch it |
+
+Also open, in both options:
 - **Deliberate ways round it**: a cast, or a caller made with `principalScope({ … })`. The generator can refuse that import in generated code, but not in a hand-written file. In (b), `if (order instanceof Order)` also gives the operations back without a cast.
-- **The generic update** (`crudish`): 54 of the 147 gated operations in the corpus. Its gate reads merged values and some checks depend on which fields were sent. The biggest open piece.
-- **Event-sourced aggregates**: no corpus model has one with a gate, so nothing shows how it should look.
-- **`remove`**: not built here; the design note above prototyped it by hand. The second database adapter (MikroORM) was not tried.
-- **Reactors**: not in the booted app. That a reaction skips the create gate, and is judged by the others as the system user, was checked on the generated module only.
+- **Reactors** were not in the booted app. That a reaction skips the create gate, and is judged by the others as the system user, was checked on the generated module only.
+- **MikroORM**, the second database adapter, was not tried. The corpus gates modules were generated and counted, not compiled.
 - **The call sites were rewritten by a script** after generation, to stay out of files other lanes own. The real change has to go into the route, handler and workflow builders; I have not estimated that.
 
 ### Decision for the owner
 
-**Use (b) for gated operations in step 9?** I recommend yes, with the generic update designed before the step starts.
+**Use (b) for gated operations in step 9?** I recommend yes, on one condition: the generic update, `remove`, event-sourced aggregates and `exists` gates are designed before the step starts.
 
 Branch: `claude/archb9-gate-proof-prototype` (no PR), start at `prototypes/7878-gates/README.md`.
 
