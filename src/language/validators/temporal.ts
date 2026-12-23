@@ -23,10 +23,10 @@ import {
   isAssignable,
   isDurationBuiltinCall,
   T,
-  typeOf,
   typeToString,
 } from "../type-system.js";
 import { canPromoteLiteralTo } from "./_shared.js";
+import { misfit } from "./branch-values.js";
 import { modelContents } from "./model-contents.js";
 
 export function checkDurationConstructors(model: Model, accept: ValidationAcceptor): void {
@@ -55,16 +55,20 @@ export function checkDurationConstructors(model: Model, accept: ValidationAccept
     // Argument type: int (mirrors the intrinsic arg checks — fail open on
     // `unknown`, which is already reported upstream).
     const arg = first.args[0]!;
-    const actual = typeOf(arg.value, env);
     const expected = T.prim("int");
-    if (
-      actual.kind !== "unknown" &&
-      !isAssignable(actual, expected) &&
-      !canPromoteLiteralTo(arg.value, expected)
-    ) {
+    const bad = misfit(
+      arg.value,
+      env,
+      (t, e) => isAssignable(t, expected) || canPromoteLiteralTo(e, expected),
+    );
+    if (bad) {
       accept(
         "error",
-        diagMessage("loom.duration-arg-type", { unit, actual: typeToString(actual) }),
+        diagMessage("loom.duration-arg-type", {
+          unit,
+          actual: typeToString(bad.type),
+          branch: bad.branch,
+        }),
         { node: arg, property: "value", code: "loom.duration-arg-type" },
       );
     }

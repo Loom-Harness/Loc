@@ -103,6 +103,13 @@ jobs:
         working-directory: test/behavioral
         run: node can-ui.mjs
 
+      # A page that reads an api route: `pages(of: [DeskApi])` writes the History
+      # and KPI reads as calls on the api's routes, and the built page must
+      # render what those routes answer.
+      - name: Run route-read UI acceptance (browser)
+        working-directory: test/behavioral
+        run: node route-read-ui.mjs
+
       # The Dropdown menu button by keyboard: Enter/ArrowDown open it with focus
       # in the menu, Escape closes and returns focus, an outside click closes.
       - name: Run Dropdown UI acceptance (browser)

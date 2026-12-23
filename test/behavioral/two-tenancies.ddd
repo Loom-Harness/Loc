@@ -73,7 +73,7 @@ system TwoTenancies {
         }
       }
       published event CountryRenamed { country: Country id }
-      channel Countries { carries: [CountryRenamed], delivery: broadcast, retention: log }
+      channel CountryNews { carries: [CountryRenamed], delivery: broadcast, retention: log }
     }
   }
 
@@ -82,7 +82,7 @@ system TwoTenancies {
   api GeoApi has routes(of: Reference)
   storage pg { type: postgres }
   storage bus { type: kafka }
-  channelSource geoBus { for: Countries, use: bus }
+  channelSource geoBus { for: CountryNews, use: bus }
   resource clinicDirectoryState { for: ClinicDirectory, kind: state, use: pg }
   resource clinicPeopleState { for: ClinicPeople, kind: state, use: pg }
   resource visitsState { for: Visits, kind: state, use: pg }

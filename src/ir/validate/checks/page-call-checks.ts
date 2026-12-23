@@ -18,6 +18,7 @@ import {
   routeReadRefusal,
 } from "../../plan/page-calls.js";
 import type { DeclaredSystemIR } from "../../types/loom-ir.js";
+import { listReadCallName } from "../../util/api-surface.js";
 import { routeOperationsOf } from "../../util/route-operations.js";
 import { apisServedBy } from "../../util/routed-handler.js";
 import { walkStmtsDeep } from "../../util/walk.js";
@@ -56,6 +57,7 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
       }
     }
     const calls = pageCallsOf(ui, sys);
+    const contexts = sys.subdomains.flatMap((s) => s.contexts);
     for (const c of calls) {
       if (c.unroutedProbe) {
         once({
@@ -71,14 +73,22 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
         continue;
       }
       if (!c.resolved) {
+        const listName = listReadCallName(contexts, c.operation);
         once({
           severity: "error",
           code: "loom.api-call-unknown-operation",
-          message: diagMessage("loom.api-call-unknown-operation", {
-            site: c.site,
-            api: c.api,
-            operation: c.operation,
-          }),
+          message: listName
+            ? diagMessage("loom.api-call-unknown-operation#list-read", {
+                site: c.site,
+                api: c.api,
+                operation: c.operation,
+                listName,
+              })
+            : diagMessage("loom.api-call-unknown-operation", {
+                site: c.site,
+                api: c.api,
+                operation: c.operation,
+              }),
           source: `${ui.name}/${c.site}`,
         });
         continue;
