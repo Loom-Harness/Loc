@@ -40,3 +40,7 @@ system Helpdesk {
   }
   deployable web { platform: flutter targets: api ui: WebApp { Support: api } port: 3001 auth: ui }
 }
+
+language Domain {
+  term Ticket { plural: Tickets }
+}

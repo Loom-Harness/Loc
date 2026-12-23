@@ -15,6 +15,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SOURCE = (persistence: string) => `
 system P {
@@ -68,7 +69,7 @@ for (const [label, persistence] of [
 ] as const) {
   describe(`paged reads on non-relational shapes — ${label}`, () => {
     it("emits a paged repository method the paged route can actually call", async () => {
-      const files = await generateSystemFiles(SOURCE(persistence));
+      const files = await generateSystemFiles(withPlurals(SOURCE(persistence)));
       const get = (n: string) => files.get(`d/c/${n}.repository.ts`)!;
 
       // Every one of the three shapes carries the paged arity + wrapper.
@@ -99,7 +100,9 @@ for (const [label, persistence] of [
     });
 
     it("pages the BLOB shapes in memory over the `?sort=` whitelist", async () => {
-      const doc = (await generateSystemFiles(SOURCE(persistence))).get("d/c/doc.repository.ts")!;
+      const doc = (await generateSystemFiles(withPlurals(SOURCE(persistence)))).get(
+        "d/c/doc.repository.ts",
+      )!;
       // Filter → sort allowlist (unknown key falls back to `id`) → slice →
       // total over the MATCHED set, not the page.
       expect(doc).toContain("const matched = all.filter((x) => x.region === region);");
@@ -118,7 +121,7 @@ for (const [label, persistence] of [
 
 describe("paged reads on an EMBEDDED shape page in SQL (drizzle)", () => {
   it("counts, orders by the whitelisted column, and limits/offsets", async () => {
-    const emb = (await generateSystemFiles(SOURCE(""))).get("d/c/emb.repository.ts")!;
+    const emb = (await generateSystemFiles(withPlurals(SOURCE("")))).get("d/c/emb.repository.ts")!;
     // The embedded root keeps real columns, so the page is SQL — the same shape
     // the relational builder emits, not the in-memory fallback.
     expect(emb).toContain(

@@ -34,7 +34,9 @@ const sys = (members: string, extra = "") => `system S {
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
-}`;
+}
+language Domain { term P { plural: Ps } }
+`;
 
 async function enriched(src: string) {
   const { model } = await parseString(src, { validate: false });
@@ -318,7 +320,9 @@ const sinkSys = (aggBody: string, ctxExtra = "") => `system S {
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
-}`;
+}
+language Domain { term P { plural: Ps } }
+`;
 
 async function errorCodes(src: string): Promise<string[]> {
   const { ir } = await enriched(src);
@@ -380,7 +384,9 @@ system S {
   resource st { for: C, kind: state, use: pg }
   ${bound ? "channelSource outBus { for: Out, use: bus }" : ""}
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A ${bound ? "channels: [outBus]" : ""} port: 8080 auth: required }
-}`;
+}
+language Domain { term P { plural: Ps } }
+`;
     expect(await errorCodes(sys(true))).toContain("loom.field-mask-event-broker");
     expect(await codes(sys(false))).not.toContain("loom.field-mask-event-broker");
     const opted = await codes(sys(true, "exposed"));
@@ -419,7 +425,9 @@ const partSys = (partBody: string, aggBody = "", ctxExtra = "") => `system S {
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
-}`;
+}
+language Domain { term T { plural: Ts } term Comment { plural: Comments } }
+`;
 
 async function partEnriched(src: string) {
   const { ir, ctx } = await enriched(src);

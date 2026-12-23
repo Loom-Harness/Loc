@@ -96,3 +96,8 @@ system Seeding {
     expect(api.widgets.getById(w)).toThrow(404)
   }
 }
+
+language Domain {
+  term Widget { plural: Widgets }
+  term Gadget { plural: Gadgets }
+}

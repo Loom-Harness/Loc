@@ -63,6 +63,8 @@ const SRC = `
     resource catalogState { for: Catalog, kind: state, use: pg }
     deployable svc { platform: dotnet  contexts: [Catalog]  dataSources: [catalogState]  serves: A  port: 8080 }
   }
+
+language Domain { term Project { plural: Projects } }
 `;
 
 async function build(): Promise<Map<string, string>> {

@@ -197,3 +197,10 @@ system AuditHistoryGuarded {
     expect(desks.total).toBe(1)
   }
 }
+
+language Domain {
+  term Employee { plural: Employees }
+  term PromoteIfPresent { plural: PromoteIfPresents }
+  term Payslip { plural: Payslips }
+  term Desk { plural: Desks }
+}

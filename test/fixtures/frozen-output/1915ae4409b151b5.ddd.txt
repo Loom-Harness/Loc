@@ -28,3 +28,7 @@ system Demo {
     ui: DemoUi, port: 4000
   }
 }
+
+language Domain {
+  term Doc { plural: Docs }
+}

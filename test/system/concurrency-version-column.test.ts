@@ -33,6 +33,8 @@ const nodeSystem = (cap: string) => `
       port: 3001
     }
   }
+
+language Domain { term Customer { plural: Customers } }
 `;
 
 const elixirSystem = (cap: string) => `
@@ -54,6 +56,8 @@ const elixirSystem = (cap: string) => `
     serves: none
     }
   }
+
+language Domain { term Customer { plural: Customers } }
 `;
 
 const sqlOf = (files: Map<string, string>): string =>

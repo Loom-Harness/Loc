@@ -37,3 +37,10 @@ system MoveEvo {
     port: 4000
   }
 }
+
+language Domain {
+  term Keep { plural: Keeps }
+  term Note { plural: Notes }
+  term Line { plural: Lines }
+  term Ledger { plural: Ledgers }
+}

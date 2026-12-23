@@ -19,3 +19,7 @@ system S {
   serves: none
   }
 }
+
+language Domain {
+  term Doc { plural: Docs }
+}

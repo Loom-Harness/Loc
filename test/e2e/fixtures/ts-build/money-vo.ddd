@@ -18,3 +18,7 @@ context Listings {
     offer: Offer
   }
 }
+
+language Domain {
+  term Ad { plural: Ads }
+}

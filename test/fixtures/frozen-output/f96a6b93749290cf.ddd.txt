@@ -65,3 +65,7 @@ system TenancyShopLive {
     ui: Web
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+}

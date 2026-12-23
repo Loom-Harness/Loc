@@ -73,3 +73,9 @@ system EsTenancy {
     tenant: user.tenantId
   }
 }
+
+language Domain {
+  term Ledger { plural: Ledgers }
+  term Book { plural: Books }
+  term Org { plural: Orgs }
+}

@@ -93,3 +93,11 @@ system Perms {
     api.memberEraseEverywhere.instance(r)
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term Order { plural: Orders }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+}

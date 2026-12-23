@@ -69,6 +69,8 @@ system Shop {
     port: 4000
   }
 }
+
+language Domain { term Customer { plural: Customers } }
 `;
 }
 

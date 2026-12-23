@@ -24,3 +24,7 @@ system SlotDemo {
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
   deployable web { platform: feliz design: corporate targets: api ui: Web port: 3007 }
 }
+
+language Domain {
+  term Job { plural: Jobs }
+}

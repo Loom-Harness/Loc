@@ -796,3 +796,28 @@ system MyMeetings {
     port: 3001
   }
 }
+
+language Domain {
+  term Member { plural: Members }
+  term MeetingGroupProposal { plural: MeetingGroupProposals }
+  term MeetingGroup { plural: MeetingGroups }
+  term MeetingGroupMember { plural: MeetingGroupMembers }
+  term Meeting { plural: Meetings }
+  term MeetingAttendee { plural: MeetingAttendees }
+  term MeetingNotAttendee { plural: MeetingNotAttendees }
+  term MeetingWaitlistMember { plural: MeetingWaitlistMembers }
+  term MeetingCommentingConfiguration { plural: MeetingCommentingConfigurations }
+  term MeetingComment { plural: MeetingComments }
+  term MeetingMemberCommentLike { plural: MeetingMemberCommentLikes }
+  term MemberSubscription { plural: MemberSubscriptions }
+  term AcceptProposal { plural: AcceptProposals }
+  term createMeeting { plural: createMeetings }
+  term SubscriptionExpiryChanged { plural: SubscriptionExpiryChangeds }
+  term PropagateSubscriptionToGroups { plural: PropagateSubscriptionToGroupses }
+  term AdminMeetingGroupProposal { plural: AdminMeetingGroupProposals }
+  term RequestVerification { plural: RequestVerifications }
+  term Payer { plural: Payers }
+  term Subscription { plural: Subscriptions }
+  term RegisterPayer { plural: RegisterPayers }
+  term PublishSubscriptionExpiry { plural: PublishSubscriptionExpiries }
+}

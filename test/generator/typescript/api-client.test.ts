@@ -11,9 +11,10 @@ import { describe, expect, it } from "vitest";
 import { resourceEnvUrlVar } from "../../../src/util/resource-env.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 async function emit(src: string) {
-  return generateSystemFiles(src);
+  return generateSystemFiles(withPlurals(src));
 }
 
 const SRC = `

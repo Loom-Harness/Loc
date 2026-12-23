@@ -19,3 +19,7 @@ system S {
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: java, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

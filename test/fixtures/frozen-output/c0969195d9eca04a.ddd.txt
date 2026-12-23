@@ -24,3 +24,7 @@ system MoneyApp {
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
   deployable app { platform: flutter targets: api ui: App { Ops: api } port: 3007 }
 }
+
+language Domain {
+  term Product { plural: Products }
+}

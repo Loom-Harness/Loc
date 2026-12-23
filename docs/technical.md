@@ -1151,8 +1151,10 @@ reserved `'ui'` modifier (which would shadow the body's
 ## Cross-cutting helpers
 
 - `src/util/naming.ts` — `pascal` / `camel` / `snake` / `plural`.
-  Used by every generator's templates and builders.  Plural rules
-  are conservative ("y" → "ies", "s/x/z/ch/sh" → "+es", else "+s").
+  Used by every generator's templates and builders.  `plural` inflects
+  nothing by rule: it answers the plural the model's
+  [`language` dictionary](language-reference/24-language-dictionary.md)
+  declares, else the name as written.
 
 ---
 

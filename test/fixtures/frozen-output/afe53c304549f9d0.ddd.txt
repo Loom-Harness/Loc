@@ -187,4 +187,16 @@ system InheritanceBaseReads {
     expect(api.forklifts.getById(lift)).toThrow(404)
   }
 }
+language Domain {
+  term Vehicle { plural: Vehicles }
+  term Car { plural: Cars }
+  term Truck { plural: Trucks }
+  term Equipment { plural: Equipments }
+  term Crane { plural: Cranes }
+  term Forklift { plural: Forklifts }
+  term EquipmentCount { plural: EquipmentCounts }
+  term Crew { plural: Crews }
+  term Driver { plural: Drivers }
+  term Dispatcher { plural: Dispatchers }
+}
 // loom-test-source: test/fixtures/corpus/inheritance-base-reads.ddd

@@ -76,3 +76,10 @@ system SagaDurableCrossContext {
     api.notes.destroy(n)
   }
 }
+
+language Domain {
+  term Product { plural: Products }
+  term Relog { plural: Relogs }
+  term Note { plural: Notes }
+  term Feed { plural: Feeds }
+}

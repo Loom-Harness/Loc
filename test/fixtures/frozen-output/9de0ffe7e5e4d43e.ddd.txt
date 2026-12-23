@@ -26,3 +26,8 @@
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: python, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
   }
+
+language Domain {
+  term Order { plural: Orders }
+  term Line { plural: Lines }
+}

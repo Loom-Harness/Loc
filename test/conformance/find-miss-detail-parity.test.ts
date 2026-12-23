@@ -61,7 +61,9 @@ system S {
     serves: OrdersApi
     port: ${port}
   }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 }
 
 const PORTS: Record<string, number> = {
