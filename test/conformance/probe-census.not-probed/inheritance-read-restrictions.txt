@@ -1,0 +1,7 @@
+d: concurrency on GET /api/organizations/{id} :: no create operation for Organization, so the gate cannot seed one
+d: concurrency on GET /api/vehicles/{id} :: no create operation for Vehicle, so the gate cannot seed one
+d: tenancy-floor on GET /api/crews :: no create operation for Crew, so the gate cannot seed one
+d: tenancy-floor on GET /api/organizations :: no create operation for Organization, so the gate cannot seed one
+d: tenancy-floor on GET /api/organizations/{id} :: no create operation for Organization, so the gate cannot seed one
+d: tenancy-floor on GET /api/vehicles :: no create operation for Vehicle, so the gate cannot seed one
+d: tenancy-floor on GET /api/vehicles/{id} :: no create operation for Vehicle, so the gate cannot seed one
