@@ -29,15 +29,15 @@ system R {
     }
     context B has handlers {
       aggregate Clm has crud { kind: A.Kind  title: string  derived display: string = title }
-      command CreateClm { kind: A.Kind  title: string }
-      commandHandler CreateClm(cmd: CreateClm): Clm id {
+      command FileClm { kind: A.Kind  title: string }
+      commandHandler FileClmHandler(cmd: FileClm): Clm id {
         let o = Clm.create(kind: cmd.kind, title: cmd.title)
         return o.id
       }
 
       workflow fileClm transactional {
         create(kind: A.Kind, title: string) {
-          send CreateClm { kind: kind, title: title }
+          send FileClm { kind: kind, title: title }
         }
       }
     }

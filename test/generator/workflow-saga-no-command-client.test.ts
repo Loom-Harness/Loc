@@ -25,16 +25,16 @@ const SYS = (opts: {
     aggregate P has crud { name: string  derived display: string = name  operation go() { emit Went { p: id } } }
     aggregate R2 { p: P id }
     event Went { p: P id }
-    ${opts.withCommand ? "workflow Cmd { create(n: string) { send CreateP { name: n } } }" : ""}
-    command CreateP { name: string }
-    commandHandler CreateP(cmd: CreateP) { let p = P.create(name: cmd.name) }
-    command CreateR2 { p: P id }
-    commandHandler CreateR2(cmd: CreateR2): R2 id {
+    ${opts.withCommand ? "workflow Cmd { create(n: string) { send AddP { name: n } } }" : ""}
+    command AddP { name: string }
+    commandHandler AddPHandler(cmd: AddP) { let p = P.create(name: cmd.name) }
+    command AddR2 { p: P id }
+    commandHandler AddR2Handler(cmd: AddR2): R2 id {
       let o = R2.create(p: cmd.p)
       return o.id
     }
 
-    workflow replicatePolicies { p: P id  create(e: Went) by e.p { send CreateR2 { p: e.p } } }
+    workflow replicatePolicies { p: P id  create(e: Went) by e.p { send AddR2 { p: e.p } } }
   } }
     ui W has scaffold(subdomains: [S]) {
       ${WEB_FRAMEWORKS.has(opts.target) ? `framework: ${opts.target}` : ""}
