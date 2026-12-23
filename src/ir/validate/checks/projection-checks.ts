@@ -37,6 +37,11 @@ import {
   isShorthandProjection,
 } from "../../types/loom-ir.js";
 import { type GroupKey, groupKeyOf, sameGroupKey } from "../../util/projection-aggregate.js";
+import {
+  hasTenantOwned,
+  hasTenantRegistry,
+  TENANT_OWNED_TENANT_ID_FIELD,
+} from "../../util/tenant-stance.js";
 import { typeLabel } from "../../util/type-label.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -152,6 +157,7 @@ function validateJoinKeys(
     if (!type) continue;
     const key = type.kind === "optional" ? type.inner : type;
     if (key.kind === "id" && key.targetName === j.aggregate) continue;
+    if (joinsRowToItsTenant(ctx, proj, j)) continue;
     diags.push({
       severity: "error",
       code: "loom.projection-join-key-mismatch",
@@ -166,6 +172,24 @@ function validateJoinKeys(
     });
   }
 }
+
+/** True when a join follows a tenant-owned row to the tenant that owns it: the
+ *  row's `tenantId` is typed `string` and holds the registry's id. */
+function joinsRowToItsTenant(
+  ctx: BoundedContextIR,
+  proj: ProjectionIR,
+  join: { aggregate: string; idRef: ExprIR },
+): boolean {
+  const key = join.idRef;
+  if (key.kind !== "member" || key.member !== TENANT_OWNED_TENANT_ID_FIELD) return false;
+  const row = key.receiver.kind === "this" ? proj.query?.source : entityName(key.receiverType);
+  const named = (name: string | undefined) => ctx.aggregates.find((a) => a.name === name);
+  const owned = named(row);
+  const registry = named(join.aggregate);
+  return !!owned && hasTenantOwned(owned) && !!registry && hasTenantRegistry(registry);
+}
+
+const entityName = (t: TypeIR): string | undefined => (t.kind === "entity" ? t.name : undefined);
 
 /** True for a field reference: a name, or a member chain off one. */
 function isFieldPath(e: ExprIR): boolean {

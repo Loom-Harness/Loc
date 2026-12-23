@@ -29,8 +29,7 @@ system Shop {
       }
       workflow Fulfilment {
         create(cmd: StartFulfilment) {
-          let o = Order.get(cmd.orderId)
-          o.ship("dhl")
+          send ShipOrder { orderId: cmd.orderId, carrier: "dhl" }
         }
       }
       ${extra}

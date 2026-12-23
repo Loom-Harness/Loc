@@ -1721,10 +1721,8 @@ workflow-reads-own-writes.ddd d/shop-api/routes.ts host-schema host/schema
 workflow-reads-own-writes.ddd d/shop-api/routes.ts repository shop/note.repository
 workflow-reads-own-writes.ddd d/shop-api/routes.ts repository shop/order.repository
 workflow-save-once-branches.ddd d/bank-api/acct.routes.ts repository bank/acct.repository
-workflow-save-once-branches.ddd d/bank-api/bonus.routes.ts repository bank/bonus.repository
 workflow-save-once-branches.ddd d/bank-api/routes.ts host-schema host/schema
 workflow-save-once-branches.ddd d/bank-api/routes.ts repository bank/acct.repository
-workflow-save-once-branches.ddd d/bank-api/routes.ts repository bank/bonus.repository
 workflow-save-once-effects.ddd d/shop-api/counter.routes.ts aggregate shop/counter
 workflow-save-once-effects.ddd d/shop-api/counter.routes.ts host-schema host/schema
 workflow-save-once-effects.ddd d/shop-api/counter.routes.ts repository shop/counter.repository
@@ -1738,10 +1736,8 @@ workflow-save-once-relations.ddd d/blog-api/routes.ts repository blog/post.repos
 workflow-save-once-relations.ddd d/blog-api/routes.ts repository blog/tag.repository
 workflow-save-once-relations.ddd d/blog-api/tag.routes.ts repository blog/tag.repository
 workflow-save-once-returning.ddd d/store-api/bin.routes.ts repository store/bin.repository
-workflow-save-once-returning.ddd d/store-api/receipt.routes.ts repository store/receipt.repository
 workflow-save-once-returning.ddd d/store-api/routes.ts host-schema host/schema
 workflow-save-once-returning.ddd d/store-api/routes.ts repository store/bin.repository
-workflow-save-once-returning.ddd d/store-api/routes.ts repository store/receipt.repository
 workflow-send-start.ddd d/bank-api/account.routes.ts repository ledger/account.repository
 workflow-send-start.ddd d/bank-api/routes.ts host-schema host/schema
 workflow-send-start.ddd d/bank-api/routes.ts repository ledger/account.repository

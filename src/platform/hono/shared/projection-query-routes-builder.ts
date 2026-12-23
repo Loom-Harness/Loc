@@ -67,6 +67,7 @@ import {
 } from "../../../ir/plan/gathered-read.js";
 import { projectionQueryParams } from "../../../ir/plan/index.js";
 import type { ReadMask } from "../../../ir/plan/mask-points.js";
+import { queryProjectionRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import { readCall } from "../../../ir/plan/read-signature.js";
 import { rowScopeDiscriminator } from "../../../ir/plan/row-scope.js";
 import type {
@@ -102,11 +103,17 @@ import {
 } from "../../../ir/util/projection-column.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { mapExprChildren, walkExprDeep } from "../../../ir/util/walk.js";
-import { wireCode, wireFixedDetail, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
+import {
+  reasonPhrase,
+  wireCode,
+  wireFixedDetail,
+  wireStatus,
+  wireTitle,
+} from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { plural, snake } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { wireToDomainExpr, zodFor } from "./routes-builder.js";
+import { requiredParam, wireToDomainExpr, zodFor } from "./routes-builder.js";
 import { enumSchemaDecls, valueObjectSchemaDecls } from "./wire-schema-decls.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -376,7 +383,7 @@ export function buildQueryProjectionsFile(
     if (params.length > 0) {
       lines.push(`const ${T}Query = z.object({`);
       for (const param of params) {
-        lines.push(`  ${param.name}: ${zodFor(param.type, "query")},`);
+        lines.push(`  ${param.name}: ${requiredParam(zodFor(param.type, "query"), param.type)},`);
       }
       lines.push(`}).openapi("${T}Query");`);
       if (params.some((q) => selectsName(p, q.name)))
@@ -557,6 +564,11 @@ function emitQueryProjectionRoute(
   out.push(
     `      200: { description: "OK", content: { "application/json": { schema: ${T}Response } } },`,
   );
+  for (const status of queryProjectionRouteStatuses(p, ctx)) {
+    out.push(
+      `      ${status}: { description: ${JSON.stringify(reasonPhrase(status))}, content: { "application/problem+json": { schema: ${TS.ProblemDetails} } } },`,
+    );
+  }
   out.push(`    },`);
   out.push(`  }),`);
   const gate = p.query!.requires;
@@ -986,9 +998,15 @@ function emitQueryProjectionRoute(
     // An optional join reference (`join V as v on o.vault`, `vault: V id?`)
     // is absent on some rows; only present ids are loaded.
     const optionalRef = join.idRef.kind === "member" && join.idRef.memberType.kind === "optional";
-    const idsSource = optionalRef
+    const refs = optionalRef
       ? `${joinIdsSource(join.idRef, aliasMap)}.filter((x) => x != null)`
       : joinIdsSource(join.idRef, aliasMap);
+    // A join on a plain string (a row's `tenantId`) names a row only when it
+    // is a uuid; anything else matches none and must not reach the id column.
+    const idsSource =
+      join.idRef.kind === "member" && !isIdRef(join.idRef.memberType)
+        ? uuidRefs(refs, aux.aggName)
+        : refs;
     const port = joinPorts.get(join.alias);
     if (port) {
       const read = `${mapVar}Read`;
@@ -1677,6 +1695,15 @@ function joinAbsentGuard(expr: ExprIR, aliasMap: Map<string, JoinAlias>): string
   });
   const conds = [...binds, ...hidden];
   return conds.length === 0 ? null : conds.join(" || ");
+}
+
+function isIdRef(t: TypeIR): boolean {
+  return t.kind === "id" || (t.kind === "optional" && t.inner.kind === "id");
+}
+
+/** The uuid-shaped values of `refs`, branded as `aggName` ids. */
+function uuidRefs(refs: string, aggName: string): string {
+  return `${refs}.filter((x) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(x))).map((x) => ${T.Ids}.${aggName}Id(String(x)))`;
 }
 
 /** Every id a join's bulk load reads: its key off the source rows, or off the
