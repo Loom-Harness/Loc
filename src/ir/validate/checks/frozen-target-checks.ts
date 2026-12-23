@@ -13,6 +13,7 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { isGrammarKeyword } from "../../../language/soft-keywords.js";
 import { backendPlatformNames, factsFor } from "../../../platform/metadata.js";
 import {
   frameworkFacts,
@@ -26,6 +27,7 @@ import {
   type PostFreezeConstruct,
 } from "../../../util/post-freeze-constructs.js";
 import { QUEUE_STATS_VERB } from "../../../util/queue-stats.js";
+import { CONTRACT_VERBS } from "../../../util/repository-contract.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
 import { carriesFieldMask } from "../../enrich/mask-taint.js";
 import { switchLeavesHomeOrg } from "../../plan/access-record.js";
@@ -71,6 +73,7 @@ import type {
   SystemIR,
   UiIR,
 } from "../../types/loom-ir.js";
+import type { OriginRef } from "../../types/origin.js";
 import { eachContextBody, entryName } from "../../util/bodies.js";
 import { bytesType } from "../../util/bytes-type.js";
 import { realtimeEventTypes } from "../../util/channels.js";
@@ -102,7 +105,71 @@ export interface PostFreezeRow {
 
 /** Where each post-freeze construct is used.  A `Record` over the union, so a
  *  construct cannot be listed without its detector. */
+/** Words that already named a member when the targets froze; every frozen
+ *  emitter spells them. */
+const FROZEN_MEMBER_KEYWORDS: ReadonlySet<string> = new Set(
+  (
+    "write exists send step undo final published bytes unchecked using is has " +
+    "path form part reply attachment origins"
+  ).split(" "),
+);
+
+/** Words a field could not be called when the targets froze. */
+const FIELD_WORDS_AFTER_FREEZE: ReadonlySet<string> = new Set(
+  "contains create destroy find from notFound where".split(" "),
+);
+
+const isNewMemberName = (name: string): boolean =>
+  isGrammarKeyword(name) && !FROZEN_MEMBER_KEYWORDS.has(name);
+
+/** An operation could not take a contract verb either; the other member kinds
+ *  always could. */
+const isNewOperationName = (name: string): boolean =>
+  isNewMemberName(name) || CONTRACT_VERBS.has(name);
+
+function keywordNamedMembers(ctx: BoundedContextIR): ConstructUse[] {
+  const uses: ConstructUse[] = [];
+  const add = (name: string, what: string, source: string, origin?: OriginRef): void => {
+    if (isNewMemberName(name)) uses.push({ what, source, origin });
+  };
+  const addOperation = (name: string, what: string, source: string, origin?: OriginRef): void => {
+    if (isNewOperationName(name)) uses.push({ what, source, origin });
+  };
+  for (const s of ctx.domainServices) {
+    for (const op of s.operations) {
+      add(op.name, `'${op.name}' of domain service '${s.name}'`, s.name);
+    }
+  }
+  for (const v of ctx.valueObjects) {
+    for (const f of v.functions)
+      add(f.name, `function '${f.name}' of value object '${v.name}'`, v.name);
+  }
+  for (const e of ctx.enums) {
+    for (const v of e.values) add(v, `value '${v}' of enum '${e.name}'`, e.name);
+  }
+  for (const a of ctx.aggregates) {
+    for (const f of [...a.fields, ...a.parts.flatMap((p) => p.fields)]) {
+      if (FIELD_WORDS_AFTER_FREEZE.has(f.name)) {
+        uses.push({ what: `field '${f.name}' of aggregate '${a.name}'`, source: a.name });
+      }
+    }
+    for (const op of [...a.operations, ...a.creates]) {
+      // An unnamed `create` carries the name "create".
+      if (op.name && op.name !== "create")
+        addOperation(op.name, `'${op.name}' of aggregate '${a.name}'`, a.name, op.origin);
+    }
+    for (const f of [...a.functions, ...a.parts.flatMap((p) => p.functions)]) {
+      add(f.name, `function '${f.name}' of aggregate '${a.name}'`, a.name);
+    }
+  }
+  return uses;
+}
+
 export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRow>> = {
+  "name:keyword@member": {
+    label: "a member named by a keyword or contract verb (`operation find()`, `enum E { type }`)",
+    backend: (ctx) => keywordNamedMembers(ctx),
+  },
   "reply:route@api": {
     label: "a route's `reply { … }` block",
     backend: (ctx, sys, d) => {
