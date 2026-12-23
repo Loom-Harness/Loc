@@ -46,8 +46,7 @@ const LOCAL_DECISION =
 
 /** Every mask-point kind, with the files redacting it or the deferral that
  *  owns its gap.  A deferral marks a path that leaves the service with no
- *  runtime mask: phase ⑦ refuses the masked cases
- *  (`loom.field-mask-projection-source`, `loom.mask-flow`). */
+ *  runtime mask: phase ⑦ refuses the masked cases (`loom.mask-flow`). */
 const RENDERERS: Readonly<
   Record<MaskPointKind, { readers: readonly string[] } | LiveRenderers | Waiver>
 > = {

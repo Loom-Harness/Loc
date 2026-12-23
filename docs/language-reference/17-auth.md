@@ -940,7 +940,7 @@ wire = if current_user != nil and (Enum.member?(current_user.permissions, "suppo
 ```
 ::: end
 
-Two more gates guard the read paths a mask cannot reach: `loom.field-mask-projection-source` (a query-time projection reading a masked member of its source — or sourcing from or joining an aggregate whose contained part is masked — would expose the field; the `#fold` variant covers a folded event payload), and `loom.field-mask-unsupported` (a backend hosting the aggregate does not emit read redaction yet — it names the backends, so the gate is honest rather than silent).
+Two more gates guard the read paths a mask cannot reach: `loom.mask-flow` (a query-time projection reading a masked member of its source, or of a contained part of an aggregate it joins, would answer the field in clear), and `loom.field-mask-unsupported` (a backend hosting the aggregate does not emit read redaction yet — it names the backends, so the gate is honest rather than silent).
 
 ## `currentUser` — claim access in domain logic
 
@@ -1245,7 +1245,7 @@ string("Ticket(" <> "id: " <> to_string(record.id) <> ", " <> "subject: " <> "'"
 | `implies` targets itself / an undeclared name | `loom.permission-implies-self` / `loom.permission-implies-unknown` |
 | Policy function: bad arity / non-`bool` return / reference cycle | `loom.policy-fn-arity` / `loom.policy-fn-return-type` / `loom.policy-fn-cycle` |
 | `policy { … }` rule problems (unknown target, non-tenant-owned, duplicate, dead allow) | `loom.policy-unknown-aggregate`, `loom.policy-deny-unknown-aggregate`, `loom.policy-target-not-tenant-owned`, `loom.policy-duplicate-target`, `loom.policy-deny-duplicate`, `loom.policy-deny-shadows-allow` |
-| `mask unless` references a row field / an unsupported backend / a projection source | `loom.field-mask-not-current-user` / `loom.field-mask-unsupported` / `loom.field-mask-projection-source` |
+| `mask unless` references a row field / an unsupported backend / a projection source | `loom.field-mask-not-current-user` / `loom.field-mask-unsupported` / `loom.mask-flow` |
 | `currentUser` in an invariant / derived / function body | `loom.currentuser-not-in-request-scope` |
 | A read gate (policy `read` / projection / workflow header) references a row field | `loom.policy-read-gate-not-current-user` / `loom.projection-gate-not-current-user` / `loom.workflow-gate-not-current-user` |
 | Workflow body calls a `currentUser`-bound find | `loom.workflow-currentuser-find` |

@@ -70,6 +70,7 @@ export function maskScope(ctx: BoundedContextIR, opts: { forOthers?: true } = {}
     },
     serviceOf: (service, op) =>
       ctx.domainServices?.find((s) => s.name === service)?.operations.find((o) => o.name === op),
+    valueObjectOf: (name) => ctx.valueObjects.find((v) => v.name === name),
     workflowFunctionOf: (workflow, name) =>
       ctx.workflows.find((w) => w.name === workflow)?.functions?.find((f) => f.name === name),
     contentOf(owner) {

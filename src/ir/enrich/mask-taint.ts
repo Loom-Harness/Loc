@@ -43,6 +43,7 @@ import type {
   ExprIR,
   FieldIR,
   FindIR,
+  FunctionIR,
   OperationIR,
   QueryHandlerIR,
   RepositoryIR,
@@ -64,15 +65,17 @@ import {
   entityNameOf,
   exprKey,
   type FlowScope,
+  functionLabel,
   type Label,
   labelOf,
+  type MaskSinks,
   partMemberKey,
 } from "./mask-flow.js";
 
 const BOOL: TypeIR = { kind: "primitive", name: "bool" };
 
 /** `a && b && …` over distinct predicates (structural dedupe, source order). */
-export function conjoinPredicates(preds: readonly ExprIR[]): ExprIR | undefined {
+function conjoinPredicates(preds: readonly ExprIR[]): ExprIR | undefined {
   const seen = new Set<string>();
   const distinct: ExprIR[] = [];
   for (const p of preds) {
@@ -147,9 +150,17 @@ function flowScope(agg: MaskSource, masks: ReadonlyMap<string, ExprIR>): FlowSco
   };
 }
 
-/** The masked members of `agg` one of its own expressions reads. */
-export function maskedMembersRead(agg: MaskSource, e: ExprIR): Label {
-  return labelOf(e, flowScope(agg, allMaskPredicates(agg)));
+/** The masked members of `agg` one of its own expressions reads.  `accept` is
+ *  told of each `exposed(…)` in it, with what that waives. */
+export function maskedMembersRead(agg: MaskSource, e: ExprIR, accept?: MaskSinks["accept"]): Label {
+  return labelOf(e, flowScope(agg, allMaskPredicates(agg)), accept);
+}
+
+/** The predicate a caller must satisfy to see what `fn`, a `function` of
+ *  `agg`, answers; undefined when it reads nothing masked. */
+export function functionMask(agg: MaskSource, fn: FunctionIR): ExprIR | undefined {
+  const reads = functionLabel(fn, flowScope(agg, allMaskPredicates(agg)));
+  return conjoinPredicates([...reads.values()]);
 }
 
 /** A read's `ignoring` stance — which capability query-filters it skips. */

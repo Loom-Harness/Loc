@@ -28,6 +28,7 @@ import type {
   ParamIR,
   StmtIR,
   TypeIR,
+  ValueObjectIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { ruleParamRefs } from "../util/rule-params.js";
@@ -49,6 +50,7 @@ export interface FlowScope {
 export interface BodyScope extends FlowScope {
   operationOf: (owner: string, name: string) => OperationIR | undefined;
   serviceOf: (service: string, op: string) => DomainServiceOperationIR | undefined;
+  valueObjectOf: (name: string) => ValueObjectIR | undefined;
   workflowFunctionOf: (workflow: string, name: string) => FunctionIR | undefined;
   /** Every masked member inside `owner`, for an exit that takes it whole. */
   contentOf: (owner: string) => Label;
@@ -239,24 +241,31 @@ const hiddenFlow = (f: Frame, v: Flow): Flow => ({
     : {}),
 });
 
+/** The frame of an expression asked about on its own. */
+const alone = (scope: FlowScope): Frame => ({
+  scope,
+  owner: undefined,
+  locals: new Map(),
+  entered: new Set(),
+  decidedBy: NONE,
+  parts: new Map(),
+});
+
 /** The label of `e`, for whoever reads the value: every masked member it was
- *  computed from. */
+ *  computed from.  `accept` is told of each `exposed(…)` in it. */
 export function labelOf(
   e: ExprIR | undefined,
   scope: FlowScope,
-  locals: ReadonlyMap<string, Label> = new Map(),
+  accept?: MaskSinks["accept"],
 ): Label {
   if (!e) return NONE;
-  return whole(
-    flowOf(e, {
-      scope,
-      owner: undefined,
-      locals: new Map([...locals].map(([k, own]) => [k, { own }] as const)),
-      entered: new Set(),
-      decidedBy: NONE,
-      parts: new Map(),
-    }),
-  );
+  const sinks = accept ? { sinks: { accept, store: () => {} } } : {};
+  return whole(flowOf(e, { ...alone(scope), ...sinks }));
+}
+
+/** The label of what `fn` answers when it is called with clear arguments. */
+export function functionLabel(fn: FunctionIR, scope: FlowScope): Label {
+  return whole(callFunction(alone(scope), fn.name, undefined, fn, [], undefined));
 }
 
 // ── Calls ────────────────────────────────────────────────────────────────────
@@ -471,6 +480,8 @@ function flowOf(e: ExprIR, f: Frame): Flow {
           );
         }
         case "value-object-ctor": {
+          const vo = f.body?.valueObjectOf(e.name);
+          if (vo) echoValueObject(vo, args, e.argNames, f);
           const names = e.argNames;
           if (!names || names.length < args.length || names.some((n) => n === undefined)) {
             return mixed(args);
@@ -621,6 +632,35 @@ function echoRule(s: Extract<StmtIR, { kind: "precondition" }>, f: Frame): void 
     if (ref.refKind !== "param") continue;
     const carried = whole(f.locals.get(name) ?? CLEAN);
     if (carried.size > 0) f.echo(carried);
+  }
+}
+
+/** The same for a value object built from labelled arguments: its constructor
+ *  checks its rules. */
+function echoValueObject(
+  vo: ValueObjectIR,
+  args: readonly Flow[],
+  argNames: ArgNames,
+  f: Frame,
+): void {
+  if (!f.echo) return;
+  const carried = new Map(
+    vo.fields.map((field, i) => {
+      const named = argNames?.indexOf(field.name) ?? -1;
+      return [field.name, whole(args[named >= 0 ? named : i] ?? CLEAN)] as const;
+    }),
+  );
+  const scope: FlowScope = {
+    memberLabel: (_, member) =>
+      carried.get(member) ?? labelOf(vo.derived.find((d) => d.name === member)?.expr, scope),
+    functionOf: (_, name) => vo.functions.find((fn) => fn.name === name),
+  };
+  for (const rule of vo.invariants) {
+    if (rule.message === undefined) continue;
+    for (const { ref } of ruleParamRefs(rule)) {
+      const read = labelOf(ref, scope);
+      if (read.size > 0) f.echo(read);
+    }
   }
 }
 
@@ -842,8 +882,8 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
 export interface AnswerFlow {
   /** Carried by the result. */
   result: Label;
-  /** Carried by an argument a called operation's rule names in the `params`
-   *  of its refusal. */
+  /** Carried by an argument the rule of a called operation, or of a value
+   *  object built here, names in the `params` of its refusal. */
   echoed: Label;
 }
 

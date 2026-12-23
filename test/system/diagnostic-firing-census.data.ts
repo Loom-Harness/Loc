@@ -142,7 +142,6 @@ export const COVERED_ELSEWHERE: readonly string[] = [
   "loom.feliz-async-effect-unsupported",
   "loom.field-default-not-constant",
   "loom.field-mask-not-current-user",
-  "loom.field-mask-projection-source",
   "loom.file-field-needs-object-storage",
   "loom.file-upload-not-file-field",
   "loom.filter-bypass-no-filter",

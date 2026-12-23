@@ -19,8 +19,17 @@ export const messages = {
     `the mask with \`requires\` or a branch on it, or accept this one answer with \`exposed(…)\`.`,
   "loom.mask-flow#echoed": (p: { unit: unknown; via: unknown }) =>
     `'${p.unit}' passes a value computed from the \`mask unless\` field '${p.via}' to an operation ` +
-    `whose rule names it in the \`params\` of its refusal, so a refused call answers it. Hold the ` +
+    `or a value object whose rule names it in the \`params\` of its refusal, so a refused call answers it. Hold the ` +
     `caller to the mask with \`requires\`, or check the value before the call.`,
+  "loom.mask-flow#projected": (p: { name: unknown; src: unknown; vias: unknown }) =>
+    `projection '${p.name}' reads '${p.vias}' of its source '${p.src}', which a \`mask unless\` ` +
+    `hides and no projection row redacts. Leave it out, read it through the routes of '${p.src}', ` +
+    `or accept it with \`exposed(…)\`.`,
+  "loom.mask-flow#joined": (p: { name: unknown; src: unknown; vias: unknown }) =>
+    `projection '${p.name}' reads '${p.vias}' through its join of '${p.src}'. A join redacts the ` +
+    `\`mask unless\` fields of the joined aggregate, not those of its contained parts, nor what its ` +
+    `filters compare. Leave it out, read it through the routes of '${p.src}', or accept a value you ` +
+    `select with \`exposed(…)\`.`,
   "loom.mask-flow#stored": (p: { unit: unknown; via: unknown; target: unknown }) =>
     `'${p.unit}' writes a value computed from the \`mask unless\` field '${p.via}' into '${p.target}', ` +
     `which does not carry that mask, so whoever reads '${p.target}' reads it in clear. A \`requires\` ` +
@@ -45,5 +54,5 @@ export const messages = {
     "`exposed(…)` accepts that this value is readable in clear in the event stream or on the broker.",
   "loom.mask-exposed-nothing":
     "`exposed(…)` accepts nothing here: the value inside is not computed from a `mask unless` field, " +
-    "or this position answers nobody. Remove `exposed`.",
+    "or this position answers nobody or is redacted already. Remove `exposed`.",
 } satisfies Record<string, MessageEntry>;

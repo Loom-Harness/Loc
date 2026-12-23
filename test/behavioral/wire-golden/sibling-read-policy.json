@@ -151,6 +151,7 @@
           "customerEmail": "ada@acme.test",
           "customerName": "Ada",
           "emailLength": 13,
+          "greeting": "Dear Ada",
           "item": "lamp",
           "vaultCode": "V-1"
         }
@@ -202,6 +203,7 @@
           "customerEmail": null,
           "customerName": "Ada",
           "emailLength": null,
+          "greeting": "Dear Ada",
           "item": "lamp",
           "vaultCode": null
         }
