@@ -274,6 +274,35 @@ describe("projection comprehension — validation gates", () => {
     expect(codes).not.toContain("loom.projection-join-key-mismatch");
   });
 
+  // A tenant row's `tenantId` holds its registry row's id as a string.
+  it.each([
+    ["admits the registry joined on a row's tenantId", "Org", "n.tenantId", false],
+    ["refuses another aggregate joined on it", "Tag", "n.tenantId", true],
+    ["refuses the registry joined on another string", "Org", "n.text", true],
+  ])("%s", async (_, aggregate, key, refused) => {
+    const { model } = await parseString(
+      `system S {
+        user { id: guid  tenantId: string }
+        subdomain M {
+          tenancy using Org
+          context C has handlers {
+            aggregate Org has crud { name: string }
+            aggregate Tag is crossTenant has crud { name: string }
+            aggregate Note is tenantOwned has crud { text: string }
+            projection Notes { text: string  org: string
+              from Note as n
+              join ${aggregate} as x on ${key}
+              select text = n.text, org = x.name
+            }
+          }
+        }
+      }`,
+      { validate: false },
+    );
+    const codes = validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code);
+    expect(codes.includes("loom.projection-join-key-mismatch")).toBe(refused);
+  });
+
   it("leaves today's folded projection untouched (no comprehension diagnostics)", async () => {
     const codes = await projectionErrorCodes(`
       projection OrderBook keyed by order {

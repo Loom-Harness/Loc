@@ -69,6 +69,7 @@ import type {
   PreconditionStmt,
   PrimitiveType,
   Projection,
+  ProjectionJoin,
   ProjectionMember,
   ProjectionSource,
   Property,
@@ -78,6 +79,9 @@ import type {
   ReturnStmt,
   Route,
   SelfType,
+  SendRhs,
+  SendStmt,
+  SendTarget,
   SensitivityClause,
   Statement,
   TypeAtom,
@@ -968,6 +972,64 @@ export function singletonProjection(
   });
   if (opts.where) setContainer(opts.where, node, "filter");
   if (opts.gate) setContainer(opts.gate, node, "gate");
+  return node as Projection & ContextMember;
+}
+
+/** A query-time `projection <Name> { <fields> from <Source> as <alias> where
+ *  <filter> ignoring <caps> join <Agg> as <a> on <idRef> select … }`, one row
+ *  per source row.  The source and join targets are linkable refs, so lowering
+ *  reads them through `.ref` as it does a parsed projection. */
+export function queryProjection(
+  name: string,
+  members: Property[],
+  source: { aggregate: string; alias: string; where: Expression; ignoring: string[] },
+  joins: Array<{ aggregate: string; alias: string; on: Expression }>,
+  selects: Array<{ field: string; expr: Expression }>,
+): Projection & ContextMember {
+  const origin = currentOrigin();
+  const selectNodes = selects.map((s) =>
+    tag(mkProjectionSelect({ $type: "ProjectionSelect", field: s.field, expr: s.expr }), origin),
+  );
+  const joinNodes = joins.map((j) =>
+    tag(
+      mkAst<ProjectionJoin>({
+        $type: "ProjectionJoin",
+        aggregate: linkableRef<Aggregate>(j.aggregate) as ProjectionJoin["aggregate"],
+        alias: j.alias,
+        idRef: j.on,
+      }),
+      origin,
+    ),
+  );
+  const node: Projection = tag(
+    mkProjection({
+      $type: "Projection",
+      name,
+      params: [],
+      members,
+      joins: joinNodes,
+      groupBys: [],
+      selects: selectNodes,
+      bypass: [...source.ignoring],
+      bypassAll: false,
+      source: linkableRef<ProjectionSource>(source.aggregate) as Projection["source"],
+      sourceAlias: source.alias,
+      filter: source.where,
+    }),
+    origin,
+  );
+  members.forEach((m, i) => {
+    setContainer(m, node, "members", i);
+  });
+  joinNodes.forEach((j, i) => {
+    setContainer(j, node, "joins", i);
+    setContainer(j.idRef, j, "idRef");
+  });
+  selectNodes.forEach((sel, i) => {
+    setContainer(sel, node, "selects", i);
+    setContainer(sel.expr, sel, "expr");
+  });
+  setContainer(source.where, node, "filter");
   return node as Projection & ContextMember;
 }
 
@@ -2097,13 +2159,12 @@ export function eventDecl(
   return node as EventDecl & ContextMember;
 }
 
-/** `emit <Event> { <field>: <value>, … }` — raise a declared event. */
-export function emitStmt(
-  eventName: string,
+/** The `<field>: <value>` entries of an `emit` or a `send`. */
+function emitFields(
   fields: readonly { name: string; value: Expression }[],
-): EmitStmt {
-  const origin = currentOrigin();
-  const inits = fields.map((f) => {
+  origin: ReturnType<typeof currentOrigin>,
+): EmitField[] {
+  return fields.map((f) => {
     const node: EmitField = tag(
       mkAst<EmitField>({ $type: "EmitField", name: f.name, value: f.value }),
       origin,
@@ -2111,6 +2172,34 @@ export function emitStmt(
     setContainer(f.value, node, "value");
     return node;
   });
+}
+
+/** `send <Record> { <field>: <value>, … }` — send a command of the enclosing
+ *  context, whose one handler makes the change. */
+export function sendStmt(
+  record: string,
+  fields: readonly { name: string; value: Expression }[],
+): SendStmt {
+  const origin = currentOrigin();
+  const inits = emitFields(fields, origin);
+  const target: SendTarget = tag(mkAst<SendTarget>({ $type: "SendTarget", record }), origin);
+  const rhs: SendRhs = tag(mkAst<SendRhs>({ $type: "SendRhs", target, fields: inits }), origin);
+  setContainer(target, rhs, "target");
+  inits.forEach((f, i) => {
+    setContainer(f, rhs, "fields", i);
+  });
+  const node: SendStmt = tag(mkAst<SendStmt>({ $type: "SendStmt", rhs }), origin);
+  setContainer(rhs, node, "rhs");
+  return node;
+}
+
+/** `emit <Event> { <field>: <value>, … }` — raise a declared event. */
+export function emitStmt(
+  eventName: string,
+  fields: readonly { name: string; value: Expression }[],
+): EmitStmt {
+  const origin = currentOrigin();
+  const inits = emitFields(fields, origin);
   const node: EmitStmt = tag(
     mkAst<EmitStmt>({
       $type: "EmitStmt",

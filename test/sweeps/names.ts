@@ -20,25 +20,25 @@ interface Slot {
 }
 
 const HOST =
-  "event E { h: H id } aggregate H has crud { name: string operation go() { emit E { h: id } } operation rename(v: string) { name := v } } criterion By(v: string) of H = name == v";
+  "event E { h: H id } aggregate H has crud { name: string operation go() { emit E { h: id } } operation rename(v: string) { name := v } } command Ren { h: H id v: string } commandHandler RenH(c: Ren) { let o = H.get(c.h) o.rename(c.v) } criterion By(v: string) of H = name == v";
 
 export const NAME_SLOTS: Readonly<Record<string, Slot>> = {
   workflowLet: {
     shared: HOST,
     one: (n, i) => ({
-      body: `workflow W${i} { create(q9: H id) { let ${n} = H.get(q9) ${n}.rename("x") } }`,
+      body: `workflow W${i} { create(q9: H id) { let ${n} = H.get(q9) send Ren { h: ${n}.id, v: ${n}.name } } }`,
     }),
   },
   workflowParam: {
     shared: HOST,
     one: (n, i) => ({
-      body: `workflow W${i} { create(q8: H id, ${n}: string) { let q9 = H.get(q8) q9.rename(${n}) } }`,
+      body: `workflow W${i} { create(q8: H id, ${n}: string) { let q9 = H.get(q8) send Ren { h: q9.id, v: ${n} } } }`,
     }),
   },
   reactorLet: {
     shared: HOST,
     one: (n, i) => ({
-      body: `workflow W${i} { k: H id create(q8: E) by q8.h { let ${n} = H.get(q8.h) ${n}.rename("x") } }`,
+      body: `workflow W${i} { k: H id create(q8: E) by q8.h { let ${n} = H.get(q8.h) send Ren { h: ${n}.id, v: ${n}.name } } }`,
     }),
   },
   commandHandlerLet: {
@@ -129,6 +129,11 @@ export const NAME_SLOTS: Readonly<Record<string, Slot>> = {
 
 /** The slots that take a type's name; the rest take a value's. */
 export const isTypeSlot = (slot: string): boolean => slot.endsWith("Type");
+
+/** Whether the grammar takes `name` in `slot`: a join's alias is a plain
+ *  identifier, where no keyword of any rule parses. */
+export const slotTakes = (slot: string, name: string): boolean =>
+  slot !== "joinAlias" || !isGrammarKeyword(name);
 
 export function nameModel(slot: string, names: readonly string[]): string {
   const { shared, one } = NAME_SLOTS[slot]!;
