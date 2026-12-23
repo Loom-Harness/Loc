@@ -2119,9 +2119,9 @@ The seed widens with the aggregate's id value type (`int`/`long` → zero,
 `src/generator/_auth/dev-stub-id.ts`. An **optional** id claim stays `null` /
 `None` / `nil`, as the declaration allows.
 
-> **The header carries only `string` and `string[]` claims, on every backend.**
-> Each reads it through one classifier (`devClaimKind`,
-> `src/util/dev-claims.ts`), so any other claim in the header, declared or not,
+> **The header carries only `string` and `string[]` claims, and `bool` ones on
+> node.** Each backend reads it through one classifier (`devClaimKind`,
+> `src/util/dev-claims.ts`; node's `nodeDevClaimKind` adds `bool`), so any other claim in the header, declared or not,
 > is ignored and a declared field keeps its built-in value. The **OIDC**
 > path has no such limit: a verified token's `string[]` claims (a
 > `realm_access.roles`-shaped list) map on every backend. The header raises no

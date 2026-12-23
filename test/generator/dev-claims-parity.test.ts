@@ -260,20 +260,34 @@ describe("dev-auth-stub refuses a malformed x-dev-claims header with 400 (D6, #2
     });
   });
 
-  it("node: the header carries only the declared string / string[] claims", async () => {
+  it("node: the header carries only the declared string, string[] and bool claims", async () => {
     const src = system("node").replace(
       "user { id: guid  tenantId: string }",
-      "user { id: guid  tenantId: string  tags: string[]  nick: string?  seat: int }",
+      "user { id: guid  tenantId: string  tags: string[]  nick: string?  verified: bool?  seat: int }",
     );
     await withNodeStub(src, async (call) => {
       const user = await call(
-        b64('{"tenantId":"t-1","tags":["a"],"nick":null,"seat":9,"undeclared":true}'),
+        b64(
+          '{"tenantId":"t-1","tags":["a"],"nick":null,"verified":true,"seat":9,"undeclared":true}',
+        ),
       );
-      expect(user).toMatchObject({ tenantId: "t-1", tags: ["a"], nick: null, seat: 0 });
+      expect(user).toMatchObject({
+        tenantId: "t-1",
+        tags: ["a"],
+        nick: null,
+        verified: true,
+        seat: 0,
+      });
       expect(user).not.toHaveProperty("undeclared");
       // A wrong-shaped value describes no principal: refused, and never run as
       // the built-in "admin".
-      for (const bad of ['{"tenantId":5}', '{"tenantId":null}', '{"tags":["a",1]}', '{"nick":7}']) {
+      for (const bad of [
+        '{"tenantId":5}',
+        '{"tenantId":null}',
+        '{"tags":["a",1]}',
+        '{"nick":7}',
+        '{"verified":"true"}',
+      ]) {
         await expect(call(b64(bad)), bad).rejects.toThrow("unauthorized");
       }
     });

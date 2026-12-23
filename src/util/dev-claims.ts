@@ -51,9 +51,9 @@ export type DevClaimKind =
 // the request (401).  The frozen backends keep the claim's built-in value.
 
 /** One carried claim: its decode kind and whether it may be absent. */
-export interface DevClaimField {
+export interface DevClaimField<K extends string = DevClaimKind> {
   readonly field: FieldIR;
-  readonly kind: DevClaimKind;
+  readonly kind: K;
   /** True for an optional (`T?`) claim: a JSON null makes it absent. */
   readonly optional: boolean;
 }
@@ -86,8 +86,30 @@ function devClaimOptional(field: FieldIR): boolean {
 
 /** The carryable fields, in declaration order. Empty ⇒ emit no merge at all. */
 export function devClaimFields(fields: readonly FieldIR[] | undefined): DevClaimField[] {
+  return carriedBy(devClaimKind, fields);
+}
+
+/** The kinds node's stub carries: the shared ones, plus `bool`.  A JSON
+ *  boolean needs no decoder there, and a `test e2e … as { … }` principal may
+ *  set one (`emailVerified`, which binds a membership invite). */
+export function nodeDevClaimKind(field: FieldIR): DevClaimKind | "bool" | undefined {
+  const t: TypeIR = field.type.kind === "optional" ? field.type.inner : field.type;
+  return t.kind === "primitive" && t.name === "bool" ? "bool" : devClaimKind(field);
+}
+
+/** {@link devClaimFields} for node's stub ({@link nodeDevClaimKind}). */
+export function nodeDevClaimFields(
+  fields: readonly FieldIR[] | undefined,
+): DevClaimField<DevClaimKind | "bool">[] {
+  return carriedBy(nodeDevClaimKind, fields);
+}
+
+function carriedBy<K extends string>(
+  kindOf: (field: FieldIR) => K | undefined,
+  fields: readonly FieldIR[] | undefined,
+): DevClaimField<K>[] {
   return (fields ?? []).flatMap((field) => {
-    const kind = devClaimKind(field);
+    const kind = kindOf(field);
     return kind ? [{ field, kind, optional: devClaimOptional(field) }] : [];
   });
 }

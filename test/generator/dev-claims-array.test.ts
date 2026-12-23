@@ -109,8 +109,8 @@ describe("dev-stub claim mapper carries a declared string[] claim", () => {
 
   it("node lists the string and array claims, skips the int", async () => {
     const src = stubSource(await filesFor("node"), /dev-stub\.ts$/);
-    expect(src).toContain('{ name: "id", list: false, optional: false }');
-    expect(src).toContain('{ name: "permissions", list: true, optional: false }');
+    expect(src).toContain('{ name: "id", kind: "string", optional: false }');
+    expect(src).toContain('{ name: "permissions", kind: "stringList", optional: false }');
     expect(src).not.toContain('name: "seat"');
   });
 });

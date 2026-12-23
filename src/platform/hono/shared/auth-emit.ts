@@ -5,8 +5,8 @@ import { claimEnumNames, claimsReferenceIds } from "../../../generator/_auth/cla
 import {
   DEV_AUTH_ENV,
   DEV_CLAIMS_HEADER,
-  devClaimFields,
   MALFORMED_DEV_CLAIMS_DETAIL,
+  nodeDevClaimFields,
 } from "../../../generator/_auth/dev-claims.js";
 import { devStubIdExpr } from "../../../generator/_auth/dev-stub-id.js";
 import { jsGlobal } from "../../../generator/_imports/ts.js";
@@ -289,27 +289,30 @@ function renderDevStubVerifier(user: UserIR, oidc: boolean): string {
   // the OIDC verifier answers a token that lacks a required claim).  Keeping
   // the built-in value instead would run the request as the admin-shaped
   // identity.
-  const carried = devClaimFields(user.fields);
+  const carried = nodeDevClaimFields(user.fields);
   const carriedTable =
     carried.length > 0
       ? `
+/** The declared shape of a carried claim. */
+type ClaimKind = "string" | "stringList" | "bool";
+
 /** The claims the \`${RUNTIME_HEADERS.devClaims}\` header carries: the declared
- *  \`string\` / \`string[]\` ones.  Any other key in it is ignored. */
-const CARRIED_CLAIMS: readonly { name: string; list: boolean; optional: boolean }[] = [
+ *  \`string\`, \`string[]\` and \`bool\` ones.  Any other key in it is ignored. */
+const CARRIED_CLAIMS: readonly { name: string; kind: ClaimKind; optional: boolean }[] = [
 ${carried
   .map(
     (c) =>
-      `  { name: ${JSON.stringify(c.field.name)}, list: ${c.kind === "stringList"}, optional: ${c.optional} },`,
+      `  { name: ${JSON.stringify(c.field.name)}, kind: ${JSON.stringify(c.kind)}, optional: ${c.optional} },`,
   )
   .join("\n")}
 ];
 
 /** Whether a claim value has its declared shape.  A JSON null is the claim
  *  absent, which only an optional one may be. */
-function hasClaimShape(value: unknown, list: boolean, optional: boolean): boolean {
+function hasClaimShape(value: unknown, kind: ClaimKind, optional: boolean): boolean {
   if (value === null) return optional;
-  if (list) return Array.isArray(value) && value.every((v) => typeof v === "string");
-  return typeof value === "string";
+  if (kind === "stringList") return Array.isArray(value) && value.every((v) => typeof v === "string");
+  return typeof value === (kind === "bool" ? "boolean" : "string");
 }
 `
       : "";
@@ -320,7 +323,7 @@ function hasClaimShape(value: unknown, list: boolean, optional: boolean): boolea
     const sent = CARRIED_CLAIMS.filter((c) => claims.has(c.name));
     // A wrong-shaped value describes no principal: refuse the request rather
     // than run it as the built-in identity.
-    if (sent.some((c) => !hasClaimShape(claims.get(c.name), c.list, c.optional))) return null;
+    if (sent.some((c) => !hasClaimShape(claims.get(c.name), c.kind, c.optional))) return null;
     return { ...base, ...Object.fromEntries(sent.map((c) => [c.name, claims.get(c.name)])) };`
       : `
     // No declared claim is carryable, but a malformed header still refuses.
