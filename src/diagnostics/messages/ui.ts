@@ -25,6 +25,10 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  "loom.ui-call-api-shaped": (p: { spelling: unknown; form: unknown }) =>
+    `\`${p.spelling}\` calls an aggregate, a workflow or a projection by name, which this ui's ` +
+    `target does not render.  A page calls an api: write \`${p.form}\`, with \`SalesApi\` the api ` +
+    `that routes it.`,
   "loom.ui-listener-row-ruled-field": (p: { ui: unknown; event: unknown; field: unknown }) =>
     `ui '${p.ui}' reads '${p.field}' of '${p.event}', whose source not every signed-in user may read (a row rule, or a read gate on an event no tenant owns), so the browser receives a notice with no payload. Show text that reads no field, or \`refetch(<Aggregate>)\` and read the row through the page.`,
   "loom.ui-listener-internal-event": (p: { event: unknown }) =>
@@ -551,10 +555,10 @@ export const messages = {
     `404s.  Expose it: add \`pagedRoute(of: <read>)\` (or a \`route GET … -> <handler>\` ` +
     `with no path tokens) to an api the backend \`serves:\`.  (Feliz and Flutter do not ` +
     `reach these reads yet; read the aggregate's \`all\` there.)`,
-  "loom.ui-read-api-shaped": (p: { primitive: unknown; spelling: unknown }) =>
-    `\`${p.primitive} { of: ${p.spelling} }\` reads an aggregate or a workflow's instances by name, ` +
-    `which this ui's target does not render.  A page there reads an api: \`SalesApi.allOrder(…)\`, ` +
-    `\`SalesApi.getOrderById(id: id)\`, or the route's handler (\`SalesApi.getOrderHistory(id: id)\`).`,
+  "loom.ui-read-api-shaped": (p: { primitive: unknown; spelling: unknown; form: unknown }) =>
+    `\`${p.primitive} { of: ${p.spelling} }\` reads an aggregate, a workflow's instances or a ` +
+    `projection by name, which this ui's target does not render.  A page there reads an api: ` +
+    `write \`${p.form}\`, with \`SalesApi\` the api that routes it.`,
   "loom.ui-read-unresolved#unbound": (p: {
     primitive: unknown;
     spelling: unknown;

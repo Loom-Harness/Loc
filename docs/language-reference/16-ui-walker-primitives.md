@@ -616,7 +616,7 @@ Group { Text { p.stock }, ProvenanceInfo { of: p, field: "stock" } }
       …
 ```
 
-`Timeline { of: entries }` renders an `audited` aggregate's history — the `AuditEntry[]` a backend serves at `GET /<agg>/{id}/history` — as an ordered list of action / time / actor / field changes. The read is the derived `history(id)` (spelled bare, `Product.history(id)`), which the scaffolded Detail page also emits as its History section:
+`Timeline { of: entries }` renders an `audited` aggregate's history — the `AuditEntry[]` a backend serves at `GET /<agg>/{id}/history` — as an ordered list of action / time / actor / field changes. The read is the derived `history(id)` (spelled bare, `Product.history(id)`), which the scaffolded Detail page also emits as its History section. On React with the shadcn pack the page reads the route that serves it (`SalesApi.getProductHistory(id: id)`), and naming the aggregate is refused:
 
 ```ddd
 page ProductHistory {

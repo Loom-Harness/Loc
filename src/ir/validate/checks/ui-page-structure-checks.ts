@@ -8,6 +8,7 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { camelId, opCreate, opGetById, opList, opOperation } from "../../../util/openapi-ids.js";
 import {
   isWalkerPrimitive,
   WALKER_READ_PRIMITIVES,
@@ -1110,35 +1111,117 @@ export function checkOfReadBinds(
   }
 }
 
-/** Refuse an `of:` read written on an aggregate or a workflow's instances
- *  (`Order.all`, `Api.Order.byId(id)`, `Fulfillment.instances.all`) on a ui the
- *  reference pair renders: a page there reads an api's operation or route
- *  (`SalesApi.allOrder(…)`, `SalesApi.getOrderById(id: id)`).  A read of a name
- *  lowering resolved, or of a projection, is not this shape. */
-export function checkOfReadApiShaped(
+/** The names a page's aggregate-shaped spelling can be rooted at. */
+export interface AggregateShapedNames {
+  readonly apiParamNames: ReadonlySet<string>;
+  readonly aggNames: ReadonlySet<string>;
+  readonly workflowNames: ReadonlySet<string>;
+  readonly projectionNames: ReadonlySet<string>;
+  /** The projections that answer rows, routed as `list<Name>` rather than `get<Name>`. */
+  readonly listProjections: ReadonlySet<string>;
+}
+
+/** The api operation an aggregate-shaped spelling stands for, written as the
+ *  page would call it. */
+function apiForm(root: string, member: string, names: AggregateShapedNames): string {
+  if (names.projectionNames.has(member) && !names.aggNames.has(root)) {
+    return `SalesApi.${names.listProjections.has(member) ? "list" : "get"}${member}()`;
+  }
+  if (names.workflowNames.has(root)) {
+    return member === "byId"
+      ? `SalesApi.get${root}Instance(id: id)`
+      : `SalesApi.list${root}Instances()`;
+  }
+  if (member === "all") return `SalesApi.${camelId(opList(root))}()`;
+  if (member === "byId") return `SalesApi.${camelId(opGetById(root))}(id: id)`;
+  if (member === "create") return `SalesApi.${camelId(opCreate(root))}(…)`;
+  if (member === "history") return `SalesApi.get${root}History(id: id)`;
+  return `SalesApi.${camelId(opOperation(root, member))}(id: id, …)`;
+}
+
+/** Whether `e` names an aggregate, a workflow's instances or a projection where
+ *  a page calls an api: `Order.all`, `Sales.Order.byId(id)`,
+ *  `Order.history(id)`, `Fulfillment.instances.all`, `SalesTotals`.  A name
+ *  lowering bound (a state field, a lambda binding, an enum) is none of these. */
+function aggregateShaped(
+  e: ExprIR,
+  names: AggregateShapedNames,
+): { spelling: string; form: string } | null {
+  const unbound = (r: ExprIR): r is Extract<ExprIR, { kind: "ref" }> =>
+    r.kind === "ref" && r.refKind === "unknown";
+  if (unbound(e) && names.projectionNames.has(e.name)) {
+    return { spelling: e.name, form: apiForm(e.name, e.name, names) };
+  }
+  if (e.kind !== "member" && e.kind !== "method-call") return null;
+  const recv = e.receiver;
+  if (unbound(recv)) {
+    if (names.aggNames.has(recv.name)) {
+      return { spelling: ofSpelling(e), form: apiForm(recv.name, e.member, names) };
+    }
+    if (
+      e.kind === "member" &&
+      names.apiParamNames.has(recv.name) &&
+      names.projectionNames.has(e.member)
+    ) {
+      return { spelling: ofSpelling(e), form: apiForm(recv.name, e.member, names) };
+    }
+  }
+  if (recv.kind === "member" && unbound(recv.receiver)) {
+    if (recv.member === "instances" && names.workflowNames.has(recv.receiver.name)) {
+      return { spelling: ofSpelling(e), form: apiForm(recv.receiver.name, e.member, names) };
+    }
+    if (names.apiParamNames.has(recv.receiver.name) && names.aggNames.has(recv.member)) {
+      return { spelling: ofSpelling(e), form: apiForm(recv.member, e.member, names) };
+    }
+  }
+  return null;
+}
+
+/** Refuse an aggregate-shaped spelling anywhere on a ui the reference pair
+ *  renders: a page there calls an api's operation or route
+ *  (`SalesApi.allOrder(…)`, `SalesApi.getOrderById(id: id)`), in a read
+ *  primitive's `of:`, an action, or any other expression. */
+export function checkPageApiShaped(
   host: PageIR | ComponentIR,
   where: string,
-  apiParamNames: ReadonlySet<string>,
-  aggNames: ReadonlySet<string>,
-  workflowNames: ReadonlySet<string>,
+  names: AggregateShapedNames,
   diags: LoomDiagnostic[],
 ): void {
   const seen = new Set<string>();
-  for (const root of walkerRenderedExprs(host)) {
-    walkExprDeep(root, (e) => {
-      if (e.kind !== "call" || !WALKER_READ_PRIMITIVES.has(e.name)) return;
+  const covered = new Set<ExprIR>();
+  const visit = (e: ExprIR): void => {
+    if (e.kind === "call" && WALKER_READ_PRIMITIVES.has(e.name)) {
       const of = namedArg(e, "of");
-      if (!of || rootRefOf(of)?.refKind !== "unknown") return;
-      if (!ofReadBinds(of, apiParamNames, aggNames, workflowNames, new Set())) return;
-      const spelling = ofSpelling(of);
-      if (seen.has(spelling)) return;
-      seen.add(spelling);
-      diags.push({
-        severity: "error",
-        code: "loom.ui-read-api-shaped",
-        message: diagMessage("loom.ui-read-api-shaped", { primitive: e.name, spelling }),
-        source: where,
-      });
+      const hit = of && aggregateShaped(of, names);
+      if (of && hit) {
+        covered.add(of);
+        if (!seen.has(hit.spelling)) {
+          seen.add(hit.spelling);
+          diags.push({
+            severity: "error",
+            code: "loom.ui-read-api-shaped",
+            message: diagMessage("loom.ui-read-api-shaped", { primitive: e.name, ...hit }),
+            source: where,
+          });
+        }
+      }
+      return;
+    }
+    if (covered.has(e)) return;
+    const hit = aggregateShaped(e, names);
+    if (!hit || seen.has(hit.spelling)) return;
+    seen.add(hit.spelling);
+    diags.push({
+      severity: "error",
+      code: "loom.ui-call-api-shaped",
+      message: diagMessage("loom.ui-call-api-shaped", hit),
+      source: where,
     });
+  };
+  const roots = walkerRenderedExprs(host);
+  if ("requires" in host && host.requires) roots.push(host.requires);
+  for (const root of roots) walkExprDeep(root, visit);
+  for (const action of host.actions) {
+    for (const stmt of action.body) walkStmtExprsDeep(stmt, visit);
   }
 }

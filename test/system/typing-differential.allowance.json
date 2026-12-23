@@ -471,6 +471,7 @@
   "test/system/datasource-isolation.test.ts#a35029ed3f :: ir-differs": {"n": 1, "why": "the document's text changed when `scaffold(...)` named its api (or a test model was reformatted for it), so its count moved to this key; scaffold-synthesised page chains and route calls have no source text"},
   "test/system/deployable-composition.test.ts#168b782007 :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge"},
   "test/system/diagnostic-firing-census.test.ts#042cc16ec0 :: ir-differs": {"n": 1, "why": "the document's text changed when `scaffold(...)` named its api (or a test model was reformatted for it), so its count moved to this key; scaffold-synthesised page chains and route calls have no source text"},
+  "test/system/diagnostic-firing-census.test.ts#15c6de7af2 :: ir-differs": {"n": 4, "why": "the loom.ui-call-api-shaped fixture: an awaited operation on a named aggregate, whose chain has no source text for the pass to type"},
   "test/system/diagnostic-firing-census.test.ts#22d2fa9452 :: unknown{unresolved-member}": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
   "test/system/diagnostic-firing-census.test.ts#2aa24bef43 :: unknown{unresolved-member}": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
   "test/system/diagnostic-firing-census.test.ts#5a4d6cc2ba :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},

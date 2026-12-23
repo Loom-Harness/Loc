@@ -565,12 +565,17 @@ async boundary, so the validator rejects it — `loom.missing-effect-marker`,
 raised at severity **error** (`src/ir/validate/checks/ui-checks.ts`) — pointing
 at the `match await` form that handles the returned union:
 
+On React with the shadcn pack a page calls an api, never an aggregate, a
+workflow or a projection by name, in a read, an action or any other expression
+(`loom.ui-read-api-shaped`, `loom.ui-call-api-shaped`); each refusal names the
+api form to write. The other frontends spell the call `Sales.Order.confirm()`.
+
 ```ddd
 page OrderDetail(id: Order id) {
   route: "/orders/:id"
   state { message: string = "" }
   action confirmOrder() {
-    match await Sales.Order.confirm() {
+    match await SalesApi.confirmOrder(id: id) {
       Order o    => { message := o.status }
       Rejected r => { message := r.reason }
     }
