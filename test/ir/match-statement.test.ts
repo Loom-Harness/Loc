@@ -25,6 +25,8 @@ const SYS = (members: string) => `
       }
     }
   }
+
+language Domain { term A { plural: As } }
 `;
 
 const CTX = (members: string) => `
@@ -40,6 +42,8 @@ const CTX = (members: string) => `
       }
     }
   }
+
+language Domain { term A { plural: As } }
 `;
 
 async function context(src: string) {

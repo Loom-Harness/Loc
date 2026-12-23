@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const tenancySystem = (aggregates: string) => `
   system Shop {
@@ -42,7 +43,7 @@ const sqlOf = (files: Map<string, string>): string =>
 describe("tenantOwned → derived tenant_id index DDL", () => {
   it("derives a non-unique `(tenant_id, id)` index on a tenantOwned aggregate", async () => {
     const files = await generateSystemFiles(
-      tenancySystem(`aggregate Invoice is tenantOwned { number: string }`),
+      withPlurals(tenancySystem(`aggregate Invoice is tenantOwned { number: string }`)),
     );
     const sql = sqlOf(files);
     // Ordered on the primary key behind the tenant: a tenant's page
@@ -55,9 +56,11 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
 
   it("derives none for the registry or a crossTenant aggregate (no tenant_id column)", async () => {
     const files = await generateSystemFiles(
-      tenancySystem(
-        `aggregate Invoice is tenantOwned { number: string }
+      withPlurals(
+        tenancySystem(
+          `aggregate Invoice is tenantOwned { number: string }
          aggregate Plan { code: string }`,
+        ),
       ),
     );
     const sql = sqlOf(files);
@@ -67,9 +70,11 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
 
   it("rides MigrationsIR into the Ecto migration on the elixir backend", async () => {
     const files = await generateSystemFiles(
-      tenancySystem(`aggregate Invoice is tenantOwned { number: string }`).replace(
-        "platform: node",
-        "platform: elixir design: coreComponents",
+      withPlurals(
+        tenancySystem(`aggregate Invoice is tenantOwned { number: string }`).replace(
+          "platform: node",
+          "platform: elixir design: coreComponents",
+        ),
       ),
     );
     const exs = [...files.entries()]
@@ -82,9 +87,11 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
   // Absence: rows carry `tenantId` only, so no materialized-path index exists.
   it("derives no `data_key` index on any table", async () => {
     const files = await generateSystemFiles(
-      tenancySystem(
-        `aggregate Invoice is tenantOwned { number: string }
+      withPlurals(
+        tenancySystem(
+          `aggregate Invoice is tenantOwned { number: string }
          aggregate Plan { code: string }`,
+        ),
       ),
     );
     expect(sqlOf(files)).not.toMatch(/data_key/);
@@ -92,7 +99,9 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
 
   it("does not duplicate a hand-declared single-column unique (tenantId) index", async () => {
     const files = await generateSystemFiles(
-      tenancySystem(`aggregate Invoice is tenantOwned { number: string  unique (tenantId) }`),
+      withPlurals(
+        tenancySystem(`aggregate Invoice is tenantOwned { number: string  unique (tenantId) }`),
+      ),
     );
     const sql = sqlOf(files);
     // The unique index covers the prefix; no extra plain index derived.
@@ -102,9 +111,11 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
 
   it("derives the index on a TPH shared table whose tenantOwned stance is only on a subtype", async () => {
     const files = await generateSystemFiles(
-      tenancySystem(
-        `abstract aggregate Asset { label: string }
+      withPlurals(
+        tenancySystem(
+          `abstract aggregate Asset { label: string }
          aggregate Car extends Asset is tenantOwned { wheels: int }`,
+        ),
       ),
     );
     expect(sqlOf(files)).toMatch(

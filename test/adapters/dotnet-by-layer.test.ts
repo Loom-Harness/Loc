@@ -1,12 +1,26 @@
 // byLayer — the dotnet platform's one layout.  Pins every dotnet artifact
 // category to the location the emitter writes it to.
 
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import type { EmitCtx } from "../../src/generator/_adapters/index.js";
 import {
   byLayerLayoutAdapter,
   type DotnetArtifact,
 } from "../../src/generator/dotnet/adapters/by-layer-layout.js";
+import { setDeclaredPlurals } from "../../src/util/naming.js";
+
+beforeAll(() =>
+  setDeclaredPlurals(
+    new Map([
+      ["Order", "Orders"],
+      ["Category", "Categories"],
+      ["Box", "Boxes"],
+      ["Status", "Statuses"],
+      ["Key", "Keys"],
+      ["Tag", "Tags"],
+    ]),
+  ),
+);
 
 const ctx = {} as EmitCtx; // path routing ignores ctx today
 

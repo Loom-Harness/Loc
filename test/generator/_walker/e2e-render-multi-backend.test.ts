@@ -66,6 +66,8 @@ const BANK = `
       expect(read.name).toBe("Spring")
     }
   }
+
+language Domain { term Account { plural: Accounts } term Campaign { plural: Campaigns } }
 `;
 
 /** The Banking backend's name per platform, and the slug its files land under. */
@@ -161,6 +163,8 @@ const TO_THROW = `
       expect(api.accounts.create({ balance: -1 })).toThrow()
     }
   }
+
+language Domain { term Account { plural: Accounts } }
 `;
 
 describe("e2e expansion — toThrow status matcher", () => {
@@ -246,6 +250,8 @@ const SAME_INSTANT = `
       expect(read.at).not.toBeSameInstant("2025-01-01T00:00:00Z")
     }
   }
+
+language Domain { term Entry { plural: Entries } }
 `;
 
 describe("e2e expansion — toBeSameInstant matcher", () => {

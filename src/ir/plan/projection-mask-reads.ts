@@ -39,7 +39,7 @@ export function maskedProjectionSourceReads(
   const out = new Set<string>();
   for (const e of exprs) {
     if (readsOpaquely(e)) return masked;
-    for (const r of maskedMembersRead(source, e)) out.add(r);
+    for (const r of maskedMembersRead(source, e).keys()) out.add(r);
   }
   return [...out];
 }

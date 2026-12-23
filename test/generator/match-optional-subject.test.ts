@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = (platform: string) => `
@@ -47,7 +48,7 @@ const EXPECTED: Record<string, { file: string; line: string }> = {
 describe("match over a `T?` subject", () => {
   for (const [platform, { file, line }] of Object.entries(EXPECTED)) {
     it(`${platform}: validates and renders a presence check`, async () => {
-      const files = await generateSystemFiles(SOURCE(platform));
+      const files = await generateSystemFiles(withPlurals(SOURCE(platform)));
       const hitPath = dotnetPaths(files, file)[0];
       const hit = hitPath === undefined ? undefined : ([hitPath, files.get(hitPath)!] as const);
       expect(hit, `${platform}: no ${file}`).toBeDefined();

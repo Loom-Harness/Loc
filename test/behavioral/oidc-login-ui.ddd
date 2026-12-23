@@ -49,3 +49,7 @@ system OidcLoginUi {
     expect(r.name).toHaveText("Eve")
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+}

@@ -113,4 +113,10 @@ system WorkflowSaveOnceEffects {
     expect(api.counters.all().total).toBe(2)
   }
 }
+language Domain {
+  term Counter { plural: Counters }
+  term Tally { plural: Tallies }
+  term bumpAll { plural: bumpAlls }
+  term recordBump { plural: recordBumps }
+}
 // loom-test-source: test/fixtures/corpus/workflow-save-once-effects.ddd

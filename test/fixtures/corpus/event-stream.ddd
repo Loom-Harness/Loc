@@ -116,3 +116,8 @@ system EventStream {
     expect(api.cards.all().length).toBe(1)
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+  term Card { plural: Cards }
+}

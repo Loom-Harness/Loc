@@ -45,3 +45,9 @@ system RW {
     port: 4000
   }
 }
+
+language Domain {
+  term Owner { plural: Owners }
+  term Ticket { plural: Tickets }
+  term Note { plural: Notes }
+}

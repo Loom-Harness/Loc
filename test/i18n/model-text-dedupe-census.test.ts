@@ -26,6 +26,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { renderStarter } from "../../src/cli/new-templates.js";
 import { isModelTextKey } from "../../src/util/model-text-key.js";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const STARTER = renderStarter({
   name: "x",
@@ -36,7 +37,7 @@ const STARTER = renderStarter({
 });
 
 async function starterFiles(): Promise<Map<string, string>> {
-  return await generateSystemFiles(STARTER);
+  return await generateSystemFiles(withPlurals(STARTER));
 }
 
 function jsonAt(files: Map<string, string>, suffix: string): Record<string, string> {
@@ -110,7 +111,9 @@ describe.each([
   let identity: [string, string][];
   beforeAll(async () => {
     files = await generateSystemFiles(
-      renderStarter({ name: "x", template: "crud", platform: "node", design, invocation: "ddd" }),
+      withPlurals(
+        renderStarter({ name: "x", template: "crud", platform: "node", design, invocation: "ddd" }),
+      ),
     );
     identity = Object.entries(jsonAt(files, "contracts/messages.en.json")).filter(([k]) =>
       isModelTextKey(k),

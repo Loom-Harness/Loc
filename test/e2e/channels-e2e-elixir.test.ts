@@ -16,6 +16,7 @@ import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { withPlurals } from "../_helpers/plurals.js";
 import { mixDepsGet } from "./support/mix-retry.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import { freePort } from "./support/ports.js";
@@ -103,7 +104,7 @@ describe.skipIf(!ENABLED)("cross-backend broker delivery (channels-e2e, elixir c
 
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), "loom-channels-e2e-ex-"));
-    writeFileSync(join(dir, "sys.ddd"), FIXTURE);
+    writeFileSync(join(dir, "sys.ddd"), withPlurals(FIXTURE));
     sh(`node ${join(process.cwd(), "bin/cli.js")} generate system sys.ddd -o out`, dir);
 
     const pgOverride = process.env.LOOM_CHANNELS_PG_URL;

@@ -27,6 +27,8 @@ const model = (body: string) => `
     deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, auth: required, serves: none
 }
   }
+
+language Domain { term Job { plural: Jobs } term W { plural: Ws } }
 `;
 
 async function guarded(body: string): Promise<boolean> {

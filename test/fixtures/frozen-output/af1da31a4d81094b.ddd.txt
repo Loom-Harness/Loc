@@ -84,4 +84,8 @@ system EmbSys {
     expect(gone.items.length).toBe(0)
   }
 }
+language Domain {
+  term Order { plural: Orders }
+  term LineItem { plural: LineItems }
+}
 // loom-test-source: test/fixtures/corpus/embedded.ddd

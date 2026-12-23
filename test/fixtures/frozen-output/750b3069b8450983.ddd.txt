@@ -25,3 +25,7 @@ system Shop {
     port: 8081
   }
 }
+
+language Domain {
+  term Product { plural: Products }
+}

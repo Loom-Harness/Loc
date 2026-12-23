@@ -2,13 +2,13 @@
 // macro emits them and the IR plans read them (the cross-org emit check
 // exempts the link's own events).
 
-import { plural } from "./naming.js";
+import { repositoryName } from "./naming.js";
 
 /** The declarations `partnership` writes for host P. */
 export function partnershipNames(host: string) {
   return {
     aggregate: host,
-    repository: plural(host),
+    repository: repositoryName(host),
     criterion: `${host}To`,
     linked: `${host}Linked`,
     unlinked: `${host}Unlinked`,

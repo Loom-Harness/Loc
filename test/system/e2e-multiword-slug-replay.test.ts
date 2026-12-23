@@ -48,6 +48,8 @@ system X {
     expect(read.name).toBe("x")
   }
 }
+
+language Domain { term WorkOrder { plural: WorkOrders } term Bar { plural: Bars } }
 `;
 
 /** The same system with a SINGLE-WORD aggregate, where the two spellings

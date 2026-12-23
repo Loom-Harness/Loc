@@ -12,6 +12,7 @@ import {
   generateBackendFromSource,
   generateSystemFiles,
 } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..", "..");
@@ -29,7 +30,7 @@ function salesFiles(options: { emitTrace?: boolean } = {}): Promise<Map<string, 
   const key = !!options.emitTrace;
   let hit = salesCache.get(key);
   if (!hit) {
-    hit = generateBackendFromSource(SALES, "dotnet", { emitTrace: key });
+    hit = generateBackendFromSource(withPlurals(SALES), "dotnet", { emitTrace: key });
     salesCache.set(key, hit);
   }
   return hit;
@@ -340,7 +341,8 @@ describe(".NET generator", () => {
   // binds a required query param `[BindRequired]`, so Swashbuckle publishes it
   // required, as node does (the 5-way OpenAPI parity gate compares them).
   it("marks a required read query param [BindRequired] (so Swashbuckle emits required:true)", async () => {
-    const files = await generateSystemFiles(`
+    const files = await generateSystemFiles(
+      withPlurals(`
       system S {
         subdomain Sales {
           context Orders has handlers, getHandler(of: ByCode) {
@@ -353,7 +355,8 @@ describe(".NET generator", () => {
         resource st { for: Orders, kind: state, use: pg }
         deployable api { platform: dotnet  contexts: [Orders]  dataSources: [st]  serves: SalesApi  port: 8080 }
       }
-    `);
+    `),
+    );
     const controller = dotnetFile(files, "api/Api/SalesApiRoutesController.cs")!;
     expect(controller).toContain("GetOrderByCode(");
     // `code` — a required filter. Without [BindRequired] a non-nullable string
@@ -385,7 +388,7 @@ describe(".NET generator", () => {
     // aggregate's own private state natively — no setter widening (finding S10
     // fixed by construction).
     const files = await generateBackendFiles(
-      `
+      withPlurals(`
       context Sales {
         enum OrderStatus { Draft, Confirmed }
         aggregate Order {
@@ -397,7 +400,7 @@ describe(".NET generator", () => {
           }
         }
       }
-    `,
+    `),
       "dotnet",
     );
 
@@ -840,7 +843,7 @@ describe(".NET generator", () => {
 
   it("emits a Mediator handler + controller for non-transactional workflow", async () => {
     const files = await generateBackendFiles(
-      `
+      withPlurals(`
       context Sales {
         enum OrderStatus { Draft, Confirmed }
         aggregate Customer {
@@ -872,7 +875,7 @@ describe(".NET generator", () => {
         }
     }
       }
-    `,
+    `),
       "dotnet",
     );
 
@@ -948,7 +951,7 @@ describe(".NET generator", () => {
     // the call fails with CS7036. Each omitted field gets its omission
     // value: an optional → null, a `= default` → the default literal.
     const files = await generateBackendFiles(
-      `
+      withPlurals(`
       context Support {
         aggregate Ticket {
           subject: string
@@ -961,7 +964,7 @@ describe(".NET generator", () => {
         }
     }
       }
-    `,
+    `),
       "dotnet",
     );
     const handler = dotnetFile(files, "Application/Workflows/OpenTicketHandler.cs")!;
@@ -977,7 +980,7 @@ describe(".NET generator", () => {
     // preconditions, calls its `<Op>Core` hook, re-asserts invariants), so a
     // workflow op-call is `order.Confirm()` — no injected handler, no dispatch.
     const files = await generateBackendFiles(
-      `
+      withPlurals(`
       context Sales {
         enum OrderStatus { Draft, Confirmed }
         aggregate Order {
@@ -993,7 +996,7 @@ describe(".NET generator", () => {
         }
     }
       }
-    `,
+    `),
       "dotnet",
     );
     const handler = dotnetFile(files, "Application/Workflows/PlaceAndConfirmHandler.cs")!;
@@ -1013,7 +1016,7 @@ describe(".NET generator", () => {
     // so the handler calls `aggregate.AddLine(command.ProductId, ...)` with the
     // DOMAIN-typed command params — no wire `<Op><Agg>Request`, no HandleAsync.
     const files = await generateBackendFiles(
-      `
+      withPlurals(`
       context Sales {
         valueObject Cost {
           amount: decimal
@@ -1030,7 +1033,7 @@ describe(".NET generator", () => {
           }
         }
       }
-    `,
+    `),
       "dotnet",
     );
     const handler = dotnetFile(files, "Application/Orders/Commands/AddLineHandler.cs")!;
@@ -1052,7 +1055,7 @@ describe(".NET generator", () => {
 
   it("workflow op-call to a parameterized extern calls the aggregate method with cmd-param args", async () => {
     const files = await generateBackendFiles(
-      `
+      withPlurals(`
       context Sales {
         aggregate Order {
           customerId: string
@@ -1070,7 +1073,7 @@ describe(".NET generator", () => {
         }
     }
       }
-    `,
+    `),
       "dotnet",
     );
     const handler = dotnetFile(files, "Application/Workflows/ChargeOrderHandler.cs")!;
@@ -1081,7 +1084,7 @@ describe(".NET generator", () => {
 
   it("emits explicit IsolationLevel for transactional(level) workflows", async () => {
     const files = await generateBackendFiles(
-      `
+      withPlurals(`
       context T {
         aggregate Customer {
           name: string
@@ -1123,7 +1126,7 @@ describe(".NET generator", () => {
         }
     }
       }
-    `,
+    `),
       "dotnet",
     );
     expect(dotnetFile(files, "Application/Workflows/SerHandler.cs")!).toMatch(
@@ -1165,7 +1168,7 @@ describe(".NET generator", () => {
       const { parseHelper } = await import("langium/test");
       const services = createDddServices(NodeFileSystem);
       const helper = parseHelper(services.Ddd);
-      const doc = await helper(src, { validation: true });
+      const doc = await helper(withPlurals(src), { validation: true });
       const { lowerModel } = await import("../../../src/ir/lower/lower.js");
       const { enrichLoomModel } = await import("../../../src/ir/enrich/enrichments.js");
       const { generateDotnetForContexts } = await import("../../../src/generator/dotnet/index.js");
@@ -1577,7 +1580,7 @@ describe(".NET generator", () => {
 
     it("skips the FluentValidation gate entirely when no aggregate has wire-translatable invariants", async () => {
       const files = await generateBackendFiles(
-        `
+        withPlurals(`
           context Plain {
             aggregate Note {
               title: string
@@ -1585,7 +1588,7 @@ describe(".NET generator", () => {
               body:  string
             }
           }
-        `,
+        `),
         "dotnet",
       );
       // No validator files.
@@ -1605,7 +1608,7 @@ describe(".NET generator", () => {
 
     it("absorbs `string.matches(literal)` as `RuleFor(x => x.F).Matches(...)`", async () => {
       const files = await generateBackendFiles(
-        `
+        withPlurals(`
           context Auth {
             aggregate User {
               email: string
@@ -1614,7 +1617,7 @@ describe(".NET generator", () => {
               create(email: string) { email := email }
             }
           }
-        `,
+        `),
         "dotnet",
       );
       const v = dotnetFile(files, "Application/Users/Commands/CreateUserCommandValidator.cs")!;
@@ -1623,7 +1626,7 @@ describe(".NET generator", () => {
 
     it("renders `matches` in domain code as `Regex.IsMatch`", async () => {
       const files = await generateBackendFiles(
-        `
+        withPlurals(`
           context Auth {
             aggregate User {
               email: string
@@ -1631,7 +1634,7 @@ describe(".NET generator", () => {
               invariant email.matches("^[^@]+@.+$")
             }
           }
-        `,
+        `),
         "dotnet",
       );
       const userClass = dotnetFile(files, "Domain/Users/User.cs")!;
@@ -1641,7 +1644,7 @@ describe(".NET generator", () => {
 
     it("`private invariant` is skipped from FluentValidation but stays in domain", async () => {
       const files = await generateBackendFiles(
-        `
+        withPlurals(`
           context Acct {
             aggregate User {
               username: string
@@ -1649,7 +1652,7 @@ describe(".NET generator", () => {
               private invariant username.length >= 3
             }
           }
-        `,
+        `),
         "dotnet",
       );
       // No validator file for CreateUserCommand — the only rule is
@@ -1664,7 +1667,7 @@ describe(".NET generator", () => {
 
     it("emits cross-field invariants as `RuleFor(x => x).Must(...)` with `.WithName`", async () => {
       const files = await generateBackendFiles(
-        `
+        withPlurals(`
           context Shop {
             aggregate Reservation {
               fromTime: int
@@ -1673,7 +1676,7 @@ describe(".NET generator", () => {
               create(fromTime: int, toTime: int) { fromTime := fromTime  toTime := toTime }
             }
           }
-        `,
+        `),
         "dotnet",
       );
       const v = dotnetFile(
@@ -1699,7 +1702,8 @@ describe(".NET generator", () => {
     // repository filters with a subquery against the join entity instead, and
     // the criterion carries no `ToExpression()` query face.
     it("lowers `this.<refColl>.contains(param)` to a join-table subquery", async () => {
-      const files = await generateSystemFiles(`
+      const files = await generateSystemFiles(
+        withPlurals(`
         system S {
           subdomain D {
             context Roster {
@@ -1720,7 +1724,8 @@ describe(".NET generator", () => {
           deployable api { platform: dotnet  contexts: [Roster]  dataSources: [st]  port: 8080   serves: none
 }
         }
-      `);
+      `),
+      );
       const read = [...files]
         .filter(([p]) => p.endsWith(".cs"))
         .map(([, s]) => s)
@@ -1731,7 +1736,7 @@ describe(".NET generator", () => {
       expect(read).not.toContain("ToExpression() => candidate => (candidate.Party)");
       expect(read).not.toContain("new TrainersHoldingInPartyCriterion(");
       expect(read).toMatch(
-        /TrainerParties\.Any\(__j => __j\.TrainerId == \w+\.Id && __j\.PokemonId == pokemon\)/,
+        /TrainerParty\.Any\(__j => __j\.TrainerId == \w+\.Id && __j\.PokemonId == pokemon\)/,
       );
     });
   });

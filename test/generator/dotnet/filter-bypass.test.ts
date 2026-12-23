@@ -11,6 +11,7 @@
 import { describe, expect, it } from "vitest";
 import { dotnetPaths } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
   system S {
@@ -41,7 +42,7 @@ const SRC = `
 
 let cache: Map<string, string> | undefined;
 async function files(): Promise<Map<string, string>> {
-  cache ??= await generateSystemFiles(SRC);
+  cache ??= await generateSystemFiles(withPlurals(SRC));
   return cache;
 }
 

@@ -30,3 +30,8 @@ system Club {
     port: 4000
   }
 }
+
+language Domain {
+  term Tag { plural: Tags }
+  term Team { plural: Teams }
+}

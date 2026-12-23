@@ -63,3 +63,11 @@ system ShadowedRuntimeNames {
     auth: required
   }
 }
+
+language Domain {
+  term User { plural: Users }
+  term Box { plural: Boxes }
+  term Line { plural: Lines }
+  term NotImplementedError { plural: NotImplementedErrors }
+  term SavePreconditionError { plural: SavePreconditionErrors }
+}

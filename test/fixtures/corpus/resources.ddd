@@ -49,3 +49,8 @@ system RC {
     expect(api.orders.getById(o)).toThrow(404)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term archive { plural: archives }
+}

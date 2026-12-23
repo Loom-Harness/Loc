@@ -24,3 +24,7 @@ system Fixture {
     serves: FixtureApi
   }
 }
+
+language Domain {
+  term Product { plural: Products }
+}

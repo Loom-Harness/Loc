@@ -28,3 +28,8 @@ system Mail {
     port: 3000
   }
 }
+
+language Domain {
+  term Ping { plural: Pings }
+  term notify { plural: notifies }
+}

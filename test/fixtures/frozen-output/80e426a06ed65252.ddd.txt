@@ -289,4 +289,9 @@ system MoneyNullable {
     expect(ledgers.length).toBe(1)
   }
 }
+language Domain {
+  term Invoice { plural: Invoices }
+  term Quote { plural: Quotes }
+  term Ledger { plural: Ledgers }
+}
 // loom-test-source: test/fixtures/corpus/money-nullable.ddd

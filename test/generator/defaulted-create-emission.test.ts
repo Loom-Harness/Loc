@@ -50,6 +50,8 @@ system Demo {
   resource catalogState { for: Catalog, kind: state, use: primarySql }
   deployable honoApi    { platform: node           contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 3000 }
 }
+
+language Domain { term Counter { plural: Counters } }
 `;
 
 // A BARE constructible aggregate — no `create`, no `crud`.  Constructible
@@ -71,6 +73,8 @@ system Demo {
   resource catalogState { for: Catalog, kind: state, use: primarySql }
   deployable honoApi    { platform: node           contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 3000 }
 }
+
+language Domain { term Counter { plural: Counters } }
 `;
 
 function findFile(files: Map<string, string>, pattern: RegExp): string | undefined {
@@ -210,6 +214,8 @@ system Flags {
   resource settingsState { for: Settings, kind: state, use: primarySql }
   deployable honoApi   { platform: node   contexts: [Settings] dataSources: [settingsState] serves: SettingsApi port: 3000 }
 }
+
+language Domain { term Toggle { plural: Toggles } }
 `;
 
 describe("bool create default reaches the wire (B14)", () => {
@@ -265,6 +271,8 @@ system Shop {
   resource cartState { for: Carts, kind: state, use: primarySql }
   deployable dotnetApi { platform: dotnet contexts: [Carts] dataSources: [cartState] serves: CartApi port: 8080 }
 }
+
+language Domain { term Cart { plural: Carts } }
 `;
 
 describe("money create default on the .NET request record", () => {
