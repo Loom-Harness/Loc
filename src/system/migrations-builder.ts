@@ -49,6 +49,7 @@ import {
   type SystemTables,
   systemTablesOfHost,
 } from "../ir/plan/system-tables.js";
+import { hasTenantReadIndex } from "../ir/plan/tenant-index.js";
 import { uniqueKeyFields } from "../ir/plan/unique-key.js";
 import type {
   AggregateIR,
@@ -127,7 +128,7 @@ import {
   AUDIT_RECORDS_PK,
   AUDIT_RECORDS_TABLE,
 } from "../util/audit-records-table.js";
-import { builtinAggregate, keepsRowsInRuntimeTable } from "../util/builtin-aggregates.js";
+import { builtinIndexesOf, keepsRowsInRuntimeTable } from "../util/builtin-aggregates.js";
 import { OUTBOX_PENDING_PREDICATE } from "../util/channels.js";
 import {
   legacyWorkflowStateTableName,
@@ -4394,14 +4395,6 @@ function applyManualIndexes(tables: readonly TableShape[], specs: readonly Manua
   }
 }
 
-/** The indexes a built-in aggregate with a table of its own declares, as the
- *  manual indexes of an authored one. */
-function builtinIndexesOf(agg: AggregateIR): ManualIndexIR[] {
-  const store = agg.builtin ? builtinAggregate(agg.name)?.store : undefined;
-  if (store?.kind !== "context") return [];
-  return store.indexes.map((columns) => ({ entity: agg.name, columns }));
-}
-
 /** Derived tenant read indexes (docs/tenancy.md): a `tenantOwned` aggregate's
  *  generated reads ALL prefix on `tenant_id = <claim>`, so any of its tables
  *  that physically carries the column gets a non-unique
@@ -4420,13 +4413,7 @@ function withTenantIndex(
   tables: TableShape[],
   pool: readonly AggregateIR[],
 ): TableShape[] {
-  const owned = (a: AggregateIR): boolean => a.capabilities?.includes("tenantOwned") ?? false;
-  // A TPH base's shared table carries `tenant_id` when ANY concrete of the
-  // hierarchy is tenant-owned, so the stance may live only on a subtype.
-  const tphOwned =
-    isTphBase(agg, pool) &&
-    pool.some((c) => isTphConcrete(c, pool) && tableOwnerName(c, pool) === agg.name && owned(c));
-  if (!owned(agg) && !tphOwned) return tables;
+  if (!hasTenantReadIndex(agg, pool)) return tables;
   for (const t of tables) {
     if (!t.columns.some((c) => c.name === "tenant_id")) continue;
     // `(tenant_id, <primary key>)`: every generated list is

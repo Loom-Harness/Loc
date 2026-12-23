@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
 import { withPlurals } from "../../_helpers/plurals.js";
+import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 
 const SRC = `
 system Acme {
@@ -48,7 +49,7 @@ function migrationIndexNames(files: Map<string, string>): Set<string> {
   for (const [path, body] of files) {
     if (path.endsWith("/schema.ts")) continue;
     for (const m of body.matchAll(
-      /CREATE (?:UNIQUE )?INDEX (?:IF NOT EXISTS )?"?([a-z0-9_]+)"?/g,
+      /CREATE (?:UNIQUE )?INDEX (?:CONCURRENTLY )?(?:IF NOT EXISTS )?"?([a-z0-9_]+)"?/g,
     )) {
       out.add(m[1]!);
     }
@@ -136,5 +137,35 @@ describe("hono drizzle schema — part FK and manual indexes", () => {
     for (const n of ["lines_team_idx", "lines_qty_idx", "orders_status_placed_at_idx"]) {
       expect(declared.has(n), n).toBe(true);
     }
+  });
+});
+
+// One corpus fixture per source of an index: the outbox's partial indexes, an
+// event log's cursor, a built-in's own, an `unchecked` reference (none), a
+// value object's `X id` leaf, a shared table's `X id`, and the tenant read
+// index on each saving shape.
+const CORPUS_SHAPES = [
+  "channels-broker",
+  "event-sourcing",
+  "access-record",
+  "audit-entry-store",
+  "foreign-id-field",
+  "foreign-value-home-ids",
+  "vo-id-reference",
+  "projection-abstract-base",
+  "tenancy-registry-document",
+];
+
+describe("hono drizzle schema — every corpus shape of index", () => {
+  it.each(CORPUS_SHAPES)("%s: the schema and the migrations name the same set", async (name) => {
+    const files = await generateSystemFiles(corpusSourceFor(name, "node"));
+    const migrated = migrationIndexNames(files);
+    const declared = new Set(
+      [...files]
+        .filter(([path]) => path.endsWith("schema.ts"))
+        .flatMap(([, text]) => [...text.matchAll(/(?:index|uniqueIndex)\("([^"]+)"\)/g)])
+        .map((m) => m[1]!),
+    );
+    expect([...migrated].sort()).toEqual([...declared].sort());
   });
 });

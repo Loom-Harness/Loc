@@ -65,6 +65,13 @@ system TenancyRegistryDocument {
     api.slips.update(slip, { title: "s2" })
     expect(api.slips.getById(slip).title).toBe("s2")
     expect(api.slips.getById(slip).createdBy).toBe("sam")
+    // …and the list reads them, under the same floor.
+    expect(api.memos.all().length).toBe(1)
+    expect(api.slips.all().length).toBe(1)
+    api.memos.destroy(memo)
+    api.slips.destroy(slip)
+    expect(api.memos.getById(memo)).toThrow(404)
+    expect(api.slips.getById(slip)).toThrow(404)
   }
 }
 

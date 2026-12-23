@@ -124,6 +124,12 @@ const WAIVERS: Readonly<Record<string, Waiver>> = {
   "src/ir/plan/event-org.ts#orglessEventNames#eventOrg": tenantOwned(
     "The tenant-less reaction frame",
   ),
+  "src/ir/plan/tenant-index.ts#hasTenantReadIndex#hasTenantOwned": tenantOwned(
+    "The tenant read index the migration and the ORM schema share",
+  ),
+  "src/ir/plan/tenant-index.ts#hasTenantReadIndex#hasTenantOwned$2": tenantOwned(
+    "The tenant read index of a shared table",
+  ),
   "src/ir/plan/tenant-scope.ts#isCrossTenantEvent#eventOrg": tenantOwned(
     "The tenant-less body check",
   ),

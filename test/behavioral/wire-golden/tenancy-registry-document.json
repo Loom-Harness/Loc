@@ -197,6 +197,85 @@
     },
     {
       "seq": 17,
+      "method": "GET",
+      "path": "/api/memos",
+      "status": 200,
+      "body": [
+        {
+          "createdBy": "sam",
+          "id": "<volatile:key>",
+          "pages": [],
+          "title": "m2",
+          "updatedBy": "sam"
+        }
+      ]
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/slips",
+      "status": 200,
+      "body": [
+        {
+          "createdBy": "sam",
+          "id": "<volatile:key>",
+          "pages": [],
+          "rowVersion": 2,
+          "title": "s2",
+          "updatedBy": "sam"
+        }
+      ]
+    },
+    {
+      "seq": 19,
+      "method": "DELETE",
+      "path": "/api/memos/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 20,
+      "method": "DELETE",
+      "path": "/api/slips/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/memos/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Memo {id} not found",
+        "instance": "/api/memos/{id}",
+        "params": {
+          "type": "Books.Memo"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/slips/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Slip {id} not found",
+        "instance": "/api/slips/{id}",
+        "params": {
+          "type": "Books.Slip"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
       "method": "PATCH",
       "path": "/api/orgs",
       "status": 405,
@@ -210,7 +289,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 24,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -224,7 +303,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 25,
       "method": "POST",
       "path": "/api/orgs",
       "status": 400,
@@ -238,7 +317,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 26,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -249,7 +328,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 27,
       "method": "POST",
       "path": "/api/memos/{id}/update",
       "status": 404,
