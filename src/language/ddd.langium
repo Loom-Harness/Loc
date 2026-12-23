@@ -1739,10 +1739,10 @@ TestAdvance:
     verb=ID amount=DURATION;
 
 // `fail send ReserveStock` — the workflow sends of that record fail for the rest
-// of the block (e2e only).  Like `advance`, the leading word is an identifier
-// the validator checks; `settle` needs no rule, being a bare name statement.
+// of the block (e2e only).  Any other leading word parses too, so the validator
+// can name the mistake; `settle` needs no rule, being a bare name statement.
 TestFailSend:
-    verb=ID 'send' target=SendTarget;
+    verb=('fail' | ID) 'send' target=SendTarget;
 
 // `in { org: acme, reason: "ticket 4711" }` — a bare line sets the operating
 // context of the requests after it: `org` names a row of the registry's `seed`

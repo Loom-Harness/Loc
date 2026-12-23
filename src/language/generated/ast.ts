@@ -4673,7 +4673,7 @@ export interface TestFailSend extends langium.AstNode {
     readonly $container: TestBlock | TestE2E;
     readonly $type: 'TestFailSend';
     target: SendTarget;
-    verb: string;
+    verb: 'fail' | string;
 }
 
 export const TestFailSend = {
