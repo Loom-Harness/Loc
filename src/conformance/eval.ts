@@ -44,6 +44,7 @@ function evalExpr(e: ExprIR, env: EvalEnv): unknown {
         case "int":
         case "long":
         case "decimal":
+        case "money":
           return Number(e.value);
         case "bool":
           return e.value === "true";
@@ -150,6 +151,9 @@ function evalBinary(op: string, l: ExprIR, r: ExprIR, env: EvalEnv): unknown {
   if (op === "||") return truthy(evalExpr(l, env)) || truthy(evalExpr(r, env));
   const a = evalExpr(l, env);
   const b = evalExpr(r, env);
+  if (typeof a !== typeof b && a !== null && b !== null && (op === "==" || op === "!=")) {
+    throw new Undecidable(`comparing ${typeof a} and ${typeof b}`);
+  }
   switch (op) {
     case "==":
       return a === b;

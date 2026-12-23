@@ -52,6 +52,7 @@ import type {
 } from "../ir/types/loom-ir.js";
 import { catalogueRoleNames } from "../ir/util/role-names.js";
 import { printGateExpr } from "../ir/util/ui-gate.js";
+import { walkExprDeep } from "../ir/util/walk.js";
 import {
   INVITE_EMAIL_CLAIM,
   INVITE_VERIFIED_CLAIM,
@@ -543,6 +544,25 @@ class Generator {
     return this.entries.find((e) => e.kind === kind && e.owner.aggregate === aggregate);
   }
 
+  /** Where the by-id answer holds `field`: a provenanced one is answered as
+   *  `{ value, lineage }`. */
+  private answerPointer(read: Entry, field: string): string {
+    const responses = this.op(read)?.responses as Record<string, Json> | undefined;
+    const content = responses?.["200"]?.content as Record<string, Json> | undefined;
+    const schema = resolveSchema(this.a.openapi, content?.["application/json"]?.schema);
+    const at = nonNull(this.a.openapi, (schema?.properties as Json | undefined)?.[field]);
+    const props = (at?.properties ?? {}) as Json;
+    return "value" in props && "lineage" in props ? `/${field}/value` : `/${field}`;
+  }
+
+  /** The list answers a page with its `total`, not a bare array. */
+  private isPaged(entry: Entry): boolean {
+    const responses = this.op(entry)?.responses as Record<string, Json> | undefined;
+    const content = responses?.["200"]?.content as Record<string, Json> | undefined;
+    const schema = resolveSchema(this.a.openapi, content?.["application/json"]?.schema);
+    return "total" in ((schema?.properties ?? {}) as Json);
+  }
+
   private op(entry: Entry): Json | undefined {
     const t = entry.trigger;
     return t.via === "http" ? operationOf(this.a.openapi, t.method, t.path) : undefined;
@@ -570,6 +590,8 @@ class Generator {
       if (t?.kind === "primitive" && t.name === "bool") out.push(true, false);
       else if (t?.kind === "primitive" && (t.name === "int" || t.name === "long")) {
         out.push(...lits.flatMap((l) => (typeof l === "number" ? [l + 1, l - 1] : [])), 0, 1);
+      } else if (t?.kind === "id" || (t?.kind === "primitive" && t.name === "guid")) {
+        out.push("{{uuid}}");
       } else out.push("probe-other");
       if (f?.optional) out.push(null);
     }
@@ -788,6 +810,86 @@ class Generator {
     }));
   }
 
+  // ── sample values ──
+
+  /** The declared type of each request field of `entry`: its operation's,
+   *  handler's or workflow's parameters, the fields of a record parameter, and
+   *  the aggregate's own fields.  The contract spells money and a guid as a
+   *  plain string, which says nothing about the values it takes. */
+  private fieldTypes(entry: Entry | undefined): ReadonlyMap<string, TypeIR> {
+    const ctx = this.a.contexts.find((c) => c.name === entry?.owner.context);
+    const agg = ctx?.aggregates.find((a) => a.name === entry?.owner.aggregate);
+    const out = new Map<string, TypeIR>();
+    for (const f of agg?.fields ?? []) out.set(f.name, f.type);
+    const { operation, handler, workflow } = entry?.owner ?? {};
+    const params = [
+      ...[...(agg?.operations ?? []), ...(agg?.creates ?? [])]
+        .filter((o) => o.name === operation)
+        .flatMap((o) => o.params),
+      ...(ctx?.workflows.find((w) => w.name === workflow)?.creates ?? [])
+        .filter((c) => c.triggerKind === "command")
+        .flatMap((c) => c.params),
+      ...[...(ctx?.commandHandlers ?? []), ...(ctx?.queryHandlers ?? [])]
+        .filter((h) => h.name === handler)
+        .flatMap((h) => h.params),
+    ];
+    for (const p of params) {
+      const t = bare(p.type);
+      const record = t.kind === "entity" && ctx?.payloads.find((x) => x.name === t.name);
+      if (record) for (const f of record.fields) out.set(f.name, f.type);
+      else out.set(p.name, p.type);
+    }
+    return out;
+  }
+
+  /** A value of the declared type where the schema alone does not say what is
+   *  accepted, else one of the schema's. */
+  private sample(type: TypeIR | undefined, raw: Json, marker: string): unknown {
+    const t = type && bare(type);
+    if (t?.kind === "primitive" && t.name === "money") return "1.00";
+    if (t?.kind === "primitive" && t.name === "guid") return SAMPLE_GUID;
+    if (t?.kind === "primitive" && t.name === "File") {
+      throw new NotDerivable(
+        "a request names an uploaded file, and a probe uploads none (the attack sweep does)",
+      );
+    }
+    const vo =
+      t?.kind === "valueobject"
+        ? this.a.contexts
+            .flatMap((c) => [...c.valueObjects, ...(c.siblingValueObjects ?? [])])
+            .find((v) => v.name === t.name)
+        : undefined;
+    if (!vo) return sampleValue(this.a.openapi, raw, marker);
+    const schema = nonNull(this.a.openapi, raw);
+    const props = (schema?.properties ?? {}) as Record<string, Json>;
+    const out: Json = {};
+    for (const k of (schema?.required ?? []) as string[]) {
+      const v = this.sample(
+        vo.fields.find((f) => f.name === k)?.type,
+        props[k] ?? {},
+        `${marker}-${k}`,
+      );
+      if (v === undefined) return undefined;
+      out[k] = v;
+    }
+    const types = new Map(vo.fields.map((f) => [f.name, f.type]));
+    const rules = vo.invariants.map((i) => i.expr);
+    return { ...out, ...this.keepInvariants(vo.name, rules, out, props, types) };
+  }
+
+  /** The `filter`s the aggregate itself declares; the tenant floor and the
+   *  prelude's own (`softDeletable`) admit a fresh row.  A `deny` is stored as
+   *  a filter that asks nothing, and is `levels`' to answer. */
+  private ownFilters(aggregate: string): ExprIR[] {
+    const agg = this.findAggregate(aggregate)?.agg;
+    return (agg?.contextFilters ?? []).filter(
+      (_, i) =>
+        agg!.contextFilterOrigins[i] === undefined &&
+        rowFieldsRead(agg!.contextFilters[i]!).size + userFieldsRead(agg!.contextFilters[i]!).size >
+          0,
+    );
+  }
+
   // ── seeding ──
 
   /** The steps creating a row of `aggregate` as `principal`, with its
@@ -810,6 +912,7 @@ class Generator {
     const steps: ProbeStep[] = [];
     const markers: string[] = [];
     const body: Json = {};
+    const types = this.fieldTypes(create);
     const props = (schema?.properties ?? {}) as Record<string, Json>;
     const required = new Set((schema?.required ?? []) as string[]);
     for (const [field, raw] of Object.entries(props)) {
@@ -822,24 +925,23 @@ class Generator {
         continue;
       }
       if (!required.has(field)) continue;
-      const value = sampleValue(this.a.openapi, raw, `${name}-${field}`);
+      const value = this.sample(types.get(field), raw, `${name}-${field}`);
       if (value === undefined) {
         throw new NotDerivable(`no sample value for ${aggregate}.${field}`);
       }
       body[field] = value;
       if (typeof value === "string" && value.includes("{{run}}")) markers.push(value);
     }
-    // Keep every invariant the row is checked against.
-    const invariants = save?.invariants ?? [];
-    if (invariants.length > 0) {
-      const fixed = this.keepInvariants(
-        aggregate,
-        invariants.map((i) => i.expr),
-        body,
-        props,
-      );
-      Object.assign(body, fixed);
-    }
+    // Keep every invariant the row is checked against, and every filter on
+    // what the body sets: a row its own aggregate hides can be read by nobody.
+    const invariants = (save?.invariants ?? []).map((i) => i.expr);
+    const filters = this.ownFilters(aggregate).filter(
+      (f) => userFieldsRead(f).size === 0 && [...rowFieldsRead(f)].every((x) => x in body),
+    );
+    Object.assign(
+      body,
+      this.keepInvariants(aggregate, [...invariants, ...filters], body, props, types),
+    );
     if (aggregate === this.membership?.aggregate.name) {
       // An invite: the e-mail is optional on the wire and required by the rule.
       const address = `invite-${name}-{{run}}@probe.example`;
@@ -867,25 +969,39 @@ class Generator {
     exprs: readonly ExprIR[],
     body: Json,
     props: Record<string, Json>,
+    types: ReadonlyMap<string, TypeIR>,
   ): Json {
+    if (exprs.length === 0) return {};
+    const row = amounts(body, types);
     const vary = new Map<string, unknown[]>();
     for (const e of exprs) {
       for (const f of rowFieldsRead(e)) {
-        if (props[f]) vary.set(f, numericCandidates(this.a.openapi, props[f]!, exprs, f, body[f]));
+        if (props[f]) vary.set(f, this.candidatesFor(f, props, types, exprs, row));
       }
     }
     const found = solve(
       exprs.map((expr) => ({ expr, want: true })),
       vary,
-      body,
+      row,
       "row",
     );
     if (found === "undecidable" || !found) {
       throw new NotDerivable(`no values found that keep ${aggregate}'s invariants`);
     }
     const out: Json = {};
-    for (const k of vary.keys()) out[k] = found[k];
+    for (const k of vary.keys()) out[k] = onWire(found[k], types.get(k));
     return out;
+  }
+
+  private candidatesFor(
+    field: string,
+    props: Record<string, Json>,
+    types: ReadonlyMap<string, TypeIR>,
+    exprs: readonly ExprIR[],
+    row: Json,
+  ): unknown[] {
+    const raw = isMoney(types.get(field)) ? { type: "number" } : props[field]!;
+    return numericCandidates(this.a.openapi, raw, exprs, field, row[field]);
   }
 
   // ── families ──
@@ -1025,8 +1141,9 @@ class Generator {
               { kind: "absent", values: [`{{${s.idVar}}}`, ...s.markers] },
               // Under membership B's own org has a row of the registry and of
               // the membership.
-              ...(this.membership &&
-              (stance === "registry" || aggName === this.membership.aggregate.name)
+              ...(!this.isPaged(entry) ||
+              (this.membership &&
+                (stance === "registry" || aggName === this.membership.aggregate.name))
                 ? []
                 : [{ kind: "json", pointer: "/total", value: 0 } as const]),
             ],
@@ -1087,7 +1204,13 @@ class Generator {
           { kind: "status", in: [200] },
           ...Object.entries(s.body)
             .filter(([, v]) => typeof v !== "object")
-            .map(([k, v]): Check => ({ kind: "json", pointer: `/${k}`, value: v })),
+            .map(
+              ([k, v]): Check => ({
+                kind: "json",
+                pointer: this.answerPointer(readBack, k),
+                value: v,
+              }),
+            ),
         ],
       });
     }
@@ -1146,6 +1269,11 @@ class Generator {
       return found && create && this.rulesOf(create).floor?.stance === "tenantOwned";
     });
     if (aggs.length === 0) return;
+    if (this.readsPastTenant(entry)) {
+      throw new NotDerivable(
+        "the body reads `ignoring` the tenant floor: whom it may answer is the body's own rule",
+      );
+    }
     const path = entry.trigger.path;
     const params = [...path.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]!);
     const wants = this.grantAll(entry, ...aggs.map((x) => this.createEntry(x)));
@@ -1169,7 +1297,8 @@ class Generator {
         as: { principal: "B" },
         method: "GET",
         path: p,
-        expect: [{ kind: "absent", values: secrets }],
+        // A refusal may name the path it was asked for.
+        expect: [{ kind: "absent", values: secrets.filter((v) => !p.includes(v)) }],
       });
     }
     this.push({
@@ -1255,6 +1384,19 @@ class Generator {
     }
   }
 
+  /** The entry's body reads another tenant's rows on purpose, as an
+   *  `ignoring tenantOwned` or an `ignoring *`. */
+  private readsPastTenant(entry: Entry): boolean {
+    const ctx = this.a.contexts.find((c) => c.name === entry.owner.context);
+    const bodies = [
+      ...[...(ctx?.commandHandlers ?? []), ...(ctx?.queryHandlers ?? [])].filter(
+        (h) => h.name === entry.owner.handler,
+      ),
+      ...(ctx?.workflows ?? []).filter((w) => w.name === entry.owner.workflow),
+    ];
+    return /"bypassAll":true|"bypassCaps":\[[^\]]*"tenantOwned"/.test(JSON.stringify(bodies));
+  }
+
   /** Parameters of the entry's operation or workflow typed `<X> id`. */
   private idParams(entry: Entry): { name: string; target: string }[] {
     const ctx = this.a.contexts.find((c) => c.name === entry.owner.context);
@@ -1328,6 +1470,7 @@ class Generator {
       } else {
         concrete = this.fillParams(entry, path);
       }
+      concrete = this.withQuery(entry, concrete);
       // A merge-patch update runs a gate only for the fields the body carries
       // (a mask's write gate), so the refused caller sends every field.
       const body = this.requestBody(entry, "attack", this.rulesOf(entry).update === "merge-patch");
@@ -1339,6 +1482,12 @@ class Generator {
         ...(body !== undefined ? { body, headers: APP_JSON } : {}),
         expect,
       });
+      const namesNoRow = `${concrete} ${JSON.stringify(body ?? {})}`.includes(ABSENT);
+      if (gate.rung === "inBody" && namesNoRow && !this.opensWith(entry, gate.expr)) {
+        throw new NotDerivable(
+          `the gate runs once the body has found its row, and the probe does not know which rows ${entryLabel(entry)} looks for`,
+        );
+      }
       const refusal = call("R", concrete, [{ kind: "status", in: [403] }]);
       if (gate.rung === "beforeLoad") this.beforeLoad.add(refusal);
       steps.push(refusal);
@@ -1347,12 +1496,19 @@ class Generator {
         // Gate order: a gate that runs before the load (the row's read gate,
         // or a gate that reads no row on a write-before-read ladder) refuses
         // an absent id 403 too, never 404.
-        steps.push(call("R", path.replace(/\{[^}]+\}/g, ABSENT), [{ kind: "status", in: [403] }]));
+        const absent = this.withQuery(entry, path.replace(/\{[^}]+\}/g, ABSENT));
+        steps.push(call("R", absent, [{ kind: "status", in: [403] }]));
       }
       // The granted control needs a request whose rows resolve; one naming a
       // row by parameter is left to the reference probes.
       if (granted && !`${concrete} ${JSON.stringify(body ?? {})}`.includes(ABSENT)) {
-        steps.push(call("G", concrete, [{ kind: "status", in: [200, 201, 204] }]));
+        // Past the gate, the operation's own `when` or precondition may refuse.
+        // A read no row answers has passed it too.
+        const past = [
+          ...(this.hasPrecondition(entry) ? [409, 422] : []),
+          ...(up(method) === "GET" && !needsRow ? [404] : []),
+        ];
+        steps.push(call("G", concrete, [{ kind: "status", in: [200, 201, 204, ...past] }]));
       }
       this.push({
         rule,
@@ -1375,6 +1531,36 @@ class Generator {
     if (entry.kind === "destroy" && owner && !entry.ladder.some((r) => r.step === "read")) {
       this.deleteIgnoresReadGate(entry, owner.agg.name, gates);
     }
+  }
+
+  /** `gate` is a `requires` the handler's or workflow's own body opens with, so
+   *  it is decided before the body looks for any row. */
+  private opensWith(entry: Entry, gate: ExprIR): boolean {
+    const ctx = this.a.contexts.find((c) => c.name === entry.owner.context);
+    const bodies = [
+      ...[...(ctx?.commandHandlers ?? []), ...(ctx?.queryHandlers ?? [])]
+        .filter((h) => h.name === entry.owner.handler)
+        .map((h) => h.statements),
+      ...(ctx?.workflows.find((w) => w.name === entry.owner.workflow)?.creates ?? [])
+        .filter((c) => c.triggerKind === "command")
+        .map((c) => c.statements),
+    ];
+    return bodies.some((statements) => {
+      const end = statements.findIndex((x) => x.kind !== "requires");
+      return statements
+        .slice(0, end < 0 ? undefined : end)
+        .some((x) => x.kind === "requires" && printGateExpr(x.expr) === printGateExpr(gate));
+    });
+  }
+
+  private hasPrecondition(entry: Entry): boolean {
+    const op = this.aggregateOf(entry)?.agg.operations.find(
+      (o) => o.name === entry.owner.operation,
+    );
+    return (
+      op !== undefined &&
+      (op.when !== undefined || op.statements.some((x) => x.kind === "precondition"))
+    );
   }
 
   /** Row 718: a delete is admitted by the write gate and the row scope; the
@@ -1450,14 +1636,15 @@ class Generator {
         .map((o) => ({ expr: o.expr, want: true }));
       const vary = new Map<string, unknown[]>();
       const exprs = save.invariants.map((i) => i.expr);
-      for (const f of fields)
-        vary.set(f, numericCandidates(this.a.openapi, props[f]!, exprs, f, s.body[f]));
-      const broken = solve([...others, { expr: inv.expr, want: false }], vary, s.body, "row");
+      const types = this.fieldTypes(entry);
+      const row = amounts(s.body, types);
+      for (const f of fields) vary.set(f, this.candidatesFor(f, props, types, exprs, row));
+      const broken = solve([...others, { expr: inv.expr, want: false }], vary, row, "row");
       if (broken === "undecidable" || !broken) {
         throw new NotDerivable(`no value breaks ${rule.statement} alone`);
       }
       const bad: Json = {};
-      for (const f of fields) bad[f] = broken[f];
+      for (const f of fields) bad[f] = onWire(broken[f], types.get(f));
       const read = this.entryOf("getById", owner.agg.name);
       const list = this.entryOf("find", owner.agg.name);
       const steps: ProbeStep[] = [...s.steps];
@@ -1465,7 +1652,7 @@ class Generator {
         ? [{ kind: "present", values: [inv.key], tier: "convention" }]
         : [];
       if (entry.kind === "create") {
-        if (list?.trigger.via === "http") {
+        if (list?.trigger.via === "http" && this.isPaged(list)) {
           steps.push({
             role: "check",
             as: { principal: "C" },
@@ -1484,7 +1671,7 @@ class Generator {
           headers: APP_JSON,
           expect: [{ kind: "status", in: [422] }, ...codeCheck],
         });
-        if (list?.trigger.via === "http") {
+        if (list?.trigger.via === "http" && this.isPaged(list)) {
           steps.push({
             role: "check",
             as: { principal: "C" },
@@ -1510,7 +1697,11 @@ class Generator {
             method: "GET",
             path: rowPath(read).replace("{id}", `{{${s.idVar}}}`),
             expect: fields.map(
-              (f): Check => ({ kind: "json", pointer: `/${f}`, value: s.body[f] }),
+              (f): Check => ({
+                kind: "json",
+                pointer: this.answerPointer(read, f),
+                value: s.body[f],
+              }),
             ),
           });
         }
@@ -1552,7 +1743,8 @@ class Generator {
         const written = s.steps[s.steps.length - 1]!;
         const telling = this.tellingNumber(create, s.body, field.name);
         if (!single && telling !== undefined) {
-          s.body[field.name] = telling;
+          const money = isMoney(this.fieldTypes(create).get(field.name));
+          s.body[field.name] = money ? String(telling) : telling;
           s.steps[s.steps.length - 1] = { ...written, body: s.body };
         }
         const secret = s.body[field.name];
@@ -1566,17 +1758,18 @@ class Generator {
             `${point.aggregate}.${field.name} takes no value that would be told apart in the answer`,
           );
         }
+        const at = this.answerPointer(entry, field.name);
         const hidden: Check[] = single
           ? [
               { kind: "status", in: [200] },
-              { kind: "jsonNot", pointer: `/${field.name}`, value: secret },
+              { kind: "jsonNot", pointer: at, value: secret },
             ]
           : [
               { kind: "status", in: [200] },
               { kind: "absent", values: [secretText] },
             ];
         const shown: Check[] = single
-          ? [{ kind: "json", pointer: `/${field.name}`, value: secret }]
+          ? [{ kind: "json", pointer: at, value: secret }]
           : [{ kind: "present", values: [secretText] }];
         this.push({
           rule,
@@ -1597,14 +1790,15 @@ class Generator {
   /** A nine-digit value for number field `field` of a row created with `body`;
    *  `undefined` when its schema or an invariant refuses one. */
   private tellingNumber(create: Entry | undefined, body: Json, field: string): number | undefined {
-    if (!create || typeof body[field] !== "number") return undefined;
+    const types = this.fieldTypes(create);
+    if (!create || typeof amounts(body, types)[field] !== "number") return undefined;
     const props = requestSchemaOf(this.a.openapi, this.op(create))?.properties as
       | Record<string, Json>
       | undefined;
     const schema = resolveSchema(this.a.openapi, props?.[field]) ?? {};
     const top = Number(schema.maximum ?? schema.exclusiveMaximum ?? Number.POSITIVE_INFINITY);
     if (top <= TELLING) return undefined;
-    const row = { ...body, [field]: TELLING };
+    const row = { ...amounts(body, types), [field]: TELLING };
     const save = this.rulesOf(create).saves.find((x) => x.aggregate === create.owner.aggregate);
     const kept = (save?.invariants ?? []).every(
       (i) => !rowFieldsRead(i.expr).has(field) || holds(i.expr, { row }) === true,
@@ -1715,15 +1909,19 @@ class Generator {
       this.rulesOf(entry).saves.flatMap((x) => x.references.map((r) => r.field)),
     );
     const masked = new Set(this.maskedFields(owner.agg.name).map((f) => f.name));
-    const plain = (k: string) =>
-      !refs.has(k) && !masked.has(k) && resolveSchema(this.a.openapi, props[k])?.format !== "uuid";
+    const types = this.fieldTypes(entry);
+    const plain = (k: string) => !refs.has(k) && !masked.has(k) && isPlain(types.get(k));
     const scalar = Object.keys(props).filter(
       (k) => plain(k) && (typeof s.body[k] === "string" || typeof s.body[k] === "number"),
     );
-    const changed = scalar.find((k) => typeof s.body[k] === "string") ?? scalar[0];
+    const isText = (k: string) => {
+      const t = bare(types.get(k)!);
+      return t.kind === "primitive" && t.name === "string";
+    };
+    const changed = scalar.find(isText) ?? scalar.find((k) => typeof s.body[k] === "number");
     const kept = scalar.find((k) => k !== changed);
     if (!changed || !kept) return;
-    const next = typeof s.body[changed] === "string" ? `${s.body[changed]}-2` : s.body[changed];
+    const next = isText(changed) ? `${s.body[changed]}-2` : s.body[changed];
     this.push({
       rule: {
         kind: "merge-patch",
@@ -1750,8 +1948,8 @@ class Generator {
           method: "GET",
           path: rowPath(read).replace("{id}", `{{${s.idVar}}}`),
           expect: [
-            { kind: "json", pointer: `/${changed}`, value: next },
-            { kind: "json", pointer: `/${kept}`, value: s.body[kept] },
+            { kind: "json", pointer: this.answerPointer(read, changed), value: next },
+            { kind: "json", pointer: this.answerPointer(read, kept), value: s.body[kept] },
           ],
         },
       ],
@@ -1760,19 +1958,41 @@ class Generator {
 
   // ── bodies ──
 
-  /** A valid request body for `entry`'s attack, or `undefined` for none. */
   /** `path` with a value the framework accepts for each parameter: an id no row
    *  has, a number, or a text. */
   private fillParams(entry: Entry, path: string): string {
-    const params = (this.op(entry)?.parameters ?? []) as Json[];
-    return path.replace(/\{([^}]+)\}/g, (_, name: string) => {
-      const p = params.find((x) => x.name === name && x.in === "path");
-      const schema = resolveSchema(this.a.openapi, p?.schema);
-      if (Array.isArray(schema?.enum)) return String(schema.enum[0]);
-      if (schema?.format === "uuid") return ABSENT;
-      return schema?.type === "integer" || schema?.type === "number" ? "1" : "probe";
-    });
+    return path.replace(/\{([^}]+)\}/g, (_, name: string) => this.paramValue(entry, "path", name));
   }
+
+  /** `path` with every query parameter the entry requires. */
+  private withQuery(entry: Entry, path: string): string {
+    const params = (this.op(entry)?.parameters ?? []) as Json[];
+    const query = params
+      .filter((p) => p.in === "query" && p.required === true)
+      .map(
+        (p) => `${p.name}=${encodeURIComponent(this.paramValue(entry, "query", String(p.name)))}`,
+      );
+    return query.length > 0 ? `${path}?${query.join("&")}` : path;
+  }
+
+  private paramValue(entry: Entry, where: "path" | "query", name: string): string {
+    const params = (this.op(entry)?.parameters ?? []) as Json[];
+    const schema = nonNull(
+      this.a.openapi,
+      params.find((x) => x.name === name && x.in === where)?.schema,
+    );
+    const type = this.fieldTypes(entry).get(name);
+    if (Array.isArray(schema?.enum)) return String(schema.enum[0]);
+    if (schema?.format === "uuid") return ABSENT;
+    if (schema?.type === "integer" || schema?.type === "number") return "1";
+    if (schema?.type === "boolean") return "true";
+    if (schema?.format === "date-time") return "2026-01-01T00:00:00Z";
+    if (schema?.format === "date") return "2026-01-01";
+    if (isMoney(type)) return "1.00";
+    return type?.kind === "primitive" && type.name === "guid" ? SAMPLE_GUID : "probe";
+  }
+
+  /** A valid request body for `entry`'s attack, or `undefined` for none. */
 
   private requestBody(entry: Entry, name: string, every = false): Json | undefined {
     const schema = requestSchemaOf(this.a.openapi, this.op(entry));
@@ -1781,6 +2001,7 @@ class Generator {
     const props = (schema.properties ?? {}) as Record<string, Json>;
     const required = new Set((schema.required ?? []) as string[]);
     const body: Json = {};
+    const types = this.fieldTypes(entry);
     const params = this.idParams(entry);
     for (const [field, raw] of Object.entries(props)) {
       if (!required.has(field) && !every) continue;
@@ -1790,7 +2011,7 @@ class Generator {
         body[field] = ABSENT;
         continue;
       }
-      const v = sampleValue(this.a.openapi, raw, `${name}-${field}`);
+      const v = this.sample(types.get(field), raw, `${name}-${field}`);
       if (v === undefined && resolveSchema(this.a.openapi, raw)?.format === "uuid") {
         body[field] = ABSENT;
         continue;
@@ -1818,6 +2039,7 @@ class Generator {
           kept.map((i) => i.expr),
           body,
           props,
+          types,
         ),
       );
     }
@@ -1846,8 +2068,10 @@ class Generator {
     creator: boolean,
     body: Json,
   ): Want[] | undefined {
+    const filters = this.filterWants(aggregate, caller, body);
+    if (!filters) return undefined;
     const levels = this.levels(aggregate, access);
-    if (!levels) return [];
+    if (!levels) return filters;
     const open = levels.filter((l) => {
       if (l.level === "own" && !creator) return false;
       if (!l.where) return true;
@@ -1856,8 +2080,35 @@ class Generator {
     });
     if (open.length === 0) return undefined;
     const whens = open.map((l) => l.when);
-    if (whens.some((w) => w === undefined)) return [];
-    return [{ expr: orAll(whens as ExprIR[]), want: true }];
+    if (whens.some((w) => w === undefined)) return filters;
+    return [...filters, { expr: orAll(whens as ExprIR[]), want: true }];
+  }
+
+  /** What `caller` must pass for the aggregate's own filters to show him a row
+   *  holding `body`; `undefined` when one hides it, or asks for other rows. */
+  private filterWants(aggregate: string, caller: PrincipalSpec, body: Json): Want[] | undefined {
+    const fields = this.findAggregate(aggregate)?.agg.fields ?? [];
+    const row: Json = { ...body };
+    for (const f of fields) {
+      if (f.name in row || f.default !== undefined) continue;
+      if (f.optional || f.type.kind === "optional") row[f.name] = null;
+    }
+    const out: Want[] = [];
+    for (const f of this.ownFilters(aggregate)) {
+      if (rowFieldsRead(f).size === 0 && userFieldsRead(f).size > 0) {
+        out.push({ expr: f, want: true });
+        continue;
+      }
+      let asksRows = false;
+      walkExprDeep(f, (n) => {
+        if (n.kind === "exists") asksRows = true;
+      });
+      const shown = [...rowFieldsRead(f)].every((x) => x in row)
+        ? holds(f, { user: caller.claims, row })
+        : "undecidable";
+      if (asksRows || shown === false) return undefined;
+    }
+    return out;
   }
 
   /** `p` with callers who reach the rows its steps count on.  A caller of the
@@ -1893,7 +2144,7 @@ class Generator {
       saved.some((v) => left.includes(`{{${v}}}`))
     ) {
       throw new NotDerivable(
-        `no caller the \`policy {}\` rules admit reaches the row to ${lost[0]!.method} ${lost[0]!.path}`,
+        `no caller the row rules and filters admit reaches the row to ${lost[0]!.method} ${lost[0]!.path}`,
       );
     }
     return {
@@ -1912,9 +2163,12 @@ class Generator {
         (e) => e.kind === "create" && e.trigger.via === "http" && e.trigger.path === step.path,
       );
       const aggregate = create?.owner.aggregate;
-      if (!aggregate || !(this.levels(aggregate, "read") ?? this.levels(aggregate, "write"))) {
-        return [];
-      }
+      const ruled =
+        aggregate !== undefined &&
+        (this.levels(aggregate, "read") !== undefined ||
+          this.levels(aggregate, "write") !== undefined ||
+          this.ownFilters(aggregate).length > 0);
+      if (!ruled) return [];
       const list = this.entryOf("find", aggregate)?.trigger;
       return [
         {
@@ -1941,7 +2195,10 @@ class Generator {
       const spec = principals[name];
       return spec && this.chosenFor.get(spec)?.tenant;
     };
-    if (tenantOf(step.as.principal) !== tenantOf(row.creator) && !isGranted(step)) return false;
+    if (tenantOf(step.as.principal) !== tenantOf(row.creator)) {
+      // Another tenant counts on the row only where he is to be let through.
+      return isGranted(step) && step.path.includes(`{{${row.idVar}}}`);
+    }
     return (
       step.path.includes(`{{${row.idVar}}}`) || (step.method === "GET" && step.path === row.list)
     );
@@ -2188,6 +2445,9 @@ function ownerLabel(e: Entry): string {
 const isGranted = (s: ProbeStep) =>
   s.expect.some((c) => c.kind === "status" && c.in.every((n) => n >= 200 && n < 300));
 
+/** A text field that takes only a UUID gets this one. */
+const SAMPLE_GUID = "00000000-0000-4000-8000-0000000000a1";
+
 /** A number that does not turn up in an answer by chance. */
 const TELLING = 918_273_645;
 
@@ -2244,6 +2504,41 @@ function andAll(es: readonly ExprIR[]): ExprIR {
 
 function orAll(es: readonly ExprIR[]): ExprIR {
   return es.reduce((l, r) => ({ kind: "binary", op: "||", left: l, right: r }));
+}
+
+function isMoney(t: TypeIR | undefined): boolean {
+  const b = t && bare(t);
+  return b?.kind === "primitive" && b.name === "money";
+}
+
+/** A field whose stored value is answered as it was sent. */
+function isPlain(t: TypeIR | undefined): boolean {
+  const b = t && bare(t);
+  if (b?.kind === "enum") return true;
+  return (
+    b?.kind === "primitive" &&
+    ["string", "int", "long", "decimal", "money", "bool", "date", "datetime"].includes(b.name)
+  );
+}
+
+/** `body` with its money amounts as numbers, the way a rule compares them. */
+function amounts(body: Json, types: ReadonlyMap<string, TypeIR>): Json {
+  return Object.fromEntries(
+    Object.entries(body).map(([k, v]) => [
+      k,
+      isMoney(types.get(k)) && typeof v === "string" ? Number(v) : v,
+    ]),
+  );
+}
+
+const onWire = (v: unknown, t: TypeIR | undefined): unknown =>
+  isMoney(t) && typeof v === "number" ? String(v) : v;
+
+function nonNull(doc: OpenApiDoc, raw: unknown): Json | undefined {
+  const s = resolveSchema(doc, raw);
+  const variants = (s?.oneOf ?? s?.anyOf) as Json[] | undefined;
+  const some = variants?.map((v) => resolveSchema(doc, v)).find((v) => v?.type !== "null");
+  return some ?? s;
 }
 
 function defaultClaim(f: { type: TypeIR; optional: boolean }): unknown {
@@ -2329,6 +2624,10 @@ function numericCandidates(
     const min = typeof s.minimum === "number" ? s.minimum : -Infinity;
     const max = typeof s.maximum === "number" ? s.maximum : Infinity;
     return dedupe(out.filter((v) => typeof v === "number" && v >= min && v <= max));
+  }
+  if (s.format === "date") return [current, "2026-01-02", "2025-12-31"];
+  if (s.format === "date-time") {
+    return [current, "2026-01-02T00:00:00.000Z", "2025-12-31T00:00:00.000Z"];
   }
   if (type === "string") return dedupe([current, ...lits, "", "x"]);
   if (type === "boolean") return [current, true, false];

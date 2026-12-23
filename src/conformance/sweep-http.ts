@@ -212,7 +212,10 @@ export function httpSweepHost(env: HttpSweepEnv): SweepHost & {
     async snapshot(asker) {
       // Every caller lists every table until the readers are known, and again
       // now and then while seeding fills tables that were empty before.
-      const all = readers === undefined || looks++ % 8 === 0;
+      const all = readers === undefined || asker.everyone === true || looks++ % 8 === 0;
+      // Whoever lists nothing yet may once his tenant has rows: a caller is
+      // kept with the one of the other tenant who has the same claims.
+      const twin = (c: SweepCaller) => c.name.slice(1);
       const next = new Map<string, SweepCaller[]>();
       const out = new Map<string, Map<string, Row>>();
       await Promise.all(
@@ -239,7 +242,11 @@ export function httpSweepHost(env: HttpSweepEnv): SweepHost & {
             }
             if (added) useful.push(caller);
           }
-          next.set(l.table, useful.length > 0 ? useful : [...asker.callers]);
+          const kept = new Set(useful.map(twin));
+          next.set(
+            l.table,
+            useful.length > 0 ? asker.callers.filter((c) => kept.has(twin(c))) : [...asker.callers],
+          );
           for (const [key, row] of rows) {
             const ref = `${l.table}#${key}`;
             if (!seenBy.has(ref)) {

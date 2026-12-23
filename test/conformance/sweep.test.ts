@@ -466,6 +466,38 @@ describe("the attack sweep", () => {
     expect(await part.text()).toBe("zqbbbbbbbbbb");
   });
 
+  it("keeps asking a tenant that had no rows when the other's were first listed", async () => {
+    const { callers } = await runSweep(await facts(), fakeApp());
+    const list = "/emps";
+    const rows: Record<string, { id: string }[]> = { A: [{ id: "a1" }], B: [] };
+    const asked: string[] = [];
+    const host = httpSweepHost({
+      baseUrl: "http://app.test",
+      openapi: { paths: { [list]: { get: {} } } } as unknown as OpenApiDoc,
+      facts: await facts(),
+      tokens: { mint: async () => "", bad: async () => "" },
+      toClaims: (c) => ({ ...c }),
+      fetch: async () => new Response("[]"),
+    });
+    const asker = {
+      callers: callers
+        .filter((name) => name !== "anonymous")
+        .map((name) => ({ name, tenant: name[0] as "A" | "B", claims: {} })),
+      ask: async (c: SweepCaller) => {
+        asked.push(c.name);
+        return { status: 200, headers: {}, body: JSON.stringify(rows[c.tenant!]) };
+      },
+    };
+    // The first two looks ask everybody.
+    await host.snapshot(asker);
+    await host.snapshot(asker);
+    asked.length = 0;
+    rows.B = [{ id: "b1" }];
+    const seen = await host.snapshot(asker);
+    expect([...seen.get("emps")!.keys()].sort()).toEqual(["a1", "b1"]);
+    expect(asked.length).toBeLessThan(asker.callers.length);
+  });
+
   it("blames no caller for a row an event writes, over HTTP", async () => {
     const f = await facts();
     const late = f.tables.map((t) => (t.owner === "Emp" ? { ...t, byEvents: true as const } : t));
