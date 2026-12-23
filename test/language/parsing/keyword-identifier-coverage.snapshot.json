@@ -785,6 +785,7 @@
   "expect": [],
   "exposed": [
     "fieldName",
+    "fieldNameAfterField",
     "lValue",
     "memberAccess",
     "migrationField",

@@ -17650,15 +17650,6 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
               },
               {
                 "$type": "Assignment",
-                "feature": "exposed",
-                "operator": "?=",
-                "terminal": {
-                  "$type": "Keyword",
-                  "value": "exposed"
-                }
-              },
-              {
-                "$type": "Assignment",
                 "feature": "unchecked",
                 "operator": "?=",
                 "terminal": {
@@ -25811,6 +25802,16 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
       "definition": {
         "$type": "Group",
         "elements": [
+          {
+            "$type": "Assignment",
+            "feature": "exposed",
+            "operator": "?=",
+            "terminal": {
+              "$type": "Keyword",
+              "value": "exposed"
+            },
+            "cardinality": "?"
+          },
           {
             "$type": "Keyword",
             "value": "("
