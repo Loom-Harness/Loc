@@ -35,7 +35,6 @@
 
 import type {
   AggregateIR,
-  BoundedContextIR,
   CommandHandlerIR,
   CriterionIR,
   DerivedIR,
@@ -62,7 +61,6 @@ import {
   walkWorkflowStmtsDeep,
 } from "../util/walk.js";
 import {
-  conjunctsOf,
   entityNameOf,
   exprKey,
   type FlowScope,

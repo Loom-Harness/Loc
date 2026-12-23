@@ -24,7 +24,7 @@ import { pagedReturn } from "../../stdlib/generics.js";
 import type { BoundedContextIR, WorkflowStmtIR } from "../../types/loom-ir.js";
 import { forEachContextExpr } from "../../util/model-exprs.js";
 import { eventStreamBodyIsPure, eventStreamReadStmt } from "../../util/paged-run.js";
-import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
+import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 type Read = Extract<WorkflowStmtIR, { kind: "event-stream-let" }>;
