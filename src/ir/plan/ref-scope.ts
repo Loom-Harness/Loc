@@ -17,12 +17,13 @@
 //     reports when that target is tenant-scoped.
 //
 // A reference into ANOTHER context is checked on save wherever the deployable
-// reaches the producer's rows — the producer's context is hosted beside the
-// writer, on the same storage (`foreignReferences`).  The check is the
-// producer's ordinary by-id read as the caller: its read gate, then its row
-// scope.  A row the caller could not read is refused exactly like a missing
-// one.  A target the deployable cannot reach (another storage, another
-// deployable) cannot be checked: a strict model refuses it.
+// reaches the producer's rows, which is wherever it hosts the producer's
+// context (`foreignReferences`).  The check is the producer's ordinary by-id
+// read as the caller: its read gate, then its row scope.  A row the caller
+// could not read is refused exactly like a missing one.  On the writer's
+// storage the save probes the producer's table itself; on another storage it
+// asks the producer's read port (`src/ir/plan/read-port.ts`).  A target another
+// deployable hosts cannot be checked: a strict model refuses it.
 //
 // Every backend renders the same step from this fact: before the row is
 // written, each `row-tenant` reference is probed against
@@ -193,9 +194,12 @@ export interface ForeignReference extends Omit<ScopedReference, "scope"> {
   context: string;
   /** `checked`: the producer's context is hosted beside the writer on the same
    *  storage, so the save probes the row with the producer's by-id read.
-   *  `unreachable`: another storage or another deployable — nothing to probe.
+   *  `port`: hosted beside the writer on another storage, so the save asks the
+   *  producer's read port.
+   *  `unreachable`: another deployable, or a context with no state binding
+   *  here — nothing to probe.
    *  `unchecked`: the field is declared `unchecked` — stored as given. */
-  reach: "checked" | "unreachable" | "unchecked";
+  reach: "checked" | "port" | "unreachable" | "unchecked";
   /** The producer's by-id read gate, evaluated as the caller; undefined when
    *  ungated. */
   gate?: ExprIR;
@@ -220,16 +224,17 @@ export function foreignReferences(
     const producer = declaringContext(ref.target, ctx as BoundedContextIR, contexts);
     if (!producer || producer.name === ctx.name) continue;
     const { dep, sys } = deployment;
-    const reached =
-      dep.contextNames.includes(producer.name) &&
-      sharesStorage(dep, sys, ctx.name, producer.name) === true;
+    const shares = dep.contextNames.includes(producer.name)
+      ? sharesStorage(dep, sys, ctx.name, producer.name)
+      : undefined;
+    const reached = shares === undefined ? "unreachable" : shares ? "checked" : "port";
     const repo = producer.repositories.find((r) => r.aggregateName === ref.target);
     const gate = byIdRouteFind(repo)?.requires;
     const { scope: _local, ...shape } = ref;
     out.push({
       ...shape,
       context: producer.name,
-      reach: ref.unchecked ? "unchecked" : reached ? "checked" : "unreachable",
+      reach: ref.unchecked ? "unchecked" : reached,
       ...(gate ? { gate } : {}),
     });
   }
