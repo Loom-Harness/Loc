@@ -185,7 +185,7 @@ describe("a refusal may depend on a masked value", () => {
 });
 
 describe("an argument a rule names in its refusal", () => {
-  const op = `operation raise(by: int) { precondition enough: by > 10  rate := by }`;
+  const op = `operation raise(by: int) { precondition enough: by > 10 }`;
 
   it("is refused when it is computed from a masked field", async () => {
     const hits = await found(
@@ -223,8 +223,9 @@ describe("an argument a rule names in its refusal", () => {
   });
 });
 
-it("`exposed` on the field accepts every answer of it", async () => {
+it("`exposed(…)` accepts the one answer it is written in", async () => {
+  expect(await found(query("bool", "return exposed(e.pay > 1)"))).toEqual([]);
   expect(
-    await found(query("bool", "return e.open > 1"), `open: int exposed mask unless ${HR}`),
-  ).toEqual([]);
+    await found(query("Card", "return Card { pay: exposed(e.pay), name: e.badge }")),
+  ).toHaveLength(1);
 });

@@ -50,7 +50,7 @@ system MaskShape {
     context Cms has handlers {
       aggregate Article ${header} {
         title: string
-        secretNote: string exposed mask unless currentUser.permissions.contains(permissions.unmask)
+        secretNote: string mask unless currentUser.permissions.contains(permissions.unmask)
         viewCount: int = 0
         ${extra}
       }
@@ -90,7 +90,7 @@ const EVENTLOG_SRC = maskSource(
   .replace(
     "    context Cms has handlers {",
     `    context Cms has handlers {
-      event Opened { article: Article id, title: string, secretNote: string }
+      event Opened { article: Article id, title: string, secretNote: string mask unless currentUser.permissions.contains(permissions.unmask) }
       event Bumped { article: Article id }`,
   );
 
@@ -201,7 +201,7 @@ describe("F2 — `mask unless` reaches the non-relational repository builders", 
     // has no other reason to carry (and the Biome unused-import gate on
     // emitted code would fail).
     const files = await generateSystemFiles(
-      DOCUMENT_SRC.replace(/ exposed mask unless [^\n]+/, ""),
+      DOCUMENT_SRC.replace(/ mask unless [^\n]+/, ""),
     );
     const repo = repoFileOf(files, "article");
     expect(repo).not.toContain("toWireMasked");

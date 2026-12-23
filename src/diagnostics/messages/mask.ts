@@ -25,15 +25,7 @@ export const messages = {
     `'${p.unit}' writes a value computed from the \`mask unless\` field '${p.via}' into '${p.target}', ` +
     `which does not carry that mask, so whoever reads '${p.target}' reads it in clear. A \`requires\` ` +
     `does not help: it judges this caller, not the next reader. Put the same \`mask unless\` on ` +
-    `'${p.target}', or accept this one write with \`exposed(…)\`.`,
-  "loom.mask-flow#state": (p: { unit: unknown; via: unknown; target: unknown }) =>
-    `'${p.unit}' writes a value computed from the \`mask unless\` field '${p.via}' into the state ` +
-    `field '${p.target}', whose reads apply no mask. Keep the value on an aggregate field that ` +
-    `carries the mask, or accept this one write with \`exposed(…)\`.`,
-  "loom.mask-flow#event": (p: { unit: unknown; via: unknown; target: unknown }) =>
-    `'${p.unit}' emits a value computed from the \`mask unless\` field '${p.via}' as '${p.target}', ` +
-    `which does not carry that mask: subscribers, projections and the event stream read it in clear. ` +
-    `Put the same \`mask unless\` on the event field, or accept this one \`emit\` with \`exposed(…)\`.`,
+    `'${p.target}' (workflow state cannot carry one), or accept this one write with \`exposed(…)\`.`,
   "loom.mask-flow#sent": (p: { unit: unknown; via: unknown; target: unknown }) =>
     `'${p.unit}' passes a value computed from the \`mask unless\` field '${p.via}' to '${p.target}', ` +
     `where no mask follows it. Leave it out, or accept this one exit with \`exposed(…)\`.`,

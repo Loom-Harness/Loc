@@ -23,13 +23,13 @@ system SnapshotChanges {
           let before = snapshot(this)
           name := n
           let diff = changes(before, snapshot(this))
-          changed := diff.length
-          fields := diff.map(c => c.field).join(",")
+          changed := exposed(diff.length)
+          fields := exposed(diff.map(c => c.field).join(","))
         }
         operation describe() {
           let diff = changes(null, snapshot(this))
-          changed := diff.length
-          fields := diff.map(c => c.field).join(",")
+          changed := exposed(diff.length)
+          fields := exposed(diff.map(c => c.field).join(","))
         }
       }
     }

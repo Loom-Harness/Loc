@@ -492,7 +492,7 @@ function flowOf(e: ExprIR, f: Frame): Flow {
             e.callKind === "resource-op"
               ? ({ exit: "resource", owner: `${e.resourceOp.resourceName}.${e.name}` } as const)
               : e.callKind === "port-op"
-                ? ({ exit: "port", owner: e.name } as const)
+                ? ({ exit: "port", owner: `${e.portRef.port}.${e.portRef.op}` } as const)
                 : ({
                     exit: "remoteApi",
                     owner: `${e.remoteApiOp.resourceName}.${e.name}`,

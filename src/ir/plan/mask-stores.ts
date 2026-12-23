@@ -30,7 +30,9 @@ import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../util/walk
 import { brokerChannelBindings } from "./channel-bindings.js";
 import { type MaskScope, maskScope } from "./mask-scope.js";
 
-type Exit = MaskStore["exit"];
+/** `log`: the text of a hand-written `inspect`, which every log line and
+ *  exception of the row prints, with no caller to ask. */
+type Exit = MaskStore["exit"] | "log";
 
 /** Whether an exit can take a masked value: a declared field may carry the
  *  masks itself; nothing outside the model, and no command, can. */
@@ -43,6 +45,7 @@ const TAKES: Record<Exit, "field" | "nothing"> = {
   resource: "nothing",
   remoteApi: "nothing",
   port: "nothing",
+  log: "nothing",
 };
 
 /** One masked value left where a reader its mask refuses can read it. */
@@ -54,6 +57,8 @@ export interface MaskedStore {
   target: string;
   /** `<Entity>.<member>` of the masked field it was computed from. */
   via: string;
+  /** The target is a declared field, which could carry the mask itself. */
+  carriable: boolean;
 }
 
 /** One `exposed(…)` as written. */
@@ -163,7 +168,7 @@ function ownerOf(b: Body): string | undefined {
 /** Follow every body of `ctx`: what each leaves for somebody else, and the
  *  `exposed(…)`s each reaches with what they waive. */
 function follow(ctx: BoundedContextIR, scope: MaskScope) {
-  const stores: { store: MaskStore; unit: string }[] = [];
+  const stores: { store: Omit<MaskStore, "exit"> & { exit: Exit }; unit: string }[] = [];
   const waived = new Map<ExprIR, Label>();
   eachContextBody(ctx, EXCEPT, (b) => {
     const unit = unitOf(b);
@@ -181,9 +186,13 @@ function follow(ctx: BoundedContextIR, scope: MaskScope) {
       followStores(body, owner, scope, sinks);
     } else if (b.form === "expr") {
       const carried = followStores({ expr: b.expr }, owner, scope, sinks);
-      if (b.kind !== "stamp" || owner === undefined) return;
+      if (owner === undefined || carried.size === 0) return;
+      if (b.kind === "derived" && b.decl === b.aggregate?.inspectDerived) {
+        stores.push({ store: { exit: "log", owner: `${owner}.inspect`, carried }, unit });
+      }
+      if (b.kind !== "stamp") return;
       for (const a of b.decl.assignments) {
-        if (a.value !== b.expr || carried.size === 0) continue;
+        if (a.value !== b.expr) continue;
         stores.push({ store: { exit: "field", owner, field: a.field, carried }, unit });
       }
     }
@@ -202,7 +211,9 @@ export function maskedStores(ctx: BoundedContextIR): MaskedStore[] {
       if (TAKES[store.exit] === "field" && carries(field, pred)) continue;
       const target = store.field === undefined ? store.owner : `${store.owner}.${store.field}`;
       const key = `${store.at ?? unit}>${target}<${via}`;
-      if (!out.has(key)) out.set(key, { exit: store.exit, unit: store.at ?? unit, target, via });
+      if (out.has(key)) continue;
+      const carriable = TAKES[store.exit] === "field";
+      out.set(key, { exit: store.exit, unit: store.at ?? unit, target, via, carriable });
     }
   }
   return [...out.values()];

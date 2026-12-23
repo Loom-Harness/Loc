@@ -47,9 +47,10 @@ system Desk {
       }
       aggregate Note is tenantOwned has crud {
         body: string
-        // `exposed`: the author accepts the value readable in clear on a broker
-        // channel or an event stream.  It warns on every build.
-        draft: string? exposed mask unless currentUser.role == clerk
+        draft: string? mask unless currentUser.role == clerk
+        // `exposed(…)`: the author accepts that a masked value leaves by this
+        // one exit.  It warns on every build.
+        operation publishDraft() { body := exposed(draft ?? "") }
       }
       aggregate Secret is tenantOwned has crud {
         body: string

@@ -55,18 +55,13 @@ export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]
     });
   }
   for (const leak of maskedStores(ctx)) {
-    const at = { unit: leak.unit, via: leak.via, target: leak.target };
+    const { unit, via, target } = leak;
     diags.push({
       severity: "error",
       code: "loom.mask-flow",
-      message:
-        leak.exit === "event"
-          ? diagMessage("loom.mask-flow#event", at)
-          : leak.exit === "field" || leak.exit === "newRow"
-            ? diagMessage("loom.mask-flow#stored", at)
-            : leak.exit === "state"
-              ? diagMessage("loom.mask-flow#state", at)
-              : diagMessage("loom.mask-flow#sent", at),
+      message: leak.carriable
+        ? diagMessage("loom.mask-flow#stored", { unit, via, target })
+        : diagMessage("loom.mask-flow#sent", { unit, via, target }),
       source: `${ctx.name}/${leak.unit}`,
     });
   }
@@ -74,7 +69,12 @@ export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]
     diags.push({
       severity: "error",
       code: "loom.mask-flow",
-      message: diagMessage("loom.mask-flow#logged", { ...leak }),
+      message: diagMessage("loom.mask-flow#logged", {
+        aggregate: leak.aggregate,
+        field: leak.field,
+        event: leak.event,
+        eventField: leak.eventField,
+      }),
       source: `${ctx.name}/${leak.aggregate}`,
     });
   }
@@ -214,14 +214,20 @@ export function validateStateMasks(ctx: BoundedContextIR, diags: LoomDiagnostic[
 export function validateBrokerEventMasks(sys: SystemIR, diags: LoomDiagnostic[]): void {
   for (const m of brokerMasks(sys)) {
     if (brokerAccepted(m)) continue;
-    const at = { event: m.event, field: m.field.name, channel: m.channel, storage: m.storage };
+    const { event, channel, storage } = m;
+    const field = m.field.name;
     diags.push({
       severity: "error",
       code: "loom.field-mask-event-broker",
       message:
         m.writes.length > 0
-          ? diagMessage("loom.field-mask-event-broker", at)
-          : diagMessage("loom.field-mask-event-broker#not-emitted", at),
+          ? diagMessage("loom.field-mask-event-broker", { event, field, channel, storage })
+          : diagMessage("loom.field-mask-event-broker#not-emitted", {
+              event,
+              field,
+              channel,
+              storage,
+            }),
       source: `${m.context}/channel/${m.channel}`,
       origin: m.field.origin,
     });
