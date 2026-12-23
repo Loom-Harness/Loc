@@ -294,3 +294,6 @@ export const FRAME_PRIMITIVES: readonly string[] = [
   "NavSection",
   "NavLink",
 ];
+
+/** Every page primitive a frozen target refuses by construct, by call name. */
+export const POST_FREEZE_CALLS: readonly string[] = [...FRAME_PRIMITIVES, "InstanceView"];
