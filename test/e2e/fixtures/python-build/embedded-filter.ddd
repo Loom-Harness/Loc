@@ -20,7 +20,7 @@ system EmbFilter {
 
   subdomain Shop {
     context Shop has handlers {
-      aggregate Cart {
+      aggregate Cart is optimisticallyConcurrent {
         tenantId: string
         total: money
         archived: bool

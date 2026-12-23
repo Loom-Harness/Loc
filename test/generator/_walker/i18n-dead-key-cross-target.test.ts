@@ -51,7 +51,7 @@ const UI = `
 const DOMAIN = `
     subdomain S {
       context C has handlers {
-        aggregate Doc has crud {
+        aggregate Doc is optimisticallyConcurrent, has crud {
           name: string
           operation approve() { }
         }

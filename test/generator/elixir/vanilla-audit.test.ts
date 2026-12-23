@@ -14,9 +14,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 //
 // The shared `<App>.Audit` sink (Record schema + the `Json` Ecto type + the
 // transactional `record/2` insert) and a high-versioned migration (one above
-// the provenance migration) ride along.  The Ash foundation has no audit
-// runtime — only `foundation: vanilla` un-gates it (the validator rejects
-// audited actions on Ash; see test/ir/capabilities/audited-operation-support).
+// the provenance migration) ride along.
 // ---------------------------------------------------------------------------
 
 const SOURCE = `
@@ -25,18 +23,18 @@ system Auditing {
     context Orders has handlers {
       error NotFound { resource: string }
 
-      aggregate Order {
+      aggregate Order is changeAudited, optimisticallyConcurrent {
         status: string
-        operation cancel() audited {
+        operation cancel() {
           status := "cancelled"
         }
-        operation settle(): Order or NotFound audited {
+        operation settle(): Order or NotFound {
           status := "settled"
         }
-        create(status: string) audited {
+        create(status: string) {
           status := status
         }
-        destroy audited { }
+        destroy { }
       }
     }
   }
@@ -60,7 +58,7 @@ const PLAIN = `
 system Plain {
   subdomain Core {
     context Stock has handlers {
-      aggregate Item has crud {
+      aggregate Item is optimisticallyConcurrent, has crud {
         count: int
         operation bump() { count := count + 1 }
       }
@@ -87,12 +85,12 @@ const DOC = `
 system DocAudit {
   subdomain Sales {
     context Carts has handlers {
-      aggregate Cart {
+      aggregate Cart is changeAudited, optimisticallyConcurrent {
         reference: string
-        create(reference: string) audited {
+        create(reference: string) {
           reference := reference
         }
-        destroy audited { }
+        destroy { }
       }
     }
   }
@@ -120,10 +118,10 @@ system MaskedAudit {
   auth { enforcement: opt, provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is changeAudited, optimisticallyConcurrent {
         status: string
         secretNote: string mask unless currentUser.role == admin
-        operation cancel() audited { status := "cancelled" }
+        operation cancel() { status := "cancelled" }
       }
     }
   }
@@ -149,11 +147,11 @@ const WIRE = `
 system WireAudit {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is changeAudited, optimisticallyConcurrent {
         commitSha: string
         buildState: string
-        operation cancel() audited { buildState := "cancelled" }
-        create(commitSha: string, buildState: string) audited { commitSha := commitSha }
+        operation cancel() { buildState := "cancelled" }
+        create(commitSha: string, buildState: string) { commitSha := commitSha }
       }
     }
   }

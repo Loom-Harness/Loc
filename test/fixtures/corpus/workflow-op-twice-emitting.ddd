@@ -5,7 +5,7 @@
 system WorkflowOpTwiceEmitting {
   subdomain Stock {
     context Stock has handlers {
-      aggregate Bin has crud {
+      aggregate Bin is optimisticallyConcurrent, has crud {
         name: string
         stock: int
 

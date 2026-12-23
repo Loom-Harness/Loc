@@ -9,7 +9,7 @@ import { parseRaw as parse } from "../../_helpers/index.js";
 describe("v1 buildSystemGraph — context nodes", () => {
   const SRC = `system Sales {
   context Orders {
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       status: string
     }
   }
@@ -39,7 +39,7 @@ describe("v1 buildSystemGraph — context nodes", () => {
   it("still wires repository → aggregate and other pre-existing edges alongside the new context node", () => {
     const D = `system Sales {
   context Orders {
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       status: string
     }
     repository Orders for Order

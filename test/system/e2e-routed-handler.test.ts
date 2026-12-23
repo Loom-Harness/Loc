@@ -175,7 +175,7 @@ describe("e2e routed handlers — precedence", () => {
   system Collide {
     subdomain D {
       context Orders has handlers {
-        aggregate Order has crud { code: string }
+        aggregate Order is optimisticallyConcurrent, has crud { code: string }
         queryHandler Tally(n: int): int { return n }
       }
     }
@@ -256,7 +256,7 @@ describe("e2e routed handlers — the refusals", () => {
   system Bodyless {
     subdomain D {
       context Sales has handlers {
-        aggregate Order has crud { code: string }
+        aggregate Order is optimisticallyConcurrent, has crud { code: string }
         queryHandler Quote(sku: string): string { return sku }
       }
     }

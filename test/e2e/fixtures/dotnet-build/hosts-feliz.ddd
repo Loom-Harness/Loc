@@ -12,7 +12,7 @@
 system HostsFeliz {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string
         derived display: string = name
       }

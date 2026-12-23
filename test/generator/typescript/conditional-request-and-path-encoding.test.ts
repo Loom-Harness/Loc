@@ -29,7 +29,7 @@ const SRC = (caps: string) => `
 system Acme {
   subdomain Core {
     context Orders has handlers {
-      aggregate Order has crud${caps} { code: string  status: string }
+      aggregate Order is optimisticallyConcurrent, has crud${caps} { code: string  status: string }
     }
   }
   api OrdersApi has routes(of: Core)
@@ -93,7 +93,7 @@ const fileEndingWith = (files: Map<string, string>, suffix: string): string => {
 
 describe("conditional requests — ETag out, If-Match in", () => {
   it("a versioned aggregate's by-id read publishes the tag the write expects back", async () => {
-    const files = await emit(SRC(" is versioned"));
+    const files = await emit(SRC(" is optimisticallyConcurrent"));
     const routes = fileEndingWith(files, "-api/routes.ts");
     const dispatch = fileEndingWith(files, "/dispatch.ts");
     // The read hands the client a tag...
@@ -114,7 +114,7 @@ describe("conditional requests — ETag out, If-Match in", () => {
   });
 
   it("parseIfMatch accepts the RFC forms and rejects the rest with a 400", async () => {
-    const files = await emit(SRC(" is versioned"));
+    const files = await emit(SRC(" is optimisticallyConcurrent"));
     const problem = fileEndingWith(files, "platform/problem-details.ts");
     expect(problem).toContain("export function versionETag(version: number): string {");
     expect(problem).toContain('return `"${version}"`;');

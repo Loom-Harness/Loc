@@ -85,7 +85,7 @@ describe("RS-10 · rehydration trusts the store (static, node + python)", () => 
 system PS {
   subdomain D {
     context Shop has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         contains lines: Line[]
         entity Line { sku: string }

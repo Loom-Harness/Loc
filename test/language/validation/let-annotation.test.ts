@@ -17,7 +17,7 @@ const sys = (body: string) => `
 system Demo {
   subdomain S {
     context C {
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         balance: money
         count: long
         operation op(n: int) {

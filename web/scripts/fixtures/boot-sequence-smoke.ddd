@@ -20,7 +20,7 @@
 system BootSmoke {
   subdomain Catalog {
     context Sales has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         sku: string
         price: Money
         invariant sku.length > 0
@@ -30,11 +30,11 @@ system BootSmoke {
         }
       }
 
-      aggregate Notice has crud {
+      aggregate Notice is optimisticallyConcurrent, has crud {
         sku: string
       }
 
-      aggregate Beat has crud {
+      aggregate Beat is optimisticallyConcurrent, has crud {
         source: string
         at: datetime
       }

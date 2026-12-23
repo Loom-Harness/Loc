@@ -14,11 +14,11 @@ system ForeignValueHomeIds {
       published valueObject Code { text: string }
       published valueObject Sku { code: Code, pack: int }
 
-      aggregate Item has crud {
+      aggregate Item is optimisticallyConcurrent, has crud {
         title: string
       }
 
-      aggregate Shelf has crud {
+      aggregate Shelf is optimisticallyConcurrent, has crud {
         label: string
         line: Ordering.StockLine
       }
@@ -37,7 +37,7 @@ system ForeignValueHomeIds {
     }
 
     context Crm has handlers {
-      aggregate Customer {
+      aggregate Customer is optimisticallyConcurrent {
         name: string
       }
     }

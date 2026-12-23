@@ -6,7 +6,7 @@
 system PyFullstack {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         name: string
         derived display: string = name
       }

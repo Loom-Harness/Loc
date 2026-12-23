@@ -1,8 +1,8 @@
-// Event-org census.
+// Event-tenant census.
 //
-// Whether an event carries an org is decided once, by `eventOrg`
+// Whether an event carries a tenant is decided once, by `eventOrg`
 // (`src/ir/util/tenant-stance.ts`, beside the aggregate stances): under
-// `tenancy by` an event carries an org when it carries `tenantOwned` (written,
+// `tenancy by` an event carries a tenant when it carries `tenantOwned` (written,
 // or applied by its context's `has multitenancy`).  The fold's tenant column,
 // the realtime room and the shared-context list each read it, so they never
 // disagree with the envelope.
@@ -11,7 +11,7 @@
 // receiver's STATIC TYPE is an `EventIR` (or a `Pick` of it), verified with the
 // real TypeScript checker, so an AGGREGATE's capabilities never count.  An
 // event's capabilities are read only by the fact itself (`eventOrg`): under
-// `tenancy by`, `tenantOwned` there is the event's org.
+// `tenancy by`, `tenantOwned` there is the event's tenant.
 
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -76,7 +76,7 @@ function scan(): Scan {
   return out;
 }
 
-describe("event-org census — an event's org is decided by eventOrg", () => {
+describe("event-tenant census — an event's tenant is decided by eventOrg", () => {
   it("scans the `capabilities` reads", () => {
     expectReach("`.capabilities` reads", scan().reads, 30);
   });

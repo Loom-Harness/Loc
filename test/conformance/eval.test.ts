@@ -13,7 +13,7 @@ describe("a share rule", async () => {
     ctx.policyRowRules.find((r) => r.aggregate === "Category" && r.access === access)!.where;
   const share = { category: "c1", tenantId: "A", user: "ann", revoked: false, write: false };
   const env = (rows: readonly object[] | undefined, user = "ann"): EvalEnv => ({
-    user: { id: user, operatingOrg: "A" },
+    user: { id: user, operatingTenant: "A" },
     row: { id: "c1", tenantId: "A" },
     rowsOf: () => rows as readonly Record<string, unknown>[] | undefined,
   });

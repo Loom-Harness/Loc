@@ -214,7 +214,7 @@ describe("a principal-referencing criterion read agrees with its caller", () => 
       .replace("subdomain D {", "subdomain D {\n    tenancy using Org")
       .replace("auth: required", "auth: required tenant: user.tenantId");
     expect(await file(src, "host/entities.ts")).toContain(
-      "tenantId: requireCurrentUser().operatingOrg",
+      "tenantId: requireCurrentUser().operatingTenant",
     );
     expect(await file(src, "c/doc.repository.ts")).not.toContain("currentUser: User");
   });

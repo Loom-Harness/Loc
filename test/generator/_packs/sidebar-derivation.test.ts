@@ -10,7 +10,7 @@ const SYSTEM = `
   system S {
     subdomain M {
       context C has handlers {
-        aggregate Order has crud { x: int }
+        aggregate Order is optimisticallyConcurrent, has crud { x: int }
       }
     }
     api A has routes(of: M)

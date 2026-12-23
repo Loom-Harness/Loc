@@ -298,7 +298,7 @@ describe("D-EXPLICIT-ROUTE-WINS — an explicit route owns its slot; the derived
 system ExternHandlerSys {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: string
         status: string
       }

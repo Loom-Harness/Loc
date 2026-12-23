@@ -1,9 +1,9 @@
 {
-  "title": "`has multitenancy`: a multitenant context keeps each org's rows; a context without it is shared data every org reads, its events folding into one row",
+  "title": "`has multitenancy`: a multitenant context keeps each tenant's rows; a context without it is shared data every tenant reads, its events folding into one row",
   "doc": "tenancy",
   "backends": "ALL",
   "apiCaller": {
-    "//": "The fixture's subject is which data carries an org; the registry (`Org`) serves no rows the harness principal can read.",
+    "//": "The fixture's subject is which data carries a tenant; the registry (`Org`) serves no rows the harness principal can read.",
     "uncalled": {
       "route:GET /api/orgs/{id}": "getById",
       "route:POST /api/orgs": "create",
@@ -13,7 +13,7 @@
     }
   },
   "authzGate": {
-    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-org statement is the e2e body itself (another org cannot see the invoice, both read the shared plan).",
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-tenant statement is the e2e body itself (another tenant cannot see the invoice, both read the shared plan).",
     "create POST /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",

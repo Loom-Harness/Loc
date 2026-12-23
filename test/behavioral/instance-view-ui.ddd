@@ -11,7 +11,7 @@ system InstanceViewUi {
   subdomain Sales {
     context Orders has handlers {
       enum ShipStatus { ReadyToGo, Delivered }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         derived display: string = code
       }

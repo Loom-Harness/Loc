@@ -5,13 +5,13 @@
 system WorkflowMatchAbsence {
   subdomain Bank {
     context Bank has handlers {
-      aggregate Acct has crud {
+      aggregate Acct is optimisticallyConcurrent, has crud {
         label: string
         bal: int
         operation deposit(n: int) { bal := bal + n }
       }
 
-      aggregate Bonus has crud {
+      aggregate Bonus is optimisticallyConcurrent, has crud {
         acct: Acct id
         n: int
       }

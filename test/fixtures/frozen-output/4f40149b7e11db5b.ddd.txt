@@ -2,7 +2,7 @@
 system S {
   subdomain Notes {
     context NotesCtx has handlers {
-      aggregate Note has crud {
+      aggregate Note is optimisticallyConcurrent, has crud {
         title: string
         archived: bool
         operation archive() { archived := true }

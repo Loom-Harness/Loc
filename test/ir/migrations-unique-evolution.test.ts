@@ -207,8 +207,8 @@ describe("unique index × softDeletable flip — every backend's migration rende
   });
 });
 
-// A global key turned per org (`unique (number) ignoring tenantOwned` →
-// `unique (number)`, docs/tenancy.md → "Unique keys are per org"): the index
+// A global key turned per tenant (`unique (number) ignoring tenantOwned` →
+// `unique (number)`, docs/tenancy.md → "Unique keys are per tenant"): the index
 // gains `tenant_id`.  The new key is weaker than the old, so stored rows
 // cannot violate it — no warning, nothing destructive.
 function tenantSrc(global: boolean): string {
@@ -232,8 +232,8 @@ language Domain { term Org { plural: Orgs } term Account { plural: Accounts } }
 `;
 }
 
-describe("unique index × per-org key — the builder", () => {
-  it("global → per org: drop + create the tenant-led index, with no warning", async () => {
+describe("unique index × per-tenant key — the builder", () => {
+  it("global → per tenant: drop + create the tenant-led index, with no warning", async () => {
     const loom = await buildLoomModel(tenantSrc(true));
     const base = contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, {}), {})[0]!.next;
     const { mig, warnings } = await evolve(tenantSrc(false), base);
@@ -249,7 +249,7 @@ describe("unique index × per-org key — the builder", () => {
     expect(warnings).toEqual([]);
   });
 
-  it("per org → global tightens on populated data, and warns", async () => {
+  it("per tenant → global tightens on populated data, and warns", async () => {
     const loom = await buildLoomModel(tenantSrc(false));
     const base = contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, {}), {})[0]!.next;
     const { warnings } = await evolve(tenantSrc(true), base);

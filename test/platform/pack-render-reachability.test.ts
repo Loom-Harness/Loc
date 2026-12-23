@@ -446,8 +446,8 @@ system Shop {
       enum Status { draft, placed }
       valueObject Address { street: string  city: string }
       valueObject LineItem { sku: string  qty: int }
-      aggregate Customer { name: string  derived display: string = name }
-      aggregate Order has crud {
+      aggregate Customer is optimisticallyConcurrent { name: string  derived display: string = name }
+      aggregate Order is optimisticallyConcurrent, has crud {
         reference: string
         qty: int
         rate: decimal

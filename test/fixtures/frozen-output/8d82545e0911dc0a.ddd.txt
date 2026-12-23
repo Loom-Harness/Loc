@@ -18,7 +18,7 @@ system EmptyListTernary {
         points: decimal
       }
 
-      aggregate Provider has crud {
+      aggregate Provider is optimisticallyConcurrent, has crud {
         name: string
         blocked: bool
         attributes: Trait[]
@@ -45,7 +45,7 @@ system EmptyListTernary {
         }
       }
 
-      aggregate Score {
+      aggregate Score is optimisticallyConcurrent {
         provider: Provider id
         label: string
         total: decimal
