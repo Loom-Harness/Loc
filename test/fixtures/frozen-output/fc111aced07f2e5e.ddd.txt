@@ -36,9 +36,8 @@ system ExternSys {
       // before the hook, and the cancel is not written.
       workflow cancelThenConfirm {
         create(o: Order id) {
-          let x = Order.get(o)
-          x.cancel()
-          x.confirm()
+          send CancelOrderCommand { id: o }
+          send ConfirmOrderCommand { id: o }
         }
       }
     }

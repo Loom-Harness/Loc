@@ -963,26 +963,6 @@ system S {
       apply(e: Opened) { touch() }
     }
    `),
-  // A masked state field folded from an event field that carries no mask.
-  "loom.applier-mask-unmasked-source": `
-system S {
-  user { id: string  permissions: string[] }
-  subdomain Sub {
-    permissions { audit }
-    context C has handlers {
-      event Deposited is tenantOwned { account: Account id, amount: int }
-      aggregate Account persistedAs: eventLog {
-        balance: int mask unless currentUser.permissions.contains(permissions.audit)
-        create open(amount: int) { emit Deposited { account: id, amount: amount } }
-        apply(e: Deposited) { balance := e.amount }
-      }
-    }
-  }
-  api A has routes(of: Sub)
-  storage pg { type: postgres }
-  resource log { for: C, kind: eventLog, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [log], serves: A, port: 4000 }
-}`,
   // An `emit` in a CONTEXT integration test: no backend's integration-test
   // renderer has an arm for it, and before #3133 every one crashed generate.
   // A `return` in an applier: a fold yields nothing, and the Phoenix fold
@@ -1826,6 +1806,18 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
   deployable web { platform: web design: mantine targets: api ui: WebApp { C: api } port: 3001 }
 }`,
+  // A service calling the operation of an aggregate it was handed.
+  "loom.domain-service-changes-aggregate": `
+system R {
+  subdomain S {
+    context C {
+      aggregate Account { balance: int  operation withdraw(n: int) { balance := balance - n } }
+      domainService Transfer {
+        operation run(src: Account, dst: Account, n: int) { src.withdraw(n) }
+      }
+    }
+  }
+}`,
   // A domainService's `reading` tier is scoped to its OWN context: a body
   // naming another context's repository never lowers to a `repo-read`, so all
   // five backends render the unresolved receiver verbatim.
@@ -1840,22 +1832,6 @@ system S {
       aggregate Order { ref: string }
       domainService Naming {
         operation isFree(r: string): bool { return Customer.find(CustomersByName(r)) == null }
-      }
-    }
-  }
-}`,
-  // A service calls an operation whose `requires` it cannot run.
-  "loom.domain-service-gated-operation": `
-system R {
-  user { id: string  role: string }
-  subdomain S {
-    context C {
-      aggregate Badge {
-        title: string
-        operation rename(title: string) requires currentUser.role == "hr" { title := title }
-      }
-      domainService Renaming {
-        operation retitle(b: Badge, t: string) { b.rename(t) }
       }
     }
   }
@@ -2213,8 +2189,6 @@ system S {
   }
 }`),
 
-  // A `let`-bound mutating domain-service call in a workflow an elixir
-  // deployable emits.
   // A query handler sending mail: every read repeats it.
   "loom.effect-in-query": `
 system S {
@@ -2248,31 +2222,6 @@ system S {
   resource st { for: Billing, kind: state, use: pg }
   resource mail { for: Billing, kind: mailer, use: box }
   deployable d { platform: node, contexts: [Billing], dataSources: [st, mail], serves: A, port: 4000 }
-}`,
-  "loom.elixir-bound-mutating-call-unsupported": `
-system P {
-  subdomain D { context C has handlers {
-    aggregate Order has crud {
-      code: string
-      operation touch() { code := "t" }
-    }
-    domainService Touch {
-      operation run(o: Order): int {
-        o.touch()
-        return 1
-      }
-    }
-    workflow W {
-      create(oid: Order id) {
-        let o = Order.get(oid)
-        let n = Touch.run(o)
-      }
-    }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents contexts: [C] dataSources: [st] port: 4000   serves: none
-}
 }`,
   // F-009: under the RECOMMENDED `denyByDefault`, the synthesised
   // `GET /api/secrets/{id}` carries no gate on any backend and nothing said
@@ -2468,20 +2417,6 @@ system S {
   // pipeline) were missing from the rule entirely: feliz crashed codegen with a
   // raw `Error`, flutter emitted a placeholder app at exit 0.
   "loom.feliz-deployable-missing-ui": spaMissingUi("feliz"),
-  "loom.field-exposed": `
-system S {
-  user { id: string  role: string }
-  subdomain M { context C has handlers {
-    aggregate P has crud { ssn: string exposed mask unless currentUser.role == "hr" }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
-}`,
-  "loom.field-exposed-without-mask": `
-context C {
-  aggregate P { ssn: string exposed }
-}`,
   // An event's own masked field on a channel bound to a broker: published in
   // the clear, so refused.
   "loom.field-mask-event-broker": `
@@ -2502,25 +2437,6 @@ system S {
   resource st { for: C, kind: state, use: pg }
   channelSource outBus { for: Out, use: bus }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A channels: [outBus] port: 8080 auth: required }
-}`,
-  // A masked value emitted on an event a channel publishes: every subscriber
-  // would receive it in the clear.
-  "loom.field-mask-event-channel": `
-system S {
-  roles { hr }
-  user { id: string  role: string }
-  subdomain M { context C has handlers {
-    aggregate P has crud {
-      ssn: string mask unless currentUser.role == hr
-      operation ping() { emit Pinged { p: id, ssn: ssn } }
-    }
-    event Pinged is tenantOwned { p: P id  ssn: string }
-    channel Out { carries: Pinged  retention: ephemeral }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
-}
 }`,
   // A part `derived` reading a nested part's masked member: the part's own
   // projection knows only its own masks.
@@ -3171,6 +3087,35 @@ system P {
   "loom.markup-primitive-in-collection-lambda": uiPage(
     `QueryView { of: Item.all, data: rows => Stack { rows.map(i => Card { Text { i.sku } }) } }`,
   ),
+  // One masked write accepted where it is made.
+  "loom.mask-exposed": `
+system S {
+  user { id: string  role: string }
+  subdomain M { context C has handlers {
+    aggregate P has crud {
+      cost: int mask unless currentUser.role == "a"
+      note: int
+      operation copy() { note := exposed(cost) }
+    }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
+}`,
+  "loom.mask-exposed-nothing": `
+system S {
+  user { id: string  role: string }
+  subdomain M { context C has handlers {
+    aggregate P has crud {
+      cost: int mask unless currentUser.role == "a"
+      note: int
+      operation copy() { note := exposed(note) }
+    }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
+}`,
   // A value computed from a masked field in a handler's result.
   "loom.mask-flow": `
 system S {
@@ -4362,24 +4307,6 @@ system P {
   "loom.provenanced-backend-unsupported": repoOnly(`    aggregate Order has crud {
       total: int provenanced
     }`),
-  // A provenanced field written from a masked value answers that value, and its
-  // lineage inputs, to every reader of the field.
-  "loom.provenanced-mask-leak": `
-system S {
-  roles { hr }
-  user { id: string  role: string }
-  subdomain M { context C has handlers {
-    aggregate P has crud {
-      salary: money mask unless currentUser.role == hr
-      cost: money provenanced immutable
-      operation estimate(months: int) { cost := salary * months }
-    }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
-}
-}`,
   // `provenanced` on an entity part's field: lineage lives on the root only.
   "loom.provenanced-part-field": `
 system S {
@@ -4438,8 +4365,7 @@ system ReactorGate {
       workflow closeOrder {
         orderRef: Order id
         create(e: Shipped) by e.order {
-          let o = Order.get(e.order)
-          o.finish()
+          send FinishOrderCommand { id: e.order }
         }
       }
     }
@@ -6023,7 +5949,7 @@ system S {
       criterion Owing of Invoice = this.amountDue > 0
       workflow w {
         plan: Plan id
-        create(e: Repriced) by e.plan { let n = Note.create(text: "x") }
+        create(e: Repriced) by e.plan { send CreateNoteCommand { text: "x" } }
       }
       policy { write Org requires currentUser.role == admin }
     }
@@ -6202,7 +6128,7 @@ system TimerTenant {
         sweep: Sweep id
         create(t: SweepTick) by t.sweep {
           let j = Job.getBy(code: "x")
-          j.close()
+          send CloseJobCommand { id: j.id }
         }
       }
       aggregate Organization has crud { name: string }
@@ -7068,6 +6994,22 @@ system S {
     }
   }
 }`,
+  // A workflow calling an operation of an aggregate itself instead of sending
+  // the command whose handler does.
+  "loom.workflow-changes-aggregate": `
+system R {
+  subdomain S {
+    context C has handlers {
+      aggregate Order has crud { open: bool  operation close() { open := false } }
+      workflow Finish {
+        create(id: Order id) {
+          let o = Order.get(id)
+          o.close()
+        }
+      }
+    }
+  }
+}`,
   // An event-sourced workflow with only a command-triggered create and no
   // id-shaped state field: its event stream has no key, so it is refused even
   // though nothing consumes an event (the .NET / Java / Elixir ES emitters
@@ -7118,9 +7060,8 @@ system S {
       workflow scheduleWorkOrder transactional {
         create(workOrderId: WorkOrder id, assignTo: Technician id) {
           let tech = Technician.get(assignTo)
-          let wo = WorkOrder.get(workOrderId)
           precondition tech.skills.count > 0
-          wo.assign()
+          send AssignWorkOrderCommand { id: workOrderId }
         }
       }
     }
@@ -7214,9 +7155,13 @@ system S {
   "loom.workflow-name-collision": repoOnly(`    aggregate Thing has crud { name: string }
     workflow Thing { create(n: string) { precondition n.length > 0 } }`),
   "loom.workflow-param-unused": repoOnly(`    aggregate Claim has crud { reference: string }
+    command FileClaim { reference: string }
+    commandHandler FileClaimHandler(cmd: FileClaim) {
+      let c = Claim.create(reference: cmd.reference)
+    }
     workflow file {
       create(reference: string, notes: string) {
-        let c = Claim.create(reference: reference)
+        send FileClaim { reference: reference }
       }
     }`),
   // A `remove` is the aggregate's destroy; an aggregate with none has no delete.

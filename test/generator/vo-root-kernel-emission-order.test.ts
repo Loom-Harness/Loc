@@ -55,7 +55,7 @@ system Kernel {
       }
       workflow Dispatch transactional {
         create(reference: string, route: Outer) {
-          let s = Shipment.create(reference: reference, route: route)
+          send CreateShipmentCommand { reference: reference, route: route }
         }
       }
       commandHandler Plan(reference: string, route: Outer): Shipment id {
