@@ -15,7 +15,7 @@ system EmbSys {
         total: money
         tags: Tag id[]
         contains lines: LineItem[]
-        contains note: Memo
+        contains note: Memo?
         entity LineItem { sku: string  qty: int }
         entity Memo { text: string }
         operation addLine(sku: string, qty: int) {

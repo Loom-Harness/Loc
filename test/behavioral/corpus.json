@@ -156,6 +156,15 @@
       "devStub": true
     },
     {
+      "name": "org-switch-ui",
+      "ddd": "test/behavioral/org-switch-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "org-switch",
+      "devStub": true
+    },
+    {
       "name": "instance-view-ui",
       "ddd": "test/behavioral/instance-view-ui.ddd",
       "api": false,
