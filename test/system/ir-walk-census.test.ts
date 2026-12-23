@@ -771,8 +771,6 @@ const WAIVERS: Record<string, Waiver> = {
   "src/generator/_frontend/api-module.ts#member": TYPE_POSITION,
   "src/generator/_frontend/api-module.ts#recordRefsToEntities": TYPE_PREDICATE,
   "src/generator/_frontend/api-module.ts#typeParsesFormText": TYPE_PREDICATE,
-  "src/generator/_frontend/component-prop-type.ts#componentPropTsType": TYPE_POSITION,
-  "src/generator/_frontend/extern-functions.ts#wireTsType": TYPE_POSITION,
   "src/generator/_frontend/form-helpers.ts#initialValueTs": TYPE_POSITION,
   "src/generator/_frontend/form-helpers.ts#probe": TYPE_PREDICATE,
   "src/generator/_frontend/form-spec.ts#formFieldKindOf": TYPE_POSITION,
