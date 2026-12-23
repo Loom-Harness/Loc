@@ -981,13 +981,19 @@ deployable of shared contexts takes no org line
 (`loom.tenancy-test-org-no-tenancy`):
 
 ```ddd
-context ClinicDirectory {
-  aggregate Clinic has crud { name: string }
-  seed default raw { Clinic north { id: "00000000-0000-4000-8000-00000000c001", name: "North" } }
+subdomain Clinics {
+  tenancy using Clinic
+  context ClinicDirectory {
+    aggregate Clinic has crud { name: string }
+    seed default raw { Clinic north { id: "00000000-0000-4000-8000-00000000c001", name: "North" } }
+  }
 }
-context LabDirectory {
-  aggregate Lab has crud { name: string }
-  seed default raw { Lab delta { id: "00000000-0000-4000-8000-00000000ab01", name: "Delta" } }
+subdomain Labs {
+  tenancy using Lab
+  context LabDirectory {
+    aggregate Lab has crud { name: string }
+    seed default raw { Lab delta { id: "00000000-0000-4000-8000-00000000ab01", name: "Delta" } }
+  }
 }
 test e2e "a visit" against clinics { in { org: north }  let v = api.visits.create({ patient: "Eve" }) }
 test e2e "a sample" against labs { in { org: delta }  let s = api.samples.create({ code: "S-9" }) }
