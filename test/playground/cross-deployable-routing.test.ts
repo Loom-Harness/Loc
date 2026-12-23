@@ -31,6 +31,19 @@ describe("composeServiceEnv", () => {
     expect(caller.DATABASE_URL).toBeUndefined();
   });
 
+  it("leaves every database address out", () => {
+    const compose = [
+      "services:",
+      "  api:",
+      "    environment:",
+      '      DATABASE_URL: "postgres://app@db:5432/api"',
+      '      MIGRATOR_DATABASE_URL: "postgres://postgres@db:5432/api"',
+      '      LOG_LEVEL: "info"',
+      "",
+    ].join("\n");
+    expect(composeServiceEnv(compose, "api")).toEqual({ LOG_LEVEL: "info" });
+  });
+
   it("is empty for a service the file does not declare", () => {
     expect(composeServiceEnv("services:\n  a:\n    build: .\n", "b")).toEqual({});
   });
