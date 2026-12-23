@@ -75,6 +75,8 @@ import {
   withThemeFont,
 } from "./form-spec-ui.mjs";
 import { claimsHeader, frameProbe, navGateProbe } from "./frame-ui.mjs";
+import { orgSwitchProbe } from "./org-switch-ui.mjs";
+import { instanceViewProbe } from "./instance-view-ui.mjs";
 import { signOutProbe } from "./sign-out-ui.mjs";
 import { judgeMoneyCompare, MONEY_COMPARE_ROUTE } from "./money-compare-ui.mjs";
 import { judgeSortOrder, SORT_ORDER_ROUTE } from "./sort-order-ui.mjs";
@@ -295,6 +297,50 @@ async function frameUiProbe(origin) {
     why.push(...(await frameProbe(page, origin)));
     await page.context().close().catch(() => {});
     why.push(...(await navGateProbe(open, origin)));
+    if (errors.length) why.push(errors.slice(0, 3).join(" | "));
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "instance-view"` — a started workflow's `InstanceView` page on
+ *  the built app (`instance-view-ui.mjs`). */
+async function instanceViewUiProbe(origin) {
+  const name = "instance view probe: a started workflow's page shows its state fields";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  const why = [];
+  try {
+    const page = await browser.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+    why.push(...(await instanceViewProbe(page, origin)));
+    if (errors.length) why.push(errors.slice(0, 3).join(" | "));
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "org-switch"` — the tenant switcher on the built app
+ *  (`org-switch-ui.mjs`). */
+async function orgSwitchUiProbe(origin) {
+  const name = "org-switch probe: the two sections, the reason and the headers each tenant sends";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  const why = [];
+  try {
+    const errors = [];
+    const open = async (principal) => {
+      const context = await browser.newContext({ extraHTTPHeaders: claimsHeader(principal) });
+      const page = await context.newPage();
+      page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+      return page;
+    };
+    why.push(...(await orgSwitchProbe(open, origin)));
     if (errors.length) why.push(errors.slice(0, 3).join(" | "));
   } finally {
     await browser.close().catch(() => {});
@@ -547,6 +593,26 @@ async function runCase(c) {
           await frameUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "frame probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "instance-view") {
+        results.push(
+          await instanceViewUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "instance view probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "org-switch") {
+        results.push(
+          await orgSwitchUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "org-switch probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),

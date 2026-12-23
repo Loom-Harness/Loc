@@ -1,7 +1,1 @@
 d GET /api/workflows/catalogue/instances/{id} (no row)
-d GET /api/workflows/hold_log/instances/{id} (no row)
-d GET /api/workflows/reservation/instances/{id} (no row)
-d GET /api/workflows/seat_plan/instances/{id} (refused)
-d GET /api/workflows/shelf/instances/{id} (refused)
-d POST /api/quotes/{id}/extend (input)
-d POST /api/quotes/{id}/reserve (input)

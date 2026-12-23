@@ -40,24 +40,33 @@
 //   repository <Hs> for H
 //   criterion HOfUser(u) of H = user == u
 //   criterion ActiveHOfUser(u) of H = user == u && status == HStatus.active
-//   queryHandler MyMemberships(): H[] — the caller's own active memberships in
+//   projection My<Registry> { org, name, role } and
+//   queryHandler MyMemberships(): My<Registry>[] — the caller's own active memberships in
 //     every tenant (`ignoring tenantOwned`: the org switcher's feed); `routes`
 //     mounts it org-less, `route GET "/me/memberships" -> Ctx.MyMemberships`
 //   workflow HFounding — with `founderRole: F`, on <Registry>Founded: unless
-//     the org names no owner, `H.create(email: e.owner, role: F)` inside `with
+//     the org names no owner, `send HInviteFounder` inside `with
 //     organizationContext.org = e.org { … }`, so the founder's invite is a row
-//     of the new org
+//     of the new org; its handler runs `H.create(email, role: F)`
 //   workflow HEraseEverywhere — on HUserErased, reads every membership of that
-//     user across tenants (`ignoring tenantOwned`) and runs `erase()` on each
-//     inside `with organizationContext.org = m.tenantId { … }`, the row's own tenant
+//     user across tenants (`ignoring tenantOwned`) and sends `HEraseOne` for each
+//     inside `with organizationContext.org = m.tenantId { … }`, the row's own
+//     tenant; its handler loads the row and runs `erase()`
 //
 // The permission `P` and the policy `R` are the author's and are not emitted.
 // Every member is an ordinary declaration: a same-named authored one wins
 // (override-by-name), and `unfold` ejects them as editable source.
 
+import { AstUtils } from "langium";
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { headerCalls } from "../../../language/decl-header.js";
-import { type Aggregate, isBoundedContext } from "../../../language/generated/ast.js";
+import {
+  type Aggregate,
+  isAggregate,
+  isBoundedContext,
+  isPrimitiveType,
+  type Property,
+} from "../../../language/generated/ast.js";
 import { repositoryName } from "../../../util/naming.js";
 import {
   INVITE_EMAIL_CLAIM,
@@ -74,6 +83,8 @@ import {
   callExpr,
   callStmt,
   cloneTypeRef,
+  command,
+  commandHandler,
   create,
   criterionDecl,
   defineMacro,
@@ -99,10 +110,12 @@ import {
   preconditionStmt,
   primType,
   queryHandler,
+  queryProjection,
   repositoryDecl,
   requiresStmt,
   returnStmt,
   selfId,
+  sendStmt,
   stringLit,
   withStmt,
   workflowCreate,
@@ -122,6 +135,8 @@ function names(host: string) {
     feed: MEMBERSHIP_FEED_HANDLER,
     workflow: `${host}EraseEverywhere`,
     founding: `${host}Founding`,
+    eraseOne: `${host}EraseOne`,
+    inviteFounder: `${host}InviteFounder`,
   };
 }
 
@@ -143,6 +158,28 @@ export function isTenantData(host: Aggregate): boolean {
   return (
     isBoundedContext(context) && headerCalls(context.header).some((c) => c.name === "multitenancy")
   );
+}
+
+/** The registry field a membership row names its tenant by: a derived
+ *  `display`, else `name`, else the first required `string` field, the fields
+ *  the registry search matches on. */
+function registryLabelField(host: Aggregate, registry: string): string {
+  const root = AstUtils.findRootNode(host);
+  const found = AstUtils.streamAst(root)
+    .filter(isAggregate)
+    .find((a) => a.name === registry);
+  if (!found) return "name";
+  if (found.members.some((m) => m.$type === "DerivedProp" && m.name === "display"))
+    return "display";
+  const strings = found.members.filter(
+    (m): m is Property =>
+      m.$type === "Property" &&
+      isPrimitiveType((m as Property).type?.base) &&
+      ((m as Property).type.base as { name?: string }).name === "string" &&
+      !(m as Property).type.optional &&
+      !(m as Property).type.array,
+  );
+  return (strings.find((p) => p.name === "name") ?? strings[0])?.name ?? "id";
 }
 
 /** `aggregate H is tenantOwned has tenantMembership(manage: P, profileReaders: R)`:
@@ -227,6 +264,8 @@ export default defineMacro({
     }
     const readerName = readers?.name;
     const n = names(host.name);
+    const registry = ctx.facts.tenancyRegistry;
+    const feedRow = `My${registry}`;
     const uid = ctx.facts.userIdType;
     const mask = (): Expression => (readerName ? callExpr(readerName, []) : boolLit(false));
     const manages = (): Expression =>
@@ -359,23 +398,57 @@ export default defineMacro({
           binaryExpr(nameRef("status"), "==", status("active")),
         ),
       ),
-      queryHandler(n.feed, [], namedType(host.name, { array: true }), [
-        letStmt(
-          "r",
-          ignoring(
-            memberAccess(nameRef(n.repository), "all", {
-              call: true,
-              args: [
-                callExpr(n.activeCriterion, [
-                  { value: memberAccess(nameRef("currentUser"), "id") },
-                ]),
-              ],
-            }),
-            "tenantOwned",
+      // The caller's own active memberships in every tenant, each with its
+      // tenant's name: the switcher's "Your orgs".
+      queryProjection(
+        feedRow,
+        [
+          field("org", idRef(registry)),
+          field("name", primType("string", { optional: true })),
+          field("role", primType("string")),
+        ],
+        {
+          aggregate: host.name,
+          alias: "m",
+          where: binaryExpr(
+            binaryExpr(
+              memberAccess(nameRef("m"), "user"),
+              "==",
+              memberAccess(nameRef("currentUser"), "id"),
+            ),
+            "&&",
+            // Bare, not `<Status>.active`: written before `ignoring`, a
+            // member access takes the clause as its own.
+            binaryExpr(memberAccess(nameRef("m"), "status"), "==", nameRef("active")),
           ),
-        ),
+          ignoring: ["tenantOwned"],
+        },
+        [{ aggregate: registry, alias: "o", on: memberAccess(nameRef("m"), "tenantId") }],
+        [
+          { field: "org", expr: memberAccess(nameRef("m"), "tenantId") },
+          { field: "name", expr: memberAccess(nameRef("o"), registryLabelField(host, registry)) },
+          { field: "role", expr: memberAccess(nameRef("m"), "role") },
+        ],
+      ),
+      queryHandler(n.feed, [], namedType(feedRow, { array: true }), [
+        letStmt("r", memberAccess(nameRef(feedRow), "all", { call: true, args: [] })),
         returnStmt(nameRef("r")),
       ]),
+      command(n.eraseOne, [field("member", idRef(host.name))]),
+      commandHandler(
+        `${n.eraseOne}Handler`,
+        [param("cmd", namedType(n.eraseOne))],
+        [
+          letStmt(
+            "m",
+            memberAccess(nameRef(host.name), "get", {
+              call: true,
+              args: [memberAccess(nameRef("cmd"), "member")],
+            }),
+          ),
+          callStmt(["m", "erase"]),
+        ],
+      ),
       workflowDecl(n.workflow, [
         field("erasure", idRef(n.erasure)),
         workflowCreate(
@@ -402,7 +475,7 @@ export default defineMacro({
             ),
             forStmt("m", nameRef("rows"), [
               withStmt("organizationContext.org", memberAccess(nameRef("m"), "tenantId"), [
-                callStmt(["m", "erase"]),
+                sendStmt(n.eraseOne, [{ name: "member", value: memberAccess(nameRef("m"), "id") }]),
               ]),
             ]),
           ],
@@ -414,7 +487,28 @@ export default defineMacro({
     if (founderRole) {
       const event = `${ctx.facts.tenancyRegistry}Founded`;
       const founded = (member: string): Expression => memberAccess(nameRef("e"), member);
+      const sent = (member: string): Expression => memberAccess(nameRef("cmd"), member);
       siblings.push(
+        command(n.inviteFounder, [
+          field("email", primType("string", { optional: true })),
+          field("role", primType("string")),
+        ]),
+        commandHandler(
+          `${n.inviteFounder}Handler`,
+          [param("cmd", namedType(n.inviteFounder))],
+          [
+            letStmt(
+              "invite",
+              memberAccess(nameRef(host.name), "create", {
+                call: true,
+                namedArgs: [
+                  { name: "email", value: sent("email") },
+                  { name: "role", value: sent("role") },
+                ],
+              }),
+            ),
+          ],
+        ),
         workflowDecl(n.founding, [
           field("org", idRef(ctx.facts.tenancyRegistry)),
           workflowCreate(
@@ -422,16 +516,10 @@ export default defineMacro({
             [
               ifStmt(binaryExpr(founded("owner"), "!=", nullLit()), [
                 withStmt("organizationContext.org", founded("org"), [
-                  letStmt(
-                    "invite",
-                    memberAccess(nameRef(host.name), "create", {
-                      call: true,
-                      namedArgs: [
-                        { name: "email", value: founded("owner") },
-                        { name: "role", value: nameRef(founderRole) },
-                      ],
-                    }),
-                  ),
+                  sendStmt(n.inviteFounder, [
+                    { name: "email", value: founded("owner") },
+                    { name: "role", value: nameRef(founderRole) },
+                  ]),
                 ]),
               ]),
             ],

@@ -176,12 +176,18 @@ function renderTestFailSendRoute(): string[] {
  *  `{ ms }` moves this process's clock forward and runs the timers that came
  *  due, `{ reset: true }` puts it back on the wall clock.  A production process
  *  registers neither, so it has no way to move time. */
-function renderTestClockRoute(usingMikro: boolean, timerTables: readonly string[]): string[] {
+function renderTestClockRoute(
+  usingMikro: boolean,
+  timerTables: readonly string[],
+  noMigrator: boolean,
+): string[] {
   const clear = timerTables.map((t) => {
     const statement = JSON.stringify(`delete from ${t}`);
     return usingMikro
       ? `        await db.getConnection().execute(${statement});`
-      : `        await ${T.asMigrator}(db, async (db) => { await db.execute(${T.sql}.raw(${statement})); });`;
+      : noMigrator
+        ? `        await db.execute(${T.sql}.raw(${statement}));`
+        : `        await ${T.asMigrator}(db, async (db) => { await db.execute(${T.sql}.raw(${statement})); });`;
   });
   return [
     `    ${T.installTestClock}();`,
@@ -258,9 +264,16 @@ function renderTestResetRoute(
   /** Clear every database of a deployable that keeps state in several, each
    *  as its own migrator. */
   severalDatabases = false,
+  /** The project ships no migrator module (it owns no migrations): the reset
+   *  runs on the handle it was given. */
+  noMigrator = false,
   testClock?: { timerTables: readonly string[] },
   testDelivery?: { settle: boolean; faults: boolean; outbox: boolean },
 ): string[] {
+  // `await asMigrator(<handle>, async (db) => { … }[, url])`, or the same
+  // body called on the handle itself.
+  const asOwner = (handle: string): string =>
+    noMigrator ? "await (async () => {" : `await ${T.asMigrator}(${handle}, async (db) => {`;
   // MikroORM spells raw SQL `em.getConnection().execute(sql)` and hands back
   // the rows directly; drizzle spells it `db.execute(sql\`…\`)` and wraps them
   // in `{ rows }`.  The same two-line seam the timer scheduler's store uses
@@ -310,10 +323,11 @@ function renderTestResetRoute(
       : severalDatabases
         ? [
             "      const targets: string[] = [];",
-            `      for (const { name, migratorUrl } of ${T.DATABASES}) {`,
-            `      targets.push(...(await ${T.asMigrator}(${T.databaseHandle}(name), async (db) => {`,
+            `      for (const { name${noMigrator ? "" : ", migratorUrl"} } of ${T.DATABASES}) {`,
+            ...(noMigrator ? [`      const db = ${T.databaseHandle}(name);`] : []),
+            `      targets.push(...(${asOwner(`${T.databaseHandle}(name)`)}`,
           ]
-        : [`      const targets = await ${T.asMigrator}(db, async (db) => {`]),
+        : [`      const targets = ${asOwner("db")}`]),
     ...discover,
     "      const targets = found.map(",
     '        (t) => `"${t.schemaname}"."${t.tablename}"`,',
@@ -341,11 +355,15 @@ function renderTestResetRoute(
         ? ["      resetTables.push(...targets);", "      }", "      const targets = resetTables;"]
         : []
       : severalDatabases
-        ? ["      return targets;", "      }, migratorUrl)));", "      }"]
-        : ["      return targets;", "      });"]),
+        ? [
+            "      return targets;",
+            noMigrator ? "      })()));" : "      }, migratorUrl)));",
+            "      }",
+          ]
+        : ["      return targets;", noMigrator ? "      })();" : "      });"]),
     '      return c.json({ status: "reset", tables: targets.length });',
     "    });",
-    ...(testClock ? renderTestClockRoute(usingMikro, testClock.timerTables) : []),
+    ...(testClock ? renderTestClockRoute(usingMikro, testClock.timerTables, noMigrator) : []),
     ...(testDelivery?.settle
       ? renderTestSettleRoute(usingMikro, tables, severalDatabases, testDelivery.outbox)
       : []),
@@ -429,6 +447,9 @@ export function renderHttpIndex(
      *  request that is an org id names the org and is stripped before routing. */
     tenantPath?: boolean;
     persistence?: string;
+    /** The boot migrator ships with drizzle: `/ready` also compares the
+     *  database's tables and columns with the ones the app was built with. */
+    checkSchema?: boolean;
     /** Explicit `route <M> <p> -> <Ctx>.<Handler>` routers (A2) — mounted after
      *  the aggregate/workflow routers, before `/openapi.json`.  Empty /
      *  absent → byte-identical to the pre-A2 output. */
@@ -463,6 +484,8 @@ export function renderHttpIndex(
     /** The partner rows a cross-org emit's check reads (`hostedPartnerLink`),
      *  bound to this deployable's db.  Absent → byte-identical output. */
     partnerLink?: PartnerLinkPlan;
+    /** The project ships no migrator module.  Absent → byte-identical. */
+    noMigrator?: boolean;
   },
 ): string {
   const authRequired = !!options.authRequired;
@@ -479,6 +502,7 @@ export function renderHttpIndex(
   // threads is drizzle's `NodePgDatabase` by default, or a MikroORM
   // `EntityManager` when `persistence: mikroorm`.
   const usingMikro = options.persistence === "mikroorm";
+  const checkSchema = !usingMikro && options.checkSchema === true;
   // Abstract bases (aggregate-inheritance.md) own only the shared TPH table —
   // no domain module, repository, or routes — so they're never mounted here.
   const aggregates = ctx.aggregates.filter((a) => !a.isAbstract);
@@ -638,6 +662,7 @@ export function renderHttpIndex(
     hasSeeds,
     options.systemTables,
     !!options.severalDatabases,
+    !!options.noMigrator,
     options.testClock,
     options.testDelivery,
   );
@@ -904,11 +929,34 @@ export function renderHttpIndex(
       "  // db_error (error) + health_degraded (debug) so an operator can",
       "  // pin the cause without exec'ing into the pod; the 503 envelope",
       "  // still carries the message for the probe log.",
+      ...(checkSchema
+        ? [
+            "  // Also answers 503 while the database lacks what the app reads or writes:",
+            "  // an applied migration is never re-run, so an unrecorded model change would",
+            "  // otherwise serve errors behind a green probe.  Checked until it first passes.",
+            "  let schemaMatches = false;",
+          ]
+        : []),
       '  app.get("/ready", async (c) => {',
       "    try {",
       usingMikro
         ? '      await db.getConnection().execute("select 1");'
         : `      await db.execute(${T.sql}\`select 1\`);`,
+      ...(checkSchema
+        ? [
+            "      if (!schemaMatches) {",
+            options.severalDatabases
+              ? `        const dbs = ${T.DATABASES}.map(({ name }) => ${T.databaseHandle}(name));`
+              : "        const dbs = [db];",
+            `        const gaps = await ${T.schemaGaps}(dbs, ${T.schema});`,
+            "        if (gaps.length > 0) {",
+            `          ${renderHonoLogCall("dbError", 'error: `database does not match the model: ${gaps.join("; ")}. Record the change with \\`ddd migrate add\\` and redeploy.`')}`,
+            '          return c.json({ status: "not_ready", error: "database does not match the model; see the server log" }, 503);',
+            "        }",
+            "        schemaMatches = true;",
+            "      }",
+          ]
+        : []),
       `      ${renderHonoLogCall("healthOk", `checks: ["readiness", "db"]`)}`,
       '      return c.json({ status: "ready" });',
       "    } catch (err) {",

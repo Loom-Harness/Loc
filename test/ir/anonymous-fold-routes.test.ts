@@ -1,0 +1,85 @@
+// `loom.anonymous-route-tenant-data` on folded projections: a fold is shared
+// data only when every event it folds belongs to no org (`foldTenancyVerdict`
+// answers `exempt`), on its own route and on a projection over its rows alike.
+
+import { describe, expect, it } from "vitest";
+import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
+import { lowerModel } from "../../src/ir/lower/lower.js";
+import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { parseString } from "../_helpers/parse.js";
+
+/** Projection `Board` folds `events`; `Glance` reads its rows. */
+const model = (events: string, gates = { board: "requires true", glance: "requires true" }) => `
+system Folds {
+  user { id: string  tenantId: string }
+  subdomain S {
+    tenancy using Org
+    context Sales has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Plan { code: string  operation publish() { emit Published { plan: id } } }
+      aggregate Bill is tenantOwned {
+        plan: Plan id
+        operation pay() { emit Paid { plan: plan } }
+      }
+      event Published { plan: Plan id }
+      event Paid is tenantOwned { plan: Plan id }
+      projection Board keyed by plan ${gates.board} {
+        plan: Plan id
+        n: int
+        ${events}
+      }
+      projection Glance ${gates.glance} {
+        plan: Plan id
+        n: int
+        from Board as b
+        select plan = b.plan, n = b.n
+      }
+    }
+  }
+  api A has routes(of: S)
+  storage pg { type: postgres }
+  resource st { for: Sales, kind: state, use: pg }
+  deployable d {
+    platform: node contexts: [Sales] dataSources: [st] serves: A port: 4000
+    auth: required tenant: user.tenantId
+  }
+}
+language Domain {
+  term Org { plural: Orgs } term Plan { plural: Plans } term Bill { plural: Bills }
+  term Board { plural: Boards } term Glance { plural: Glances }
+}`;
+
+const SHARED = "on(e: Published) { n := n + 1 }";
+const OWNED = "on(e: Paid) { n := n + 1 }";
+
+/** The routes the check refuses. */
+async function refused(src: string): Promise<string[]> {
+  const { model: ast, errors } = await parseString(src, { validate: true });
+  expect(errors).toEqual([]);
+  return validateLoomModel(enrichLoomModel(lowerModel(ast)))
+    .filter((d) => d.code === "loom.anonymous-route-tenant-data")
+    .map((d) => d.message.split(" is answered")[0]!)
+    .sort();
+}
+
+const BOARD = ["GET /api/projections/board", "GET /api/projections/board/{key}"];
+const GLANCE = "GET /api/projections/glance";
+
+describe("anonymous routes over a fold's rows", () => {
+  it("may both be anonymous when every folded event belongs to no org", async () => {
+    expect(await refused(model(SHARED))).toEqual([]);
+  });
+
+  it("are both refused when the folded event belongs to an org", async () => {
+    expect(await refused(model(OWNED))).toEqual([...BOARD, GLANCE]);
+  });
+
+  it("are both refused when only some folded events belong to no org", async () => {
+    expect(await refused(model(`${SHARED}\n        ${OWNED}`))).toEqual([...BOARD, GLANCE]);
+  });
+
+  it("are judged each by its own gate", async () => {
+    expect(await refused(model(OWNED, { board: "", glance: "requires true" }))).toEqual([GLANCE]);
+    expect(await refused(model(OWNED, { board: "requires true", glance: "" }))).toEqual(BOARD);
+  });
+});

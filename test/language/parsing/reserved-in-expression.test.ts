@@ -1,34 +1,9 @@
-// A keyword found where a NAME was legal is a reserved-word problem, not an
-// alternation the author was choosing from.
-//
-// `docs/language.md` promises soft keywords are "admitted as an ordinary
-// identifier elsewhere".  Two grammar rules implement "elsewhere" and they are
-// not the same set: `LooseName` (a name being DECLARED) admits five keywords
-// `NameRefIdent` (a name being READ) does not.  So this parses its parameter
-// and then cannot name it:
-//
-//     criterion InWindow(from: datetime) of A = startAt >= from
-//     ...:6:56 error: Unexpected 'from'. Expected one of: '!', '-', 'retrieval', '{', '(' (+120 more).
-//
-// The declaration is accepted, so nothing points at the name; the failure
-// lands on the USE, and the reply describes expression syntax. `to` in the
-// same position works, so there is no rule to infer — the reserved set is
-// discovered one name at a time.
-//
-// Three arms, and the middle one is the finding:
-//   1. a keyword reserved EVERYWHERE, where a name was legal → reserved-name
-//   2. a DECLARE-ONLY keyword (`from`, `await`, `transactional`)
-//      → the message that names the asymmetry
-//   3. a closed-set alternation — where NO name was legal — keeps the
-//      candidate dump, because there the author really was choosing from a set
-//
-// `id` is deliberately NOT in the declare-only set: `IdRef` gives it its own
-// expression form, so it parses and binds to the aggregate's id instead of the
-// parameter.  That is a silent wrong binding rather than a refusal, and a
-// different finding (#2982) — see `soft-keywords.ts`.
+// A keyword where a name was legal is called what it is (`loom.parse-error`):
+// a reserved word to rename, while a closed-set position keeps its candidate
+// list and did-you-mean.  Every word a name rule admits is readable where it
+// is declared.
 
 import { describe, expect, it } from "vitest";
-import { declareOnlySoftKeywords } from "../../../src/language/soft-keywords.js";
 import { extractErrors, parseString } from "../../_helpers/parse.js";
 
 async function errorsOf(src: string): Promise<string> {
@@ -43,23 +18,9 @@ const READS_PARAM = (name: string) => `context C {
 }`;
 
 describe("a keyword where a name was legal", () => {
-  it("names the DECLARE-vs-READ asymmetry for a declare-only keyword", async () => {
-    const e = await errorsOf(READS_PARAM("from"));
-    expect(e).toContain("'from' is a Loom keyword and cannot be READ as a name");
-    expect(e).toContain("accepted where a name is DECLARED");
-    // The dump that sent the reader hunting for a syntax error.
-    expect(e).not.toContain("Expected one of:");
-  });
-
-  it("every declare-only keyword reaches that message, not just `from`", async () => {
-    // Derived from the grammar, so this covers the set as it stands rather
-    // than a list restated here — if a keyword joins or leaves `LooseName`,
-    // this case follows it.
-    const words = declareOnlySoftKeywords();
-    expect(words.length, "the derivation found no asymmetric keywords at all").toBeGreaterThan(0);
-    for (const w of words) {
-      const e = await errorsOf(READS_PARAM(w));
-      expect(e, `declare-only keyword '${w}'`).toContain("cannot be READ as a name");
+  it("a word accepted as a declared name can be read back (one name rule)", async () => {
+    for (const w of ["from", "await", "find", "create", "where", "contains"]) {
+      expect(await errorsOf(READS_PARAM(w)), `parameter '${w}'`).toEqual("");
     }
   });
 
@@ -71,38 +32,37 @@ describe("a keyword where a name was legal", () => {
       criterion InWindow(x: datetime) of A = startAt >= match
     }`);
     expect(e).toContain("'match' is a Loom keyword, so it cannot be used as a name here");
-    expect(e).not.toContain("cannot be READ as a name");
   });
 
   it("a CLOSED-SET alternation still gets the candidate list + did-you-mean", async () => {
     // The ratchet in the other direction: the reserved-word arm must not
     // swallow the case the candidate dump exists for.  No name is legal after
-    // a resource's `kind:`, so this stays exactly as it was.
+    // a `platform:`, which is one of the grammar's own words or a string.
     const e = await errorsOf(`system S { subdomain M { context C {
       aggregate A { n: string  derived display: string = n }
     } }
-    storage p { type: postgres }  resource r { for: C, kind: stat, use: p }
-    deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none } }`);
-    expect(e).toContain("Unexpected 'stat'.");
-    expect(e).toContain("Did you mean 'state'?");
+    storage p { type: postgres }  resource r { for: C, kind: state, use: p }
+    deployable api { platform: nod, contexts: [C], dataSources: [r], port: 3000, serves: none } }`);
+    expect(e).toContain("Unexpected 'nod'.");
+    expect(e).toContain("Did you mean 'node'?");
     expect(e).toContain("Expected one of:");
     expect(e).not.toContain("is a Loom keyword");
   });
 
   it("a KEYWORD in a closed-set position keeps the candidate list too", async () => {
-    // The case the previous one cannot reach: `stat` lexes as an `ID`, so
+    // The case the previous one cannot reach: `nod` lexes as an `ID`, so
     // the reserved arm exits on "not a keyword" before its name-was-legal
     // guard is consulted.  Only a real KEYWORD in a position where no name is
-    // legal exercises that guard — and without it, `kind: aggregate` would be
+    // legal exercises that guard — and without it, `platform: aggregate` would be
     // reported as a reserved-word problem when the author was choosing from a
-    // closed set of resource kinds.
+    // closed set of platforms.
     const e = await errorsOf(`system S { subdomain M { context C {
       aggregate A { n: string  derived display: string = n }
     } }
-    storage p { type: postgres }  resource r { for: C, kind: aggregate, use: p }
-    deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none } }`);
+    storage p { type: postgres }  resource r { for: C, kind: state, use: p }
+    deployable api { platform: aggregate, contexts: [C], dataSources: [r], port: 3000, serves: none } }`);
     expect(e).toContain("Unexpected 'aggregate'.");
-    expect(e).toContain("'state'");
+    expect(e).toContain("'node'");
     expect(e).not.toContain("is a Loom keyword");
   });
 

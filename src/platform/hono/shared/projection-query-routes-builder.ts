@@ -56,6 +56,8 @@ import {
 } from "../../../ir/plan/gathered-read.js";
 import { projectionQueryParams } from "../../../ir/plan/index.js";
 import type { ReadMask } from "../../../ir/plan/mask-points.js";
+import { projectionReadTakesCurrentUser } from "../../../ir/plan/read-principal.js";
+import { queryProjectionRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import { rowScopeDiscriminator } from "../../../ir/plan/row-scope.js";
 import type {
   EnrichedAggregateIR,
@@ -93,11 +95,17 @@ import {
   valueObjectPool,
 } from "../../../ir/util/reachable-types.js";
 import { mapExprChildren, walkExprDeep } from "../../../ir/util/walk.js";
-import { wireCode, wireFixedDetail, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
+import {
+  reasonPhrase,
+  wireCode,
+  wireFixedDetail,
+  wireStatus,
+  wireTitle,
+} from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { plural, snake } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { wireToDomainExpr, zodFor } from "./routes-builder.js";
+import { requiredParam, wireToDomainExpr, zodFor } from "./routes-builder.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -460,7 +468,7 @@ export function buildQueryProjectionsFile(
     if (params.length > 0) {
       lines.push(`const ${T}Query = z.object({`);
       for (const param of params) {
-        lines.push(`  ${param.name}: ${zodFor(param.type, "query")},`);
+        lines.push(`  ${param.name}: ${requiredParam(zodFor(param.type, "query"), param.type)},`);
       }
       lines.push(`}).openapi("${T}Query");`);
     }
@@ -651,6 +659,11 @@ function emitQueryProjectionRoute(
   out.push(
     `      200: { description: "OK", content: { "application/json": { schema: ${T}Response } } },`,
   );
+  for (const status of queryProjectionRouteStatuses(p, ctx)) {
+    out.push(
+      `      ${status}: { description: ${JSON.stringify(reasonPhrase(status))}, content: { "application/problem+json": { schema: ${TS.ProblemDetails} } } },`,
+    );
+  }
   out.push(`    },`);
   out.push(`  }),`);
   const gate = p.query!.requires;
@@ -972,10 +985,10 @@ function emitQueryProjectionRoute(
   body.push(`    const repo = new ${source}Repository(db, events);`);
   // Argument order matches the synthesised find's signature: the projection's
   // declared params, then the trailing `currentUser` a principal-reading
-  // predicate adds — the same order `findQueryMethod` emits.
+  // `where` adds — the same order `findQueryMethod` emits.
   const projArgs = [
     ...params.map((param) => wireToDomainExpr(param.name, param.type, ctx)),
-    ...(usesUser ? ["currentUser"] : []),
+    ...(projectionReadTakesCurrentUser(p) ? ["currentUser"] : []),
   ];
   body.push(`    const rows = await repo.${N.stem(p.name)}(${projArgs.join(", ")});`);
   // Bulk-load every `join` follow (dependency-ordered), then project.  Each
@@ -994,9 +1007,15 @@ function emitQueryProjectionRoute(
     // An optional join reference (`join V as v on o.vault`, `vault: V id?`)
     // is absent on some rows; only present ids are loaded.
     const optionalRef = join.idRef.kind === "member" && join.idRef.memberType.kind === "optional";
-    const idsSource = optionalRef
+    const refs = optionalRef
       ? `${joinIdsSource(join.idRef, aliasMap)}.filter((x) => x != null)`
       : joinIdsSource(join.idRef, aliasMap);
+    // A row's `tenantId` is a plain string: it names a registry row only when it
+    // is a uuid; anything else matches none and must not reach the id column.
+    const idsSource =
+      join.idRef.kind === "member" && !isIdRef(join.idRef.memberType)
+        ? uuidRefs(refs, aux.aggName)
+        : refs;
     const port = joinPorts.get(join.alias);
     if (port) {
       const read = `${mapVar}Read`;
@@ -1063,7 +1082,12 @@ function emitQueryProjectionRoute(
     // SHORTHAND (no `select`): the row IS the source aggregate's wire shape, so
     // serialise each source row through the repository's `toWire` (the same
     // projection the aggregate's own read routes use) — no per-field mapping.
-    body.push(`    const projected = rows.map((r) => repo.toWire(r));`);
+    // A base's `toWire` answers the tagged row of the concrete; parsing it
+    // through the declared row keeps the base's own fields.
+    const serialised = projectionSourceAggregate(p, ctx)?.isAbstract
+      ? `${T}Row.parse(repo.toWire(r))`
+      : "repo.toWire(r)";
+    body.push(`    const projected = rows.map((r) => ${serialised});`);
   } else {
     const projectedFields = (p.query!.selects ?? [])
       .map((s) => {
@@ -1618,6 +1642,15 @@ function joinAbsentGuard(expr: ExprIR, aliasMap: Map<string, JoinAlias>): string
   });
   const conds = [...binds, ...hidden];
   return conds.length === 0 ? null : conds.join(" || ");
+}
+
+function isIdRef(t: TypeIR): boolean {
+  return t.kind === "id" || (t.kind === "optional" && t.inner.kind === "id");
+}
+
+/** The uuid-shaped values of `refs`, branded as `aggName` ids. */
+function uuidRefs(refs: string, aggName: string): string {
+  return `${refs}.filter((x) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(x))).map((x) => ${T.Ids}.${aggName}Id(String(x)))`;
 }
 
 /** Every id a join's bulk load reads: its key off the source rows, or off the

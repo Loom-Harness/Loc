@@ -57,6 +57,12 @@ export interface PackManifest {
   /** The pack's shell draws the crash panel (correlation id + reload), so its
    *  chrome joins the catalog. */
   crashPanel?: boolean;
+  /** The JS expression the pack's form declarations leave the react-hook-form
+   *  control under (`form.control` for a pack that keeps the `form` object;
+   *  omitted means a destructured `control`).  Read by the inputs the
+   *  generator renders itself rather than through a `field-input-*`
+   *  template. */
+  formControl?: string;
   /** Pack family name — informational, e.g. "mantine", "shadcn",
    *  "coreComponents".  Used in error messages; resolution is by
    *  directory layout, not by this field. */

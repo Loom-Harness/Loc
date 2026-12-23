@@ -62,6 +62,13 @@ export const CHROME_MESSAGES: Record<string, string> = {
   // `Apps {}`'s landmark name.  The app labels inside it are the gateway's,
   // fetched at run time, so they are not this ui's to translate.
   [chromeKey("apps")]: "Apps",
+  // `OrgSwitch`'s own words.
+  [chromeKey("switchTenant")]: "Switch tenant",
+  [chromeKey("yourTenants")]: "Your orgs",
+  [chromeKey("supportAccess")]: "Support access",
+  [chromeKey("searchTenants")]: "Search tenants",
+  [chromeKey("accessReason")]: "Access reason",
+  [chromeKey("enterTenant")]: "Enter",
   [chromeKey("previous")]: "Previous",
   [chromeKey("next")]: "Next",
   [chromeKey("filter")]: "Filter",
@@ -120,6 +127,9 @@ export const CHROME_MESSAGES: Record<string, string> = {
   // The body of a page that declares none, on the targets that draw a
   // placeholder for it (`HAND_BUILT_FORM_SENTENCES.rowsAndGuards`).
   [chromeKey("emptyPage")]: "Empty page",
+  // What an `InstanceView` shows when its read fails or answers nothing.
+  [chromeKey("instanceLoadFailed")]: "Couldn't load this record.",
+  [chromeKey("instanceMissing")]: "No record matches that id.",
 };
 
 /** The chrome names an operation dialog's two dismissing controls carry, given
@@ -615,6 +625,14 @@ export type ChromeContribution =
 export const CHROME_BY_PRIMITIVE: Record<string, ChromeContribution> = {
   Loader: [entry("loading")],
   Apps: [entry("apps")],
+  OrgSwitch: [
+    entry("switchTenant"),
+    entry("yourTenants"),
+    entry("supportAccess"),
+    entry("searchTenants"),
+    entry("accessReason"),
+    entry("enterTenant"),
+  ],
   // Every shipped pack's grid renders the pager unconditionally; the per-column
   // filter input rides `hasFilters`, so the placeholder is contributed only when
   // a column is actually filterable — the SAME predicate the emitter gates that
@@ -637,6 +655,7 @@ export const CHROME_BY_PRIMITIVE: Record<string, ChromeContribution> = {
   // The form-built pickers spell the SAME placeholder, but they are not here —
   // a form primitive must not FLIP i18n on (see `FORM_CHROME`).
   SelectField: [entry("selectPlaceholder")],
+  InstanceView: [entry("instanceLoadFailed"), entry("instanceMissing")],
 };
 
 /** Resolve a primitive's chrome contribution against the call node that
