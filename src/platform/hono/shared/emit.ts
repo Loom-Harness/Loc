@@ -191,6 +191,7 @@ import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import {
   announcedReadModels,
+  noticeBackplane,
   readModelNotices,
   workflowNotices,
 } from "../../../ir/plan/read-model-notices.js";
@@ -1930,7 +1931,11 @@ export function generateTypeScriptForContexts(
   // module reads no `db` at all — `realtimeTee(inner)` decorates a dispatcher and
   // `realtimeRoutes()` takes no handle — so the wire is adapter-independent.
   {
-    const realtimeFile = buildRealtimeFile(merged, system.sys);
+    const realtimeFile = buildRealtimeFile(
+      merged,
+      system.sys,
+      !!noticeBackplane(channelBindings, system.deployable.name),
+    );
     if (realtimeFile) out.set(NODE_FILES.realtime, realtimeFile);
   }
 
@@ -2666,6 +2671,9 @@ export function generateTypeScriptForContexts(
     // the in-process dispatcher.
     hasChannels,
     hasChannelConsumers,
+    noticeBackplane: contexts.some((c) => announcedReadModels(c, system.sys).length > 0)
+      ? noticeBackplane(channelBindings, system.deployable.name)
+      : undefined,
     // A native run (`npm run dev`) listens on the deployable's declared
     // port; the image sets PORT to its container port.
     nativePort: system.deployable.port,
@@ -3212,6 +3220,8 @@ interface ProjectEntryConfig {
   readonly oidc: boolean;
   readonly hasTimers: boolean;
   readonly hasChannels: boolean;
+  /** The replicas pass completion notices over this binding (`noticeBackplane`). */
+  readonly noticeBackplane?: { csName: string; subject: string };
   readonly hasChannelConsumers: boolean;
   readonly nativePort: number;
   /** A timer tick carried by a channel this deployable binds to a broker is
@@ -3328,6 +3338,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     hasTimers,
     hasChannels,
     hasChannelConsumers,
+    noticeBackplane: backplane,
     timerTicksOverBroker,
     inProcessDispatcherEmitted,
     projectionTeeEmitted,
@@ -3575,7 +3586,13 @@ const inProcessBroker = opts.infra === "in-process" ? ${T.createInProcessTranspo
 const channelTransports = ${T.createChannelTransports}(
   opts.channelTransport ?? (inProcessBroker && (() => inProcessBroker)),
 );
-`
+${
+  backplane
+    ? // Before the port opens: a notice published ahead of the subscription
+      // would not come back to this replica.
+      `await ${ref(tsNamed("~/host/realtime", "connectNoticeBackplane"))}(channelTransports.get(${JSON.stringify(backplane.csName)})!, ${JSON.stringify(backplane.subject)});\n`
+    : ""
+}`
           : ""
       }const app = ${
         hasChannels

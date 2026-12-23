@@ -63,3 +63,22 @@ export function announcedReadModels(
 ): string[] {
   return [...readModelNotices(ctx, sys), ...workflowNotices(ctx, sys)].map((m) => m.name);
 }
+
+/** How the replicas of one deployable pass completion notices to each other: a
+ *  listed redis broadcast `channelSource` (every replica receives a redis
+ *  publish; a kafka broadcast has one group per deployable), on a subject of the
+ *  deployable's own, so no other application's gates ever see its notices. */
+export function noticeBackplane(
+  bindings: readonly {
+    csName: string;
+    transport: string;
+    delivery: string;
+    address: string;
+  }[],
+  deployableName: string,
+): { csName: string; subject: string } | undefined {
+  const binding = bindings.find((b) => b.transport === "redis" && b.delivery === "broadcast");
+  return (
+    binding && { csName: binding.csName, subject: `${binding.address}.notices.${deployableName}` }
+  );
+}

@@ -489,7 +489,14 @@ case "Shipment.updated":
   qc.invalidateQueries({ queryKey: ["workflow_instances","shipment"] });
 ```
 
-A notice is under the gates of the read: the projection's `requires` and the read gates of the events it folds, or the workflow's `requires`. A caller those refuse receives nothing. A tenant's row or instance reaches only that org's browsers. A notice reaches the browsers connected to the process that ran the fold.
+A notice is under the gates of the read: the projection's `requires` and the read gates of the events it folds, or the workflow's `requires`. A caller those refuse receives nothing. A tenant's row or instance reaches only that org's browsers. A notice reaches every replica's browsers when the deployable lists a redis broadcast `channelSource`: the replicas pass notices to each other on a subject of the deployable's own (`noticeBackplane`), whatever that channel carries.
+
+```ts
+// host/boot.ts
+await connectNoticeBackplane(channelTransports.get("liveBus")!, "shop.orders.live.notices.d");
+```
+
+Without one a notice reaches only the browsers connected to the replica that did the work, and the validator warns (`loom.ui-event-single-replica`).
 
 ## Browser listeners across replicas
 

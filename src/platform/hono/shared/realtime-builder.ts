@@ -51,6 +51,8 @@ import { noticeType } from "../../../util/read-model-notice.js";
 export function buildRealtimeFile(
   ctx: EnrichedBoundedContextIR,
   sys: Pick<SystemIR, "tenancy" | "uis"> | undefined,
+  /** The deployable's replicas pass notices over a broker (`noticeBackplane`). */
+  backplane = false,
 ): string | null {
   const types = [...realtimeEventTypes(ctx)].sort();
   const projections = readModelNotices(ctx, sys);
@@ -84,27 +86,59 @@ export function buildRealtimeFile(
   ];
   const admitted = gates.length === 0 ? sent : withAdmission(sent, ctx, gates, plan.tenantScoped);
   if (notices.length === 0) return admitted;
-  const announcing = withNotices(admitted, plan.tenantScoped);
+  const announcing = withNotices(admitted, plan.tenantScoped, backplane);
   return workflows.length === 0 ? announcing : withWorkflowNotices(announcing);
 }
 
 /** Read-model completion notices (\`on <Projection>.updated\`): the row's key,
  *  to the tenant's room when the row is a tenant's, else to every subscriber. */
-function withNotices(source: string, tenantScoped: boolean): string {
+function withNotices(source: string, tenantScoped: boolean, backplane: boolean): string {
   const send = tenantScoped
     ? `  const to = row.tenant === undefined ? subscribers : (rooms.get(row.tenant) ?? []);
   for (const s of to) s(frame);`
     : `  for (const s of subscribers) s(frame as unknown as Events.DomainEvent);`;
-  const helper = `/** A folded projection finished a row: its key and nothing else.  A browser
- *  reads the row through the authorised read. */
-export function publishNotice(type: string, row: { key: string; tenant?: string } | undefined): void {
+  const deliver = `function ${backplane ? "deliverNotice" : "publishNotice"}(type: string, row: { key: string; tenant?: string } | undefined): void {
   if (row === undefined) return;
   const frame = { type, key: row.key };
 ${send}
 }
 
 `;
-  return source.replace("/** Dispatcher decorator:", () => `${helper}/** Dispatcher decorator:`);
+  const doc = `/** A folded projection finished a row: its key and nothing else.  A browser
+ *  reads the row through the authorised read. */
+`;
+  const helper = backplane
+    ? `/** Set once boot has subscribed: every replica, this one included, receives
+ *  what is published here. */
+let forward: ((type: string, row: { key: string; tenant?: string }) => Promise<void>) | undefined;
+
+export async function connectNoticeBackplane(transport: ChannelTransport, subject: string): Promise<void> {
+  await transport.subscribe(subject, null, async (envelope) => {
+    deliverNotice(envelope.type, envelope.data as { key: string; tenant?: string });
+  });
+  forward = (type, row) =>
+    transport.publish(subject, { type, data: row } as unknown as LoomEventEnvelope);
+}
+
+${deliver}${doc}export function publishNotice(type: string, row: { key: string; tenant?: string } | undefined): void {
+  if (row === undefined) return;
+  if (forward === undefined) return deliverNotice(type, row);
+  // A broker that refuses the publish still leaves this replica's browsers told.
+  void forward(type, row).catch(() => deliverNotice(type, row));
+}
+
+`
+    : `${doc}export ${deliver}`;
+  const announced = source.replace(
+    "/** Dispatcher decorator:",
+    () => `${helper}/** Dispatcher decorator:`,
+  );
+  return backplane
+    ? announced.replace(
+        'import type * as Events from "./events";',
+        'import type { ChannelTransport, LoomEventEnvelope } from "./channels";\nimport type * as Events from "./events";',
+      )
+    : announced;
 }
 
 /** A workflow's notice travels through the dispatcher, which holds it until the

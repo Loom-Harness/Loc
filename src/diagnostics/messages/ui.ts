@@ -105,6 +105,8 @@ export const messages = {
     "belongs to it.  Put `notFound:` on the ui's frame.",
   "loom.ui-event-single-replica": (p: { ui: unknown; event: unknown }) =>
     `ui '${p.ui}' listens to '${p.event}', which no broadcast channel bound to a broker carries, so it reaches only the browsers connected to the replica that raised it.  With more than one replica, carry it on a \`delivery: broadcast\` channel, bind that channel to a broker storage with a \`channelSource\`, and list it in the deployable's \`channels:\`.`,
+  "loom.ui-event-single-replica#notice": (p: { ui: unknown; name: unknown; deployable: unknown }) =>
+    `ui '${p.ui}' listens for updates of '${p.name}', and deployable '${p.deployable}' lists no redis broadcast \`channelSource\`, so a completion notice reaches only the browsers connected to the replica that did the work.  With more than one replica, bind a \`delivery: broadcast\` channel to a redis storage with a \`channelSource\` and list it in the deployable's \`channels:\`.`,
   // ----------------------------------------------------------------------
   // src/language/validators/a11y.ts
   // ----------------------------------------------------------------------
