@@ -126,7 +126,7 @@ import {
   AUDIT_RECORDS_PK,
   AUDIT_RECORDS_TABLE,
 } from "../util/audit-records-table.js";
-import { builtinAggregate, keepsRowsInRuntimeTable } from "../util/builtin-aggregates.js";
+import { builtinIndexesOf, keepsRowsInRuntimeTable } from "../util/builtin-aggregates.js";
 import { OUTBOX_PENDING_PREDICATE } from "../util/channels.js";
 import {
   legacyWorkflowStateTableName,
@@ -4384,14 +4384,6 @@ function applyManualIndexes(tables: readonly TableShape[], specs: readonly Manua
     if (table.indexes.some((i) => i.name === name)) continue;
     table.indexes.push({ name, table: table.name, columns, unique: false });
   }
-}
-
-/** The indexes a built-in aggregate with a table of its own declares, as the
- *  manual indexes of an authored one. */
-function builtinIndexesOf(agg: AggregateIR): ManualIndexIR[] {
-  const store = agg.builtin ? builtinAggregate(agg.name)?.store : undefined;
-  if (store?.kind !== "context") return [];
-  return store.indexes.map((columns) => ({ entity: agg.name, columns }));
 }
 
 /** Derived tenant read indexes (docs/tenancy.md): an aggregate whose generated
