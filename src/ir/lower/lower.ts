@@ -515,7 +515,8 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
     } else if (isValueObject(m))
       rootValueObjects.push({ ...lowerValueObject(m, rootEnv), systemLevel: true });
     else if (isEnumDecl(m)) rootEnums.push({ ...lowerEnum(m), systemLevel: true });
-    else if (isPayloadDecl(m)) rootPayloads.push(lowerPayload(m, rootEnv));
+    else if (isPayloadDecl(m))
+      rootPayloads.push({ ...lowerPayload(m, rootEnv), systemLevel: true });
     else if (isComponent(m)) components.push(lowerComponent(m));
     else if (isRequirement(m)) requirements.push(lowerRequirement(m));
     else if (isLanguageDecl(m)) language.push(...lowerLanguage(m));
@@ -1568,11 +1569,14 @@ function lowerContext(
   // The built-in declarations a context sees lower after its own members, into
   // its own IR (`builtin-libraries.ts`).
   const builtins = new Set(builtinsFor(ctx));
+  // A built-in type or record is the same declaration in every context that
+  // sees it, so no one context owns it (`loom.hosted-type-name-collision`).
+  const originOf = (m: AstNode): { builtin?: true } => (builtins.has(m) ? { builtin: true } : {});
   for (const m of contextMembers(ctx)) {
-    if (isEnumDecl(m)) enums.push(lowerEnum(m));
-    else if (isValueObject(m)) valueObjects.push(lowerValueObject(m, env));
+    if (isEnumDecl(m)) enums.push({ ...lowerEnum(m), ...originOf(m) });
+    else if (isValueObject(m)) valueObjects.push({ ...lowerValueObject(m, env), ...originOf(m) });
     else if (isEventDecl(m)) events.push(lowerEvent(m, env));
-    else if (isPayloadDecl(m)) payloads.push(lowerPayload(m, env));
+    else if (isPayloadDecl(m)) payloads.push({ ...lowerPayload(m, env), ...originOf(m) });
     else if (isAggregate(m)) {
       const agg = lowerAggregate(
         m,
