@@ -116,12 +116,12 @@ const ALLOWLIST = new Set<string>([
   // only so the error lands on the keyword, and a model that writes it is
   // refused (`loom.removed-as-tenant`), so showcase.ddd cannot.
   "AsTenantStmt",
-  // A deployable's `tenant:` source and a test's `in { org }` line name an org
+  // A deployable's `tenant:` source and a test's `in { tenant }` line name a tenant
   // of a tenant registry, which showcase.ddd does not declare; the corpus
   // fixtures tenant-source.ddd and tenant-source-path.ddd and their wire
   // goldens exercise them on node.
   "TenantSource",
-  "TestOrgContext",
+  "TestTenantContext",
   "TestInEntry",
   // `advance <duration>` renders on the live targets only, and showcase.ddd
   // replays its suite on frozen backends too; the corpus fixture test-clock.ddd
@@ -129,7 +129,7 @@ const ALLOWLIST = new Set<string>([
   "TestAdvance",
   // `fail send`, the same way (corpus fixture test-delivery.ddd).
   "TestFailSend",
-  // `with organizationContext.org = x { … }` needs `tenancy by` too; the corpus
+  // `with currentTenant = x { … }` needs `tenancy by` too; the corpus
   // fixture tenant-with.ddd and its wire golden exercise it on node.
   "WithStmt",
   // No stdlib macro declares an `int` parameter, and macros cannot be defined
@@ -374,7 +374,7 @@ const SHOWCASE_EXCLUDED_PRIMITIVES: ReadonlySet<string> = new Set([
   // driven-primitive census and the `instance-view-ui` behavioral fixture.
   "InstanceView",
   // OrgSwitch renders on React with the shadcn pack only, in a tenancy with a
-  // membership.  Covered by `test/ir/org-switch.test.ts` and the `org-switch-ui`
+  // membership.  Covered by `test/ir/tenant-switch.test.ts` and the `tenant-switch-ui`
   // behavioral fixture.
   "OrgSwitch",
 ]);

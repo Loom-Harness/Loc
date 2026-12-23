@@ -10,7 +10,7 @@ system S {
   roles { admin }
   user { id: string  role: string }
   subdomain Sub { context C has handlers {
-    aggregate Thing has crud { name: string }
+    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
   } }
   api SubApi has routes(of: Sub)
   ui WebApp {

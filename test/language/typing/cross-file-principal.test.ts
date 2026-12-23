@@ -34,7 +34,7 @@ system Erp {
 
 const HR = `subdomain People {
   context Hr {
-    aggregate Employee {
+    aggregate Employee is optimisticallyConcurrent {
       title: string
       derived pay: Cost = Cost { amount: 1.0, currency: "USD" }
       operation promote() requires currentUser.permissions.contains("people.manage") {

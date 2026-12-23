@@ -18,8 +18,8 @@ system H {
   subdomain S {
     tenancy using Org
     context Desk has handlers {
-      aggregate Org { name: string }
-      aggregate Ticket is tenantOwned has crud { title: string }
+      aggregate Org is optimisticallyConcurrent { name: string }
+      aggregate Ticket is tenantOwned, optimisticallyConcurrent has crud { title: string }
     }
   }
   api A has routes(of: S)

@@ -2,7 +2,7 @@ import { descriptorFor, factsFor } from "../../platform/metadata.js";
 import { defaultErrorStatus, STRUCTURAL_CONFLICT_ERRORS } from "../../util/error-defaults.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
 import { plural, repositoryName, setDeclaredPlurals, snake } from "../../util/naming.js";
-import { PRINCIPAL_OPERATING_ORG } from "../../util/principal.js";
+import { PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
 import { isKeyLookupOp, retrievalBaseName } from "../../util/repository-contract.js";
 import { defaultInterfaceFor } from "../../util/source-types.js";
 import {
@@ -76,7 +76,7 @@ import { nullSafeFilter } from "../util/null-safe-filter.js";
 import { pagedRunFindName, pagedRunReadsList, pagedRunStmt } from "../util/paged-run.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { composeRowScope, rowScope, tenancySlot } from "../util/row-scope.js";
-import { tenancyOfContext, tenancyViews } from "../util/tenancy-view.js";
+import { refuseTenancyRead, tenancyOfContext, tenancyViews } from "../util/tenancy-view.js";
 import {
   buildDenyFilter,
   buildRegistryMemberRead,
@@ -236,23 +236,6 @@ function foldStructuralStatuses(apis: readonly ApiIR[]): Record<string, number> 
     structuralErrorStatuses[name] = code;
   }
   return structuralErrorStatuses;
-}
-
-/** Make reading `tenancy` off the declared system throw.  The type refuses it
- *  already, but a plain-JavaScript caller of the compiled output would read
- *  `undefined`, which every tenant fact takes for "this system has no tenancy".
- *  The property isn't enumerable, so a view (`{ ...sys, tenancy }`) replaces it. */
-function refuseTenancyRead(sys: EnrichedDeclaredSystemIR): EnrichedDeclaredSystemIR {
-  return Object.defineProperty(sys, "tenancy", {
-    enumerable: false,
-    configurable: true,
-    get(): never {
-      throw new Error(
-        `system '${sys.name}' is the declared one and has no single tenancy; ` +
-          "take a view of it (`deployableView`, src/ir/util/tenancy-view.ts)",
-      );
-    },
-  });
 }
 
 /** Enrich `sys` once per tenancy that sees it (`tenancyViews`), so every
@@ -597,7 +580,7 @@ function assignMigrationsOwner(
 // Under `tenancy using <Registry>`, the registry aggregate is
 // self-keyed: its "tenant" IS its own primary key (`tenantId ≡ <Registry>.id`).
 // Every read of the registry must therefore be scoped to the caller's own
-// org — `this.id == currentUser.<claim>` — a predicate the author never
+// tenant — `this.id == currentUser.<claim>` — a predicate the author never
 // writes; it falls out of the tenancy declaration as a DERIVED type link.
 //
 // Derived here (the auto-`findAll` analog: a synthesized addition in the one
@@ -635,8 +618,8 @@ function applyFoldTenancy(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdom
   };
 }
 
-/** Under a tenancy a workflow's instance rows carry the org that started them
- *  and are keyed by (org, correlation key) (`workflowInstanceRowScope`,
+/** Under a tenancy a workflow's instance rows carry the tenant that started them
+ *  and are keyed by (tenant, correlation key) (`workflowInstanceRowScope`,
  *  `src/ir/plan/route-scope.ts`).  Recorded here because a backend emitting one
  *  context sees neither the system's `tenancy` nor its role catalogue.  A
  *  context a frozen backend hosts is left alone: its emitters key an instance
@@ -669,9 +652,9 @@ function applyWorkflowTenancy(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSu
 function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
   const tenancy = sys.tenancy;
   if (!tenancy) return m;
-  // A tenancy whose deployables all name the org by header or path has no
-  // claim: the registry is scoped to the operating org instead.
-  const member = tenancy.claimField || PRINCIPAL_OPERATING_ORG;
+  // A tenancy whose deployables all name the tenant by header or path has no
+  // claim: the registry is scoped to the operating tenant instead.
+  const member = tenancy.claimField || PRINCIPAL_OPERATING_TENANT;
   const claimType: TypeIR | undefined = tenancy.claimField
     ? sys.user?.fields.find((f) => f.name === tenancy.claimField)?.type
     : { kind: "primitive", name: "string" };
@@ -693,7 +676,7 @@ function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): Enriched
         // Incompatible claim type: derive nothing — IR validation rejects
         // the model (`loom.tenancy-claim-type-mismatch`).
         if (tenancy.claimField && tenancyClaimBinding(claimType) === "mismatch") return agg;
-        // The system principal in a frame with no org reads (and writes) every
+        // The system principal in a frame with no tenant reads (and writes) every
         // registry row (#7368 Q14); it renders where every host of the registry
         // is a live target, so a frozen host keeps the scope it was locked with.
         const selfScope = (r: typeof agg, ctxName: string): ExprIR => {
@@ -723,13 +706,13 @@ function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): Enriched
   };
 }
 
-/** With a membership, a caller also READS the registry row of every org they
- *  hold an active membership in, from any operating org (#7368 Q12): the
+/** With a membership, a caller also READS the registry row of every tenant they
+ *  hold an active membership in, from any operating tenant (#7368 Q12): the
  *  registry's tenancy slot gains `|| exists <Member> …`
- *  (`buildRegistryMemberRead`).  A write still loads only the operating org's
+ *  (`buildRegistryMemberRead`).  A write still loads only the operating tenant's
  *  row (or one the write rung admits): the write scope is the slot as it stood
  *  before the widening, so a gate reading `currentUser.role` reads the role in
- *  that row's org (Q8).  Runs after the policy composition, which leaves the
+ *  that row's tenant (Q8).  Runs after the policy composition, which leaves the
  *  slot holding the floor and any rung, and before `deny`, whose write
  *  sentinel it keeps. */
 function applyRegistryMemberRead(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
@@ -1724,7 +1707,7 @@ function tailBindType(stmt: WorkflowStmtIR): TypeIR | undefined {
     case "resource-call":
     case "send":
     case "with-user":
-    case "with-org":
+    case "with-tenant":
       return undefined;
     default: {
       const _exhaustive: never = stmt;
@@ -2293,7 +2276,7 @@ function resolveFieldAccess(f: FieldIR): FieldIR {
  *  create/update inputs — a mass-assignment surface.  Promote a stamp target
  *  that's still create-writable (`editable`/`immutable`) to `managed`: dropped
  *  from create/update input by `forCreateInput`/`forUpdateInput` yet kept in
- *  reads (`forApiRead` includes `managed`).  The `auditable` macro
+ *  reads (`forApiRead` includes `managed`).  The `timestamped` / `attributed` macro
  *  already declares its columns `managed`; this closes the gap for a
  *  hand-declared field targeted by a hand-written / capability `stamp`.  A
  *  field the user already narrowed (`internal`/`secret`/`token`/`managed`) is

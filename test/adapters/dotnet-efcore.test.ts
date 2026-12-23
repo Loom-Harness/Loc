@@ -24,7 +24,7 @@ const SRC = `
 system Sys {
   subdomain Sales {
     context Orders {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         name: string
       }
       criterion OrdersByName(name: string) of Order = this.name == name
@@ -116,7 +116,7 @@ describe("efcore PersistenceAdapter (real)", () => {
         subdomain Cat {
           context Catalog {
             enum Vis { Private, Public }
-            aggregate Project {
+            aggregate Project is optimisticallyConcurrent {
               displayName: string
               visibility: Vis
               createdAt: datetime

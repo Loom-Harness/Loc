@@ -17,7 +17,7 @@ const SOURCE = `
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         status: string
         operation place() {
           precondition status == "Draft"
@@ -49,7 +49,7 @@ system Acme {
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment has crud {
+      aggregate Shipment is optimisticallyConcurrent, has crud {
         orderRef: Orders.Order id
         status: string
       }

@@ -19,7 +19,7 @@ const TWO_SYSTEMS = /declares \d+ 'system/;
 // `theme` member — its presence is what makes the composition check run.
 const project = (name: string) => `
   system ${name} {
-    subdomain M${name} { context C${name} { aggregate A { x: int } } }
+    subdomain M${name} { context C${name} { aggregate A is optimisticallyConcurrent { x: int } } }
   }
   theme { primary: "#112233" }
 `;

@@ -266,7 +266,7 @@ export const ROWS_E: Record<string, SlotRow> = {
     resolves: "loom.test-duration-verb",
     fixture: fx(
       `system S {
-  subdomain D { context C has handlers { aggregate Note has crud { text: string } } }
+  subdomain D { context C has handlers { aggregate Note is optimisticallyConcurrent, has crud { text: string } } }
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -282,7 +282,7 @@ language D { term Note { plural: Notes } }`,
     fixture: fx(
       `system S {
   subdomain D { context C has handlers {
-    aggregate Note has crud { text: string }
+    aggregate Note is optimisticallyConcurrent, has crud { text: string }
     event Marked { note: Note id }
     command Stamp { note: Note id }
     commandHandler StampHandler(cmd: Stamp) { let n = Note.get(cmd.note) }

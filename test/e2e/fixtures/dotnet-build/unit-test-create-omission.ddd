@@ -49,11 +49,11 @@ system UnitTestOmission {
         }
       }
 
-      aggregate Agent has crud {
+      aggregate Agent is optimisticallyConcurrent, has crud {
         name: string
       }
 
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         code: string
         // plain optionals: no factory default
         note: string?

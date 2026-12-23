@@ -1,6 +1,6 @@
 # 11. Capabilities, filters & stamps
 
-A `capability` is a **pure typed mixin** — a named bundle of *fields* + a query `filter` + lifecycle `stamp`s + save-time `precondition`s that an aggregate (or every aggregate in a context) opts into with `is <Cap>` in its declaration header. The two building blocks are also usable directly on an aggregate or context: `filter <expr>` AND-s a predicate into every read of the host, and `stamp onCreate|onUpdate { … }` runs assignments at the persistence boundary. Five capabilities ship built in — `auditable`, `softDeletable`, `tenantOwned`, `tenantRegistry`, and `versioned` (applied to every aggregate by default) — alongside the `softDelete` / `softDeleteByDefault` / `crud` operation macros. Reach for this chapter when you want a cross-cutting read rule, automatic audit/tenant stamping, or to bundle either into a reusable opt-in.
+A `capability` is a **pure typed mixin** — a named bundle of *fields* + a query `filter` + lifecycle `stamp`s + save-time `precondition`s that an aggregate (or every aggregate in a context) opts into with `is <Cap>` in its declaration header. The two building blocks are also usable directly on an aggregate or context: `filter <expr>` AND-s a predicate into every read of the host, and `stamp onCreate|onUpdate { … }` runs assignments at the persistence boundary. Six capabilities ship built in — `timestamped`, `attributed`, `softDeletable`, `tenantOwned`, `tenantRegistry`, and `versioned` (applied to every aggregate by default) — alongside the `softDelete` / `softDeleteByDefault` / `crud` operation macros. Reach for this chapter when you want a cross-cutting read rule, automatic audit/tenant stamping, or to bundle either into a reusable opt-in.
 
 > **Grammar:** `Capability`, `CapabilityMember`, `FilterDecl`, `StampDecl`, `StampEvent`, `SavePrecondition`, `SavePreconditionEvent`, `DeclHeader`, `SelfType` (`Self id`), `IgnoringClause` · **Validators:** `loom.unknown-capability`, `loom.unknown-macro`, `loom.macro-word-mismatch`, `loom.removed-with-header`, `loom.removed-implements`, `loom.capability-host-invalid`, `loom.self-outside-capability`, `loom.criterion-not-selectable`, `loom.context-filter-no-principal`, `loom.stamp-principal-without-auth`, `loom.stamp-on-event-sourced-invalid`, `loom.stamp-read-before-flush`, `loom.save-precondition-expr-invalid` / `-token-ambiguous` / `-unknown-error`, `loom.softdelete-field-collision`, `loom.version-field-collision`, `loom.filter-bypass-unknown-capability` / `-no-filter`, `loom.ignoring-clause-placement`, `loom.tenant-owned-without-tenancy` / `loom.tenant-owned-claim-type` / `loom.tenant-registry-authored`, `loom.audit-history-ungated` · **Docs:** [`../capabilities.md`](../capabilities.md), [`../tenancy.md`](../tenancy.md), [`../scaffold-macros.md`](../scaffold-macros.md)
 
@@ -25,7 +25,7 @@ system Shop {
 
   subdomain D {
     context Sales {
-      aggregate Order is tenantScoped has crud {  // gains the fields, the filter, AND the stamps
+      aggregate Order is tenantScoped, optimisticallyConcurrent has crud {  // gains the fields, the filter, AND the stamps
         subject: string
         total: decimal
       }
@@ -182,7 +182,7 @@ def _stamp_on_update(self) -> None:
 A stamp belongs to its host: one declared on an aggregate (directly or through a capability it implements) stamps only that aggregate's rows, and a context-level stamp stamps every aggregate in the context. Because `this` is in scope, a stamp value may read the host's fields, derived values and `function`s; it is evaluated against the instance being persisted:
 
 ```ddd
-aggregate Ticket {
+aggregate Ticket is optimisticallyConcurrent {
   priority: Priority
   dueAt: datetime managed
   function slaHours(): int = match { priority == Urgent => 4, else => 72 }
@@ -269,7 +269,7 @@ Validation:
 `observe onCreate|onUpdate|onDelete [, …] [when <expr>] { … }` runs after the write of its join points, in the save's transaction, as an aggregate, context or capability member. Inside, `this` is the row after the write, `persisted` the row before it, with `command`, `currentUser` and `now()`. A failing observer fails the command.
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   name: string
   qty: int
   observe onCreate, onUpdate when qty > 2 {
@@ -282,8 +282,8 @@ aggregate Order {
 An observer appends a row with `X.create(…)` written as a statement of its own, with the same positional or named arguments as any factory call. The row is built by `X`'s factory (its defaults, create body and invariants run) and written by `X`'s repository on the observed save's transaction, after the observed write, so a refused row fails the command and rolls the write back with it. Only an aggregate that refuses every update and delete (`is appendOnly`) takes an appended row.
 
 ```ddd
-aggregate Ledger is appendOnly { note: string  qty: int  create(note: string, qty: int) { } }
-aggregate Order has crud {
+aggregate Ledger is appendOnly, optimisticallyConcurrent { note: string  qty: int  create(note: string, qty: int) { } }
+aggregate Order is optimisticallyConcurrent, has crud {
   title: string
   qty: int
   observe onUpdate when qty != persisted.qty { Ledger.create(note: title, qty: qty) }
@@ -318,11 +318,11 @@ private async _writeAppended(rows: readonly Ledger[], pendingEvents: ReturnType<
 An observer also reads the invocation its write runs in. `command.name` is the entry invoked: the handler a route names, else `create`, `destroy`, the operation, the workflow, or `<Workflow>.<Event>` for a reactor. `command.id` is one uuid per invocation, shared by every row it writes, and `command.isPublic` is true for every entry (a request's caller, or the system principal an event runs as) and false for a write no entry makes, such as a first-boot seed. `currentUser.copy` is the copy of the caller as json ([the copy of the caller](../auth.md#the-copy-of-the-caller--principalcopy)), or null when no principal is bound. Neither name means anything outside an `observe` body: `command` is an unknown name there and `copy` is not a claim.
 
 ```ddd
-aggregate Trail is appendOnly {
+aggregate Trail is appendOnly, optimisticallyConcurrent {
   action: string  cmd: string  actor: json?
   create(action: string, cmd: string, actor: json?) { }
 }
-aggregate Order has crud {
+aggregate Order is optimisticallyConcurrent, has crud {
   title: string
   observe onCreate, onUpdate, onDelete when command.isPublic {
     Trail.create(action: command.name, cmd: command.id, actor: currentUser.copy)
@@ -357,14 +357,13 @@ Validation:
 - an event-sourced aggregate (`persistedAs: eventLog`) has no observers → `loom.observe-event-log`;
 - an observer listing `onCreate` reads no `persisted` (a created row has no stored state) → `loom.observe-persisted-on-create`;
 - a deployable on `persistence: mikroorm` refuses observers → `loom.observe-persistence-unsupported`.
-- an aggregate that is both `changeAudited` and `audited` → `loom.observe-audited`.
 
 ## `appendOnly` — rows written once
 
 `is appendOnly` is prelude source, `capability appendOnly { precondition onUpdate, onDelete false else Immutable }`: the row is written at create and never changed or deleted. The plan reads the constant `false` as a fact (no capability-name check), so a hand-written `precondition onUpdate false` behaves the same.
 
 ```ddd
-aggregate Ledger is appendOnly {
+aggregate Ledger is appendOnly, optimisticallyConcurrent {
   entry: string
   create(entry: string) { }
 }
@@ -412,7 +411,6 @@ _observeOnUpdate(persisted: Order): AuditEntry[] {
 ```
 
 - `AuditEntry.create(…)` is the one write Loom code makes to the built-in store, and only as an observer's append; anywhere else it is refused → `loom.builtin-readonly`. The append is also what gives the context its `audit_entries` table.
-- A `changeAudited` aggregate that is also `audited` (or has an `audited` action) would record each write twice → `loom.observe-audited`.
 - `typeName(x)` over anything but an aggregate row → `loom.snapshot-operand`.
 - The frozen targets refuse an `observe` member, so they refuse `changeAudited` too (`loom.target-frozen-unsupported`).
 
@@ -421,9 +419,9 @@ _observeOnUpdate(persisted: Order): AuditEntry[] {
 One header after the declaration name lists what the declaration is made of: `is` names capabilities, `has` names macros (with their arguments). Items come in any order, either word may repeat, and a bare name after a comma continues the previous word. The formatter prints one canonical form — the `is` items first, then the `has` items, each word once.
 
 ```ddd
-aggregate Order is softDeletable, auditable has crud, softDelete { subject: string }
+aggregate Order is softDeletable, timestamped, attributed, optimisticallyConcurrent has crud, softDelete { subject: string }
 // the same header, a word on every item (the formatter prints the form above):
-aggregate Order is softDeletable, auditable has crud, softDelete { subject: string }
+aggregate Order is softDeletable, timestamped, attributed, optimisticallyConcurrent has crud, softDelete { subject: string }
 ```
 
 An `is` item applies a capability: the expander deep-clones its members (fields + `filter` + `stamp` + `precondition onUpdate|onDelete`) into the host. A `has` item runs a macro, and never changes a declaration outside its host (a context's aggregates are inside it); a macro that needs a capability on its host adds the `is` item itself, and `unfold` prints it in the header. An `event` header takes `is` items only.
@@ -464,7 +462,7 @@ static create(input: { subject: string; /* … */ parent?: Ids.OrderId | null })
 
 ## `ignoring` — bypassing a filter at a read site
 
-The clause has exactly two homes: a query-time projection's `where` slot (*before* `join` / `group by` / `select`), and an inline repository read (`let xs = Agg.all(…) ignoring …`, `Agg.all(…) ignoring …`, `if let o = Agg.find(C) ignoring …`, `Agg.getBy(…) ignoring …`). `ignoring *` drops every capability filter on the aggregate; `ignoring A, B` drops exactly those capabilities'. The `let` form rides an ordinary postfix chain, so `group by o.status ignoring softDeletable` also *parses* — it would bind the clause to the grouping expression, where nothing reads it back, so any position other than the two above is `loom.ignoring-clause-placement`; naming a capability the aggregate lacks is `loom.filter-bypass-unknown-capability`, naming one that contributes no filter (`ignoring auditable`) is `loom.filter-bypass-no-filter`. All five backends honour the bypass (EF `IgnoreQueryFilters`, a dropped Drizzle / SQLAlchemy / Ecto conjunct, a Hibernate `@FilterDef`/`@Filter` the read disables) — the per-backend output is in [chapter 10](10-repositories-and-queries.md#ignoring--capability-filter-bypass). A *principal* filter (`currentUser` in the predicate) rides the JPQL `@Query` on Java; a widened read there omits that conjunct from its query, so the bypass covers principal and non-principal filters alike.
+The clause has exactly two homes: a query-time projection's `where` slot (*before* `join` / `group by` / `select`), and an inline repository read (`let xs = Agg.all(…) ignoring …`, `Agg.all(…) ignoring …`, `if let o = Agg.find(C) ignoring …`, `Agg.getBy(…) ignoring …`). `ignoring *` drops every capability filter on the aggregate; `ignoring A, B` drops exactly those capabilities'. The `let` form rides an ordinary postfix chain, so `group by o.status ignoring softDeletable` also *parses* — it would bind the clause to the grouping expression, where nothing reads it back, so any position other than the two above is `loom.ignoring-clause-placement`; naming a capability the aggregate lacks is `loom.filter-bypass-unknown-capability`, naming one that contributes no filter (`ignoring timestamped`) is `loom.filter-bypass-no-filter`. All five backends honour the bypass (EF `IgnoreQueryFilters`, a dropped Drizzle / SQLAlchemy / Ecto conjunct, a Hibernate `@FilterDef`/`@Filter` the read disables) — the per-backend output is in [chapter 10](10-repositories-and-queries.md#ignoring--capability-filter-bypass). A *principal* filter (`currentUser` in the predicate) rides the JPQL `@Query` on Java; a widened read there omits that conjunct from its query, so the bypass covers principal and non-principal filters alike.
 
 ```ddd
 criterion Big of Order = this.total > 1000
@@ -473,19 +471,20 @@ criterion Big of Order = this.total > 1000
 
 ## The built-in capabilities
 
-Six capabilities ship in the toolchain prelude (`src/macros/prelude.ts`) — usable by name with nothing declared. A user `capability` of the same name wins (the prelude is a default, not an override). Five are opt-in (`appendOnly` is described [above](#appendonly--rows-written-once)); `versioned` is default-on.
+Seven capabilities ship in the toolchain prelude (`src/macros/prelude.ts`) — usable by name with nothing declared. A user `capability` of the same name wins (the prelude is a default, not an override). All are opt-in (`appendOnly` is described [above](#appendonly--rows-written-once)); no aggregate is given a version counter it does not ask for.
 
 | Capability | Fields it contributes | Filter / stamps |
 |---|---|---|
-| **`auditable`** | `createdAt` / `updatedAt` (`managed datetime`), `createdBy` / `updatedBy` (`managed User id` — the principal-id type; prelude-only, a hand-written `User id` does not resolve, and the columns emit as `string`) | `stamp onCreate { createdAt := now()  createdBy := currentUser  updatedAt := now()  updatedBy := currentUser }`, `stamp onUpdate { updatedAt := now()  updatedBy := currentUser }` |
+| **`timestamped`** | `createdAt` / `updatedAt` (`managed datetime`) | `stamp onCreate { createdAt := now()  updatedAt := now() }`, `stamp onUpdate { updatedAt := now() }` |
+| **`attributed`** | `createdBy` / `updatedBy` (`managed User id` — the principal-id type; prelude-only, a hand-written `User id` does not resolve, and the columns emit as `string`) | `stamp onCreate { createdBy := currentUser  updatedBy := currentUser }`, `stamp onUpdate { updatedBy := currentUser }`. Needs a principal (`loom.stamp-principal-without-auth`) |
 | **`softDeletable`** | `isDeleted` (`internal bool`), `deletedAt` (`managed datetime?`) | `filter !this.isDeleted` — the `softDelete()` / `restore()` **operations** are the separate `softDelete` macro; compose `is softDeletable has softDelete`. A user field named `isDeleted` of another type is `loom.softdelete-field-collision` |
 | **`tenantOwned`** | `tenantId` (`internal string`) — the only column tenancy adds to a row | `stamp onCreate { tenantId := currentUser.<claim> }`, `filter this.tenantId == currentUser.<claim>` — the principal side is rebound to the system's tenant claim (the deployables' `tenant: user.<claim>`) in enrichment; without one it is `loom.tenant-owned-without-tenancy`, and a non-`string` claim is `loom.tenant-owned-claim-type` ([`../tenancy.md`](../tenancy.md)) |
-| **`tenantRegistry`** | none | none — marks the registry aggregate named by `tenancy using <Registry>`, a flat list of orgs; the registry is self-scoped, never `tenantOwned`; the block writes it, and an authored `is tenantRegistry` is refused (`loom.tenant-registry-authored`) |
-| **`versioned`** | `rowVersion: int token = 1` (column `row_version`) | none — the optimistic-concurrency marker, echoed by the client on update (`If-Match`; a mismatch is a 409). **Applied by default** to every aggregate that is not `persistedAs: eventLog` (the event stream is its own concurrency control) — the expander splices it last, so an explicit `is versioned` is an idempotent no-op. `version` is an ordinary field name (plain data, any type); a user `rowVersion: int` is accepted as the counter (it is what `unfold` ejects); a non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, is `loom.version-field-collision` |
+| **`tenantRegistry`** | none | none — marks the registry aggregate named by `tenancy using <Registry>`, a flat list of tenants; the registry is self-scoped, never `tenantOwned`; the block writes it, and an authored `is tenantRegistry` is refused (`loom.tenant-registry-authored`) |
+| **`optimisticallyConcurrent`** | `rowVersion: int token = 1` (column `row_version`) | none — the optimistic-concurrency marker, echoed by the client on update (`If-Match`; a mismatch is a 409). Opt-in: no aggregate has it unless the model applies it. Refused on `persistedAs: eventLog` (`loom.target-unsupported`). `version` is an ordinary field name (plain data, any type); a user `rowVersion: int` is accepted as the counter (it is what `unfold` ejects); a non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, is `loom.version-field-collision` |
 
 ```ddd
 context Inventory {
-  aggregate Item is auditable, softDeletable, versioned has softDelete, crud {   // `versioned` is redundant — it is on by default
+  aggregate Item is timestamped, attributed, softDeletable, optimisticallyConcurrent has softDelete, crud {
     name: string
   }
 }
@@ -522,7 +521,7 @@ query = from(record in Api.Inventory.Item, where: not record.is_deleted)
 ```
 ::: end
 
-The `auditable` stamps thread `currentUser` — each backend through its own stamping seam (§[`stamp`](#stamp-oncreateonupdate-----lifecycle-assignments)):
+The `attributed` stamps thread `currentUser` — each backend through its own stamping seam (§[`stamp`](#stamp-oncreateonupdate-----lifecycle-assignments)):
 
 ::: tabs backend
 == node
@@ -591,7 +590,7 @@ public restore(): void {
 
 ## Relationship to macros
 
-A `capability` subsumes the field/filter/stamp surface; **operations and structure stay macros** — `softDelete` (the `softDelete()`/`restore()` ops), `softDeleteByDefault` (context-wide application), `crud` (canonical `create(...)` / `destroy {}` plus an `update(...)`, built from the host's writable fields; `crud(updateOnly: true)` leaves deletion to `softDelete`), and the `scaffold*` family. `crud` builds its parameters from the host's fields minus three sets: fields another macro contributed (origin-tagged), fields a `stamp` assigns (`createdAt`, `touchedAt`), and fields whose access modifier keeps them off the payload (`managed`, `token`, `internal`; `update` also drops `immutable`) — so `auditable`'s columns, `softDeletable`'s `isDeleted`, `tenantOwned`'s `internal tenantId` and the default `version` token are all out. A plain field a user capability contributes is **in**: `tenantScoped`'s `tenantId: string` above lands in `create(input: { subject; total; tenantId; … })`. The aggregate-header `audited` modifier (an `audit_records` trail plus `GET /<aggs>/{id}/history`; under `denyByDefault` the history read inherits the list gate — `loom.audit-history-ungated`) is a sibling facility, not a capability — see [chapter 20](20-observability-provenance.md). See [`../scaffold-macros.md`](../scaffold-macros.md).
+A `capability` subsumes the field/filter/stamp surface; **operations and structure stay macros** — `softDelete` (the `softDelete()`/`restore()` ops), `softDeleteByDefault` (context-wide application), `crud` (canonical `create(...)` / `destroy {}` plus an `update(...)`, built from the host's writable fields; `crud(updateOnly: true)` leaves deletion to `softDelete`), and the `scaffold*` family. `crud` builds its parameters from the host's fields minus three sets: fields another macro contributed (origin-tagged), fields a `stamp` assigns (`createdAt`, `touchedAt`), and fields whose access modifier keeps them off the payload (`managed`, `token`, `internal`; `update` also drops `immutable`) — so the `timestamped` / `attributed` columns, `softDeletable`'s `isDeleted`, `tenantOwned`'s `internal tenantId` and the default `version` token are all out. A plain field a user capability contributes is **in**: `tenantScoped`'s `tenantId: string` above lands in `create(input: { subject; total; tenantId; … })`. The aggregate-header `audited` modifier (an `audit_records` trail plus `GET /<aggs>/{id}/history`; under `denyByDefault` the history read inherits the list gate — `loom.audit-history-ungated`) is a sibling facility, not a capability — see [chapter 20](20-observability-provenance.md). See [`../scaffold-macros.md`](../scaffold-macros.md).
 
 ## Validation rules
 

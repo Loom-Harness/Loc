@@ -24,7 +24,7 @@ const SRC = `
 system Sys {
   subdomain Sales {
     context Orders {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         name: string
       }
       criterion OrdersByName(name: string) of Order = this.name == name

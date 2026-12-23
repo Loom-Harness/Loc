@@ -78,7 +78,7 @@ describe("policy read gate parsing", () => {
   subdomain S {
     permissions { read, edit }
     context Tickets {
-      aggregate Ticket {
+      aggregate Ticket is optimisticallyConcurrent {
         read: bool
         operation touch(read: bool) { let read2 = read  read := read2 }
         operation read() requires currentUser.permissions.contains(permissions.read) { }

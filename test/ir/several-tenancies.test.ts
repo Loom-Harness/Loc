@@ -16,6 +16,7 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { isApi, isSystem } from "../../src/language/generated/ast.js";
 import { declaredTenancies } from "../../src/language/tenancy-scope.js";
 import { tenancyFacts } from "../../src/macros/tenancy-facts.js";
+import { systemForSchema } from "../../src/system/deployable-view.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseValid } from "../_helpers/parse.js";
 import { twoTenancies } from "../_helpers/two-tenancies.js";
@@ -97,10 +98,12 @@ describe("the view a tenancy gets", () => {
   ])("reading `tenancy` off the declared system throws, with %s", async (_, src) => {
     // What a plain-JavaScript caller does; the type refuses it.
     const sys = await system(src);
-    expect(() => Reflect.get(sys, "tenancy")).toThrow(
-      /is the declared one and has no single tenancy/,
-    );
-    expect(Object.keys(sys)).not.toContain("tenancy");
+    for (const declared of [sys, systemForSchema(sys)]) {
+      expect(() => Reflect.get(declared, "tenancy")).toThrow(
+        /is the declared one and has no single tenancy/,
+      );
+      expect(Object.keys(declared)).not.toContain("tenancy");
+    }
   });
 
   it("with one tenancy the view is the whole system", async () => {
@@ -178,15 +181,15 @@ describe("what may not cross", () => {
     expect(said).toContain("'Lab' of context 'LabDirectory' (tenancy 'Lab')");
   });
 
-  it("a shared context that reads the operating org", async () => {
+  it("a shared context that reads the operating tenant", async () => {
     const said = await refusal(
       edit(
         BOTH,
         "operation rename(to: string) {",
-        "operation rename(to: string) {\n          precondition organizationContext.org != to",
+        "operation rename(to: string) {\n          precondition currentTenant != to",
       ),
     );
-    expect(said).toContain("loom.tenancy-shared-org-context: context 'Geo'");
+    expect(said).toContain("loom.tenancy-shared-tenant-context: context 'Geo'");
     expect(said).toContain("'Clinic', 'Lab'");
   });
 
@@ -297,7 +300,7 @@ describe("what may not cross", () => {
     expect(said[0]!.message).toContain("'clinics' (tenancy 'Clinic') and 'labs' (tenancy 'Lab')");
   });
 
-  it("a test's `in { org }` names a seed row of its own target's registry", async () => {
+  it("a test's `in { tenant }` names a seed row of its own target's registry", async () => {
     // Each registry seeds one row; `north` is a clinic and `delta` a lab.
     const seeded = edit(
       edit(
@@ -312,17 +315,19 @@ describe("what may not cross", () => {
       edit(
         seeded,
         "\n}\nlanguage",
-        `\n  test e2e "x" against ${target} { in { org: ${org} } }\n}\nlanguage`,
+        `\n  test e2e "x" against ${target} { in { tenant: ${org} } }\n}\nlanguage`,
       );
     expect(await errors(against("clinics", "north"))).toEqual([]);
     expect(await errors(against("labs", "delta"))).toEqual([]);
     expect(await refusal(against("labs", "north"))).toContain(
-      "loom.tenancy-test-org-unknown: test 'x': `in { org: north }` names no org",
+      "loom.tenancy-test-tenant-unknown: test 'x': `in { tenant: north }` names no org",
     );
     expect(await refusal(against("labs", "north"))).toContain("registry 'Lab' is labelled `north`");
-    expect(await refusal(against("clinics", "delta"))).toContain("loom.tenancy-test-org-unknown");
+    expect(await refusal(against("clinics", "delta"))).toContain(
+      "loom.tenancy-test-tenant-unknown",
+    );
     expect(await refusal(against("reference", "north"))).toContain(
-      "loom.tenancy-test-org-no-tenancy",
+      "loom.tenancy-test-tenant-no-tenancy",
     );
   });
 

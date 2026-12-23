@@ -176,10 +176,10 @@ export interface MacroFacts {
   /** The names of the `user { … }` block's fields. */
   userFields?: ReadonlySet<string>;
   /** The aggregate the tenancy block's `partnership using` entry binds: its
-   *  rows link orgs. */
+   *  rows link tenants. */
   partnership?: string;
   /** The membership aggregate (the membership macro's host): one person's membership of
-   *  one org, with its `<H>Status` status enum. */
+   *  one tenant, with its `<H>Status` status enum. */
   membership?: string;
   /** The membership aggregate of every tenancy the project declares, for a
    *  macro whose host is no context's (`routes` on an api). */
@@ -200,7 +200,7 @@ export interface MacroDefinition<
   /** Host kind this macro attaches to. */
   target: T;
   /** Typed parameter declaration.  May be omitted for zero-arg
-   * macros like `auditable()`. */
+   * macros like `timestamped`. */
   params?: P;
   /** Optional human description, surfaced in hover/completion. */
   description?: string;

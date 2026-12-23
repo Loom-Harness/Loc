@@ -25,7 +25,7 @@ const READS = `
 system S {
   api A has routes(of: D)
   subdomain D { context C has handlers {
-    aggregate Order { name: string }
+    aggregate Order is optimisticallyConcurrent { name: string }
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

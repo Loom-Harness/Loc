@@ -2,10 +2,10 @@
 //
 // The fields a `unique (…)` index covers are decided once, in
 // `src/ir/plan/unique-key.ts` (`uniqueKeyFields`): on a `tenantOwned`
-// aggregate the key is unique inside each org, so its index leads with
+// aggregate the key is unique inside each tenant, so its index leads with
 // `tenant_id` unless the key says `ignoring tenantOwned`.  A renderer that reads
 // the key as written emits a global index where the migration chain emits a
-// per-org one, and the ORM schema then diffs against the migrated database.
+// per-tenant one, and the ORM schema then diffs against the migrated database.
 //
 // THE DETECTOR.  Every `<recv>.columns` property access in the renderers
 // (`src/generator/**`, `src/platform/**`, `src/system/**`) whose receiver's

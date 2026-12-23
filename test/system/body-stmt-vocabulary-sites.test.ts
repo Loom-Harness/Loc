@@ -98,7 +98,7 @@ describe("event-sourced / workflow body vocabulary — the seven census sites", 
     const src = `
 system WFN {
   subdomain F { context F has handlers {
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       create(status: string) { }
       status: string
       entity Line { sku: string }
@@ -128,7 +128,7 @@ system WFN {
     const src = `
 system WF {
   subdomain S { context C has handlers {
-    aggregate Thing has crud { name: string }
+    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
     workflow make {
       function caption(n: int): string {
         if n > 0 { return "pos" }
@@ -190,7 +190,7 @@ system WF {
     const src = `
 system R {
   subdomain S { context C has handlers {
-    aggregate Order has crud {
+    aggregate Order is optimisticallyConcurrent, has crud {
       status: string
       operation place() { status := "Placed"  emit OrderPlaced { order: id } }
     }

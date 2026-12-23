@@ -16,14 +16,21 @@
 // A construct the author wrote is never dropped here: phase ⑦ refuses it on a
 // frozen backend (`loom.target-frozen-unsupported`).
 
-import { contextForDeployable } from "../ir/enrich/builtin-hosting.js";
+import { contextForDeployable, onlyFrozenHosted } from "../ir/enrich/builtin-hosting.js";
 import { withoutBaseReadHandlers, withoutBaseReadRoutes } from "../ir/plan/base-reads.js";
+import { withChangeAuditAsAudited } from "../ir/plan/frozen-change-audit.js";
 import { withoutScaffoldedHandlers, withScaffoldedApiDerived } from "../ir/plan/frozen-scaffold.js";
 import {
   scaffoldedQueryRoutes,
   withoutScaffoldedQueryReads,
 } from "../ir/plan/query-projection-reads.js";
-import type { ApiIR, BoundedContextIR, DeployableIR } from "../ir/types/loom-ir.js";
+import type {
+  ApiIR,
+  BoundedContextIR,
+  DeployableIR,
+  EnrichedDeclaredSystemIR,
+} from "../ir/types/loom-ir.js";
+import { refuseTenancyRead } from "../ir/util/tenancy-view.js";
 import { factsFor } from "../platform/metadata.js";
 
 const isFrozen = (d: Pick<DeployableIR, "platform">): boolean =>
@@ -37,9 +44,28 @@ export function contextForEmission<C extends BoundedContextIR>(
 ): C {
   const view = contextForDeployable(ctx, d);
   const emitted = isFrozen(d)
-    ? withoutScaffoldedHandlers(withoutScaffoldedQueryReads(view), apis)
+    ? withChangeAuditAsAudited(withoutScaffoldedHandlers(withoutScaffoldedQueryReads(view), apis))
     : view;
   return withoutBaseReadHandlers(emitted);
+}
+
+/** `sys` as its schema is derived: a context only frozen backends host keeps
+ *  the tables those backends write.  Each tenancy's view is lowered with it, so
+ *  a project and the schema it runs on read the same contexts. */
+export function systemForSchema(sys: EnrichedDeclaredSystemIR): EnrichedDeclaredSystemIR {
+  const lowered = <S extends EnrichedDeclaredSystemIR>(s: S): S => ({
+    ...s,
+    subdomains: s.subdomains.map((sub) => ({
+      ...sub,
+      contexts: sub.contexts.map((c) =>
+        onlyFrozenHosted(sys, c.name) ? withChangeAuditAsAudited(c) : c,
+      ),
+    })),
+  });
+  return refuseTenancyRead({
+    ...lowered(sys),
+    ...(sys.tenancyViews ? { tenancyViews: sys.tenancyViews.map(lowered) } : {}),
+  });
 }
 
 /** `sys` as deployable `d` emits it: its apis without the routes the base
@@ -56,6 +82,15 @@ export function systemForEmission<
 >(sys: S, d: Pick<DeployableIR, "platform">): S {
   const contexts = sys.subdomains.flatMap((s) => s.contexts);
   let changed = false;
+  const subdomains = sys.subdomains.map((s) => {
+    if (!isFrozen(d)) return s;
+    const lowered = s.contexts.map((c) => {
+      const view = withChangeAuditAsAudited(c);
+      changed ||= view !== c;
+      return view;
+    });
+    return { ...s, contexts: lowered };
+  });
   const apis = sys.apis.map((declared) => {
     const api = withoutBaseReadRoutes(declared, contexts);
     if (api !== declared) changed = true;
@@ -68,5 +103,5 @@ export function systemForEmission<
     changed = true;
     return derived;
   });
-  return changed ? { ...sys, apis } : sys;
+  return changed ? { ...sys, apis, subdomains } : sys;
 }

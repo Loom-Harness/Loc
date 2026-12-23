@@ -28,7 +28,7 @@ describe("deployable field order-independence", () => {
     const { model, errors } = await parse(`
       system S {
         subdomain Core { context C {
-          aggregate Thing has crud { title: string }
+          aggregate Thing is optimisticallyConcurrent, has crud { title: string }
         } }
         api CoreApi has routes(of: Core)
         ui WebApp has scaffold(subdomains: [Core], api: [CoreApi]) { }
@@ -72,7 +72,7 @@ describe("deployable field order-independence", () => {
     const { errors } = await parse(`
       system S {
         subdomain Core { context C {
-          aggregate Thing has crud { title: string }
+          aggregate Thing is optimisticallyConcurrent, has crud { title: string }
         } }
         api CoreApi has routes(of: Core)
         ui WebApp has scaffold(subdomains: [Core], api: [CoreApi]) { }

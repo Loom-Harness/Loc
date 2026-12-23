@@ -49,7 +49,7 @@ export interface EventIR extends Sourced {
   fields: FieldIR[];
   /** The capabilities the event carries: its own `is <Cap>` items and every
    *  capability applied to its context (`has multitenancy` applies
-   *  `tenantOwned`).  Under `tenancy by`, `tenantOwned` gives the event an org
+   *  `tenantOwned`).  Under `tenancy by`, `tenantOwned` gives the event a tenant
    *  (`eventOrg`). */
   capabilities?: string[];
   /** `published` on the declaration: other contexts may use it.  Absent on
@@ -538,9 +538,9 @@ export interface PolicyReadGateIR extends Sourced {
   source: string;
 }
 
-/** A policy level (D-SHARING): `local` — the operating org's rows, the
- *  tenant floor; `own` — the operating org's rows the caller created (the
- *  floor AND `createdBy == currentUser.id`); `crossTenant` — every org's
+/** A policy level (D-SHARING): `local` — the operating tenant's rows, the
+ *  tenant floor; `own` — the operating tenant's rows the caller created (the
+ *  floor AND `createdBy == currentUser.id`); `crossTenant` — every tenant's
  *  registry row, the floor dropped (the registry rung `allow on <Registry>
  *  when …`, whose `when` and target phase ⑦ check). */
 export type PolicyLevel = "local" | "own" | "crossTenant";

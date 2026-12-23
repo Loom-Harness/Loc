@@ -44,8 +44,8 @@ describe("implicit model-text owner ambiguity", () => {
     const d = await codes(`
 system S {
   subdomain D {
-    context Alpha { aggregate Widget has crud { n: int } enum Status { On, Off } }
-    context Home { aggregate Hub has crud { s: Status } }
+    context Alpha { aggregate Widget is optimisticallyConcurrent, has crud { n: int } enum Status { On, Off } }
+    context Home { aggregate Hub is optimisticallyConcurrent, has crud { s: Status } }
   }
   ui WebApp has scaffold(subdomains: [D]) { }
 }`);

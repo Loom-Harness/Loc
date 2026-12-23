@@ -28,7 +28,7 @@ system S {
   roles { admin }
   subdomain M {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         sku: string
         invariant sku.length > 0
         operation cancel() requires currentUser.role == admin when sku.length > 0 {

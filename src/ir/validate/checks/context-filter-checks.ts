@@ -113,7 +113,7 @@ export function validateContextFilterSupport(sys: DeclaredSystemIR, diags: LoomD
 //   loom.filter-bypass-unknown-capability — `ignoring X` where the target
 //       aggregate does NOT implement capability X (X ∉ agg.capabilities).
 //   loom.filter-bypass-no-filter — X is implemented but contributes NO filter
-//       (X ∉ agg.contextFilterOrigins), e.g. `ignoring auditable` (stamps-only).
+//       (X ∉ agg.contextFilterOrigins), e.g. `ignoring timestamped` (stamps-only).
 //       `ignoring *` is a harmless no-op when the aggregate has zero capability
 //       filters (only an EXPLICIT named cap errors) — bypassing "all of nothing"
 //       is intent-neutral, whereas naming a specific cap that contributes no

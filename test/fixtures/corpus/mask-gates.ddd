@@ -9,7 +9,7 @@ system MaskGates {
 
   subdomain People {
     context Staff has handlers {
-      aggregate Emp {
+      aggregate Emp is optimisticallyConcurrent {
         name: string
         pay: int mask unless currentUser.role == agent
         proposed: int = 0
@@ -20,7 +20,7 @@ system MaskGates {
         private operation accept() { pay := proposed  proposed := 0 }
         operation propose(to: int) { proposed := to  accept() }
       }
-      aggregate Desk {
+      aggregate Desk is optimisticallyConcurrent {
         room: string
         holder: Emp id
         create(room: string, holder: Emp id) { room := room  holder := holder }

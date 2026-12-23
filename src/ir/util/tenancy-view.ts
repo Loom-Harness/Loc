@@ -1,7 +1,7 @@
 // The system as one tenancy sees it (docs/tenancy.md → "Several tenancies").
 //
 // A system declares any number of tenancies; every tenant fact below the model
-// (a stance, an event's org, a read floor, a claim) is a fact about ONE of them.
+// (a stance, an event's tenant, a read floor, a claim) is a fact about ONE of them.
 // So the declared system (`DeclaredSystemIR`) carries no single tenancy, and a
 // reader takes a VIEW: a complete system with at most one tenancy, holding that
 // tenancy's contexts, apis, uis and deployables plus the shared ones, and none
@@ -244,4 +244,21 @@ export function onlyTenancyView(sys: DeclaredSystemIR, reader: string): SystemIR
       `internal: ${reader} reads one tenancy, and system '${sys.name}' declares ${sys.tenancies.length}`,
     );
   return tenancyViews(sys)[0]!;
+}
+
+/** Make reading `tenancy` off the declared system throw.  The type refuses it
+ *  already, but a plain-JavaScript caller of the compiled output would read
+ *  `undefined`, which every tenant fact takes for "this system has no tenancy".
+ *  The property isn't enumerable, so a view (`{ ...sys, tenancy }`) replaces it. */
+export function refuseTenancyRead(sys: EnrichedDeclaredSystemIR): EnrichedDeclaredSystemIR {
+  return Object.defineProperty(sys, "tenancy", {
+    enumerable: false,
+    configurable: true,
+    get(): never {
+      throw new Error(
+        `system '${sys.name}' is the declared one and has no single tenancy; ` +
+          "take a view of it (`deployableView`, src/ir/util/tenancy-view.ts)",
+      );
+    },
+  });
 }

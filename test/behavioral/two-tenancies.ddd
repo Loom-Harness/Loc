@@ -120,20 +120,20 @@ system TwoTenancies {
     auth: required
   }
 
-  // `in { org: … }` names a seed row of the registry of the tenancy that the
+  // `in { tenant: … }` names a seed row of the registry of the tenancy that the
   // block's deployable serves.
   test e2e "a doctor works in the clinic the test names" against clinics {
     as { id: "nora", tenantId: "00000000-0000-4000-8000-00000000c001" }
-    in { org: south }
+    in { tenant: south }
     let v = api.visits.create({ patient: "Eve" })
     expect(api.visits.getById(v).patient).toBe("Eve")
-    in { org: north }
+    in { tenant: north }
     expect(api.visits.getById(v)).toThrow(404)
   }
 
   test e2e "a technician works in a lab" against labs {
     as { id: "lena", tenantId: "00000000-0000-4000-8000-00000000ab01" }
-    in { org: delta }
+    in { tenant: delta }
     let s = api.samples.create({ code: "S-9" })
     settle
     expect(api.samples.getById(s).code).toBe("S-9")
@@ -142,7 +142,7 @@ system TwoTenancies {
   test e2e "a doctor is refused by the labs" against labs {
     as { id: "nora", tenantId: "00000000-0000-4000-8000-00000000c001" }
     expect(api.samples.create({ code: "S-10" })).toThrow(403)
-    in { org: delta }
+    in { tenant: delta }
     expect(api.samples.create({ code: "S-10" })).toThrow(403)
   }
 

@@ -14,7 +14,7 @@
 system FactoryLocal {
   subdomain Work {
     context Work has handlers {
-      aggregate Point has crud {
+      aggregate Point is optimisticallyConcurrent, has crud {
         e: int
         s: string
       }

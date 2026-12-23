@@ -12,7 +12,7 @@
 subdomain Webhooks {
 context Webhooks has handlers {
 
-  aggregate Delivery has crud {
+  aggregate Delivery is optimisticallyConcurrent, has crud {
     receivedAt: datetime
     payload: json
     headers: json

@@ -1,3 +1,0 @@
-{
-  "test/generator/svelte/destroy-form-hook-arg.test.ts#9363036604 :: ir-differs": {"n": 5, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}
