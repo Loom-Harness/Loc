@@ -218,6 +218,7 @@ system Shop {
   deployable api { platform: node contexts: [Sales] dataSources: [st] serves: SalesApi auth: required port: 3000 }
   deployable web { platform: web design: shadcn targets: api ui: Web port: 3001 auth: ui }
 }
+language D { term Order { plural: Orders } }
 `;
   const detail = async (src: string): Promise<string> =>
     find(await generateSystemFiles(src), "web/src/pages/orders/detail.tsx");

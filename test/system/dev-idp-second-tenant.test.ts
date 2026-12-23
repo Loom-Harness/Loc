@@ -26,6 +26,7 @@ system Shop {
     expect(api.orders.all().total).toBe(0)
   }
 }
+language D { term Organization { plural: Organizations } term Order { plural: Orders } }
 `;
 
 const realmUsers = (files: Map<string, string>): string[] =>
