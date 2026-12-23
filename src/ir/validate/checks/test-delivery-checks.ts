@@ -4,10 +4,15 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { deliveryTests, failedRecords, sentRecordNames } from "../../plan/test-delivery.js";
-import type { LoomModel } from "../../types/loom-ir.js";
+import type { LoomModel, TestStmtIR } from "../../types/loom-ir.js";
+import { eachBody } from "../../util/bodies.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 export function validateTestDelivery(loom: LoomModel, diags: LoomDiagnostic[]): void {
+  const lines = new Map<unknown, readonly TestStmtIR[]>();
+  eachBody(loom, {}, (b) => {
+    if (b.kind === "e2e-test" && b.form === "test") lines.set(b.decl, b.stmts);
+  });
   for (const sys of loom.systems) {
     // A fullstack block lowers once per kind; report each block once.
     const seen = new Set<string>();
@@ -24,7 +29,7 @@ export function validateTestDelivery(loom: LoomModel, diags: LoomDiagnostic[]): 
         });
         continue;
       }
-      for (const line of t.statements) {
+      for (const line of lines.get(t) ?? []) {
         if (line.kind !== "fail-send" || failedRecords(sys, line).length > 0) continue;
         diags.push({
           severity: "error",
