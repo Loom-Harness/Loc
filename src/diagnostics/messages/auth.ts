@@ -343,18 +343,10 @@ export const messages = {
     `belongs to the aggregate or entity field that holds the value: every response serializer ` +
     `redacts by those masks, and a \`response <Agg>Response\` record takes its masks from its ` +
     `aggregate. Mask the aggregate field instead (\`${p.field}: T mask unless …\`).`,
-  "loom.field-mask-event-channel": (p: { event: unknown; channel: unknown; field: unknown }) =>
-    `event '${p.event}' carries the \`mask unless\` field '${p.field}' and is published on ` +
-    `channel '${p.channel}' — a channel message is delivered to every subscriber unredacted (no ` +
-    `principal is in scope on the consuming side), so the masked value would leave the read ` +
-    `boundary. Emit a redacted or derived value instead (an id, a bucket, a boolean), or take the ` +
-    `event off the channel.`,
   "loom.field-mask-event-broker": (p: BrokerMask) =>
-    `event '${p.event}' declares the \`mask unless\` field '${p.field}' and is carried by channel '${p.channel}', bound to the broker '${p.storage}': the message is published there in the clear, and a deployable that reads the channel applies its own rules to it. Delivery inside one deployable is not affected. Take the event off that channel, or write \`exposed\` on the field to accept it.`,
-  "loom.field-exposed": (p: { name: unknown; field: unknown }) =>
-    `'${p.name}.${p.field}' is \`exposed\`: its value is readable in clear on a broker channel or the event stream.`,
-  "loom.field-exposed-without-mask": (p: { name: unknown; field: unknown }) =>
-    `'${p.name}.${p.field}' is \`exposed\` but has no \`mask unless\` to waive. Remove \`exposed\`.`,
+    `event '${p.event}' declares the \`mask unless\` field '${p.field}' and is carried by channel '${p.channel}', bound to the broker '${p.storage}': the message is published there in the clear, and a deployable that reads the channel applies its own rules to it. Delivery inside one deployable is not affected. Take the event off that channel, or accept it by writing the value as \`${p.field}: exposed(…)\` in every \`emit ${p.event}\`.`,
+  "loom.field-mask-event-broker#not-emitted": (p: BrokerMask) =>
+    `event '${p.event}' declares the \`mask unless\` field '${p.field}' and is carried by channel '${p.channel}', bound to the broker '${p.storage}', where it is published in the clear. No \`emit\` raises the event, so nothing can accept that. Raise it with an \`emit\` that writes \`${p.field}: exposed(…)\`, or take \`mask unless\` off the event field.`,
   "loom.field-mask-unique-oracle": (p: { name: unknown; field: unknown }) =>
     `aggregate '${p.name}' declares a \`unique\` key on the \`mask unless\` field '${p.field}', ` +
     `so its create answers 409 when a guessed value already exists — an existence oracle on a ` +
@@ -366,16 +358,6 @@ export const messages = {
   "loom.field-mask-projection-source#part": (p: { name: unknown; src: unknown; via: unknown }) =>
     `projection '${p.name}' ${p.via} aggregate '${p.src}', whose contained part has a ` +
     `\`mask unless\` field no projection read redacts. Read it through its own routes.`,
-  "loom.field-mask-projection-source#fold": (p: {
-    name: unknown;
-    event: unknown;
-    field: unknown;
-  }) =>
-    `projection '${p.name}' folds event '${p.event}', whose emitted payload carries the ` +
-    `\`mask unless\` field '${p.field}' — a projection row is served unredacted (no mask marker, ` +
-    `no principal in scope on its read routes), so folding the masked value launders it into ` +
-    `cleartext. Emit a redacted or derived value instead (an id, a bucket, a boolean), or drop ` +
-    `the mask.`,
   "loom.audited-backend-unsupported": (p: { name: unknown; kind: unknown; names: unknown }) =>
     `aggregate '${p.name}' has 'audited' ${p.kind}(s) ${p.names}, but no backend deployable ` +
     `hosts this context, so no audit record is emitted for them. Host the context on a backend ` +
