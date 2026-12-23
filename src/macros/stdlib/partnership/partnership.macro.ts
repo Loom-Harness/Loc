@@ -42,7 +42,6 @@
 
 import type { AstNode } from "langium";
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { headerCalls } from "../../../language/decl-header.js";
 import type { Statement } from "../../../language/generated/ast.js";
 import { partnershipNames } from "../../../util/partnership-names.js";
 import type { AggregateMember, ContextMember, Expression } from "../../api/index.js";
@@ -73,6 +72,7 @@ import {
   selfId,
   withStmt,
 } from "../../api/index.js";
+import { isTenantData } from "../tenantMembership/tenantMembership.js";
 
 /** The most link rows one org holds toward one other org that an unlink
  *  deletes; a link writes one, so more is a repeated link. */
@@ -223,7 +223,7 @@ export default defineMacro({
       );
       return [];
     }
-    if (!headerCalls(host.header).some((c) => c.name === "tenantOwned")) {
+    if (!isTenantData(host)) {
       ctx.error?.(
         "loom.partnership-not-tenant-owned",
         diagMessage("loom.partnership-not-tenant-owned", { name: host.name }),

@@ -130,7 +130,7 @@ describe("the spliced gate reaches the generated routes", () => {
     {
       platform: "node",
       file: "api/projects/dispatch.ts",
-      gate: 'if (!(currentUser.role === "manager")) throw new ForbiddenError("Forbidden: Manager()");',
+      gate: 'if (!((!currentUser.isSystem) && (currentUser.role === "manager"))) throw new ForbiddenError("Forbidden: Manager()");',
       markers: [
         "dispatchCreateProjectCommand",
         "dispatchUpdateProjectCommand",
@@ -246,7 +246,9 @@ system Demo {
     const files = await generateSystemFiles(source);
     const src = files.get("api/projects/dispatch.ts")!;
     const hits =
-      src.split('if (!(currentUser.role === "manager")) throw new ForbiddenError').length - 1;
+      src.split(
+        'if (!((!currentUser.isSystem) && (currentUser.role === "manager"))) throw new ForbiddenError',
+      ).length - 1;
     expect(hits).toBe(2);
   });
 
