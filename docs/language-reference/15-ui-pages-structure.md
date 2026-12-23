@@ -589,6 +589,10 @@ function AppShellLayout() {
 </nav>
 ```
 
+A ui built by `scaffold(…)` or `pages(of: …)` gets its frame from the macro: a menu of its pages, and a banner with the brand, the tenant and locale switches and sign-out ([Scaffold macros](../scaffold-macros.md#the-scaffolded-frame)). A `frame:` you write replaces it whole.
+
+A `NavLink` is the current one on its page and on the pages below its route, except where another link of the same `Nav` lies below it: beside `/workflows/ship`, a link to `/workflows` is current on `/workflows` alone. A `NavSection` whose links are all gated renders its heading only while one of those gates passes.
+
 ### Hand-written frames
 
 A frame may be hand-written code: `frame: extern from "<path>"`, on a ui or an area, the same hatch a component has. The module at the path (relative to `src/`) receives the routed page as `children`, plus the session, the locale and the current path, typed by a generated `FrameProps`. The routed page still sits inside the generated crash boundary, so a crash leaves the hand-written frame standing. Loom writes a typed contract and a wrapper; the module is yours: `ddd scaffold` writes a stub once, and `generate system` refuses while the file is missing.

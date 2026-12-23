@@ -9,7 +9,7 @@ import { AstUtils } from "langium";
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { headerCalls } from "../../../language/decl-header.js";
-import { type Api, isDeployable } from "../../../language/generated/ast.js";
+import { type Api, type Deployable, isDeployable } from "../../../language/generated/ast.js";
 import { apiContexts } from "../../../language/scaffold-api.js";
 import { hostReadsThroughApis } from "../../../platform/reads-through-apis.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
@@ -57,16 +57,21 @@ function firstApiHandle(ui: Ui): string | undefined {
   return undefined;
 }
 
-/** Whether the ui is rendered by the reference pair (React on the shadcn pack) in every deployable
- *  that hosts it: page calls on an api render there only, so a scaffold on any other target keeps
- *  its aggregate-shaped reads. */
-function uiReadsThroughApis(ui: Ui): boolean {
-  const hosts = AstUtils.streamAllContents(AstUtils.findRootNode(ui))
+/** Every deployable that hosts the ui, found by name: macros run before linking. */
+export function uiHosts(ui: Ui): Deployable[] {
+  return AstUtils.streamAllContents(AstUtils.findRootNode(ui))
     .filter(isDeployable)
     .filter((d) =>
       [d.uiCompose?.ref, d.uiSugar?.ref, ...d.hosts].some((r) => r?.$refText === ui.name),
     )
     .toArray();
+}
+
+/** Whether the ui is rendered by the reference pair (React on the shadcn pack) in every deployable
+ *  that hosts it: page calls on an api render there only, so a scaffold on any other target keeps
+ *  its aggregate-shaped reads. */
+export function uiReadsThroughApis(ui: Ui): boolean {
+  const hosts = uiHosts(ui);
   return (
     hosts.length > 0 &&
     hosts.every((d) =>

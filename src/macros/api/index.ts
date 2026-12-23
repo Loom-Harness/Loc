@@ -149,6 +149,8 @@ export {
   bodyProp,
   boolLit,
   callExpr,
+  component,
+  frameClause,
   intLit,
   lambda,
   listLit,

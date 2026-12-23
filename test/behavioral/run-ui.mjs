@@ -75,8 +75,9 @@ import {
   withThemeFont,
 } from "./form-spec-ui.mjs";
 import { claimsHeader, frameProbe, navGateProbe } from "./frame-ui.mjs";
-import { orgSwitchProbe } from "./org-switch-ui.mjs";
 import { instanceViewProbe } from "./instance-view-ui.mjs";
+import { orgSwitchProbe } from "./org-switch-ui.mjs";
+import { scaffoldFrameProbe } from "./scaffold-frame-ui.mjs";
 import { signOutProbe } from "./sign-out-ui.mjs";
 import { judgeMoneyCompare, MONEY_COMPARE_ROUTE } from "./money-compare-ui.mjs";
 import { judgeSortOrder, SORT_ORDER_ROUTE } from "./sort-order-ui.mjs";
@@ -341,6 +342,30 @@ async function orgSwitchUiProbe(origin) {
       return page;
     };
     why.push(...(await orgSwitchProbe(open, origin)));
+    if (errors.length) why.push(errors.slice(0, 3).join(" | "));
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "scaffold-frame"` — the frame `scaffold` writes, on the
+ *  built app (`scaffold-frame-ui.mjs`). */
+async function scaffoldFrameUiProbe(origin) {
+  const name = "scaffold-frame probe: the menu, its gated link and current entry, and the banner";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  const why = [];
+  try {
+    const errors = [];
+    const open = async (principal) => {
+      const context = await browser.newContext({ extraHTTPHeaders: claimsHeader(principal) });
+      const page = await context.newPage();
+      page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+      return page;
+    };
+    why.push(...(await scaffoldFrameProbe(open, origin)));
     if (errors.length) why.push(errors.slice(0, 3).join(" | "));
   } finally {
     await browser.close().catch(() => {});
@@ -613,6 +638,16 @@ async function runCase(c) {
           await orgSwitchUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "org-switch probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "scaffold-frame") {
+        results.push(
+          await scaffoldFrameUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "scaffold-frame probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),
