@@ -500,7 +500,7 @@ export function validateLoomModel(
     validateEventSourcedDiscipline(c, diags);
     validateApplierBodies(c, diags);
     validatePartConstructionOwner(c, diags);
-    validateProjections(c, diags, systemOfContext.get(c)?.tenancy?.registryName);
+    validateProjections(c, diags, systemOfContext.get(c));
     validateAggregateConstructible(c, diags);
     validateWorkflowUnusedParams(c, diags);
     validateUnusedLets(c, diags);
