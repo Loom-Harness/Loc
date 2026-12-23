@@ -6,8 +6,9 @@
 // key filed under the wrong family.  A code with a brand-new first segment adds
 // that segment to the family it belongs with.
 
-import { didYouMean, type MessageEntry } from "./_shared.js";
+import { didYouMean, type MessageEntry, misfitBranch } from "./_shared.js";
 
+type Unset = { owner: unknown; name: unknown; part: unknown };
 /** The code first-segments this family owns. */
 export const segments = [
   "create",
@@ -203,11 +204,13 @@ export const messages = {
   "loom.this-id-in-create": (p: { name: unknown }) =>
     `Cannot read 'this.id' inside the create action on aggregate '${p.name}' — the id is not assigned until persistence, after the body runs.`,
   "loom.construction-field-type": (p: {
+    branch?: unknown;
     name: unknown;
     type: unknown;
     expected: unknown;
     actual: unknown;
-  }) => `Field '${p.name}' of '${p.type}' expects '${p.expected}' but got '${p.actual}'.`,
+  }) =>
+    `Field '${p.name}' of '${p.type}' expects '${p.expected}' but got '${p.actual}'.${misfitBranch(p.branch)}`,
 
   // --- the M-T9.56 drain of `statements.ts` -------------------------------
   "loom.member-not-callable": (p: { member: unknown }) =>
@@ -217,16 +220,10 @@ export const messages = {
 
   // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
-  // ----------------------------------------------------------------------
-  // --- the M-T9.56 drain of `structural.ts` -------------------------------
   "loom.valueobject-contains-entity": "Value objects cannot contain entities.",
-  "loom.containment-required-unset": (p: { owner: unknown; name: unknown; part: unknown }) =>
+  "loom.containment-required-unset": (p: Unset) =>
     `'${p.owner}.${p.name}' holds no part until something sets it, and a create of '${p.owner}' leaves it unset. Write \`contains ${p.name}: ${p.part}?\`, or set \`${p.name}\` in every create.`,
-  "loom.containment-required-unset#literal": (p: {
-    owner: unknown;
-    name: unknown;
-    part: unknown;
-  }) =>
+  "loom.containment-required-unset#literal": (p: Unset) =>
     `This '${p.owner}' is built without '${p.name}'. Give it a '${p.name}', or write \`contains ${p.name}: ${p.part}?\` on '${p.owner}'.`,
   "loom.containment-optional-collection": (p: { name: unknown }) =>
     `Containment '${p.name}' is both a collection and optional — an empty collection already encodes absence; drop the '?'.`,
@@ -321,18 +318,25 @@ export const messages = {
   // src/language/validators/types.ts
   // ----------------------------------------------------------------------
   // --- the M-T9.56 drain of `types.ts` ------------------------------------
-  "loom.property-check-not-bool": (p: { name: unknown; actual: unknown }) =>
-    `Property check on '${p.name}' must be of type 'bool', got '${p.actual}'.`,
+  "loom.property-check-not-bool": (p: { branch?: unknown; name: unknown; actual: unknown }) =>
+    `Property check on '${p.name}' must be of type 'bool', got '${p.actual}'.${misfitBranch(p.branch)}`,
   // The field and the parameter default stay TWO codes: the wording names the
   // declaration kind, and a fix-hint for one ("move it into `create`") makes no
   // sense for the other.
   "loom.property-default-type-mismatch": (p: {
+    branch?: unknown;
     name: unknown;
     actual: unknown;
     declared: unknown;
-  }) => `Default for '${p.name}' has type '${p.actual}' but the field is declared '${p.declared}'.`,
-  "loom.derived-type-mismatch": (p: { name: unknown; actual: unknown; declared: unknown }) =>
-    `Derived '${p.name}' has expression of type '${p.actual}' but declared type is '${p.declared}'.`,
+  }) =>
+    `Default for '${p.name}' has type '${p.actual}' but the field is declared '${p.declared}'.${misfitBranch(p.branch)}`,
+  "loom.derived-type-mismatch": (p: {
+    branch?: unknown;
+    name: unknown;
+    actual: unknown;
+    declared: unknown;
+  }) =>
+    `Derived '${p.name}' has expression of type '${p.actual}' but declared type is '${p.declared}'.${misfitBranch(p.branch)}`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/capability-checks.ts

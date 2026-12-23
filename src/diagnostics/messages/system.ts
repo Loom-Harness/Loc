@@ -17,7 +17,6 @@ export const segments = [
   "serves",
   "api",
   "subdomain",
-  "hosted",
   "config",
   "resource",
   "queue",
@@ -47,6 +46,14 @@ export const messages = {
     `${p.site} calls \`${p.api}.${p.operation}(…)\`, and api '${p.api}' routes no operation named ` +
     `'${p.operation}'.  A page names an operation by its operationId (\`shipOrder\`, \`getOrderById\`, ` +
     `\`canShipOrder\`); check the spelling, or route the operation in the api.`,
+  "loom.api-call-unknown-operation#list-read": (p: {
+    site: unknown;
+    api: unknown;
+    operation: unknown;
+    listName: unknown;
+  }) =>
+    `${p.site} calls \`${p.api}.${p.operation}(…)\`, and api '${p.api}' routes no operation named ` +
+    `'${p.operation}'.  The list read is \`${p.api}.${p.listName}(…)\`.`,
   "loom.api-call-argument#positional": (p: {
     site: unknown;
     api: unknown;
@@ -296,20 +303,13 @@ export const messages = {
     resources: unknown;
   }) =>
     `Deployable '${p.name}' binds ${p.resources} of context '${p.context}' to ${p.storages}.  A context lives in one database: its state, snapshot and eventLog tables are in its one migration chain.  Bind every database resource of '${p.context}' to one storage.`,
-  "loom.datasource-several-databases-unsupported#send": (p: {
+  "loom.datasource-several-databases-unsupported": (p: {
     owner: unknown;
     record: unknown;
     database: unknown;
     deployable: unknown;
   }) =>
     `${p.owner}: \`send ${p.record}\` commits in database '${p.database}' by itself, which deployable '${p.deployable}' renders on \`persistence: drizzle\` only.  Bind both contexts' state resources to one storage, or use the default persistence.`,
-  "loom.datasource-several-databases-unsupported#projection": (p: {
-    projection: unknown;
-    source: unknown;
-    producer: unknown;
-    name: unknown;
-  }) =>
-    `Projection '${p.projection}' reads '${p.source}' of context '${p.producer}', which keeps its state in another database of deployable '${p.name}'.  A read across two databases goes through the producer's read port, which is not generated yet.  Bind both contexts' state resources to one storage, or read '${p.producer}' through an event the projection folds.`,
   "loom.deployable-shares-context": (p: { ctxName: unknown; deployables: unknown }) =>
     `Context '${p.ctxName}' is hosted by ${p.deployables}. A context belongs to exactly one deployable: its tables, migrations and rows live in that deployable's database. Host it on one; another deployable calls its api or receives its events.`,
   "loom.serves-on-frontend": (p: { backends: unknown; platform: unknown }) =>
@@ -328,18 +328,6 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/duplicates.ts
   // ----------------------------------------------------------------------
-  "loom.hosted-type-name-collision": (p: {
-    kind: unknown;
-    name: unknown;
-    ctxName: unknown;
-    first: unknown;
-    deployable: unknown;
-  }) =>
-    `${p.kind} '${p.name}' in context '${p.ctxName}' has the same name as the ${p.kind} of that name in context ` +
-    `'${p.first}', and both contexts are hosted by deployable '${p.deployable}'. A deployable generates one project ` +
-    `with a single domain namespace per kind, so the two would write the same file or symbol (one is dropped, or ` +
-    `generation crashes). Rename one, or host the contexts on separate deployables.`,
-
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/api-checks.ts
   // ----------------------------------------------------------------------
@@ -516,6 +504,14 @@ export const messages = {
     apiName: unknown;
   }) =>
     `${p.location}: '${p.resourceName}.${p.verb}(...)' — '${p.resourceName}' is bound to the in-system api '${p.apiName}', so its client is derived from that api's operations and has no raw '${p.verb}' verb.  Call one of the operations of '${p.apiName}' by its id instead (e.g. '${p.resourceName}.<operationId>(...)'), or bind the resource to a 'storage' (an external HTTP endpoint) to call it by raw verb.`,
+  "loom.resource-verb-invalid#list-read": (p: {
+    location: unknown;
+    resourceName: unknown;
+    verb: unknown;
+    apiName: unknown;
+    listName: unknown;
+  }) =>
+    `${p.location}: '${p.resourceName}.${p.verb}(...)' — api '${p.apiName}' has no operation '${p.verb}'.  The list read is \`${p.resourceName}.${p.listName}()\`.`,
   "loom.queue-stats-name-reserved": (p: { context: unknown }) =>
     `context '${p.context}' calls a queue's \`stats()\`, whose answer is the built-in record ` +
     `'QueueStats' (\`{ depth, consumers }\`), so no declaration there may take the name. Rename the declaration.`,

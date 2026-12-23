@@ -524,8 +524,8 @@ const REGISTER_FILE = path.join(srcRoot, "diagnostics", "unsupported-register.ts
  *  `loom.target-frozen-unsupported`.
  *
  *  13 -> 14: `loom.datasource-several-databases-unsupported` joined.  A node
- *  deployable keeps state in several databases; a projection reading another
- *  database's context is refused there until it renders (#7514).
+ *  deployable keeps state in several databases; a workflow `send` into another
+ *  one is refused under `persistence: mikroorm` until it renders (#7843).
  */
 const MAX_OPEN_GAPS = 14;
 
