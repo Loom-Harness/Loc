@@ -560,15 +560,16 @@ export function buildBaseRoutesFile(
       : [];
   const wireArgs = masked.size > 0 ? ", currentUser" : "";
   const members = read.variants.map(
-    (v) => `${v.aggregate}Response.extend({ type: z.literal(${JSON.stringify(v.tag)}) })`,
+    (v) =>
+      `${SCHEMA_NAMES.response(v.aggregate)}.extend({ type: z.literal(${JSON.stringify(v.tag)}) })`,
   );
   const body = lines(
-    `const ${B}PageQuery = z.object({`,
+    `const ${SCHEMA_NAMES.pageQuery(B)} = z.object({`,
     `  page: z.coerce.number().int().min(1).max(1000000).default(1),`,
     `  pageSize: z.coerce.number().int().min(1).max(500).default(20),`,
-    `}).openapi("${B}PageQuery");`,
-    `export const ${B}Response = z.discriminatedUnion("type", [${members.join(", ")}]).openapi("${B}Response");`,
-    `export const ${SCHEMA_NAMES.paged(base.name)} = z.object({ items: z.array(${B}Response), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() }).openapi("${SCHEMA_NAMES.paged(base.name)}");`,
+    `}).openapi("${SCHEMA_NAMES.pageQuery(B)}");`,
+    `export const ${SCHEMA_NAMES.response(B)} = z.discriminatedUnion("type", [${members.join(", ")}]).openapi("${SCHEMA_NAMES.response(B)}");`,
+    `export const ${SCHEMA_NAMES.paged(base.name)} = z.object({ items: z.array(${SCHEMA_NAMES.response(B)}), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() }).openapi("${SCHEMA_NAMES.paged(base.name)}");`,
     "",
     `export function ${N.stem(B)}Routes(repo: ${B}Repository): ${T.OpenAPIHono} {`,
     `  const app = newApp();`,
@@ -579,7 +580,7 @@ export function buildBaseRoutesFile(
     `      path: "/",`,
     `      tags: ["${routeSegmentFor(B)}"],`,
     `      operationId: "${camelId(opList(B))}",`,
-    `      request: { query: ${B}PageQuery },`,
+    `      request: { query: ${SCHEMA_NAMES.pageQuery(B)} },`,
     `      responses: {`,
     `        200: { description: "OK", content: { "application/json": { schema: ${SCHEMA_NAMES.paged(base.name)} } } },`,
     ...forbiddenResponse("find"),
@@ -610,7 +611,7 @@ export function buildBaseRoutesFile(
       { from: NODE_MODULES.errors, values: ["AggregateNotFoundError", "ForbiddenError"] },
       ...read.variants.map((v) => ({
         from: `${routesModule(v.aggregate)}`,
-        values: [`${v.aggregate}Response`],
+        values: [SCHEMA_NAMES.response(v.aggregate)],
       })),
     ]),
     "",
@@ -664,7 +665,7 @@ function byIdRouteLines(
     `      operationId: "${camelId(opGetById(B))}",`,
     `      request: { params: z.object({ id: ${T.UuidString} }) },`,
     `      responses: {`,
-    `        200: { description: "OK", content: { "application/json": { schema: ${B}Response } } },`,
+    `        200: { description: "OK", content: { "application/json": { schema: ${SCHEMA_NAMES.response(B)} } } },`,
     ...forbiddenResponse,
     `        ${wireStatus("not-found")}: { description: ${JSON.stringify(reasonPhrase(wireStatus("not-found")))}, content: { "application/problem+json": { schema: ${T.ProblemDetails} } } },`,
     `        ${wireStatus("field-invalid")}: { description: ${JSON.stringify(reasonPhrase(wireStatus("field-invalid")))}, content: { "application/problem+json": { schema: ${T.ProblemDetails} } } },`,
@@ -675,7 +676,7 @@ function byIdRouteLines(
     `      const { id } = c.req.valid("param");`,
     `      const found = await repo.findById(${T.Ids}.${B}Id(id));`,
     `      if (!found) ${tsNotFoundThrow(B, "id")}`,
-    `      return c.json(repo.toWire(found${wireArgs}) as z.infer<typeof ${B}Response>, 200);`,
+    `      return c.json(repo.toWire(found${wireArgs}) as z.infer<typeof ${SCHEMA_NAMES.response(B)}>, 200);`,
     `    },`,
     `  );`,
     "",
