@@ -1,0 +1,6 @@
+{
+  "title": "a query-time projection column calls a `function` of its `from` source row, and of a joined row",
+  "doc": "language",
+  "backends": ["node"],
+  "note": "node only: a fix, and the frozen backends take none"
+}
