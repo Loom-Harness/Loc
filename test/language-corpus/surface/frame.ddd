@@ -9,28 +9,31 @@ version 0
 system Shop {
   i18n { source: "en" }
 
-  context Shelves {
-    error OutOfStock {}
-    aggregate Card {
-      name: string
-      create(name: string)
-    }
-    // A workflow with state: its `updated` notice has a ui listener below.
-    workflow Restock {
-      cardId: Card id
-      count: int
-      create(cardId: Card id) { count := count + 1 }
-    }
-    queryHandler FindCard(name: string): Card {
-      if let c = Card.find(name) {
-        return c
-      } else {
-        notFound "no such card"
+  // The context sits in a subdomain so the api can serve its workflow.
+  subdomain Store {
+    context Shelves {
+      error OutOfStock {}
+      aggregate Card {
+        name: string
+        create(name: string)
+      }
+      // A workflow with state: its `updated` notice has a ui listener below.
+      workflow Restock {
+        cardId: Card id
+        count: int
+        create(cardId: Card id) { count := count + 1 }
+      }
+      queryHandler FindCard(name: string): Card {
+        if let c = Card.find(name) {
+          return c
+        } else {
+          notFound "no such card"
+        }
       }
     }
   }
 
-  api ShopApi {
+  api ShopApi has routes(of: Store) {
     urlStyle: resource
     httpStatus OutOfStock -> 409
     route GET "/cards/{name}" -> Shelves.FindCard
