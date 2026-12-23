@@ -43,8 +43,8 @@ system BootSmoke {
       event ProductAnnounced { product: Product id, sku: string }
       event Pulsed { beat: Beat id, at: datetime }
 
-      channel Listings { carries: ProductAnnounced }
-      channel Pulses { carries: Pulsed }
+      channel Listings { carries: ProductAnnounced  retention: ephemeral }
+      channel Pulses { carries: Pulsed  retention: ephemeral }
 
       workflow Notify {
         product: Product id

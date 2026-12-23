@@ -126,7 +126,9 @@ describe("MikroORM folded-projection read model", () => {
     const proj = drizzle.get("api/host/projections.ts")!;
     expect(drizzle.get("api/a/routes.ts")!).toContain("const r = await readOrderBoardRows(db);");
     // The default adapter is untouched: Drizzle table select/insert, no EntityManager.
-    expect(proj).toContain('import {\n  eq,\n  sql,\n} from "drizzle-orm";');
+    // `Lifecycle` is the only carrier and it is ephemeral, so the fold runs inline
+    // with no inbox claim and needs no `sql`.
+    expect(proj).toContain('import { eq } from "drizzle-orm";');
     expect(proj).toContain(
       "return (await db.select().from(schema.orderBoards)) as OrderBoardRow[];",
     );

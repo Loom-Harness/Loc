@@ -1669,14 +1669,15 @@ function lowerContext(
 }
 
 /** Lower a `channel <Name> { carries: … }` declaration (channels.md)
- *  to its IR record.  Structural only — no expressions.  Knob defaults
- *  reproduce today's in-process broadcast/ephemeral dispatch. */
+ *  to its IR record.  Structural only — no expressions.  `delivery`
+ *  defaults to broadcast; `retention` has no default. */
 function lowerChannel(c: Channel): ChannelIR {
   return {
     name: c.name,
     carries: c.carries.map((r) => r.$refText).filter((n) => n.length > 0),
     delivery: (c.delivery as ChannelIR["delivery"]) ?? "broadcast",
-    retention: (c.retention as ChannelIR["retention"]) ?? "ephemeral",
+    // Required (`loom.channel-retention-missing` stops the pipeline without it).
+    retention: c.retention as ChannelIR["retention"],
     ...(c.key ? { key: c.key } : {}),
   };
 }
