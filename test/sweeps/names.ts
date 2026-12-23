@@ -153,6 +153,11 @@ export const NAME_SLOTS: Readonly<Record<string, Slot>> = {
 /** The slots that take a type's name; the rest take a value's. */
 export const isTypeSlot = (slot: string): boolean => slot.endsWith("Type");
 
+/** An author cannot use a name the grammar keeps for itself. */
+const usable = (n: string): boolean => isSoftKeyword(n) || !isGrammarKeyword(n);
+
+const lowered = (n: string): string => n[0]!.toLowerCase() + n.slice(1);
+
 /** One name's declaration where the emitters bind it in lower case. */
 interface Lowered {
   /** What every name of the model shares. */
@@ -230,11 +235,14 @@ export const LOWERED: Readonly<Record<string, Lowered>> = {
     }),
   },
   adapter: {
-    one: (n, i) => ({
-      body: `port P${i} { read ${n[0]!.toLowerCase()}${n.slice(1)}(${n[0]!.toLowerCase()}${n.slice(1)}: string): int } queryHandler Q${i}(): int { let r = P${i}.${n[0]!.toLowerCase()}${n.slice(1)}("x") return r }`,
-      route: `route GET "/q${i}" -> C.Q${i}`,
-      adapter: `${n} for C.P${i}`,
-    }),
+    one: (n, i) => {
+      const op = usable(lowered(n)) ? lowered(n) : "op";
+      return {
+        body: `port P${i} { read ${op}(${op}: string): int } queryHandler Q${i}(): int { let r = P${i}.${op}("x") return r }`,
+        route: `route GET "/q${i}" -> C.Q${i}`,
+        adapter: `${n} for C.P${i}`,
+      };
+    },
   },
 };
 
@@ -266,7 +274,10 @@ export function loweredNames(files: ReadonlyMap<string, string>): string[] {
     for (const n of [...bindingsOf(text), ...members])
       if (/^[a-z]\w*$/.test(n) && !n.toLowerCase().includes(neutral) && !/\d$/.test(n)) out.add(n);
   }
-  return [...out].map((n) => n[0]!.toUpperCase() + n.slice(1)).sort();
+  return [...out]
+    .map((n) => n[0]!.toUpperCase() + n.slice(1))
+    .filter(usable)
+    .sort();
 }
 
 export function nameModel(slot: string, names: readonly string[]): string {
@@ -419,8 +430,6 @@ export function harvestNames(projects: ReadonlyMap<string, ReadonlyMap<string, s
     }
   }
   const kit = kitExports();
-  // An author cannot use a name the grammar keeps for itself.
-  const usable = (n: string): boolean => isSoftKeyword(n) || !isGrammarKeyword(n);
   const lower = [...values, ...kit].filter(
     (n) => /^[a-z]\w*$/.test(n) && usable(n) && !SLOT_NAMES.has(n),
   );
