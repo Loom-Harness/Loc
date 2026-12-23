@@ -302,7 +302,7 @@ describe("hono OIDC turnkey auth — codegen", () => {
     expect(boot).toMatch(
       /if \(opts\.verifier === "dev-stub"\) \{\n\s+registerDevStubVerifier\(true\);\n\s+baseLogger\.warn\(\{ event: "auth_dev_stub_registered" \}\);\n\s+\} else \{\n\s+registerOidcVerifier\(\);/,
     );
-    expect(entryIndex(files)).toContain("await bootApp(db);");
+    expect(entryIndex(files)).toContain("await underBootLock(() => bootApp(db));");
   });
 
   // The playground preview boots in a browser worker, where no IdP is

@@ -1366,12 +1366,16 @@ tenancy-owned.ddd d/billing-api/routes.ts repository billing/invoice.repository
 tenancy-owned.ddd d/billing-api/routes.ts repository billing/payment.repository
 tenancy-owned.ddd d/billing-api/routes.ts repository billing/plan.repository
 tenancy-registry-document.ddd d/books-api/accessRecord.routes.ts repository books/accessRecord.repository
+tenancy-registry-document.ddd d/books-api/memo.routes.ts repository books/memo.repository
 tenancy-registry-document.ddd d/books-api/note.routes.ts repository books/note.repository
 tenancy-registry-document.ddd d/books-api/org.routes.ts repository books/org.repository
 tenancy-registry-document.ddd d/books-api/routes.ts host-schema host/schema
 tenancy-registry-document.ddd d/books-api/routes.ts repository books/accessRecord.repository
+tenancy-registry-document.ddd d/books-api/routes.ts repository books/memo.repository
 tenancy-registry-document.ddd d/books-api/routes.ts repository books/note.repository
 tenancy-registry-document.ddd d/books-api/routes.ts repository books/org.repository
+tenancy-registry-document.ddd d/books-api/routes.ts repository books/slip.repository
+tenancy-registry-document.ddd d/books-api/slip.routes.ts repository books/slip.repository
 tenancy-registry-split.ddd catalog/shop-api/product.routes.ts repository catalog/product.repository
 tenancy-registry-split.ddd catalog/shop-api/routes.ts host-schema host/schema
 tenancy-registry-split.ddd catalog/shop-api/routes.ts repository catalog/product.repository
