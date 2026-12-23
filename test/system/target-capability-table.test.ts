@@ -443,6 +443,36 @@ system W {
 }
 `,
   // An event-sourced aggregate whose stream carries its tenant.
+  // A criterion read that keeps the tenant floor over a tenant event stream.
+  "retrieval:tenant-scoped@event-sourced": (platform) => `
+system W {
+  roles { hr agent manager admin }
+  user { id: string  tenantId: string }
+  subdomain Core {
+    tenancy using Org
+    context Main has handlers {
+      event Opened is tenantOwned { ledger: Ledger id, code: string }
+      aggregate Ledger persistedAs: eventLog is tenantOwned {
+        code: string
+        create open(code: string) { emit Opened { ledger: id, code: code } }
+        apply(e: Opened) { code := e.code }
+      }
+      criterion ByCode(c: string) of Ledger = this.code == c
+      queryHandler Coded(c: string): Ledger[] {
+        let xs = Ledger.all(ByCode(c))
+        return xs
+      }
+      aggregate Org has crud { name: string }
+      policy { write Org requires currentUser.isSystem }
+    }
+  }
+  api MainApi has routes(of: Core) { route GET "/coded" -> Main.Coded }
+  storage pg { type: postgres }
+  resource st { for: Main, kind: state, use: pg }
+  resource es { for: Main, kind: eventLog, use: pg }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st, es], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
+}
+`,
   "capability:tenantOwned@event-sourced": (platform) => `
 system W {
   roles { hr agent manager admin }
@@ -668,7 +698,7 @@ system M {
     maskSinkWitness(
       platform,
       "operation ping() { emit Pinged { p: id, ssn: ssn } }",
-      "event Pinged is tenantOwned { p: P id  ssn: string }\n    channel Out { carries: Pinged }",
+      "event Pinged is tenantOwned { p: P id  ssn: string }\n    channel Out { carries: Pinged  retention: ephemeral }",
     ),
   "unique:masked-field@aggregate": (platform) => maskSinkWitness(platform, "unique (ssn)"),
   "invariant:nested-valueobject@valueobject": (platform) =>

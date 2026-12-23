@@ -32,6 +32,7 @@ import { isAdvisoryCode } from "../../src/diagnostics/advisory.js";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { diagText } from "../_helpers/diagnostics.js";
 import { parseString } from "../_helpers/index.js";
 
 async function codesFor(body: string): Promise<string[]> {
@@ -311,11 +312,13 @@ describe("emit that omits an event field", () => {
     aggregate As { x: int  operation ship() { emit Shipped { ${fields} } } }
   }}}`;
   const hits = async (fields: string) =>
-    (await parseString(emit(fields))).diagnostics.filter((d) => d.message.includes("Event field"));
+    (await parseString(emit(fields))).diagnostics.filter((d) =>
+      diagText(d).includes("Event field"),
+    );
 
   it("is an error for a required field", async () => {
     const found = await hits("a: id");
-    expect(found.map((d) => [d.severity, d.message.includes("'note'")])).toEqual([[1, true]]);
+    expect(found.map((d) => [d.severity, diagText(d).includes("'note'")])).toEqual([[1, true]]);
   });
 
   it("is silent for an optional one", async () => {

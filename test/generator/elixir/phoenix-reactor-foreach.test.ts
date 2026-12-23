@@ -26,7 +26,7 @@ const SRC = `system S { subdomain D { context Community has handlers {
   aggregate Note { member: Member id  post: Post id  derived display: string = "n" }
   criterion FollowersOf(who: Member id) of Follow = followee == who
   event PostPublished { post: Post id, author: Member id }
-  channel Feed { carries: PostPublished }
+  channel Feed { carries: PostPublished  retention: ephemeral }
   workflow FanOut {
     postId: Post id
     // A starter is REQUIRED: a reactor-only workflow never has an instance to
@@ -70,7 +70,7 @@ const RICH = `system S { subdomain D { context Community has handlers {
   criterion FollowersOf(who: Member id) of Follow = followee == who
   event PostPublished { post: Post id, author: Member id }
   event Notified { post: Post id, member: Member id }
-  channel Feed { carries: [PostPublished, Notified] }
+  channel Feed { carries: [PostPublished, Notified], retention: ephemeral }
   workflow FanOut {
     postId: Post id
     // A starter is REQUIRED: a reactor-only workflow never has an instance to

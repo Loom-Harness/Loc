@@ -50,6 +50,7 @@ export const NODE_FILES = {
   channels: "host/channels.ts",
   realtime: "host/realtime.ts",
   seed: "host/seed.ts",
+  filesStore: "host/files.store.ts",
   seedCli: "host/seed-cli.ts",
   hostIds: "host/ids.ts",
   hostValueObjects: "host/value-objects.ts",

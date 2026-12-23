@@ -206,6 +206,9 @@ export interface TableShape {
   ownerModule: string;
   columns: ColumnShape[];
   primaryKey: string[];
+  /** The diff may replace this table's primary key on a surviving table
+   *  (`rekeyTableSteps`); other tables keep the key they were created with. */
+  rekeyable?: boolean;
   foreignKeys: FKShape[];
   indexes: IndexShape[];
   /** Set on the id-less child table that holds a value-object *array*
