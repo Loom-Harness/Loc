@@ -118,7 +118,7 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   const customerByIdRead = await customersReadPort.customerByIds(rows.map((r) => r.customer));
   const __j0_email_seen = !customerByIdRead.hidden.has("email");               // decided in the port
   ```
-  <!-- gate: `test/fixtures/corpus/sibling-read-policy.ddd`, `sibling-read-two-databases.ddd` -->
+  <!-- gate: `test/fixtures/corpus/sibling-read-policy.ddd`, `test/fixtures/corpus/sibling-read-two-databases.ddd` -->
 
   The projections `dashboard` emits carry the source aggregate's
   `policy { read X requires … }` gate on their header, so a dashboard total is
