@@ -333,8 +333,8 @@ export function principalCopy(user: Record<string, unknown>): Record<string, unk
 Each audit row also records `tenant_id` — the audited row's owner (a registry
 row is its own, a `tenantOwned` row its `tenantId`, null outside tenancy) —
 and `operating_org`, the org the command ran in. A `sensitive(…)` field's value
-enters the row in clear; the trail is read through `read AuditEntry`, gated by
-an auditor permission, and only the retention purge removes it. `secret` and
+enters the row in clear; the trail is refused (403) until a `policy { read
+AuditEntry requires … }` line names an auditor permission, and only the retention purge removes it. `secret` and
 `internal` fields never enter the row.
 
 A save with no user behind it is still stamped: `createdBy` / `updatedBy`
@@ -1427,6 +1427,7 @@ Phase ⑥ computes that once (`src/ir/enrich/mask-taint.ts`), and each sink eith
 | --- | --- |
 | a `derived` that reads a masked field (directly or through another derived) | redacts under the conjunction of the masks it reads — it is on the wire with `maskUnless`, so the masked serializer nulls it |
 | a read whose predicate or `sort:` reads a masked field — a `criterion` behind `getHandler` / a `queryHandler`'s, `commandHandler`'s or workflow `create`'s `<Agg>.find(C)` / `<Agg>.all(C)` / a retrieval, the same reads inside a `reading` domain service the body calls, or a capability `filter` the read runs under | inherits the mask as a leading `requires` (403), evaluated before the query: a 200-or-404 on a guessed value would be an existence oracle, and row order discloses an ordering key the same way.  Several masked fields in one read require all their masks (AND); a gate the body already leads with is not repeated |
+| a handler or operation whose result carries a value copied out of a masked field (into a record, or on its own) | refused (`loom.handler-mask-leak`), since no serializer redacts a copy.  Return the aggregate's response, hold the caller to the mask with `requires`, or mark the field `exposed` |
 | an operation that writes a caller-supplied value into a masked field (the generic `update` among them) | inherits the mask as a hoisted `requires` (403); on a merge-patch update it runs only when the body carries the masked key |
 | a `create` | not a sink: a new row has no stored value to overwrite |
 | the synthesized `inspect` — what `toString()` / `Inspect`, and so every log line and exception, print | redacts the field as `<redacted>`, like a `sensitive` one |
