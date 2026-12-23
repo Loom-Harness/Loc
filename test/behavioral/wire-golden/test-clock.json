@@ -1,0 +1,266 @@
+{
+  "case": "test-clock",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/__test/clock",
+      "status": 200,
+      "body": {
+        "status": "reset"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/invoices",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/invoices/{id}/mark_overdue",
+      "status": 422,
+      "body": {
+        "code": "problem.domain-floor",
+        "detail": "Business rule violated",
+        "instance": "/api/invoices/{id}/mark_overdue",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/__test/clock",
+      "status": 200,
+      "body": {
+        "status": "advanced"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/invoices/{id}/mark_overdue",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/invoices/{id}",
+      "status": 200,
+      "body": {
+        "dueAt": "<timestamp>",
+        "id": "<volatile:key>",
+        "number": "I-1",
+        "rowVersion": 2,
+        "status": "overdue"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/__test/clock",
+      "status": 200,
+      "body": {
+        "status": "reset"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/invoices",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/invoices/{id}/mark_overdue",
+      "status": 422,
+      "body": {
+        "code": "problem.domain-floor",
+        "detail": "Business rule violated",
+        "instance": "/api/invoices/{id}/mark_overdue",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/__test/clock",
+      "status": 200,
+      "body": {
+        "status": "reset"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/workflows/night_run/instances",
+      "status": 200,
+      "body": [
+        {
+          "ranAt": "<timestamp>",
+          "sweep": "<uuid>"
+        }
+      ]
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/workflows/poll_run/instances",
+      "status": 200,
+      "body": [
+        {
+          "ranAt": "<timestamp>",
+          "sweep": "<uuid>"
+        }
+      ]
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/__test/clock",
+      "status": 200,
+      "body": {
+        "status": "advanced"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/workflows/night_run/instances",
+      "status": 200,
+      "body": [
+        {
+          "ranAt": "<timestamp>",
+          "sweep": "<uuid>"
+        },
+        {
+          "ranAt": "<timestamp>",
+          "sweep": "<uuid>"
+        }
+      ]
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/workflows/poll_run/instances",
+      "status": 200,
+      "body": [
+        {
+          "ranAt": "<timestamp>",
+          "sweep": "<uuid>"
+        },
+        {
+          "ranAt": "<timestamp>",
+          "sweep": "<uuid>"
+        }
+      ]
+    },
+    {
+      "seq": 15,
+      "method": "PATCH",
+      "path": "/api/invoices",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/invoices",
+        "instance": "/api/invoices",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/invoices",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/invoices",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/invoices/{id}/mark_overdue",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Invoice {id} not found",
+        "instance": "/api/invoices/{id}/mark_overdue",
+        "params": {
+          "type": "Invoicing.Invoice"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/invoices/{id}/mark_overdue",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Invoice {id} not found",
+        "instance": "/api/invoices/{id}/mark_overdue",
+        "params": {
+          "type": "Invoicing.Invoice"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/invoices/{id}/mark_overdue",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Invoice {id} not found",
+        "instance": "/api/invoices/{id}/mark_overdue",
+        "params": {
+          "type": "Invoicing.Invoice"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

@@ -22,9 +22,19 @@ export const segments = [
   "integration",
   "on",
   "shape",
+  "settle",
 ] as const;
 
 export const messages = {
+  "loom.settle-placement": (p: { test: unknown }) =>
+    `test '${p.test}': 'settle' and 'fail send' act on the running backends, so they belong to a ` +
+    `'test e2e' against a backend deployable.`,
+  "loom.settle-send-verb": (p: { verb: unknown }) =>
+    `'${p.verb} send' is not a test statement. A send is made to fail with 'fail send <Record>'.`,
+  "loom.settle-park-subject":
+    "'toPark()' asks whether a listener parked, so it is written 'expect(settle).toPark()' in a 'test e2e' block.",
+  "loom.settle-fail-send-unknown": (p: { record: unknown; known: unknown }) =>
+    `'fail send ${p.record}': no workflow sends '${p.record}', so nothing would fail. Sent records: ${p.known}.`,
   // src/ir/validate/checks/event-stream-checks.ts
   "loom.event-default-unstored": (p: { event: unknown; field: unknown }) =>
     `event '${p.event}' field '${p.field}' declares a default, and no event log holds '${p.event}': a default is what a stored payload lacking the field reads. Remove it.`,

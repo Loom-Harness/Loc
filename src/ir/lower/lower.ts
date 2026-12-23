@@ -97,9 +97,11 @@ import {
   isStorage,
   isSubdomain,
   isSystem,
+  isTestAdvance,
   isTestBlock,
   isTestCase,
   isTestE2E,
+  isTestFailSend,
   isTestOrgContext,
   isTestPrincipal,
   isThemeBlock,
@@ -112,6 +114,7 @@ import {
 } from "../../language/generated/ast.js";
 import { lowerLanguage } from "../../language/language-terms.js";
 import { buildModelTextIndex } from "../../language/model-text.js";
+import { isSettleLine, isSettleMatch } from "../../language/settle-line.js";
 import { stdFunctions } from "../../language/stdlib.js";
 import { descriptorFor } from "../../platform/metadata.js";
 import { builtinAggregate } from "../../util/builtin-aggregates.js";
@@ -237,6 +240,8 @@ import {
   collectSubjectTests,
   expectStmtIR,
   indexHoistedTests,
+  lowerTestAdvance,
+  lowerTestFailSend,
   lowerTestOrgContext,
   lowerTestPrincipal,
 } from "./lower-test.js";
@@ -1376,10 +1381,19 @@ function lowerE2E(block: TestE2E, env: Env, kind: "api" | "ui"): TestE2EIR {
   let curEnv = env;
   const statements: TestStmtIR[] = [];
   for (const s of inner) {
-    if (isExpectStmt(s)) {
+    if (isExpectStmt(s) && isSettleMatch(s.expr, "toPark")) {
+      // Read off the syntax: `settle` names no value to type.
+      statements.push({ kind: "expect-park" });
+    } else if (isExpectStmt(s)) {
       statements.push(expectStmtIR(lowerExpr(s.expr, curEnv), cstText(s.expr), originFor(s)));
+    } else if (isSettleLine(s)) {
+      statements.push({ kind: "settle" });
+    } else if (isTestFailSend(s)) {
+      statements.push(lowerTestFailSend(s));
     } else if (isTestOrgContext(s)) {
       statements.push(lowerTestOrgContext(s));
+    } else if (isTestAdvance(s)) {
+      statements.push(lowerTestAdvance(s));
     } else if (isTestPrincipal(s)) {
       statements.push({ kind: "principal", principal: lowerTestPrincipal(s)! });
     } else {

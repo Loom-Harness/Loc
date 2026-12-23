@@ -1,6 +1,11 @@
 import type { BoundedContextIR, ExprIR, LoomModel, UiIR } from "../types/loom-ir.js";
 import { allContextBodies, allModelBodies, allUiBodies, type Body } from "./bodies.js";
-import { walkExprDeep, walkStmtExprsDeep, walkWorkflowStmtExprsDeep } from "./walk.js";
+import {
+  walkExprDeep,
+  walkStmtExprsDeep,
+  walkTestStmtExprsDeep,
+  walkWorkflowStmtExprsDeep,
+} from "./walk.js";
 
 // ---------------------------------------------------------------------------
 // The MODEL-WIDE EXPRESSION ENUMERATION — one outer loop over every place a
@@ -327,8 +332,8 @@ function forEachBodyExpr(body: Body, visit: (e: ExprIR, site: string) => void): 
       for (const s of body.stmts) {
         if (s.kind === "expect" || s.kind === "expect-throws") {
           walkExprDeep(s.expr, (e) => visit(e, "TestStmtIR.expr"));
-        } else if (s.kind !== "principal" && s.kind !== "org-context") {
-          walkStmtExprsDeep(s, at);
+        } else {
+          walkTestStmtExprsDeep(s, at);
         }
       }
       return;

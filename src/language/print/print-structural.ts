@@ -1466,6 +1466,12 @@ function printTestStatement(node: TestStatement): string {
       return printTestPrincipal(node).trimStart();
     case "TestOrgContext":
       return printTestOrgContext(node);
+    case "TestFailSend": {
+      const context = node.target.context ? `${node.target.context.$refText}.` : "";
+      return `${node.verb} send ${context}${node.target.record}`;
+    }
+    case "TestAdvance":
+      return `${node.verb} ${node.amount}`;
     default:
       // Every remaining member of `TestStatement` is an ordinary statement; a
       // member that is not fails this argument's type.

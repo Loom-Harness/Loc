@@ -1903,6 +1903,9 @@ system P {
     workflow Dup { create(n: string) { precondition n.length > 0 } }
     workflow Dup { create(n: string) { precondition n.length > 0 } }`),
 
+  "loom.e2e-advance-placement": principalSys({
+    ctxTest: `    test "t" { advance 1d  expect(1).toBe(1) }`,
+  }),
   "loom.e2e-body-type-mismatch": withPlurals(`
 system S {
   subdomain D { context C has handlers {
@@ -5148,6 +5151,18 @@ system S {
   ),
 
   // A write share whose record anyone in its org may create.
+  "loom.settle-fail-send-unknown": principalSys({
+    e2e: `  test e2e "e" against d { fail send Nothing }`,
+  }),
+  "loom.settle-park-subject": principalSys({
+    e2e: `  test e2e "e" against d { expect(1).toPark() }`,
+  }),
+  "loom.settle-placement": principalSys({
+    ctxTest: `    test "t" { settle  expect(1).toBe(1) }`,
+  }),
+  "loom.settle-send-verb": principalSys({
+    e2e: `  test e2e "e" against d { drop send Nothing }`,
+  }),
   "loom.share-create-ungated": `
 system S {
   roles { admin }
@@ -5833,6 +5848,9 @@ system S {
     }
   }
 }`,
+  "loom.test-duration-verb": principalSys({
+    e2e: `  test e2e "e" against d { wait 1d  let n = api.notes.create({ text: "a" }) }`,
+  }),
   "loom.test-principal-claim-type": principalSys({
     ctxTest: `    test "t" as { level: "3" } { let n = Note.create(text: "a") }`,
   }),

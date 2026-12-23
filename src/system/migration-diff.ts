@@ -306,7 +306,8 @@ export interface SystemEvolution {
 /** Diff `curSys` against a baseline.  The schema baseline is `chainHeads`
  *  when the model has a committed chain — the migrations then are exactly
  *  what `ddd migrate add` would record — and otherwise the baseline system's
- *  own schema (none ⇒ every chain reads `Initial`).  The wire contract is
+ *  own schema (none ⇒ every chain reads `Initial`), with `baseLoom`'s
+ *  `migration` blocks taken as already applied to it.  The wire contract is
  *  always diffed against `baseSys`.  Throws any derivation refusal other than
  *  the destructive gate. */
 export function evolveSystem(
@@ -314,6 +315,7 @@ export function evolveSystem(
   curSys: EnrichedSystemIR,
   baseSys: EnrichedSystemIR | null,
   chainHeads: SnapshotStore | null,
+  baseLoom: EnrichedLoomModel | null = null,
 ): SystemEvolution {
   return evolveAgainst(
     loom,
@@ -321,6 +323,7 @@ export function evolveSystem(
     baseSys,
     chainHeads,
     baseSys ? renderSystemOpenApi(baseSys) : null,
+    baseLoom,
   );
 }
 
@@ -365,12 +368,16 @@ function evolveAgainst(
   baseSys: EnrichedSystemIR | null,
   chainHeads: SnapshotStore | null,
   baseContracts: ReadonlyMap<string, string> | null,
+  baseLoom: EnrichedLoomModel | null = null,
 ): SystemEvolution {
   let store = chainHeads;
   if (!store) {
     const seed: Record<string, SchemaSnapshot> = {};
     if (baseSys) {
-      for (const bm of buildMigrations(baseSys, memorySnapshotStore())) {
+      // An `Initial` derivation writes no data step and records each block
+      // in the ledger, so the diff does not list it as pending again.
+      const intents = baseLoom ? migrationIntents(baseLoom) : {};
+      for (const bm of buildMigrations(baseSys, memorySnapshotStore(), intents)) {
         seed[chainKey(bm.chain, bm.module)] = bm.next;
       }
     }
