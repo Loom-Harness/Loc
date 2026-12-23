@@ -255,6 +255,7 @@ on:
       - 'Playground e2e (no-network)'
       - 'Playground e2e'
       - 'Playground worker-realm check'
+      - 'Mock backend runtime'
       - 'Python build verification'
       - 'Python observability e2e'
       - 'Python OIDC auth (runtime e2e)'
