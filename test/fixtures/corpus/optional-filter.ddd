@@ -1,0 +1,69 @@
+// A criterion whose filters are optional: `(category == null || this.category == category)`
+// reads no column on its left side, so it is decided per call.  One criterion,
+// read two ways: as the query of `Search`, and in memory by the guard of
+// `claim`.  A present parameter filters; an absent one admits every row.
+system OptionalFilterSys {
+  subdomain Shop {
+    context Orders has handlers {
+      aggregate Item has crud {
+        category: string
+        tag: string
+        claimed: bool
+        operation claim(wantCategory: string?, wantTag: string?) {
+          precondition ItemBy(wantCategory, wantTag)
+          claimed := true
+        }
+      }
+      criterion ItemBy(category: string?, tag: string?) of Item =
+        (category == null || this.category == category) && (tag == null || this.tag == tag)
+      query SearchQuery {
+        category: string?
+        tag: string?
+      }
+      queryHandler Search(query: SearchQuery): Item paged {
+        let r = Item.all(ItemBy(query.category, query.tag))
+        return r
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop) {
+    route GET "/search" send Orders.SearchQuery
+  }
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Orders]
+    dataSources: [ordersState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "an absent filter admits every row and a present one narrows" against d {
+    let a = api.items.create({ category: "book", tag: "new", claimed: false })
+    let b = api.items.create({ category: "book", tag: "used", claimed: false })
+    let c = api.items.create({ category: "pen", tag: "new", claimed: false })
+    expect(api.orders.search({}).total).toBe(3)
+    expect(api.orders.search({ category: "book" }).total).toBe(2)
+    expect(api.orders.search({ tag: "new" }).total).toBe(2)
+    expect(api.orders.search({ category: "book", tag: "used" }).total).toBe(1)
+    expect(api.orders.search({ category: "cup" }).total).toBe(0)
+
+    // The same criterion in memory: absent parameters admit, a mismatch refuses.
+    api.items.claim(a, {})
+    api.items.claim(b, { wantCategory: "book" })
+    expect(api.items.claim(c, { wantCategory: "book" })).toThrow(422)
+    expect(api.items.getById(a).claimed).toBe(true)
+    expect(api.items.getById(b).claimed).toBe(true)
+    expect(api.items.getById(c).claimed).toBe(false)
+
+    api.items.update(a, { category: "book", tag: "old", claimed: true })
+    expect(api.items.all().total).toBe(3)
+    api.items.destroy(a)
+    expect(api.items.all().total).toBe(2)
+  }
+}
+
+language Domain {
+  term Item { plural: Items }
+}

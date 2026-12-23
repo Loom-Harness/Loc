@@ -113,6 +113,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Extract",
     "ForbiddenError",
     "Function",
+    "Gauge",
     "Generator",
     "Global",
     "HTTPException",

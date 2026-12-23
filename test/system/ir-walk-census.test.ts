@@ -748,6 +748,10 @@ const WAIVERS: Record<string, Waiver> = {
     standing:
       "a rewrite that binds a route gate to an operation call — `this`, the id, a field and a parameter — and recurses into every other kind through `mapExprChildren`, which is exhaustive and never-checked — no child is skipped",
   },
+  "src/ir/util/param-term.ts#hasParamTerm": {
+    standing:
+      "walks predicate positions only (`&&`, `||`, `!`, parens, an `exists` body): an operand of a comparison must not be visited, since the `d` of `this.open == d` is not a condition of its own; any other kind is a leaf `isParamTerm` already answered",
+  },
   "src/ir/util/row-scope.ts#negate": {
     standing:
       "closed rewrite of a policy `when` (principal terms under && / || / !), the shape `loom.policy-when-not-caller-only` admits; any other kind keeps a plain `!` around it, which is still the right meaning — not a traversal",

@@ -74,6 +74,7 @@ import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
 import { registryContextName } from "../../util/org-context.js";
+import { hasParamTerm } from "../../util/param-term.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
@@ -785,6 +786,20 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         source: ctx.name,
         ...(x.origin ? { origin: x.origin } : {}),
       })),
+  },
+  "expr:paramTerm@query": {
+    label: "a query condition that reads only parameters (`type == null`)",
+    backend: (ctx) => [
+      ...ctx.repositories.flatMap((r) =>
+        r.finds
+          .filter((f) => f.filter && hasParamTerm(f.filter))
+          .map((f) => ({ what: `find '${f.name}'`, source: `${ctx.name}/${r.name}.${f.name}` })),
+      ),
+      // A criterion passed to `all` / `find` reads as a retrieval.
+      ...ctx.retrievals
+        .filter((r) => hasParamTerm(r.where))
+        .map((r) => ({ what: `retrieval '${r.name}'`, source: `${ctx.name}/${r.name}` })),
+    ],
   },
   "policy:registryRung@context": {
     label: "the registry rung (`allow on <Registry> when …`)",

@@ -345,7 +345,9 @@ operations.  Both are refused (403) until a `policy` line opens them: `read
 DeadLetter requires …` for the reads, `write DeadLetter requires …` for
 `retry()` and `discard()`.  `retry()` gives the row a
 fresh attempt budget and the relay delivers it as its original origin;
-`discard()` drops it, releasing the later rows it held back.
+`discard()` drops it, releasing the later rows it held back.  How many rows are parked is scraped from
+`/metrics` as `outbox_parked_deliveries{listener="<destination>"}`, read from
+the outbox at each scrape and summed over every org.
 
 On the other backends, replay a dead row by clearing its marker and its attempt
 count. The relay picks it up on the next poll:

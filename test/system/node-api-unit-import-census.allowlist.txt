@@ -722,6 +722,9 @@ operation-returns.ddd d/a/routes.ts repository shop/order.repository
 operator-grouping.ddd d/ops-api/routes.ts host-schema host/schema
 operator-grouping.ddd d/ops-api/routes.ts repository ops/thing.repository
 operator-grouping.ddd d/ops-api/thing.routes.ts repository ops/thing.repository
+optional-filter.ddd d/shop-api/item.routes.ts repository orders/item.repository
+optional-filter.ddd d/shop-api/routes.ts host-schema host/schema
+optional-filter.ddd d/shop-api/routes.ts repository orders/item.repository
 optional-let.ddd d/a/customer.routes.ts repository sales/customer.repository
 optional-let.ddd d/a/order.routes.ts repository sales/order.repository
 optional-let.ddd d/a/product.routes.ts repository sales/product.repository

@@ -286,6 +286,12 @@ export function parkUndestinedSql(tables: SystemTables): string {
   return `update ${tables.ref("outbox")} set dead_at = now(), last_error = 'no destination' where destination is null and dispatched_at is null and dead_at is null`;
 }
 
+/** The parked rows of each listener, for the parked-count metric.  Across
+ *  tenants: the metric carries no tenant. */
+export function parkedCountSql(tables: SystemTables): string {
+  return `select destination as listener, count(*)::int as count from ${tables.ref("outbox")} where dead_at is not null group by destination`;
+}
+
 // ---------------------------------------------------------------------------
 // The envelope and the broker start
 // ---------------------------------------------------------------------------
