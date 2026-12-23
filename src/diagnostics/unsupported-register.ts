@@ -805,6 +805,21 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     verified: true,
   },
   {
+    code: "loom.tenancy-e2e-several-unsupported",
+    kind: "scope",
+    site: "src/ir/validate/checks/several-tenancies-checks.ts#validateSeveralTenancies",
+    what: "a `test e2e` block in a system with several tenancies: the generated suite signs in to one",
+    mission: "#7208",
+    verified: true,
+  },
+  {
+    code: "loom.tenancy-registry-event-sourced-unsupported",
+    kind: "scope",
+    site: "src/ir/validate/checks/tenancy-checks.ts#validateTenancy",
+    what: "the tenancy registry is stored as state: an event-stream read applies no tenant self-scope, so an event-sourced registry is refused until one has a use",
+    verified: true,
+  },
+  {
     code: "loom.tenancy-registry-remote-unsupported",
     kind: "scope",
     site: "src/ir/validate/checks/tenancy-checks.ts#validateTenantSources",

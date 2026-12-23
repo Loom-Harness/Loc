@@ -18,7 +18,6 @@ Design record: [`proposals/multi-tenancy-design-note.md`](https://github.com/Loo
 [D-TENANCY-FLAT](decisions/D-TENANCY-FLAT.md).
 
 > **Target (coming).** The rest of this page describes the compiler as it is. The destination, with its status column, is [`target-language.md`](target-language.md) section 8:
-> - A system may declare several tenancies; a context names the one it joins (`has multitenancy(Lab)`, the registry's name), and a deployable serves one tenancy.
 > - One word, tenant: the operating tenant is `currentTenant` (`with currentTenant = x { … }`), the switch header `x-tenant-context`, the caller field `operatingTenant`, and a test names its tenant with `in { tenant: … }`.
 > - The sharing macro is `has sharing` / `has sharing(partners: Partner)`.
 
@@ -187,6 +186,9 @@ subdomain Core {
 }
 ```
 
+- The registry is stored as state.  A `persistedAs: eventLog` registry is
+  refused (`loom.tenancy-registry-event-sourced-unsupported`): an event-stream
+  read is not scoped to the caller's tenant.
 - An entry applies its kind's macro to the aggregate it names, with the
   entry's arguments: `membership using Member(…)` is the membership surface
   (`tenantMembership`) on `Member`, and `partnership using Partner(…)` the
@@ -854,6 +856,11 @@ block saves what it changes at its own end, in its tenant. At run time the row
 must be of the block's tenant: a block that names another tenant answers 403 and
 writes nothing of that row (node).
 
+Both halves follow the row, not the name of the read: through another `let`, an
+`if let` or `match` over a local, a loop, and what a domain service reads or
+gives back. A row no name holds (`Jobs.remove(js.first)`) is refused inside a
+block too, since its tenant cannot be checked; bind it first.
+
 ```ddd
 let js = Job.all(ByCode("x")) ignoring tenantOwned
 for j in js { j.close() }                                                     // refused
@@ -912,9 +919,69 @@ subdomain Accounts {
 }
 ```
 
-Structural verification: a system has one `tenancy using` block, so one
-registry (`loom.tenancy-registry-duplicate`); a marker written by hand is
-refused (`loom.tenant-registry-authored`).
+Structural verification: a marker written by hand is refused
+(`loom.tenant-registry-authored`).
+
+## Several tenancies
+
+A system may declare several tenancies, one per subdomain, each with a registry
+of its own name (`loom.tenancy-registry-duplicate`). A context joins one by its
+registry: `has multitenancy(Lab)`. The name may be left off only while the system
+has one tenancy (`loom.tenancy-join-missing`).
+
+```ddd
+subdomain Clinics {
+  tenancy using Clinic
+  context ClinicDirectory { aggregate Clinic has crud { name: string } }
+  context Visits has multitenancy(Clinic) { aggregate Visit { patient: string } }
+}
+subdomain Labs {
+  tenancy using Lab
+  context LabDirectory { aggregate Lab has crud { name: string } }
+  context Samples has multitenancy(Lab) { aggregate Sample { code: string } }
+}
+subdomain Reference {                              // no tenancy: shared by both
+  context Geo { aggregate Country { code: string } }
+}
+deployable clinics { … contexts: [ClinicDirectory, Visits]  tenant: user.clinicId }
+deployable labs    { … contexts: [LabDirectory, Samples]    tenant: user.labId }
+```
+
+**Which tenancy a context belongs to.** The one it joins, else the one its own
+subdomain declares, else none. A context that belongs to none is shared.
+
+**What may not cross.** Each rule names both tenancies and the way out:
+
+| Rule | Code |
+| --- | --- |
+| Contexts of two tenancies never refer to each other, and a shared context doesn't refer into a tenancy, not even to its registry. Move the declaration to a subdomain without a tenancy, or exchange it through an event or an api call of a shared context | `loom.tenancy-crossing` |
+| A shared context doesn't read or set `currentTenant`: the id could name a row of either registry | `loom.tenancy-shared-tenant-context` |
+| `is tenantOwned` needs a context that belongs to a tenancy | `loom.tenancy-owned-unjoined` |
+| A tenancy's registry, membership and partnership live in that tenancy | `loom.tenancy-binding-elsewhere` |
+| One deployable, gateway, ui or api serves one tenancy | `loom.tenancy-deployable-several` |
+| A deployable that hosts only shared contexts serves no tenancy and takes no `tenant:` | `loom.tenancy-source-no-tenancy` |
+
+An event published by a shared context may be listened to from every tenancy. Two
+tenancies that read their tenant from one claim warn (`loom.tenancy-claim-shared`):
+a token of one names a tenant that the other's registry doesn't hold. Where the
+other tenancy binds a membership the request is refused with 403; without one it
+reads and writes as a tenant of its own, which holds no rows at first.
+
+**Generated output.** Each deployable is generated from the system as its
+tenancy sees it, so its project is the one a model with only that tenancy gives:
+
+```ts
+// clinics/platform/auth/middleware.ts
+const homeOrg = String(claims.clinicId ?? "");
+// labs/platform/auth/middleware.ts
+const homeOrg = String(claims.labId ?? "");
+```
+
+The IR keeps the two apart by type: the declared system (`DeclaredSystemIR`) has
+`tenancies` and no `tenancy`, and every reader of a tenant fact takes a view
+(`SystemIR`, built by `src/ir/util/tenancy-view.ts`). A frozen target refuses
+several tenancies (`loom.target-frozen-unsupported`), and so does a `test e2e`
+block (`loom.tenancy-e2e-several-unsupported`).
 
 ## Founding a tenant — `<Registry>Founded`
 
@@ -965,12 +1032,14 @@ the frozen targets refuse it (`loom.target-frozen-unsupported`).
 
 Where the tenancy binds a membership, the block also writes the registry's
 search: a `query` record, a criterion and a paged query handler. A tenant
-switcher reads it beside the caller's memberships, so its support section is a
+switcher ([`OrgSwitch`](language-reference/15-ui-pages-structure.md#the-tenant-switcher))
+reads it beside the caller's memberships, so its support section is a
 search box rather than the whole list. `q` matches a substring of any of the
 registry's own required `string` fields, ignoring case, and an absent `q`
 matches every row. The read runs under the registry's read rules, so a caller
-pages only through the tenants it may read. The handler is not routed: the api
-names its route. A registry with no required `string` field gets no search. A
+pages only through the tenants it may read. `has routes` mounts it at
+`GET /<registries>/search`, ahead of the registry's `/{id}` read, unless the
+api routes that slot or the handler itself. A registry with no required `string` field gets no search. A
 context member already named `Search<Registries>` or `Search<Registries>Match`
 is the author's, and nothing is written.
 
@@ -985,9 +1054,8 @@ context People has handlers {
   //     return r
   //   }
 }
-api PeopleApi has routes(of: Core) {
-  route GET "/tenants/search" send People.SearchOrgs
-}
+api PeopleApi has routes(of: Core)
+// unfold: route GET "/tenants/search" send People.SearchOrgs
 ```
 
 ```ts

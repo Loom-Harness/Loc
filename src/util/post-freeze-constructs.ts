@@ -30,6 +30,12 @@
 /** A construct the frozen targets do not render.  Spelled like a capability
  *  key: `<kind>:<name>@<position>` (`expr:undo@body`, `primitive:Tour@body`). */
 export type PostFreezeConstruct =
+  /** An `internal` / `secret` field on a value object: the live serializers
+   *  leave it off every wire (`forApiRead` over the value object's fields). */
+  | "member:hiddenField@valueObject"
+  /** Two or more `tenancy using` blocks: each deployable is generated from its
+   *  own tenancy's view of the system (`src/ir/util/tenancy-view.ts`). */
+  | "tenancy:several@system"
   | "stmt:withTenant@workflow"
   /** A `fail` ahead of a handler's or workflow `create`'s own answer (an `if`
    *  branch, a loop, an arm other statements follow): the body stops there,
@@ -55,7 +61,7 @@ export type PostFreezeConstruct =
    *  producer's read contract (`producerReadContract`, `src/ir/plan/gathered-read.ts`). */
   | "read:producerPolicy@projection"
   /** A projection whose \`from\` source carries a \`mask unless\` field it does
-   *  not read (\`maskedProjectionSourceReads\`, \`src/ir/enrich/mask-taint.ts\`). */
+   *  not read (\`projectionMaskReads\`, \`src/ir/plan/projection-mask-reads.ts\`). */
   | "read:maskedSource@projection"
   /** A built-in aggregate (`DeadLetter`; `src/util/builtin-aggregates.ts`)
    *  named anywhere in a context or a page: its reader and its operations'
@@ -161,6 +167,13 @@ export type PostFreezeConstruct =
    *  session of a ui behind `auth: ui` through the generated session module
    *  (`src/ir/util/sign-out-effect.ts`). */
   | "effect:signOut@action"
+  /** The tenant switcher \`OrgSwitch {}\` in a page, component or frame
+   *  (\`src/ir/plan/tenant-switch.ts\`). */
+  | "primitive:OrgSwitch@body"
+  /** A link from a ui with a tenant switcher to a link-only route: the URL
+   *  carries the tenant in the query, which the route reads
+   *  (\`src/ir/plan/link-tenant.ts\`). */
+  | "param:linkTenant@route"
   /** A `send` route's binding block (`{ payload: raw body, signature: header
    *  "X-Signature" }`): the route reads the bound fields off the raw body and
    *  the headers (`routedParamSource`, `src/ir/util/routed-handler.ts`). */
@@ -244,6 +257,7 @@ export type PostFreezeConstruct =
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
+  "member:hiddenField@valueObject",
   "stmt:withTenant@workflow",
   "stmt:earlyFail@entry",
   "audit:nestedCall@commandHandler",
@@ -276,6 +290,8 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "markup:frame@ui",
   "read:queryProjection@queryHandler",
   "effect:signOut@action",
+  "primitive:OrgSwitch@body",
+  "param:linkTenant@route",
   "binding:send@route",
   "reply:route@api",
   "type:bytes@record",
@@ -297,6 +313,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "mask:projectionRow@projection",
   "stmt:advance@e2e",
   "stmt:settle@e2e",
+  "tenancy:several@system",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack
@@ -320,4 +337,8 @@ export const FRAME_PRIMITIVES: readonly string[] = [
 ];
 
 /** Every page primitive a frozen target refuses by construct, by call name. */
-export const POST_FREEZE_CALLS: readonly string[] = [...FRAME_PRIMITIVES, "InstanceView"];
+export const POST_FREEZE_CALLS: readonly string[] = [
+  ...FRAME_PRIMITIVES,
+  "InstanceView",
+  "OrgSwitch",
+];

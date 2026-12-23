@@ -93,6 +93,7 @@ import {
 import { projectionWireName } from "./projection-builder.js";
 import { bodyZod, recordFieldSeeds, recordSchemaDecl } from "./record-body.js";
 import { answersReferencedDelete } from "./referenced-delete.js";
+import { voSchemaFields } from "./wire-schema-decls.js";
 
 /** A route handler body's binding of the request principal. */
 /** The route's masking principal read off the Hono context, which a dispatch
@@ -234,6 +235,7 @@ import {
   emitWireSchema,
   PROVENANCE_LINEAGE_DECL,
   QUERY_BOOL,
+  requiredParam,
   serverDefaultCoalesce,
   tsMoneyEntry,
   tsNeedsEncode,
@@ -322,7 +324,11 @@ const externImplRef = (context: string, name: string): string =>
 export function pathParamZod(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
   // An optional (query) param is the inner type's parse, absent allowed — the
   // binding's `== null ? null : …` then hands the handler `T | null`.
-  if (t.kind === "optional") return `${pathParamZod(t.inner, ctx)}.optional()`;
+  if (t.kind === "optional") return `${paramParse(t.inner, ctx)}.optional()`;
+  return requiredParam(paramParse(t, ctx), t);
+}
+
+function paramParse(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
   if (t.kind === "id") return T.UuidString;
   if (t.kind === "primitive") {
     switch (t.name) {
@@ -572,7 +578,7 @@ function emitPagedRunHandler(
     );
   }
   const queryFields = [
-    ...queryParams.map((p) => `${p.name}: ${zodFor(p.type, "query")}`),
+    ...queryParams.map((p) => `${p.name}: ${requiredParam(zodFor(p.type, "query"), p.type)}`),
     // Declared upper bounds — see the sibling paged-find schema in
     // routes-builder.ts (schemathesis F4).
     `page: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE}).default(${PAGED_DEFAULT_PAGE})`,
@@ -2188,9 +2194,9 @@ export function buildExplicitRoutesFile(
       ...emitWireSchema(
         `const ${vo.name}Schema`,
         `${vo.name}`,
-        vo.fields.map((f) => ({ name: f.name, base: zodFor(f.type) })),
+        voSchemaFields(vo),
         vo.invariants,
-        new Set(vo.fields.map((f) => f.name)),
+        new Set(voSchemaFields(vo).map((f) => f.name)),
       ),
     );
   }

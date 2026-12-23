@@ -373,6 +373,10 @@ const SHOWCASE_EXCLUDED_PRIMITIVES: ReadonlySet<string> = new Set([
   // InstanceView renders on React with the shadcn pack only.  Covered by the
   // driven-primitive census and the `instance-view-ui` behavioral fixture.
   "InstanceView",
+  // OrgSwitch renders on React with the shadcn pack only, in a tenancy with a
+  // membership.  Covered by `test/ir/tenant-switch.test.ts` and the `tenant-switch-ui`
+  // behavioral fixture.
+  "OrgSwitch",
 ]);
 
 describe("conformance: showcase.ddd completeness", () => {

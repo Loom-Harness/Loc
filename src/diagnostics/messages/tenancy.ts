@@ -71,6 +71,11 @@ export const messages = {
     `'${p.what}' in ${p.where} writes '${p.row}', which was read with \`ignoring tenantOwned\` and may ` +
     `belong to any tenant.  The clause widens the read only.  Write it inside that row's tenant: ` +
     `\`with currentTenant = ${p.row}.tenantId { … }\`.`,
+  "loom.cross-tenant-write#unnamed": (p: { where: unknown; what: unknown }) =>
+    `'${p.what}' in ${p.where} removes a row that was read with \`ignoring tenantOwned\` and may ` +
+    `belong to any tenant.  The row is an expression, so its tenant cannot be checked.  Give it a ` +
+    `name with \`if let\` or \`for … in …\`, and remove it inside its tenant: ` +
+    `\`with currentTenant = <row>.tenantId { … }\`.`,
   "loom.cross-tenant-rung-ungated": (p: { source: unknown }) =>
     `\`${p.source}\`: the registry rung lets the callers it admits into every tenant, so it ` +
     `must say which callers: add \`when <condition on currentUser>\`.`,
@@ -278,10 +283,98 @@ export const messages = {
     `call an operation on '${p.ownerName}' that adds the part, passing its fields as plain parameters.`,
 
   // ----------------------------------------------------------------------
+  // src/ir/validate/checks/several-tenancies-checks.ts
+  // ----------------------------------------------------------------------
+  "loom.tenancy-crossing": (p: {
+    where: unknown;
+    tenancy: unknown;
+    name: unknown;
+    target: unknown;
+    other: unknown;
+  }) =>
+    `${p.where} (tenancy '${p.tenancy}') refers to '${p.name}' of context '${p.target}' (tenancy ` +
+    `'${p.other}').  Data of one tenancy means nothing in another: move '${p.name}' to a subdomain without a ` +
+    `tenancy, where both may use it, or exchange it through an event or an api call of a shared context.`,
+  "loom.tenancy-crossing#shared": (p: {
+    where: unknown;
+    name: unknown;
+    target: unknown;
+    other: unknown;
+  }) =>
+    `${p.where} belongs to no tenancy, so every tenancy shares it, but it refers to '${p.name}' of context ` +
+    `'${p.target}' (tenancy '${p.other}').  Move '${p.name}' to a subdomain without a tenancy, join the context ` +
+    `to '${p.other}' (\`has multitenancy(${p.other})\`), or move it into that tenancy's subdomain.`,
+  "loom.tenancy-crossing#api-call": (p: {
+    resource: unknown;
+    context: unknown;
+    tenancy: unknown;
+    api: unknown;
+    other: unknown;
+  }) =>
+    `resource '${p.resource}' lets context '${p.context}' (${p.tenancy}) call api '${p.api}', which serves data ` +
+    `of tenancy '${p.other}'.  The caller's tenant is no tenant there: call an api of a shared context, or ` +
+    `exchange the data through a shared event.`,
+  "loom.tenancy-deployable-several": (p: { deployable: unknown; tenancies: unknown }) =>
+    `deployable '${p.deployable}' hosts contexts of several tenancies (${p.tenancies}).  A deployable serves one ` +
+    `tenancy: split it, one deployable per tenancy.  A context in a subdomain without a tenancy may be hosted by any.`,
+  "loom.tenancy-deployable-several#gateway": (p: { deployable: unknown; tenancies: unknown }) =>
+    `gateway '${p.deployable}' gathers apps of several tenancies (${p.tenancies}).  A signed-in tab works in one ` +
+    `tenant: declare one gateway per tenancy.`,
+  "loom.tenancy-deployable-several#ui": (p: { ui: unknown; tenancies: unknown }) =>
+    `ui '${p.ui}' reads data of several tenancies (${p.tenancies}).  A signed-in tab works in one tenant: declare ` +
+    `one ui per tenancy.`,
+  "loom.tenancy-deployable-several#api": (p: { api: unknown; tenancies: unknown }) =>
+    `api '${p.api}' reaches contexts of several tenancies (${p.tenancies}), and a deployable serves one: declare ` +
+    `one api per tenancy.`,
+  "loom.tenancy-owned-unjoined": (p: {
+    kind: unknown;
+    name: unknown;
+    context: unknown;
+    registries: unknown;
+    first: unknown;
+  }) =>
+    `${p.kind} '${p.name}' is \`tenantOwned\`, but context '${p.context}' belongs to no tenancy and the system ` +
+    `declares several (${p.registries}), so nothing says whose tenant owns it.  Join the context to one: ` +
+    `\`context ${p.context} has multitenancy(${p.first})\`.`,
+  "loom.tenancy-shared-tenant-context": (p: { context: unknown; registries: unknown }) =>
+    `context '${p.context}' belongs to no tenancy, but it reads or sets 'currentTenant'.  With several ` +
+    `tenancies (${p.registries}) the id could name a row of either registry.  Join the context to one ` +
+    `(\`has multitenancy(…)\`), or drop the read: shared data has no tenant.`,
+  "loom.tenancy-binding-elsewhere": (p: {
+    kind: unknown;
+    name: unknown;
+    registry: unknown;
+    context: unknown;
+  }) =>
+    `${p.kind} '${p.name}' of tenancy '${p.registry}' is declared in context '${p.context}', which does not ` +
+    `belong to that tenancy.  Move it into the tenancy's subdomain, or join its context: ` +
+    `\`has multitenancy(${p.registry})\`.`,
+  "loom.tenancy-source-no-tenancy#shared": (p: { deployable: unknown }) =>
+    `deployable '${p.deployable}' declares \`tenant:\`, but every context it hosts is shared, so it serves no ` +
+    `tenancy and a request to it names no tenant.  Remove the clause.`,
+  "loom.tenancy-claim-shared": (p: {
+    claim: unknown;
+    deployable: unknown;
+    tenancy: unknown;
+    first: unknown;
+    firstTenancy: unknown;
+  }) =>
+    `deployables '${p.first}' (tenancy '${p.firstTenancy}') and '${p.deployable}' (tenancy '${p.tenancy}') both ` +
+    `read their tenant from \`user.${p.claim}\`, so one token claim is read as the id of two registries.  A ` +
+    `tenancy with a \`membership using …\` entry refuses a caller of the other (403); one without lets them in as ` +
+    `an empty tenant.  Give each tenancy a claim of its own to keep them apart.`,
+  "loom.tenancy-e2e-several-unsupported": (p: { test: unknown }) =>
+    `\`test e2e "${p.test}"\` runs against a system with several tenancies, and the generated test suite signs ` +
+    `in to one.  Test each tenancy in a model of its own for now.`,
+
+  // ----------------------------------------------------------------------
   // src/language/validators/tenancy.ts
   // ----------------------------------------------------------------------
   "loom.tenancy-join-unknown": (p: { registry: unknown; known: unknown }) =>
     `\`has multitenancy(${p.registry})\` names no tenancy of this system (registries: ${p.known}). Name the registry of a \`tenancy using <Registry>\` block, or write \`has multitenancy\`.`,
+  "loom.tenancy-join-missing": (p: { context: unknown; registries: unknown; first: unknown }) =>
+    `context '${p.context}' writes \`has multitenancy\`, but the system declares several tenancies ` +
+    `(${p.registries}).  Name the one it joins: \`has multitenancy(${p.first})\`.`,
   "loom.tenancy-block-duplicate": (p: { name: unknown }) =>
     `subdomain '${p.name}' declares more than one \`tenancy using\` block.  A subdomain owns at most one ` +
     `tenancy: keep one block and move every entry into it.`,
@@ -425,15 +518,9 @@ export const messages = {
     `the auth middleware's fail-closed 'x-tenant-context' switch gate, and a deployable with no ` +
     `auth has no gate: the read would be an unvalidated caller-submitted value.  Add ` +
     `'auth: required' to '${p.dep}'.`,
-  "loom.tenancy-registry-duplicate": (p: {
-    name: unknown;
-    length: unknown;
-    registries: unknown;
-    registryName: unknown;
-  }) =>
-    `system '${p.name}' has ${p.length} 'tenancy using' blocks (${p.registries}); a system ` +
-    `has one tenant registry, named by one block in the registry's subdomain — keep ` +
-    `'tenancy using ${p.registryName}' and drop the others.`,
+  "loom.tenancy-registry-duplicate": (p: { registry: unknown; subdomains: unknown }) =>
+    `two tenancies name a registry '${p.registry}' (subdomains ${p.subdomains}).  A context joins a tenancy by ` +
+    `its registry's name (\`has multitenancy(${p.registry})\`), so each registry needs a name of its own: rename one.`,
   "loom.tenancy-claim-type-mismatch": (p: {
     name: unknown;
     claimField: unknown;
@@ -454,6 +541,11 @@ export const messages = {
     `aggregate '${p.name}' implements 'tenantOwned' but system '${p.sysName}' ` +
     `declares no 'tenancy using <Registry>' block.  Add the tenancy ` +
     `declaration, or drop 'is tenantOwned'.`,
+  "loom.tenancy-registry-event-sourced-unsupported": (p: { name: unknown }) =>
+    `aggregate '${p.name}' is the tenancy registry and is \`persistedAs: eventLog\`: an ` +
+    `event-stream read is not scoped to the caller's tenant, so it would answer every tenant's ` +
+    `registry entry to any signed-in caller.  Store the registry as state (drop ` +
+    `\`persistedAs: eventLog\`).`,
   "loom.tenancy-registry-marked": (p: { name: unknown; owned: unknown }) =>
     `aggregate '${p.name}' is the tenancy registry (named in ` +
     `'tenancy using ${p.name}') and must not be marked ` +

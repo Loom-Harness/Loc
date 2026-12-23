@@ -38,6 +38,8 @@ import {
 import { scopeImportLine, writeScopeGuardLines } from "./repository-find-predicate.js";
 import {
   type DeleteObserve,
+  deletesByRowVersion,
+  rowVersionDeleteMethod,
   savePreconditionDeleteMethod,
   wrapInTransaction,
 } from "./repository-guarded-write.js";
@@ -362,6 +364,16 @@ function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
   if (hasSavePreconditions(agg)) {
     return lines(
       ...savePreconditionDeleteMethod(agg, {
+        idType: `${TT.Ids}.${agg.name}Id`,
+        tableName,
+        kindPred: kindPredicate(agg, ctx),
+        ...(observe ? { observe } : {}),
+      }),
+    );
+  }
+  if (deletesByRowVersion(agg)) {
+    return lines(
+      ...rowVersionDeleteMethod(agg, {
         idType: `${TT.Ids}.${agg.name}Id`,
         tableName,
         kindPred: kindPredicate(agg, ctx),

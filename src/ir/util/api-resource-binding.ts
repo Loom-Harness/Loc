@@ -10,7 +10,12 @@
 // ---------------------------------------------------------------------------
 
 import { descriptorFor } from "../../platform/metadata.js";
-import type { BoundedContextIR, DataSourceIR, DeployableIR, SystemIR } from "../types/loom-ir.js";
+import type {
+  BoundedContextIR,
+  DataSourceIR,
+  DeclaredSystemIR,
+  DeployableIR,
+} from "../types/loom-ir.js";
 import { apiSubdomains } from "./api-scope.js";
 
 export interface ApiResourceBinding {
@@ -27,7 +32,10 @@ export interface ApiResourceBinding {
  *  one serves — is DROPPED here rather than guessed: `loom.resource-api-unserved`
  *  / `loom.resource-api-ambiguous-server` already fail the build, so by the time
  *  a generator runs, every surviving binding has exactly one server. */
-export function apiResourceBindings(deployable: DeployableIR, sys: SystemIR): ApiResourceBinding[] {
+export function apiResourceBindings(
+  deployable: DeployableIR,
+  sys: DeclaredSystemIR,
+): ApiResourceBinding[] {
   const out: ApiResourceBinding[] = [];
   for (const name of deployable.dataSourceNames) {
     const resource = sys.dataSources.find((r) => r.name === name);
@@ -60,7 +68,7 @@ export function apiResourceBindings(deployable: DeployableIR, sys: SystemIR): Ap
  *  emitters need it and each had its own copy of the wrong version. */
 export function servedContextsFor(
   binding: ApiResourceBinding,
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
 ): readonly BoundedContextIR[] {
   const api = sys.apis.find((a) => a.name === binding.apiName);
   if (!api) return [];

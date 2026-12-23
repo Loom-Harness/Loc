@@ -107,6 +107,10 @@ export const CURRENT_TENANT_HEADER = "x-tenant-context";
  *  carries the built-in `AccessRecord`, which the switch then writes to. */
 export const ACCESS_REASON_HEADER = "x-access-reason";
 
+/** The query parameter a link names its tenant with: a browser following one
+ *  sends no header. */
+export const LINK_TENANT_PARAM = "tenant";
+
 /** The internal header a `tenant: path` deployable carries the path's tenant id in, after
  *  stripping it from the URL.  Set by the server, never read from a client. */
 export const TENANT_PATH_HEADER = "x-tenant-from-path";

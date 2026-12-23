@@ -2027,8 +2027,11 @@ export interface WalkerTarget {
  * construct on every frozen framework and design pack, so the walker never
  * asks a frozen target for it.
  */
-// biome-ignore lint/suspicious/noEmptyInterface: the post-freeze seams join here
-export interface LiveWalkerSeams {}
+export interface LiveWalkerSeams {
+  /** The markup for \`OrgSwitch { mine:, others: }\`, the tenant switcher
+   *  (\`src/ir/plan/tenant-switch.ts\`). */
+  renderOrgSwitch(call: ExprIR, ctx: WalkContext, depth: number): string;
+}
 
 /** A live framework's walker target: the frozen-era contract plus every
  *  post-freeze seam. */

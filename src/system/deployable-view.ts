@@ -24,13 +24,7 @@ import {
   scaffoldedQueryRoutes,
   withoutScaffoldedQueryReads,
 } from "../ir/plan/query-projection-reads.js";
-import type {
-  ApiIR,
-  BoundedContextIR,
-  DeployableIR,
-  EnrichedSystemIR,
-  SystemIR,
-} from "../ir/types/loom-ir.js";
+import type { ApiIR, BoundedContextIR, DeployableIR } from "../ir/types/loom-ir.js";
 import { factsFor } from "../platform/metadata.js";
 
 const isFrozen = (d: Pick<DeployableIR, "platform">): boolean =>
@@ -50,8 +44,14 @@ export function contextForEmission<C extends BoundedContextIR>(
 }
 
 /** `sys` as its schema is derived: a context only frozen backends host keeps
- *  the tables those backends write. */
-export function systemForSchema<S extends SystemIR | EnrichedSystemIR>(sys: S): S {
+ *  the tables those backends write.  Its `tenancyViews` need no such step: a
+ *  system with several tenancies has no frozen backend (`tenancy:several@system`). */
+export function systemForSchema<
+  S extends {
+    readonly deployables: readonly { platform: string; contextNames: readonly string[] }[];
+    readonly subdomains: readonly { readonly contexts: readonly BoundedContextIR[] }[];
+  },
+>(sys: S): S {
   return {
     ...sys,
     subdomains: sys.subdomains.map((s) => ({

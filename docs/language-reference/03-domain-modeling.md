@@ -188,6 +188,8 @@ OpenApiSpex.schema(%{
 
 An `entity` part is a child entity with its own identity that has no independent existence — it lives only as a member of its aggregate. You declare the part inline, then bind it with `contains <name>: <Part>[]` (collection), `<Part>` (single), or `<Part>?` (optional); a plain field typed with the part (`lines: Line[]`) is the same containment with the keyword inferred. A containment carries only a name, `[]` and `?` — the value-property modifiers (`provenanced`, an access modifier, `= default`, `sensitive(...)`, `check`) are rejected on it (`loom.entity-field-modifier`), and `[]?` is rejected because an empty collection already encodes absence (`loom.entity-field-optional-collection`). The part gets its own child table keyed back to the parent via a `<parent>_id` foreign key with `ON DELETE CASCADE` and an index. A part may carry its own `Property` / `check` / `invariant` / `derived` / `function` / nested `contains`; a part declared in one aggregate cannot be contained by another (`loom.cross-aggregate-entity-part`). Nesting must form a TREE: two parts that contain each other (directly or through a longer chain) describe a graph with no bottom, which can be neither hydrated nor persisted, so the cycle is refused at the `contains` clause that closes it and the loop is named (`loom.containment-cycle`, `X → Y → X`). Use `<Aggregate> id` for a reference where ownership is not what you mean.
 
+A single containment without `?` holds a part from the moment the object exists, so every create of the aggregate, and every literal of a part, must set it. One that something sets later, such as `shipment` set by an operation `ship`, is written `Shipment?` (`loom.containment-required-unset`).
+
 ```ddd
 context Orders {
   aggregate Order is optimisticallyConcurrent {
@@ -542,6 +544,18 @@ Every field carries an access modifier governing its role across three shapes: t
 | `secret` | ✗ (never disclosed) | ✓ | ✓ (write-only) | ✓ |
 
 The synthetic `id` and the implicit `rowVersion` are `token`; a `token` field must be non-nullable (`loom.token-nullable`). `managed` fields are server-seeded in the `create` factory (`datetime` → now, `int` → `0`); `secret` and `internal` are dropped from the read projection.
+
+A value object's `secret` or `internal` field is left off the wire wherever the value object is served — responses, operation and query answers, payload records, history, projections and the published contract, where a `secret` member is `writeOnly`. `secret` stays part of create and update input. Where the field cannot be left off, the model is refused (`loom.mask-value-object-field`): an event that carries the value object, a workflow state field holding it, a call into another deployable's api that sends it, and an `internal` field on a value object a client supplies (a value object is replaced whole, so the client could neither send the field nor keep it). A frozen target serializes every field and refuses the model (`loom.target-frozen-unsupported`).
+
+```ddd
+valueObject Contact { city: string  phone: string secret }
+aggregate Account is optimisticallyConcurrent, has crud { label: string  contact: Contact }
+```
+
+```ts
+// account.wire.ts
+contact: { city: root.contact.city }
+```
 
 ### `unchecked` — a reference stored as given
 

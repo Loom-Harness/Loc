@@ -21,6 +21,7 @@ import { httpSweepHost, mergedDocument, notSweepable } from "../../src/conforman
 import { setDeclaredPlurals } from "../../src/util/naming.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { theSystem } from "../_helpers/system-view.js";
 
 const BEHAVIORAL = join(__dirname, "..", "behavioral");
 
@@ -58,7 +59,7 @@ system Fake {
 
 async function facts(model = MODEL) {
   const loom = await buildLoomModel(withPlurals(model));
-  const sys = loom.systems[0]!;
+  const sys = theSystem(loom);
   return sweepFacts(
     sys,
     sys.deployables[0]!,
@@ -477,6 +478,40 @@ describe("the attack sweep", () => {
       });
     }
   }
+
+  it("counts a row written by a handler a reaction sends to as the system's write", async () => {
+    // `Log` is written two sends away from the event; `Kept` only by requests.
+    const model = (body: string) => `
+      system S {
+        user { id: string  permissions: string[] }
+        subdomain D {
+          permissions { manage }
+          context C {
+            event Done { at: datetime }
+            aggregate Log is optimisticallyConcurrent { n: int  create(n: int) requires currentUser.isSystem { n := n } }
+            aggregate Kept is optimisticallyConcurrent { n: int  create(n: int) requires currentUser.permissions.contains(permissions.manage) { n := n } }
+            command Write { n: int }
+            commandHandler DoWrite(c: Write) { let l = Log.create(n: c.n) }
+            command Relay { n: int }
+            commandHandler DoRelay(c: Relay) { ${body} }
+            commandHandler Keep(n: int) { let k = Kept.create(n: n) }
+            workflow W { on(e: Done) { send Relay { n: 1 } } }
+          }
+        }
+        api A has routes(of: D) { route POST "/keep" -> C.Keep }
+        storage pg { type: postgres }
+        resource st { for: C, kind: state, use: pg }
+        deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 4000  auth: required }
+      }`;
+    const judged = async (body: string) =>
+      Object.fromEntries(
+        (await facts(model(body))).tables
+          .filter((t) => t.owner === "Log" || t.owner === "Kept")
+          .map((t) => [t.owner, !!t.writes]),
+      );
+    expect(await judged("send Write { n: c.n }")).toEqual({ Log: false, Kept: true });
+    expect(await judged("precondition c.n > 0")).toEqual({ Log: true, Kept: true });
+  });
 
   it("says so when no row names the file it uploaded", async () => {
     const r = await runSweep(await facts(FILE_MODEL), fakeFiles("upload not kept"));

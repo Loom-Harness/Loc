@@ -246,6 +246,21 @@ const files = execFileSync(
 // Fields a macro writes (`org`, now `tenant`), as read by the fixtures, their wire goldens and
 // the macro tests: the membership's derived field, the share's grantee, the founding event.
 const FILE_RULES = {
+  "src/generator/react/org-switch.ts": [
+    [/\bm\.org\b/g, "m.tenant"],
+    [/Your orgs/g, "Your tenants"],
+  ],
+  "src/ir/plan/org-switch.ts": [
+    [/\["org", "name", "role"\]/, '["tenant", "name", "role"]'],
+    [/rows with `org`/, "rows with `tenant`"],
+  ],
+  "src/generator/_walker/i18n-chrome.ts": [[/Your orgs/g, "Your tenants"]],
+  "src/macros/stdlib/tenantMembership/tenantMembership.ts": [
+    [/field\("org"/g, 'field("tenant"'],
+    [/field: "org"/g, 'field: "tenant"'],
+    [/\{ org, name, role \}/g, "{ tenant, name, role }"],
+  ],
+  "test/behavioral/org-switch-ui.mjs": [[/Your orgs/g, "Your tenants"]],
   "test/fixtures/corpus/tenant-membership.ddd": [[/\b(m|mine\.first\(\))\.org\b/g, "$1.tenant"]],
   "test/fixtures/corpus/registry-founded.ddd": [[/\be\.org\b/g, "e.tenant"]],
   "test/fixtures/corpus/tenant-links-sharing.ddd": [

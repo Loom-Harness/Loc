@@ -78,9 +78,7 @@ system RegistryFounded {
       }
     }
   }
-  api PeopleApi has routes(of: Core) {
-    route GET "/orgs/search" send People.SearchOrgs
-  }
+  api PeopleApi has routes(of: Core)
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }
   deployable d {
@@ -138,6 +136,16 @@ system RegistryFounded {
     let every = api.people.searchOrgs({})
     expect(every.items.map(o => o.name).contains("Acme")).toBe(true)
     expect(every.items.map(o => o.name).contains("Initech")).toBe(false)
+  }
+
+  test e2e "the feed names each of the caller's own active tenants, and no one else's" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
+    let mine = api.people.myMemberships()
+    expect(mine.where(m => m.name == "Acme").count()).toBe(1)
+    expect(mine.where(m => m.name == "Globex").count()).toBe(1)
+    expect(mine.where(m => m.name == "Initech").count()).toBe(0)
+    as { id: "zed", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
+    expect(api.people.myMemberships().count()).toBe(0)
   }
 
   test e2e "a membership that has ended reads no row" against d {

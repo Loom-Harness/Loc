@@ -178,15 +178,9 @@
       "status": 200,
       "body": [
         {
-          "email": "Hana@X.test",
-          "id": "<volatile:key>",
-          "invitedAt": null,
-          "name": "",
+          "name": null,
           "role": "clerk",
-          "rowVersion": 1,
-          "status": "active",
-          "tenant": "acme",
-          "user": "hana"
+          "tenant": "acme"
         }
       ]
     },
@@ -399,15 +393,9 @@
       "status": 200,
       "body": [
         {
-          "email": "dave@x.test",
-          "id": "<volatile:key>",
-          "invitedAt": null,
-          "name": "",
+          "name": null,
           "role": "clerk",
-          "rowVersion": 1,
-          "status": "active",
-          "tenant": "acme",
-          "user": "dave"
+          "tenant": "acme"
         }
       ]
     },
@@ -636,26 +624,14 @@
       "status": 200,
       "body": [
         {
-          "email": "bob@x.test",
-          "id": "<volatile:key>",
-          "invitedAt": null,
-          "name": "",
+          "name": null,
           "role": "clerk",
-          "rowVersion": 1,
-          "status": "active",
-          "tenant": "acme",
-          "user": "bob"
+          "tenant": "acme"
         },
         {
-          "email": "bob@x.test",
-          "id": "<volatile:key>",
-          "invitedAt": null,
-          "name": "",
+          "name": null,
           "role": "owner",
-          "rowVersion": 1,
-          "status": "active",
-          "tenant": "globex",
-          "user": "bob"
+          "tenant": "globex"
         }
       ]
     },
@@ -666,15 +642,9 @@
       "status": 200,
       "body": [
         {
-          "email": "eve@x.test",
-          "id": "<volatile:key>",
-          "invitedAt": null,
-          "name": "",
+          "name": null,
           "role": "owner",
-          "rowVersion": 1,
-          "status": "active",
-          "tenant": "acme",
-          "user": "eve"
+          "tenant": "acme"
         }
       ]
     },
@@ -708,15 +678,9 @@
       "status": 200,
       "body": [
         {
-          "email": "nina@x.test",
-          "id": "<volatile:key>",
-          "invitedAt": null,
-          "name": "",
+          "name": null,
           "role": "clerk",
-          "rowVersion": 1,
-          "status": "active",
-          "tenant": "globex",
-          "user": "nina"
+          "tenant": "globex"
         }
       ]
     },
@@ -980,15 +944,9 @@
       "status": 200,
       "body": [
         {
-          "email": "gus@x.test",
-          "id": "<volatile:key>",
-          "invitedAt": null,
-          "name": "",
+          "name": null,
           "role": "clerk",
-          "rowVersion": 1,
-          "status": "active",
-          "tenant": "acme",
-          "user": "gus"
+          "tenant": "acme"
         }
       ]
     },

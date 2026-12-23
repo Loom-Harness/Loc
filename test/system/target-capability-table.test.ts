@@ -46,6 +46,7 @@ import {
   uiTables,
 } from "../../src/util/target-capabilities.js";
 import { generateSystemFiles, parseString, parseValid } from "../_helpers/index.js";
+import { theSystem } from "../_helpers/system-view.js";
 import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js";
 
 // --- witnesses ---------------------------------------------------------------
@@ -1043,7 +1044,7 @@ describe("loom.target-unsupported — the check reads the table, and every detec
   for (const c of UI_CONSTRUCTS) {
     it(`${c}: refusing it on react makes its witness fire`, async () => {
       const model = enrichLoomModel(lowerModel(await parseValid(UI_WITNESSES[c]("react"))));
-      const sys = model.systems[0]!;
+      const sys = theSystem(model);
       expect(UI_DETECTORS[c](sys.uis[0]!, sys).length, `${c}'s detector misses its witness`).toBe(
         1,
       );
@@ -1059,7 +1060,7 @@ describe("loom.target-unsupported — the check reads the table, and every detec
   for (const c of BACKEND_CONSTRUCTS) {
     it(`${c}: refusing it on node makes its witness fire`, async () => {
       const model = enrichLoomModel(lowerModel(await parseValid(BACKEND_WITNESSES[c]("node"))));
-      const sys = model.systems[0]!;
+      const sys = theSystem(model);
       const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
       const uses = sys.deployables.flatMap((d) =>
         contexts

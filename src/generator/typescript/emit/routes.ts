@@ -175,12 +175,18 @@ function renderTestFailSendRoute(): string[] {
  *  `{ ms }` moves this process's clock forward and runs the timers that came
  *  due, `{ reset: true }` puts it back on the wall clock.  A production process
  *  registers neither, so it has no way to move time. */
-function renderTestClockRoute(usingMikro: boolean, timerTables: readonly string[]): string[] {
+function renderTestClockRoute(
+  usingMikro: boolean,
+  timerTables: readonly string[],
+  noMigrator: boolean,
+): string[] {
   const clear = timerTables.map((t) => {
     const statement = JSON.stringify(`delete from ${t}`);
     return usingMikro
       ? `        await db.getConnection().execute(${statement});`
-      : `        await ${T.asMigrator}(db, async (db) => { await db.execute(${T.sql}.raw(${statement})); });`;
+      : noMigrator
+        ? `        await db.execute(${T.sql}.raw(${statement}));`
+        : `        await ${T.asMigrator}(db, async (db) => { await db.execute(${T.sql}.raw(${statement})); });`;
   });
   return [
     `    ${T.installTestClock}();`,
@@ -257,9 +263,16 @@ function renderTestResetRoute(
   /** Clear every database of a deployable that keeps state in several, each
    *  as its own migrator. */
   severalDatabases = false,
+  /** The project ships no migrator module (it owns no migrations): the reset
+   *  runs on the handle it was given. */
+  noMigrator = false,
   testClock?: { timerTables: readonly string[] },
   testDelivery?: { settle: boolean; faults: boolean; outbox: boolean },
 ): string[] {
+  // `await asMigrator(<handle>, async (db) => { … }[, url])`, or the same
+  // body called on the handle itself.
+  const asOwner = (handle: string): string =>
+    noMigrator ? "await (async () => {" : `await ${T.asMigrator}(${handle}, async (db) => {`;
   // MikroORM spells raw SQL `em.getConnection().execute(sql)` and hands back
   // the rows directly; drizzle spells it `db.execute(sql\`…\`)` and wraps them
   // in `{ rows }`.  The same two-line seam the timer scheduler's store uses
@@ -309,10 +322,11 @@ function renderTestResetRoute(
       : severalDatabases
         ? [
             "      const targets: string[] = [];",
-            `      for (const { name, migratorUrl } of ${T.DATABASES}) {`,
-            `      targets.push(...(await ${T.asMigrator}(${T.databaseHandle}(name), async (db) => {`,
+            `      for (const { name${noMigrator ? "" : ", migratorUrl"} } of ${T.DATABASES}) {`,
+            ...(noMigrator ? [`      const db = ${T.databaseHandle}(name);`] : []),
+            `      targets.push(...(${asOwner(`${T.databaseHandle}(name)`)}`,
           ]
-        : [`      const targets = await ${T.asMigrator}(db, async (db) => {`]),
+        : [`      const targets = ${asOwner("db")}`]),
     ...discover,
     "      const targets = found.map(",
     '        (t) => `"${t.schemaname}"."${t.tablename}"`,',
@@ -340,11 +354,15 @@ function renderTestResetRoute(
         ? ["      resetTables.push(...targets);", "      }", "      const targets = resetTables;"]
         : []
       : severalDatabases
-        ? ["      return targets;", "      }, migratorUrl)));", "      }"]
-        : ["      return targets;", "      });"]),
+        ? [
+            "      return targets;",
+            noMigrator ? "      })()));" : "      }, migratorUrl)));",
+            "      }",
+          ]
+        : ["      return targets;", noMigrator ? "      })();" : "      });"]),
     '      return c.json({ status: "reset", tables: targets.length });',
     "    });",
-    ...(testClock ? renderTestClockRoute(usingMikro, testClock.timerTables) : []),
+    ...(testClock ? renderTestClockRoute(usingMikro, testClock.timerTables, noMigrator) : []),
     ...(testDelivery?.settle
       ? renderTestSettleRoute(usingMikro, tables, severalDatabases, testDelivery.outbox)
       : []),
@@ -354,15 +372,20 @@ function renderTestResetRoute(
 }
 
 /** The registry-style object `membershipRoleMiddleware` is given: `roleOf` reads
- *  the role of the user's active membership row in the request's operating tenant,
- *  or null; `bind` claims the pending rows invited by the caller's e-mail.
- *  Under drizzle `roleOf` reads through the aggregate's own read scope — the
- *  tenant floor, which is the operating tenant — like every other read of the
- *  table; `bind` crosses tenants by design (an invite binds wherever it was made),
+ *  the role of the user's active membership row in the tenant it is given (the
+ *  request's operating tenant, or the one a `with` block enters), or null; `bind` claims the pending rows invited by the caller's e-mail.
+ *  `roleOf` names that tenant AND reads through the aggregate's own read scope,
+ *  whose tenant floor is the ambient operating tenant: a caller asking from
+ *  another tenant's frame gets no role, never a role held elsewhere.  `bind` crosses tenants by design (an invite binds wherever it was made),
  *  so under mikroorm it turns the entity's tenant filter off — left on, the
  *  filter narrows the update to the operating tenant and an invite made in any
  *  other tenant never binds. */
-function renderMembershipRoleLookup(plan: MembershipRolePlan, usingMikro: boolean): string {
+function renderMembershipRoleLookup(
+  plan: MembershipRolePlan,
+  usingMikro: boolean,
+  /** The membership's database, on a deployable with several. */
+  database: string | undefined,
+): string {
   const { aggregate: agg, bind: b } = plan;
   const ttlMs = b.ttlDays * 24 * 60 * 60 * 1000;
   const cutoff = `new Date(Date.now() - ${ttlMs})`;
@@ -382,11 +405,15 @@ function renderMembershipRoleLookup(plan: MembershipRolePlan, usingMikro: boolea
   }
   const t = `${T.schema}.${lowerFirst(plural(agg.name))}`;
   const scope = ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName(agg)));
+  const on =
+    database === undefined
+      ? "((handle ?? db) as typeof db)"
+      : `${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(${JSON.stringify(database)}, handle)`;
   return [
     "{",
-    // A cause's lookup inside a body reads through the body's transaction.
-    "    async roleOf(userId, _org, handle) {",
-    `      return (await ((handle ?? db) as typeof db).select({ role: ${t}.${plan.roleField} }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.userField}, userId), ${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(plan.activeValue)}), ${scope}())).limit(1))[0]?.role ?? null;`,
+    // A lookup inside a body reads through the body's transaction.
+    "    async roleOf(userId, org, handle) {",
+    `      return (await ${on}.select({ role: ${t}.${plan.roleField} }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.userField}, userId), ${T.eq}(${t}.${plan.tenantField}, org), ${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(plan.activeValue)}), ${scope}())).limit(1))[0]?.role ?? null;`,
     "    },",
     "    async bind(userId, email, name) {",
     `      await db.update(${t}).set({ ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)}, ${nameSet("name")} }).where(${T.and}(${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(b.invitedValue)}), ${T.sql}\`lower(\${${t}.${b.emailField}}) = lower(\${email})\`, ${T.sql}\`(\${${t}.${b.invitedAtField}} is null or \${${t}.${b.invitedAtField}} > \${${cutoff}})\`));`,
@@ -462,9 +489,13 @@ export function renderHttpIndex(
      *  context: `currentUser.role` is read off the caller's active membership
      *  row (`membershipRoleMiddleware`).  Absent → byte-identical output. */
     membershipRole?: MembershipRolePlan;
+    /** The database its rows are in, on a deployable with several. */
+    membershipDatabase?: string;
     /** The partner rows a cross-tenant emit's check reads (`hostedPartnerLink`),
      *  bound to this deployable's db.  Absent → byte-identical output. */
     partnerLink?: PartnerLinkPlan;
+    /** The project ships no migrator module.  Absent → byte-identical. */
+    noMigrator?: boolean;
   },
 ): string {
   const authRequired = !!options.authRequired;
@@ -618,7 +649,7 @@ export function renderHttpIndex(
     : null;
   const membershipMount =
     authRequired && options.membershipRole
-      ? `  app.use("*", ${T.membershipRoleMiddleware}(${renderMembershipRoleLookup(options.membershipRole, usingMikro)}));`
+      ? `  app.use("*", ${T.membershipRoleMiddleware}(${renderMembershipRoleLookup(options.membershipRole, usingMikro, options.membershipDatabase)}));`
       : null;
   const partnerMount =
     authRequired && options.partnerLink
@@ -635,6 +666,7 @@ export function renderHttpIndex(
     hasSeeds,
     options.systemTables,
     !!options.severalDatabases,
+    !!options.noMigrator,
     options.testClock,
     options.testDelivery,
   );

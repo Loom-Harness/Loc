@@ -36,7 +36,7 @@
 // Platform-neutral and browser-safe: pure structural reads off the resolved IR.
 // -------------------------------------------------------------------------
 import { AUDIT_HISTORY_FIND } from "../../util/audit-names.js";
-import { partContentMask } from "../enrich/mask-taint.js";
+import { partContentMask } from "../enrich/mask-members.js";
 import { isChangeAudited } from "../plan/change-audit.js";
 import type { AggregateIR, FindIR, PayloadIR, TypeIR, WireField } from "../types/loom-ir.js";
 import { PLAIN_FIND_FLAGS } from "../types/loom-ir.js";

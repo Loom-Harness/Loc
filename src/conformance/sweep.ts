@@ -711,7 +711,7 @@ class Sweep {
           for (const [key, row] of rows) {
             if (!(h.column in row)) continue;
             if (markersIn(row[h.column]).length > 0) marked = true;
-            else if (h.scalar && this.host.db) {
+            else if (h.scalar && this.host.db && !(h.member && row[h.column] === null)) {
               const value = h.scalar === "string" ? this.token() : this.number();
               await this.host.db.update(name, key, { [h.column]: value });
               marked = true;

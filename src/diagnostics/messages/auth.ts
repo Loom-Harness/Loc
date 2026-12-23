@@ -204,22 +204,22 @@ export const messages = {
   }) =>
     `denyByDefault: find '${p.name}.${p.findName}' is reachable on an 'auth: required' deployable but '${p.aggregate}' has no read gate. Add \`policy { read ${p.aggregate} requires <expr> }\` to its context — it gates every read of '${p.aggregate}' (use \`requires true\` to allow anonymous access).`,
   // The SYNTHESISED by-id read under denyByDefault: REFUSED AT RUNTIME (403)
-  // unless the aggregate has a `policy { read X requires <expr> }` gate.  A
-  // warning: the model builds, and the generated route refuses every caller.
+  // unless the aggregate has a `policy { read X requires <expr> }` gate.  An
+  // error for an author's aggregate, a warning for a built-in's.
   "loom.default-deny-by-id-ungated": (p: { name: unknown; path: unknown }) =>
     `denyByDefault: the by-id read '${p.path}' on aggregate '${p.name}' has no read gate, ` +
-    `so it is now REFUSED AT RUNTIME (403) for every caller. To serve it, add ` +
+    `so it would be REFUSED AT RUNTIME (403) for every caller. To serve it, add ` +
     `\`policy { read ${p.name} requires <expr> }\` to its context — it gates every read of ` +
-    `'${p.name}' (use \`requires true\` to make it intentionally public), or set ` +
-    `\`enforcement: opt\`.`,
+    `'${p.name}' (\`requires true\` makes it public, \`requires false\` keeps it closed), ` +
+    `or set \`enforcement: opt\`.`,
   // The aggregate LIST read under denyByDefault: the same tier as the by-id
   // read above.
   "loom.default-deny-list-ungated": (p: { name: unknown; path: unknown }) =>
     `denyByDefault: the list read 'GET ${p.path}' on aggregate '${p.name}' has no read ` +
-    `gate, so it is now REFUSED AT RUNTIME (403) for every caller. To serve it, add ` +
+    `gate, so it would be REFUSED AT RUNTIME (403) for every caller. To serve it, add ` +
     `\`policy { read ${p.name} requires <expr> }\` to its context — it gates every read of ` +
-    `'${p.name}' (use \`requires true\` to mark it intentionally public), or set ` +
-    `\`enforcement: opt\`.`,
+    `'${p.name}' (\`requires true\` makes it public, \`requires false\` keeps it closed), ` +
+    `or set \`enforcement: opt\`.`,
   // An event-sourced `create` under denyByDefault.  A WARNING with its own code,
   // for RECOURSE (the reason the by-id read was a warning until M-T3.19 gave it
   // a surface): the author cannot gate this one — a body `requires` here is refused outright by
@@ -349,12 +349,6 @@ export const messages = {
     `so its create answers 409 when a guessed value already exists — an existence oracle on a ` +
     `value the caller cannot read. Gate the create with a \`requires\` that includes the mask ` +
     `predicate, or drop the field from the key.`,
-  "loom.field-mask-projection-source": (p: { name: unknown; src: unknown; fields?: unknown }) =>
-    `projection '${p.name}' reads the \`mask unless\` field(s) '${p.fields}' of its source ` +
-    `'${p.src}', which no projection read redacts. Leave them out, or read through its routes.`,
-  "loom.field-mask-projection-source#part": (p: { name: unknown; src: unknown; via: unknown }) =>
-    `projection '${p.name}' ${p.via} aggregate '${p.src}', whose contained part has a ` +
-    `\`mask unless\` field no projection read redacts. Read it through its own routes.`,
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/sensitivity-checks.ts
   // ----------------------------------------------------------------------

@@ -611,6 +611,87 @@ ${opts.web ?? ""}
 ${opts.e2e ?? ""}
 }`;
 
+/** A system with a `Clinic` and a `Lab` tenancy and a shared context, each part
+ *  open to one planted mistake. */
+function severalTenancies(
+  o: {
+    clinicEntry?: string;
+    clinicHosts?: string;
+    labRegistry?: string;
+    labJoin?: string;
+    labHosts?: string;
+    labClaim?: string;
+    lab?: string;
+    geo?: string;
+    system?: string;
+  } = {},
+): string {
+  const lab = o.labRegistry ?? "Lab";
+  return `
+system S {
+  user { id: string  clinicId: string  labId: string  permissions: string[] }
+  subdomain Clinics {
+    permissions { manage }
+    tenancy using Clinic${o.clinicEntry ?? ""}
+    context ClinicDir has handlers { aggregate Clinic has crud { name: string } }
+    context Visits has handlers, multitenancy(Clinic) { aggregate Visit has crud { patient: string } }
+  }
+  subdomain Labs {
+    tenancy using ${lab}
+    context LabDir has handlers { aggregate ${lab} has crud { name: string } }
+    context Samples has handlers, ${o.labJoin ?? "multitenancy(Lab)"} { aggregate Sample has crud { code: string } ${o.lab ?? ""} }
+  }
+  subdomain Reference { context Geo has handlers { aggregate Country has crud { code: string } ${o.geo ?? ""} } }
+  storage pg { type: postgres }
+  resource cd { for: ClinicDir, kind: state, use: pg }
+  resource vs { for: Visits, kind: state, use: pg }
+  resource ld { for: LabDir, kind: state, use: pg }
+  resource ss { for: Samples, kind: state, use: pg }
+  resource gs { for: Geo, kind: state, use: pg }
+  deployable clinics { platform: node  contexts: [ClinicDir${o.clinicHosts ?? ", Visits"}]  dataSources: [cd${o.clinicHosts === undefined ? ", vs" : ""}]  serves: none  port: 4000  auth: required  tenant: user.clinicId }
+  deployable labs { platform: node  contexts: [LabDir, Samples${o.labHosts ?? ""}]  dataSources: [ld, ss${o.labHosts ? ", vs" : ""}]  serves: none  port: 4001  auth: required  tenant: user.${o.labClaim ?? "labId"} }
+  deployable reference { platform: node  contexts: [Geo]  dataSources: [gs]  serves: none  port: 4002  auth: required }
+  ${o.system ?? ""}
+}`;
+}
+
+// A ui placing `OrgSwitch`, for its three codes.
+const orgSwitchSystem = (switcher: string, tenant: string, extra = "") => `
+system S {
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  roles { admin grants [membersManage] }
+  subdomain Core {
+    tenancy using Org { membership using Member(manage: membersManage, founderRole: admin) }
+    permissions { membersManage, found }
+    sensitivity { pii }
+    context People has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Member is tenantOwned { }
+      policy { write Org requires currentUser.permissions.contains(permissions.found) }
+    }
+  }
+  api PeopleApi has routes(of: Core) { route GET "/orgs/search" send People.SearchOrgs }
+  ${extra}
+  storage primary { type: postgres }
+  resource state { for: People, kind: state, use: primary }
+  ui Web { page Home { route: "/" body: Stack { ${switcher} } } }
+  deployable d {
+    platform: node, contexts: [People], dataSources: [state], serves: PeopleApi, port: 4000
+    auth: required
+    tenant: ${tenant}
+  }
+  deployable w { platform: web, design: shadcn, targets: d, ui: Web, port: 3001, auth: ui }
+}
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+  term MemberFounding { plural: MemberFoundings }
+}
+`;
+const ORG_SWITCH = "OrgSwitch { mine: PeopleApi.myMemberships, others: PeopleApi.searchOrgs }";
+
 const FIRING_FIXTURES: Record<string, string> = {
   // `toBeAbsent()` rewrites onto the receiver (`"<key>" in <obj>`), so it needs
   // a FIELD READ to name a key.  A bare let-bound name supplies none — and in
@@ -1325,6 +1406,10 @@ system P {
   "loom.containment-optional-collection": aggShape(
     "",
     "      entity Part { n: int }\n      contains parts: Part[]?",
+  ),
+  "loom.containment-required-unset": aggShape(
+    "",
+    "      n: int\n      entity Part { n: int }\n      contains part: Part",
   ),
   "loom.convert-aggregate-no-display": orderTypes("derived self: string = string(this)"),
   "loom.convert-non-primitive": orderTypes("derived bad: string = string(tag)"),
@@ -3085,6 +3170,19 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
 }`,
   "loom.mask-unless-not-bool": orderTypes("masked: string  mask unless total"),
+  "loom.mask-value-object-field": `
+system S {
+  subdomain M {
+    context C has handlers {
+      valueObject Contact { city: string  phone: string secret }
+      event Moved { to: Contact }
+    }
+  }
+  storage pg { type: postgres }
+  resource s { for: C, kind: state, use: pg }
+  deployable d { platform: node  contexts: [C]  dataSources: [s]  port: 3000 }
+}
+`,
   "loom.match-duplicate-variant": unionMatch(
     `Order o => { message := o.code }, Order p => { message := p.code }, NotFound => { message := "" }`,
   ),
@@ -4150,8 +4248,8 @@ system S {
   "loom.projection-read-shape": repoOnly(`    aggregate Thing has crud { name: string }
     projection Names { from Thing as t select name = t.name }
     queryHandler NameCount(): int {
-      let xs = Names.all()
-      return xs.count
+      let n = Names.get()
+      return 1
     }`),
   // A folded projection over an event whose source has a row rule.
   "loom.projection-row-ruled-source": `
@@ -4916,6 +5014,20 @@ system S {
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 8080 }
 }`,
+  "loom.route-tenant-param-reserved": orgSwitchSystem(ORG_SWITCH, "user.tenantId")
+    .replace(
+      'route GET "/orgs/search" send People.SearchOrgs',
+      `route GET "/orgs/search" send People.SearchOrgs
+    httpStatus WhereOrg -> 302
+    route GET "/orgs/where" send People.WhereOrg { tenant: query "tenant" } reply { url: header "Location" }`,
+    )
+    .replace(
+      "context People has handlers {",
+      `context People has handlers {
+      response Seen { url: string }
+      query WhereOrg { tenant: string? }
+      queryHandler WhereOrg(q: WhereOrg): Seen { return Seen { url: "/x" } }`,
+    ),
   // A cross-aggregate invariant that reads through a repository.  It validated
   // clean and emitted `Technicians.get(...)` into the per-instance floor —
   // TS2304 on hono, the same unresolvable symbol on .NET/java, and on elixir the
@@ -5421,6 +5533,10 @@ system GridOnFlutter {
     "deployable api2 { platform: node targets: api contexts: [Orders] dataSources: [st] port: 3002 }",
   ),
 
+  "loom.tenancy-binding-elsewhere": severalTenancies({
+    clinicEntry: " { partnership using Link(manage: manage) }",
+    lab: "aggregate Link is tenantOwned { note: string? }",
+  }),
   // Two `tenancy using` blocks in one subdomain.
   "loom.tenancy-block-duplicate": `
 system S {
@@ -5451,6 +5567,14 @@ system S {
     deployable:
       "deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required tenant: user.tenantId }\n" +
       "  deployable d2 { platform: node contexts: [C] dataSources: [st] serves: A port: 3001 auth: required tenant: user.id }",
+  }),
+  "loom.tenancy-claim-shared": severalTenancies({ labClaim: "clinicId" }),
+  "loom.tenancy-crossing": severalTenancies({
+    lab: "aggregate Copy { visit: Visits.Visit id unchecked }",
+  }),
+  "loom.tenancy-deployable-several": severalTenancies({ labHosts: ", Visits", clinicHosts: "" }),
+  "loom.tenancy-e2e-several-unsupported": severalTenancies({
+    system: 'test e2e "x" against labs { let a = api.samples.all() }',
   }),
   "loom.tenancy-entry-duplicate": `
 system S {
@@ -5543,8 +5667,12 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`,
 
+  "loom.tenancy-join-missing": severalTenancies({ labJoin: "multitenancy" }),
   "loom.tenancy-join-unknown":
     "system S { user { id: string  tenantId: string } subdomain D { tenancy using Org context R { aggregate Org { name: string } } context C has multitenancy(Lab) { aggregate T { name: string } } } }",
+  "loom.tenancy-owned-unjoined": severalTenancies({
+    geo: "aggregate Note is tenantOwned { t: string }",
+  }),
   // A query-time projection over a tenant-scoped fold: the raw-table query
   // path carries no fold read scope.
   "loom.tenancy-projection-over-scoped-fold": `
@@ -5621,12 +5749,21 @@ system S {
     }
   }
 }`,
+  "loom.tenancy-registry-duplicate": severalTenancies({ labRegistry: "Clinic" }),
   // The operating scope read on a deployable with no auth:
   // there is no auth middleware, so no switch gate, so the read would be an
   // unvalidated caller-submitted value.
   // The tenant registry's canonical create is the root-tenant create: with no
   // `requires` on it and no `policy { write Org requires … }`, any signed-in
   // caller could found a tenant.
+  "loom.tenancy-registry-event-sourced-unsupported": `
+system T {
+  user { id: string  tenantId: string }
+  subdomain R { tenancy using Org context Reg has handlers {
+    aggregate Org persistedAs: eventLog { name: string  apply(e: OrgOpened) { name := e.name } }
+    event OrgOpened { a: Org id, name: string }
+  } }
+}`,
   "loom.tenancy-registry-remote-unsupported": `
 system T {
   user { id: string  tenantId: string }
@@ -5656,6 +5793,9 @@ system S {
   deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`,
 
+  "loom.tenancy-shared-tenant-context": severalTenancies({
+    geo: "aggregate Note { t: string  operation x() { precondition currentTenant != t } }",
+  }),
   // A part that contains itself.  The natural domain is ordinary (a sub-task
   // tree), and before the check this parsed clean and then killed `generate`
   // with a bare `RangeError: Maximum call stack size exceeded`.
@@ -6535,6 +6675,16 @@ system S {
   deployable web { platform: web design: mantine targets: api ui: WebApp { C: api } port: 3001 }
 }`,
 
+  "loom.ui-tenant-switch-conflict": orgSwitchSystem(
+    `${ORG_SWITCH}, ${ORG_SWITCH.replace("PeopleApi.searchOrgs", "OtherApi.searchOrgs")}`,
+    "user.tenantId",
+    'api OtherApi { route GET "/orgs/find" send People.SearchOrgs }',
+  ),
+  "loom.ui-tenant-switch-path-tenant": orgSwitchSystem(ORG_SWITCH, 'path "org"'),
+  "loom.ui-tenant-switch-source": orgSwitchSystem(
+    "OrgSwitch { mine: PeopleApi.myMemberships }",
+    "user.tenantId",
+  ),
   // `this` in a page action on a walker frontend: no aggregate instance is in
   // scope there.  Without the gate the model reports `0 error(s)` and then the
   // shared walker / Feliz update renderer abort `ddd generate system`.
