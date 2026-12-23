@@ -11,6 +11,7 @@ import type {
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import type { WireMaskPlan } from "../../ir/util/response-wire.js";
 import { responseWireFor } from "../../ir/util/response-wire.js";
+import { forApiRead } from "../../ir/util/wire-access.js";
 import { lines } from "../../util/code-builder.js";
 import { numericEncode } from "../_numeric/target.js";
 import { provenancedEntries } from "../_payload/provenanced-wire.js";
@@ -213,7 +214,7 @@ export function wireProjectionValue(
   if (t.kind === "valueobject") {
     const vo = findValueObjectInScope(ctx, t.name);
     if (!vo) throw unserializable(`value object '${t.name}', which is not in scope`);
-    const fields = vo.fields
+    const fields = forApiRead(vo.fields)
       .map(
         (vf) =>
           `${vf.name}: ${wireProjectionValue(`${expr}.${N.prop(vf.name)}`, vf.type, ctx, false)}`,

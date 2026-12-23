@@ -802,7 +802,6 @@ const WAIVERS: Record<string, Waiver> = {
   "src/generator/typescript/repository-imports-builder.ts#visit": TYPE_IMPORT_COLLECTOR,
   "src/generator/typescript/repository-imports-builder.ts#visit$2": TYPE_IMPORT_COLLECTOR,
   "src/generator/typescript/repository-save-builder.ts#projectValueEntries": TYPE_POSITION,
-  "src/generator/typescript/repository-wire-builder.ts#wireProjectionValue": TYPE_POSITION,
   "src/generator/typescript/instance-wire.ts#storedType": TYPE_POSITION,
   "src/generator/typescript/instance-wire.ts#storedValue": TYPE_POSITION,
   "src/generator/typescript/record-wire.ts#wireType": TYPE_POSITION,

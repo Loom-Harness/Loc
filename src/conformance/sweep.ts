@@ -677,7 +677,7 @@ class Sweep {
           for (const [key, row] of rows) {
             if (!(h.column in row)) continue;
             if (markersIn(row[h.column]).length > 0) marked = true;
-            else if (h.scalar && this.host.db) {
+            else if (h.scalar && this.host.db && !(h.member && row[h.column] === null)) {
               const value = h.scalar === "string" ? this.token() : this.number();
               await this.host.db.update(name, key, { [h.column]: value });
               marked = true;
@@ -1626,11 +1626,12 @@ class Sweep {
     return t;
   }
 
-  /** Nine digits, so it fits an `int` and never occurs by chance. */
+  /** Nine digits, so it fits an `int` and never occurs by chance; and at most
+   *  200 million, since a server refuses to answer a sum of ints past int32. */
   private number(): number {
     let n: number;
     do {
-      n = 100_000_001 + Math.floor(this.host.random() * 899_999_998);
+      n = 100_000_001 + Math.floor(this.host.random() * 99_999_998);
     } while (this.used.has(String(n)));
     this.used.add(String(n));
     return n;
