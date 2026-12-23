@@ -76,7 +76,7 @@ import type {
   VirtualFile,
 } from "./build/protocol";
 import { chainDir, isChainFile } from "./build/chain-files";
-import { utcVersionNow } from "../../src/system/migration-chain.js";
+import { utcVersionNow } from "../../src/util/migration-naming.js";
 import { inlineSourcemapArtifacts, overlaySourcemapArtifacts } from "./build/strip-sourcemap";
 import { type Band, correspondenceAt, sourceBands, sourceSpanFor } from "./build/correspondence";
 import { diffGenerated, type OutputDiff } from "./build/output-diff";
