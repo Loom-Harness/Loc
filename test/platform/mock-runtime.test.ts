@@ -25,7 +25,7 @@ const ENABLED = process.env.LOOM_MOCK_RUNTIME === "1";
 /** The probe each installed project runs: boots `createApp`, records answers. */
 const PROBE = `import { writeFileSync } from "node:fs";
 const out: Record<string, unknown> = {};
-const { createApp } = await import("./http/index.ts");
+const { createApp } = await import(process.argv[2] === "mock" ? "./http/index.ts" : "./host/app.ts");
 const app = createApp({} as never);
 const call = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
   const res = await app.request(path, {

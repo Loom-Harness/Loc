@@ -11,11 +11,17 @@ const parser = createDddServices(EmptyFileSystem).Ddd.parser.LangiumParser;
 
 export interface DddParse {
   ast: Model;
+  /** Non-empty when a character sequence is no token (an unterminated string). */
+  lexerErrors: readonly unknown[];
   /** Non-empty when the source is syntactically invalid. */
   parserErrors: readonly unknown[];
 }
 
 export function parseDdd(text: string): DddParse {
   const result = parser.parse(text);
-  return { ast: result.value as Model, parserErrors: result.parserErrors };
+  return {
+    ast: result.value as Model,
+    lexerErrors: result.lexerErrors,
+    parserErrors: result.parserErrors,
+  };
 }

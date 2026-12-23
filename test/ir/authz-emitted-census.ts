@@ -438,6 +438,13 @@ function tsClassify(label: string): ReadKind | undefined {
     ].includes(l)
   )
     return "root";
+  // A read port's `admits<Agg>` (`<context>/read-port.store.ts`): the save of another
+  // database's context asks whether the caller may read the rows, so it carries
+  // the full read scope, like a by-id read.
+  if (/^admits\w+$/.test(l)) return "root";
+  // Its `exists<Registry>` answers only whether an org exists, the save's own
+  // probe; `read-port-census.test.ts` keeps it to the tenancy registry.
+  if (/^exists\w+$/.test(l)) return "write";
   if (["getbyid", "getbyidforwrite", "findbyidforwrite"].includes(l)) return "commandLoad";
   return undefined;
 }
@@ -1285,6 +1292,8 @@ export function classifySite(variant: VariantId, site: ReadSite, agg: AggFacts):
       label === `${n}projection` ||
       label === `${n}qp` ||
       label === `readquery${n}` ||
+      // A read port runs the `from` query of another database's projection.
+      label === `${n}source` ||
       label === `run${n}` ||
       label === `run${n}async`
     );

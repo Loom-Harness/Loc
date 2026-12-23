@@ -29,5 +29,6 @@ test("first Boot of an example records its initial migration and boots", async (
   await expect(page.getByTestId("migration-pending")).toHaveCount(0, { timeout: 30_000 });
   await page.getByTestId("devtools-tab-migrations").click();
   await expect(page.getByTestId("migration-chain-status")).toContainText("nothing unrecorded", { timeout: 30_000 });
-  await expect(page.getByTestId("migration-chain-status")).toContainText(/^1 recorded · head Sales Initial /);
+  // Two entries: the context's chain and the deployable's runtime tables.
+  await expect(page.getByTestId("migration-chain-status")).toContainText(/^2 recorded · head Sales Initial /);
 });
