@@ -37,7 +37,7 @@ system DeadLetterSys {
         }
       }
       policy {
-        read Gate requires currentUser.permissions.contains(permissions.shop)
+        read Gate requires currentUser.isSystem || currentUser.permissions.contains(permissions.shop)
         read Order requires currentUser.permissions.contains(permissions.shop)
         write Order requires currentUser.permissions.contains(permissions.shop)
         read DeadLetter requires currentUser.permissions.contains(permissions.opsRead)

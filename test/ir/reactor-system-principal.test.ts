@@ -99,6 +99,23 @@ describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
     }
   });
 
+  it("warns when the sent handler loads a row behind a read gate", async () => {
+    const src = (read: string) =>
+      reactor("true").replace(
+        "      event Shipped is",
+        `      policy { read Order requires ${read} }\n      event Shipped is`,
+      );
+    const { ast, ir } = await diags(src(CLAIMS_GATE));
+    expect(ast).toEqual([]);
+    const hit = ir.filter((d) => d.code === "loom.reactor-gate-unsatisfiable");
+    expect(hit).toHaveLength(1);
+    expect(hit[0]!.message).toContain("the command 'FinishOrderCommand'");
+    expect(hit[0]!.message).toContain(`\`requires currentUser.isSystem || ${CLAIMS_GATE}\``);
+    const admitted = await diags(src(`currentUser.isSystem || ${CLAIMS_GATE}`));
+    expect(admitted.ast).toEqual([]);
+    expect(admitted.ir.filter((d) => d.code === "loom.reactor-gate-unsatisfiable")).toEqual([]);
+  });
+
   it("is silent once the gate admits the system principal", async () => {
     const { ast, ir } = await diags(reactor(`currentUser.isSystem || ${CLAIMS_GATE}`));
     expect(ast).toEqual([]);

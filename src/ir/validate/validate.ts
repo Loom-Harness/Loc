@@ -1,4 +1,5 @@
 import type { DesignPackInspector } from "../../util/design-pack-defects.js";
+import { liveHostedContexts, withReadsBeforeWrites } from "../enrich/builtin-hosting.js";
 import type { BoundedContextIR, EnrichedLoomModel, SystemIR } from "../types/loom-ir.js";
 import { allContexts } from "../types/loom-ir.js";
 import { validateAggregateConstructible } from "./checks/aggregate-constructible-checks.js";
@@ -523,8 +524,11 @@ export function validateLoomModel(
     validateHandlerStatements(c, diags);
     validateOptionalBindings(c, diags);
     // Ruling D1: a reactor's gates are evaluated against the system principal;
-    // warn on one it can never satisfy.
-    validateReactorGates(c, diags);
+    // warn on one it can never satisfy.  A live backend also runs the read gate
+    // of each row a sent handler loads.
+    const host = systemOfContext.get(c);
+    const live = host !== undefined && liveHostedContexts(host).has(c.name);
+    validateReactorGates(withReadsBeforeWrites(c, live), diags);
     // `ignoring tenantOwned` widens a read; it admits no write outside a
     // tenant block.
     validateCrossTenantWrites(c, diags);

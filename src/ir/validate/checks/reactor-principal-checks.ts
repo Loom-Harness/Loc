@@ -27,7 +27,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { repoOpVerb } from "../../../util/repository-contract.js";
 import { handlerFor } from "../../plan/command-bus.js";
-import { callGates } from "../../plan/gate-ladder.js";
+import { bodyGatePlan, callGates } from "../../plan/gate-ladder.js";
 import {
   type BoundedContextIR,
   type ExprIR,
@@ -63,18 +63,38 @@ function sentAsUser(statements: readonly WorkflowStmtIR[]): ReadonlySet<Workflow
   return inside;
 }
 
-/** The gates a command of `ctx` runs as its sender: its handler's own
- *  `requires`, and those of the operations, creates and removes it calls. */
+/** `gate` with the predicate its `policy { read X requires … }` line writes as
+ *  its source when it is the read gate of `readOf`; a read gate's own source is
+ *  the refusal's label (`find byId`). */
+function asWritten(
+  gate: RequiresStmtIR,
+  readOf: string | undefined,
+  ctx: BoundedContextIR,
+): RequiresStmtIR {
+  const line = ctx.policyReadGates.find((g) => g.aggregate === readOf)?.source;
+  return line ? { ...gate, source: line.replace(/^.*?\brequires\s+/s, "") } : gate;
+}
+
+/** The gates a record of `ctx` runs as its sender: its handler's own
+ *  `requires`, the read gate of each row it loads, and those of the operations,
+ *  creates and removes it calls. */
 function sentGates(record: string, ctx: BoundedContextIR): RequiresStmtIR[] {
   const binding = handlerFor(ctx, record);
-  if (binding?.handler.form !== "commandHandler") return [];
-  const handler = ctx.commandHandlers.find((h) => h.name === binding.handler.name);
-  if (!handler) return [];
-  const asUser = sentAsUser(handler.statements);
+  if (!binding || binding.handler.form === "workflow-create") return [];
+  const entry = binding.handler.form === "queryHandler" ? "query" : "command";
+  const { name } = binding.handler;
+  const handlers = entry === "query" ? ctx.queryHandlers : ctx.commandHandlers;
+  const statements = handlers.find((h) => h.name === name)?.statements;
+  if (!statements) return [];
+  const asUser = sentAsUser(statements);
+  const plan = bodyGatePlan(statements, ctx, "request", entry);
   const gates: RequiresStmtIR[] = [];
-  eachStmt(handler.statements, (s) => {
+  eachStmt(statements, (s) => {
     if (asUser.has(s)) return;
-    if (s.kind === "requires") gates.push(s);
+    if (s.kind === "requires") gates.push(asWritten(s, s.readGateOf, ctx));
+    if ("aggName" in s) {
+      for (const g of plan.beforeRead(s)) gates.push(asWritten(g, s.aggName, ctx));
+    }
     gates.push(...callGates(s, ctx, "request"));
   });
   return gates;
