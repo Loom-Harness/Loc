@@ -425,7 +425,8 @@ function recordAnswer(
 ): { schema: string; ts: "never" } | undefined {
   const as = (schema: string | undefined) =>
     schema === undefined ? undefined : { schema, ts: "never" as const };
-  switch (t?.kind) {
+  if (!t) return undefined;
+  switch (t.kind) {
     case "optional": {
       const inner = recordAnswer(t.inner, ctx);
       return as(inner && nullishZod(inner.schema));
@@ -454,8 +455,16 @@ function recordAnswer(
       }
       return as(`z.object({ ${fields.join(", ")} })`);
     }
-    default:
+    case "union":
+    case "genericInstance":
+    case "none":
+    case "slot":
+    case "action":
       return undefined;
+    default: {
+      const unreachable: never = t;
+      return unreachable;
+    }
   }
 }
 
