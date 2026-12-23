@@ -17,7 +17,7 @@ system MaskGates {
         private operation settle(to: int) { pay := to }
         operation regrade(to: int) { settle(to) }
         operation reset() { settle(0) }
-        private operation accept() { pay := proposed }
+        private operation accept() { pay := proposed  proposed := 0 }
         operation propose(to: int) { proposed := to  accept() }
       }
       aggregate Desk {

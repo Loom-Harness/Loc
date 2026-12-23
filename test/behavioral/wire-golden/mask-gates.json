@@ -247,7 +247,7 @@
         "id": "<volatile:key>",
         "name": "Ada",
         "pay": 400,
-        "proposed": 400,
+        "proposed": 0,
         "rowVersion": 4
       }
     },
@@ -267,7 +267,7 @@
         "id": "<volatile:key>",
         "name": "Ada",
         "pay": 0,
-        "proposed": 400,
+        "proposed": 0,
         "rowVersion": 5
       }
     },
