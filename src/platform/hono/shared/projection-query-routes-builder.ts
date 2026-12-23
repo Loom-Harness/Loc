@@ -869,9 +869,7 @@ function emitQueryProjectionRoute(
   const aliasMap = new Map<string, JoinAlias>();
   const readsModel = p.query!.sourceKind === "projection";
   /** The serializer over a row read straight off a table, as the store holds it.
-   *  A selected column goes out the way an instance row's does.  A read model's
-   *  columns are nullable, but a new row starts every required one
-   *  (`loom.projection-field-no-start`). */
+   *  A selected column goes out the way an instance row's does. */
   const storedRowWire = (type: string): string =>
     rowWire(
       [{ name: "r", type, value: "r" }],
@@ -883,13 +881,15 @@ function emitQueryProjectionRoute(
         if (!t) return `${sel.field}: ${rendered}`;
         if (column === undefined)
           return `${sel.field}: ${isInstantWireType(t) ? wireProjectionValue(rendered, t, ctx, false) : rendered}`;
+        // A read model's columns are nullable: a row folded before the field was
+        // added holds NULL in it.
         const required = t.kind !== "optional";
-        const flat = isFlattenedValueObject(t, ctx);
-        const absentable = required && sel.type.kind === "optional";
-        const value =
-          absentable && !flat
+        const absentable = required && (readsModel || sel.type.kind === "optional");
+        const value = isFlattenedValueObject(t, ctx)
+          ? storedWire(column, t, !required || sel.type.kind === "optional", readsModel, ctx)
+          : absentable
             ? orAbsent(rendered, storedWire(column, t, false, false, ctx))
-            : storedWire(column, t, !required || absentable, readsModel, ctx);
+            : storedWire(column, t, !required, false, ctx);
         return `${sel.field}: ${value}`;
       }),
     );
