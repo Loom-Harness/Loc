@@ -457,7 +457,7 @@ language Domain { term Order { plural: Orders } }
           aggregate Order {
             code: string
             operation lookup(): string or NotFound {
-              return NotFound { resource: code }
+              fail NotFound { resource: code }
             }
           }
         }
