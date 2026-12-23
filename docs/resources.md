@@ -207,7 +207,8 @@ The vocabulary is registry-defined (`src/ir/resource-verbs.ts`). Rules:
   workflow or projection. `create(name: string, st: string) { st := st }` next
   to a `resource st { … }` copies the parameter, not the handle, and in an
   aggregate with a `state` field `when state == Waiting` reads the field even
-  when a `resource state { … }` serves the context.
+  when a `resource state { … }` serves the context. The field hides the handle
+  there; to reach the resource, rename it.
 
 - **workflows only** — resource-ops, and the typed calls of a resource bound to
   an in-system `api` (`orders.getOrderById(id)`), are legal in a `workflow` body (a
