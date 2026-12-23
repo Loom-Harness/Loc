@@ -919,26 +919,6 @@ system S {
       apply(e: Opened) { touch() }
     }
    `),
-  // A masked state field folded from an event field that carries no mask.
-  "loom.applier-mask-unmasked-source": `
-system S {
-  user { id: string  permissions: string[] }
-  subdomain Sub {
-    permissions { audit }
-    context C has handlers {
-      event Deposited is tenantOwned { account: Account id, amount: int }
-      aggregate Account persistedAs: eventLog {
-        balance: int mask unless currentUser.permissions.contains(permissions.audit)
-        create open(amount: int) { emit Deposited { account: id, amount: amount } }
-        apply(e: Deposited) { balance := e.amount }
-      }
-    }
-  }
-  api A has routes(of: Sub)
-  storage pg { type: postgres }
-  resource log { for: C, kind: eventLog, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [log], serves: A, port: 4000 }
-}`,
   // An `emit` in a CONTEXT integration test: no backend's integration-test
   // renderer has an arm for it, and before #3133 every one crashed generate.
   // A `return` in an applier: a fold yields nothing, and the Phoenix fold
@@ -1041,6 +1021,14 @@ system S {
   subdomain Sub { context C has handlers {
     aggregate Thing has crud { name: string }
   } }
+}`,
+  "loom.auth-ui-missing": `
+system P {
+  user { id: string }
+  subdomain D { context Orders { aggregate Order { total: int } } }
+  ui W { }
+  deployable api { platform: node contexts: [Orders] auth: required port: 3000 serves: none }
+  deployable web { platform: web design: mantine targets: api ui: W port: 3001 }
 }`,
   "loom.bare-statement-invalid": orderOps("operation p() { name }"),
   // A property block's clauses come in any order; a repeated or absent one is
@@ -2416,20 +2404,6 @@ system S {
   // pipeline) were missing from the rule entirely: feliz crashed codegen with a
   // raw `Error`, flutter emitted a placeholder app at exit 0.
   "loom.feliz-deployable-missing-ui": spaMissingUi("feliz"),
-  "loom.field-exposed": `
-system S {
-  user { id: string  role: string }
-  subdomain M { context C has handlers {
-    aggregate P has crud { ssn: string exposed mask unless currentUser.role == "hr" }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
-}`,
-  "loom.field-exposed-without-mask": `
-context C {
-  aggregate P { ssn: string exposed }
-}`,
   // An event's own masked field on a channel bound to a broker: published in
   // the clear, so refused.
   "loom.field-mask-event-broker": `
@@ -2450,25 +2424,6 @@ system S {
   resource st { for: C, kind: state, use: pg }
   channelSource outBus { for: Out, use: bus }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A channels: [outBus] port: 8080 auth: required }
-}`,
-  // A masked value emitted on an event a channel publishes: every subscriber
-  // would receive it in the clear.
-  "loom.field-mask-event-channel": `
-system S {
-  roles { hr }
-  user { id: string  role: string }
-  subdomain M { context C has handlers {
-    aggregate P has crud {
-      ssn: string mask unless currentUser.role == hr
-      operation ping() { emit Pinged { p: id, ssn: ssn } }
-    }
-    event Pinged is tenantOwned { p: P id  ssn: string }
-    channel Out { carries: Pinged  retention: ephemeral }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
-}
 }`,
   // A part `derived` reading a nested part's masked member: the part's own
   // projection knows only its own masks.
@@ -3119,6 +3074,35 @@ system P {
   "loom.markup-primitive-in-collection-lambda": uiPage(
     `QueryView { of: Item.all, data: rows => Stack { rows.map(i => Card { Text { i.sku } }) } }`,
   ),
+  // One masked write accepted where it is made.
+  "loom.mask-exposed": `
+system S {
+  user { id: string  role: string }
+  subdomain M { context C has handlers {
+    aggregate P has crud {
+      cost: int mask unless currentUser.role == "a"
+      note: int
+      operation copy() { note := exposed(cost) }
+    }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
+}`,
+  "loom.mask-exposed-nothing": `
+system S {
+  user { id: string  role: string }
+  subdomain M { context C has handlers {
+    aggregate P has crud {
+      cost: int mask unless currentUser.role == "a"
+      note: int
+      operation copy() { note := exposed(note) }
+    }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
+}`,
   // A value computed from a masked field in a handler's result.
   "loom.mask-flow": `
 system S {
@@ -4318,24 +4302,6 @@ system P {
   "loom.provenanced-backend-unsupported": repoOnly(`    aggregate Order has crud {
       total: int provenanced
     }`),
-  // A provenanced field written from a masked value answers that value, and its
-  // lineage inputs, to every reader of the field.
-  "loom.provenanced-mask-leak": `
-system S {
-  roles { hr }
-  user { id: string  role: string }
-  subdomain M { context C has handlers {
-    aggregate P has crud {
-      salary: money mask unless currentUser.role == hr
-      cost: money provenanced immutable
-      operation estimate(months: int) { cost := salary * months }
-    }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
-}
-}`,
   // `provenanced` on an entity part's field: lineage lives on the root only.
   "loom.provenanced-part-field": `
 system S {
@@ -6401,6 +6367,20 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
   deployable web { platform: web design: mantine targets: api ui: W { Sales: api } port: 3001 }
 }`,
+  "loom.ui-instance-view-of": `
+system S {
+  subdomain Notes { context NotesCtx has handlers {
+    aggregate Note has crud { title: string }
+  } }
+  api NotesApi has routes(of: Notes)
+  storage db { type: postgres }
+  resource notesState { for: NotesCtx, kind: state, use: db }
+  deployable api { platform: node, contexts: [NotesCtx], dataSources: [notesState], serves: NotesApi, port: 3000 }
+  ui Web { page Show(id: string) { route: "/show/:id"
+    body: InstanceView { of: NotesApi.getNoteById(id: id) } } }
+  deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
+}
+`,
   "loom.ui-listener-internal-event": `
 system S {
   subdomain Sub { context C {

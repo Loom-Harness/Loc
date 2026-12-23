@@ -79,8 +79,8 @@ export function aggregateRouteTargets(
 }
 
 /** The rows a read of projection `p` (hosted in `host`) goes through: a
- *  folded projection's own rows, the `from` source — an aggregate, a workflow's
- *  instances or a folded projection's rows — and every joined aggregate. */
+ *  folded projection's own rows, the rows of its `from` source (an aggregate,
+ *  another projection or a workflow), and every joined aggregate. */
 export function projectionReadTargets<C extends Ctx>(
   p: ProjectionIR,
   host: C,
@@ -92,12 +92,13 @@ export function projectionReadTargets<C extends Ctx>(
   }
   const source = projectionSourceAggregate(p, host, contexts);
   if (source) out.push(aggregate(source.ctx.name, source.agg.name, "read", "projectionSource"));
-  const from = p.query?.source;
-  const home = p.query?.sourceContext ?? host.name;
-  if (from && p.query?.sourceKind === "workflow") {
-    out.push(workflowInstanceTarget(home, from));
-  } else if (from && p.query?.sourceKind === "projection") {
-    out.push({ kind: "projectionRows", context: home, projection: from });
+  const home = projectionSourceContext(p, host, contexts)?.name;
+  if (home !== undefined && p.query?.source !== undefined) {
+    if (p.query.sourceKind === "projection") {
+      out.push({ kind: "projectionRows", context: home, projection: p.query.source });
+    } else if (p.query.sourceKind === "workflow") {
+      out.push(workflowInstanceTarget(home, p.query.source));
+    }
   }
   for (const j of p.query?.joins ?? []) {
     const home = declaringContext(j.aggregate, host, contexts);

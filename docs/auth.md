@@ -1440,21 +1440,25 @@ no serializer would apply it.
 #### Where a masked value flows — the visibility taint
 
 A mask protects the field only if every place its value reaches applies it.
-Phase ⑥ computes that once (`src/ir/enrich/mask-taint.ts`), and each sink either
-**inherits** the predicate or is **refused** in phase ⑦:
+One pass (`src/ir/enrich/mask-flow.ts`) says which masked fields a value was
+computed from, and each sink either **inherits** the predicate or is **refused**
+in phase ⑦:
 
 | Sink | What happens |
 | --- | --- |
 | a `derived` that reads a masked field (directly, through another derived, or through a `function` it calls) | redacts under the conjunction of the masks it reads — it is on the wire with `maskUnless`, so the masked serializer nulls it |
 | the `params` of a broken invariant or `precondition` that reads a masked field or derived | on node, the key is left out for a caller the mask refuses (and when there is no caller), whatever the value; the refusal itself is unchanged |
 | a read whose predicate or `sort:` reads a masked field — a `criterion` behind `getHandler` / a `queryHandler`'s, `commandHandler`'s or workflow `create`'s `<Agg>.find(C)` / `<Agg>.all(C)` / a retrieval, the same reads inside a `reading` domain service the body calls, or a capability `filter` the read runs under | inherits the mask as a leading `requires` (403), evaluated before the query: a 200-or-404 on a guessed value would be an existence oracle, and row order discloses an ordering key the same way.  Several masked fields in one read require all their masks (AND); a gate the body already leads with is not repeated |
-| a handler, workflow or operation result computed from a masked field: the value, a comparison or sum of it, a record field that holds it, a value chosen by a branch on it, a declared error's field | refused (`loom.mask-flow`), since no serializer redacts it.  Return the aggregate's response, hold the caller to the mask with `requires` or a branch on it (`match { currentUser.role == hr => e.pay else => null }`), or mark the field `exposed`.  The value is followed through `let`, functions, domain services and called operations |
+| a handler, workflow or operation result computed from a masked field: the value, a comparison or sum of it, a record field that holds it, a value chosen by a branch on it, a declared error's field | refused (`loom.mask-flow`), since no serializer redacts it.  Return the aggregate's response, hold the caller to the mask with `requires` or a branch on it (`match { currentUser.role == hr => e.pay else => null }`), or accept the one answer with `exposed(…)`.  The value is followed through `let`, functions, domain services and called operations |
 | an argument computed from a masked field, passed to an operation whose named rule reads it | refused (`loom.mask-flow`): the rule's refusal would answer it in `params` |
 | an operation that writes a caller-supplied value into a masked field (the generic `update` among them) | inherits the mask as a hoisted `requires` (403); on a merge-patch update it runs only when the body carries the masked key |
 | a `create` | not a sink: a new row has no stored value to overwrite |
 | the synthesized `inspect` — what `toString()` / `Inspect`, and so every log line and exception, print | redacts the field as `<redacted>`, like a `sensitive` one |
-| an event whose payload reads a masked value, carried on a `channel` | refused — `loom.field-mask-event-channel` (a subscriber receives the message with no principal in scope); a folded projection of it is refused by `loom.field-mask-projection-source` |
-| an event that declares its own `mask unless` field, carried by a channel bound to a broker (`channelSource`) | refused (`loom.field-mask-event-broker`): it would be published in clear, and the deployable that reads the channel applies its own rules.  `exposed` on the field accepts that.  Delivery inside one deployable is unaffected |
+| a value written where somebody else reads it later: an assignment, a `create`, a new part, a stamp, an `observe` body, workflow state, a folded projection's column, an event field, and what a `migration` block copies into a new field or a folded projection | refused (`loom.mask-flow`) unless the field that takes it carries at least the same masks.  The caller's own `requires` does not help: it judges this caller, not the next reader |
+| a value that leaves the model: a mailer or another `resource`, a port, a call to another deployable's api, a `send` | refused (`loom.mask-flow`): nothing there can carry a mask |
+| a hand-written `inspect` that reads a masked field | refused (`loom.mask-flow`): every log line and exception prints it |
+| a masked state field of an event-sourced aggregate, filled from an event field without the mask | refused (`loom.mask-flow`): the event stream answers the event as declared |
+| an event that declares its own `mask unless` field, carried by a channel bound to a broker (`channelSource`) | refused (`loom.field-mask-event-broker`): it would be published in clear, and the deployable that reads the channel applies its own rules.  It is accepted when every `emit` of the event writes the field as `exposed(…)`; an event raised only by hand-written `extern` code has no `emit` to mark and stays refused.  Delivery inside one deployable is unaffected |
 | a `unique (…)` key over a masked field | refused unless the create requires the mask predicate — `loom.field-mask-unique-oracle` (a 409 answers whether a guessed value exists) |
 | a query-time projection's `join` | the mask applies at the source: for a caller the predicate refuses, every `select` that reads the field (alone or inside an expression) is `null`.  A mask on a joined aggregate's contained part is refused — `loom.field-mask-projection-source` |
 | a query-time projection's `from` source | admitted while the projection reads no masked member (`select`, `where`, `group by`, a `join` reference, an aggregation argument, a `derived` that reads one, a helper `function` or the whole row); any such read is `loom.field-mask-projection-source`, naming the field.  A mask on a contained part refuses the source, and the frozen backends refuse a masked source |
@@ -1463,25 +1467,6 @@ Phase ⑥ computes that once (`src/ir/enrich/mask-taint.ts`), and each sink eith
 Every inherited gate is the mask predicate alone.  It reads only `currentUser`
 (`loom.field-mask-not-current-user`), never the row or the value the caller
 sent, so a right guess at the hidden value and a wrong one get the same answer.
-
-**What a mask does not promise: that the value cannot be inferred.**  Whether a
-call is refused, and with which declared error, may depend on a masked value;
-nothing else in an answer may.  A caller who may set `price` finds a masked
-`cost` through `invariant price >= cost` by trying prices, and several declared
-errors over different thresholds of `cost` narrow it faster, one step per call:
-
-```ddd
-operation offer(to: int): int or TooLow or FarTooLow {
-  return match {
-    to < cost / 2 => FarTooLow { asked: to }   // admitted: a refusal, and `asked` is the caller's own
-    to < cost     => TooLow { asked: to }
-    else          => to
-  }
-}
-```
-
-Refusing such rules would stop every caller the mask refuses from writing the
-row.  Where the value must not be inferable, gate the operation on the mask.
 
 ```ddd
 aggregate Driver has crud {
@@ -1519,6 +1504,44 @@ if (!(currentUser !== null && ((currentUser.permissions).includes("hr.unmask")))
 if (!(currentUser !== null && ((currentUser.permissions).includes("hr.unmask")))) wire.band = null;
 ```
 
+#### Accepting that a masked value leaves — `exposed(…)`
+
+Sometimes the value is meant to go out: a receipt goes to a masked address.
+`exposed(…)` around the value accepts that one exit, and warns on every build
+(`loom.mask-exposed`), naming the field.  Every other use of the field stays
+checked.  It changes nothing at run time.
+
+```ddd
+email: string mask unless currentUser.role == manager
+
+mail.send(exposed(c.email), "Receipt", body)     // accepted here
+note := c.email                                  // still refused
+```
+```ts
+// generated (Hono) — a grouping, nothing else
+(await mail$send((c.email), "Receipt", body));
+```
+
+Around a value that carries no mask, or where nobody reads it, it accepts
+nothing and is refused (`loom.mask-exposed-nothing`).
+
+**What a mask does not promise: that the value cannot be inferred.**  Whether a
+call is refused, and with which declared error, may depend on a masked value;
+nothing else in an answer may.  A caller who may set `price` finds a masked
+`cost` through `invariant price >= cost` by trying prices, and several declared
+errors over different thresholds of `cost` narrow it faster, one step per call:
+
+```ddd
+operation offer(to: int): int or TooLow or FarTooLow {
+  if to < cost / 2 { fail FarTooLow { asked: to } }   // admitted: a refusal, and `asked` is the caller's own
+  if to < cost { fail TooLow { asked: to } }
+  return to
+}
+```
+
+Refusing such rules would stop every caller the mask refuses from writing the
+row.  Where the value must not be inferable, gate the operation on the mask.
+
 #### Masked fields and the generated `update`
 
 A caller who cannot read a masked field cannot change it either.  The generated
@@ -1555,15 +1578,13 @@ on another field has the same shape:
 | Diagnostic | When |
 | --- | --- |
 | `loom.field-mask-not-current-user` | the predicate references the row / a param, not just `currentUser` |
-| `loom.mask-flow` | a result, or an argument a rule names in its refusal, was computed from a masked field the caller is not held to |
+| `loom.mask-flow` | a value computed from a masked field reaches an answer the caller is not held to, or a place its mask does not follow |
+| `loom.mask-exposed` (warning) | an `exposed(…)` accepts that a masked value leaves there |
+| `loom.mask-exposed-nothing` | an `exposed(…)` accepts nothing |
 | `loom.field-mask-principal-without-auth` | the predicate reads `currentUser` but the hosting deployable has no auth (no `auth: required` + `user {}`) — there is no principal to evaluate it against, so the field could only ever read as null; the mask-side sibling of `loom.guard-principal-without-auth` |
 | `loom.field-mask-unsupported` | no backend deployable hosts the context, so no read projection emits the redaction |
 | `loom.field-mask-projection-source` | a query-time `projection` reads a masked member of its `from` source, or a source or joined aggregate's contained part carries a mask — neither is read-masked, so it would leak |
-| `loom.field-mask-event-channel` | an event a `channel` carries reads a masked value in its payload |
-| `loom.field-mask-event-broker` | a broker-bound channel carries an event that declares its own `mask unless` field without `exposed` |
-| `loom.applier-mask-unmasked-source` | a masked state field is folded from an unmasked event field without `exposed` |
-| `loom.field-exposed` (warning) | a field is `exposed` |
-| `loom.field-exposed-without-mask` | a field is `exposed` but has no `mask unless` |
+| `loom.field-mask-event-broker` | a broker-bound channel carries an event that declares its own `mask unless` field, and not every `emit` accepts it with `exposed(…)` |
 | `loom.field-mask-unique-oracle` | a `unique` key includes a masked field and the create does not require the mask predicate |
 | *(AST)* `'mask unless' … must be of type 'bool'` | the predicate is not a bool |
 
@@ -1937,6 +1958,21 @@ subdomain Core { tenancy using Org { membership using Member(manage: membersMana
 ```json
 // keycloak/realm.json (users), and the matching seed row in `loomDemoTenant`
 { "username": "demo-role-clerk", "email": "demo-role-clerk@example.com", "emailVerified": true }
+```
+
+**A second tenant.** With `tenancy using`, a stack whose backends are all node
+also seeds a second organization and its user `demo-other` (no permission), so
+one tenant's isolation from another can be tried and tested. Like the first demo
+tenant it exists only in the dev stack: the row is in the `loomDemoTenant` seed
+dataset, which only the generated compose names.
+
+**A `test e2e … as { … }` principal signs in as the dev-realm user that carries
+those claims** (the first one, `demo` before the others), by password grant.
+`E2E_PRINCIPAL_TOKENS` wins when set; claims no user carries fail the test with
+the claims and the realm's users.
+
+```ddd
+as { tenantId: "00000000-0000-4000-8000-00000000de41" }   // demo-other
 ```
 
 **The generated e2e suite mints its own token.** When a backend is
