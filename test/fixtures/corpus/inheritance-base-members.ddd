@@ -47,6 +47,9 @@ system InheritanceBaseMembers {
     expect(read.display).toBe("Dana (D1)")
     expect(read.tag).toBe("Dana (D1)!")
     expect(api.staff.hear(a)).toBe("Dana (D1)!")
+    expect(api.drivers.shout(a)).toBe("Dana (D1)!")
+    expect(api.parties.all().total).toBe(1)
+    expect(api.parties.getById(a).code).toBe("D1")
 
     // One refusal per rule: the direct base's, the root's, its field check, and
     // the concrete's own of the same name.
@@ -56,6 +59,8 @@ system InheritanceBaseMembers {
     expect(api.drivers.create({ code: "D3", name: "Dana", license: "B" })).toThrow(422)
     expect(api.drivers.update(a, { code: "D1", name: "Al", license: "B2" })).toThrow(422)
     expect(api.drivers.all().total).toBe(1)
+    api.drivers.destroy(a)
+    expect(api.drivers.all().total).toBe(0)
   }
 }
 

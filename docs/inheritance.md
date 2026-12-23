@@ -65,9 +65,8 @@ DTO for `Customer` carries the same `name` / `email` / `creditLimit` shape.
 
 A `derived` getter on a base is inherited the same way, through the whole
 `extends` chain: each concrete has it, carries it on its response record after
-the containments (base getters first), and may redeclare it. A function an
-inherited getter calls comes with it. A base `derived display: string` is
-therefore the label of every `X id` that points at a concrete below it.
+the containments (base getters first), and may redeclare it. A base
+`derived display: string` is therefore the label of every `X id` that points at a concrete below it.
 
 A base's rules bind every concrete below it: each `invariant` and field `check`
 of the chain runs beside the concrete's own.  A rule is keyed by the aggregate
