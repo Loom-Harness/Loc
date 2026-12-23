@@ -298,7 +298,7 @@ function entitySchema(t: TypeIR, dir: Direction, used: Used): Schema {
   }
   if (e.declKind === "workflow" || e.declKind === "projection") {
     used.entities.add(e.name);
-    return ref(`${e.name}Response`);
+    return ref(listsQueryRows(e.name, used) ? `${e.name}Row` : `${e.name}Response`);
   }
   const owner = e.name.endsWith("Response") ? e.name.slice(0, -"Response".length) : undefined;
   if (owner && isEntityName(used.ctx, owner)) {
@@ -307,6 +307,16 @@ function entitySchema(t: TypeIR, dir: Direction, used: Used): Schema {
   }
   used.payloads.add(e.name);
   return ref(`${e.name}Response`);
+}
+
+/** True for a query-time projection whose `<Name>Response` is the list its own
+ *  route answers, so one row of it, or a list a handler returns, is spelled with
+ *  `<Name>Row`.  A frozen backend's reference is unchanged. */
+function listsQueryRows(name: string, used: Used): boolean {
+  const p = used.ctx.projections?.find((x) => x.name === name);
+  return (
+    used.live && !!p?.query?.source && isQueryTimeProjection(p) && wholeTableAggregates(p) === null
+  );
 }
 
 function isEntityName(ctx: EnrichedBoundedContextIR, name: string): boolean {
