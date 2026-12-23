@@ -204,6 +204,10 @@ export type ExprIR = (
   | {
       kind: "object";
       fields: { name: string; value: ExprIR }[];
+      /** The optional fields a constructed `command` leaves out, which stay
+       *  absent (a partial update keeps their stored value) rather than become
+       *  `null`.  A backend that types the record declares them. */
+      absent?: { name: string; type: TypeIR }[];
     }
   | {
       /** Bracketed list literal — `[expr, expr, ...]`.  Produced by
