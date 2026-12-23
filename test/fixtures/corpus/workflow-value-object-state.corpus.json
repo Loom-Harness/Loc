@@ -1,0 +1,5 @@
+{
+  "title": "value objects in a workflow's state",
+  "doc": "workflow",
+  "backends": ["node"]
+}

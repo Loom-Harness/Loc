@@ -1366,7 +1366,6 @@ function emitRouteHandlerBody(
   // indent and is re-indented into the transaction callback below.
   const writeScope = writeScopeContext(h.statements, ctx);
   const role = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command";
-  const scope = handlerScope(h, role);
   // A command handler runs in one transaction, so its history rows commit with
   // the change they record.
   const isolation = bodyIsolation(handlerScope(h, role), ctx, tenancyHost);

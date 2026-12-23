@@ -59,17 +59,23 @@ import {
   MIKRO_OUTBOX_ROW_CLASS,
   mikroWorkflowRowClass,
 } from "../../../generator/typescript/emit/mikroorm.js";
+import { storedValueObject } from "../../../generator/typescript/emit/value-objects.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import {
+  needsWireProjection,
   RAW_INSTANT_FN,
+  rawDecimalFields,
   rawInstantFields,
   rawRowWireExpr,
+  rawRowWireObject,
   renderRawInstantHelper,
 } from "../../../generator/typescript/raw-row-wire.js";
 import { renderTsExpr, renderTsType } from "../../../generator/typescript/render-expr.js";
 import { renderTsStatements } from "../../../generator/typescript/render-stmt.js";
+import { hydrateFieldExpr } from "../../../generator/typescript/repository-find-hydrate.js";
 import { deletesByRowVersion } from "../../../generator/typescript/repository-guarded-write.js";
+import { projectFieldEntries } from "../../../generator/typescript/repository-save-builder.js";
 import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
 import { refsTsSymbol, T, T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
 import { domainFloorAnswer } from "../../../generator/typescript/value-object-problem.js";
@@ -142,6 +148,7 @@ import {
 } from "../../../ir/plan/route-scope.js";
 import { gateForAnyPrincipal } from "../../../ir/plan/row-scope.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
+import { isFlattenedValueObject } from "../../../ir/plan/value-object-columns.js";
 import { namesBound } from "../../../ir/plan/workflow-names.js";
 import { workflowRequestParams, workflowStartRecord } from "../../../ir/plan/workflow-request.js";
 import {
@@ -156,6 +163,7 @@ import {
   type EnrichedBoundedContextIR,
   type ExprIR,
   exprUsesCurrentUser,
+  type FieldIR,
   type IsolationLevel,
   isQueryTimeProjection,
   type PayloadIR,
@@ -189,6 +197,7 @@ import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import {
   collectReachableTypes,
   enumPool,
+  findValueObjectInScope,
   orderValueObjectsByDependency,
   valueObjectPool,
 } from "../../../ir/util/reachable-types.js";
@@ -666,7 +675,7 @@ export function buildWorkflowsFile(
   for (const { wf } of starting) {
     if (helperDone.has(wf.name)) continue;
     if (!commandCreateCorrelationParam(wf)) continue;
-    body.push(...emitWorkflowStateHelpers(wf, usingMikro));
+    body.push(...emitWorkflowStateHelpers(wf, ctx, usingMikro));
     body.push("");
     helperDone.add(wf.name);
   }
@@ -692,7 +701,7 @@ export function buildWorkflowsFile(
   // query handler's `W.instances()` / `W.instance(k)` read through one body.
   for (const wf of ctx.workflows) {
     if (!wf.instanceWireShape) continue;
-    body.push(...emitInstanceReaders(wf, usingMikro, databaseOf(wf)), "");
+    body.push(...emitInstanceReaders(wf, ctx, usingMikro, databaseOf(wf)), "");
   }
 
   // A derived workflow route is mounted only where the deployable serves it
@@ -2092,12 +2101,23 @@ export function emitInstanceResponseSchemas(wf: WorkflowIR): string[] {
  *  table; an event-sourced one folds its per-correlation stream.  RS-4: an
  *  instance row goes out raw (no repository `toWire`), so a `datetime` state
  *  column is rewritten to the canonical instant spelling. */
-function emitInstanceReaders(wf: WorkflowIR, usingMikro: boolean, database?: string): string[] {
+function emitInstanceReaders(
+  wf: WorkflowIR,
+  ctx: EnrichedBoundedContextIR,
+  usingMikro: boolean,
+  database?: string,
+): string[] {
   const table = `schema.${DOMAIN_NAMES.ts.stem(plural(wf.name))}`;
   const rowClass = mikroWorkflowRowClass(wf);
   const corr = wf.correlationField as string;
   const helpers = esHelperNames(wf);
   const instants = rawInstantFields(wf.instanceWireShape);
+  // A folded state holds a `decimal` as the number the wire carries; a row
+  // holds its text.
+  const decimals = wf.eventSourced ? [] : rawDecimalFields(wf.instanceWireShape);
+  // A row holds a value object as its leaf columns: the object the response
+  // declares is rebuilt from them, field by field.
+  const nested = !wf.eventSourced && needsWireProjection(wf.instanceWireShape, ctx);
   const db = wfDbType(usingMikro);
   // On a deployable with several databases a reader takes its handle through
   // `onDatabase` before it reads.
@@ -2124,7 +2144,8 @@ function emitInstanceReaders(wf: WorkflowIR, usingMikro: boolean, database?: str
       ]
     : [];
   const wireRow = (row: string): string => {
-    const expr = rawRowWireExpr(row, instants);
+    if (nested) return rawRowWireObject(row, wf.instanceWireShape ?? [], ctx);
+    const expr = rawRowWireExpr(row, instants, decimals);
     return scope && !wf.eventSourced ? `{ ...${expr}, ${scope!.field}: undefined }` : expr;
   };
   const list = wf.eventSourced
@@ -2364,7 +2385,7 @@ function emitSubscriptionHandlers(
       out.push(
         ...(wf.eventSourced
           ? emitWorkflowFoldHelpers(wf, ctx, { resolveStreamContext, usingMikro })
-          : emitWorkflowStateHelpers(wf, usingMikro)),
+          : emitWorkflowStateHelpers(wf, ctx, usingMikro)),
       );
       out.push("");
       helperDone.add(wf.name);
@@ -3097,12 +3118,16 @@ function stateHelper(verb: "load" | "save", wf: WorkflowIR): string {
 /** `loadX` / `saveX` for a workflow's persisted correlation row, plus the row
  *  type.  `loadX` reads by the correlation column; `saveX` upserts on it.
  *  Keyed off the Drizzle table the schema emitter produces (PR #991). */
-function emitWorkflowStateHelpers(wf: WorkflowIR, usingMikro = false): string[] {
+function emitWorkflowStateHelpers(
+  wf: WorkflowIR,
+  ctx: BoundedContextIR,
+  usingMikro = false,
+): string[] {
   const T = DOMAIN_NAMES.ts.type(wf.name);
   const table = `schema.${DOMAIN_NAMES.ts.stem(plural(wf.name))}`;
   const dbType = wfDbType(usingMikro);
-  const codec = stateNumericFields(wf);
-  if (codec.length > 0) return emitCodecStateHelpers(wf, codec, usingMikro);
+  const codec = stateCodecFields(wf, ctx);
+  if (codec.length > 0) return emitCodecStateHelpers(wf, codec, ctx, usingMikro);
   const key = instanceKey(wf, table);
   if (usingMikro) {
     // MikroORM store: the correlation Row IS the state type; load reads by the
@@ -3139,61 +3164,71 @@ function emitWorkflowStateHelpers(wf: WorkflowIR, usingMikro = false): string[] 
   ];
 }
 
-/** A saga-state field whose PERSISTED form (a Postgres `numeric`, which both
- *  adapters hand back as a STRING) differs from its DOMAIN form — a `money` is
- *  a `Decimal`, a `decimal` a JS `number` (the same split the aggregate
- *  repositories make).  The workflow body does arithmetic on the domain form
- *  (`state.credit.minus(…)`), so a row reloaded raw breaks the first reactor
- *  that touches it. */
-interface StateNumericField {
-  name: string;
-  kind: "money" | "decimal";
+/** A state field whose PERSISTED form differs from its DOMAIN form, which the
+ *  workflow body works on: a `money` is a `Decimal` and a `decimal` a JS
+ *  `number`, where both adapters hand a `numeric` back as a string; a value
+ *  object is its class, where the row holds its leaf columns. */
+interface StateCodecField {
+  field: FieldIR;
   nullable: boolean;
+  domainType: string;
 }
 
-function stateNumericFields(wf: WorkflowIR): StateNumericField[] {
-  const out: StateNumericField[] = [];
+function stateCodecFields(wf: WorkflowIR, ctx: BoundedContextIR): StateCodecField[] {
+  const out: StateCodecField[] = [];
   for (const f of wf.stateFields ?? []) {
     if (f.name === wf.correlationField) continue;
     const kind = numericKindOf(f.type);
-    if (kind !== "money" && kind !== "decimal") continue;
-    out.push({ name: f.name, kind, nullable: !!f.optional || f.type.kind === "optional" });
+    const inner = f.type.kind === "optional" ? f.type.inner : f.type;
+    const domainType =
+      kind === "money"
+        ? TT.Decimal
+        : kind === "decimal"
+          ? "number"
+          : isFlattenedValueObject(f.type, ctx) && inner.kind === "valueobject"
+            ? inner.name
+            : undefined;
+    if (domainType === undefined) continue;
+    out.push({ field: f, nullable: !!f.optional || f.type.kind === "optional", domainType });
   }
   return out;
 }
 
-/** `loadX` / `saveX` for a saga row carrying `money` / `decimal` state: the
- *  in-memory state holds the DOMAIN form, and the two helpers convert at the
- *  persistence boundary — `numeric` text → `Decimal` / `number` on load, back
- *  to text on save (money at its fixed wire scale).  Load builds a fresh
- *  object rather than mutating the row: under MikroORM the row is the managed
- *  entity, and a `Decimal` written into it would ride the identity map into
- *  every later read of the instance. */
+/** `loadX` / `saveX` for a row carrying state in another form than the body
+ *  works on (`stateCodecFields`): the two helpers convert at the persistence
+ *  boundary, as an aggregate's repository does.  Load builds a fresh object
+ *  rather than mutating the row: under MikroORM the row is the managed entity,
+ *  and a domain value written into it would ride the identity map into every
+ *  later read of the instance. */
 function emitCodecStateHelpers(
   wf: WorkflowIR,
-  codec: readonly StateNumericField[],
+  codec: readonly StateCodecField[],
+  ctx: BoundedContextIR,
   usingMikro: boolean,
 ): string[] {
   const T = DOMAIN_NAMES.ts.type(wf.name);
   const table = `schema.${DOMAIN_NAMES.ts.stem(plural(wf.name))}`;
   const dbType = wfDbType(usingMikro);
   const rowType = usingMikro ? mikroWorkflowRowClass(wf) : `typeof ${table}.$inferInsert`;
-  const domainType = (f: StateNumericField): string =>
-    `${f.kind === "money" ? TT.Decimal : "number"}${f.nullable ? " | null" : ""}`;
-  const guard = (f: StateNumericField, v: string, conv: string): string =>
-    f.nullable ? `${v} == null ? null : ${conv}` : conv;
-  const toDomain = (f: StateNumericField, v: string): string =>
-    guard(f, v, numericEncode(TS_NUMERIC, f.kind, "repo-read", v));
-  const toRow = (f: StateNumericField, v: string): string =>
-    guard(
-      f,
-      v,
-      f.kind === "money" ? numericEncode(TS_NUMERIC, "money", "dto-map", v) : `String(${v})`,
-    );
+  const names = codec.map((c) => c.field.name);
+  const toRow = codec.map((c) =>
+    projectFieldEntries({ ...c.field, optional: c.nullable }, "state", ctx),
+  );
+  const columns = toRow.flat().map((e) => JSON.stringify(e.fieldName));
   const key = instanceKey(wf, table);
-  const omitted = codec.map((f) => JSON.stringify(f.name)).join(" | ");
-  const loadEntries = codec.map((f) => `${f.name}: ${toDomain(f, `row.${f.name}`)}`).join(", ");
-  const saveEntries = codec.map((f) => `${f.name}: ${toRow(f, `state.${f.name}`)}`).join(", ");
+  const loadEntries = codec
+    .map(
+      (c) =>
+        `${c.field.name}: ${hydrateFieldExpr({ ...c.field, optional: c.nullable }, "row", ctx)}`,
+    )
+    .join(", ");
+  const saveEntries = toRow
+    .flat()
+    .map((e) => `${e.fieldName}: ${e.expr}`)
+    .join(", ");
+  // A value object has no column of its own name: it is left out of the row.
+  const nested = names.filter((n) => !columns.includes(JSON.stringify(n)));
+  const held = nested.length > 0 ? "held" : "state";
   const read = usingMikro
     ? [`  const row = await db.findOne(${mikroWorkflowRowClass(wf)}, ${key.mikro});`]
     : [
@@ -3206,7 +3241,7 @@ function emitCodecStateHelpers(
         `  await db.insert(${table}).values(row).onConflictDoUpdate({ target: ${key.target}, set: row });`,
       ];
   return [
-    `type ${T}State = Omit<${rowType}, ${omitted}> & { ${codec.map((f) => `${f.name}: ${domainType(f)}`).join("; ")} };`,
+    `type ${T}State = Omit<${rowType}, ${columns.join(" | ")}> & { ${codec.map((c) => `${c.field.name}: ${c.domainType}${c.nullable ? " | null" : ""}`).join("; ")} };`,
     `async function ${stateHelper("load", wf)}(`,
     `  db: ${dbType},`,
     `  key: string,`,
@@ -3216,7 +3251,10 @@ function emitCodecStateHelpers(
     `  return row ? { ...row, ${loadEntries} } : undefined;`,
     `}`,
     `async function ${stateHelper("save", wf)}(db: ${dbType}, state: ${T}State): Promise<void> {`,
-    `  const row: ${rowType} = { ...state, ${saveEntries} };`,
+    ...(nested.length > 0
+      ? [`  const { ${nested.map((n) => `${n}: _${n}`).join(", ")}, ...held } = state;`]
+      : []),
+    `  const row: ${rowType} = { ...${held}, ${saveEntries} };`,
     ...write,
     `}`,
   ];
@@ -3224,8 +3262,8 @@ function emitCodecStateHelpers(
 
 /** The object literal that allocates a fresh workflow instance: the correlation
  *  key plus a typed default for each required (non-optional) non-key saga state
- *  field, so the literal satisfies the row's insert type.  Optional fields are
- *  omitted (nullable columns). */
+ *  field, so the literal satisfies the state's type.  An optional field is
+ *  omitted (a nullable column), or `null` when the state holds its domain form. */
 function allocateLiteral(
   wf: WorkflowIR,
   ctx: BoundedContextIR,
@@ -3237,6 +3275,10 @@ function allocateLiteral(
   const parts = [`${corr}: ${opts.keyExpr ?? "__key"}`];
   for (const f of requiredStateFields(wf)) {
     parts.push(`${f.name}: ${defaultLiteralFor(f.type, ctx)}`);
+  }
+  // An absent codec field is `null` in the state's type, never missing.
+  for (const c of stateCodecFields(wf, ctx)) {
+    if (c.nullable) parts.push(`${c.field.name}: null`);
   }
   // `__tenant` is the org the load was keyed by.
   const scope = workflowInstanceRowScope(wf);
@@ -3280,6 +3322,18 @@ function defaultLiteralFor(t: TypeIR, ctx: BoundedContextIR): string {
       return "[]";
     case "enum":
       return z.first !== undefined ? JSON.stringify(z.first) : `""`;
+    // Built as a stored value is: the zero need not hold the type's rules.
+    case "valueobject": {
+      const vo = findValueObjectInScope(ctx, z.name);
+      const args = (vo?.fields ?? []).map((f) => {
+        const inner = f.type.kind === "optional" ? f.type.inner : f.type;
+        if (f.optional || f.type.kind === "optional") return "null";
+        return inner.kind === "id"
+          ? `${T.Ids}.${inner.targetName}Id("")`
+          : defaultLiteralFor(f.type, ctx);
+      });
+      return storedValueObject(vo, z.name, args.join(", "));
+    }
     default:
       return `""`;
   }
