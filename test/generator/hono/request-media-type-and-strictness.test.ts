@@ -164,7 +164,7 @@ describe("hono request boundary — body validators are strict (F7)", () => {
     const { api } = await routers();
     // `GET /orders/projections/orders_by_qty?min=…` — the criterion's param.
     expect(api).toContain(
-      'request: { query: z.object({ min: z.coerce.number({ error: "Expected an integer." }).int({ error: "Expected an integer." })',
+      'request: { query: z.object({ min: z.preprocess((v) => (v === "" ? Number.NaN : v), z.coerce.number({ error: "Expected an integer." }).int({ error: "Expected an integer." })',
     );
     // And a path id stays the uuid-format string it already was.
     expect(api).toContain("z.object({ id: UuidString })");
