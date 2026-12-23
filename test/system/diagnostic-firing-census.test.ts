@@ -7501,9 +7501,6 @@ const DRIVEN_ELSEWHERE: Record<string, string> = {
   // file drives the warning, its `sql before` silencing, and the rebuild /
   // new-table / first-generation exemptions.
   "loom.migration-unique-on-existing-table": "test/ir/migrations-sql-before.test.ts",
-  // Phase ⑨, same reason: a required column added to a table the BASELINE
-  // already has, recorded with `--allow-destructive` and no backfill.
-  "loom.migration-not-null-unfilled": "test/ir/migrations-builder.test.ts",
   // Phase ⑨, same reason: an enum CHECK losing a member is judged against the
   // BASELINE's value set. The pointed-at file drives the refusal, its
   // declared-rename / `sql` / `--allow-destructive` releases, and the

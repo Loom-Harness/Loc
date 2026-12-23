@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 // Recording a generation that would ADD a required (NOT NULL, no default)
 // column to a table the chain already created must abort — unless
 // `migrate add` gets --allow-destructive, which records the safe
-// add-nullable / SET NOT NULL sequence, with a warning, instead.
+// add-nullable / backfill-TODO / SET NOT NULL sequence instead.
 // ---------------------------------------------------------------------------
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -116,7 +116,7 @@ describe("migrate add — destructive-change gate", () => {
     // The context defaults to its own `orders` Postgres schema, so the
     // relation is schema-qualified `orders.orders`.
     expect(delta).toMatch(/ADD COLUMN "status" TEXT NULL/);
-    expect(delta).toMatch(/-- no backfill declared for orders\.orders\.status/);
+    expect(delta).toMatch(/-- TODO backfill orders\.orders\.status/);
     expect(delta).toMatch(/ALTER COLUMN "status" SET NOT NULL/);
 
     fs.rmSync(tmp, { recursive: true, force: true });

@@ -258,11 +258,6 @@ export const messages = {
   }) =>
     `migration for module "${p.module}": adds unique index ${p.index} on existing table ${p.table} (${p.columns})${p.partial}. Rows already stored may violate it — a duplicate fails CREATE UNIQUE INDEX at boot, the migration rolls back, and later generations queue behind it. If the table can hold duplicates, dedupe them AHEAD of the index in this same generation (declaring one silences this warning):\n` +
     `    migration "dedupe-…" { sql before "UPDATE <schema>.<table> SET … WHERE …" }`,
-  /** `migrate add --allow-destructive` recorded a required column (an add, or a
-   *  NULL → NOT NULL flip) that no backfill fills. */
-  "loom.migration-not-null-unfilled": (p: { module: unknown; target: unknown }) =>
-    `migration for module "${p.module}": ${p.target} becomes NOT NULL with no backfill, so the migration fails if the table already holds rows. Editing the generated file does not help: it is rendered again from the recorded entry. If the table may hold rows, undo the entry with \`ddd migrate remove\`, declare what they get, and record it again without the flag:\n` +
-    `    migration "backfill-…" { <Aggregate>.<field> = <value> }`,
   /** An enum CHECK on an existing table lost a member (deleted or renamed in
    *  the `enum`) and no migration step accounts for it.  The constraint lands
    *  NOT VALID, so the deploy would succeed, but rows still holding a removed
