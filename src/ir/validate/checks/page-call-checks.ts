@@ -17,11 +17,42 @@ import {
   pageLinksOf,
   routeReadRefusal,
 } from "../../plan/page-calls.js";
-import type { SystemIR } from "../../types/loom-ir.js";
+import type { ExprIR, SystemIR } from "../../types/loom-ir.js";
 import { routeOperationsOf } from "../../util/route-operations.js";
 import { apisServedBy } from "../../util/routed-handler.js";
 import { walkStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
+
+/** An `X id` passed where the operation takes another aggregate's id: the
+ *  operation's own `id`, or a parameter declared `Y id`.  Ids of one
+ *  inheritance line are each other's. */
+function wrongIdArgument(
+  arg: ExprIR,
+  op: Extract<ExprIR, { kind: "call"; callKind: "page-api-op" }>["pageApiOp"],
+  name: string,
+  sys: SystemIR,
+): { expected: string; got: string } | undefined {
+  if (arg.kind !== "ref" && arg.kind !== "member") return undefined;
+  const written = arg.kind === "ref" ? arg.type : arg.memberType;
+  const got = written?.kind === "optional" ? written.inner : written;
+  if (got?.kind !== "id") return undefined;
+  const declared = op.params.find((p) => p.name === name)?.type;
+  const param = declared?.kind === "optional" ? declared.inner : declared;
+  const expected =
+    param?.kind === "id" ? param.targetName : name === "id" ? op.aggregate : undefined;
+  if (!expected) return undefined;
+  const aggregates = sys.subdomains.flatMap((sd) => sd.contexts.flatMap((c) => c.aggregates));
+  const line = (of: string): Set<string> => {
+    const out = new Set<string>();
+    for (let n: string | undefined = of; n && !out.has(n); ) {
+      out.add(n);
+      n = aggregates.find((a) => a.name === n)?.extendsAggregate;
+    }
+    return out;
+  };
+  if (line(got.targetName).has(expected) || line(expected).has(got.targetName)) return undefined;
+  return { expected, got: got.targetName };
+}
 
 export function validatePageCalls(sys: SystemIR, diags: LoomDiagnostic[]): void {
   const seen = new Set<string>();
@@ -184,7 +215,25 @@ export function validatePageCalls(sys: SystemIR, diags: LoomDiagnostic[]): void 
             }),
             source: `${ui.name}/${c.site}`,
           });
-        } else given.add(n);
+        } else {
+          given.add(n);
+          const other = wrongIdArgument(c.resolved!.args[i]!, op, n, sys);
+          if (other) {
+            once({
+              severity: "error",
+              code: "loom.api-call-argument",
+              message: diagMessage("loom.api-call-argument#wrong-id", {
+                site: c.site,
+                api: c.api,
+                operation: c.operation,
+                arg: n,
+                expected: other.expected,
+                got: other.got,
+              }),
+              source: `${ui.name}/${c.site}`,
+            });
+          }
+        }
       });
       for (const p of spec) {
         if (given.has(p.name) || !p.required) continue;

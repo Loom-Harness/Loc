@@ -39,7 +39,7 @@ import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import type { FormFieldVM } from "../../_frontend/view-models.js";
 import { FIELD_ERROR_TEXT, prepareFormFieldVM } from "../form-fields-vm.js";
 import { GIVE_UP_SENTINEL, giveUp } from "../give-up.js";
-import { opDialogChrome, sentenceChromeName } from "../i18n-chrome.js";
+import { opDialogChrome, operationToastName, sentenceChromeName } from "../i18n-chrome.js";
 import {
   localizedNamedAttr,
   localizedNamedText,
@@ -336,7 +336,10 @@ function opDialogChromeLabels(
   return {
     cancelLabel: localizedPageChromeText(ctx, chrome.dismiss),
     closeLabelExpr: localizedPageChromeValue(ctx, chrome.close),
-    successMessage: localizedPageChromeValue(ctx, sentenceChromeName("operationSucceeded", opName)),
+    successMessage: localizedPageChromeValue(
+      ctx,
+      operationToastName(ctx.pack.manifest.sentenceChrome, opName),
+    ),
   };
 }
 
@@ -567,6 +570,12 @@ interface FieldArraySpec {
  *  sorted on render), so callers register their variant-specific
  *  request/hook import separately; the per-field testids are added here
  *  because that ordering is identical across variants. */
+/** Whether this target's enum inputs start with nothing chosen (the reference
+ *  frontend; a frozen one keeps its pre-selected first value). */
+function blanksEnums(ctx: WalkContext): boolean {
+  return ctx.target.framework === "react";
+}
+
 function prepareFormFields(
   ctx: WalkContext,
   fields: { name: string; type: TypeIR }[],
@@ -600,6 +609,7 @@ function prepareFormFields(
       { recordVar: seedRecordVar },
       createInput ? clientSeedsJs(ctx, home, fieldsForHelpers) : undefined,
       payloadFields,
+      blanksEnums(ctx),
     );
   const fieldVMs = fields.map((f) =>
     prepareFormFieldVM(
@@ -610,6 +620,7 @@ function prepareFormFields(
       aggregatesByNameMut,
       ctx.model,
       labelOwnerOf(f.name),
+      blanksEnums(ctx),
     ),
   );
   // RHF + zodResolver are universal across all React packs; the

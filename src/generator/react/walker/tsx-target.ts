@@ -58,6 +58,12 @@ import { renderReactDataGridChild } from "./data-grid-child.js";
  *  by the cross-target conformance test
  *  (`walker-target-contract.test.ts`) that exercises the contract
  *  shared with `heexTarget`. */
+/** A conditional arm stands in expression position, where a child's
+ *  `{footer}` would read as an object literal: a fragment holds it. */
+function asExpression(rendered: string): string {
+  return rendered.startsWith("{") && rendered.endsWith("}") ? `<>${rendered}</>` : rendered;
+}
+
 export const tsxTarget: LiveWalkerTarget = {
   framework: "react",
   axes: requireFrontendAxes("react"),
@@ -360,7 +366,10 @@ export const tsxTarget: LiveWalkerTarget = {
     elseArm: string | undefined,
     depth: number,
   ): string {
-    const inner = tsxTarget.renderMatch(arms, elseArm);
+    const inner = tsxTarget.renderMatch(
+      arms.map((a) => ({ ...a, value: asExpression(a.value) })),
+      elseArm === undefined ? undefined : asExpression(elseArm),
+    );
     return depth === 0 ? inner : `{${inner}}`;
   },
 
@@ -495,7 +504,8 @@ export const tsxTarget: LiveWalkerTarget = {
    *  component's `return ( … )` parens; nested child positions need
    *  the JSX brace wrap.  Verbatim lift of the walk()-ternary case. */
   renderConditionalChild(cond: string, thenS: string, elseS: string, depth: number): string {
-    const inner = `${cond} ? (\n${"  ".repeat(depth + 1)}${thenS}\n${"  ".repeat(depth)}) : (\n${"  ".repeat(depth + 1)}${elseS}\n${"  ".repeat(depth)})`;
+    const [yes, no] = [asExpression(thenS), asExpression(elseS)];
+    const inner = `${cond} ? (\n${"  ".repeat(depth + 1)}${yes}\n${"  ".repeat(depth)}) : (\n${"  ".repeat(depth + 1)}${no}\n${"  ".repeat(depth)})`;
     return depth === 0 ? inner : `{${inner}}`;
   },
 

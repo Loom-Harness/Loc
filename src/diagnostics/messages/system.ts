@@ -63,6 +63,16 @@ export const messages = {
     params: unknown;
   }) =>
     `${p.site} calls \`${p.api}.${p.operation}(…)\` with '${p.arg}', which is no parameter of that operation.  Its parameters: ${p.params}.`,
+  "loom.api-call-argument#wrong-id": (p: {
+    site: unknown;
+    api: unknown;
+    operation: unknown;
+    arg: unknown;
+    expected: unknown;
+    got: unknown;
+  }) =>
+    `${p.site}: \`${p.api}.${p.operation}(…)\` takes the id of ${p.expected} as '${p.arg}', ` +
+    `and is given a \`${p.got} id\`.`,
   "loom.api-call-argument#missing": (p: {
     site: unknown;
     api: unknown;

@@ -26,7 +26,7 @@ export class OrderListPage {
   }
 
   async open(id: string): Promise<OrderDetailPage> {
-    await this.page.getByTestId(`orders-row-${id}-link`).click();
+    await this.row(id).locator(`a[href$="/orders/${id}"]`).first().click();
     await this.page.waitForURL(new RegExp(`/orders/${id}$`));
     return new OrderDetailPage(this.page, id);
   }

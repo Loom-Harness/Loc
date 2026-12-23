@@ -26,7 +26,7 @@ export class ProductListPage {
   }
 
   async open(id: string): Promise<ProductDetailPage> {
-    await this.page.getByTestId(`products-row-${id}-link`).click();
+    await this.row(id).locator(`a[href$="/products/${id}"]`).first().click();
     await this.page.waitForURL(new RegExp(`/products/${id}$`));
     return new ProductDetailPage(this.page, id);
   }
