@@ -378,12 +378,8 @@ export const messages = {
     suggestion?: unknown;
   }) =>
     `workflow '${p.name}': repository '${p.repoName}' has no method '${p.method}'.${didYouMean(p.suggestion)}  A repository declares no reads of its own: read with get / find(id), getBy / findBy over a declared \`unique (…)\` key, or find / all over a criterion or retrieval.`,
-  "loom.workflow-load-array-unsupported": (p: {
-    name: unknown;
-    repoName: unknown;
-    method: unknown;
-  }) =>
-    `workflow '${p.name}': '${p.repoName}.${p.method}(...)' returns an array; a 'let' over a repository read binds a single row (or none, as 'T?').  Iterate the rows with 'for x in ${p.repoName}.all(…) { … }', or use get.`,
+  "loom.workflow-load-array-unsupported": (p: { name: unknown; aggName: unknown }) =>
+    `workflow '${p.name}': '${p.aggName}.all()' reads the whole table, and a workflow reads a list only through a criterion or a retrieval.  Read the rows with '${p.aggName}.all(<Criterion>(…))', bound by a 'let' or written straight after 'for x in'; to read every row, declare 'criterion Every of ${p.aggName} = true' and write '${p.aggName}.all(Every)'.  To bind one row, use get / getBy / find.`,
   "loom.workflow-run-unknown-repository#workflow-a-criterion-query": (p: {
     name: unknown;
     repoName: unknown;
@@ -415,7 +411,7 @@ export const messages = {
   }) =>
     `workflow '${p.name}': retrieval '${p.retrievalName}' is over '${p.target}', but '${p.repoName}' is a repository for '${p.aggName}'.`,
   "loom.workflow-foreach-source": (p: { name: unknown; var: unknown }) =>
-    `workflow '${p.name}': 'for ${p.var} in ...' must iterate a 'let xs = Repo.all(...)' result (the only aggregate array in v1).`,
+    `workflow '${p.name}': 'for ${p.var} in …' iterates only the rows of a criterion or retrieval read: write '<Aggregate>.all(<Criterion>(…))' straight after 'in', or bind it with a 'let' first and iterate that name ('criterion Every of <Aggregate> = true' reads every row).  No other value can be iterated here.`,
   "loom.workflow-foreach-unknown-binding#workflow-in-for-references": (p: {
     name: unknown;
     var: unknown;
@@ -538,8 +534,8 @@ export const messages = {
     `workflow '${p.name}': statement isn't a recognised workflow form.  Allowed: precondition, let (factory / repo / scalar), name.op(args), emit, own-state assignment ('field := value').`,
   "loom.workflow-implicit-transaction": (p: { name: unknown; why: unknown }) =>
     `workflow '${p.name}': ${p.why}, so its body has to roll back as a whole.  Declare it 'transactional': that keyword is the only way a workflow gets a transaction.`,
-  "loom.workflow-load-array-unsupported#handler": (p: { repoName: unknown }) =>
-    `'${p.repoName}.all()' in a handler body reads the whole table, and no repository emits an unbounded load to run it (the implicit 'all()' is paged).  Read the rows with '${p.repoName}.all(<Criterion>(…))'.`,
+  "loom.workflow-load-array-unsupported#handler": (p: { aggName: unknown }) =>
+    `'${p.aggName}.all()' in a handler body reads the whole table, and no repository emits an unbounded load to run it (the implicit 'all()' is paged).  Read the rows with '${p.aggName}.all(<Criterion>(…))'; to read every row, declare 'criterion Every of ${p.aggName} = true' and write '${p.aggName}.all(Every)'.`,
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-framework-checks.ts — the Flutter action-body
   // gap (§18 sentinels: the `TODO(flutter full-parity)` arms in
