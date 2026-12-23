@@ -192,7 +192,7 @@ describe("node datetime wire form — raw persistence rows", () => {
         const files = await generateSystemFiles(RAW_SOURCE(persistence));
         const q = files.get("d/host/query-projections.wire.ts")!;
         // An optional column in a required field: absent stays `null`, as stored.
-        expect(q).toContain(`at: r.at == null ? r.at! : (r.at as Date)${TRIM}`);
+        expect(q).toContain(`at: r.at == null ? (null as never) : (r.at as Date)${TRIM}`);
         // The id column is already a string and stays untouched.
         expect(q).toMatch(/orderRef: r\.orderRef!?,/);
       });
