@@ -5,19 +5,15 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { spellMarkers } from "../../../src/generator/_imports/symbol.js";
-import { nodeModuleResolver } from "../../../src/generator/typescript/layout.js";
+import { NODE_FILES, nodeModuleResolver } from "../../../src/generator/typescript/layout.js";
 import { TsOutputMap } from "../../../src/generator/typescript/ts-output.js";
 import { systemTablesOf } from "../../../src/ir/plan/system-tables.js";
 import type { EnrichedBoundedContextIR } from "../../../src/ir/types/loom-ir.js";
-import {
-  OUTBOX_STORE,
-  renderOutboxStore,
-} from "../../../src/platform/hono/shared/outbox-store-builder.js";
+import { renderOutboxStore } from "../../../src/platform/hono/shared/outbox-store-builder.js";
 import {
   buildWorkflowStoreFile,
   openWorkflowInstances,
   openWorkflowRun,
-  WORKFLOW_STORE,
 } from "../../../src/platform/hono/shared/workflow-store-builder.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
 
@@ -63,8 +59,8 @@ const args = (usingMikro: boolean) => ({ usingMikro, databaseOf: () => undefined
  *  outside a store: opener with its parameters → its members. */
 function openers(ctx: EnrichedBoundedContextIR, usingMikro: boolean): Record<string, string[]> {
   const out = new TsOutputMap("workflow stores", nodeModuleResolver([ctx]));
-  out.set(WORKFLOW_STORE.file, buildWorkflowStoreFile(ctx, args(usingMikro))!);
-  const text = out.assertFinal().get(WORKFLOW_STORE.file)!;
+  out.set(NODE_FILES.workflowStore, buildWorkflowStoreFile(ctx, args(usingMikro))!);
+  const text = out.assertFinal().get(NODE_FILES.workflowStore)!;
   return Object.fromEntries(
     text
       .split("\nexport function ")
@@ -131,8 +127,8 @@ describe("the outbox's store", () => {
     const store = (usingMikro: boolean, pinned: boolean): string => {
       const out = new TsOutputMap("outbox store", nodeModuleResolver(enrichedContexts(loom)));
       const tables = systemTablesOf(deployable);
-      out.set(OUTBOX_STORE.file, renderOutboxStore({ usingMikro, tables, pinned }));
-      return out.assertFinal().get(OUTBOX_STORE.file)!;
+      out.set(NODE_FILES.outboxStore, renderOutboxStore({ usingMikro, tables, pinned }));
+      return out.assertFinal().get(NODE_FILES.outboxStore)!;
     };
     const asks = [store(false, true), store(false, false), store(true, true)];
     expect(asks.map((text) => /isolation/i.test(text))).toEqual([true, false, false]);

@@ -28,16 +28,6 @@ import {
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { lines } from "../../../util/code-builder.js";
 
-/** Where the store lives. */
-export const OUTBOX_STORE = {
-  file: "platform/outbox.store.ts",
-  module: "~/platform/outbox.store",
-} as const;
-
-/** `openOutbox(db, systemScope(<why>))`. */
-export const openOutboxStore = (db: string, why: string): string =>
-  `${ref(tsNamed(OUTBOX_STORE.module, "openOutbox"))}(${db}, ${T.systemScope}(${JSON.stringify(why)}))`;
-
 export interface OutboxStoreArgs {
   readonly usingMikro: boolean;
   readonly tables: SystemTables;
