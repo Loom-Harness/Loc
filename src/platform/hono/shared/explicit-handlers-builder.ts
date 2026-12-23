@@ -234,6 +234,7 @@ import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import {
   emitWireSchema,
   QUERY_BOOL,
+  requiredParam,
   serverDefaultCoalesce,
   tsMoneyEntry,
   tsNeedsEncode,
@@ -323,7 +324,11 @@ const externImplRef = (context: string, name: string): string =>
 export function pathParamZod(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
   // An optional (query) param is the inner type's parse, absent allowed — the
   // binding's `== null ? null : …` then hands the handler `T | null`.
-  if (t.kind === "optional") return `${pathParamZod(t.inner, ctx)}.optional()`;
+  if (t.kind === "optional") return `${paramParse(t.inner, ctx)}.optional()`;
+  return requiredParam(paramParse(t, ctx), t);
+}
+
+function paramParse(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
   if (t.kind === "id") return T.UuidString;
   if (t.kind === "primitive") {
     switch (t.name) {
@@ -573,7 +578,7 @@ function emitPagedRunHandler(
     );
   }
   const queryFields = [
-    ...queryParams.map((p) => `${p.name}: ${zodFor(p.type, "query")}`),
+    ...queryParams.map((p) => `${p.name}: ${requiredParam(zodFor(p.type, "query"), p.type)}`),
     // Declared upper bounds — see the sibling paged-find schema in
     // routes-builder.ts (schemathesis F4).
     `page: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE}).default(${PAGED_DEFAULT_PAGE})`,
@@ -1396,7 +1401,8 @@ function emitRouteHandlerBody(
   // target (handlers carry no `this` state, so the default `thisName` is inert).
   const readRepoArgs = readRepoResolver(ctx, handleOf);
   const historyScope = { handle, repoVarByAgg, usingMikro };
-  const announcer = handlerAnnouncer(ctx, h.savesAtExit, historyScope);
+  const announcer = handlerAnnouncer(ctx, h.savesAtExit, h.statements, historyScope);
+  out.push(...announcer.head("    "));
   const chunks = renderWorkflowStmtChunks(
     h.statements,
     announcer.wrap(
@@ -1773,7 +1779,8 @@ function entryHandlerBody(
     (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command",
   );
   const historyScope = { handle: "tx", repoVarByAgg, usingMikro };
-  const announcer = handlerAnnouncer(ctx, h.savesAtExit, historyScope);
+  const announcer = handlerAnnouncer(ctx, h.savesAtExit, h.statements, historyScope);
+  out.push(...announcer.head("        "));
   const body = renderWorkflowStmtChunks(
     h.statements,
     announcer.wrap(

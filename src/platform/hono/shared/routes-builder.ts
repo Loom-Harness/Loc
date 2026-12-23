@@ -68,6 +68,7 @@ import {
   domainTypeRef,
   renderModuleExpr,
 } from "../../../generator/typescript/render-module-expr.js";
+import { deletesByRowVersion } from "../../../generator/typescript/repository-guarded-write.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import {
   tsErrorVariantExt,
@@ -745,7 +746,7 @@ export function buildRoutesFile(
       if (find.params.length === 0 && !paged) continue;
       lines.push(`const ${upperFirst(find.name)}Query = z.object({`);
       for (const p of find.params) {
-        lines.push(`  ${p.name}: ${zodFor(p.type, "query")},`);
+        lines.push(`  ${p.name}: ${requiredParam(zodFor(p.type, "query"), p.type)},`);
       }
       if (paged) {
         // Server-side pagination + sort controls (M-T2.6).  `sort` is a
@@ -1256,7 +1257,7 @@ export function buildRoutesFile(
         else if (step.step === "requires") lines.push(...lifecycleGateLine(step.gate, "      "));
         else if (step.step === "load")
           lines.push(
-            readsRow || destroyIfMatch
+            readsRow || destroyIfMatch || deletesByRowVersion(agg)
               ? `      const __loaded = await repo.getById(${T.Ids}.${agg.name}Id(id));`
               : `      await repo.getById(${T.Ids}.${agg.name}Id(id));`,
           );
@@ -1270,7 +1271,7 @@ export function buildRoutesFile(
       // try, byte-identical to the pre-audit baseline.  getById throws
       // AggregateNotFoundError (→ 404) when absent.
       lines.push(
-        destroyIfMatch
+        destroyIfMatch || deletesByRowVersion(agg)
           ? `      const __loaded = await repo.getById(${T.Ids}.${agg.name}Id(id));`
           : `      await repo.getById(${T.Ids}.${agg.name}Id(id));`,
       );
@@ -1315,12 +1316,14 @@ export function buildRoutesFile(
         `          ${renderHonoLogCall("auditRecorded", `action: "destroy", target: "${agg.name}", actor`)}`,
       );
       lines.push(
-        `          await repoTx.delete(${T.Ids}.${agg.name}Id(id)${deleteExpectedArg(agg)});`,
+        `          await repoTx.delete(${T.Ids}.${agg.name}Id(id)${deleteVersionArg(agg, "loaded")});`,
       );
       lines.push(`        });`);
       lines.push(`        await __deferred.flush();`);
     } else {
-      lines.push(`        await repo.delete(${T.Ids}.${agg.name}Id(id)${deleteExpectedArg(agg)});`);
+      lines.push(
+        `        await repo.delete(${T.Ids}.${agg.name}Id(id)${deleteVersionArg(agg, "__loaded")});`,
+      );
     }
     lines.push(`      } catch (err) {`);
     // The row is still referenced.  Map to the refusal locally so the shared
@@ -1702,6 +1705,12 @@ function deleteExpectedArg(agg: AggregateIR): string {
   return check.checksVersion !== "none" && check.guard === "save-precondition"
     ? ", expectedVersion"
     : "";
+}
+
+/** The same argument for a row-versioned aggregate: the version the route
+ *  loaded, which its gates and `If-Match` comparison judged. */
+function deleteVersionArg(agg: AggregateIR, loadedVar: string): string {
+  return deletesByRowVersion(agg) ? `, ${loadedVar}.${ROW_VERSION_FIELD}` : deleteExpectedArg(agg);
 }
 
 /** The route's save of the loaded `aggregate`, passing the expected version
@@ -2660,6 +2669,25 @@ const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
   // The entry schema the history route serves (`audit/history.ts`).
   AuditEntry: T.AuditEntryResponse,
 };
+
+/** What the served document calls a parameter whose schema coerces or
+ *  preprocesses its text: such a schema accepts `undefined`, so the generator
+ *  publishes it as optional and nullable unless told otherwise. */
+const COERCED_PARAM_TYPE: Partial<Record<string, string>> = {
+  int: 'type: "integer"',
+  long: 'type: "integer"',
+  decimal: 'type: "number"',
+  bool: 'type: "boolean"',
+  datetime: 'type: "string", format: "date-time"',
+};
+
+/** `z`, the parse of a path or query parameter of type `t`, published as the
+ *  required, non-null parameter a non-optional `t` is.  Only the document
+ *  changes: what the schema accepts stays. */
+export function requiredParam(z: string, t: TypeIR): string {
+  const published = t.kind === "primitive" ? COERCED_PARAM_TYPE[t.name] : undefined;
+  return published ? `${z}.openapi({ ${published}, param: { required: true } })` : z;
+}
 
 export function zodFor(t: TypeIR, context: "create-body" | "body" | "query" = "body"): string {
   // A `bytes(max: N)` in a JSON body is base64; over its maximum it is a

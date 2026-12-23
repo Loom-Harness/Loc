@@ -116,7 +116,7 @@ const CEILINGS: Record<string, number> = {
   _walker: 600,
   _workflow: 200,
   angular: 63,
-  dotnet: 614,
+  dotnet: 588,
   // The Ecto delta-migration pins assert the emitted create/rename/key-move per
   // step (runtime proof is migration-evolution-elixir).  The outbox-relay pins
   // assert the relay, broker publishers and cron scheduler rescue a transient
@@ -134,7 +134,7 @@ const CEILINGS: Record<string, number> = {
   // 1900 → 2100: java's stream-tenant / fold-tenant scoping and its
   // `Math.*Exact` overflow guards (#3533, #4594, #3585) — per-site predicates in
   // emitted JPQL / service code that compile cleanly when missing.
-  java: 478,
+  java: 477,
   python: 218,
   react: 1600,
   svelte: 119,

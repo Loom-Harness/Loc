@@ -8,5 +8,17 @@
       "api.hold.run (no such aggregate)",
       "api.pay.run (no such aggregate)"
     ]
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "`let r = send …`: the typing pass has no rule for a send expression",
+      "issue": "#6742"
+    },
+    "nobody-knows": {
+      "n": 2,
+      "why": "the reference to the name bound by `let r = send …`, which the pass leaves unknown",
+      "issue": "#6742"
+    }
   }
 }

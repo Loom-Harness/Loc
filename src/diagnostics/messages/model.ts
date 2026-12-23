@@ -8,6 +8,7 @@
 
 import { didYouMean, type MessageEntry, misfitBranch } from "./_shared.js";
 
+type Unset = { owner: unknown; name: unknown; part: unknown };
 /** The code first-segments this family owns. */
 export const segments = [
   "create",
@@ -220,6 +221,10 @@ export const messages = {
   // src/language/validators/structural.ts
   // ----------------------------------------------------------------------
   "loom.valueobject-contains-entity": "Value objects cannot contain entities.",
+  "loom.containment-required-unset": (p: Unset) =>
+    `'${p.owner}.${p.name}' holds no part until something sets it, and a create of '${p.owner}' leaves it unset. Write \`contains ${p.name}: ${p.part}?\`, or set \`${p.name}\` in every create.`,
+  "loom.containment-required-unset#literal": (p: Unset) =>
+    `This '${p.owner}' is built without '${p.name}'. Give it a '${p.name}', or write \`contains ${p.name}: ${p.part}?\` on '${p.owner}'.`,
   "loom.containment-optional-collection": (p: { name: unknown }) =>
     `Containment '${p.name}' is both a collection and optional — an empty collection already encodes absence; drop the '?'.`,
   "loom.containment-foreign-part": (p: { name: unknown; owner: unknown }) =>
@@ -232,12 +237,6 @@ export const messages = {
   "loom.id-target-not-identity": (p: { name: unknown; kind: unknown; hint: unknown }) =>
     `'${p.name} id' names ${p.kind} '${p.name}', which has no identity — only aggregates and entity parts carry an id. ` +
     `Reference an aggregate or an entity part instead${p.hint}.`,
-  "loom.provenanced-mask-leak": (p: { target: unknown; via: unknown; action: unknown }) =>
-    `'${p.action}' writes the provenanced field '${p.target}' from the \`mask unless\` value ` +
-    `'${p.via}', but '${p.target}' is not masked for the same callers — every read of it ` +
-    `answers the value and its lineage inputs, so a caller the mask refuses would read ` +
-    `'${p.via}' there. Put the same \`mask unless\` predicate on '${p.target}' (conjoined ` +
-    `with \`&&\` when it reads several masked values), or compute it from unmasked values.`,
   "loom.provenanced-never-written": (p: { name: unknown; aggName: unknown }) =>
     `Provenanced field '${p.name}' on aggregate '${p.aggName}' is never written; no trace records will be produced.`,
   "loom.provenanced-part-field": (p: { name: unknown; partName: unknown; aggName: unknown }) =>

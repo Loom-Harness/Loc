@@ -248,6 +248,21 @@ export const messages = {
     `projection '${p.name}' declares both 'keyed by ${p.correlationField}' and ` +
     `'group by'. A grouped projection's rows ARE the groups (one per distinct ` +
     `key combination), not id-keyed entities — drop the 'keyed by'.`,
+  "loom.projection-join-key-mismatch": (p: {
+    name: unknown;
+    aggregate: unknown;
+    alias: unknown;
+    type: unknown;
+  }) =>
+    `projection '${p.name}': 'join ${p.aggregate} as ${p.alias}' loads each ${p.aggregate} by its id, ` +
+    `but the 'on' key is a '${p.type}'. Join on a field declared '${p.aggregate} id'.`,
+  "loom.projection-join-key-mismatch#shape": (p: {
+    name: unknown;
+    aggregate: unknown;
+    alias: unknown;
+  }) =>
+    `projection '${p.name}': 'join ${p.aggregate} as ${p.alias}' loads each ${p.aggregate} by its id, ` +
+    `but the 'on' key is a computed value. Join on a field declared '${p.aggregate} id'.`,
   "loom.projection-groupby-join-invalid": (p: { name: unknown }) =>
     `projection '${p.name}': 'join' and 'group by' don't compose — a join is a ` +
     `by-id bulk load AFTER the query, so its columns can't participate in the SQL ` +

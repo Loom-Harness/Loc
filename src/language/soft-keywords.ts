@@ -3,28 +3,10 @@
 //
 // `docs/language.md` promises that everything acting as a keyword *somewhere*
 // is soft — "reserved only where its own rule begins, and admitted as an
-// ordinary identifier elsewhere".  Two rules implement "elsewhere", and they
-// are NOT the same set:
-//
-//   * `LooseName`     — a name being DECLARED (a parameter, an object-field
-//                       key, a call-arg label).
-//   * `NameRefIdent`  — a name being READ (a bare `NameRef` in an expression).
-//
-// A keyword in the first but not the second can be declared and then never
-// mentioned again:
-//
-//     criterion InWindow(from: datetime) of A = startAt >= from
-//     ...:6:56 error: Unexpected 'from'. Expected one of: '!', '-', …(+120 more).
-//
-// The DECLARATION is accepted; only the USE is refused, with an alternation
-// dump that never says `from` is a keyword.  `to` in the same position works,
-// so there is no rule to learn — you discover the set one name at a time.
-//
-// Closing the asymmetry is a grammar change (and a parser regeneration); what
-// this module buys is the ability to SAY it, precisely, at the point of
-// failure.  Reading both lists off the loaded grammar keeps that message true
-// as either list moves — a restated copy would drift, and the drift would only
-// ever show up in an error message nobody tests.
+// ordinary identifier elsewhere".  One name rule implements "elsewhere":
+// `Name` (declarations and reads), widened by `id` to `LooseName` where `id` is
+// not the implicit identity.  Reading the sets off the loaded grammar keeps the
+// parse-error wording true as the rule moves.
 // ---------------------------------------------------------------------------
 
 import { AstUtils, type Grammar, GrammarAST, GrammarUtils } from "langium";
@@ -51,46 +33,7 @@ function keywordsOf(grammar: Grammar, ruleName: string, seen = new Set<string>()
   return out;
 }
 
-/** Keywords accepted where a name is DECLARED but refused where one is READ —
- *  the set a user can name a parameter after and then be unable to mention.
- *  Sorted, so a message that lists them is stable.
- *
- *  Computed once at import as a `const`, not memoised into a module-level
- *  `let`: the grammar is immutable, and a mutable module global is an
- *  order-dependent failure under `isolate: false`
- *  (`module-global-state-census.test.ts`). */
-export function declareOnlySoftKeywords(): readonly string[] {
-  return DECLARE_ONLY;
-}
-
-/** True when `word` can be a declaration name but not a reference — i.e. the
- *  author's parameter really is unreachable, rather than the word being
- *  reserved everywhere. */
-export function isDeclareOnlySoftKeyword(word: string): boolean {
-  return DECLARE_ONLY_SET.has(word);
-}
-
-const DECLARE_ONLY: readonly string[] = (() => {
-  const grammar = DddGrammar();
-  const declare = keywordsOf(grammar, "LooseName");
-  const read = keywordsOf(grammar, "NameRefIdent");
-  // A keyword with its OWN expression rule is readable after all — just as
-  // something other than the author's binding.  `id` is the one: `IdRef`
-  // (`{infer IdRef} 'id'`) is an expression atom, so `criterion C(id: X id)
-  // … = this.x == id` PARSES and resolves `id` to the aggregate's own id
-  // instead of the parameter.  That is a real defect, and a different one —
-  // a silent wrong binding rather than a refusal — so this set, whose whole
-  // claim is "declared and then unmentionable", must not include it or the
-  // message would assert something untrue.
-  const ownExpressionRule = keywordsOf(grammar, "IdRef");
-  return [...declare]
-    .filter((k) => !read.has(k) && !ownExpressionRule.has(k))
-    .sort((a, b) => a.localeCompare(b));
-})();
-
-const DECLARE_ONLY_SET: ReadonlySet<string> = new Set(DECLARE_ONLY);
-
-/** True when `word` is admissible as a declared FIELD name (`PropertyName`).
+/** True when `word` is admissible as a declared FIELD name (`Name`).
  *  A keyword that is NOT is reserved in that position, so a `word:` written
  *  where a field was being declared is the reserved-name mistake — never a
  *  missing brace or a typo, which is what the parser's own wording implies. */
@@ -98,7 +41,7 @@ export function isFieldNameKeyword(word: string): boolean {
   return FIELD_NAME_SET.has(word);
 }
 
-const FIELD_NAME_SET: ReadonlySet<string> = keywordsOf(DddGrammar(), "PropertyName");
+const FIELD_NAME_SET: ReadonlySet<string> = keywordsOf(DddGrammar(), "Name");
 
 /** True when `word` is one of the grammar's word-shaped keyword literals. */
 export function isGrammarKeyword(word: string): boolean {
@@ -114,7 +57,7 @@ const GRAMMAR_KEYWORDS: ReadonlySet<string> = new Set(
 
 /** The word keywords that CANNOT be a declared field name — the short hard
  *  list the reserved-keyword sweep left (every other keyword is soft by
- *  default; the reasons are in the comment above `CommonSoftKeywords` in
+ *  default; the reasons are in the comment above `SoftKeywordsExceptSort` in
  *  `ddd.langium`).  Sorted, so the doc that lists them and the test that pins
  *  that doc are stable. */
 export function reservedFieldNameKeywords(): readonly string[] {
@@ -125,24 +68,27 @@ const RESERVED_FIELD_NAMES: readonly string[] = [...GRAMMAR_KEYWORDS]
   .filter((k) => !FIELD_NAME_SET.has(k))
   .sort((a, b) => a.localeCompare(b));
 
-/** True when `word` is a `CommonSoftKeywords` member — admissible as an
- *  ordinary name in every value position, so wherever the parser would also
+/** True when `word` is a soft keyword — admissible as an ordinary name in
+ *  every value position, so wherever the parser would also
  *  accept an `ID` it is just another spelling of "a name". */
 export function isSoftKeyword(word: string): boolean {
   return COMMON_SOFT.has(word);
 }
 
-const COMMON_SOFT: ReadonlySet<string> = keywordsOf(DddGrammar(), "CommonSoftKeywords");
+const COMMON_SOFT: ReadonlySet<string> = new Set([
+  ...keywordsOf(DddGrammar(), "SoftKeywordsExceptSort"),
+  "sort",
+]);
 
 // ---------------------------------------------------------------------------
 // Keywords that are NAMES — and only names — inside a given rule.
 //
-// Every name rule (`LooseName`, `NameRefIdent`, `PropertyName`, `MemberName`,
-// `LValueIdent`, …) is `ID | CommonSoftKeywords` plus a few extras of its own
-// (`NameRefIdent` adds `contains`/`create`/`destroy`/`ignoring`/`page`).  When
+// Every name rule (`Name`, `LooseName`, `MemberName`, `LValueIdent`, …) is `ID`
+// plus the soft keywords plus a few extras (`NameCore` adds
+// `contains`/`create`/`destroy`/`find`/`ignoring`/`page`/…).  When
 // a syntax error lands where such a rule could start, chevrotain lists every
 // one of those words as an expected token — and the extras are NOT in
-// `CommonSoftKeywords`, so a filter that only knows the shared set lets them
+// `SoftKeywordsExceptSort`, so a filter that only knows the shared set lets them
 // lead the message:
 //
 //     for channel in [1, 2] {
@@ -203,7 +149,7 @@ function flatChoices(
   return out;
 }
 
-/** The soft keywords every name rule admits: `CommonSoftKeywords` minus
+/** The soft keywords every name rule admits: all of them but
  *  `sort`, which `CallArgName` leaves out so `sort:` in a member call is only
  *  ever the repository-read sort slot.  `SoftKeywordsExceptSort` is that core. */
 const NAME_RULE_CORE: ReadonlySet<string> = (() => {
@@ -214,11 +160,11 @@ const NAME_RULE_CORE: ReadonlySet<string> = (() => {
 })();
 
 /** True for the shape of every "a name goes here" rule (`LooseName`,
- *  `NameRefIdent`, `CallArgName`, `MacroArgName`, …): a flat alternation that
+ *  `Name`, `CallArgName`, `MacroArgName`, …): a flat alternation that
  *  admits `ID` and the shared soft-keyword core.  Read off the grammar so a new
  *  name rule is picked up without a list to maintain. */
 function isNameRule(rule: GrammarAST.ParserRule): boolean {
-  if (rule.name === "CommonSoftKeywords" || rule.name === "SoftKeywordsExceptSort") return true;
+  if (rule.name === "SoftKeywordsExceptSort") return true;
   const choices = flatChoices(rule);
   return !!choices && choices.has("ID") && [...NAME_RULE_CORE].every((k) => choices.has(k));
 }

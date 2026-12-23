@@ -458,6 +458,11 @@ export const tsxTarget: LiveWalkerTarget = {
     return "<LocaleSwitcher />";
   },
 
+  renderOrgSwitch(_call, ctx) {
+    addImport(ctx, "../components/OrgSwitch", "OrgSwitch");
+    return "<OrgSwitch />";
+  },
+
   renderApps(_call, ctx) {
     addImport(ctx, "../lib/apps", "Apps");
     return "<Apps />";

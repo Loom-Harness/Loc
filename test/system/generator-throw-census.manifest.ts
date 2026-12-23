@@ -411,6 +411,9 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "Every shared-walker target implements renderChildrenSlot or is React; HEEx dispatches Slot through its own def.heex (heex-walker-core.ts:1188). (svelte-target.ts:411, vue-target.ts:420, angular-target.ts:602, feliz-target.ts:913, flutter-target.ts:973 (react is in JSX_CHILDREN_PROP_FRAMEWORKS))",
   },
 
+  "src/generator/_walker/primitives/org-switch.ts#emitOrgSwitch": {
+    guardedBy: ["loom.target-frozen-unsupported"],
+  },
   "src/generator/_walker/walker-core.ts#emitExpr": {
     invariant:
       "Every target that runs the shared walker implements renderStoreFieldRead and renderStoreActionCall; HEEx forks its own walker (heex-target.ts:230). (tsx-target.ts:474/481, vue-target.ts:541/549, svelte-target.ts:455/462, angular-target.ts:636/645, feliz-target.ts:330/333, flutter-target.ts:287/292)",
@@ -1490,6 +1493,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "uiName comes from a resolved Langium cross-reference (an unresolved ui name is a linking error), a project has exactly one system, and the Frontend Contract carries every ui of the system, so the ui is always in the contract's uis. (src/ir/lower/lower-deployment.ts:34-35)",
   },
 
+  "src/generator/react/org-switch.ts#insert": {
+    invariant:
+      "`withTenantHeaders` edits the checked-in React api client kit; only a kit edit that drops an anchor reaches the throw, never a .ddd input.",
+  },
   "src/generator/sql-pg-expr.ts#renderSqlScalarExpr": {
     invariant:
       "Backfill rendering is wrapped in try/catch (and reported by loom.migration-expr-invalid), and the column-default path is gated by sqlLiteralColumnDefault, which admits no this-prop ref. (src/system/migrations-builder.ts:2266-2270, :3291-3295)",
@@ -1722,6 +1729,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/platform/hono/shared/projection-query-routes-builder.ts#buildQueryProjectionsFile$2": {
     invariant:
       "An aggregation projection `where` Drizzle cannot lower. Every shape the target-neutral predicate oracle admits renders here: test/system/predicate-position-census.test.ts measures each position × adapter × shape and fails on a crash.",
+  },
+  "src/platform/hono/shared/projection-query-routes-builder.ts#emitQueryProjectionRoute": {
+    invariant:
+      "The repository arm is reached only by a query-time projection with an aggregate source, and synthProjectionFinds returns one find per such projection of that source, named by the same stem. (src/generator/typescript/projection-finds.ts)",
   },
   "src/platform/hono/shared/projection-query-routes-builder.ts#groupKeyExpr": {
     invariant:

@@ -54,8 +54,7 @@ system EsTenancy {
         ledgerId: Ledger id
 
         create(p: Opened) by p.ledger {
-          let l = Ledger.get(p.ledger)
-          l.deposit(1)
+          send DepositLedgerCommand { id: p.ledger, amount: 1 }
         }
       }
     }
