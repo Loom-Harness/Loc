@@ -226,3 +226,7 @@ language Domain {
   term Dossier { plural: Dossiers }
   term Referral { plural: Referrals }
 }
+
+language Domain {
+  term DossierPages { plural: DossierPageses }
+}
