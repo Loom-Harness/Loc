@@ -71,6 +71,7 @@ audit-history-guarded.ddd d/ops-api/payslip.routes.ts aggregate staff/payslip
 audit-history-guarded.ddd d/ops-api/payslip.routes.ts host-schema host/schema
 audit-history-guarded.ddd d/ops-api/payslip.routes.ts repository staff/payslip.repository
 audit-history-guarded.ddd d/ops-api/routes.ts host-schema host/schema
+audit-history-guarded.ddd d/ops-api/routes.ts other staff/history.store
 audit-history-guarded.ddd d/ops-api/routes.ts repository staff/desk.repository
 audit-history-guarded.ddd d/ops-api/routes.ts repository staff/employee.repository
 audit-history-guarded.ddd d/ops-api/routes.ts repository staff/payslip.repository
@@ -1643,6 +1644,7 @@ workflow-enum-state.ddd d/review-api/routes.ts repository review/claim.repositor
 workflow-expected-failure.ddd d/bank-api/account.routes.ts repository ledger/account.repository
 workflow-expected-failure.ddd d/bank-api/note.routes.ts repository ledger/note.repository
 workflow-expected-failure.ddd d/bank-api/routes.ts host-schema host/schema
+workflow-expected-failure.ddd d/bank-api/routes.ts other ledger/history.store
 workflow-expected-failure.ddd d/bank-api/routes.ts repository ledger/account.repository
 workflow-expected-failure.ddd d/bank-api/routes.ts repository ledger/note.repository
 workflow-expected-failure.ddd d/bank-api/routes.ts repository ledger/wallet.repository
