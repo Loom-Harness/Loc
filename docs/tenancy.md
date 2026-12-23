@@ -406,6 +406,7 @@ The tenant fields only ever come from a capability the model names: a context's
 | `loom.tenancy-folded-projection-mixed` | a folded projection over a shared (org-less) event AND a tenant event — see [Folded projections](#folded-projections--rows-carry-the-events-tenant); split it in two | error |
 | `loom.tenancy-orgless-gate` | a gate on org-less rows (a shared aggregate's policy gates, row rules and `requires`; an org-less workflow's instance read gate; the dead letters once some can have no org; the registry's create) reading `currentUser.role` or `organizationContext` — see [An event's org and shared data](#an-events-org-and-shared-data) | error |
 | `loom.tenancy-orgless-ref` | a shared aggregate or event holding an `X id` (in a list, an optional or a value object) of a `tenantOwned` aggregate — see [An event's org and shared data](#an-events-org-and-shared-data) | error |
+| `loom.tenancy-projection-over-scoped-workflow` | a query-time projection `from <Workflow>` whose instance rows carry an org — see [Workflow instances](#workflow-instances--rows-carry-the-starters-org) | error |
 | `loom.tenancy-projection-over-scoped-fold` | a query-time projection `from <P>` over a tenant-scoped folded projection `P`: the query path reads its rows without the fold's tenant scope | error |
 
 ### Inheritance: a subtype inherits its base's `tenantOwned`
@@ -498,8 +499,7 @@ off the referenced aggregate (D-REF-ADMISSION):
 | `tenantOwned` in another context the deployable cannot reach | `unresolvable` | no check is possible: `loom.tenancy-ref-unresolvable` is an error under `enforcement: denyByDefault`, a warning under `opt` |
 
 A reference into **another context** is checked on save wherever the
-deployable reaches the producer's rows — it hosts the producer's context on
-the writer's storage (`foreignReferences`).  The check is the producer's
+deployable hosts the producer's context (`foreignReferences`).  The check is the producer's
 ordinary by-id read as the caller: its read gate (`policy { read X requires
 … }`, or the deny literal under `denyByDefault`), then a lookup under its read
 scope.  A row the caller could not read — another tenant's, one the gate
@@ -519,11 +519,41 @@ context Orders {
 }
 ```
 
-A target the deployable cannot reach — another storage, another deployable —
-cannot be checked; the field says `unchecked`
+When the two contexts keep their state in **different databases** of the
+deployable, no query spans them, so the save asks the producer's **read port**
+before its transaction opens.  The port is generated in the producer's folder
+(`src/ir/plan/read-port.ts`), runs on the producer's database and applies the
+producer's gate and read scope inside itself:
+
+```ts
+// customers/read-port.store.ts
+async admitsVault(ids: readonly string[]): Promise<boolean> {
+  const wanted = new Set(ids);
+  if (wanted.size === 0) return true;
+  if (!(requireCurrentUser().role === "manager")) return false;
+  const found = await databaseHandle("d_crm").select({ id: schema.vaults.id })
+    .from(schema.vaults).where(and(inArray(schema.vaults.id, [...wanted]), vaultScope()));
+  return found.length === wanted.size;
+}
+
+// orders/order.repository.ts
+if (!(await customersReadPort.admitsVault([aggregate.vault].filter((v) => v != null))))
+  throw referenceNotAdmitted();   // 422, as for a missing row
+```
+
+A reference to the registry asks the port only whether the org exists
+(`existsOrg`), under no gate and no read scope.
+
+There is no foreign key between two databases, so nothing stops a later delete
+of the referenced row; the next save of the referencing row is then refused.
+A context's code names another database's context only through its port
+(`test/system/read-port-census.test.ts`).
+<!-- gate: `test/fixtures/corpus/foreign-id-two-databases.ddd` -->
+
+A target another deployable hosts cannot be checked; the field says `unchecked`
 ([`target-language.md`](target-language.md) section 6).  Under `enforcement: denyByDefault` the model does not
 compile (`loom.tenancy-ref-unresolvable`, naming the fixes: host the producer
-beside the writer on its storage, move the reference into the producer's
+beside the writer, move the reference into the producer's
 context, or carry a value instead of the id); under `opt` a tenant-scoped
 target is reported as a warning.  The reference backend renders the foreign
 check; a frozen backend keeps the context-local reach above.
@@ -625,6 +655,52 @@ aggregate applies no tenant filter, so it is refused with
 `loom.target-unsupported` (`#tenant-event-retrieval-unscoped`) unless it says
 `ignoring tenantOwned`; a declared `find`, the list and the by-id read are
 scoped.
+
+## Workflow instances — rows carry the starter's org
+
+Under a tenancy a workflow instance is keyed by `(tenant, correlation key)`
+and belongs to the org that started it: the caller's for a command `create`,
+the triggering event's for an event trigger. Two orgs whose events carry the
+same key drive two instances, and an event continues only its own org's. The
+`node` backend stores the org in `tenant_id`, which leads the state table's
+primary key; a `persistedAs: eventLog` workflow stores it on every event and
+prefixes the stream id with it.
+
+The instance routes and `W.instances()` / `W.instance(k)` apply the tenant
+floor, so another org lists none and reads 404. An instance a tenant-less
+frame started (a shared event, a timer tick) has no org. A caller the
+workflow's header gate admits reads it only when that gate reads token
+permissions alone: `currentUser.permissions.contains(…)` of permissions no
+`roles { }` entry grants, joined by `&&` / `||`. With no gate, or a gate that
+reads anything else, nobody reads it: a role belongs to one tenant.
+
+```ddd
+// Read by a holder of `ops` in any org; `Plan` and `Published` are shared.
+workflow Listing requires currentUser.permissions.contains(permissions.ops) {
+  planId: Plan id
+  create(p: Published) by p.plan { }
+}
+```
+
+```ts
+requireCurrentUser();
+const __orgs = ["", currentEventOrigin()?.tenant ?? ""].filter((o) => o !== "?");
+const rows = await db.select().from(schema.listings)
+  .where(inArray(schema.listings.tenantId, __orgs));
+```
+
+A row stored before the column existed has a tenant that cannot be derived. The
+migration gives it the marker `?`, which no read admits and no event continues,
+so an instance in flight across the upgrade is not resumed: the event that would
+have continued it is dropped, or starts a new instance, and logs
+`workflow_instance_unresumed` with the workflow, the event type and the key
+(see [migrations.md](migrations.md#workflow-instances-under-a-tenancy)). A query-time
+projection `from <Workflow>` is refused
+(`loom.tenancy-projection-over-scoped-workflow`): that read applies no floor.
+
+A frozen backend keeps unscoped instance rows. A context with stored instances
+that a frozen backend and `node` both host is refused
+(`loom.tenancy-workflow-mixed-hosts`).
 
 ## Folded projections — rows carry the event's tenant
 
