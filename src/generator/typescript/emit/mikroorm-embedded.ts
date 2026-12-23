@@ -41,6 +41,7 @@ import {
   serializeField,
 } from "../repository-document-builder.js";
 import { hydrateRootExpr } from "../repository-find-builder.js";
+import { deletesByRowVersion } from "../repository-guarded-write.js";
 import { repoPortImportLine, repoPortName } from "../repository-port-builder.js";
 import { projectFieldEntries } from "../repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
@@ -67,6 +68,7 @@ import { AMBIENT_PRINCIPAL, mikroFilterOrRefuse, mikroGetByIdLines } from "./mik
 import {
   mikroPreconditionDeleteMethod,
   mikroPreconditionGuardedWrite,
+  mikroRowVersionDeleteMethod,
 } from "./mikroorm-guarded-write.js";
 import { mikroRetrievalMethod, valueCollFieldsOf } from "./mikroorm-relational.js";
 import { mikroFilterOption } from "./mikroorm-schema-filters.js";
@@ -353,11 +355,13 @@ export function renderMikroEmbeddedRepository(
   const deleteMethod = canonicalDestroy(agg)
     ? guarded
       ? lines(...mikroPreconditionDeleteMethod(agg, { idType: idVar, row, cleanup: [] }))
-      : lines(
-          `  async delete(id: ${idVar}): Promise<void> {`,
-          `    await this.em.fork({ keepTransactionContext: true }).nativeDelete(${row}, { id: id as string }, { filters: false });`,
-          `  }`,
-        )
+      : deletesByRowVersion(agg)
+        ? lines(...mikroRowVersionDeleteMethod(agg, { idType: idVar, row, cleanup: [] }))
+        : lines(
+            `  async delete(id: ${idVar}): Promise<void> {`,
+            `    await this.em.fork({ keepTransactionContext: true }).nativeDelete(${row}, { id: id as string }, { filters: false });`,
+            `  }`,
+          )
     : "";
 
   const body = lines(

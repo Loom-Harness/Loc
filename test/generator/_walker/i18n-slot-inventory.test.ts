@@ -75,6 +75,8 @@ const NO_TEXT: Readonly<Record<string, string>> = {
     "the null-guard wrapper around `IdLink` — the link's text is the referenced id (wire DATA) and the absent arm is the same typographic em-dash `file-link.ts` uses; the link MARKUP itself comes from the pack template, not from here",
   "locale-switcher.ts":
     "emits only the `<LocaleSwitcher />` reference; the option labels are each locale's own name, computed when the app is generated and carried in the runtime's `LOCALES` table — a locale name is never translated into the active language",
+  "org-switch.ts":
+    "emits only the reference to the generated `OrgSwitch` component, whose words are `chrome.*` entries",
   "apps.ts":
     "emits only the reference to the generated `Apps` component; the component's name comes from the `chrome.apps` catalog entry, and each app's label is the gateway's own catalog entry, served translated by the gateway",
   "for.ts":

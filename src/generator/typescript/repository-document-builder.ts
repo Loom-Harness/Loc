@@ -50,6 +50,7 @@ import {
   drizzleOrderBy,
   readScopeUsesPrincipal,
 } from "./repository-find-predicate.js";
+import { deletesByRowVersion, rowVersionDeleteMethod } from "./repository-guarded-write.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
 import { repoPortImportLine, repoPortName } from "./repository-port-builder.js";
 import { saveTransaction } from "./repository-save-builder.js";
@@ -257,12 +258,14 @@ export function buildDocumentRepositoryFile(
     // inside the jsonb, so there's nothing to cascade.  Gated on a reachable
     // `destroy` (the routes only call `repo.delete` then).
     ...(emitsDelete
-      ? [
-          `  async delete(id: ${idVar}): Promise<void> {`,
-          `    await this.db.delete(schema.${tableName}).where(eq(schema.${tableName}.id, id));`,
-          `  }`,
-          "",
-        ]
+      ? deletesByRowVersion(agg)
+        ? [...rowVersionDeleteMethod(agg, { idType: idVar, tableName }), ""]
+        : [
+            `  async delete(id: ${idVar}): Promise<void> {`,
+            `    await this.db.delete(schema.${tableName}).where(eq(schema.${tableName}.id, id));`,
+            `  }`,
+            "",
+          ]
       : []),
     ...findMethods.flatMap((m) => [m, ""]),
     ...runMethods.flatMap((m) => [m, ""]),

@@ -38,6 +38,7 @@ import {
   PAGED_TAIL_PARAMS,
   pagedReturnType,
 } from "../repository-document-builder.js";
+import { deletesByRowVersion } from "../repository-guarded-write.js";
 import { repoPortImportLine, repoPortName } from "../repository-port-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
 import { inRowTenant } from "../row-tenant.js";
@@ -58,6 +59,7 @@ import {
 import { mikroSaveTxLines } from "./mikroorm-config.js";
 import { rowClassOf } from "./mikroorm-entities.js";
 import { mikroBlobGetByIdLines } from "./mikroorm-filter.js";
+import { mikroRowVersionDeleteMethod } from "./mikroorm-guarded-write.js";
 import { maskUserImport, usesRawFragment } from "./mikroorm-shared.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -193,13 +195,15 @@ export function renderMikroDocumentRepository(
   ]);
 
   const docAudited = aggregateIsAudited(agg);
-  const deleteMethod = emitsDelete
-    ? lines(
-        `  async delete(id: ${idVar}): Promise<void> {`,
-        `    await this.em.fork({ keepTransactionContext: true }).nativeDelete(${row}, { id: id as string });`,
-        `  }`,
-      )
-    : "";
+  const deleteMethod = !emitsDelete
+    ? ""
+    : deletesByRowVersion(agg)
+      ? lines(...mikroRowVersionDeleteMethod(agg, { idType: idVar, row, cleanup: [] }))
+      : lines(
+          `  async delete(id: ${idVar}): Promise<void> {`,
+          `    await this.em.fork({ keepTransactionContext: true }).nativeDelete(${row}, { id: id as string });`,
+          `  }`,
+        );
 
   // The `onCreate` stamps land on the doc payload at INSERT, exactly as on the
   // drizzle document path (repository-document-builder.ts) and the relational
