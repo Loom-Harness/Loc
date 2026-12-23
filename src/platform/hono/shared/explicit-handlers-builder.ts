@@ -236,6 +236,7 @@ import {
   emitWireSchema,
   PROVENANCE_LINEAGE_DECL,
   QUERY_BOOL,
+  requiredParam,
   serverDefaultCoalesce,
   tsMoneyEntry,
   tsNeedsEncode,
@@ -324,7 +325,11 @@ const externImplRef = (context: string, name: string): string =>
 export function pathParamZod(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
   // An optional (query) param is the inner type's parse, absent allowed — the
   // binding's `== null ? null : …` then hands the handler `T | null`.
-  if (t.kind === "optional") return `${pathParamZod(t.inner, ctx)}.optional()`;
+  if (t.kind === "optional") return `${paramParse(t.inner, ctx)}.optional()`;
+  return requiredParam(paramParse(t, ctx), t);
+}
+
+function paramParse(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
   if (t.kind === "id") return T.UuidString;
   if (t.kind === "primitive") {
     switch (t.name) {
@@ -655,10 +660,10 @@ function emitPagedRunHandler(
     );
   }
   const queryFields = [
-    ...queryParams.map(
-      (p) =>
-        `${p.name}: ${zodFor(p.type, "query")}${p.default && p.type.kind !== "optional" ? ".optional()" : ""}`,
-    ),
+    ...queryParams.map((p) => {
+      const parse = zodFor(p.type, "query");
+      return `${p.name}: ${p.default && p.type.kind !== "optional" ? `${parse}.optional()` : requiredParam(parse, p.type)}`;
+    }),
     // Declared upper bounds — see the sibling paged-find schema in
     // routes-builder.ts (schemathesis F4).
     `page: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE}).default(${PAGED_DEFAULT_PAGE})`,
@@ -922,8 +927,13 @@ function emitRouteHandlerBody(
     wire: string;
     defaulted: boolean;
   };
+  const mayBeAbsent = (slot: Slot): boolean => slot.defaulted && slot.type.kind !== "optional";
   const absentZod = (slot: Slot, zod: string): string =>
-    slot.defaulted && slot.type.kind !== "optional" ? `${zod}.optional()` : zod;
+    mayBeAbsent(slot) ? `${zod}.optional()` : zod;
+  /** The type a query slot is parsed and published as: a defaulted one is not
+   *  a required parameter (`requiredParam`). */
+  const slotType = (slot: Slot): TypeIR =>
+    mayBeAbsent(slot) ? { kind: "optional", inner: slot.type } : slot.type;
   const bodySlots: Slot[] = [];
   const pathSlots: Slot[] = [];
   const querySlots: Slot[] = [];
@@ -1068,7 +1078,7 @@ function emitRouteHandlerBody(
   }
   if (querySlots.length > 0) {
     reqParts.push(
-      `query: z.object({ ${querySlots.map((s) => `${wireKey(s.wire)}: ${absentZod(s, pathParamZod(s.type, ctx))}`).join(", ")} })`,
+      `query: z.object({ ${querySlots.map((s) => `${wireKey(s.wire)}: ${pathParamZod(slotType(s), ctx)}`).join(", ")} })`,
     );
   }
   if (headerSlots.length > 0) {
