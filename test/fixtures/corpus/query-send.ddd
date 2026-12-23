@@ -152,3 +152,9 @@ system QuerySend {
     expect(api.products.all().total).toBeGreaterThanOrEqual(1)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Stock { plural: Stocks }
+  term Product { plural: Products }
+}
