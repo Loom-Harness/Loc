@@ -134,6 +134,66 @@
         "role": "admin",
         "tenantId": "<volatile:key>"
       }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/orgs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/orgs",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orgs",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/orgs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/access_records",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/access_records",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/access_records",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/access_records",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
     }
   ]
 }

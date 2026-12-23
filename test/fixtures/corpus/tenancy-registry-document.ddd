@@ -3,7 +3,7 @@
 // org through that: support, whom the registry rung lets read every org, may
 // enter one, and a clerk may not.
 system TenancyRegistryDocument {
-  roles { founder support clerk }
+  roles { agent support clerk }
   user { id: string  tenantId: string  role: string }
   subdomain Core {
     tenancy using Org
@@ -11,7 +11,7 @@ system TenancyRegistryDocument {
       aggregate Org { name: string  create(name: string) { name := name } }
       aggregate Note is tenantOwned { text: string  create(text: string) { text := text } }
       policy {
-        write Org requires currentUser.role == founder
+        write Org requires currentUser.role == agent
         allow on Org when currentUser.role == support
         read AccessRecord requires currentUser.role == support
       }
@@ -31,7 +31,7 @@ system TenancyRegistryDocument {
   }
 
   test e2e "a switch is admitted by the document registry's own read scope" against d {
-    as { id: "fay", tenantId: "00000000-0000-4000-8000-0000000000f0", role: "founder" }
+    as { id: "fay", tenantId: "00000000-0000-4000-8000-0000000000f0", role: "agent" }
     let globex = api.orgs.create({ name: "Globex" })
 
     // A clerk reads no org but the one the claim names, so enters no other.

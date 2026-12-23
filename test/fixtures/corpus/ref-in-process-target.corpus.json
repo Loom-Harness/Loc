@@ -11,5 +11,26 @@
       "why": "the two seed rows (`Org acme`, `Org globex`): the pass has no rule for a seed row",
       "issue": "#6425"
     }
+  },
+  "authzGate": {
+    "create POST /api/accts": "sharedTenancyIdentity",
+    "getById GET /api/accts/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/accts/{id}": "sharedTenancyIdentity",
+    "find GET /api/accts": "sharedTenancyIdentity",
+    "explicitHandler GET /api/accts": "sharedTenancyIdentity",
+    "create POST /api/locs": "sharedTenancyIdentity",
+    "getById GET /api/locs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/locs/{id}": "sharedTenancyIdentity",
+    "find GET /api/locs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/locs": "sharedTenancyIdentity",
+    "create POST /api/orders": "sharedTenancyIdentity",
+    "getById GET /api/orders/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orders/{id}": "sharedTenancyIdentity",
+    "find GET /api/orders": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orders": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity"
   }
 }
