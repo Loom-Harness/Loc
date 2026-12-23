@@ -57,6 +57,8 @@ import { scopedReferences } from "../../plan/ref-scope.js";
 import { resolveRoute, routeContext, routedStart } from "../../plan/route-handler.js";
 import { rowRuledEvents } from "../../plan/row-ruled-events.js";
 import { storedEventNames } from "../../plan/stored-events.js";
+import { movingTests } from "../../plan/test-clock.js";
+import { deliveryTests } from "../../plan/test-delivery.js";
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
 import { workflowStartFor } from "../../plan/workflow-start.js";
@@ -159,6 +161,26 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           origin: a.origin,
         })),
       ),
+  },
+  "stmt:advance@e2e": {
+    label: "`advance` in a test (the test clock)",
+    // The rows run per context; a test belongs to the deployable, so it is
+    // reported with its first context only.
+    backend: (ctx, sys, d) =>
+      ctx.name !== d.contextNames[0]
+        ? []
+        : movingTests(sys)
+            .filter((t) => t.deployableName === d.name)
+            .map((t) => ({ what: `test e2e '${t.name}'`, source: `${sys.name}/${t.name}` })),
+  },
+  "stmt:settle@e2e": {
+    label: "`settle` / `fail send` in a test (the delivery hooks)",
+    backend: (ctx, sys, d) =>
+      ctx.name !== d.contextNames[0]
+        ? []
+        : deliveryTests(sys)
+            .filter((t) => t.deployableName === d.name)
+            .map((t) => ({ what: `test e2e '${t.name}'`, source: `${sys.name}/${t.name}` })),
   },
   "realtime:rowRuledNotice@channel": {
     label: "a browser notice for a row-ruled source's event (a broadcast channel carries it)",

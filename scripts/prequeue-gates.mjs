@@ -51,7 +51,9 @@ export const QUEUE_GATES = [
     cmds: [
       {
         label: "langium-generated (committed parser matches the grammar)",
-        cmd: "npx langium generate >/dev/null && git diff --exit-code --stat src/language/generated",
+        // CI's Node major goes first on PATH where the host has it: `jsonschema`
+        // inside `langium generate` throws `Invalid URL` under Node 24.
+        cmd: 'PATH="${LOOM_NODE22_BIN:-/opt/node22/bin}:$PATH" npx langium generate >/dev/null && git diff --exit-code --stat src/language/generated',
         minutes: 0.1,
       },
     ],

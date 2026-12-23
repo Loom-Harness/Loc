@@ -204,6 +204,14 @@ export type PostFreezeConstruct =
    *  carried on the request and never stored (`inputOnlyCreateParams`,
    *  `src/ir/plan/input-only-create.ts`). */
   | "param:inputOnly@create"
+  /** `advance <duration>` in a `test e2e` body: the generated runtime carries
+   *  the test clock, moved through a hook the reference renders
+   *  (`src/ir/plan/test-clock.ts`). */
+  | "stmt:advance@e2e"
+  /** `settle`, `expect(settle).toPark()` and `fail send X` in a `test e2e`
+   *  body: the delivery hooks the reference renders
+   *  (`src/ir/plan/test-delivery.ts`). */
+  | "stmt:settle@e2e"
   /** A broadcast event of a row-ruled source: a browser receives only its
    *  name and source id (`src/ir/plan/row-ruled-events.ts`). */
   | "realtime:rowRuledNotice@channel"
@@ -268,6 +276,8 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "default:storedEvent@replay",
   "mask:projectionRow@projection",
   "route:namedStart@workflow",
+  "stmt:advance@e2e",
+  "stmt:settle@e2e",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack
