@@ -53,3 +53,8 @@ system Claims {
     port: 4000
   }
 }
+
+language Domain {
+  term Clm { plural: Clms }
+  term Ledger { plural: Ledgers }
+}

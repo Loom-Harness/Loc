@@ -44,7 +44,9 @@ const src = (body: string) => `
         ${body}
       }
     }
-  }}}`;
+  }}}
+language Domain { term Asset { plural: Assets } term Job { plural: Jobs } term W { plural: Ws } }
+`;
 
 async function diags(body: string): Promise<{ code: string; message: string }[]> {
   const { model } = await parseString(src(body), { validate: false });
@@ -141,7 +143,9 @@ describe("loom.workflow-inline-repository-call (IR, phase ⑦)", () => {
         precondition Assets.skill != ""
       }
     }
-  }}}`,
+  }}}
+language Domain { term Asset { plural: Assets } term Job { plural: Jobs } term W { plural: Ws } }
+`,
       { validate: false },
     );
     const found = validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code ?? "");

@@ -3,6 +3,7 @@ import {
   elixirRegexBody,
   elixirString,
   plural,
+  setDeclaredPlurals,
   snake,
   workflowFnCamel,
   workflowFnPascal,
@@ -13,13 +14,9 @@ import {
 // not reach.  Three groups, each pinning something a "helpful" rewrite would
 // break silently:
 //
-//   1. `plural` on inputs the CONSERVATIVE rule was never meant to handle
-//      (already-plural words, acronyms, digits, the empty string).  These pins
-//      record the ACTUAL current output, which is sometimes wrong English —
-//      that is the documented trade (CLAUDE.md § Conventions: "Conservative
-//      plural rules: y → ies, s/x/z/ch/sh → +es, else +s").  A pin here is not
-//      an endorsement; it is a tripwire so a swap to an inflection library
-//      shows up as a CHANGED TABLE NAME rather than a silent migration diff.
+//   1. `plural` answers from the declared dictionary only: nothing is inflected
+//      by rule, and a declared plural follows the caller's casing, so a table,
+//      a route and an identifier of one name cannot disagree.
 //   2. the three `workflowFn*` casings — mutually derivable and collision-free,
 //      because the call site (render-expr, `callKind: "workflow-fn"`) and the
 //      definition site (each backend's workflow emitter) must agree byte-for-byte.
@@ -27,80 +24,44 @@ import {
 //      string or regex spliced into Elixir source must not interpolate (`#{`)
 //      or close its sigil (`/`).
 
-describe("naming — plural on already-plural input (conservative rule, not a bug)", () => {
-  // The rule has no "is this already plural?" test by design: it is a pure
-  // suffix function so the same aggregate name always yields the same table /
-  // route / DTO name.  An already-plural aggregate name therefore double-
-  // pluralises.  Pinned as CURRENT BEHAVIOUR, matching the documented rule.
-  it("`Statuses` → `Statuseses` (ends in `s`, so +es fires again)", () => {
-    expect(plural("Statuses")).toBe("Statuseses");
-  });
+/** Runs `body` with `terms` as the installed dictionary. */
+function declaring(terms: [string, string][], body: () => void): void {
+  setDeclaredPlurals(new Map(terms));
+  try {
+    body();
+  } finally {
+    setDeclaredPlurals(new Map());
+  }
+}
 
-  it("`Boxes` → `Boxeses` (same: the +es arm cannot tell it already applied)", () => {
-    expect(plural("Boxes")).toBe("Boxeses");
-  });
-
-  it("is NOT idempotent — plural(plural(x)) ≠ plural(x) for the +es arm", () => {
-    expect(plural(plural("Status"))).not.toBe(plural("Status"));
-    expect(plural(plural("Box"))).toBe("Boxeses");
-  });
-
-  it("IS idempotent-looking for the plain +s arm only by accident", () => {
-    // `Orders` ends in `s`, so a second pass takes the +es arm, not +s.
-    expect(plural("Order")).toBe("Orders");
-    expect(plural("Orders")).toBe("Orderses");
+describe("naming — plural inflects nothing on its own", () => {
+  it("leaves already-plural, acronym, digit and empty inputs as written", () => {
+    for (const name of ["Statuses", "Orders", "API", "CMS", "CATEGORY", "Item2y", ""]) {
+      expect(plural(name)).toBe(name);
+    }
   });
 });
 
-describe("naming — plural on acronyms", () => {
-  it("`API` → `APIs` (no trailing s/x/z/ch/sh, no trailing y — plain +s)", () => {
-    expect(plural("API")).toBe("APIs");
+describe("naming — plural keeps the caller's spelling of a declared name", () => {
+  it("reads one term for every casing and word break of the name", () => {
+    declaring([["URLAlias", "URLAliases"]], () => {
+      expect(plural("URLAlias")).toBe("URLAliases");
+      expect(plural("urlAlias")).toBe("urlAliases");
+      expect(plural("url_alias")).toBe("url_aliases");
+    });
   });
 
-  it("`APIKey` → `APIKeys` — the vowel guard sees `ey`, so NOT `APIKeies`", () => {
-    expect(plural("APIKey")).toBe("APIKeys");
+  it("an acronym's plural survives the snake composition table names go through", () => {
+    declaring([["APIKey", "APIKeys"]], () => {
+      expect(snake(plural("APIKey"))).toBe("api_keys");
+    });
   });
 
-  it('snake(plural("APIKey")) is `api_keys` — the acronym boundary survives', () => {
-    // This is the actual composition every SQL table name goes through.
-    expect(snake(plural("APIKey"))).toBe("api_keys");
-  });
-
-  it("an acronym ending in an UPPERCASE S takes the +s arm, not +es", () => {
-    // `/(s|x|z|ch|sh)$/` is case-SENSITIVE, so `CMS` misses the +es arm that
-    // `cms` would take.  Current behaviour, pinned: `CMSs`, not `CMSes`.
-    expect(plural("CMS")).toBe("CMSs");
-    expect(plural("cms")).toBe("cmses");
-    // Same asymmetry for the other +es triggers.
-    expect(plural("BOX")).toBe("BOXs");
-    expect(plural("box")).toBe("boxes");
-  });
-
-  it("an ALL-CAPS word ending in Y misses the `ies` arm too", () => {
-    // `input.endsWith("y")` is likewise case-sensitive.
-    expect(plural("CATEGORY")).toBe("CATEGORYs");
-    expect(plural("Category")).toBe("Categories");
-  });
-});
-
-describe("naming — plural with digits", () => {
-  it("`Item2` → `Item2s` (a trailing digit takes the default +s arm)", () => {
-    expect(plural("Item2")).toBe("Item2s");
-  });
-
-  it("a digit-preceded `y` takes the `ies` arm — `Item2y` → `Item2ies`", () => {
-    // The guard is `!/[aeiou]y$/`, i.e. "not vowel + y".  A DIGIT is not a
-    // vowel, so `2y` is treated exactly like a consonant + y.  Pinned as the
-    // documented rule's literal consequence.
-    expect(plural("Item2y")).toBe("Item2ies");
-  });
-});
-
-describe("naming — plural / snake on the empty string", () => {
-  it('plural("") is `"s"` — it falls through to the default +s arm', () => {
-    // Not a guard-clause case: `""` ends with neither `y` nor s/x/z/ch/sh.
-    // Pinned so a future `if (!input) return input` guard is a DELIBERATE change.
-    expect(plural("")).toBe("s");
+  it("an irregular plural takes the caller's leading case", () => {
+    declaring([["Person", "People"]], () => {
+      expect(plural("Person")).toBe("People");
+      expect(plural("person")).toBe("people");
+    });
   });
 
   it('snake("") is `""`', () => {

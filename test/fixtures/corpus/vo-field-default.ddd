@@ -116,3 +116,7 @@ system VoFieldDefault {
     port: 4000
   }
 }
+
+language Domain {
+  term Invoice { plural: Invoices }
+}

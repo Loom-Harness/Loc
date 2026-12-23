@@ -196,7 +196,9 @@ describe("no generated OpenAPI document mints one component name twice (F-026, t
   resource r { for: Work, kind: state, use: p }
   deployable api { platform: node, contexts: [Work], dataSources: [r], port: 3000, serves: none
 }
-}`;
+}
+language Domain { term WorkOrder { plural: WorkOrders } }
+`;
     const files = await generateSystemFiles(colliding);
     const published = honoPublishedComponents(files);
     const names = published.map((p) => p.name);

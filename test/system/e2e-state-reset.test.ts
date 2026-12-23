@@ -58,6 +58,8 @@ const SYS = (extra = "") => `
     }
     ${extra}
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 const WITH_E2E = SYS(`
@@ -462,7 +464,9 @@ describe("the backend only registers the reset route when told to", () => {
           expect(api.orders.all().total).toBe(1)
         }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const mw = anyFile(out, path)!;
     // The three spell the list differently (node's anonymous-route set, a
     // python tuple, a C# `new[]` initializer over several lines), so the
@@ -628,7 +632,9 @@ describe("the reset re-applies seed data", () => {
         expect(api.orders.all().total).toBe(2)
       }
     }
-  `;
+  
+language Domain { term Order { plural: Orders } }
+`;
 
   it.each([
     ["java"],

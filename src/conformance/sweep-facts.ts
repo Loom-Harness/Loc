@@ -28,7 +28,7 @@ import {
   TENANT_OWNED_TENANT_ID_FIELD,
 } from "../ir/util/tenant-stance.js";
 import { snake, workflowStateTableName } from "../util/naming.js";
-import { tableNameFor } from "../util/storage-names.js";
+import { routeSegmentFor, tableNameFor } from "../util/storage-names.js";
 
 /** How a model-owned table's rows relate to the caller's tenant. */
 export type RowOwnership =
@@ -99,6 +99,10 @@ export interface TableFacts {
   /** `Invoice`, or `workflow PayInvoice`. */
   readonly owner: string;
   readonly table: string;
+  /** The segment its routes mount under.  Named here, where the model is at
+   *  hand: plurals are the model's own (`term Car { plural: Cars }`), and the
+   *  sweep may run in a process that never read it. */
+  readonly segment: string;
   readonly ownership: RowOwnership;
   readonly crossTenant?: CrossTenant;
   readonly reach?: RowReach;
@@ -191,6 +195,7 @@ export function sweepFacts(
       tables.push({
         owner: agg.name,
         table,
+        segment: routeSegmentFor(agg.name),
         ownership,
         ...(crossTenant ? { crossTenant } : {}),
         ...(reach ? { reach } : {}),
@@ -203,6 +208,7 @@ export function sweepFacts(
         tables.push({
           owner: `${agg.name}.${part.name}`,
           table: tableNameFor(part.name),
+          segment: routeSegmentFor(part.name),
           ownership: shares ? "opened" : ownership,
           ...(crossTenant ? { crossTenant } : {}),
           ...(reach?.read?.length === 0 ? { reach: { read: [] } } : {}),
@@ -331,6 +337,7 @@ function workflowTable(sys: SystemIR, ctx: BoundedContextIR, wf: WorkflowIR): Ta
   return {
     owner: `workflow ${wf.name}`,
     table: workflowStateTableName(wf.name),
+    segment: snake(wf.name),
     ownership: owned ? "tenant" : "shared",
     ...(events.length > 0 || wf.subscriptions.length > 0 ? { byEvents: true as const } : {}),
     read: wf.instanceReadGate ? [wf.instanceReadGate] : [],
@@ -353,6 +360,7 @@ function foldTable(
   return {
     owner: `projection ${p.name}`,
     table: tableNameFor(p.name),
+    segment: snake(p.name),
     ownership: sys.tenancy && !orgless ? "tenant" : "shared",
     byEvents: true,
     read: p.query?.requires ? [p.query.requires] : [],

@@ -49,4 +49,9 @@ system OutboxSys {
     port: 4000
   }
 }
+language Domain {
+  term Order { plural: Orders }
+  term Shipment { plural: Shipments }
+  term OrderFulfillment { plural: OrderFulfillments }
+}
 // loom-test-source: test/fixtures/corpus/outbox.ddd

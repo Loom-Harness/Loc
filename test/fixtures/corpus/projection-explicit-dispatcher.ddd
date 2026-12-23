@@ -77,3 +77,10 @@ system ExplicitDispatcherSys {
     expect(api.orders.getById(o)).toThrow(404)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Receipt { plural: Receipts }
+  term Issue { plural: Issues }
+  term OrderBoard { plural: OrderBoards }
+}

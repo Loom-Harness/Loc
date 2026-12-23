@@ -80,3 +80,7 @@ system AbsentClaim {
     expect(api.quotes.all().total).toBe(0)
   }
 }
+
+language Domain {
+  term Quote { plural: Quotes }
+}

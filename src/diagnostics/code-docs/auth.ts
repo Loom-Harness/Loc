@@ -11,8 +11,6 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.audited-no-command": "22-macros.md#audit--the-built-in-capability-auditable",
 
   // --- src/language/validators/types.ts (M-T9.56 drain) --------------------
-  "loom.mask-unless-not-bool":
-    "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
   "loom.field-mask-principal-without-auth":
     "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
   "loom.field-mask-event-channel":

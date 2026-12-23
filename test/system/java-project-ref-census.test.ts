@@ -38,6 +38,7 @@ import { isJavaLangTypeName } from "../../src/generator/_symbols/plan.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel, enrichedContexts } from "../_helpers/ir.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 
 /** Every Java unit as the emitters wrote it, captured at the finalizer. */
@@ -114,7 +115,7 @@ function fixtures(): readonly string[] {
 /** The model's domain and derived type names. */
 async function domainNames(source: string): Promise<Set<string>> {
   const out = new Set<string>();
-  for (const ctx of enrichedContexts(await buildLoomModel(source))) {
+  for (const ctx of enrichedContexts(await buildLoomModel(withPlurals(source)))) {
     for (const a of ctx.aggregates) {
       out.add(a.name).add(`${a.name}Id`);
       for (const p of a.parts) out.add(p.name).add(`${p.name}Id`);
@@ -235,7 +236,7 @@ describe("Java emitters spell domain types through a project reference", () => {
       const source = corpusSourceFor(fixture, "java");
       const domain = await domainNames(source);
       captured.length = 0;
-      await generateSystemFiles(source);
+      await generateSystemFiles(withPlurals(source));
       const decoded = captured.map((u) => ({ path: u.path, text: decode(u.text) }));
       const inherited = nestedByType(decoded.map((u) => u.text));
       for (const unit of decoded) {

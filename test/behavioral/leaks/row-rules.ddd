@@ -37,3 +37,10 @@ system LeakRowRules {
     tenant: user.tenantId
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Note { plural: Notes }
+  term Draft { plural: Drafts }
+  term Seal { plural: Seals }
+}

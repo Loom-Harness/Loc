@@ -123,4 +123,12 @@ system Parties {
     expect(afterDelete.total).toBe(0)
   }
 }
+language Domain {
+  term Party { plural: Parties }
+  term Customer { plural: Customers }
+  term Vendor { plural: Vendors }
+  term Asset { plural: Assets }
+  term Machine { plural: Machines }
+  term Vehicle { plural: Vehicles }
+}
 // loom-test-source: test/fixtures/corpus/inheritance.ddd

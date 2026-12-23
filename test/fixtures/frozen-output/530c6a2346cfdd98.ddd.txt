@@ -23,3 +23,8 @@ system Intervals {
   deployable d { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [opsState], serves: A, port: 4000 }
   timerSource healthz { for: SweepTick, every: 30s }
 }
+
+language Domain {
+  term Sweep { plural: Sweeps }
+  term SweepRun { plural: SweepRuns }
+}

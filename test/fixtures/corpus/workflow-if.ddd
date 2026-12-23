@@ -195,3 +195,13 @@ system WorkflowIf {
     expect(api.provs.getById(lo)).toThrow(404)
   }
 }
+
+language Domain {
+  term Prov { plural: Provs }
+  term Note { plural: Notes }
+  term Bump { plural: Bumps }
+  term Grade { plural: Grades }
+  term BumpOther { plural: BumpOthers }
+  term BumpAll { plural: BumpAlls }
+  term Follow { plural: Follows }
+}

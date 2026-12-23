@@ -230,3 +230,14 @@ system TenantLinks {
     expect(h.createdBy).toBe("00000000-0000-0000-0000-000000000000")
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Partner { plural: Partners }
+  term Notice { plural: Notices }
+  term Sighting { plural: Sightings }
+  term Notify { plural: Notifies }
+  term Bulletin { plural: Bulletins }
+  term Heard { plural: Heards }
+  term Listen { plural: Listens }
+}

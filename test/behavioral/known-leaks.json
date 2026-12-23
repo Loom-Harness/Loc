@@ -64,11 +64,11 @@
     },
     {
       "model": "masked-exits",
-      "code": "loom.handler-mask-leak"
+      "code": "loom.mask-flow"
     },
     {
       "model": "payload-copy",
-      "code": "loom.handler-mask-leak"
+      "code": "loom.mask-flow"
     }
   ],
   "notReachedAtMost": {

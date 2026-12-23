@@ -147,3 +147,14 @@ system WorkflowEntryGates {
     port: 4000
   }
 }
+
+language Domain {
+  term Ledger { plural: Ledgers }
+  term Draft { plural: Drafts }
+  term Vault { plural: Vaults }
+  term Ticket { plural: Tickets }
+  term PurgeLedger { plural: PurgeLedgers }
+  term DropDraft { plural: DropDrafts }
+  term PokeVault { plural: PokeVaults }
+  term Sweep { plural: Sweeps }
+}

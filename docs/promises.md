@@ -10,7 +10,7 @@ An **unproved** promise has no probe yet. It is listed with an expiring fence, a
 |---|---|---|---|
 | P-1 | Visibility law | A principal only sees rows inside the tenant floor, through every entry; writes obey the mirror; only a share or an anchored cross-tenant allowance adds a row; deny wins; an absent claim never admits. | `tenancy`, `reference` |
 | P-2 | Gates hold | Every declared gate is evaluated for every principal that reaches the entry; the system principal is admitted only if `isSystem` alone satisfies the gate. | `requires`, `deny-by-default` |
-| P-3 | Masks hold | A `mask unless`, `internal` or `secret` value never reaches a refused principal, on any path that carries it. | `mask` |
+| P-3 | Masks hold | A `mask unless`, `internal` or `secret` value never reaches a refused principal, on any path that carries it.  Whether a call is refused, and with which declared error, may still depend on one. | `mask` |
 | P-4 | Sign-in and membership | No non-public entry answers without a valid credential for this deployable: forged, expired and other-audience tokens are refused. | `authn` |
 | P-5 | Rules hold on every write | No write path stores a value that a declared invariant, validation or record rule refuses. | `invariant` |
 | P-6 | Nothing kept on failure | A failed unit of work or a declared error keeps no row, outbox entry, event or audit record; undos run newest first. | **UNPROVED** — needs fault injection (`settle`) before a probe can fail a step position (fence until 2027-03-31) |

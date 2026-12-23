@@ -62,3 +62,7 @@ migration "evolve-catalog" {
   Product.label := name
   Stage.draft -> drafted
 }
+
+language Domain {
+  term Product { plural: Products }
+}

@@ -11,6 +11,7 @@ import { schemaFromModule } from "../../src/system/migrations-builder.js";
 import { RUNTIME_TABLES } from "../../src/util/runtime-tables.js";
 import { loadExampleModel, repoRoot, toLoomModel } from "../_helpers/index.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const system = (body: string) => `
 system R {
@@ -23,7 +24,7 @@ ${body}
 }`;
 
 async function collisions(body: string): Promise<string[]> {
-  const res = await validate(system(body));
+  const res = await validate(withPlurals(system(body)));
   return res.diagnostics
     .filter((d) => d.code === "loom.persisted-table-collision")
     .map((d) => d.message);
@@ -163,7 +164,7 @@ function agreement(loom: Awaited<ReturnType<typeof buildLoomModel>>): void {
 
 describe("persistedTablesOf agrees with schemaFromModule", () => {
   it("over a fixture covering every declaration-derived table kind", async () => {
-    const loom = await buildLoomModel(EVERY_KIND);
+    const loom = await buildLoomModel(withPlurals(EVERY_KIND));
     const kinds = new Set(
       loom.systems[0]!.subdomains[0]!.contexts.flatMap((c) =>
         persistedTablesOf(c).map((t) => t.kind),

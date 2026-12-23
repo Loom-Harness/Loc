@@ -41,7 +41,9 @@ const system = (platform: string, aggMods = "", gate = "") => `system Shop {
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: ${aggMods ? "eventLog" : "state"}, use: pg }
   deployable api { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 auth: required }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 async function fileEndingWith(src: string, suffix: string): Promise<string> {
   const files = await generateSystemFiles(src);

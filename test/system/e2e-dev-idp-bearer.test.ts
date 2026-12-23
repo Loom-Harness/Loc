@@ -45,6 +45,8 @@ const SYS = (authBlock: string, extra = "") => `
     }
     ${extra}
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 const GOOGLE = `auth { enforcement: opt  provider: google  oidc { clientId: env("OIDC_CLIENT_ID") } }`;

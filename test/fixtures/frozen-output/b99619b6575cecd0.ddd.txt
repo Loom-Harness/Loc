@@ -22,3 +22,7 @@ system VoUtc {
     port: 4000
   }
 }
+
+language Domain {
+  term Ledger { plural: Ledgers }
+}

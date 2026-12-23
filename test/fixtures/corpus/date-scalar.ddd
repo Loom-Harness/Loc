@@ -113,3 +113,7 @@ system DateScalar {
     expect(api.patients.getById(ada)).toThrow(404)
   }
 }
+
+language Domain {
+  term Patient { plural: Patients }
+}

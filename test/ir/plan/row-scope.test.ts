@@ -84,6 +84,8 @@ system R {
     }
   }
 }
+
+language Domain { term Org { plural: Orgs } term Note { plural: Notes } term Doc { plural: Docs } term DocShare { plural: DocShares } term Memo { plural: Memos } term Task { plural: Tasks } term Ledger { plural: Ledgers } }
 `;
 
 async function fixture(): Promise<{ loom: EnrichedLoomModel; ctx: EnrichedBoundedContextIR }> {
