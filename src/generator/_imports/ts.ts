@@ -338,8 +338,9 @@ function expandDeclSlots(text: string, where: string): string {
 }
 
 /** `input` with its declaration slots written and its `tsLocal` references
- *  spelled: what is left names other modules only. */
-function declareLocals(input: string, path: string | undefined): string {
+ *  spelled: what is left names other modules only.  `finalizeTsModule` starts
+ *  here; a builder that writes its imports by hand calls it alone. */
+export function declareLocals(input: string, path: string | undefined): string {
   const where = path ?? "<ts module>";
   const text = expandDeclSlots(input, where);
   const locals = localSymbols(text);

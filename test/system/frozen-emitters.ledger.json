@@ -154,8 +154,17 @@
     "why": "The shared query-projections client declares the value-object and list-enum schemas its rows name; vue and svelte pass wire.valueObjects. Output changes only for a module that did not compile (an undeclared <Name>Schema). These two files also carry the removed-layout refusal declared above.",
     "reviewUntil": "2027-01-22",
     "files": {
-      "src/generator/svelte/from-contract.ts": "04e2cd64225f0c6d50e2ebe0452278cc0d6cd04b31bd7536330ca58b23d154ee",
+      "src/generator/svelte/from-contract.ts": "7610c75673e4caf93620f71c1b5607f91c848b99eafa212949e4e5fe3ae8559a",
       "src/generator/vue/from-contract.ts": "4f42373fe93ed54bd99ac315aaf993b81db7ccfc1bb79ee9e7c77a782335676f"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "Flow-through of a shared builder: _frontend's zod schemas are references now, so svelte's two api builders pass their text through declareLocals, which spells them and refuses one nothing declares. Output unchanged on every pack.",
+    "reviewUntil": "2027-01-22",
+    "files": {
+      "src/generator/svelte/api-builder.ts": "99496cf2f90a9ee70c405ad4fd07bc378f06678c757a9657e85229ba7f05a8af",
+      "src/generator/svelte/workflow-builder.ts": "8bcdcbb5c46a1a19627c314b40b9c4f53482c23ee0e113a2126eb9d88cfaf99d"
     }
   }
 ]

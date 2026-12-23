@@ -243,3 +243,44 @@ describe("buildProjectionsApiModule — one hook per readable projection", () =>
     expect(normalize(svelte)).toBe(normalize(react));
   });
 });
+
+describe("buildProjectionsApiModule — the schemas its rows name", () => {
+  const primitive = (name: "string" | "decimal") => ({ kind: "primitive", name }) as const;
+  const line = { kind: "valueobject", name: "Line" } as const;
+  const row: ContractProjection = {
+    name: "Lines",
+    context: "Orders",
+    many: true,
+    fields: [{ name: "lines", type: { kind: "array", element: line }, optional: false }],
+  } as unknown as ContractProjection;
+  const kind = { name: "Kind", values: ["A", "B"] };
+  const unused = { name: "Unused", fields: [], invariants: [] };
+  const lineVo = {
+    name: "Line",
+    fields: [
+      { name: "kind", type: { kind: "enum", name: "Kind" } },
+      { name: "qty", type: primitive("decimal") },
+    ],
+    invariants: [],
+  };
+  const scope = (valueObjects: unknown[]): ProjectionsModuleScope =>
+    ({ enums: [kind], valueObjects, usesMoney: false }) as unknown as ProjectionsModuleScope;
+
+  it("are declared before the rows, dependencies first, and no others", () => {
+    const src = buildProjectionsApiModule([row], scope([unused, lineVo]));
+    const at = (text: string): number => {
+      expect(src).toContain(text);
+      return src.indexOf(text);
+    };
+    expect(at("const KindSchema = ")).toBeLessThan(at("const LineSchema = "));
+    expect(at("const LineSchema = ")).toBeLessThan(at("export const LinesRow = "));
+    expect(src).toContain('import { formNumber } from "../lib/form-text";');
+    expect(src).not.toContain("UnusedSchema");
+  });
+
+  it("fail generation when nothing declares one", () => {
+    expect(() => buildProjectionsApiModule([row], scope([]))).toThrow(
+      "src/api/projections.ts uses 'LineSchema', which comes from 'Line' in your model",
+    );
+  });
+});
