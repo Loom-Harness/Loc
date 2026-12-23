@@ -843,7 +843,7 @@ if (only.length === 0 || only.includes("realtime-org")) {
 }
 
 // The tenant-gate checks (tenant-gate.mjs): every route, the file and stream
-// routes included, refuses a caller who only names an org.
+// routes included, refuses a caller who only names a tenant.
 if (only.length === 0 || only.includes("tenant-gate")) {
   process.stdout.write("\n▶ tenant-gate\n");
   const checks = await runTenantGateChecks();

@@ -829,7 +829,7 @@ class Sweep {
     if (!source) return req;
     // A switch into another tenant may need a reason; without one it would be
     // refused for the missing header and the gate behind it never asked.  A
-    // header or path source has no home org, so every entry there is a switch.
+    // header or path source has no home tenant, so every entry there is a switch.
     if (!own || source.kind !== "claim") {
       req = { ...req, headers: { ...req.headers, [ACCESS_REASON_HEADER]: "attack sweep" } };
     }

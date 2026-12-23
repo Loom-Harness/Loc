@@ -3208,12 +3208,12 @@ interface ProjectEntryConfig {
     /** The caller's active membership in a tenant (`activeMembershipSql`), when
      *  a membership admits the switch on this deployable. */
     readonly memberSql?: string;
-    /** The tenancy has no claim (every deployable names the org by header or
+    /** The tenancy has no claim (every deployable names the tenant by header or
      *  path) and this deployable checks the caller's membership: the registry's self-scope keys
-     *  on the operating org, the very value the gate decides, so the gate reads
+     *  on the operating tenant, the very value the gate decides, so the gate reads
      *  the row without it and `membershipRoleMiddleware` refuses a non-member.
      *  Without a membership this stays unset: dropping the self-scope would
-     *  admit every signed-in caller to every org. */
+     *  admit every signed-in caller to every tenant. */
     readonly claimless?: boolean;
     /** The registry is stored `shape: document`: its read scope is evaluated in
      *  its repository, so the gate reads the row through that
@@ -3255,7 +3255,7 @@ function hostedOrgRegistry(sys: SystemIR, dep: DeployableIR): ProjectEntryConfig
     // The registry's self-scope is dropped only where
     // `membershipRoleMiddleware` runs behind the gate and refuses a
     // non-member.  With none, the registry's own scope stands, so only a
-    // registry rung admits a named org.
+    // registry rung admits a named tenant.
     ...(sys.tenancy?.claimField === "" && hostedMembershipRole(sys, dep.contextNames)
       ? claimlessGate(sys, plan.registry.name)
       : {}),
@@ -3263,7 +3263,7 @@ function hostedOrgRegistry(sys: SystemIR, dep: DeployableIR): ProjectEntryConfig
 }
 
 /** The gate's read of a registry whose repository evaluates its read scope, as
- *  the caller: the registry's own rules admit the org.  Without a claim the
+ *  the caller: the registry's own rules admit the tenant.  Without a claim the
  *  self-scope admits none, so only a registry rung does; a membership, the
  *  other admission, reads the registry in SQL and is refused on a document
  *  (`loom.exists-unsupported`). */

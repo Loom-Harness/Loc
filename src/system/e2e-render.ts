@@ -309,8 +309,8 @@ export function renderE2EFile(
   const body = testLines.join("\n");
   for (const h of E2E_WIRE_HELPERS) {
     if (!body.includes(`${h.name}(`)) continue;
-    // An on-demand helper takes the org path prefix as the static ones do.
-    lines.push(orgContexts ? throughOrgFetch(h.src) : h.src);
+    // An on-demand helper takes the tenant path prefix as the static ones do.
+    lines.push(tenantContexts ? throughOrgFetch(h.src) : h.src);
     lines.push("");
   }
   // Under sign-in, a principal some dev-realm user carries signs in as them.
@@ -344,7 +344,7 @@ export function renderE2EFile(
     }
     lines.push("");
   }
-  if (orgContexts) {
+  if (tenantContexts) {
     helpers = helpers.replace(AUTH_HEADERS_RETURN, ORG_HEADERS_RETURN);
     helpers = throughOrgFetch(helpers);
     lines.push(ORG_SLOT);
@@ -369,7 +369,7 @@ export function renderE2EFile(
   return lines.join("\n") + "\n";
 }
 
-/** Route a helper's requests through `__orgFetch`, which prefixes the org a
+/** Route a helper's requests through `__orgFetch`, which prefixes the tenant a
  *  `tenant: path` deployable reads off the URL. */
 function throughOrgFetch(src: string): string {
   return src.replaceAll("await fetch(url", "await __orgFetch(url");

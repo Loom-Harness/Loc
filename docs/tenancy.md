@@ -59,9 +59,9 @@ system Billder {
   presence makes the system a tenant system.
 - **`tenant:`** — a `deployable` clause saying how a request names its tenant:
   `tenant: user.tenantId` (the token claim), `tenant: header
-  "x-tenant"` or `tenant: path "org"` (`GET /<org id>/api/notes`; the value is
-  the org id). A header or path value only names the org and admits nobody by
-  itself: it passes the same switch gate as `x-org-context` (membership,
+  "x-tenant"` or `tenant: path "tenant"` (`GET /<tenant id>/api/notes`; the value is
+  the tenant id). A header or path value only names the tenant and admits nobody by
+  itself: it passes the same switch gate as `x-tenant-context` (membership,
   registry rung), so with no membership only a registry rung admits a caller,
   and such an entry carries `x-access-reason`.  The deployable needs
   `auth: required` and hosts the registry
