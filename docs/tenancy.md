@@ -477,6 +477,29 @@ an operation parameter, a workflow or handler parameter.  When `X` is
 tenant's row is refused **exactly as an id naming no row at all** — same status,
 same problem body — so the refusal reveals nothing about other tenants' rows.
 
+Only a reference the save **changes** is checked. A value the stored aggregate
+already holds in the same field stays, so a row remains editable for a caller
+who cannot (or can no longer) read what it points at. A create checks every
+reference. The frozen backends check every reference on every save.
+
+```ddd
+aggregate AgentRun is tenantOwned {
+  agent: Agent id immutable
+  operation settle(cost: decimal) { … }
+}
+```
+
+```ts
+// node: agentRun.repository.ts, inside save()'s transaction
+const admit0 = [aggregate.agent].filter((v) => v != null).map((v) => v as string);
+if (admit0.length > 0) {
+  const held0 = new Set((await tx.select({ ref: schema.agentRun.agent }).from(schema.agentRun)
+    .where(eq(schema.agentRun.id, aggregate.id as string))).map((row) => row.ref as string));
+  const fresh0 = admit0.filter((v) => !held0.has(v));
+  if (fresh0.length > 0) { /* probe `fresh0` under Agent's read scope */ }
+}
+```
+
 ```ddd
 aggregate Invoice is tenantOwned has crud { number: string }
 aggregate Plan has crud { code: string }

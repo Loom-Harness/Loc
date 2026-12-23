@@ -34,6 +34,12 @@
 // that does not exist (the dangling-reference refusal), so the refusal tells a
 // caller nothing about rows outside its scope.
 //
+// The check is about what a write SUPPLIES: a value the stored aggregate
+// already holds in the same field is not probed again, so a row stays writable
+// for a caller who cannot, or can no longer, read what it points at.  The node
+// save renders this; a frozen backend probes every reference on every save,
+// which refuses more and admits nothing more.
+//
 // The scope follows the ROW, not the principal: a reference is admitted when
 // it lives where the row lives.  That is the locality rule
 // (D-TENANCY-FLAT §7) made checkable, and it holds for a system-principal

@@ -376,7 +376,7 @@ export function saveMethod(
     ...drainLines,
     ...observe.before,
     versioned && savedVersionDecl("    "),
-    ...refPortLines(foreign),
+    ...refPortLines(agg, ctx, foreign, "drizzle"),
     emitTrace
       ? [
           `    ${renderHonoStoreLogCall("txBegin", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,

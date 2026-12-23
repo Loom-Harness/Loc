@@ -1056,7 +1056,7 @@ export function renderMikroRepository(
         : `  async save(aggregate: ${agg.name}): Promise<void> {`,
     ...MIKRO_OUTBOX_DRAIN_LINES,
     versioned && savedVersionDecl("    "),
-    ...refPortLines(foreign),
+    ...refPortLines(agg, ctx, foreign, "mikroorm"),
     ...mikroSaveTxLines([
       // Reference admission first, so a refused reference writes nothing.
       ...mikroRefAdmissionLines(agg, ctx, foreign),
