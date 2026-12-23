@@ -18,7 +18,7 @@ const SYS = (consumer: string) => `
         error NF { detail: string }
         aggregate A {
           code: string
-          operation reserve(): A or NF { return NF { detail: code } }
+          operation reserve(): A or NF { fail NF { detail: code } }
           ${consumer}
         }
       }

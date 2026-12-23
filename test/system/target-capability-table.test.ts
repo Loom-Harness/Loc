@@ -719,7 +719,7 @@ system M {
       `domainService Move {
         operation run(a: Account, amt: int): int or Insufficient {
           let r = a.withdraw(amt)
-          return r
+          match r { int n => { return n } Insufficient e => { fail e } }
         }
       }
       workflow Pay {

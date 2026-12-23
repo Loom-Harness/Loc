@@ -33,7 +33,7 @@ const source = (arms: string) => `
       context Ordering has handlers {
         aggregate Order {
           code: string
-          operation placeOrder(): Order or Failed { return Failed { reason: code } }
+          operation placeOrder(): Order or Failed { fail Failed { reason: code } }
         }
       }
     }

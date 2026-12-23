@@ -33,7 +33,7 @@ describe("scope: match-await error-variant naming", () => {
         subdomain S { context C has handlers {
           error Failed { reason: string }
           aggregate Order { code: string
-            operation confirm(): Order or Failed { return Failed { reason: code } }
+            operation confirm(): Order or Failed { fail Failed { reason: code } }
           }
         } }
         api CApi has routes(of: S)
@@ -65,7 +65,7 @@ describe("scope: match-await error-variant naming", () => {
         subdomain S { context C has handlers {
           error Failed { reason: string }
           aggregate Order { code: string
-            operation confirm(): Order or Failed { return Failed { reason: code } }
+            operation confirm(): Order or Failed { fail Failed { reason: code } }
           }
         } }
         subdomain T { context D {

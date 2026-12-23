@@ -207,15 +207,22 @@ export function isEmbeddedShaped(
  *    - Otherwise, undefined — backend opens a transaction without an
  *      explicit level (connection default applies).
  *
- *  Only meaningful when `wf.transactional` is true; a non-transactional
- *  workflow never opens a transaction, so isolation is moot.  Callers
- *  should gate on `wf.transactional` themselves. */
+ *  Only a `transactional` workflow pins a level; callers gate on
+ *  `wf.transactional` themselves (`bodyIsolation`). */
 export function resolveWorkflowIsolation(
   wf: WorkflowIR,
   ctx: BoundedContextIR,
-  sys: DeclaredSystemIR,
+  sys: Pick<DeclaredSystemIR, "dataSources">,
 ): IsolationLevel | undefined {
-  if (wf.isolation) return wf.isolation;
-  const ds = sys.dataSources.find((d) => d.contextName === ctx.name && d.kind === "state");
-  return ds?.isolationLevel;
+  return wf.isolation ?? stateIsolationLevel(ctx, sys);
+}
+
+/** The `isolationLevel:` of `ctx`'s state dataSource: the level of a
+ *  `transactional` workflow or a command handler that names none. */
+export function stateIsolationLevel(
+  ctx: BoundedContextIR,
+  sys: Pick<DeclaredSystemIR, "dataSources">,
+): IsolationLevel | undefined {
+  return sys.dataSources.find((d) => d.contextName === ctx.name && d.kind === "state")
+    ?.isolationLevel;
 }

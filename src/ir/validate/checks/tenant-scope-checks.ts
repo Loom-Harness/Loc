@@ -140,6 +140,7 @@ function checkTenantlessBody(
       case "if-let":
       case "if":
       case "not-found":
+      case "fail":
       case "variant-match":
       case "with-user":
         return;

@@ -149,6 +149,9 @@ export interface CommandHandlerIR extends Answering {
    *  Read through `entryResult` (src/ir/util/entry-result.ts).  Empty when
    *  the result declares no expected failure. */
   returnTags: string[];
+  /** `isolation(<level>)`: the level the handler's own transaction pins.  Read
+   *  through `bodyIsolation` (src/ir/plan/workflow-transaction.ts). */
+  isolation?: IsolationLevel;
 }
 
 /** A top-level `queryHandler name(params): T { … }` application-layer member
