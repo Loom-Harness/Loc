@@ -138,6 +138,7 @@ export const contextFiles = (context: string) => {
     domainTest: (subject: string) => agg(subject, ".test.ts"),
     repository: (a: string) => agg(a, REPOSITORY_SUFFIX),
     aggregateWire: (a: string) => agg(a, SERIALIZER_SUFFIX),
+    eventStreamWire: (a: string) => agg(a, `.events${SERIALIZER_SUFFIX}`),
     recordWires: `${dir}/${RECORD_WIRES}`,
     handlerImpl: (slug: string) => `${dir}/${slug}-handler-impl.ts`,
     /** The generated types of the handler's hand-written body. */
@@ -170,6 +171,7 @@ export const contextModules = (context: string) => {
     aggregateExtern: (a: string) => mod(f.aggregateExtern(a)),
     repository: (a: string) => mod(f.repository(a)),
     aggregateWire: (a: string) => mod(f.aggregateWire(a)),
+    eventStreamWire: (a: string) => mod(f.eventStreamWire(a)),
     recordWires: mod(f.recordWires),
     handlerImpl: (slug: string) => mod(f.handlerImpl(slug)),
     handlerContract: (slug: string) => mod(f.handlerContract(slug)),
@@ -228,6 +230,7 @@ export type HonoArtifactCategory =
   | "domain-test"
   | "drizzle-repository"
   | "aggregate-wire"
+  | "event-stream-wire"
   | "http-routes";
 
 /** An artifact placed per aggregate: its context, and for its routes the api
@@ -254,6 +257,8 @@ function pathForCategory(a: HonoArtifact): string {
       return ctx.repository(a.aggregateName);
     case "aggregate-wire":
       return ctx.aggregateWire(a.aggregateName);
+    case "event-stream-wire":
+      return ctx.eventStreamWire(a.aggregateName);
     case "http-routes":
       if (!a.api)
         throw new Error(`context layout: routes of '${a.aggregateName}' have no api unit`);
@@ -315,6 +320,8 @@ export const aggregateExternModule = (name: string): string => `~@aggregate-exte
 /** The virtual module of aggregate `name`'s repository. */
 export const repositoryModule = (name: string): string => `~@repository/${name}`;
 export const aggregateWireModule = (name: string): string => `~@aggregate-wire/${name}`;
+/** The virtual module of aggregate `name`'s event-stream serializer. */
+export const eventStreamWireModule = (name: string): string => `~@event-stream-wire/${name}`;
 /** The virtual module of aggregate `name`'s derived routes, in the api unit
  *  that serves its context. */
 export const routesModule = (name: string): string => `~@routes/${name}`;
@@ -389,6 +396,8 @@ export function nodeModuleResolver(
         return contextModules(owner(name!)).repository(name!);
       case "aggregate-wire":
         return contextModules(owner(name!)).aggregateWire(name!);
+      case "event-stream-wire":
+        return contextModules(owner(name!)).eventStreamWire(name!);
       case "dispatch":
         return contextModules(name!).dispatch;
       case "bus":

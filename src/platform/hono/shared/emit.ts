@@ -129,6 +129,7 @@ import {
   renderTestsFile,
   renderVoTestsFile,
 } from "../../../generator/typescript/emit.js";
+import { buildEventStreamWireFile } from "../../../generator/typescript/event-stream-read.js";
 import {
   buildExternSubclassFile,
   externReexportFile,
@@ -2123,6 +2124,9 @@ export function generateTypeScriptForContexts(
         agg.origin,
         construct,
       );
+      const eventStreamWire = buildEventStreamWireFile(agg, ctx);
+      if (eventStreamWire)
+        place(ctx.name, "event-stream-wire", agg.name, eventStreamWire, agg.origin, construct);
       const shape = effectiveSavingShape(agg, resolveDataSource(agg));
       const repoContent = usingMikro
         ? // mikroorm: event-sourced aggregates use the EntityManager event

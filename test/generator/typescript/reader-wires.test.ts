@@ -1,8 +1,8 @@
 // The serializers of what a reader hands out besides an aggregate: a workflow's
 // instance row, an audit trail's entry, a stored event.  Run: each rendered
 // module is compiled under strict `tsc` beside the files the generator emits,
-// then imported and called.  Nothing emits the modules, so no corpus fixture
-// reaches them.
+// then imported and called.  Only the stored event's module is emitted
+// (`event-stream` in the corpus); no fixture reaches the other two.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { finalizeTsModule } from "../../../src/generator/_imports/ts.js";
 import { renderHistoryWire } from "../../../src/generator/typescript/emit/audit-history.js";
