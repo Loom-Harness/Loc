@@ -5742,7 +5742,8 @@ system S {
   resource st { for: C, kind: state, use: db }
   deployable api { platform: node contexts: [D, C] dataSources: [dst, st] port: 8080 auth: required tenant: user.tenantId serves: none }
   deployable other { platform: java contexts: [D, C] dataSources: [dst, st] port: 8081 auth: required tenant: user.tenantId serves: none }
-}`,
+}
+language D { term Org { plural: Orgs }  term P { plural: Ps }  term W { plural: Ws } }`,
   "loom.tenant-membership-invite-ttl": `
 system S {
   user { id: string  tenantId: string  email: string? }

@@ -44,7 +44,8 @@ const sys = ({ gate, tenancy = true, platform = "node", grants }: Shape) => `sys
   resource dst { for: D, kind: state, use: db }
   resource st { for: C, kind: state, use: db }
   deployable api { platform: ${platform} contexts: [D, C] dataSources: [dst, st] port: 8080 auth: required ${tenancy ? "tenant: user.tenantId" : ""} serves: none }
-}`;
+}
+language D { term Org { plural: Orgs }  term P { plural: Ps }  term W { plural: Ws } }`;
 
 async function scope(shape: Shape) {
   const { model } = await parseString(sys(shape), { validate: false });
