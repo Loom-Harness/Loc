@@ -191,6 +191,49 @@ describe("the shapes a field may have, and a tagged value behind each", () => {
   });
 });
 
+describe("loom.sensitive-served-unmasked on a projection row and a workflow's state", () => {
+  const rows = async (projection: string, workflow: string) => {
+    const src = sys("        name: string").replace(
+      "      aggregate Person",
+      `      valueObject Home { zip: string  street: string sensitive(pii) }
+      event Moved { person: Person id, to: Home }
+      projection Homes keyed by person { person: Person id  ${projection} on(e: Moved) by e.person { home := e.to } }
+      workflow Move { person: Person id  ${workflow} create(e: Moved) by e.person { home := e.to } }
+      aggregate Person`,
+    );
+    const { model, errors } = await parseString(src);
+    if (errors.length) throw new Error(`unexpected parse errors:\n${errors.join("\n")}`);
+    return hits(validateLoomModel(enrichLoomModel(lowerModel(model))));
+  };
+
+  it("refuses a tagged field and one that holds a tagged value", async () => {
+    const found = await rows(
+      "home: Home?  code: string? sensitive(pii)",
+      "home: Home?  code: string? sensitive(pii)",
+    );
+    expect(found.map((d) => d.source)).toEqual([
+      "Payroll/People/Homes.home.street",
+      "Payroll/People/Homes.code",
+      "Payroll/People/Move.home.street",
+      "Payroll/People/Move.code",
+    ]);
+    // A workflow's reads apply no mask, so its message offers none on the field.
+    expect(found[2]!.message).toContain("Mark 'home' `internal` or `secret`");
+  });
+
+  it.each(["internal", "secret"])("is satisfied by `%s` on both", async (mod) => {
+    expect(await rows(`home: Home? ${mod} `, `home: Home? ${mod} `)).toEqual([]);
+  });
+
+  it("is satisfied by a mask on a projection's field", async () => {
+    const found = await rows(
+      "home: Home? mask unless currentUser.role == hr ",
+      "home: Home? internal ",
+    );
+    expect(found).toEqual([]);
+  });
+});
+
 describe("a command result carrying a sensitive field", () => {
   const src = (returns: string) => `
 system S {

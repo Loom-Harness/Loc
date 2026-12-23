@@ -21,6 +21,14 @@ export const messages = {
   "loom.sensitive-served-unmasked": (p: { field: unknown; aggregate: unknown; tags: unknown }) =>
     `'${p.aggregate}.${p.field}' is declared \`sensitive(${p.tags})\` and a read serves it, so it must say who reads it: ` +
     `add \`mask unless <condition on currentUser>\` to redact it for every other caller, or mark it \`internal\` / \`secret\` so it is never served.`,
+  "loom.sensitive-served-unmasked#workflow-state": (p: {
+    field: unknown;
+    aggregate: unknown;
+    holder: unknown;
+    tags: unknown;
+  }) =>
+    `'${p.aggregate}.${p.field}' is declared \`sensitive(${p.tags})\` and a read of the workflow's instances serves it to every caller.  ` +
+    `Mark '${p.holder}' \`internal\` or \`secret\` so it is never served, or keep the value on an aggregate field that carries \`mask unless\`.`,
   "loom.sensitive-served-unmasked#value-object": (p: {
     field: unknown;
     aggregate: unknown;

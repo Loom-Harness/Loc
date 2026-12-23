@@ -22,6 +22,7 @@ import type {
   FieldIR,
   TypeIR,
 } from "../../types/loom-ir.js";
+import { isMaterializedProjection } from "../../types/projection.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 /** Access roles that never reach an API read.  `forApiRead`
@@ -33,7 +34,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 const NOT_DISCLOSED_ON_READ: ReadonlySet<string> = new Set(["internal", "secret"]);
 
 /** One error per sensitive field a read would serve in cleartext.  Ordered by
- *  system, context, aggregate then declaration order, so the output is
+ *  system, context, owner then declaration order, so the output is
  *  stable. */
 export function validateSensitiveServed(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
   // `<system>/<context>` for a context inside a system; a bare `<context>` for
@@ -48,8 +49,8 @@ export function validateSensitiveServed(loom: EnrichedLoomModel, diags: LoomDiag
   for (const ctx of loom.contexts) scoped.push({ prefix: "", ctx });
 
   for (const { prefix, ctx } of scoped) {
-    for (const agg of ctx.aggregates) {
-      for (const p of sensitivePaths(agg, ctx)) {
+    for (const row of servedRows(ctx)) {
+      for (const p of sensitivePaths(row, ctx)) {
         // Never served on a read, or redacted at the response boundary for every
         // caller the mask does not admit (authorization.md 5): the tagged field
         // itself, or one that holds it.
@@ -57,31 +58,61 @@ export function validateSensitiveServed(loom: EnrichedLoomModel, diags: LoomDiag
           (f.access !== undefined && NOT_DISCLOSED_ON_READ.has(f.access)) ||
           f.maskUnless !== undefined;
         if (p.readers.some(protectedBy)) continue;
-        const tags = p.field.sensitivity!.join(", ");
-        const path = sensitivePathName(p);
+        const at = {
+          field: sensitivePathName(p),
+          aggregate: row.name,
+          tags: p.field.sensitivity!.join(", "),
+        };
+        const holder = p.owner?.kind === "valueobject" ? p.owner.holder : p.field.name;
+        const where = {
+          severity: "error" as const,
+          source: `${prefix}${ctx.name}/${row.name}.${at.field}`,
+          origin: p.field.origin,
+        };
+        if (row.unmaskable) {
+          diags.push({
+            ...where,
+            code: "loom.sensitive-served-unmasked",
+            message: diagMessage("loom.sensitive-served-unmasked#workflow-state", {
+              ...at,
+              holder,
+            }),
+          });
+          continue;
+        }
         diags.push({
-          severity: "error",
+          ...where,
           code: "loom.sensitive-served-unmasked",
           message:
             p.owner?.kind === "valueobject"
               ? diagMessage("loom.sensitive-served-unmasked#value-object", {
-                  field: path,
-                  aggregate: agg.name,
-                  holder: p.owner.holder,
+                  ...at,
+                  holder,
                   valueObject: p.owner.name,
-                  tags,
                 })
-              : diagMessage("loom.sensitive-served-unmasked", {
-                  field: path,
-                  aggregate: agg.name,
-                  tags,
-                }),
-          source: `${prefix}${ctx.name}/${agg.name}.${path}`,
-          origin: p.field.origin,
+              : diagMessage("loom.sensitive-served-unmasked", at),
         });
       }
     }
   }
+}
+
+/** What a read of `ctx` answers with its own fields: an aggregate, a folded
+ *  projection's row and a workflow's instance.  `unmaskable`: its reads apply no
+ *  field mask (`loom.workflow-state-mask`).  A query-time projection reads an
+ *  aggregate's fields, whose protection the mask rules carry along. */
+function servedRows(
+  ctx: EnrichedBoundedContextIR,
+): (Parameters<typeof sensitivePaths>[0] & { name: string; unmaskable?: true })[] {
+  return [
+    ...ctx.aggregates,
+    ...ctx.projections
+      .filter(isMaterializedProjection)
+      .map((p) => ({ name: p.name, fields: p.stateFields })),
+    ...ctx.workflows
+      .filter((w) => w.instanceWireShape)
+      .map((w) => ({ name: w.name, fields: w.stateFields, unmaskable: true as const })),
+  ];
 }
 
 /** Every field of `ctx` that can carry a `sensitive(…)` tag, with its owner. */
@@ -92,6 +123,8 @@ function taggedFields(ctx: EnrichedBoundedContextIR): { owner: string; field: Fi
     ...ctx.valueObjects,
     ...ctx.events,
     ...ctx.payloads.filter((p) => p.kind !== "event"),
+    ...ctx.projections.map((p) => ({ name: p.name, fields: p.stateFields })),
+    ...ctx.workflows.map((w) => ({ name: w.name, fields: w.stateFields })),
   ];
   return owners.flatMap((o) =>
     o.fields
