@@ -44,7 +44,7 @@ import { angularSink } from "./walker/sink.js";
 /** Everything the page-shell needs to wire one operation-dialog form. */
 export interface AngularModalSpec {
   openSig: string;
-  idSig: string;
+  targetSig: string;
   formVar: string;
   mutationVar: string;
   mutationFn: string;
@@ -139,7 +139,7 @@ export function renderAngularModal(
 
   const opKey = `${lowerFirst(op.name)}${aggName}`;
   const openSig = `${opKey}Open`;
-  const idSig = `${opKey}Id`;
+  const targetSig = `${opKey}Target`;
   const formVar = `${opKey}Form`;
   const mutationVar = opKey;
   const mutationFn = `use${upperFirst(op.name)}${aggName}`;
@@ -241,7 +241,7 @@ export function renderAngularModal(
 
   const spec: AngularModalSpec = {
     openSig,
-    idSig,
+    targetSig,
     formVar,
     mutationVar,
     mutationFn,
@@ -274,7 +274,7 @@ export function renderAngularModal(
   const title = modalTitleOf(call, ctx) ?? opLabelMarkup;
   const modal = [
     `<div class="app-modal">`,
-    `${inner}<button ${triggerBtn} (click)='${idSig}.set(${idExpr}); ${seedMethod ? `${seedMethodName}(${recordExpr}); ` : ""}${openSig}.set(true)'${gate ? ` [disabled]='${gate.disabledExpr}' [attr.title]='(${gate.disabledExpr}) ? ${gate.reasonExpr} : null'` : ""} data-testid="${ns}">${triggerLabel}</button>`,
+    `${inner}<button ${triggerBtn} (click)='${targetSig}.set(${idExpr}); ${seedMethod ? `${seedMethodName}(${recordExpr}); ` : ""}${openSig}.set(true)'${gate ? ` [disabled]='${gate.disabledExpr}' [attr.title]='(${gate.disabledExpr}) ? ${gate.reasonExpr} : null'` : ""} data-testid="${ns}">${triggerLabel}</button>`,
     `${inner}@if (${openSig}()) {`,
     `${deep}<div role="dialog" aria-modal="true" aria-labelledby="${titleId}">`,
     `${deep}  <h3 id="${titleId}" class="app-modal-title">${title}</h3>`,

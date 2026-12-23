@@ -28,7 +28,7 @@
 
 import type { ActionIR, StateFieldIR, StoreIR, TypeIR } from "../../ir/types/loom-ir.js";
 import { lines } from "../../util/code-builder.js";
-import { lowerFirst, snake, upperFirst } from "../../util/naming.js";
+import { kebabFile, lowerFirst, snake, upperFirst } from "../../util/naming.js";
 import { storeStorageKey } from "../../util/system-namespace.js";
 import { storeFieldInitJs } from "../_frontend/store-field-init.js";
 import type { LoadedPack } from "../_packs/loader.js";
@@ -46,13 +46,13 @@ export function storeVarName(storeName: string): string {
 /** The emitted module path for a `store Cart` — `src/lib/stores/cart.svelte.ts`.
  *  The `.svelte.ts` suffix is REQUIRED for `$state` to compile. */
 export function storeModulePath(storeName: string): string {
-  return `src/lib/stores/${snake(storeName)}.svelte.ts`;
+  return `src/lib/stores/${kebabFile(snake(storeName))}.svelte.ts`;
 }
 
 /** The `$lib`-aliased import specifier for the store module — WITHOUT the
  *  `.ts` extension (svelte-kit resolves `$lib/stores/<snake>.svelte`). */
 export function storeImportSpecifier(storeName: string): string {
-  return `$lib/stores/${snake(storeName)}.svelte`;
+  return `$lib/stores/${kebabFile(snake(storeName))}.svelte`;
 }
 
 /** Map a store-field `TypeIR` to its TS type annotation (the store-state

@@ -11,7 +11,7 @@
 // shared `_frontend/realtime.ts` core (the same code the react / vue /
 // svelte builders consume); the toast invocation is pack-shaped — each
 // Angular pack ships a `realtime-toast` micro-template calling the
-// generator-emitted `LoomToastService` (`buildAngularToastService`), and
+// generator-emitted `AppToastService` (`buildAngularToastService`), and
 // a `realtime-toast-setup` line injecting it into the constructor's DI
 // context.
 //
@@ -42,7 +42,7 @@ export function buildAngularRealtimeHandlers(ui: UiIR, pack: LoadedPack): string
   const needsQc = realtimeNeedsQueryClient(ui);
   const importLines = needsToast ? toastImports(pack) : [];
   // Injection line for the toast service (chakra's `realtime-toast-setup`
-  // twin) — Angular's is `const toast = inject(LoomToastService);`.
+  // twin) — Angular's is `const toast = inject(AppToastService);`.
   const setup =
     needsToast && pack.templates.has("realtime-toast-setup")
       ? pack.render("realtime-toast-setup", {}).trim()
@@ -103,7 +103,7 @@ export function buildAngularToastService(): string {
     'import { Injectable } from "@angular/core";',
     "",
     '@Injectable({ providedIn: "root" })',
-    "export class LoomToastService {",
+    "export class AppToastService {",
     "  show(message: string): void {",
     '    if (typeof document === "undefined") return;',
     "    const host = this.host();",

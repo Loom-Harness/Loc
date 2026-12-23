@@ -71,7 +71,7 @@
     "realtime-toast": [
       {
         "from": "./app-toast.service",
-        "named": ["LoomToastService"]
+        "named": ["AppToastService"]
       }
     ]
   }

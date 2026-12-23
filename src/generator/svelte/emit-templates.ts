@@ -98,12 +98,12 @@ type BoundField<V> = null extends V
     : FormValues<NonNullable<V>>
   : FormValues<NonNullable<V>>;
 
-export interface LoomForm<T> {
+export interface AppForm<T> {
   values: FormValues<T>;
   readonly errors: Record<string, string>;
   readonly submitting: boolean;
   reset(): void;
-  submit(onValid: (vals: T) => Promise<void> | void): Promise<void>;
+  submit(onValid: (values: T) => Promise<void> | void): Promise<void>;
   /** The one message a failed submit shows on the form: a refusal's catalog
    *  text, or the unreachable sentence.  Null until a submit fails; cleared
    *  when the next submit starts. */
@@ -145,7 +145,7 @@ function cloneDefaults<T>(v: T): T {
 export function createForm<S extends z.ZodType>(
   schema: S,
   defaults: Partial<FormValues<z.infer<S>>>,
-): LoomForm<z.infer<S>> {
+): AppForm<z.infer<S>> {
   let values = $state(cloneDefaults(defaults) as FormValues<z.infer<S>>);
   let errorEntries = $state<Record<string, FormError>>({});
   let submitting = $state(false);
@@ -174,7 +174,7 @@ export function createForm<S extends z.ZodType>(
       errorEntries = {};
       failure = null;
     },
-    async submit(onValid: (vals: z.infer<S>) => Promise<void> | void) {
+    async submit(onValid: (input: z.infer<S>) => Promise<void> | void) {
       failure = null;
       const parsed = schema.safeParse(values);
       if (!parsed.success) {

@@ -270,9 +270,9 @@ export type SelectStyle = "combobox" | "native";
 function robustFill(testId: string, valueExpr: string): string[] {
   return [
     `  {`,
-    `    const __f = this.page.getByTestId("${testId}");`,
-    `    const __input = this.page.locator("input, textarea");`,
-    `    await __f.locator(__input).or(__f.and(__input)).first().fill(${valueExpr});`,
+    `    const field = this.page.getByTestId("${testId}");`,
+    `    const textInput = this.page.locator("input, textarea");`,
+    `    await field.locator(textInput).or(field.and(textInput)).first().fill(${valueExpr});`,
     `  }`,
   ];
 }
@@ -312,8 +312,8 @@ export function fillBlock(
   lines.push(`if (${accessor} !== undefined) {`);
   if (inner.kind === "primitive") {
     if (inner.name === "bool") {
-      lines.push(`  const __cur = await this.page.getByTestId("${testId}").isChecked();`);
-      lines.push(`  if (__cur !== ${accessor}) {`);
+      lines.push(`  const current = await this.page.getByTestId("${testId}").isChecked();`);
+      lines.push(`  if (current !== ${accessor}) {`);
       lines.push(`    await this.page.getByTestId("${testId}").click();`);
       lines.push(`  }`);
     } else if (inner.name === "datetime") {
@@ -357,9 +357,9 @@ export function fillBlock(
     // were given.
     lines.push(`  {`);
     lines.push(`    await this.page.getByTestId("${testId}").click();`);
-    lines.push(`    const __opt = this.page.getByTestId(\`${testId}-option-\${${accessor}!}\`);`);
-    lines.push(`    await __opt.waitFor({ state: "visible" });`);
-    lines.push(`    await __opt.click();`);
+    lines.push(`    const option = this.page.getByTestId(\`${testId}-option-\${${accessor}!}\`);`);
+    lines.push(`    await option.waitFor({ state: "visible" });`);
+    lines.push(`    await option.click();`);
     lines.push(`  }`);
   } else if (inner.kind === "enum") {
     if (selectStyle === "native") {
@@ -373,14 +373,14 @@ export function fillBlock(
     // by its accessible name (exact match, so "Draft" doesn't match
     // "DraftReview" if values ever share prefixes).
     lines.push(`  {`);
-    lines.push(`    const __sel = this.page.getByTestId("${testId}");`);
-    lines.push(`    await __sel.click();`);
+    lines.push(`    const select = this.page.getByTestId("${testId}");`);
+    lines.push(`    await select.click();`);
     lines.push(
-      `    const __listbox = this.page.locator('[role="listbox"]').filter({ has: this.page.getByRole("option", { name: ${accessor}!, exact: true }) });`,
+      `    const listbox = this.page.locator('[role="listbox"]').filter({ has: this.page.getByRole("option", { name: ${accessor}!, exact: true }) });`,
     );
-    lines.push(`    await __listbox.waitFor({ state: "visible" });`);
+    lines.push(`    await listbox.waitFor({ state: "visible" });`);
     lines.push(
-      `    await __listbox.getByRole("option", { name: ${accessor}!, exact: true }).click();`,
+      `    await listbox.getByRole("option", { name: ${accessor}!, exact: true }).click();`,
     );
     lines.push(`  }`);
   } else {

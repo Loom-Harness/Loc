@@ -154,10 +154,16 @@ function withAngularMember(source: string): string {
  *  of a `.ts` / `.tsx` file (plus the component member on Angular).  Decided
  *  by scanning the FINISHED files, so a call from any producer (page, user
  *  component, hoisted grid child, store action) cannot miss its definition,
- *  and a project with no value-object comparison is untouched byte for byte. */
-export function emitJsValueEqualsHelpers(out: Map<string, string>): void {
+ *  and a project with no value-object comparison is untouched byte for byte.
+ *  `name` is what the helper is called in the finished files, when the
+ *  frontend settles its reserved names afterwards (`spellFileLocals`). */
+export function emitJsValueEqualsHelpers(out: Map<string, string>, name?: string): void {
   for (const [path, content] of [...out]) {
-    if (!usesValueEquals(content) || definesValueEquals(content)) continue;
+    if (!usesValueEquals(content)) continue;
+    if (definesValueEquals(content)) {
+      if (name) rewrite(out, path, content.replaceAll(VALUE_EQUALS_FN, name));
+      continue;
+    }
     let next = content;
     if (path.endsWith(".vue")) {
       next = withJsValueEqualsInScript(content, '<script setup lang="ts">', "");
@@ -167,6 +173,10 @@ export function emitJsValueEqualsHelpers(out: Map<string, string>): void {
       next = withJsValueEqualsAppended(content);
       if (content.includes("@Component(")) next = withAngularMember(next);
     }
+    if (name)
+      next = next
+        .replaceAll(VALUE_EQUALS_FN, name)
+        .replace("/** Loom value equality", "/** Value equality");
     if (next !== content) rewrite(out, path, next);
   }
 }

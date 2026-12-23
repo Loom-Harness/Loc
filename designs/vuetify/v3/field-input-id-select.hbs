@@ -1,6 +1,6 @@
 <v-select {{#if labelExpr}}:label='{{{labelExpr}}}'{{else}}label="{{label}}"{{/if}} data-testid="{{testId}}" {{{selectPlaceholderAttr}}} :items="({{{optionsExpr}}}).map((__o) => ({ value: __o.id, title: __o.{{displayField}} }))" v-model="form.values.{{path}}" :error-messages='form.errors["{{path}}"]'>
-          <template #item="{ props: __props, item }">
-            <v-list-item v-bind="__props" :data-testid="`{{testId}}-option-${item.value}`" />
+          <template #item="{ props: __itemProps, item }">
+            <v-list-item v-bind="__itemProps" :data-testid="`{{testId}}-option-${item.value}`" />
           </template>
         </v-select>
 

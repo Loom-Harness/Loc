@@ -559,20 +559,16 @@ function emitSystem(
   for (const d of sys.deployables) {
     if (!platformFor(d.platform).mountsUi) continue;
     if (!d.uiName) continue;
-    // A frozen target keeps the spelling its output is locked to.
     const framework = sys.uis.find((u) => u.name === d.uiName)?.framework ?? d.uiFramework;
-    const frozen =
-      platformFor(d.platform).facts.frozen || frameworkFacts(framework)?.frozen === true;
     const uiSpec = renderUIE2EFile(
       sys,
       modulesByName,
       d,
-      !frozen,
       frameworkFacts(framework)?.dashedFiles ? kebabFile : undefined,
     );
     if (uiSpec) {
       const slug = serviceSlug(d.name);
-      out.set(`${slug}/e2e/${sys.name}.ui.spec.ts`, frozen ? uiSpec : spellLocals(uiSpec));
+      out.set(`${slug}/e2e/${sys.name}.ui.spec.ts`, spellLocals(uiSpec));
       // Co-locate the console-capture fixture the spec imports
       // (`./fixtures`).  The React generator already emits this for
       // deployables rendering a React ui; emitting it here covers other UI mounts

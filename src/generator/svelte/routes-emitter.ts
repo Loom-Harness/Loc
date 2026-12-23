@@ -25,7 +25,7 @@ import {
   pageEmitName,
 } from "../../ir/util/page-kind.js";
 import { emissionSink } from "../../util/emission-sink.js";
-import { humanize, lowerFirst, plural, snake } from "../../util/naming.js";
+import { humanize, kebabFile, lowerFirst, plural, snake } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import type { FrontendAggregateResolver } from "../_frontend/aggregate-model.js";
 import type { AggregateNames, PropValueObject } from "../_frontend/component-prop-type.js";
@@ -448,7 +448,7 @@ export function emitSveltePageObjectsForUi(
         const wf = ctx.workflowPageObject(origin.workflowName, origin.contextName);
         if (!wf) break;
         out.set(
-          `e2e/pages/workflows/${snake(wf.name)}.ts`,
+          kebabFile(`e2e/pages/workflows/${snake(wf.name)}.ts`),
           buildWorkflowPageObject(wf, "../../../src/lib/api", "native"),
         );
         break;
@@ -483,7 +483,7 @@ export function emitSveltePageObjectsForUi(
     // Keyed on the page's emit identity, not its bare name — see the React
     // sibling: two custom pages sharing a name across areas collapsed onto one
     // `e2e/pages/<name>.ts` and the second was silently dropped.
-    const path = `e2e/pages/${pageFileBase(page, pageCtx)}.ts`;
+    const path = kebabFile(`e2e/pages/${pageFileBase(page, pageCtx)}.ts`);
     if (out.has(path)) continue;
     out.set(
       path,

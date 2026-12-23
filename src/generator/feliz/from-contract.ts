@@ -29,9 +29,13 @@ import { GATEWAY_APPS_PATH } from "../../util/api-base.js";
 import { DAISYUI_THEMES } from "../../util/builtin-formats.js";
 import { lines } from "../../util/code-builder.js";
 import { emissionSink } from "../../util/emission-sink.js";
-import { humanize, lowerFirst, snake, upperFirst } from "../../util/naming.js";
+import { humanize, kebabFile, lowerFirst, snake, upperFirst } from "../../util/naming.js";
 import { RETURN_TO_PARAM } from "../../util/return-to.js";
-import { e2ePackageName, systemNamespace } from "../../util/system-namespace.js";
+import {
+  e2ePackageName,
+  projectPackageName,
+  systemNamespace,
+} from "../../util/system-namespace.js";
 import { DEBIAN_CERTS_BLOCK, NPM_FETCH_RETRY_FLAGS } from "../_docker/node-stage.js";
 import { frontendAggregatesOfContract } from "../_frontend/aggregate-model.js";
 import { clientWorkflows, contractUiOf } from "../_frontend/contract.js";
@@ -123,6 +127,7 @@ import {
   renderFelizRealtime,
 } from "./realtime.js";
 import { FELIZ_REF_LABEL, FELIZ_REF_LABEL_MARKER } from "./ref-label-runtime.js";
+import { spellAppNames } from "./spell-names.js";
 import {
   felizPersistedStores,
   renderStorePersistModule,
@@ -2555,7 +2560,16 @@ export function generateFelizFromContract(
     systemNamespace(host.system),
     basePath || undefined,
   );
-  out.set("src/App.fs", appFs);
+  // Lines keep their numbers, so the anchors below read the unspelled text.
+  out.set(
+    "src/App.fs",
+    spellAppNames(appFs, {
+      forms: formsForUi(ui, uiModel),
+      operationForms: operationFormsForUi(ui, uiModel),
+      workflowForms: workflowFormsForUi(ui, uiModel),
+      reads: readsForUi(ui, readScopeOf(ui, uiModel, contract, host.contexts), stemCtx),
+    }),
+  );
   if (options.sourcemap) {
     const appPath = `${options.pathPrefix ?? ""}src/App.fs`;
     for (const { page, text } of pageViews) {
@@ -2577,7 +2591,11 @@ export function generateFelizFromContract(
   const theme = felizThemeFor(host.design);
   out.set(
     "package.json",
-    PACKAGE_JSON(`${host.deployable}-feliz`, uiUsesDataGrid(ui), felizI18nEnabled(ui)),
+    PACKAGE_JSON(
+      projectPackageName(host.system, host.deployable),
+      uiUsesDataGrid(ui),
+      felizI18nEnabled(ui),
+    ),
   );
   out.set(
     "vite.config.js",
@@ -2619,7 +2637,7 @@ export function generateFelizFromContract(
       frontendAggregate: frontendAggregatesOfContract(contract),
     },
     // No walker target, so no custom-page objects (below).
-    { selectStyle: "native" },
+    { selectStyle: "native", spellPath: kebabFile },
   );
   for (const [p, content] of pageObjects) out.set(p, content);
   for (const [path, content] of e2eHarnessFiles(ui, stemCtx, e2eSignsIn(authUi, host))) {

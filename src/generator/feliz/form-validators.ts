@@ -65,7 +65,7 @@ export const CODE_POINT_LEN_HELPER = [
   "  /// JSON Schema minLength/maxLength publish, so a surrogate pair counts",
   "  /// once on both sides.",
   '  [<Fable.Core.Emit("[...$0].length")>]',
-  "  let private cpLength (s: string) : int = jsNative",
+  "  let private codePointLength (s: string) : int = jsNative",
   "",
 ];
 
@@ -157,7 +157,7 @@ function plainRule(
       };
     case "length":
       return {
-        violated: `(${skip}cpLength ${access} <> ${n})`,
+        violated: `(${skip}codePointLength ${access} <> ${n})`,
         message: `Must be exactly ${chars}`,
       };
     case "pattern":
@@ -175,7 +175,7 @@ function plainRule(
 
 /** A length bound's violation, behind the field's blank-skip (`skip`). */
 function lengthViolation(skip: string, access: string, cmp: "<" | ">", n: number): string {
-  return `(${skip}cpLength ${access} ${cmp} ${n})`;
+  return `(${skip}codePointLength ${access} ${cmp} ${n})`;
 }
 
 /** An F# VERBATIM string literal (`@"…"`), in which the only escape is a

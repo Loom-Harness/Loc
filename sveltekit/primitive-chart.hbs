@@ -8,10 +8,10 @@
   component can still override `primitive-chart` by name — the shared entry is
   a default, not a ceiling.
 
-  All the geometry lives in `LoomChart.svelte` (emitted by
+  All the geometry lives in `AppChart.svelte` (emitted by
   `svelte/chart-runtime.ts` only when a page actually charts), so there is no
   charting dependency and nothing here to compute: `rows` arrives already
   projected to the flat `{ label, value }` point shape by
   `svelteTarget.renderChartData`.
 --}}
-<LoomChart isBar={{#if isLine}}{false}{{else}}{true}{{/if}} label="{{ariaLabel}}" rows={ {{{dataExpr}}} }{{{testidAttr}}} />
+<AppChart isBar={{#if isLine}}{false}{{else}}{true}{{/if}} label="{{ariaLabel}}" rows={ {{{dataExpr}}} }{{{testidAttr}}} />

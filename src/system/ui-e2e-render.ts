@@ -59,9 +59,6 @@ interface RenderCtx {
    *  on a `getById` handle; it just has to navigate first.  See
    *  `pageHandleExpr`. */
   createHandles: Map<string, string>;
-  /** Write a `create` as the steps a tester takes, one statement each.  Off
-   *  for a frozen target, whose spec is locked to the one-expression form. */
-  steps: boolean;
   /** Creates written as steps so far in this test, to number their locals. */
   creates: number;
 }
@@ -70,7 +67,6 @@ export function renderUIE2EFile(
   sys: SystemIR,
   modulesByName: Map<string, SubdomainIR>,
   reactDeployable: DeployableIR,
-  steps: boolean,
   /** How the frontend spells its page-object paths. */
   spellPath: (path: string) => string = (path) => path,
 ): string | null {
@@ -100,7 +96,6 @@ export function renderUIE2EFile(
       locals: new Set(),
       detailHandles: new Set(),
       createHandles: new Map(),
-      steps,
       creates: 0,
     };
     bodyLines.push(...renderTest(t, ctx));
@@ -270,7 +265,7 @@ function renderUIStmt(s: TestStmtIR, ctx: RenderCtx): string {
     if (call && call.kind === "aggregate" && call.method === "create") {
       const agg = findAggregateBySlug(call.aggregateSlug, ctx.contexts);
       if (agg) ctx.createHandles.set(s.name, upperFirst(agg.name));
-      if (agg && ctx.steps) {
+      if (agg) {
         const { before, page } = createSteps(agg, call.args, ctx);
         return [...before, `const ${escapeTsIdent(s.name)} = ${page};`].join("\n");
       }
@@ -278,7 +273,7 @@ function renderUIStmt(s: TestStmtIR, ctx: RenderCtx): string {
     return `const ${escapeTsIdent(s.name)} = ${renderUIExpr(s.expr, ctx)};`;
   }
   if (s.kind === "expression") {
-    const call = ctx.steps ? matchUiCall(s.expr) : null;
+    const call = matchUiCall(s.expr);
     if (call?.kind === "aggregate" && call.method === "create") {
       const agg = findAggregateBySlug(call.aggregateSlug, ctx.contexts);
       if (agg) {
@@ -453,7 +448,7 @@ function renderUIExpr(e: ExprIR, ctx: RenderCtx): string {
     case "new":
     case "object": {
       const literal = `{ ${e.fields.map((f) => `${f.name}: ${renderUIExpr(f.value, ctx)}`).join(", ")} }`;
-      return ctx.steps ? literal : `(${literal})`;
+      return literal;
     }
     case "convert": {
       // Same TS coercion shape as `e2e-render.ts` and the domain
@@ -691,14 +686,8 @@ function renderOperationCall(
   const cap = upperFirst(agg.name);
   const idExpr = renderIdArg(args[0], ctx);
   const body = args.length >= 2 ? renderUIExpr(args[1], ctx) : "{}";
-  if (ctx.steps) {
-    const input = op.params.length === 0 ? "" : body;
-    return `await (await new ${cap}DetailPage(page, ${idExpr}).goto()).${lowerFirst(op.name)}(${input})`;
-  }
-  if (op.params.length === 0) {
-    return `await new ${cap}DetailPage(page, ${idExpr}).goto().then((__d) => __d.${lowerFirst(op.name)}())`;
-  }
-  return `await new ${cap}DetailPage(page, ${idExpr}).goto().then((__d) => __d.${lowerFirst(op.name)}(${body}))`;
+  const input = op.params.length === 0 ? "" : body;
+  return `await (await new ${cap}DetailPage(page, ${idExpr}).goto()).${lowerFirst(op.name)}(${input})`;
 }
 
 function renderIdArg(arg: ExprIR, ctx: RenderCtx): string {
