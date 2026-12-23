@@ -9,6 +9,8 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { entrySurface, httpEntries } from "../../src/ir/plan/entry-surface.js";
+import { queryProjectionRouteStatuses } from "../../src/ir/plan/read-route-status.js";
+import type { BoundedContextIR, ProjectionIR } from "../../src/ir/types/loom-ir.js";
 import { renderSystemOpenApi } from "../../src/system/openapi.js";
 import { serviceSlug } from "../../src/util/service-slug.js";
 import { expectReach } from "../_helpers/census-reach.js";
@@ -121,7 +123,6 @@ const GATE_WAIVERS: Record<string, string> = {
   "inheritance-read-gates: GET /api/vehicles": "#6864",
   "inheritance-read-gates: GET /api/vehicles/{id}": "#6864",
   "read-gates: GET /api/orders/{id}/can_reopen": "#6863",
-  "read-gates: GET /api/projections/open_orders": "#6820",
 };
 
 describe("403 in every corpus document", () => {
@@ -158,9 +159,7 @@ describe("403 in every corpus document", () => {
 
 /** Gated entries whose document disagrees with the plan.  They ratchet: an
  *  entry that stops disagreeing fails until its line is removed. */
-const PLAN_GATE_WAIVERS: Record<string, string> = {
-  "read-gates: GET /api/projections/open_orders": "#6820",
-};
+const PLAN_GATE_WAIVERS: Record<string, string> = {};
 
 describe("403 and x-rules.requires follow the plan's gates", () => {
   // Every api entry the plan gives a refusing gate — a derived route's
@@ -210,4 +209,24 @@ describe("403 and x-rules.requires follow the plan's gates", () => {
     expectReach("gated entries on the domain rung", domain, 6);
     expect([...new Set(wrong)].sort()).toEqual(Object.keys(PLAN_GATE_WAIVERS).sort());
   }, 600_000);
+});
+
+describe("a query-time projection's error statuses", () => {
+  const ctx = { enums: [], valueObjects: [] } as unknown as BoundedContextIR;
+  const projection = (over: object): ProjectionIR =>
+    ({ params: [], query: {}, ...over }) as unknown as ProjectionIR;
+
+  it("publishes 422 for a parameterised read and no 403 for an ungated one", async () => {
+    const [doc] = await documents("projection-params");
+    const read = op(doc!, "get", "/api/projections/qualifying");
+    expect(Object.keys(read.responses)).toEqual(["200", "422"]);
+  });
+
+  it("declares 403 for a gate, 422 for a parameter, and neither otherwise", () => {
+    const gate = { query: { requires: { kind: "literal", lit: "bool", value: "true" } } };
+    const params = [{ name: "n", type: { kind: "primitive", name: "int" } }];
+    expect(queryProjectionRouteStatuses(projection({}), ctx)).toEqual([]);
+    expect(queryProjectionRouteStatuses(projection(gate), ctx)).toEqual([403]);
+    expect(queryProjectionRouteStatuses(projection({ ...gate, params }), ctx)).toEqual([403, 422]);
+  });
 });
