@@ -103,13 +103,8 @@ import { applyExistsDerivations } from "./exists-reads.js";
 import { foldTenancyVerdict } from "./fold-tenancy.js";
 import { inheritBaseCapabilities } from "./inherited-capabilities.js";
 import { type KeyLookupRead, synthesizeKeyLookupFinds } from "./key-lookup-finds.js";
-import {
-  applyMaskFindGates,
-  applyMaskHandlerGates,
-  applyMaskWorkflowGates,
-  applyMaskWriteGates,
-  fieldRedactedInInspect,
-} from "./mask-taint.js";
+import { applyMaskReadGates, applyMaskWriteGates } from "./mask-gates.js";
+import { fieldRedactedInInspect } from "./mask-members.js";
 import {
   applyHandlerInstanceReadGates,
   applyHandlerProjectionReadGates,
@@ -171,13 +166,15 @@ export function enrichLoomModel(loom: RawLoomModel): EnrichedLoomModel {
   return {
     systems: loom.systems.map((s) => enrichSystem(s, enrichedRootVOs, rootEnums, rootPayloads)),
     contexts: attachSiblingValueObjects(
-      loom.contexts.map((c) =>
-        enrichContext(
-          withBuiltinsWhereLive(c, false),
-          enrichedRootVOs,
-          rootEnums,
-          "literal",
-          rootPayloads,
+      applyMaskReadGates(
+        loom.contexts.map((c) =>
+          enrichContext(
+            withBuiltinsWhereLive(c, false),
+            enrichedRootVOs,
+            rootEnums,
+            "literal",
+            rootPayloads,
+          ),
         ),
       ),
     ),
@@ -283,7 +280,7 @@ function enrichSystem(
   // First enrich each subdomain's contexts (auto-findAll, wire-shape,
   // routeSlug).
   const live = liveHostedContexts(sys);
-  const subdomains: EnrichedSubdomainIR[] = sys.subdomains.map((m) => ({
+  const ungated: EnrichedSubdomainIR[] = sys.subdomains.map((m) => ({
     ...m,
     contexts: m.contexts.map((c) => ({
       ...enrichContext(
@@ -300,6 +297,10 @@ function enrichSystem(
       structuralErrorStatuses,
     })),
   }));
+  // A read that filters or orders by a masked field inherits the mask as a
+  // gate (`mask-gates.ts`), ahead of the handler's own `policy { read … }` one.
+  const gated = applyMaskReadGates(ungated.flatMap((m) => m.contexts));
+  const subdomains = ungated.map((m) => ({ ...m, contexts: gated.splice(0, m.contexts.length) }));
   // A `valueobject` declared in one context and referenced from another is
   // legal (README Quick Example shape), but the DECLARATION stays where it
   // was written — so hand every context the pool of its siblings' VOs.  See
@@ -946,7 +947,7 @@ export function enrichContext(
     };
   });
   // A `mask unless` field's write sinks inherit its predicate as a hoisted
-  // gate (`mask-taint.ts`).
+  // gate (`mask-gates.ts`).
   // `allow share on X` gates the lifecycle of X's share (`share-gates.ts`).
   // `write X requires` gates every write of X (`policy-write-gates.ts`).
   const aggregates = applyPolicyWriteGates(
@@ -962,42 +963,39 @@ export function enrichContext(
   // on top of the auto-`findAll` repositories; the synthesized find is flagged
   // so the aggregate router does NOT auto-expose it (the queryHandler's own
   // route is the exposure).
-  const repositories = applyMaskFindGates(
-    synthesizeBypassReadFinds(
-      synthesizeKeyLookupFinds(
-        synthesizePagedQueryHandlerFinds(
-          // `ensureHistoryFind` layers on top of `ensureFindAll` — it reads the `all`
-          // find's gate + `ignoring` stance, so the implicit `all` must exist first.
-          // `applyPolicyReadGates` sits between them: it puts the
-          // `policy { read X requires … }` gate on the injected `all`, which
-          // history then copies.
-          ensureHistoryFind(
-            aggregates,
-            applyPolicyReadGates(
-              // An abstract base's repository node types and lowers its reads
-              // and ends here: its subtypes' own repositories answer them.
-              ensureFindAll(
-                aggregates,
-                ctx.repositories.filter(
-                  (r) => !aggregates.some((a) => a.isAbstract && a.name === r.aggregateName),
-                ),
+  const repositories = synthesizeBypassReadFinds(
+    synthesizeKeyLookupFinds(
+      synthesizePagedQueryHandlerFinds(
+        // `ensureHistoryFind` layers on top of `ensureFindAll` — it reads the `all`
+        // find's gate + `ignoring` stance, so the implicit `all` must exist first.
+        // `applyPolicyReadGates` sits between them: it puts the
+        // `policy { read X requires … }` gate on the injected `all`, which
+        // history then copies.
+        ensureHistoryFind(
+          aggregates,
+          applyPolicyReadGates(
+            // An abstract base's repository node types and lowers its reads
+            // and ends here: its subtypes' own repositories answer them.
+            ensureFindAll(
+              aggregates,
+              ctx.repositories.filter(
+                (r) => !aggregates.some((a) => a.isAbstract && a.name === r.aggregateName),
               ),
-              ctx.policyReadGates,
             ),
-            ctx.payloads,
+            ctx.policyReadGates,
           ),
-          ctx.queryHandlers,
-          ctx.criteria,
-          ctx.retrievals,
+          ctx.payloads,
         ),
-        aggregates,
-        keyLookupReads(ctx),
+        ctx.queryHandlers,
+        ctx.criteria,
+        ctx.retrievals,
       ),
       aggregates,
-      ctx.criteria,
-      bypassReads(ctx),
+      keyLookupReads(ctx),
     ),
     aggregates,
+    ctx.criteria,
+    bypassReads(ctx),
   );
   // Idempotent: drop any synthesized payloads from a prior enrichment pass
   // before re-appending, so `enrich(enrich(m))` deep-equals `enrich(m)`.
@@ -1047,32 +1045,18 @@ export function enrichContext(
     ctx.commandHandlers,
   );
   const projections = ctx.projections.map((p) => enrichProjection(p, aggregates, ctx.payloads));
-  // A handler read that filters on a masked field inherits the mask as a
-  // leading read gate, like the `policy { read … }` gate beside it.
-  const maskScope = {
-    aggregates,
-    repositories,
-    criteria: ctx.criteria,
-    retrievals,
-    domainServices: ctx.domainServices,
-  };
   // The gates a hand-written body answers to: the author's `read` lines, and a
   // deny gate for each built-in none of them names.
   const bodyReadGates = withBuiltinReadDenials(ctx.policyReadGates, aggregates);
-  const queryHandlers = applyMaskHandlerGates(
-    applyHandlerProjectionReadGates(
-      applyHandlerInstanceReadGates(
-        applyHandlerReadGates(ctx.queryHandlers, bodyReadGates, maskScope),
-        ctx.workflows,
-      ),
-      ctx.projections ?? [],
+  const readScope = { aggregates, repositories, domainServices: ctx.domainServices };
+  const queryHandlers = applyHandlerProjectionReadGates(
+    applyHandlerInstanceReadGates(
+      applyHandlerReadGates(ctx.queryHandlers, bodyReadGates, readScope),
+      ctx.workflows,
     ),
-    maskScope,
+    ctx.projections ?? [],
   );
-  const commandHandlers = applyMaskHandlerGates(
-    applyHandlerReadGates(ctx.commandHandlers, bodyReadGates, maskScope),
-    maskScope,
-  );
+  const commandHandlers = applyHandlerReadGates(ctx.commandHandlers, bodyReadGates, readScope);
   // One null rule for an ordinary query predicate (`nullSafeFilter`): a
   // negated or inequality filter on an optional column answers what the same
   // criterion answers in memory, on every SQL path.  Applied to the ordinary
@@ -1090,10 +1074,7 @@ export function enrichContext(
       finds: r.finds.map((f) => (f.filter ? { ...f, filter: nullSafeFilter(f.filter) } : f)),
     })),
     payloads,
-    workflows: applyMaskWorkflowGates(
-      applyWorkflowReadGates(workflows, bodyReadGates, ctx.domainServices),
-      maskScope,
-    ),
+    workflows: applyWorkflowReadGates(workflows, bodyReadGates, ctx.domainServices),
     projections: projections.map((p) =>
       p.query?.filter ? { ...p, query: { ...p.query, filter: nullSafeFilter(p.query.filter) } } : p,
     ),

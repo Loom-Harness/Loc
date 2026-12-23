@@ -30,6 +30,7 @@ import { forEachContextExpr } from "../util/model-exprs.js";
 import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 import { brokerChannelBindings } from "./channel-bindings.js";
 import { type MaskScope, maskScope } from "./mask-scope.js";
+import { projectionMaskReads } from "./projection-mask-reads.js";
 
 /** `log`: the text of a hand-written `inspect`, which every log line and
  *  exception of the row prints, with no caller to ask. */
@@ -68,7 +69,7 @@ export interface Exposure {
   source: string;
   /** The masked fields it accepts the exit of; empty when it waives none and
    *  no other rule asks for it. */
-  waives: string[];
+  waives: readonly string[];
   /** It answers a rule about the field that takes the value (an event log, a
    *  broker), whatever the value was computed from. */
   asked: boolean;
@@ -411,17 +412,30 @@ function emittedInto(ctx: BoundedContextIR, event: string, field: string): ExprI
 
 // ── `exposed(…)` ─────────────────────────────────────────────────────────────
 
+/** Every context of `sys`, to resolve what a projection of `ctx` reads. */
+export const contextsOf = (
+  sys: SystemIR | undefined,
+  ctx: BoundedContextIR,
+): readonly BoundedContextIR[] => sys?.subdomains.flatMap((sd) => sd.contexts) ?? [ctx];
+
 /** Every `exposed(…)` in `ctx`'s bodies, with what it accepts. */
 export function exposures(ctx: BoundedContextIR, sys: SystemIR | undefined): Exposure[] {
   const { waived } = follow(ctx, maskScope(ctx, { forOthers: true }));
+  const waives = new Map<ExprIR, readonly string[]>(
+    [...waived].map(([e, label]) => [e, [...label.keys()]] as const),
+  );
+  for (const p of ctx.projections) {
+    for (const [e, members] of projectionMaskReads(p, ctx, contextsOf(sys, ctx)).waived) {
+      waives.set(e, members);
+    }
+  }
   const asked = new Set<ExprIR>(maskedStateLoggedInClear(ctx).accepted);
   for (const m of sys ? brokerMasks(sys) : []) for (const w of m.writes) asked.add(w);
   const out = new Map<ExprIR, Exposure>();
   forEachContextExpr(ctx, ({ expr, source }) => {
     if (!isExposed(expr) || out.has(expr)) return;
-    const waives = [...(waived.get(expr)?.keys() ?? [])];
     const at = expr.origin ? { origin: expr.origin } : {};
-    out.set(expr, { source, waives, asked: asked.has(expr), ...at });
+    out.set(expr, { source, waives: waives.get(expr) ?? [], asked: asked.has(expr), ...at });
   });
   return [...out.values()];
 }
