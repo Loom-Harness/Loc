@@ -88,6 +88,7 @@ import {
   emitSelectField,
   emitToggle,
 } from "./primitives/inputs.js";
+import { emitInstanceView } from "./primitives/instance-view.js";
 import {
   emitCard,
   emitContainer,
@@ -629,6 +630,15 @@ export const WALKER_PRIMITIVES: Record<string, PrimitiveDef> = {
     admissibleInSource: true,
     tsx: emitModal,
     a11y: { role: "dialog", modal: true, needsName: true, focus: "trap-restore" },
+  },
+  // The state fields of one workflow instance: a `QueryView` ladder around rows,
+  // all native semantics.
+  InstanceView: {
+    group: "layout",
+    admissibleInSource: true,
+    readsOf: true,
+    tsx: emitInstanceView,
+    a11y: "presentational",
   },
   // --- Code / icon primitives ------------------------------------
   CodeBlock: {

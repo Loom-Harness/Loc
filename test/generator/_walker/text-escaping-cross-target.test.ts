@@ -170,6 +170,7 @@ const NON_TEXT_PRIMITIVES: Record<string, string> = {
   // call to escape.  The wire values ride each framework's own interpolation
   // ({} / {{ }} / <%= %>), which escapes them.
   Timeline: "renders wire values, not a text literal",
+  InstanceView: "renders wire values and catalog labels, not a text literal",
   // Attribute-valued media — literal lands in an attr (src/alt), covered by
   // attribute escaping, not the text funnel.
   Image: "literal renders in an attribute, not text position",

@@ -229,6 +229,7 @@ export {
 export { firstNonQueryableNode } from "./checks/shared.js";
 
 import { validateCreatePosition } from "./checks/create-position-checks.js";
+import { validateInstanceViews } from "./checks/instance-view-checks.js";
 import { validateLoweringViolations } from "./checks/lowering-checks.js";
 import { validateOrgSwitch } from "./checks/org-switch-checks.js";
 import { validatePageCalls } from "./checks/page-call-checks.js";
@@ -354,6 +355,7 @@ export function validateLoomModel(
     validateUiReadsServed(sys, diags);
     validatePageCalls(sys, diags);
     validateOrgSwitch(sys, diags);
+    validateInstanceViews(sys, diags);
     validateUnlinkedPages(sys, diags);
     // Every construct × position a deployable's target cannot render, read off
     // the capability table (`src/util/target-capabilities.ts`).

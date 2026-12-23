@@ -20,6 +20,7 @@
 //     the translation runtime on by itself.
 // ---------------------------------------------------------------------------
 
+import { instanceFieldKind } from "../../ir/plan/instance-view.js";
 import type { ExprIR, TypeIR, UiIR } from "../../ir/types/loom-ir.js";
 import { enumPool, findValueObjectInScope, type ScopeEnum } from "../../ir/util/reachable-types.js";
 import { walkExprDeep } from "../../ir/util/walk.js";
@@ -418,6 +419,17 @@ export function implicitModelTextEntries(
           if (agg.operations.some((o) => o.name === ref.member && o.visibility === "public")) {
             out.push(opEntry(agg, ref.member, home, model));
           }
+        }
+      } else if (e.name === "InstanceView") {
+        const of = e.args[(e.argNames ?? []).indexOf("of")];
+        if (of?.kind !== "call" || of.callKind !== "page-api-op") return;
+        const read = model.instanceRead(of.pageApiOp.operationId);
+        for (const f of read?.fields ?? []) {
+          const kind = instanceFieldKind(f.type);
+          if (!read || !kind) continue;
+          // A `Money` shows as one value, so its own fields carry no label.
+          const shown = kind.kind === "money" ? { name: f.name, type: STRING } : f;
+          fieldEntries(read.workflow, shown, read.home, model, out);
         }
       } else if (e.name === "EnumBadge") {
         rendersBadge = true;

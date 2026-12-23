@@ -36,12 +36,9 @@ export const messages = {
   "loom.ui-org-switch-source#operand": (p: { ui: unknown; operand: unknown; expected: unknown }) =>
     `ui '${p.ui}': \`OrgSwitch\` needs \`${p.operand}:\` to name ${p.expected}, as \`<Api>.<handler>\` with no parentheses.`,
   "loom.ui-org-switch-conflict": (p: { ui: unknown }) =>
-    `ui '${p.ui}' places \`OrgSwitch\` with different routes.  A ui has one switcher: give every ` +
-    "`OrgSwitch` the same `mine:` and `others:`.",
+    `ui '${p.ui}' places \`OrgSwitch\` with different routes.  A ui has one switcher: give every \`OrgSwitch\` the same \`mine:\` and \`others:\`.`,
   "loom.ui-org-switch-path-tenant": (p: { ui: unknown; deployable: unknown }) =>
-    `ui '${p.ui}' places \`OrgSwitch\`, but deployable '${p.deployable}' names the tenant in the URL ` +
-    "(`tenant: path`), which the switcher does not drive.  Use `tenant: user.<claim>` or " +
-    '`tenant: header "<name>"`.',
+    `ui '${p.ui}' places \`OrgSwitch\`, but deployable '${p.deployable}' names the tenant in the URL (\`tenant: path\`), which the switcher does not drive.  Use \`tenant: user.<claim>\` or \`tenant: header "<name>"\`.`,
   "loom.link-unknown-page": (p: { link: unknown; ui: unknown }) =>
     `\`${p.link}(…)\` names no page of ui '${p.ui}'.  A link spells the page's path from the ui: ` +
     `\`Board()\` for a page declared in the ui, \`Admin.Users()\` for a page in \`area Admin\`.`,
@@ -565,6 +562,8 @@ export const messages = {
     `404s.  Expose it: add \`pagedRoute(of: <read>)\` (or a \`route GET … -> <handler>\` ` +
     `with no path tokens) to an api the backend \`serves:\`.  (Feliz and Flutter do not ` +
     `reach these reads yet; read the aggregate's \`all\` there.)`,
+  "loom.ui-instance-view-of": (p: { site: unknown }) =>
+    `${p.site}: \`InstanceView\` shows the state of one workflow instance, so its \`of:\` names an api read that answers one: \`InstanceView { of: SalesApi.getShipInstance(id: id) }\`.  That read is a query handler returning \`Ship.instance(…)\`, routed by the api; \`has handlers\` and \`has routes(of: …)\` write both.  Show any other read with \`QueryView\`.`,
   "loom.ui-read-api-shaped": (p: { primitive: unknown; spelling: unknown }) =>
     `\`${p.primitive} { of: ${p.spelling} }\` reads an aggregate or a workflow's instances by name, ` +
     `which this ui's target does not render.  A page there reads an api: \`SalesApi.listOrders(…)\`, ` +
