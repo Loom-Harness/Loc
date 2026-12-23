@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { Metrics } from "../../src/generator/_obs/metrics.js";
 import { HttpSpanAttr, SpanAttr } from "../../src/generator/_obs/tracing.js";
 import { emitObservabilityFiles } from "../../src/platform/hono/shared/observability-builder.js";
+import { BACKEND_PINS } from "../../src/platform/hono/v5/pins.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 
 function walk(dir: string): string[] {
@@ -46,6 +47,9 @@ describe("runtime kit census", () => {
       // The store vocabulary ships with a project that has a store; its
       // verbatim-copy check is below.
       if (f === "platform/store.ts") continue;
+      // `serve()` ships when the route builders register through it (#7877); the
+      // check below pins that nothing ships it.
+      if (f === "platform/route.ts") continue;
       expect(out.get(f), `${f} is not emitted by any kit consumer`).toBe(
         readFileSync(join(root, f), "utf8"),
       );
@@ -66,6 +70,7 @@ describe("runtime kit census", () => {
     expect(files.get("d/platform/store.ts")).toBe(
       readFileSync(join(root, "platform/store.ts"), "utf8"),
     );
+    expect(files.has("d/platform/route.ts")).toBe(false);
   });
 
   it("the kit's metrics and span attributes spell what the neutral catalogs pin", () => {
