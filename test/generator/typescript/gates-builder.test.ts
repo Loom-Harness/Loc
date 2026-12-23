@@ -288,11 +288,11 @@ describe("the generated functions", () => {
     ).toEqual(["Forbidden", "ran"]);
   });
 
-  it("keep a row from being saved while an act on it was not awaited", async () => {
+  it("keep a changed row from being saved while a second act was not awaited", async () => {
     expect(
-      await run(`const o = await order();
-return [await told(() => { orders.shipOrder(as("manager"), db, o, "DHL"); assertSettled(o); })];`),
-    ).toEqual(["shipOrder was not awaited before the row was saved"]);
+      await run(`const once = await orders.shipOrder(as("agent"), db, await order(), "DHL");
+return [await told(() => { orders.archiveOrder(system, db, once); assertSettled(once); })];`),
+    ).toEqual(["archiveOrder was not awaited before the row was saved"]);
   });
 
   it("judge the row and the arguments as they are at the call", async () => {
