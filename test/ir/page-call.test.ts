@@ -12,6 +12,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { pageCallsOf } from "../../src/ir/plan/page-calls.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { diagCodes } from "../_helpers/diagnostics.js";
 import { parseString } from "../_helpers/parse.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -66,9 +67,9 @@ async function lowered(src: string) {
 }
 
 const codes = async (call: string) =>
-  validateLoomModel(await lowered(system(call)))
-    .filter((d) => d.code.startsWith("loom.api-call-"))
-    .map((d) => d.code);
+  diagCodes(validateLoomModel(await lowered(system(call)))).filter((c) =>
+    c.startsWith("loom.api-call-"),
+  );
 
 describe("a page's call on an api operation", () => {
   it("resolves against the api's operation set", async () => {

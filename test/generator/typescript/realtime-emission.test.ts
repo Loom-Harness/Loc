@@ -43,10 +43,11 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
     const files = await generate("test/fixtures/dispatch-sample.ddd");
     const idx = files.get("host/app.ts") ?? "";
     expect(idx).toContain('import {\n  realtimeRoutes,\n  realtimeTee,\n} from "./realtime";');
-    // The fixture's reactors are listeners, durable on node: the outbox wraps
-    // the tee, and the relay re-enters through it.
+    // Only the ephemeral channel carries the fixture's events, so its
+    // reactors are at most once: the tee wraps the in-process dispatcher, with
+    // no outbox around it.
     expect(idx).toContain(
-      "events: DomainEventDispatcher = createOutboxDispatcher(db, realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true, raise: (self) => createOutboxDispatcher(db, realtimeTee(self)) }))),",
+      "events: DomainEventDispatcher = realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true, raise: (self) => realtimeTee(self) })),",
     );
     expect(idx).toContain('app.route("/api/realtime", realtimeRoutes());');
   });

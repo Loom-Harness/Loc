@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
 import { persistedTablesOf } from "../../src/ir/validate/checks/table-name-checks.js";
 import { schemaFromModule } from "../../src/system/migrations-builder.js";
+import { RUNTIME_TABLES } from "../../src/util/runtime-tables.js";
 import { loadExampleModel, repoRoot, toLoomModel } from "../_helpers/index.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { withPlurals } from "../_helpers/plurals.js";
@@ -100,7 +101,12 @@ describe("loom.persisted-table-collision", () => {
 
 // Module-level machinery the builder adds beside the context-owned tables —
 // not derived from any declaration, so not the check's to enumerate.
-const INFRA = new Set(["_outbox", "audit_records", "provenance_records"]);
+const INFRA = new Set([
+  RUNTIME_TABLES.outbox,
+  RUNTIME_TABLES.inbox,
+  "audit_records",
+  "provenance_records",
+]);
 
 /** A fixture exercising every table kind the builder derives from a
  *  declaration: aggregate, entity part, `X id[]` join, `<VO>[]` child table

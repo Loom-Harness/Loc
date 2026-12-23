@@ -4,7 +4,7 @@ system Acme {
     context Orders {
       aggregate Order { customerId: string }
       published event OrderPlaced { orderId: Order id }
-      channel Lifecycle { carries: OrderPlaced }
+      channel Lifecycle { carries: OrderPlaced  retention: ephemeral }
       workflow placeOrder {
         orderId: Order id
         create(orderId: Order id) {

@@ -185,7 +185,7 @@ describe("a hand-written aggregate-shaped read", () => {
     'ui Web { framework: react page Board { route: "/board" body: QueryView { of: Order.all, data: rows => Text { "x" } } } }';
   const codes = async (design: string): Promise<string[]> => {
     const { model } = await parseString(system(read, design));
-    return validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code);
+    return validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code ?? "");
   };
 
   it("is refused on React/shadcn, where a page reads an api", async () => {

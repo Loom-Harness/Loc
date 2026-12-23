@@ -1216,6 +1216,12 @@ capability crud { note: string }
 system S { subdomain M { context C has handlers {
   aggregate Order has crud { code: string }
 } } }`,
+  // A channel with no `retention:` — the knob has no default.
+  "loom.channel-retention-missing": `
+system S { subdomain M { context C {
+  event E { order: string }
+  channel Ch { carries: E  delivery: broadcast }
+} } }`,
   // An OPTIONAL reference collection: the schema has no optional form of a
   // join-table set, and JPA crashed demanding an association for it.
   "loom.collection-field-unpersisted": `
@@ -2418,7 +2424,7 @@ system S {
       operation ping() { emit Pinged { p: id, ssn: ssn } }
     }
     event Pinged is tenantOwned { p: P id  ssn: string }
-    channel Out { carries: Pinged }
+    channel Out { carries: Pinged  retention: ephemeral }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }

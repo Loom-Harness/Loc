@@ -1669,7 +1669,8 @@
               {
                 "$ref": "Shipped"
               }
-            ]
+            ],
+            "retention": "ephemeral"
           },
           {
             "$type": "Projection",
@@ -2053,7 +2054,8 @@
               {
                 "$ref": "Shipped"
               }
-            ]
+            ],
+            "retention": "ephemeral"
           },
           {
             "$type": "Projection",
@@ -2437,7 +2439,8 @@
               {
                 "$ref": "Shipped"
               }
-            ]
+            ],
+            "retention": "ephemeral"
           },
           {
             "$type": "Projection",
@@ -2821,7 +2824,8 @@
               {
                 "$ref": "Shipped"
               }
-            ]
+            ],
+            "retention": "ephemeral"
           },
           {
             "$type": "Projection",
@@ -3205,7 +3209,8 @@
               {
                 "$ref": "Shipped"
               }
-            ]
+            ],
+            "retention": "ephemeral"
           },
           {
             "$type": "Projection",
@@ -3589,7 +3594,8 @@
               {
                 "$ref": "Shipped"
               }
-            ]
+            ],
+            "retention": "ephemeral"
           },
           {
             "$type": "Projection",
@@ -3973,7 +3979,8 @@
               {
                 "$ref": "Shipped"
               }
-            ]
+            ],
+            "retention": "ephemeral"
           },
           {
             "$type": "Projection",
@@ -4357,7 +4364,8 @@
               {
                 "$ref": "Shipped"
               }
-            ]
+            ],
+            "retention": "ephemeral"
           },
           {
             "$type": "Projection",

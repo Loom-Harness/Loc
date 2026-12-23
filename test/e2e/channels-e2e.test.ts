@@ -34,7 +34,7 @@ const ENABLED = process.env.LOOM_CHANNELS_E2E === "1";
 // a duplicated harness.
 //
 // SCOPE, precisely (an owner review caught this claim being wider than the
-// boot): this fixture's `channel Lifecycle { carries: OrderPlaced }` defaults to
+// boot): this fixture's `channel Lifecycle { carries: OrderPlaced  retention: ephemeral }` defaults to
 // `broadcast`/`ephemeral`, so NO event here is durable — `outboxRelay` is false
 // on both deployables and the emitted `host/boot.ts` contains no
 // `createOutboxDispatcher` / `startOutboxRelay` at all.  What this leg proves is
@@ -71,7 +71,7 @@ system Acme {
       // A timer tick, fired on salesApi and consumed only on shipApi: it must
       // ride the broker like any carried event, not the in-process dispatcher.
       published event Beat { order: Order id, at: datetime }
-      channel Lifecycle { carries: [OrderPlaced, Beat] }
+      channel Lifecycle { carries: [OrderPlaced, Beat], retention: ephemeral }
     }
   }
   subdomain Fulfilment {
