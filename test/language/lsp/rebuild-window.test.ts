@@ -13,6 +13,7 @@ import { NodeFileSystem } from "langium/node";
 import { afterAll, describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import { isResource, type Model, type Resource } from "../../../src/language/generated/ast.js";
+import { extractErrors } from "../../_helpers/parse.js";
 
 const SOURCE = `system Shop {
   subdomain Sales {
@@ -52,7 +53,7 @@ async function rebuildWith(
   await DocumentBuilder.update([doc.uri], []);
   hook.dispose();
   expect(requests).toBe(1);
-  return (doc.diagnostics ?? []).filter((d) => d.severity === 1).map((d) => d.message);
+  return extractErrors(doc.diagnostics);
 }
 
 const resourceOf = (doc: LangiumDocument): Resource =>
