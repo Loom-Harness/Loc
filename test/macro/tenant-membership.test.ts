@@ -80,8 +80,18 @@ const HAND = `
       event MemberUserErased { erasure: MemberErasure id  user: string }
       criterion MemberOfUser(u: string) of Member = user == u
       criterion ActiveMemberOfUser(u: string) of Member = user == u && status == MemberStatus.active
-      queryHandler MyMemberships(): Member[] {
-        let r = Member.all(ActiveMemberOfUser(currentUser.id)) ignoring tenantOwned
+      projection MyOrg {
+        org: Org id
+        name: string?
+        role: string
+        from Member as m
+        where m.user == currentUser.id && m.status == active
+        ignoring tenantOwned
+        join Org as o on m.tenantId
+        select org = m.tenantId, name = o.name, role = m.role
+      }
+      queryHandler MyMemberships(): MyOrg[] {
+        let r = MyOrg.all()
         return r
       }
       workflow MemberEraseEverywhere {

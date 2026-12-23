@@ -155,6 +155,13 @@ export type PostFreezeConstruct =
    *  session of a ui behind `auth: ui` through the generated session module
    *  (`src/ir/util/sign-out-effect.ts`). */
   | "effect:signOut@action"
+  /** The tenant switcher \`OrgSwitch {}\` in a page, component or frame
+   *  (\`src/ir/plan/org-switch.ts\`). */
+  | "primitive:OrgSwitch@body"
+  /** A link from a ui with a tenant switcher to a link-only route: the URL
+   *  carries the tenant in the query, which the route reads
+   *  (\`src/ir/plan/link-tenant.ts\`). */
+  | "param:linkTenant@route"
   /** A `send` route's binding block (`{ payload: raw body, signature: header
    *  "X-Signature" }`): the route reads the bound fields off the raw body and
    *  the headers (`routedParamSource`, `src/ir/util/routed-handler.ts`). */
@@ -261,6 +268,8 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "markup:frame@ui",
   "read:queryProjection@queryHandler",
   "effect:signOut@action",
+  "primitive:OrgSwitch@body",
+  "param:linkTenant@route",
   "binding:send@route",
   "reply:route@api",
   "type:bytes@record",
