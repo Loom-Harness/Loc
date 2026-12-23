@@ -12,6 +12,7 @@ import {
   workflowRunsInTransaction,
 } from "../../../ir/plan/index.js";
 import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
+import { sendsIn } from "../../../ir/plan/workflow-sends.js";
 import {
   isScalarVariant,
   typeKey,
@@ -1332,6 +1333,10 @@ export function renderJavaWorkflows(
     const result = commandCreateResult(wf);
     const er = commandCreateEntryResult(wf);
     const selfResult = isWorkflowSelfType(wf, result?.type);
+    const subject = er?.match?.subject;
+    const sentSubject =
+      subject?.kind === "ref" &&
+      sendsIn(wf.statements).some((send) => send.result?.name === subject.name);
     const resultLines =
       er && result?.type.kind === "union"
         ? [
@@ -1342,6 +1347,8 @@ export function renderJavaWorkflows(
               (e) => renderJavaExpr(e, bodyRenderCtx),
               (n) => boundLocal(bodyRenderCtx, n),
               (u, tag) => {
+                // A sent handler answers its wire union, declared beside this class.
+                if (sentSubject) return `${u}Response_${tag}`;
                 const pkg = bodyRenderCtx.unionPkgOf?.(u);
                 return pkg ? javaRef(pkg, `${u}_${tag}`) : `${u}_${tag}`;
               },
