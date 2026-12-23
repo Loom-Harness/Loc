@@ -368,6 +368,21 @@ function relayRevivedValueObjects(
     .sort();
 }
 
+/** The enums the relay's reviver casts `durable`'s event fields to: the names
+ *  its revived fields spell as a type. */
+function relayRevivedEnums(
+  durable: ReadonlySet<string>,
+  contexts: readonly BoundedContextIR[],
+): string[] {
+  // Without its string literals: a field may share an enum's name.
+  const text = blankTsLiterals(
+    [...durable].map((t) => reviveEventTs(t, "payload", contexts)).join("\n"),
+  );
+  return [...new Set(contexts.flatMap((c) => enumPool(c)).map((e) => e.name))]
+    .filter((n) => new RegExp(`(?<![.\\w])${n}\\b(?!:)`).test(text))
+    .sort();
+}
+
 /** The principal a sent command's gate is checked against: the caller's user
  *  for a body a command starts, the system principal for a reaction
  *  (`sendPrincipal`).  Spelled as the `currentUser` binding of that body. */
@@ -3824,7 +3839,10 @@ function buildProducerOutboxFile(
   out.push(...emitDispatcherFactory(new Map(), usingMikro));
   out.push("");
   out.push(...emitOutboxMachinery(tables, durable, usingMikro, carriesOrigin, delivery, [ctx]));
-  const revived = relayRevivedValueObjects(durable, [ctx]);
+  const revived = [
+    ...relayRevivedValueObjects(durable, [ctx]),
+    ...relayRevivedEnums(durable, [ctx]).map((n) => `type ${n}`),
+  ];
   if (revived.length > 0) {
     out.splice(
       out.indexOf(""),
