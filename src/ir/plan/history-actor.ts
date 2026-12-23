@@ -30,7 +30,8 @@
 // HMAC-SHA256 over `<viewed tenant> NUL <user id>`, keyed by the server secret
 // named by `HISTORY_PSEUDONYM.keyEnv`, prefixed `HISTORY_PSEUDONYM.prefix`: the
 // same user is the same id for one tenant and a different one for another, and
-// the id says nothing about the user without the key.
+// the id says nothing about the user without the key.  While the key is unset
+// the id is null: the actor is hidden outright and the read still answers.
 //
 // The viewed tenant is the tenant that owns the viewed row (`auditRowTenant`);
 // an audited aggregate outside tenancy has none and keeps the stored copy.

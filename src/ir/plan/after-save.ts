@@ -8,7 +8,8 @@
 //     announced right after that save;
 //   - saved by an enclosing list (a loop calls an operation on a row loaded
 //     ahead of it): the write may run any number of times before its one save,
-//     so each run queues its announcement and the save drains the queue;
+//     so each run queues its announcement and the save drains the queue.  Such a
+//     write's `after` is the state its own run left, never a later run's;
 //   - saved only in arms of a following `match` (an operation whose result can
 //     be an error): announced in each arm that saves it, and in no other.
 //
