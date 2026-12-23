@@ -47,6 +47,12 @@ export const messages = {
     `Context '${p.here}' subscribes to both '${p.first}.${p.name}' and '${p.context}.${p.name}'. ` +
     `A subscription is matched by the bare name '${p.name}', so a handler for one would run for the other. ` +
     `Rename one of the two events.`,
+  "loom.foreign-name-clash#hosted-events": (
+    p: Record<"name" | "deployable" | "listener" | "context" | "other", unknown>,
+  ) =>
+    `Deployable '${p.deployable}' hosts '${p.listener}', which listens to '${p.context}.${p.name}', ` +
+    `and also handles '${p.other}.${p.name}'. An event is matched there by the bare name '${p.name}', ` +
+    `so '${p.listener}'s listener would run for both. Rename one of the two events.`,
   "loom.foreign-name-clash#ui-events": (p: {
     name: unknown;
     ui: unknown;
