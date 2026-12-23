@@ -4,11 +4,18 @@
 // when it is wrong: where the registry's tenancy filter may be dropped.
 
 import { describe, expect, it } from "vitest";
-import { orgAdmission } from "../../../src/ir/plan/org-admission.js";
+import { admitsNobody, orgAdmission } from "../../../src/ir/plan/org-admission.js";
 import { tenantSourceOf } from "../../../src/ir/plan/tenant-source.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
 
-const model = (o: { tenant: string; member: boolean; hosts?: string }): string => `
+interface Shape {
+  tenant: string;
+  member: boolean;
+  hosts?: string;
+  /** A rule reads every org's registry row. */
+  rung?: boolean;
+}
+const model = (o: Shape): string => `
 system S {
   roles { admin grants [manage] }
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
@@ -19,6 +26,7 @@ system S {
     context People has handlers {
       aggregate Org { name: string }
       aggregate Note is tenantOwned has crud { text: string }
+      ${o.rung ? 'policy { allow on Org when currentUser.tenantId == "root" }' : ""}
       ${o.member ? "policy Readers(): bool = currentUser.email != null\n      aggregate Member is tenantOwned { }" : ""}
     }
     context Other has handlers { aggregate Task is tenantOwned has crud { text: string } }
@@ -43,7 +51,7 @@ language D {
   term MemberEraseEverywhere { plural: MemberEraseEverywheres }
 }`;
 
-async function admission(o: Parameters<typeof model>[0]) {
+async function admission(o: Shape) {
   const loom = await buildLoomModel(model(o));
   const sys = loom.systems[0]!;
   const dep = sys.deployables[0]!;
@@ -69,5 +77,19 @@ describe("org admission", () => {
     expect(
       await admission({ tenant: "user.tenantId", member: false, hosts: "Other" }),
     ).toBeUndefined();
+  });
+
+  it("nobody enters a named org with neither a membership nor a rule over the registry", async () => {
+    const nobody = async (o: Shape): Promise<boolean> => {
+      const sys = (await buildLoomModel(model(o))).systems[0]!;
+      const dep = sys.deployables[0]!;
+      return admitsNobody(sys, dep.contextNames, tenantSourceOf(sys, dep));
+    };
+    for (const tenant of ['header "x-tenant"', 'path "org"']) {
+      expect(await nobody({ tenant, member: false }), tenant).toBe(true);
+      expect(await nobody({ tenant, member: true }), tenant).toBe(false);
+      expect(await nobody({ tenant, member: false, rung: true }), tenant).toBe(false);
+    }
+    expect(await nobody({ tenant: "user.tenantId", member: false })).toBe(false);
   });
 });
