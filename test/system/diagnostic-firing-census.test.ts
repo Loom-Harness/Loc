@@ -3073,6 +3073,19 @@ system P {
   "loom.markup-primitive-in-collection-lambda": uiPage(
     `QueryView { of: Item.all, data: rows => Stack { rows.map(i => Card { Text { i.sku } }) } }`,
   ),
+  // A value computed from a masked field in a handler's result.
+  "loom.mask-flow": `
+system S {
+  user { id: string  role: string }
+  subdomain M { context C has handlers {
+    aggregate P has crud { cost: int? mask unless currentUser.role == "a" }
+    query Q { p: P id }
+    queryHandler H(q: Q): int? { let p = P.get(q.p)  return p.cost }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
+}`,
   "loom.mask-unless-not-bool": orderTypes("masked: string  mask unless total"),
   "loom.match-duplicate-variant": unionMatch(
     `Order o => { message := o.code }, Order p => { message := p.code }, NotFound => { message := "" }`,
@@ -3117,19 +3130,6 @@ system P {
     }
    `),
   "loom.member-not-callable": orderOps("operation p() { tag.label() }"),
-  // A value computed from a masked field in a handler's result.
-  "loom.mask-flow": `
-system S {
-  user { id: string  role: string }
-  subdomain M { context C has handlers {
-    aggregate P has crud { cost: int? mask unless currentUser.role == "a" }
-    query Q { p: P id }
-    queryHandler H(q: Q): int? { let p = P.get(q.p)  return p.cost }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
-}`,
   // An invented member on a receiver the LANGUAGE layer types as `unknown`
   // (a `let` bound from a list literal), so the AST member check stands down
   // and only the IR backstop sees it. Before #3133 node emitted `…[0].nope`.

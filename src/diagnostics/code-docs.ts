@@ -87,6 +87,7 @@ export const CODE_DOCS_FAMILIES = {
   tenancy,
   persistence,
   projection,
+  mask,
   migration,
   snapshot,
   routes,
