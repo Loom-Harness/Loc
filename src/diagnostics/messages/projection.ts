@@ -201,6 +201,18 @@ export const messages = {
     `projection '${p.name}' select '${p.field}' is a 'duration' (a 'datetime - datetime' ` +
     `span), and a duration is expression-only: it has no column and no wire form on any ` +
     `backend.  Select the two datetimes instead and compute the span where it is read.`,
+  "loom.projection-select-optional": (p: { name: unknown; field: unknown; type: unknown }) =>
+    `projection '${p.name}': 'select ${p.field} = …' can be absent, but the row declares ` +
+    `'${p.field}: ${p.type}' required, so a source row without a value has no answer. Give it a ` +
+    `fallback ('select ${p.field} = … ?? <value>'), or declare '${p.field}: ${p.type}?'.`,
+  "loom.projection-select-optional#group-key": (p: {
+    name: unknown;
+    field: unknown;
+    type: unknown;
+  }) =>
+    `projection '${p.name}': 'select ${p.field} = …' is a grouping key that can be absent, but the ` +
+    `row declares '${p.field}: ${p.type}' required, so the group of rows without a value has no ` +
+    `answer. Declare '${p.field}: ${p.type}?'.`,
   "loom.projection-aggregate-arity#count": (p: { name: unknown; field: unknown }) =>
     `projection '${p.name}': 'select ${p.field} = count(…)' passes a column to 'count', which ` +
     `takes none — 'count()' counts the rows (per group under 'group by'), never the values of ` +
@@ -244,6 +256,21 @@ export const messages = {
     `projection '${p.name}' declares both 'keyed by ${p.correlationField}' and ` +
     `'group by'. A grouped projection's rows ARE the groups (one per distinct ` +
     `key combination), not id-keyed entities — drop the 'keyed by'.`,
+  "loom.projection-join-key-mismatch": (p: {
+    name: unknown;
+    aggregate: unknown;
+    alias: unknown;
+    type: unknown;
+  }) =>
+    `projection '${p.name}': 'join ${p.aggregate} as ${p.alias}' loads each ${p.aggregate} by its id, ` +
+    `but the 'on' key is a '${p.type}'. Join on a field declared '${p.aggregate} id'.`,
+  "loom.projection-join-key-mismatch#shape": (p: {
+    name: unknown;
+    aggregate: unknown;
+    alias: unknown;
+  }) =>
+    `projection '${p.name}': 'join ${p.aggregate} as ${p.alias}' loads each ${p.aggregate} by its id, ` +
+    `but the 'on' key is a computed value. Join on a field declared '${p.aggregate} id'.`,
   "loom.projection-groupby-join-invalid": (p: { name: unknown }) =>
     `projection '${p.name}': 'join' and 'group by' don't compose — a join is a ` +
     `by-id bulk load AFTER the query, so its columns can't participate in the SQL ` +

@@ -243,6 +243,68 @@ describe("projection comprehension — validation gates", () => {
     expect(codes).not.toContain("loom.projection-where-not-queryable");
   });
 
+  it.each([
+    ["a field that is not an id", "Customer", "o.lineCount"],
+    ["the id of another aggregate", "Customer", "o.id"],
+    ["an id read off an earlier join's row", "Order", "c.id"],
+    ["a computed value", "Customer", "(o.lineCount > 1 ? o.customerId : o.customerId)"],
+  ])("refuses a join key that is %s", async (_, aggregate, key) => {
+    const codes = await projectionErrorCodes(`
+      projection Joined {
+        orderId: Order id
+        from Order as o
+        join Customer as c on o.customerId
+        join ${aggregate} as x on ${key}
+        select orderId = o.id
+      }
+    `);
+    expect(codes).toContain("loom.projection-join-key-mismatch");
+  });
+
+  it("admits one aggregate joined under two aliases", async () => {
+    const codes = await projectionErrorCodes(`
+      projection Joined {
+        orderId: Order id
+        from Order as o
+        join Customer as c on o.customerId
+        join Customer as x on c.id
+        select orderId = o.id
+      }
+    `);
+    expect(codes).not.toContain("loom.projection-join-key-mismatch");
+  });
+
+  // A tenant row's `tenantId` holds its registry row's id as a string.
+  it.each([
+    ["admits the registry joined on a row's tenantId", "Org", "n.tenantId", false],
+    ["refuses another aggregate joined on it", "Tag", "n.tenantId", true],
+    ["refuses the registry joined on another string", "Org", "n.text", true],
+    ["refuses a tenantId an author declared on shared data", "Org", "n.tenantId", true, "Shared"],
+  ])("%s", async (_, aggregate, key, refused, source = "Note") => {
+    const { model } = await parseString(
+      `system S {
+        user { id: guid  tenantId: string }
+        subdomain M {
+          tenancy using Org
+          context C has handlers {
+            aggregate Org has crud { name: string }
+            aggregate Tag is crossTenant has crud { name: string }
+            aggregate Note is tenantOwned has crud { text: string }
+            aggregate Shared is crossTenant has crud { text: string  tenantId: string }
+            projection Notes { text: string  org: string
+              from ${source} as n
+              join ${aggregate} as x on ${key}
+              select text = n.text, org = x.name
+            }
+          }
+        }
+      }`,
+      { validate: false },
+    );
+    const codes = validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code);
+    expect(codes.includes("loom.projection-join-key-mismatch")).toBe(refused);
+  });
+
   it("leaves today's folded projection untouched (no comprehension diagnostics)", async () => {
     const codes = await projectionErrorCodes(`
       projection OrderBook keyed by order {
@@ -269,10 +331,12 @@ describe("projection comprehension — Hono emission", () => {
       "const customerById = new Map((await customerRepo.findManyByIds(rows.map((r) => r.customerId)))",
     );
     // …and the `select customerName = c.name` reads through the loaded map —
-    // LEFT-JOIN shape (wave 1, G2667-D3): the lookup is bound once per row and
+    // LEFT-JOIN shape (wave 1, G2667-D3): the lookup is made once per row and
     // an absent join target fills the field with null instead of throwing.
-    expect(qp).toContain("const __j0 = customerById.get(r.customerId as string);");
-    expect(qp).toContain("customerName: __j0 === undefined ? null : __j0.name");
+    expect(qp).toContain("ordersViewWire(r, customerById.get(r.customerId as string))");
+    const wire = dotnetFile(files, "host/query-projections.wire.ts");
+    expect(wire).toContain("__j0: Customer | undefined,");
+    expect(wire).toContain("customerName: __j0 === undefined ? null : __j0.name");
     // The synthesised find lands on the Order repository.
     const repo = dotnetFile(files, "/order.repository.ts");
     expect(repo).toContain("async ordersView(): Promise<Order[]>");

@@ -13,6 +13,7 @@ import {
   NEUTRAL_NAME,
   NEUTRAL_TYPE,
   nameModel,
+  slotTakes,
 } from "./names.js";
 import { type Project, type ProjectKind, TypeChecker } from "./typecheck.js";
 
@@ -178,7 +179,9 @@ export async function sweepNames(
     const prefix = idOf(slot, "");
     const failing = known.filter((id) => id.startsWith(prefix) && mine(id));
     alone.push(...failing.map((id) => single(id.slice(prefix.length))));
-    const names = isTypeSlot(slot) ? harvested.types : harvested.values;
+    const names = (isTypeSlot(slot) ? harvested.types : harvested.values).filter((n) =>
+      slotTakes(slot, n),
+    );
     const rest = names.filter((n) => mine(idOf(slot, n)) && !failing.includes(idOf(slot, n)));
     for (let i = 0; i < rest.length; i += NAMES_PER_MODEL) {
       const group = rest.slice(i, i + NAMES_PER_MODEL);

@@ -37,7 +37,7 @@ import { canonicalIsoExpr } from "./repository-wire-builder.js";
 export const RAW_INSTANT_FN = "__wireInstant";
 
 /** A reference to the emitted helper: a file that calls it declares it. */
-export const RAW_INSTANT = ref(tsLocal(RAW_INSTANT_FN));
+const RAW_INSTANT = ref(tsLocal(RAW_INSTANT_FN));
 
 /** Does a wire field of this type arrive off a raw persistence row as a JS
  *  `Date` (or an array of them)?  `optional` is unwrapped because a read-model

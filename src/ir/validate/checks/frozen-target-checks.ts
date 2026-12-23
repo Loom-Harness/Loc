@@ -80,6 +80,7 @@ import { bytesType } from "../../util/bytes-type.js";
 import { realtimeEventTypes } from "../../util/channels.js";
 import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
+import { chainsJoins } from "../../util/join-read.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
 import { registryContextName } from "../../util/org-context.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
@@ -606,6 +607,15 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           source: `${ctx.name}/projection/${p.name}`,
           origin: p.origin,
         })),
+  },
+  "join:chained@projection": {
+    label: "a `join` keyed on an earlier join's row",
+    backend: (ctx) =>
+      ctx.projections.filter(chainsJoins).map((p) => ({
+        what: `projection '${ctx.name}.${p.name}'`,
+        source: `${ctx.name}/projection/${p.name}`,
+        origin: p.origin,
+      })),
   },
   "aggregate:builtin@context": {
     label: "the built-in aggregates (`DeadLetter`, `AuditEntry`)",

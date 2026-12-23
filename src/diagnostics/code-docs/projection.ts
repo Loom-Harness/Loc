@@ -25,11 +25,13 @@ export const anchors: Readonly<Record<string, string>> = {
     "10-repositories-and-queries.md#folded--keyed-by--one-event",
   "loom.projection-field-no-start": "10-repositories-and-queries.md#folded--keyed-by--one-event",
   "loom.projection-select-duration": "04-type-system.md#duration--expression-only",
+  "loom.projection-select-optional": "10-repositories-and-queries.md#query-time--from--select-",
   "loom.projection-aggregate-arg-not-columnar": "10-repositories-and-queries.md#grouped--group-by",
   "loom.projection-money-sum-mixed-currency": "10-repositories-and-queries.md#grouped--group-by",
   "loom.projection-aggregate-arity":
     "10-repositories-and-queries.md#whole-table-aggregation--the-singleton",
   "loom.projection-aggregate-type-mismatch": "10-repositories-and-queries.md#grouped--group-by",
+  "loom.projection-join-key-mismatch": "10-repositories-and-queries.md#query-time--from--select-",
   "loom.projection-groupby-join-invalid": "10-repositories-and-queries.md#grouped--group-by",
   "loom.projection-groupby-key-not-columnar": "10-repositories-and-queries.md#grouped--group-by",
   "loom.projection-groupby-keyed-invalid": "10-repositories-and-queries.md#grouped--group-by",
