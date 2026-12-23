@@ -17,6 +17,7 @@ import { type AstNode, AstUtils } from "langium";
 import { composedFor } from "./composed-roots.js";
 import type { Aggregate, LayoutEntry, Model, Resource, ShapeEntry } from "./generated/ast.js";
 import { isBoundedContext, isModel, isResource, isSystem } from "./generated/ast.js";
+import { menuValue } from "./validators/value-menus.js";
 
 export type SavingShapeName = "relational" | "embedded" | "document";
 export type InheritanceLayoutName = "sharedTable" | "ownTable";
@@ -51,8 +52,8 @@ function layoutFromBindings(bindings: readonly Resource[], aggName: string): Dec
   let shapeEntry: ShapeEntry | undefined;
   let layoutEntry: LayoutEntry | undefined;
   for (const b of bindings) {
-    shapeEntry ??= b.shapes.find((e) => e.aggregate === aggName);
-    layoutEntry ??= b.layouts.find((e) => e.aggregate === aggName);
+    shapeEntry ??= b.shapes.find((e) => e.aggregate === aggName && menuValue(e, "shape"));
+    layoutEntry ??= b.layouts.find((e) => e.aggregate === aggName && menuValue(e, "layout"));
   }
   return {
     ...(shapeEntry ? { shape: shapeEntry.shape as SavingShapeName, shapeEntry } : {}),

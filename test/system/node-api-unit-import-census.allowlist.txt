@@ -670,6 +670,11 @@ java-shadowed-type-names.ddd d/books-api/routes.ts repository books/deadLetter.r
 java-shadowed-type-names.ddd d/books-api/routes.ts repository books/embedded.repository
 java-shadowed-type-names.ddd d/books-api/routes.ts repository books/holder.repository
 java-shadowed-type-names.ddd d/books-api/routes.ts repository books/ledger.repository
+keyword-named-members.ddd d/words-api/origins.routes.ts repository lexicon/origins.repository
+keyword-named-members.ddd d/words-api/routes.ts host-schema host/schema
+keyword-named-members.ddd d/words-api/routes.ts repository lexicon/origins.repository
+keyword-named-members.ddd d/words-api/routes.ts repository lexicon/verbs.repository
+keyword-named-members.ddd d/words-api/verbs.routes.ts repository lexicon/verbs.repository
 lifecycle-guard-scaffolded.ddd d/warehouse-api/crate.routes.ts aggregate warehouse/crate
 lifecycle-guard-scaffolded.ddd d/warehouse-api/crate.routes.ts host-schema host/schema
 lifecycle-guard-scaffolded.ddd d/warehouse-api/crate.routes.ts repository warehouse/crate.repository
@@ -690,6 +695,9 @@ list-equality.ddd d/bags-api/routes.ts repository bags/bag.repository
 managed-seeds.ddd d/desk-api/routes.ts host-schema host/schema
 managed-seeds.ddd d/desk-api/routes.ts repository desk/ticket.repository
 managed-seeds.ddd d/desk-api/ticket.routes.ts repository desk/ticket.repository
+mask-gates.ddd d/people-api/emp.routes.ts repository staff/emp.repository
+mask-gates.ddd d/people-api/routes.ts host-schema host/schema
+mask-gates.ddd d/people-api/routes.ts repository staff/emp.repository
 mask-handler-results.ddd d/people-api/employee.routes.ts repository staff/employee.repository
 mask-handler-results.ddd d/people-api/routes.ts handler-impl staff/x-either-handler-impl
 mask-handler-results.ddd d/people-api/routes.ts handler-impl staff/x-first-handler-impl
@@ -981,6 +989,13 @@ projection-groupby.ddd d/orders-api/routes.ts repository orders/order.repository
 projection-implicit-sub.ddd d/orders-api/order.routes.ts repository orders/order.repository
 projection-implicit-sub.ddd d/orders-api/routes.ts host-schema host/schema
 projection-implicit-sub.ddd d/orders-api/routes.ts repository orders/order.repository
+projection-join-chain.ddd d/orders-api/order.routes.ts repository orders/order.repository
+projection-join-chain.ddd d/orders-api/person.routes.ts repository orders/person.repository
+projection-join-chain.ddd d/orders-api/region.routes.ts repository orders/region.repository
+projection-join-chain.ddd d/orders-api/routes.ts host-schema host/schema
+projection-join-chain.ddd d/orders-api/routes.ts repository orders/order.repository
+projection-join-chain.ddd d/orders-api/routes.ts repository orders/person.repository
+projection-join-chain.ddd d/orders-api/routes.ts repository orders/region.repository
 projection-join.ddd d/orders-api/customer.routes.ts repository orders/customer.repository
 projection-join.ddd d/orders-api/order.routes.ts repository orders/order.repository
 projection-join.ddd d/orders-api/routes.ts host-schema host/schema

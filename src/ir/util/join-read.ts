@@ -1,3 +1,4 @@
+import type { ExprIR } from "../types/expr.js";
 import type { ProjectionIR } from "../types/projection.js";
 import { walkExprDeep } from "./walk.js";
 
@@ -30,4 +31,25 @@ export function joinReadFieldNames(proj: ProjectionIR): ReadonlySet<string> {
     });
   }
   return names;
+}
+
+/** The earlier join whose row a join's key is read off (`join Region as r on
+ *  c.region`), by alias; undefined for a key on the source row.  `aliases` are
+ *  the joins declared before it. */
+export function chainedJoinAlias(
+  idRef: ExprIR,
+  aliases: { has(alias: string): boolean },
+): string | undefined {
+  let from: string | undefined;
+  walkExprDeep(idRef, (e) => {
+    if (e.kind === "ref" && aliases.has(e.name)) from = e.name;
+  });
+  return from;
+}
+
+/** True when a join of `proj` reads its key off another join's row. */
+export function chainsJoins(proj: ProjectionIR): boolean {
+  const joins = proj.query?.joins ?? [];
+  const aliases = new Set(joins.map((j) => j.alias));
+  return joins.some((j) => chainedJoinAlias(j.idRef, aliases) !== undefined);
 }
