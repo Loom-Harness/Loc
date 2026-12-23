@@ -188,19 +188,19 @@ export function handlerFor(ctx: CommandBusContext, record: string): HandlerBindi
  *  with its one handler, in the order the records are declared.  A record
  *  without exactly one handler has no entry. */
 export function busEntries(ctx: CommandBusContext): HandlerBinding[] {
-  // Grouped once: a context's bindings do not depend on the record asked for,
-  // so rebuilding them per record would cost records x handlers.
+  // One scan of the context's catchers, not one per record: every emitter asks
+  // for entries per handler and per route, so a per-record scan is cubic.
   const byRecord = new Map<string, HandlerBinding[]>();
   for (const b of bindings(ctx)) {
-    const same = byRecord.get(b.record);
-    if (same) same.push(b);
+    const all = byRecord.get(b.record);
+    if (all) all.push(b);
     else byRecord.set(b.record, [b]);
   }
   const out: HandlerBinding[] = [];
   for (const p of ctx.payloads as readonly PayloadIR[]) {
     if (p.kind !== "command" && p.kind !== "query") continue;
-    const caught = byRecord.get(p.name);
-    if (caught?.length === 1 && caught[0].kind === p.kind) out.push(caught[0]);
+    const all = byRecord.get(p.name);
+    if (all?.length === 1 && all[0]!.kind === p.kind) out.push(all[0]!);
   }
   return out;
 }

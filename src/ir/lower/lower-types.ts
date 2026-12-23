@@ -29,7 +29,6 @@ import type {
 import {
   isActionType,
   isAggregate,
-  isBoundedContext,
   isContainment,
   isDerivedProp,
   isDomainService,
@@ -48,7 +47,6 @@ import {
   isProjection,
   isProperty,
   isSlotType,
-  isSubdomain,
   isSystem,
   isValueObject,
   isWorkflow,
@@ -730,18 +728,24 @@ export function findEventByName(env: Env, name: string): EventDecl | undefined {
   // (checked above), else walk the enclosing system's other contexts.
   let node: AstNode | undefined = env.ctx.$container;
   while (node && !isSystem(node)) node = node.$container;
-  if (!node) return undefined;
-  // An event is declared only as a context member, and a context only in a
-  // system or a subdomain.  Lowering asks this for every parameter type, so it
-  // reads those lists in document order and never walks into a handler body.
-  for (const m of node.members) {
-    const contexts = isBoundedContext(m) ? [m] : isSubdomain(m) ? m.contexts : [];
-    for (const ctx of contexts) {
-      const found = ctx.members.find((c): c is EventDecl => isEventDecl(c) && c.name === name);
-      if (found) return found;
+  return node ? systemEvents(node).get(name) : undefined;
+}
+
+/** Every event of a system by name, the first declaration winning.  Indexed
+ *  once per system: a type reference that names no local declaration asks, and
+ *  walking the whole tree each time dominates lowering a large model. */
+const eventsBySystem = new WeakMap<AstNode, ReadonlyMap<string, EventDecl>>();
+function systemEvents(system: AstNode): ReadonlyMap<string, EventDecl> {
+  let index = eventsBySystem.get(system);
+  if (!index) {
+    const built = new Map<string, EventDecl>();
+    for (const found of AstUtils.streamAllContents(system).filter(isEventDecl)) {
+      if (!built.has(found.name)) built.set(found.name, found);
     }
+    eventsBySystem.set(system, built);
+    index = built;
   }
-  return undefined;
+  return index;
 }
 
 /** Look up a context-level `payload` declaration (payload / command / query /
