@@ -478,38 +478,6 @@ The match must be exhaustive — an `else`, or a variant form naming every
 variant of its subject.  A case with no arm has no variant to answer, so the
 operation is refused (`loom.union-return-match-nonexhaustive`).
 
-A routed handler or workflow `create` answering `T or E` tags its arms the
-same way.  An arm may hold another `match`, or a name whose type is itself a
-union, which is re-dispatched on its own variants; both render on node only.
-An arm whose variant cannot be told (a union-typed call) is refused under the
-same code.
-
-```ddd
-queryHandler Find(code: string): string or OutOfStock {
-  let r = Shelf.reserve(code, 1)            // Reserved or OutOfStock
-  return match r {
-    Reserved ok => ok.code,
-    OutOfStock gone => gone
-  }
-}
-```
-
-```ts
-// node — <context>/dispatch.ts
-switch (r.type) {
-  case "Reserved": {
-    const ok = r;
-    handlerResult = { type: "string", value: ok.code };
-    break;
-  }
-  case "OutOfStock": {
-    const gone = r;
-    handlerResult = { type: "OutOfStock", ...(gone as Record<string, unknown>) };
-    break;
-  }
-}
-```
-
 ### Matching a union in a backend body
 
 The statement `match` runs statements per variant in an operation / `create` /

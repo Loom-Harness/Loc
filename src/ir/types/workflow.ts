@@ -4,11 +4,6 @@ import type { OriginRef } from "./origin.js";
 import type { Sourced, TypeIR } from "./types.js";
 import type { WorkflowStmtIR } from "./workflow-stmt.js";
 
-/** The declared variant of one answered value of a `T or E` result, or — where
- *  the value is a `match` — one entry per arm, then its `else`, each tagged the
- *  same way. */
-export type ReturnTag = string | ReturnTag[];
-
 /** SQL-92 isolation levels — optional on `transactional` workflows.
  *  When omitted, the connection's default level applies (Postgres
  *  defaults to `readCommitted`). */
@@ -150,7 +145,7 @@ export interface CommandHandlerIR extends Answering {
    *  `match` over the same subject — the value is answered after the body.
    *  Read through `entryResult` (src/ir/util/entry-result.ts).  Empty when
    *  the result declares no expected failure. */
-  returnTags: ReturnTag[];
+  returnTags: string[];
 }
 
 /** A top-level `queryHandler name(params): T { … }` application-layer member
@@ -180,7 +175,7 @@ export interface QueryHandlerIR extends Answering {
    *  `match` over the same subject — the value is answered after the body.
    *  Read through `entryResult` (src/ir/util/entry-result.ts).  Empty when
    *  the result declares no expected failure. */
-  returnTags: ReturnTag[];
+  returnTags: string[];
 }
 
 /** A workflow starter declared via `create [name](params) [by <expr>] { … }`
@@ -207,7 +202,7 @@ export interface CreateIR extends Answering, Correlated {
    *  `match` over the same subject — the value is answered after the body.
    *  Read through `entryResult` (src/ir/util/entry-result.ts).  Empty when
    *  the result declares no expected failure. */
-  returnTags: ReturnTag[];
+  returnTags: string[];
 }
 
 /** A `on(e: Event) [by <expr>] { … }` reactor on a workflow — an extrinsic

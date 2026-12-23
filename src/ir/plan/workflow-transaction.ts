@@ -52,7 +52,7 @@ import type {
 import { durableEventTypes } from "../util/channels.js";
 import { resolveWorkflowIsolation } from "../util/resolve-datasource.js";
 import { workflowEmits } from "../util/walk.js";
-import { commandCreateEntryResult, commandStarts } from "../util/workflow-command-route.js";
+import { commandCreateEntryResult } from "../util/workflow-command-route.js";
 import { bodyWriteScopeGuards, writeScopeContext } from "../util/write-scope-guards.js";
 import { sentRecord } from "./command-bus.js";
 import { workflowClaims } from "./consumer-inbox.js";
@@ -81,14 +81,11 @@ export function workflowRequiresTransaction(
    *  own, so it does not make the body transactional. */
   sys?: SystemIR,
 ): "entry-result" | "write-scope-recheck" | "command-send" | undefined {
-  const starts = commandStarts(wf).map((s) => s.wf);
-  if (starts.some((s) => commandCreateEntryResult(s) !== undefined)) return "entry-result";
+  if (commandCreateEntryResult(wf) !== undefined) return "entry-result";
   if (commandCreateSendsCommand(wf, contexts, ctx, sys)) return "command-send";
   if (
     ctx !== undefined &&
-    starts.some(
-      (s) => bodyWriteScopeGuards(s.statements, writeScopeContext(s.statements, ctx)).length > 0,
-    )
+    bodyWriteScopeGuards(wf.statements, writeScopeContext(wf.statements, ctx)).length > 0
   )
     return "write-scope-recheck";
   return undefined;

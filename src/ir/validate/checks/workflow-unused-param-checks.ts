@@ -55,7 +55,6 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
-import { commandStarts } from "../../util/workflow-command-route.js";
 import { commandCreateCorrelationParam, facadeCreate } from "../../util/workflow-own-state.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -105,13 +104,10 @@ function checkEntry(
 
 export function validateWorkflowUnusedParams(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   for (const wf of ctx.workflows) {
-    // The correlation parameter is read by the route of the create that takes
-    // it, so each command start exempts its own.
-    const keys = new Map(
-      commandStarts(wf).map((s) => [facadeCreate(s.wf), commandCreateCorrelationParam(s.wf)?.name]),
-    );
+    const facade = facadeCreate(wf);
+    const corr = commandCreateCorrelationParam(wf)?.name;
     for (const cr of wf.creates) {
-      const exempt = keys.get(cr);
+      const exempt = cr === facade ? corr : undefined;
       checkEntry(cr, `create${cr.name ? ` ${cr.name}` : ""}`, wf, ctx.name, exempt, diags);
     }
   }
