@@ -320,7 +320,7 @@ describe("what may not cross", () => {
     expect(await errors(against("clinics", "north"))).toEqual([]);
     expect(await errors(against("labs", "delta"))).toEqual([]);
     expect(await refusal(against("labs", "north"))).toContain(
-      "loom.tenancy-test-tenant-unknown: test 'x': `in { tenant: north }` names no org",
+      "loom.tenancy-test-tenant-unknown: test 'x': `in { tenant: north }` names no tenant",
     );
     expect(await refusal(against("labs", "north"))).toContain("registry 'Lab' is labelled `north`");
     expect(await refusal(against("clinics", "delta"))).toContain(
