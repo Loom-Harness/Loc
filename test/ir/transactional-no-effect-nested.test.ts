@@ -2,8 +2,7 @@
 // (eval-closure-review item 44).
 //
 // The per-arm `markMutated` calls in `validateWorkflowStatements` counted a
-// nested `op-call` inside a `for`-each but not an `emit`, a factory `let` or a
-// `Repo.delete`, so a transactional workflow whose only effect lived in a loop
+// nested `op-call` inside a `for`-each but not an `emit` or a `send`, so a transactional workflow whose only effect lived in a loop
 // drew a false "has no effect" warning — while every backend emitted a
 // `db.transaction(...)` wrapping exactly that effect.  The effect test now
 // rides `walkWorkflowStmtsDeep`, so it sees every reachable statement.
@@ -17,7 +16,7 @@ import { parseString } from "../_helpers/parse.js";
 const src = (loopBody: string): string => `
 system Tx {
   subdomain Core {
-    context Jobs {
+    context Jobs has handlers {
       event Pinged { job: Job id }
       aggregate Job has crud {
         name: string
@@ -53,8 +52,7 @@ const CODE = "loom.transactional-no-effect";
 describe("transactional-no-effect sees an effect nested in a for-each", () => {
   it.each([
     ["an emit", "emit Pinged { job: j.id }"],
-    ["a factory let", "let c = Job.create(name: j.name)"],
-    ["a repository delete", "Jobs.remove(j)"],
+    ["a send", "send DestroyJobCommand { id: j.id }"],
   ])("%s inside the loop is an effect", async (_label, body) => {
     const diags = await diagnose(body);
     expect(diags.filter((d) => d.severity === "error")).toEqual([]);

@@ -53,7 +53,6 @@ import type {
   UniqueKeyIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
-import { mutatedParamNames, type SaveResolver } from "../util/domain-service-tier.js";
 import { isGuardedCall } from "../util/effects.js";
 import { blockAlwaysReturns, normalizeEarlyReturns } from "../util/if-normal-form.js";
 import { walkWorkflowStmtChildren } from "../util/walk.js";
@@ -496,8 +495,7 @@ function lowerActionBody(spec: ActionSpec, env: Env): OperationIR {
 
 type SaveEntry = { name: string; aggName: string; repoName: string };
 
-/** Recursively collect every op-call target + `mutating`-service-mutated
- *  binding name reachable from a statement list, DESCENDING into the nested
+/** Recursively collect every op-call target reachable from a statement list, DESCENDING into the nested
  *  bodies (`for-each`, `if-let`, `match` arms) but not into an `if`'s
  *  branches, which save what they dirty themselves.  The descent is what makes an OUTER binding mutated
  *  inside a loop body (`for o in orders { acct.charge(o.total) }`) still land
@@ -507,42 +505,21 @@ type SaveEntry = { name: string; aggName: string; repoName: string };
  *  body's own `savesPerIteration` / `savesIn{Then,Else}`, and the caller here
  *  only ever matches these targets against bindings declared at ITS level, so
  *  the extra nested targets are harmless. */
-function collectMutationTargets(
-  statements: WorkflowStmtIR[],
-  saveResolver: SaveResolver | undefined,
-  opCallTargets: Set<string>,
-  serviceMutated: Set<string>,
-): void {
+function collectMutationTargets(statements: WorkflowStmtIR[], opCallTargets: Set<string>): void {
   for (const st of statements) {
     // A call whose error-carrying result is bound (`let r = a.withdraw(x)`
     // with an `error` variant) commits only in the non-error arms of the
     // `match` over `r`, which save its targets themselves — never at an exit.
-    if ((st.kind === "op-call" || st.kind === "domain-service-call") && isGuardedCall(st)) {
-      continue;
-    }
     if (st.kind === "op-call") {
+      if (isGuardedCall(st)) continue;
       opCallTargets.add(st.target);
-    } else if (st.kind === "domain-service-call" && saveResolver) {
-      const op = saveResolver.resolveServiceOp(st.service, st.op);
-      if (!op) continue;
-      const mutated = mutatedParamNames(op, saveResolver.resolveAggOp);
-      if (mutated.size === 0) continue;
-      // Map the mutated PARAM positions to the call's ARG expressions; an arg
-      // that is a bare ref to a workflow-local aggregate var (a `repo-let` /
-      // `let` / loop binding) is the persistence target.
-      const args = st.call.kind === "call" ? st.call.args : [];
-      op.params.forEach((p, i) => {
-        const arg = args[i];
-        if (mutated.has(p.name) && arg?.kind === "ref") serviceMutated.add(arg.name);
-      });
     } else if (st.kind !== "if" && st.kind !== "with-org") {
       // Every other nested body — a loop's, each branch of an `if let`, each
       // `match` arm.  An `if` branch and a `with organizationContext.org`
       // block save, at their own end, every binding they dirty
       // (`ifBranchSaves`), so they owe the enclosing scope nothing.
       walkWorkflowStmtChildren(st, {
-        workflowStmt: (c) =>
-          collectMutationTargets([c], saveResolver, opCallTargets, serviceMutated),
+        workflowStmt: (c) => collectMutationTargets([c], opCallTargets),
       });
     }
   }
@@ -561,31 +538,19 @@ export function computeSaves(
   statements: WorkflowStmtIR[],
   repoForAgg: Map<string, string>,
   loopVar?: { name: string; aggName: string; repoName: string },
-  saveResolver?: SaveResolver,
 ): SaveEntry[] {
   if (endsInFail(statements)) return [];
   const opCallTargets = new Set<string>();
-  // The aggregate-arg names a called `mutating` domain service writes
-  // (domain-services.md rev. 4).  `Transfer.run(s, d, amount)` mutates
-  // its `source`/`dest` params (their own ops) → the workflow-local vars bound
-  // to those positions (`s`/`d`) must persist at exit, exactly as a repo-let an
-  // `op-call` targets does.  Derived from the resolved service op + aggregate
-  // ops; read-only args (`amount`) never land here.  Without a resolver (legacy
-  // single-context generate paths) this stays empty — saves are unchanged.
-  const serviceMutated = new Set<string>();
-  collectMutationTargets(statements, saveResolver, opCallTargets, serviceMutated);
+  collectMutationTargets(statements, opCallTargets);
   const saves: SaveEntry[] = [];
-  if (loopVar && (opCallTargets.has(loopVar.name) || serviceMutated.has(loopVar.name))) {
+  if (loopVar && opCallTargets.has(loopVar.name)) {
     saves.push({ name: loopVar.name, aggName: loopVar.aggName, repoName: loopVar.repoName });
   }
   for (const st of statements) {
     if (st.kind === "factory-let") {
       const repoName = repoForAgg.get(st.aggName) ?? repositoryName(st.aggName);
       saves.push({ name: st.name, aggName: st.aggName, repoName });
-    } else if (
-      st.kind === "repo-let" &&
-      (opCallTargets.has(st.name) || serviceMutated.has(st.name))
-    ) {
+    } else if (st.kind === "repo-let" && opCallTargets.has(st.name)) {
       saves.push({ name: st.name, aggName: st.aggName, repoName: st.repoName });
     }
   }
@@ -607,14 +572,12 @@ export function ifBranchSaves(
   statements: WorkflowStmtIR[],
   repoForAgg: Map<string, string>,
   outerAgg: (name: string) => string | undefined,
-  saveResolver?: SaveResolver,
 ): SaveEntry[] {
   if (endsInFail(statements)) return [];
-  const saves = computeSaves(statements, repoForAgg, undefined, saveResolver);
+  const saves = computeSaves(statements, repoForAgg);
   const opCallTargets = new Set<string>();
-  const serviceMutated = new Set<string>();
-  collectMutationTargets(statements, saveResolver, opCallTargets, serviceMutated);
-  for (const name of new Set([...opCallTargets, ...serviceMutated])) {
+  collectMutationTargets(statements, opCallTargets);
+  for (const name of opCallTargets) {
     const aggName = outerAgg(name);
     if (!aggName || saves.some((s) => s.name === name)) continue;
     saves.push({ name, aggName, repoName: repoForAgg.get(aggName) ?? repositoryName(aggName) });

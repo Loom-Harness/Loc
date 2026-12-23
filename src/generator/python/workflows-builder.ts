@@ -586,7 +586,7 @@ function workflowRoute(
         readRepoArgs: pyReadRepoResolver(ctx),
       },
       ctx,
-      liveLetNames(wf.statements, wf.savesAtExit),
+      liveLetNames(wf.statements, wf.savesAtExit, [commandCreateResult(wf)?.value]),
       saveLines,
       writeScopeContext(wf.statements, ctx),
       sends && {
@@ -1176,20 +1176,13 @@ export function pyWorkflowStmtTarget(
       const bare = rendered.startsWith("(await ") ? rendered.slice(1, -1) : rendered;
       return [`${i}${bare}`];
     },
-    // Bare `Transfer.run(src, dst, amount)` domain-service call
-    // (domain-services.md rev. 4, the `mutating` tier).  Renders the bare module
-    // function (`run(src, dst, amount)`); a reading service is `(await …)` —
-    // strip the wrapping parens so it's a statement, like `resourceCall`.  The
-    // mutated args persist via the workflow's exit-saves (`session` unit-of-work
-    // `commit()` at the route boundary).
+    // Bare `Policy.check(order)` domain-service call, run for its guards.
+    // Renders the bare module function; a reading service is `(await …)` —
+    // strip the wrapping parens so it's a statement, like `resourceCall`.
     domainServiceCall: (st, i) => {
       const rendered = renderPyExpr(st.call, rctx);
       const bare = rendered.startsWith("(await ") ? rendered.slice(1, -1) : rendered;
-      const bind =
-        st.result && (!usedLets || usedLets.has(st.result.name))
-          ? `${DOMAIN_NAMES.python.binding(st.result.name)} = `
-          : "";
-      return [`${i}${bind}${bare}`];
+      return [`${i}${bare}`];
     },
     // The error a by-id miss raises, so the app's not-found handler renders
     // the identical ProblemDetails.

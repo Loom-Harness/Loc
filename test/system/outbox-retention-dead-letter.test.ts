@@ -53,7 +53,7 @@ system Acme {
     }
   }
   subdomain Fulfilment {
-    context Shipping {
+    context Shipping has handlers {
       aggregate Shipment has crud {
         orderRef: Orders.Order id${platform === "node" ? " unchecked" : ""}
         status: string
@@ -61,7 +61,7 @@ system Acme {
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
-          let s = Shipment.create(orderRef: p.order, status: "Pending")
+          send CreateShipmentCommand { orderRef: p.order, status: "Pending" }
         }
       }
     }
