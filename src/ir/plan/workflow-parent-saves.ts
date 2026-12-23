@@ -1,6 +1,8 @@
-// Where a workflow saves an aggregate it creates, relative to the loops and
-// branches that write rows referencing it.
+// Which rows a body saves ahead of a nested statement, and what it then still
+// owes at its end.  Two rules place such a save.
 //
+// PARENT FIRST: an aggregate the body creates, relative to the loops and
+// branches that write rows referencing it.
 // A body that creates an aggregate and then loops, creating rows that carry its
 // id, writes the child rows inside the loop while the parent is still only in
 // memory: a database enforcing the foreign key refuses the first child.  So a
@@ -8,12 +10,18 @@
 // reads it and saves rows of its own — the parent exists by the time any child
 // insert runs.  Every backend saves at that point; none decides it again.
 //
+// WITH: a `with currentUser = …` or `with currentTenant = …` block saves the rows
+// it changes at its own end, under its own principal and tenant.  A row the body
+// itself changed or created ahead of the block is therefore saved just before it,
+// so that change is recorded, stamped and written as the one who made it.
+//
 // Saving earlier moves the save, it does not repeat it: the exit (or branch
 // end) save of a parent nothing changes afterwards is dropped.  A parent an
 // operation changes after the loop keeps its exit save, which then writes the
 // change.
 
 import type { ExprIR, WorkflowStmtIR } from "../types/loom-ir.js";
+import { isGuardedCall } from "../util/effects.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { namesUsed } from "./workflow-names.js";
 import { nestedSaveScopes, type SaveEntry } from "./workflow-saves.js";
@@ -35,19 +43,33 @@ function writesRows(st: WorkflowStmtIR): boolean {
   return found;
 }
 
-/** True when `rest` changes `name` in memory: an operation called on it, or a
- *  domain-service call passing it. */
-function changedAfter(name: string, rest: readonly WorkflowStmtIR[]): boolean {
-  let changed = false;
-  for (const top of rest) {
-    walkWorkflowStmtsDeep(top, (s) => {
-      if (s.kind === "op-call" && s.target === name) changed = true;
-      if (s.kind === "domain-service-call" && s.call.kind === "call") {
-        if (s.call.args.some((a: ExprIR) => a.kind === "ref" && a.name === name)) changed = true;
-      }
-    });
+type WithStmt = Extract<WorkflowStmtIR, { kind: "with-user" | "with-tenant" }>;
+const isWith = (st: WorkflowStmtIR): st is WithStmt =>
+  st.kind === "with-user" || st.kind === "with-tenant";
+
+/** The saves the `with` blocks in `st` (itself or nested) stage, one per name. */
+function savedByWith(st: WorkflowStmtIR): SaveEntry[] {
+  const out = new Map<string, SaveEntry>();
+  walkWorkflowStmtsDeep(st, (s) => {
+    if (!isWith(s)) return;
+    for (const e of s.savesInScope) if (!out.has(e.name)) out.set(e.name, e);
+  });
+  return [...out.values()];
+}
+
+/** True when `st` leaves `name` changed in memory and not saved: an operation
+ *  called on it, or a domain-service call passing it.  A nested body that saves
+ *  it at its own end, as a branch and a `with` block do, leaves nothing; nor does
+ *  a call whose result can be an error, which the arms of its `match` save. */
+function leavesUnsaved(name: string, st: WorkflowStmtIR): boolean {
+  if (st.kind === "op-call" && st.target === name) return !isGuardedCall(st);
+  if (st.kind === "domain-service-call" && st.call.kind === "call") {
+    if (st.call.args.some((a: ExprIR) => a.kind === "ref" && a.name === name)) return true;
   }
-  return changed;
+  return nestedSaveScopes(st).some(
+    (scope) =>
+      !scope.saves.some((e) => e.name === name) && scope.body.some((s) => leavesUnsaved(name, s)),
+  );
 }
 
 /** The early saves of one statement list, whose own end saves are `saves`. */
@@ -55,29 +77,45 @@ export function parentFirstSaves(
   body: readonly WorkflowStmtIR[],
   saves: readonly SaveEntry[],
 ): ParentFirstSaves {
-  // Only a created aggregate can be a parent saved early.
-  if (!body.some((st) => st.kind === "factory-let")) return { before: new Map(), remaining: saves };
+  const creates = body.some((st) => st.kind === "factory-let");
+  if (!creates && !body.some((st) => savedByWith(st).length > 0)) {
+    return { before: new Map(), remaining: saves };
+  }
   const before = new Map<number, SaveEntry[]>();
-  const hoisted = new Set<string>();
   const bySave = new Map(saves.map((s) => [s.name, s]));
+  const hoisted = new Set<string>();
+  /** Created or changed since its last save, as far as this list says. */
+  const unsaved = new Set<string>();
+  /** Every name the walk follows: the list's saves, and what a `with` saves. */
+  const names = new Set([...bySave.keys(), ...body.flatMap(savedByWith).map((e) => e.name)]);
   body.forEach((st, i) => {
-    if (nestedSaveScopes(st).length === 0 || !writesRows(st)) return;
-    const read = namesUsed(st.kind === "for-each" ? st.body : bodiesOf(st));
-    for (let j = 0; j < i; j++) {
-      const created = body[j]!;
-      if (created.kind !== "factory-let" || hoisted.has(created.name)) continue;
-      const entry = bySave.get(created.name);
-      if (!entry || !read.has(created.name)) continue;
-      hoisted.add(created.name);
+    const early = [...parentsReadBy(st, body.slice(0, i), hoisted, bySave), ...savedByWith(st)];
+    for (const entry of early) {
+      if (!unsaved.delete(entry.name)) continue;
+      hoisted.add(entry.name);
       before.set(i, [...(before.get(i) ?? []), entry]);
     }
+    if (st.kind === "factory-let") unsaved.add(st.name);
+    for (const name of names) if (leavesUnsaved(name, st)) unsaved.add(name);
   });
-  const remaining = saves.filter((s) => {
-    if (!hoisted.has(s.name)) return true;
-    const at = [...before.entries()].find(([, es]) => es.some((e) => e.name === s.name))![0];
-    return changedAfter(s.name, body.slice(at));
+  return { before, remaining: saves.filter((s) => !hoisted.has(s.name) || unsaved.has(s.name)) };
+}
+
+/** The aggregates `ahead` creates that `st` reads while saving rows of its own,
+ *  and that no earlier statement had saved early (`hoisted`). */
+function parentsReadBy(
+  st: WorkflowStmtIR,
+  ahead: readonly WorkflowStmtIR[],
+  hoisted: ReadonlySet<string>,
+  bySave: ReadonlyMap<string, SaveEntry>,
+): SaveEntry[] {
+  if (nestedSaveScopes(st).length === 0 || !writesRows(st)) return [];
+  const read = namesUsed(st.kind === "for-each" ? st.body : bodiesOf(st));
+  return ahead.flatMap((created) => {
+    if (created.kind !== "factory-let" || hoisted.has(created.name)) return [];
+    const entry = bySave.get(created.name);
+    return entry && read.has(created.name) ? [entry] : [];
   });
-  return { before, remaining };
 }
 
 /** What a body's own end still saves once the early saves are placed: the
