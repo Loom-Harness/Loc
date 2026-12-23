@@ -468,12 +468,13 @@ export const messages = {
   }) =>
     `${p.label}: \`index:\` references '${p.entity}.${p.col}', but '${p.col}' is not a field on '${p.entity}'.` +
     didYouMean(p.suggestion),
-  "loom.resource-index-unknown-column#no-column": (p: {
+  "loom.resource-index-no-column": (p: {
     label: unknown;
     entity: unknown;
     col: unknown;
     why: unknown;
-  }) => `${p.label}: \`index:\` cannot index '${p.entity}.${p.col}': ${p.why}.`,
+  }) =>
+    `${p.label}: \`index:\` references '${p.entity}.${p.col}', which has no column to index — ${p.why}.  Remove it from the list.`,
   "loom.config-key-unknown": (p: {
     label: unknown;
     key: unknown;

@@ -212,7 +212,6 @@ export const messages = {
   }) =>
     `Field '${p.name}' of '${p.type}' expects '${p.expected}' but got '${p.actual}'.${misfitBranch(p.branch)}`,
 
-  // --- the M-T9.56 drain of `statements.ts` -------------------------------
   "loom.member-not-callable": (p: { member: unknown }) =>
     `Member '${p.member}' is not callable — only operations and functions can be called.`,
   "loom.member-not-callable#name": (p: { name: unknown }) =>
@@ -220,6 +219,7 @@ export const messages = {
 
   // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
+  // ----------------------------------------------------------------------
   "loom.valueobject-contains-entity": "Value objects cannot contain entities.",
   "loom.containment-required-unset": (p: Unset) =>
     `'${p.owner}.${p.name}' holds no part until something sets it, and a create of '${p.owner}' leaves it unset. Write \`contains ${p.name}: ${p.part}?\`, or set \`${p.name}\` in every create.`,
@@ -535,6 +535,10 @@ export const messages = {
     `aggregate '${p.name}' test '${p.testName}': ${p.reason} ` +
     `Aggregate-level tests are bound to a value-object / pure-function context — they don't have a 'this' aggregate to mutate.  ` +
     `Move the operation invocation inside an aggregate operation or rewrite the test to assert via 'expect' / 'expect-throws'.`,
+  "loom.aggregate-test-context#repository": (p: Record<"name" | "testName" | "call", unknown>) =>
+    `'${p.name}' test '${p.testName}': '${p.call}' reads a repository, and a unit test has none. ` +
+    `Build the value the test needs ('<Aggregate>.create(…)'), or move the read into a context 'test' ` +
+    `(run against a store) or a 'test e2e' block.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/workflow-checks.ts

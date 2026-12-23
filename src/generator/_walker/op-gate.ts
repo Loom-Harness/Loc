@@ -45,7 +45,10 @@ export function opGateFor(
  *  Shared by `Action` and the `Modal { OperationForm }` trigger on the JS
  *  targets; Feliz, Flutter and HEEx spell the same predicate in their own
  *  language (`opActionGate` / `gateActionButton`). */
-export function opRequiresClientGate(op: WalkerOperation, ctx: WalkContext): string | null {
+export function opRequiresClientGate(
+  op: Pick<WalkerOperation, "clientGates">,
+  ctx: WalkContext,
+): string | null {
   if (!ctx.authUi) return null;
   const gates = op.clientGates ?? [];
   if (gates.length === 0) return null;
