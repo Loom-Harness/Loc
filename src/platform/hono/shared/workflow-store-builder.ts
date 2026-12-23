@@ -138,15 +138,19 @@ function handImports(
   ];
 }
 
-const callerType = (): string => `${refType(tsNamed(NODE_MODULES.store, "Caller"))}<${TT.User}>`;
+/** Who a body runs for: a signed-in caller, or the system user of an event's org.
+ *  Never an anonymous caller: an instance belongs to its starter's org, so such a
+ *  start is refused (`loom.anonymous-route-tenant-data`). */
+const runScope = (): string =>
+  `${TT.PrincipalScope}<${TT.User}> | ${refType(tsNamed(NODE_MODULES.store, "ReactionScope"))}<${TT.User}>`;
 
 /** The org a scope works in, as an instance stores it. */
 function orgLines(): string[] {
   return [
     "/** The org `within` works in.  An instance nobody's org started, by a shared",
     " *  event or a timer, holds the empty name. */",
-    `function orgOf(within: ${callerType()}): string {`,
-    `  return within.kind === "anonymous" ? ${JSON.stringify(INSTANCE_NO_TENANT)} : (within.tenant ?? ${JSON.stringify(INSTANCE_NO_TENANT)});`,
+    `function orgOf(within: ${runScope()}): string {`,
+    `  return within.tenant ?? ${JSON.stringify(INSTANCE_NO_TENANT)};`,
     "}",
   ];
 }
@@ -192,7 +196,7 @@ function runHead(
 ): string[] {
   return [
     `/** The ${wf.name} instances a body works on${scope ? ", in the org `within` works in" : ""}. */`,
-    `export function ${runOpener(wf)}(db: ${TT.Db}${scope ? `, within: ${callerType()}` : ""}) {`,
+    `export function ${runOpener(wf)}(db: ${TT.Db}${scope ? `, within: ${runScope()}` : ""}) {`,
     connLine(wf, args),
     ...(scope ? ["  const org = orgOf(within);"] : []),
     "  return {",
