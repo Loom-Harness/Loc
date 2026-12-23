@@ -306,12 +306,14 @@ export type ModelBarrel =
 
 /** The virtual module of a model barrel. */
 export const barrel = (b: ModelBarrel): string => `~@${b}`;
-/** Whether a virtual module's exports are named by the model: its value objects
- *  and enums, its domain services, an aggregate's class.  The other barrels
+/** Whether a module's exports are named by the model: its value objects and
+ *  enums (the barrel, or one unit's own module), its domain services, an
+ *  aggregate's class.  The other barrels
  *  also export names the runtime owns (`DomainEventDispatcher`). */
 export const isModelModule = (module: string): boolean =>
   module === barrel("value-objects") ||
   module === barrel("services") ||
+  /^~\/[^/]+\/value-objects$/.test(module) ||
   /^~@aggregate(-base|-extern)?\//.test(module);
 /** The virtual module of aggregate (or part) `name`'s class. */
 export const aggregateModule = (name: string): string => `~@aggregate/${name}`;
