@@ -300,7 +300,7 @@ export function lowerToDrizzleSymbols(
     // enters the query as a constant.
     if (isParamTerm(e)) {
       ops.add("sql");
-      return `(${renderParamTerm(e)} ? sql\`true\` : sql\`false\`)`;
+      return `(${renderParamTerm(e)} ? ${T.sql}\`true\` : ${T.sql}\`false\`)`;
     }
     if (e.kind === "exists") return lowerExists(e);
     if (e.kind === "binary") {

@@ -12,7 +12,6 @@
   ],
   "apiCaller": {
     "uncalled": {
-      "route:GET /api/orgs/search": "declaredFind",
       "route:POST /api/member_erasures": "create",
       "route:GET /api/member_erasures/{id}": "getById",
       "route:GET /api/member_erasures": "autoFindAll",
