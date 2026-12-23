@@ -97,7 +97,9 @@ describe("the view a tenancy gets", () => {
   ])("reading `tenancy` off the declared system throws, with %s", async (_, src) => {
     // What a plain-JavaScript caller does; the type refuses it.
     const sys = await system(src);
-    expect(() => Reflect.get(sys, "tenancy")).toThrow(/is the declared one and has no single tenancy/);
+    expect(() => Reflect.get(sys, "tenancy")).toThrow(
+      /is the declared one and has no single tenancy/,
+    );
     expect(Object.keys(sys)).not.toContain("tenancy");
   });
 
