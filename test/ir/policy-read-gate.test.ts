@@ -22,7 +22,7 @@ system Sys {
   user { id: string role: string }
   subdomain S {
     context Tickets has handlers {
-      aggregate Ticket audited has crud { subject: string open: bool }
+      aggregate Ticket is changeAudited has crud { subject: string open: bool }
       ${policy}
     }
   }
@@ -43,6 +43,7 @@ async function diagnose(source: string): Promise<LoomDiagnostic[]> {
 }
 
 const GATE = "policy { read Ticket requires currentUser.role == agent }";
+const text = (gate: unknown) => JSON.stringify(gate, (k, v) => (k === "origin" ? undefined : v));
 
 describe("policy read gate — lowering and enrichment", () => {
   it("lowers the rule onto the context", async () => {
@@ -58,7 +59,8 @@ describe("policy read gate — lowering and enrichment", () => {
     const repo = ctx.repositories.find((r) => r.aggregateName === "Ticket")!;
     const gate = JSON.stringify(ctx.policyReadGates![0]!.gate);
     expect(JSON.stringify(listReadGate(repo))).toBe(gate);
-    expect(JSON.stringify(repo.historyFind?.requires)).toBe(gate);
+    // History also takes the trail's own gate, so it holds this one as a part.
+    expect(text(repo.historyFind?.requires)).toContain(text(ctx.policyReadGates![0]!.gate));
     const byId = byIdRouteFind(repo);
     expect(JSON.stringify(byId?.requires)).toBe(gate);
     expect(byId?.defaultDenied).toBe(false);

@@ -16,8 +16,8 @@
 //   user (optional until bound), role, name, email, invitedAt,
 //   status (`HStatus`: invited | active | left | revoked | erased; default
 //   invited)
-//   derived org: string = tenantId — the row's tenant on the wire (`tenantId`
-//     itself is internal), so the feed below can name each org
+//   derived tenant: string = tenantId — the row's tenant on the wire (`tenantId`
+//     itself is internal), so the feed below can name each tenant
 //   create(email, role) — the invite, whose request carries only these two
 //     (the bind writes `user`): `requires currentUser.isSystem ||
 //     currentUser.permissions.contains(P)`, raises `HInvited`
@@ -31,26 +31,26 @@
 // As siblings of H, in its context:
 //   enum HStatus { invited active left revoked erased }
 //   published event HInvited is tenantOwned { member, email, role } — the hook
-//     an author sends mail from; it carries the invited row's org, and it is
+//     an author sends mail from; it carries the invited row's tenant, and it is
 //     published so a listener in another context (the registry's, say) can
 //     take it
 //   aggregate HErasure — shared data: the data subject's request to erase
 //     every membership they hold; its create emits HUserErased
-//   event HUserErased — shared (no org)
+//   event HUserErased — shared (no tenant)
 //   repository <Hs> for H
 //   criterion HOfUser(u) of H = user == u
 //   criterion ActiveHOfUser(u) of H = user == u && status == HStatus.active
-//   projection My<Registry> { org, name, role } and
+//   projection My<Registry> { tenant, name, role } and
 //   queryHandler MyMemberships(): My<Registry>[] — the caller's own active memberships in
-//     every tenant (`ignoring tenantOwned`: the org switcher's feed); `routes`
-//     mounts it org-less, `route GET "/me/memberships" -> Ctx.MyMemberships`
+//     every tenant (`ignoring tenantOwned`: the tenant switcher's feed); `routes`
+//     mounts it tenant-less, `route GET "/me/memberships" -> Ctx.MyMemberships`
 //   workflow HFounding — with `founderRole: F`, on <Registry>Founded: unless
-//     the org names no owner, `send HInviteFounder` inside `with
-//     organizationContext.org = e.org { … }`, so the founder's invite is a row
-//     of the new org; its handler runs `H.create(email, role: F)`
+//     the tenant names no owner, `send HInviteFounder` inside `with
+//     currentTenant = e.tenant { … }`, so the founder's invite is a row
+//     of the new tenant; its handler runs `H.create(email, role: F)`
 //   workflow HEraseEverywhere — on HUserErased, reads every membership of that
 //     user across tenants (`ignoring tenantOwned`) and sends `HEraseOne` for each
-//     inside `with organizationContext.org = m.tenantId { … }`, the row's own
+//     inside `with currentTenant = m.tenantId { … }`, the row's own
 //     tenant; its handler loads the row and runs `erase()`
 //
 // The permission `P` and the policy `R` are the author's and are not emitted.
@@ -198,7 +198,7 @@ export default defineMacro({
      *  member's `name` and `email`; spliced as `mask unless <Policy>()`.
      *  Absent, nobody reads them. */
     profileReaders: { kind: "ref", of: "Policy", optional: true },
-    /** The catalogue role an org's founding owner is invited with. */
+    /** The catalogue role a tenant's founding owner is invited with. */
     founderRole: { kind: "ref", of: "Role", optional: true },
     /** Days a pending membership stays bindable (read by `membership-role.ts`). */
     inviteTtl: { kind: "int", default: INVITE_TTL_DAYS },
@@ -301,7 +301,7 @@ export default defineMacro({
         access: "managed",
         default: nowExpr(),
       }),
-      derivedProp("org", primType("string"), nameRef("tenantId")),
+      derivedProp("tenant", primType("string"), nameRef("tenantId")),
       field("status", namedType(n.status), { access: "managed", default: status("invited") }),
       create(
         [param("email", primType("string", { optional: true })), param("role", primType("string"))],
@@ -399,11 +399,11 @@ export default defineMacro({
         ),
       ),
       // The caller's own active memberships in every tenant, each with its
-      // tenant's name: the switcher's "Your orgs".
+      // tenant's name: the switcher's "Your tenants".
       queryProjection(
         feedRow,
         [
-          field("org", idRef(registry)),
+          field("tenant", idRef(registry)),
           field("name", primType("string", { optional: true })),
           field("role", primType("string")),
         ],
@@ -425,7 +425,7 @@ export default defineMacro({
         },
         [{ aggregate: registry, alias: "o", on: memberAccess(nameRef("m"), "tenantId") }],
         [
-          { field: "org", expr: memberAccess(nameRef("m"), "tenantId") },
+          { field: "tenant", expr: memberAccess(nameRef("m"), "tenantId") },
           { field: "name", expr: memberAccess(nameRef("o"), registryLabelField(host, registry)) },
           { field: "role", expr: memberAccess(nameRef("m"), "role") },
         ],
@@ -474,7 +474,7 @@ export default defineMacro({
               ),
             ),
             forStmt("m", nameRef("rows"), [
-              withStmt("organizationContext.org", memberAccess(nameRef("m"), "tenantId"), [
+              withStmt("currentTenant", memberAccess(nameRef("m"), "tenantId"), [
                 sendStmt(n.eraseOne, [{ name: "member", value: memberAccess(nameRef("m"), "id") }]),
               ]),
             ]),
@@ -510,12 +510,12 @@ export default defineMacro({
           ],
         ),
         workflowDecl(n.founding, [
-          field("org", idRef(ctx.facts.tenancyRegistry)),
+          field("tenant", idRef(ctx.facts.tenancyRegistry)),
           workflowCreate(
             [param("e", namedType(event))],
             [
               ifStmt(binaryExpr(founded("owner"), "!=", nullLit()), [
-                withStmt("organizationContext.org", founded("org"), [
+                withStmt("currentTenant", founded("tenant"), [
                   sendStmt(n.inviteFounder, [
                     { name: "email", value: founded("owner") },
                     { name: "role", value: nameRef(founderRole) },
@@ -523,7 +523,7 @@ export default defineMacro({
                 ]),
               ]),
             ],
-            { correlation: founded("org") },
+            { correlation: founded("tenant") },
           ),
         ]),
       );

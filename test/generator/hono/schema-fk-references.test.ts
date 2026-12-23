@@ -22,7 +22,7 @@ const SRC = `
 system Acme {
   subdomain Sales {
     context S has handlers {
-      aggregate Project {
+      aggregate Project is optimisticallyConcurrent {
         name: string
         contains pipelines: Pipeline[]
         entity Pipeline { label: string }
@@ -79,7 +79,7 @@ system Acme {
   subdomain Ordering {
     context Ord has handlers {
       valueObject LineVO { sku: string  qty: int }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         note: string
         lines: LineVO[]
         contains shipments: Shipment[]

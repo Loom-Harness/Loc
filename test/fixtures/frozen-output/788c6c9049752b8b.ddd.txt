@@ -2,7 +2,7 @@
 system Shop {
   subdomain Catalog {
     context Catalog has handlers {
-      aggregate Product {
+      aggregate Product is optimisticallyConcurrent {
         name: string
         price: decimal
         invariant name.length > 0

@@ -2,8 +2,8 @@
   system Demo {
     subdomain M {
       context C has handlers {
-        aggregate Doc has crud { name: string  derived display: string = name }
-        aggregate Note has crud { title: string  derived display: string = title }
+        aggregate Doc is optimisticallyConcurrent, has crud { name: string  derived display: string = name }
+        aggregate Note is optimisticallyConcurrent, has crud { title: string  derived display: string = title }
       }
     }
     api DemoApi has routes(of: M)

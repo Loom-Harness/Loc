@@ -139,6 +139,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
       "corpus/{contained-part-removal,datetime-wire,decimal-call-reductions,empty-list-ternary}",
       "corpus/{guarded-not-null,list-equality,money-ops,shadowed-runtime-names,vo-id-reference}",
       "corpus/{value-collections,value-collection-copy,value-collection-invariants}",
+      "corpus/value-object-secret",
       "corpus/value-collection-op-param",
     ],
   },

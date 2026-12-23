@@ -36,7 +36,7 @@ Here is the convention itself, shown on a trivial aggregate. The same
 
 ```ddd
 context Catalog {
-  aggregate Product {
+  aggregate Product is optimisticallyConcurrent {
     name: string
     price: money
   }

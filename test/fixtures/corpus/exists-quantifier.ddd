@@ -22,17 +22,17 @@ system Sharing {
   user { id: guid  role: string }
   subdomain Catalog {
     context Shop has handlers {
-      aggregate Category has crud {
+      aggregate Category is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate CategoryShare has crud {
+      aggregate CategoryShare is optimisticallyConcurrent, has crud {
         category: Category id
         grantee: guid
         revoked: bool
         // The quantified aggregate's own scope: a revoked share grants nothing.
         filter !this.revoked
       }
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         category: Category id
         // THE POLICY POSITION — products follow their category's shares.
@@ -43,7 +43,7 @@ system Sharing {
       // evaluated by the handler before any query runs, so their `exists` is a
       // read of its own: a synthesized single-row find on the quantified
       // aggregate's repository, under that aggregate's read scope.
-      aggregate Rack {
+      aggregate Rack is optimisticallyConcurrent {
         label: string
         category: Category id
         // A create gate over the create's own arguments: a rack is opened
@@ -63,7 +63,7 @@ system Sharing {
         destroy requires !exists Seal for write as z where z.category == this.category requires exists Seal as z where z.category == this.category {
         }
       }
-      aggregate Seal has crud {
+      aggregate Seal is optimisticallyConcurrent, has crud {
         category: Category id
       }
       policy {

@@ -1,5 +1,5 @@
-// What a `mask unless` field hides on the row that declares it: its masked
-// members, each with the predicate that reveals it.  A `derived` or `function`
+// What a hidden field hides on the row that declares it: its masked (or, asked
+// for, its `secret`) members, each with the predicate that reveals it.  A `derived` or `function`
 // that reads one is hidden with it; what it reads is the label flow's answer
 // (`mask-flow.ts`).  Computed where it is asked for, never stored (Derive,
 // don't stamp).
@@ -20,6 +20,7 @@ import {
   type Label,
   labelOf,
   type MaskSinks,
+  NOBODY,
   partMemberKey,
 } from "./mask-flow.js";
 
@@ -49,6 +50,14 @@ export function conjoinPredicates(preds: readonly ExprIR[]): ExprIR | undefined 
     }));
 }
 
+/** What hides a field, absent when every reader of its row may read it. */
+type Hides = (f: FieldIR) => ExprIR | undefined;
+
+const masked: Hides = (f) => f.maskUnless;
+
+/** A `secret` is served to nobody. */
+export const secretToAll: Hides = (f) => (f.access === "secret" ? NOBODY : undefined);
+
 type MaskSource = Pick<AggregateIR, "fields" | "derived" | "functions"> &
   Partial<Pick<AggregateIR, "contextFilters" | "contextFilterOrigins" | "parts">>;
 
@@ -69,10 +78,10 @@ export function carriesFieldMask(agg: {
 /** Every masked member of every contained part of `agg`, keyed
  *  `<Part>.<member>` → its effective read predicate (the part's own fields,
  *  plus each part `derived` the taint marks). */
-function partMaskPredicates(agg: MaskSource): Map<string, ExprIR> {
+function partMaskPredicates(agg: MaskSource, hides: Hides = masked): Map<string, ExprIR> {
   const out = new Map<string, ExprIR>();
   for (const part of agg.parts ?? []) {
-    for (const [name, pred] of maskedReadPredicates(part)) {
+    for (const [name, pred] of maskedReadPredicates(part, hides)) {
       out.set(partMemberKey(part.name, name), pred);
     }
   }
@@ -81,9 +90,10 @@ function partMaskPredicates(agg: MaskSource): Map<string, ExprIR> {
 
 /** The full read-mask table of an aggregate: its own masked members plus
  *  every contained part's (`partMemberKey`) — what a read predicate, an event
- *  payload or a `derived` is checked against. */
-export function allMaskPredicates(agg: MaskSource): Map<string, ExprIR> {
-  return new Map([...partMaskPredicates(agg), ...maskedReadPredicates(agg)]);
+ *  payload or a `derived` is checked against.  `hides` follows another
+ *  property than the mask. */
+export function allMaskPredicates(agg: MaskSource, hides?: Hides): Map<string, ExprIR> {
+  return new Map([...partMaskPredicates(agg, hides), ...maskedReadPredicates(agg, hides)]);
 }
 
 /** The label scope of `agg`'s own expressions (`labelOf`). */
@@ -102,9 +112,15 @@ export function flowScope(agg: MaskSource, masks: ReadonlyMap<string, ExprIR>): 
 }
 
 /** The masked members of `agg` one of its own expressions reads.  `accept` is
- *  told of each `exposed(…)` in it, with what that waives. */
-export function maskedMembersRead(agg: MaskSource, e: ExprIR, accept?: MaskSinks["accept"]): Label {
-  return labelOf(e, flowScope(agg, allMaskPredicates(agg)), accept);
+ *  told of each `exposed(…)` in it, with what that waives.  `masks` is the
+ *  table of hidden members, when not `agg`'s masks. */
+export function maskedMembersRead(
+  agg: MaskSource,
+  e: ExprIR,
+  accept?: MaskSinks["accept"],
+  masks: ReadonlyMap<string, ExprIR> = allMaskPredicates(agg),
+): Label {
+  return labelOf(e, flowScope(agg, masks), accept);
 }
 
 /** The predicate a caller must satisfy to see what `fn`, a `function` of
@@ -120,12 +136,15 @@ export function functionMask(agg: MaskSource, fn: FunctionIR): ExprIR | undefine
  *  maps to the conjunction of their predicates — a caller sees it only when
  *  it could see every masked value it is computed from.  Empty for a
  *  mask-free aggregate. */
-export function maskedReadPredicates(agg: MaskSource): Map<string, ExprIR> {
+export function maskedReadPredicates(agg: MaskSource, hides: Hides = masked): Map<string, ExprIR> {
   const out = new Map<string, ExprIR>();
-  for (const f of agg.fields) if (f.maskUnless) out.set(f.name, f.maskUnless);
+  for (const f of agg.fields) {
+    const pred = hides(f);
+    if (pred) out.set(f.name, pred);
+  }
   // A root `derived` reading a contained part's masked member
   // (`reviews.count(r => r.flagged)`) inherits that member's predicate.
-  const parts = partMaskPredicates(agg);
+  const parts = partMaskPredicates(agg, hides);
   if (out.size === 0 && parts.size === 0) return out;
   // Fixpoint: a derived reading a derived reading a masked field.
   const pending: DerivedIR[] = [...agg.derived];
@@ -189,12 +208,17 @@ export function partContentMask(
 
 /** True when a field's value must not appear in the synthesized `inspect`
  *  text (`toString()` / `Inspect` — what a log line or an exception carries,
- *  with no principal check): a `sensitive(...)` field, or a `mask unless` one.
- *  Read by `synthesizeInspect` and by every backend that decides whether to
- *  emit its own redacting inspect hook. */
+ *  with no principal check): a `sensitive(...)` field, a `mask unless` or a
+ *  `secret` one.  Read by `synthesizeInspect` and by every backend that decides
+ *  whether to emit its own redacting inspect hook. */
 export function fieldRedactedInInspect(f: {
   sensitivity?: readonly string[];
   maskUnless?: ExprIR;
+  access?: FieldIR["access"];
 }): boolean {
-  return (!!f.sensitivity && f.sensitivity.length > 0) || f.maskUnless !== undefined;
+  return (
+    (!!f.sensitivity && f.sensitivity.length > 0) ||
+    f.maskUnless !== undefined ||
+    f.access === "secret"
+  );
 }

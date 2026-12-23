@@ -28,7 +28,7 @@ const SOURCE = (framework: "angular" | "svelte" | "react" | "vue", design: strin
           amount: decimal
           currency: string
         }
-        aggregate Project has crud {
+        aggregate Project is optimisticallyConcurrent, has crud {
           name: string
           note: string?
           budget: Budget?

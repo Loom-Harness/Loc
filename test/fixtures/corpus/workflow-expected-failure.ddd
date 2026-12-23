@@ -22,13 +22,16 @@
 system WorkflowExpectedFailure {
   subdomain Banking {
     context Ledger has handlers {
+      // No caller signs in here, so everyone may read the trail.
+      policy { read AuditEntry requires true }
+
       error Insufficient { needed: int }
       error PaymentDeclined { available: int }
       error NegativeDeposit { amount: int }
       payload Receipt { left: int }
       event Attempted { account: Account id, amt: int }
 
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         owner: string
         balance: int
         operation withdraw(amt: int): int or Insufficient {
@@ -40,7 +43,7 @@ system WorkflowExpectedFailure {
         }
       }
 
-      aggregate Wallet audited has crud {
+      aggregate Wallet is changeAudited, optimisticallyConcurrent, has crud {
         funds: int
         operation deposit(amt: int): int or NegativeDeposit {
           if amt < 0 {
@@ -51,7 +54,7 @@ system WorkflowExpectedFailure {
         }
       }
 
-      aggregate Note has crud { text: string }
+      aggregate Note is optimisticallyConcurrent, has crud { text: string }
 
       workflow Pay transactional {
         create(account: Account id, amt: int): Receipt or PaymentDeclined {
@@ -179,7 +182,6 @@ system WorkflowExpectedFailure {
     let topped = api.ledger.topup(w.id, 4)
     expect(topped.type).toBe("Wallet")
     expect(topped.funds).toBe(5)
-    expect(api.wallets.history(w).count).toBe(2)
     expect(api.ledger.topup(w.id, -2)).toThrow(409)
     expect(api.wallets.getById(w).funds).toBe(5)
 
@@ -208,6 +210,12 @@ system WorkflowExpectedFailure {
     api.accounts.destroy(b)
     api.accounts.destroy(a)
     expect(api.accounts.getById(a)).toThrow(404)
+  }
+
+  test e2e "an audited operation a handler calls leaves its entry" against d {
+    let w = api.wallets.create({ funds: 1 })
+    api.ledger.topup(w.id, 4)
+    expect(api.wallets.history(w).count).toBe(2)
   }
 }
 

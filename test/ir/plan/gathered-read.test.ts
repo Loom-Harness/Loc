@@ -24,14 +24,14 @@ system S {
   user { id: guid  tenantId: string  role: string }
   subdomain Sales {
     context Customers has handlers {
-      aggregate Customer is tenantOwned has crud {
+      aggregate Customer is tenantOwned, optimisticallyConcurrent has crud {
         name: string
         email: string mask unless currentUser.role == ops
       }
       policy { read Customer requires currentUser.role == manager }
     }
     context Orders has handlers {
-      aggregate Order has crud { customer: Customers.Customer id  total: int }
+      aggregate Order is optimisticallyConcurrent, has crud { customer: Customers.Customer id  total: int }
       projection OrdersWithName {
         total: int
         name: string
@@ -41,7 +41,7 @@ system S {
       }
     }
     context Archive has handlers {
-      aggregate Box has crud { label: string }
+      aggregate Box is optimisticallyConcurrent, has crud { label: string }
     }
   }
   subdomain Ops {
@@ -54,7 +54,7 @@ system S {
       }
     }
     context Accounts {
-      aggregate Organization has crud { name: string }
+      aggregate Organization is optimisticallyConcurrent, has crud { name: string }
       policy { write Organization requires currentUser.role == admin }
     }
   }

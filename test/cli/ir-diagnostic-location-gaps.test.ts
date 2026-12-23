@@ -18,11 +18,11 @@ const SOURCE = `system Help {
   }
   subdomain D {
     context Desk has handlers {
-      aggregate Ticket {
+      aggregate Ticket is optimisticallyConcurrent {
         title: string
         create(title: string) requires currentUser.sub != "" { }
       }
-      aggregate Agent {
+      aggregate Agent is optimisticallyConcurrent {
         name: string
         create(name: string) requires currentUser.sub != "" { }
       }

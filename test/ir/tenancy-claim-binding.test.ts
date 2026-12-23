@@ -1,11 +1,11 @@
 // Tenancy claim binding — the principal side of the `tenantOwned` capability.
 //
 // Under `tenancy by user.<claim> of <Registry>`, the prelude `tenantOwned`
-// filters and stamps on `organizationContext.org`, which lowers to the derived
-// principal member `operatingOrg` — the operating org, whose home value is the
+// filters and stamps on `currentTenant`, which lowers to the derived
+// principal member `operatingTenant` — the operating tenant, whose home value is the
 // DECLARED claim (the auth middleware's switch gate reads it).  The registry
 // self-scope reads the declared claim directly.  Without a `tenancy by` there
-// is no operating org, and the expander rebinds both sides to
+// is no operating tenant, and the expander rebinds both sides to
 // `currentUser.tenantId`.
 //
 // The ROW column stays `tenantId` throughout: the capability owns that name,
@@ -49,10 +49,10 @@ const src = (claim: string) => `
     subdomain Billing {
       tenancy using Organization
       context Invoicing {
-        aggregate Invoice is tenantOwned { number: string }
+        aggregate Invoice is tenantOwned, optimisticallyConcurrent { number: string }
       }
       context Accounts {
-        aggregate Organization { name: string }
+        aggregate Organization is optimisticallyConcurrent { name: string }
       }
     }
     deployable api { platform: node contexts: [Invoicing, Accounts] port: 3000 auth: required tenant: user.${claim} serves: none }
@@ -60,28 +60,28 @@ const src = (claim: string) => `
 `;
 
 describe("tenancy claim binding — tenantOwned principal side", () => {
-  it("anchors the read filter's RHS on the operating org, keeping the row column", async () => {
+  it("anchors the read filter's RHS on the operating tenant, keeping the row column", async () => {
     const inv = findAgg(await buildLoomModel(src("orgId")), "Invoice");
     expect(floorFilter(inv)).toMatchObject({
       kind: "binary",
       op: "==",
       // LHS — the capability's ROW column, unchanged.
       left: { kind: "member", receiver: { kind: "this" }, member: "tenantId" },
-      // RHS — the operating org (home value: the DECLARED claim).
+      // RHS — the operating tenant (home value: the DECLARED claim).
       right: {
         kind: "member",
         receiver: { kind: "ref", name: "currentUser", refKind: "current-user" },
-        member: "operatingOrg",
+        member: "operatingTenant",
       },
     });
   });
 
-  it("anchors the create stamp on the operating org, keeping the stamped column", async () => {
+  it("anchors the create stamp on the operating tenant, keeping the stamped column", async () => {
     const inv = findAgg(await buildLoomModel(src("orgId")), "Invoice");
     expect(tenantStampValue(inv)).toMatchObject({
       kind: "member",
       receiver: { kind: "ref", name: "currentUser", refKind: "current-user" },
-      member: "operatingOrg",
+      member: "operatingTenant",
     });
   });
 
@@ -102,7 +102,7 @@ describe("tenancy claim binding — tenantOwned principal side", () => {
           user { id: guid  tenantId: string }
           subdomain Billing {
             context Invoicing {
-              aggregate Invoice is tenantOwned { number: string }
+              aggregate Invoice is tenantOwned, optimisticallyConcurrent { number: string }
             }
           }
         }
@@ -127,22 +127,22 @@ describe("tenancy claim binding — tenantOwned principal side", () => {
         subdomain Billing {
           tenancy using Organization
           context Invoicing {
-            aggregate Invoice is tenantOwned {
+            aggregate Invoice is tenantOwned, optimisticallyConcurrent {
               number: string
               legacyTenant: string
               filter this.legacyTenant == currentUser.tenantId
             }
           }
           context Accounts {
-            aggregate Organization { name: string }
+            aggregate Organization is optimisticallyConcurrent { name: string }
           }
         }
         deployable api { platform: node contexts: [Invoicing, Accounts] port: 3000 auth: required tenant: user.orgId serves: none }
       }
     `);
     const inv = findAgg(ir, "Invoice");
-    // The capability filter anchors on the operating org …
-    expect(floorFilter(inv)).toMatchObject({ right: { member: "operatingOrg" } });
+    // The capability filter anchors on the operating tenant …
+    expect(floorFilter(inv)).toMatchObject({ right: { member: "operatingTenant" } });
     // … while the author's own filter still reads `tenantId`.
     const authored = (inv.contextFilters ?? []).find(
       (f) => f.kind === "binary" && f.left.kind === "member" && f.left.member === "legacyTenant",

@@ -19,10 +19,10 @@
 system WorkflowCreateResult {
   subdomain Banking {
     context Banking has handlers {
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Account {
+      aggregate Account is optimisticallyConcurrent {
         owner: Customer id
         number: string
         balance: int

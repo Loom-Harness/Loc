@@ -129,8 +129,8 @@ describe("aggregate inheritance — IR threading (I1)", () => {
 system Sys {
   subdomain Sales {
     context Parties {
-      abstract aggregate Party { name: string }
-      aggregate Customer extends Party { creditLimit: decimal }
+      abstract aggregate Party is optimisticallyConcurrent { name: string }
+      aggregate Customer extends Party is optimisticallyConcurrent { creditLimit: decimal }
     }
   }
   storage pg { type: postgres }
@@ -462,8 +462,8 @@ describe("aggregate inheritance — field inheritance into wireShape (I2 foundat
 system Sys {
   subdomain Sales {
     context Parties {
-      abstract aggregate Party { name: string email: string }
-      aggregate Customer extends Party { creditLimit: decimal }
+      abstract aggregate Party is optimisticallyConcurrent { name: string email: string }
+      aggregate Customer extends Party is optimisticallyConcurrent { creditLimit: decimal }
     }
   }
   storage pg { type: postgres }
@@ -487,8 +487,8 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
 system Sys {
   subdomain Sales {
     context Parties {
-      abstract aggregate Party { name: string }
-      aggregate Customer extends Party { name: string tier: int }
+      abstract aggregate Party is optimisticallyConcurrent { name: string }
+      aggregate Customer extends Party is optimisticallyConcurrent { name: string tier: int }
     }
   }
   storage pg { type: postgres }
@@ -523,8 +523,8 @@ describe("aggregate inheritance — storage gate + ownTable emission (I2/I3)", (
 system Sys {
   subdomain Parties {
     context Parties has handlers {
-      abstract aggregate Party { name: string email: string }
-      aggregate Customer extends Party { creditLimit: decimal }
+      abstract aggregate Party is optimisticallyConcurrent { name: string email: string }
+      aggregate Customer extends Party is optimisticallyConcurrent { creditLimit: decimal }
     }
   }
   storage primary { type: postgres }
@@ -547,8 +547,8 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
 system Sys {
   subdomain Sales {
     context Parties {
-      abstract aggregate Party { name: string }
-      aggregate Customer extends Party { creditLimit: decimal }
+      abstract aggregate Party is optimisticallyConcurrent { name: string }
+      aggregate Customer extends Party is optimisticallyConcurrent { creditLimit: decimal }
     }
   }
   storage pg { type: postgres }
@@ -568,8 +568,8 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
 system Sys {
   subdomain Sales {
     context Parties {
-      abstract aggregate Party { name: string }
-      aggregate Customer extends Party { creditLimit: decimal }
+      abstract aggregate Party is optimisticallyConcurrent { name: string }
+      aggregate Customer extends Party is optimisticallyConcurrent { creditLimit: decimal }
     }
   }
 }
@@ -734,9 +734,9 @@ describe("aggregate inheritance — sharedTable/TPH emission on Hono (I2)", () =
 system Sys {
   subdomain Parties {
     context Parties has handlers {
-      abstract aggregate Party { name: string email: string }
-      aggregate Customer extends Party { creditLimit: decimal }
-      aggregate Supplier extends Party { taxId: string }
+      abstract aggregate Party is optimisticallyConcurrent { name: string email: string }
+      aggregate Customer extends Party is optimisticallyConcurrent { creditLimit: decimal }
+      aggregate Supplier extends Party is optimisticallyConcurrent { taxId: string }
     }
   }
   storage primary { type: postgres }
@@ -942,13 +942,13 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
 system Sys {
   subdomain Parties {
     context Parties has handlers {
-      abstract aggregate Party { name: string email: string }
-      aggregate Customer extends Party {
+      abstract aggregate Party is optimisticallyConcurrent { name: string email: string }
+      aggregate Customer extends Party is optimisticallyConcurrent {
         creditLimit: decimal
         contains addresses: Address[]
         entity Address { street: string city: string }
       }
-      aggregate Supplier extends Party { taxId: string }
+      aggregate Supplier extends Party is optimisticallyConcurrent { taxId: string }
     }
   }
   storage primary { type: postgres }

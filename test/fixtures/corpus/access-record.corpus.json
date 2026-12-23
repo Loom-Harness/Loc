@@ -1,5 +1,5 @@
 {
-  "title": "The built-in `AccessRecord` \u2014 a switch of the operating org to an org other than the caller's home org needs `x-access-reason` and writes one record per actor, reason and UTC day in the operating org",
+  "title": "The built-in `AccessRecord` \u2014 a switch of the operating tenant to a tenant other than the caller's home tenant needs `x-access-reason` and writes one record per actor, reason and UTC day in the operating tenant",
   "doc": "tenancy",
   "backends": [
     "node"
@@ -10,7 +10,7 @@
     "python",
     "vanilla"
   ],
-  "note": "The access record is written by the node auth middleware's switch gate, and the gate is rendered on node only, so the frozen backends refuse the registry rung that writes it (`loom.target-frozen-unsupported`).  The `test e2e` block switches with `in { org, reason }`; the refused-reason arms (400), the home-org switch and concurrency are the booted `accessRecord` case of the node `tenancy-org-context` leg of tenancy-e2e.",
+  "note": "The access record is written by the node auth middleware's switch gate, and the gate is rendered on node only, so the frozen backends refuse the registry rung that writes it (`loom.target-frozen-unsupported`).  The `test e2e` block switches with `in { tenant, reason }`; the refused-reason arms (400), the home-tenant switch and concurrency are the booted `accessRecord` case of the node `tenancy-tenant-context` leg of tenancy-e2e.",
   "typing": {
     "unknown{no-rule}": {
       "n": 2,
@@ -50,7 +50,7 @@
   "authzGate": {
     "explicitHandler GET /api/access_records/{id}": "oneSeededId",
     "explicitHandler GET /api/access_records/{id}": "oneSeededId",
-    "//": "The registry's reads keep its self-scope, a tenancy predicate both harness identities share; the cross-org statement is the e2e body itself (support reads every org's row and enters one). The access-record by-id read cannot be addressed by the ladder: no request creates an access record.",
+    "//": "The registry's reads keep its self-scope, a tenancy predicate both harness identities share; the cross-tenant statement is the e2e body itself (support reads every tenant's row and enters one). The access-record by-id read cannot be addressed by the ladder: no request creates an access record.",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "find GET /api/orgs": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",

@@ -109,7 +109,7 @@ describe("walker primitive — For (list comprehension)", () => {
 describe("For directly inside a QueryView data lambda", () => {
   const SRC = `
     system Demo {
-      subdomain Sd { context C has handlers { aggregate Item has crud { name: string } } }
+      subdomain Sd { context C has handlers { aggregate Item is optimisticallyConcurrent, has crud { name: string } } }
       api A has routes(of: Sd)
       ui Web {
         api Sd: A

@@ -15,7 +15,7 @@ system Sales {
 
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         total: int
         status: string
 

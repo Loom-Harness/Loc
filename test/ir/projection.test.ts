@@ -19,8 +19,8 @@ system Shop {
       event OrderPlaced  { order: Order id, customer: Customer id }
       event OrderShipped { order: Order id }
 
-      aggregate Customer { name: string }
-      aggregate Order {
+      aggregate Customer is optimisticallyConcurrent { name: string }
+      aggregate Order is optimisticallyConcurrent {
         status: OrderStatus
         create place(customer: Customer id) {}
       }

@@ -5,7 +5,7 @@ system S {
     tenancy using Organization
     context C has handlers {
       enum OrderStatus { Draft Confirmed }
-      aggregate Order is tenantOwned, softDeletable has crud {
+      aggregate Order is tenantOwned, softDeletable, optimisticallyConcurrent has crud {
         code: string
         total: money
         status: OrderStatus
@@ -39,7 +39,7 @@ system S {
         select total = count()
       }
     }
-    context A has handlers { aggregate Organization has crud { name: string }  policy { write Organization requires currentUser.isSystem } }
+    context A has handlers { aggregate Organization is optimisticallyConcurrent, has crud { name: string }  policy { write Organization requires currentUser.isSystem } }
   }
   api Api has routes(of: D)
   storage pg { type: postgres }

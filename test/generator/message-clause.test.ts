@@ -21,7 +21,7 @@ const SOURCE = `
   system S {
     subdomain Sales {
       context Cat has handlers {
-        aggregate Product {
+        aggregate Product is optimisticallyConcurrent {
           sku: string check skuRequired: sku.length > 0
           name: string
           invariant nameLength: name.length >= 2 && name.length <= 120

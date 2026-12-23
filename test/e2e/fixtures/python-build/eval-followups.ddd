@@ -16,7 +16,7 @@ system PyEvalFollowups {
       valueObject Geo { lat: decimal  lng: decimal }
       valueObject Addr { line1: string  line2: string?  geo: Geo }
 
-      aggregate WorkOrder has crud {
+      aggregate WorkOrder is optimisticallyConcurrent, has crud {
         code: string
         contains lines: Line[]
         contains photos: Photo[]
@@ -28,13 +28,13 @@ system PyEvalFollowups {
         entity Note { text: string }
       }
 
-      aggregate Folder has crud {
+      aggregate Folder is optimisticallyConcurrent, has crud {
         title: string
         ownerUserId: string
       }
       criterion FoldersByTitle(t: string) of Folder = title == t
 
-      aggregate Memo has crud {
+      aggregate Memo is optimisticallyConcurrent, has crud {
         title: string
         archived: bool
       }
