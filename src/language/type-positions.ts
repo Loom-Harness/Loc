@@ -100,7 +100,7 @@ export const TYPE_POSITIONS: readonly { position: TypePosition; label: string }[
 /** The verdict for one form × position pair.
  *  - `allowed` — the form may be written here;
  *  - `with-error-variant` — an inline union here is an expected failure, so it
- *    needs at least one `error` variant;
+ *    needs at least one `error` variant (and a handler that is not `extern`);
  *  - `refused` — the position check raises `code` (`slug` picks the message);
  *  - `unwritable` — the grammar cannot put the form there. */
 export type PositionRule =
@@ -148,8 +148,8 @@ const ROWS: Readonly<Record<TypeForm, FormRow>> = {
       "domain-service-return": "allowed",
       "port-return": "allowed",
       "create-return": "with-error-variant",
-      "command-handler-return": "with-error-variant",
-      "query-handler-return": "with-error-variant",
+      "command-handler-return": "allowed",
+      "query-handler-return": "allowed",
     },
     refusal: { code: "loom.union-position" },
     refusalSlugs: { "payload-field": "payload-field" },

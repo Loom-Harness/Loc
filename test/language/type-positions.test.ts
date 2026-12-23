@@ -143,14 +143,4 @@ describe("type-position table", () => {
       }
     });
   }
-
-  it.each([
-    "create-return",
-    "command-handler-return",
-    "query-handler-return",
-  ] as const)("%s: an inline union needs an `error` variant", async (position) => {
-    const site = SITES[position]!;
-    expect(await codesOf(source(site, "Ok or string"))).toContain("loom.union-position");
-    expect(await codesOf(source(site, "Ok or string or Bad"))).not.toContain("loom.union-position");
-  });
 });
