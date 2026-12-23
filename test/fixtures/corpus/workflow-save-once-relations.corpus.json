@@ -1,5 +1,25 @@
 {
   "title": "workflow saves a row's reference collection and contained children once — the version moves once and the save writes the relation as the body left it",
   "doc": "workflow",
-  "backends": "ALL"
+  "backends": "ALL",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8225",
+        "expect": "fail",
+        "tests": {
+          "a handler saves a row's relations once, as the body left them": "→ 422"
+        },
+        "reason": "frozen target: a hand-written route's body record holds the domain id type, which its JSON binding refuses"
+      },
+      "dapper": {
+        "issue": "#8225",
+        "expect": "fail",
+        "tests": {
+          "a handler saves a row's relations once, as the body left them": "→ 422"
+        },
+        "reason": "frozen target: a hand-written route's body record holds the domain id type, which its JSON binding refuses"
+      }
+    }
+  }
 }
