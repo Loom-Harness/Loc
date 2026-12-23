@@ -302,6 +302,10 @@ export type ExprIR = (
        *  gates are inlined, so this is the one place the query's target
        *  survives lowering (`src/ir/util/handler-action.ts` reads it). */
       can?: { readonly aggName: string; readonly op: string };
+      /** Written `exposed(…)`: the author accepts that a masked value inside
+       *  leaves by this exit.  Read by the label flow only
+       *  (`src/ir/enrich/mask-flow.ts`); every target renders the grouping. */
+      exposed?: true;
     }
   | { kind: "unary"; op: "-" | "!"; operand: ExprIR }
   /**
@@ -697,6 +701,10 @@ export type CallTarget =
           wire: string;
         }[];
         errorStatuses: readonly number[];
+        /** A link to a link-only route in a ui with a tenant switcher: the URL
+         *  carries the tab's tenant (`src/ir/plan/link-tenant.ts`).  Set in the
+         *  frontend contract. */
+        tenantLink?: true;
         /** The operation's kind (`ApiOperationIR.kind`): a read (`getById`, `find`) or a write. */
         kind: "create" | "getById" | "destroy" | "operation" | "gateProbe" | "find" | "route";
         /** The aggregate the operation belongs to; empty for an explicit `route`. */

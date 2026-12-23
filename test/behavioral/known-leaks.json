@@ -1,16 +1,5 @@
 {
-  "leaks": [
-    {
-      "app": "masked-copy/d",
-      "finding": "mask read Emp.pay GET /api/notes",
-      "issue": "#7862"
-    },
-    {
-      "app": "masked-copy/d",
-      "finding": "mask read Emp.pay GET /api/notes/{id}",
-      "issue": "#7862"
-    }
-  ],
+  "leaks": [],
   "declared": [
     {
       "app": "find-bypass/d",
@@ -56,7 +45,7 @@
   "refused": [
     {
       "model": "provenance-inputs",
-      "code": "loom.provenanced-mask-leak"
+      "code": "loom.mask-flow"
     },
     {
       "model": "service-operation-gate",
@@ -67,7 +56,15 @@
       "code": "loom.mask-flow"
     },
     {
+      "model": "service-operation-gate",
+      "code": "loom.domain-service-changes-aggregate"
+    },
+    {
       "model": "payload-copy",
+      "code": "loom.mask-flow"
+    },
+    {
+      "model": "masked-copy",
       "code": "loom.mask-flow"
     }
   ],

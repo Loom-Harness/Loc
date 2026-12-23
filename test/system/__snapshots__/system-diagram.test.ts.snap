@@ -319,12 +319,11 @@ exports[`sequence.mmd > emits the expected sequenceDiagram for examples/acme.ddd
 sequenceDiagram
   autonumber
   participant WF as Workflow
-  participant Order
+  participant Orders
   note over WF: Orders · placeOrder(customerId, productId, quantity)
   note over WF: precondition: quantity > 0
-  WF->>Order: create()
-  Order-->>WF: order
-  WF->>Order: addLine()"
+  WF->>Orders: CreateOrderCommand
+  WF->>Orders: AddLineOrderCommand"
 `;
 
 exports[`workflows.mmd > emits the expected flowchart for examples/acme.ddd 1`] = `
@@ -334,8 +333,8 @@ flowchart TD
   subgraph wf_0["Orders · placeOrder(customerId, productId, quantity)"]
     direction TB
     w0s0{{"precondition: quantity > 0"}}
-    w0s1["order = Order.create()"]
-    w0s2["order.addLine()"]
+    w0s1["send CreateOrderCommand"]
+    w0s2["send AddLineOrderCommand"]
     w0s0 --> w0s1
     w0s1 --> w0s2
   end"

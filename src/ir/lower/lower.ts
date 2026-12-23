@@ -116,6 +116,7 @@ import { lowerLanguage } from "../../language/language-terms.js";
 import { buildModelTextIndex } from "../../language/model-text.js";
 import { isSettleLine, isSettleMatch } from "../../language/settle-line.js";
 import { stdFunctions } from "../../language/stdlib.js";
+import { menuValue } from "../../language/validators/value-menus.js";
 import { descriptorFor } from "../../platform/metadata.js";
 import { builtinAggregate } from "../../util/builtin-aggregates.js";
 import { CAPABILITIES_TAG } from "../../util/capability-tag.js";
@@ -982,7 +983,8 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
       }),
     );
   const dataSources = members
-    .filter((m): m is Resource => m.$type === "Resource")
+    // A resource of an unknown kind is already an error; it binds nothing.
+    .filter((m): m is Resource => m.$type === "Resource" && menuValue(m, "kind") !== undefined)
     .map((d): DataSourceIR => {
       // `use:` binds a physical `storage` OR an in-system `api` (M-T4.8).
       // Discriminate here rather than writing the ref name into
@@ -995,14 +997,14 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
         name: d.name,
         origin: originFor(d),
         contextName: d.context?.ref?.name ?? "",
-        kind: d.kind as DataSourceKind,
+        kind: menuValue(d, "kind") as DataSourceKind,
         storageName: apiTarget ? "" : (useRef?.name ?? ""),
         ...(apiTarget ? { apiName: apiTarget.name } : {}),
         ...(d.schema ? { schema: d.schema } : {}),
         ...(d.tablePrefix ? { tablePrefix: d.tablePrefix } : {}),
         ...(d.keyPrefix ? { keyPrefix: d.keyPrefix } : {}),
         ...(d.ttl ? { ttl: Math.max(1, Math.round(parseDurationMs(d.ttl) / 1000)) } : {}),
-        ...(d.isolationLevel
+        ...(menuValue(d, "isolationLevel")
           ? {
               isolationLevel: d.isolationLevel as DataSourceIR["isolationLevel"],
             }
@@ -1012,14 +1014,14 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
           ? {}
           : {
               shapes: Object.fromEntries(
-                d.shapes.map((e) => [e.aggregate, e.shape]),
+                d.shapes.flatMap((e) => (menuValue(e, "shape") ? [[e.aggregate, e.shape]] : [])),
               ) as NonNullable<DataSourceIR["shapes"]>,
             }),
         ...(d.layouts.length === 0
           ? {}
           : {
               inheritanceLayouts: Object.fromEntries(
-                d.layouts.map((e) => [e.aggregate, e.layout]),
+                d.layouts.flatMap((e) => (menuValue(e, "layout") ? [[e.aggregate, e.layout]] : [])),
               ) as NonNullable<DataSourceIR["inheritanceLayouts"]>,
             }),
         manualIndexes: d.indexes.map((spec) => ({
@@ -1662,22 +1664,9 @@ function lowerContext(
     else if (isProjection(m)) projections.push(lowerProjection(m, env));
     else if (isRetrieval(m)) retrievals.push(lowerRetrieval(m, env));
     else if (isSeed(m)) seeds.push(lowerSeed(m, env, ctx.name));
-  }
-  // Workflows lower in a SECOND pass so they can see the context's already-
-  // lowered `aggregates` + `domainServices` (domain-services.md rev. 4, the
-  // `mutating` tier): a workflow's exit-saves must include the aggregates a
-  // called `mutating` service writes (`computeSaves` derives WHICH args are
-  // mutated from the resolved service op + aggregate ops).  Aggregates and
-  // domain services never reference workflows, so deferring is safe.
-  for (const m of ctx.members) {
-    if (isWorkflow(m)) workflows.push(lowerWorkflow(m, env, ctx, { aggregates, domainServices }));
-    // Application-layer handlers (unfoldable-api-derivation.md, Layer 3) lower in
-    // this same second pass — like workflows, their exit-saves must see the
-    // context's already-lowered aggregates + domain services.
-    else if (isCommandHandler(m))
-      commandHandlers.push(lowerCommandHandler(m, env, ctx, { aggregates, domainServices }));
-    else if (isQueryHandler(m))
-      queryHandlers.push(lowerQueryHandler(m, env, ctx, { aggregates, domainServices }));
+    else if (isWorkflow(m)) workflows.push(lowerWorkflow(m, env, ctx));
+    else if (isCommandHandler(m)) commandHandlers.push(lowerCommandHandler(m, env, ctx));
+    else if (isQueryHandler(m)) queryHandlers.push(lowerQueryHandler(m, env, ctx));
   }
   // `policy {}` rules — a pure structural projection (`lower-policy.ts`);
   // composition is enrichment, validation phase ⑦.
@@ -1741,9 +1730,9 @@ function lowerChannel(c: Channel): ChannelIR {
   return {
     name: c.name,
     carries: c.carries.map((r) => r.$refText).filter((n) => n.length > 0),
-    delivery: (c.delivery as ChannelIR["delivery"]) ?? "broadcast",
+    delivery: (menuValue(c, "delivery") as ChannelIR["delivery"]) ?? "broadcast",
     // Required (`loom.channel-retention-missing` stops the pipeline without it).
-    retention: c.retention as ChannelIR["retention"],
+    retention: menuValue(c, "retention") as ChannelIR["retention"],
     ...(c.key ? { key: c.key } : {}),
   };
 }
@@ -2062,7 +2051,7 @@ function lowerAggregate(
     savePreconditions,
     ...(observers.length > 0 ? { observers } : {}),
     capabilities,
-    persistedAs: agg.persistedAs as "state" | "eventLog" | undefined,
+    persistedAs: menuValue(agg, "persistedAs") as "state" | "eventLog" | undefined,
     savingShape: layout.shape as import("../types/loom-ir.js").SavingShape | undefined,
     appliers,
     isAbstract: agg.isAbstract,

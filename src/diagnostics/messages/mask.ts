@@ -16,9 +16,34 @@ export const messages = {
   "loom.mask-flow#result": (p: { unit: unknown; via: unknown }) =>
     `'${p.unit}' answers a value computed from the \`mask unless\` field '${p.via}', which no ` +
     `serializer redacts once it is copied out. Return the aggregate's response, hold the caller to ` +
-    `the mask with \`requires\` or a branch on it, or write \`exposed\` on the field to accept it.`,
+    `the mask with \`requires\` or a branch on it, or accept this one answer with \`exposed(…)\`.`,
   "loom.mask-flow#echoed": (p: { unit: unknown; via: unknown }) =>
     `'${p.unit}' passes a value computed from the \`mask unless\` field '${p.via}' to an operation ` +
     `whose rule names it in the \`params\` of its refusal, so a refused call answers it. Hold the ` +
     `caller to the mask with \`requires\`, or check the value before the call.`,
+  "loom.mask-flow#stored": (p: { unit: unknown; via: unknown; target: unknown }) =>
+    `'${p.unit}' writes a value computed from the \`mask unless\` field '${p.via}' into '${p.target}', ` +
+    `which does not carry that mask, so whoever reads '${p.target}' reads it in clear. A \`requires\` ` +
+    `does not help: it judges this caller, not the next reader. Put the same \`mask unless\` on ` +
+    `'${p.target}' (workflow state cannot carry one), or accept this one write with \`exposed(…)\`.`,
+  "loom.mask-flow#sent": (p: { unit: unknown; via: unknown; target: unknown }) =>
+    `'${p.unit}' passes a value computed from the \`mask unless\` field '${p.via}' to '${p.target}', ` +
+    `where no mask follows it. Leave it out, or accept this one exit with \`exposed(…)\`.`,
+  "loom.mask-flow#logged": (p: {
+    aggregate: unknown;
+    field: unknown;
+    event: unknown;
+    eventField: unknown;
+  }) =>
+    `'${p.aggregate}.${p.field}' is \`mask unless\`, but it is filled from '${p.event}.${p.eventField}', ` +
+    `which carries no mask: the event stream of '${p.aggregate}' answers the value in clear. Put the ` +
+    `same \`mask unless\` on the event field, or accept it with ` +
+    `\`${p.field} := exposed(…)\` in the applier.`,
+  "loom.mask-exposed#masked": (p: { vias: unknown }) =>
+    `\`exposed(…)\` lets a value computed from '${p.vias}' leave here for readers its mask refuses.`,
+  "loom.mask-exposed#asked":
+    "`exposed(…)` accepts that this value is readable in clear in the event stream or on the broker.",
+  "loom.mask-exposed-nothing":
+    "`exposed(…)` accepts nothing here: the value inside is not computed from a `mask unless` field, " +
+    "or this position answers nobody. Remove `exposed`.",
 } satisfies Record<string, MessageEntry>;

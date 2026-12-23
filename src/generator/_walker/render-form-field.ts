@@ -12,6 +12,10 @@ import type { LoadedPack } from "../_packs/loader.js";
 import { rowErrorAccess } from "./form-fields-vm.js";
 import { chromeMessage, sentenceChromeName } from "./i18n-chrome.js";
 
+/** The control expression of a pack whose form declarations destructure
+ *  `control` out of `useForm`. */
+const DEFAULT_FORM_CONTROL = "control";
+
 /** Render one form-field input through its per-pack
  *  `field-input-*` template.  Used by the walker's `CreateForm(of:)` /
  *  `WorkflowForm(runs:)` emission to produce one markup block per field.
@@ -39,6 +43,7 @@ export function renderFormField(
               label: vm.label,
               ...(tokens.labelExpr ? { labelExpr: tokens.labelExpr } : {}),
               zeroTs: vm.optionalGroup.zeroTs,
+              control: chrome.formControl ?? DEFAULT_FORM_CONTROL,
             },
             childrenHtml,
           )
@@ -55,6 +60,7 @@ export function renderFormField(
           ? `(${a.optionsExpr}).map((o) => ({ value: o.id, label: ${a.hasDisplay ? "o.display" : "o.id"} }))`
           : undefined;
     return chrome.arrayInput({
+      control: chrome.formControl ?? DEFAULT_FORM_CONTROL,
       path: vm.path,
       testId: vm.testId,
       label: vm.label,
@@ -117,6 +123,9 @@ export interface FormFieldChrome {
    *  `_walker/model-text-sites.ts`.  Empty for a field naming no model fact or
    *  when the implicit sites are off, so a template's literal branch renders. */
   fieldTokens?: (vm: FormFieldVM) => Record<string, string>;
+  /** The pack's `formControl` — how its form declarations name the
+   *  react-hook-form control at the field sites. */
+  formControl?: string;
   /** The active framework's opt-in group for an optional value object. */
   optionalGroup?: OptionalGroupRenderer;
   /** The active framework's collection input for a scalar / enum / reference

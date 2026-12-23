@@ -71,16 +71,17 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `exists` carries `forWrite` (only on `for write`), `read` (only in an
   // in-app gate position; a query-position quantifier has no read) and
   // `ignoring` (only on the registry's derived member read); a `paren`
-  // carries `can` only where a permission query `can o.op()` lowered to it; a
+  // carries `can` only where a permission query `can o.op()` lowered to it, and
+  // `exposed` only where the author wrote `exposed(…)`; a
   // page's api call carries `paged` only on a list read that answers one page and
-  // `responseType` only on an explicit route.
-  "expr.ts": 40,
+  // `responseType` only on an explicit route, and `tenantLink` only on a link to a
+  // link-only route in a ui with a tenant switcher.
+  "expr.ts": 42,
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
   // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`
   // is absent on every key but `unique (…) ignoring tenantOwned`.
-  // `FieldIR.exposed` is set only where the author wrote the opt-out.
-  "members.ts": 15,
+  "members.ts": 14,
 
   // `UnresolvedTypeSite`/`LoweringViolation` carry `origin` through `Sourced`.
   // Kept: the table move's two contexts (qualified form only), an enum rename's

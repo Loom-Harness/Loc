@@ -34,8 +34,7 @@ system Sales {
         attempts: int
 
         create(p: OrderPlaced) by p.order {
-          let o = Order.get(p.order)
-          o.fulfill()
+          send FulfillOrderCommand { id: p.order }
         }
       }
     }

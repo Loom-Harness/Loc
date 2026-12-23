@@ -28,6 +28,7 @@ import {
   type Resource,
 } from "../generated/ast.js";
 import { modelContents } from "./model-contents.js";
+import { REMOVED_RESOURCE_KINDS } from "./value-menus.js";
 
 /** The dropped knobs of a `resource`, as (AST property, keyword the author wrote). */
 const REMOVED_KNOBS = [
@@ -37,10 +38,10 @@ const REMOVED_KNOBS = [
 ] as const;
 
 function checkRemovedResource(node: Resource, accept: ValidationAcceptor): void {
-  if (node.legacyKind) {
-    accept("error", diagMessage("loom.removed-resource-kind", { kind: node.legacyKind }), {
+  if (node.kind && REMOVED_RESOURCE_KINDS.includes(node.kind)) {
+    accept("error", diagMessage("loom.removed-resource-kind", { kind: node.kind }), {
       node,
-      property: "legacyKind",
+      property: "kind",
       code: "loom.removed-resource-kind",
     });
   }

@@ -132,3 +132,25 @@ describe("validator: web deployable", () => {
     ).toBe(true);
   });
 });
+
+describe("validator: a web deployable of an `auth: required` backend", () => {
+  const app = (guard: string): string => `
+    system S {
+      user { id: string }
+      ${BASE}
+      ui WebApp { }
+      deployable api { platform: node, contexts: [C], auth: required, port: 3000, serves: none }
+      deployable web { platform: web design: shadcn, targets: api, ui: WebApp${guard}, port: 3001 }
+    }
+  `;
+
+  it("warns that it has no sign-in without `auth: ui`", async () => {
+    const { warnings } = await parseString(app(""));
+    expect(warnings.join("\n")).toContain("no 'auth: ui'");
+  });
+
+  it("is silent with `auth: ui`", async () => {
+    const { warnings } = await parseString(app(", auth: ui"));
+    expect(warnings.join("\n")).not.toContain("auth: ui");
+  });
+});

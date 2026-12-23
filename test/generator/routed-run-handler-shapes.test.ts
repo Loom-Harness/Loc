@@ -60,7 +60,7 @@ describe("routed Repo.run handlers", () => {
     const routes = fileEndingWith(await generateSystemFiles(src("node")), "shop-api/routes.ts");
     expect(routes).toContain('params: z.object({ s: z.enum(["Open", "Closed"]) })');
     expect(routes).toContain(
-      'params: z.object({ t: z.coerce.date({ error: "Expected an ISO 8601 date-time." }) })',
+      'params: z.object({ t: z.coerce.date({ error: "Expected an ISO 8601 date-time." }).openapi({ type: "string", format: "date-time", param: { required: true } }) })',
     );
     expect(routes).toContain("params: z.object({ m: moneySchema })");
     expect(routes).toContain('import { moneySchema } from "../platform/lib/schemas";');

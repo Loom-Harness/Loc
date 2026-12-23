@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { corpusProjectDirs, generateCorpusCase } from "../fixtures/corpus/harness.js";
 import { CORPUS } from "../fixtures/corpus/manifest.js";
@@ -40,6 +41,8 @@ const nodeFeatures = CORPUS.filter((f) => f.backends.includes("node"))
   .filter((f) => !CASE || f.id === CASE)
   .map((f) => f.id);
 
+const HATCHES = fileURLToPath(new URL("../fixtures/corpus/hatches", import.meta.url));
+
 const workRoot = fs.mkdtempSync(path.join(os.tmpdir(), "loom-corpus-tsc-"));
 
 const linkDependencies = sharedDependencies(path.join(workRoot, "deps"));
@@ -75,6 +78,17 @@ describe.skipIf(!ENABLED)("corpus features type-check under strict tsc (Hono/nod
             ).toBe(true);
             await linkDependencies(proj);
             await sh("npx tsc --noEmit", { cwd: proj, timeout: 300_000 });
+          }
+          // Then with the hand-written bodies the case ships in place of the
+          // stubs (`hatches/<id>/node/`): the behavioural leg only strips their
+          // types, so this is where a body and the generated code that calls it
+          // are checked against each other.
+          const hatches = path.join(HATCHES, featureId, "node");
+          if (fs.existsSync(hatches)) {
+            fs.cpSync(hatches, outDir, { recursive: true });
+            for (const dir of corpusProjectDirs(featureId)) {
+              await sh("npx tsc --noEmit", { cwd: path.join(outDir, dir), timeout: 300_000 });
+            }
           }
         } finally {
           fs.rmSync(outDir, { recursive: true, force: true });
