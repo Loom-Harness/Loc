@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parseProject } from "../../../src/cli/project.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { createDddServices } from "../../../src/language/ddd-module.js";
-import { generateSystemsFromLoom } from "../../../src/system/index.js";
+import { generateSystemFilesFromProject } from "../../_helpers/generate.js";
 
 // Events: a `timerSource for:`, an `on(e:)` reactor and fold, a `create(e:)`
 // starter, bare and `Context.Name`.
@@ -180,11 +180,10 @@ describe("a reference reaches its target in another file of the project", () => 
     return parseProject(path.join(tmp, dir, "main.ddd"));
   };
 
+  // phases ①, ④ and ⑦ asserted, over the whole import graph
   const generate = async (dir: string, files: Record<string, string>) => {
-    const project = await load(dir, files);
-    expect(project.diagnostics.filter((d) => d.includes(" error: "))).toEqual([]);
-    expect(validateLoomModel(project.loom).filter((d) => d.severity === "error")).toEqual([]);
-    return generateSystemsFromLoom(project.loom).files;
+    await load(dir, files);
+    return generateSystemFilesFromProject(path.join(tmp, dir, "main.ddd"));
   };
 
   it("refuses the same way split as whole", async () => {

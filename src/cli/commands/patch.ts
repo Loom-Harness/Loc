@@ -1,7 +1,8 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Command } from "commander";
-import { applyPatches, type ModelPatch } from "../../language/model-patch.js";
+import { applyPatches } from "../../api/index.js";
+import type { ModelPatch } from "../../language/model-patch.js";
 import { withJsonStdout } from "../project.js";
 
 /**

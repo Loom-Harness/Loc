@@ -12,7 +12,7 @@ import { Location, type Position, type ReferenceParams } from "vscode-languagese
 import { composedFor } from "../composed-roots.js";
 import { isCapability, isImplementsDecl, isMacroCall, type Model } from "../generated/ast.js";
 import { collectMemberUsages, memberDeclAt } from "./member-refs.js";
-import { collectNameSites, declarationAt } from "./name-refs.js";
+import { collectNameSites, declarationAt, USE_SITE_TYPES } from "./name-refs.js";
 
 // ---------------------------------------------------------------------------
 // DddReferencesProvider — extends the default with member-access find-all.
@@ -83,7 +83,7 @@ export class DddReferencesProvider extends DefaultReferencesProvider {
     // so `findDeclaration` won't return it).
     if (isCapability(leaf.astNode) && leaf.text === leaf.astNode.name) return leaf.astNode;
     const declared = this.references.findDeclarations(leaf)[0];
-    if (declared && declared.$type !== "MemberSuffix") return declared;
+    if (declared && !USE_SITE_TYPES.has(declared.$type)) return declared;
     return memberDeclAt(leaf) ?? declarationAt(document.parseResult.value, leaf.offset, leaf.text);
   }
 

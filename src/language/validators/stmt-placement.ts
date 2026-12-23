@@ -63,7 +63,6 @@
 //     statement outright, and on the other four backends it is dead code.
 
 import type { AstNode, ValidationAcceptor } from "langium";
-import { AstUtils } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { projectSystemMembers } from "../composed-roots.js";
 import {
