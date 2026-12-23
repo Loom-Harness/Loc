@@ -145,7 +145,9 @@ describe("mikroorm repositories — reads state only their own where", () => {
     );
     expect(drivers).toContain("{ filters: false });");
     const trucks = file(f, "/truck.repository.ts");
-    expect(trucks).toContain("nativeDelete(TruckRow, { id: id as string }, { filters: false })");
+    expect(trucks).toMatch(
+      /nativeDelete\(TruckRow, \{ id: id as string, [^\n]*\}, \{ filters: false \}\)/,
+    );
   });
 });
 

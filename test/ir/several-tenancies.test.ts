@@ -12,7 +12,11 @@ import {
   tenancyViews,
 } from "../../src/ir/util/tenancy-view.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { isApi, isSystem } from "../../src/language/generated/ast.js";
+import { declaredTenancies } from "../../src/language/tenancy-scope.js";
+import { tenancyFacts } from "../../src/macros/tenancy-facts.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { parseValid } from "../_helpers/parse.js";
 import { twoTenancies } from "../_helpers/two-tenancies.js";
 
 const BOTH = twoTenancies(["Clinic", "Lab"]);
@@ -290,6 +294,15 @@ describe("what may not cross", () => {
       ),
     );
     expect(said).toContain('loom.tenancy-e2e-several-unsupported: `test e2e "x"`');
+  });
+
+  it("a macro on an api can't ask for the one tenancy", async () => {
+    const { members } = await parseValid(BOTH);
+    const api = members.flatMap((m) => (isSystem(m) ? m.members : [])).find(isApi)!;
+    const facts = tenancyFacts(api, declaredTenancies(members));
+    expect(() => facts.tenancyRegistry).toThrow(/asked for one tenancy of 2/);
+    expect([...facts.registries!]).toEqual(["Clinic", "Lab"]);
+    expect([...facts.memberships!]).toEqual(["Doctor"]);
   });
 
   it("a frozen target takes one tenancy", async () => {
