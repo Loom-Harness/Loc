@@ -968,8 +968,9 @@ reads it beside the caller's memberships, so its support section is a
 search box rather than the whole list. `q` matches a substring of any of the
 registry's own required `string` fields, ignoring case, and an absent `q`
 matches every row. The read runs under the registry's read rules, so a caller
-pages only through the orgs it may read. The handler is not routed: the api
-names its route. A registry with no required `string` field gets no search. A
+pages only through the orgs it may read. `has routes` mounts it at
+`GET /<registries>/search`, ahead of the registry's `/{id}` read, unless the
+api routes that slot or the handler itself. A registry with no required `string` field gets no search. A
 context member already named `Search<Registries>` or `Search<Registries>Match`
 is the author's, and nothing is written.
 
@@ -984,9 +985,8 @@ context People has handlers {
   //     return r
   //   }
 }
-api PeopleApi has routes(of: Core) {
-  route GET "/orgs/search" send People.SearchOrgs
-}
+api PeopleApi has routes(of: Core)
+// unfold: route GET "/orgs/search" send People.SearchOrgs
 ```
 
 ```ts

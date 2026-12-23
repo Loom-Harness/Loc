@@ -52,7 +52,6 @@ system OrgSwitchUi {
     }
   }
   api PeopleApi has routes(of: Core) {
-    route GET "/orgs/search" send People.SearchOrgs
     httpStatus WhereNote -> 302
     route GET "/notes/where" send People.WhereNote { q: query "q" } reply { url: header "Location" }
   }

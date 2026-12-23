@@ -701,12 +701,10 @@ between them. It reads two routes of the api, each named as
 | Argument | Route | Gives |
 |---|---|---|
 | `mine:` | the caller's own memberships, each row `{ org, name, role }` (the tenancy block writes `MyMemberships`; `has routes` mounts it at `GET /me/memberships`) | "Your orgs" |
-| `others:` | a paged registry search with a query parameter (`SearchOrgs`) | "Support access" |
+| `others:` | a paged registry search with a query parameter (the tenancy block writes `SearchOrgs`; `has routes` mounts it at `GET /orgs/search`) | "Support access" |
 
 ```ddd
-api PeopleApi has routes(of: Core) {
-  route GET "/orgs/search" send People.SearchOrgs
-}
+api PeopleApi has routes(of: Core)
 ui Web {
   frame: Frame {
     banner: {
