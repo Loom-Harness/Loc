@@ -1,0 +1,7 @@
+lifecycle-guard.ddd d/warehouse-api/crate.routes.ts aggregate warehouse/crate
+lifecycle-guard.ddd d/warehouse-api/crate.routes.ts host-schema host/schema
+lifecycle-guard.ddd d/warehouse-api/crate.routes.ts repository warehouse/crate.repository
+lifecycle-guard.ddd d/warehouse-api/routes.ts host-schema host/schema
+lifecycle-guard.ddd d/warehouse-api/routes.ts repository warehouse/crate.repository
+lifecycle-guard.ddd d/warehouse-api/routes.ts repository warehouse/shipment.repository
+lifecycle-guard.ddd d/warehouse-api/shipment.routes.ts repository warehouse/shipment.repository
