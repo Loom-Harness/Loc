@@ -501,7 +501,7 @@ The two compiler-derived reads — the list `GET /api/<plural>` and the by-id `G
 
 ### Anonymous routes — `requires true`
 
-On an `auth: required` deployable every route signs the caller in first, except a route whose only gate is `requires true`: that route answers an anonymous caller, with no principal. Its other routes still answer 401 without a token.
+On an `auth: required` deployable every route signs the caller in first, except a route whose only gate is `requires true`: that route answers an anonymous caller, with no principal. Its other routes still answer 401 without a token. No token is verified there, so nothing the route runs may read `currentUser`, for a signed-in caller either: the handler or operation body, a row filter on a row it reads, an `observe` block, a server-evaluated default, or a claim stamped into a required id (`loom.currentuser-not-in-request-scope`). A `mask unless` field is served redacted.
 
 ```ddd
 policy {
@@ -1247,6 +1247,7 @@ string("Ticket(" <> "id: " <> to_string(record.id) <> ", " <> "subject: " <> "'"
 | `policy { … }` rule problems (unknown target, non-tenant-owned, duplicate, dead allow) | `loom.policy-unknown-aggregate`, `loom.policy-deny-unknown-aggregate`, `loom.policy-target-not-tenant-owned`, `loom.policy-duplicate-target`, `loom.policy-deny-duplicate`, `loom.policy-deny-shadows-allow` |
 | `mask unless` references a row field / an unsupported backend / a projection source | `loom.field-mask-not-current-user` / `loom.field-mask-unsupported` / `loom.field-mask-projection-source` |
 | `currentUser` in an invariant / derived / function body | `loom.currentuser-not-in-request-scope` |
+| `currentUser` read on a route answered without sign-in (`requires true`) | `loom.currentuser-not-in-request-scope` |
 | A read gate (policy `read` / projection / workflow header) references a row field | `loom.policy-read-gate-not-current-user` / `loom.projection-gate-not-current-user` / `loom.workflow-gate-not-current-user` |
 | Workflow body calls a `currentUser`-bound find | `loom.workflow-currentuser-find` |
 | Ungated client-reachable surface under `denyByDefault` / ungated `audited` history | `loom.default-deny-ungated` / `loom.audit-history-ungated` |

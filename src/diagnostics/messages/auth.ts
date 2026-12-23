@@ -11,6 +11,7 @@ import { type MessageEntry, misfitBranch } from "./_shared.js";
 
 /** A `read` / `write X requires …` gate rule, for its messages. */
 type GateRule = { name: unknown; verb: unknown; aggregate: unknown };
+type AnonymousRead = { site: unknown; routes: unknown };
 
 /** The code first-segments this family owns. */
 export const segments = [
@@ -133,6 +134,8 @@ export const messages = {
     `default for '${p.owner}.${p.name}' reads ${p.found}, but a field default is evaluated where no instance exists yet — ` +
     `notably the create-request wire schema, which every client sees. ` +
     `Write it as 'derived ${p.name}: … = …' if it is computed from other fields, or give the field an instance-independent default.`,
+  "loom.currentuser-not-in-request-scope#anonymous-route": (p: AnonymousRead) =>
+    `${p.site} reads \`currentUser\` and runs on ${p.routes}, answered without sign-in (\`requires true\`): no caller is identified there, signed in or not, so the read fails.  Gate the route on the caller (\`requires currentUser.…\`), or stop reading \`currentUser\` there.`,
   "loom.currentuser-not-in-request-scope": (p: { location: unknown }) =>
     `currentUser is only available in per-request handlers (operations, workflows, repository find where filters). ` +
     `Found in ${p.location}; remove the reference or move the logic into a per-request body.`,
