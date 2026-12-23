@@ -38,6 +38,11 @@
         "label": "access-record handler read",
         "method": "GET",
         "path": "/api/access"
+      },
+      {
+        "label": "access-record read through a domain service",
+        "method": "GET",
+        "path": "/api/access_via/{id}"
       }
     ],
     "arms": {

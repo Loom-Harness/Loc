@@ -17,6 +17,7 @@
 
 import { findVerb } from "../../util/resource-verbs.js";
 import type {
+  AggregateIR,
   CommandHandlerIR,
   DomainServiceIR,
   ExprIR,
@@ -28,7 +29,7 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { type HandlerActionContext, handlerAction } from "../util/handler-action.js";
-import { BY_ID_FIND_NAME } from "../util/read-gates.js";
+import { BY_ID_FIND_NAME, DEFAULT_DENY_GATE } from "../util/read-gates.js";
 import {
   walkExprDeep,
   walkStmtExprsDeep,
@@ -55,6 +56,25 @@ export function applyPolicyReadGates(
       ),
     };
   });
+}
+
+/** `gates` plus the deny gate of each built-in (`DeadLetter`, `AuditEntry`,
+ *  `AccessRecord`) in `aggregates` that no `read` line names.  A built-in is
+ *  closed until a line gates it, so a hand-written body that reads one refuses
+ *  as the built-in's own routes do.  For the body gates only: its finds take
+ *  their deny gate from `applyDefaultDenyReads`. */
+export function withBuiltinReadDenials(
+  gates: PolicyReadGateIR[] | undefined,
+  aggregates: readonly Pick<AggregateIR, "name" | "builtin">[],
+): PolicyReadGateIR[] {
+  const own = gates ?? [];
+  const gated = new Set(own.map((g) => g.aggregate));
+  return [
+    ...own,
+    ...aggregates
+      .filter((a) => a.builtin && !gated.has(a.name))
+      .map((a) => ({ aggregate: a.name, gate: DEFAULT_DENY_GATE(), source: `read ${a.name}` })),
+  ];
 }
 
 // ── Hand-written handlers ───────────────────────────────────────────────────

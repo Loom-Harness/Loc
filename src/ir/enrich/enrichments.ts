@@ -116,6 +116,7 @@ import {
   applyHandlerReadGates,
   applyPolicyReadGates,
   applyWorkflowReadGates,
+  withBuiltinReadDenials,
 } from "./policy-read-gates.js";
 import { applyPolicyScopes } from "./policy-scopes.js";
 import { applyPolicyWriteGates } from "./policy-write-gates.js";
@@ -1055,10 +1056,13 @@ export function enrichContext(
     retrievals,
     domainServices: ctx.domainServices,
   };
+  // The gates a hand-written body answers to: the author's `read` lines, and a
+  // deny gate for each built-in none of them names.
+  const bodyReadGates = withBuiltinReadDenials(ctx.policyReadGates, aggregates);
   const queryHandlers = applyMaskHandlerGates(
     applyHandlerProjectionReadGates(
       applyHandlerInstanceReadGates(
-        applyHandlerReadGates(ctx.queryHandlers, ctx.policyReadGates, maskScope),
+        applyHandlerReadGates(ctx.queryHandlers, bodyReadGates, maskScope),
         ctx.workflows,
       ),
       ctx.projections ?? [],
@@ -1066,7 +1070,7 @@ export function enrichContext(
     maskScope,
   );
   const commandHandlers = applyMaskHandlerGates(
-    applyHandlerReadGates(ctx.commandHandlers, ctx.policyReadGates, maskScope),
+    applyHandlerReadGates(ctx.commandHandlers, bodyReadGates, maskScope),
     maskScope,
   );
   // One null rule for an ordinary query predicate (`nullSafeFilter`): a
@@ -1087,7 +1091,7 @@ export function enrichContext(
     })),
     payloads,
     workflows: applyMaskWorkflowGates(
-      applyWorkflowReadGates(workflows, ctx.policyReadGates, ctx.domainServices),
+      applyWorkflowReadGates(workflows, bodyReadGates, ctx.domainServices),
       maskScope,
     ),
     projections: projections.map((p) =>
