@@ -1,0 +1,6 @@
+{
+  "title": "a query-time projection over another read model's stored row — a folded projection's and a workflow's — answers `decimal`, `money`, an optional enum and an optional `datetime` in their declared wire form",
+  "doc": "language",
+  "backends": ["node"],
+  "note": "Node is the declared cell: the stored row reaches the read with its `numeric` columns as text there, and the other backends are frozen."
+}
