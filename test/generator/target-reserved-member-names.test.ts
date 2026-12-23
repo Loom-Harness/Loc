@@ -127,7 +127,9 @@ describe.skipIf(!PY)("python: every keyword Loom accepts as a name, in every mem
     const accepted: string[] = [];
     for (const k of kw.filter((k) => k === k.toLowerCase())) {
       const { doc } = await parseString(
-        withPlurals(`system P { subdomain S { context C { aggregate A is optimisticallyConcurrent { ${k}: int } } } }`),
+        withPlurals(
+          `system P { subdomain S { context C { aggregate A is optimisticallyConcurrent { ${k}: int } } } }`,
+        ),
       );
       if (doc.parseResult.parserErrors.length === 0) accepted.push(k);
     }

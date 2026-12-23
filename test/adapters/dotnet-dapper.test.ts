@@ -57,7 +57,7 @@ system D {
     context O has handlers {
       enum Status { Draft, Confirmed }
       valueObject Cost { amount: int  currency: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         status:   Status
         total:    Cost
@@ -1279,7 +1279,9 @@ language Domain { term Invoice { plural: Invoices } term Org { plural: Orgs } }
     // Principal filter → a `@__cu_operatingTenant` param bound from the request
     // principal, spliced into every SELECT (GetById shown).
     expect(repo).toContain("WHERE id = @id AND (tenant_id = @__cu_operatingTenant)");
-    expect(repo).toContain("__cu_operatingTenant = RequestContext.Current!.CurrentUser!.OperatingTenant");
+    expect(repo).toContain(
+      "__cu_operatingTenant = RequestContext.Current!.CurrentUser!.OperatingTenant",
+    );
     // The criterion read carries it too.
     expect(repo).toContain("WHERE (number = @n) AND (tenant_id = @__cu_operatingTenant)");
     // Member-access principal stamp (tenantId := currentTenant) → the
@@ -1484,7 +1486,9 @@ language Domain { term Account { plural: Accounts } term Org { plural: Orgs } }
         `a read over accounts with no tenant floor: ${line.trim().slice(0, 120)}`,
       ).toContain("tenant_id = @__cu_operatingTenant");
     }
-    expect(repo).toContain("__cu_operatingTenant = RequestContext.Current!.CurrentUser!.OperatingTenant");
+    expect(repo).toContain(
+      "__cu_operatingTenant = RequestContext.Current!.CurrentUser!.OperatingTenant",
+    );
     // Visibility is flat: no path column is read (D-TENANCY-FLAT).
     expect(repo).not.toContain("data_key");
     // No statement may name a parameter its own anonymous object does not bind.

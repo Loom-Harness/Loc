@@ -152,7 +152,7 @@ describe("traceability targets — rename an enclosing declaration", () => {
       }).replace("aggregate Order", "aggregate <|>Order"),
       "Sale",
     );
-    expect(out).toContain("aggregate Sale {");
+    expect(out).toContain("aggregate Sale is optimisticallyConcurrent {");
     expect(out).toContain("covers [ Sales.Orders.Sale.total ]");
   });
 });

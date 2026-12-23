@@ -82,21 +82,22 @@ They share the declaration header and are easy to conflate, but they are differe
 | Hosts | aggregate / context / ui / api | aggregate / context only |
 | Takes args | yes | no |
 
-A capability takes no arguments, so `is auditable(by: x)` is `loom.macro-arg-unknown`. A macro wins a name it shares with a capability, so a `capability` named like a built-in macro (`capability crud { … }`) would never apply and is `loom.capability-shadowed-by-macro`.
+A capability takes no arguments, so `is timestamped(by: x)` is `loom.macro-arg-unknown`. A macro wins a name it shares with a capability, so a `capability` named like a built-in macro (`capability crud { … }`) would never apply and is `loom.capability-shadowed-by-macro`.
 
 Five capabilities ship built in ([`src/macros/prelude.ts`](../../src/macros/prelude.ts)); a workspace `capability` of the same name shadows the prelude one:
 
 | Capability | Adds |
 |---|---|
-| `auditable` | `createdAt` / `updatedAt` / `createdBy` / `updatedBy` (all `managed`) + the `onCreate` / `onUpdate` stamp rules |
+| `timestamped` | `createdAt` / `updatedAt` (`managed`) + the `onCreate` / `onUpdate` stamp rules |
+| `attributed` | `createdBy` / `updatedBy` (`managed`) + the principal stamp rules |
 | `softDeletable` | `isDeleted` (`internal`) + `deletedAt?` (`managed`) + `filter !this.isDeleted` |
 | `tenantOwned` | `tenantId` (`internal`) + the principal-claim stamp + the tenant read filter ([Tenancy](../tenancy.md)) |
 | `tenantRegistry` | none — marks the flat tenant registry aggregate |
-| `versioned` | `version: int token = 1` — the optimistic-concurrency marker |
+| `optimisticallyConcurrent` | `rowVersion: int token = 1` — the optimistic-concurrency marker |
 
 ## `crud`
 
-`has crud` on an aggregate inspects the host's field list and emits a generated `update(...)` operation (one parameter per **writable update field**, body assigning each to its field), plus a canonical `create(...)` factory and a `destroy {}` terminator. "Writable update field" = a property whose access modifier admits external writes — `managed` / `token` / `internal` are dropped, `immutable` is dropped from `update` but kept by `create` (settable once, at creation), `secret` stays on both. Fields contributed by another capability/macro (e.g. `createdAt` from `auditable`) and any field targeted by a `stamp onCreate` / `stamp onUpdate` are skipped regardless of access.
+`has crud` on an aggregate inspects the host's field list and emits a generated `update(...)` operation (one parameter per **writable update field**, body assigning each to its field), plus a canonical `create(...)` factory and a `destroy {}` terminator. "Writable update field" = a property whose access modifier admits external writes — `managed` / `token` / `internal` are dropped, `immutable` is dropped from `update` but kept by `create` (settable once, at creation), `secret` stays on both. Fields contributed by another capability/macro (e.g. `createdAt` from `timestamped`) and any field targeted by a `stamp onCreate` / `stamp onUpdate` are skipped regardless of access.
 
 Pass `updateOnly: true` to suppress `create`/`destroy` — for composing with a macro or capability that owns the create/delete lifecycle.
 
@@ -514,11 +515,11 @@ const ProductTotalsResponse = ProductTotalsRow.openapi("ProductTotalsResponse");
 ```
 ::: end
 
-## Audit — the built-in `capability auditable`
+## Audit columns — `timestamped` and `attributed`
 
-> **Not a macro.** `audit` / `auditable` no longer exist as macros. Audit ships as the built-in `capability auditable` — apply it with `is auditable`, not a `has` item.
+> **Not macros.** The audit columns ship as built-in capabilities — apply them with `is`, not a `has` item.
 
-The capability adds the four canonical fields (`createdAt`, `updatedAt`, `createdBy: User id`, `updatedBy: User id`, all `managed`) and the context-level `onCreate` / `onUpdate` stamping rules (`createdAt := now()`, `createdBy := currentUser`, etc.). Fields + the `is` opt-in are per-aggregate; the stamp rules are a context-level concern, so they live in the capability, not on each aggregate. See [Capabilities](11-capabilities-filters-stamps.md).
+`timestamped` adds `createdAt` / `updatedAt`, `attributed` adds `createdBy: User id` / `updatedBy: User id` (all `managed`), each with its `onCreate` / `onUpdate` stamping rules (`createdAt := now()`, `createdBy := currentUser`, etc.). See [Capabilities](11-capabilities-filters-stamps.md).
 
 ## Validation gates
 
@@ -639,7 +640,7 @@ aggregate Product is optimisticallyConcurrent {
 
 ## Cross-references
 
-- [Capabilities](11-capabilities-filters-stamps.md) — the `filter` / `stamp` / `is` surface the built-in `auditable` / `softDeletable` capabilities and the `softDelete` macro build on.
+- [Capabilities](11-capabilities-filters-stamps.md) — the `filter` / `stamp` / `is` surface the built-in `timestamped` / `softDeletable` capabilities and the `softDelete` macro build on.
 - [UI pages](15-ui-pages-structure.md) — the page DSL the scaffold macros emit.
 - [Repositories & queries](10-repositories-and-queries.md) — the `projection` read model `dashboard` emits, the `criterion` the paged scaffolds take, and the `ignoring` bypass.
 - [`../scaffold-macros.md`](../scaffold-macros.md) — the authoritative stdlib reference.

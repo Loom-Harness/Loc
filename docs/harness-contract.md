@@ -56,6 +56,12 @@ The tokens of steps 2 and 3 carry `email` and `emailVerified` under their claim 
 
 A model that gives no way in (a membership without `founderRole:`, a registry whose create takes no `owner`, no membership create) has its member checks reported as not probed, with the reason. A deployable that names the tenant per request (`tenant: header` or `tenant: path`) reports them as not probed too.
 
+## Hand-written fakes
+
+A model's port is served by a hand-written adapter, and under test that adapter talks to a fake provider. The gate and a `test e2e` block have no control channel to the fake and no switch that swaps adapters: the fake is reached through the environment (the base URL of the storage the port's adapter uses points at it, and the adapter's settings are environment variables), and a test drives it only through the application's own operations.
+
+So a fake answers deterministically: it numbers its results in call order (`ch_1`, `ch_2`), and an effect retried with the same idempotency key answers the first number again. A test asserts those numbers on the values the application stored.
+
 ## The harness config
 
 ```json

@@ -65,6 +65,7 @@
 import type { AstNode, ValidationAcceptor } from "langium";
 import { AstUtils } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import { REMOVED_ORG_CONTEXT_PROVIDER } from "../../util/principal.js";
 import {
   type Expression,
   isActionDecl,
@@ -294,6 +295,13 @@ export function checkStatementPlacement(model: Model, accept: ValidationAcceptor
           });
           continue;
         }
+      } else if (node.provider === REMOVED_ORG_CONTEXT_PROVIDER) {
+        accept("error", diagMessage("loom.removed-organization-context", {}), {
+          node,
+          property: "provider",
+          code: "loom.removed-organization-context",
+        });
+        continue;
       } else if (node.provider !== "currentTenant") {
         accept("error", diagMessage("loom.with-provider#unknown", { provider: node.provider }), {
           node,

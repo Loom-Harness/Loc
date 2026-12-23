@@ -40,7 +40,7 @@ system WorkflowExpectedFailure {
         }
       }
 
-      aggregate Wallet is optimisticallyConcurrent, is changeAudited, has crud {
+      aggregate Wallet is changeAudited, optimisticallyConcurrent, has crud {
         funds: int
         operation deposit(amt: int): int or NegativeDeposit {
           if amt < 0 {

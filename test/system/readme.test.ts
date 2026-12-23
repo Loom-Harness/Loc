@@ -443,8 +443,8 @@ describe("README.md — what the in-process suites need", () => {
     expect(md).toContain("npm test -- -t 'an entry keeps its memo'   # just one test");
     const dotnet = await readme(
       DOTNET_BACKEND.replace(
-        "context Accounting { aggregate Entry has crud { memo: string } }",
-        `context Accounting { aggregate Entry has crud { memo: string
+        "context Accounting { aggregate Entry is optimisticallyConcurrent, has crud { memo: string } }",
+        `context Accounting { aggregate Entry is optimisticallyConcurrent, has crud { memo: string
         test "an entry keeps its memo" { let e = Entry.create(memo: "rent")  expect(e.memo).toBe("rent") } } }`,
       ),
     );

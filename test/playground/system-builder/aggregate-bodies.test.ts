@@ -130,7 +130,10 @@ const expectHunk = (
   expect({ removed: hunk.removed, added: hunk.added }).toEqual({ removed, added });
 };
 
-const BROKEN = SRC.replace("aggregate Order {", "aggregate Order {{");
+const BROKEN = SRC.replace(
+  "aggregate Order is optimisticallyConcurrent {",
+  "aggregate Order is optimisticallyConcurrent {{",
+);
 
 const contextMembers = (src: string) => contextMembersOf(parse(src));
 

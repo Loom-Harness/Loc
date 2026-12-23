@@ -37,6 +37,8 @@
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
     "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
     "find GET /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/audit_entries/{id}": "sharedTenancyIdentity",
+    "find GET /api/audit_entries": "sharedTenancyIdentity",
     "create POST /api/members": "sharedTenancyIdentity",
     "operation POST /api/members/{id}/erase": "sharedTenancyIdentity",
     "operation POST /api/members/{id}/rename": "sharedTenancyIdentity",
@@ -69,7 +71,8 @@
     "operation POST /api/members/{id}/change_role": "sharedTenancyIdentity",
     "operation POST /api/members/{id}/revoke": "sharedTenancyIdentity",
     "explicitHandler POST /api/members/{id}/change_role": "sharedTenancyIdentity",
-    "explicitHandler POST /api/members/{id}/revoke": "sharedTenancyIdentity"
+    "explicitHandler POST /api/members/{id}/revoke": "sharedTenancyIdentity",
+    "explicitHandler GET /api/audit/trail": "seededMembershipRole"
   },
   "authzLadder": {
     "//": [
@@ -121,6 +124,17 @@
       "n": 4,
       "why": "the 4 seed rows: the pass has no rule for a seed row",
       "issue": "#6425"
+    }
+  },
+  "behavioural": {
+    "xfail": {
+      "mikroorm": {
+        "//": "The node observer renders on the drizzle save only; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",
+        "issue": "#7261",
+        "expect": "error",
+        "match": "loom\\.observe-persistence-unsupported",
+        "reason": "an `observe` member renders on the drizzle save only; `persistence: mikroorm` refuses it honestly at generate time"
+      }
     }
   }
 }

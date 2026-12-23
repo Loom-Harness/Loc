@@ -11,7 +11,10 @@ import { aggregateTableName } from "../../../ir/enrich/storage-names.js";
 import { rowScopeWriteGuard } from "../../../ir/plan/row-scope.js";
 import type { AssociationIR, EnrichedAggregateIR, ExprIR } from "../../../ir/types/loom-ir.js";
 import { orientComparison } from "../../../ir/util/comparison-operands.js";
-import { idColumnVsOperatingTenant, idColumnVsTenantColumn } from "../../../ir/util/current-tenant.js";
+import {
+  idColumnVsOperatingTenant,
+  idColumnVsTenantColumn,
+} from "../../../ir/util/current-tenant.js";
 import { principalTerm } from "../../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../../ir/util/ref-collection.js";
 import { guidFromStringSelfScope } from "../../../ir/util/tenant-stance.js";

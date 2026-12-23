@@ -9,7 +9,7 @@ import { intrinsicMatcherSig, isIntrinsicMatcher } from "../../util/intrinsic-ma
 import { intrinsicFor, intrinsicMinArity, intrinsicsForReceiver } from "../../util/intrinsics.js";
 import { PRINCIPAL_COPY_MEMBER } from "../../util/observe-ambient.js";
 import { parseMethod } from "../../util/parse-methods.js";
-import { CURRENT_TENANT_ACCESSOR, CURRENT_TENANT_MEMBER } from "../../util/principal.js";
+import { CURRENT_TENANT_ACCESSOR } from "../../util/principal.js";
 import {
   isValueObjectEqualsIntrinsic,
   valueObjectEqualsSignature,
@@ -249,7 +249,7 @@ export function checkUnknownMemberAccess(model: Model, accept: ValidationAccepto
     const chain = node as PostfixChain;
     // `currentTenant.<m>` — the operating-scope accessor's surface is
     // owned by `loom.tenant-context-surface` (validators/tenancy.ts), which
-    // admits `.tenant` only; it types against the principal record, so
+    // admits no member; it types against the principal record, so
     // without this an unknown member would ALSO read as an undeclared claim.
     if (isNameRef(chain.head) && chain.head.name === CURRENT_TENANT_ACCESSOR) continue;
     // A `test e2e` body reads RESPONSE fields through the generated client;
@@ -797,17 +797,11 @@ export function checkIntrinsicCalls(model: Model, accept: ValidationAcceptor): v
  *  It also names a registry row, so `==` / `!=` against a `<Registry> id`
  *  (a share's grantee tenant) is admitted: every query renderer compares that
  *  pair as text, so a claim that is not an id matches nothing. */
-function isTenantContextOrg(e: Expression | undefined): boolean {
-  if (!e || !isPostfixChain(e) || e.suffixes.length !== 1) return false;
-  const head = e.head;
-  const suffix = e.suffixes[0]!;
-  return (
-    isNameRef(head) &&
-    head.name === CURRENT_TENANT_ACCESSOR &&
-    isMemberSuffix(suffix) &&
-    !suffix.call &&
-    suffix.member === CURRENT_TENANT_MEMBER
-  );
+function isCurrentTenantRead(e: Expression | undefined): boolean {
+  if (!e) return false;
+  if (isPostfixChain(e))
+    return e.suffixes.length === 0 && isNameRef(e.head) && e.head.name === CURRENT_TENANT_ACCESSOR;
+  return isNameRef(e) && e.name === CURRENT_TENANT_ACCESSOR;
 }
 
 /** `<row>.tenantId` — a tenant-owned row's tenant, the tenancy claim's text.  Like
@@ -920,8 +914,8 @@ export function checkSingleBinaryOperands(chain: BinaryChain, accept: Validation
     if (op === "==" || op === "!=" || op === "<" || op === "<=" || op === ">" || op === ">=") {
       const orgBridge =
         (op === "==" || op === "!=") &&
-        (((isTenantContextOrg(rhsExpr) || isRowTenantId(rhsExpr)) && isRegistryIdTy(lt, chain)) ||
-          ((isTenantContextOrg(leftExprForPromotion) || isRowTenantId(leftExprForPromotion)) &&
+        (((isCurrentTenantRead(rhsExpr) || isRowTenantId(rhsExpr)) && isRegistryIdTy(lt, chain)) ||
+          ((isCurrentTenantRead(leftExprForPromotion) || isRowTenantId(leftExprForPromotion)) &&
             isRegistryIdTy(rt, chain)));
       if (!orgBridge && !comparable(lt, rt)) {
         // The shadowed-enum-case case (finding F13).  `status == Open` reads

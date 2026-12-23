@@ -7,7 +7,7 @@ const wrap = (body: string) => `system Demo { ${body} }`;
 // errors (unknown macro etc.) are covered in `expansion.test.ts`.
 
 describe("with-clause grammar", () => {
-  it("parses `is auditable` on an aggregate", () => {
+  it("parses `is timestamped, attributed` on an aggregate", () => {
     expect(
       parseRawOk(
         wrap(`

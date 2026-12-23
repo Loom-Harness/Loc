@@ -7,7 +7,8 @@
 //   aggregate AuditEntry is appendOnly {
 //     kind: AuditKind  targetType: string  targetId: string  action: string
 //     commandId: string  before: json?  after: json?  fields: json?
-//     actor: json?  operatingTenant: string?  at: datetime
+//     actor: json?  operatingTenant: string?
+//     correlationId: string?  at: datetime
 //   }
 //   repository AuditEntries for AuditEntry
 //   response AuditEntryResponse { …the same fields… }

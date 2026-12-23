@@ -86,7 +86,7 @@ import { ARTIFACT_PATHS, messageCatalogPath, openApiPath } from "./artifact-path
 import { renderAsyncApi } from "./asyncapi.js";
 import { renderSystemBriefs } from "./briefs.js";
 import { renderDataSourcesMd } from "./datasources.js";
-import { contextForEmission, systemForEmission } from "./deployable-view.js";
+import { contextForEmission, systemForEmission, systemForSchema } from "./deployable-view.js";
 import { type DevIdpTokenSource, renderE2EFile } from "./e2e-render.js";
 import { healthPath, renderGatewayProject } from "./gateway.js";
 import { collectGiveUps, type GiveUpReport } from "./give-up-report.js";
@@ -268,10 +268,13 @@ export function generateSystems(model: Model, options: GenerateSystemOptions = {
  *  above is the single-document shorthand that still does its own
  *  lower + enrich. */
 export function generateSystemsFromLoom(
-  loom: EnrichedLoomModel,
+  authored: EnrichedLoomModel,
   options: GenerateSystemOptions = {},
 ): SystemEmission {
-  if (options.verifyIr) assertLoomModelVerifies(loom, "generateSystemsFromLoom");
+  if (options.verifyIr) assertLoomModelVerifies(authored, "generateSystemsFromLoom");
+  // What only frozen backends host is composed from its lowered view
+  // everywhere (schema, catalogs, docs), not in the backend's tree alone.
+  const loom: EnrichedLoomModel = { ...authored, systems: authored.systems.map(systemForSchema) };
   const out = emissionSink("system/index");
   // One recorder for the whole model — systems share one flat output map
   // (same pattern as traceability below), so a single recorder's paths

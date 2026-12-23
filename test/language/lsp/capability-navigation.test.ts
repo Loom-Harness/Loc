@@ -87,7 +87,7 @@ system D { subdomain M { context C {
     const Ddd = freshServices();
     const { document } = await validationHelper(Ddd)(src);
     const uri = document.textDocument.uri;
-    const pos = posAt(src, "auditable", src.indexOf("is auditable"));
+    const pos = posAt(src, "timestamped", src.indexOf("is timestamped"));
     const links = await Ddd.lsp.DefinitionProvider!.getDefinition(document, {
       textDocument: { uri },
       position: pos,

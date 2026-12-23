@@ -151,7 +151,7 @@ describe("DddImplementationProvider (textDocument/implementation)", () => {
     // expect the coarser construct-level locations spanning multiple
     // files (domain, routes, repository).
     {
-      const pos = positionOf(SOURCE, "aggregate Order {");
+      const pos = positionOf(SOURCE, "aggregate Order is optimisticallyConcurrent {");
       const aggPos = { line: pos.line, character: pos.character + "aggregate ".length };
       const links = await provider.getImplementation(doc, {
         textDocument: { uri: doc.textDocument.uri },

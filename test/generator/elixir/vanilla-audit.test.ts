@@ -25,7 +25,7 @@ system Auditing {
     context Orders has handlers {
       error NotFound { resource: string }
 
-      aggregate Order is optimisticallyConcurrent is changeAudited {
+      aggregate Order is changeAudited, optimisticallyConcurrent {
         status: string
         operation cancel() {
           status := "cancelled"
@@ -87,7 +87,7 @@ const DOC = `
 system DocAudit {
   subdomain Sales {
     context Carts has handlers {
-      aggregate Cart is optimisticallyConcurrent is changeAudited {
+      aggregate Cart is changeAudited, optimisticallyConcurrent {
         reference: string
         create(reference: string) {
           reference := reference
@@ -120,7 +120,7 @@ system MaskedAudit {
   auth { enforcement: opt, provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order is optimisticallyConcurrent is changeAudited {
+      aggregate Order is changeAudited, optimisticallyConcurrent {
         status: string
         secretNote: string mask unless currentUser.role == admin
         operation cancel() { status := "cancelled" }
@@ -149,7 +149,7 @@ const WIRE = `
 system WireAudit {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order is optimisticallyConcurrent is changeAudited {
+      aggregate Order is changeAudited, optimisticallyConcurrent {
         commitSha: string
         buildState: string
         operation cancel() { buildState := "cancelled" }

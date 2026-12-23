@@ -12,12 +12,12 @@ An `aggregate` is a consistency root. It owns a table, gets a synthetic `Name id
 
 ```
 (abstract)? aggregate Name (extends Base)?
-    ( persistedAs: eventLog|state | audited )*   // order-independent
+    ( persistedAs: eventLog|state )*   // order-independent
     (with Cap, macro(...))? { members }
 ```
 
 - **prefix** — `abstract` (what the declaration *is*; see [Inheritance](08-inheritance-and-polymorphism.md), together with `extends` and the binding's `inheritanceUsing:` map).
-- **header region**, after the name, any order — `persistedAs:` the truth kind (default `state`), and `audited` (every public command records an `audit_records` row, [Observability & provenance](20-observability-provenance.md)).
+- **header region**, after the name, any order — `persistedAs:` the truth kind (default `state`).
 - **physical layout** is not on the header: `shape: { Cart: document }` (default `relational`; `embedded` folds contained parts into JSONB columns, `document` stores the whole aggregate as one `(id, data, version)` JSONB row) and `inheritanceUsing:` are per-aggregate maps on the context's `resource` binding ([Per-aggregate layout](14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing)). An entry naming a `persistedAs: eventLog` aggregate is rejected, `loom.resource-layout-on-event-sourced`.
 - **`with`** — capabilities and macros mixed in ([Capabilities](11-capabilities-filters-stamps.md), [Macros](22-macros.md)).
 
@@ -86,7 +86,7 @@ end
 ```
 ::: end
 
-**Every state aggregate is optimistically versioned by default.** The macro expander splices the built-in `versioned` capability (`rowVersion: int token = 1`) onto every aggregate that is not `persistedAs: eventLog` and does not already carry it, so every table gets `row_version INTEGER NOT NULL DEFAULT 1`, every save is a guarded `UPDATE … WHERE id = $1 AND row_version = $2`, and a stale write answers **409**. The `rowVersion` field rides the wire as a `token` (read + echoed back as `If-Match`). `version` is an ordinary field name — declare it with any type as plain data. A non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, collides (`loom.version-field-collision`: *field 'rowVersion' on aggregate 'Order' collides with Loom's optimistic-concurrency counter 'rowVersion' (column 'row_version'), …*); a plain `rowVersion: int` — what `unfold` ejects — is accepted as the counter itself. See [`../capabilities.md`](../capabilities.md).
+**Optimistic concurrency is opt-in.** An aggregate that applies `is optimisticallyConcurrent` gets `rowVersion: int token = 1`: its table carries `row_version INTEGER NOT NULL DEFAULT 1`, every save is a guarded `UPDATE … WHERE id = $1 AND row_version = $2`, and a stale write answers **409**. The `rowVersion` field rides the wire as a `token` (read and echoed back as `If-Match`). Without the capability the last write wins. `version` is an ordinary field name. A non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, collides (`loom.version-field-collision`); a plain `rowVersion: int` — what `unfold` ejects — is accepted as the counter itself. See [`../capabilities.md`](../capabilities.md).
 
 A `shape: document` aggregate keeps the same repository surface over a blob table:
 

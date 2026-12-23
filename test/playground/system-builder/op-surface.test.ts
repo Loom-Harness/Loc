@@ -2,7 +2,7 @@
 //
 // `body.ts` owns everything inside an operation's braces; `op-surface.ts` owns
 // everything before them — the parameter list, the return type, the `requires`
-// / `when` gates, and the `private` / `extern` / `audited` modifiers.
+// / `when` gates, and the `private` / `extern` modifiers.
 //
 // The invariant every mutator keeps: an edit is a narrow CST splice guarded by
 // an output re-parse, so everything outside the edited span — the operation's
@@ -38,7 +38,7 @@ const SRC = `system Shop {
 
   context Sales {
 
-    aggregate Order is optimisticallyConcurrent is changeAudited {
+    aggregate Order is optimisticallyConcurrent {
       status: string
       total: decimal = 0
 
@@ -103,11 +103,14 @@ const expectHunk = (
 
 // A source the parser rejects — every mutator must refuse it rather than splice
 // at offsets the error-recovery parser invented.
-const BROKEN = SRC.replace("aggregate Order {", "aggregate Order {{");
+const BROKEN = SRC.replace(
+  "aggregate Order is optimisticallyConcurrent {",
+  "aggregate Order is optimisticallyConcurrent {{",
+);
 
 const CONFIRM = "      operation confirm(n: int, note: string) {";
 const SETTLE =
-  '      private operation settle(amount: decimal): decimal extern audited requires currentUser.isAdmin when status == "confirmed" {';
+  '      private operation settle(amount: decimal): decimal extern requires currentUser.isAdmin when status == "confirmed" {';
 
 describe("operation surface — the read surface", () => {
   it("reports params / return / gates / modifiers of a decorated operation", () => {
@@ -128,7 +131,6 @@ describe("operation surface — the read surface", () => {
       when: 'status == "confirmed"',
       private: true,
       extern: true,
-      audited: true,
     });
   });
 
@@ -141,7 +143,7 @@ describe("operation surface — the read surface", () => {
       null,
       null,
     ]);
-    expect([s?.private, s?.extern, s?.audited]).toEqual([false, false, false]);
+    expect([s?.private, s?.extern]).toEqual([false, false]);
   });
 
   it("returns null for an unknown aggregate / operation", () => {
@@ -182,7 +184,7 @@ describe("operation surface — parameters", () => {
       addOpParam(SRC, "Order", "settle", "at", prim("datetime")),
       [SETTLE],
       [
-        '      private operation settle(amount: decimal, at: datetime): decimal extern audited requires currentUser.isAdmin when status == "confirmed" {',
+        '      private operation settle(amount: decimal, at: datetime): decimal extern requires currentUser.isAdmin when status == "confirmed" {',
       ],
     );
   });
@@ -214,7 +216,7 @@ describe("operation surface — parameters", () => {
       deleteOpParam(SRC, "Order", "settle", 0),
       [SETTLE],
       [
-        '      private operation settle(): decimal extern audited requires currentUser.isAdmin when status == "confirmed" {',
+        '      private operation settle(): decimal extern requires currentUser.isAdmin when status == "confirmed" {',
       ],
     );
   });
@@ -311,16 +313,13 @@ describe("operation surface — return type", () => {
     expectCommentsIntact(setOpReturnType(SRC, "Order", "confirm", prim("string")));
   });
 
-  it("adds it AFTER `extern` / `audited`, in grammar order", () => {
-    const src = SRC.replace(
-      "      operation touch() {",
-      "      operation touch() extern audited {",
-    );
+  it("adds it AFTER `extern`, in grammar order", () => {
+    const src = SRC.replace("      operation touch() {", "      operation touch() extern {");
     expectHunk(
       src,
       setOpReturnType(src, "Order", "touch", prim("int")),
-      ["      operation touch() extern audited {"],
-      ["      operation touch(): int extern audited {"],
+      ["      operation touch() extern {"],
+      ["      operation touch(): int extern {"],
     );
   });
 
@@ -330,7 +329,7 @@ describe("operation surface — return type", () => {
       setOpReturnType(SRC, "Order", "settle", { ...prim("money"), optional: true }),
       [SETTLE],
       [
-        '      private operation settle(amount: decimal): money? extern audited requires currentUser.isAdmin when status == "confirmed" {',
+        '      private operation settle(amount: decimal): money? extern requires currentUser.isAdmin when status == "confirmed" {',
       ],
     );
   });
@@ -341,7 +340,7 @@ describe("operation surface — return type", () => {
       setOpReturnType(SRC, "Order", "settle", null),
       [SETTLE],
       [
-        '      private operation settle(amount: decimal) extern audited requires currentUser.isAdmin when status == "confirmed" {',
+        '      private operation settle(amount: decimal) extern requires currentUser.isAdmin when status == "confirmed" {',
       ],
     );
     // Removing an absent clause is a no-op, not a failure.
@@ -404,7 +403,7 @@ describe("operation surface — requires / when gates", () => {
       setOpGate(SRC, "Order", "settle", "requires", "currentUser.isOwner"),
       [SETTLE],
       [
-        '      private operation settle(amount: decimal): decimal extern audited requires currentUser.isOwner when status == "confirmed" {',
+        '      private operation settle(amount: decimal): decimal extern requires currentUser.isOwner when status == "confirmed" {',
       ],
     );
     expectHunk(
@@ -412,7 +411,7 @@ describe("operation surface — requires / when gates", () => {
       setOpGate(SRC, "Order", "settle", "when", 'status == "placed"'),
       [SETTLE],
       [
-        '      private operation settle(amount: decimal): decimal extern audited requires currentUser.isAdmin when status == "placed" {',
+        '      private operation settle(amount: decimal): decimal extern requires currentUser.isAdmin when status == "placed" {',
       ],
     );
   });
@@ -423,7 +422,7 @@ describe("operation surface — requires / when gates", () => {
       setOpGate(SRC, "Order", "settle", "requires", null),
       [SETTLE],
       [
-        '      private operation settle(amount: decimal): decimal extern audited when status == "confirmed" {',
+        '      private operation settle(amount: decimal): decimal extern when status == "confirmed" {',
       ],
     );
     expectHunk(
@@ -431,7 +430,7 @@ describe("operation surface — requires / when gates", () => {
       setOpGate(SRC, "Order", "settle", "when", null),
       [SETTLE],
       [
-        "      private operation settle(amount: decimal): decimal extern audited requires currentUser.isAdmin {",
+        "      private operation settle(amount: decimal): decimal extern requires currentUser.isAdmin {",
       ],
     );
     expect(setOpGate(SRC, "Order", "confirm", "when", null)).toBe(SRC);
@@ -456,22 +455,9 @@ describe("operation surface — modifiers", () => {
     expectCommentsIntact(setOpModifier(SRC, "Order", "confirm", "private", true));
   });
 
-  it("toggles `extern` / `audited` on after the parameter list", () => {
+  it("toggles `extern` on after the parameter list", () => {
     const ext = setOpModifier(SRC, "Order", "confirm", "extern", true);
     expectHunk(SRC, ext, [CONFIRM], ["      operation confirm(n: int, note: string) extern {"]);
-    // `audited` lands after `extern`, in grammar order.
-    expectHunk(
-      ext as string,
-      setOpModifier(ext as string, "Order", "confirm", "audited", true),
-      ["      operation confirm(n: int, note: string) extern {"],
-      ["      operation confirm(n: int, note: string) extern audited {"],
-    );
-    expectHunk(
-      SRC,
-      setOpModifier(SRC, "Order", "confirm", "audited", true),
-      [CONFIRM],
-      ["      operation confirm(n: int, note: string) audited {"],
-    );
   });
 
   it("keeps a modifier insertion clear of the return type and gates", () => {
@@ -481,11 +467,9 @@ describe("operation surface — modifiers", () => {
     );
     expectHunk(
       src,
-      setOpModifier(src, "Order", "touch", "audited", true),
+      setOpModifier(src, "Order", "touch", "extern", true),
       ['      operation touch(): int requires currentUser.isAdmin when status == "draft" {'],
-      [
-        '      operation touch(): int audited requires currentUser.isAdmin when status == "draft" {',
-      ],
+      ['      operation touch(): int extern requires currentUser.isAdmin when status == "draft" {'],
     );
   });
 
@@ -495,7 +479,7 @@ describe("operation surface — modifiers", () => {
       setOpModifier(SRC, "Order", "settle", "private", false),
       [SETTLE],
       [
-        '      operation settle(amount: decimal): decimal extern audited requires currentUser.isAdmin when status == "confirmed" {',
+        '      operation settle(amount: decimal): decimal extern requires currentUser.isAdmin when status == "confirmed" {',
       ],
     );
     expectHunk(
@@ -503,15 +487,7 @@ describe("operation surface — modifiers", () => {
       setOpModifier(SRC, "Order", "settle", "extern", false),
       [SETTLE],
       [
-        '      private operation settle(amount: decimal): decimal audited requires currentUser.isAdmin when status == "confirmed" {',
-      ],
-    );
-    expectHunk(
-      SRC,
-      setOpModifier(SRC, "Order", "settle", "audited", false),
-      [SETTLE],
-      [
-        '      private operation settle(amount: decimal): decimal extern requires currentUser.isAdmin when status == "confirmed" {',
+        '      private operation settle(amount: decimal): decimal requires currentUser.isAdmin when status == "confirmed" {',
       ],
     );
   });
@@ -541,7 +517,6 @@ describe("operation surface — the body is never touched", () => {
       setOpGate(SRC, "Order", "settle", "requires", "currentUser.isOwner"),
       setOpGate(SRC, "Order", "settle", "when", null),
       setOpModifier(SRC, "Order", "settle", "extern", false),
-      setOpModifier(SRC, "Order", "confirm", "audited", true),
     ];
     for (const out of edits) {
       expect(out).not.toBeNull();

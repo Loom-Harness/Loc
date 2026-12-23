@@ -1118,6 +1118,96 @@
     },
     {
       "seq": 76,
+      "method": "POST",
+      "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 77,
+      "method": "POST",
+      "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 78,
+      "method": "GET",
+      "path": "/api/audit/trail?row=<uuid>",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": "acme",
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": "acme",
+              "permissions": [
+                "core.membersManage"
+              ],
+              "role": null
+            },
+            "after": {
+              "email": "ours@x.test",
+              "name": "",
+              "tenant": "acme",
+              "role": "clerk",
+              "user": null
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": "acme",
+            "targetId": "<volatile:key>",
+            "targetType": "Member"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 79,
+      "method": "GET",
+      "path": "/api/audit/trail?row=<uuid>",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 80,
+      "method": "GET",
+      "path": "/api/audit/trail?row=<uuid>",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit/trail",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 81,
       "method": "PATCH",
       "path": "/api/members",
       "status": 405,
@@ -1131,7 +1221,7 @@
       }
     },
     {
-      "seq": 77,
+      "seq": 82,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -1145,7 +1235,7 @@
       }
     },
     {
-      "seq": 78,
+      "seq": 83,
       "method": "POST",
       "path": "/api/members",
       "status": 400,
@@ -1159,7 +1249,7 @@
       }
     },
     {
-      "seq": 79,
+      "seq": 84,
       "method": "GET",
       "path": "/api/workflows/member_erase_everywhere/instances/{id}",
       "status": 404,
@@ -1173,7 +1263,7 @@
       }
     },
     {
-      "seq": 80,
+      "seq": 85,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -1187,7 +1277,7 @@
       }
     },
     {
-      "seq": 81,
+      "seq": 86,
       "method": "POST",
       "path": "/api/members/{id}/revoke",
       "status": 404,
@@ -1204,7 +1294,7 @@
       }
     },
     {
-      "seq": 82,
+      "seq": 87,
       "method": "POST",
       "path": "/api/members/{id}/revoke",
       "status": 404,
@@ -1221,7 +1311,7 @@
       }
     },
     {
-      "seq": 83,
+      "seq": 88,
       "method": "POST",
       "path": "/api/members/{id}/revoke",
       "status": 404,
@@ -1238,7 +1328,7 @@
       }
     },
     {
-      "seq": 84,
+      "seq": 89,
       "method": "POST",
       "path": "/api/members/{id}/change_role",
       "status": 422,
@@ -1259,7 +1349,7 @@
       }
     },
     {
-      "seq": 85,
+      "seq": 90,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -1268,7 +1358,7 @@
       }
     },
     {
-      "seq": 86,
+      "seq": 91,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 403,
@@ -1282,7 +1372,7 @@
       }
     },
     {
-      "seq": 87,
+      "seq": 92,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 403,
@@ -1296,7 +1386,7 @@
       }
     },
     {
-      "seq": 88,
+      "seq": 93,
       "method": "POST",
       "path": "/api/member_erasures",
       "status": 403,
@@ -1310,7 +1400,7 @@
       }
     },
     {
-      "seq": 89,
+      "seq": 94,
       "method": "POST",
       "path": "/api/member_erasures",
       "status": 403,

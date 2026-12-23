@@ -262,7 +262,7 @@ export default defineMacro({
         access: "managed",
         default: nowExpr(),
       }),
-      derivedProp("org", primType("string"), nameRef("tenantId")),
+      derivedProp("tenant", primType("string"), nameRef("tenantId")),
       field("status", namedType(n.status), { access: "managed", default: status("invited") }),
       create(
         [param("email", primType("string", { optional: true })), param("role", primType("string"))],
@@ -416,12 +416,12 @@ export default defineMacro({
       const founded = (member: string): Expression => memberAccess(nameRef("e"), member);
       siblings.push(
         workflowDecl(n.founding, [
-          field("org", idRef(ctx.facts.tenancyRegistry)),
+          field("tenant", idRef(ctx.facts.tenancyRegistry)),
           workflowCreate(
             [param("e", namedType(event))],
             [
               ifStmt(binaryExpr(founded("owner"), "!=", nullLit()), [
-                withStmt("currentTenant", founded("org"), [
+                withStmt("currentTenant", founded("tenant"), [
                   letStmt(
                     "invite",
                     memberAccess(nameRef(host.name), "create", {
@@ -435,7 +435,7 @@ export default defineMacro({
                 ]),
               ]),
             ],
-            { correlation: founded("org") },
+            { correlation: founded("tenant") },
           ),
         ]),
       );

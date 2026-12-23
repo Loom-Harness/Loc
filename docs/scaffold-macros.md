@@ -15,13 +15,13 @@ The stdlib ships three families:
 - **Cross-cutting capabilities** — `softDelete` /
   `softDeleteByDefault`.  Add soft-delete behaviour via
   the [capability surface](capabilities.md).  (Audit is the builtin
-  `capability auditable`, not a macro; see below.)
+  `capability timestamped` / `attributed`, not a macro; see below.)
 
 Macros are applied with `has <macro>(<args>)` on the host
 declaration:
 
 ```ddd
-aggregate Order is auditable has crud {   // `is`: builtin capability; `has`: macro
+aggregate Order is timestamped, attributed has crud {   // `is`: builtin capability; `has`: macro
   subject: string
 }
 
@@ -66,7 +66,7 @@ ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: react }
 
 ```ddd
 QueryView { of: SalesApi.getOrderById(id: id), single: true, … }
-QueryView { of: SalesApi.getOrderHistory(id: id), … }     // `has handlers`, audited aggregate
+QueryView { of: SalesApi.getOrderHistory(id: id), … }     // `has handlers`, change-audited aggregate
 QueryView { of: SalesApi.listFulfillmentInstances(), … }  // `has handlers`, observable workflow
 ```
 
@@ -130,7 +130,7 @@ Every choice below is derived from the aggregate and its repository — nothing
 is configured, and `unfold` shows the result as ordinary page source.
 
 ```ddd
-aggregate Ticket is auditable {
+aggregate Ticket is timestamped, attributed {
   number: string
   subject: string
   status: TicketStatus = Open
@@ -146,7 +146,7 @@ policy { read Ticket requires currentUser.role == agent }
 - **List columns.** The row's label — `derived display: string`, the name
   every `X id` picker already shows — is the first column and the link to
   Detail, so there is no raw-id column (an aggregate with no `display` keeps
-  one).  The fields `display` reads (`number`, `subject`) and `auditable`'s
+  one).  The fields `display` reads (`number`, `subject`) and `timestamped` / `attributed`'s
   `updatedAt` / `createdBy` / `updatedBy` get no column, and at most six data
   columns follow in declaration order.  Detail still shows every field.
 
@@ -451,7 +451,7 @@ ordinary query handlers, and `routes` routes them at the paths the derived
 surface serves them on, so the explicit route owns the slot:
 
 ```ddd
-// an audited aggregate `Order`
+// an change-audited aggregate `Order`
 query GetOrderHistoryQuery { id: Order id }
 queryHandler GetOrderHistory(query: GetOrderHistoryQuery): AuditEntry[] {
   let h = Order.history(query.id)
@@ -634,7 +634,7 @@ modifier matrix in [`language.md`](language.md)):
 - `secret` **stays on both** — write-only fields still belong in the
   create/update input.
 - Fields contributed by another capability or macro (`createdAt` from
-  `auditable`, `isDeleted` from `softDeletable`, …) are excluded
+  `timestamped`, `isDeleted` from `softDeletable`, …) are excluded
   regardless of access modifier.
 
 `update` mass-assigns **every** field left after those rules, which is
@@ -806,12 +806,12 @@ gate as a `policy` and hand it to the macro
 hand-write the member with its own `requires`.
 ```
 
-## Audit — now the builtin `capability auditable`
+## Audit columns — the builtin `timestamped` / `attributed`
 
-> **Not a macro.** Audit ships as the **builtin `capability auditable`**
-> declared in `src/macros/prelude.ts`; apply it with `is auditable`. See [`capabilities.md`](capabilities.md).
+> **Not macros.** The audit columns ship as **builtin capabilities** declared in
+> `src/macros/prelude.ts`; apply them with `is timestamped, attributed`. See [`capabilities.md`](capabilities.md).
 
-The capability contributes the four canonical audit fields (`createdAt`,
+The capabilities contribute the four canonical audit fields (`createdAt`,
 `updatedAt`, `createdBy`, `updatedBy` — the last two name the principal) and the
 stamping rules that fill them, so there is nothing to declare by hand:
 
@@ -980,7 +980,7 @@ badly is a printer bug — fix it there, not in the macro.
 ## Cross-references
 
 - [`capabilities.md`](capabilities.md) — the `filter` / `stamp` /
-  `is` surface the builtin `auditable` capability and the
+  `is` surface the builtin `timestamped` capability and the
   `softDelete` macro target.
 - [`page-metamodel.md`](page-metamodel.md) — the page DSL the
   scaffold macros emit.

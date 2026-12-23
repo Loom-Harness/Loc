@@ -29,8 +29,8 @@ import { membershipRole } from "../../plan/membership-role.js";
 import { tenantlessBodies } from "../../plan/tenant-scope.js";
 import type { AggregateIR, BoundedContextIR, ExprIR, SystemIR } from "../../types/loom-ir.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
+import { isCurrentTenantRead } from "../../util/current-tenant.js";
 import { callerGates, lifecycleGates } from "../../util/op-gates.js";
-import { isTenantContextRead } from "../../util/current-tenant.js";
 import { eventOrg } from "../../util/tenant-stance.js";
 import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -43,7 +43,7 @@ function orgRead(e: ExprIR | undefined): OrgRead | undefined {
   let hit: OrgRead | undefined;
   walkExprDeep(e, (x) => {
     if (hit) return;
-    if (isTenantContextRead(x)) hit = "currentTenant";
+    if (isCurrentTenantRead(x)) hit = "currentTenant";
     else if (
       x.kind === "member" &&
       x.member === PRINCIPAL_ROLE &&

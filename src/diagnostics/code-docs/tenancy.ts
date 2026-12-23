@@ -55,8 +55,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.cross-tenant-event-ui": "17-auth.md#tenant-less-bodies",
   "loom.tenant-registry-not-constructible": "02-systems-and-topology.md#tenancy-using-registry",
   "loom.tenant-context-surface": "02-systems-and-topology.md#currenttenant--the-operating-scope",
-  "loom.tenant-context-gate-unmet":
-    "02-systems-and-topology.md#currenttenant--the-operating-scope",
+  "loom.tenant-context-gate-unmet": "02-systems-and-topology.md#currenttenant--the-operating-scope",
 
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
   "loom.tenancy-folded-projection-mixed":

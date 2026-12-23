@@ -3,7 +3,7 @@
       subdomain D {
         context Fulfillment {
   aggregate Order is optimisticallyConcurrent { customerId: string  status: string  total: int }
-  aggregate Shipment is optimisticallyConcurrent is changeAudited {
+  aggregate Shipment is changeAudited, optimisticallyConcurrent {
     orderRef: Order id
     status: string
     operation markTracked() { status := "Tracked" }

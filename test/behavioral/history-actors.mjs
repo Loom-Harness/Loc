@@ -158,7 +158,7 @@ export async function run() {
     // read time
     await ok(admin, "POST", "/api/members/00000000-0000-4000-8000-0000000000a2/rename", { to: "Carol Renamed" });
     const renamed = await history(admin);
-    const auditText = JSON.stringify(await q("select actor::text as actor, before::text as before, after::text as after from people.audit_records"));
+    const auditText = JSON.stringify(await q("select actor::text as actor, before::text as before, after::text as after from people.audit_entries"));
     check("read time: the name is the membership's current one, and no audit row holds a name",
       by(renamed, "one")?.name === "Carol Renamed" && !auditText.includes("Carol") && !auditText.includes("Sam Support") && !auditText.includes("Kim Kid"),
       { actor: by(renamed, "one") });

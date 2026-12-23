@@ -23,7 +23,7 @@ function findAgg(
 }
 
 describe("built-in capability prelude (typed-capabilities.md Phase 3)", () => {
-  it("`is auditable` resolves with nothing declared (built-in)", async () => {
+  it("`is timestamped, attributed` resolves with nothing declared (built-in)", async () => {
     const ir = await buildHostedModel(`
       system D {
         user { id: string }
@@ -39,7 +39,7 @@ describe("built-in capability prelude (typed-capabilities.md Phase 3)", () => {
     expect(agg.contextStamps?.length).toBe(2);
   });
 
-  it("the built-in `auditable` needs no `user {}` block — `User` resolves leniently like the old macro", async () => {
+  it("the built-in `attributed` needs no `user {}` block — `User` resolves leniently like the old macro", async () => {
     const { errors } = await parseString(`
       system D { subdomain M { context C {
         aggregate Order is timestamped, attributed, optimisticallyConcurrent { subject: string }
@@ -117,11 +117,11 @@ describe("built-in capability prelude (typed-capabilities.md Phase 3)", () => {
     expect(agg.contextFilterOrigins).toEqual(["tenantOwned"]);
   });
 
-  it("a user-declared `capability auditable` overrides the built-in", async () => {
+  it("a user-declared `capability timestamped` overrides the built-in", async () => {
     const ir = await buildHostedModel(`
-      capability auditable { archived: bool }
+      capability timestamped { archived: bool }
       system D { subdomain M { context C {
-        aggregate Order is auditable { subject: string }
+        aggregate Order is timestamped { subject: string }
       }}}
     `);
     const agg = findAgg(ir, "Order");

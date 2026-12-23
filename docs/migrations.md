@@ -371,9 +371,9 @@ such flag.
   | Capability | NOT NULL column | Existing rows | On a populated table |
   |---|---|---|---|
   | `softDeletable` | `is_deleted` | `false`, unambiguously (no row was ever soft-deleted before the capability) | added `DEFAULT false`, the default dropped in the same migration, as a field default (above). No flag, no block |
-  | `versioned` | `row_version` | `1` | a real `DEFAULT 1` column, never blocking |
+  | `optimisticallyConcurrent` | `row_version` | `1` | a real `DEFAULT 1` column, never blocking |
   | `tenantOwned` | `tenant_id` | unknown: which tenant owns a pre-tenancy row is a business fact, and a wrong guess leaks it | **refused**, with a line naming the capability and why |
-  | `auditable` | `created_at`/`updated_at`/`created_by`/`updated_by` | unknown: the real creation time and author are lost | **refused**, same |
+  | `timestamped` / `attributed` | `created_at`/`updated_at` / `created_by`/`updated_by` | unknown: the real times and author are lost | **refused**, same |
 
   The nullable one (`deleted_at`) needs nothing. A declared
   `migration "…" { Agg.field := <value> }` block still wins over the automatic
@@ -1626,13 +1626,11 @@ event_id, received_at)` on node ([D-CONSUMER-INBOX](decisions/D-CONSUMER-INBOX.m
 The Node behavioral harness proves every ORM-mapped column is migrated on each
 case.
 
-**Optimistic concurrency (`versioned`).** Every aggregate is versioned by
-default — the macro layer splices the `versioned` capability into each one that
-is not event-sourced (`persistedAs: eventLog`, whose `(stream_id, version)`
-stream already is its concurrency control) — so a plain aggregate gains a
-`row_version INTEGER NOT NULL DEFAULT 1` state column (the `rowVersion`
-member; `version` stays free for domain data); writing `is versioned` is
-redundant. Every backend's save path emits
+**Optimistic concurrency (`optimisticallyConcurrent`).** An aggregate that
+applies the capability gains a `row_version INTEGER NOT NULL DEFAULT 1` state
+column (the `rowVersion` member; `version` stays free for domain data).  It is
+refused on a `persistedAs: eventLog` aggregate, whose `(stream_id, version)`
+stream already is its concurrency control.  Every backend's save path emits
 a guarded `UPDATE … WHERE id = $1 AND row_version = $2` (bumping `row_version`) and returns
 HTTP **409** when zero rows match — a lost-update guard. See
 [`capabilities.md`](capabilities.md).
@@ -1745,7 +1743,7 @@ command-audit log (`audit_records`) and the provenance history
 using the feature. The outbox (and the inbox and the timer claim) is delivery
 machinery of the deployable: it takes no context schema, lives in the
 deployable's chain, and sits where the deployable keeps its
-[system tables](#system-tables). The history tables belong to a context: each context with an audited
+[system tables](#system-tables). The history tables belong to a context: each context with a command-audited
 target keeps its own `audit_records`, and each context with a `provenanced`
 field its own `provenance_records`, in the context's schema and chain
 (`keepsHistory` / `historySchemas`, `src/ir/plan/history-tables.ts`), so a
@@ -1978,7 +1976,7 @@ how the elixir migration emitter *renders* that column type, so:
   ```
 
   for every declared `datetime` column (the stamped `created_at` / `updated_at`
-  of an `auditable` aggregate included), the `at` of `audit_records` and
+  of a `timestamped` aggregate included), the `at` of `audit_records` and
   `provenance_records`, and the event-log `occurred_at`. Loom
   emits no such step: a type change that does not move the IR is invisible to
   the diff that would have to produce it — the same limit the RS-37 note above

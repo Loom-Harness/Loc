@@ -3,7 +3,7 @@
 //
 // The accessor re-roots the tenant write stamp onto a caller-submitted value, so
 // it is only safe where every backend emits the fail-closed gate.  This pins, on
-// every backend the `tenant-context` fixture generates on (node; the frozen
+// every backend the `current-tenant` fixture generates on (node; the frozen
 // backends refuse its access record), that a system reading `currentTenant`:
 //
 //   - reads the request header in the auth layer, BEFORE any handler;
@@ -39,7 +39,7 @@ const NO_TENANCY = read("auth-simple");
 
 const EVENT = LogEvents.tenantContextDenied.event;
 
-/** The platforms the `tenant-context` fixture generates on.  It declares an
+/** The platforms the `current-tenant` fixture generates on.  It declares an
  *  `accessRecord`, which the frozen backends refuse (their listed difference,
  *  `frozenRefused` in the sidecar), so their fixture arms do not run. */
 const ON_ROW = new Set(

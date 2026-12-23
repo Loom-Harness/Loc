@@ -9,8 +9,8 @@ import { mixDepsGet, mixLocalInstall } from "./support/mix-retry.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import {
   assertAccessRecord,
-  assertTenantContextGate,
   assertShareable,
+  assertTenantContextGate,
   freePort,
   type Postgres,
   startPostgres,
@@ -56,7 +56,7 @@ interface Booted {
   log: () => string;
 }
 
-/** Generate the `tenant-context` fixture for `platform` into a fresh dir; returns
+/** Generate the `current-tenant` fixture for `platform` into a fresh dir; returns
  *  the deployable's project dir and the temp root to clean up. */
 function generate(
   platform: string,
@@ -269,7 +269,7 @@ for (const [platform, spec] of Object.entries(BOOTS)) {
     `currentTenant switch gate over the generated ${platform} backend (${spec.env}=1)`,
     () => {
       // The access record is rendered on node only (the other backends refuse
-      // it), and the `tenant-context` fixture declares one: both cases are node's.
+      // it), and the `current-tenant` fixture declares one: both cases are node's.
       it.skipIf(platform !== "node")(
         "an admitted switch stamps the caller's org; any other or a forged one is 403 with no write",
         async () => {

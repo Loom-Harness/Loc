@@ -30,8 +30,8 @@ const renamed = (
   body = "name: string  grade: Grade  home: Address?  tags: string[]?  unique (name)",
 ) =>
   withPlurals(`${V1.replace(
-    "aggregate Employee has crud { name: string  grade: Grade  home: Address?  tags: string[]?  unique (name) }",
-    `aggregate Staff has crud { ${body} }`,
+    "aggregate Employee is optimisticallyConcurrent, has crud { name: string  grade: Grade  home: Address?  tags: string[]?  unique (name) }",
+    `aggregate Staff is optimisticallyConcurrent, has crud { ${body} }`,
   ).replace("", "")}
 migration "rename-emp" { Employee -> Staff }
 `);

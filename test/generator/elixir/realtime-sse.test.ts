@@ -66,7 +66,7 @@ const sys = (channel: string, extraFields = ""): string => `
 system RtShop {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: string
         status: string
       }
@@ -108,8 +108,8 @@ system RtTenant {
   subdomain Sales {
     tenancy using Tenant
     context Sales has handlers {
-      aggregate Tenant { name: string }
-      aggregate Order is tenantOwned {
+      aggregate Tenant is optimisticallyConcurrent { name: string }
+      aggregate Order is tenantOwned, optimisticallyConcurrent {
         customerId: string
         status: string
       }
@@ -142,7 +142,7 @@ system RtAuth {
   user { id: string  role: string }
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: string
         status: string
       }

@@ -60,7 +60,7 @@ function literalSpellings(
   return hits;
 }
 
-describe("tenant-context header census", () => {
+describe("current-tenant header census", () => {
   const files = ROOTS.flatMap((r) => sourceFiles(r));
 
   it("scans the emitters (guard against a vacuous pass)", () => {

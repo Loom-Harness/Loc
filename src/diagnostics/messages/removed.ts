@@ -65,6 +65,15 @@ export const messages = {
     "`layout` is removed: a ui's shell is its `frame:` (`frame: Frame { banner: …, nav: …, footer: … }`, or `frame: none` for no shell), and a page takes no `layout:`.",
   "loom.removed-menu": () =>
     "`menu { … }` is removed: a ui's navigation is its frame's `nav:` (`frame: Frame { nav: Nav { NavLink { \"Orders\", to: Orders() } } }`).",
+  "loom.removed-audited": () =>
+    "`audited` is not part of the language: audit is a property of the data. Write `is changeAudited` on the aggregate or context (it records every row written, whichever operation or workflow wrote it) and drop `audited` from operations, creates and destroys.",
+  "loom.removed-auditable": () =>
+    "`auditable` is split into `timestamped` (createdAt/updatedAt) and `attributed` (createdBy/updatedBy, needs a principal). Write `is timestamped, attributed`, or only the one the row needs.",
+  "loom.removed-versioned": () =>
+    "`versioned` is spelled `optimisticallyConcurrent`. Write `is optimisticallyConcurrent`: a write then checks the version it read, and a stale one answers 409.",
   "loom.removed-macro-name": (p: { name: unknown; replacement: unknown }) =>
     `The macro '${p.name}' is spelled '${p.replacement}'.`,
+  "loom.removed-organization-context": () =>
+    "'organizationContext.org' is now 'currentTenant' (the tenant this request operates in); " + // rename-tenant:keep
+    "write 'currentTenant', and 'with currentTenant = <tenant id> { … }' to enter another tenant.",
 } as const satisfies Record<string, MessageEntry>;

@@ -51,6 +51,7 @@ import {
 import { apiResourceBindings } from "../../ir/util/api-resource-binding.js";
 import { contextStaticSubpathRoutes } from "../../ir/util/api-surface.js";
 import { directParentOf } from "../../ir/util/containment-parent.js";
+import { tenantContextPlan } from "../../ir/util/current-tenant.js";
 import { discardedAggregates } from "../../ir/util/discards.js";
 import { aggregateHasFileField } from "../../ir/util/file-field.js";
 import {
@@ -73,7 +74,6 @@ import {
   tableOwnerName,
 } from "../../ir/util/inheritance.js";
 import { mergeContexts } from "../../ir/util/merge-contexts.js";
-import { tenantContextPlan } from "../../ir/util/current-tenant.js";
 import {
   enumPool,
   valueObjectFieldLookup,

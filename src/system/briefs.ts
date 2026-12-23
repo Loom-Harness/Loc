@@ -423,7 +423,8 @@ function statusMeanings(e: Entry, r: EntryRules): Map<number, string> {
     out.set(status, prev ? `${prev}; ${text} (\`${c}\`)` : `${text} (\`${c}\`)`);
   };
   if (e.principal === "caller") add("unauthenticated", "not signed in");
-  if (r.gates.some((g) => !g.folds) || r.tenantContext) add("forbidden", "a gate refused the caller");
+  if (r.gates.some((g) => !g.folds) || r.tenantContext)
+    add("forbidden", "a gate refused the caller");
   if (e.ladder.some((x) => x.step === "load"))
     add("not-found", "no such row in the caller's scope");
   if (r.concurrency.ifMatch) {

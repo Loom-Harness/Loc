@@ -676,10 +676,16 @@ function sharedSchemaCases(cases) {
       tracked.push(c.name);
       continue;
     }
+    // Node keeps a change-audited aggregate's trail in `audit_entries`, this
+    // backend in `audit_records`: the two share no schema for it (#7821).
+    if (/\bchangeAudited\b/.test(c.source)) {
+      tracked.push(c.name);
+      continue;
+    }
     out.push(c);
   }
   process.stdout.write(
-    `shared-schema: ${out.length} case(s) run on the node schema; ${tracked.length} tracked expected failure(s) left to the main leg\n`,
+    `shared-schema: ${out.length} case(s) run on the node schema; ${tracked.length} case(s) left to the main leg (tracked expected failures, change-audited)\n`,
   );
   return out;
 }

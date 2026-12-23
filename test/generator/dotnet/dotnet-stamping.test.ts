@@ -98,7 +98,7 @@ language Domain { term Account { plural: Accounts } }
   });
 
   it("collects EVERY create rule when two capabilities each contribute one", async () => {
-    // `contextStamps` composes ADDITIVELY: `is tenantOwned, auditable` puts
+    // `contextStamps` composes ADDITIVELY: `is tenantOwned, timestamped, attributed` puts
     // TWO `create` rules on the aggregate.  The interceptor used to read them
     // with `.find()`, keeping whichever capability lowered first and silently
     // dropping the rest — so `createdAt`/`createdBy` were never stamped and

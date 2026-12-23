@@ -97,11 +97,7 @@ import {
   PRINCIPAL_COPY_MEMBER,
 } from "../../util/observe-ambient.js";
 import { PARSE_SERVICE, parseMethod } from "../../util/parse-methods.js";
-import {
-  CURRENT_TENANT_ACCESSOR,
-  CURRENT_TENANT_MEMBER,
-  PRINCIPAL_OPERATING_TENANT,
-} from "../../util/principal.js";
+import { CURRENT_TENANT_ACCESSOR, PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
 import { QUEUE_STATS_TYPE } from "../../util/queue-stats.js";
 import {
   CHANGES_FN,
@@ -684,40 +680,6 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
         type: recvType,
       };
     }
-    for (let i = 1; i < chain.suffixes.length; i++) {
-      const out = applySuffixToRecv(recv, recvType, chain.suffixes[i]!, env);
-      recv = out.recv;
-      recvType = out.recvType;
-    }
-    return recv;
-  }
-  // Probe: `currentTenant` — the OPERATING-scope accessor.  One
-  // accessor on the surface, one execution-context frame underneath: `.tenant`
-  // lowers to the derived principal member `currentUser.operatingTenant`, so every
-  // backend's existing principal threading (the `current-user` ref — auth params, ambient
-  // accessors, `usesUser` detection) carries it with no new plumbing, and the
-  // value itself is set in exactly one place per backend — the auth
-  // middleware's fail-closed switch gate.  Unshadowable, like `currentUser`.
-  // Any other shape (a bare `currentTenant`, another member, a call) is
-  // refused at the AST (`loom.tenant-context-surface`) and left to fall through.
-  if (
-    first &&
-    isMemberSuffix(first) &&
-    !first.call &&
-    isNameRef(chain.head) &&
-    chain.head.name === CURRENT_TENANT_ACCESSOR &&
-    first.member === CURRENT_TENANT_MEMBER
-  ) {
-    const userShape: TypeIR = { kind: "entity", name: USER_SHAPE_NAME, declKind: "principal" };
-    const memberType: TypeIR = { kind: "primitive", name: "string" };
-    let recv: ExprIR = {
-      kind: "member",
-      receiver: { kind: "ref", name: "currentUser", refKind: "current-user", type: userShape },
-      member: PRINCIPAL_OPERATING_TENANT,
-      receiverType: userShape,
-      memberType,
-    };
-    let recvType: TypeIR = memberType;
     for (let i = 1; i < chain.suffixes.length; i++) {
       const out = applySuffixToRecv(recv, recvType, chain.suffixes[i]!, env);
       recv = out.recv;
@@ -3143,6 +3105,25 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   // A page's `use` handle is the read it names.
   const use = env.uses?.get(name);
   if (use) return use;
+  // `currentTenant` — the OPERATING-scope accessor: the id of the tenant the
+  // request operates in.  One accessor on the surface, one execution-context
+  // frame underneath: it lowers to the derived principal member
+  // `currentUser.operatingTenant`, so every backend's existing principal
+  // threading (the `current-user` ref — auth params, ambient accessors,
+  // `usesUser` detection) carries it with no new plumbing, and the value is set
+  // in exactly one place per backend — the auth middleware's fail-closed switch
+  // gate.  Unshadowable, like `currentUser`.  A member or call on it is refused
+  // at the AST (`loom.tenant-context-surface`).
+  if (name === CURRENT_TENANT_ACCESSOR) {
+    const userShape: TypeIR = { kind: "entity", name: USER_SHAPE_NAME, declKind: "principal" };
+    return {
+      kind: "member",
+      receiver: { kind: "ref", name: "currentUser", refKind: "current-user", type: userShape },
+      member: PRINCIPAL_OPERATING_TENANT,
+      receiverType: userShape,
+      memberType: { kind: "primitive", name: "string" },
+    };
+  }
   // `currentUser` magic identifier — resolves to a synthetic entity
   // shape backed by the system's `user { ... }` block.  Always wins
   // over locals so a let-binding can't shadow it.  When no user block
@@ -3302,7 +3283,7 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   //   `exprUsesCurrentUser()` tests `refKind === "current-user"`, so an
   //   `unknown` here makes `loom.stamp-principal-without-auth` (phase ⑦,
   //   principal-guard-checks.ts) blind to the very model it exists to refuse.
-  //   `aggregate X is auditable` on a deployable with no auth then validated
+  //   `aggregate X is attributed` on a deployable with no auth then validated
   //   `0 error(s), 0 warning(s)` and emitted a DANGLING principal reference on
   //   all five backends — elixir `undefined variable "current_user"`, node
   //   `TS2304`, dotnet `CS0103`, java `cannot find symbol`, python a

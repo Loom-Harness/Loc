@@ -49,7 +49,10 @@ const WAIVED_LINKS = new Set<string>([
  *  dead page.  A denylist is the only form of this check that survives the NEXT
  *  move — it names the file the day it happens. */
 const DEAD_HOSTS: ReadonlyArray<{ pattern: RegExp; why: string }> = [
-  { pattern: /lemmit\.github\.io/, why: "old tenant's Pages host — 404s; use loom-harness.github.io" },
+  {
+    pattern: /lemmit\.github\.io/,
+    why: "old tenant's Pages host — 404s; use loom-harness.github.io",
+  },
   { pattern: /github\.com\/lemmit\//, why: "old tenant — use github.com/Loom-Harness/" },
 ];
 

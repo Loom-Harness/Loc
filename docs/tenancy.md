@@ -94,7 +94,7 @@ system Billder {
   in a `has multitenancy` context: a person's erasure request spans every
   tenant they belong to, so it has no tenant of its own.
 - **`is tenantOwned`** — a built-in prelude capability
-  (`src/macros/prelude.ts`, next to `auditable` / `softDeletable`). Unfold it
+  (`src/macros/prelude.ts`, next to `timestamped` / `softDeletable`). Unfold it
   and you get exactly:
 
   ```ddd
@@ -1185,7 +1185,7 @@ Reach = the union of the levels whose `when` admits the caller, else `local`
 - **`local`** — the caller's operating tenant, `tenant_id = currentTenant`:
   the reach of an aggregate no level rule names.
 - **`own`** — the rows of the caller's tenant the caller created: `local` AND
-  `createdBy = currentUser.id`. It needs a creator column — `is auditable`.
+  `createdBy = currentUser.id`. It needs a creator column — `is attributed`.
 - **`allow <level> on X [as x] [when <cond>] [where <predicate>]`** gives the
   callers `<cond>` admits that level, narrowed to the rows `<predicate>`
   admits. `<cond>` is decided per caller before the query: it compares
@@ -1540,7 +1540,7 @@ raised the event.
 `loom.tenant-context-gate-unmet` — a read in a context hosted by a backend
 deployable without `auth: required`. A `tenantOwned` write whose request has no
 operating tenant (a token without the tenancy claim) is a 403 naming the operating
-organization, not a 500. The runtime proof is the `tenant-context` leg of
+organization, not a 500. The runtime proof is the `current-tenant` leg of
 `tenancy-e2e` on node, .NET, Java, Python and Elixir (`npm run test:tenancy-tenant-context*`): an
 admitted and a refused switch, and the stamp and reads on the operating tenant.
 
@@ -1627,7 +1627,7 @@ the home-tenant switch and concurrency are the `accessRecord` case of the node
 
 ## Who acted, in a tenant's history
 
-An audited row's history (`GET /<aggregates>/{id}/history`,
+A change-audited row's history (`GET /<aggregates>/{id}/history`,
 [`audit.md`](audit.md)) names each entry's actor. The audit row keeps only the
 copy of the principal (`id`, `homeOrg`, `operatingTenant`, …), never a name. In a
 system whose tenancy block binds `membership using Member(…)` the name is
@@ -1673,7 +1673,7 @@ actor's access record for the entry's UTC day in force at the entry's time (the
 day's latest record first seen by then, else the day's earliest).
 
 The viewed tenant is the tenant that owns the viewed row (the registry row's own
-id, or a tenant-owned row's `tenantId`); an audited aggregate outside tenancy
+id, or a tenant-owned row's `tenantId`); a change-audited aggregate outside tenancy
 keeps the stored copy. One membership read covers the distinct actors of a
 response, however many entries it holds, and a deployable resolves actors only
 where it hosts the membership's context. The frozen backends refuse an audited

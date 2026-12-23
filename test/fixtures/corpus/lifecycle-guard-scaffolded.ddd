@@ -73,7 +73,7 @@ system LifecycleGuardScaffolded {
         retention: ephemeral
       }
 
-      aggregate Crate is optimisticallyConcurrent is changeAudited {
+      aggregate Crate is changeAudited, optimisticallyConcurrent {
         label: string
 
         // No create guard — the ungated control.

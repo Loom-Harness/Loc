@@ -68,7 +68,10 @@ export function emitAuthFiles(
   // the system declares tenancy and something reads the operating tenant.
   const tenantContext = !!tenantClaim && plan.gate;
   const registry = tenantContext && plan.registry ? { name: plan.registry.name } : undefined;
-  out.set("Auth/User.cs", renderUserRecord(sys.user, ns, tenantClaim, tenantContext, registry?.name));
+  out.set(
+    "Auth/User.cs",
+    renderUserRecord(sys.user, ns, tenantClaim, tenantContext, registry?.name),
+  );
   out.set("Auth/EventOrigin.cs", renderEventOrigin(ns));
   out.set("Auth/IUserVerifier.cs", renderVerifierInterface(ns));
   out.set("Auth/ICurrentUserAccessor.cs", renderAccessorInterface(ns));
