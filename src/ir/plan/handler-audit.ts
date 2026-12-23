@@ -19,6 +19,7 @@ import type { AggregateIR, BoundedContextIR, WorkflowStmtIR } from "../types/loo
 import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import { opHasProvSite } from "../util/prov-id.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
+import { announcementPlan } from "./after-save.js";
 import { lookupOp } from "./operation-lookup.js";
 import type { SaveEntry } from "./workflow-saves.js";
 
@@ -103,25 +104,19 @@ export function auditedHandlerWrite(st: WorkflowStmtIR, ctx: Scope): AuditedWrit
   return write(st, ctx);
 }
 
-/** The aggregates `stmts` saves at exit (`saves`) and changes, audited, inside a
- *  loop or a branch.  Such a call runs any number of times and its `before`
- *  snapshot belongs to the block, so the row cannot be written in one place
- *  after the save: each call queues its own, and the aggregate's other rows are
- *  queued with it to keep call order. */
+/** The aggregates whose audit rows queue (`announcementPlan`): one is changed,
+ *  audited, inside a loop or a branch that a save outside it covers.  Such a call
+ *  runs any number of times and its `before` snapshot belongs to the block, so
+ *  its row cannot be written in one place after the save. */
 export function queuedAuditSubjects(
   stmts: readonly WorkflowStmtIR[],
-  saves: readonly Pick<SaveEntry, "name">[],
+  saves: readonly SaveEntry[],
   ctx: Scope,
 ): ReadonlySet<string> {
-  const exitSaved = new Set(saves.map((s) => s.name));
-  const queued = new Set<string>();
-  for (const top of stmts) {
-    walkWorkflowStmtsDeep(top, (st) => {
-      const w = st === top ? undefined : auditedHandlerWrite(st, ctx);
-      if (w && w.kind !== "destroy" && exitSaved.has(w.subject)) queued.add(w.subject);
-    });
-  }
-  return queued;
+  const audited = announcementPlan(stmts, saves).queues.flatMap((save) =>
+    save.writes.flatMap((st) => auditedHandlerWrite(st, ctx) ?? []),
+  );
+  return new Set(audited.filter((w) => w.kind !== "destroy").map((w) => w.subject));
 }
 
 /** Whether any statement of `stmts`, at any depth, owes an audit row. */
