@@ -3917,6 +3917,19 @@ function renderDockerfileTs(copyMigrations: boolean): string {
   );
 }
 
+/** Fails the build at once when the registry's TLS certificate cannot be
+ *  verified, which is what a TLS-intercepting proxy with no CA in `certs/`
+ *  looks like.  npm retries that error like a network fault, so the retry flags
+ *  turn it into a silent wait of many minutes.  Any other outcome (an HTTP
+ *  status, a refused connection, a timeout) passes: npm rides those out.
+ *  `NODE_USE_ENV_PROXY` sends the probe through the proxy npm uses.
+ *  `docker/dockerfile.hbs` carries the same step (`test/system/npm-tls-check.test.ts`). */
+const NPM_TLS_CHECK_BLOCK = `# npm retries a TLS certificate error like a network fault, which looks like a
+# hang.  Check the registry's certificate first, so a build behind a
+# TLS-intercepting proxy fails at once and says what to do.
+RUN NODE_USE_ENV_PROXY=1 node -e "const url = process.argv[1]; setTimeout(() => process.exit(0), 20000); fetch(url).then(() => process.exit(0), (e) => { const code = String(e.cause?.code); if (!/CERT|ISSUER|SIGNATURE/.test(code)) process.exit(0); console.error('npm cannot verify the TLS certificate of ' + url + ' (' + code + '). Behind a TLS-intercepting proxy, copy its CA certificate (*.crt) into certs/ and build again.'); process.exit(1); })" "$(npm config get registry)"
+`;
+
 const DOCKERFILE_TS_TEMPLATE = `# syntax=docker/dockerfile:1
 # Auto-generated.
 
@@ -3929,7 +3942,7 @@ COPY certs/ /usr/local/share/ca-certificates/
 RUN cat /usr/local/share/ca-certificates/*.crt 2>/dev/null >> /etc/ssl/cert.pem || true
 ENV NODE_EXTRA_CA_CERTS=/etc/ssl/cert.pem NPM_CONFIG_CAFILE=/etc/ssl/cert.pem
 COPY package.json ./
-# Use plain "npm install" rather than "npm ci": the generator emits no
+${NPM_TLS_CHECK_BLOCK}# Use plain "npm install" rather than "npm ci": the generator emits no
 # package-lock.json so npm ci exits with EUSAGE.  --no-audit --no-fund
 # keeps the build log clean and skips two registry round-trips.  The fetch-retry flags ride out a transient
 # ECONNRESET from the registry instead of failing the whole image build.

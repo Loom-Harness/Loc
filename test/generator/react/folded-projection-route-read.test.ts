@@ -10,7 +10,7 @@ const MODEL = `
 system P {
   subdomain S {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         operation place() { emit OrderPlaced { order: id } }
       }
