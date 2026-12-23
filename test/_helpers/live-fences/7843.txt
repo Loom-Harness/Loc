@@ -1,0 +1,1 @@
+node, `persistence: mikroorm`: a workflow `send` into another database of the deployable

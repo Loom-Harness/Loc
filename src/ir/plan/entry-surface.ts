@@ -65,6 +65,7 @@ import { mountedSurfaceView } from "./derived-surface.js";
 import {
   addressedReadGate,
   bodyLadder,
+  type CallDoor,
   callGates,
   canOpLadder,
   createLadder,
@@ -92,6 +93,8 @@ import {
   type RowScopeTarget,
   workflowInstanceTarget,
 } from "./route-scope.js";
+import { usesTestClock } from "./test-clock.js";
+import { usesSendFaults, usesSettle } from "./test-delivery.js";
 
 /** Which surface an entry belongs to.
  *
@@ -272,6 +275,30 @@ export const ENTRY_KINDS = {
     writes: "none",
   },
   testReset: {
+    role: "infrastructure",
+    via: "http",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+  },
+  testSettle: {
+    role: "infrastructure",
+    via: "http",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+  },
+  testFailSend: {
+    role: "infrastructure",
+    via: "http",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+  },
+  testClock: {
     role: "infrastructure",
     via: "http",
     rows: "none",
@@ -659,6 +686,17 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
   // Only a live backend serves the build report.
   if (live) http("info", "get", INFO_PATH, { principal: scrape });
   http("testReset", "post", RUNTIME_ROUTES.testReset, { principal: "anonymous" });
+  // Only a live backend carries the test clock, and only for a model whose
+  // tests move time.
+  if (live && usesTestClock(sys)) {
+    http("testClock", "post", RUNTIME_ROUTES.testClock, { principal: "anonymous" });
+  }
+  if (live && usesSettle(sys)) {
+    http("testSettle", "post", RUNTIME_ROUTES.testSettle, { principal: "anonymous" });
+  }
+  if (live && usesSendFaults(sys)) {
+    http("testFailSend", "post", RUNTIME_ROUTES.testFailSend, { principal: "anonymous" });
+  }
 
   if (signIn) {
     http("authMe", "get", `${AUTH_BASE_PATH}/me`);
@@ -737,9 +775,9 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       if (workflowEmitsCommandRoute(wf)) {
         http("workflowStart", "post", runPath, {
           tenancy: callerTenant,
-          gates: workflowGates(wf.statements, ctx),
+          gates: workflowGates(wf.statements, ctx, "start"),
           owner,
-          checks: bodyLadder(workflowGates(wf.statements, ctx)),
+          checks: bodyLadder(workflowGates(wf.statements, ctx, "start")),
           maskPoints: responsePoints(wf.returnType, ctx, contexts),
           rowScopes: bodyTargets(
             ctx,
@@ -1181,18 +1219,20 @@ function commandCreates(wf: WorkflowIR) {
   return wf.creates.filter((c) => c.triggerKind === "command");
 }
 
-/** Every `requires` a workflow body evaluates, in source order: its own
- *  `requires` statements and the destroy gates of each row it removes. */
+/** Every `requires` a workflow body evaluates at `door`, in source order: its
+ *  own `requires` statements and the lifecycle gates of each row it creates
+ *  (`start` only) or removes. */
 function workflowGates(
   statements: readonly WorkflowStmtIR[],
   ctx: Pick<BoundedContextIR, "aggregates">,
+  door: CallDoor = "in-process",
 ): ExprIR[] {
   const out: ExprIR[] = [];
   for (const top of statements) {
     walkWorkflowStmtsDeep(top, (s) => {
       if (s.kind === "requires") out.push(s.expr);
-      if (s.kind === "repo-delete") {
-        out.push(...callGates(s, ctx, "in-process").map((g) => g.expr));
+      if (s.kind === "repo-delete" || s.kind === "factory-let") {
+        out.push(...callGates(s, ctx, door).map((g) => g.expr));
       }
     });
   }

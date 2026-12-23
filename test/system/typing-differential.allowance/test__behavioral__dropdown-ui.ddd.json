@@ -1,0 +1,3 @@
+{
+  "test/behavioral/dropdown-ui.ddd :: ir-differs": {"n": 6, "why": "UI page-body builder calls (Stack / Button / Dropdown / Text / Anchor) lower to a component record rec:<Primitive> where the pass types a slot: the page-body IR representation"}
+}
