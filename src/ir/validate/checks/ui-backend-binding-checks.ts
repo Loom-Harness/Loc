@@ -99,11 +99,14 @@ interface ScannedBody {
 }
 
 export function validateUiReadsServed(sys: SystemIR, diags: LoomDiagnostic[]): void {
-  // aggregate name → its owning context + subdomain, within this system.
-  const owner = new Map<string, { ctx: string; subdomain: string }>();
+  // aggregate name → every context (and its subdomain) that declares it,
+  // within this system.  Two contexts on separate backends may share a name.
+  const owners = new Map<string, { ctx: string; subdomain: string }[]>();
   for (const sd of sys.subdomains) {
     for (const c of sd.contexts) {
-      for (const a of c.aggregates) owner.set(a.name, { ctx: c.name, subdomain: sd.name });
+      for (const a of c.aggregates) {
+        owners.set(a.name, [...(owners.get(a.name) ?? []), { ctx: c.name, subdomain: sd.name }]);
+      }
     }
   }
   for (const d of sys.deployables) {
@@ -135,8 +138,10 @@ export function validateUiReadsServed(sys: SystemIR, diags: LoomDiagnostic[]): v
         { subdomain: string; aggregates: Set<string>; sites: Set<string> }
       >();
       const note = (aggName: string, site: string): void => {
-        const o = owner.get(aggName);
-        if (!o || served.has(o.ctx)) return;
+        const declared = owners.get(aggName) ?? [];
+        // A served context's declaration is the one the client binds.
+        const o = declared.some((c) => served.has(c.ctx)) ? undefined : declared.at(-1);
+        if (!o) return;
         const m = misses.get(o.ctx) ?? {
           subdomain: o.subdomain,
           aggregates: new Set<string>(),
