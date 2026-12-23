@@ -226,6 +226,7 @@ export {
 export { firstNonQueryableNode } from "./checks/shared.js";
 
 import { validateCreatePosition } from "./checks/create-position-checks.js";
+import { validateRequiredContainments } from "./checks/required-containment-checks.js";
 import { validateLoweringViolations } from "./checks/lowering-checks.js";
 import { validatePageCalls } from "./checks/page-call-checks.js";
 import { validateUnlinkedPages } from "./checks/page-unlinked.js";
@@ -611,6 +612,7 @@ export function validateLoomModel(
   validateIfStatementPlacement(loom, diags);
   validateElixirMatchStatements(loom, diags);
   validateElixirBoundMutatingCalls(loom, diags);
+  validateRequiredContainments(loom, diags);
   validateCreatePosition(loom, diags);
   // Last: it speaks only when no check above refused the model.
   validateUnresolvedTypes(loom, diags);
