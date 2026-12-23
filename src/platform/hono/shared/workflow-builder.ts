@@ -69,6 +69,7 @@ import {
 } from "../../../generator/typescript/raw-row-wire.js";
 import { renderTsExpr, renderTsType } from "../../../generator/typescript/render-expr.js";
 import { renderTsStatements } from "../../../generator/typescript/render-stmt.js";
+import { deletesByRowVersion } from "../../../generator/typescript/repository-guarded-write.js";
 import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
 import { refsTsSymbol, T, T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
 import { domainFloorAnswer } from "../../../generator/typescript/value-object-problem.js";
@@ -4462,6 +4463,8 @@ export function honoWorkflowStmtTarget(
       // first, as `DELETE /{id}` does, against the loaded row being removed;
       // a staged removal checks them before it is queued.
       const entity = renderArg(st.entity);
+      const removed = ctx.aggregates.find((a) => a.name === st.aggName);
+      const expected = removed && deletesByRowVersion(removed) ? `, ${entity}.rowVersion` : "";
       if (staging) {
         return [
           ...tenantGuardLines(st, indent),
@@ -4470,14 +4473,14 @@ export function honoWorkflowStmtTarget(
             ? [`${indent}${ownCopyRepos.get(st.aggName)}.forget(${renderArg(st.entity)}.id);`]
             : []),
           `${indent}${STAGED_WRITES}.push(async (tx) => {`,
-          `${indent}  await new ${st.aggName}Repository(tx, __deferred).delete(${entity}.id);`,
+          `${indent}  await new ${st.aggName}Repository(tx, __deferred).delete(${entity}.id${expected});`,
           `${indent}});`,
         ];
       }
       return [
         ...tenantGuardLines(st, indent),
         ...callGateLines(st, indent, entity),
-        `${indent}await ${handleOf(st.repoName)}.delete(${entity}.id);`,
+        `${indent}await ${handleOf(st.repoName)}.delete(${entity}.id${expected});`,
       ];
     },
     exprLet: (st, indent) => [
@@ -4954,7 +4957,8 @@ export function zodForWorkflowParam(t: TypeIR, ctx: BoundedContextIR): string {
   const info = wireTypeInfo(t, "request");
   let z = `${pl.name}Response`;
   if (info.isCollection) z = `z.array(${z})`;
-  if (info.isNullable) z = `${z}.nullish()`;
+  // A payload schema is a named component: wrapped, so `null` stays off it.
+  if (info.isNullable) z = info.isCollection ? `${z}.nullish()` : `z.lazy(() => ${z}).nullish()`;
   return z;
 }
 

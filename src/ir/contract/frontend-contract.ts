@@ -25,7 +25,9 @@ import { snake } from "../../util/naming.js";
 import { PRINCIPAL_ROLE } from "../../util/principal.js";
 import { createRequestRecord } from "../plan/create-request.js";
 import { instanceReadsOf } from "../plan/instance-view.js";
+import { linkOnlyRoutes } from "../plan/link-tenant.js";
 import { membershipRole } from "../plan/membership-role.js";
+import { type OrgSwitchFacts, orgSwitchCallsOf, orgSwitchFacts } from "../plan/org-switch.js";
 import { createWireInvariants, operationWireInvariants } from "../plan/wire-invariants.js";
 import { workflowRequestParams } from "../plan/workflow-request.js";
 import { pagedReturn, pagedSortDefault } from "../stdlib/generics.js";
@@ -61,11 +63,13 @@ import {
 import { exposedContexts } from "../util/exposed-contexts.js";
 import { classifyForWire } from "../util/invariant-classify.js";
 import { joinReadFieldNames } from "../util/join-read.js";
+import { forEachUiExpr } from "../util/model-exprs.js";
 import { clientActionGates, maskedPatchParams } from "../util/op-gates.js";
 import { pagedFindRoutes } from "../util/paged-find-routes.js";
 import { isFrontendReadableProjection, projectionReadShape } from "../util/projection-read.js";
 import { requestNamesForContexts } from "../util/request-names.js";
 import { aggregateIsVersioned } from "../util/versioned-capability.js";
+import { walkExprDeep } from "../util/walk.js";
 import {
   emitsCommandRoute,
   workflowResultSegment,
@@ -86,6 +90,8 @@ export interface FrontendContract {
     components: ComponentIR[];
     /** The `currentUser` claim shape page expressions read. */
     user?: { fields: ContractField[]; registry?: string };
+    /** The tenant switchers the uis place (`OrgSwitch`), one per ui. */
+    orgSwitches?: OrgSwitchFacts[];
   };
   wire: {
     apis: ApiIR[];
@@ -272,6 +278,43 @@ export interface ContractInvariant {
   expr: ExprIR;
   guard?: ExprIR;
   message?: MessageIR;
+}
+
+/** In a ui with a tenant switcher, a link to a link-only route carries the
+ *  tab's tenant.  Marked on the contract's copy of the call. */
+const uiSwitchesTenant = (ui: UiIR): boolean => orgSwitchCallsOf(ui).length > 0;
+
+function markTenantLinks(sys: EnrichedSystemIR, uis: readonly UiIR[]): void {
+  const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
+  const linkOnly = new Set(
+    linkOnlyRoutes(sys.apis, contexts, sys.subdomains).map((r) => `${r.api}.${r.operationId}`),
+  );
+  for (const ui of uis) {
+    if (!uiSwitchesTenant(ui)) continue;
+    forEachUiExpr(ui, ({ expr }) =>
+      walkExprDeep(expr, (e) => {
+        if (e.kind !== "call" || e.callKind !== "page-api-op") return;
+        const op = e.pageApiOp;
+        if (linkOnly.has(`${op.apiName}.${op.operationId}`)) op.tenantLink = true;
+      }),
+    );
+  }
+}
+
+const orgSwitchRule = record<OrgSwitchFacts>("OrgSwitchFacts", {
+  ui: keep,
+  mine: keep,
+  others: keep,
+  registryLabelField: keep,
+  searchParam: keep,
+  tenantlessPaths: list(keep),
+});
+
+function orgSwitchesOf(sys: EnrichedSystemIR): { orgSwitches?: OrgSwitchFacts[] } {
+  const found = sys.uis
+    .flatMap((ui) => orgSwitchFacts(sys, ui) ?? [])
+    .map((f) => as<OrgSwitchFacts>(orgSwitchRule, f, `${sys.name}.ui ${f.ui}.orgSwitch`));
+  return found.length > 0 ? { orgSwitches: found } : {};
 }
 
 const field = record<ContractField>("ContractField", {
@@ -626,6 +669,7 @@ export function buildFrontendContract(
   workflows.sort((a, b) => a.name.localeCompare(b.name));
 
   const uis = sys.uis.map((u) => as<UiIR>(uiRule, u, `${at}.ui ${u.name}`));
+  markTenantLinks(sys, uis);
   const eventNames = new Set(sys.uis.flatMap((u) => u.notifications.map((n) => n.eventType)));
   // A client decodes the events its contexts declare (Flutter's wire models)
   // as well as the ones a notification names.
@@ -660,6 +704,7 @@ export function buildFrontendContract(
             },
           }
         : {}),
+      ...orgSwitchesOf(sys),
     },
     wire: {
       apis: sys.apis.map((a) => as<ApiIR>(apiRule, a, `${at}.api ${a.name}`)),

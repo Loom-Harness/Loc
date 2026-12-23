@@ -129,3 +129,41 @@ describe("resource index: — validation", () => {
     expect(d).toEqual([]);
   });
 });
+
+describe("an index on a field with no column of its own", () => {
+  const vault = (index: string) => `
+    system Vault {
+      subdomain Core {
+        context C has handlers {
+          valueObject Addr { city: string  zip: string }
+          aggregate Tag has crud { name: string }
+          aggregate Box has crud { refs: Tag id[]  addr: Addr  opt: Addr?  addrs: Addr[] }
+        }
+      }
+      api A has routes(of: Core)
+      storage pg { type: postgres }
+      resource st { for: C, kind: state, use: pg, index: [${index}] }
+      deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+    }`;
+
+  it("indexes a value object's columns, and adds nothing for a reference list", async () => {
+    const files = await generateSystemFiles(vault("Box.refs, Box.addr, Box.opt"));
+    const sql = [...files.entries()]
+      .filter(([p]) => p.endsWith(".sql"))
+      .map(([, t]) => t)
+      .join("\n");
+    expect(sql).toContain('ON "c"."box" ("addr_city", "addr_zip")');
+    expect(sql).toContain('ON "c"."box" ("opt_city", "opt_zip")');
+    expect(sql).not.toContain('("refs")');
+  });
+
+  it("refuses a value-object list, and a reference list inside a composite", async () => {
+    for (const index of ["Box.addrs", "Box.(refs, addr)"]) {
+      const { model } = await parseString(withPlurals(vault(index)), { validate: false });
+      const found = validateLoomModel(enrichLoomModel(lowerModel(model))).filter(
+        (d) => d.code === "loom.resource-index-unknown-column",
+      );
+      expect(found, index).toHaveLength(1);
+    }
+  });
+});
