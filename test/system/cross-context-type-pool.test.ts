@@ -61,6 +61,8 @@ system VoXCtx {
     serves: none
 }
 }
+
+language Domain { term Home { plural: Homes } term Away { plural: Aways } }
 `;
 
 function bySuffix(files: Map<string, string>, suffix: string): string {
@@ -159,6 +161,8 @@ system EnumXCtx {
     serves: none
 }
 }
+
+language Domain { term Home { plural: Homes } term Away { plural: Aways } }
 `;
 
 describe("a sibling-context enum is imported by the node domain / repository / unit tests", () => {

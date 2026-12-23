@@ -83,3 +83,7 @@ system Tenancy {
     expect(empty.total).toBe(0)
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+}

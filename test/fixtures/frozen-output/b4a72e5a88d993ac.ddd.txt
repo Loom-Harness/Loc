@@ -22,3 +22,8 @@ system S {
   resource st { for: Shop, kind: state, use: pg }
   deployable api { platform: elixir design: coreComponents contexts: [Shop] dataSources: [st] port: 4000  serves: none }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Line { plural: Lines }
+}

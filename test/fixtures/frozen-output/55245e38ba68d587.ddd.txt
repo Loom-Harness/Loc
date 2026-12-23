@@ -67,4 +67,7 @@ system MoneyTestLiterals {
     expect(api.lines.getById(l)).toThrow(404)
   }
 }
+language Domain {
+  term Line { plural: Lines }
+}
 // loom-test-source: test/fixtures/corpus/money-test-literals.ddd

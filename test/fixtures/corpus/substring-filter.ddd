@@ -99,3 +99,7 @@ system SubstringFilter {
     expect(api.notes.all().total).toBe(4)
   }
 }
+
+language Domain {
+  term Note { plural: Notes }
+}

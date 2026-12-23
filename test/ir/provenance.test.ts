@@ -61,6 +61,8 @@ ${body}
   api MApi has routes(of: M)
   deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
+
+language Domain { term Cart { plural: Carts } }
 `;
 
 describe("provenanced — grammar", () => {
@@ -108,6 +110,8 @@ system S { subdomain M { context C has handlers {
     operation noop() { }
   }
 } } api MApi has routes(of: M) deployable api { platform: node, contexts: [C], port: 3000, serves: MApi } }
+
+language Domain { term Cart { plural: Carts } }
 `;
 
     it("parses when `provenanced` precedes sensitivity, access, and a default", async () => {
@@ -167,6 +171,8 @@ system S { subdomain M { context C has handlers {
   }
   criterion CartsByLabel(label: string) of Cart = this.label == label
 } } api MApi has routes(of: M) deployable api { platform: node, contexts: [C], port: 3000, serves: MApi } }
+
+language Domain { term Cart { plural: Carts } }
 `;
     const { warnings } = await parseModel(src);
     expect(warnings.some((w) => /Provenanced field 'total'.*never written/.test(w))).toBe(true);
@@ -485,6 +491,8 @@ system S {
   api MApi has routes(of: M)
   deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
+
+language Domain { term Cart { plural: Carts } }
 `;
 
 describe("provenanced — workflow capture", () => {
@@ -554,6 +562,8 @@ system S {
   api MApi has routes(of: M)
   deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
+
+language Domain { term Order { plural: Orders } term Shipment { plural: Shipments } term Fulfillment { plural: Fulfillments } }
 `;
 
 describe("provenanced — reactor capture", () => {

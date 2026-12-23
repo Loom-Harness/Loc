@@ -76,4 +76,9 @@ system ResourceMailApi {
     expect(api.orders.getById(o)).toThrow(404)
   }
 }
+language Domain {
+  term Order { plural: Orders }
+  term notify { plural: notifies }
+  term TouchTrail { plural: TouchTrails }
+}
 // loom-test-source: test/fixtures/corpus/resource-mail-api.ddd

@@ -36,3 +36,8 @@ system BypassShop {
     auth: required
   }
 }
+
+language Domain {
+  term Deep { plural: Deeps }
+  term Probe { plural: Probes }
+}

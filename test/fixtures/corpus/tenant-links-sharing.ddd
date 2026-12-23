@@ -82,3 +82,10 @@ system TenantLinksSharing {
     expect(api.docs.getById(d).title).toBe("Q3")
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Partner { plural: Partners }
+  term Doc { plural: Docs }
+  term DocShare { plural: DocShares }
+}

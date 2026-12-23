@@ -1439,7 +1439,8 @@ Phase ⑥ computes that once (`src/ir/enrich/mask-taint.ts`), and each sink eith
 | --- | --- |
 | a `derived` that reads a masked field (directly, through another derived, or through a `function` it calls) | redacts under the conjunction of the masks it reads — it is on the wire with `maskUnless`, so the masked serializer nulls it |
 | a read whose predicate or `sort:` reads a masked field — a `criterion` behind `getHandler` / a `queryHandler`'s, `commandHandler`'s or workflow `create`'s `<Agg>.find(C)` / `<Agg>.all(C)` / a retrieval, the same reads inside a `reading` domain service the body calls, or a capability `filter` the read runs under | inherits the mask as a leading `requires` (403), evaluated before the query: a 200-or-404 on a guessed value would be an existence oracle, and row order discloses an ordering key the same way.  Several masked fields in one read require all their masks (AND); a gate the body already leads with is not repeated |
-| a handler or operation whose result carries a value copied out of a masked field (into a record, or on its own) | refused (`loom.handler-mask-leak`), since no serializer redacts a copy.  Return the aggregate's response, hold the caller to the mask with `requires`, or mark the field `exposed` |
+| a handler, workflow or operation result computed from a masked field: the value, a comparison or sum of it, a record field that holds it, a value chosen by a branch on it, a declared error's field | refused (`loom.mask-flow`), since no serializer redacts it.  Return the aggregate's response, hold the caller to the mask with `requires` or a branch on it (`match { currentUser.role == hr => e.pay else => null }`), or mark the field `exposed`.  The value is followed through `let`, functions, domain services and called operations |
+| an argument computed from a masked field, passed to an operation whose named rule reads it | refused (`loom.mask-flow`): the rule's refusal would answer it in `params` |
 | an operation that writes a caller-supplied value into a masked field (the generic `update` among them) | inherits the mask as a hoisted `requires` (403); on a merge-patch update it runs only when the body carries the masked key |
 | a `create` | not a sink: a new row has no stored value to overwrite |
 | the synthesized `inspect` — what `toString()` / `Inspect`, and so every log line and exception, print | redacts the field as `<redacted>`, like a `sensitive` one |
@@ -1453,6 +1454,25 @@ Phase ⑥ computes that once (`src/ir/enrich/mask-taint.ts`), and each sink eith
 Every inherited gate is the mask predicate alone.  It reads only `currentUser`
 (`loom.field-mask-not-current-user`), never the row or the value the caller
 sent, so a right guess at the hidden value and a wrong one get the same answer.
+
+**What a mask does not promise: that the value cannot be inferred.**  Whether a
+call is refused, and with which declared error, may depend on a masked value;
+nothing else in an answer may.  A caller who may set `price` finds a masked
+`cost` through `invariant price >= cost` by trying prices, and several declared
+errors over different thresholds of `cost` narrow it faster, one step per call:
+
+```ddd
+operation offer(to: int): int or TooLow or FarTooLow {
+  return match {
+    to < cost / 2 => FarTooLow { asked: to }   // admitted: a refusal, and `asked` is the caller's own
+    to < cost     => TooLow { asked: to }
+    else          => to
+  }
+}
+```
+
+Refusing such rules would stop every caller the mask refuses from writing the
+row.  Where the value must not be inferable, gate the operation on the mask.
 
 ```ddd
 aggregate Driver has crud {
@@ -1526,6 +1546,7 @@ on another field has the same shape:
 | Diagnostic | When |
 | --- | --- |
 | `loom.field-mask-not-current-user` | the predicate references the row / a param, not just `currentUser` |
+| `loom.mask-flow` | a result, or an argument a rule names in its refusal, was computed from a masked field the caller is not held to |
 | `loom.field-mask-principal-without-auth` | the predicate reads `currentUser` but the hosting deployable has no auth (no `auth: required` + `user {}`) — there is no principal to evaluate it against, so the field could only ever read as null; the mask-side sibling of `loom.guard-principal-without-auth` |
 | `loom.field-mask-unsupported` | no backend deployable hosts the context, so no read projection emits the redaction |
 | `loom.field-mask-projection-source` | a query-time `projection` reads a masked member of its `from` source, or a source or joined aggregate's contained part carries a mask — neither is read-masked, so it would leak |

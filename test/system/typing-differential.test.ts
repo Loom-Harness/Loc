@@ -56,6 +56,7 @@ import {
 import { tyKey, typingSession } from "../../src/language/typing/index.js";
 import { dddSourceOf, inlineDddDocuments, trackedDddFiles } from "../_helpers/ddd-corpus.js";
 import { parseString } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { CORPUS } from "../fixtures/corpus/manifest.js";
 
 /** The pinned counts — read rather than JSON-imported (the repo compiles on a
@@ -319,7 +320,7 @@ async function differential(): Promise<Tally> {
   for (const src of sources) {
     let model: Model;
     try {
-      model = (await parseString(src.text, { validate: false })).model;
+      model = (await parseString(withPlurals(src.text), { validate: false })).model;
     } catch {
       tally.unparsed++;
       continue;

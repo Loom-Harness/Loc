@@ -15,6 +15,7 @@
 // `credit -= …` on the reloaded row, read back at "7.0000", node and mikroorm).
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = (persistence: string) => `
   system S {
@@ -43,7 +44,7 @@ const SRC = (persistence: string) => `
 `;
 
 const workflows = async (persistence: string): Promise<string> =>
-  [...(await generateSystemFiles(SRC(persistence))).entries()].find(([k]) =>
+  [...(await generateSystemFiles(withPlurals(SRC(persistence)))).entries()].find(([k]) =>
     k.endsWith("/host/workflows.ts"),
   )?.[1] ?? "";
 

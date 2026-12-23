@@ -24,3 +24,7 @@ system Shop {
   }
   deployable web { platform: web design: vuetify targets: api ui: WebApp port: 3001 auth: ui }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

@@ -129,3 +129,12 @@ system ForeignIdTwoDatabases {
     expect(api.orders.all({ sort: "item", dir: "asc" }).total).toBe(1)
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Customer { plural: Customers }
+  term Vault { plural: Vaults }
+  term Dossier { plural: Dossiers }
+  term Region { plural: Regions }
+  term Order { plural: Orders }
+}

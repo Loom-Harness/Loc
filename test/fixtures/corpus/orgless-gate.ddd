@@ -77,3 +77,9 @@ system OrglessGate {
     expect(api.plans.getById(basic)).toThrow(404)
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Plan { plural: Plans }
+  term retirements { plural: retirementses }
+}

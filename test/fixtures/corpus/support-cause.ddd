@@ -90,3 +90,11 @@ system SupportCause {
     expect(api.sales.sweepAsCause({ order: p.id })).toThrow(403)
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term Order { plural: Orders }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+}

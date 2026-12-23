@@ -29,3 +29,7 @@ system KwLedger {
   resource accountsLog { for: Accounts, kind: eventLog, use: pg }
   deployable api { platform: elixir design: coreComponents, contexts: [Accounts], dataSources: [accountsLog], serves: LedgerApi, port: 4000 }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+}

@@ -129,3 +129,9 @@ system Ports {
     expect(api.billing.payByHand({ token: "boom" })).toThrow(502)
   }
 }
+
+language Domain {
+  term Receipt { plural: Receipts }
+  term Order { plural: Orders }
+  term Collect { plural: Collects }
+}

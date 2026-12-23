@@ -80,4 +80,7 @@ system AbsentClaim {
     expect(api.quotes.all().total).toBe(0)
   }
 }
+language Domain {
+  term Quote { plural: Quotes }
+}
 // loom-test-source: test/fixtures/corpus/auth-absent-claim.ddd

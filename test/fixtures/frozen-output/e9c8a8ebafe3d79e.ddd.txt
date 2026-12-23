@@ -60,4 +60,7 @@ system StubShop {
     auth: required
   }
 }
+language Domain {
+  term Customer { plural: Customers }
+}
 // loom-test-source: test/fixtures/corpus/auth-id-claim-stub.ddd

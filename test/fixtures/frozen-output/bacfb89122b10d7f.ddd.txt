@@ -29,3 +29,7 @@ system C7 {
     port: 4000
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

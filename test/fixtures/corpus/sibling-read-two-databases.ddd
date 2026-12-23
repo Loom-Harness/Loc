@@ -202,3 +202,14 @@ system SiblingReadTwoDatabases {
     expect(api.vaultCount.list().n).toBe(0)
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Customer { plural: Customers }
+  term Vault { plural: Vaults }
+  term Dossier { plural: Dossiers }
+  term Order { plural: Orders }
+  term OrderCard { plural: OrderCards }
+  term Referral { plural: Referrals }
+  term VaultCount { plural: VaultCounts }
+}

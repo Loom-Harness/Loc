@@ -21,3 +21,8 @@ system Acme {
     platform: python  contexts: [Ops]  dataSources: [opsState]  serves: OpsApi  auth: required  port: 3000
   }
 }
+
+language Domain {
+  term Tech { plural: Teches }
+  term WorkOrder { plural: WorkOrders }
+}

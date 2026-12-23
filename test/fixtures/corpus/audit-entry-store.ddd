@@ -47,3 +47,7 @@ system AuditEntryStore {
     expect(api.vault.trail().total).toBe(0)
   }
 }
+
+language Domain {
+  term Note { plural: Notes }
+}

@@ -50,3 +50,7 @@ system EventLogNamedCreate {
     expect(api.accounts.all().length).toBe(1)
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+}

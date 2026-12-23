@@ -216,3 +216,11 @@ system PolicyDeny {
     // five of its routes are pinned with the two other registry fixtures.
   }
 }
+
+language Domain {
+  term Secret { plural: Secrets }
+  term Account { plural: Accounts }
+  term Note { plural: Notes }
+  term Ledger { plural: Ledgers }
+  term Org { plural: Orgs }
+}

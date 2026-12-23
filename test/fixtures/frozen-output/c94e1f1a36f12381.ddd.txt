@@ -84,4 +84,7 @@ system DurationUnits {
     expect(api.stays.getById(zero)).toThrow(404)
   }
 }
+language Domain {
+  term Stay { plural: Stays }
+}
 // loom-test-source: test/fixtures/corpus/duration-units.ddd

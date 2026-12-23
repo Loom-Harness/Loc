@@ -23,6 +23,8 @@ const wrapWith = (uiArgs: string) => `
     }
     ui App has scaffold(${uiArgs}) { }
   }
+
+language Domain { term Order { plural: Orders } term Customer { plural: Customers } }
 `;
 
 function findUi(model: Model): Ui {
@@ -166,6 +168,8 @@ const ES_OBS = `
     }
     ui App has scaffold(workflows: [Fulfillment]) { }
   }
+
+language Domain { term Order { plural: Orders } term Fulfillment { plural: Fulfillments } }
 `;
 
 const ES_STATELESS = `
@@ -185,6 +189,8 @@ const ES_STATELESS = `
     }
     ui App has scaffold(workflows: [Counter]) { }
   }
+
+language Domain { term Order { plural: Orders } term Counter { plural: Counters } }
 `;
 
 describe("scaffold macro: event-sourced workflow instance pages", () => {
@@ -239,7 +245,9 @@ describe("scaffold macro: composition rules", () => {
           }
         }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const ui = findUi(model);
     // The scaffold's synthesised `area Orders` merges into the explicit one;
     // the explicit `page List` (custom route) suppresses the synthesised List
@@ -269,7 +277,9 @@ describe("scaffold macro: composition rules", () => {
         }
         ui App has scaffold(aggregates: [Order]) { }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const ui = findUi(model);
     const ordersArea = (ui.members ?? []).find(
       (m: any) => m.$type === "Area" && m.name === "Orders",

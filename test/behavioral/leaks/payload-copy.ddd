@@ -34,3 +34,8 @@ system LeakPayload {
     tenant: user.tenantId
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Emp { plural: Emps }
+}

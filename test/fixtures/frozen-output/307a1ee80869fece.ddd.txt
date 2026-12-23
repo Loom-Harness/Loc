@@ -18,3 +18,7 @@ system PG {
   resource st { for: C, kind: state, use: pg }
   deployable dj { platform: java, contexts: [C], dataSources: [st], serves: A, port: 4000 }
 }
+
+language Domain {
+  term Widget { plural: Widgets }
+}

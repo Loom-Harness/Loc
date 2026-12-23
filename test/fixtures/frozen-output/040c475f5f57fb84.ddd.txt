@@ -67,4 +67,7 @@ system VoDateInvariant {
     expect(api.bookings.getById(b)).toThrow(404)
   }
 }
+language Domain {
+  term Booking { plural: Bookings }
+}
 // loom-test-source: test/fixtures/corpus/vo-date-invariant.ddd
