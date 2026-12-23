@@ -1708,6 +1708,12 @@ export function generateTypeScriptForContexts(
         delivery,
         (p) => databaseOfContext(owningContextOf((c) => c.projections, p.name)),
         chPlan.runsBrokerConsumer,
+        !!system.sys &&
+          orgContextPlan(
+            system.sys,
+            system.deployable.contextNames,
+            tenantSourceOf(system.sys, system.deployable),
+          ).gate,
       ),
     );
   }
