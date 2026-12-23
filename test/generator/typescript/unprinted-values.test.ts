@@ -7,9 +7,8 @@ import { randomUUID } from "node:crypto";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
-import { withPlurals } from "../../_helpers/plurals.js";
 
-const SRC = withPlurals(`
+const SRC = `
 system S {
   roles { hr }
   user { id: guid  role: string }
@@ -33,7 +32,8 @@ system S {
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
   deployable d { platform: node, contexts: [C], dataSources: [cState], serves: A, port: 3000, auth: required }
-}`);
+}
+language L { term Acct { plural: Accts } }`;
 
 type Module = Record<string, unknown>;
 type Row = { update(...values: unknown[]): void; renew(ssn: string): void };

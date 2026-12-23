@@ -545,6 +545,41 @@ Every field carries an access modifier governing its role across three shapes: t
 
 The synthetic `id` and the implicit `rowVersion` are `token`; a `token` field must be non-nullable (`loom.token-nullable`). `managed` fields are server-seeded in the `create` factory (`datetime` → now, `int` → `0`); `secret` and `internal` are dropped from the read projection.
 
+### What `internal` and `secret` promise
+
+| | `internal` | `secret` |
+|---|---|---|
+| The field itself | in no response | in no response |
+| A value computed from it (a `derived`, a projection column, a handler's answer) | served like any other value | refused (`loom.mask-flow`) unless it is written `exposed(…)` |
+| A copy in another field, an event, a `resource`, a port or a `send` | allowed | only into another `secret` field of an aggregate, an entity part or a value object; otherwise `exposed(…)` |
+| A read that filters by it | allowed | refused unless the predicate is written `exposed(…)`, since the answer tells whether a guess is right; a sort by it is always refused |
+| The lineage of a served `provenanced` field | refused | refused |
+| `inspect`, and so log lines and exception text | shown | `<redacted>` |
+
+`internal` says "not under its own name". `secret` says "never disclosed", so a comparison counts as well: `hash == guess` answers a guess. A rule may still compare one. Whether a call is refused, and with which declared error, may depend on a secret; the `params` of the refusal leave the value out.
+
+```ddd
+aggregate Invite has crud {
+  email: string
+  tokenHash: string secret
+  operation redeem(hash: string) { precondition tokenHash == hash }
+  unique (tokenHash)
+}
+criterion Holding(hash: string) of Invite = exposed(tokenHash == hash)
+queryHandler ByToken(hash: string): string {
+  let found = Invite.find(Holding(hash))
+  return found == null ? "none" : found.email
+}
+```
+
+```ts
+// invite.ts, invite.repository.ts
+get inspect(): string { return "Invite(" + /* … */ "tokenHash: " + "<redacted>" + /* … */ ")"; }
+const holdingCriterion = (hash: string) => eq(schema.invites.tokenHash, hash);
+```
+
+Accept a filter only where a guess is hopeless: the hash of a long random token, never a four-digit code. For a read by key, `exposed(…)` goes around the key's value: `Invite.findBy(tokenHash: exposed(hash))`. Each `exposed(…)` warns on every build (`loom.mask-exposed`). A served `derived` over a secret is refused where a masked one would be redacted, because no caller could ever see it; make it a `function` when only the model needs it.
+
 ### `unchecked` — a reference stored as given
 
 `X id unchecked` (also `X id? unchecked`, `X id[] unchecked`) on an aggregate or

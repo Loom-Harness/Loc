@@ -1461,6 +1461,12 @@ in phase ⑦:
 | a query-time projection's `from` source | an aggregate or a folded projection is admitted while the projection reads no masked member of it (`select`, `where`, `group by`, a `join` reference, an aggregation argument, a `derived` or `function` that reads one, or the whole row); any such read is refused (`loom.mask-flow`), naming the field, unless it is written `exposed(…)`.  The frozen backends refuse a masked source |
 <!-- gate: `test/fixtures/corpus/field-mask.ddd` -->
 
+A `secret` field is followed by the same pass, as a mask that nobody satisfies:
+no `requires` admits it, a `derived` over it is refused rather than redacted,
+and a read that filters by it is refused rather than gated.  What `internal` and
+`secret` each promise is in
+[Domain modeling](language-reference/03-domain-modeling.md#what-internal-and-secret-promise).
+
 Every inherited gate is the mask predicate alone.  It reads only `currentUser`
 (`loom.field-mask-not-current-user`), never the row or the value the caller
 sent, so a right guess at the hidden value and a wrong one get the same answer.
