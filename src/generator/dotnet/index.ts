@@ -95,6 +95,7 @@ function hasExternOperation(ctx: {
   );
 }
 
+import { withPageMethodNames } from "../../ir/plan/query-method.js";
 import { apiRoutePrefix } from "../../util/api-base.js";
 import { rewrite } from "../../util/emission-sink.js";
 import { plural, upperFirst } from "../../util/naming.js";
@@ -105,6 +106,7 @@ import { finalizeCsUnit } from "../_imports/dotnet.js";
 import { spellMarkers } from "../_imports/symbol.js";
 import { renderJsonLineFormatter } from "../_obs/render-dotnet.js";
 import { unionMembers } from "../_payload/union-wire.js";
+import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { lineCount, SourceMapRecorder } from "../_trace/sourcemap.js";
 import { generateAngularForContexts } from "../angular/index.js";
 import { generateFelizForContexts } from "../feliz/index.js";
@@ -138,6 +140,13 @@ import {
 } from "./context-scaffolding-emit.js";
 import { domainUnionFiles } from "./cqrs/dtos.js";
 import { canEmitToExpressionFor, emitCriteria } from "./criteria-emit.js";
+import {
+  renameCsBindings,
+  reservedLocal,
+  spellCsLocals,
+  spellCsMembers,
+  underscoredModelNames,
+} from "./cs-names.js";
 import { DotnetOutputMap } from "./cs-output.js";
 import { projectEntityArgs, projectToResponse } from "./dto-mapping.js";
 import {
@@ -275,6 +284,7 @@ import {
   collectFindBodyUsings,
   collectRetrievalBodyUsings,
 } from "./find-emit.js";
+import { csNamedRetrievals } from "./find-method-name.js";
 import {
   DotnetLayout,
   PLATFORM_DB_CONTEXT,
@@ -385,6 +395,15 @@ export function generateDotnetForContexts(
   ))
     rewrite(placed, path, src);
   for (const [path, src] of dedupeUsings(placed)) rewrite(placed, path, src);
+  // The names the emitters reserve are spelled as words (`cs-names.ts`); text
+  // moves within its line only.
+  const modelNames = underscoredModelNames(contexts);
+  for (const [path, src] of spellCsMembers(placed, modelNames)) rewrite(placed, path, src);
+  for (const [path, src] of [...placed]) {
+    if (!path.endsWith(".cs")) continue;
+    const spelled = spellCsLocals(src, modelNames);
+    if (spelled !== src) rewrite(placed, path, spelled);
+  }
   // Relocation only rewrites a file's header (namespace and usings), so a
   // body region moves by the header's change in line count.
   options.sourcemap?.adopt(flatMap!, (from) => {
@@ -1672,7 +1691,8 @@ function emitAggregate(
   // filtered, list-returning finds on the repository.  Synthesised
   // here so all the existing find emission paths (interface,
   // implementation, EF Core configuration) pick them up uniformly.
-  const repoWithViews = mergeViewsAsFinds(agg, repo, ctx);
+  const mergedRepo = mergeViewsAsFinds(agg, repo, ctx);
+  const repoWithViews = mergedRepo && withPageMethodNames(mergedRepo);
   // Context retrievals (retrieval.md) targeting this aggregate emit a
   // `Run<Name>Async` repository method on every saving shape — a criterion
   // read calls it whatever the shape.  The relational and embedded
@@ -1680,9 +1700,16 @@ function emitAggregate(
   // document and event-sourced ones have no queryable state columns and answer
   // it in memory (`inMemoryRunMethodLines`), so only `queryRetrievals` reach
   // the spec / query-body emitters.
-  const aggRetrievals = (ctx.retrievals ?? []).filter(
-    (r) => r.targetType.kind === "entity" && r.targetType.name === agg.name,
-  );
+  const aggRetrievals = csNamedRetrievals(ctx, agg.name);
+  // The emitters call the instance `aggregate`; the file calls it after its
+  // type, unless a read's parameter already is an `aggregate`.
+  const readParams = [...(repoWithViews?.finds ?? []), ...aggRetrievals].flatMap((r) => r.params);
+  const nameInstance = (src: string): string =>
+    readParams.some((p) => p.name === "aggregate")
+      ? src
+      : renameCsBindings(src, {
+          aggregate: reservedLocal(DOMAIN_NAMES.csharp.stem(agg.name), "aggregate"),
+        });
   const queryRetrievals = isDoc || isEs ? [] : aggRetrievals;
   // Some body drops a tentative change to this aggregate → its repository
   // carries `Discard`.
@@ -1690,7 +1717,9 @@ function emitAggregate(
   place(
     `I${agg.name}Repository.cs`,
     "repository-interface",
-    renderRepositoryInterface(agg, repoWithViews, ns, aggRetrievals, idClass, discards),
+    nameInstance(
+      renderRepositoryInterface(agg, repoWithViews, ns, aggRetrievals, idClass, discards),
+    ),
     repoOrigin,
   );
   // Each retrieval emits an Ardalis `Specification<T>` (where + sort) the
@@ -1747,41 +1776,43 @@ function emitAggregate(
     place(
       `${agg.name}Repository.cs`,
       "repository-impl",
-      isEs
-        ? renderDapperEventSourcedRepository(
-            agg,
-            repoWithViews,
-            ns,
-            findBodies,
-            ctx.name,
-            [...repoImplUsings].sort(),
-            ctx.aggregates,
-            aggRetrievals,
-            hasDurableEvents(ctx),
-          )
-        : isDoc
-          ? renderDapperDocumentRepository(
+      nameInstance(
+        isEs
+          ? renderDapperEventSourcedRepository(
               agg,
               repoWithViews,
               ns,
               findBodies,
+              ctx.name,
               [...repoImplUsings].sort(),
               ctx.aggregates,
               aggRetrievals,
+              hasDurableEvents(ctx),
             )
-          : renderDapperRepository(
-              agg,
-              repoWithViews,
-              ns,
-              aggRetrievals,
-              actorIdProp,
-              isEmbedded,
-              // TPH concrete: persist to the shared base table, discriminated by
-              // `kind = '<Concrete>'`, threading the shared `<Base>Id`.
-              tphBase ? { baseName: tphBase.name, discriminator: agg.name } : undefined,
-              ctx.aggregates,
-              ctx,
-            ),
+          : isDoc
+            ? renderDapperDocumentRepository(
+                agg,
+                repoWithViews,
+                ns,
+                findBodies,
+                [...repoImplUsings].sort(),
+                ctx.aggregates,
+                aggRetrievals,
+              )
+            : renderDapperRepository(
+                agg,
+                repoWithViews,
+                ns,
+                aggRetrievals,
+                actorIdProp,
+                isEmbedded,
+                // TPH concrete: persist to the shared base table, discriminated by
+                // `kind = '<Concrete>'`, threading the shared `<Base>Id`.
+                tphBase ? { baseName: tphBase.name, discriminator: agg.name } : undefined,
+                ctx.aggregates,
+                ctx,
+              ),
+      ),
       repoOrigin,
     );
     if (isDoc || isEmbedded) {
@@ -1803,35 +1834,39 @@ function emitAggregate(
     place(
       `${agg.name}Repository.cs`,
       "repository-impl",
-      renderEventSourcedRepositoryImpl(agg, repoWithViews, ns, findBodies, ctx.name, {
-        extraUsings: [...repoImplUsings].sort(),
-        idClass,
-        pool: ctx.aggregates,
-        retrievals: aggRetrievals,
-        durable: hasDurableEvents(ctx),
-      }),
+      nameInstance(
+        renderEventSourcedRepositoryImpl(agg, repoWithViews, ns, findBodies, ctx.name, {
+          extraUsings: [...repoImplUsings].sort(),
+          idClass,
+          pool: ctx.aggregates,
+          retrievals: aggRetrievals,
+          durable: hasDurableEvents(ctx),
+        }),
+      ),
       repoOrigin,
     );
   } else {
     place(
       `${agg.name}Repository.cs`,
       "repository-impl",
-      isDoc
-        ? renderDocumentRepositoryImpl(agg, repoWithViews, ns, findBodies, {
-            extraUsings: [...repoImplUsings].sort(),
-            idClass,
-            retrievals: aggRetrievals,
-            pool: ctx.aggregates,
-          })
-        : renderRepositoryImpl(agg, repoWithViews, ns, ctx.aggregates, findBodies, {
-            extraUsings: [...repoImplUsings].sort(),
-            emitTrace,
-            discards,
-            retrievals: aggRetrievals,
-            retrievalBodies,
-            idClass,
-            embedded: isEmbedded,
-          }),
+      nameInstance(
+        isDoc
+          ? renderDocumentRepositoryImpl(agg, repoWithViews, ns, findBodies, {
+              extraUsings: [...repoImplUsings].sort(),
+              idClass,
+              retrievals: aggRetrievals,
+              pool: ctx.aggregates,
+            })
+          : renderRepositoryImpl(agg, repoWithViews, ns, ctx.aggregates, findBodies, {
+              extraUsings: [...repoImplUsings].sort(),
+              emitTrace,
+              discards,
+              retrievals: aggRetrievals,
+              retrievalBodies,
+              idClass,
+              embedded: isEmbedded,
+            }),
+      ),
       repoOrigin,
     );
     if (isDoc) {

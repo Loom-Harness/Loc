@@ -44,7 +44,11 @@ import {
   renderCsExpr,
   renderCsType,
 } from "../render-expr.js";
-import { retrievalRepositoryWhere, retrievalWhereInRepository } from "../spec-emit.js";
+import {
+  retrievalRepositoryWhere,
+  retrievalWhereInRepository,
+  specClassName,
+} from "../spec-emit.js";
 import { csSentence } from "../wire-policy-cs.js";
 import { documentFindCapFilter } from "./document-cap-filter.js";
 import { EF_GUARD_COMMIT, EF_GUARD_TX, efGuardLines } from "./ef-save-precondition.js";
@@ -135,7 +139,7 @@ export function renderRepositoryInterface(
   });
   // `Run<Name>Async(args, page?, cancellationToken)` per context retrieval (retrieval.md).
   const retrievalLines = retrievals.map((r) => [
-    `    Task<IReadOnlyList<${agg.name}>> Run${N.type(r.name)}Async(${renderRetrievalParamsWithCt(r.params)});`,
+    `    Task<IReadOnlyList<${agg.name}>> ${N.type(r.name)}Async(${renderRetrievalParamsWithCt(r.params)});`,
   ]);
   return (
     lines(
@@ -292,10 +296,9 @@ export function renderRepositoryImpl(
     ? [
         "        if (entry.State != EntityState.Added && entry.State != EntityState.Detached)",
         "        {",
-        `            var __version = entry.Property(x => x.${ROW_VERSION_PASCAL});`,
-        "            var __expected = expectedVersion;",
-        "            if (__expected.HasValue) __version.OriginalValue = __expected.Value;",
-        "            __version.CurrentValue = __version.OriginalValue + 1;",
+        `            var __versionProperty = entry.Property(x => x.${ROW_VERSION_PASCAL});`,
+        "            if (expectedVersion.HasValue) __versionProperty.OriginalValue = expectedVersion.Value;",
+        "            __versionProperty.CurrentValue = __versionProperty.OriginalValue + 1;",
         "        }",
       ]
     : [];
@@ -525,10 +528,10 @@ export function renderRepositoryImpl(
     // DbContext, so it is applied here and the spec carries only the sort.
     const repoWhere = retrievalWhereInRepository(r, agg);
     const applySpec = repoWhere
-      ? `${retrievalRepositoryWhere(r, agg)}${ARDALIS_EF}.WithSpecification(new ${N.type(r.name)}Spec())`
-      : `${ARDALIS_EF}.WithSpecification(new ${N.type(r.name)}Spec(${specArgs}))`;
+      ? `${retrievalRepositoryWhere(r, agg)}${ARDALIS_EF}.WithSpecification(new ${specClassName(r.name, agg.name)}())`
+      : `${ARDALIS_EF}.WithSpecification(new ${specClassName(r.name, agg.name)}(${specArgs}))`;
     return [
-      `    public async Task<IReadOnlyList<${agg.name}>> Run${N.type(r.name)}Async(${renderRetrievalParamsWithCt(r.params)})`,
+      `    public async Task<IReadOnlyList<${agg.name}>> ${N.type(r.name)}Async(${renderRetrievalParamsWithCt(r.params)})`,
       "    {",
       // Apply an inline read's `ignoring` clause (named-filter-bypass.md §11)
       // to the base IQueryable BEFORE the spec composes its WHERE/ORDER.  The
@@ -542,7 +545,7 @@ export function renderRepositoryImpl(
         : []),
       `        ${renderDotnetLogCall("findExecuted", [
         { name: "aggregate", valueExpr: `"${agg.name}"` },
-        { name: "find", valueExpr: `"Run${N.type(r.name)}"` },
+        { name: "find", valueExpr: `"${N.type(r.name)}"` },
         { name: "rows", valueExpr: `${L("result")}.Count` },
       ])}`,
       `        return ${L("result")};`,
@@ -702,12 +705,12 @@ export function renderRepositoryImpl(
               { name: "id", valueExpr: "aggregate.Id.Value" },
             ])}`,
             "        }",
-            "        catch (Exception __txErr)",
+            "        catch (Exception __exception)",
             "        {",
             `            ${renderDotnetLogCall("txRollback", [
               { name: "aggregate", valueExpr: `"${agg.name}"` },
               { name: "id", valueExpr: "aggregate.Id.Value" },
-              { name: "error", valueExpr: "__txErr.Message" },
+              { name: "error", valueExpr: "__exception.Message" },
             ])}`,
             "            throw;",
             "        }",
@@ -1580,8 +1583,8 @@ export function renderEventSourcedRepositoryImpl(
       `        var __out = new List<${agg.name}>();`,
       "        foreach (var __id in ids)",
       "        {",
-      "            var __a = await GetByIdAsync(__id, cancellationToken);",
-      "            if (__a != null) __out.Add(__a);",
+      "            var __loaded = await GetByIdAsync(__id, cancellationToken);",
+      "            if (__loaded != null) __out.Add(__loaded);",
       "        }",
       "        return __out;",
       "    }",
@@ -1680,12 +1683,12 @@ export function renderEventSourcedRepositoryImpl(
       "        var __byStream = new Dictionary<string, List<IDomainEvent>>();",
       "        foreach (var __r in __rows)",
       "        {",
-      "            if (!__byStream.TryGetValue(__r.StreamId, out var __list))",
+      "            if (!__byStream.TryGetValue(__r.StreamId, out var __streamEvents))",
       "            {",
-      "                __list = new List<IDomainEvent>();",
-      "                __byStream[__r.StreamId] = __list;",
+      "                __streamEvents = new List<IDomainEvent>();",
+      "                __byStream[__r.StreamId] = __streamEvents;",
       "            }",
-      "            __list.Add(RowToEvent(__r));",
+      "            __streamEvents.Add(RowToEvent(__r));",
       "        }",
       ...(tenancy
         ? [
@@ -1784,7 +1787,7 @@ export function inMemoryRunMethodLines(
     const order = inMemoryOrderByClauseFor(r, x, agg);
     return [
       "",
-      `    public async Task<IReadOnlyList<${agg.name}>> Run${N.type(r.name)}Async(${renderRetrievalParamsWithCt(r.params)})`,
+      `    public async Task<IReadOnlyList<${agg.name}>> ${N.type(r.name)}Async(${renderRetrievalParamsWithCt(r.params)})`,
       "    {",
       ...opts.loadAll(own.ct, L).map((l) => `        ${l}`),
       `        IEnumerable<${agg.name}> ${L("__q")} = __all.Where(${x} => ${conds})${order};`,
@@ -1799,7 +1802,7 @@ export function inMemoryRunMethodLines(
         : [
             `        ${renderDotnetLogCall("findExecuted", [
               { name: "aggregate", valueExpr: `"${agg.name}"` },
-              { name: "find", valueExpr: `"Run${N.type(r.name)}"` },
+              { name: "find", valueExpr: `"${N.type(r.name)}"` },
               { name: "rows", valueExpr: `${L("result")}.Count` },
             ])}`,
           ]),

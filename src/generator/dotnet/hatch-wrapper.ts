@@ -97,7 +97,7 @@ ${user ? "\n    public User CurrentUser { get; }\n" : ""}
 
 /** The statements of the Mediator handler's `Handle`, ending with the answer.
  *  The class declares `_impl`, `_events`, `_log`, `_activity`, one repository
- *  field per context repository, `_uow` when the plan holds a transaction and
+ *  field per context repository, `_unitOfWork` when the plan holds a transaction and
  *  `_currentUser` when the plan puts the caller on `ctx`. */
 export function renderHatchWrapper(
   h: Handler,
@@ -140,7 +140,7 @@ export function renderHatchWrapper(
         if (holdsTransaction) {
           body(
             "using var __deferral = DomainEventDeferral.Begin();",
-            "await using var tx = await _uow.BeginTransactionAsync(cancellationToken);",
+            "await using var tx = await _unitOfWork.BeginTransactionAsync(cancellationToken);",
           );
         }
         break;
@@ -222,7 +222,9 @@ export function renderHatchHandlerClass(
       param: repoField(r.repoName).slice(1),
       field: repoField(r.repoName),
     })),
-    ...(holdsTransaction ? [{ type: "IUnitOfWork", param: "uow", field: "_uow" }] : []),
+    ...(holdsTransaction
+      ? [{ type: "IUnitOfWork", param: "unitOfWork", field: "_unitOfWork" }]
+      : []),
     { type: "IDomainEventDispatcher", param: "events", field: "_events" },
     ...(user
       ? [{ type: "ICurrentUserAccessor", param: "currentUser", field: "_currentUser" }]

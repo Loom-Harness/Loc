@@ -144,6 +144,9 @@ export interface CsRenderContext {
    *  (`csReadOwnParams`), so the named token argument must use that name.  Set
    *  alongside `repoReadHandle`. */
   retrievalParamNames?: (name: string) => readonly string[];
+  /** The method stem that runs a retrieval (`csQueryMethodStem`).  Set wherever
+   *  `repoReadHandle` is. */
+  queryMethod?: (retrieval: string) => string;
   /** Injected-service call resolver for a `reading`-tier domain-service call
    *  (domain-services.md rev. 4).  On .NET a `reading` service is a
    *  DI'd `sealed class`, so the orchestrating workflow injects it (`_registration`)
@@ -1521,7 +1524,7 @@ function renderCall(args: string[], e: CallExpr, ctx: CsRenderContext): string {
         // a list pattern — its variable is scoped to its own arm, so two finds
         // in one expression cannot collide.
         if (read.retrievalName) {
-          const method = `Run${upperFirst(read.retrievalName)}Async`;
+          const method = `${ctx.queryMethod!(read.retrievalName)}Async`;
           const own = csReadOwnParams(ctx.retrievalParamNames?.(read.retrievalName) ?? []);
           // A widened list read passes its stance; the retrieval applies only
           // the bypass its caller hands it.

@@ -18,9 +18,9 @@
 import { hasIgnoring } from "../../ir/plan/row-scope.js";
 
 /** A namer for one method scope: `local(base)` is `base` unless a parameter is
- *  spelled that way, in which case it gains a `__` prefix until it is free of
- *  both the parameters and `scopeLocals` (the method's other own locals, so a
- *  renamed `rows` cannot land on a sibling `__rows`). */
+ *  spelled that way, in which case it takes the first number that frees it of
+ *  both the parameters and `scopeLocals` (the method's other own locals):
+ *  `rows2`. */
 export function csLocalNamer(
   paramNames: Iterable<string>,
   scopeLocals: Iterable<string> = [],
@@ -29,7 +29,7 @@ export function csLocalNamer(
   const locals = new Set(scopeLocals);
   return (base: string) => {
     let n = base;
-    while (params.has(n) || (n !== base && locals.has(n))) n = `__${n}`;
+    for (let k = 2; params.has(n) || (n !== base && locals.has(n)); k++) n = `${base}${k}`;
     return n;
   };
 }
@@ -41,7 +41,7 @@ export function csLocalNamer(
  *  A `.ddd` read param may be spelled like one of them (`find byToken(
  *  cancellationToken: string)`), which C# rejects as a duplicate parameter
  *  (CS0100).  The method's own parameter is the one that yields
- *  (`__`-prefixed), by the same rule as `csLocalNamer`: the declared param is
+ *  (`cancellationToken2`), by the same rule as `csLocalNamer`: the declared param is
  *  the public surface (the query record, the Spec ctor, the Dapper `@<name>`
  *  placeholder), while these three are .NET plumbing no `.ddd` source names.
  *  Unlike `page`/`pageSize`/`sort`/`dir` on a paged read

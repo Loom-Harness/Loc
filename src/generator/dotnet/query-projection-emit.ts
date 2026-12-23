@@ -328,7 +328,7 @@ function renderHandler(
       aggMapVar.set(join.aggregate, mapVar);
       const repoField = `_${N.stem(join.aggregate)}Repo`;
       auxLines.push(
-        `        var ${mapVar} = (await ${repoField}.FindManyByIdsAsync(domain.Select(d => ${keyExpr}).ToList(), cancellationToken)).ToDictionary(__a => __a.Id);`,
+        `        var ${mapVar} = (await ${repoField}.FindManyByIdsAsync(__rows.Select(d => ${keyExpr}).ToList(), cancellationToken)).ToDictionary(__item => __item.Id);`,
       );
     }
     aliasMap.set(join.alias, { mapVar, keyExpr });
@@ -376,7 +376,7 @@ function renderHandler(
       // absent row.
       const joined = joinAliasRead(sel.expr, aliasMap);
       if (joined) {
-        const tmp = `__j${joinTmp++}`;
+        const tmp = `__joined${joinTmp++}`;
         const value = projectToResponse(`${tmp}.${N.prop(joined.member)}`, f.type, ctx);
         // The absent branch is `null` — the row member is nullable
         // (`rowFieldType`), and the present branch is cast to that nullable
@@ -430,14 +430,14 @@ ${ctor}
 
     public async ValueTask<IReadOnlyList<${rowName}>> Handle(${queryName} query, CancellationToken cancellationToken)
     {
-${paramLocals(proj, ctx)}${gate}        var domain = await _repo.${csFindMethodName(proj.name)}(${projectionQueryParams(
+${paramLocals(proj, ctx)}${gate}        var __rows = await _repo.${csFindMethodName(proj.name)}(${projectionQueryParams(
     proj,
     ctx,
   )
     .map((p) => N.binding(p.name))
     .concat("cancellationToken")
     .join(", ")});
-${auxLines.join("\n")}${auxLines.length > 0 ? "\n" : ""}        return domain.Select(d => ${projection}).ToList();
+${auxLines.join("\n")}${auxLines.length > 0 ? "\n" : ""}        return __rows.Select(d => ${projection}).ToList();
     }
 }
 `;

@@ -1416,7 +1416,7 @@ function guidClaimParam(member: string): string {
  *  PAGE object), and a declaration expression repeated in one scope is CS0128. */
 const CLAIM_GUID_HELPER =
   "    private static Guid? __ClaimGuid(string? __s) => " +
-  "Guid.TryParse(__s, out var __g) ? __g : (Guid?)null;";
+  "Guid.TryParse(__text, out var __parsed) ? __parsed : (Guid?)null;";
 
 /** `CLAIM_GUID_HELPER` when any of `refs` binds through it, else nothing. */
 export function claimGuidHelperLines(refs: readonly FilterPrincipalRef[]): string[] {
@@ -2464,7 +2464,7 @@ export function renderDapperRepository(
       ),
     ];
     return lines(
-      `    public async Task<IReadOnlyList<${agg.name}>> Run${name}Async(${renderRetrievalParamsWithCt(r.params)})`,
+      `    public async Task<IReadOnlyList<${agg.name}>> ${name}Async(${renderRetrievalParamsWithCt(r.params)})`,
       `    {`,
       `        ${dapperOpenConn(ns, L("conn"), own.ct)}`,
       ...bypassLines,
@@ -3252,8 +3252,8 @@ export function renderDapperEventSourcedRepository(
       `        var __out = new List<${agg.name}>();`,
       "        foreach (var __id in ids)",
       "        {",
-      "            var __a = await GetByIdAsync(__id, cancellationToken);",
-      "            if (__a != null) __out.Add(__a);",
+      "            var __loaded = await GetByIdAsync(__id, cancellationToken);",
+      "            if (__loaded != null) __out.Add(__loaded);",
       "        }",
       "        return __out;",
       "    }",

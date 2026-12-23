@@ -40,6 +40,7 @@ import { lowerFirst, plural, upperFirst } from "../../../util/naming.js";
 import { type UnionMember, unionMembers } from "../../_payload/union-wire.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { CS, sortedCsUsings } from "../cs-symbols.js";
+import { csQueryMethodStem } from "../find-method-name.js";
 import { ROLE_ROOT } from "../layout.js";
 import type { CsRenderContext } from "../render-expr.js";
 import { renderCsType } from "../render-expr.js";
@@ -75,6 +76,7 @@ function serviceRenderContext(
   return {
     ...base,
     repoReadHandle: portFieldName,
+    queryMethod: (retrieval) => csQueryMethodStem(ctx, retrieval),
     retrievalParamNames: (name) =>
       (ctx.retrievals ?? []).find((r) => r.name === name)?.params.map((p) => p.name) ?? [],
   };
