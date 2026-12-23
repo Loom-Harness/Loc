@@ -7,8 +7,8 @@
 // cross-file shared-kernel value object or a root enum. Here the index is
 // DERIVED from the documents of the compilation unit: nobody installs it.
 //
-// Resolution order, written once: the enclosing context, then the same
-// document's root (and its `system`), then the built-in declarations the
+// Resolution order, written once: the enclosing context (whatever kind it
+// declares the name as, `local-decl.ts`), then the same document's root (and its `system`), then the built-in declarations the
 // context sees (`builtin-libraries.ts`), then any other document of the unit.
 
 import { type AstNode, AstUtils } from "langium";
@@ -71,6 +71,7 @@ import {
   isValueObject,
   isWorkflow,
 } from "../generated/ast.js";
+import { localDeclarations } from "../local-decl.js";
 import { routeContextRef, routeHandlerName, routeStartCreate } from "../route-target.js";
 
 export interface DeclKinds {
@@ -216,7 +217,9 @@ export class DeclIndex {
   }
 
   /** The declaration of `kind` named `name` visible from `from`: the enclosing
-   *  context first, then the same document, then the rest of the unit. */
+   *  context first, then the same document, then the rest of the unit.  A
+   *  context that declares `name` as ANOTHER kind hides every declaration of
+   *  `kind` outside it (`local-decl.ts`). */
   find<K extends DeclKind>(
     kind: K,
     name: string,
@@ -235,6 +238,10 @@ export class DeclIndex {
     }
     const all = this.byName.get(name);
     const guard = GUARDS[kind];
+    const local = localDeclarations(from, name);
+    const own = local.find((n): n is DeclKinds[K] => guard(n));
+    if (own) return own;
+    if (local.length > 0) return undefined;
     const cands = (all ?? []).filter((n): n is DeclKinds[K] => guard(n));
     if (cands.length === 0) {
       const builtin = builtinDecl(name, from);
@@ -242,11 +249,6 @@ export class DeclIndex {
       return this.composedIndex?.find(kind, name, from);
     }
     if (cands.length === 1 || !from) return cands[0];
-    const ctx = from && AstUtils.getContainerOfType(from, isBoundedContext);
-    if (ctx) {
-      const local = cands.find((c) => AstUtils.getContainerOfType(c, isBoundedContext) === ctx);
-      if (local) return local;
-    }
     const doc = AstUtils.getContainerOfType(from, isModel);
     const sameDoc = cands.find((c) => AstUtils.getContainerOfType(c, isModel) === doc);
     return sameDoc ?? cands[0];
