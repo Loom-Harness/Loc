@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 // The typing differential: the single typing pass against lowering.
 //
 // Validators and the LSP read the single typing pass (`src/language/typing/`)
@@ -56,6 +57,7 @@ import {
 import { tyKey, typingSession } from "../../src/language/typing/index.js";
 import { dddSourceOf, inlineDddDocuments, trackedDddFiles } from "../_helpers/ddd-corpus.js";
 import { parseString } from "../_helpers/index.js";
+import { writeLineFiles } from "../_helpers/line-files.js";
 import { withPlurals } from "../_helpers/plurals.js";
 import { CORPUS } from "../fixtures/corpus/manifest.js";
 
@@ -87,15 +89,16 @@ const NOT_A_HOLE = "not-a-value";
  * The fleet total of each class is therefore not pinned on its own; it is
  * bounded by the sum of the per-document allowances, which only falls.
  *
- * Two files:
- *   - `typing-differential.legacy.json` — the counts every document carried
+ * Three places:
+ *   - `typing-differential.legacy/` — the counts every document carried
  *     when entries started to need a reason.  FROZEN: an entry may be lowered
  *     or deleted, never raised or added; its key count may only fall
  *     (LEGACY_MAX_KEYS).
  *   - a corpus fixture's sidecar (`test/fixtures/corpus/<id>.corpus.json`,
  *     `"typing": { "<class>": … }`) — every new entry for a corpus document,
  *     so two changes adding fixtures edit different files;
- *   - `typing-differential.allowance.json` — every other new entry.
+ *   - `typing-differential.allowance/` — every other new entry.  Both
+ *     directories hold one file per document (`/` in its path written `__`).
  * A new entry is `{ "n": <count>, "why": "<the construct that differs, and why
  * the IR representation is deliberate>" }`.  A pass-gap cause (`no-rule`,
  * `unreached`: the pass has no rule, not an author error) also names the open
@@ -105,18 +108,40 @@ const NOT_A_HOLE = "not-a-value";
  * to the documents' counts and deletes the zeros, in both files.  It never
  * raises or adds one: growth is a reviewed edit with its reason.
  */
-const LEGACY_FILE = new URL("./typing-differential.legacy.json", import.meta.url);
-const ALLOWANCE_FILE = new URL("./typing-differential.allowance.json", import.meta.url);
-const LEGACY = JSON.parse(fs.readFileSync(LEGACY_FILE, "utf8")) as Record<string, number>;
+const LEGACY_DIR = fileURLToPath(new URL("./typing-differential.legacy/", import.meta.url));
+const ALLOWANCE_DIR = fileURLToPath(new URL("./typing-differential.allowance/", import.meta.url));
+
+/** The file a key's entry lives in: one per document, so that entries for
+ *  different documents never conflict. */
+function docFile(key: string): string {
+  return `${key.split(" :: ")[0]!.replaceAll("/", "__")}.json`;
+}
+
+/** Every entry of a register directory, and each entry that sits in a file
+ *  other than its document's. */
+function readEntries(dir: string): { entries: Record<string, unknown>; misplaced: string[] } {
+  const entries: Record<string, unknown> = {};
+  const misplaced: string[] = [];
+  for (const name of fs.readdirSync(dir).sort()) {
+    const held = JSON.parse(fs.readFileSync(`${dir}${name}`, "utf8")) as Record<string, unknown>;
+    if (Object.keys(held).length === 0) misplaced.push(`${name}: empty, delete it`);
+    for (const [k, v] of Object.entries(held)) {
+      if (docFile(k) !== name) misplaced.push(`${k}: in ${name}, move it to ${docFile(k)}`);
+      entries[k] = v;
+    }
+  }
+  return { entries, misplaced };
+}
+
+const LEGACY_READ = readEntries(LEGACY_DIR);
+const LEGACY = LEGACY_READ.entries as Record<string, number>;
 interface AllowanceEntry {
   n: number;
   why: string;
   issue?: string;
 }
-const ALLOWANCE_IN_FILE = JSON.parse(fs.readFileSync(ALLOWANCE_FILE, "utf8")) as Record<
-  string,
-  AllowanceEntry
->;
+const ALLOWANCE_READ = readEntries(ALLOWANCE_DIR);
+const ALLOWANCE_IN_FILE = ALLOWANCE_READ.entries as Record<string, AllowanceEntry>;
 const CORPUS_DOC = /^test\/fixtures\/corpus\/([^/]+)\.ddd :: (.+)$/;
 /** The corpus fixtures' sidecar rows, keyed like the file's. */
 const ALLOWANCE_IN_SIDECARS: Record<string, AllowanceEntry> = Object.fromEntries(
@@ -141,13 +166,15 @@ function entryText(v: unknown): string {
   return `{${fields.join(", ")}}`;
 }
 
-/** One entry per line, sorted: the shape both files are written in. */
-function writeEntries(file: URL, entries: Record<string, unknown>): void {
-  const keys = Object.keys(entries).sort();
-  fs.writeFileSync(
-    file,
-    `{\n${keys.map((k) => `  ${JSON.stringify(k)}: ${entryText(entries[k])}`).join(",\n")}\n}\n`,
-  );
+/** One file per document, one entry per line, sorted. */
+function writeEntries(dir: string, entries: Record<string, unknown>): void {
+  const files = new Map<string, string[]>();
+  for (const k of Object.keys(entries).sort()) {
+    const lines = files.get(docFile(k)) ?? [];
+    files.set(docFile(k), lines);
+    lines.push(`  ${JSON.stringify(k)}: ${entryText(entries[k])}`);
+  }
+  writeLineFiles(dir, new Map([...files].map(([n, ls]) => [n, `{\n${ls.join(",\n")}\n}\n`])));
 }
 
 /** Write lowered sidecar rows back into the sidecar each one is declared in
@@ -290,7 +317,7 @@ function allowanceProblems(
   const n = Object.keys(legacy).length;
   if (n > LEGACY_MAX_KEYS)
     out.push(
-      `typing-differential.legacy.json holds ${n} keys, above its frozen ${LEGACY_MAX_KEYS}: new entries go in allowance.json with a reason`,
+      `typing-differential.legacy/ holds ${n} keys, above its frozen ${LEGACY_MAX_KEYS}: new entries go in typing-differential.allowance/ with a reason`,
     );
   return out;
 }
@@ -478,7 +505,7 @@ describe("typing differential: the pass against lowering (and the unknown ratche
           }),
         );
       writeEntries(
-        LEGACY_FILE,
+        LEGACY_DIR,
         lower(
           LEGACY,
           (v) => v,
@@ -486,7 +513,7 @@ describe("typing differential: the pass against lowering (and the unknown ratche
         ),
       );
       writeEntries(
-        ALLOWANCE_FILE,
+        ALLOWANCE_DIR,
         lower(
           ALLOWANCE_IN_FILE,
           (v) => v.n,
@@ -523,7 +550,7 @@ describe("typing differential: the pass against lowering (and the unknown ratche
         'entry { "n": <count>, "why": "<the construct>" }, plus "issue" for a no-rule / ' +
         "unreached gap: for a corpus document in its sidecar " +
         '(test/fixtures/corpus/<id>.corpus.json, "typing": { "<class>": … }), for any other ' +
-        "in test/system/typing-differential.allowance.json.  " +
+        "in its file under test/system/typing-differential.allowance/.  " +
         "Samples: LOOM_TYPING_DIFF_REPORT=/tmp/r.json.\n" +
         over.join("\n"),
     ).toEqual([]);
@@ -536,10 +563,11 @@ describe("typing differential: the pass against lowering (and the unknown ratche
   });
 
   it("every allowance entry says why, a pass gap names its issue, and legacy stays frozen", () => {
+    expect([...ALLOWANCE_READ.misplaced, ...LEGACY_READ.misplaced]).toEqual([]);
     expect(allowanceProblems(ALLOWANCE_IN_FILE, LEGACY, ALLOWANCE_IN_SIDECARS)).toEqual([]);
   });
 
-  it("refuses a corpus document's entry in the shared allowance file", () => {
+  it("refuses a corpus document's entry in the shared allowance directory", () => {
     const k = "test/fixtures/corpus/some-fixture.ddd :: ir-differs";
     expect(allowanceProblems({ [k]: { n: 1, why: "a bare null literal in an arm" } }, {})).toEqual([
       `${k}: a corpus document's entry lives in its sidecar — move it to test/fixtures/corpus/some-fixture.corpus.json as "typing": { "ir-differs": … }`,
@@ -568,7 +596,7 @@ describe("typing differential: the pass against lowering (and the unknown ratche
       Array.from({ length: LEGACY_MAX_KEYS + 1 }, (_, i) => [`d${i}.ddd :: ir-differs`, 1]),
     );
     expect(allowanceProblems({}, grown)).toEqual([
-      `typing-differential.legacy.json holds ${LEGACY_MAX_KEYS + 1} keys, above its frozen ${LEGACY_MAX_KEYS}: new entries go in allowance.json with a reason`,
+      `typing-differential.legacy/ holds ${LEGACY_MAX_KEYS + 1} keys, above its frozen ${LEGACY_MAX_KEYS}: new entries go in typing-differential.allowance/ with a reason`,
     ]);
   });
 });

@@ -19,6 +19,11 @@ const src = `
     deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
     deployable web { platform: web design: shadcn, targets: api, ui: W, port: 3001 }
   }
+
+  language Domain {
+    term Parcel { plural: Parcels }
+    term Box { plural: Boxes }
+  }
 `;
 
 describe("the seed of an enum input", () => {

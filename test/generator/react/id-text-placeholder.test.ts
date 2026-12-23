@@ -17,6 +17,11 @@ const src = `
     deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
     deployable web { platform: web design: shadcn, targets: api, ui: W, port: 3001 }
   }
+
+  language Domain {
+    term Wallet { plural: Wallets }
+    term Payment { plural: Payments }
+  }
 `;
 
 describe("the placeholder of an id input with no picker", () => {

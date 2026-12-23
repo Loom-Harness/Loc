@@ -1,0 +1,4 @@
+{
+  "test/language/validation/planned-builtin-names.test.ts#a4dc61f108 :: nobody-knows": {"n": 2, "why": "a model written to be refused (a reserved or retired built-in name): its typing is not the subject"},
+  "test/language/validation/planned-builtin-names.test.ts#a4dc61f108 :: unknown{unresolved-member}": {"n": 2, "why": "a model written to be refused (a reserved or retired built-in name): its typing is not the subject"}
+}
