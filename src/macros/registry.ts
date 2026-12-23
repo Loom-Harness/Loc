@@ -47,6 +47,13 @@ export function allMacros(): readonly MacroDefinition[] {
   return Array.from(registry.values()).flat();
 }
 
+/** Test/harness hook: remove one macro a test registered.  A test file that
+ * registers a macro takes it out again in `afterAll`: the censuses iterate
+ * `allMacros()` and hold every entry to the shipped macros' rules. */
+export function _unregisterMacroForTests(name: string): void {
+  registry.delete(name);
+}
+
 /** Test/harness hook: wipe the registry.
  *
  * It does NOT restore anything by itself, and the stdlib in particular does

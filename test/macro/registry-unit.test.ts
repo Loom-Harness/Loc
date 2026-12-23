@@ -15,10 +15,8 @@
 //     would take down expansion instead of reporting.
 //   - `_resetRegistryForTests()` actually empties it.
 //
-// Registration is process-global with no `unregister`, so — exactly as
-// `misbehaving-macro-diagnostics.test.ts` does — every macro registered here
-// uses a globally unique `__unitTest_` name behind a `lookupMacro` guard, so a
-// re-run inside one worker cannot trip the duplicate error.
+// Registration is process-global, so every macro registered here uses a unique
+// `__unitTest_` name behind a `lookupMacro` guard.
 //
 // The reset test below WIPES the shared registry.  The unit project runs with
 // `isolate: false` (one module graph per worker), so the registry this file
