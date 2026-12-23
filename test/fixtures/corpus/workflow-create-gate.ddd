@@ -1,0 +1,86 @@
+// A workflow a request starts authorizes each create against that caller
+// (docs/auth.md → "Gate order"), as `POST /api/<aggs>` and a command handler
+// do: the create's own `requires`, and the aggregate's `policy { write X }`.
+// A refused start stores nothing.  The deployable platform is substituted per
+// leg.
+system WorkflowCreateGate {
+  roles { hr clerk }
+  user { id: string  tenantId: string  role: string }
+
+  subdomain Core {
+    tenancy using Org
+    context Desk has handlers {
+      aggregate Org has crud {
+        name: string
+      }
+      aggregate Grant is tenantOwned {
+        title: string
+        create(title: string) requires currentUser.role == hr { title := title }
+      }
+      aggregate Badge is tenantOwned {
+        title: string
+        create(title: string) { title := title }
+      }
+      policy {
+        write Org requires currentUser.role == hr
+        write Badge requires currentUser.role == hr
+      }
+      workflow Granting {
+        create(title: string) { let g = Grant.create(title: title) }
+      }
+      workflow Badging {
+        create(title: string) { let b = Badge.create(title: title) }
+      }
+      // The workflow's own gate admits the clerk; the create's still refuses.
+      workflow Both {
+        create(title: string) requires currentUser.id == "carl" {
+          let g = Grant.create(title: title)
+        }
+      }
+    }
+  }
+
+  api DeskApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource deskState { for: Desk, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Desk]
+    dataSources: [deskState]
+    serves: DeskApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a workflow's create refuses the caller its aggregate refuses" against d {
+    as { id: "carl", tenantId: "acme", role: "clerk" }
+    expect(api.granting.run({ title: "x" })).toThrow(403)
+    expect(api.badging.run({ title: "x" })).toThrow(403)
+    expect(api.both.run({ title: "x" })).toThrow(403)
+    // The direct create routes refuse the same caller.
+    expect(api.grants.create({ title: "x" })).toThrow(403)
+    expect(api.badges.create({ title: "x" })).toThrow(403)
+    expect(api.grants.all().total).toBe(0)
+    expect(api.badges.all().total).toBe(0)
+
+    as { id: "hanna", tenantId: "acme", role: "hr" }
+    api.granting.run({ title: "g" })
+    api.badging.run({ title: "b" })
+    expect(api.grants.all().total).toBe(1)
+    expect(api.badges.all().total).toBe(1)
+    let g = api.grants.create({ title: "direct" })
+    let b = api.badges.create({ title: "direct" })
+    expect(api.grants.getById(g).title).toBe("direct")
+    expect(api.badges.getById(b).title).toBe("direct")
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Grant { plural: Grants }
+  term Badge { plural: Badges }
+  term Granting { plural: Grantings }
+  term Badging { plural: Badgings }
+  term Both { plural: Boths }
+}

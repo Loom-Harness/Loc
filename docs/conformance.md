@@ -137,7 +137,7 @@ node run-leaks.mjs field-mask path/to/model.ddd               # by name or file,
 Each app reports three counts, and fails when the last two together exceed the first:
 
 - **attacked**: routes some caller got a success from;
-- **not reached**: routes that refused every caller, listed by name. A `policy { deny … }` or a gate nobody passes lands here by design;
+- **not reached**: routes that refused every caller, with the closest answer they gave (`refused`, `no row`, `wrong state`, `input`, `failed`). `test/behavioral/not-reached/` lists each by name, one file per model, and is exact: a route that joins or leaves fails the run until the file says so (`LOOM_NOT_REACHED_UPDATE=1` rewrites it). A `policy { deny … }` or a gate nobody passes lands here by design;
 - **not probed**: declarations the sweep cannot judge, with the reason: a hidden field that carries no marker (a `bool`, an enum), a predicate outside the evaluator, tenancy on an aggregate a share opens, the write gates of an aggregate an event-driven body also writes.
 
 A route the app mounts and its document leaves out fails the run too, unless the list names it. A count that includes another tenant's rows, and a value computed from a masked one, carry no marker and are not seen.

@@ -36,10 +36,15 @@ describe("runtime kit census", () => {
       // The outbox kit ships with a deployable that has a durable channel; its
       // verbatim-copy check is in test/generator/typescript/outbox-emission.test.ts.
       if (f.startsWith("platform/outbox/")) continue;
+      // The test clock ships with a model whose tests move time; its
+      // verbatim-copy check is in test/ir/test-clock.test.ts.
+      if (f === "platform/test-clock.ts") continue;
+      // Likewise the send-fault switch (test/ir/test-delivery.test.ts).
+      if (f === "platform/test-faults.ts") continue;
       // The answer door ships with every project; its verbatim-copy check is below.
       if (f === "platform/wire.ts") continue;
-      // The store vocabulary ships with the first generated store; no emitter
-      // writes one yet (#7878), so the check below pins that nothing ships it.
+      // The store vocabulary ships with a project that has a store; its
+      // verbatim-copy check is below.
       if (f === "platform/store.ts") continue;
       expect(out.get(f), `${f} is not emitted by any kit consumer`).toBe(
         readFileSync(join(root, f), "utf8"),
@@ -47,7 +52,7 @@ describe("runtime kit census", () => {
     }
   });
 
-  it("the answer door ships verbatim in every generated project", async () => {
+  it("the answer door and the store vocabulary ship verbatim", async () => {
     const files = await generateSystemFiles(`system S {
   subdomain M { context C has handlers { aggregate A has crud { name: string } } }
   api A has routes(of: M)
@@ -58,7 +63,9 @@ describe("runtime kit census", () => {
     expect(files.get("d/platform/wire.ts")).toBe(
       readFileSync(join(root, "platform/wire.ts"), "utf8"),
     );
-    expect(files.has("d/platform/store.ts")).toBe(false);
+    expect(files.get("d/platform/store.ts")).toBe(
+      readFileSync(join(root, "platform/store.ts"), "utf8"),
+    );
   });
 
   it("the kit's metrics and span attributes spell what the neutral catalogs pin", () => {
