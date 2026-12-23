@@ -32,6 +32,7 @@ import { isAdvisoryCode } from "../../src/diagnostics/advisory.js";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { diagText } from "../_helpers/diagnostics.js";
 import { parseString } from "../_helpers/index.js";
 
 async function codesFor(body: string): Promise<string[]> {
@@ -278,5 +279,49 @@ describe("Agg.create({…}) nested in a workflow branch (claims eval D5)", () =>
         }
       }`);
     expect(diags.map((d) => d.code)).toContain("loom.workflow-create-missing-field");
+  });
+});
+
+// A command / query handler body owes the factory the same contract a workflow
+// body does: an omitted required field type-checks against no factory input.
+describe("Agg.create({…}) in a command handler", () => {
+  const handler = (args: string) => `
+      aggregate Car { doors: int  color: string  note: string?  create(doors: int, color: string) { } }
+      command MakeCar { n: int }
+      commandHandler MakeCarH(cmd: MakeCar): Car id {
+        let c = Car.create(${args})
+        return c.id
+      }`;
+
+  it("refuses an omitted required field", async () => {
+    const codes = await codesFor(handler("doors: cmd.n"));
+    expect(codes).toContain("loom.workflow-create-missing-field");
+  });
+
+  it("admits a call that supplies every required field", async () => {
+    const codes = await codesFor(handler(`doors: cmd.n, color: "red"`));
+    expect(codes.filter((c) => c.startsWith("loom.workflow-create"))).toEqual([]);
+  });
+});
+
+// An aggregate `emit` constructs the event record, so a required field left out
+// has no value; an optional one is filled with `null` at lowering.
+describe("emit that omits an event field", () => {
+  const emit = (fields: string) => `system S { subdomain M { context C {
+    event Shipped { a: As id  note: string  memo: string? }
+    aggregate As { x: int  operation ship() { emit Shipped { ${fields} } } }
+  }}}`;
+  const hits = async (fields: string) =>
+    (await parseString(emit(fields))).diagnostics.filter((d) =>
+      diagText(d).includes("Event field"),
+    );
+
+  it("is an error for a required field", async () => {
+    const found = await hits("a: id");
+    expect(found.map((d) => [d.severity, diagText(d).includes("'note'")])).toEqual([[1, true]]);
+  });
+
+  it("is silent for an optional one", async () => {
+    expect(await hits(`a: id, note: "n"`)).toEqual([]);
   });
 });

@@ -470,6 +470,12 @@ bad one is a phase-⑦ error:
   hosted by different deployables: each deployable migrates its own database,
   so the target's database never held the source's tables (see
   [Databases and who migrates them](#databases-and-who-migrates-them)).
+- **`loom.migration-move-across-deployable-databases`** — a move between two
+  contexts of one deployable whose state lives in two of its databases: a move
+  is a schema change inside one database, so the target database has nothing
+  to move. Move the rows in three steps instead: add the declaration to the
+  target context as a new table, copy the rows across, and drop the old one in
+  a later release.
 
 What each target takes along:
 
@@ -1191,7 +1197,8 @@ The chains are the plan fact `migrationChains`
 - **A deployable chain**, `deployables/<deployable>/`, for each needsDb
   deployable: every [system table](#system-tables) the migration chain creates
   — the outbox, the inbox, the timer claim, idempotency keys. A
-  deployable with none of them records no entry.
+  deployable with none of them records no entry.  A `node` deployable with a
+  database that `serves:` an api has the idempotency-key table.
 
 ```text
 app.ddd

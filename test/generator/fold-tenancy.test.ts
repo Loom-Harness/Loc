@@ -88,7 +88,7 @@ describe("node (drizzle): tenant-scoped fold", async () => {
   });
 
   it("every read of the scoped fold applies the tenant floor; the exempt one does not", () => {
-    const floor = "eq(schema.totalses.tenantId, String(requireCurrentUser().tenantId))";
+    const floor = "eq(schema.totalses.tenantId, String(requireCurrentUser().operatingOrg))";
     const list = between(projections, "export async function readTotalsRows(", "\n}\n");
     expect(list).toContain(`await db.select().from(schema.totalses).where(${floor})`);
     const byKey = between(projections, "export async function readTotalsRow(", "\n}\n");
@@ -136,10 +136,10 @@ describe("node (mikroorm): tenant-scoped fold", async () => {
   it("keys, stamps and scopes the fold row", () => {
     expect(projections).toContain("db.findOne(TotalsRow, { acct: key, tenantId: tenant })");
     expect(projections).toContain(
-      "db.fork().find(TotalsRow, { tenantId: String(requireCurrentUser().tenantId) })",
+      "db.fork().find(TotalsRow, { tenantId: String(requireCurrentUser().operatingOrg) })",
     );
     expect(projections).toContain(
-      "db.fork().findOne(TotalsRow, { acct: key, tenantId: String(requireCurrentUser().tenantId) })",
+      "db.fork().findOne(TotalsRow, { acct: key, tenantId: String(requireCurrentUser().operatingOrg) })",
     );
   });
 });

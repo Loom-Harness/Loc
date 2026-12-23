@@ -125,6 +125,13 @@ auth-simple.ddd d/support-api/routes.ts repository tickets/ticket.repository
 auth-simple.ddd d/support-api/routes.ts repository tickets/vault.repository
 auth-simple.ddd d/support-api/ticket.routes.ts repository tickets/ticket.repository
 auth-simple.ddd d/support-api/vault.routes.ts repository tickets/vault.repository
+builtin-records-ungated.ddd d/ops-api/auditEntry.routes.ts repository vault/auditEntry.repository
+builtin-records-ungated.ddd d/ops-api/deadLetter.routes.ts repository vault/deadLetter.repository
+builtin-records-ungated.ddd d/ops-api/note.routes.ts repository vault/note.repository
+builtin-records-ungated.ddd d/ops-api/routes.ts host-schema host/schema
+builtin-records-ungated.ddd d/ops-api/routes.ts repository vault/auditEntry.repository
+builtin-records-ungated.ddd d/ops-api/routes.ts repository vault/deadLetter.repository
+builtin-records-ungated.ddd d/ops-api/routes.ts repository vault/note.repository
 by-id-deny-handlers.ddd d/store-api/note.routes.ts repository store/note.repository
 by-id-deny-handlers.ddd d/store-api/routes.ts host-schema host/schema
 by-id-deny-handlers.ddd d/store-api/routes.ts repository store/note.repository
@@ -243,6 +250,9 @@ context-named-like-app.ddd claims/claims-api/routes.ts repository claims/ledger.
 core-domain.ddd d/orders-api/order.routes.ts repository orders/order.repository
 core-domain.ddd d/orders-api/routes.ts host-schema host/schema
 core-domain.ddd d/orders-api/routes.ts repository orders/order.repository
+create-body-stamps.ddd d/club-api/proposal.routes.ts repository meetings/proposal.repository
+create-body-stamps.ddd d/club-api/routes.ts host-schema host/schema
+create-body-stamps.ddd d/club-api/routes.ts repository meetings/proposal.repository
 create-contract.ddd d/scheduling-api/appointment.routes.ts repository scheduling/appointment.repository
 create-contract.ddd d/scheduling-api/routes.ts host-schema host/schema
 create-contract.ddd d/scheduling-api/routes.ts repository scheduling/appointment.repository
@@ -350,6 +360,13 @@ empty-list-ternary.ddd d/matching-api/score.routes.ts repository matching/score.
 enum-collection.ddd d/dispatch-api/routes.ts host-schema host/schema
 enum-collection.ddd d/dispatch-api/routes.ts repository dispatch/tech.repository
 enum-collection.ddd d/dispatch-api/tech.routes.ts repository dispatch/tech.repository
+ephemeral-listeners.ddd d/shop-api/deadLetter.routes.ts repository orders/deadLetter.repository
+ephemeral-listeners.ddd d/shop-api/order.routes.ts repository orders/order.repository
+ephemeral-listeners.ddd d/shop-api/receipt.routes.ts repository orders/receipt.repository
+ephemeral-listeners.ddd d/shop-api/routes.ts host-schema host/schema
+ephemeral-listeners.ddd d/shop-api/routes.ts repository orders/deadLetter.repository
+ephemeral-listeners.ddd d/shop-api/routes.ts repository orders/order.repository
+ephemeral-listeners.ddd d/shop-api/routes.ts repository orders/receipt.repository
 error-codes.ddd d/shop-api/category.routes.ts repository shop/category.repository
 error-codes.ddd d/shop-api/product.routes.ts repository shop/product.repository
 error-codes.ddd d/shop-api/routes.ts host-schema host/schema

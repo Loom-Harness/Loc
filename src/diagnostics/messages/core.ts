@@ -366,6 +366,8 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.unknown-capability": (p: { cap: unknown }) =>
     `Unknown capability '${p.cap}': declare \`capability ${p.cap} { … }\`, or name one of the built-in capabilities after \`is\`.`,
+  "loom.macro-positional-arg": (p: { name: unknown; value: unknown }) =>
+    `\`${p.name}(${p.value})\`: '${p.name}' takes named arguments only (\`${p.name}(<name>: ${p.value})\`). Only \`has multitenancy(<Registry>)\` takes a bare name.`,
   "loom.macro-word-mismatch#macro": (p: { name: unknown }) =>
     `'${p.name}' is a macro, not a capability: write \`has ${p.name}\`.`,
   "loom.macro-word-mismatch#capability": (p: { name: unknown }) =>
@@ -409,9 +411,12 @@ export const messages = {
   }) =>
     `handlers cannot emit ${p.target} in context '${p.context}': the name '${p.name}' is already declared there (${p.kind} '${p.name}'). ` +
     `A scaffold never takes over an authored name, and never skips one silently. Rename the ${p.kind}, or drop handlers.`,
-  "loom.scaffold-api-required": (p: { ui: unknown }) =>
+  "loom.scaffold-api-required": (p: { ui: unknown; hint: unknown }) =>
     `ui '${p.ui}' scaffolds pages that read through an api, but its \`scaffold(...)\` names none. ` +
-    `Name the api the pages call: \`has scaffold(subdomains: [Sales], api: [SalesApi])\`. Declare the api first when the system has none.`,
+    `The compiler does not pick one for you: write \`has scaffold(subdomains: [Sales], api: [SalesApi])\`. ${p.hint}`,
+  "loom.scaffold-api-unrouted": (p: { ui: unknown; name: unknown; hint: unknown }) =>
+    `ui '${p.ui}' scaffolds '${p.name}', but none of the apis its \`scaffold(...)\` lists routes the context it belongs to, ` +
+    `so its pages would read it by name, which this ui's target does not render. ${p.hint}`,
   "loom.macro-arg-duplicate": (p: { name: unknown; macroName: unknown }) =>
     `Duplicate argument '${p.name}' in call to macro '${p.macroName}'.`,
   "loom.macro-arg-unknown": (p: { name: unknown; macroName: unknown; spec: unknown }) =>
