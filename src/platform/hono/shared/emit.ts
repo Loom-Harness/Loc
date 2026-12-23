@@ -1974,7 +1974,7 @@ export function generateTypeScriptForContexts(
   if (system && keepsRateLimits(system.deployable, system.sys)) {
     out.set(
       NODE_FILES.rateLimitStore,
-      renderRateLimitStore(usingMikro ? "mikroorm" : "drizzle", systemTables),
+      renderRateLimitStore(usingMikro ? "mikroorm" : "drizzle", systemTables, databases?.[0]?.name),
     );
     out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
   }

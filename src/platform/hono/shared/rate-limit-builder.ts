@@ -10,12 +10,16 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { NODE_MODULES } from "../../../generator/typescript/layout.js";
+import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import { TT } from "../../../generator/typescript/ts-symbols.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 
 export function renderRateLimitStore(
   persistence: "drizzle" | "mikroorm",
   tables: SystemTables,
+  /** The database that holds the counters, on a deployable with several: a
+   *  handler of a context on another one is counted here all the same. */
+  database?: string,
 ): string {
   const t = tables.ref("rateLimit");
   const mikro = persistence === "mikroorm";
@@ -41,7 +45,7 @@ export function renderRateLimitStore(
     `}`,
     ``,
     `export function openRateLimits(db: ${storeType("Db")}, _within: ${storeType("SystemScope")}) {`,
-    `  const conn = ${ref(tsNamed(NODE_MODULES.store, "sqlOf"))}<${mikro ? TT.EntityManager : TT.NodePgDatabase}>(db);`,
+    `  const conn = ${ownHandle(database, `${ref(tsNamed(NODE_MODULES.store, "sqlOf"))}<${mikro ? TT.EntityManager : TT.NodePgDatabase}>(db)`)};`,
     `  return {`,
     `    /** Count one call of \`bucket\` for \`key\` in the current window of`,
     `     *  \`windowMs\`, and refuse it past \`max\`. */`,
