@@ -365,6 +365,13 @@ empty-list-ternary.ddd d/matching-api/score.routes.ts repository matching/score.
 enum-collection.ddd d/dispatch-api/routes.ts host-schema host/schema
 enum-collection.ddd d/dispatch-api/routes.ts repository dispatch/tech.repository
 enum-collection.ddd d/dispatch-api/tech.routes.ts repository dispatch/tech.repository
+ephemeral-listeners.ddd d/shop-api/deadLetter.routes.ts repository orders/deadLetter.repository
+ephemeral-listeners.ddd d/shop-api/order.routes.ts repository orders/order.repository
+ephemeral-listeners.ddd d/shop-api/receipt.routes.ts repository orders/receipt.repository
+ephemeral-listeners.ddd d/shop-api/routes.ts host-schema host/schema
+ephemeral-listeners.ddd d/shop-api/routes.ts repository orders/deadLetter.repository
+ephemeral-listeners.ddd d/shop-api/routes.ts repository orders/order.repository
+ephemeral-listeners.ddd d/shop-api/routes.ts repository orders/receipt.repository
 error-codes.ddd d/shop-api/category.routes.ts repository shop/category.repository
 error-codes.ddd d/shop-api/product.routes.ts repository shop/product.repository
 error-codes.ddd d/shop-api/routes.ts host-schema host/schema

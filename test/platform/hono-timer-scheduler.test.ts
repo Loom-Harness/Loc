@@ -20,7 +20,7 @@ system Reaping {
       event SweepTick { sweep: Sweep id, at: datetime }
       event SweepRan  { sweep: Sweep id, at: datetime }
       event HealthTick { at: datetime }
-      channel Ticks { carries: SweepTick }
+      channel Ticks { carries: SweepTick  retention: ephemeral }
       workflow SweepRun persistedAs: eventLog {
         sweep: Sweep id
         firedAt: datetime
@@ -154,7 +154,7 @@ system T {
   subdomain Up { context Clock {
     aggregate Run has crud { label: string }
     published event Tick { run: Run id, at: datetime }
-    channel Ticks { carries: Tick } } }
+    channel Ticks { carries: Tick  retention: ephemeral } } }
   subdomain Down { context Billing {
     aggregate Cut has crud { at: datetime }
     workflow OnTick { run: Clock.Run id  create(t: Clock.Tick) by t.run { let c = Cut.create(at: t.at) } } } }

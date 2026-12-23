@@ -7,6 +7,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 // @ts-expect-error — plain .mjs script, no declarations
 import { applyGradleMirror } from "../../scripts/gradle-mirror.mjs";
 import { factsFor } from "../../src/platform/metadata.js";
+import { BUILTIN_AGGREGATES } from "../../src/util/builtin-aggregates.js";
+import { plural, snake } from "../../src/util/naming.js";
 import { DEV_SCRAPE_TOKEN } from "../../src/util/runtime-wire-names.js";
 import {
   type AnyBackendPlatform,
@@ -258,7 +260,7 @@ describe.skipIf(!RUN)("e2e: the showcase on every backend, one compose stack eac
     }
     const node = docs.find(({ p }) => p === "node");
     for (const { p, doc } of node ? frozen : []) {
-      expect(operationsOf(node!.doc), `node's operations ≡ ${p}'s`).toEqual(operationsOf(doc));
+      expectSameOperations(node!.doc, doc, `node's operations ≡ ${p}'s`);
     }
   });
 
@@ -484,8 +486,10 @@ describe.skipIf(!RUN)("e2e: the showcase on every backend, one compose stack eac
         if (ref === "node") {
           // node's handler surface agrees with the derived surface on the
           // operations served; the records behind them are its own.
-          expect(operationsOf(served.get(ref)!), `node's served operations ≡ ${other}'s`).toEqual(
-            operationsOf(served.get(other)!),
+          expectSameOperations(
+            served.get(ref)!,
+            served.get(other)!,
+            `node's served operations ≡ ${other}'s`,
           );
           continue;
         }
@@ -591,6 +595,28 @@ function assertParity(
  *  endpoints (`/health`, `/ready`) the other backends list in their documents. */
 function operationsOf(doc: OpenApiSpec): string[] {
   return [...collectOps(doc)].sort();
+}
+
+/** The routes of a built-in aggregate (`DeadLetter`, …): only a live backend
+ *  hosts a built-in, so a frozen variant of the same model serves none of
+ *  them (`src/ir/enrich/builtin-hosting.ts`). */
+function isBuiltinOperation(op: string): boolean {
+  const segment = op.split(" ")[1]?.split("/")[1];
+  return BUILTIN_AGGREGATES.some((b) => snake(plural(b.name)) === segment);
+}
+
+/** node (live) and a frozen variant serve the same operations, apart from the
+ *  built-in aggregates' routes, which node alone hosts. */
+function expectSameOperations(nodeDoc: OpenApiSpec, frozenDoc: OpenApiSpec, label: string): void {
+  const frozenOps = operationsOf(frozenDoc);
+  expect(
+    frozenOps.filter(isBuiltinOperation),
+    `${label}: a frozen variant hosts no built-in`,
+  ).toEqual([]);
+  expect(
+    operationsOf(nodeDoc).filter((op) => !isBuiltinOperation(op)),
+    label,
+  ).toEqual(frozenOps);
 }
 
 /** The compiler's reference contract for a variant. */

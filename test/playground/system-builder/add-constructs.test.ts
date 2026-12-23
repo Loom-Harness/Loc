@@ -25,6 +25,7 @@ system Shop {
       }
       channel OrderEvents {
         carries: Placed
+        retention: ephemeral
       }
     }
   }
