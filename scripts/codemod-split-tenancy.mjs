@@ -15,11 +15,17 @@
 //     joins `contexts:` / `dataSources:` wherever the old one is listed;
 //   - `send <Ctx>.X`, `-> <Ctx>.X` and `api.<ctx>.x(…)` follow a moved handler.
 //
-// Usage:  node scripts/codemod-split-tenancy.mjs [--dry-run] [<model>…]
+// Usage:  node scripts/codemod-split-tenancy.mjs [--dry-run | --list] [<model>…]
 //
 // Run it from the repository root.  A model whose contexts are already split or
-// marked is left alone, so it can run again after a rebase.  Exit code 2 when a
-// planned model, context or declaration is missing.
+// marked is left alone.  Exit code 2 when a planned model, context or
+// declaration is missing.
+//
+// After a merge, restore every planned model from the other side and run it
+// again: a line merge can put a new declaration in the wrong context.
+//
+//   node scripts/codemod-split-tenancy.mjs --list | xargs git checkout origin/main --
+//   node scripts/codemod-split-tenancy.mjs
 
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -426,9 +432,14 @@ function split(src, { from, to, subdomain }) {
 const args = process.argv.slice(2);
 const dry = args.includes("--dry-run");
 const only = args.filter((a) => !a.startsWith("--"));
+const fileOf = (key) => (key.endsWith(".ddd") ? key : path.join(CORPUS, `${key}.ddd`));
+if (args.includes("--list")) {
+  console.log(Object.keys(PLAN).map(fileOf).join("\n"));
+  process.exit(0);
+}
 for (const [key, steps] of Object.entries(PLAN)) {
   if (only.length > 0 && !only.includes(key)) continue;
-  const file = key.endsWith(".ddd") ? key : path.join(CORPUS, `${key}.ddd`);
+  const file = fileOf(key);
   if (!fs.existsSync(file)) {
     problems.push(`${file}: missing`);
     continue;

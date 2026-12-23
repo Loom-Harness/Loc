@@ -25,8 +25,6 @@ system TenantNamedGatePath {
         allow write on Org when currentUser.role == support
         write Org requires currentUser.role == support
         read AccessRecord requires currentUser.role == support
-        // Admits both roles, so a refused history read below is the tenant gate's.
-        read AuditEntry requires currentUser.role == support || currentUser.role == clerk
       }
     }
     context Books has handlers, multitenancy {
@@ -36,6 +34,11 @@ system TenantNamedGatePath {
 
       seed default raw {
         Note { id: "00000000-0000-4000-8000-000000000011", tenantId: "00000000-0000-4000-8000-0000000000b2", text: "globex only" }
+      }
+
+      policy {
+        // Admits both roles, so a refused history read below is the tenant gate's.
+        read AuditEntry requires currentUser.role == support || currentUser.role == clerk
       }
     }
   }
