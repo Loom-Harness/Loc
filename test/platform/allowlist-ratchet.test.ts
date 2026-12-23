@@ -151,7 +151,13 @@ const REGISTERED: Ratchet[] = [
     // 48 -> 49: +UiChannelParam — the removed ui `channel` parameter parses
     // only to be refused (`loom.removed-ui-channel`), so no generatable fixture
     // can write it; it leaves the grammar with the rewrite (#6251, open).
-    max: 49,
+    // 49 -> 50: +TestAdvance — `advance` renders on the live targets only, and
+    // showcase.ddd's suite replays on frozen backends and runs in legs that
+    // give no reset token; covered by the test-clock corpus fixture (#6394,
+    // open, adds the rest of the timed test statements to it).
+    // 50 -> 51: +TestFailSend — `fail send`, the same way; covered by the
+    // test-delivery corpus fixture (#6394, open).
+    max: 51,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).

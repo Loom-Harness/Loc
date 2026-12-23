@@ -114,8 +114,13 @@ function findNodeDeployable(genDir) {
   return dirs[0];
 }
 
+/** The `bootApp` options argument, or nothing when there is none. */
+function bootOptions(options) {
+  return options.length === 0 ? "" : `, { ${options.join(", ")} }`;
+}
+
 /** Synthesise the per-case boot+run entry (bundled by esbuild). */
-function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, authMode, bearerToken, unauthorizedToken, authzLadder, seedFile, mountsFiles, channelBoot, outboxDrain }) {
+function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, authMode, bearerToken, unauthorizedToken, authzLadder, seedFile, mountsFiles, channelBoot, outboxDrain, inProcessInfra }) {
   // The databases of a deployable that keeps state in several (empty for one).
   const dbNames = databasesOfDeployable(deplDir);
   const extraDbs = dbNames.slice(1).map((name, i) => ({ name, pg: `__pg${i + 1}`, db: `__db${i + 1}` }));
@@ -185,7 +190,10 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, aut
     : `import { createApp } from ${J(join(deplDir, "host/app.ts"))};`;
   const bootedDecl = channelBoot ? "\n  let booted;" : "";
   const appBoot = channelBoot
-    ? `\n  booted = await bootApp(db${dbNames.length > 1 ? `, { databases: { ${dbNames.slice(1).map((n, i) => `${J(n)}: __db${i + 1}`).join(", ")} } }` : ""});\n  const app = booted.app;`
+    ? `\n  booted = await bootApp(db${bootOptions([
+        ...(dbNames.length > 1 ? [`databases: { ${dbNames.slice(1).map((n, i) => `${J(n)}: __db${i + 1}`).join(", ")} }`] : []),
+        ...(inProcessInfra ? [`infra: "in-process"`] : []),
+      ])});\n  const app = booted.app;`
     : "";
   const appCreate = channelBoot ? "" : "\n  const app = createApp(db);";
   // A durable event leaves through the outbox relay, on its own poll; the
@@ -458,6 +466,10 @@ async function runCase(c) {
         /export function createChannelTransports\b/.test(readFileSync(channelsPath, "utf8")) &&
         existsSync(bootPath)) ||
       relayBoot;
+    // A model whose tests move time runs its timers: they start in `bootApp`,
+    // with the in-process `cron:` loop (pg-boss needs a Postgres connection of
+    // its own, which PGlite cannot give it).
+    const clockBoot = existsSync(join(deplDir, "platform", "test-clock.ts")) && existsSync(bootPath);
     // The operating-org switch gate reads the registry and writes the access
     // record through what `bootApp` binds (`registerOrgRegistry`,
     // `registerAccessRecorder`); booted through `createApp` alone it admits no
@@ -473,13 +485,18 @@ async function runCase(c) {
     // schema (`<x>Schema.table("…")` over `pgSchema("<schema>")`); the drain
     // queries name it quoted and qualified as the generated SQL does.
     const outboxTable = outboxTableRef(schemaSrc);
-    const outboxDrain = outboxTable ? { table: outboxTable, predicate: OUTBOX_PENDING_PREDICATE, settle: relayBoot } : null;
+    // A model whose tests write `settle` waits for its listeners itself, so the
+    // harness's wait after each request would hide a broken one.
+    const appPath = join(deplDir, "host", "app.ts");
+    const settlesItself = existsSync(appPath) && readFileSync(appPath, "utf8").includes("/__test/settle");
+    const outboxDrain = outboxTable ? { table: outboxTable, predicate: OUTBOX_PENDING_PREDICATE, settle: relayBoot && !settlesItself } : null;
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, "bundle.mjs");
     writeFileSync(entry, entrySource({
       deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, authMode, bearerToken, unauthorizedToken,
       authzLadder: AUTHZ_LADDERS[c.name] ?? null,
-      seedFile, mountsFiles, channelBoot: channelBoot || registryBoot, outboxDrain,
+      seedFile, mountsFiles, channelBoot: channelBoot || registryBoot || clockBoot, outboxDrain,
+      inProcessInfra: clockBoot,
     }));
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
     // A gated broker counts the backend's boot from here (the worker boots it).
