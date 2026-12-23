@@ -47,6 +47,10 @@ export function renderRealtimeClient(
    *  auth middleware answers 401).  `"none"` keeps the v1 bare constructor
    *  byte-identical for an `auth: none` deployable. */
   credential: RealtimeStreamCredential = "none",
+  /** Report a reopened stream to the subscriber, which refetches: the server
+   *  replays nothing sent while the stream was down.  Off for a frozen
+   *  frontend or design pack. */
+  reconnects = false,
 ): string {
   const typeList = eventTypes.map((t) => JSON.stringify(t)).join(", ");
   const withCredentials = credential === "session-cookie";
@@ -65,6 +69,21 @@ export function renderRealtimeClient(
 // cross-origin stream and the backend answers 401.
 `
     : "";
+  const subscribeHead = reconnects
+    ? `export function subscribeRealtime(
+  onEvent: (event: RealtimeEvent) => void,
+  onReconnect: () => void,
+): () => void {`
+    : "export function subscribeRealtime(onEvent: (event: RealtimeEvent) => void): () => void {";
+  const watchReopen = reconnects
+    ? `
+  // The first \`open\` is the connect; each later one follows a gap.
+  let opened = false;
+  source.addEventListener("open", () => {
+    if (opened) onReconnect();
+    opened = true;
+  });`
+    : "";
   return `// Auto-generated.  Do not edit by hand.
 // Realtime SSE client (channels.md Part I) — subscribes to the backend's
 // GET /realtime/events stream.  Events carried by a \`delivery: broadcast\`
@@ -80,7 +99,7 @@ export const REALTIME_EVENT_TYPES = [${typeList}] as const;
 
 /** Subscribe to the realtime stream.  Returns an unsubscribe fn that
  *  closes the EventSource.  \`onEvent\` fires once per carried event. */
-export function subscribeRealtime(onEvent: (event: RealtimeEvent) => void): () => void {
+${subscribeHead}
   const source = new EventSource(${sourceArgs});
   const handler = (m: MessageEvent) => {
     try {
@@ -89,7 +108,7 @@ export function subscribeRealtime(onEvent: (event: RealtimeEvent) => void): () =
       // Malformed frame — skip (keep the stream alive).
     }
   };
-  for (const t of REALTIME_EVENT_TYPES) source.addEventListener(t, handler);
+  for (const t of REALTIME_EVENT_TYPES) source.addEventListener(t, handler);${watchReopen}
   return () => source.close();
 }
 `;

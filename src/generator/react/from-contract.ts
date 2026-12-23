@@ -9,6 +9,7 @@ import { forEachUiExpr } from "../../ir/util/model-exprs.js";
 import { namedInstanceWritesOf } from "../../ir/util/named-instance-writes.js";
 import { classifyPage } from "../../ir/util/page-kind.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
+import { PACK_FAMILY_FACTS, parseBuiltinDesignRef } from "../../util/builtin-formats.js";
 import { emissionSink } from "../../util/emission-sink.js";
 import { humanize, lowerFirst, snake } from "../../util/naming.js";
 import {
@@ -204,6 +205,8 @@ export function generateReactFromContract(
   // pass (e.g. "mantine@v9") and is always declared.
   const design = requireDesign(host);
   const pack = loadPack(resolvePackDir(design, host.designBaseDir));
+  const packFamily = parseBuiltinDesignRef(design)?.family;
+  const livePack = !(packFamily && PACK_FAMILY_FACTS[packFamily]?.frozen);
 
   // Page metamodel routing.  Every deployable rendering a React ui declares a
   // `ui:` binding (validator rule `loom.web-deployable-missing-ui`
@@ -421,7 +424,12 @@ export function generateReactFromContract(
       // SAME `auth: ui` / `auth: required` gate the api client's
       // `credentials: "include"` rides, so the SSE stream authenticates exactly
       // like an ordinary API call instead of 401-ing on an authenticated deployable.
-      renderRealtimeClient(realtimeTypes, "API_BASE_URL", host.realtime.credential),
+      renderRealtimeClient(
+        realtimeTypes,
+        "API_BASE_URL",
+        host.realtime.credential,
+        livePack && (ui.notifications?.length ?? 0) > 0,
+      ),
     );
   }
   // Live-event handlers (`on <channel>.<Event>(e) { toast(…) }`) —
@@ -429,7 +437,7 @@ export function generateReactFromContract(
   // Gated on the wire actually existing for this deployable.
   const hasRealtimeHandlers = realtimeTypes.length > 0 && (ui.notifications?.length ?? 0) > 0;
   if (hasRealtimeHandlers) {
-    out.set("src/components/RealtimeHandlers.tsx", buildRealtimeHandlers(ui, pack));
+    out.set("src/components/RealtimeHandlers.tsx", buildRealtimeHandlers(ui, pack, livePack));
   }
   // The `toast(<msg>)` page effect (docs/page-metamodel.md §15) — an `action`
   // body or an `Action { …, then: … }` slot.  The walker renders it as a bare
