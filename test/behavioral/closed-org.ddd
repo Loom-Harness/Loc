@@ -49,7 +49,7 @@ system ClosedOrg {
       workflow notify {
         org: Org id
         create(e: OrgClosing) by e.org {
-          let notice = Notice.create(org: "dropped")
+          send CreateNoticeCommand { org: "dropped" }
         }
       }
       projection ClosedOrgs keyed by org {

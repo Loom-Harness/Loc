@@ -41,7 +41,7 @@ system TenantClosed {
       workflow notify {
         org: Org id
         create(e: OrgClosing) by e.org {
-          let notice = Notice.create(org: currentUser.tenantId)
+          send CreateNoticeCommand { org: currentUser.tenantId }
         }
       }
 
