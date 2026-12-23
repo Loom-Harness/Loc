@@ -1,23 +1,29 @@
 // Whether a workflow's command body runs in one transaction, and the isolation
 // level that transaction pins.
 //
-// A body runs in one transaction exactly when the workflow is declared
-// `transactional`: the keyword is the only way a workflow gets one, so every
-// boundary is visible in the source.  Two shapes need the whole body to roll
-// back together — a `create` that answers an expected failure (`T or E`: an
-// error answer rolls the command back) and a body that re-checks a held row's
-// write scope (a row outside the scope fails the command after it may already
-// have changed others) — and a workflow with either shape that does not say
-// `transactional` is refused (`loom.workflow-implicit-transaction`).  A third
-// shape needs it too: a command `create` that sends a command.  Every block is
-// one transaction, so the sends join the body's transaction and roll back with
-// it; a query send commits nothing and needs none.
+// Every block of a workflow is one transaction, with no keyword: what a command
+// `create` writes, what it sends into its own database and its outbox rows
+// commit together or not at all.  `transactional` says only WHEN that
+// transaction opens (from the body's first read) and at which level; a live
+// backend opens any other block's late (`workflowWritePoint`).
+//
+// A frozen backend has no late-opening transaction: there a body that must roll
+// back as a whole (`workflowRollsBackAsOne`: it answers an expected failure,
+// re-checks a held row's write scope or sends a command) runs in one from its
+// start, as a `transactional` one does, and every other body still commits each
+// save on its own, a listed known difference.
 //
 // The isolation level is the workflow's own `transactional(<level>)`, else
 // its context's state dataSource `isolationLevel:`.  It is the level of EVERY
 // transaction a `transactional` workflow opens: its command `create`s and its
 // reactions alike.  A workflow without `transactional` pins no level anywhere;
 // its transactions run at the connection default.
+//
+// A command handler's level is its own `isolation(<level>)`, else its context's
+// state dataSource `isolationLevel:`.  It applies when the handler commits
+// alone: inside a workflow's transaction the handler runs at the level that
+// transaction already has, and naming another is refused
+// (`loom.workflow-send-isolation`).
 //
 // A reaction — an `on` reactor or an event-triggered `create` — always runs in
 // one transaction, however the event arrived: a failed reaction leaves none of
@@ -50,77 +56,41 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { durableEventTypes } from "../util/channels.js";
-import { resolveWorkflowIsolation } from "../util/resolve-datasource.js";
+import { resolveWorkflowIsolation, stateIsolationLevel } from "../util/resolve-datasource.js";
 import { workflowEmits } from "../util/walk.js";
 import { commandCreateEntryResult } from "../util/workflow-command-route.js";
 import { bodyWriteScopeGuards, writeScopeContext } from "../util/write-scope-guards.js";
 import { sentRecord } from "./command-bus.js";
 import { workflowClaims } from "./consumer-inbox.js";
-import { type SendIR, sendDelivery, sendsIn } from "./workflow-sends.js";
+import { type SendIR, sendsIn } from "./workflow-sends.js";
 
-/** True when the workflow's command body runs in one transaction.  This is
- *  the transaction boundary every backend keeps: any other workflow commits
- *  each save on its own, so a failure keeps the rows saved before it. */
+/** True when the workflow's command body holds one transaction from its start:
+ *  the boundary a frozen backend renders.  A live backend reads
+ *  `workflowWritePoint` instead. */
 export function workflowRunsInTransaction(
   wf: WorkflowIR,
-  _ctx: BoundedContextIR | undefined,
+  ctx: BoundedContextIR | undefined,
 ): boolean {
-  return !!wf.transactional;
+  return wf.transactional || workflowRollsBackAsOne(wf, ctx);
 }
 
-/** Why the workflow's body must roll back as a whole, or `undefined` when it
- *  need not: it answers an expected failure (`T or E`), or it re-checks a held
- *  row's write scope.  Such a workflow must be declared `transactional`.
- *  Without `ctx` (no owning context known) a write-scope re-check cannot be
- *  seen. */
-export function workflowRequiresTransaction(
-  wf: WorkflowIR,
-  ctx: BoundedContextIR | undefined,
-  contexts: readonly BoundedContextIR[] = ctx ? [ctx] : [],
-  /** The system: a send to another database of a deployable commits on its
-   *  own, so it does not make the body transactional. */
-  sys?: SystemIR,
-): "entry-result" | "write-scope-recheck" | "command-send" | undefined {
-  if (commandCreateEntryResult(wf) !== undefined) return "entry-result";
-  if (commandCreateSendsCommand(wf, contexts, ctx, sys)) return "command-send";
-  if (
+/** True when a failure of the workflow's command `create` must undo writes it
+ *  already made: it answers an expected failure (`T or E`), sends a command, or
+ *  re-checks a held row's write scope.  Without `ctx` (no owning context known)
+ *  a write-scope re-check cannot be seen. */
+export function workflowRollsBackAsOne(wf: WorkflowIR, ctx: BoundedContextIR | undefined): boolean {
+  if (commandCreateEntryResult(wf) !== undefined) return true;
+  if (sendsIn(wf.statements).some((send) => !sendsQuery(send, ctx))) return true;
+  return (
     ctx !== undefined &&
     bodyWriteScopeGuards(wf.statements, writeScopeContext(wf.statements, ctx)).length > 0
-  )
-    return "write-scope-recheck";
-  return undefined;
+  );
 }
 
-/** True when a command `create` of `wf` sends a command (a query send commits
- *  nothing).  A record no context in `contexts` declares is refused on its own
- *  (`loom.workflow-send-record`) and counts as neither. */
-function commandCreateSendsCommand(
-  wf: WorkflowIR,
-  contexts: readonly BoundedContextIR[],
-  sender: BoundedContextIR | undefined,
-  sys: SystemIR | undefined,
-): boolean {
-  // A send that reaches another database of a deployable hosting the sender
-  // runs and commits there on its own: the body's transaction cannot cover it.
-  const ownCommit = (send: SendIR): boolean =>
-    !!sender &&
-    !!sys?.deployables.some(
-      (d) =>
-        d.contextNames.includes(sender.name) &&
-        sendDelivery(send, sender, d, sys).kind === "own-database",
-    );
-  return wf.creates
-    .filter((c) => c.triggerKind === "command")
-    .some((c) =>
-      sendsIn(c.statements).some((send) => {
-        const target = contexts.find((x) => x.name === send.context);
-        return (
-          target !== undefined &&
-          sentRecord(target, send.record)?.kind === "command" &&
-          !ownCommit(send)
-        );
-      }),
-    );
+/** True when `send` is known to send a `query`, which commits nothing.  A
+ *  record of a context not in hand counts as a command. */
+export function sendsQuery(send: SendIR, ctx: BoundedContextIR | undefined): boolean {
+  return ctx?.name === send.context && sentRecord(ctx, send.record)?.kind === "query";
 }
 
 /** A body that may hold a database transaction: a workflow's command
@@ -144,14 +114,16 @@ export interface BodyIsolation {
 /** The transaction a body holds and its isolation level — the one answer every
  *  backend renders, so no backend decides a body's boundary or level itself.
  *
- *  - a workflow's command `create` holds one exactly when the workflow is
- *    `transactional`; its level is the workflow's own `transactional(<level>)`,
- *    else its owning context's state dataSource `isolationLevel:`;
+ *  - a workflow's command `create` holds one from its start when
+ *    `workflowRunsInTransaction` says so; only a `transactional` workflow pins
+ *    a level: its own `transactional(<level>)`, else its owning context's state
+ *    dataSource `isolationLevel:`;
  *  - a reaction always holds one; it runs at the workflow's level when the
  *    workflow is `transactional` (the same level as its command `create`),
  *    else at the connection default;
- *  - a command handler always holds one (D-HANDLER-TX), at the connection
- *    default; a query handler writes nothing and holds none.
+ *  - a command handler always holds one (D-HANDLER-TX), at its own
+ *    `isolation(<level>)`, else its context's state dataSource
+ *    `isolationLevel:`; a query handler writes nothing and holds none.
  *
  *  `ctx` is the body's OWNING context (a merged multi-context deployable's
  *  context is not); without `ctx` and `sys` only a workflow's own level is
@@ -159,20 +131,22 @@ export interface BodyIsolation {
 export function bodyIsolation(
   scope: TransactionScope,
   ctx?: BoundedContextIR,
-  sys?: SystemIR,
+  sys?: Pick<SystemIR, "dataSources">,
 ): BodyIsolation {
   switch (scope.kind) {
     case "workflow": {
       const wf = scope.wf;
       if (!workflowRunsInTransaction(wf, ctx)) return { holdsTransaction: false };
-      return heldAt(workflowLevel(wf, ctx, sys));
+      return heldAt(wf.transactional ? workflowLevel(wf, ctx, sys) : undefined);
     }
     case "reaction": {
       const wf = scope.wf;
-      return heldAt(workflowRunsInTransaction(wf, ctx) ? workflowLevel(wf, ctx, sys) : undefined);
+      return heldAt(wf.transactional ? workflowLevel(wf, ctx, sys) : undefined);
     }
     case "command-handler":
-      return { holdsTransaction: true };
+      return heldAt(
+        scope.handler.isolation ?? (sys && ctx ? stateIsolationLevel(ctx, sys) : undefined),
+      );
     case "query-handler":
       return { holdsTransaction: false };
     default: {
@@ -186,7 +160,7 @@ export function bodyIsolation(
 function workflowLevel(
   wf: WorkflowIR,
   ctx: BoundedContextIR | undefined,
-  sys: SystemIR | undefined,
+  sys: Pick<SystemIR, "dataSources"> | undefined,
 ): IsolationLevel | undefined {
   return sys && ctx ? resolveWorkflowIsolation(wf, ctx, sys) : wf.isolation;
 }
@@ -254,7 +228,8 @@ export interface TransactionBody {
 
 /** The workflow's bodies that run inside a transaction: every reaction (an
  *  `on` reactor or an event-triggered `create`) always, and the command
- *  `create`s when the workflow is `transactional`. */
+ *  `create`s when the workflow is `transactional`: only then is an outside call
+ *  in the body made while the transaction is open. */
 export function workflowTransactionBodies(wf: WorkflowIR): TransactionBody[] {
   const out: TransactionBody[] = [];
   for (const c of wf.creates) {
@@ -264,7 +239,7 @@ export function workflowTransactionBodies(wf: WorkflowIR): TransactionBody[] {
         reaction: true,
         statements: c.statements,
       });
-    } else if (workflowRunsInTransaction(wf, undefined)) {
+    } else if (wf.transactional) {
       out.push({
         label: c.name ? `create ${c.name}` : "create",
         reaction: false,

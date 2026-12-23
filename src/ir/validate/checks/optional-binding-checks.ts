@@ -114,6 +114,7 @@ function checkBody(
       case "assign":
       case "resource-call":
       case "not-found":
+      case "fail":
       case "history-let":
       case "event-stream-let":
       case "instance-let":
