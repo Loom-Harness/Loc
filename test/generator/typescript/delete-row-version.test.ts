@@ -1,4 +1,4 @@
-// An `optimisticallyConcurrent` aggregate's `delete` removes only the version that was loaded:
+// A `versioned` aggregate's `delete` removes only the version that was loaded:
 // the predicate is on the DELETE itself, so an update committed between the
 // load and the delete answers 409 instead of being removed unseen.
 //
@@ -16,12 +16,12 @@ const source = (persistence: string) => `language S {
 system S {
   subdomain Docs {
     context Docs has handlers {
-      aggregate Doc is optimisticallyConcurrent, has crud {
+      aggregate Doc is optimisticallyConcurrent has crud {
         title: string
         entity Line { note: string }
         contains lines: Line[]
       }
-      aggregate Memo is optimisticallyConcurrent, has crud { body: string }
+      aggregate Memo is optimisticallyConcurrent has crud { body: string }
     }
   }
   api A has routes(of: Docs)
