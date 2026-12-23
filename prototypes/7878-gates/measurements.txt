@@ -113,3 +113,78 @@ exists-quantifier: 2 errors, first shop/dispatch.ts: TS1308 'await' expressions 
    hand-written shipped: row            ["shipped","DHL",0,2]
 ≠  after the reactor                    ["A:archived H:open copy:open copy:open copy:open copy:open copy:open copy:open hand-written2:archived handler2:archived handler:open workflow2:archived workflow:open"]  |  ["A:archived H:open copy:open copy:open copy:open copy:open hand-written2:archived handler2:archived handler:open workflow2:archived workflow:open"]
 52 answers, 4 differ (orders-today | orders-function)
+
+== first pass: build.mjs
+today code lines: 2694
+proof code lines: 2781
+   host/workflows.ts 131 -> 134
+   desk/dispatch.ts 113 -> 117
+   desk-api/routes.ts 398 -> 402
+   desk/order.ts 75 -> 79
+   desk/order.repository.ts 103 -> 110
+   desk/repository-ports.ts 9 -> 10
+   desk/order.gates.ts 0 -> 38
+   platform/gate.ts 0 -> 26
+function code lines: 2768
+   host/workflows.ts 131 -> 133
+   desk/dispatch.ts 113 -> 117
+   desk-api/routes.ts 398 -> 402
+   desk/order.wire.ts 5 -> 5
+   desk/order.repository.ts 103 -> 110
+   desk/repository-ports.ts 9 -> 10
+   desk/order.gates.ts 0 -> 45
+   platform/gate.ts 0 -> 11
+
+== first pass: boot.mjs <out> <pg>
+   create refused                       [403,"Forbidden"]
+   handler create refused               [403,"Forbidden"]
+   handler create                       [200,""]
+   handler-created                      [200,""]
+   handler-created: row                 ["open","",0,1]
+   create A                             [201,""]
+   ship refused                         [403,"Forbidden"]
+   ship refused, stale version          [403,"Forbidden"]
+   ship, stale version                  [409,"Order <id> was modified by another request"]
+   ship                                 [204,""]
+   ship twice                           [422,"Business rule violated"]
+   shipped                              [200,""]
+   shipped: row                         ["shipped","DHL",0,2]
+   reopen (ungated)                     [204,""]
+   archive refused                      [403,"Forbidden"]
+   archive refused, missing row         [403,"Forbidden"]
+   archive, missing row                 [404,"Order <id> not found"]
+   archive                              [204,""]
+   discount 50 refused                  [403,"Forbidden"]
+   discount 5                           [204,""]
+   archived                             [200,""]
+   archived: row                        ["archived","DHL",5,5]
+   create hold                          [201,""]
+   ship a held order refused            [403,"Forbidden"]
+   create handler                       [201,""]
+   handler ship refused                 [403,"Forbidden"]
+   handler after refusal                [200,""]
+   handler after refusal: row           ["open","",0,1]
+   handler ship held refused            [403,"Forbidden"]
+   create handler2                      [201,""]
+   handler ship                         [200,""]
+   handler shipped                      [200,""]
+   handler shipped: row                 ["shipped","DHL",0,2]
+   create workflow                      [201,""]
+   workflow ship refused                [403,"Forbidden"]
+   workflow after refusal               [200,""]
+   workflow after refusal: row          ["open","",0,1]
+   workflow ship held refused           [403,"Forbidden"]
+   create workflow2                     [201,""]
+   workflow ship                        [204,""]
+   workflow shipped                     [200,""]
+   workflow shipped: row                ["shipped","DHL",0,2]
+   create hand-written                  [201,""]
+≠  hand-written ship refused            [200,""]  |  [403,"Forbidden"]  |  [403,"Forbidden"]
+   hand-written after refusal           [200,""]
+≠  hand-written after refusal: row      ["shipped","DHL",0,2]  |  ["open","",0,1]  |  ["open","",0,1]
+≠  hand-written ship held refused       [200,""]  |  [403,"Forbidden"]  |  [403,"Forbidden"]
+   create hand-written2                 [201,""]
+   hand-written ship                    [200,""]
+   hand-written shipped                 [200,""]
+   hand-written shipped: row            ["shipped","DHL",0,2]
+51 answers, 3 differ (today | proof | function)

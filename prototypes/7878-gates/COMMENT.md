@@ -113,7 +113,7 @@ What I expect for each is judgement, not something I built.
 |---|---|---|
 | Generic update (`crudish`) | 54 of 147 gated operations | **Needs its own shape.** Its gate reads merged values, and some checks depend on which fields were sent |
 | `remove` | 50 gated deletes | **Small shape of its own**, like `insert`: the store takes only the result of the gate (the design note above did this by hand) |
-| Event-sourced aggregates | none with a gate | Operations: probably unchanged. Create: **its own shape**, because its gate runs inside the creation fold |
+| Event-sourced aggregates | none with a gate | Operations: probably unchanged. Create: node refuses a gate there today (`loom.target-unsupported`), so there is no hole to close. *(Corrected: I first wrote that the gate runs inside the creation fold.)* |
 | Gates that query the database (`requires exists …`) | 12 of 263 gated operations, creates and deletes | Same shape, but `async` and with a database handle. The prototype's output for these would not compile. A forgotten `await` is a new mistake to guard against; in (a) the compiler would catch it |
 
 Also open, in both options:
@@ -121,6 +121,19 @@ Also open, in both options:
 - **Reactors** were not in the booted app. That a reaction skips the create gate, and is judged by the others as the system user, was checked on the generated module only.
 - **MikroORM**, the second database adapter, was not tried. The corpus gates modules were generated and counted, not compiled.
 - **The call sites were rewritten by a script** after generation, to stay out of files other lanes own. The real change has to go into the route, handler and workflow builders; I have not estimated that.
+
+### What the prototype's method does not show
+
+Added after an independent review; I checked each point against the code.
+
+- The model has no reactor, although its header comment names one.
+- The script gives every body its own caller, always with a null tenant. So "a body cannot make a caller" is not shown.
+- Only calls that are a whole statement were rewritten, not value-returning operations or operations inside an expression.
+- Abstract aggregates and `can_<op>` probes were not tried.
+- In (b) as shown here, a list field can still be changed in place: `order.tags.push("x")`.
+- One review point does not hold: with MikroORM a change is *not* written without `save`, because its repository builds a separate domain object.
+
+A second pass on the same branch closes most of these for the option the owner chose; see `prototypes/7878-gates/RESULTS.md`. The raw numbers are in `measurements.txt` beside it.
 
 ### Decision for the owner
 
