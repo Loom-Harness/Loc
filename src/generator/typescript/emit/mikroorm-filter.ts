@@ -21,8 +21,10 @@ import { MAKE_INTERVAL_ARG, temporalInterval } from "../../_expr/pg-interval.js"
 import { pgRoundHalfEven } from "../../_expr/pg-intrinsics.js";
 import { renderPrincipalTest } from "../../_expr/principal-term.js";
 import { QueryEmissionRefusal, refuseOutOfVocabulary } from "../../_expr/target.js";
+import { numericEncode } from "../../_numeric/target.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { isReservedIdent } from "../../sql-reserved.js";
+import { TS_NUMERIC } from "../numeric-codec.js";
 import { TS_INTRINSIC_RENDERERS } from "../render-expr.js";
 import { documentWriteScopeBody, writeScopeDeniesAll } from "../repository-document-builder.js";
 import { GUID_CLAIM_RE_LITERAL } from "../repository-find-predicate.js";
@@ -339,11 +341,28 @@ function comparisonEntry(e: Extract<ExprIR, { kind: "binary" }>, acc: string): s
     if (!rawOp) throw new Error(`mikroorm: unsupported operator '${oriented.op}' in find`);
     return rawEntry({ sql, params }, `{ ${rawOp}: ${rhs} }`);
   }
-  const rhs = filterValue(oriented.value, acc);
+  const rhs = storedForm(oriented.value, filterValue(oriented.value, acc));
   if (oriented.op === "==") return `${col}: ${rhs}`;
   const op = FILTER_OP[oriented.op];
   if (!op) throw new Error(`mikroorm: unsupported operator '${oriented.op}' in find`);
   return `${col}: { ${op}: ${rhs} }`;
+}
+
+/** A `decimal` / `money` argument as its column holds it: the row types a
+ *  `numeric` column as a string, and the argument arrives as a number or a
+ *  `Decimal`. */
+function storedForm(value: ExprIR, rendered: string): string {
+  if (value.kind === "paren") return storedForm(value.inner, rendered);
+  if (value.kind !== "ref" || value.refKind !== "param" || !value.type) return rendered;
+  const optional = value.type.kind === "optional";
+  const type = value.type.kind === "optional" ? value.type.inner : value.type;
+  if (type.kind !== "primitive" || (type.name !== "decimal" && type.name !== "money"))
+    return rendered;
+  const encoded =
+    type.name === "money"
+      ? numericEncode(TS_NUMERIC, "money", "repo-write", rendered)
+      : `String(${rendered})`;
+  return optional ? `${rendered} == null ? null : ${encoded}` : encoded;
 }
 
 function filterValue(e: ExprIR, acc: string): string {

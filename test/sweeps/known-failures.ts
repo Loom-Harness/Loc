@@ -71,12 +71,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
   {
     issue: "#7864",
-    what: "a MikroORM `Colour[]` property is a `string[]`",
-    error: /repository\.ts:\d+ TS2322 Type 'string\[\]' is not assignable to type 'Colour\[\]'/,
-    cells: ["storage/mikroorm.enum.list"],
-  },
-  {
-    issue: "#7864",
     what: "the MikroORM row hydrates a list column as its element type",
     error: /host\/entities\.ts:\d+ TS23(?:58|67) /,
     cells: ["storage/mikroorm.{datetime,bool}.list"],
@@ -204,25 +198,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
       "corpus/{projection-agg-filters,projection-aggregation,projection-groupby}",
       "corpus/projection-tph-source",
     ],
-  },
-  {
-    issue: "#7931",
-    what: "a repository read types a `money` or `decimal` parameter as a string",
-    error:
-      /(?:routes|query-projections)\.ts:\d+ TS2345 Argument of type '(?:Decimal|number)' .* type 'string'/,
-    cells: ["corpus/{intrinsics,money-nullable,projection-params,scaffold-projection-params}"],
-  },
-  {
-    issue: "#7931",
-    what: "a repository read types an optional parameter as required",
-    error: /dispatch\.ts:\d+ TS2345 .*'OrgId \| null'/,
-    cells: ["corpus/tenant-links-sharing"],
-  },
-  {
-    issue: "#7931",
-    what: "an enum list is read back as a `string[]`",
-    error: /repository\.ts:\d+ TS2322 Type 'string\[\]' is not assignable to type 'Skill\[\]'/,
-    cells: ["corpus/enum-collection"],
   },
   {
     issue: "#4321",
