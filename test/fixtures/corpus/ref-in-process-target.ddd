@@ -60,7 +60,7 @@ system RefInProcessTarget {
     let acct = api.accts.create({ name: "main" })
     let rate = api.rates.create({ label: "std" })
     let loc = api.locs.create({ name: "north" })
-    let order = api.orders.create({ acct: acct.id, rates: [rate.id, rate.id], loc: loc.id })
+    let order = api.orders.create({ acct: acct.id, rates: [rate.id], loc: loc.id })
     expect(api.orders.getById(order).acct).toBe(acct.id)
     expect(api.accts.getById(acct).name).toBe("main")
     expect(api.rates.getById(rate).label).toBe("std")
