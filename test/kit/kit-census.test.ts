@@ -50,6 +50,10 @@ describe("runtime kit census", () => {
       // `serve()` ships when the route builders register through it (#7877); the
       // check below pins that nothing ships it.
       if (f === "platform/route.ts") continue;
+      // The row marks and the wait for a queried gate ship with the gates modules
+      // (`src/generator/typescript/gates-builder.ts`); the check below pins that
+      // nothing ships them.
+      if (f === "platform/row.ts" || f === "platform/gate.ts") continue;
       expect(out.get(f), `${f} is not emitted by any kit consumer`).toBe(
         readFileSync(join(root, f), "utf8"),
       );
@@ -71,6 +75,8 @@ describe("runtime kit census", () => {
       readFileSync(join(root, "platform/store.ts"), "utf8"),
     );
     expect(files.has("d/platform/route.ts")).toBe(false);
+    expect(files.has("d/platform/row.ts")).toBe(false);
+    expect(files.has("d/platform/gate.ts")).toBe(false);
   });
 
   it("the kit is checked against the versions a generated project installs", () => {
