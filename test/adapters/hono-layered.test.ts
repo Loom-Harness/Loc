@@ -70,9 +70,10 @@ describe("layered StyleAdapter — hono (real)", () => {
     expect(a.category).toBe("http-routes");
     expect(a.aggregateName).toBe("Order");
     // Spot-check the produced source — `buildRoutesFile` emits an
-    // OpenAPIHono router carrying the aggregate's reads.
-    expect(a.content).toContain("OpenAPIHono");
-    expect(a.content).toContain('operationId: "allOrder"');
+    // OpenAPIHono router.  The aggregate's routes are the api's written ones,
+    // so this router registers none.
+    expect(a.content).toContain("export function orderRoutes(");
+    expect(a.content).not.toContain("operationId:");
   });
 
   it("per-op emitEndpoint + emitHandlerOrService throw until F6d decomposes buildRoutesFile", async () => {
