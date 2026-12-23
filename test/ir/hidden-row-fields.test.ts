@@ -4,7 +4,12 @@
 // tier can carry these; `hidden-row-fields` boots what is honoured.
 
 import { describe, expect, it } from "vitest";
-import { eventHiddenFields, realtimeFrameOmittedFields } from "../../src/ir/plan/mask-points.js";
+import { entrySurface } from "../../src/ir/plan/entry-surface.js";
+import {
+  eventHiddenFields,
+  type MaskPoint,
+  realtimeFrameOmittedFields,
+} from "../../src/ir/plan/mask-points.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { toLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
@@ -81,12 +86,53 @@ describe("a field no read answers", () => {
     expect(await refused(context)).toEqual([]);
   });
 
-  it("cannot be published to a broker, unless every `emit` accepts it", async () => {
+  it("may cross a broker when `internal`, and not when `secret`", async () => {
     const broker = `storage bus { type: kafka }
       channelSource bellsOut { for: Bells, use: bus }`;
     const channel = "channel Bells { carries: Rung  delivery: broadcast  retention: log }";
     const hits = await refused(channel, broker, "channels: [bellsOut]");
-    expect(hits).toEqual(Array(2).fill("loom.field-mask-event-broker Work/channel/Bells"));
+    expect(hits).toEqual(["loom.field-mask-event-broker Work/channel/Bells"]);
+  });
+
+  it("is in nothing an entry serves of the three", async () => {
+    const loom = await load(`${WATCH}
+      channel Bells { carries: Rung  delivery: broadcast  retention: ephemeral }
+      projection P keyed by note { note: Note id  n: int internal  t: string secret
+        on(r: Rung) { n := r.volume  t := r.tone } }`);
+    const sys = loom.systems[0]!;
+    const contexts = sys.subdomains[0]!.contexts;
+    const ctx = contexts[0]!;
+    const served = (p: MaskPoint): string[] | undefined => {
+      switch (p.kind) {
+        case "eventFrame": {
+          const omitted = realtimeFrameOmittedFields(ctx, new Set([p.event]))[p.event] ?? [];
+          const event = ctx.events.find((e) => e.name === p.event)!;
+          return event.fields.map((f) => f.name).filter((f) => !omitted.includes(f));
+        }
+        case "projectionRows":
+          return ctx.projections
+            .find((x) => x.name === p.projection)!
+            .wireShape!.map((f) => f.name);
+        case "workflowInstance":
+          return ctx.workflows
+            .find((w) => w.name === p.workflow)!
+            .instanceWireShape!.map((f) => f.name);
+        default:
+          return undefined;
+      }
+    };
+    const seen = new Map<string, string[]>();
+    for (const e of entrySurface({ deployable: sys.deployables[0]!, contexts, sys }).entries) {
+      for (const p of e.maskPoints) {
+        const fields = served(p);
+        if (fields) seen.set(p.kind, fields);
+      }
+    }
+    expect(Object.fromEntries(seen)).toEqual({
+      eventFrame: ["note", "text"],
+      projectionRows: ["note"],
+      workflowInstance: ["noteId", "seen"],
+    });
   });
 
   it("is in no stored event a read shows, and in no pushed frame", async () => {

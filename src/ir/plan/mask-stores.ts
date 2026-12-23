@@ -420,7 +420,7 @@ export function maskedStateLoggedInClear(ctx: BoundedContextIR): {
 
 // ── The broker ───────────────────────────────────────────────────────────────
 
-/** One masked or never-served event field a broker carries. */
+/** One masked or `secret` event field a broker carries. */
 export interface BrokerMask {
   context: string;
   channel: string;
@@ -437,7 +437,9 @@ export interface BrokerMask {
 export const brokerAccepted = (m: BrokerMask): boolean =>
   m.writes.length > 0 && m.writes.every(isExposed);
 
-/** Every hidden field of an event a deployable's broker carries.  The message
+/** Every masked or `secret` field of an event a deployable's broker carries.  An
+ *  `internal` one may cross: the deployable that reads it serves it no more
+ *  than this one does.  The message
  *  is published in clear, and the deployable that reads it applies its own
  *  rules; delivery inside one deployable is not affected. */
 export function brokerMasks(sys: SystemIR): BrokerMask[] {
@@ -447,7 +449,7 @@ export function brokerMasks(sys: SystemIR): BrokerMask[] {
     for (const b of brokerChannelBindings(d, sys)) {
       const ctx = contexts.get(b.contextName);
       for (const event of ctx?.events.filter((e) => b.events.includes(e.name)) ?? []) {
-        for (const field of event.fields.filter((f) => f.maskUnless || isNeverRead(f))) {
+        for (const field of event.fields.filter((f) => f.maskUnless || f.access === "secret")) {
           const key = `${b.contextName}/${b.channelName}/${event.name}/${field.name}`;
           if (out.has(key)) continue;
           out.set(key, {

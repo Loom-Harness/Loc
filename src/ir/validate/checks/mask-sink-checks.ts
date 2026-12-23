@@ -411,7 +411,7 @@ export function validateBrokerEventMasks(sys: SystemIR, diags: LoomDiagnostic[])
     if (brokerAccepted(m)) continue;
     const { event, channel, storage } = m;
     const field = m.field.name;
-    const hidden = `\`${isNeverRead(m.field) ? m.field.access : "mask unless"}\``;
+    const hidden = m.field.access === "secret" ? "`secret`" : "`mask unless`";
     diags.push({
       severity: "error",
       code: "loom.field-mask-event-broker",
