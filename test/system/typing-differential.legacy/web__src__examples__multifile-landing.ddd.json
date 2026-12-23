@@ -1,5 +1,3 @@
 {
-  "web/src/examples/multifile-landing.ddd :: ir-differs": 15,
-  "web/src/examples/multifile-landing.ddd :: nobody-knows": 1,
-  "web/src/examples/multifile-landing.ddd :: unknown{unresolved-name}": 1
+  "web/src/examples/multifile-landing.ddd :: ir-differs": 15
 }

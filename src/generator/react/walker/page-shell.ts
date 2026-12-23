@@ -45,7 +45,7 @@ import { renderGateExpr } from "../../_frontend/gate-expr.js";
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import type { LoadedPack } from "../../_packs/loader.js";
 import { ROUTER_PACKAGE } from "../../_packs/stack-runtime.js";
-import { chromeMessage, opDialogChrome, sentenceChromeName } from "../../_walker/i18n-chrome.js";
+import { chromeMessage, opDialogChrome, operationToastName } from "../../_walker/i18n-chrome.js";
 import { localizedPageTitle } from "../../_walker/i18n-emit.js";
 import { storeHookName, storeMemberLocal } from "../../_walker/js-target-helpers.js";
 import {
@@ -719,7 +719,7 @@ function renderPageGate(
  *  per used member (`const lines = useCart((s) => s.lines)`).  Field reads and
  *  action calls share the SAME Zustand selector form, so the shell binds every
  *  used member uniformly — the body / action handlers reference the bare local. */
-function renderStoreWiring(
+export function renderStoreWiring(
   usedStores: Map<string, Set<string>> | undefined,
   srcImportPrefix: string,
   /** Page-level binding names (state / params / derived).  A store member whose
@@ -868,7 +868,7 @@ function renderFormOpWiring(
     // `humanOp`.
     successMessage:
       state.successMessage ??
-      JSON.stringify(chromeMessage(sentenceChromeName("operationSucceeded", op.name))),
+      JSON.stringify(chromeMessage(operationToastName(pack.manifest.sentenceChrome, op.name))),
     onResultSuccessJs: state.onResultSuccessJs,
     onResultCatchJs: state.onResultCatchJs,
     cancelLabel: state.cancelLabel ?? chromeMessage(opDialogChrome(humanize(op.name)).dismiss),
