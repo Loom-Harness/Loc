@@ -19,6 +19,7 @@ import {
   type WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
+import type { BodyGatePlan } from "./gate-ladder.js";
 import { lookupOp } from "./operation-lookup.js";
 
 export const RATE_LIMITED_STATUS = 429;
@@ -69,6 +70,12 @@ export function rateLimitsOf(ctx: BoundedContextIR): RateLimitIR[] {
 export function gatesAheadOfCount(statements: readonly WorkflowStmtIR[]): WorkflowStmtIR[] {
   const end = statements.findIndex((s) => s.kind !== "requires");
   return statements.slice(0, end < 0 ? statements.length : end);
+}
+
+/** `plan` for a counted body, whose request-only gates already ran ahead of its
+ *  transaction: its loads run none again. */
+export function gatesTakenAhead(plan: BodyGatePlan): BodyGatePlan {
+  return { ...plan, beforeLoad: () => [] };
 }
 
 /** Whether `deployable` hosts a counted handler or create, and so keeps the

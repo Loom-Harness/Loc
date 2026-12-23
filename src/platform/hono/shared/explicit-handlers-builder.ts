@@ -30,12 +30,7 @@ import { type CachedHandlerRead, cachedHandlerRead } from "../../../ir/plan/cach
 import { crossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import { EFFECT_KEY_HEADER } from "../../../ir/plan/effect-key.js";
 import { type EntryKind, requiresSignIn } from "../../../ir/plan/entry-surface.js";
-import {
-  type BodyEntry,
-  type BodyGatePlan,
-  bodyGatePlan,
-  gatesTakenAhead,
-} from "../../../ir/plan/gate-ladder.js";
+import { type BodyEntry, type BodyGatePlan, bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
 import { type HatchHost, handlerHatch } from "../../../ir/plan/handler-hatch.js";
 import {
   bodyIsolation,
@@ -48,7 +43,7 @@ import {
   savesOwedAtExit,
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
-import { entryLimits, rateLimitsOf } from "../../../ir/plan/rate-limit.js";
+import { entryLimits, gatesTakenAhead, rateLimitsOf } from "../../../ir/plan/rate-limit.js";
 import {
   pagedRunReadTakesCurrentUser,
   pagedRunUsesCurrentUser,
