@@ -24,6 +24,7 @@ import { isBuiltinShared } from "../../util/builtin-type-names.js";
 import { snake } from "../../util/naming.js";
 import { PRINCIPAL_ROLE } from "../../util/principal.js";
 import { createRequestRecord } from "../plan/create-request.js";
+import { instanceReadsOf } from "../plan/instance-view.js";
 import { membershipRole } from "../plan/membership-role.js";
 import { createWireInvariants, operationWireInvariants } from "../plan/wire-invariants.js";
 import { workflowRequestParams } from "../plan/workflow-request.js";
@@ -178,6 +179,10 @@ export interface ContractWorkflow {
   /** The instance row of an observable workflow
    *  (`GET /workflows/<wf>/instances`). */
   instance?: ContractInstanceField[];
+  /** The query handlers that answer one of its instances (`instanceReadOf`):
+   *  the operation a page calls once an api routes it, and the record it
+   *  answers. */
+  instanceReads?: { operation: string; record: string }[];
 }
 
 export interface ContractInstanceField {
@@ -255,7 +260,7 @@ interface OperationFacts {
   /** On a `create`: the declared command record its body is, when the context
    *  declares one (`createRequestRecord`). */
   request?: string;
-  /** On an `operation`: its action gates, when every one reads only
+  /** On an `operation` or `destroy`: its action gates, when every one reads only
    *  `currentUser` and constants (`clientActionGates`) — a frontend with a
    *  verified session hides the trigger of a caller they refuse. */
   clientGates?: ExprIR[];
@@ -286,7 +291,6 @@ const fieldIR = record<FieldIR>("FieldIR", {
   accessSource: drop,
   default: exprRule,
   maskUnless: drop,
-  exposed: drop,
   origin: drop,
 });
 
@@ -374,6 +378,12 @@ const workflowRule = record<ContractWorkflow>("ContractWorkflow", {
       type: typeRule,
       optional: keep,
       id: keep,
+    }),
+  ),
+  instanceReads: list(
+    record<{ operation: string; record: string }>("ContractInstanceRead", {
+      operation: keep,
+      record: keep,
     }),
   ),
 });
@@ -590,6 +600,7 @@ export function buildFrontendContract(
       const command = emitsCommandRoute(wf);
       const resultSegment = command ? workflowResultSegment(wf) : undefined;
       const runPath = command ? workflowRunPath(wf) : undefined;
+      const instanceReads = instanceReadsOf(ctx, wf.name);
       workflows.push(
         as(
           workflowRule,
@@ -619,6 +630,7 @@ export function buildFrontendContract(
                   })),
                 }
               : {}),
+            ...(instanceReads.length > 0 ? { instanceReads } : {}),
           },
           `${at}.workflows.${wf.name}`,
         ),
@@ -903,7 +915,9 @@ function operationFacts(
   if (!domain) return {};
   const optional = [...maskedPatchParams(domain)];
   const clientGates =
-    op.kind === "operation" ? clientActionGates(domain, serverOnlyRole) : undefined;
+    op.kind === "operation" || op.kind === "destroy"
+      ? clientActionGates(domain, serverOnlyRole)
+      : undefined;
   const paramDefaults =
     op.kind === "operation"
       ? domain.params.flatMap((p) => (p.default ? [{ name: p.name, value: p.default }] : []))

@@ -186,6 +186,9 @@ export type PostFreezeConstruct =
    *  resolved against the api's routed operations and rendered through the
    *  operation's hooks. */
   | "call:apiOperation@page"
+  /** `InstanceView { of: … }`: the state fields of the workflow instance a
+   *  routed read answers (`src/ir/plan/instance-view.ts`). */
+  | "primitive:InstanceView@body"
   /** A page action called with arguments where a control stands
    *  (`onClick: ship(row.id)`): the control hands the action its payload at
    *  render time. */
@@ -209,6 +212,11 @@ export type PostFreezeConstruct =
    *  carried on the request and never stored (`inputOnlyCreateParams`,
    *  `src/ir/plan/input-only-create.ts`). */
   | "param:inputOnly@create"
+  /** A member named by a word only the one name rule admits: an operation,
+   *  function, `create` or enum value called by a grammar keyword or a
+   *  contract verb (`operation find()`, `enum E { import }`).  Only the live
+   *  targets are checked to spell them. */
+  | "name:keyword@member"
   /** `advance <duration>` in a `test e2e` body: the generated runtime carries
    *  the test clock, moved through a hook the reference renders
    *  (`src/ir/plan/test-clock.ts`). */
@@ -270,11 +278,13 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "expr:snapshot@body",
   "member:observe@aggregate",
   "call:apiOperation@page",
+  "primitive:InstanceView@body",
   "call:actionArgs@page",
   "storage:severalDatabases@deployable",
   "decl:port@context",
   "key:ignoringTenant@unique",
   "param:inputOnly@create",
+  "name:keyword@member",
   "realtime:rowRuledNotice@channel",
   "default:storedEvent@replay",
   "mask:projectionRow@projection",
@@ -301,3 +311,6 @@ export const FRAME_PRIMITIVES: readonly string[] = [
   "NavSection",
   "NavLink",
 ];
+
+/** Every page primitive a frozen target refuses by construct, by call name. */
+export const POST_FREEZE_CALLS: readonly string[] = [...FRAME_PRIMITIVES, "InstanceView"];
