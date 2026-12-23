@@ -114,15 +114,26 @@ once, when the generation is recorded, and the chain entry records it
 such flag.
 
 The flag accepts losing data. It does not record SQL that cannot run: a NOT NULL
-column add with no backfill and no default fails on any table with rows and
-leaves the service restarting, so it is refused with or without the flag, and the
-message spells out the block to add:
+column add with no backfill and no default fails on any table with rows, and an
+optional column made required fails on any row that holds NULL. Either leaves the
+service restarting, so it is refused with or without the flag, and the message
+spells out the block to add:
 
 ```ddd
 migration "backfill-priority" { Task.priority := 0 }
 ```
 
-A default on the field, or making it optional, clears it too.
+For a column made required, the backfill fills only the rows that hold NULL. A
+backfill names an aggregate's own field; for a column of an entity part or a
+value object's member, write the statement yourself, and naming the column
+clears the refusal:
+
+```ddd
+migration "backfill-memo" { sql before "UPDATE sales.line SET memo = '' WHERE memo IS NULL" }
+```
+
+Making the field optional clears either refusal, and a default clears an added
+column's: it says nothing about rows that already hold NULL.
 
 - **A removed context.** A context whose chain is recorded but which the model no
   longer declares derives a `dropTable` for each table its chain's head holds, and
@@ -311,13 +322,9 @@ A default on the field, or making it optional, clears it too.
 - **Required-column adds.** A NOT-NULL `addColumn` with no default on a
   previously-existing table fails on any populated table → blocked unless a
   **backfill step** covers it (see § Data migrations — add-with-DEFAULT for a
-  constant value, the safe sequence with a real `UPDATE` for an expression, no
-  flag needed either way), the field carries a **scalar-literal
-  default** (below), or `migrate add` passes `--allow-destructive`.
-  Under the flag it is rewritten into the safe sequence with a
-  `-- TODO backfill …` comment in place of the `UPDATE`: add the column
-  *nullable* → TODO → `SET NOT NULL` (`alterColumnNullable`). Fill in the
-  backfill before applying to real data.
+  constant value, the safe sequence with a real `UPDATE` for an expression) or
+  the field carries a **scalar-literal default** (below). `--allow-destructive`
+  does not record it.
 - **The first TPH subtype's `kind`.** A `sharedTable` base with no shared-table
   subtype owns a plain table with no `kind` column ([inheritance](inheritance.md#storage-strategies)).
   When the first subtype arrives, `kind TEXT NOT NULL` is added with no flag and
@@ -398,6 +405,7 @@ A default on the field, or making it optional, clears it too.
   fails at apply time on any row holding NULL, so the flip is classified
   destructive too — unless a backfill step covers the column, in which case
   it becomes `UPDATE … WHERE … IS NULL` → `SET NOT NULL`, non-destructive.
+  `--allow-destructive` does not record one without it.
 - **Default changes.** An `alterColumnDefault` (G2.5) — a column's default
   literal added, removed, or edited with its type/nullability unchanged — is
   **never destructive**: it only changes what future `INSERT`s without an
@@ -406,7 +414,7 @@ A default on the field, or making it optional, clears it too.
 
 ```bash
 ddd migrate add drop-legacy app.ddd                       # aborts on a destructive delta
-ddd migrate add drop-legacy app.ddd --allow-destructive   # records it (drops; NOT-NULL → 3-step)
+ddd migrate add drop-legacy app.ddd --allow-destructive   # records it (drops)
 ```
 
 ### The inferred rename announces itself — `loom.migration-rename-inferred`

@@ -1973,12 +1973,33 @@ describe("applyDestructivePolicy — NULL→NOT-NULL flips (M-T2.3)", () => {
     expect(out[0]).toMatchObject({ outsideTransaction: true, setNotNull: true });
   });
 
-  it("under --allow-destructive an unbackfilled flip carries the TODO marker", () => {
-    const out = applyDestructivePolicy([flip], emptyBaseline, {
-      allowDestructive: true,
-      module: "Sales",
-    });
-    expect(out.map((s) => s.op)).toEqual(["sqlComment", "alterColumnNullable"]);
+  it("refuses an unbackfilled flip under --allow-destructive too, and says what to write", () => {
+    const refused = (fieldOf?: () => string) => () =>
+      applyDestructivePolicy([flip], emptyBaseline, {
+        allowDestructive: true,
+        module: "Sales",
+        ...(fieldOf ? { fieldOf } : {}),
+      });
+    expect(refused(() => "Order.status")).toThrow(MigrationBackfillRequiredError);
+    expect(refused(() => "Order.status")).toThrow(
+      'migration "backfill-status" { Order.status := <value> }',
+    );
+    // A part's column, or a value object's member, no backfill can name.
+    expect(refused()).toThrow(
+      'sql before "UPDATE orders SET status = <value> WHERE status IS NULL"',
+    );
+  });
+
+  it("accepts the flip once a `sql before` statement of the generation names the column", () => {
+    const withSql = (sql: string) => () =>
+      applyDestructivePolicy([flip], emptyBaseline, {
+        allowDestructive: false,
+        module: "Sales",
+        sqlBefore: () => [sql],
+      });
+    expect(withSql("UPDATE orders SET status = 'x' WHERE status IS NULL")()).toEqual([flip]);
+    expect(withSql("UPDATE orders SET other = 'x'")).toThrow(MigrationDestructiveError);
+    expect(withSql("UPDATE lines SET status = 'x'")).toThrow(MigrationDestructiveError);
   });
 
   it("a NULLABLE add with a backfill gains the UPDATE but no flip", () => {
