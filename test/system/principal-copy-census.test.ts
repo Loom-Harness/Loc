@@ -98,7 +98,8 @@ describe("principalCopy census", () => {
   });
 
   // Wiring no booted tier observes: `tenant_id` / `operating_org` are not on
-  // any wire, so this pins that every node audit insert fills both (ruling 249).
+  // any wire, so this pins that every node audit insert fills both (ruling 249):
+  // the one in each aggregate's history store, whichever handler calls it.
   it("fills tenant_id and operating_org on every node audit insert", async () => {
     const files = await generateSystemFiles(MODEL);
     const inserts = [...files.entries()].flatMap(([p, src]) =>
@@ -106,10 +107,11 @@ describe("principalCopy census", () => {
         ? (src.match(/auditId: [^,]+,[\s\S]*?parentId:/g) ?? [])
         : [],
     );
-    expectReach("audit inserts", inserts.length, 3);
+    expectReach("audit inserts", inserts.length, 1);
     for (const ins of inserts) {
-      expect(ins).toMatch(/tenantId: \((\w+)\.tenantId \|\| auditOperatingOrg\(\)\) \?\? null,/);
-      expect(ins).toContain("operatingOrg: auditOperatingOrg(),");
+      expect(ins).toMatch(/tenantId: \((\w+)\.tenantId \|\| by\.operatingOrg\) \?\? null,/);
+      expect(ins).toContain("operatingOrg: by.operatingOrg,");
     }
+    expect(files.get("api/c/history.store.ts")).toContain("operatingOrg: auditOperatingOrg(),");
   });
 });
