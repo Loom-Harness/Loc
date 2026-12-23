@@ -1,0 +1,13 @@
+{
+  "title": "`tenant: path` with no membership — naming an org admits nobody; only the registry rung does, on reads, writes and history",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

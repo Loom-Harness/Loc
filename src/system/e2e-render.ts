@@ -300,7 +300,8 @@ export function renderE2EFile(
   const body = testLines.join("\n");
   for (const h of E2E_WIRE_HELPERS) {
     if (!body.includes(`${h.name}(`)) continue;
-    lines.push(h.src);
+    // An on-demand helper takes the org path prefix as the static ones do.
+    lines.push(orgContexts ? throughOrgFetch(h.src) : h.src);
     lines.push("");
   }
   if (devIdp) {
@@ -330,9 +331,8 @@ export function renderE2EFile(
     lines.push("");
   }
   if (orgContexts) {
-    helpers = helpers
-      .replace(AUTH_HEADERS_RETURN, ORG_HEADERS_RETURN)
-      .replaceAll("await fetch(url", "await __orgFetch(url");
+    helpers = helpers.replace(AUTH_HEADERS_RETURN, ORG_HEADERS_RETURN);
+    helpers = throughOrgFetch(helpers);
     lines.push(ORG_SLOT);
     lines.push("");
   }
@@ -353,6 +353,12 @@ export function renderE2EFile(
   }
   lines.push(body);
   return lines.join("\n") + "\n";
+}
+
+/** Route a helper's requests through `__orgFetch`, which prefixes the org a
+ *  `tenant: path` deployable reads off the URL. */
+function throughOrgFetch(src: string): string {
+  return src.replaceAll("await fetch(url", "await __orgFetch(url");
 }
 
 function collectContextsFor(

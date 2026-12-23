@@ -3222,9 +3222,11 @@ interface ProjectEntryConfig {
      *  a membership admits the switch on this deployable. */
     readonly memberSql?: string;
     /** The tenancy has no claim (every deployable names the org by header or
-     *  path): the registry's self-scope keys on the operating org, the very
-     *  value the gate decides, so the gate reads the row without it and a
-     *  membership admits the switch. */
+     *  path) and this deployable checks the caller's membership: the registry's self-scope keys
+     *  on the operating org, the very value the gate decides, so the gate reads
+     *  the row without it and `membershipRoleMiddleware` refuses a non-member.
+     *  Without a membership this stays unset: dropping the self-scope would
+     *  admit every signed-in caller to every org. */
     readonly claimless?: boolean;
     /** The registry is stored `shape: document`: its read scope is evaluated in
      *  its repository, so the gate reads the row through that
@@ -3263,7 +3265,13 @@ function hostedOrgRegistry(sys: SystemIR, dep: DeployableIR): ProjectEntryConfig
     tableSql,
     ...(plan.registry.savingShape === "document" ? { document: true } : {}),
     ...(member ? { memberSql: activeMembershipSql(sys, member) } : {}),
-    ...(sys.tenancy?.claimField === "" ? claimlessGate(sys, plan.registry.name) : {}),
+    // The registry's self-scope is dropped only where
+    // `membershipRoleMiddleware` runs behind the gate and refuses a
+    // non-member.  With none, the registry's own scope stands, so only a
+    // registry rung admits a named org.
+    ...(sys.tenancy?.claimField === "" && hostedMembershipRole(sys, dep.contextNames)
+      ? claimlessGate(sys, plan.registry.name)
+      : {}),
   };
 }
 
