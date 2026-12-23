@@ -74,3 +74,9 @@ system Delivery {
     expect(api.stocks.getById(stock).reserved).toBe(4)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Stock { plural: Stocks }
+  term Fulfilment { plural: Fulfilments }
+}

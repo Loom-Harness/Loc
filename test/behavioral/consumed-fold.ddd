@@ -32,3 +32,8 @@ system ConsumedFoldSys {
     port: 4000
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term OrderBoard { plural: OrderBoards }
+}
