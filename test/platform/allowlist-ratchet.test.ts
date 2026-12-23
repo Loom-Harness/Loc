@@ -151,7 +151,9 @@ const REGISTERED: Ratchet[] = [
     // 48 -> 49: +UiChannelParam — the removed ui `channel` parameter parses
     // only to be refused (`loom.removed-ui-channel`), so no generatable fixture
     // can write it; it leaves the grammar with the rewrite (#6251, open).
-    max: 49,
+    // +ProjectionFill (#8011): it needs a folded projection, which showcase.ddd
+    // holds none of.
+    max: 50,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).
