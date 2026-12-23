@@ -69,12 +69,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     error: /host\/entities\.ts:\d+ TS23(?:58|67) /,
     cells: ["storage/mikroorm.{datetime,bool}.list"],
   },
-  {
-    issue: "#7794",
-    what: "a value-object list has no storage under this shape",
-    error: /repository\.ts:\d+ TS(?:18004|2353|2769) /,
-    cells: ["storage/embedded.{vo,voMoney,voNest}.list"],
-  },
 
   // ── Node: what an entry answers or receives ─────────────────────────────
   {

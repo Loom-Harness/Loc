@@ -14,6 +14,7 @@ import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { valueObjectPool } from "../../ir/util/reachable-types.js";
 import { isRefCollectionType } from "../../ir/util/ref-collection.js";
 import { sortableFields } from "../../ir/util/sortable-fields.js";
+import { isValueCollectionType } from "../../ir/util/value-collections.js";
 import { lines } from "../../util/code-builder.js";
 import { plural } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
@@ -35,11 +36,14 @@ import { synthProjectionFinds } from "./projection-finds.js";
 import { renderTsType } from "./render-expr.js";
 import {
   aggregateRetrievals,
+  deserializeField,
+  docFieldType,
   docTypeAlias,
   entityFromDocFn,
   entityToDocFn,
   PAGED_TAIL_PARAMS,
   pagedReturnType,
+  serializeField,
 } from "./repository-document-builder.js";
 import {
   buildFindWhereClause,
@@ -99,8 +103,14 @@ const N = DOMAIN_NAMES.ts;
 /** Per-containment local-const declarations that materialise the jsonb
  *  columns into part instances, named `<c.name>` so `hydrateRootExpr`'s
  *  bare-name containment refs resolve to them.  `rowVar` is the loaded
- *  row.  Also covers reference-collection fields (jsonb id arrays). */
-function hydrateLocals(agg: EnrichedAggregateIR, rowVar: string, indent: string): string[] {
+ *  row.  Also covers reference and value-object collections (a `jsonb`
+ *  id array, a `jsonb[]` column). */
+function hydrateLocals(
+  agg: EnrichedAggregateIR,
+  rowVar: string,
+  indent: string,
+  ctx: EnrichedBoundedContextIR,
+): string[] {
   const out: string[] = [];
   for (const f of agg.fields) {
     if (isRefCollectionType(f.type)) {
@@ -108,6 +118,9 @@ function hydrateLocals(agg: EnrichedAggregateIR, rowVar: string, indent: string)
       out.push(
         `${indent}const ${f.name} = ((${rowVar}.${f.name} ?? []) as string[]).map((s) => ${T.Ids}.${target}Id(s));`,
       );
+    } else if (isValueCollectionType(f.type)) {
+      const stored = `(${rowVar}.${f.name} as ${docFieldType(f.type, ctx)})`;
+      out.push(`${indent}const ${f.name} = ${deserializeField(f.type, stored, ctx)};`);
     }
   }
   for (const c of agg.contains) {
@@ -168,6 +181,10 @@ export function buildEmbeddedRepositoryFile(
       rootEntries.push(`${f.name}: aggregate.${N.prop(f.name)}.map((x) => x as string)`);
       continue;
     }
+    if (isValueCollectionType(f.type)) {
+      rootEntries.push(`${f.name}: ${serializeField(f.type, `aggregate.${N.prop(f.name)}`, ctx)}`);
+      continue;
+    }
     for (const e of projectFieldEntries(f, "aggregate", ctx)) {
       rootEntries.push(`${e.fieldName}: ${e.expr}`);
     }
@@ -225,7 +242,7 @@ export function buildEmbeddedRepositoryFile(
   // scope, sort, page in SQL); only the hydrate is per row, over the jsonb.
   const embeddedMapRow = lines(
     `(row) => {`,
-    ...hydrateLocals(agg, "row", "      "),
+    ...hydrateLocals(agg, "row", "      ", ctx),
     `      return ${hydrateRootExpr(agg, "row", ctx)};`,
     `    }`,
   );
@@ -268,7 +285,7 @@ export function buildEmbeddedRepositoryFile(
     `    const row = rows[0];`,
     `    ${renderHonoStoreLogCall("aggregateLoaded", `aggregate: "${agg.name}", id: id as string, found: !!row`)}`,
     `    if (!row) return null;`,
-    ...hydrateLocals(agg, "row", "    "),
+    ...hydrateLocals(agg, "row", "    ", ctx),
     `    return ${hydrateRootExpr(agg, "row", ctx)};`,
     `  }`,
     "",
@@ -286,7 +303,7 @@ export function buildEmbeddedRepositoryFile(
     `    if (ids.length === 0) return [];`,
     `    const rows = await this.db.select().from(schema.${tableName}).where(${combinePredicate(`inArray(schema.${tableName}.id, ids)`, filterPred)}).orderBy(${drizzleOrderBy(tableName)});`,
     `    return rows.map((row) => {`,
-    ...hydrateLocals(agg, "row", "      "),
+    ...hydrateLocals(agg, "row", "      ", ctx),
     `      return ${hydrateRootExpr(agg, "row", ctx)};`,
     `    });`,
     `  }`,
@@ -296,7 +313,7 @@ export function buildEmbeddedRepositoryFile(
     `  async findAll(): Promise<${agg.name}[]> {`,
     `    const rows = await this.db.select().from(schema.${tableName})${filterPred ? `.where(${filterPred})` : ""}.orderBy(${drizzleOrderBy(tableName)});`,
     `    return rows.map((row) => {`,
-    ...hydrateLocals(agg, "row", "      "),
+    ...hydrateLocals(agg, "row", "      ", ctx),
     `      return ${hydrateRootExpr(agg, "row", ctx)};`,
     `    });`,
     `  }`,
@@ -459,7 +476,7 @@ function embeddedFindMethod(
   // Map a loaded row → domain instance (root columns + containment jsonb).
   const mapRow = lines(
     `(row) => {`,
-    ...hydrateLocals(agg, "row", "      "),
+    ...hydrateLocals(agg, "row", "      ", ctx),
     `      return ${hydrateRootExpr(agg, "row", ctx)};`,
     `    }`,
   );

@@ -128,6 +128,9 @@ interface MikroColumn {
    *  a `(v) => …` over the driver's value.  `mikroType` is then the column
    *  type. */
   readAs?: string;
+  /** A `jsonb[]` column: each element is written as its json text (MikroORM's
+   *  own json type writes the whole list as one document). */
+  jsonArray?: boolean;
 }
 
 function unwrapOptional(t: TypeIR): { type: TypeIR; nullable: boolean } {
@@ -496,6 +499,10 @@ function mikroPropertyLine(c: MikroColumn): string {
   if (c.formula !== undefined) {
     return `    ${c.prop}: { type: "${c.mikroType}", formula: (cols) => \`${c.formula}\`${c.nullable ? ", nullable: true" : ""} },`;
   }
+  if (c.jsonArray) {
+    const write = `override convertToDatabaseValue(v: ${c.tsType} | null, platform: Platform): string | null { return v === null ? null : platform.marshallArray(v.map((x) => JSON.stringify(x))); }`;
+    return `    ${c.prop}: { type: new (class extends Type<${c.tsType} | null, string | null> { override getColumnType(): string { return "jsonb[]"; } ${write} })()${c.nullable ? ", nullable: true" : ""} },`;
+  }
   if (c.readAs !== undefined) {
     const column = `override getColumnType(): string { return "${c.mikroType}"; }`;
     const read = `override convertToJSValue: (v: unknown) => unknown = ${c.readAs};`;
@@ -647,7 +654,13 @@ function documentColumnsOf(): MikroColumn[] {
  *  `<Part>Doc`).  Mirrors the drizzle `emitEmbeddedTable`. */
 
 function embeddedColumnsOf(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): MikroColumn[] {
-  const cols = columnsOf(agg, ctx);
+  // A value-object collection has no child table under this shape: its elements
+  // are one `jsonb[]` column on the root.
+  const cols = columnsOf(agg, ctx).map((c): MikroColumn => {
+    if (c.formula === undefined) return c;
+    const optional = agg.fields.some((f) => f.name === c.prop && f.optional);
+    return { ...c, formula: undefined, jsonArray: true, nullable: optional };
+  });
   // `Id[]` reference collections fold onto the root as a jsonb id-string array
   // (the embedded analogue of the relational pivot table) — `columnsOf` skips
   // them, so add them here, keeping the field's declared nullability.
@@ -1443,6 +1456,7 @@ export function renderMikroEntities(
         blocks.some((b) => b.includes("new ArrayType(")) && "ArrayType",
         "EntitySchema",
         blocks.some((b) => b.includes("extends Type<")) && "Type",
+        blocks.some((b) => b.includes("platform: Platform")) && "type Platform",
         blocks.some(usesRawFragment) && "raw",
       ]
         .filter(Boolean)
