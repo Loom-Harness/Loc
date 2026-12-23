@@ -24,6 +24,8 @@ import {
   GATEWAY_APPS_PATH,
   GATEWAY_HEALTH_PATH,
 } from "../../util/api-base.js";
+import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
+import { eventStreamUnionName } from "../../util/event-stream.js";
 import { snake } from "../../util/naming.js";
 import { RUNTIME_ROUTES } from "../../util/runtime-wire-names.js";
 import { isLivePlatform, withReadsBeforeWrites } from "../enrich/builtin-hosting.js";
@@ -36,9 +38,11 @@ import type {
   AggregateIR,
   ApiIR,
   BoundedContextIR,
+  CommandHandlerIR,
   DeployableIR,
   ExprIR,
   ObserveEventIR,
+  QueryHandlerIR,
   SystemIR,
   TimerCadenceIR,
   TypeIR,
@@ -907,7 +911,10 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
         },
         rowScopes: bodyTargets(ctx, contexts, [handler.statements]),
         checks: bodyLadder(gates),
-        maskPoints: responsePoints(handler.returnType, ctx, contexts),
+        maskPoints: [
+          ...responsePoints(handler.returnType, ctx, contexts),
+          ...readPoints(handler, ctx, contexts),
+        ],
       });
     }
   }
@@ -1211,6 +1218,56 @@ function responsePoints(
   };
   visit(t);
   return out;
+}
+
+/** The points of the rows `handler` answers that are no aggregate's response: a
+ *  projection's, a workflow's instances, a row's history or stored events.
+ *  Each is a read of its own in the body, answered when the result type names
+ *  the rows it binds, so a body that only counts a history answers none. */
+function readPoints(
+  handler: Pick<CommandHandlerIR | QueryHandlerIR, "statements" | "returnType">,
+  host: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+): MaskPoint[] {
+  const answered = new Set<string>();
+  const name = (t: TypeIR | undefined): void => {
+    if (!t) return;
+    if (t.kind === "entity" || (t.kind === "primitive" && t.name === AUDIT_ENTRY_AGGREGATE))
+      answered.add(t.name);
+    else if (t.kind === "array") name(t.element);
+    else if (t.kind === "optional") name(t.inner);
+    else if (t.kind === "genericInstance") name(t.arg);
+    else if (t.kind === "union") t.variants.forEach(name);
+  };
+  name(handler.returnType);
+  // An instance read is answered as a record its handler names freely.
+  const record = host.payloads.some((p) => p.kind !== "event" && answered.has(p.name));
+  const out = new Map<string, MaskPoint>();
+  const add = (p: MaskPoint): void => {
+    out.set(JSON.stringify(p), p);
+  };
+  const visit = (s: WorkflowStmtIR): void => {
+    switch (s.kind) {
+      case "projection-let": {
+        const p = (host.projections ?? []).find((x) => x.name === s.projectionName);
+        if (p && answered.has(p.name))
+          projectionReadTargets(p, host, contexts).map(projectionMaskPoint).forEach(add);
+        return;
+      }
+      case "instance-let":
+        if (record) add({ kind: "workflowInstance", context: host.name, workflow: s.workflowName });
+        return;
+      case "history-let":
+        if (answered.has(AUDIT_ENTRY_AGGREGATE))
+          add({ kind: "history", context: host.name, aggregate: s.aggName });
+        return;
+      case "event-stream-let":
+        if (answered.has(eventStreamUnionName(s.aggName)))
+          add({ kind: "eventStream", context: host.name, aggregate: s.aggName });
+    }
+  };
+  for (const s of handler.statements) walkWorkflowStmtsDeep(s, visit);
+  return [...out.values()];
 }
 
 /** The mask point of one row a projection read goes through. */

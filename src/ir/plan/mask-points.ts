@@ -20,6 +20,7 @@
 //     source and each joined aggregate;
 //   - `projectionRows` — a folded projection's own rows;
 //   - `workflowInstance` — a workflow's instance rows;
+//   - `eventStream` — an event-sourced row's stored events, read as a page;
 //   - `eventFrame` — an event relayed on the live-events stream;
 //   - a dead letter's `payload` — an event's stored wire, redacted per event
 //     by `eventPayloadMasks`.
@@ -48,6 +49,7 @@ export type MaskPoint =
     }
   | { readonly kind: "projectionRows"; readonly context: string; readonly projection: string }
   | { readonly kind: "workflowInstance"; readonly context: string; readonly workflow: string }
+  | { readonly kind: "eventStream"; readonly context: string; readonly aggregate: string }
   | { readonly kind: "eventFrame"; readonly context: string; readonly event: string };
 
 export type MaskPointKind = MaskPoint["kind"];

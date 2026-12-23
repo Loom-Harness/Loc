@@ -157,6 +157,10 @@ const RENDERERS: Readonly<
     reviewUntil: "2027-03-31",
     blockedBy: "#6568",
   },
+  eventStream: {
+    live: ["src/generator/typescript/event-stream-read.ts"],
+    refusedOnFrozen: "read:eventStream@queryHandler",
+  },
   eventFrame: {
     deferred: "live-event frames relay the event with no mask; phase ⑦ refuses a masked one",
     reviewUntil: "2027-03-31",
@@ -167,7 +171,7 @@ const RENDERERS: Readonly<
 /** What a `response` / `history` renderer must read: the redaction plan of
  *  the record it serializes. */
 const REDACTS =
-  /\bresponseMaskPlan\b|\bmaskUnless\b|\bmaskedHistoryFields\b|\bprojectionRowMasks\b/;
+  /\bresponseMaskPlan\b|\bmaskUnless\b|\bmaskedHistoryFields\b|\bprojectionRowMasks\b|\beventPayloadMasks\b/;
 
 /** The backends that take new rendering. */
 const LIVE_BACKENDS = backendPlatformNames().filter((p) => factsFor(p)?.frozen === false);
