@@ -13,8 +13,16 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../../_helpers/index.js";
+import { forReferencePair } from "../../_helpers/api-reads.js";
+import { generateSystemFiles as generateRaw } from "../../_helpers/index.js";
 import { withPlurals } from "../../_helpers/plurals.js";
+
+const generateSystemFiles = (src: string, ...rest: unknown[]) =>
+  (generateRaw as (src: string, ...rest: unknown[]) => ReturnType<typeof generateRaw>)(
+    forReferencePair(src),
+    ...rest,
+  );
+
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const DOMAIN = `

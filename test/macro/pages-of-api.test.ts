@@ -179,3 +179,33 @@ describe("scaffold(...) reads through the api that routes the subdomain", () => 
     expect(files.get("fe/src/api/routes.ts")).toBeUndefined();
   });
 });
+
+describe("a hand-written aggregate-shaped read", () => {
+  const read =
+    'ui Web { framework: react page Board { route: "/board" body: QueryView { of: Order.all, data: rows => Text { "x" } } } }';
+  const codes = async (design: string): Promise<string[]> => {
+    const { model } = await parseString(system(read, design));
+    return validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code);
+  };
+
+  it("is refused on React/shadcn, where a page reads an api", async () => {
+    expect(await codes("shadcn")).toContain("loom.ui-read-api-shaped");
+  });
+
+  it("is kept on another design pack", async () => {
+    expect(await codes("mantine")).not.toContain("loom.ui-read-api-shaped");
+  });
+});
+
+describe("scaffold(...) over an aggregate no listed api routes", () => {
+  it("is an error at the scaffold call naming the aggregate", async () => {
+    const src = system(SCAFFOLD)
+      .replace(
+        "api SalesApi has routes(of: Sales)",
+        "api SalesApi has routes(of: Sales)\n  subdomain Other { context Extra has handlers { aggregate Item has crud { code: string } } }",
+      )
+      .replace("subdomains: [Sales]", "subdomains: [Sales, Other]");
+    const { errors } = await parseString(src);
+    expect(errors.filter((e) => e.includes("scaffolds 'Item'"))).toHaveLength(1);
+  });
+});
