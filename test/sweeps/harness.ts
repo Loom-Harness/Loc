@@ -172,39 +172,68 @@ interface NameSlot {
 /** The slots' names, over the ids `mine` picks.  The `known` failures are tried
  *  alone, whether or not an emitter still writes the name, so an entry outlives
  *  its defect only until the next run; so are the names of the slot's own unit.
- *  The rest share models, and a model that does not compile is retried name by
- *  name. */
+ *  The rest share models: a refused one drops the name the refusal quotes, and one
+ *  that does not compile is retried name by name. */
 async function sweepSlots(
   slots: readonly NameSlot[],
   mine: (id: string) => boolean,
   known: readonly string[],
 ): Promise<Outcome[]> {
+  const single = (slot: NameSlot, name: string): Cell => ({
+    id: slot.prefix + name,
+    source: slot.model([name]),
+  });
+  const group = (slot: NameSlot, names: readonly string[]) => ({
+    slot,
+    names,
+    cell: { id: `${slot.prefix}#${names.join("+")}`, source: slot.model(names) },
+  });
+  const outcome = (
+    slot: NameSlot,
+    name: string,
+    verdict: Verdict,
+    errors: readonly string[] = [],
+  ): Outcome => ({ id: slot.prefix + name, verdict, errors });
   const alone: Cell[] = [];
-  const joint: { readonly cell: Cell; readonly members: readonly Cell[] }[] = [];
-  for (const { prefix, names, model, ownUnit } of slots) {
-    const single = (name: string): Cell => ({ id: prefix + name, source: model([name]) });
+  const joint: ReturnType<typeof group>[] = [];
+  for (const slot of slots) {
+    const { prefix, names, ownUnit } = slot;
     const failing = known
       .filter((id) => id.startsWith(prefix))
       .map((id) => id.slice(prefix.length));
     const apart = new Set([...failing, ...names.filter(ownUnit)].filter((n) => mine(prefix + n)));
-    alone.push(...[...apart].map(single));
+    alone.push(...[...apart].map((n) => single(slot, n)));
     const rest = names.filter((n) => mine(prefix + n) && !apart.has(n));
-    for (let i = 0; i < rest.length; i += NAMES_PER_MODEL) {
-      const group = rest.slice(i, i + NAMES_PER_MODEL);
-      joint.push({
-        cell: { id: `${prefix}#${i}`, source: model(group) },
-        members: group.map(single),
-      });
-    }
+    for (let i = 0; i < rest.length; i += NAMES_PER_MODEL)
+      joint.push(group(slot, rest.slice(i, i + NAMES_PER_MODEL)));
   }
   const first = await sweep([...alone, ...joint.map((s) => s.cell)], "node", BATCH / 5);
   const verdicts = new Map(first.map((o) => [o.id, o]));
   const out: Outcome[] = alone.map((c) => verdicts.get(c.id)!);
   const retry: Cell[] = [];
-  for (const s of joint) {
-    if (verdicts.get(s.cell.id)!.verdict === "ok")
-      out.push(...s.members.map(({ id }): Outcome => ({ id, verdict: "ok", errors: [] })));
-    else retry.push(...s.members);
+  for (let groups = joint; groups.length > 0; ) {
+    const shrunk: typeof joint = [];
+    for (const g of groups) {
+      const { verdict, errors } = verdicts.get(g.cell.id)!;
+      const refused =
+        verdict === "refused" ? g.names.filter((n) => errors[0]!.includes(`'${n}'`)) : [];
+      if (verdict === "ok") out.push(...g.names.map((n) => outcome(g.slot, n, "ok")));
+      else if (refused.length === 0) retry.push(...g.names.map((n) => single(g.slot, n)));
+      else {
+        // The refusal names its culprits; the others share a model again.
+        out.push(...refused.map((n) => outcome(g.slot, n, "refused", errors)));
+        const rest = g.names.filter((n) => !refused.includes(n));
+        if (rest.length > 0) shrunk.push(group(g.slot, rest));
+      }
+    }
+    if (shrunk.length > 0)
+      for (const o of await sweep(
+        shrunk.map((g) => g.cell),
+        "node",
+        BATCH / 5,
+      ))
+        verdicts.set(o.id, o);
+    groups = shrunk;
   }
   return retry.length > 0 ? [...out, ...(await sweep(retry, "node"))] : out;
 }

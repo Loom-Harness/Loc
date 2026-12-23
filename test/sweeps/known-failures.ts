@@ -118,6 +118,32 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     ],
   },
 
+  {
+    issue: "#7733",
+    what: "a repository's variable, its aggregate's plural, meets the emitter's local",
+    error:
+      /(?:routes|dispatch|services)\.ts:\d+ TS(?:2300|2339|2345|2349|2448|2451|2454|7006|7022) /,
+    cells: [
+      "lowered/plural.{Db,Events,HttpCtx,ParseIfMatch,Query,R,RecordDomainOperation,RequestLog}",
+      "lowered/plural.{Result,Tx,V}",
+    ],
+  },
+  {
+    issue: "#8294",
+    what: "a table's constant is the context's `pgSchema` constant",
+    error:
+      /(?:c\/(?:schema|\w+\.repository)|host\/(?:projections|workflows))\.ts:\d+ TS(?:2339|2345|2448|2451|2454|7006|7022) /,
+    cells: [
+      "lowered/{aggregate,base,document,embedded,foldedProjection,part,plural,workflow}.CSchema",
+    ],
+  },
+  {
+    issue: "#8294",
+    what: "an adapter's factory is imported beside a function of its name",
+    error: /platform\/resources\/ports\.ts:\d+ TS2(?:440|554|741) /,
+    cells: ["lowered/adapter.CallPort"],
+  },
+
   // ── Node on MikroORM: the behavioural corpus ───────────────────────────
   {
     issue: "#7934",
