@@ -20,7 +20,9 @@ import {
   obsModule,
 } from "../../../generator/typescript/layout.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
+import { T } from "../../../generator/typescript/ts-symbols.js";
 import { accessRecord } from "../../../ir/plan/access-record.js";
+import { hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
 import { systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import {
   type EffectivePermissionsPlan,
@@ -110,6 +112,9 @@ export function emitAuthFiles(
   membershipExempt: readonly string[] = [],
   /** How this deployable's request names its org (`tenantSourceOf`). */
   tenantSource?: TenantSourceIR,
+  /** `METHOD /path` of the routes that enter no org, reached by a caller whose
+   *  own org is closed (`orglessEntryRoutes`). */
+  orgless: readonly string[] = [],
 ): void {
   if (!sys.user) return;
   const membership = membershipRole(sys) !== undefined;
@@ -127,6 +132,7 @@ export function emitAuthFiles(
   // A switch to an org other than the home org records itself where the registry
   // is hosted (the access record lives in the registry's context).
   const recordsAccess = plan.registry !== undefined && accessRecord(sys) !== undefined;
+  const closable = hostedClosableRegistry(sys, hostedContextNames) !== undefined;
   out.set(
     authFile("middleware"),
     renderMiddleware(
@@ -143,9 +149,10 @@ export function emitAuthFiles(
       membershipRole(sys)?.bind,
       { list: servicePrincipals(sys), used: usesWithUser(sys) },
       systemHasCrossOrgEmits(sys),
+      closable ? orgless : undefined,
     ),
   );
-  out.set(authFile("openapi-security"), renderOpenApiSecurity(!!oidc, plan.gate));
+  out.set(authFile("openapi-security"), renderOpenApiSecurity(!!oidc, plan.gate, closable));
   // The session routes (always `/auth/me`, plus the OIDC redirect handshake
   // when an `auth { oidc }` block is present) are emitted whenever a
   // backend has auth — the frontend `auth: ui` guard probes `/auth/me`,
@@ -184,7 +191,9 @@ export function emitAuthFiles(
  *  middleware honours the \`${ORG_CONTEXT_HEADER}\` header on every request it
  *  authenticates and refuses an org outside the caller's scope with a 403, so
  *  each of those operations also lists the optional header and a 403. */
-function renderOpenApiSecurity(oidc: boolean, orgContext: boolean): string {
+function renderOpenApiSecurity(oidc: boolean, orgContext: boolean, closable: boolean): string {
+  // A refused org switch, and a closed org, answer 403 before the route runs.
+  const forbids = orgContext || closable;
   const status = wireStatus("unauthenticated");
   const schemes = oidc
     ? `{
@@ -225,7 +234,11 @@ ${
   schema: { type: "string", format: "uuid" },
 };
 
-const FORBIDDEN = {
+`
+    : ""
+}${
+  forbids
+    ? `const FORBIDDEN = {
   description: ${JSON.stringify(reasonPhrase(wireStatus("forbidden")))},
   content: {
     "application/problem+json": { schema: { $ref: "#/components/schemas/ProblemDetails" } },
@@ -256,7 +269,7 @@ export function withOpenApiSecurity<D extends object>(document: D): D {
       const op = item[method] as Operation | undefined;
       if (!op || ANONYMOUS_ROUTES.has(\`\${method.toUpperCase()} \${path}\`)) continue;
       op.security = SECURITY;
-      op.responses = { ${orgContext ? `${wireStatus("forbidden")}: FORBIDDEN, ` : ""}...op.responses, ${status}: UNAUTHORIZED };${
+      op.responses = { ${forbids ? `${wireStatus("forbidden")}: FORBIDDEN, ` : ""}...op.responses, ${status}: UNAUTHORIZED };${
         orgContext
           ? `
       op.parameters = [...(op.parameters ?? []), { $ref: "#/components/parameters/OrgContext" }];`
@@ -564,9 +577,22 @@ function renderMiddleware(
   bindPlan: MembershipBindPlan | undefined,
   principals: PrincipalsSeam,
   crossOrg: boolean,
+  /** Set when an org can be closed and this deployable hosts the registry: the
+   *  routes that enter no org. */
+  closedOrgless: readonly string[] | undefined,
 ): string {
   const orgContext = plan.gate;
   const host = !!plan.registry;
+  // A closed org is refused once the operating org is known and before the entry
+  // is recorded or the principal attached.
+  const refuseClosed = (org: string): string[] =>
+    closedOrgless === undefined
+      ? []
+      : [
+          `  if (!routes.some((r) => ORGLESS_ENTRY_ROUTES.has(routeKey(r.method, r.path))) && (await orgIsClosed(${org}))) {`,
+          `    return orgClosedForbidden(c, ${org});`,
+          "  }",
+        ];
   // A switch admitted by a crossTenant rule (access-recorded) marks the request,
   // and the membership middleware lets it through with no membership.
   const accessVar =
@@ -618,6 +644,7 @@ function renderMiddleware(
         "  if (frame) frame.currentUser = homeUser;",
         `  const operatingOrg = await orgContextFor(homeOrg, requestedOrgContext${admitsMember ? `, String(claims.${idField ?? "id"}), homeUser` : ""});`,
         '  if (operatingOrg === null) return orgContextForbidden(c, requestedOrgContext ?? "", homeOrg);',
+        ...refuseClosed("operatingOrg"),
         ...(recordsAccess
           ? [
               // A caller with an active membership in the org is a member there:
@@ -640,9 +667,12 @@ function renderMiddleware(
         "  const user: User = { ...homeUser, operatingOrg };",
         ...(recordsAccess && admitsMember ? ['  if (viaAccess) c.set("accessEntry", true);'] : []),
       ].join("\n")
-    : arrayClaimDefaults.length > 0
-      ? `const user: User = { ${claimsSpread} };`
-      : `const user: User = claims;`;
+    : [
+        arrayClaimDefaults.length > 0
+          ? `const user: User = { ${claimsSpread} };`
+          : `const user: User = claims;`,
+        ...refuseClosed(homeOrgExpr),
+      ].join("\n");
   // Without a membership aggregate the token's role is the caller's role, and
   // its catalogue grants join the token's permissions (`effectivePermissions`).
   const tokenRoleGrants = grants?.source === "token-role" ? `\n  addTokenRoleGrants(user);` : "";
@@ -925,7 +955,7 @@ export function routeKey(method: string, path: string): string {
   return \`\${method.toUpperCase()} \${path.replace(/:([A-Za-z0-9_]+)/g, "{$1}")}\`;
 }
 
-${orgContextSeam}
+${orgContextSeam}${closedOrgless === undefined ? "" : renderClosedOrgSeam(closedOrgless)}
 ${grants ? renderRoleGrantsSeam(grants) : ""}
 /** Hono middleware that decodes the request's JWT into a User, attaches it
  *  to the ambient RequestContext (the one source of truth, readable by
@@ -1052,7 +1082,50 @@ export async function actAsUser(claims: UserClaims): Promise<void> {
       : ""
   }
 }
-${renderSystemPrincipal(user, tenantClaim, plan, grants, principals, crossOrg)}`;
+${renderSystemPrincipal(user, tenantClaim, plan, grants, principals, crossOrg, closedOrgless !== undefined)}`;
+}
+
+/** The closed-org section of the middleware module: the read `createApp` binds,
+ *  the question every entry into an org asks, and the 403. */
+function renderClosedOrgSeam(orgless: readonly string[]): string {
+  return `
+/** The routes that enter no org, so a caller whose own org is closed still
+ *  reaches them. */
+const ORGLESS_ENTRY_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(orgless)});
+
+/** The closed-org read (\`platform/closed-orgs.store.ts\`), bound to the database
+ *  by \`createApp\`. */
+let closedOrgs: ((org: string, handle?: unknown) => Promise<boolean>) | null = null;
+export function bindClosedOrgs(f: (org: string, handle?: unknown) => Promise<boolean>): void {
+  closedOrgs = f;
+}
+
+/** Is \`org\` closed: its registry row soft-deleted?  Read through \`handle\`, the
+ *  transaction of the body that asks, when there is one.  No org is never closed. */
+export async function orgIsClosed(org: string | null, handle?: unknown): Promise<boolean> {
+  if (org === null || org === "") return false;
+  if (closedOrgs === null) throw new Error("the closed-org read is not bound");
+  return closedOrgs(org, handle);
+}
+
+/** RFC 7807 403 for a request into a closed org — answered before the principal
+ *  is attached, so no handler runs and nothing is written. */
+function orgClosedForbidden(c: Context, org: string) {
+  ${renderHonoStoreLogCall("orgClosedDenied", "org_context: org, status: 403", T.requestLog)}
+  return c.body(
+    JSON.stringify({
+      type: "about:blank",
+      title: "Forbidden",
+      status: 403,
+      detail: "the organization is closed",
+      instance: c.req.path,
+      code: ${JSON.stringify(wireCode("forbidden"))},
+    }),
+    403,
+    { "content-type": "application/problem+json" },
+  );
+}
+`;
 }
 
 /** The role-grants module section (`effectivePermissions`): the catalogue's
@@ -1111,6 +1184,7 @@ function renderSystemPrincipal(
   grants: EffectivePermissionsPlan | undefined,
   principals: PrincipalsSeam,
   crossOrg: boolean,
+  closable: boolean,
 ): string {
   const orgContext = plan.gate;
   const idField = actorIdField(user);
@@ -1258,13 +1332,28 @@ function renderSystemPrincipal(
     " *  caller's membership role IN `x` (null when they are no member there).",
     " *  `fn` receives the frame's principal.  The entry writes one structured",
     " *  `org-override` log line (provider, value, site, `causedBy`) and says whether",
-    " *  the frame had an org before (`fromOrgless` false: it replaced one). */",
+    ...(closable
+      ? [
+          " *  the frame had an org before (`fromOrgless` false: it replaced one).",
+          " *  A closed org is not entered (403). */",
+        ]
+      : [" *  the frame had an org before (`fromOrgless` false: it replaced one). */"]),
     "export async function runInOrg<T>(",
     "  org: unknown,",
     "  entry: { site: string },",
     "  fn: (currentUser: User) => Promise<T>,",
+    "  /** The body's transaction: the entry's own reads run in it. */",
+    "  handle?: unknown,",
     "): Promise<T> {",
     "  const target = String(org);",
+    ...(closable
+      ? [
+          "  if (await orgIsClosed(target, handle)) {",
+          `    ${renderHonoStoreLogCall("orgClosedDenied", "org_context: target, status: 403", T.requestLog)}`,
+          `    throw new ${T.ForbiddenError}("Forbidden: the organization is closed");`,
+          "  }",
+        ]
+      : []),
     "  const ctx = requestContext();",
     "  const user = (ctx?.currentUser ?? null) as User | null;",
     "  const before = currentEventOrigin();",
@@ -1279,7 +1368,7 @@ function renderSystemPrincipal(
           principals.list.length > 0
             ? `    if (orgRoleLookup !== null && !Object.hasOwn(SERVICE_PRINCIPALS, String(user.${idField}))) {`
             : "    if (orgRoleLookup !== null) {",
-          `      (next as { role?: string | null }).role = await orgRoleLookup(String(user.${idField}), target);`,
+          `      (next as { role?: string | null }).role = await orgRoleLookup(String(user.${idField}), target, handle);`,
           ...(grants?.source === "membership"
             ? ["      applyRolePermissions(next, (next as { role?: string | null }).role ?? null);"]
             : []),
@@ -1296,7 +1385,7 @@ function renderSystemPrincipal(
     "  return requestContextStore.run({ ...ctx, currentUser: next }, () => fn(next));",
     "}",
     ...renderRunAsPrincipal(user, grants, principals, plan.registry ? { tenantClaim } : undefined),
-    ...(crossOrg ? renderCrossOrgEmit() : []),
+    ...(crossOrg ? renderCrossOrgEmit(closable) : []),
     "",
     "/** Run `fn` with the event origin of a tenant-owned ROW: the outbox capture,",
     " *  the channel envelope and a tenant-scoped fold read the ambient origin, so",
@@ -2111,7 +2200,7 @@ function renderCauseRecheck(
 /** The cross-org emit runtime (`src/ir/plan/cross-org-emit.ts`): the org each
  *  `with` frame was entered from, the partner check an emit inside it runs,
  *  and the origin its event is raised with. */
-function renderCrossOrgEmit(): string[] {
+function renderCrossOrgEmit(closable: boolean): string[] {
   return [
     "",
     "/** The org each `with organizationContext.org = …` frame was entered from,",
@@ -2179,6 +2268,7 @@ function renderCrossOrgEmit(): string[] {
     "  const origin = raisedIn.get(event) ?? null;",
     "  const to = origin?.tenant ?? null;",
     '  if (from === null || from === "" || to === null || to === from) return true;',
+    ...(closable ? ["  if (await orgIsClosed(to, handle)) return false;"] : []),
     "  const lookup = partnerLookup;",
     "  const allowed = lookup !== null && (await runAsEventOrigin(origin, () => lookup(from, handle)));",
     '  if (allowed) auditCrossOrgEmit((event as { type?: string }).type ?? "", from, to);',

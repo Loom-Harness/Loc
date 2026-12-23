@@ -287,6 +287,21 @@ export const LogEvents = {
     level: "warn",
     fields: ["org_context", "reason", "status"],
   },
+  /** A request, or a `with` block, named an org whose registry row is
+   *  soft-deleted (docs/tenancy.md → "Closing an org").  Answered 403 before
+   *  the body runs in it. */
+  orgClosedDenied: {
+    event: "org_closed_denied",
+    level: "warn",
+    fields: ["org_context", "status"],
+  },
+  /** Delivery dropped an event raised in an org that is closed: no listener,
+   *  fold, stream or channel gets it, and it is not retried. */
+  deliveryDropped: {
+    event: "delivery_dropped",
+    level: "warn",
+    fields: ["event_type", "org_context", "reason"],
+  },
   /** A `when` canCommand gate rejected the operation — the aggregate's
    *  current state disallows it (criterion.md use site 2; HTTP 409). */
   disallowed: {

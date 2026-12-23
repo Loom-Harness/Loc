@@ -959,6 +959,67 @@ A create parameter that names no field is input only whenever the create's body
 reads it ([`06-behavior-and-statements.md`](language-reference/06-behavior-and-statements.md));
 the frozen targets refuse it (`loom.target-frozen-unsupported`).
 
+## Closing an org
+
+A registry that is `softDeletable` can be closed: soft-deleting an org's registry
+row closes the org. It is the capability's `isDeleted` flag and its filter that
+count, so a registry declaring the same two by hand can be closed too. Without
+them an org has no closed state, and nothing is checked.
+
+```ddd
+subdomain Core {
+  tenancy using Organization
+  context Accounts {
+    aggregate Organization is softDeletable has crud(updateOnly: true), softDelete {
+      name: string
+      create(name: string) { name := name }
+    }
+  }
+}
+```
+
+- **Entry.** Every entry into a closed org answers 403 from the next request on,
+  whichever way the org is named: the token claim, `x-org-context` (by a member or
+  through the registry rung), a header or path source, the live stream, or a
+  `with organizationContext.org = x` block. The request is refused before its
+  handler runs and leaves no access record; `org_closed_denied` is logged. An event
+  raised in a closed org from another one is refused too, as it is when the two
+  orgs are not partners.
+- **Routes that enter no org** stay open to a caller whose own org is closed: the
+  session probe `GET /api/auth/me`, founding an org, and the caller's own
+  memberships. That caller may still switch into another org that admits them.
+- **Delivery.** An event raised in the org and not yet delivered is dropped: no
+  listener, fold, live stream or channel gets it. The outbox row is settled, not
+  retried or parked, `delivery_dropped` is logged and `deliveries_dropped_total`
+  counts it. This includes a tenant event raised by the closing operation itself. To
+  react to a closing, raise a shared event (one that is not `tenantOwned`): it
+  carries no org and is delivered.
+- **Reopening.** The registry's own read scope hides a closed row, so no generated
+  route reaches it, `restore` included. An operator reopens the org in the
+  database, by clearing `is_deleted`; it admits its callers again at once.
+- **A hard delete does not close an org.** `has crud` emits a `DELETE` that removes
+  the registry row, and an org with no row is not closed. Declare the registry
+  `has crud(updateOnly: true)`.
+- **Where.** The deployable that hosts the registry answers whether an org is
+  closed. A deployable that serves tenant data without hosting a `softDeletable`
+  registry is refused (`loom.tenancy-registry-remote-unsupported`): it could not see
+  the closing. Closing renders on `platform: node` and is refused on frozen targets
+  (`loom.target-frozen-unsupported`).
+
+```ts
+// platform/closed-orgs.store.ts (generated): the one read of the fact
+async isClosed(org: string): Promise<boolean> {
+  if (!ORG_ID.test(org)) return false;
+  const found = (await conn.execute(sql`select 1 from "accounts"."organizations" where "id" = ${org} and "is_deleted" limit 1`)).rows as unknown[];
+  return found.length > 0;
+}
+
+// platform/auth/middleware.ts: asked once the request's org is known
+if (!routes.some((r) => ORGLESS_ENTRY_ROUTES.has(routeKey(r.method, r.path))) && (await orgIsClosed(operatingOrg))) {
+  return orgClosedForbidden(c, operatingOrg);
+}
+```
+
 ## Searching the registry — `Search<Registries>`
 
 Where the tenancy binds a membership, the block also writes the registry's

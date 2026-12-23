@@ -81,3 +81,17 @@ export function recordDomainOperation(aggregate: string, op: string): void {
 export function recordDomainFault(kind: string): void {
   domainFaultsTotal.inc({ kind });
 }
+
+/** Total event deliveries dropped, by reason. */
+export const deliveriesDroppedTotal = new Counter({
+  name: "deliveries_dropped_total",
+  help: "Total event deliveries dropped, by reason.",
+  labelNames: ["reason"],
+  registers: [registry],
+});
+
+/** Count one event delivery dropped on purpose, by reason.  Called alongside
+ *  the `delivery_dropped` log line. */
+export function recordDroppedDelivery(reason: string): void {
+  deliveriesDroppedTotal.inc({ reason });
+}

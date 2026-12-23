@@ -1285,6 +1285,13 @@ tenancy-registry-split.ddd catalog/shop-api/routes.ts repository catalog/product
 tenancy-registry-split.ddd orgs/net-api/org.routes.ts repository orgs/org.repository
 tenancy-registry-split.ddd orgs/net-api/routes.ts host-schema host/schema
 tenancy-registry-split.ddd orgs/net-api/routes.ts repository orgs/org.repository
+tenant-closed.ddd d/core-api/invoice.routes.ts repository billing/invoice.repository
+tenant-closed.ddd d/core-api/notice.routes.ts repository billing/notice.repository
+tenant-closed.ddd d/core-api/org.routes.ts repository billing/org.repository
+tenant-closed.ddd d/core-api/routes.ts host-schema host/schema
+tenant-closed.ddd d/core-api/routes.ts repository billing/invoice.repository
+tenant-closed.ddd d/core-api/routes.ts repository billing/notice.repository
+tenant-closed.ddd d/core-api/routes.ts repository billing/org.repository
 tenant-links-sharing.ddd d/ops-api/doc.routes.ts repository directory/doc.repository
 tenant-links-sharing.ddd d/ops-api/docShare.routes.ts host-schema host/schema
 tenant-links-sharing.ddd d/ops-api/docShare.routes.ts repository directory/docShare.repository
@@ -1359,11 +1366,6 @@ test-clock.ddd api/billing-api/routes.ts host-schema host/schema
 test-clock.ddd api/billing-api/routes.ts repository invoicing/invoice.repository
 test-clock.ddd api/billing-api/routes.ts repository invoicing/sweep.repository
 test-clock.ddd api/billing-api/sweep.routes.ts repository invoicing/sweep.repository
-test-delivery.ddd api/shop-api/order.routes.ts repository sales/order.repository
-test-delivery.ddd api/shop-api/routes.ts host-schema host/schema
-test-delivery.ddd api/shop-api/routes.ts repository sales/order.repository
-test-delivery.ddd api/shop-api/routes.ts repository sales/stock.repository
-test-delivery.ddd api/shop-api/stock.routes.ts repository sales/stock.repository
 text-parsing.ddd d/readings-api/reading.routes.ts repository readings/reading.repository
 text-parsing.ddd d/readings-api/routes.ts host-schema host/schema
 text-parsing.ddd d/readings-api/routes.ts repository readings/reading.repository
