@@ -5,6 +5,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { withPlurals } from "../_helpers/plurals.js";
 import { requireDocker } from "./support/docker-probe.js";
 import { mixDepsGet, mixLocalInstall } from "./support/mix-retry.js";
 
@@ -127,7 +128,7 @@ describe.skipIf(!ENABLED)(
       }
       const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-obs-pxv-"));
       const dddPath = path.join(outDir, "phx-vanilla-obs.ddd");
-      fs.writeFileSync(dddPath, FIXTURE_DDD);
+      fs.writeFileSync(dddPath, withPlurals(FIXTURE_DDD));
       // Postgres source: either a workflow-supplied service container
       // (set LOOM_OBS_PG_URL and LOOM_OBS_PG_DB) or a throwaway docker
       // container spun up here.

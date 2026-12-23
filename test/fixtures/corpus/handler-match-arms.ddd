@@ -187,3 +187,7 @@ system HandlerMatchArms {
     expect(api.items.all().items.length).toBe(3)
   }
 }
+
+language Domain {
+  term Item { plural: Items }
+}

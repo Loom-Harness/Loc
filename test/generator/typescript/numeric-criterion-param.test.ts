@@ -12,6 +12,7 @@
 
 import { beforeAll, describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system Market {
@@ -46,7 +47,7 @@ system Market {
 
 let files: Map<string, string>;
 beforeAll(async () => {
-  files = await generateSystemFiles(SRC);
+  files = await generateSystemFiles(withPlurals(SRC));
 }, 120_000);
 
 function repo(name: string): string {

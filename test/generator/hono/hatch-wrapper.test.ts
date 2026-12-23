@@ -40,7 +40,9 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 const file = (files: Map<string, string>, re: RegExp): string => {
   const hit = [...files.entries()].find(([p]) => re.test(p));
@@ -192,7 +194,9 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
-}`);
+}
+language Domain { term Order { plural: Orders } }
+`);
     const records = file(files, /\/c\/record-types\.ts$/);
     expect(records).toContain("export interface Row { name: string; qty: number }");
     const contract = file(files, /import-handler-contract\.ts$/);

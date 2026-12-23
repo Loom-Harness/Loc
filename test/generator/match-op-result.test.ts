@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = (platform: string) => `
@@ -84,7 +85,7 @@ const cache = new Map<string, Promise<Map<string, string>>>();
 function filesOf(platform: string): Promise<Map<string, string>> {
   let hit = cache.get(platform);
   if (!hit) {
-    hit = generateSystemFiles(SOURCE(platform));
+    hit = generateSystemFiles(withPlurals(SOURCE(platform)));
     cache.set(platform, hit);
   }
   return hit;

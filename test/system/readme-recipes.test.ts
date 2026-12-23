@@ -54,6 +54,8 @@ function model(platform: Backend): string {
       expect(g.memo).toBe("m")
     }
   }
+
+language Domain { term Entry { plural: Entries } }
 `;
 }
 

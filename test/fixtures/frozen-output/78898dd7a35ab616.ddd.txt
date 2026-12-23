@@ -23,3 +23,7 @@
     }
     deployable web { platform: web design: vuetify targets: api ui: Web { Sales: api } port: 3100 }
   }
+
+language Domain {
+  term Order { plural: Orders }
+}

@@ -63,4 +63,9 @@ system ChannelsBrokerProjectionSys {
     port: 4001
   }
 }
+language Domain {
+  term Order { plural: Orders }
+  term Shipment { plural: Shipments }
+  term OrderBook { plural: OrderBooks }
+}
 // loom-test-source: test/fixtures/corpus/channels-broker-projection.ddd

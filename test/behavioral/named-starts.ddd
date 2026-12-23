@@ -42,3 +42,9 @@ system NamedStarts {
   resource stockState { for: Stock, kind: state, use: primary }
   deployable d { platform: node contexts: [Stock] dataSources: [stockState] serves: ShopApi port: 4000 }
 }
+
+language Domain {
+  term Item { plural: Items }
+  term Restock { plural: Restocks }
+  term Watch { plural: Watches }
+}

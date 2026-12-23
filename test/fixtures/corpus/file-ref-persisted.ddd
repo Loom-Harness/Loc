@@ -49,3 +49,8 @@ system FileRefs {
     expect(api.attachmentFiles.list().first().doc.key).toBe("k2")
   }
 }
+
+language Domain {
+  term Attachment { plural: Attachments }
+  term AttachmentFiles { plural: AttachmentFileses }
+}

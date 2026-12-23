@@ -102,3 +102,8 @@ system AccessRecords {
     expect(api.books.accesses("ticket 4711").total).toBe(0)
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Note { plural: Notes }
+}

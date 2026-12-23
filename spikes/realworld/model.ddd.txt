@@ -473,3 +473,19 @@ system Conduit {
     port: 3001
   }
 }
+
+language Domain {
+  term Profile { plural: Profiles }
+  term Follow { plural: Follows }
+  term Article { plural: Articles }
+  term Comment { plural: Comments }
+  term Following { plural: Followings }
+  term Unfollowing { plural: Unfollowings }
+  term Authoring { plural: Authorings }
+  term Editing { plural: Editings }
+  term Deleting { plural: Deletings }
+  term Favoriting { plural: Favoritings }
+  term Unfavoriting { plural: Unfavoritings }
+  term Commenting { plural: Commentings }
+  term Uncommenting { plural: Uncommentings }
+}

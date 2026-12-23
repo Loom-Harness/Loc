@@ -5,7 +5,6 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
-  "loom.handler-mask-leak": "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
   "loom.callable-modifier-not-allowed-here":
     "06-behavior-and-statements.md#the-callable-modifier-surface",
 

@@ -88,3 +88,7 @@ system WebhookBinding {
     expect(api.billing.measureAttachment({ blob: "AQIDBAUGBwgJ" })).toThrow(422)
   }
 }
+
+language Domain {
+  term Delivery { plural: Deliveries }
+}

@@ -133,4 +133,11 @@ system ProjectionParamsSys {
     api.runs.destroy(r2)
   }
 }
+language Domain {
+  term Run { plural: Runs }
+  term MatchResult { plural: MatchResults }
+  term RunOutcome { plural: RunOutcomes }
+  term TopRanked { plural: TopRankeds }
+  term Qualifying { plural: Qualifyings }
+}
 // loom-test-source: test/fixtures/corpus/projection-params.ddd

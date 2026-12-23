@@ -75,3 +75,7 @@ system RecordBodies {
     expect(placed.price).toBeNull()
   }
 }
+
+language Domain {
+  term Item { plural: Items }
+}

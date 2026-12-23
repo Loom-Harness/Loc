@@ -112,3 +112,9 @@ system Favourites {
     expect(api.profiles.all().total).toBe(3)
   }
 }
+
+language Domain {
+  term Profile { plural: Profiles }
+  term Article { plural: Articles }
+  term Rack { plural: Racks }
+}

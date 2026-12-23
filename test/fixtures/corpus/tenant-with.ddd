@@ -148,3 +148,16 @@ system TenantWith {
     expect(api.reminders.all().items.where(r => r.invoice == "I-1").count).toBe(0)
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Invoice { plural: Invoices }
+  term Reminder { plural: Reminders }
+  term Plan { plural: Plans }
+  term remind { plural: reminds }
+}
+
+language Domain {
+  term noteOpened { plural: noteOpeneds }
+  term noteQueued { plural: noteQueueds }
+}

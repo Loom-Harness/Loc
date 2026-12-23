@@ -92,3 +92,8 @@ system Racks {
     expect(api.racks.getById(rack).notes.where(n => n.text == "fresh").first().id).toBe(fresh1.id)
   }
 }
+
+language Domain {
+  term Rack { plural: Racks }
+  term Note { plural: Notes }
+}

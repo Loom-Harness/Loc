@@ -59,3 +59,7 @@ system RouteRedirect {
     expect(api.links.away({ host: "evil.example" })).toThrow(500)
   }
 }
+
+language Domain {
+  term Link { plural: Links }
+}

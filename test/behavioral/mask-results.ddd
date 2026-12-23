@@ -1,5 +1,5 @@
 // A masked value leaves a handler only the ways phase ⑦ allows
-// (`loom.handler-mask-leak`), checked on a booted app by `mask-results.mjs`.
+// (`loom.mask-flow`), checked on a booted app by `mask-results.mjs`.
 system MaskResults {
   user { id: string  role: string  permissions: string[] }
   subdomain Shop {
@@ -44,4 +44,8 @@ system MaskResults {
     port: 3000
     auth: required
   }
+}
+
+language Domain {
+  term Product { plural: Products }
 }

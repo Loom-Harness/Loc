@@ -68,3 +68,9 @@ system ForeignValueHomeIds {
     expect(read.line.units).toBe(3)
   }
 }
+
+language Domain {
+  term Item { plural: Items }
+  term Shelf { plural: Shelfs }
+  term Customer { plural: Customers }
+}

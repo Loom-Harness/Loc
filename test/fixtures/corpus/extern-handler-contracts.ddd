@@ -125,3 +125,9 @@ system ExternHandlerContracts {
     expect(api.totals.list().count()).toBe(0)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Line { plural: Lines }
+  term Totals { plural: Totalses }
+}

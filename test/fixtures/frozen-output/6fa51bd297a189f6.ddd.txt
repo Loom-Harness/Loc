@@ -162,4 +162,14 @@ system WorkflowTwoHandlesDocumentEventlog {
     expect(gone.length).toBe(0)
   }
 }
+language Domain {
+  term Note { plural: Notes }
+  term Account { plural: Accounts }
+  term hitViaSecond { plural: hitViaSeconds }
+  term hitSameTwice { plural: hitSameTwices }
+  term hitTwice { plural: hitTwices }
+  term withdrawViaSecond { plural: withdrawViaSeconds }
+  term withdrawSameTwice { plural: withdrawSameTwices }
+  term withdrawTwice { plural: withdrawTwices }
+}
 // loom-test-source: test/fixtures/corpus/workflow-two-handles-document-eventlog.ddd

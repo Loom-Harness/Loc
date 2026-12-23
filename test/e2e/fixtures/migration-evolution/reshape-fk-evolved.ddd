@@ -18,3 +18,8 @@ system ReshapeFk {
     port: 4000
   }
 }
+
+language Domain {
+  term Cart { plural: Carts }
+  term Order { plural: Orders }
+}

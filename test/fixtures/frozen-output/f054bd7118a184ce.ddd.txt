@@ -86,4 +86,11 @@ system ACA {
     auth: required
   }
 }
+language Domain {
+  term Order { plural: Orders }
+  term Shipment { plural: Shipments }
+  term fulfil { plural: fulfils }
+  term census { plural: censuses }
+  term placeOrder { plural: placeOrders }
+}
 // loom-test-source: test/fixtures/corpus/api-call-auth.ddd

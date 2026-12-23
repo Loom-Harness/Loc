@@ -27,3 +27,7 @@ system T {
   resource cs { for: C, kind: state, use: primary }
   deployable e { platform: elixir design: coreComponents  contexts: [C]  dataSources: [cs]  serves: A  port: 4000 }
 }
+
+language Domain {
+  term Counter { plural: Counters }
+}

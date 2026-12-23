@@ -84,3 +84,8 @@ system PrincipalRoutes {
     expect(readers.first().reader).toBe("admin")
   }
 }
+
+language Domain {
+  term Job { plural: Jobs }
+  term JobReaders { plural: JobReaderses }
+}

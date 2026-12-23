@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const system = (body: string, binding = "") => `
 system R {
@@ -19,7 +20,7 @@ ${body}
 }`;
 
 async function reserved(source: string): Promise<string[]> {
-  const res = await validate(source);
+  const res = await validate(withPlurals(source));
   return res.diagnostics
     .filter((d) => d.code === "loom.persisted-table-reserved")
     .map((d) => d.message);

@@ -45,6 +45,8 @@ system Plant {
     port: 4000
   }
 }
+
+language Domain { term Asset { plural: Assets } term Note { plural: Notes } }
 `;
 }
 
