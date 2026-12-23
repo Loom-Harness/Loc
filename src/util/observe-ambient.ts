@@ -64,7 +64,7 @@ export const SERVED_SUBJECT_MEMBERS: ReadonlySet<string> = new Set<ServedMember>
 ]);
 
 /** The read join points, as written. */
-export const READ_OBSERVE_EVENTS = ["onRead", "onDisclose"] as const;
+const READ_OBSERVE_EVENTS = ["onRead", "onDisclose"] as const;
 
 /** Does an `observe` member listing `events` run at a response?  The one
  *  question that tells a read observer from a write observer in the AST. */

@@ -11,6 +11,7 @@ import { entrySurface } from "../../plan/entry-surface.js";
 import {
   declaredReadObservers,
   hasReadObservers,
+  readObserverAppendTargets,
   readObserversAt,
   type ServedShape,
 } from "../../plan/read-observers.js";
@@ -22,9 +23,13 @@ import type {
   ReadObserverIR,
   SystemIR,
 } from "../../types/loom-ir.js";
-import { walkExprDeep, walkStmtExprsDeep, walkStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
-import { aggregatesByName, validateAppendTarget, validateObserverBody } from "./observe-checks.js";
+import {
+  aggregatesByName,
+  forEachObserverExpr,
+  validateAppendTarget,
+  validateObserverBody,
+} from "./observe-checks.js";
 
 // ---------------------------------------------------------------------------
 // `observe onRead | onDisclose [when <guard>] { … }`.
@@ -101,15 +106,8 @@ export function validateReadObservers(
       )
         report(diagMessage("loom.observe-read-body#subject", { owner, member: e.member }));
     };
-    walkExprDeep(observer.guard, visit);
-    const targets = new Set<string>();
-    for (const s of observer.body) {
-      walkStmtExprsDeep(s, visit);
-      walkStmtsDeep(s, (x) => {
-        if (x.kind === "append") targets.add(x.aggName);
-      });
-    }
-    for (const t of targets)
+    forEachObserverExpr(observer, visit);
+    for (const t of readObserverAppendTargets(observer))
       validateAppendTarget({ name: owner }, t, aggregates, at(observer), diags);
   }
   for (const d of sys?.deployables ?? []) {
@@ -176,14 +174,23 @@ function records(
  *  could name.  Reported once per field, however many entries serve it. */
 export function validateDisclosures(loom: LoomModel, diags: LoomDiagnostic[]): void {
   const seen = new Set<string>();
-  const report = (
-    code: "loom.disclosure-subject-unresolved" | "loom.disclosure-unnamed",
-    message: string,
-    source: string,
-  ): void => {
-    if (seen.has(message)) return;
+  const first = (message: string): boolean => {
+    if (seen.has(message)) return false;
     seen.add(message);
-    diags.push({ severity: "error", code, message, source });
+    return true;
+  };
+  const reportUnresolved = (message: string, source: string): void => {
+    if (first(message))
+      diags.push({
+        severity: "error",
+        code: "loom.disclosure-subject-unresolved",
+        message,
+        source,
+      });
+  };
+  const reportUnnamed = (message: string, source: string): void => {
+    if (first(message))
+      diags.push({ severity: "error", code: "loom.disclosure-unnamed", message, source });
   };
   for (const sys of loom.systems) {
     const all = sys.subdomains.flatMap((s) => s.contexts);
@@ -199,8 +206,7 @@ export function validateDisclosures(loom: LoomModel, diags: LoomDiagnostic[]): v
             const source = `${served.context}/${served.shape.name}`;
             if (f.manyRows && served.summary) reportSummary(f, field, served.summary, source);
             else if (!f.subject)
-              report(
-                "loom.disclosure-subject-unresolved",
+              reportUnresolved(
                 diagMessage("loom.disclosure-subject-unresolved", {
                   field,
                   owner: f.owner,
@@ -216,8 +222,7 @@ export function validateDisclosures(loom: LoomModel, diags: LoomDiagnostic[]): v
           const root =
             ctx.aggregates.find((a) => a.parts.some((p) => p.name === c.owner))?.name ?? c.owner;
           if (!records(ctx, { kind: "aggregate", name: root }, c)) continue;
-          report(
-            "loom.disclosure-unnamed",
+          reportUnnamed(
             diagMessage("loom.disclosure-unnamed#copy", {
               unit: c.unit,
               field: `${c.owner}.${c.field}`,
@@ -230,8 +235,7 @@ export function validateDisclosures(loom: LoomModel, diags: LoomDiagnostic[]): v
   }
 
   function reportSummary(f: DisclosedField, field: string, projection: string, source: string) {
-    report(
-      "loom.disclosure-unnamed",
+    reportUnnamed(
       diagMessage("loom.disclosure-unnamed", {
         projection,
         field,

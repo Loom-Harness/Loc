@@ -20,6 +20,7 @@ import type {
   ReadEventIR,
   ReadObserverIR,
 } from "../types/loom-ir.js";
+import { walkStmtsDeep } from "../util/walk.js";
 
 /** A shape an answer serves rows of. */
 export interface ServedShape {
@@ -45,6 +46,17 @@ export function hasReadObservers(
   ctx: Pick<BoundedContextIR, "readObservers" | "aggregates">,
 ): boolean {
   return declaredReadObservers(ctx).length > 0;
+}
+
+/** The aggregates `o` appends a row of, each once. */
+export function readObserverAppendTargets(o: ReadObserverIR): string[] {
+  const out = new Set<string>();
+  for (const root of o.body) {
+    walkStmtsDeep(root, (s) => {
+      if (s.kind === "append") out.add(s.aggName);
+    });
+  }
+  return [...out];
 }
 
 /** What an observer does, without where it was written or what brought it. */

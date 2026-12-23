@@ -1818,6 +1818,25 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
   deployable web { platform: web design: mantine targets: api ui: WebApp { C: api } port: 3001 }
 }`,
+  "loom.disclosure-subject-field": readAudit(`    aggregate Note has crud {
+      kind: string
+      text: string sensitive(phi) of kind mask unless currentUser.role == medic
+    }`),
+  // Two references, and nothing says which person the notes are about.
+  "loom.disclosure-subject-unresolved": readAudit(`    aggregate Person has crud { name: string }
+    aggregate Visit is disclosureAudited has crud {
+      patient: Person id
+      doctor: Person id
+      notes: string sensitive(phi) mask unless currentUser.role == medic
+    }`),
+  "loom.disclosure-unnamed": readAudit(`    aggregate Note is disclosureAudited has crud {
+      text: string sensitive(phi) mask unless currentUser.role == medic
+    }
+    response Copy { text: string }
+    queryHandler TextOf(id: Note id): Copy {
+      let n = Notes.get(id)
+      return Copy { text: exposed(n.text) }
+    }`),
   // A service calling the operation of an aggregate it was handed.
   "loom.domain-service-changes-aggregate": `
 system R {
@@ -3436,49 +3455,17 @@ system S { subdomain M { context C {
 storage pg { type: postgres }
 resource st { for: C, kind: state, use: pg }
 deployable d { platform: dotnet contexts: [C] dataSources: [st] serves: none port: 4000 } }`,
+  "loom.observe-mixed-join-points": repoOnly(`    aggregate Order has crud {
+      qty: int
+      observe onRead, onUpdate { let n = 1 }
+    }
+   `),
   "loom.observe-persisted-on-create": repoOnly(`    event Bumped is tenantOwned { by: int }
     aggregate Order has crud {
       qty: int
       observe onCreate { emit Bumped { by: persisted.qty } }
     }
    `),
-  "loom.observe-mixed-join-points": repoOnly(`    aggregate Order has crud {
-      qty: int
-      observe onRead, onUpdate { let n = 1 }
-    }
-   `),
-  "loom.observe-tags-misplaced": repoOnly(`    aggregate Order has crud {
-      qty: int
-      observe onRead(pii) { let n = 1 }
-    }
-   `),
-  "loom.observe-read-body": repoOnly(`    aggregate Order has crud {
-      qty: int
-      observe onRead when qty > 1 { let n = 1 }
-    }
-   `),
-  "loom.observe-read-unsupported": readAudit(
-    `    aggregate Note is readAudited has crud { text: string }`,
-  ),
-  // Two references, and nothing says which person the notes are about.
-  "loom.disclosure-subject-unresolved": readAudit(`    aggregate Person has crud { name: string }
-    aggregate Visit is disclosureAudited has crud {
-      patient: Person id
-      doctor: Person id
-      notes: string sensitive(phi) mask unless currentUser.role == medic
-    }`),
-  "loom.disclosure-subject-field": readAudit(`    aggregate Note has crud {
-      kind: string
-      text: string sensitive(phi) of kind mask unless currentUser.role == medic
-    }`),
-  "loom.disclosure-unnamed": readAudit(`    aggregate Note is disclosureAudited has crud {
-      text: string sensitive(phi) mask unless currentUser.role == medic
-    }
-    response Copy { text: string }
-    queryHandler TextOf(id: Note id): Copy {
-      let n = Notes.get(id)
-      return Copy { text: exposed(n.text) }
-    }`),
   "loom.observe-persistence-unsupported": `
 system P {
   subdomain D { context Orders has handlers {
@@ -3493,6 +3480,19 @@ system P {
   deployable d { platform: node { persistence: mikroorm } contexts: [Orders] dataSources: [st] port: 3000   serves: none
 }
 }`,
+  "loom.observe-read-body": repoOnly(`    aggregate Order has crud {
+      qty: int
+      observe onRead when qty > 1 { let n = 1 }
+    }
+   `),
+  "loom.observe-read-unsupported": readAudit(
+    `    aggregate Note is readAudited has crud { text: string }`,
+  ),
+  "loom.observe-tags-misplaced": repoOnly(`    aggregate Order has crud {
+      qty: int
+      observe onRead(pii) { let n = 1 }
+    }
+   `),
   // `OperationForm { of:, op: }` names no record, so every frontend targets the
   // page's route `:id` — on a route that declares none it submits an empty id.
   "loom.op-form-needs-route-id": `

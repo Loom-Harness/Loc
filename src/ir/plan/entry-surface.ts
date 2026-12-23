@@ -1313,6 +1313,35 @@ function readPoints(
       case "event-stream-let":
         if (answered.has(eventStreamUnionName(s.aggName)))
           add({ kind: "eventStream", context: host.name, aggregate: s.aggName });
+        return;
+      // Aggregate rows are the response record's own point, and the rest
+      // read no rows; a nested body is walked by the caller.
+      case "precondition":
+      case "requires":
+      case "emit":
+      case "factory-let":
+      case "repo-let":
+      case "expr-let":
+      case "assign":
+      case "repo-run":
+      case "op-call":
+      case "repo-delete":
+      case "resource-call":
+      case "domain-service-call":
+      case "fail":
+      case "not-found":
+      case "send":
+      case "for-each":
+      case "if-let":
+      case "if":
+      case "variant-match":
+      case "with-user":
+      case "with-tenant":
+        return;
+      default: {
+        const never: never = s;
+        return never;
+      }
     }
   };
   for (const s of handler.statements) walkWorkflowStmtsDeep(s, visit);

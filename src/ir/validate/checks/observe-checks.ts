@@ -72,7 +72,7 @@ export type ObserverBody = Pick<ObserverIR, "guard" | "body" | "origin">;
 type At<O> = (o: O) => Pick<LoomDiagnostic, "severity" | "source" | "origin">;
 
 /** Every expression of an observer: its guard, then its body. */
-function forEachObserverExpr(o: ObserverBody, visit: (e: ExprIR) => void): void {
+export function forEachObserverExpr(o: ObserverBody, visit: (e: ExprIR) => void): void {
   walkExprDeep(o.guard, visit);
   for (const s of o.body) walkStmtExprsDeep(s, visit);
 }
@@ -230,19 +230,24 @@ export function validateAppendTarget(
 ): void {
   const target = aggregates.get(targetName);
   if (!target) return;
-  const p = { aggregate: agg.name, target: targetName };
   if (!refusesAlways(target, "update") || !refusesAlways(target, "delete")) {
     diags.push({
       ...at,
       code: "loom.observe-body-effect",
-      message: diagMessage("loom.observe-body-effect#append-mutable", p),
+      message: diagMessage("loom.observe-body-effect#append-mutable", {
+        aggregate: agg.name,
+        target: targetName,
+      }),
     });
   }
   if (hasObservers(target)) {
     diags.push({
       ...at,
       code: "loom.observe-body-effect",
-      message: diagMessage("loom.observe-body-effect#append-observed", p),
+      message: diagMessage("loom.observe-body-effect#append-observed", {
+        aggregate: agg.name,
+        target: targetName,
+      }),
     });
   }
 }

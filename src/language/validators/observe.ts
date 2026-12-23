@@ -19,20 +19,18 @@ export function checkObserveJoinPoints(model: Model, accept: ValidationAcceptor)
     if (!isObserveDecl(node)) continue;
     const writes = node.events.filter((e) => !observesReads([e]));
     if (observesReads(node.events) && writes.length > 0) {
-      const code = "loom.observe-mixed-join-points";
-      accept("error", diagMessage(code, { writes: writes.join(", ") }), {
-        node,
-        property: "events",
-        code,
-      });
+      accept(
+        "error",
+        diagMessage("loom.observe-mixed-join-points", { writes: writes.join(", ") }),
+        { node, property: "events", code: "loom.observe-mixed-join-points" },
+      );
     }
     if (node.tags.length > 0 && node.events.some((e) => e !== "onDisclose")) {
-      const code = "loom.observe-tags-misplaced";
-      accept("error", diagMessage(code, { events: node.events.join(", ") }), {
-        node,
-        property: "tags",
-        code,
-      });
+      accept(
+        "error",
+        diagMessage("loom.observe-tags-misplaced", { events: node.events.join(", ") }),
+        { node, property: "tags", code: "loom.observe-tags-misplaced" },
+      );
     }
   }
 }
