@@ -4,7 +4,7 @@
 // WHY THIS EXISTS.  It used to be four independent copies of
 // `f.type.kind === "primitive" && f.type.name === "string"`, one per backend
 // (dotnet, python, java, elixir), each deciding for itself what the header may
-// carry.  Hono had no such filter and spread the decoded JSON wholesale.  So a
+// carry.  So a
 // `permissions: string[]` claim rode the header on node and was silently
 // discarded on the other four, leaving the field at its built-in EMPTY LIST —
 // which made every `requires currentUser.permissions.contains(…)` gate fail
@@ -47,7 +47,8 @@ export type DevClaimKind =
 //                              built-in value: that would turn "lacking the
 //                              claim" into the admin-shaped identity.
 //
-// Any other value (a wrong shape) keeps the built-in value, as before.
+// Any other value (a wrong shape) describes no principal either: node refuses
+// the request (401).  The frozen backends keep the claim's built-in value.
 
 /** One carried claim: its decode kind and whether it may be absent. */
 export interface DevClaimField {

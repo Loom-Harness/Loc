@@ -61,6 +61,15 @@ describe("Hono typed in-system api client", () => {
     expect(src).toContain(`process.env.${resourceEnvUrlVar("orders")}`);
   });
 
+  it("falls back to the callee's declared port, for a caller run outside compose", async () => {
+    const files = await emit(
+      SRC.replace("serves: OrdersApi port: 3000", "serves: OrdersApi port: 8080"),
+    );
+    expect(files.get("shipping_svc/platform/resources/api-clients.ts")).toContain(
+      'ordersBaseUrl = process.env.ORDERS_URL ?? "http://localhost:8080";',
+    );
+  });
+
   it("emits the callee's ABSOLUTE path, interpolating path params", async () => {
     const src = await client();
     // `/api/...` — not the router-relative `/{id}` the callee's own emitter

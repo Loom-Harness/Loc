@@ -107,11 +107,11 @@ describe("dev-stub claim mapper carries a declared string[] claim", () => {
     expect(src).not.toContain("maybe_put_list_claim(:seat");
   });
 
-  it("node still carries the array claim (the reference behaviour, unbroken)", async () => {
+  it("node lists the string and array claims, skips the int", async () => {
     const src = stubSource(await filesFor("node"), /dev-stub\.ts$/);
-    // Hono spreads the decoded JSON wholesale — no per-field arm to assert, so
-    // assert the spread itself is intact rather than inventing a filter here.
-    expect(src).toContain("JSON.parse(Buffer.from(injected");
+    expect(src).toContain('{ name: "id", list: false, optional: false }');
+    expect(src).toContain('{ name: "permissions", list: true, optional: false }');
+    expect(src).not.toContain('name: "seat"');
   });
 });
 
@@ -149,7 +149,6 @@ describe("dev-stub refuses a header that nulls a required claim", () => {
 
   it("node returns no principal", async () => {
     const src = stubSource(await filesFor("node"), /dev-stub\.ts$/);
-    expect(src).toContain('["id", "permissions"].some(');
-    expect(src).toContain("if (lacking) return null;");
+    expect(src).toContain("if (value === null) return optional;");
   });
 });
