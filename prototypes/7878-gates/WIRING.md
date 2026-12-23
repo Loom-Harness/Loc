@@ -23,7 +23,13 @@ same one on. The corpus fixture `exists-gate-in-transaction` stays green in ever
 
 ## One shape for every function
 
-`await shipOrder(caller, db, order, "DHL")`: the caller, then the handle, then the row,
+`await orders.save(await shipOrder(caller, db, order, "DHL"))`. An act returns the row
+`save` takes (`ChangedOrder`); a `LoadedOrder` is not saved as it is, so a forgotten
+`await` does not compile. On a second act on the same row it does, and `save` refuses
+the row when it runs. An act that answers returns `{ row, result }`. No generated body
+of the corpus saves a row no operation ran on; W4 keeps each save beside its act.
+
+The arguments are the same for every act: the caller, then the handle, then the row,
 always awaited, whether or not the gate needs them today (ARCHLEAD's ruling on the
 hand-written handler contract). A gate the model gains later changes no call. An act
 that reads no user takes any caller, nobody included, so `ctx.caller` and `ctx.db` are
