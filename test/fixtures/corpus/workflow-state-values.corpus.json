@@ -1,5 +1,14 @@
 {
   "title": "a value object, `Money` and an optional `money` in a workflow's state are stored and read back, and a `create` reads the signed-in caller",
   "doc": "workflow",
-  "backends": ["node"]
+  "backends": [
+    "node"
+  ],
+  "apiCaller": {
+    "//": "The workflow routes the fixture runs; same not-lifted workflow-route class.",
+    "unattributed": [
+      "api.ship.run (no such aggregate)",
+      "api.sign.run (no such aggregate)"
+    ]
+  }
 }

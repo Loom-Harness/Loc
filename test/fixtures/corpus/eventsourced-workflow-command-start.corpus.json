@@ -1,5 +1,13 @@
 {
   "title": "a command-started `create` on a `persistedAs: eventLog` workflow appends the events it emits, and the instance folds them",
   "doc": "workflow",
-  "backends": ["node"]
+  "backends": [
+    "node"
+  ],
+  "apiCaller": {
+    "//": "The workflow routes the fixture runs; same not-lifted workflow-route class.",
+    "unattributed": [
+      "api.tally.run (no such aggregate)"
+    ]
+  }
 }

@@ -104,6 +104,11 @@ system IdempotentCreate {
     expect(api.intake.run({ key: "i", customer: "Ann" })).toBe("Ann")
     expect(api.intake.run({ key: "i", customer: "Bob" })).toBe("Ann")
     expect(api.orders.all().items.length).toBe(4)
+
+    // The aggregate's own generated routes.
+    let order = api.orders.create({ key: "g", customer: "Cy" })
+    api.orders.annotate(order, { text: "x" })
+    expect(api.orders.getById(order).note).toBe("x")
   }
 }
 
