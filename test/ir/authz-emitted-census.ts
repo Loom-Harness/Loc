@@ -38,6 +38,7 @@
 // over `generateSystems` output — no boot, no docker.
 
 import { maskedReadPredicates } from "../../src/ir/enrich/mask-taint.js";
+import { polymorphicReadFor } from "../../src/ir/enrich/read-scope.js";
 import { resolveRoute } from "../../src/ir/plan/route-handler.js";
 import { pagedReturn } from "../../src/ir/stdlib/generics.js";
 import {
@@ -54,6 +55,7 @@ import { tableOwnerName } from "../../src/ir/util/inheritance.js";
 import { lifecycleGates } from "../../src/ir/util/op-gates.js";
 import { principalTerm } from "../../src/ir/util/principal-term.js";
 import { projectionSourceContext } from "../../src/ir/util/projection-source.js";
+import { queryProjectionArm } from "../../src/ir/util/query-projection-arm.js";
 import { responseWireFor } from "../../src/ir/util/response-wire.js";
 import {
   walkExprChildren,
@@ -123,6 +125,9 @@ export interface ReadFact {
    *  this.owner == currentUser.id`).  Not a capability filter, so no
    *  `ignoring` clause can lift it. */
   readonly own?: FilterFact;
+  /** An abstract base's row read: its concretes' repositories hold the sites,
+   *  each covered under its own aggregate. */
+  readonly onConcretes?: boolean;
 }
 
 export interface AggFacts {
@@ -208,10 +213,21 @@ function contextFacts(ctx: BoundedContextIR, contexts: readonly BoundedContextIR
         })),
     ];
     // A projection in any context reads `agg` when its source's HOME is `ctx`.
+    // One over an abstract base reads every concrete of the base's polymorphic
+    // read through that concrete's own repository.
+    const readsThrough = new Set<string | undefined>([
+      agg.name,
+      ...ctx.aggregates
+        .filter((base) =>
+          polymorphicReadFor(base, ctx.aggregates)?.variants.some((v) => v.aggregate === agg.name),
+        )
+        .map((base) => base.name),
+    ]);
     const projections: ReadFact[] = contexts
       .flatMap((host) =>
         (host.projections ?? []).filter(
-          (p) => p.query?.source === agg.name && projectionSourceContext(p, host, contexts) === ctx,
+          (p) =>
+            readsThrough.has(p.query?.source) && projectionSourceContext(p, host, contexts) === ctx,
         ),
       )
       .map((p) => ({
@@ -221,6 +237,7 @@ function contextFacts(ctx: BoundedContextIR, contexts: readonly BoundedContextIR
           bypassCaps: p.query?.bypassCaps ?? [],
         },
         own: ownPredicate(p.query?.filter),
+        onConcretes: agg.isAbstract === true && queryProjectionArm(p) === "repository",
       }));
     const ownPrincipal = [...finds, ...projections].some((r) => r.own);
     if (filters.length === 0 && !writeScope && !ownPrincipal) continue;
@@ -1389,6 +1406,13 @@ export function uncoveredReads(
   for (const agg of facts) {
     const mine = sites.filter((s) => s.aggregate === agg.name);
     for (const r of [...agg.finds, ...agg.projections]) {
+      if (r.onConcretes) {
+        const concretes = facts.filter(
+          (f) => !f.abstract && f.projections.some((x) => x.name === r.name),
+        );
+        if (concretes.length === 0) out.push(`${agg.name}.${r.name}`);
+        continue;
+      }
       if (!mine.some((s) => s.read === r.name)) out.push(`${agg.name}.${r.name}`);
     }
     if (

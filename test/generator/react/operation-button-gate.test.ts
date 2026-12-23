@@ -199,3 +199,43 @@ system Helpdesk {
     expect((comp.match(BIND) ?? []).length).toBe(1);
   });
 });
+
+describe("react scaffolded delete button", () => {
+  const app = (policy: string): string => `
+system Shop {
+  roles { manager }
+  user { id: string role: string }
+  auth { enforcement: opt  oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
+  subdomain Sales {
+    context Sales has handlers {
+      aggregate Order is optimisticallyConcurrent, has crud${policy} { code: string }
+    }
+  }
+  api SalesApi has routes(of: Sales)
+  ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { }
+  storage primary { type: postgres }
+  resource st { for: Sales, kind: state, use: primary }
+  deployable api { platform: node contexts: [Sales] dataSources: [st] serves: SalesApi auth: required port: 3000 }
+  deployable web { platform: web design: shadcn targets: api ui: Web port: 3001 auth: ui }
+}
+language D { term Order { plural: Orders } }
+`;
+  const detail = async (src: string): Promise<string> =>
+    find(await generateSystemFiles(src), "web/src/pages/orders/detail.tsx");
+
+  it("is on the Detail page of an aggregate the api can delete", async () => {
+    const page = await detail(app(""));
+    expect(page).toContain('data-testid="orders-destroy"');
+    expect(page).not.toContain("currentUser");
+  });
+
+  it("is hidden from a caller the delete's `requires` refuses", async () => {
+    const src = app("(requires: Managers)").replace(
+      "context Sales has handlers {",
+      "context Sales has handlers {\n      policy Managers(): bool = currentUser.role == manager",
+    );
+    expect(await detail(src)).toMatch(
+      /currentUser\.role === "manager"\)?\s*\?[\s\S]*orders-destroy/,
+    );
+  });
+});

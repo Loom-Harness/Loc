@@ -1939,6 +1939,21 @@ subdomain Core { tenancy using Org { membership using Member(manage: membersMana
 { "username": "demo-role-clerk", "email": "demo-role-clerk@example.com", "emailVerified": true }
 ```
 
+**A second tenant.** With `tenancy using`, a stack whose backends are all node
+also seeds a second organization and its user `demo-other` (no permission), so
+one tenant's isolation from another can be tried and tested. Like the first demo
+tenant it exists only in the dev stack: the row is in the `loomDemoTenant` seed
+dataset, which only the generated compose names.
+
+**A `test e2e … as { … }` principal signs in as the dev-realm user that carries
+those claims** (the first one, `demo` before the others), by password grant.
+`E2E_PRINCIPAL_TOKENS` wins when set; claims no user carries fail the test with
+the claims and the realm's users.
+
+```ddd
+as { tenantId: "00000000-0000-4000-8000-00000000de41" }   // demo-other
+```
+
 **The generated e2e suite mints its own token.** When a backend is
 `auth: required`, every test first asks the bundled realm for a token by
 password grant (the `demo` user) and sends it as the bearer, so

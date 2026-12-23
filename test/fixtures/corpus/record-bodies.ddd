@@ -1,0 +1,81 @@
+// A route reads a whole record off its body: a `payload`, a list of records and
+// a named union on its tagged `type` wire.
+//
+// A record construction may leave an optional field out: the field travels as
+// an explicit `null`, in a payload, a response, an error and a value object.
+system RecordBodies {
+  subdomain Shop {
+    context Stock has handlers {
+      error OutOfStock { code: string, retryAfter: int? }
+      valueObject Slot { aisle: string, shelf: int? }
+      payload Reserved { code: string, left: int, note: string?, slot: Slot? }
+      // `Price` is carried only by a return type, never by a field of `Item`.
+      valueObject Price { amount: money }
+      response Shelf { slot: Slot, note: string?, price: Price? }
+      payload Add { item: Item id, qty: int, price: Price? }
+      payload Drop { item: Item id }
+      payload Change = Add or Drop or Price
+      queryHandler Added(e: Add): int {
+        return match { e.qty > 0 => e.qty, else => 0 }
+      }
+      queryHandler Listed(es: Add[]): int { return es.count }
+      queryHandler Changed(e: Change): int { return 1 }
+      queryHandler ChangedAll(es: Change[]): int { return es.count }
+      aggregate Item is optimisticallyConcurrent {
+        code: string
+        create(code: string) { code := code }
+        operation hold(): Reserved or OutOfStock { return Reserved { code: code, left: 1 } }
+        operation place(): Shelf or OutOfStock { return Shelf { slot: Slot { aisle: code } } }
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop) {
+    httpStatus OutOfStock -> 409
+    route POST "/added" -> Stock.Added
+    route POST "/listed" -> Stock.Listed
+    route POST "/changed" -> Stock.Changed
+    route POST "/changed_all" -> Stock.ChangedAll
+  }
+  storage primary { type: postgres }
+  resource stockState { for: Stock, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Stock]
+    dataSources: [stockState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a whole record on the way in, and its omitted fields on the way out" against d {
+    let item = api.items.create({ code: "A" })
+    expect(api.items.getById(item).code).toBe("A")
+    expect(api.items.all().items.length).toBe(1)
+
+    // Records off the body.
+    expect(api.stock.added({ item: item.id, qty: 4 })).toBe(4)
+    expect(api.stock.listed([{ item: item.id, qty: 1 }, { item: item.id, qty: 2 }])).toBe(2)
+    expect(api.stock.changed({ type: "Add", item: item.id, qty: 7 })).toBe(1)
+    expect(api.stock.changedAll([{ type: "Drop", item: item.id }, { type: "Price", amount: money("2.00") }])).toBe(2)
+    expect(api.stock.changed({ type: "Add", item: item.id })).toThrow(422)
+    expect(api.stock.added({ item: item.id })).toThrow(422)
+    // A value object inside a record is validated too.
+    expect(api.stock.added({ item: item.id, qty: 1, price: 5 })).toThrow(422)
+    expect(api.stock.changed({ type: "Move", item: item.id })).toThrow(422)
+
+    // Omitted optional fields are on the wire, holding null.
+    let held = api.items.hold(item)
+    expect(held.type).toBe("Reserved")
+    expect(held.left).toBe(1)
+    expect(held.note).toBeNull()
+    expect(held.slot).toBeNull()
+    let placed = api.items.place(item)
+    expect(placed.slot.aisle).toBe("A")
+    expect(placed.slot.shelf).toBeNull()
+    expect(placed.note).toBeNull()
+    expect(placed.price).toBeNull()
+  }
+}
+
+language Domain {
+  term Item { plural: Items }
+}

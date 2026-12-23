@@ -6,7 +6,7 @@
 // connection wiring compile against the real @mikro-orm/* types.
 //
 // Exercises the supported v1 surface: scalar (string/int/bool/datetime), enum,
-// value-object, single id-ref, optional fields, scalar / enum / id-ref find
+// value-object, `File` (a JSONB `FileRef` property, written and hydrated), single id-ref, optional fields, scalar / enum / id-ref find
 // predicates, plus a context `retrieval` query bundle (where + sort + call-site
 // page → a `run<Name>` repository method, DEBT-17).
 
@@ -29,6 +29,7 @@ system MikroNode {
         placedAt:   datetime
         quantity:   int
         note:       string?
+        invoice:    File?
       }
 
       criterion CustomersByName(name: string) of Customer = this.name == name
@@ -48,12 +49,15 @@ system MikroNode {
 
   storage pg { type: postgres }
 
+  storage uploads { type: localDisk }
+
   resource ordersState { for: Orders, kind: state, use: pg }
+  resource ordersFiles { for: Orders, kind: objectStore, use: uploads }
 
   deployable api {
     platform: node { persistence: mikroorm }
     contexts: [Orders]
-    dataSources: [ordersState]
+    dataSources: [ordersState, ordersFiles]
     serves: OrdersApi
     port: 8080
   }

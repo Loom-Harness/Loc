@@ -445,14 +445,19 @@ export function lowerToDrizzle(
       const assoc = owner
         ? associationsOf(owner).find((x) => x.fieldName === fieldName)
         : undefined;
-      const arg = renderValue(e.args[0]!);
+      // A bound value, or a column of an enclosing `exists … as <row>`.
+      const arg = renderValue(e.args[0]!) ?? renderColumnRef(e.args[0]!);
       if (!assoc || arg === null) return null;
       const joinConst = joinTableConstName(assoc);
       const ownerCol = joinColumnName(assoc.ownerFk);
       const targetCol = joinColumnName(assoc.targetFk);
       ops.add("inArray");
       ops.add("eq");
-      return `inArray(schema.${tableName}.id, this.db.select({ id: schema.${joinConst}.${ownerCol} }).from(schema.${joinConst}).where(eq(schema.${joinConst}.${targetCol}, ${arg})))`;
+      ops.add("sql");
+      // A `sql` subquery, not `db.select(…)`: the predicate is also rendered
+      // where no repository handle is in scope (a reified criterion function,
+      // the `db/read-scopes` helpers).
+      return `inArray(schema.${tableName}.id, sql\`(select \${schema.${joinConst}.${ownerCol}} from \${schema.${joinConst}} where \${eq(schema.${joinConst}.${targetCol}, ${arg})})\`)`;
     }
     // A bool-returning queryable intrinsic standing alone in a boolean
     // position (`filter this.code.startsWith(p)`).  Its SQL snippet already

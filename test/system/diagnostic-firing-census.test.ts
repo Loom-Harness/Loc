@@ -1027,6 +1027,14 @@ system S {
     aggregate Thing has crud { name: string }
   } }
 }`,
+  "loom.auth-ui-missing": `
+system P {
+  user { id: string }
+  subdomain D { context Orders { aggregate Order { total: int } } }
+  ui W { }
+  deployable api { platform: node contexts: [Orders] auth: required port: 3000 serves: none }
+  deployable web { platform: web design: mantine targets: api ui: W port: 3001 }
+}`,
   "loom.bare-statement-invalid": orderOps("operation p() { name }"),
   // A property block's clauses come in any order; a repeated or absent one is
   // reported, and a block mixing commas with none is warned.
@@ -3968,6 +3976,24 @@ system S {
   deployable d { platform: node, contexts: [Billing], dataSources: [st], serves: A, port: 4000 }
 }`,
   "loom.precondition-not-bool": orderOps("operation p() { precondition name }"),
+  // A projection over an abstract aggregate no concrete extends: it has no
+  // polymorphic read, so there is no repository to read it through.
+  "loom.projection-abstract-source-unsupported": `
+system S {
+  subdomain Sales { context Orders has handlers {
+    abstract aggregate Unit { code: string }
+    projection Codes {
+      code: string
+      from Unit as u
+      select code = u.code
+    }
+  } }
+  api Api has routes(of: Sales)
+  storage pg { type: postgres }
+  resource st { for: Orders, kind: state, use: pg, inheritanceUsing: { Unit: sharedTable } }
+  deployable d { platform: node contexts: [Orders] dataSources: [st] serves: Api port: 3000 }
+}`,
+
   // A running total over an optional field with nothing to start from.
   "loom.projection-accumulate-optional": `
 system AccumOptional {
@@ -4859,6 +4885,21 @@ system S {
     "    } }\n" +
     "}",
 
+  // A route reads an event off a public request body.
+  "loom.route-param-undecodable": `
+system S {
+  subdomain M { context C has handlers {
+    aggregate P has crud { name: string }
+    event Renamed { p: P id }
+    queryHandler OnRenamed(e: Renamed): string extern;
+  } }
+  api A has routes(of: M) {
+    route POST "/e" -> C.OnRenamed
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 8080 }
+}`,
   // A reply block on a route whose handler returns no declared record.
   "loom.route-reply": `
 system S {

@@ -21,10 +21,28 @@
 //
 // Both halves exist only when the compose stack bundles the dev Keycloak.
 
+import { backendPlatformNames, factsFor } from "../../platform/metadata.js";
 import type { SystemIR } from "../types/loom-ir.js";
 
 /** The demo tenant's id — a fixed, valid (v4-shaped) uuid, obviously synthetic. */
 export const DEMO_TENANT_ID = "00000000-0000-4000-8000-00000000de40";
+
+/** A second demo tenant and its user, so a stack can show that one tenant does
+ *  not read another's rows.  Same two halves as the first one: a registry row
+ *  in {@link DEMO_TENANT_DATASET} and a realm user whose tenancy claim names
+ *  it.  The user holds no permission. */
+export const DEMO_OTHER_TENANT_ID = "00000000-0000-4000-8000-00000000de41";
+export const DEMO_OTHER_USER = "demo-other";
+
+/** True when no backend of the system is a frozen target: what the dev stack
+ *  offers beyond the frozen backends' shape (a second demo tenant, the
+ *  `keycloak.localhost` issuer, per-principal test tokens) applies only then. */
+export function hasOnlyLiveBackends(sys: Pick<SystemIR, "deployables">): boolean {
+  const backends = new Set(backendPlatformNames());
+  return !sys.deployables.some(
+    (d) => backends.has(d.platform) && factsFor(d.platform)?.frozen === true,
+  );
+}
 
 /** The seed dataset carrying the demo tenant's registry row. */
 export const DEMO_TENANT_DATASET = "loomDemoTenant";

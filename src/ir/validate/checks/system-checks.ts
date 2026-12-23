@@ -35,6 +35,7 @@ export {
   validateStampSupport,
 } from "./principal-guard-checks.js";
 export {
+  validateAbstractProjectionSources,
   validateColumnlessProjectionSources,
   validateCrossContextRepositoryProjections,
   validateDocumentAggregationFilters,
