@@ -72,12 +72,30 @@ export async function orgSwitchProbe(open, origin) {
     // Exactly her own two: no one else's membership is listed.
     if (mine.slice().sort().join() !== "Acme,Globex") fail(`ann: "Your orgs" lists ${mine}`);
     if ((await page.getByTestId("org-switch-support").count()) !== 0) fail("ann: a support section is shown");
+    // A link to a link-only route names no tenant before one is chosen.
+    const where = async () => {
+      const href = await page.getByRole("link", { name: "Where" }).getAttribute("href");
+      // Followed as a browser follows it: no tenant header, the session only.
+      const res = await page.request.get(new URL(href, origin).href, { maxRedirects: 0 });
+      return { href, status: res.status(), location: res.headers().location };
+    };
+    const atHome = await where();
+    if (atHome.href.includes("tenant=") || atHome.location !== "/seen/acme-note")
+      fail(`ann: the link at home is ${JSON.stringify(atHome)}`);
     seen.length = 0;
     await page.getByTestId("org-switch-mine").filter({ hasText: "Globex" }).click();
     await waitText(page, "globex-note", "ann in Globex");
     await absent(page, "acme-note", "ann in Globex");
     if (!seen.length || seen.some((h) => h.tenant !== TENANT.globex || h.reason !== undefined))
       fail(`ann: wrong headers in Globex: ${JSON.stringify(seen)}`);
+    const inGlobex = await where();
+    if (!inGlobex.href.includes(`tenant=${TENANT.globex}`) || inGlobex.location !== "/seen/globex-note")
+      fail(`ann: the link in Globex is ${JSON.stringify(inGlobex)}`);
+    // Any other route ignores the parameter: the header alone names the tenant.
+    const listed = await page.request.get(`${origin}/api/notes?tenant=${TENANT.globex}`);
+    const titles = JSON.stringify(await listed.json());
+    if (!titles.includes("acme-note") || titles.includes("globex-note"))
+      fail(`ann: a list read took \`tenant\` from the query: ${titles}`);
     // Per tab: a reload stays in the chosen tenant.
     await page.reload();
     await waitText(page, "globex-note", "ann after a reload");

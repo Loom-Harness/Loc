@@ -740,6 +740,23 @@ a `path` source is refused (`loom.ui-org-switch-path-tenant`). A switcher whose
 argument names the wrong route is `loom.ui-org-switch-source`, and two that
 disagree are `loom.ui-org-switch-conflict`.
 
+**Links.** A link sends no header, so a link to a link-only route (one that
+answers a raw body or a redirect) carries the tab's tenant as the `tenant`
+query parameter, and the node backend reads it on those routes in place of
+`x-org-context`. Membership still decides entry; a tenant entered without one
+needs a reason, which a link cannot send, so the request answers 400. Every
+other route ignores the parameter. A route may not bind its own `tenant` query
+parameter (`loom.route-tenant-param-reserved`), and a frozen backend refuses the
+link.
+
+```ddd
+Anchor { "Export", href: SalesApi.exportOrders(since: d) }
+```
+
+```tsx
+<a href={tenantHref(`${API_BASE_URL}/orders.csv?${new URLSearchParams({ "since": String(d) })}`)}>Export</a>
+```
+
 ## `has scaffold(...)`
 
 `ui WebApp has scaffold(aggregates: [Order]) { … }` is compile-time sugar that synthesises full pages from the domain. Its four parameters are reference lists — `subdomains:`, `contexts:`, `aggregates:`, `workflows:` — and the top-level macro just fans out to `scaffoldSubdomain` / `scaffoldContext` / `scaffoldAggregate` / `scaffoldWorkflow` (so `unfold` drills in one level at a time). An unknown or mistyped argument is a `loom.macro-arg-*` error. Per aggregate it emits three pages with **walker-stdlib bodies identical to hand-written ones** (`unfold` on a scaffolded page ejects real `.ddd`):

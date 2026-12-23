@@ -123,4 +123,38 @@ describe("OrgSwitch", () => {
       "loom.target-frozen-unsupported",
     );
   });
+
+  // A link-only route (a redirect) reads the tab's tenant from the query.
+  const redirect = (wire: string, platform = "node") =>
+    model({
+      switcher: `${good}, Anchor { "Where", href: PeopleApi.whereOrg() }`,
+      extraApi: "",
+    })
+      .replace(
+        "context People has handlers {",
+        `context People has handlers {
+      response Seen { url: string }
+      query WhereOrg { q: string? }
+      queryHandler WhereOrg(q: WhereOrg): Seen { return Seen { url: "/x" } }`,
+      )
+      .replace(
+        'route GET "/orgs/search" send People.SearchOrgs',
+        `route GET "/orgs/search" send People.SearchOrgs
+    httpStatus WhereOrg -> 302
+    route GET "/orgs/where" send People.WhereOrg { q: query "${wire}" } reply { url: header "Location" }`,
+      )
+      .replace("platform: node,", `platform: ${platform},`);
+
+  it("accepts a link to a link-only route", async () => {
+    expect(await errors(redirect("q"))).toEqual([]);
+  });
+
+  it("refuses a link-only route that binds its own `tenant` query parameter", async () => {
+    expect(await codes(redirect("tenant"))).toContain("loom.route-tenant-param-reserved");
+  });
+
+  it("refuses the link where the backend does not read the parameter", async () => {
+    const found = await errors(redirect("q", "dotnet"));
+    expect(found.map((d) => d.message).join("\n")).toContain("names its tenant in the query");
+  });
 });

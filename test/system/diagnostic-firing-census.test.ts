@@ -4965,6 +4965,20 @@ system S {
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 8080 }
 }`,
+  "loom.route-tenant-param-reserved": orgSwitchSystem(ORG_SWITCH, "user.tenantId")
+    .replace(
+      'route GET "/orgs/search" send People.SearchOrgs',
+      `route GET "/orgs/search" send People.SearchOrgs
+    httpStatus WhereOrg -> 302
+    route GET "/orgs/where" send People.WhereOrg { tenant: query "tenant" } reply { url: header "Location" }`,
+    )
+    .replace(
+      "context People has handlers {",
+      `context People has handlers {
+      response Seen { url: string }
+      query WhereOrg { tenant: string? }
+      queryHandler WhereOrg(q: WhereOrg): Seen { return Seen { url: "/x" } }`,
+    ),
   // A cross-aggregate invariant that reads through a repository.  It validated
   // clean and emitted `Technicians.get(...)` into the per-instance floor —
   // TS2304 on hono, the same unresolvable symbol on .NET/java, and on elixir the
