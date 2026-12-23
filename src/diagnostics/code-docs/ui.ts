@@ -38,6 +38,7 @@ export const anchors: Readonly<Record<string, string>> = {
   // --- src/language/validators/traceability.ts (M-T9.56 drain) ------------
   "loom.ui-multi-backend-unsupported": "15-ui-pages-structure.md#ui-block--deployable-binding",
   "loom.ui-aggregate-unserved": "15-ui-pages-structure.md#ui-block--deployable-binding",
+  "loom.ui-instance-view-of": "16-ui-walker-primitives.md#instanceview--a-workflow-instances-state",
   "loom.ui-read-api-shaped": "16-ui-walker-primitives.md#queryview--async-data-branching",
   "loom.ui-read-unresolved": "16-ui-walker-primitives.md#queryview--async-data-branching",
   "loom.bindable-input-value-arg":

@@ -481,6 +481,11 @@ export const messages = {
     `404s.  Expose it: add \`pagedRoute(of: <read>)\` (or a \`route GET … -> <handler>\` ` +
     `with no path tokens) to an api the backend \`serves:\`.  (Feliz and Flutter do not ` +
     `reach these reads yet; read the aggregate's \`all\` there.)`,
+  "loom.ui-instance-view-of": (p: { site: unknown }) =>
+    `${p.site}: \`InstanceView\` shows the state of one workflow instance, so its \`of:\` names an ` +
+    `api read that answers one: \`InstanceView { of: SalesApi.getShipInstance(id: id) }\`.  That ` +
+    `read is a query handler returning \`Ship.instance(…)\`, routed by the api; \`has handlers\` ` +
+    `and \`has routes(of: …)\` write both.  Show any other read with \`QueryView\`.`,
   "loom.ui-read-api-shaped": (p: { primitive: unknown; spelling: unknown }) =>
     `\`${p.primitive} { of: ${p.spelling} }\` reads an aggregate or a workflow's instances by name, ` +
     `which this ui's target does not render.  A page there reads an api: \`SalesApi.listOrders(…)\`, ` +
