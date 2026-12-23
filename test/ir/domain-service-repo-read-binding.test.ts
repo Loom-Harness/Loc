@@ -37,7 +37,7 @@ const OWNER: TypeIR = { kind: "entity", name: "Owner", declKind: "aggregate" };
 const SRC = `
 system RosterSys {
   subdomain Fleet { context Fleet has handlers {
-    aggregate Owner has crud { tier: string  label: string  unique (tier) }
+    aggregate Owner is optimisticallyConcurrent, has crud { tier: string  label: string  unique (tier) }
 
     criterion InTier(tier: string) of Owner = this.tier == tier
     retrieval TopOwners of Owner { where InTier("gold") }

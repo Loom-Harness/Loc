@@ -5,7 +5,7 @@
 // tick or to a `crossTenant` event.  It runs as the system principal with no
 // tenant, so tenant work — creating a tenant-owned row, raising a tenant
 // event, sending a command that does either — has no tenant to run in.  It does that work only
-// inside a `with organizationContext.org = o.tenantId { … }` block, whose body runs as the
+// inside a `with currentTenant = o.tenantId { … }` block, whose body runs as the
 // system principal of row `o`'s tenant:
 //
 //   - a registry row (the tenant registry) is its own tenant — `o.id`;
@@ -128,7 +128,7 @@ export function sendIsTenantFree(
         case "domain-service-call":
         case "instance-let":
         case "projection-let":
-        case "with-org":
+        case "with-tenant":
         case "with-user":
           need(false);
           return;
@@ -158,7 +158,7 @@ export function sendIsTenantFree(
   return free;
 }
 
-/** True when the event `name` carries no org under `sys` (`eventOrg`) — found
+/** True when the event `name` carries no tenant under `sys` (`eventOrg`) — found
  *  in `ctx` first, then in any context of `sys`. */
 export function isCrossTenantEvent(
   name: string,

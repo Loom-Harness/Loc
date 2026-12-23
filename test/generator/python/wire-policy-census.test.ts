@@ -90,7 +90,7 @@ const WAIVERS: { file: string; line: string; reason: string }[] = [
     file: "src/generator/python/auth-emit.ts",
     line: "*",
     reason:
-      "the auth surface (OIDC callback/refresh, dev-claims header, org-context switch, 401) is its own contract (docs/auth.md), not a request-input refusal",
+      "the auth surface (OIDC callback/refresh, dev-claims header, current-tenant switch, 401) is its own contract (docs/auth.md), not a request-input refusal",
   },
   {
     file: "src/generator/python/index.ts",

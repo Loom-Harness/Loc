@@ -33,7 +33,7 @@ system Helpdesk {
       event SlaBreached { ticket: Ticket id, priority: Priority }
       event SlaTick { sweep: SlaSweep id, at: datetime }
 
-      aggregate SlaSweep {
+      aggregate SlaSweep is optimisticallyConcurrent {
         at: datetime
       }
       channel Ticks { carries: SlaTick  retention: ephemeral }
@@ -70,7 +70,7 @@ system Helpdesk {
         }
       }
 
-      aggregate Customer has crud(requires: AgentOnly) {
+      aggregate Customer is optimisticallyConcurrent, has crud(requires: AgentOnly) {
         name: string
         email: string
         company: string?
@@ -79,7 +79,7 @@ system Helpdesk {
         unique (email)
       }
 
-      aggregate Agent has crud(requires: AgentOnly) {
+      aggregate Agent is optimisticallyConcurrent, has crud(requires: AgentOnly) {
         name: string
         email: string
         active: bool = true
@@ -87,7 +87,7 @@ system Helpdesk {
         unique (email)
       }
 
-      aggregate Ticket is auditable {
+      aggregate Ticket is timestamped, attributed, optimisticallyConcurrent {
         number: string
         subject: string
         description: string

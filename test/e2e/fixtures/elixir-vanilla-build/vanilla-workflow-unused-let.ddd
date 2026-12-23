@@ -22,7 +22,7 @@ system Catalog {
   subdomain Core {
     context Shop has handlers {
       event Resolved { label: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
       }
       criterion Locate(ref: string) of Order = this.customerId == ref

@@ -14,7 +14,7 @@ import { generateSystemFiles } from "../_helpers/index.js";
 const SOURCE = `system Shop {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         carrier: string = ""
         operation consign(c: string) { carrier := c }

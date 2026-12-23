@@ -16,7 +16,7 @@ const sys = (body: string): string => `
   system Pad {
     subdomain D {
       context C has handlers {
-        aggregate Note is versioned has crud {
+        aggregate Note is optimisticallyConcurrent has crud {
           text: string
           operation retitle(text: string) { text := text }
         }

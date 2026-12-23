@@ -35,8 +35,8 @@ describe("`has sharing` macro", () => {
     const aggs = new Map(
       [...AstUtils.streamAllContents(model)].filter(isAggregate).map((a) => [a.name, a]),
     );
-    expect(tagsOf(aggs.get("Doc")!)).toEqual(["tenantOwned", "shareable", "versioned"]);
-    expect(tagsOf(aggs.get("DocShare")!)).toEqual(["tenantOwned", "versioned"]);
+    expect(tagsOf(aggs.get("Doc")!)).toEqual(["tenantOwned", "shareable"]);
+    expect(tagsOf(aggs.get("DocShare")!)).toEqual(["tenantOwned"]);
   });
 
   it("is refused without a `tenancy by`", async () => {

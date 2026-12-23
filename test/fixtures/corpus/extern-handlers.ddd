@@ -9,7 +9,7 @@
 system ExternHandlerSys {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: string
         status: string
       }

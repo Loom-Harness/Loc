@@ -40,7 +40,7 @@ describe("unknown-type hint candidates are declared types, not every named node"
     const { errors } = await parseString(`
       system S {
         context C {
-          aggregate A has crud { occurredOn: moment  name: string }
+          aggregate A is optimisticallyConcurrent, has crud { occurredOn: moment  name: string }
         }
         ui U has scaffold(contexts: [C]) { }
         storage primary { type: postgres }

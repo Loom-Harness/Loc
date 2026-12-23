@@ -56,7 +56,7 @@ describe("keyword-named fields are readable via postfix `.` (BUG-004)", () => {
   it("reads the paged envelope's `page` member (M-T1.3 Defect B)", async () => {
     const { ok, err } = await parsesClean(`system S {
       subdomain D { context C has handlers {
-        aggregate A { name: string }
+        aggregate A is optimisticallyConcurrent { name: string }
       } }
       api Api has routes(of: D)
       ui U {

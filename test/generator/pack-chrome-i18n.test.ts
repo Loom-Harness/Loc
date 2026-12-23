@@ -565,11 +565,11 @@ describe("pack-chrome i18n — select placeholder", () => {
       subdomain Sales {
         context Orders has handlers {
           enum Tier { Bronze, Silver }
-          aggregate Customer has crud {
+          aggregate Customer is optimisticallyConcurrent, has crud {
             name: string
             derived display: string = this.name
           }
-          aggregate Order has crud { customer: Customer id  tier: Tier }
+          aggregate Order is optimisticallyConcurrent, has crud { customer: Customer id  tier: Tier }
         }
       }
       api SalesApi has routes(of: Sales)

@@ -25,8 +25,8 @@ system Mem {
       aggregate Member is tenantOwned { }`
           : ""
       }
-      aggregate Account audited is tenantOwned has crud { label: string }
-      aggregate Loose audited has crud { label: string }
+      aggregate Account is changeAudited, tenantOwned has crud { label: string }
+      aggregate Loose is changeAudited has crud { label: string }
     }
   }
   api MemApi has routes(of: Core)

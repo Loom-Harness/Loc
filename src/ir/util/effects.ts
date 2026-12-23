@@ -137,7 +137,7 @@ function collectStmtEffects(st: WorkflowStmtIR, scope: readonly EffectScopeIR[],
     // expression's effects were collected with the statement's own
     // expressions above).
     case "with-user":
-    case "with-org":
+    case "with-tenant":
       for (const s of st.body) collectStmtEffects(s, scope, cx);
       pushSaves(st.savesInScope, scope, cx);
       return;

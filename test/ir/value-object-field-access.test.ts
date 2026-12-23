@@ -103,7 +103,7 @@ describe("loom.mask-value-object-field", () => {
       )
       .replace(
         "  api A has routes(of: Sales)",
-        `  subdomain Money { context Billing { aggregate Invoice { n: int } } }
+        `  subdomain Money { context Billing { aggregate Invoice is optimisticallyConcurrent { n: int } } }
   api A has routes(of: Sales)
   resource b { for: Billing, kind: state, use: pg }`,
       );

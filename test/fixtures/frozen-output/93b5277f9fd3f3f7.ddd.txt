@@ -8,7 +8,7 @@ system S {
         invariant needsCore: parts.contains("core")
         invariant auxTagRequired: parts.contains("aux") when parts.count > 1
       }
-      aggregate Order audited is auditable {
+      aggregate Order is changeAudited, timestamped, attributed, optimisticallyConcurrent {
         tags: string[]
         code: string
         note: string?

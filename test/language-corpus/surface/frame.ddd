@@ -10,7 +10,7 @@ system Shop {
 
   context Shelves {
     error OutOfStock {}
-    aggregate Card {
+    aggregate Card is optimisticallyConcurrent {
       name: string
       create(name: string)
     }
