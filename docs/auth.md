@@ -106,7 +106,19 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   absent.  The decision is `producerReadContract`
   (`src/ir/plan/gathered-read.ts`); the reference backend renders it, and a
   frozen backend refuses it (`loom.target-frozen-unsupported`).
-  <!-- gate: `test/fixtures/corpus/sibling-read-policy.ddd` -->
+  When the sibling keeps its state in another database of the deployable, the
+  read is two queries and a merge: the sibling's generated **read port**
+  (`src/ir/plan/read-port.ts`) applies the same contract inside its own folder
+  and hands over only the members the projection reads.  A masked member is
+  withheld there, and the answers equal the one-database read:
+
+  ```ts
+  // orders' projection reader
+  const rows = await repo.orderCard();                                         // Orders' database
+  const customerByIdRead = await customersReadPort.customerByIds(rows.map((r) => r.customer));
+  const __j0_email_seen = !customerByIdRead.hidden.has("email");               // decided in the port
+  ```
+  <!-- gate: `test/fixtures/corpus/sibling-read-policy.ddd`, `test/fixtures/corpus/sibling-read-two-databases.ddd` -->
 
   The projections `dashboard` emits carry the source aggregate's
   `policy { read X requires … }` gate on their header, so a dashboard total is
@@ -283,13 +295,15 @@ An event reactor (a workflow's event-triggered `create(e) by …` starter or
 `on(e)` subscription — including one a `timerSource` tick or a broker
 consumer drives) has no request principal. It runs as the **system
 principal** ([D-REACTOR-SYSTEM-PRINCIPAL](decisions/D-REACTOR-SYSTEM-PRINCIPAL.md)): `currentUser.isSystem` is `true` (it is `false` on every
-request principal), every declared claim is EMPTY, the tenancy claim is the
+request principal), every declared claim is absent, the tenancy claim is the
 triggering event's, and a runtime-only `causedBy` records the
-originating user's id for audit and logs. Gates are evaluated against it
-normally, so a gate that should admit a reactor says so —
+originating user's id for audit and logs. A `requires` gate admits it only
+through `currentUser.isSystem`: every claim the gate reads is absent, so
+`!currentUser.permissions.contains(…)` or `currentUser.role != …` refuse it
+like any other claim test. A gate that should admit a reactor says so —
 `requires currentUser.isSystem || currentUser.permissions.contains(…)` — and a
-reactor reaching a gate that reads `currentUser` without an `isSystem`
-disjunct is warned at compile time (`loom.reactor-gate-unsatisfiable`).
+reactor reaching a gate that reads `currentUser` and that no data lets the
+system principal pass is warned at compile time (`loom.reactor-gate-unsatisfiable`).
 `isSystem` / `causedBy` are reserved claim names (`loom.user-reserved-field`).
 The request principal's wire shape (`/auth/me`) is unchanged. Per-backend
 emission: [`language-reference/17-auth.md` § Reactors](language-reference/17-auth.md#reactors--the-system-principal-currentuserissystem).
@@ -747,7 +761,7 @@ public cancel(reason: string): void {
 }
 ```
 
-**What the 403 says (ruling D4, amended 2026-11-03).** The thrown message names
+**What the 403 says.** The thrown message names
 the failed gate, and the server logs it as the `forbidden` event
 (`src/generator/_obs/log-events.ts`). The
 RFC 7807 **body** never repeats it: DSL source does not appear in a response,
@@ -929,13 +943,19 @@ So there are two entries, and the naming is the safety property:
 The guarded one keeps the obvious name and delegates *through* the unguarded one,
 so a caller that guesses `create_<agg>` gets the gate and there is exactly one
 write path; bypassing authorization is something a call site has to say in a word
-that shows up in review.  A workflow's own authorization is its own `requires`
-gate, evaluated where the request is — re-checking the aggregate's create gate
-underneath it would make Phoenix enforce a rule the other four do not, and would
-fail closed for every principal-less internal caller (a timer, a seed, a saga).
-`delete_<agg>` splits the same way for a workflow `destroy` step.
+that shows up in review.  `delete_<agg>` splits the same way for a workflow
+`destroy` step.
 
-**A `remove` is different from a create.**  On node, a workflow or reactor body
+**A create in a workflow.**  A workflow changes aggregates on behalf of its
+caller.  On node, a command-started workflow `create` runs each
+`Agg.create(…)`'s `requires` and `policy { write X }` against the caller who
+started it, 403 before anything is stored, from the same plan function a command
+handler uses (`callGates`); the workflow's own `requires` authorizes who starts
+it and does not stand in for the create's.  A start a `send` dispatches runs as
+the sender's principal.  A reactor, event-start or timer body runs no create
+gate.
+
+**A `remove` in a workflow.**  On node, a workflow or reactor body
 that writes `Repo.remove(x)` runs the aggregate's `destroy` gates ahead of the
 delete, a reactor's against the system principal, and `remove` on an aggregate
 with no `destroy` is `loom.workflow-remove-without-destroy`.  A command-started
@@ -1426,6 +1446,7 @@ Phase ⑥ computes that once (`src/ir/enrich/mask-taint.ts`), and each sink eith
 | Sink | What happens |
 | --- | --- |
 | a `derived` that reads a masked field (directly, through another derived, or through a `function` it calls) | redacts under the conjunction of the masks it reads — it is on the wire with `maskUnless`, so the masked serializer nulls it |
+| the `params` of a broken invariant or `precondition` that reads a masked field or derived | on node, the key is left out for a caller the mask refuses (and when there is no caller), whatever the value; the refusal itself is unchanged |
 | a read whose predicate or `sort:` reads a masked field — a `criterion` behind `getHandler` / a `queryHandler`'s, `commandHandler`'s or workflow `create`'s `<Agg>.find(C)` / `<Agg>.all(C)` / a retrieval, the same reads inside a `reading` domain service the body calls, or a capability `filter` the read runs under | inherits the mask as a leading `requires` (403), evaluated before the query: a 200-or-404 on a guessed value would be an existence oracle, and row order discloses an ordering key the same way.  Several masked fields in one read require all their masks (AND); a gate the body already leads with is not repeated |
 | a handler, workflow or operation result computed from a masked field: the value, a comparison or sum of it, a record field that holds it, a value chosen by a branch on it, a declared error's field | refused (`loom.mask-flow`), since no serializer redacts it.  Return the aggregate's response, hold the caller to the mask with `requires` or a branch on it (`match { currentUser.role == hr => e.pay else => null }`), or mark the field `exposed`.  The value is followed through `let`, functions, domain services and called operations |
 | an argument computed from a masked field, passed to an operation whose named rule reads it | refused (`loom.mask-flow`): the rule's refusal would answer it in `params` |
@@ -1650,8 +1671,7 @@ client-side.
 sidebar is built from the aggregate/workflow lists rather than from the pages,
 so it stays visible even when the page behind it is gated: a denied principal
 sees the link, clicks it, and gets `<Forbidden/>`.  A `NavLink` in the frame's
-`nav:` is hidden from the linked page's OWN `requires`.  Tracked as **C3** in
-[`#3347`](https://github.com/Loom-Harness/Loc/issues/3347).
+`nav:` is hidden from the linked page's OWN `requires`.
 
 `currentUser` is in scope wherever an expression evaluates **per
 request**:
@@ -2058,7 +2078,7 @@ the stub's built-in identity.
 > decode to a JSON object** — raw JSON, broken base64, a JSON array or string —
 > is refused with **400**, before any route runs; the refusal `detail` is one
 > constant (`MALFORMED_DEV_CLAIMS_DETAIL`, `src/generator/_auth/dev-claims.ts`)
-> each backend's stub emits (ruling D6):
+> each backend's stub emits:
 >
 > ```json
 > { "type": "about:blank", "title": "Bad Request", "status": 400,
@@ -2402,9 +2422,6 @@ caller's own credential, and an event reactor (…) has none, so the call would 
 Make the call from a command workflow or handler, or drop 'auth: required' on 'netSvc'.
 A service credential for reactor callers is tracked in #4804.
 ```
-
-A service credential for these callers, and how it carries tenancy and
-`causedBy`, is tracked in [#4804](https://github.com/Loom-Harness/Loc/issues/4804).
 
 ## Auth routes
 

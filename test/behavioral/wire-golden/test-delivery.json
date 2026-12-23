@@ -1,0 +1,339 @@
+{
+  "case": "test-delivery",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/__test/fail-send",
+      "status": 200,
+      "body": {
+        "status": "ok"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/stocks",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/orders/{id}/place",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/stocks/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "reserved": 2,
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/__test/fail-send",
+      "status": 200,
+      "body": {
+        "status": "ok"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/stocks",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/__test/fail-send",
+      "status": 200,
+      "body": {
+        "status": "ok"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/orders/{id}/place",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [
+          {
+            "destination": "Sales/create/Fulfilment.Placed",
+            "error": "send Sales.TakeStock failed by the test (fail send)",
+            "type": "Placed"
+          }
+        ],
+        "settled": true
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/stocks/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "reserved": 0,
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/__test/fail-send",
+      "status": 200,
+      "body": {
+        "status": "ok"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/stocks",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/orders/{id}/place",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/stocks/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "reserved": 4,
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 25,
+      "method": "PATCH",
+      "path": "/api/stocks",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/stocks",
+        "instance": "/api/stocks",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/stocks",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/stocks",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/orders/{id}/place",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/place",
+        "params": {
+          "type": "Sales.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 29,
+      "method": "POST",
+      "path": "/api/orders/{id}/place",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/place",
+        "params": {
+          "type": "Sales.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/orders/{id}/place",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/place",
+        "params": {
+          "type": "Sales.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

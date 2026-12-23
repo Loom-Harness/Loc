@@ -223,7 +223,7 @@ ${enumDecl}${parts.join("\n")}
 //
 //   1. Breadth — value objects (with invariants), UI pages carrying real
 //      walker primitives (`Table`/`Column`/`QueryView`, `CreateForm`, `Stat`,
-//      `Card`, `Heading`, `Text`) plus a `menu {}` block, workflows (a `create`
+//      `Card`, `Heading`, `Text`) plus a frame whose `nav:` links them, workflows (a `create`
 //      starter that emits, optionally an `on` reactor correlating on a state
 //      field), and the three criterion-read shapes — collection /
 //      optional-single / `paged` — over scalar, enum and OPTIONAL fields.
@@ -390,7 +390,7 @@ function emitAgg(agg: AggSpec): string {
     createField === undefined
       ? ""
       : // A declared create's params ARE the create input: every field.
-        `\n        create(${agg.fields.map((f) => `${f.name}: ${f.type}`).join(", ")}) {` +
+        `\n        create(${agg.fields.map((f) => `${f.name}: ${f.type}${f.optional ? "?" : ""}`).join(", ")}) {` +
         `\n          ${createField.name} := ${createField.name}\n        }`;
   const op = agg.op
     ? `\n        operation ${agg.op.name}() {` +
@@ -445,7 +445,7 @@ function emitWorkflow(wf: WorkflowSpec, aggs: readonly AggSpec[]): string {
     return (
       `      workflow ${wf.name} {\n` +
       `        create(${params}) {\n` +
-      `          let built = ${agg.name}.create({ ${assigns} })\n` +
+      `          let built = ${agg.name}.create(${assigns})\n` +
       `          emit ${wf.event} { item: built.id, at: now() }\n` +
       `        }\n      }`
     );
@@ -473,17 +473,14 @@ function emitWorkflow(wf: WorkflowSpec, aggs: readonly AggSpec[]): string {
   );
 }
 
-function emitPage(p: PageSpec, ui: UiSpec, order: number): string {
+function emitPage(p: PageSpec): string {
   const meta =
-    `    page ${p.name} {\n` +
-    `      route: "${p.route}"\n` +
-    `      title: "${p.title}"\n` +
-    `      menu { section: "${ui.section}", label: "${p.label}", order: ${order} }\n`;
+    `    page ${p.name} {\n` + `      route: "${p.route}"\n` + `      title: "${p.title}"\n`;
   const body =
     p.kind === "board"
       ? `      body: Stack {\n` +
         `        Heading { "${p.title}", level: 2 },\n` +
-        `        QueryView { of: ${ui.apiParam}.${p.agg}.all, data: rows => Table { rows: rows, Column { "Id", r => r.id } } }\n` +
+        `        QueryView { of: A.list${p.agg}(), data: rows => Table { rows: rows, Column { "Id", r => r.id } } }\n` +
         `      }\n`
       : p.kind === "new"
         ? `      body: Card { "${p.title}", CreateForm { of: ${p.agg} } }\n`
@@ -495,15 +492,15 @@ function emitPage(p: PageSpec, ui: UiSpec, order: number): string {
 }
 
 function emitUi(ui: UiSpec, backend: string): string {
-  const pages = ui.pages.map((p, i) => emitPage(p, ui, i)).join("\n");
-  const links = ui.pages.map((p) => `        link ${p.name}`).join(",\n");
+  const pages = ui.pages.map((p) => emitPage(p)).join("\n");
+  const links = ui.pages.map((p) => `NavLink { ${p.name}(), label: "${p.label}" }`).join(", ");
   return (
     `  ui ${ui.name} {\n` +
     `    api ${ui.apiParam}: A\n` +
+    `    frame: Frame { nav: Nav { label: "${ui.section}", ${links} } }\n` +
     `${pages}\n` +
-    `    menu {\n      section "${ui.section}" {\n${links}\n      }\n    }\n` +
     `  }\n` +
-    `  deployable web { platform: web design: mantine targets: ${backend} ui: ${ui.name} { ${ui.apiParam}: ${backend} } port: 5000 }\n`
+    `  deployable web { platform: web design: shadcn targets: ${backend} ui: ${ui.name} { ${ui.apiParam}: ${backend} } port: 5000 }\n`
   );
 }
 
@@ -818,7 +815,7 @@ export const genSpec = (seed: number): ModelSpec => genDeepSpec(seed);
  * name in the pool, so no seed could ever separate the two spellings.
  *
  * `genModel(seed, { deep: true })` selects the wider arm above (value objects,
- * UI pages + menu, workflows, the three find shapes), which the deep leg drives
+ * UI pages + their frame, workflows, the three find shapes), which the deep leg drives
  * and the shrinker reduces.
  */
 export function genModel(seed: number, opts: { deep?: boolean } = {}): string {

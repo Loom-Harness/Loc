@@ -7,7 +7,7 @@
 // that segment to the family it belongs with.
 
 import { RUNTIME_ENV, RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
-import type { MessageEntry } from "./_shared.js";
+import { type MessageEntry, misfitBranch } from "./_shared.js";
 
 /** A `read` / `write X requires …` gate rule, for its messages. */
 type GateRule = { name: unknown; verb: unknown; aggregate: unknown };
@@ -111,8 +111,8 @@ export const messages = {
   // the read-path find/projection gate (`repository.ts`) and the member gate
   // (`structural.ts`).  It is literally the same rule; five uncoded copies of
   // one sentence is exactly what the catalog exists to end.
-  "loom.requires-not-bool": (p: { actual: unknown }) =>
-    `'requires' must be of type 'bool', got '${p.actual}'.`,
+  "loom.requires-not-bool": (p: { branch?: unknown; actual: unknown }) =>
+    `'requires' must be of type 'bool', got '${p.actual}'.${misfitBranch(p.branch)}`,
   // src/language/validators/requires-placement.ts
   "loom.requires-in-body": (p: { decl: unknown; gate: unknown }) =>
     `'requires ${p.gate}' is a gate, and a gate is written in the declaration header: ` +
@@ -245,8 +245,7 @@ export const messages = {
     `every event-sourced aggregate with a creation endpoint unbuildable under ` +
     `\`denyByDefault\`. To close it today: issue the create from a gated \`operation\` (or ` +
     `\`workflow\`) that carries the \`requires\`, and keep the canonical \`create\` off the ` +
-    `client — or host '${p.name}' on a deployable whose whole api is restricted. Making the ` +
-    `event-sourced create route gateable in place is mission M-T3.16.`,
+    `client — or host '${p.name}' on a deployable whose whole api is restricted.`,
   "loom.default-deny-ungated#denybydefault-projection": (p: { name: unknown }) =>
     `denyByDefault: projection '${p.name}' is served as a read endpoint on an 'auth: required' deployable but declares no \`requires\` gate. Add a \`requires <expr>\` after its declaration header (use \`requires true\` to allow anonymous access).`,
   // Same rule, but the projection came from a MACRO (`dashboard`),

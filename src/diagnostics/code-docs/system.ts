@@ -26,7 +26,6 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.api-from-removed": "14-apis-storage-resources-channels.md#api",
 
   // --- src/language/validators/structural.ts (M-T9.56 drain) --------------
-  "loom.hosted-type-name-collision": "03-domain-modeling.md#aggregate",
 
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
   "loom.resource-verb-invalid": "13-workflows.md#resource-consumption",

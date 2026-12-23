@@ -6,7 +6,7 @@
 // key filed under the wrong family.  A code with a brand-new first segment adds
 // that segment to the family it belongs with.
 
-import { didYouMean, type MessageEntry } from "./_shared.js";
+import { didYouMean, type MessageEntry, misfitBranch } from "./_shared.js";
 
 /** The code first-segments this family owns. */
 export const segments = ["workflow", "command", "async", "missing", "canonical"] as const;
@@ -75,12 +75,13 @@ export const messages = {
     `Workflow '${p.workflow}': '${p.create}' declares a result type but its body does not end in ` +
     `'return <expr>'. Add the return, or drop the ': T' to keep the 204 No Content answer.`,
   "loom.workflow-return-type-mismatch": (p: {
+    branch?: unknown;
     workflow: unknown;
     create: unknown;
     actual: unknown;
     declared: unknown;
   }) =>
-    `Workflow '${p.workflow}': '${p.create}' returns '${p.actual}' but is declared to return '${p.declared}'.`,
+    `Workflow '${p.workflow}': '${p.create}' returns '${p.actual}' but is declared to return '${p.declared}'.${misfitBranch(p.branch)}`,
   "loom.workflow-return-type-unsupported": (p: {
     workflow: unknown;
     create: unknown;

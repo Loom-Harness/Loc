@@ -92,7 +92,25 @@ Migration:
 // declare — a ledger block legitimately names things that have since moved
 // on.
 MigrationStepDecl:
-    SqlStep | ColumnStep | TableRename;
+    SqlStep | ColumnStep | TableRename | ProjectionFill;
+
+// The initial contents of a folded projection added to a running system: the
+// events already stored are not replayed into it.
+//   - `OrderBoard := from Order as o select order = o.id, total = o.total`
+//     — one row per source row, over the rows stored when the migration runs.
+//   - `OrderBoard empty` — it starts with no rows, on purpose.
+// The clause is the query-time projection's own (`from … where … select`)
+// over one aggregate.
+// `emptyWord` is a bare ID, not an `'empty'` keyword, which would reserve the
+// word everywhere; the validator accepts only `empty`.  Names resolve on the
+// merged IR, like a table step's.
+ProjectionFill:
+    projection=ID (
+          ':=' 'from' source=[Aggregate:ID] 'as' sourceAlias=ID
+          ('where' filter=Expression)?
+          'select' selects+=ProjectionSelect (',' selects+=ProjectionSelect)*
+        | emptyWord=ID
+    );
 
 // One raw one-shot SQL statement (M-T2.3), applied through the migration
 // chain exactly once (the builder records `<block>#<index>` in the snapshot's
@@ -1728,7 +1746,20 @@ TestPrincipalClaim:
 // following statements run as (until the next `as { … }` line) — how one test
 // shows that a second principal cannot read what the first wrote.
 TestStatement:
-    ExpectStmt | PreconditionStmt | LetStmt | EmitStmt | TestPrincipal | TestOrgContext | AssignOrCallStmt;
+    ExpectStmt | PreconditionStmt | LetStmt | EmitStmt | TestPrincipal | TestOrgContext | TestAdvance | TestFailSend | AssignOrCallStmt;
+
+// `advance 31d` — move the generated runtime's clock forward (e2e only).  The
+// word is an ordinary identifier checked by the validator, not a keyword, so
+// `advance` stays usable as any name.  A name followed by a duration literal is
+// no other statement, so the pair is unambiguous.
+TestAdvance:
+    verb=ID amount=DURATION;
+
+// `fail send ReserveStock` — the workflow sends of that record fail for the rest
+// of the block (e2e only).  Like `advance`, the leading word is an identifier
+// the validator checks; `settle` needs no rule, being a bare name statement.
+TestFailSend:
+    verb=ID 'send' target=SendTarget;
 
 // `in { org: acme, reason: "ticket 4711" }` — a bare line sets the operating
 // context of the requests after it: `org` names a row of the registry's `seed`

@@ -34,7 +34,7 @@ import type {
   WorkflowIR,
 } from "../types/loom-ir.js";
 import type { BrokerBinding } from "./channel-bindings.js";
-import { type ChannelPlan, deliversLocally } from "./channel-plan.js";
+import type { ChannelPlan } from "./channel-plan.js";
 import { foldConsumerKey, workflowConsumerKey } from "./consumer-inbox.js";
 import type { SystemTables } from "./system-tables.js";
 import { subscriptionHandler, subscriptionOrdinal } from "./workflow-subscriptions.js";
@@ -163,19 +163,23 @@ export function listenerDestination(
 
 /** The delivery rows `event`, raised by a hosted context, writes in its
  *  commit: none unless the event is durable here (`plan.outboxEvents`);
- *  otherwise one per local listener — unless a broker carries the event, in
- *  which case the local listeners hear it from the broker — plus one per
- *  durable broker binding that carries it.  Listener rows come in
- *  subscription order, then channel rows in binding order. */
+ *  otherwise one per local listener — unless a durable broker channel carries
+ *  the event, in which case the local listeners hear it from the broker — plus
+ *  one per listed channel that carries it, an `ephemeral` one included, so an
+ *  event on a durable and an ephemeral channel reaches the readers of both.
+ *  Every row of one raise shares its message id, which the consumer inbox
+ *  claims.  Listener rows come in subscription order, then channel rows in
+ *  binding order. */
 export function deliveryRows(
-  plan: Pick<ChannelPlan, "outboxEvents" | "brokerEvents" | "subscriptions" | "bindings">,
+  plan: Pick<ChannelPlan, "outboxEvents" | "subscriptions" | "bindings">,
   contexts: readonly BoundedContextIR[],
   sys: SystemIR | undefined,
   event: string,
 ): DeliveryRow[] {
   if (!plan.outboxEvents.has(event)) return [];
   const rows: DeliveryRow[] = [];
-  if (deliversLocally(plan, event)) {
+  const carriers = plan.bindings.filter((b) => b.events.includes(event));
+  if (!carriers.some((b) => b.retention !== "ephemeral")) {
     for (const sub of plan.subscriptions) {
       if (sub.event !== event) continue;
       const orderKey = listenerOrderKey(sub, contexts, plan.subscriptions);
@@ -189,9 +193,10 @@ export function deliveryRows(
       });
     }
   }
-  for (const b of plan.bindings) {
-    if (b.retention !== "log" && b.retention !== "work") continue;
-    if (!b.events.includes(event)) continue;
+  const addresses = new Set<string>();
+  for (const b of carriers) {
+    if (addresses.has(b.address)) continue;
+    addresses.add(b.address);
     rows.push({
       kind: "channel",
       destination: b.address,
