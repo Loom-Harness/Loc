@@ -15,7 +15,7 @@ export default function OrderNew() {
   const create = useCreateOrder();
   const { register, handleSubmit, setError, control, formState: { errors } } = useForm<CreateOrderRequest>({
     resolver: zodResolver(CreateOrderRequest),
-    defaultValues: { customerId: "", status: undefined!, placedAt: "" },
+    defaultValues: { customerId: "", status: "Draft", placedAt: "" },
   });
   return (
     <Stack gap="md" data-testid="orders-new-page">

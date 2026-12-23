@@ -15,7 +15,7 @@ export default function ProductNew() {
   const create = useCreateProduct();
   const { register, handleSubmit, setError, control, formState: { errors } } = useForm<CreateProductFormState, unknown, CreateProductRequest>({
     resolver: zodResolver(CreateProductRequest),
-    defaultValues: { sku: "", price: { amount: "0", currency: undefined! } },
+    defaultValues: { sku: "", price: { amount: "0", currency: "AED" } },
   });
   return (
     <Stack gap="md" data-testid="products-new-page">
