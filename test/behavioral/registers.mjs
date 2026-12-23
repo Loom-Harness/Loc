@@ -148,6 +148,10 @@ export const ADAPTER_ONLY_CASES = {
     // writes its own join-table SQL.
     "exists-ref-membership":
       "#7770 — the default .NET adapter refuses a membership in a row filter; Dapper emits it",
+    // EF's configuration of the list does not compile (#8099); Dapper stores
+    // it in the root row's `jsonb[]` column and passes.
+    "embedded-values":
+      "#8099 — EF does not compile a value-object list on an embedded aggregate; the Dapper adapter passes it",
   },
 };
 
