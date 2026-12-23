@@ -6,7 +6,6 @@ import type {
   BoundedContext,
   CommandHandler,
   Expression,
-  IfLetStmt,
   LetStmt,
   LoadPath,
   MatchStmt,

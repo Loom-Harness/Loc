@@ -11,7 +11,6 @@
 // transaction can still roll back.  `made` is declared inside its branch, so a
 // block-scoped target has to carry it out.  These are the names to carry.
 
-import { typeKey } from "../stdlib/unions.js";
 import type { ExprIR, TypeIR, WorkflowStmtIR } from "../types/loom-ir.js";
 import { walkExprDeep } from "../util/walk.js";
 import { namesBound } from "./workflow-names.js";
@@ -81,4 +80,5 @@ export function branchAnswer(
   return { byBranch, carried: [...carried.values()] };
 }
 
-const sameType = (a: TypeIR, b: TypeIR): boolean => typeKey(a) === typeKey(b);
+/** Both sides come from one lowering, so equal types are equal data. */
+const sameType = (a: TypeIR, b: TypeIR): boolean => JSON.stringify(a) === JSON.stringify(b);
