@@ -825,6 +825,14 @@ export function allUiBodies(ui: UiIR, emit: Emit): void {
   visit(UI, ui, { source: ui.name, ui: true }, emit);
 }
 
+/** Every body of one page, component or store. */
+export function allHostBodies(host: PageIR | ComponentIR | StoreIR, emit: Emit): void {
+  const at: Ctx = { source: host.name, ui: true };
+  if ("lifetime" in host) visit(STORE, host, at, emit);
+  else if ("area" in host) visit(PAGE, host, at, emit);
+  else visit(COMPONENT, host, at, emit);
+}
+
 /** What a rule does not apply to: a body kind or a whole form, each with the
  *  reason.  Everything not named here reaches the rule. */
 export type BodyExclusions = Partial<Record<BodyKind | BodyForm, string>>;
