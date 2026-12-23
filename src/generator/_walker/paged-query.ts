@@ -72,6 +72,8 @@ export function queryShape(ofArg: ExprIR, ctx: PagedQueryContext): QueryShape {
   // An explicit route answers its handler's return type: a record is one, a list is many.
   if (detected?.kind === "route" && ofArg.kind === "call" && ofArg.callKind === "page-api-op") {
     const ret = ofArg.pageApiOp.responseType;
+    if (ret?.kind === "genericInstance" && ret.ctor === "paged")
+      return { paged: true, single: false };
     const inner = ret?.kind === "optional" ? ret.inner : ret;
     return { paged: false, single: inner !== undefined && inner.kind !== "array" };
   }

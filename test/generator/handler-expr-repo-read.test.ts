@@ -19,6 +19,7 @@ import {
   unboundSymbols,
 } from "../_helpers/emitted-binding.js";
 import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const SRC = `
 system S {
@@ -52,7 +53,7 @@ system S {
 
 let files: Map<string, string>;
 beforeAll(async () => {
-  files = await generateSystemFilesOnBackends(SRC, "api", {
+  files = await generateSystemFilesOnBackends(withPlurals(SRC), "api", {
     node: "api",
     python: "apy",
     java: "aj",

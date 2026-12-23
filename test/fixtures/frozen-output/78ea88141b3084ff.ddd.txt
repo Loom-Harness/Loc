@@ -31,3 +31,10 @@ system Acme {
   deployable salesApi { platform: dotnet contexts: [Orders] dataSources: [ordersState] channels: [lifecycleBus] port: 3000  serves: none }
   deployable shipApi  { platform: dotnet contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001  serves: none }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term placeOrder { plural: placeOrders }
+  term Shipment { plural: Shipments }
+  term Fulfil { plural: Fulfils }
+}

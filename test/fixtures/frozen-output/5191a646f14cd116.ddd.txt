@@ -18,3 +18,7 @@ system X {
   channelSource lifeBus { for: Life, use: bus }
   deployable api { platform: dotnet, contexts: [C], dataSources: [r], channels: [lifeBus], port: 8080, serves: none }
 }
+
+language Domain {
+  term Foo { plural: Foos }
+}

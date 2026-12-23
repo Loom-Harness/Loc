@@ -113,3 +113,12 @@ system InheritanceReadGates {
     expect(api.crews.all().total).toBe(0)
   }
 }
+
+language Domain {
+  term Vehicle { plural: Vehicles }
+  term Car { plural: Cars }
+  term Truck { plural: Trucks }
+  term Crew { plural: Crews }
+  term Driver { plural: Drivers }
+  term Dispatcher { plural: Dispatchers }
+}

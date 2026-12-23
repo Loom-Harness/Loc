@@ -135,4 +135,13 @@ system ProjectionTphSource {
     expect(api.billTotals.list().total).toBe("20.0000")
   }
 }
+language Domain {
+  term Claim { plural: Claims }
+  term AutoClaim { plural: AutoClaims }
+  term PropertyClaim { plural: PropertyClaims }
+  term AutoClaimsByStatus { plural: AutoClaimsByStatuses }
+  term AutoClaimVolume { plural: AutoClaimVolumes }
+  term Bill { plural: Bills }
+  term BillTotals { plural: BillTotalses }
+}
 // loom-test-source: test/fixtures/corpus/projection-tph-source.ddd

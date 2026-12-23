@@ -36,3 +36,7 @@
       design: angularMaterial
     }
   }
+
+language Domain {
+  term Product { plural: Products }
+}

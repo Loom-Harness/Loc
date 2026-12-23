@@ -165,3 +165,12 @@ system LifecycleGuardScaffolded {
     auth: required
   }
 }
+
+language Domain {
+  term Shipment { plural: Shipments }
+  term HeldShipments { plural: HeldShipmentses }
+  term ShipmentTotals { plural: ShipmentTotalses }
+  term ShipmentsOver { plural: ShipmentsOvers }
+  term Crate { plural: Crates }
+  term Receiving { plural: Receivings }
+}

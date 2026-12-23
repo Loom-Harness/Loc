@@ -90,3 +90,7 @@ system ScaffoldHandlersOrE {
     expect(api.orders.all().items.length).toBe(2)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

@@ -15,12 +15,13 @@ import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import {
   needsWireProjection,
   RAW_INSTANT_FN,
+  rawDecimalFields,
   rawInstantFields,
   rawRowWireExpr,
   rawRowWireObject,
   renderRawInstantHelper,
 } from "../../../generator/typescript/raw-row-wire.js";
-import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
+import { renderTsExpr, type TsRenderContext } from "../../../generator/typescript/render-expr.js";
 import { refsTsSymbol, T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
 import {
@@ -194,6 +195,9 @@ export function buildProjectionsFile(
   /** The database a projection's folds and readers run on, on a deployable
    *  keeping state in several (`ownHandle`); absent with one. */
   databaseOf: (p: ProjectionIR) => string | undefined = () => undefined,
+  /** The deployable runs a broker consumer (`channelPlan(...).runsBrokerConsumer`),
+   *  which must see a fold's failure to retry and park the message. */
+  consumed = false,
   /** The deployable emits the operating-scope switch gate
    *  (`orgContextPlan(...).gate`). */
   operatingScope = false,
@@ -239,7 +243,7 @@ export function buildProjectionsFile(
       body.push(...emitFoldHandler(p, h, tables, usingMikro, ctx, key, databaseOf(p)), "");
     }
   }
-  body.push(...emitProjectionTee(folded, foldHandlers, usingMikro, delivery), "");
+  body.push(...emitProjectionTee(folded, foldHandlers, usingMikro, delivery, consumed), "");
   body.push(...emitProjectionRoutes(folded, usingMikro, ctx, databaseOf, operatingScope));
   const bodyText = body.join("\n");
 
@@ -525,7 +529,9 @@ function emitFoldHandler(
   ];
   const apply = (handle: string, indent: string): string[] => [
     `${indent}const state = (await load${T}(${handle}, __key${cols ? ", __tenant" : ""})) ?? ${allocate};`,
-    ...foldSteps(p, h).map((step) => `${indent}${renderFoldStep(step, ctxDecls).trimStart()}`),
+    ...foldSteps(p, h).map(
+      (step) => `${indent}${renderFoldStep(step, foldContext(p), ctxDecls).trimStart()}`,
+    ),
     `${indent}await save${T}(${handle}, state);`,
   ];
   if (consumerKey === undefined) {
@@ -589,13 +595,31 @@ function tsRowSeed(sd: FoldRowSeed): string {
 }
 
 /** One fold step (`foldSteps`) as TypeScript against the loaded row `state`. */
+/** The fold's render context: a state field read in an expression is the
+ *  domain value, decoded from the column representation `toColumn` stores. */
+function foldContext(p: ProjectionIR): TsRenderContext {
+  const types = new Map(p.stateFields.map((f) => [f.name, f.type] as const));
+  return {
+    thisName: "state",
+    propExpr: (name) => {
+      const t = types.get(name);
+      const prim = unwrapOptional(t);
+      if (prim?.kind !== "primitive" || (prim.name !== "money" && prim.name !== "decimal"))
+        return undefined;
+      const column = `state.${name}`;
+      const value = numericEncode(TS_NUMERIC, prim.name, "repo-read", `${column} ?? 0`);
+      return t?.kind === "optional" ? `(${column} == null ? null : ${value})` : value;
+    },
+  };
+}
+
 function renderFoldStep(
   step: FoldStep,
+  ctx: TsRenderContext,
   /** The hosting context — needed only to resolve a value-object field's leaf
    *  columns (`ir/plan/value-object-columns.ts`); absent leaves every field on its single prop. */
   voFields?: EnrichedBoundedContextIR,
 ): string {
-  const ctx = { thisName: "state" } as const;
   switch (step.kind) {
     case "set": {
       const field = step.field;
@@ -713,6 +737,7 @@ function emitProjectionTee(
   foldHandlers: (p: ProjectionIR) => ProjectionOnIR[],
   usingMikro = false,
   delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
+  consumed = false,
 ): string[] {
   const relayed = delivery.size > 0;
   // event type → the fold calls it triggers.  One case per declared handler:
@@ -736,6 +761,7 @@ function emitProjectionTee(
         `          } catch (err) {`,
         `            const event_id = (event as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? ${TS.randomUUID}();`,
         `            ${renderHonoStoreLogCall("reactorFailed", `handler: "${fn}", event_type: event.type, event_id, error: err instanceof Error ? err.message : String(err)`).replace(/^requestLog\(\)/, `${TS.requestLog}()`)}`,
+        ...(consumed ? [`            __failure ??= { err };`] : []),
         `          }`,
       ].join("\n");
       const call = !relayed
@@ -757,6 +783,7 @@ function emitProjectionTee(
       `export function projectionTee(`,
       `  _db: ${projDbType(usingMikro)},`,
       `  inner: ${TT.DomainEventDispatcher},`,
+      ...(consumed ? [`  _opts: { propagateFailures?: boolean } = {},`] : []),
       `): ${TT.DomainEventDispatcher} {`,
       `  return inner;`,
       `}`,
@@ -766,9 +793,11 @@ function emitProjectionTee(
     `export function projectionTee(`,
     `  db: ${projDbType(usingMikro)},`,
     `  inner: ${TT.DomainEventDispatcher},`,
+    ...(consumed ? [`  opts: { propagateFailures?: boolean } = {},`] : []),
     `): ${TT.DomainEventDispatcher} {`,
     `  return {`,
     `    async dispatch(event: Events.DomainEvent): Promise<void> {`,
+    ...(consumed ? [`      let __failure: { err: unknown } | undefined;`] : []),
     ...(relayed
       ? [
           `      const __destination = (event as { ${DELIVERY_ENVELOPE.destinationKey}?: string }).${DELIVERY_ENVELOPE.destinationKey};`,
@@ -783,6 +812,10 @@ function emitProjectionTee(
   }
   out.push(`      }`);
   out.push(`      await inner.dispatch(event);`);
+  // Last, so one failing fold starves neither its siblings nor the reactors.
+  if (consumed) {
+    out.push(`      if (opts.propagateFailures && __failure) throw __failure.err;`);
+  }
   out.push(`    },`);
   out.push(`  };`);
   out.push(`}`);
@@ -824,6 +857,7 @@ function emitProjectionReaders(
   const rowClass = mikroProjectionRowClass(p);
   const corr = p.correlationField;
   const instants = rawInstantFields(p.wireShape);
+  const decimals = rawDecimalFields(p.wireShape);
   const tenancy = foldTenancyFor(p);
   const rungs = foldReadRungs(p.name, ctx);
   const mikroScope = mikroFoldScope(tenancy, rungs, operatingScope);
@@ -868,9 +902,9 @@ function emitProjectionReaders(
   // A masked row is copied before it is redacted, never nulled in place.
   const wire = nest
     ? rawRowWireObject("row", p.wireShape ?? [], ctx)
-    : masks.length > 0 && instants.length === 0
+    : masks.length > 0 && instants.length === 0 && decimals.length === 0
       ? "{ ...row }"
-      : rawRowWireExpr("row", instants);
+      : rawRowWireExpr("row", instants, decimals);
   return [
     rowAlias,
     "",
@@ -989,7 +1023,10 @@ function emitProjectionRoutes(
     // through `toJSON`'s padded `.000` fraction.  A datetime-free projection
     // keeps the verbatim `rows` expression.
     const rowsExpr =
-      nest || instants.length > 0 || projectionRowMasks(p).length > 0
+      nest ||
+      instants.length > 0 ||
+      rawDecimalFields(p.wireShape).length > 0 ||
+      projectionRowMasks(p).length > 0
         ? `rows.map(${projectionWireName(p)})`
         : "rows";
     out.push(

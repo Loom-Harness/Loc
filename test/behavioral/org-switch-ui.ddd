@@ -58,7 +58,7 @@ system OrgSwitchUi {
     page Home {
       route: "/"
       title: "Home"
-      body: QueryView { of: Note.all, data: notes => For { notes, n => Text { n.title } } }
+      body: QueryView { of: PeopleApi.listNotes(), data: notes => For { notes, n => Text { n.title } } }
     }
   }
   deployable api {
@@ -78,4 +78,13 @@ system OrgSwitchUi {
     port: 3001
     auth: ui
   }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term Note { plural: Notes }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+  term MemberFounding { plural: MemberFoundings }
 }

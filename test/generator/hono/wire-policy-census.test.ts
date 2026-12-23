@@ -19,6 +19,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { spellMarkers } from "../../../src/generator/_imports/symbol.js";
 import type { WirePrimitive } from "../../../src/ir/types/wire-types.js";
 import { ingressFor } from "../../../src/ir/util/wire-policy.js";
 import { BODY_PRIMITIVE } from "../../../src/platform/hono/shared/routes-builder.js";
@@ -144,7 +145,8 @@ describe("node wire-policy census — source", () => {
 describe("node wire-policy census — ingress", () => {
   const JSON_BASE: Record<string, RegExp> = {
     number: /^z\.number\(\)/,
-    string: /^(z\.string\(\)|moneySchema)/,
+    // `UuidString` is the shared string schema of an id, and of a guid.
+    string: /^(z\.string\(\)|moneySchema|.*UuidString\b)/,
     boolean: /^z\.boolean\(\)/,
     object: /^z\.object\(/,
     any: /^z\.unknown\(\)/,
@@ -155,7 +157,7 @@ describe("node wire-policy census — ingress", () => {
   it.each(
     (Object.keys(BODY_PRIMITIVE) as WirePrimitive[]).filter((p) => p !== "AuditEntry"),
   )("a %s body field accepts exactly the fact's JSON type, uncoerced", (p) => {
-    const zod = BODY_PRIMITIVE[p];
+    const zod = spellMarkers(BODY_PRIMITIVE[p]);
     expect(zod).not.toContain("coerce");
     expect(zod).toMatch(JSON_BASE[ingressFor(p).json]!);
   });

@@ -54,4 +54,7 @@ system OpPersistFieldInvariant {
     expect(api.counters.all().total).toBe(1)
   }
 }
+language Domain {
+  term Counter { plural: Counters }
+}
 // loom-test-source: test/fixtures/corpus/op-persist-field-invariant.ddd

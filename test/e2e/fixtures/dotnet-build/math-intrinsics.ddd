@@ -59,3 +59,7 @@ context Billing {
   criterion InvoicesByQtyBand(n: int) of Invoice = this.qty.min(n) == n && this.qty.max(n) == n
   criterion InvoicesByAbsAmount(q: money) of Invoice = this.amount.abs() > q
 }
+
+language Domain {
+  term Invoice { plural: Invoices }
+}

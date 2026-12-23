@@ -37,6 +37,7 @@ import {
   successStatus,
 } from "../../src/ir/util/api-surface.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 /** One system, parameterized by the api's httpStatus block and the Orders
  *  context body — the same skeleton the sibling api-surface suites use. */
@@ -70,15 +71,17 @@ function opByKey(ops: ApiOperationIR[], method: string, path: string): ApiOperat
 describe("api-surface — resolved error statuses", () => {
   it("resolves destroy's ReferencedInUse and a when-gate's Disallowed through structuralErrorStatuses", async () => {
     const model = await buildLoomModel(
-      SYS(
-        `
+      withPlurals(
+        SYS(
+          `
       aggregate Order has crud {
         code: string
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }
       }
     `,
-        "{ httpStatus ReferencedInUse -> 423 httpStatus Disallowed -> 428 }",
+          "{ httpStatus ReferencedInUse -> 423 httpStatus Disallowed -> 428 }",
+        ),
       ),
     );
     const ops = deriveContextOperations(orders(model));
@@ -102,8 +105,9 @@ describe("api-surface — resolved error statuses", () => {
     // derivation now derives the same set (error arms told apart from success
     // arms via the context's error-payload catalogue).
     const model = await buildLoomModel(
-      SYS(
-        `
+      withPlurals(
+        SYS(
+          `
       error OutOfStock { sku: string }
       aggregate Order {
         code: string
@@ -113,7 +117,8 @@ describe("api-surface — resolved error statuses", () => {
         }
       }
     `,
-        "{ httpStatus OutOfStock -> 409 }",
+          "{ httpStatus OutOfStock -> 409 }",
+        ),
       ),
     );
     const op = opByKey(deriveContextOperations(orders(model)), "post", "/api/orders/{id}/reserve");
@@ -122,13 +127,15 @@ describe("api-surface — resolved error statuses", () => {
 
   it("keeps the defaults when no httpStatus overrides exist", async () => {
     const model = await buildLoomModel(
-      SYS(`
+      withPlurals(
+        SYS(`
       aggregate Order has crud {
         code: string
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }
       }
     `),
+      ),
     );
     const ops = deriveContextOperations(orders(model));
     expect(opByKey(ops, "delete", "/api/orders/{id}")?.errorStatuses).toEqual([404, 409, 422]);
@@ -143,9 +150,11 @@ describe("api-surface — 422 follows the PARSED request part, not the kind (F6)
     // those routes parses something and answers 422 on a bad value, and none of
     // them said so.
     const model = await buildLoomModel(
-      SYS(`
+      withPlurals(
+        SYS(`
       aggregate Order has crud { code: string }
     `),
+      ),
     );
     const ops = deriveContextOperations(orders(model));
     expect(opByKey(ops, "get", "/api/orders/{id}")?.errorStatuses).toEqual([404, 422]);
@@ -157,9 +166,11 @@ describe("api-surface — 422 follows the PARSED request part, not the kind (F6)
 
   it("findValidatesRequest is the predicate, and it keys on params OR paging", async () => {
     const model = await buildLoomModel(
-      SYS(`
+      withPlurals(
+        SYS(`
       aggregate Order has crud { code: string }
     `),
+      ),
     );
     const all = deriveContextOperations(orders(model)).find((o) => o.kind === "find")!.find!;
     expect(all.name).toBe("all");
@@ -179,7 +190,8 @@ describe("api-surface — 422 follows the PARSED request part, not the kind (F6)
 
   it("the gate probe declares it too — it parses the same {id}", async () => {
     const model = await buildLoomModel(
-      SYS(`
+      withPlurals(
+        SYS(`
       aggregate Order {
         code: string
         status: string
@@ -187,6 +199,7 @@ describe("api-surface — 422 follows the PARSED request part, not the kind (F6)
         operation cancel() when status == "Open" { status := "Cancelled" }
       }
     `),
+      ),
     );
     const ops = deriveContextOperations(orders(model));
     expect(opByKey(ops, "get", "/api/orders/{id}/can_cancel")?.errorStatuses).toEqual([404, 422]);
@@ -196,7 +209,8 @@ describe("api-surface — 422 follows the PARSED request part, not the kind (F6)
 describe("api-surface — the operation set is the served set", () => {
   it("does not lift a private operation (no route, no gate probe)", async () => {
     const model = await buildLoomModel(
-      SYS(`
+      withPlurals(
+        SYS(`
       aggregate Order {
         code: string
         status: string
@@ -205,6 +219,7 @@ describe("api-surface — the operation set is the served set", () => {
         private operation recompute() when status == "Open" { status := status }
       }
     `),
+      ),
     );
     const ops = deriveContextOperations(orders(model));
     expect(opByKey(ops, "post", "/api/orders/{id}/cancel")).toBeDefined();
@@ -213,7 +228,8 @@ describe("api-surface — the operation set is the served set", () => {
   });
 
   it("does not lift an abstract inheritance base", async () => {
-    const model = await buildLoomModel(`
+    const model = await buildLoomModel(
+      withPlurals(`
 system P {
   subdomain D {
     context Orders has handlers {
@@ -226,7 +242,8 @@ system P {
   deployable d { platform: node contexts: [Orders] dataSources: [st] port: 3000   serves: none
 }
 }
-`);
+`),
+    );
     const ops = deriveContextOperations(orders(model));
     expect(ops.some((o) => o.aggregate === "Party")).toBe(false);
     expect(ops.some((o) => o.aggregate === "Person")).toBe(true);
@@ -234,13 +251,15 @@ system P {
 
   it("carries the source IR node for the list read and operations", async () => {
     const model = await buildLoomModel(
-      SYS(`
+      withPlurals(
+        SYS(`
       aggregate Order has crud {
         code: string
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }
       }
     `),
+      ),
     );
     const ops = deriveContextOperations(orders(model));
     expect(opByKey(ops, "post", "/api/orders/{id}/cancel")?.operation?.name).toBe("cancel");
@@ -253,13 +272,15 @@ system P {
 describe("api-surface — render helpers for the unification slices", () => {
   it("splits the absolute path, states the success status, and marks the auto-all find", async () => {
     const model = await buildLoomModel(
-      SYS(`
+      withPlurals(
+        SYS(`
       aggregate Order has crud {
         code: string
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }
       }
     `),
+      ),
     );
     const ops = deriveContextOperations(orders(model));
     const rel = new Map(ops.map((o) => [`${o.method} ${o.path}`, relativeOpPath(o)]));

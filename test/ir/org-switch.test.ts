@@ -48,6 +48,13 @@ const model = (opts: {
     targets: d, ui: Web, port: 3001, auth: ui
   }
 }
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+  term MemberFounding { plural: MemberFoundings }
+}
 `;
 
 const good = "OrgSwitch { mine: PeopleApi.myMemberships, others: PeopleApi.searchOrgs }";

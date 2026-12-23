@@ -41,3 +41,11 @@ system A {
   deployable ordersSvc { platform: node contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 8080 }
   deployable shippingSvc { platform: node contexts: [Shipping] dataSources: [shippingState, orders] serves: ShipApi port: 8000 }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term Order { plural: Orders }
+  term Line { plural: Lines }
+  term Shipment { plural: Shipments }
+  term fulfil { plural: fulfils }
+}

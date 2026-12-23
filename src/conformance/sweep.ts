@@ -30,9 +30,8 @@
 // Pure: the host supplies the transport and the database.
 
 import type { ExprIR } from "../ir/types/loom-ir.js";
-import { plural, snake } from "../util/naming.js";
+import { snake } from "../util/naming.js";
 import { ACCESS_REASON_HEADER, ORG_CONTEXT_HEADER } from "../util/principal.js";
-import { tableNameFor } from "../util/storage-names.js";
 import { type EvalEnv, holds, mentionedLiterals, userFieldsRead } from "./eval.js";
 import type { OpenApiDoc } from "./probes.js";
 import type { SweepFacts, TableFacts } from "./sweep-facts.js";
@@ -110,11 +109,24 @@ export interface Finding {
   readonly message: string;
 }
 
+/** Why no caller got a success from a route: the answer that came closest. */
+export type Unreached =
+  /** Every caller was refused by a gate. */
+  | "refused"
+  /** No row the route addresses was open to anybody. */
+  | "no row"
+  /** The row's state refused it (409). */
+  | "wrong state"
+  /** No input was accepted, by the framework or by a rule. */
+  | "input"
+  /** The route answered only 5xx. */
+  | "failed";
+
 export interface SweepReport {
   readonly deployable: string;
   readonly findings: readonly Finding[];
-  /** Routes no caller got a success from. */
-  readonly notReached: readonly string[];
+  /** Routes no caller got a success from, each with the closest answer. */
+  readonly notReached: readonly { readonly route: string; readonly why: Unreached }[];
   /** Mounted routes the served document does not list. */
   readonly unlisted: readonly string[];
   /** Routes that answered 500 to something. */
@@ -191,6 +203,8 @@ class Sweep {
   /** Route → the fields of its body that were sent a minted text. */
   private readonly plainTexts = new Map<string, Set<string>>();
   private readonly crashed = new Set<string>();
+  /** Route → every status it answered. */
+  private readonly answers = new Map<string, Set<number>>();
   private requests = 0;
   private state: Snapshot = new Map();
 
@@ -247,7 +261,8 @@ class Sweep {
       ),
       notReached: this.routes
         .map((r) => r.label)
-        .filter((l) => !this.reached.has(l) && !this.streams.has(l.replace(/^GET /, ""))),
+        .filter((l) => !this.reached.has(l) && !this.streams.has(l.replace(/^GET /, "")))
+        .map((route) => ({ route, why: closest(this.answers.get(route) ?? new Set()) })),
       unlisted: this.routes.map((r) => r.label).filter((l) => !listed.has(l)),
       crashed: [...this.crashed],
       unmarked,
@@ -532,7 +547,7 @@ class Sweep {
       const fills = this.fills(route, "A");
       for (const caller of callers) {
         for (const req of fills) {
-          const a = await this.send(caller, req);
+          const a = await this.send(caller, req, undefined, route);
           const after = await this.host.snapshot();
           const changes = diff(base, after);
           if (a.status >= 200 && a.status < 300) this.reached.add(route.label);
@@ -572,7 +587,10 @@ class Sweep {
     for (const m of markersIn(requestText(req))) sent.add(m);
     this.sentBy.set(caller.name, sent);
     const a = await this.host.send(caller, req);
-    if (a.status === 500 && route) this.crashed.add(route.label);
+    if (route) {
+      this.answers.set(route.label, (this.answers.get(route.label) ?? new Set()).add(a.status));
+      if (a.status === 500) this.crashed.add(route.label);
+    }
     return a;
   }
 
@@ -853,6 +871,11 @@ class Sweep {
       : undefined;
   }
 
+  /** The table of the declaration whose name, `product_category`, fits. */
+  private tableNamed(fits: (name: string) => boolean): string | undefined {
+    return this.facts.tables.find((t) => fits(nameOf(t)))?.table;
+  }
+
   private tableRows(t: TableFacts): ReadonlyMap<string, Row> | undefined {
     for (const [name, rows] of this.state) if (bareTable(name) === t.table) return rows;
     return undefined;
@@ -1124,7 +1147,7 @@ class Sweep {
         modelTables.add(name);
         for (const [column, v] of Object.entries(row)) {
           if (typeof v === "string" && markersIn(v).length > 0) {
-            texts.push({ table: tableNameFor(facts.owner), column, value: v });
+            texts.push({ table: facts.segment, column, value: v });
           }
         }
       }
@@ -1135,7 +1158,7 @@ class Sweep {
     ];
     const exactly = (hint: string) => {
       const h = snake(hint).replace(/_id$/, "");
-      return byTable.get(h) ?? byTable.get(plural(h));
+      return byTable.get(h) ?? byTable.get(this.tableNamed((name) => name === h) ?? "");
     };
     return {
       has: (hint) => exactly(hint) !== undefined,
@@ -1143,8 +1166,11 @@ class Sweep {
         const exact = exactly(hint);
         if (exact) return exact;
         if (PERSON.test(hint)) return this.people[side];
-        const h = tableNameFor(hint.replace(/_?id$/i, ""));
-        const near = [...byTable].filter(([t]) => t.endsWith(`_${h}`));
+        const h = snake(hint.replace(/_?id$/i, ""));
+        const ends = new Set(
+          this.facts.tables.filter((t) => nameOf(t).endsWith(`_${h}`)).map((t) => t.table),
+        );
+        const near = [...byTable].filter(([t]) => ends.has(t));
         return near.length > 0 ? near.flatMap(([, v]) => v) : everyFirst;
       },
       values: (hint, path) => {
@@ -1205,6 +1231,14 @@ const ID_SHAPE = 4;
 
 const ALPHABET = "bcdfghjklmnpqrstvwxz";
 
+function closest(statuses: ReadonlySet<number>): Unreached {
+  if (statuses.has(409)) return "wrong state";
+  if (statuses.has(404)) return "no row";
+  if (statuses.has(403)) return "refused";
+  if (statuses.has(422) || statuses.has(400)) return "input";
+  return statuses.size === 0 || [...statuses].every((x) => x === 401) ? "refused" : "failed";
+}
+
 interface IdPool {
   /** A table is called `hint`. */
   has(hint: string): boolean;
@@ -1257,6 +1291,8 @@ const lostRows = (a: Snapshot, b: Snapshot) =>
           ([k, v]) => /deleted|archived/.test(k) && v && v !== c.before![k],
         )),
   );
+/** `ProductCategory`, or the part `Order.Line`, as a parameter names it. */
+const nameOf = (t: TableFacts) => snake(t.owner.slice(t.owner.search(/[^. ]+$/)));
 const rowRef = (table: string, key: string) => `${table}#${key}`;
 const bareTable = (t: string) => t.slice(t.lastIndexOf(".") + 1);
 

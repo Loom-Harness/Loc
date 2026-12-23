@@ -59,4 +59,7 @@ system ServiceDecimalChain {
     expect(api.policies.getById(p)).toThrow(404)
   }
 }
+language Domain {
+  term Policy { plural: Policies }
+}
 // loom-test-source: test/fixtures/corpus/service-decimal-chain.ddd

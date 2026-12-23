@@ -10,6 +10,7 @@ import { contextOperations } from "../../../src/ir/plan/repo-polymorphic.js";
 import type { SystemIR } from "../../../src/ir/types/loom-ir.js";
 import { derivedRouteTag, servedOperations } from "../../../src/ir/util/api-surface.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system Shop {
@@ -37,7 +38,7 @@ system Shop {
 // Both deployables are frozen dotnet backends: they serve a `routes` api
 // through its derived surface, so the system is read as they see it.
 async function system(): Promise<SystemIR> {
-  const sys = (await buildLoomModel(SRC)).systems[0]! as unknown as SystemIR;
+  const sys = (await buildLoomModel(withPlurals(SRC))).systems[0]! as unknown as SystemIR;
   return { ...sys, apis: sys.apis.map(withScaffoldedApiDerived) };
 }
 

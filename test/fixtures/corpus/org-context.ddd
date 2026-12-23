@@ -68,3 +68,8 @@ system OrgContext {
     tenant: user.tenantId
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+  term Org { plural: Orgs }
+}

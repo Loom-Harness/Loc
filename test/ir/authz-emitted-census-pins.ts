@@ -20,3 +20,21 @@ export const EMITTED_FINDING_PINS: Readonly<Record<string, Readonly<Record<strin
 /** How many pins each reason carries — recomputed from the pins by the gate and
  *  compared both ways (a prose tally is a cache with no invalidation). */
 export const PIN_CLASS_CENSUS: Readonly<Record<string, number>> = {};
+
+/** Reads the census cannot LOCATE yet, so it checks nothing about them.  An
+ *  event stream is read from its context's event log, whose name no aggregate
+ *  matches (#7980); the fixture's `test e2e` drives the tenant scope of these
+ *  reads.  Ratchets both ways, like the findings above. */
+const EVENT_STREAM_READS: readonly string[] = [
+  "Order.all",
+  "Order.findFirstByCodeIgnoringTenantOwned",
+  "Order.findAllByByCode",
+  "Order.findAllByByCodeIgnoringTenantOwned",
+  "Order.<byId>",
+];
+export const UNLOCATED_READ_PINS: Readonly<Record<string, readonly string[]>> = {
+  "corpus/es-tenant-bypass × node": EVENT_STREAM_READS,
+  "corpus/es-tenant-bypass × java": EVENT_STREAM_READS,
+  "corpus/es-tenant-bypass × python": EVENT_STREAM_READS,
+  "corpus/es-tenant-bypass × elixir": EVENT_STREAM_READS,
+};

@@ -78,6 +78,7 @@ import {
   tsRuleParams,
 } from "../../../generator/typescript/wire-policy-ts.js";
 import { crossOrgEmits, systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
+import { crossTenantWrites } from "../../../ir/plan/cross-tenant-writes.js";
 import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
 import { apiCallSteps, EFFECT_KEY_HEADER } from "../../../ir/plan/effect-key.js";
 import { orglessEventNames } from "../../../ir/plan/event-org.js";
@@ -112,6 +113,7 @@ import {
   requiredStateFields,
   resourceCalls,
   type SendIR,
+  savesOwedAtExit,
   sendPrincipal,
   sendsIn,
   serviceOpReadRepos,
@@ -132,6 +134,7 @@ import {
   workflowsReachDelete,
 } from "../../../ir/plan/referenced-delete.js";
 import { mergePatchArgs, patchGatePresenceArg } from "../../../ir/plan/request-slot.js";
+import { gateForAnyPrincipal } from "../../../ir/plan/row-scope.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { namesBound } from "../../../ir/plan/workflow-names.js";
 import { workflowRequestParams, workflowStartRecord } from "../../../ir/plan/workflow-request.js";
@@ -184,6 +187,7 @@ import {
   valueObjectPool,
 } from "../../../ir/util/reachable-types.js";
 import { reactorNeedsPrincipal } from "../../../ir/util/system-principal.js";
+import { TENANT_OWNED_TENANT_ID_FIELD as TENANT_ROW_FIELD } from "../../../ir/util/tenant-stance.js";
 import { walkExprDeep, walkWorkflowStmtsDeep, workflowEmits } from "../../../ir/util/walk.js";
 import {
   errorVariantResponse,
@@ -207,7 +211,7 @@ import {
   OUTBOX_RETENTION_DEFAULT_DAYS,
   OUTBOX_RETENTION_ENV,
 } from "../../../util/channels.js";
-import { plural, snake, workflowFnCamel } from "../../../util/naming.js";
+import { plural, repositoryName, snake, workflowFnCamel } from "../../../util/naming.js";
 import {
   REPOSITORY_CONTRACT,
   type RepoOp,
@@ -395,7 +399,7 @@ export function startUsesUser(
   const wf = start.body;
   return (
     workflowNeedsCurrentUser(wf, ctx) ||
-    bodyCallGatesUseCurrentUser(wf.statements, ctx, "in-process") ||
+    bodyCallGatesUseCurrentUser(wf.statements, ctx, "start") ||
     bodyCreatesNeedCurrentUser(wf.statements, ctx) ||
     sendsNeedUser(wf.statements, records)
   );
@@ -1502,7 +1506,7 @@ function emitWorkflowRoute(
   // itself never names it.
   if (
     workflowNeedsCurrentUser(wf, ctx) ||
-    bodyCallGatesUseCurrentUser(wf.statements, ctx, "in-process") ||
+    bodyCallGatesUseCurrentUser(wf.statements, ctx, "start") ||
     bodyCreatesNeedCurrentUser(wf.statements, ctx) ||
     sendsNeedUser(wf.statements, records)
   ) {
@@ -1763,7 +1767,7 @@ function emitWorkflowRoute(
     wf.statements,
     honoWorkflowStmtTarget(
       ctx,
-      bodyGatePlan(wf.statements, ctx, "in-process"),
+      bodyGatePlan(wf.statements, ctx, "start"),
       paramExprs,
       byIdLoadScope("workflow"),
       wfThis,
@@ -1861,7 +1865,7 @@ function taggedEntryValue(
       return `{ type: ${tag}, ...(${rendered} as Record<string, unknown>) }`;
     case "aggregate": {
       const repo =
-        repoVarByAgg.get(leaf.arm.name) ?? `${DOMAIN_NAMES.ts.stem(plural(leaf.arm.name))}`;
+        repoVarByAgg.get(leaf.arm.name) ?? `${DOMAIN_NAMES.ts.stem(repositoryName(leaf.arm.name))}`;
       // Read back after the body's saves: the saved row carries the version
       // the save advanced to, which the in-memory aggregate does not.  The id
       // is re-branded: a bound union arm of an operation's result carries the
@@ -3356,6 +3360,7 @@ function emitHandlerFn(
       handleOf,
     ),
     bi,
+    saves,
   );
   const audits = auditAfterSaveLines(stmtChunks.flat(), bi);
   out.push(...audits.head);
@@ -3369,10 +3374,21 @@ function emitHandlerFn(
       });
     }
   }
-  for (const save of saves)
+  // A created parent a later loop writes under is saved ahead of it, with its
+  // lineage; only what is still owed follows the body.
+  const owed = new Set(savesOwedAtExit(statements, saves).map((s) => s.name));
+  for (const save of saves.filter((s) => owed.has(s.name)))
     out.push(`${bi}await ${handleOf(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`);
   out.push(...audits.tail);
-  out.push(...renderProvFlush(provSaves, bi, "db", usingMikro, historyContextOf));
+  out.push(
+    ...renderProvFlush(
+      provSaves.filter((s) => owed.has(s.name)),
+      bi,
+      "db",
+      usingMikro,
+      historyContextOf,
+    ),
+  );
   if (wrapsFrame) out.push(`  });`);
   if (persisted) out.push(`  await save${DOMAIN_NAMES.ts.type(wf.name)}(db, state);`);
   // A reactor runs inside its consumer-claim transaction: a durable emit's
@@ -3545,6 +3561,7 @@ function emitEventSourcedHandlerFn(
       handleOf,
     ),
     bi,
+    saves,
   );
   const audits = auditAfterSaveLines(stmtChunks.flat(), bi);
   out.push(...audits.head);
@@ -3558,10 +3575,21 @@ function emitEventSourcedHandlerFn(
       });
     }
   }
-  for (const save of saves)
+  // A created parent a later loop writes under is saved ahead of it, with its
+  // lineage; only what is still owed follows the body.
+  const owed = new Set(savesOwedAtExit(statements, saves).map((s) => s.name));
+  for (const save of saves.filter((s) => owed.has(s.name)))
     out.push(`${bi}await ${handleOf(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`);
   out.push(...audits.tail);
-  out.push(...renderProvFlush(provSaves, bi, "db", usingMikro, historyContextOf));
+  out.push(
+    ...renderProvFlush(
+      provSaves.filter((s) => owed.has(s.name)),
+      bi,
+      "db",
+      usingMikro,
+      historyContextOf,
+    ),
+  );
   if (wrapsFrame) out.push(`  });`);
   // Append the workflow's OWN events (the ones it folds) to its stream,
   // gap-free; every emitted event (own + choreography) is then re-published.
@@ -3959,14 +3987,35 @@ export function honoWorkflowStmtTarget(
      *  claim a later gate compares to other literals (TS2367). */
     widen = false,
   ): string => {
-    const rendered = renderTsExpr(g.expr, {
+    // A reactor reaches this gate as the system principal.
+    const expr = gateForAnyPrincipal(g.expr);
+    const rendered = renderTsExpr(expr, {
       thisName: receiver,
       ...(paramExpr ? { paramExpr } : {}),
       ...(existsHandle ? { existsHandle } : {}),
     });
-    const pred = widen && g.expr.kind !== "literal" ? `(${rendered}) as boolean` : rendered;
+    const pred = widen && expr.kind !== "literal" ? `(${rendered}) as boolean` : rendered;
     const cond = present === undefined ? `!(${pred})` : `${present} !== undefined && !(${pred})`;
     return `${indent}if (${cond}) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${g.source}`)});`;
+  };
+  // A row the body read across tenants is written inside a tenant block only
+  // when it is of that block's tenant: the write is refused, and the
+  // reaction's transaction rolls back (`plan/cross-tenant-writes.ts`).
+  const tenantWrites = crossTenantWrites(gates.statements, ctx).guarded;
+  const tenantGuardLines = (st: WorkflowStmtIR, indent: string): string[] => {
+    const guard = tenantWrites.get(st);
+    if (!guard) return [];
+    const org = renderArg(guard.org);
+    // A block that names the row's own tenant holds by construction.
+    return guard.rows.flatMap((row) => {
+      const local = DOMAIN_NAMES.ts.binding(row);
+      if (org === `${local}.${TENANT_ROW_FIELD}`) return [];
+      return [
+        `${indent}if (String(${local}.${TENANT_ROW_FIELD}) !== String(${org})) throw new ${T.ForbiddenError}(${JSON.stringify(
+          `Forbidden: '${row}' belongs to another tenant than the block that writes it`,
+        )});`,
+      ];
+    });
   };
   // The raw request field whose presence decides whether `call` runs `g`
   // (`patchGatePresenceArg`), if any.
@@ -4086,7 +4135,7 @@ export function honoWorkflowStmtTarget(
       ];
     },
     requires: (st, indent) => [
-      `${indent}if (!(${renderArg(st.expr)})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.source}`)});`,
+      `${indent}if (!(${renderArg(gateForAnyPrincipal(st.expr))})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.source}`)});`,
     ],
     emit: (st, indent) => {
       const fieldList = [
@@ -4171,10 +4220,13 @@ export function honoWorkflowStmtTarget(
       // enforcement-neutral instead of silently dropping the check on the
       // non-HTTP path.  `this` binds to the loaded aggregate var, and a param
       // ref resolves to the argument expression this very call passes.
-      const gateLines = callGateLines(st, indent, st.target, (name) => {
-        const i = op ? op.params.findIndex((q) => q.name === name) : -1;
-        return i >= 0 ? renderedArgs[i] : undefined;
-      });
+      const gateLines = [
+        ...tenantGuardLines(st, indent),
+        ...callGateLines(st, indent, st.target, (name) => {
+          const i = op ? op.params.findIndex((q) => q.name === name) : -1;
+          return i >= 0 ? renderedArgs[i] : undefined;
+        }),
+      ];
       // An operation `when` holding an in-app `exists` read cannot run inside
       // the entity (it has no repository): the call owes the 409 here, after
       // the request's own gates, as the derived operation route does.
@@ -4256,6 +4308,7 @@ export function honoWorkflowStmtTarget(
       const entity = renderArg(st.entity);
       if (staging) {
         return [
+          ...tenantGuardLines(st, indent),
           ...callGateLines(st, indent, entity),
           ...(ownCopyRepos.has(st.aggName)
             ? [`${indent}${ownCopyRepos.get(st.aggName)}.forget(${renderArg(st.entity)}.id);`]
@@ -4266,11 +4319,13 @@ export function honoWorkflowStmtTarget(
         ];
       }
       return [
+        ...tenantGuardLines(st, indent),
         ...callGateLines(st, indent, entity),
         `${indent}await ${handleOf(st.repoName)}.delete(${entity}.id);`,
       ];
     },
     exprLet: (st, indent) => [
+      ...tenantGuardLines(st, indent),
       `${indent}const ${DOMAIN_NAMES.ts.binding(st.name)} = ${renderArg(st.expr)};`,
     ],
     // `field := value` — own-state mutation: write `value` onto the loaded
@@ -4473,6 +4528,7 @@ export function honoWorkflowStmtTarget(
     // the body — or, for a guarded result, at the end of the `match` arms
     // that are not errors.
     domainServiceCall: (st, indent) => [
+      ...tenantGuardLines(st, indent),
       `${indent}${st.result ? `const ${DOMAIN_NAMES.ts.binding(st.result.name)} = ` : ""}${renderArg(st.call)};`,
     ],
     // The row's trail through the aggregate's history reader — the function

@@ -45,6 +45,15 @@ test("switching the frontend target React → Vue rewrites the clause and regene
   await page.goto("/");
   await waitForPlaygroundReady(page);
 
+  // The example's `theme` tokens are ones no Vue pack honours, so the switch
+  // would be refused (`loom.theme-token-unsupported`); it is taken out first.
+  const themed = await readEditorSource(page);
+  expect(themed).toMatch(/theme \{[^}]*\}/);
+  await page.evaluate(
+    (text) => (window as unknown as { __loomSetSource: (t: string) => void }).__loomSetSource(text),
+    themed.replace(/theme \{[^}]*\}/, ""),
+  );
+
   // Wait for the first generate so the tree we compare against is real.
   await expect(page.getByTestId("btn-generate")).toHaveAttribute("data-state", "ok", {
     timeout: 60_000,

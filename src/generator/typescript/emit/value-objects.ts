@@ -229,6 +229,24 @@ function renderValueObject(v: ValueObjectIR): string[] {
     ),
   );
   const equalsBody = fieldEqs.length > 0 ? `return ${fieldEqs.join(" && ")};` : "return true;";
+  // Loading trusts the store (RS-10): a stored value is rebuilt without the
+  // constructor, so a rule tightened after it was written cannot make the row
+  // unreadable.  Only a type with rules needs the second door.
+  const fromStored =
+    v.invariants.length === 0
+      ? []
+      : [
+          "  static _fromStored(",
+          ...ctorParams,
+          `  ): ${v.name} {`,
+          `    return Object.assign(Object.create(${v.name}.prototype) as ${v.name}, {`,
+          ...v.fields.map(
+            (f) => `      ${DOMAIN_NAMES.ts.field(f.name)}: ${DOMAIN_NAMES.ts.binding(f.name)},`,
+          ),
+          "    });",
+          "  }",
+          "",
+        ];
   return [
     `export class ${v.name} {`,
     ...fieldDecls,
@@ -239,6 +257,7 @@ function renderValueObject(v: ValueObjectIR): string[] {
     ...invariants,
     "  }",
     "",
+    ...fromStored,
     `  equals(other: ${v.name}): boolean {`,
     `    ${equalsBody}`,
     "  }",
@@ -248,6 +267,15 @@ function renderValueObject(v: ValueObjectIR): string[] {
     "}",
     "",
   ];
+}
+
+/** How a repository rebuilds value object `vo` from stored columns. */
+export function storedValueObject(
+  vo: ValueObjectIR | undefined,
+  name: string,
+  args: string,
+): string {
+  return vo && vo.invariants.length > 0 ? `${name}._fromStored(${args})` : `new ${name}(${args})`;
 }
 
 /** A boolean expression comparing one VO field by VALUE.  Type-driven:

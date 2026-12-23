@@ -988,11 +988,11 @@ An event reactor — a workflow's event-triggered `create(e) by …` starter or 
 | slot | value |
 |---|---|
 | `currentUser.isSystem` | `true` (it is `false` on every request principal) |
-| every `user { }` claim | EMPTY — `""`, `0`, `false`, `[]`, `null`, the zero id — never a grant |
+| every `user { }` claim | the empty value of its type (`""`, `0`, `false`, `[]`, `null`, the zero id) — absent to every gate, never a grant |
 | the tenancy claim | the triggering event's tenant — the raising request's in-process; across the outbox relay or a broker, the **event origin** `{tenant, causedBy}` the outbox row / envelope carried (`tenantid` / `causedby`, [`channels.md` § Event origin](../channels.md#event-origin--the-reactors-tenant-across-the-outbox-and-the-broker)) |
 | `causedBy` | the originating user's id, kept across hops within one org (`causedby`) and dropped on a delivery between orgs — audit and logs only, not a language member, no gate can read it |
 
-Gates are evaluated against it **normally**. A gate that should admit a reactor says so:
+A gate admits it only through `currentUser.isSystem`: every claim the gate reads is absent, so a negated claim test (`!currentUser.permissions.contains(…)`) refuses it too (plan fact `systemAdmits`). A gate that should admit a reactor says so:
 
 ```ddd
 aggregate Order {
@@ -1053,7 +1053,7 @@ The request principal is unchanged on the wire: `isSystem` / `causedBy` are opti
 
 Two diagnostics follow from the rule:
 
-- **`loom.reactor-gate-unsatisfiable`** (warning) — a reactor reaches a `requires` (its own, or the hoisted gate of an operation it calls) that reads `currentUser` and never mentions `currentUser.isSystem`. With every claim empty that gate refuses every event with 403. Add the disjunct, call an ungated operation, or move the check onto the command that emits the event.
+- **`loom.reactor-gate-unsatisfiable`** (warning) — a reactor reaches a `requires` (its own, or the hoisted gate of an operation it calls) that reads `currentUser` and that no data lets the system principal pass (it admits only through `currentUser.isSystem`, every claim being absent). That gate refuses every event with 403. Add the disjunct, call an ungated operation, or move the check onto the command that emits the event.
 - **`loom.timer-tenant-read`** (error) — a reactor on a `timerSource` tick reads a `tenantOwned` aggregate. A tick has no originating request, so the system principal has no tenant and the read's tenant filter matches nothing. Make the cross-tenant read explicit — a `find` (or inline `Repo.all`) with `ignoring tenantOwned`.
 
 ## Service principals

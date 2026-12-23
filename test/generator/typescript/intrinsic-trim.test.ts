@@ -5,6 +5,7 @@
 // render-expr.ts (TS_INTRINSIC_RENDERERS); the SQL snippet in
 // repository-find-predicate.ts (DRIZZLE_INTRINSIC_SQL).
 
+import { withPlurals } from "../../_helpers/plurals.js";
 //
 // The value-side arms (`this.name == q.trim()`, `toLower()` on both sides) are
 // asserted at run time by `corpus/intrinsics` on every leg, MikroORM included.
@@ -28,7 +29,10 @@ describe("typescript generator — A2 string intrinsics end-to-end", () => {
   `;
 
   it("parses + validates cleanly and renders chained intrinsics in-memory", async () => {
-    const domain = nodeFile(await generateBackendFiles(SRC2, "node"), "domain/product.ts")!;
+    const domain = nodeFile(
+      await generateBackendFiles(withPlurals(SRC2), "node"),
+      "domain/product.ts",
+    )!;
     expect(domain).toContain("this._name.trim().toLowerCase()");
     expect(domain).toContain('[...this._name].slice(0, (0) + (1)).join("").toUpperCase()');
     expect(domain).toContain('this._name.split(",").length');
@@ -66,7 +70,10 @@ describe("typescript generator — A3 math intrinsics end-to-end", () => {
   `;
 
   it("parses + validates cleanly and renders numerics in-memory", async () => {
-    const domain = nodeFile(await generateBackendFiles(SRC3, "node"), "domain/invoice.ts")!;
+    const domain = nodeFile(
+      await generateBackendFiles(withPlurals(SRC3), "node"),
+      "domain/invoice.ts",
+    )!;
     // int → Math.*, money → decimal.js Decimal methods.
     expect(domain).toContain("Math.abs(this._qty)");
     // A `decimal` round is decimal ARITHMETIC (RS-37): half-even on
@@ -84,7 +91,7 @@ describe("typescript generator — A3 math intrinsics end-to-end", () => {
 
   it("renders numeric intrinsics as SQL on the column side of a where", async () => {
     const repo = nodeFile(
-      await generateBackendFiles(SRC3, "node"),
+      await generateBackendFiles(withPlurals(SRC3), "node"),
       "db/repositories/invoice-repository.ts",
     )!;
     // Half-even in SQL too: Postgres `round(numeric)` is half-away, so the push-down

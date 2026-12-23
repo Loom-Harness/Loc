@@ -56,6 +56,9 @@ export interface TraceCtx {
    *  along with the text.  Every other host (functions, domain services,
    *  event-sourced appliers) keeps the text-only throw. */
   domainFloorCodes?: boolean;
+  /** The owner's read-mask table: which of the values a `precondition` reads
+   *  may ride its wire `params` for this caller (`tsRuleParams`). */
+  masked?: ReadonlyMap<string, ExprIR>;
   /** The aggregate's wire members (`name: value`), when rendering one of its operation
    *  bodies.  A `return this` into the aggregate's own union arm builds that
    *  arm from the aggregate's wire projection: spreading the instance would copy its private
@@ -247,7 +250,13 @@ function tsStmtTarget(
     },
 
     add: (s, ix) => {
-      const base = `${INDENT}${renderPath(s.target)}.push(${rx(s.value)});`;
+      const path = renderPath(s.target);
+      // An `X id[]` is a set (its join table is keyed by the pair): appending a
+      // member already held changes nothing, in memory as in the store.
+      const base =
+        s.collection && s.elementType.kind === "id"
+          ? `${INDENT}{ const __add = ${rx(s.value)}; if (!${path}.includes(__add)) ${path}.push(__add); }`
+          : `${INDENT}${path}.push(${rx(s.value)});`;
       return withTrace(base, s.prov, s.target, s.value, emitProvenance, ix.prov);
     },
 
@@ -419,7 +428,7 @@ function precondition(
   // pointer THROUGH the throw, so the router's domain-floor answer
   // can add the `errors[]` entry the wire rung would have carried.
   const code = traceCtx.domainFloorCodes ? domainFloorCode(message) : undefined;
-  const params = code ? tsRuleParams({ expr }, rx) : undefined;
+  const params = code ? tsRuleParams({ expr }, rx, traceCtx.masked) : undefined;
   const thrown = code
     ? `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition", ${JSON.stringify(code)}, ${JSON.stringify(domainFloorPointer({ expr, source }))}${params ? `, ${params}` : ""})`
     : `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition")`;

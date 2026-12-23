@@ -35,7 +35,7 @@ import {
 // Re-exported so this leaf and its `lower-workflow` sibling share the one
 // conservative plural rule set (`y→ies`, `s/x/z/ch/sh→es`, else `+s`) from
 // `util/naming` rather than a hand-copied twin.
-import { plural } from "../../util/naming.js";
+import { plural, repositoryName } from "../../util/naming.js";
 import type {
   ApplyIR,
   ContainmentIR,
@@ -536,11 +536,11 @@ function collectMutationTargets(
         const arg = args[i];
         if (mutated.has(p.name) && arg?.kind === "ref") serviceMutated.add(arg.name);
       });
-    } else if (st.kind !== "if") {
+    } else if (st.kind !== "if" && st.kind !== "with-org") {
       // Every other nested body — a loop's, each branch of an `if let`, each
-      // `match` arm.  An `if` saves, at the end of each branch, every binding
-      // that branch dirties (`ifBranchSaves`), so it owes the enclosing scope
-      // nothing.
+      // `match` arm.  An `if` branch and a `with organizationContext.org`
+      // block save, at their own end, every binding they dirty
+      // (`ifBranchSaves`), so they owe the enclosing scope nothing.
       walkWorkflowStmtChildren(st, {
         workflowStmt: (c) =>
           collectMutationTargets([c], saveResolver, opCallTargets, serviceMutated),
@@ -580,7 +580,7 @@ export function computeSaves(
   }
   for (const st of statements) {
     if (st.kind === "factory-let") {
-      const repoName = repoForAgg.get(st.aggName) ?? plural(st.aggName);
+      const repoName = repoForAgg.get(st.aggName) ?? repositoryName(st.aggName);
       saves.push({ name: st.name, aggName: st.aggName, repoName });
     } else if (
       st.kind === "repo-let" &&
@@ -610,7 +610,7 @@ export function ifBranchSaves(
   for (const name of new Set([...opCallTargets, ...serviceMutated])) {
     const aggName = outerAgg(name);
     if (!aggName || saves.some((s) => s.name === name)) continue;
-    saves.push({ name, aggName, repoName: repoForAgg.get(aggName) ?? plural(aggName) });
+    saves.push({ name, aggName, repoName: repoForAgg.get(aggName) ?? repositoryName(aggName) });
   }
   return saves;
 }

@@ -9,6 +9,7 @@
 //     dev-stub.
 //   - no `test e2e` blocks: the gate generates the server, never runs them.
 
+import { withPlurals } from "../_helpers/plurals.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 
 const AUTH = `
@@ -31,7 +32,10 @@ export function memberGateSource(): string {
   if (!base.includes(readers) || !base.includes(user) || tests < 0) {
     throw new Error("tenant-membership changed shape: update test/conformance/member-model.ts");
   }
-  return `${base.slice(0, tests).trimEnd()}\n}\n`
-    .replace(readers, "profileReaders: MemberProfileReader, founderRole: admin) }")
-    .replace(user, user + AUTH);
+  // the dictionary sits after the tests the slice drops
+  return withPlurals(
+    `${base.slice(0, tests).trimEnd()}\n}\n`
+      .replace(readers, "profileReaders: MemberProfileReader, founderRole: admin) }")
+      .replace(user, user + AUTH),
+  );
 }

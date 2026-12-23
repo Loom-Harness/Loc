@@ -33,3 +33,8 @@ system TenancyJoin {
     tenant: user.tenantId
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Entry { plural: Entries }
+}

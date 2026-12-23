@@ -75,6 +75,7 @@ import { registryTableSql } from "../../../generator/_persistence/registry-table
 import { searchPathSchemas } from "../../../generator/_persistence/search-path.js";
 import { TS_RUNTIME } from "../../../generator/_symbols/plan.js";
 import type { SourceMapRecorder } from "../../../generator/_trace/sourcemap.js";
+import { buildAggregateWireFile } from "../../../generator/typescript/aggregate-wire.js";
 import {
   buildBaseReaderFile,
   buildBaseRoutesFile,
@@ -186,6 +187,8 @@ import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
+import { usesTestClock } from "../../../ir/plan/test-clock.js";
+import { usesSendFaults, usesSettle } from "../../../ir/plan/test-delivery.js";
 import { startAnswer } from "../../../ir/plan/workflow-start.js";
 import {
   type BoundedContextIR,
@@ -294,7 +297,7 @@ import {
   buildExplicitRoutesFile,
   emitExternHandlerImpls,
 } from "./explicit-handlers-builder.js";
-import { renderIdempotencyModule } from "./idempotency-builder.js";
+import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
 import { buildInboxPurgeFile, buildProjectionsFile } from "./projection-builder.js";
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
@@ -1171,6 +1174,19 @@ function ownsIntervalTimers(system: { deployable: DeployableIR; sys: SystemIR })
   return ownedTimerSources(system).some((ts) => ts.cadence.kind === "every");
 }
 
+/** The timer bookkeeping tables a clock reset clears: a period claimed in the
+ *  moved clock's future would otherwise hold the timer back. */
+function claimedTimerTables(
+  system: { deployable: DeployableIR; sys: SystemIR },
+  tables: SystemTables,
+): string[] {
+  const timers = ownedTimerSources(system);
+  return [
+    ...(timers.some((t) => t.cadence.kind !== "cron") ? [tables.ref("timer")] : []),
+    ...(anyTimerUsesCron(timers) ? [tables.ref("timerRuns")] : []),
+  ];
+}
+
 function ownedTimerSources(system: { deployable: DeployableIR; sys: SystemIR }): TimerSourceIR[] {
   return (system.sys.timerSources ?? []).filter((ts) => {
     const sub = system.sys.subdomains.find((s) => s.contexts.some((c) => c.name === ts.context));
@@ -1388,6 +1404,7 @@ export function generateTypeScriptForContexts(
       servesReply(system),
     ),
   );
+  out.set(NODE_FILES.wire, kitFile("node", NODE_FILES.wire));
   if (emitProvenance) out.set(NODE_FILES.provenance, PROVENANCE_TS);
   // Per-aggregate dataSource lookup — feeds `pgSchema(...)` /
   // `<schema>.table(...)` / `tablePrefix` routing in `renderSchema`.
@@ -1655,6 +1672,10 @@ export function generateTypeScriptForContexts(
       changed = true;
     }
   }
+  // `fail send`: each send asks the fault switch under its record's name.
+  if (usesSendFaults(system.sys)) {
+    for (const [key, entry] of sentRecords) sentRecords.set(key, { ...entry, fault: key });
+  }
   // `http/workflows.ts` also carries the outbox machinery, so a deployable
   // with an outbox tier and no workflow still emits it.
   if (merged.workflows.length > 0 || chPlan.hasOutbox) {
@@ -1707,6 +1728,7 @@ export function generateTypeScriptForContexts(
         system.sys,
         delivery,
         (p) => databaseOfContext(owningContextOf((c) => c.projections, p.name)),
+        chPlan.runsBrokerConsumer,
         !!system.sys &&
           orgContextPlan(
             system.sys,
@@ -1818,6 +1840,18 @@ export function generateTypeScriptForContexts(
     renderHttpIndex(merged, {
       systemTables,
       ...(databases ? { severalDatabases: true } : {}),
+      ...(system && usesTestClock(system.sys)
+        ? { testClock: { timerTables: claimedTimerTables(system, systemTables) } }
+        : {}),
+      ...(system && (usesSettle(system.sys) || usesSendFaults(system.sys))
+        ? {
+            testDelivery: {
+              settle: usesSettle(system.sys) || usesSendFaults(system.sys),
+              faults: usesSendFaults(system.sys),
+              outbox: chPlan.hasOutbox,
+            },
+          }
+        : {}),
       byIdCache: byIdCacheModule !== null,
       authRequired,
       ...(authRequired && tenantSourceOf(system.sys, system.deployable)?.kind === "path"
@@ -1898,11 +1932,14 @@ export function generateTypeScriptForContexts(
     }
   };
   // The callee's key store, beside the app shell that mounts it.
-  if (keepsKeys)
+  if (keepsKeys) {
+    out.set(NODE_FILES.idempotency, renderIdempotencyModule());
     out.set(
-      NODE_FILES.idempotency,
-      renderIdempotencyModule(usingMikro ? "mikroorm" : "drizzle", systemTables),
+      NODE_FILES.idempotencyStore,
+      renderIdempotencyStore(usingMikro ? "mikroorm" : "drizzle", systemTables),
     );
+    out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
+  }
   const place = (
     ctxName: string,
     category: HonoArtifactCategory,
@@ -2024,6 +2061,14 @@ export function generateTypeScriptForContexts(
       // round-trip via `_create`; `embedded` → queryable root columns +
       // containments in jsonb columns; `relational` (default) → the
       // normalised table-per-entity hydrate.
+      place(
+        ctx.name,
+        "aggregate-wire",
+        agg.name,
+        buildAggregateWireFile(agg, ctx),
+        agg.origin,
+        construct,
+      );
       const shape = effectiveSavingShape(agg, resolveDataSource(agg));
       const repoContent = usingMikro
         ? // mikroorm: event-sourced aggregates use the EntityManager event
@@ -2403,6 +2448,16 @@ export function generateTypeScriptForContexts(
   for (const [path, content] of portFiles) out.set(path, content);
   if (portFiles.size > 0) resourceImports.push(`import "${resourceModule("ports")}";`);
 
+  // The send-fault switch, only for a model whose tests fail a send.
+  if (system && usesSendFaults(system.sys)) {
+    out.set(NODE_FILES.testFaults, kitFile("node", NODE_FILES.testFaults));
+  }
+
+  // The test clock ships as kit source, only for a model whose tests move time.
+  if (system && usesTestClock(system.sys)) {
+    out.set(NODE_FILES.testClock, kitFile("node", NODE_FILES.testClock));
+  }
+
   // TimerSource scheduling (scheduling.md, M-T4.1).  A timer's emit owner is
   // DERIVED: the deployable whose subdomain `migrationsOwner` owns the
   // for-event's context (single-fire lock owner == DB owner).  Filter the
@@ -2418,7 +2473,13 @@ export function generateTypeScriptForContexts(
     const eventByName = new Map<string, EventIR>(merged.events.map((e) => [e.name, e]));
     out.set(
       NODE_FILES.scheduler,
-      renderTimerScheduler(ownedTimers, eventByName, usingMikro, systemTables),
+      renderTimerScheduler(
+        ownedTimers,
+        eventByName,
+        usingMikro,
+        systemTables,
+        usesTestClock(system.sys),
+      ),
     );
     // The model-independent halves ship as kit source (`kit/node/platform/scheduler`).
     if (anyTimerUsesCron(ownedTimers)) {
@@ -3344,8 +3405,8 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   // Every dispatcher boot builds folds the projections on the way through, as
   // `createApp`'s default chain does: an event reaching the in-process
   // dispatcher by the relay, a broker consumer or the scheduler folds too.
-  const folding = (inner: string, handle = "db"): string =>
-    projectionTeeEmitted ? `${T.projectionTee}(${handle}, ${inner})` : inner;
+  const folding = (inner: string, handle = "db", options = ""): string =>
+    projectionTeeEmitted ? `${T.projectionTee}(${handle}, ${inner}${options})` : inner;
   // The in-process chain over one database handle: the relay builds it over
   // the transaction each delivery row runs in.
   const inProcessChain = (handle: string): string =>
@@ -3371,8 +3432,15 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   // The shared instance is declared only where something reads it: the
   // request path without a twin, the broker consumers, the timers, or the
   // mikroorm relay (the drizzle relay builds its own chain per handle).
+  // A consumed message whose fold failed is retried and parked, so the broker
+  // consumer's instance lets the failure through (the request path isolates it).
+  const consumerTwin = hasChannelConsumers && projectionTeeEmitted;
+  const consumerEventsVar = consumerTwin ? "consumedEvents" : "inProcessEvents";
   const readsInProcessEvents =
-    !withInProcess || hasChannelConsumers || hasTimers || (outboxRelay && usingMikro);
+    !withInProcess ||
+    (hasChannelConsumers && !consumerTwin) ||
+    hasTimers ||
+    (outboxRelay && usingMikro);
   // A reactor's own events leave it as a command's do: published to their
   // channel, captured in the outbox, streamed and folded.
   const raises =
@@ -3388,6 +3456,11 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
       : folding("self", "handle");
     const captured = outboxRelay ? `${T.createOutboxDispatcher}(handle, ${local})` : local;
     return hasChannels ? `${T.channelPublishTee}(channelTransports, ${captured})` : captured;
+  };
+  const sharedExpr = (options = ""): string => {
+    const base = withInProcess ? inProcessOpts("db") : `${T.NoopDomainEventDispatcher}`;
+    const folded = folding(base, "db", options);
+    return hasRealtime ? `${T.realtimeTee}(${folded})` : folded;
   };
   const raisedDecl = raises
     ? `// What a reactor raises goes out the way a command's events do.
@@ -3408,17 +3481,13 @@ const raisedOn = (handle: typeof db) => (self: ${TT.DomainEventDispatcher}) =>
           : `// In-process event dispatcher — shared with the timer scheduler
 // (scheduling.md): tick events dispatch through the same routing sagas use.
 `
-      }${raisedDecl}${readsInProcessEvents ? "const inProcessEvents = " : ""}${
-        !readsInProcessEvents
-          ? ""
-          : withInProcess
-            ? hasRealtime
-              ? `${T.realtimeTee}(${folding(inProcessOpts("db"))})`
-              : folding(inProcessOpts("db"))
-            : hasRealtime
-              ? `${T.realtimeTee}(${folding(`${T.NoopDomainEventDispatcher}`)})`
-              : folding(`${T.NoopDomainEventDispatcher}`)
-      }${readsInProcessEvents ? ";\n" : ""}${
+      }${raisedDecl}${readsInProcessEvents ? `const inProcessEvents = ${sharedExpr()};\n` : ""}${
+        consumerTwin
+          ? `// The broker consumer's instance: a failing fold fails the delivery.
+const consumedEvents = ${sharedExpr(", { propagateFailures: true }")};
+`
+          : ""
+      }${
         withInProcess
           ? `// The request path's twin (workflow.md § Reactor failures): its reactors
 // run after the command committed, so a reactor failure is retried, then
@@ -3466,7 +3535,7 @@ ${
       // opens — and /ready answers 200 — only once every binding is
       // subscribed.  An envelope published into the gap is dropped by the
       // broker on an ephemeral channel and never redelivered.
-      `const stopChannelConsumers = await ${T.startChannelConsumers}(channelTransports, inProcessEvents);\n`
+      `const stopChannelConsumers = await ${T.startChannelConsumers}(channelTransports, ${consumerEventsVar});\n`
     : ""
 }${
   outboxRelay

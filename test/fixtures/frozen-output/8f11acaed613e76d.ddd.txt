@@ -81,3 +81,10 @@ system RefCollectionService {
     expect(api.specialities.getById(gone.id)).toThrow(404)
   }
 }
+
+language Domain {
+  term Speciality { plural: Specialities }
+  term Provider { plural: Providers }
+  term Match { plural: Matches }
+  term matchProvider { plural: matchProviders }
+}
