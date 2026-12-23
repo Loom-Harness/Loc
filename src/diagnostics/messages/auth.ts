@@ -7,7 +7,7 @@
 // that segment to the family it belongs with.
 
 import { RUNTIME_ENV, RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
-import type { MessageEntry } from "./_shared.js";
+import { type MessageEntry, misfitBranch } from "./_shared.js";
 
 /** A `read` / `write X requires …` gate rule, for its messages. */
 type GateRule = { name: unknown; verb: unknown; aggregate: unknown };
@@ -109,8 +109,8 @@ export const messages = {
   // the read-path find/projection gate (`repository.ts`) and the member gate
   // (`structural.ts`).  It is literally the same rule; five uncoded copies of
   // one sentence is exactly what the catalog exists to end.
-  "loom.requires-not-bool": (p: { actual: unknown }) =>
-    `'requires' must be of type 'bool', got '${p.actual}'.`,
+  "loom.requires-not-bool": (p: { branch?: unknown; actual: unknown }) =>
+    `'requires' must be of type 'bool', got '${p.actual}'.${misfitBranch(p.branch)}`,
   // src/language/validators/requires-placement.ts
   "loom.requires-in-body": (p: { decl: unknown; gate: unknown }) =>
     `'requires ${p.gate}' is a gate, and a gate is written in the declaration header: ` +

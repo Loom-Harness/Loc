@@ -270,6 +270,8 @@ The leaf differences here: TS rewrites `==`→`===`, Python/Elixir spell `&&`→
 
 `match { c1 => v1, c2 => v2, else => f }` is the predicate-arm form — the first arm whose `cond` is `true` wins; the optional `else` is the fallthrough. `match subject { Variant b => v, … }` is the **variant-match** form over an `or`-union value: each arm names a variant type and optionally binds it (narrowed); the subject must be a simple name or member read, not a call (`loom.match-subject-not-simple` — bind it with `let` first), must be a union (`loom.match-non-union-subject` — an enum value written as an arm, `match p { Urgent => … }`, is reported as "a value of enum 'Priority', not a type" with the predicate-form rewrite `match { p == Urgent => … }`), and must cover every variant or carry `else` (`loom.match-non-exhaustive`, `loom.match-unknown-variant`, `loom.match-duplicate-variant`). See [Payloads & unions](09-payloads-and-unions.md) for unions and [UI primitives](16-ui-walker-primitives.md#match-in-markup--the-ternaryblock-split) for `match` in markup.
 
+Where an expected type is declared (a return, an assignment, an argument, a record or `emit` field, a condition), every branch of a `match`, `?:` or `??` has to fit it on its own, not only the branches' common type; the diagnostic names the branch that does not. `match { x => kind, else => 3 }` as a `string or Rejected` result is refused for `else => 3`.
+
 ```ddd
 aggregate Order {
   qty: int

@@ -40,7 +40,8 @@ import {
   type RequiresStmt,
   type Statement,
 } from "../generated/ast.js";
-import { envForNode, typeOf, typeToString } from "../type-system.js";
+import { envForNode, typeToString } from "../type-system.js";
+import { notBool } from "./branch-values.js";
 import { modelContents } from "./model-contents.js";
 
 /** The header keyword a declaration's diagnostic names it by. */
@@ -107,14 +108,21 @@ export function checkRequiresPlacement(model: Model, accept: ValidationAcceptor)
     if (isOperation(node) || isCreate(node) || isDestroy(node) || isWorkflowCreateDecl(node))
       continue;
     decl.gates.forEach((gate, index) => {
-      const t = typeOf(gate, envForNode(gate));
-      if (t.kind !== "primitive" || t.name !== "bool") {
-        accept("error", diagMessage("loom.requires-not-bool", { actual: typeToString(t) }), {
-          node,
-          property: "gates",
-          index,
-          code: "loom.requires-not-bool",
-        });
+      const bad = notBool(gate, envForNode(gate));
+      if (bad) {
+        accept(
+          "error",
+          diagMessage("loom.requires-not-bool", {
+            actual: typeToString(bad.type),
+            branch: bad.branch,
+          }),
+          {
+            node,
+            property: "gates",
+            index,
+            code: "loom.requires-not-bool",
+          },
+        );
       }
     });
   }

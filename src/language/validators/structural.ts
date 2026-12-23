@@ -51,15 +51,9 @@ import {
 } from "../generated/ast.js";
 import { armLocalLetReads, inMatchArm, terminalMatchReturns } from "../handler-return.js";
 import { positionAdmits, typeRefPosition } from "../type-positions.js";
-import {
-  envForNode,
-  isAssignable,
-  resolveTypeRef,
-  type Ty,
-  typeOf,
-  typeToString,
-} from "../type-system.js";
+import { envForNode, isAssignable, resolveTypeRef, type Ty, typeToString } from "../type-system.js";
 import { canPromoteLiteralTo, envForAggregate, envForPart, envForValueObject } from "./_shared.js";
+import { misfit, notBool } from "./branch-values.js";
 import { modelContents } from "./model-contents.js";
 import {
   checkConstructionArgTypes,
@@ -365,14 +359,21 @@ function checkWorkflow(wf: Workflow, accept: ValidationAcceptor): void {
   for (const m of wf.members) {
     if (!isWorkflowCreateDecl(m)) continue;
     m.gates.forEach((gate, index) => {
-      const gt = typeOf(gate, envForNode(gate));
-      if (gt.kind !== "primitive" || gt.name !== "bool") {
-        accept("error", diagMessage("loom.requires-not-bool", { actual: typeToString(gt) }), {
-          node: m,
-          property: "gates",
-          index,
-          code: "loom.requires-not-bool",
-        });
+      const bad = notBool(gate, envForNode(gate));
+      if (bad) {
+        accept(
+          "error",
+          diagMessage("loom.requires-not-bool", {
+            actual: typeToString(bad.type),
+            branch: bad.branch,
+          }),
+          {
+            node: m,
+            property: "gates",
+            index,
+            code: "loom.requires-not-bool",
+          },
+        );
       }
     });
   }
@@ -566,20 +567,22 @@ function checkWorkflowCreateReturn(c: WorkflowCreateDecl, accept: ValidationAcce
     return;
   }
   for (const ret of returns) {
-    const actual = typeOf(ret.value, envForNode(ret.value));
-    if (
+    const bad =
       declared.kind !== "unknown" &&
-      actual.kind !== "unknown" &&
-      !isAssignable(actual, declared) &&
-      !canPromoteLiteralTo(ret.value, declared)
-    ) {
+      misfit(
+        ret.value,
+        envForNode(ret.value),
+        (t, e) => isAssignable(t, declared) || canPromoteLiteralTo(e, declared),
+      );
+    if (bad) {
       accept(
         "error",
         diagMessage("loom.workflow-return-type-mismatch", {
           workflow: wfName,
           create: label,
-          actual: typeToString(actual),
+          actual: typeToString(bad.type),
           declared: typeToString(declared),
+          branch: bad.branch,
         }),
         { node: ret, property: "value", code: "loom.workflow-return-type-mismatch" },
       );

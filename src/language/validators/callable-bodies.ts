@@ -41,9 +41,10 @@ import {
   inMatchArm,
   terminalMatchReturns,
 } from "../handler-return.js";
-import { envForNode, isAssignable, resolveTypeRef, typeOf, typeToString } from "../type-system.js";
+import { envForNode, isAssignable, resolveTypeRef, typeToString } from "../type-system.js";
 import type { Ty } from "../typing/ty.js";
 import { canPromoteLiteralTo } from "./_shared.js";
+import { misfit } from "./branch-values.js";
 import { modelContents } from "./model-contents.js";
 import {
   checkConstructionArgTypes,
@@ -131,18 +132,19 @@ function checkReturns(
   const label = callableLabel(c);
   for (const n of AstUtils.streamAllContents(c)) {
     if (!isReturnStmt(n) || owningCallable(n) !== c) continue;
-    const actual = typeOf(n.value, envForNode(n.value));
-    if (
-      actual.kind !== "unknown" &&
-      !isAssignable(actual, declared) &&
-      !canPromoteLiteralTo(n.value, declared)
-    ) {
+    const bad = misfit(
+      n.value,
+      envForNode(n.value),
+      (t, e) => isAssignable(t, declared) || canPromoteLiteralTo(e, declared),
+    );
+    if (bad) {
       accept(
         "error",
         diagMessage("loom.return-type-mismatch", {
           label,
-          actual: typeToString(actual),
+          actual: typeToString(bad.type),
           declared: typeToString(declared),
+          branch: bad.branch,
         }),
         { node: n, property: "value", code: "loom.return-type-mismatch" },
       );
