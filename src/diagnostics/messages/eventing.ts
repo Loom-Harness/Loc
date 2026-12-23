@@ -319,9 +319,9 @@ export const messages = {
     where: unknown;
     gate: unknown;
   }) =>
-    `reactor '${p.reactor}' runs as the system principal (no request user: every claim is empty, ` +
+    `reactor '${p.reactor}' runs as the system principal (no request user: every claim is absent, ` +
     `\`currentUser.isSystem\` is true), but ${p.where} is gated by \`requires ${p.gate}\`, which reads ` +
-    `\`currentUser\` and never admits the system principal — so every '${p.event}' this reactor ` +
+    `\`currentUser\` and admits the system principal only through \`isSystem\` — so every '${p.event}' this reactor ` +
     `handles will be refused with 403.  If the reactor is allowed to do this, say so in the gate: ` +
     `\`requires currentUser.isSystem || ${p.gate}\`; otherwise call an ungated operation, or move the ` +
     `check onto the command that emits '${p.event}'.`,

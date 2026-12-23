@@ -10,7 +10,6 @@
 import { PRINCIPAL_IS_SYSTEM, PRINCIPAL_ROLE } from "../../util/principal.js";
 import type { ExprIR, OperationIR, WorkflowIR, WorkflowStmtIR } from "../types/loom-ir.js";
 import { workflowNeedsCurrentUser } from "./op-gates.js";
-import { walkExprDeep } from "./walk.js";
 
 /** Is this expression node `currentUser.isSystem`? */
 export function isPrincipalIsSystem(e: ExprIR): boolean {
@@ -30,15 +29,6 @@ export function isPrincipalRoleRead(e: ExprIR): boolean {
     e.receiver.kind === "ref" &&
     e.receiver.refKind === "current-user"
   );
-}
-
-/** True when `currentUser.isSystem` appears anywhere in the expression. */
-export function exprMentionsIsSystem(e: ExprIR): boolean {
-  let found = false;
-  walkExprDeep(e, (n) => {
-    if (isPrincipalIsSystem(n)) found = true;
-  });
-  return found;
 }
 
 /** Does a reactor body need the system principal bound?  The body names
