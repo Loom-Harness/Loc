@@ -485,6 +485,33 @@ function validateQueryComprehension(
       });
       continue;
     }
+    const declared = proj.stateFields.find((f) => f.name === s.field);
+    if (
+      s.type?.kind === "optional" &&
+      declared &&
+      !declared.optional &&
+      declared.type.kind !== "optional"
+    ) {
+      const type = typeLabel(s.type.inner);
+      diags.push({
+        severity: "error",
+        code: "loom.projection-select-optional",
+        message: q.groupBy?.length
+          ? diagMessage("loom.projection-select-optional#group-key", {
+              name: proj.name,
+              field: s.field,
+              type,
+            })
+          : diagMessage("loom.projection-select-optional", {
+              name: proj.name,
+              field: s.field,
+              type,
+            }),
+        source: `${ctx.name}/${proj.name}`,
+        origin: proj.origin,
+      });
+      continue;
+    }
     const misAritied = misAritiedAggregation(s.expr);
     if (misAritied) {
       diags.push({
