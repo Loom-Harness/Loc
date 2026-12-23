@@ -23,6 +23,7 @@
 // hand-rolled recursion it replaces descended into `for-each` bodies only).
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const FANOUT = `system S { subdomain D { context Community has handlers {
   aggregate Member { handle: string  derived display: string = handle }
@@ -51,7 +52,7 @@ const FANOUT = `system S { subdomain D { context Community has handlers {
   deployable api { platform: java contexts: [Community] serves: A dataSources: [st] port: 8080 } }`;
 
 async function dispatcher(src: string): Promise<string> {
-  const files = await generateSystemFiles(src);
+  const files = await generateSystemFiles(withPlurals(src));
   const hit = [...files.entries()].find(([k]) => k.endsWith("Dispatcher.java"));
   expect(hit, "dispatcher not emitted").toBeDefined();
   return hit![1];

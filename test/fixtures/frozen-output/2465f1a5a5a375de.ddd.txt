@@ -97,4 +97,7 @@ system UnionMatchArms {
     expect(listed.items.length).toBe(1)
   }
 }
+language Domain {
+  term Ticket { plural: Tickets }
+}
 // loom-test-source: test/fixtures/corpus/union-match-arms.ddd

@@ -15,3 +15,7 @@ system Desk {
   }
   deployable web { platform: flutter targets: api ui: WebApp { Ops: api } port: 3001 auth: ui }
 }
+
+language Domain {
+  term Job { plural: Jobs }
+}

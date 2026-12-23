@@ -73,6 +73,8 @@ system Shop {
         port: 3002
     }
 }
+
+language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
 `;
 
 async function files(): Promise<Map<string, string>> {
@@ -214,7 +216,9 @@ describe("svelte generator — project shape", () => {
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
         deployable web { platform: web design: shadcnSvelte, targets: api, ui: WebApp { Sales: api }, port: 3002 }
       }
-    `);
+    
+language Domain { term Item { plural: Items } }
+`);
     const detail = out.get("web/src/routes/(app)/items/[id]/+page.svelte") ?? "";
     expect(detail).not.toContain("unsupported expr: id");
     expect(detail).toContain('const id = $derived(page.params.id ?? "");');

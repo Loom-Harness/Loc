@@ -31,3 +31,11 @@ system Desk {
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: dotnet contexts: [C] dataSources: [st] port: 3000  serves: none }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term Ticket { plural: Tickets }
+  term viaTernary { plural: viaTernaries }
+  term viaCoalesce { plural: viaCoalesces }
+  term keepsOptional { plural: keepsOptionals }
+}

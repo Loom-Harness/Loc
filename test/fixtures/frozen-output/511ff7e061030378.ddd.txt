@@ -18,3 +18,9 @@
       deployable api { platform: python contexts: [Shop] dataSources: [shopState] serves: ShopApi port: 3000 }
     }
   
+
+language Domain {
+  term Cart { plural: Carts }
+  term Coupon { plural: Coupons }
+  term CartLine { plural: CartLines }
+}

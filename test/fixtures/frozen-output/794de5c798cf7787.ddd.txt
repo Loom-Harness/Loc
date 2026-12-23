@@ -45,3 +45,9 @@ system PD {
     tenant: user.tenantId
   }
 }
+
+language Domain {
+  term Thing { plural: Things }
+  term Note { plural: Notes }
+  term Org { plural: Orgs }
+}

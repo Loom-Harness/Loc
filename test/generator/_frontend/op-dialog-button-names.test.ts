@@ -42,7 +42,9 @@ system Shop {
   deployable api { platform: ${elixir ? "elixir" : "node"} contexts: [Orders] serves: SalesApi dataSources: [st] port: 8080${elixir ? ` ui: WebApp${designClause}` : ""} }
   ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {${web ? ` framework: ${target}` : ""} }
   ${elixir ? "" : `deployable web { platform: ${web ? "web" : target} targets: api ui: WebApp port: 3001${designClause} }`}
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 };
 
 type Family = "markup" | "feliz" | "flutter" | "heex";

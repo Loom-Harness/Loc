@@ -33,3 +33,8 @@ system Tasks {
     port: 4000
   }
 }
+
+language Domain {
+  term Task { plural: Tasks }
+  term guardedCreate { plural: guardedCreates }
+}

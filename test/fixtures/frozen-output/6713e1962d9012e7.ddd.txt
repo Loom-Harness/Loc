@@ -25,3 +25,7 @@
     deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
     deployable app { platform: flutter, targets: api, ui: WebApp, port: 3006 }
   }
+
+language Domain {
+  term Widget { plural: Widgets }
+}

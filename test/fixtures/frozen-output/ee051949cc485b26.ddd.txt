@@ -49,3 +49,8 @@ system EmbTenancy {
     port: 8081
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Item { plural: Items }
+}

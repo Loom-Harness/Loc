@@ -57,3 +57,8 @@ system SeveralDatabasesSeed {
     api.orders.destroy(o)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Bill { plural: Bills }
+}

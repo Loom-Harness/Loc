@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string) => `
@@ -31,7 +32,7 @@ system O {
 `;
 
 async function fileOf(platform: string, suffix: string): Promise<string> {
-  const files = await generateSystemFiles(src(platform));
+  const files = await generateSystemFiles(withPlurals(src(platform)));
   const hit = [...files.entries()].find(([k]) => k.endsWith(suffix));
   expect(hit, `${platform}: no file ending ${suffix}`).toBeDefined();
   return hit![1];

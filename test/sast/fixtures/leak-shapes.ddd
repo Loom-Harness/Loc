@@ -95,3 +95,11 @@ system LeakShapes {
     port: 8080
   }
 }
+
+language Domain {
+  term Organization { plural: Organizations }
+  term Secret { plural: Secrets }
+  term Order { plural: Orders }
+  term OrderVolume { plural: OrderVolumes }
+  term RevenueByStatus { plural: RevenueByStatuses }
+}

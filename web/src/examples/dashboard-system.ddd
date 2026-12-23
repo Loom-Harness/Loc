@@ -176,4 +176,7 @@ language Domain {
   term Order { plural: Orders }
   term SalesTotals { plural: SalesTotalses }
   term OrderVolume { plural: OrderVolumes }
+  term CustomerTotals { plural: CustomerTotalses }
+  term OrderTotals { plural: OrderTotalses }
+  term OrderPerDay { plural: OrderPerDays }
 }

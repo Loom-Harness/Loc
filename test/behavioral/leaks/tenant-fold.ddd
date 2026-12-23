@@ -39,3 +39,9 @@ system LeakFold {
     tenant: user.tenantId
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Bill { plural: Bills }
+  term Payments { plural: Paymentses }
+}

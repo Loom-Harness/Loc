@@ -87,3 +87,7 @@ system SendRoutes {
     expect(api.orders.all().total).toBe(0)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

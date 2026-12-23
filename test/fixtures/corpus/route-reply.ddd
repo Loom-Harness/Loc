@@ -63,3 +63,7 @@ system RouteReply {
     expect(counted.note).toBe("late")
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}
