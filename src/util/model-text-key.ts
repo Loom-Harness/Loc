@@ -90,11 +90,16 @@ function modelTextDefault(ref: ModelTextRef): string {
 }
 
 /** `nameRequired` → "Name required": `humanize`'s word split, with only the
- *  first word capitalised.  An all-caps word (an acronym — `SKU`) keeps its
- *  case. */
+ *  first word capitalised.  A number stands apart from the word before it
+ *  (`between0And100` → "between 0 and 100"); an all-caps word of two letters or
+ *  more is an acronym (`SKU`, `S3`) and keeps its case, while a lone capital is
+ *  the article or word it spells (`mustBeACode` → "must be a code"). */
 function sentence(member: string): string {
-  const words = humanize(member).split(" ");
-  return words.map((w, i) => (i === 0 || w === w.toUpperCase() ? w : w.toLowerCase())).join(" ");
+  const words = humanize(member)
+    .replace(/([a-z]{2})(?=\d)/g, "$1 ")
+    .split(" ");
+  const acronym = (w: string) => w.length > 1 && w === w.toUpperCase();
+  return words.map((w, i) => (i === 0 || acronym(w) ? w : w.toLowerCase())).join(" ");
 }
 
 /** Key and English default together — what an emitter or the catalog needs. */

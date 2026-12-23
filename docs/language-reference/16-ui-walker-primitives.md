@@ -88,7 +88,7 @@ Stack { Slot { } }                   // loom.slot-outside-component — in a pag
 Image { "/a.png" }                   // loom.a11y-missing-alt — add alt: or decorative: true
 Button { icon: "trash" }             // loom.a11y-icon-only-no-name (warning) — add text or label:
 Heading { "Order " + n }             // loom.user-visible-concat — use `Order {n}` (translatable ICU)
-Stat { "n", rows.count }             // loom.frontend-collection-op-unsupported — compute it server-side
+Stat { "n", rows.sum(r => r.qty) }   // loom.frontend-collection-op-unsupported — compute it server-side
 Box { title: 3 }                     // loom.component-prop-type — the component's `title: string` prop got an int
 ```
 

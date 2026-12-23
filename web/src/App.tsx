@@ -114,7 +114,7 @@ import { useWorkspace } from "./workspace/use-workspace";
 import { useWorkspaceSources } from "./workspace/use-workspace-sources";
 import { setCrashWorkspaceProvider } from "./util/crash-context";
 import { SHOW_DIAGNOSTICS_EVENT } from "./LastCrashNotice";
-import { filesDroppedByExample } from "./workspace/example-import";
+import { chainDroppedByExample, filesDroppedByExample } from "./workspace/example-import";
 import { type SeedRevision, nextSeedRevision } from "./builder/live-source-tick";
 import { NEW_FILE_SEED, pickInitialSource } from "./workspace/initial-source";
 import type { WorkspaceSourcesController } from "./workspace/workspace-sources";
@@ -1043,7 +1043,17 @@ export default function App(): JSX.Element {
     // lose something — a switch between two single-file examples drops
     // nothing and must not prompt.  The shared confirm modal (via the
     // `<ConfirmHost/>` mounted below) lists the files that go.
-    const dropped = filesDroppedByExample(sourcesRef.current.files.keys(), ex.files);
+    const chain = await readWorkspaceChain("/workspace/main.ddd");
+    const chainDropped = chainDroppedByExample(
+      sourcesRef.current.files,
+      chain.map((f) => f.path),
+      ex.source,
+      ex.files,
+    );
+    const dropped = [
+      ...filesDroppedByExample(sourcesRef.current.files.keys(), ex.files),
+      ...chainDropped,
+    ];
     if (dropped.length > 0) {
       const ok = await requestConfirm(
         confirmSites.exampleImport(
@@ -1056,6 +1066,8 @@ export default function App(): JSX.Element {
     }
     userPickedExampleRef.current = true;
     for (const path of dropped) await ctrl.delete(path);
+    // Without a store the chain lives in the session, out of `delete`'s reach.
+    for (const path of chainDropped) sessionChainRef.current.delete(path);
     await seedProject(ctrl, ex.source, ex.files);
     sourceRef.current = ex.source;
     writeHashSource(ex.source);
