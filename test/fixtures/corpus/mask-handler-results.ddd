@@ -31,7 +31,7 @@ system MaskHandlerResults {
   }
   // Explicit routes only, so the aggregate's derived routes (the operations
   // included) are served beside them.
-  api PeopleApi {
+  api PeopleApi has routes(of: People) {
     httpStatus Gone -> 410
     route GET "/x/one/{n}" -> Staff.XOne
     route GET "/x/list/{n}" -> Staff.XList
