@@ -50,6 +50,7 @@ import type {
   SystemIR,
   TypeIR,
 } from "../ir/types/loom-ir.js";
+import { maskedHistoryFields } from "../ir/util/audit-history.js";
 import { catalogueRoleNames } from "../ir/util/role-names.js";
 import { printGateExpr } from "../ir/util/ui-gate.js";
 import { walkExprDeep } from "../ir/util/walk.js";
@@ -1723,9 +1724,14 @@ class Generator {
       if (point.kind !== "response" && point.kind !== "history") continue;
       const found = this.findAggregate(point.aggregate);
       if (!found) continue;
-      const masked = responseMaskedFields(found.agg, found.ctx.payloads ?? []).filter(
-        (f) => f.maskUnless,
-      );
+      // A change-audited row's history shows its values as recorded, under the
+      // gate of `read AuditEntry`: it masks nothing.
+      const payloads = found.ctx.payloads ?? [];
+      const masked = (
+        point.kind === "history" && maskedHistoryFields(payloads, found.agg).length === 0
+          ? []
+          : responseMaskedFields(found.agg, payloads)
+      ).filter((f) => f.maskUnless);
       for (const field of masked) {
         const pred = field.maskUnless!;
         const rule: ProbeRule = {
