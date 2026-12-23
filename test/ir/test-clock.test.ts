@@ -23,7 +23,8 @@ ${opts.ctxTest ?? ""}
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${opts.platform ?? "node"} contexts: [C] dataSources: [st] serves: A port: 3000 }
 ${opts.e2e ?? ""}
-}`;
+}
+language Domain { term Note { plural: Notes } }`;
 
 const E2E = `  test e2e "t" against d { advance 31d  let n = api.notes.create({ text: "a" }) }`;
 

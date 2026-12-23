@@ -25,6 +25,10 @@ ${opts.ctxTest ?? ""}
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${opts.platform ?? "node"} contexts: [C] dataSources: [st] serves: A port: 3000 }
 ${opts.e2e ?? ""}
+}
+language Domain {
+  term Note { plural: Notes }
+  term Stamping { plural: Stampings }
 }`;
 
 const block = (body: string) => `  test e2e "t" against d { ${body} }`;
