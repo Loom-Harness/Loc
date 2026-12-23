@@ -1087,8 +1087,7 @@ export function buildWorkflowsFile(
         : `import type { DomainEventDispatcher } from "${barrel("events")}";`,
     );
   if (usesEvents) imports.push(`import type * as Events from "${barrel("events")}";`);
-  if (/(?<!\.)\bworkflowNotice\(/.test(bodyStr))
-    imports.push('import { workflowNotice } from "./realtime";');
+  imports.push(tsImportSlot("~/host/realtime"));
   // An event-sourced workflow's folded state may carry a money field, whose
   // typed default (`new Decimal(0)`) and arithmetic need decimal.js.
   if (refsTsSymbol(bodyStr, "Decimal")) imports.push(`import Decimal from "decimal.js";`);
@@ -1897,7 +1896,7 @@ function emitWorkflowRoute(
  *  write commits (`workflowNotice`, `http/realtime.ts`). */
 function announceInstance(wf: WorkflowIR, events: string, key: string, tenant: string): string {
   const org = workflowInstanceRowScope(wf) ? `, ${tenant}` : "";
-  return `  await ${events}.dispatch(workflowNotice(${JSON.stringify(noticeType(wf.name))}, String(${key})${org}));`;
+  return `  await ${events}.dispatch(${ref(tsNamed("~/host/realtime", "workflowNotice"))}(${JSON.stringify(noticeType(wf.name))}, String(${key})${org}));`;
 }
 
 /** The TS test that the answered `workflowResult` is an `error` variant. */

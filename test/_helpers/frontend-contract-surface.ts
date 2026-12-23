@@ -85,6 +85,8 @@ const ENVELOPE_KEYS = [
   "foldedProjections",
   "readModelListeners",
   "readModels",
+  "source",
+  "sourceKind",
   "projection",
   "valueObjects",
   "enums",
