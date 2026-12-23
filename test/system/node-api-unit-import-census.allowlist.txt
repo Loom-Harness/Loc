@@ -307,6 +307,11 @@ declared-timestamp-columns.ddd d/carts-api/routes.ts repository carts/cart.repos
 delete-write-gate-scaffolded.ddd d/sales-api/order.routes.ts repository orders/order.repository
 delete-write-gate-scaffolded.ddd d/sales-api/routes.ts host-schema host/schema
 delete-write-gate-scaffolded.ddd d/sales-api/routes.ts repository orders/order.repository
+delivered-event-enum.ddd d/shop-api/deadLetter.routes.ts repository orders/deadLetter.repository
+delivered-event-enum.ddd d/shop-api/order.routes.ts repository orders/order.repository
+delivered-event-enum.ddd d/shop-api/routes.ts host-schema host/schema
+delivered-event-enum.ddd d/shop-api/routes.ts repository orders/deadLetter.repository
+delivered-event-enum.ddd d/shop-api/routes.ts repository orders/order.repository
 delivered-event.ddd d/shop-api/deadLetter.routes.ts repository orders/deadLetter.repository
 delivered-event.ddd d/shop-api/order.routes.ts repository orders/order.repository
 delivered-event.ddd d/shop-api/routes.ts host-schema host/schema
