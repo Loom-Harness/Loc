@@ -2904,6 +2904,47 @@ system P {
       group by o.code ignoring softDeletable
       select code = o.code, orders = count()
     }`),
+  "loom.ignoring-create-event-log":
+    repoOnly(`    aggregate Note persistedAs: eventLog is timestamped {
+      text: string
+    }
+    command C { text: string }
+    commandHandler H(cmd: C): int {
+      let n = Note.create(text: cmd.text) ignoring timestamped
+      return 1
+    }`),
+  "loom.ignoring-create-missing-field":
+    repoOnly(`    aggregate Note is timestamped, optimisticallyConcurrent has crud {
+      text: string
+    }
+    command C { text: string }
+    commandHandler H(cmd: C): int {
+      let n = Note.create(text: cmd.text) ignoring timestamped
+      return 1
+    }`),
+  "loom.ignoring-create-no-stamp":
+    repoOnly(`    aggregate Note is optimisticallyConcurrent has crud {
+      text: string
+    }
+    command C { text: string }
+    commandHandler H(cmd: C): int {
+      let n = Note.create(text: cmd.text) ignoring timestamped
+      return 1
+    }`),
+  "loom.ignoring-create-tenant":
+    repoOnly(`    aggregate Note is timestamped, optimisticallyConcurrent has crud {
+      text: string
+    }
+    command C { text: string }
+    commandHandler H(cmd: C): int {
+      let n = Note.create(text: cmd.text) ignoring tenantOwned
+      return 1
+    }`),
+  "loom.ignoring-send": repoOnly(`    command C { text: string }
+    commandHandler H(cmd: C): int {
+      send C { text: cmd.text } ignoring timestamped
+      return 1
+    }`),
 
   // An import after a declaration: imports head the file.
   "loom.import-misplaced": 'system S {}\nimport "other.ddd"\n',

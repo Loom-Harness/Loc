@@ -255,11 +255,15 @@ export type PostFreezeConstruct =
   /** `mask unless` on a folded projection's column: the projection's rows are
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */
+  | "mask:projectionRow@projection"
   /** A payload-family record flowing into another one with the same fields
    *  (`structuralCrossings`, `src/ir/plan/structural-crossings.ts`): a frozen
    *  backend's host types keep the two records apart. */
   | "type:structuralRecord@body"
-  | "mask:projectionRow@projection";
+  /** `Agg.create(…) ignoring X`: the named capability's stamp is skipped for
+   *  that row, and the call supplies the fields
+   *  (`src/ir/plan/imported-stamps.ts`). */
+  | "stmt:ignoring@create";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -322,6 +326,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "type:structuralRecord@body",
   "stmt:advance@e2e",
   "stmt:settle@e2e",
+  "stmt:ignoring@create",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack
