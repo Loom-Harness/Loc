@@ -550,6 +550,8 @@ const CLASS_GATE: Readonly<Record<keyof typeof R, GateKind | null>> = {
   admitsEveryCaller: "requires",
   requestDataGate: "requires",
   importGateOnly: "requires",
+  contradictoryGates: "requires",
+  tenancyProvenByFixture: "tenancy",
   probeAnswersFalse: "requires",
   principalFreeGate: "policy",
   sharedTenancyIdentity: "tenancy",
