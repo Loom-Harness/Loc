@@ -48,6 +48,20 @@ export function instanceReadsOf(
   );
 }
 
+/** A record's fields, each marked with whether the page may find it absent: its
+ *  type or the record says so, or the instance's own field (`instance`) does. */
+export function instanceFields(
+  record: readonly { readonly name: string; readonly type: TypeIR; readonly optional?: boolean }[],
+  instance: readonly { readonly name: string; readonly optional: boolean }[] = [],
+): { name: string; type: TypeIR; optional: boolean }[] {
+  const absent = new Set(instance.filter((f) => f.optional).map((f) => f.name));
+  return record.map((f) => ({
+    name: f.name,
+    type: f.type,
+    optional: !!f.optional || f.type.kind === "optional" || absent.has(f.name),
+  }));
+}
+
 /** How one state field shows. */
 export type InstanceFieldKind =
   | { readonly kind: "idLink"; readonly target: string }

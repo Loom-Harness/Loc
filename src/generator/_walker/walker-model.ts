@@ -22,6 +22,7 @@ import type {
   ContractValueObject,
   FrontendContract,
 } from "../../ir/contract/frontend-contract.js";
+import { instanceFields } from "../../ir/plan/instance-view.js";
 import type { WireInvariant } from "../../ir/plan/wire-invariants.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type { BoundedContextIR, ExprIR, FieldIR, TypeIR } from "../../ir/types/loom-ir.js";
@@ -131,26 +132,6 @@ export interface WalkerInstanceRead {
   readonly workflow: string;
   readonly home: WalkerHome;
   readonly fields: readonly WalkerField[];
-}
-
-/** {@link WalkerInstanceRead} of a record: a field the instance may lack is
- *  optional whatever the record says. */
-export function walkerInstanceRead(
-  workflow: string,
-  home: WalkerHome,
-  record: readonly { name: string; type: TypeIR; optional: boolean }[],
-  instance: readonly { name: string; optional: boolean }[],
-): WalkerInstanceRead {
-  const absent = new Set(instance.filter((f) => f.optional).map((f) => f.name));
-  return {
-    workflow,
-    home,
-    fields: record.map((f) => ({
-      name: f.name,
-      type: f.type,
-      optional: f.optional || f.type.kind === "optional" || absent.has(f.name),
-    })),
-  };
 }
 
 /** The workflows a walk may run, keyed by name: every one of `model`'s. */
@@ -353,7 +334,11 @@ export function walkerModelOfContract(
         const record =
           read && w.records.find((r) => r.name === read.record && r.context === wf.context);
         if (home && record)
-          return walkerInstanceRead(wf.name, home, record.fields, wf.instance ?? []);
+          return {
+            workflow: wf.name,
+            home,
+            fields: instanceFields(record.fields, wf.instance),
+          };
       }
       return undefined;
     },

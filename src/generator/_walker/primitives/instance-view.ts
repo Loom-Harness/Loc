@@ -9,7 +9,7 @@
 //
 // A field the instance may lack shows the shared em-dash when it is absent.
 
-import { instanceFieldKind } from "../../../ir/plan/instance-view.js";
+import { instanceFieldKind, instanceFields } from "../../../ir/plan/instance-view.js";
 import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { findValueObjectInScope } from "../../../ir/util/reachable-types.js";
 import { modelTextEntry } from "../../../util/model-text-key.js";
@@ -205,11 +205,7 @@ function fieldCell(
       case "valueObject":
         return fieldRows(
           kind.name,
-          (findValueObjectInScope(home, kind.name)?.fields ?? []).map((x) => ({
-            name: x.name,
-            type: x.type,
-            optional: x.optional || x.type.kind === "optional",
-          })),
+          instanceFields(findValueObjectInScope(home, kind.name)?.fields ?? []),
           value,
           home,
           testid,

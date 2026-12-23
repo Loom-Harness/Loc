@@ -11,7 +11,7 @@
 // (`test/system/walker-model-census.test.ts`).
 
 import { createRequestFields } from "../../ir/plan/create-request.js";
-import { instanceReadsOf } from "../../ir/plan/instance-view.js";
+import { instanceFields, instanceReadsOf } from "../../ir/plan/instance-view.js";
 import { createWireInvariants, operationWireInvariants } from "../../ir/plan/wire-invariants.js";
 import { workflowRequestParams } from "../../ir/plan/workflow-request.js";
 import type {
@@ -46,7 +46,6 @@ import {
   type WalkerModel,
   type WalkerOperation,
   type WalkerWorkflow,
-  walkerInstanceRead,
 } from "./walker-model.js";
 
 /** The model of a ui that reaches the given contexts.  `bcByAggregate` /
@@ -165,8 +164,8 @@ function buildModel(opts: {
         const read = instanceReadsOf(bc, wf.name).find((r) => r.operation === operation);
         const record = read && bc.payloads.find((p) => p.name === read.record);
         if (!record) continue;
-        const instance = bc.workflows.find((x) => x.name === wf.name)?.instanceWireShape ?? [];
-        return walkerInstanceRead(wf.name, home, record.fields, instance);
+        const instance = bc.workflows.find((x) => x.name === wf.name)?.instanceWireShape;
+        return { workflow: wf.name, home, fields: instanceFields(record.fields, instance) };
       }
       return undefined;
     },
