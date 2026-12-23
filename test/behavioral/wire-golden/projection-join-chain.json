@@ -170,8 +170,8 @@
         {
           "buyerName": "Ada",
           "code": "O-1",
-          "sellerName": "Cy",
-          "sellerRegion": null
+          "sellerName": "Ben",
+          "sellerRegion": "North"
         },
         {
           "buyerName": "Ben",
@@ -188,8 +188,8 @@
         {
           "buyerName": "Cy",
           "code": "O-4",
-          "sellerName": null,
-          "sellerRegion": null
+          "sellerName": "Ben",
+          "sellerRegion": "North"
         }
       ]
     },
@@ -209,8 +209,8 @@
         {
           "buyerName": "Ada",
           "code": "O-1",
-          "sellerName": "Cy",
-          "sellerRegion": null
+          "sellerName": "Ben",
+          "sellerRegion": "Far North"
         },
         {
           "buyerName": "Ben",
@@ -227,8 +227,8 @@
         {
           "buyerName": "Cy",
           "code": "O-4",
-          "sellerName": null,
-          "sellerRegion": null
+          "sellerName": "Ben",
+          "sellerRegion": "Far North"
         }
       ]
     },
@@ -279,7 +279,7 @@
             "buyer": "<uuid>",
             "code": "O-1",
             "id": "<volatile:key>",
-            "rowVersion": 2,
+            "rowVersion": 1,
             "seller": "<uuid>"
           },
           {
@@ -300,8 +300,8 @@
             "buyer": "<uuid>",
             "code": "O-4",
             "id": "<volatile:key>",
-            "rowVersion": 1,
-            "seller": null
+            "rowVersion": 2,
+            "seller": "<uuid>"
           }
         ],
         "page": 1,
