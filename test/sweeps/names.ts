@@ -130,6 +130,11 @@ export const NAME_SLOTS: Readonly<Record<string, Slot>> = {
 /** The slots that take a type's name; the rest take a value's. */
 export const isTypeSlot = (slot: string): boolean => slot.endsWith("Type");
 
+/** Whether the grammar takes `name` in `slot`: a join's alias is a plain
+ *  identifier, where no keyword of any rule parses. */
+export const slotTakes = (slot: string, name: string): boolean =>
+  slot !== "joinAlias" || !isGrammarKeyword(name);
+
 export function nameModel(slot: string, names: readonly string[]): string {
   const { shared, one } = NAME_SLOTS[slot]!;
   const parts = names.map((n, i) => one(n, i));

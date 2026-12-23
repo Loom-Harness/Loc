@@ -1001,7 +1001,7 @@ function emitQueryProjectionRoute(
     const refs = optionalRef
       ? `${joinIdsSource(join.idRef, aliasMap)}.filter((x) => x != null)`
       : joinIdsSource(join.idRef, aliasMap);
-    // A join on a plain string (a row's `tenantId`) names a row only when it
+    // A row's `tenantId` is a plain string: it names a registry row only when it
     // is a uuid; anything else matches none and must not reach the id column.
     const idsSource =
       join.idRef.kind === "member" && !isIdRef(join.idRef.memberType)
