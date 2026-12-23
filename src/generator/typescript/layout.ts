@@ -48,6 +48,7 @@ export const NODE_FILES = {
   workflows: "host/workflows.ts",
   idempotency: "host/idempotency.ts",
   projections: "host/projections.ts",
+  projectionWires: "host/projections.wire.ts",
   projectionStore: "host/projections.store.ts",
   queryProjections: "host/query-projections.ts",
   queryProjectionWires: "host/query-projections.wire.ts",

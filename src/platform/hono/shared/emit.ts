@@ -1740,22 +1740,23 @@ export function generateTypeScriptForContexts(
         databaseOf: (p) => databaseOfContext(owningContextOf((c) => c.projections, p.name)),
       }),
     );
-    out.set(
-      NODE_FILES.projections,
-      buildProjectionsFile(
-        merged,
-        chPlan.receivesDurable,
-        system.sys,
-        delivery,
-        chPlan.runsBrokerConsumer,
-        !!system.sys &&
-          orgContextPlan(
-            system.sys,
-            system.deployable.contextNames,
-            tenantSourceOf(system.sys, system.deployable),
-          ).gate,
-      ),
+    const folds = buildProjectionsFile(
+      merged,
+      chPlan.receivesDurable,
+      system.sys,
+      delivery,
+      chPlan.runsBrokerConsumer,
+      !!system.sys &&
+        orgContextPlan(
+          system.sys,
+          system.deployable.contextNames,
+          tenantSourceOf(system.sys, system.deployable),
+        ).gate,
     );
+    if (folds) {
+      out.set(NODE_FILES.projections, folds.routes);
+      out.set(NODE_FILES.projectionWires, folds.wires);
+    }
   }
   // The consumer inbox's retention purge, wherever the deployable carries it.
   if (inboxPurge) out.set(NODE_FILES.inboxPurge, buildInboxPurgeFile(usingMikro, systemTables));
