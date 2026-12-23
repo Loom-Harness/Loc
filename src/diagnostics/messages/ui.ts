@@ -231,8 +231,6 @@ export const messages = {
     allowed: unknown;
   }) =>
     `'${p.aggName}' has no '${p.op}': its api serves none. Declare it — a \`${p.member}\` member, or \`aggregate ${p.aggName} has crud { … }\`. Available: ${p.allowed}.`,
-  "loom.ui-api-operation-unknown#no-update": (p: { aggName: unknown; allowed: unknown }) =>
-    `'${p.aggName}' has no 'update': its api serves none. Declare \`operation update(…) { … }\`, or \`aggregate ${p.aggName} has crud { … }\`. Available: ${p.allowed}.`,
   "loom.ui-api-operation-unknown": (p: { op: unknown; aggName: unknown; allowed: unknown }) =>
     `Operation '${p.op}' is not declared on aggregate '${p.aggName}'. Available: ${p.allowed}.`,
   "loom.component-unknown-arg": (p: {

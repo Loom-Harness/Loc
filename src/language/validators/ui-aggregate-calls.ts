@@ -47,7 +47,14 @@ import {
 import { checkValueReceiver } from "./call-statement.js";
 import { modelContents } from "./model-contents.js";
 
-const LIFECYCLE_VERBS: ReadonlySet<string> = new Set(["create", "update", "delete"]);
+/** The verbs an api serves only where the aggregate declares them, each with
+ *  the member that declares it. */
+const LIFECYCLE_MEMBERS: Readonly<Record<string, string>> = {
+  create: "create(…) { }",
+  update: "operation update(…) { }",
+  delete: "destroy { }",
+};
+const LIFECYCLE_VERBS: ReadonlySet<string> = new Set(Object.keys(LIFECYCLE_MEMBERS));
 
 /** Report `op` on an aggregate whose api does not serve it.  `readSlot` is the
  *  `of:` of a read primitive, where only reads are offered. */
@@ -63,14 +70,12 @@ export function reportUnknownApiOperation(
   );
   const report = (message: string) =>
     accept("error", message, { node, code: "loom.ui-api-operation-unknown" });
-  if (op === "update")
-    report(diagMessage("loom.ui-api-operation-unknown#no-update", { aggName: agg.name, allowed }));
-  else if (LIFECYCLE_VERBS.has(op))
+  if (LIFECYCLE_VERBS.has(op))
     report(
       diagMessage("loom.ui-api-operation-unknown#no-lifecycle", {
         op,
         aggName: agg.name,
-        member: op === "delete" ? "destroy { }" : "create(…) { }",
+        member: LIFECYCLE_MEMBERS[op],
         allowed,
       }),
     );
