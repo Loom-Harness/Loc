@@ -493,10 +493,10 @@ async function runCase(c) {
     // with the in-process `cron:` loop (pg-boss needs a Postgres connection of
     // its own, which PGlite cannot give it).
     const clockBoot = existsSync(join(deplDir, "platform", "test-clock.ts")) && existsSync(bootPath);
-    // The operating-org switch gate reads the registry and writes the access
+    // The operating-tenant switch gate reads the registry and writes the access
     // record through what `bootApp` binds (`registerOrgRegistry`,
     // `registerAccessRecorder`); booted through `createApp` alone it admits no
-    // foreign org.  Such a deployable boots like its entrypoint too.
+    // foreign tenant.  Such a deployable boots like its entrypoint too.
     const registryBoot =
       existsSync(bootPath) && /\bregisterOrgRegistry\(/.test(readFileSync(bootPath, "utf8"));
     // The outbox a channel-bound deployable's relay drains: its table as the
@@ -748,7 +748,7 @@ if (runsCheck("handler-history")) {
 }
 
 // The history actors' runtime checks (history-actors.mjs): the pseudonym arm
-// needs the org-switch headers, which no `test e2e` block can send.
+// needs the tenant-switch headers, which no `test e2e` block can send.
 if (runsCheck("history-actors")) {
   process.stdout.write("\n▶ history-actors\n");
   const checks = await runHistoryActorChecks();
@@ -869,8 +869,8 @@ if (runsCheck("realtime-gate")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
-// The realtime-org checks (realtime-org.mjs): the stream room is keyed on the
-// org the request operates in, which a single-app \`test e2e\` block cannot read.
+// The realtime-tenant checks (realtime-tenant.mjs): the stream room is keyed on the
+// tenant the request operates in, which a single-app \`test e2e\` block cannot read.
 if (only.length === 0 || only.includes("realtime-org")) {
   process.stdout.write("\n▶ realtime-org\n");
   const checks = await runRealtimeOrgChecks();
@@ -882,7 +882,7 @@ if (only.length === 0 || only.includes("realtime-org")) {
 }
 
 // The tenant-gate checks (tenant-gate.mjs): every route, the file and stream
-// routes included, refuses a caller who only names an org.
+// routes included, refuses a caller who only names a tenant.
 if (only.length === 0 || only.includes("tenant-gate")) {
   process.stdout.write("\n▶ tenant-gate\n");
   const checks = await runTenantGateChecks();

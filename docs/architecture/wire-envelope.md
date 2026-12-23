@@ -57,7 +57,7 @@ clients parse unchanged.
 
 ## 3 — ProblemDetails (exception-less.md)
 
-[RFC 7807](https://www.rfc-editor.org/rfc/rfc7807) application/problem+json:
+[RFC 7807](https://www.rfc-editor.tenant/rfc/rfc7807) application/problem+json:
 
 ```jsonc
 {

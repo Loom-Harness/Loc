@@ -214,8 +214,8 @@ export default defineMacro({
             : route("GET", path, handlerRef(ctx.name, handler)),
         );
       }
-      // The tenancy's membership feed, org-less: the org switcher's "your
-      // orgs" source.  The membership macro emits its handler.
+      // The tenancy's membership feed, tenant-less: the tenant switcher's "your
+      // tenants" source.  The membership macro emits its handler.
       const holdsMembership = (ctx.members ?? []).some(
         (m) => isAggregate(m) && facts?.memberships?.has(m.name),
       );

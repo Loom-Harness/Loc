@@ -81,7 +81,7 @@ describe('Money format: "locale" — emission per target', () => {
 system W {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Customer has crud { name: string  spend: money }
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string  spend: money }
     }
   }
   api SalesApi has routes(of: Sales)

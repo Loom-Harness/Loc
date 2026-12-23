@@ -23,7 +23,7 @@ const SRC = `system S {
   subdomain M {
     permissions { unmask }
     context C {
-      aggregate P has crud {
+      aggregate P is optimisticallyConcurrent, has crud {
         name: string
         salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
         homeAddress: string mask unless currentUser.permissions.contains(permissions.unmask)

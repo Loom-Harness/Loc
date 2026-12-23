@@ -7,13 +7,13 @@ system ScaffoldExistsGatedOp {
   user { id: guid  role: string }
   subdomain Core {
     context Shop has handlers {
-      aggregate Category has crud {
+      aggregate Category is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Seal has crud {
+      aggregate Seal is optimisticallyConcurrent, has crud {
         category: Category id
       }
-      aggregate Rack {
+      aggregate Rack is optimisticallyConcurrent {
         label: string
         category: Category id
         create(label: string, category: Category id) {}

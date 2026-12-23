@@ -8,7 +8,7 @@
 //   crossed     a clinic's token at the labs app, and a lab's at the
 //               clinics app, is refused 403 (never an empty 200) on
 //               a read and on a write, and nothing is stored           → each app's own membership
-//   switch      naming a clinic in `x-org-context` at the labs app is
+//   switch      naming a clinic in `x-tenant-context` at the labs app is
 //               refused 403                                            → each app's own registry
 //   shared      a rename of a shared country, raised in the shared
 //               app, reaches a fold of each tenancy, and every tenant
@@ -109,8 +109,8 @@ export async function run() {
       { tries });
 
     // switch
-    const switched = await send("labs", "lena", "GET", "/api/samples", undefined, { "x-org-context": NORTH });
-    check("switch: a clinic named in x-org-context at the labs app is refused 403", switched.status === 403, { switched });
+    const switched = await send("labs", "lena", "GET", "/api/samples", undefined, { "x-tenant-context": NORTH });
+    check("switch: a clinic named in x-tenant-context at the labs app is refused 403", switched.status === 403, { switched });
 
     // shared
     const country = await send("reference", "nora", "POST", "/api/countries", { code: "PL" });

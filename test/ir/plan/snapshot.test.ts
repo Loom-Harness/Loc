@@ -28,6 +28,7 @@ system S {
         name: string
         diagnosis: string sensitive(health) mask unless currentUser.role == doctor
         note: string internal = ""
+        pin: string secret = ""
         create(name: string, diagnosis: string) { name := name  diagnosis := diagnosis }
         operation touch() { ${body} }
       }

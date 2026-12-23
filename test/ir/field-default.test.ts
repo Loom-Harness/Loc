@@ -21,7 +21,7 @@ const SRC = `
 system S {
   subdomain M { context C {
     enum Status { Draft, Done }
-    aggregate Article {
+    aggregate Article is optimisticallyConcurrent {
       headline: string
       status: Status = Draft
       rank: int = 0
@@ -54,7 +54,7 @@ describe("field default values lower onto FieldIR.default", () => {
   it("rejects a default whose type doesn't match the field", async () => {
     const { errors } = await parseString(
       `system S { subdomain M { context C {
-        aggregate A { n: int = "oops" }
+        aggregate A is optimisticallyConcurrent { n: int = "oops" }
       }}}`,
     );
     expect(errors.join("\n")).toMatch(

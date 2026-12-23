@@ -16,7 +16,7 @@ system GuardedNotNull {
         invariant label != null when op == Equals
       }
 
-      aggregate RuleSet has crud {
+      aggregate RuleSet is optimisticallyConcurrent, has crud {
         name: string
         op: Kind
         note: string?

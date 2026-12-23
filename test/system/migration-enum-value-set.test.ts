@@ -116,7 +116,7 @@ language Domain { term Appt { plural: Appts } }
       subdomain S { context C {
         enum Country { nl, be }
         valueObject Address { line1: string  country: Country }
-        aggregate Appt { label: string  shipTo: Address  derived display: string = label }
+        aggregate Appt is optimisticallyConcurrent { label: string  shipTo: Address  derived display: string = label }
       } }
       storage p { type: postgres }  resource r { for: C, kind: state, use: p }
       deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none

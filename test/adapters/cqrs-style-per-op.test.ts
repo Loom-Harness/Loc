@@ -17,7 +17,7 @@ const SYSTEM_SRC = `
 system Sys {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         name: string
         status: string
         operation rename(newName: string) {

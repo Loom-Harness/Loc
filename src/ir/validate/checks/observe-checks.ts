@@ -1,5 +1,6 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { CHANGE_AUDITED_CAPABILITY } from "../../../util/observe-ambient.js";
+import { onlyFrozenHosted } from "../../enrich/builtin-hosting.js";
+import { withChangeAuditAsAudited } from "../../plan/frozen-change-audit.js";
 import { hasObservers, observerAppends, observersOf } from "../../plan/observers.js";
 import type {
   AggregateIR,
@@ -34,9 +35,6 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 //     so an observer listing `onCreate` reads no `persisted`.
 //   - `loom.observe-persistence-unsupported` — observers render on the drizzle
 //     save only; a deployable on `persistence: mikroorm` refuses them.
-//   - `loom.observe-audited` — a `changeAudited` aggregate already records
-//     every change of its rows; an `audited` action on it would record the
-//     same write a second time, in a second shape.
 // ---------------------------------------------------------------------------
 
 /** Whether each statement kind may appear in an observer body.  A `Record`
@@ -75,11 +73,13 @@ function forEachObserverExpr(o: ObserverIR, visit: (e: ExprIR) => void): void {
 }
 
 export function validateObservers(
-  ctx: BoundedContextIR,
+  authored: BoundedContextIR,
   loom: LoomModel,
   sys: DeclaredSystemIR | undefined,
   diags: LoomDiagnostic[],
 ): void {
+  const ctx =
+    sys && onlyFrozenHosted(sys, authored.name) ? withChangeAuditAsAudited(authored) : authored;
   const aggregates = new Map<string, AggregateIR>();
   for (const s of loom.systems)
     for (const m of s.subdomains)
@@ -89,16 +89,6 @@ export function validateObservers(
     const observers = observersOf(agg);
     if (observers.length === 0) continue;
     const source = `${ctx.name}/${agg.name}`;
-    const audited = [...agg.creates, ...agg.operations, ...agg.destroys].find((op) => op.audited);
-    if (agg.capabilities.includes(CHANGE_AUDITED_CAPABILITY) && audited) {
-      diags.push({
-        severity: "error",
-        source,
-        origin: audited.origin ?? agg.origin,
-        code: "loom.observe-audited",
-        message: diagMessage("loom.observe-audited", { aggregate: agg.name, action: audited.name }),
-      });
-    }
     const at = (o: ObserverIR) => ({
       severity: "error" as const,
       source,

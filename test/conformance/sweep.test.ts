@@ -32,9 +32,9 @@ system Fake {
   subdomain Core {
     tenancy using Org
     context Work has handlers {
-      aggregate Org has crud { name: string }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
       policy { write Org requires currentUser.role == hr }
-      aggregate Emp is tenantOwned {
+      aggregate Emp is tenantOwned, optimisticallyConcurrent {
         name: string
         salary: int mask unless currentUser.role == hr
         create(name: string, salary: int) { }
@@ -351,8 +351,8 @@ describe("the attack sweep", () => {
   for (const [rule, keys] of ROW_RULES) {
     it(`finds a row rule nobody keeps: ${rule}`, async () => {
       const model = MODEL.replace("policy {", `policy {\n        ${rule}\n`).replace(
-        "Emp is tenantOwned {",
-        "Emp is tenantOwned, auditable {",
+        "Emp is tenantOwned, optimisticallyConcurrent {",
+        "Emp is tenantOwned, timestamped, attributed, optimisticallyConcurrent {",
       );
       const f = await facts(model);
       const r = await runSweep(f, fakeApp());
@@ -443,8 +443,8 @@ describe("the attack sweep", () => {
           permissions { manage }
           context C {
             event Done { at: datetime }
-            aggregate Log { n: int  create(n: int) requires currentUser.isSystem { n := n } }
-            aggregate Kept { n: int  create(n: int) requires currentUser.permissions.contains(permissions.manage) { n := n } }
+            aggregate Log is optimisticallyConcurrent { n: int  create(n: int) requires currentUser.isSystem { n := n } }
+            aggregate Kept is optimisticallyConcurrent { n: int  create(n: int) requires currentUser.permissions.contains(permissions.manage) { n := n } }
             command Write { n: int }
             commandHandler DoWrite(c: Write) { let l = Log.create(n: c.n) }
             command Relay { n: int }

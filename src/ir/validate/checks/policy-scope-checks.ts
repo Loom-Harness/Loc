@@ -260,8 +260,8 @@ function checkLevels(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
       );
     const agg = ctx.aggregates.find((a) => a.name === rule.aggregate);
     // The rung opens the tenant registry only (whose read scope admits a
-    // switch): any other aggregate or projection reaches another org through a
-    // share record or by entering the org.  An unknown target is reported by
+    // switch): any other aggregate or projection reaches another tenant through a
+    // share record or by entering the tenant.  An unknown target is reported by
     // the level checks.
     if (rule.level === "crossTenant") {
       const known = agg !== undefined || ctx.projections.some((p) => p.name === rule.aggregate);
@@ -343,7 +343,7 @@ function checkLevels(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
 
 /** `shareable` and the `allow share` gate (D-SHARING): the gate needs a
  *  shareable target and a caller-only `when`; a share opens a row beyond its
- *  org, so the aggregate must be org-scoped to begin with. */
+ *  tenant, so the aggregate must be tenant-scoped to begin with. */
 function checkSharing(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   for (const agg of ctx.aggregates) {
     if (agg.capabilities.includes("shareable") && !hasTenantOwned(agg))

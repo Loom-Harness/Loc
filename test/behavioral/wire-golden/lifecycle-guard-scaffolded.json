@@ -264,7 +264,7 @@
             "homeOrg": null,
             "id": "<volatile:key>",
             "isSystem": false,
-            "operatingOrg": null,
+            "operatingTenant": null,
             "permissions": [
               "ops.manage"
             ],
@@ -289,7 +289,7 @@
             "homeOrg": null,
             "id": "<volatile:key>",
             "isSystem": false,
-            "operatingOrg": null,
+            "operatingTenant": null,
             "permissions": [
               "ops.manage"
             ],

@@ -34,7 +34,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `observers` are absent when it declares none (every builtin and test-built
   // aggregate), an observer's `guard` without a `when`, and its
   // `capabilityOrigin` on a hand-written one, as for a precondition, and an
-  // `in { … }` test line's `org` and `reason` (each absent when the line omits it).
+  // `in { … }` test line's `tenant` and `reason` (each absent when the line omits it).
   // A `fail send` test line's `context` is absent when the author writes the
   // record unqualified.
   "aggregate.ts": 21,
@@ -101,8 +101,8 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   "queries.ts": 0,
 
   // Kept: an operation `emit`'s `inOrg`, absent on every emit outside a
-  // `with organizationContext.org = …` block (the event is raised in the
-  // operation's own org).
+  // `with currentTenant = …` block (the event is raised in the
+  // operation's own tenant).
   "stmt.ts": 10,
 
   // Kept: the declared-or-absent system blocks (`user`, `auth`,
@@ -112,7 +112,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // tenancy registry, the tenancy block's two bindings (a block may bind
   // neither, and a system may declare no block) and the membership entry's
   // `inviteTtl:` (absent = the default lifetime) and `founderRole:` (absent =
-  // a founded org invites nobody), a timer's inert clauses, and a storage's instance /
+  // a founded tenant invites nobody), a timer's inert clauses, and a storage's instance /
   // connection (absent = derived by the orchestrator), the system's
   // `adapters` (absent when it declares none) and an adapter's `use:` storage
   // (absent when it reaches no `restApi`).
@@ -139,7 +139,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `QueryHandlerIR.origin`: present only on a handler a macro wrote;
   // `CommandHandlerIR.isolation`: present only on `isolation(<level>)`;
   // `WorkflowIR.instanceTenancy`: present only on a workflow whose instance
-  // rows carry an org.
+  // rows carry a tenant.
   "workflow.ts": 13,
 
   // `projection-let`'s `args` (only a parameterised query-time projection) and

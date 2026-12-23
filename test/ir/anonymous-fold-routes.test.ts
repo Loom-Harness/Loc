@@ -1,5 +1,5 @@
 // `loom.anonymous-route-tenant-data` on folded projections: a fold is shared
-// data only when every event it folds belongs to no org (`foldTenancyVerdict`
+// data only when every event it folds belongs to no tenant (`foldTenancyVerdict`
 // answers `exempt`), on its own route and on a projection over its rows alike.
 
 import { describe, expect, it } from "vitest";
@@ -66,15 +66,15 @@ const BOARD = ["GET /api/projections/board", "GET /api/projections/board/{key}"]
 const GLANCE = "GET /api/projections/glance";
 
 describe("anonymous routes over a fold's rows", () => {
-  it("may both be anonymous when every folded event belongs to no org", async () => {
+  it("may both be anonymous when every folded event belongs to no tenant", async () => {
     expect(await refused(model(SHARED))).toEqual([]);
   });
 
-  it("are both refused when the folded event belongs to an org", async () => {
+  it("are both refused when the folded event belongs to a tenant", async () => {
     expect(await refused(model(OWNED))).toEqual([...BOARD, GLANCE]);
   });
 
-  it("are both refused when only some folded events belong to no org", async () => {
+  it("are both refused when only some folded events belong to no tenant", async () => {
     expect(await refused(model(`${SHARED}\n        ${OWNED}`))).toEqual([...BOARD, GLANCE]);
   });
 

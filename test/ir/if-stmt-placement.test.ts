@@ -142,7 +142,7 @@ describe("loom.if-stmt-page-body-unsupported", () => {
   it("errors on a phoenixLiveView page action too", async () => {
     const src = `system S {
   subdomain M { context C {
-    aggregate Task { title: string }
+    aggregate Task is optimisticallyConcurrent { title: string }
   } }
   storage primary { type: postgres }
   resource state { for: C, kind: state, use: primary }
@@ -180,7 +180,7 @@ describe("loom.if-stmt-page-body-unsupported", () => {
   it("reaches an `if` inside a store action too", async () => {
     const src = `system S {
   subdomain M { context C {
-    aggregate Task { title: string }
+    aggregate Task is optimisticallyConcurrent { title: string }
   } }
   storage primary { type: postgres }
   resource state { for: C, kind: state, use: primary }

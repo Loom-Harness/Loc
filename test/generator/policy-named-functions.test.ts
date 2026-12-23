@@ -65,7 +65,7 @@ describe("named policy functions — per-backend requires enforcement", () => {
       system Plain {
         subdomain S {
           context C has handlers {
-            aggregate Item { name: string }
+            aggregate Item is optimisticallyConcurrent { name: string }
           }
         }
         storage s { type: postgres }

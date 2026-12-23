@@ -21,7 +21,7 @@ system ValueCollectionInvariants {
         invariant (lower ?? 0) >= 0 when op == Equals
       }
 
-      aggregate RuleSet has crud {
+      aggregate RuleSet is optimisticallyConcurrent, has crud {
         name: string
         conditions: Condition[]
       }

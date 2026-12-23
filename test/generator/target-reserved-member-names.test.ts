@@ -130,7 +130,7 @@ describe.skipIf(!PY)("python: every keyword Loom accepts as a name, in every mem
       // Validated on the python host: a word the frozen backends refuse as a
       // field name (`from`) never reaches the python emitter.
       const report = await validate(
-        withPlurals(`system P { subdomain S { context C { aggregate A { ${k}: int } } }
+        withPlurals(`system P { subdomain S { context C { aggregate A is optimisticallyConcurrent { ${k}: int } } }
           storage pg { type: postgres }  resource st { for: C, kind: state, use: pg }
           deployable d { platform: python contexts: [C] dataSources: [st] serves: none port: 3000 } }`),
       );
@@ -175,7 +175,7 @@ describe("python: a keyword-named repository read by a handler", () => {
       system KwRepo {
         subdomain S {
           context C {
-            aggregate A has crud { n: int }
+            aggregate A is optimisticallyConcurrent, has crud { n: int }
             criterion ByN(n: int) of A = this.n == n
             queryHandler ListByN(n: int): A[] {
               let r = A.all(ByN(n))
@@ -365,7 +365,7 @@ const TS_RESERVED_SRC = `
 
         event Touched { class: string, new: int }
 
-        aggregate Thing has crud {
+        aggregate Thing is optimisticallyConcurrent, has crud {
           class: string
           new: int
           default: bool
@@ -525,7 +525,7 @@ describe("byte-identity: a model with no reserved names keeps its node bindings"
       system Plain {
         subdomain S {
           context C {
-            aggregate Note has crud {
+            aggregate Note is optimisticallyConcurrent, has crud {
               title: string
               operation retitle(next: string) {
                 let t = next

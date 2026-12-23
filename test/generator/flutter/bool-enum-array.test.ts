@@ -25,7 +25,7 @@ system S {
   subdomain D { context C has handlers {
     enum Color { red  green }
     valueObject LineItem { sku: string  qty: int  active: bool  shade: Color  due: datetime }
-    aggregate Order has crud {
+    aggregate Order is optimisticallyConcurrent, has crud {
       ref: string
       lines: LineItem[]
       flags: bool[]

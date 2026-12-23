@@ -89,7 +89,7 @@ const SCAFFOLD_AGGREGATE_DDD = `
   system Demo {
     subdomain Sales {
       context Orders has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           subject: string
           derived display: string = subject
           create(subject: string) { subject := subject }
@@ -121,7 +121,7 @@ const SCAFFOLD_WORKFLOW_DDD = `
   system Demo {
     subdomain Sales {
       context Orders has handlers {
-        aggregate Order { name: string derived display: string = name }
+        aggregate Order is optimisticallyConcurrent { name: string derived display: string = name }
         workflow placeOrder {
       create(name: string) {}
     }

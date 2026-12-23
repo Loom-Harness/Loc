@@ -12,7 +12,7 @@
 system InvariantFormatting {
   subdomain Billing {
     context Invoices has handlers {
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         seq: int
         code: string
         issued: date

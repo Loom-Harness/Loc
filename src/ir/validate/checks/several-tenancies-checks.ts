@@ -12,7 +12,7 @@
 //   loom.tenancy-deployable-several   — one deployable, gateway, ui or api over
 //                                       two tenancies;
 //   loom.tenancy-owned-unjoined       — tenant data in a context of no tenancy;
-//   loom.tenancy-shared-org-context   — a shared context reads the operating org;
+//   loom.tenancy-shared-tenant-context   — a shared context reads the operating tenant;
 //   loom.tenancy-join-missing         — `has multitenancy` names no tenancy;
 //   loom.tenancy-binding-elsewhere    — a registry, membership or partnership
 //                                       outside its tenancy;
@@ -28,7 +28,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
 import type { BoundedContextIR, DeclaredSystemIR, TenancyIR } from "../../types/loom-ir.js";
-import { contextReadsOrgContext } from "../../util/org-context.js";
+import { contextReadsTenantContext } from "../../util/current-tenant.js";
 import {
   mountsUi,
   tenanciesOfApi,
@@ -114,7 +114,7 @@ function checkBindings(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   }
 }
 
-/** A context of no tenancy holds no tenant data and reads no operating org. */
+/** A context of no tenancy holds no tenant data and reads no operating tenant. */
 function checkSharedContexts(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const registries = quoted(sys.tenancies);
   // Whether a declaration is tenant data is the same answer under each tenancy.
@@ -147,22 +147,22 @@ function checkSharedContexts(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): vo
         source: `${ctx.name}/${decl.name}`,
         origin: decl.origin,
       });
-    if (owned.length > 0 || !(contextReadsOrgContext(ctx) || entersOrg(ctx))) continue;
+    if (owned.length > 0 || !(contextReadsTenantContext(ctx) || entersOrg(ctx))) continue;
     diags.push({
       severity: "error",
-      code: "loom.tenancy-shared-org-context",
-      message: diagMessage("loom.tenancy-shared-org-context", { context: ctx.name, registries }),
+      code: "loom.tenancy-shared-tenant-context",
+      message: diagMessage("loom.tenancy-shared-tenant-context", { context: ctx.name, registries }),
       source: ctx.name,
       origin: ctx.origin,
     });
   }
 }
 
-/** Does `ctx` hold a `with organizationContext.org = …` block? */
+/** Does `ctx` hold a `with currentTenant = …` block? */
 function entersOrg(ctx: BoundedContextIR): boolean {
   let found = false;
   eachIrObject(ctx, (o) => {
-    if (o.kind === "with-org") found = true;
+    if (o.kind === "with-tenant") found = true;
   });
   return found;
 }

@@ -1,7 +1,7 @@
 // The system as one tenancy sees it (docs/tenancy.md → "Several tenancies").
 //
 // A system declares any number of tenancies; every tenant fact below the model
-// (a stance, an event's org, a read floor, a claim) is a fact about ONE of them.
+// (a stance, an event's tenant, a read floor, a claim) is a fact about ONE of them.
 // So the declared system (`DeclaredSystemIR`) carries no single tenancy, and a
 // reader takes a VIEW: a complete system with at most one tenancy, holding that
 // tenancy's contexts, apis, uis and deployables plus the shared ones, and none

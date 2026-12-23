@@ -1,5 +1,5 @@
 {
-  "title": "`tenant: header` with no membership — naming an org admits nobody; only the registry rung does, on reads, writes and history",
+  "title": "`tenant: header` with no membership — naming a tenant admits nobody; only the registry rung does, on reads, writes and history",
   "doc": "tenancy",
   "backends": [
     "node"
@@ -11,7 +11,7 @@
     "vanilla"
   ],
   "authzGate": {
-    "//": "The e2e block drives the refused callers (a signed-in caller who only names the org, 403); the harness identities share one tenancy predicate, so no ladder arm can tell them apart.",
+    "//": "The e2e block drives the refused callers (a signed-in caller who only names the tenant, 403); the harness identities share one tenancy predicate, so no ladder arm can tell them apart.",
     "create POST /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
@@ -32,6 +32,7 @@
     "explicitHandler POST /api/notes/{id}/update": "sharedTenancyIdentity",
     "explicitHandler DELETE /api/notes/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/access_records/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/audit_entries/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
     "explicitHandler GET /api/notes": "sharedTenancyIdentity",
     "explicitHandler GET /api/access_records": "sharedTenancyIdentity",

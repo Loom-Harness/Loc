@@ -76,7 +76,7 @@ describe("DestroyForm — canonical destroy confirmation", () => {
       withPlurals(`
       system S {
         subdomain M { context C has handlers {
-          aggregate Note { text: string }
+          aggregate Note is optimisticallyConcurrent { text: string }
         } }
         ui WebApp {
           page NoteAdmin {

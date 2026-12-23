@@ -2,7 +2,7 @@
 system Repro {
   subdomain Sales {
     context Shop has handlers {
-      aggregate Item has crud {
+      aggregate Item is optimisticallyConcurrent, has crud {
         name: string
         tags: string[]
         derived tagCount: int = tags.count()
@@ -15,7 +15,7 @@ system Repro {
           tags := ts
         }
       }
-      aggregate Property has crud {
+      aggregate Property is optimisticallyConcurrent, has crud {
         title: string
       }
       criterion FewTags of Item = this.tags.count() < 10

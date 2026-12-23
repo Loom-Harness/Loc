@@ -166,15 +166,15 @@ describe("what may not cross", () => {
     expect(said).toContain("'Lab' of context 'LabDirectory' (tenancy 'Lab')");
   });
 
-  it("a shared context that reads the operating org", async () => {
+  it("a shared context that reads the operating tenant", async () => {
     const said = await refusal(
       edit(
         BOTH,
         "operation rename(to: string) {",
-        "operation rename(to: string) {\n          precondition organizationContext.org != to",
+        "operation rename(to: string) {\n          precondition currentTenant != to",
       ),
     );
-    expect(said).toContain("loom.tenancy-shared-org-context: context 'Geo'");
+    expect(said).toContain("loom.tenancy-shared-tenant-context: context 'Geo'");
     expect(said).toContain("'Clinic', 'Lab'");
   });
 

@@ -17,7 +17,7 @@ const handlerSource = (handler: string) => `
 system S {
   subdomain M {
     context C has handlers {
-      aggregate Counter has crud { label: string }
+      aggregate Counter is optimisticallyConcurrent, has crud { label: string }
     }
   }
   api A has routes(of: M)

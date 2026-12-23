@@ -16,7 +16,7 @@ const SRC = `
 system FileSys {
   subdomain Docs {
     context Docs has handlers {
-      aggregate Doc {
+      aggregate Doc is optimisticallyConcurrent {
         title: string
         blob: File
       }
