@@ -416,7 +416,7 @@ function checkWorkflow(wf: Workflow, accept: ValidationAcceptor): void {
 }
 
 /** True for a `Ty` naming an `error` payload. */
-function isErrorTy(t: Ty): boolean {
+export function isErrorTy(t: Ty): boolean {
   return t.kind === "record" && t.shape.of === "payload" && t.shape.ref.kind === "error";
 }
 
@@ -506,7 +506,7 @@ function checkWorkflowCreateReturn(c: WorkflowCreateDecl, accept: ValidationAcce
   const last = c.body[c.body.length - 1];
   if (last && isReturnStmt(last)) allowed.add(last);
   for (const n of AstUtils.streamAst(c)) {
-    if (!isReturnStmt(n) || allowed.has(n)) continue;
+    if (!isReturnStmt(n) || n.fail || allowed.has(n)) continue;
     accept(
       "error",
       inMatchArm(n)
@@ -537,7 +537,7 @@ function checkWorkflowCreateReturn(c: WorkflowCreateDecl, accept: ValidationAcce
   }
   const returns = armForm ? armForm.returns : last && isReturnStmt(last) ? [last] : [];
   if (!c.returnType || !declared) {
-    for (const ret of returns) {
+    for (const ret of returns.filter((r) => !r.fail)) {
       accept(
         "error",
         diagMessage("loom.workflow-return-untyped", { workflow: wfName, create: label }),
@@ -565,7 +565,8 @@ function checkWorkflowCreateReturn(c: WorkflowCreateDecl, accept: ValidationAcce
     );
     return;
   }
-  for (const ret of returns) {
+  // A `fail` is checked against the declared errors (`fail-statement.ts`).
+  for (const ret of returns.filter((r) => !r.fail)) {
     const actual = typeOf(ret.value, envForNode(ret.value));
     if (
       declared.kind !== "unknown" &&

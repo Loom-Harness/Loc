@@ -1347,7 +1347,7 @@ function printOperation(node: Operation): string {
   );
 }
 
-// `commandHandler name(params)[: T] [requires …] [extern] { … } | ;`
+// `commandHandler name(params)[: T] [isolation(<level>)] [requires …] [extern] { … } | ;`
 // application-layer context member (unfoldable-api-derivation.md, Layer 3).
 // Return type is optional; the gates precede `extern`.  An `extern` handler is
 // bodyless (`;`) — the impl is a scaffold-once user file the generated
@@ -1356,7 +1356,8 @@ function printCommandHandler(node: import("../generated/ast.js").CommandHandler)
   const params = node.params.map(printParameter).join(", ");
   const ret = node.returnType ? `: ${printTypeRef(node.returnType)}` : "";
   const sig = callableSig(node);
-  const head = `${callableLead(node)}commandHandler ${node.name}(${params})${ret}${callableGates(node)}${sig}`;
+  const level = node.isolation ? ` isolation(${node.isolation})` : "";
+  const head = `${callableLead(node)}commandHandler ${node.name}(${params})${ret}${level}${callableGates(node)}${sig}`;
   return node.extern && node.body.length === 0
     ? `${head};`
     : block(head, () => node.body.map(printStmt));

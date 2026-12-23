@@ -4,7 +4,7 @@
       system Demo {
         subdomain S { context C has handlers {
           aggregate Order { code: string
-            operation confirm(): Order or Failed or Declined { return Failed { reason: code } }
+            operation confirm(): Order or Failed or Declined { fail Failed { reason: code } }
           }
         } }
         api CApi has routes(of: S)

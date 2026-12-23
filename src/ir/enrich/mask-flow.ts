@@ -133,6 +133,9 @@ interface Frame {
   judgesOther?: true;
   /** Told of a labelled argument an entered rule names in its `params`. */
   echo?: (carried: Label) => void;
+  /** Told of the value an early `fail` in a workflow or handler body answers
+   *  with: the body stops there, so its `returnValue` never carries it. */
+  fail?: (carried: Label) => void;
 }
 
 function withLocal(f: Frame, name: string, v: Flow): Frame {
@@ -677,6 +680,9 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
       case "with-user":
         afterWorkflow(s.body, { ...f, judgesOther: true });
         break;
+      case "fail":
+        f.fail?.(whole(flowOf(s.value, f)));
+        break;
       case "assign":
       case "emit":
       case "repo-delete":
@@ -708,6 +714,7 @@ function answered(
   run: (f: Frame) => Flow,
 ): AnswerFlow {
   let echoed: Label = NONE;
+  let failed: Label = NONE;
   const result = run({
     scope,
     body: scope,
@@ -718,8 +725,11 @@ function answered(
     echo: (l) => {
       echoed = union(echoed, l);
     },
+    fail: (l) => {
+      failed = union(failed, l);
+    },
   });
-  return { result: whole(result), echoed };
+  return { result: union(whole(result), failed), echoed };
 }
 
 /** What an operation of `owner` answers. */
@@ -728,7 +738,7 @@ export function operationAnswer(op: OperationIR, owner: string, scope: BodyScope
 }
 
 /** What a handler or a workflow `create` answers: its `returnValue`, in the
- *  names and gates of its statements. */
+ *  names and gates of its statements, and the value of each early `fail`. */
 export function workflowAnswer(
   unit: {
     statements: readonly WorkflowStmtIR[];

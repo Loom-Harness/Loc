@@ -65,7 +65,7 @@ const WRITE = (subject: string, route = "/orders/:id", state = "") => `
         aggregate Order {
           code: string
           operation placeOrder(): Order or Failed {
-            return Failed { reason: code }
+            fail Failed { reason: code }
           }
         }
       }

@@ -10,6 +10,8 @@ import type { MessageEntry } from "./_shared.js";
 
 /** The code first-segments this family owns. */
 export const segments = [
+  "fail",
+  "return",
   "match",
   "can",
   "unused",
@@ -245,7 +247,7 @@ export const messages = {
     `another top-level function that calls back.`,
   "loom.unhandled-result": (p: { call: unknown; type: unknown; errors: unknown }) =>
     `'${p.call}' returns '${p.type}' and its ${p.errors} case is discarded. ` +
-    `Match it, return it from a caller whose declared result admits it, or bind it with 'let' and use it.`,
+    `Match it, or bind it with 'let' and match that.`,
   "loom.unhandled-result#form": (p: {
     site: unknown;
     api: unknown;
@@ -257,11 +259,11 @@ export const messages = {
     `Match it in the form: 'onResult: r => match r { <Variant> v => toast(…) }', one arm per variant.`,
   "loom.unhandled-result#unread-let": (p: { name: unknown; type: unknown; errors: unknown }) =>
     `'let ${p.name}' holds a '${p.type}' that is never read, so its ${p.errors} case is discarded. ` +
-    `Match it, return it, or use it.`,
+    `Match it, or use it.`,
   "loom.handler-return-not-last#match-arm": (p: { label: unknown }) =>
     `${p.label}: 'return' sits inside a 'match' arm.  A handler answers once, after its body has ` +
     `run, so an arm may end in 'return' only when the 'match' is the body's last statement, every ` +
-    `arm ends in 'return' or 'notFound', and the result declares an expected failure ('T or E').  ` +
+    `arm ends in 'return', 'fail' or 'notFound', and the result declares an expected failure ('T or E').  ` +
     `Otherwise compute the answer with the value form — 'let r = match x { A a => …, ` +
     `B b => … }' — and end the body with 'return r'.`,
   "loom.can-receiver": (p: { name: unknown; op: unknown }) =>
@@ -281,13 +283,42 @@ export const messages = {
     `The handler answers once, after the 'match', where only the arm's binding and the lets ` +
     `declared before the 'match' are in scope.  Compute the value in the 'return' itself, or ` +
     `declare the 'let' before the 'match'.`,
+  "loom.fail-not-error": (p: { actual: unknown }) =>
+    `'fail' answers a declared error, and this value is '${p.actual}'.  Answer a success with ` +
+    `'return', or declare the record as an 'error'.`,
+  "loom.fail-not-error#unmatched": (p: { actual: unknown }) =>
+    `'fail' answers a declared error, and this value is '${p.actual}', which may be a success.  ` +
+    `Match it: 'match r { <Success> v => { return v }  <Error> e => { fail e } }'.`,
+  "loom.fail-undeclared": (p: { owner: unknown; error: unknown }) =>
+    `'fail ${p.error}' in ${p.owner}, whose declared result does not name '${p.error}'.  Add it ` +
+    `to the result: '…: <Success> or ${p.error}'.`,
+  "loom.fail-undeclared#no-caller": (p: { owner: unknown; error: unknown }) =>
+    `'fail ${p.error}' in ${p.owner}, which answers no caller.  Refuse with 'precondition' or ` +
+    `'requires', or 'emit' an event that says what went wrong.`,
+  "loom.fail-unreachable": () =>
+    "This statement follows a 'fail', which ends the body: it can never run.  Move it before " +
+    "the 'fail', or into another branch.",
+  "loom.return-type-mismatch": (p: { label: unknown; actual: unknown; declared: unknown }) =>
+    `${p.label} returns '${p.actual}' but is declared to return '${p.declared}'.`,
+  "loom.return-error": (p: { error: unknown }) =>
+    `'return' answers a success, and '${p.error}' is a declared error.  Write 'fail ${p.error} { … }'.`,
+  "loom.return-error#leg": (p: { error: unknown }) =>
+    `'return' answers a success, and one leg of this value is the declared error '${p.error}'.  ` +
+    `Answer it with a statement: 'if <condition> { fail ${p.error} { … } }' before the 'return', or ` +
+    `a 'match' statement whose arms say 'return' or 'fail'.`,
+  "loom.return-error#unmatched": (p: { type: unknown; error: unknown }) =>
+    `'return' answers a success, and this value is '${p.type}', which may be ${p.error}.  Match ` +
+    `it: 'match r { <Success> v => { return v }  <Error> e => { fail e } }'.`,
+  "loom.return-missing": (p: { label: unknown; declared: unknown }) =>
+    `${p.label} is declared to return '${p.declared}' but not every path ends in a \`return\`. ` +
+    `End each branch with \`return <value>\` or \`fail <Error>\` (an \`if\` needs an \`else\` that returns too).`,
   "loom.handler-return-untyped": (p: { label: unknown }) =>
     `${p.label} ends in 'return' but declares no result type.  Annotate it — ` +
     `'commandHandler H(…): T { … return <expr> }' — so the route and the command bus ` +
     `publish what it answers, or drop the 'return' to answer 204 No Content.`,
   "loom.handler-return-not-last": (p: { label: unknown }) =>
     `${p.label}: 'return' must be the last top-level statement of the body, or the whole ` +
-    `then-branch of a final 'if let … { return x } else { … notFound }'. A handler answers ` +
+    `then-branch of a final 'if let … { return x } else { … notFound }' (or 'fail'). A handler answers ` +
     `once, after its body has run, so a 'return' anywhere else would not stop the statements ` +
     `after it.`,
   "loom.function-return-type-mismatch": (p: {
