@@ -36,6 +36,11 @@ describe("runtime kit census", () => {
       // The outbox kit ships with a deployable that has a durable channel; its
       // verbatim-copy check is in test/generator/typescript/outbox-emission.test.ts.
       if (f.startsWith("platform/outbox/")) continue;
+      // The test clock ships with a model whose tests move time; its
+      // verbatim-copy check is in test/ir/test-clock.test.ts.
+      if (f === "platform/test-clock.ts") continue;
+      // Likewise the send-fault switch (test/ir/test-delivery.test.ts).
+      if (f === "platform/test-faults.ts") continue;
       // The answer door ships with every project; its verbatim-copy check is below.
       if (f === "platform/wire.ts") continue;
       // The store vocabulary ships with the first generated store; no emitter
