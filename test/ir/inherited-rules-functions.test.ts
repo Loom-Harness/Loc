@@ -93,3 +93,28 @@ describe("the scaffolded pages of a concrete", () => {
     }
   });
 });
+
+// A ui over several contexts has no context of its own to look a base up in.
+describe("a ui over two contexts, each with a base", () => {
+  it("reads each concrete's inherited members", async () => {
+    const context = (ctx: string, base: string, field: string, concrete: string) => `
+    context ${ctx} has handlers {
+      abstract aggregate ${base} { ${field}: string  derived display: string = ${field} }
+      aggregate ${concrete} extends ${base} has crud { note: string }
+    }`;
+    const model = await buildLoomModel(`
+system S {
+  subdomain D {${context("One", "Mailed", "email", "Person")}${context("Two", "Called", "phone", "Company")}
+  }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource s1 { for: One, kind: state, use: pg }
+  resource s2 { for: Two, kind: state, use: pg }
+  ui W has scaffold(subdomains: [D], api: [A]) { }
+  deployable api { platform: node contexts: [One, Two] dataSources: [s1, s2] serves: A port: 3000 }
+  deployable web { platform: web targets: api ui: W design: shadcn port: 3001 }
+}
+language Domain { term Person { plural: Persons } term Company { plural: Companies } }`);
+    expect(model.loweringViolations).toEqual([]);
+  });
+});
