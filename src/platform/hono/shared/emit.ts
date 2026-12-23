@@ -1,4 +1,3 @@
-import { activeMembershipSql } from "../../../generator/_persistence/membership-sql.js";
 import { BUILD_HASH_FILE } from "../../../generator/typescript/emit/build-info.js";
 import {
   BY_ID_CACHE_PATH,
@@ -303,8 +302,10 @@ import {
 import { buildFilesStore } from "./files-store-builder.js";
 import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
 import { renderInboxPurge, renderInboxStore } from "./inbox-builder.js";
+import { renderMembershipsStore } from "./memberships-store-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
 import { renderOrgsStore } from "./orgs-store-builder.js";
+import { renderPartnersStore } from "./partners-store-builder.js";
 import { buildProjectionsFile } from "./projection-builder.js";
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
 import { buildProjectionStoreFile } from "./projection-store-builder.js";
@@ -2014,6 +2015,28 @@ export function generateTypeScriptForContexts(
       renderOrgsStore({ sys: system.sys, usingMikro, closable, admission }),
     );
   }
+  const membership =
+    authRequired && system
+      ? hostedMembershipRole(system.sys, system.deployable.contextNames)
+      : undefined;
+  if (system && membership) {
+    writeStore(
+      NODE_FILES.membershipStore,
+      renderMembershipsStore({
+        sys: system.sys,
+        plan: membership,
+        usingMikro,
+        admits: admission?.membership !== undefined,
+      }),
+    );
+  }
+  const partnerLink =
+    authRequired && system
+      ? hostedPartnerLink(system.sys, system.deployable.contextNames)
+      : undefined;
+  if (partnerLink) {
+    writeStore(NODE_FILES.partnerStore, renderPartnersStore(partnerLink, usingMikro));
+  }
   if (closable && system) {
     out.set(NODE_FILES.closedOrgDelivery, renderClosedOrgDelivery(system.sys));
   }
@@ -2732,7 +2755,6 @@ export function generateTypeScriptForContexts(
       out.get(NODE_FILES.projections) ?? "",
     ),
     orgAdmission: admission,
-    activeMemberSql: admission?.membership && activeMembershipSql(system.sys, admission.membership),
     dropsClosedOrgs: closable !== undefined,
     ...(databases ? { databases } : {}),
   };
@@ -3272,9 +3294,6 @@ interface ProjectEntryConfig {
   /** What admits an org other than the caller's own on this deployable, when it
    *  signs callers in: boot binds the gate's reads to the db. */
   readonly orgAdmission?: OrgAdmission;
-  /** The caller's active membership in an org (`activeMembershipSql`), when one
-   *  admits. */
-  readonly activeMemberSql?: string;
   /** An org can be closed (`hostedClosableRegistry`): every delivery path runs
    *  behind `dropClosedOrgs`. */
   readonly dropsClosedOrgs: boolean;
@@ -3386,15 +3405,11 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         usingMikro
           ? `  canRead: (org) => ${orgsStore("orgReadable")}(db, org),`
           : `  canRead: (org, handle) => ${orgsStore("orgReadable")}((handle ?? db) as typeof db, org),`,
-        ...(cfg.activeMemberSql === undefined
-          ? []
-          : [
-              "  async isMember(user, org) {",
-              usingMikro
-                ? `    return ((await db.fork().getConnection().execute(${JSON.stringify(cfg.activeMemberSql.replace(/\{(user|org)\}/g, "?"))}, [user, org])) as unknown[]).length > 0;`
-                : `    return ((await db.execute(${T.sql}\`${cfg.activeMemberSql.replace(/\{(user|org)\}/g, "${$1}")}\`)) as unknown as { rows: unknown[] }).rows.length > 0;`,
-              "  },",
-            ]),
+        ...(admission.membership
+          ? [
+              `  isMember: (user, org) => ${ref(tsNamed(NODE_MODULES.membershipStore, "openMemberships"))}(db, ${T.systemScope}("org gate")).isActive(user, org),`,
+            ]
+          : []),
         "});",
         ...(admission.recorded
           ? [

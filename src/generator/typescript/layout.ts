@@ -70,6 +70,8 @@ export const NODE_FILES = {
   idempotencyStore: "platform/idempotency.store.ts",
   timerStore: "platform/timers.store.ts",
   orgStore: "platform/orgs.store.ts",
+  membershipStore: "platform/memberships.store.ts",
+  partnerStore: "platform/partners.store.ts",
   db: "platform/db.ts",
   databases: "platform/databases.ts",
   migrate: "platform/migrate.ts",
