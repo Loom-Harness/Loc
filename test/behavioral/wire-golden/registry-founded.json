@@ -530,10 +530,10 @@
           "id": "<volatile:key>",
           "invitedAt": null,
           "name": "",
-          "org": "<uuid>",
           "role": "admin",
           "rowVersion": 1,
           "status": "active",
+          "tenant": "<uuid>",
           "user": "art"
         }
       ]
