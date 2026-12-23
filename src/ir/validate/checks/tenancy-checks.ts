@@ -8,6 +8,7 @@ import type { ExprIR, SystemIR, TypeIR } from "../../types/loom-ir.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { lifecycleGates } from "../../util/op-gates.js";
 import { contextReadsOrgContext, registryContextName } from "../../util/org-context.js";
+import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
 import {
   classifyTenantStance,
   hasTenantOwned,
@@ -729,6 +730,19 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
             message: diagMessage("loom.tenancy-registry-marked", {
               name: agg.name,
               owned: "'is tenantOwned'",
+            }),
+            source: `${ctx.name}/${agg.name}`,
+            origin: agg.origin,
+          });
+        }
+        // A registry read is scoped to the caller's own row.  An event-stream
+        // read applies no such scope, so every caller would read every org.
+        if (classifyTenantStance(agg, sys) === "registry" && aggregateIsEventSourced(agg)) {
+          diags.push({
+            severity: "error",
+            code: "loom.tenancy-registry-event-sourced-unsupported",
+            message: diagMessage("loom.tenancy-registry-event-sourced-unsupported", {
+              name: agg.name,
             }),
             source: `${ctx.name}/${agg.name}`,
             origin: agg.origin,

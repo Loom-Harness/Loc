@@ -16,6 +16,8 @@ const ctx = {
       fields: [
         { name: "size", type: prim("decimal"), optional: false },
         { name: "note", type: prim("string"), optional: true },
+        { name: "pin", type: prim("string"), optional: false, access: "secret" },
+        { name: "cost", type: prim("int"), optional: false, access: "internal" },
       ],
     },
   ],
@@ -54,5 +56,11 @@ describe("storedWire over a nullable column", () => {
     expect(() => read(box, false, { f_size: null, f_note: null })).toThrow("no f");
     expect(read(box, true, { f_size: null, f_note: null })).toBeNull();
     expect(read(box, false, { f_size: "2", f_note: null })).toEqual({ size: 2, note: null });
+  });
+
+  it("leaves a value object's secret and internal fields out", () => {
+    const row = { f_size: "2", f_note: "n", f_pin: "1234", f_cost: 7 };
+    expect(read(box, false, row)).toEqual({ size: 2, note: "n" });
+    expect(read(box, true, row)).toEqual({ size: 2, note: "n" });
   });
 });

@@ -3128,6 +3128,19 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
 }`,
   "loom.mask-unless-not-bool": orderTypes("masked: string  mask unless total"),
+  "loom.mask-value-object-field": `
+system S {
+  subdomain M {
+    context C has handlers {
+      valueObject Contact { city: string  phone: string secret }
+      event Moved { to: Contact }
+    }
+  }
+  storage pg { type: postgres }
+  resource s { for: C, kind: state, use: pg }
+  deployable d { platform: node  contexts: [C]  dataSources: [s]  port: 3000 }
+}
+`,
   "loom.match-duplicate-variant": unionMatch(
     `Order o => { message := o.code }, Order p => { message := p.code }, NotFound => { message := "" }`,
   ),
@@ -5738,6 +5751,14 @@ system S {
   // The tenant registry's canonical create is the root-org create: with no
   // `requires` on it and no `policy { write Org requires … }`, any signed-in
   // caller could found a tenant.
+  "loom.tenancy-registry-event-sourced-unsupported": `
+system T {
+  user { id: string  tenantId: string }
+  subdomain R { tenancy using Org context Reg has handlers {
+    aggregate Org persistedAs: eventLog { name: string  apply(e: OrgOpened) { name := e.name } }
+    event OrgOpened { a: Org id, name: string }
+  } }
+}`,
   "loom.tenancy-registry-remote-unsupported": `
 system T {
   user { id: string  tenantId: string }

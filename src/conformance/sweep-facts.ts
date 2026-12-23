@@ -20,13 +20,16 @@ import type {
   SystemIR,
   TenantSourceIR,
   TypeIR,
+  ValueObjectIR,
   WorkflowIR,
+  WorkflowStmtIR,
 } from "../ir/types/loom-ir.js";
 import {
   classifyTenantStance,
   eventOrg,
   TENANT_OWNED_TENANT_ID_FIELD,
 } from "../ir/util/tenant-stance.js";
+import { walkWorkflowStmtsDeep } from "../ir/util/walk.js";
 import { snake, workflowStateTableName } from "../util/naming.js";
 import { routeSegmentFor, tableNameFor } from "../util/storage-names.js";
 
@@ -84,6 +87,9 @@ export interface HiddenColumn {
   readonly unless?: ExprIR;
   /** The scalar the sweep can write a marker into, when it is one. */
   readonly scalar?: "string" | "integer" | "decimal";
+  /** A value object's member: its column is null where the row holds no value
+   *  object, and takes no marker there. */
+  readonly member?: true;
 }
 
 /** Who may write a table's rows, by kind of write.  Each entry is one declared
@@ -171,7 +177,7 @@ export function sweepFacts(
   const tables: TableFacts[] = [];
   const predicates: ExprIR[] = [];
   for (const ctx of contexts) {
-    const system = writtenByEvents(ctx);
+    const system = writtenByEvents(ctx, contexts);
     for (const agg of ctx.aggregates) {
       if (agg.isAbstract || agg.builtin) continue;
       const ownership = ownershipOf(sys, agg);
@@ -180,7 +186,7 @@ export function sweepFacts(
         notJudged.push(`${agg.name}: tenancy of its parts, because a share opens its rows`);
       }
       const read = ctx.policyReadGates.filter((g) => g.aggregate === agg.name).map((g) => g.gate);
-      const hidden = hiddenColumns(agg.fields, sys);
+      const hidden = hiddenColumns(agg.fields, sys, ctx.valueObjects);
       const writes = writeGates(ctx, agg);
       const bySystem = system.has(agg.name);
       if (bySystem && gated(writes)) {
@@ -213,7 +219,7 @@ export function sweepFacts(
           ...(crossTenant ? { crossTenant } : {}),
           ...(reach?.read?.length === 0 ? { reach: { read: [] } } : {}),
           read,
-          hidden: hiddenColumns(part.fields, sys),
+          hidden: hiddenColumns(part.fields, sys, ctx.valueObjects),
         });
       }
       predicates.push(
@@ -341,7 +347,7 @@ function workflowTable(sys: SystemIR, ctx: BoundedContextIR, wf: WorkflowIR): Ta
     ownership: owned ? "tenant" : "shared",
     ...(events.length > 0 || wf.subscriptions.length > 0 ? { byEvents: true as const } : {}),
     read: wf.instanceReadGate ? [wf.instanceReadGate] : [],
-    hidden: hiddenColumns(wf.stateFields, sys),
+    hidden: hiddenColumns(wf.stateFields, sys, ctx.valueObjects),
   };
 }
 
@@ -364,23 +370,58 @@ function foldTable(
     ownership: sys.tenancy && !orgless ? "tenant" : "shared",
     byEvents: true,
     read: p.query?.requires ? [p.query.requires] : [],
-    hidden: hiddenColumns(p.stateFields, sys),
+    hidden: hiddenColumns(
+      p.stateFields,
+      sys,
+      contexts.flatMap((c) => c.valueObjects),
+    ),
   };
 }
 
 /** The fields some caller may not read.  The tenant field `tenantOwned` adds is
  *  not one of them: it holds the tenant, which its own callers know. */
-function hiddenColumns(fields: readonly FieldIR[], sys: SystemIR): HiddenColumn[] {
+function hiddenColumns(
+  fields: readonly FieldIR[],
+  sys: SystemIR,
+  valueObjects: readonly ValueObjectIR[],
+): HiddenColumn[] {
   return fields.flatMap((f) => {
     if (sys.tenancy && f.name === TENANT_OWNED_TENANT_ID_FIELD) return [];
     const never = f.access === "secret" || f.access === "internal";
-    if (!never && !f.maskUnless) return [];
+    if (!never && !f.maskUnless) return voHiddenColumns(f.name, f.type, valueObjects);
     const scalar = markerScalar(f.type);
     return [
       {
         field: f.name,
         column: snake(f.name),
         ...(never || !f.maskUnless ? {} : { unless: f.maskUnless }),
+        ...(scalar ? { scalar } : {}),
+      },
+    ];
+  });
+}
+
+/** The `internal` / `secret` members of a value object the row stores flat:
+ *  one column each, `<field>_<member>`. */
+function voHiddenColumns(
+  path: string,
+  t: TypeIR,
+  valueObjects: readonly ValueObjectIR[],
+): HiddenColumn[] {
+  const inner = t.kind === "optional" ? t.inner : t;
+  if (inner.kind !== "valueobject") return [];
+  const vo = valueObjects.find((v) => v.name === inner.name);
+  return (vo?.fields ?? []).flatMap((m) => {
+    const at = `${path}.${m.name}`;
+    if (m.access !== "secret" && m.access !== "internal") {
+      return voHiddenColumns(at, m.type, valueObjects);
+    }
+    const scalar = markerScalar(m.type);
+    return [
+      {
+        field: at,
+        column: at.split(".").map(snake).join("_"),
+        member: true as const,
         ...(scalar ? { scalar } : {}),
       },
     ];
@@ -422,16 +463,55 @@ function requiresOf(
   );
 }
 
-/** The aggregates an event-driven body of `ctx` names.  Over-approximate on
- *  purpose: a wrong exclusion is listed in `notJudged`, a missed one would
- *  report the system principal's own write as a caller's. */
-function writtenByEvents(ctx: BoundedContextIR): Set<string> {
-  const bodies = ctx.workflows.flatMap((w) => [
-    ...w.subscriptions.map((s) => s.statements),
-    ...w.creates.filter((c) => c.triggerKind === "event").map((c) => c.statements),
-  ]);
-  const text = JSON.stringify(bodies);
-  return new Set(ctx.aggregates.map((a) => a.name).filter((n) => text.includes(`"${n}"`)));
+/** The aggregates of `ctx` an event-driven body of `contexts` names, itself or
+ *  through the handlers of the commands it sends: those run for the system
+ *  principal too.  Over-approximate on purpose: a wrong exclusion is listed in
+ *  `notJudged`, a missed one would report the system principal's own write as a
+ *  caller's. */
+function writtenByEvents(
+  ctx: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+): Set<string> {
+  const written = new Set<string>();
+  for (const from of contexts) {
+    const bodies: { host: BoundedContextIR; statements: readonly WorkflowStmtIR[] }[] =
+      from.workflows.flatMap((w) =>
+        [
+          ...w.subscriptions.map((s) => s.statements),
+          ...w.creates.filter((c) => c.triggerKind === "event").map((c) => c.statements),
+        ].map((statements) => ({ host: from, statements })),
+      );
+    const seen = new Set(bodies.map((b) => b.statements));
+    // `bodies` grows while it is walked: a sent handler's own sends count too.
+    for (const { host, statements } of bodies) {
+      if (host.name === ctx.name) {
+        const text = JSON.stringify(statements);
+        for (const a of ctx.aggregates) if (text.includes(`"${a.name}"`)) written.add(a.name);
+      }
+      for (const top of statements)
+        walkWorkflowStmtsDeep(top, (st) => {
+          if (st.kind !== "send") return;
+          const target = contexts.find((c) => c.name === st.context);
+          for (const caught of target ? bodiesTaking(st.record, target) : []) {
+            if (seen.has(caught)) continue;
+            seen.add(caught);
+            bodies.push({ host: target!, statements: caught });
+          }
+        });
+    }
+  }
+  return written;
+}
+
+/** The handler and workflow-start bodies of `ctx` whose parameter is the record
+ *  `name`, or whose own name is it (a handler written with plain parameters). */
+function bodiesTaking(name: string, ctx: BoundedContextIR): (readonly WorkflowStmtIR[])[] {
+  const takes = (params: readonly { readonly type: TypeIR }[]) =>
+    params.some((p) => p.type.kind === "entity" && p.type.name === name);
+  return [
+    ...ctx.commandHandlers.filter((h) => h.name === name || takes(h.params)),
+    ...ctx.workflows.flatMap((w) => w.creates.filter((c) => takes(c.params))),
+  ].map((body) => body.statements);
 }
 
 function userField(f: FieldIR): UserField {
