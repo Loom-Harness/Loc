@@ -37,14 +37,14 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
-import { membershipRole } from "../../src/ir/plan/membership-role.js";
-import type { LoomModel } from "../../src/ir/types/loom-ir.js";
+import type { ExprIR, LoomModel } from "../../src/ir/types/loom-ir.js";
 import { aggregateSegment } from "../../src/ir/util/api-surface.js";
 import { isTpcBase, tpcConcretesOf } from "../../src/ir/util/inheritance.js";
+import { walkExprDeep } from "../../src/ir/util/walk.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { backendPlatformNames } from "../../src/platform/metadata.js";
 import { contextForEmission, systemForEmission } from "../../src/system/deployable-view.js";
-import { MEMBERSHIP_FEED_PATH } from "../../src/util/principal.js";
+import { lowerFirst, snake } from "../../src/util/naming.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
@@ -1069,6 +1069,31 @@ const REDIRECTED: Record<string, "scope" | "mask"> = {
   [IR_PIN_REASONS.maskIsNotAStatus]: "mask",
 };
 
+/** The emitted read `name` of `aggregate`'s node repository, its body only. */
+function readBody(files: ReadonlyMap<string, string>, aggregate: string, name: string): string {
+  const head = `async ${lowerFirst(name)}(`;
+  for (const [path, text] of files) {
+    if (!path.endsWith(`/${lowerFirst(aggregate)}.repository.ts`)) continue;
+    const at = text.indexOf(head);
+    if (at < 0) continue;
+    const end = text.indexOf("\n  }\n", at);
+    return text.slice(at, end < 0 ? undefined : end);
+  }
+  throw new Error(`no ${head}…) in ${aggregate}'s repository`);
+}
+
+/** The `currentUser.<claim>` names `e` reads. */
+function claimsOf(e: ExprIR | undefined): string[] {
+  const out = new Set<string>();
+  if (e)
+    walkExprDeep(e, (x) => {
+      if (x.kind === "member" && x.receiver.kind === "ref" && x.receiver.refKind === "current-user")
+        out.add(x.member);
+    });
+  if (out.size === 0) throw new Error("a tenancy-gated projection whose filter reads no claim");
+  return [...out];
+}
+
 describe("M-T9.41 — the IR census's un-refusable pins are proven APPLIED on emitted code", () => {
   const redirected = Object.entries(AUTHZ_GATE_PINS)
     .filter(([k]) => k.startsWith("corpus/"))
@@ -1087,20 +1112,23 @@ describe("M-T9.41 — the IR census's un-refusable pins are proven APPLIED on em
       `${pin.caseKey}: ${pin.surface}`,
       async () => {
         const c = caseOf(pin.caseKey);
-        // The surface's aggregate, off its `/api/<segment>` path; the org-less
-        // membership feed is the membership aggregate's read.
+        // The surface's aggregate, off its `/api/<segment>` path; a query
+        // projection is a read of its source aggregate.
         const routePath = pin.surface.split(" ")[2]!;
         const segment = routePath.split("/")[2]!;
         installPlurals(c.model);
         const aggs = c.model.systems.flatMap((s) =>
           s.subdomains.flatMap((d) => d.contexts.flatMap((x) => x.aggregates)),
         );
-        const feedOf =
-          routePath === `/api${MEMBERSHIP_FEED_PATH}`
-            ? c.model.systems.map((s) => membershipRole(s)?.aggregate.name).find(Boolean)
+        const projection =
+          segment === "projections"
+            ? c.model.systems
+                .flatMap((s) => s.subdomains.flatMap((d) => d.contexts))
+                .flatMap((x) => x.projections)
+                .find((p) => routePath === `/api/projections/${snake(p.name)}`)
             : undefined;
         const agg = aggs.find((a) =>
-          feedOf ? a.name === feedOf : aggregateSegment(a.name) === segment,
+          projection ? a.name === projection.query?.source : aggregateSegment(a.name) === segment,
         );
         expect(agg, `no aggregate serves /api/${segment}`).toBeDefined();
         for (const v of VARIANTS) {
@@ -1126,6 +1154,16 @@ describe("M-T9.41 — the IR census's un-refusable pins are proven APPLIED on em
               c.masks.some((x) => x.aggregate === agg!.name) &&
               m.masked > 0 &&
               m.findings.length === 0;
+          }
+          if (projection && v.backend === "node") {
+            // The gate is the projection's own `where`: its read compares the
+            // claims that names.
+            const body = readBody(await filesOf(c.key, v), agg!.name, projection.name);
+            for (const claim of claimsOf(projection.query?.filter)) {
+              expect(body, `${pin.caseKey} × ${v.id}: ${projection.name} reads ${claim}`).toContain(
+                `currentUser.${claim}`,
+              );
+            }
           }
           expect(
             proven,
