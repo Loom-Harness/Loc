@@ -54,7 +54,7 @@ describe("a channel `key:` takes any event-field name", () => {
       ctx(`
   aggregate Claim has crud { city: string }
   event ProviderActivated { provider: Claim id  at: datetime }
-  channel X { carries: ProviderActivated  key: provider }`),
+  channel X { carries: ProviderActivated  key: provider  retention: ephemeral }`),
     );
     expect(c.filter((x) => x === "loom.parse-error" || /keyword/.test(x))).toEqual([]);
   });
