@@ -175,6 +175,7 @@ async function runMigrateStatus(
  *  again.  Newest overall rather than per chain: it is the one a mistaken
  *  `migrate add` just wrote, and it takes no chain name to pick. */
 async function runMigrateRemove(file: string): Promise<boolean> {
+  if (!(await loadValidProject(file, false))) return false;
   return migrationCommand(file, async () => {
     const chain = readMigrationChain(file);
     const head = chain?.entries.at(-1);

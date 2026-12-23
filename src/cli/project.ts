@@ -177,12 +177,21 @@ export async function loadValidProject(
   }
   const loom = projectResult.loom;
   const { errors, warnings } = printIrDiagnostics(
-    validateLoomModel(loom),
+    validateLoomModel(loom, hostValidateOptions(file)),
     projectResult.sourceTexts,
     { allWarnings },
   );
   printSummary(ast, { errors: errors.length, warnings: warnings.length });
   return errors.length > 0 ? null : loom;
+}
+
+/** A command read a model it cannot work from.  The diagnostics are already
+ *  printed; `ddd` exits 1 on it. */
+export class InvalidModelError extends Error {
+  constructor(file: string) {
+    super(`${file}: the model does not validate, so nothing was written.`);
+    this.name = "InvalidModelError";
+  }
 }
 
 export const relPath = (p: string): string => path.relative(process.cwd(), p) || p;

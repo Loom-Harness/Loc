@@ -1,43 +1,8 @@
-import { Command } from "commander";
-import { LOOM_VERSION } from "../api/index.js";
 import { installFsBackendSource } from "../platform/fs-discovery.js";
-import { registerBreakpointsCommand } from "./commands/breakpoints.js";
-import { registerDiffCommand } from "./commands/diff.js";
-import { registerEmitFrontendContractCommand } from "./commands/emit-frontend-contract.js";
-import {
-  registerGenerateCommand,
-  registerRenderCommand,
-  registerScaffoldCommand,
-} from "./commands/generate.js";
-import { registerI18nCommand } from "./commands/i18n.js";
-import { registerMigrateCommand } from "./commands/migrate.js";
-import { registerNewCommand } from "./commands/new.js";
-import { registerParseCommand } from "./commands/parse.js";
-import { registerPatchCommand } from "./commands/patch.js";
-import { registerSnapshotCommand } from "./commands/snapshot.js";
-import { registerTraceCommand } from "./commands/trace.js";
-import { registerVerifyCommand } from "./commands/verify.js";
-import { registerConformCommand } from "./conform/index.js";
+import { buildProgram } from "./program.js";
+import { InvalidModelError } from "./project.js";
 
-const program = new Command();
-
-program.name("ddd").description("DDD DSL CLI").version(LOOM_VERSION);
-
-registerParseCommand(program);
-registerPatchCommand(program);
-registerGenerateCommand(program);
-registerScaffoldCommand(program);
-registerRenderCommand(program);
-registerMigrateCommand(program);
-registerDiffCommand(program);
-registerVerifyCommand(program);
-registerConformCommand(program);
-registerTraceCommand(program);
-registerBreakpointsCommand(program);
-registerSnapshotCommand(program);
-registerNewCommand(program);
-registerI18nCommand(program);
-registerEmitFrontendContractCommand(program);
+const program = buildProgram();
 
 // Install the fs-backed `discoverBackends()` source before any
 // platform resolution.  Composes the in-tree default with whatever
@@ -60,6 +25,6 @@ await installFsBackendSource(process.cwd()).catch((err) => {
 });
 
 program.parseAsync(process.argv).catch((err) => {
-  console.error(err);
+  console.error(err instanceof InvalidModelError ? err.message : err);
   process.exit(1);
 });
