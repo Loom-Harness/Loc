@@ -114,6 +114,7 @@ import { lowerLanguage } from "../../language/language-terms.js";
 import { buildModelTextIndex } from "../../language/model-text.js";
 import { isSettleLine, isSettleMatch } from "../../language/settle-line.js";
 import { stdFunctions } from "../../language/stdlib.js";
+import { declaredTenancies, tenancyJoin } from "../../language/tenancy-scope.js";
 import { descriptorFor } from "../../platform/metadata.js";
 import { builtinAggregate } from "../../util/builtin-aggregates.js";
 import { CAPABILITIES_TAG } from "../../util/capability-tag.js";
@@ -135,6 +136,7 @@ import type {
   CriterionIR,
   DataSourceIR,
   DataSourceKind,
+  DeclaredSystemIR,
   DeployableIR,
   DomainServiceIR,
   EntityPartIR,
@@ -171,7 +173,6 @@ import type {
   StorageIR,
   StorageKind,
   SubdomainIR,
-  SystemIR,
   TableRenameIntentIR,
   TenancyIR,
   TestCaseIR,
@@ -488,7 +489,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
   );
   const compose = systemNodes.length === 1;
 
-  const systems: SystemIR[] = [];
+  const systems: DeclaredSystemIR[] = [];
   const looseContexts: BoundedContextIR[] = [];
   const rootValueObjects: ValueObjectIR[] = [];
   const rootEnums: EnumIR[] = [];
@@ -714,7 +715,39 @@ function lowerRoute(r: Route): RouteIR {
   };
 }
 
-function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []): SystemIR {
+/** The system's tenancies: each subdomain's `tenancy using` block (the validator
+ *  refuses a second one there).  A tenancy's claim is the one its claim-source
+ *  deployables' `tenant: user.<claim>` names (the validator refuses two). */
+function lowerTenancies(members: ReadonlyArray<SystemMember>): TenancyIR[] {
+  const declared = declaredTenancies(members);
+  return declared.map((t): TenancyIR => {
+    const out: TenancyIR = {
+      subdomain: t.subdomain.name,
+      claimField: t.claim ?? "",
+      registryName: t.block.registry?.ref?.name ?? t.registry,
+    };
+    for (const entry of t.blocks.flatMap((b) => b.entries)) {
+      const bound = entry.binding?.name;
+      if (bound && (entry.kind === "membership" || entry.kind === "partnership")) {
+        out.bindings = { ...out.bindings, [entry.kind]: bound };
+      }
+      const ttl = entry.binding?.args.find((a) => a.name === "inviteTtl")?.value;
+      if (entry.kind === "membership" && ttl?.$type === "MacroArgInt") {
+        out.inviteTtlDays = ttl.int;
+      }
+      const founder = entry.binding?.args.find((a) => a.name === "founderRole")?.value;
+      if (entry.kind === "membership" && founder?.$type === "MacroArgRef") {
+        out.founderRole = founder.ref;
+      }
+    }
+    return out;
+  });
+}
+
+function lowerSystem(
+  sys: System,
+  extraMembers: ReadonlyArray<SystemMember> = [],
+): DeclaredSystemIR {
   // `extraMembers` are top-level system-scoped declarations from sibling
   // files (the import graph) that compose into THIS system — subdomains
   // and contexts (Tier 1) plus the deployment shape (Tier 2: deployable /
@@ -734,7 +767,6 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
   let i18n: I18nIR = { source: DEFAULT_SOURCE_LOCALE };
   let i18nSeen = false;
   let auth: AuthIR | undefined;
-  let tenancy: TenancyIR | undefined;
   const roles: RoleDeclIR[] = [];
   const servicePrincipals: ServicePrincipalIR[] = [];
   for (const m of members) {
@@ -774,38 +806,11 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
       theme = lowerTheme(m);
     }
   }
-  // The tenancy block of the registry's subdomain names the registry; the
-  // claim is the one every claim-source deployable's `tenant: user.<claim>`
-  // names (the validator refuses two).
-  for (const sub of members.filter(isSubdomain)) {
-    for (const block of sub.tenancies) {
-      if (!tenancy) {
-        tenancy = {
-          claimField:
-            members
-              .filter(isDeployable)
-              .map((d) => d.tenant?.claim?.ref?.name ?? d.tenant?.claim?.$refText)
-              .find((c): c is string => !!c) ?? "",
-          registryName: block.registry?.ref?.name ?? block.registry?.$refText ?? "",
-        };
-      }
-      for (const entry of block.entries) {
-        const bound = entry.binding?.name;
-        if (bound && (entry.kind === "membership" || entry.kind === "partnership")) {
-          tenancy.bindings = { ...tenancy.bindings, [entry.kind]: bound };
-        }
-        const ttl = entry.binding?.args.find((a) => a.name === "inviteTtl")?.value;
-        if (entry.kind === "membership" && ttl?.$type === "MacroArgInt") {
-          tenancy.inviteTtlDays = ttl.int;
-        }
-        const founder = entry.binding?.args.find((a) => a.name === "founderRole")?.value;
-        if (entry.kind === "membership" && founder?.$type === "MacroArgRef") {
-          tenancy.founderRole = founder.ref;
-        }
-      }
-    }
-  }
-  if (user && tenancy?.registryName) user.registry = tenancy.registryName;
+  const tenancies = lowerTenancies(members);
+  // With several tenancies the principal's registry is its view's
+  // (`src/ir/util/tenancy-view.ts`).
+  if (user && tenancies.length === 1 && tenancies[0]!.registryName)
+    user.registry = tenancies[0]!.registryName;
   const subdomains: SubdomainIR[] = [];
   const deployables: DeployableIR[] = [];
   const e2eBlocks: TestE2E[] = [];
@@ -1024,7 +1029,7 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
       }),
     );
   const adapters = members.filter(isAdapter).map((a) => lowerAdapter(a, { locals: new Map() }));
-  const built: SystemIR = {
+  const built: DeclaredSystemIR = {
     name: sys.name,
     subdomains,
     deployables,
@@ -1033,7 +1038,7 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
     ...(roles.length > 0 ? { roles } : {}),
     ...(servicePrincipals.length > 0 ? { servicePrincipals } : {}),
     auth,
-    tenancy,
+    tenancies,
     theme,
     i18n,
     uis,
@@ -1075,7 +1080,7 @@ function nameCtxOf(ctx: WalkerExpandContext): PageNameCtx {
  *  scaffolder.  Removing the page here (before the origin / expand passes)
  *  also drops it from the router and menu, which derive from `ui.pages` at
  *  emit time. */
-function dropNonConstructibleNewPages(sys: SystemIR): void {
+function dropNonConstructibleNewPages(sys: DeclaredSystemIR): void {
   for (const ui of sys.uis) {
     const ctx = buildExpandContext(sys, ui);
     const nameCtx = nameCtxOf(ctx);
@@ -1094,7 +1099,7 @@ function dropNonConstructibleNewPages(sys: SystemIR): void {
  *  strip it here, where the create fact (`emitsRestCreate`) is available.
  *  Mirrors `dropNonConstructibleNewPages`, which drops the matching `New`
  *  page. */
-function stripNonConstructibleListCreate(sys: SystemIR): void {
+function stripNonConstructibleListCreate(sys: DeclaredSystemIR): void {
   for (const ui of sys.uis) {
     const ctx = buildExpandContext(sys, ui);
     const nameCtx = nameCtxOf(ctx);
@@ -1150,7 +1155,7 @@ function lowerConnectionSource(node: ConnectionSource): ConnectionSourceIR {
 /** Per-page side effects driven by the page's derived kind: compute the
  *  conventional emit path and synthesise the `id` route param on
  *  aggregate-/instance-detail pages. */
-function applyPageSideEffects(sys: SystemIR): void {
+function applyPageSideEffects(sys: DeclaredSystemIR): void {
   for (const ui of sys.uis) {
     const ctx = buildExpandContext(sys, ui);
     const nameCtx = nameCtxOf(ctx);
@@ -1557,6 +1562,7 @@ function lowerContext(
     ...newEnv(ctx, user, modulePermissions, resources),
     ...(resourceApis.size > 0 ? { resourceApis } : {}),
   };
+  const joins = tenancyJoin(ctx);
   const enums: EnumIR[] = [];
   const valueObjects: ValueObjectIR[] = [];
   const events: EventIR[] = [];
@@ -1679,6 +1685,7 @@ function lowerContext(
     policyReadGates,
     policyShareGates,
     policyWriteGates,
+    ...(joins ? { joinsTenancy: joins } : {}),
   };
 }
 

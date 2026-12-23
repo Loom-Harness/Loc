@@ -2,6 +2,7 @@ import { variantTag } from "../ir/stdlib/unions.js";
 import type {
   AggregateIR,
   BoundedContextIR,
+  DeclaredSystemIR,
   DeployableIR,
   DerivedIR,
   EntityPartIR,
@@ -9,7 +10,6 @@ import type {
   FunctionIR,
   OperationIR,
   ParamIR,
-  SystemIR,
   TypeIR,
   ValueObjectIR,
   WorkflowIR,
@@ -111,7 +111,7 @@ function refsOfKind(t: TypeIR, kind: "id" | "valueobject" | "enum", out: Set<str
 // Domain class diagram
 // ===========================================================================
 
-export function buildDomainDiagram(sys: SystemIR): string {
+export function buildDomainDiagram(sys: DeclaredSystemIR): string {
   const classes: string[] = [];
   const rels = new Set<string>();
   const rel = (s: string): void => void rels.add(s);
@@ -260,7 +260,7 @@ function collectFieldEdges(
 // Workflow call flowchart
 // ===========================================================================
 
-export function buildWorkflowDiagram(sys: SystemIR): string {
+export function buildWorkflowDiagram(sys: DeclaredSystemIR): string {
   const workflows: { ctx: string; wf: WorkflowIR }[] = [];
   for (const m of sys.subdomains) {
     for (const c of m.contexts) {
@@ -429,7 +429,7 @@ function erEntity(name: string, attrs: string[]): string[] {
   return [`  ${name} {`, ...attrs.map((a) => `    ${a}`), `  }`];
 }
 
-export function buildErDiagram(sys: SystemIR): string {
+export function buildErDiagram(sys: DeclaredSystemIR): string {
   const entities: string[] = [];
   const rels = new Set<string>();
   const rel = (s: string): void => void rels.add(s);
@@ -485,7 +485,7 @@ export function buildErDiagram(sys: SystemIR): string {
 // Sequence diagram — workflow interactions over time
 // ===========================================================================
 
-export function buildSequenceDiagram(sys: SystemIR): string {
+export function buildSequenceDiagram(sys: DeclaredSystemIR): string {
   const wfs: { ctx: string; wf: WorkflowIR }[] = [];
   for (const m of sys.subdomains) {
     for (const c of m.contexts) {
@@ -669,7 +669,7 @@ function sequenceMessages(s: WorkflowStmtIR): SeqLine[] {
 const nid = (...parts: string[]): string =>
   parts.map((p) => p.replace(/[^A-Za-z0-9_]/g, "_")).join("_");
 
-export function buildDeploymentDiagram(sys: SystemIR): string {
+export function buildDeploymentDiagram(sys: DeclaredSystemIR): string {
   const head = [
     `%% Loom deployment diagram — generated from the IR, do not edit by hand.`,
     `%% System: ${sys.name}`,
@@ -749,23 +749,23 @@ export function buildDeploymentDiagram(sys: SystemIR): string {
 // Render helpers — serialise with a trailing newline.
 // ===========================================================================
 
-export function renderDomainDiagram(sys: SystemIR): string {
+export function renderDomainDiagram(sys: DeclaredSystemIR): string {
   return buildDomainDiagram(sys) + "\n";
 }
 
-export function renderWorkflowDiagram(sys: SystemIR): string {
+export function renderWorkflowDiagram(sys: DeclaredSystemIR): string {
   return buildWorkflowDiagram(sys) + "\n";
 }
 
-export function renderErDiagram(sys: SystemIR): string {
+export function renderErDiagram(sys: DeclaredSystemIR): string {
   return buildErDiagram(sys) + "\n";
 }
 
-export function renderSequenceDiagram(sys: SystemIR): string {
+export function renderSequenceDiagram(sys: DeclaredSystemIR): string {
   return buildSequenceDiagram(sys) + "\n";
 }
 
-export function renderDeploymentDiagram(sys: SystemIR): string {
+export function renderDeploymentDiagram(sys: DeclaredSystemIR): string {
   return buildDeploymentDiagram(sys) + "\n";
 }
 

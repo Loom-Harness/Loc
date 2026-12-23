@@ -4,7 +4,7 @@ import { backendPlatformNames, descriptorFor, factsFor } from "../../../platform
 import { foldEventOrgs, foldTenancyVerdict } from "../../enrich/fold-tenancy.js";
 import { orglessTenantRefs } from "../../plan/event-org.js";
 import { isStatelessWorkflow } from "../../plan/workflow-stateless.js";
-import type { ExprIR, SystemIR, TypeIR } from "../../types/loom-ir.js";
+import type { DeclaredSystemIR, ExprIR, SystemIR, TypeIR } from "../../types/loom-ir.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { lifecycleGates } from "../../util/op-gates.js";
 import { contextReadsOrgContext, registryContextName } from "../../util/org-context.js";
@@ -66,7 +66,7 @@ function whenKey(when: ExprIR | undefined): string {
  *   - `loom.policy-duplicate-target` — two rules select the same aggregate, so
  *     the effective level is ambiguous.
  */
-function validatePolicyReadLevels(sys: SystemIR, diags: LoomDiagnostic[]): void {
+function validatePolicyReadLevels(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const mod of sys.subdomains) {
     for (const ctx of mod.contexts) {
       const rules = ctx.policyReadLevels ?? [];
@@ -147,7 +147,7 @@ function validatePolicyReadLevels(sys: SystemIR, diags: LoomDiagnostic[]): void 
  *  `loom.policy-target-not-tenant-owned`, `loom.policy-duplicate-target`): a
  *  write rule scopes a concrete tenant-owned aggregate, and a context may hold
  *  at most one write rule per aggregate. */
-function validatePolicyWriteLevels(sys: SystemIR, diags: LoomDiagnostic[]): void {
+function validatePolicyWriteLevels(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const mod of sys.subdomains) {
     for (const ctx of mod.contexts) {
       const rules = ctx.policyWriteLevels ?? [];
@@ -221,7 +221,7 @@ function validatePolicyWriteLevels(sys: SystemIR, diags: LoomDiagnostic[]): void
  *  Unlike the allow ladder, deny is NOT gated on `tenantOwned` — it composes
  *  through `contextFilters` / `writeScopeFilter`, which every aggregate carries.
  */
-function validatePolicyDenies(sys: SystemIR, diags: LoomDiagnostic[]): void {
+function validatePolicyDenies(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const mod of sys.subdomains) {
     for (const ctx of mod.contexts) {
       const rules = ctx.policyDenies ?? [];
@@ -318,7 +318,7 @@ const ORG_CONTEXT_GATE_FAMILIES: ReadonlySet<string> = new Set([
  *
  *  "Reads" is derived from the lowered expressions (`contextReadsOrgContext`),
  *  the same walk every backend's auth emitter asks before emitting the gate. */
-function validateOrgContextGate(sys: SystemIR, diags: LoomDiagnostic[]): void {
+function validateOrgContextGate(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const readers = sys.subdomains
     .flatMap((mod) => mod.contexts)
     .filter((ctx) => contextReadsOrgContext(ctx));
@@ -742,7 +742,7 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
 /** `unique (…) ignoring tenantOwned` keeps a key global across orgs
  *  (`uniqueKeyFields`); it means something only on a tenant-owned aggregate,
  *  and no other capability scopes a key. */
-function validateUniqueIgnoring(sys: SystemIR, diags: LoomDiagnostic[]): void {
+function validateUniqueIgnoring(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const sd of sys.subdomains) {
     for (const ctx of sd.contexts) {
       for (const agg of ctx.aggregates) {

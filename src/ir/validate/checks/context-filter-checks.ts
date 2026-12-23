@@ -10,6 +10,7 @@ import { platformOwnsBackend } from "../../../language/validators/data/platform-
 import type {
   AggregateIR,
   BoundedContextIR,
+  DeclaredSystemIR,
   EnrichedAggregateIR,
   SystemIR,
   WorkflowStmtIR,
@@ -53,7 +54,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // containments (the overwhelmingly common case) are fully supported via
 // unidirectional @OneToMany.
 
-export function validateContextFilterSupport(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateContextFilterSupport(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const ctxByName = new Map<string, BoundedContextIR>();
   for (const m of sys.subdomains) for (const c of m.contexts) ctxByName.set(c.name, c);
 

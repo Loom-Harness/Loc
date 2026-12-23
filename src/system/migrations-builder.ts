@@ -53,8 +53,10 @@ import type {
   AggregateIR,
   AssociationIR,
   BackfillIntentIR,
+  DeclaredSystemIR,
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
+  EnrichedDeclaredSystemIR,
   EnrichedSubdomainIR,
   EnrichedSystemIR,
   EntityPartIR,
@@ -67,7 +69,6 @@ import type {
   SavingShape,
   SqlStepIR,
   SubdomainIR,
-  SystemIR,
   TableRenameIntentIR,
   TypeIR,
   WorkflowIR,
@@ -110,6 +111,7 @@ import {
 } from "../ir/util/resolve-datasource.js";
 import { sqlLiteralColumnDefault } from "../ir/util/sql-renderable-expr.js";
 import { resolveTableStepTarget } from "../ir/util/table-step-target.js";
+import { contextView, deployableView } from "../ir/util/tenancy-view.js";
 import {
   isValueCollectionType,
   type ValueCollectionIR,
@@ -3013,7 +3015,7 @@ export function deltaRecords(d: MigrationDelta): boolean {
 }
 
 export function buildMigrations(
-  sys: EnrichedSystemIR,
+  sys: EnrichedDeclaredSystemIR,
   snapshots: SnapshotStore,
   options: BuildMigrationsOptions = {},
 ): MigrationDelta[] {
@@ -3082,12 +3084,19 @@ export function buildMigrations(
   // the backend schema emitters use), not `public`.
   const contextSchemaOf = (ctx: EnrichedBoundedContextIR): string | undefined =>
     resolveContextSchema(ctx, sys);
+  // The system as the deployable that hosts `ctx` sees it: the schema a context
+  // chain records is the one that deployable's project reads.
+  const hosts = contextHosts(sys);
+  const hostViewOf = (ctx: EnrichedBoundedContextIR): EnrichedSystemIR => {
+    const host = sys.deployables.find((d) => d.name === hosts.get(ctx.name));
+    return host ? deployableView(sys, host) : contextView(sys, ctx.name);
+  };
   // Every owning module's baseline and next schema, up front: a table step can
   // move tables between modules, so each module's derivation reads the others'
   // (a move finds its source tables in another module's baseline, and an event
   // log's fate depends on whether any module still declares it).
   const receivesDurable = (ctx: EnrichedBoundedContextIR): boolean =>
-    contextReceivesDurable(ctx, sys);
+    contextReceivesDurable(ctx, hostViewOf(ctx));
   // The view the authored intents (renames, moves, backfills, enum renames)
   // resolve against: a context chain's own context, and nothing for a
   // deployable chain, whose runtime tables no intent names.
@@ -3096,11 +3105,11 @@ export function buildMigrations(
   const allSystemContexts = sys.subdomains.flatMap((md) => md.contexts);
   const keepsIdempotencyHost = (host: string | undefined): boolean => {
     const d = sys.deployables.find((x) => x.name === host);
-    return d !== undefined && keepsIdempotencyStore(d, sys);
+    return d !== undefined && keepsIdempotencyStore(d, deployableView(sys, d));
   };
   const keepsSendResultHost = (host: string | undefined): boolean => {
     const d = sys.deployables.find((x) => x.name === host);
-    return d !== undefined && keepsSendResults(d, sys);
+    return d !== undefined && keepsSendResults(d, deployableView(sys, d));
   };
   // The tables a context's references hold a foreign key to in another
   // context (`crossContextForeignKeys`), as the writing deployable sees them.
@@ -3112,7 +3121,7 @@ export function buildMigrations(
     const frozen = factsFor(dep.platform)?.frozen !== false;
     for (const agg of ctx.aggregates) {
       for (const ref of crossContextForeignKeys(agg, ctx, allSystemContexts, {
-        sys,
+        sys: deployableView(sys, dep),
         dep,
         frozen,
       })) {
@@ -3148,7 +3157,7 @@ export function buildMigrations(
         ownsIntervalTimer,
         u.kind === "context" ? "context" : "runtime",
         u.kind === "deployable" && keepsIdempotencyHost(u.host),
-        (ctx) => contextHasOutbox(ctx, sys),
+        (ctx) => contextHasOutbox(ctx, hostViewOf(ctx)),
         systemTablesOfHost(sys, u.host),
         crossContextRefs,
         u.kind === "deployable" && keepsSendResultHost(u.host),
@@ -5288,7 +5297,7 @@ function decimalBoundWidens(from: ColumnType, to: ColumnType): boolean {
 }
 
 function findPrimaryStorageBinding(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   m: SubdomainIR,
   ownerName: string,
 ): string | null {
@@ -5364,7 +5373,11 @@ function renamedFromSchema(s: Extract<MigrationStep, { op: "renameTable" }>): st
 
 /** A context chain's \`database\` field: the name of its host's database it
  *  is recorded in, when the host keeps state in several. */
-function contextDatabaseField(sys: SystemIR, host: string, context: string): { database?: string } {
+function contextDatabaseField(
+  sys: DeclaredSystemIR,
+  host: string,
+  context: string,
+): { database?: string } {
   const d = sys.deployables.find((x) => x.name === host);
   if (!d || databasesOf(sys, d).length < 2) return {};
   const db = contextDatabase(sys, d, context);

@@ -65,6 +65,7 @@ import type {
   BoundedContextIR,
   CommandHandlerIR,
   DataSourceIR,
+  DeclaredSystemIR,
   DeployableIR,
   ExprIR,
   FieldIR,
@@ -166,7 +167,10 @@ export interface UncachedRead {
 }
 
 /** The storage types a cache resource can use. */
-function cacheStorageType(sys: SystemIR, ds: DataSourceIR): "redis" | "inMemory" | undefined {
+function cacheStorageType(
+  sys: DeclaredSystemIR,
+  ds: DataSourceIR,
+): "redis" | "inMemory" | undefined {
   const type = sys.storages.find((s) => s.name === ds.storageName)?.type;
   return type === "redis" || type === "inMemory" ? type : undefined;
 }
@@ -174,7 +178,7 @@ function cacheStorageType(sys: SystemIR, ds: DataSourceIR): "redis" | "inMemory"
 /** The cache resources `deployable` wires, keyed by context.  The validator
  *  admits at most one per context. */
 function cacheResourcesOf(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   deployable: Pick<DeployableIR, "dataSourceNames"> | undefined,
 ): DataSourceIR[] {
   return sys.dataSources.filter(
@@ -434,7 +438,7 @@ export function cachedHandlerRead(
 /** Every storage a deployable's cache resources use, de-duplicated — the
  *  clients the deployable opens. */
 export function cacheStoragesOf(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   deployable: Pick<DeployableIR, "dataSourceNames">,
 ): { storage: string; storageType: "redis" | "inMemory"; resource: string }[] {
   const out: { storage: string; storageType: "redis" | "inMemory"; resource: string }[] = [];

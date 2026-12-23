@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import type { LoomDiagnostic } from "../../../src/ir/validate/checks/diagnostic.js";
 import { validateFrozenTargets } from "../../../src/ir/validate/checks/frozen-target-checks.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { systemsOf } from "../../_helpers/system-view.js";
 
 const model = (platform: string, transactional: boolean) => `
 system S {
@@ -30,7 +31,7 @@ system S {
 
 const refusals = async (src: string): Promise<[string | undefined, string | undefined][]> => {
   const diags: LoomDiagnostic[] = [];
-  for (const sys of (await buildLoomModel(src)).systems)
+  for (const sys of systemsOf(await buildLoomModel(src)))
     validateFrozenTargets(sys, diags, ["read:afterDelete@workflow"]);
   return diags.map((d) => [d.code, d.source]);
 };

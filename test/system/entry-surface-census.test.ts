@@ -56,6 +56,7 @@ import {
   mountedRoutes,
   startedEntries,
 } from "../_helpers/mounted-entries.js";
+import { systemsOf } from "../_helpers/system-view.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const BACKENDS: readonly MountedBackend[] = ["node", "dotnet", "java", "python", "elixir"];
@@ -207,7 +208,7 @@ function sweep(): Promise<Sweep> {
       // A gateway's in-cluster workload is in the k8s output only, generated
       // on demand for the sources that declare a gateway.
       let k8s: Map<string, string> | undefined;
-      for (const sys of loom.systems) {
+      for (const sys of systemsOf(loom)) {
         const contexts = sys.subdomains.flatMap((s) => s.contexts);
         for (const d of sys.deployables) {
           if (d.gathers !== undefined) {

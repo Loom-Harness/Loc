@@ -4,11 +4,11 @@ import { hasObservers, observerAppends, observersOf } from "../../plan/observers
 import type {
   AggregateIR,
   BoundedContextIR,
+  DeclaredSystemIR,
   ExprIR,
   LoomModel,
   ObserverIR,
   StmtIR,
-  SystemIR,
 } from "../../types/loom-ir.js";
 import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
 import { refusesAlways } from "../../util/save-preconditions.js";
@@ -77,7 +77,7 @@ function forEachObserverExpr(o: ObserverIR, visit: (e: ExprIR) => void): void {
 export function validateObservers(
   ctx: BoundedContextIR,
   loom: LoomModel,
-  sys: SystemIR | undefined,
+  sys: DeclaredSystemIR | undefined,
   diags: LoomDiagnostic[],
 ): void {
   const aggregates = new Map<string, AggregateIR>();

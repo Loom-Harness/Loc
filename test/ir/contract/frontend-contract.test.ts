@@ -9,6 +9,7 @@ import type { EnrichedLoomModel, ExprIR } from "../../../src/ir/types/loom-ir.js
 import { dddSourceOf } from "../../_helpers/ddd-corpus.js";
 import { toLoomModel } from "../../_helpers/ir.js";
 import { parseString } from "../../_helpers/parse.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 async function load(file: string): Promise<EnrichedLoomModel> {
   const { model, errors } = await parseString(dddSourceOf(file), { validate: true });
@@ -19,7 +20,7 @@ async function load(file: string): Promise<EnrichedLoomModel> {
 describe("Frontend Contract", () => {
   it("ships the declared response records and no derived wire record", async () => {
     const model = await load("examples/acme.ddd");
-    const contract = buildFrontendContract(model, model.systems[0]!);
+    const contract = buildFrontendContract(model, theSystem(model));
     const responses = contract.wire.responses.map((r) => r.name);
     expect(responses).toContain("OrderResponse");
     expect(responses).toContain("OrderLineResponse");
@@ -36,7 +37,7 @@ describe("Frontend Contract", () => {
 
   it("ships a masked field as a flag and never its predicate", async () => {
     const model = await load("test/fixtures/corpus/field-mask.ddd");
-    const contract = buildFrontendContract(model, model.systems[0]!);
+    const contract = buildFrontendContract(model, theSystem(model));
     const employee = contract.wire.responses.find((r) => r.name === "EmployeeResponse")!;
     const masked = employee.fields.filter((f) => f.maskable).map((f) => f.name);
     expect(masked).toEqual(["salary", "nationalId", "badge"]);
@@ -49,7 +50,7 @@ describe("Frontend Contract", () => {
 
   it("ships a masked field as optional, so a caller who fails the mask can decode the record", async () => {
     const model = await load("test/fixtures/corpus/field-mask.ddd");
-    const contract = buildFrontendContract(model, model.systems[0]!);
+    const contract = buildFrontendContract(model, theSystem(model));
     for (const r of contract.wire.responses) {
       for (const f of r.fields.filter((x) => x.maskable)) {
         expect(f.optional, `${r.name}.${f.name}`).toBe(true);
@@ -69,10 +70,10 @@ describe("Frontend Contract", () => {
       where: { kind: "literal", lit: "bool", value: "true" },
     };
     page.body = smuggled;
-    expect(() => buildFrontendContract(model, model.systems[0]!)).toThrowError(
+    expect(() => buildFrontendContract(model, theSystem(model))).toThrowError(
       FrontendContractError,
     );
-    expect(() => buildFrontendContract(model, model.systems[0]!)).toThrowError(
+    expect(() => buildFrontendContract(model, theSystem(model))).toThrowError(
       /ui WebApp\.pages\[0\]\.body: exists: a domain read never ships/,
     );
   });
@@ -81,7 +82,7 @@ describe("Frontend Contract", () => {
     const model = await load("examples/acme.ddd");
     const page = model.systems[0]!.uis[0]!.pages[0]! as unknown as Record<string, unknown>;
     page.repositoryPlan = { tables: ["orders"] };
-    expect(() => buildFrontendContract(model, model.systems[0]!)).toThrowError(
+    expect(() => buildFrontendContract(model, theSystem(model))).toThrowError(
       /pages\[0\]\.repositoryPlan: unclassified field/,
     );
   });

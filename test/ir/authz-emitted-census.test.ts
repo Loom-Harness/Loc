@@ -50,6 +50,7 @@ import { buildLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
 import { installPlurals, withPlurals } from "../_helpers/plurals.js";
 import { splitPyRepositories } from "../_helpers/python-layout.js";
+import { systemsOf } from "../_helpers/system-view.js";
 import {
   BACKENDS,
   type Backend,
@@ -1097,7 +1098,9 @@ describe("M-T9.41 — the IR census's un-refusable pins are proven APPLIED on em
         );
         const feedOf =
           routePath === `/api${MEMBERSHIP_FEED_PATH}`
-            ? c.model.systems.map((s) => membershipRole(s)?.aggregate.name).find(Boolean)
+            ? systemsOf(c.model)
+                .map((s) => membershipRole(s)?.aggregate.name)
+                .find(Boolean)
             : undefined;
         const agg = aggs.find((a) =>
           feedOf ? a.name === feedOf : aggregateSegment(a.name) === segment,

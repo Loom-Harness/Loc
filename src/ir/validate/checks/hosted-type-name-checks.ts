@@ -21,7 +21,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { isBuiltinShared } from "../../../util/builtin-type-names.js";
 import { plural } from "../../../util/naming.js";
-import type { BoundedContextIR, PayloadIR, SystemIR } from "../../types/loom-ir.js";
+import type { BoundedContextIR, DeclaredSystemIR, PayloadIR } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 type TypeKind =
@@ -93,7 +93,7 @@ function handlerAggregate(name: string, ctx: BoundedContextIR): string | undefin
   return undefined;
 }
 
-export function validateHostedTypeNames(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateHostedTypeNames(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const ctxByName = new Map<string, BoundedContextIR>();
   for (const m of sys.subdomains) for (const c of m.contexts) ctxByName.set(c.name, c);
   // One diagnostic per colliding (kind, name, context pair) — two deployables

@@ -38,6 +38,7 @@ import { provesWriteOf, type ShareProofFailure, shareProof } from "../../plan/sh
 import type {
   AggregateIR,
   BoundedContextIR,
+  DeclaredSystemIR,
   ExprIR,
   PolicyReadLevelIR,
   SystemIR,
@@ -69,7 +70,7 @@ export function validatePolicyScopes(sys: SystemIR, diags: LoomDiagnostic[]): vo
  *  its share rules live.  A query-time projection over it, served by a backend
  *  deployable that does not host its context, reads the table directly — the
  *  shares (and the rest of the scope) never apply — so it is refused. */
-function checkShareHosting(sys: SystemIR, diags: LoomDiagnostic[]): void {
+function checkShareHosting(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const contexts = sys.subdomains.flatMap((s) => s.contexts);
   const byName = new Map(contexts.map((c) => [c.name, c]));
   for (const dep of sys.deployables) {

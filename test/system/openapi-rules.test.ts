@@ -14,6 +14,7 @@ import { serviceSlug } from "../../src/util/service-slug.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { systemsOf } from "../_helpers/system-view.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const CORPUS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/corpus");
@@ -183,7 +184,7 @@ describe("403 and x-rules.requires follow the plan's gates", () => {
       } catch {
         continue;
       }
-      for (const sys of model.systems) {
+      for (const sys of systemsOf(model)) {
         const docs = renderSystemOpenApi(sys);
         for (const d of sys.deployables) {
           const text = docs.get(serviceSlug(d.name));
