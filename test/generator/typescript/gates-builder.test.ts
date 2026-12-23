@@ -66,24 +66,34 @@ language Domain {
 
 const kit = (f: string): string =>
   readFileSync(path.resolve(__dirname, "../../../kit/node", f), "utf8");
-let app: Map<string, string>;
-let orderNames: ReturnType<typeof gateNames>;
-beforeAll(async () => {
-  const [files, loom] = await Promise.all([generateSystemFiles(SOURCE), buildLoomModel(SOURCE)]);
-  app = new Map([...files].flatMap(([p, t]) => (p.startsWith("d/") ? [[p.slice(2), t]] : [])));
+/** The generated app of `source` with the gates modules of its context `Desk`. */
+async function gated(source: string) {
+  const [files, loom] = await Promise.all([generateSystemFiles(source), buildLoomModel(source)]);
+  const tree = new Map(
+    [...files].flatMap(([p, t]) => (p.startsWith("d/") ? [[p.slice(2), t]] : [])),
+  );
   const ctx = enrichedContexts(loom).find((c) => c.name === "Desk")!;
   const sink = new TsOutputMap("gates", nodeModuleResolver([ctx]));
   for (const agg of ctx.aggregates)
-    sink.set(contextFiles("Desk").aggregateGates(agg.name), renderGatesModule(agg, ctx));
-  for (const [p, t] of sink) app.set(p, t);
-  for (const f of ["platform/row.ts", "platform/gate.ts"]) app.set(f, kit(f));
+    if (!agg.isAbstract)
+      sink.set(contextFiles("Desk").aggregateGates(agg.name), renderGatesModule(agg, ctx));
+  for (const [p, t] of sink) tree.set(p, t);
+  for (const f of ["platform/row.ts", "platform/gate.ts"]) tree.set(f, kit(f));
+  return { tree, ctx };
+}
+
+let app: Map<string, string>;
+let orderNames: ReturnType<typeof gateNames>;
+beforeAll(async () => {
+  const { tree, ctx } = await gated(SOURCE);
+  app = tree;
   orderNames = gateNames(ctx.aggregates.find((a) => a.name === "Order")!);
 });
 
 const PRELUDE = `
 import type { Actor } from "../platform/row";
 import type { User } from "../platform/auth/user-types";
-import { anonymousScope, tenantScope } from "../platform/store";
+import { anonymousScope, type Db, tenantScope } from "../platform/store";
 import * as ledgers from "./ledger.gates";
 import { Note } from "./note";
 import * as notes from "./note.gates";
@@ -91,7 +101,7 @@ import { Order } from "./order";
 import * as orders from "./order.gates";
 interface Store<L, N, R> { save(row: L): Promise<void>; insert(row: N): Promise<void>; remove(row: R): Promise<void> }
 declare const caller: Actor<User>;
-declare const db: Parameters<typeof notes.relabelNote>[0];
+declare const db: Db;
 declare const order: orders.LoadedOrder;
 declare const note: notes.LoadedNote;
 declare const ledger: ledgers.LoadedLedger;
@@ -334,6 +344,52 @@ return [
 });
 
 describe("the names", () => {
+  // Names the module, the kit or TypeScript's own library binds.
+  it("of the kit and of TypeScript are free for a model's aggregate", async () => {
+    const taken = [
+      "Actor",
+      "Caller",
+      "Patch",
+      "Db",
+      "Loaded",
+      "New",
+      "Removed",
+      "ResultOf",
+      "Parameters",
+      "ReturnType",
+      "User",
+    ];
+    const { tree } = await gated(
+      SOURCE.replace(
+        /context Desk has handlers \{[\s\S]*?\n {4}\}\n/,
+        `context Desk has handlers {
+${taken
+  .map(
+    (n) => `aggregate ${n} {
+  code: string
+  create(code: string) requires currentUser.role == agent { code := code }
+  operation touch(caller: string, db: int): string requires currentUser.role == agent && !exists Seal as z where z.category == this.code { code := caller  return code }
+  destroy requires currentUser.role == manager { }
+}`,
+  )
+  .join("\n")}
+      aggregate Seal { category: string  create(category: string) { category := category } }
+    }
+`,
+      )
+        .replace(/ {2}resource lg.*\n/, "")
+        .replace("[st, lg]", "[st]")
+        .replace(/ {2}term (Order|Note|Ledger) .*\n/g, "")
+        .replace(
+          "language Domain {",
+          `language Domain {\n${taken.map((n) => `  term ${n} { plural: ${n}Rows }`).join("\n")}`,
+        ),
+    );
+    const modules = [...tree.keys()].filter((p) => p.endsWith(".gates.ts"));
+    expect(modules).toHaveLength(taken.length + 1);
+    expect(errorsIn(tree, modules)).toEqual([]);
+  });
+
   it("of two operations whose functions would meet stay apart", () => {
     const { ship, mayShip } = Object.fromEntries(orderNames.operation) as Record<
       string,

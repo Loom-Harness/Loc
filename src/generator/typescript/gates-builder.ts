@@ -20,6 +20,7 @@ import {
   type GateCheck,
   ladderGates,
   operationLadder,
+  rungReadsParam,
 } from "../../ir/plan/gate-ladder.js";
 import type {
   EnrichedAggregateIR,
@@ -34,10 +35,10 @@ import { existsReadsIn } from "../../ir/util/in-app-exists.js";
 import { isMergePatchUpdate } from "../../ir/util/merge-patch.js";
 import {
   createBodyUsesCurrentUser,
-  gateReadsParam,
   operationBodyUsesCurrentUser,
   type RequiresStmtIR,
 } from "../../ir/util/op-gates.js";
+import { enumPool } from "../../ir/util/reachable-types.js";
 import { gateForAnyPrincipal } from "../../ir/util/row-scope.js";
 import { lines } from "../../util/code-builder.js";
 import { lowerFirst, upperFirst } from "../../util/naming.js";
@@ -132,7 +133,8 @@ const FRAME = ["caller", "db", "patch", "onAllowed", "events", "writable", "inpu
 export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string {
   const A = agg.name;
   const names = gateNames(agg);
-  const row = N.binding(lowerFirst(A));
+  const own = N.binding(lowerFirst(A));
+  const row = FRAME.includes(own) ? `${own}Row` : own;
   const anyRow = `${row}: ${names.loaded} | ${names.fresh}`;
   const caller = `caller: ${TT.Actor}<${TT.User}>`;
   const readOnly = `ReadOnly${A}`;
@@ -145,11 +147,9 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
   const local = (name: string): string =>
     shadowing.has(N.binding(name)) ? `${N.binding(name)}_` : N.binding(name);
 
-  /** The connection a gate's query runs over, typed by the store it opens. */
-  const handle = (exprs: readonly ExprIR[]): string => {
-    const agg = exprs.flatMap(existsReadsIn)[0]!.aggregate;
-    return `db: ConstructorParameters<typeof ${refType(tsNamed(repositoryModule(agg), `${agg}Repository`))}>[0]`;
-  };
+  /** The connection a gate's query runs over.  Opaque here; the store the query
+   *  opens takes it back as its own library's. */
+  const handle = `db: ${TT.Db}`;
   const check = (
     g: RequiresStmtIR,
     paramExpr: (name: string) => string,
@@ -159,6 +159,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     const pred = renderTsExpr(gateForAnyPrincipal(g.expr), {
       thisName: row,
       principalExpr: "caller.user",
+      existsHandle: "db as never",
       paramExpr,
     });
     const sent =
@@ -177,11 +178,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
   ): void => {
     if (gates.length === 0) return;
     const asks = queries(exprsOf(gates));
-    const sig = [
-      ...(readsUser(gates) ? [caller] : []),
-      ...(asks ? [handle(exprsOf(gates))] : []),
-      ...params,
-    ];
+    const sig = [...(readsUser(gates) ? [caller] : []), ...(asks ? [handle] : []), ...params];
     body.push(
       "",
       "/** What refuses before the row is loaded, so a refused caller cannot tell",
@@ -221,8 +218,8 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       "",
       `export ${asks ? "async " : ""}function ${names.create}(${[
         ...(gates.length > 0 || passesUser ? [caller] : []),
-        ...(asks ? [handle(exprs)] : []),
-        `input: Parameters<typeof ${A}.create>[0]`,
+        ...(asks ? [handle] : []),
+        `input: ${TT.CreateInput}<typeof ${A}>`,
       ].join(", ")}): ${asks ? `Promise<${names.fresh}>` : names.fresh} {`,
       ...(gates.length > 0
         ? [
@@ -239,7 +236,8 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
 
   for (const op of ops) {
     const own = names.operation.get(op.name)!;
-    const gates = rungsOf(operationLadder(op, { readsIfMatch: false }));
+    const ladder = operationLadder(op, { readsIfMatch: false });
+    const gates = rungsOf(ladder);
     const all = [...gates.early, ...gates.late];
     // A `when` that queries is not in the domain method, so it runs here.
     const state = op.when && queries([op.when]) ? op.when : undefined;
@@ -248,7 +246,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     const patch = isMergePatchUpdate(op);
     const passesUser = operationBodyUsesCurrentUser(op);
     const params = op.params.map((p) => `${local(p.name)}: ${renderTsType(p.type)}`);
-    early(own.may, gates.early, gates.early.some(gateReadsParam) ? params : []);
+    early(own.may, gates.early, rungReadsParam(ladder, "requires") ? params : []);
     if (patch) {
       body.push(
         "",
@@ -270,7 +268,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       ...(pauses ? ["onAllowed?.();"] : []),
       ...(state
         ? [
-            `if (!(${renderTsExpr(state, { thisName: row, paramExpr: local })})) throw new ${T.DisallowedError}(${JSON.stringify(disallowedDetail(op.name, A))});`,
+            `if (!(${renderTsExpr(state, { thisName: row, paramExpr: local, existsHandle: "db as never" })})) throw new ${T.DisallowedError}(${JSON.stringify(disallowedDetail(op.name, A))});`,
           ]
         : []),
       `${op.returnType ? "return " : ""}writable(${row}).${N.method(lowerFirst(op.name))}(${[
@@ -279,11 +277,11 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       ].join(", ")});`,
     ];
     const result = op.returnType
-      ? `ReturnType<${A}[${JSON.stringify(N.method(lowerFirst(op.name)))}]>`
+      ? `${TT.ResultOf}<${A}, ${JSON.stringify(N.method(lowerFirst(op.name)))}>`
       : "void";
     const sig = [
       ...(readsUser(all) || passesUser ? [caller] : []),
-      ...(asks ? [handle(exprs)] : []),
+      ...(asks ? [handle] : []),
       anyRow,
       ...(patch ? [`patch: ${own.patch}`] : params),
       ...(pauses ? ["onAllowed?: () => void"] : []),
@@ -316,7 +314,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       `export type ${names.removed} = ${TT.Removed}<${readOnly}>;`,
       `export ${asks ? "async " : ""}function ${names.destroy}(${[
         ...(readsUser(all) ? [caller] : []),
-        ...(asks ? [handle(exprsOf(all))] : []),
+        ...(asks ? [handle] : []),
         `${row}: ${names.loaded}`,
         ...(gates.late.length > 0 ? ["onAllowed?: () => void"] : []),
       ].join(", ")}): ${asks ? `Promise<${names.removed}>` : names.removed} {`,
@@ -358,7 +356,10 @@ function modelImports(text: string, ctx: EnrichedBoundedContextIR): string[] {
   const from = (names: readonly string[], module: string): string[] =>
     names.length > 0 ? [`import { ${names.join(", ")} } from "${module}";`] : [];
   return [
-    ...from(used([...ctx.valueObjects, ...ctx.enums].map((d) => d.name)), barrel("value-objects")),
+    ...from(
+      used([...ctx.valueObjects, ...enumPool(ctx)].map((d) => d.name)),
+      barrel("value-objects"),
+    ),
     ...from(used((ctx.domainServices ?? []).map((s) => s.name)), barrel("services")),
     ...(/(?<![\w.])Decimal\b/.test(code) ? ['import Decimal from "decimal.js";'] : []),
   ];

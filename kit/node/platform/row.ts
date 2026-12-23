@@ -43,3 +43,14 @@ export type ReadOnlyRow<Row, Operations extends keyof Row = never> = {
     ? never
     : K]: Row[K] extends readonly (infer Item)[] ? readonly Item[] : Row[K];
 };
+
+/** What an aggregate's `create` takes. */
+export type CreateInput<Class extends { create(input: never, ...rest: never[]): unknown }> =
+  Parameters<Class["create"]>[0];
+
+/** What an operation answers. */
+export type ResultOf<Row, Operation extends keyof Row> = Row[Operation] extends (
+  ...args: never[]
+) => infer Result
+  ? Result
+  : never;
