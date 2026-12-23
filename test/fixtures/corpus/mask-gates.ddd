@@ -12,10 +12,13 @@ system MaskGates {
       aggregate Emp {
         name: string
         pay: int mask unless currentUser.role == agent
+        proposed: int = 0
         create(name: string, pay: int) { name := name  pay := pay }
         private operation settle(to: int) { pay := to }
         operation regrade(to: int) { settle(to) }
         operation reset() { settle(0) }
+        private operation accept() { pay := proposed }
+        operation propose(to: int) { proposed := to  accept() }
       }
       aggregate Desk {
         room: string
@@ -67,6 +70,7 @@ system MaskGates {
 
     as { id: "s", role: "staff" }
     expect(api.emps.regrade(e, { to: 1 })).toThrow(403)
+    expect(api.emps.propose(e, { to: 1 })).toThrow(403)
     expect(api.adjust.run({ emp: e.id, to: 1 })).toThrow(403)
     expect(api.staff.anyOver(150)).toThrow(403)
     expect(api.staff.anyOver(900)).toThrow(403)
@@ -79,6 +83,9 @@ system MaskGates {
     expect(api.emps.getById(e).pay).toBe(200)
     api.adjust.run({ emp: e.id, to: 300 })
     expect(api.emps.getById(e).pay).toBe(300)
+
+    api.emps.propose(e, { to: 400 })
+    expect(api.emps.getById(e).pay).toBe(400)
 
     // A constant is the author's write, not the caller's.
     as { id: "s", role: "staff" }

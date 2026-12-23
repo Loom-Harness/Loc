@@ -70,6 +70,10 @@ describe("mask write gate", () => {
       "function twice(x: int): int = x * 2  operation set(x: int) { pay := twice(x) }",
     ],
     ["another field first", "operation set(x: int) { draft := x  pay := draft }"],
+    [
+      "another field and a private operation given nothing",
+      "private operation settle() { pay := draft }  operation set(x: int) { draft := x  settle() }",
+    ],
     ["a branch on it", "operation set(x: bool) { if x { pay := 1 } }"],
     ["a local", "operation set(x: int) { let v = x + 1  pay := v }"],
   ])("a value the caller sent, written through %s, is gated", async (_, agg) => {
@@ -84,6 +88,10 @@ describe("mask write gate", () => {
       "function zero(x: int): int = 0  operation set(x: int) { pay := zero(x) }",
     ],
     ["the row's own value", "operation set(x: int) { pay := draft }"],
+    [
+      "the row's own value, read before the caller's is stored",
+      "private operation settle() { pay := draft }  operation set(x: int) { settle()  draft := x }",
+    ],
     ["a new part", 'operation set(x: int) { lines += Line { label: "a", cost: x } }'],
     [
       "a private operation that writes a constant",

@@ -46,6 +46,19 @@
         }
       },
       {
+        "label": "a masked field written from another field the caller just set",
+        "method": "POST",
+        "path": "/api/emps/{id}/propose",
+        "body": {
+          "to": 30
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      },
+      {
         "label": "a masked field read by an answered service call",
         "method": "GET",
         "path": "/api/any-over?over=5",
