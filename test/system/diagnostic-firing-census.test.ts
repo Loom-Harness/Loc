@@ -4158,7 +4158,7 @@ system S {
   // A body read that does not fit the projection: \`.all()\` over one that
   // answers a single aggregate row.
   "loom.projection-read-shape": repoOnly(`    aggregate Thing has crud { name: string }
-    projection Names { from Thing as t select name = t.name }
+    projection Names { total: int  from Thing as t select total = count }
     queryHandler NameCount(): int {
       let xs = Names.all()
       return xs.count
