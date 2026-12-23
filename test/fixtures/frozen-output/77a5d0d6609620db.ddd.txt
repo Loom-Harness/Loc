@@ -40,3 +40,10 @@ system Sales {
     port: 4000
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term Order { plural: Orders }
+  term tagFirstByEmail { plural: tagFirstByEmails }
+  term requireByEmail { plural: requireByEmails }
+}

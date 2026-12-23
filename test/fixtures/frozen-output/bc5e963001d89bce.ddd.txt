@@ -114,3 +114,10 @@ system HandlerResourceOps {
     api.orders.touch(o)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term ArchiveTrail { plural: ArchiveTrails }
+  term ReadArchived { plural: ReadArchiveds }
+  term NotifyArchived { plural: NotifyArchiveds }
+}

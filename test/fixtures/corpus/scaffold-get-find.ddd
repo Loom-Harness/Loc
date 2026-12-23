@@ -48,3 +48,8 @@ system SG {
     expect(api.shop.getItemBySku({ sku: "S2" })).toThrow(404)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Item { plural: Items }
+}

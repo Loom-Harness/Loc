@@ -56,3 +56,7 @@ system Bank {
     port: 8081
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+}

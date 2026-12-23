@@ -104,3 +104,12 @@ system WorkflowReadsOwnWrites {
     api.notes.destroy(n)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Note { plural: Notes }
+  term ReadTwice { plural: ReadTwices }
+  term ReadNoteTwice { plural: ReadNoteTwices }
+  term TouchThenList { plural: TouchThenLists }
+  term CreateThenRead { plural: CreateThenReads }
+}

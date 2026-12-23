@@ -25,6 +25,8 @@ const DDL = `
     }
   }
   testCase TC-001 verifies AC-001 { covers [ M.C.A.go ] }
+
+language Domain { term A { plural: As } }
 `;
 
 let tmp: string;
@@ -265,7 +267,9 @@ describe("ddd verify — missing evidence fails the gate", () => {
         test e2e "creates a widget" against api verifies TC-001 { expect(1 + 1).toBe(2) }
       }
       testCase TC-001 verifies R-001 { covers [ Core.Core.Widget.touch ] }
-      `,
+      
+language Domain { term Widget { plural: Widgets } }
+`,
       "utf8",
     );
     const suffixed = writeDoc("e2e-suffixed.json", {
@@ -456,7 +460,9 @@ describe("ddd verify — several runner reports (N6)", () => {
     }
     testCase TC-001 verifies R-001 { covers [ Core.Ops.WorkOrder.complete ] }
     testCase TC-002 verifies R-002 { covers [ Core.Ops.WorkOrder.complete ] }
-  `;
+  
+language Domain { term WorkOrder { plural: WorkOrders } }
+`;
   let src: string;
   let unit: string;
   let e2e: string;

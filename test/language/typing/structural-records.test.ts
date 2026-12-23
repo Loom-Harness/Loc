@@ -6,7 +6,8 @@ import { validate } from "../../../src/api/index.js";
 
 const system = (platform: string, value: string, body = "return Shop.pull()") => `
 system S {
-  subdomain D { context C has handlers {
+  subdomain D { language D { term Order { plural: Orders } }
+    context C has handlers {
     payload PartnerLine ${value}
     payload Line { sku: string  qty: int? }
     payload Other = PartnerLine or Line

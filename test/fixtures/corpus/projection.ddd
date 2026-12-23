@@ -120,3 +120,8 @@ system ProjectionSys {
     expect(boardAfter.status).toBe("Shipped")
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term OrderBoard { plural: OrderBoards }
+}

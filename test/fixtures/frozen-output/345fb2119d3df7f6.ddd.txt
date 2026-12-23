@@ -50,3 +50,8 @@ system Acme {
     port: 8080
   }
 }
+
+language Domain {
+  term Agent { plural: Agents }
+  term Ticket { plural: Tickets }
+}

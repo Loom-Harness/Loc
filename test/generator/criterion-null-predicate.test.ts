@@ -20,6 +20,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = (platform: string) => `
@@ -45,7 +46,7 @@ const SOURCE = (platform: string) => `
 
 describe("F-039 — a null test in a criterion", () => {
   it("node: emits drizzle `isNull` / `isNotNull`, never `eq(col, null)`", async () => {
-    const files = await generateSystemFiles(SOURCE("node"));
+    const files = await generateSystemFiles(withPlurals(SOURCE("node")));
     const repo = files.get("api/c/step.repository.ts")!;
 
     expect(repo).toContain("const openStepsCriterion = () => isNull(schema.steps.answeredAt);");
@@ -62,7 +63,8 @@ describe("F-039 — a null test in a criterion", () => {
   });
 
   it("node: an ordinary comparison against a VALUE still lowers to `eq`", async () => {
-    const files = await generateSystemFiles(`
+    const files = await generateSystemFiles(
+      withPlurals(`
       system Ord {
         subdomain S {
           context C {
@@ -79,7 +81,8 @@ describe("F-039 — a null test in a criterion", () => {
         deployable api { platform: node contexts: [C] dataSources: [st] port: 3000   serves: none
 }
       }
-    `);
+    `),
+    );
     const repo = files.get("api/c/step.repository.ts")!;
     expect(repo).toContain('eq(schema.steps.label, "x")');
   });

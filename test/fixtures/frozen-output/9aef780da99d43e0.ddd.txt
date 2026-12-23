@@ -111,4 +111,8 @@ system Ports {
     expect(api.docks.getById(dock)).toThrow(404)
   }
 }
+language Domain {
+  term Ship { plural: Ships }
+  term Dock { plural: Docks }
+}
 // loom-test-source: test/fixtures/corpus/vo-id-reference.ddd

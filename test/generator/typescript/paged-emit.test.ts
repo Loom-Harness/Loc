@@ -10,6 +10,7 @@
 import { describe, expect, it } from "vitest";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
   context Inventory {
@@ -25,7 +26,7 @@ const SRC = `
 describe("typescript generator — paged reads (P3b)", () => {
   it("emits a paged repository method: count + limit/offset + wrapped return", async () => {
     const repo = nodeFile(
-      await generateBackendFiles(SRC, "node"),
+      await generateBackendFiles(withPlurals(SRC), "node"),
       "db/repositories/warehouse-repository.ts",
     )!;
 
@@ -62,7 +63,7 @@ describe("typescript generator — paged reads (P3b)", () => {
 
   it("threads the criterion into both the count and the page query", async () => {
     const repo = nodeFile(
-      await generateBackendFiles(SRC, "node"),
+      await generateBackendFiles(withPlurals(SRC), "node"),
       "db/repositories/warehouse-repository.ts",
     )!;
     expect(repo).toContain(
@@ -79,7 +80,7 @@ describe("typescript generator — paged reads (P3b)", () => {
   });
 
   it("emits a named <Agg>Paged response DTO + page/pageSize query + toWire mapping", async () => {
-    const all = await generateBackendFiles(SRC, "node");
+    const all = await generateBackendFiles(withPlurals(SRC), "node");
     const routes = nodeFile(all, "http/warehouse.routes.ts")!;
     const api = [...all].find(([k]) => k.endsWith("-api/routes.ts"))![1];
 

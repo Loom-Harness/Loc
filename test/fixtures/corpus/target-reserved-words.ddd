@@ -389,3 +389,8 @@ system TargetReservedWords {
     port: 4000
   }
 }
+
+language Domain {
+  term Keywords { plural: Keywordses }
+  term Verbs { plural: Verbses }
+}

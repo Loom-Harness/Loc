@@ -36,3 +36,7 @@ system Shop {
   }
   deployable web { platform: web design: angularMaterial targets: api ui: WebApp { Sales: api } port: 3004 auth: ui }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

@@ -146,3 +146,11 @@ system Shapes {
     expect(wishlists.length).toBe(1)
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term Cart { plural: Carts }
+  term CartItem { plural: CartItems }
+  term Wishlist { plural: Wishlists }
+  term WishItem { plural: WishItems }
+}

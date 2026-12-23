@@ -47,3 +47,7 @@ system ShopEvo {
     port: 4000
   }
 }
+
+language Domain {
+  term Product { plural: Products }
+}

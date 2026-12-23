@@ -107,6 +107,8 @@ system Gw {
     ${apps}
   }
 }
+
+language Domain { term Product { plural: Products } }
 `;
     const surfaceOfSite = async (source: string): Promise<EntrySurface> => {
       const sys = (await buildLoomModel(source)).systems[0]!;
