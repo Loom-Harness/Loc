@@ -238,7 +238,7 @@
           "auditId": "<volatile:key>",
           "changes": [
             {
-              "after": null,
+              "after": "555-0100",
               "before": null,
               "field": "phone"
             }
@@ -422,6 +422,34 @@
         "code": "problem.forbidden",
         "detail": "Forbidden",
         "instance": "/api/notes/{id}/dial",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/notes/{id}/history",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/notes/{id}/history",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/notes/{id}/history",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/notes/{id}/history",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"

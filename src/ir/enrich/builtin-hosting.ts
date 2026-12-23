@@ -89,7 +89,8 @@ export function builtinNamesIn(root: unknown): string[] {
     // or a synthetic entity), not the store.
     if (kind === "primitive" || (v as { declKind?: unknown }).declKind === "synthetic") return;
     for (const [key, child] of Object.entries(v)) {
-      if (key === "origin") continue;
+      // `readGateOf` says which read a refusal belongs to; it reads nothing.
+      if (key === "origin" || key === "readGateOf") continue;
       if (typeof child === "string") {
         if (names.has(child)) hit.add(child);
       } else visit(child);
