@@ -144,7 +144,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     cells: [
       "name/{workflowLet,workflowParam}.{body,deferredDispatcher,dispatchRen,httpCtx,requestLog,requireJsonContentType}",
       "name/{workflowLet,workflowParam}.tx",
-      "name/reactorLet.{dispatchRen,loadW0,saveW0,state}",
+      "name/reactorLet.{dispatchRen,state}",
       "name/commandHandlerLet.{parseIfMatch,recordDomainOperation,requestLog,tx}",
       "name/handlerParam.{deferredDispatcher,httpCtx,params,parseIfMatch,recordDomainOperation}",
       "name/handlerParam.{requestLog,requireJsonContentType,tx}",
@@ -220,12 +220,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     what: "a fresh saga row leaves out an optional state field",
     error: /host\/workflows\.ts:\d+ TS2345 .*'FulfilmentRow/,
     cells: ["corpus/projection-implicit-sub"],
-  },
-  {
-    issue: "#7934",
-    what: "a record handler writes its provenance rows through drizzle's `schema`",
-    error: /dispatch\.ts:\d+ TS2(?:304 Cannot find name 'schema'|339 Property 'values')/,
-    cells: ["corpus/provenance"],
   },
   {
     issue: "#7934",

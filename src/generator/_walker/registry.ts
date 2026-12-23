@@ -101,6 +101,7 @@ import {
   emitToolbar,
 } from "./primitives/layout.js";
 import { emitLocaleSwitcher } from "./primitives/locale-switcher.js";
+import { emitOrgSwitch } from "./primitives/org-switch.js";
 import { emitProvenanceInfo } from "./primitives/provenance-info.js";
 import { emitTable } from "./primitives/table.js";
 import {
@@ -347,6 +348,14 @@ export const WALKER_PRIMITIVES: Record<string, PrimitiveDef> = {
     tsx: emitLocaleSwitcher,
     // A native `<select>` (its built-in role needs no `role=`) that must carry a
     // discernible name: every target labels it with the active locale (`aria-label`).
+    a11y: { needsName: true },
+  },
+  // The tenant switcher over the two routes its arguments name.  A native
+  // `<select>` and a search box, named by the generated component.
+  OrgSwitch: {
+    group: "layout",
+    admissibleInSource: true,
+    tsx: emitOrgSwitch,
     a11y: { needsName: true },
   },
   // The apps the gateway in front of this ui serves, fetched at run time from
