@@ -11,6 +11,12 @@
     "python",
     "vanilla"
   ],
+  "typing": {
+    "ir-differs": {
+      "n": 3,
+      "why": "a bare `null` literal compared with an optional read (`find(…) == null`): the pass types it never?, the IR's untyped null literal carries the field-type placeholder"
+    }
+  },
   "authzLadder": {
     "//": "No gate names who may read either record, so both harness principals are refused every read.",
     "seed": {
@@ -59,6 +65,9 @@
     "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
   },
   "apiCaller": {
+    "unattributed": [
+      "api.recount.run (no such aggregate)"
+    ],
     "uncalled": {
       "route:GET /api/workflows/archive/instances/{id}": "getById"
     }
