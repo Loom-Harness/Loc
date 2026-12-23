@@ -6,8 +6,13 @@ import { lines } from "../../../util/code-builder.js";
 // nominal safety on what would otherwise be a bare `string` UUID.
 // ---------------------------------------------------------------------------
 
-export function renderIds(ctx: BoundedContextIR, extraIdNames: readonly string[] = []): string {
-  const names: string[] = [];
+export function renderIds(
+  ctx: BoundedContextIR,
+  extraIdNames: readonly string[] = [],
+  /** Brands another module declares (the kernel's), which this one re-exports. */
+  declaredElsewhere: ReadonlySet<string> = new Set(),
+): string {
+  let names: string[] = [];
   for (const a of ctx.aggregates) {
     names.push(a.name);
     for (const p of a.parts) names.push(p.name);
@@ -19,12 +24,13 @@ export function renderIds(ctx: BoundedContextIR, extraIdNames: readonly string[]
   for (const n of extraIdNames) {
     if (!names.includes(n)) names.push(n);
   }
+  names = names.filter((n) => !declaredElsewhere.has(n));
   return (
     lines(
       "// Auto-generated.",
       // UUIDv7 (time-ordered): sortable, better index locality than the random
       // v4, same portable guid wire shape.  `uuidv7` is a tiny, typed, dep.
-      'import { uuidv7 } from "uuidv7";',
+      names.length > 0 ? 'import { uuidv7 } from "uuidv7";' : null,
       "",
       ...names.flatMap((name) => [
         `export type ${name}Id = string & { readonly __brand: "${name}Id" };`,

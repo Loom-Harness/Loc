@@ -190,6 +190,11 @@ const PROBES: Readonly<Record<string, Probe>> = {
     body: `QueryView { of: Shop.Customer.all, loading: Skeleton { count: 2 }, empty: Empty { "noRows" }, data: rows => Text { "loadedRows" } }`,
     witness: "loadedRows",
   },
+  // Refused on every frozen cell (see REFUSED).
+  InstanceView: {
+    body: `InstanceView { of: ShopApi.getPairingInstance(id: "l1") }`,
+    witness: "pairing-instance-note",
+  },
   Modal: {
     state: `open: bool = false`,
     body: `Modal { Text { "modalBody" }, open: open, title: "ModalTitle" }`,
@@ -242,7 +247,8 @@ const DOMAIN = `
         group by c.name
         select name = c.name, n = count()
       }
-      workflow Signup { create(n: string) { let l = Lead.create(name: n) } }
+      workflow Signup { create(n: string) { send CreateLeadCommand { name: n } } }
+      workflow Pairing { lead: Lead id  note: string?  create(l: Lead id) { lead := l } }
     }
   }
   api ShopApi has routes(of: S)
@@ -306,6 +312,11 @@ const REFUSED: Readonly<
     noUncheckedEmit: true,
   },
   NavLink: { cells: FROZEN_CELLS, code: "loom.target-frozen-unsupported", noUncheckedEmit: true },
+  InstanceView: {
+    cells: FROZEN_CELLS,
+    code: "loom.target-frozen-unsupported",
+    noUncheckedEmit: true,
+  },
   // Each frontend's packs land the menu button in their own change.
   Dropdown: {
     cells: [

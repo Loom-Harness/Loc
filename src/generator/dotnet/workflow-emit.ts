@@ -61,7 +61,9 @@ type ResolvedWorkflowBody = {
   correlation: ExprIR | undefined;
 };
 
+import { anyRouteReadsIfMatch } from "../../ir/enrich/version-check.js";
 import { valueObjectParams } from "../../ir/plan/value-object-params.js";
+import { sendsIn } from "../../ir/plan/workflow-sends.js";
 import { exprUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { errorStatuses } from "../../ir/util/openapi-errors.js";
 import { collectReachableTypes } from "../../ir/util/reachable-types.js";
@@ -2496,15 +2498,10 @@ export function csWorkflowStmtTarget(
     // 4c: bare resource-op statement (`files.put(k, v)`) → awaited async
     // helper call.
     resourceCall: (st, indent) => [`${indent}await ${renderArg(st.call)};`],
-    // Bare `Transfer.Run(src, dst, amount)` domain-service call
-    // (domain-services.md rev. 4, the `mutating` tier).  `renderArg` emits the
-    // static call (pure/mutating) or `(await _svc.OpAsync(...))` (reading) — the
-    // await wrapping is internal, so no `await` prefix here (mutating is a
-    // synchronous static call).  The mutated args are EF-tracked entities →
-    // they flush at the orchestrator's single `await db.SaveChangesAsync()`.
-    domainServiceCall: (st, indent) => [
-      `${indent}${st.result ? `var ${DOMAIN_NAMES.csharp.binding(st.result.name)} = ` : ""}${renderArg(st.call)};`,
-    ],
+    // Bare `Policy.Check(order)` domain-service call, run for its guards.
+    // `renderArg` emits the static call (pure) or `(await _svc.OpAsync(...))`
+    // (reading); the await wrapping is internal, so no `await` prefix here.
+    domainServiceCall: (st, indent) => [`${indent}${renderArg(st.call)};`],
     // The exception a by-id miss throws, so `DomainExceptionFilter`'s
     // not-found arm renders the identical ProblemDetails.
     notFound: (st, indent) => [
@@ -2686,6 +2683,12 @@ function renderController(
       : // Explicit success (NoContent → 204) so the added error
         // [ProducesResponseType] doesn't suppress Swashbuckle's 2xx inference.
         `    [ProducesResponseType(204)]\n`;
+    // A workflow route takes no `If-Match`: the handlers its body sends to read
+    // the ambient expected version, so the header must not reach them.
+    const clearIfMatch =
+      sendsIn(wf.statements).length > 0 && anyRouteReadsIfMatch(ctx.aggregates)
+        ? `        global::${ns}.${ROLE_ROOT.Domain}.Common.RequestContext.Current!.ExpectedVersion = null;\n`
+        : "";
     const send =
       result && er && result.type.kind === "union"
         ? `        var result = await _mediator.Send(cmd);\n` +
@@ -2703,6 +2706,7 @@ function renderController(
         `    {\n` +
         (wireValidator ? `        new ${wireValidator}().ValidateAndThrow(request);\n` : "") +
         `        var cmd = new ${DOMAIN_NAMES.csharp.type(wf.name)}Command(\n            ${cmdArgs});\n` +
+        clearIfMatch +
         send +
         `    }\n`,
     );

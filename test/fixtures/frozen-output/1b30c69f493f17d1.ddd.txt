@@ -7,6 +7,12 @@ system S { subdomain D { context Community has handlers {
   event PostPublished { post: Post id, author: Member id }
   event Notified { post: Post id, member: Member id }
   channel Feed { carries: [PostPublished, Notified], retention: ephemeral }
+  command CreateNote { member: Member id  post: Post id  seen: bool }
+  commandHandler CreateNote(cmd: CreateNote): Note id {
+    let o = Note.create(member: cmd.member, post: cmd.post, seen: cmd.seen)
+    return o.id
+  }
+
   workflow FanOut {
     postId: Post id
     // A starter is REQUIRED: a reactor-only workflow never has an instance to
@@ -19,7 +25,7 @@ system S { subdomain D { context Community has handlers {
       let fs = Follow.all(FollowersOf(e.author), page: { offset: 0, limit: 100 })
       for f in fs {
         precondition fanned >= 0
-        let n = Note.create(member: f.follower, post: e.post, seen: false)
+        send CreateNote { member: f.follower, post: e.post, seen: false }
         emit Notified { post: e.post, member: f.follower }
       }
     }

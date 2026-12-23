@@ -464,10 +464,8 @@ describe("provenanced — snapshot capture", () => {
   });
 });
 
-// A workflow calls aggregate operations inline; the provenanced writes they
-// make used to be dropped (only the per-operation HTTP route flushed them).
-// The workflow now flushes provenance for its saved aggregates, inside a CHILD
-// frame so the rows carry their call-structure scope (parentId = the request).
+// A workflow writes a provenanced field only through the command it sends, so
+// that command's handler records the lineage and the workflow body none.
 const SYSTEM_WF = `
 system S {
   subdomain M {
@@ -480,10 +478,16 @@ system S {
           total := base * qty - discount
         }
       }
+      command CreateCart { label: string  discount: int  total: int }
+      commandHandler CreateCart(cmd: CreateCart): Cart id {
+        let o = Cart.create(label: cmd.label, discount: cmd.discount, total: cmd.total)
+        return o.id
+      }
+
       workflow buildCart {
         create(base: int, qty: int) {
-          let cart = Cart.create(label: "seed", discount: 0, total: 0)
-          cart.applyTotal(base, qty)
+          let cart: Cart id = send CreateCart { label: "seed", discount: 0, total: 0 }
+          send ApplyTotalCartCommand { id: cart, base: base, qty: qty }
         }
       }
     }
@@ -498,26 +502,13 @@ language Domain { term Cart { plural: Carts } }
 `;
 
 describe("provenanced — workflow capture", () => {
-  it("flushes provenance for workflow-driven writes inside a child frame", async () => {
+  it("records the lineage in the sent command's handler, and none in the workflow body", async () => {
     const files = await generateSystemFiles(SYSTEM_WF);
-    const wf = files.get("api/host/workflows.ts")!;
-    expect(wf).toBeDefined();
-    // The workflow body runs in a child frame so its provenance rows record a
-    // distinct scope under the request (parentId chains to the root).
-    expect(wf).toContain("await runInChildContext(async () => {");
-    // The saved aggregate's accumulated lineage is drained + persisted —
-    // previously these writes were lost (no flush in the workflow path).
-    expect(wf).toContain("for (const t of cart.drainProv()) {");
-    expect(wf).toContain(".insert(schema.provenanceRecordsOf.C.Cart).values({");
-    expect(wf).toContain("parentId: reqCtx?.parentId ?? null,");
-    expect(wf).toContain("actorId: reqCtx?.actorId ?? null,");
-    // Imports threaded by the body scan.
-    expect(wf).toContain('import { randomUUID } from "node:crypto";');
-    expect(wf).toMatch(/import \{[^}]*runInChildContext[^}]*\} from "\.\.\/platform\/obs\/als"/);
-    expect(wf).toMatch(/import \* as schema from "\.\/schema"/);
+    const handlers = files.get("api/c/dispatch.ts")!;
+    expect(handlers).toContain(".insert(schema.provenanceRecordsOf.C.Cart).values({");
+    expect(files.get("api/host/workflows.ts")).not.toContain("drainProv");
     // The history table carries the call-structure column on Hono too.
-    const schema = nodeFile(files, "api/db/schema.ts")!;
-    expect(schema).toContain('parentId: text("parent_id")');
+    expect(nodeFile(files, "api/db/schema.ts")!).toContain('parentId: text("parent_id")');
   });
 
   it("leaves provenance-free workflows without a flush or child frame", async () => {
@@ -530,9 +521,7 @@ describe("provenanced — workflow capture", () => {
   });
 });
 
-// An event-triggered reactor (`on <Event>`) also invokes ops inline, so a
-// provenanced write it makes used to be dropped (the reactor never drained it).
-// It now flushes inside a child frame, exactly like the workflow command path.
+// The same for a reaction: the command it sends records the lineage.
 const SYSTEM_REACTOR = `
 system S {
   subdomain M {
@@ -546,15 +535,20 @@ system S {
       event OrderPlaced { order: Order id, at: datetime }
       event ShipmentRequested { shipment: Shipment id, order: Order id, at: datetime }
       channel Lifecycle { carries: [OrderPlaced, ShipmentRequested]  delivery: broadcast  retention: ephemeral }
+      command CreateShipment { orderRef: Order id  fee: int }
+      commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+        let o = Shipment.create(orderRef: cmd.orderRef, fee: cmd.fee)
+        return o.id
+      }
+
       workflow Fulfillment {
         orderId: Order id
         create(p: OrderPlaced) by p.order {
-          let ship = Shipment.create(orderRef: p.order, fee: 0)
-          emit ShipmentRequested { shipment: ship.id, order: p.order, at: now() }
+          let ship: Shipment id = send CreateShipment { orderRef: p.order, fee: 0 }
+          emit ShipmentRequested { shipment: ship, order: p.order, at: now() }
         }
         on(s: ShipmentRequested) by s.order {
-          let ship = Shipment.get(s.shipment)
-          ship.rate(10)
+          send RateShipmentCommand { id: s.shipment, base: 10 }
         }
       }
     }
@@ -569,18 +563,12 @@ language Domain { term Order { plural: Orders } term Shipment { plural: Shipment
 `;
 
 describe("provenanced — reactor capture", () => {
-  it("flushes provenance for reactor-driven writes inside a child frame", async () => {
-    const wf = (await generateSystemFiles(SYSTEM_REACTOR)).get("api/host/workflows.ts")!;
-    expect(wf).toBeDefined();
-    // The reactor's inline op-call drains + persists its lineage (previously
-    // dropped), in a child frame so the rows carry their call-structure scope.
-    expect(wf).toContain("await runInChildContext(async () => {");
-    expect(wf).toContain("for (const t of ship.drainProv()) {");
-    expect(wf).toContain(".insert(schema.provenanceRecordsOf.C.Shipment).values({");
-    expect(wf).toContain("parentId: reqCtx?.parentId ?? null,");
-    // The route-to-existing drop+log guard stays at function level, before the
-    // frame opens (the early return must not be swallowed by the wrapper).
-    expect(wf).toMatch(/event_unrouted[\s\S]*?return;[\s\S]*?await runInChildContext/);
+  it("records the lineage in the sent command's handler, and none in the reactor body", async () => {
+    const files = await generateSystemFiles(SYSTEM_REACTOR);
+    expect(files.get("api/c/dispatch.ts")).toContain(
+      ".insert(schema.provenanceRecordsOf.C.Shipment).values({",
+    );
+    expect(files.get("api/host/workflows.ts")).not.toContain("drainProv");
   });
 
   it("leaves a provenance-free reactor without a flush or child frame", async () => {

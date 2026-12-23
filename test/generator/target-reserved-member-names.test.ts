@@ -400,7 +400,7 @@ const TS_RESERVED_SRC = `
         workflow MakeThing transactional {
           create(class: string, new: int) {
             precondition new >= 0
-            let t = Thing.create(class: class, new: new, default: true, interface: "i", yield: 2, span: Span { yield: 3, label: "x" })
+            send CreateThingCommand { class: class, new: new, default: true, interface: "i", yield: 2, span: Span { yield: 3, label: "x" } }
           }
         }
       }
@@ -486,7 +486,7 @@ describe("node + react: JS/TS reserved words as field / parameter names", async 
     expect(uncheckedInt(svc)).toContain("const class_ = new_ + default_;");
     const wf = read("api/host/workflows.ts");
     expect(wf).toContain("const class_ = body.class;");
-    expect(wf).toContain("Thing.create({ class: class_, new: new_,");
+    expect(read("api/things/dispatch.ts")).toContain("Thing.create({ class: ");
   });
 
   it("escapes repository-read + criterion params, keeps the column and wire keys", () => {

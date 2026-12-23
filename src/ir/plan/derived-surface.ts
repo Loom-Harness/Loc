@@ -3,9 +3,9 @@
 // A deployable mounts an api's routes only when it serves that api.  Hosting a
 // context gives it the context's domain code and persistence, and nothing on
 // the wire: its derived create / read / operation / destroy / history routes
-// are mounted for a context only when a served api covers the context's
-// subdomain (`api X has routes(of: S)`, or an api whose routes dispatch into S).  A
-// context no served api covers mounts no derived route at all.
+// are mounted for a context only when a served api says `routes(of: S)` of the
+// context's subdomain.  An api with hand-written routes alone serves exactly
+// those.  A context no served api covers mounts no derived route at all.
 //
 // The slots an explicit `route` occupies yield the derived route on them, so a
 // deployable that serves an api also yields the slots of the routes IT mounts —
@@ -14,7 +14,6 @@
 // no slot: the workflow's command route answers it (`startedWorkflow`).
 
 import type { AggregateIR, ApiIR, BoundedContextIR, DeployableIR } from "../types/loom-ir.js";
-import { apiSubdomains } from "../util/api-scope.js";
 import { explicitRouteSlot, routeSlot } from "../util/api-surface.js";
 import { apisServedBy } from "../util/routed-handler.js";
 import { routeContext, startedWorkflow } from "./route-handler.js";
@@ -42,8 +41,9 @@ export function derivedSurfaceOf(
 ): DerivedSurface {
   const subdomain = sys.subdomains.find((s) => s.contexts.some((c) => c.name === context));
   if (!subdomain) return { mounted: false };
-  const covering = apisServedBy(d as DeployableIR, sys.apis).filter((a) =>
-    apiSubdomains(a, sys.subdomains).includes(subdomain.name),
+  // An api with hand-written routes alone serves those routes and nothing else.
+  const covering = apisServedBy(d as DeployableIR, sys.apis).filter(
+    (a) => a.sourceModule === subdomain.name,
   );
   if (covering.length === 0) return { mounted: false };
   const slots: string[] = [];
