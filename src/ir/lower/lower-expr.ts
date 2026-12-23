@@ -82,7 +82,7 @@ import { type Ty, type TypingSession, toTypeIR } from "../../language/typing/ind
 import { typingFor } from "../../language/typing/shared.js";
 import { AUDIT_FIELD_CHANGE_TYPE } from "../../util/audit-names.js";
 import { CURRENCY, MONEY } from "../../util/builtin-type-names.js";
-import { isCollectionOp } from "../../util/collection-ops.js";
+import { collectionOp, isCollectionOp } from "../../util/collection-ops.js";
 import { bodyTypeOf } from "../../util/expr-body-type.js";
 import { isIntrinsicMatcher, isThrowKind } from "../../util/intrinsic-matchers.js";
 import { intrinsicFor } from "../../util/intrinsics.js";
@@ -129,9 +129,10 @@ import type {
   TypeIR,
 } from "../types/loom-ir.js";
 import { lit, type UnresolvedTypeSite } from "../types/loom-ir.js";
-import type { ApiOperationIR } from "../util/api-surface.js";
+import { type ApiOperationIR, operationCallName } from "../util/api-surface.js";
 import { gateRungs, type RequiresStmtIR } from "../util/op-gates.js";
 import { snapshotIdFor } from "../util/prov-id.js";
+import type { RouteOperation } from "../util/route-operations.js";
 import { UNRESOLVED_LAMBDA_PARAM_SHAPE } from "../util/unresolved-lambda-param.js";
 import { mapExprChildren } from "../util/walk.js";
 import {
@@ -165,13 +166,6 @@ import {
 } from "./lower-types.js";
 import { originFor } from "./origin.js";
 import { matchRepoRead } from "./repo-read.js";
-
-/** No-arg collection ops that are call-style on every backend (`lines.first()`)
- *  and are NOT special-cased as property-style member access (unlike
- *  `count` / `length` / `distinct`).  Written property-style (`lines.first`)
- *  they must lower to the method-call IR, not a member IR, or the backends
- *  emit a `.first` field access on a list. */
-const NO_PAREN_CALL_COLLECTION_OPS = new Set(["first", "firstOrNull"]);
 
 /** Synthetic entity name used to type the `currentUser` magic
  *  identifier.  Member access on the user shape resolves through
@@ -1084,6 +1078,18 @@ function applySuffixToRecv(
       };
     }
   }
+  // `<Api>.<handler>` without parentheses, in a page or component: a named
+  // route as a value (`OrgSwitch { mine: DeskApi.myMemberships }`), supplied
+  // its arguments by whoever reads it.
+  if (!ms.call && env.ui && recv.kind === "ref" && recv.refKind === "unknown") {
+    const route = findApiRouteOperation(recv.name, ms.member);
+    if (route) {
+      return {
+        recv: routeOpCall(recv.name, route, [], []),
+        recvType: route.responseType ?? { kind: "primitive", name: "string" },
+      };
+    }
+  }
   if (ms.call && ms.member === "sortBy" && ms.sorted)
     return lowerMultiKeySort(recv, recvType, ms, env);
   if (ms.call) {
@@ -1193,7 +1199,7 @@ function applySuffixToRecv(
     if (env.ui && recv.kind === "ref" && recv.refKind === "unknown") {
       const call = pageApiOpCall(recv.name, ms.member, args, argNames);
       if (call) {
-        const op = findApiOperations(recv.name)?.find((o) => o.id === ms.member);
+        const op = findApiOperations(recv.name)?.find((o) => operationCallName(o) === ms.member);
         return {
           recv: call,
           recvType: op?.responseType ?? { kind: "primitive", name: "string" },
@@ -1205,45 +1211,15 @@ function applySuffixToRecv(
     if (env.ui && recv.kind === "ref" && recv.refKind === "unknown") {
       const route = findApiRouteOperation(recv.name, ms.member);
       if (route) {
-        const callIR: ExprIR = {
-          kind: "call",
-          callKind: "page-api-op",
-          name: ms.member,
-          args,
-          ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
-          pageApiOp: {
-            apiName: recv.name,
-            operationId: route.id,
-            method: route.method,
-            path: route.path,
-            params: route.params.flatMap((p) =>
-              p.location === "path" || p.location === "query"
-                ? [
-                    {
-                      name: p.name,
-                      location: p.location,
-                      type: p.type,
-                      wire: p.wire,
-                    },
-                  ]
-                : [],
-            ),
-            errorStatuses: [],
-            kind: "route",
-            aggregate: "",
-            verb: route.id,
-            ...(route.responseType ? { responseType: route.responseType } : {}),
-          },
-        };
         return {
-          recv: callIR,
+          recv: routeOpCall(recv.name, route, args, argNames),
           recvType: route.responseType ?? { kind: "primitive", name: "string" },
         };
       }
     }
     if (recv.kind === "ref" && recv.refKind === "resource" && recv.resourceApiName) {
       const ops = findApiOperations(recv.resourceApiName);
-      const opDef = ops?.find((o) => o.id === ms.member);
+      const opDef = ops?.find((o) => operationCallName(o) === ms.member);
       if (opDef) {
         const callIR: ExprIR = {
           kind: "call",
@@ -1564,10 +1540,7 @@ function applySuffixToRecv(
   // `method-call` IR the working `lines.first()` form produces, so every
   // backend emits the op.  (Gated on a collection receiver so an entity/VO
   // field literally named `first` stays an ordinary member access.)
-  if (
-    NO_PAREN_CALL_COLLECTION_OPS.has(ms.member) &&
-    collectionElementType(recvType) !== undefined
-  ) {
+  if (collectionOp(ms.member)?.bare === "call" && collectionElementType(recvType) !== undefined) {
     const mcIR: ExprIR = {
       kind: "method-call",
       receiver: recv,
@@ -1874,7 +1847,10 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
     }
     return inner;
   }
-  if (isParenExpr(expr)) return { kind: "paren", inner: lowerExpr(expr.inner, env) };
+  if (isParenExpr(expr)) {
+    const inner = lowerExpr(expr.inner, env);
+    return expr.exposed ? { kind: "paren", inner, exposed: true } : { kind: "paren", inner };
+  }
   if (isUnaryExpr(expr)) {
     return {
       kind: "unary",
@@ -2122,6 +2098,15 @@ function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
     const fields = expr.entries
       .filter((e) => e.name !== undefined)
       .map((e) => ({ name: e.name as string, value: lowerExpr(e.value, env) }));
+    // An optional field the construction leaves out is an explicit `null`, as
+    // in a value object or an `emit`: the record type declares the field and
+    // the wire carries the key.  A `command` keeps it absent: absence is what a
+    // partial update reads as "keep the stored value", and `null` as "clear".
+    const given = new Set(fields.map((f) => f.name));
+    for (const f of payload.fields) {
+      if (payload.kind !== "command" && f.type.optional && !given.has(f.name))
+        fields.push({ name: f.name, value: lit("null", "null") });
+    }
     return { kind: "object", fields };
   }
   const call = lowerBuilderCallAsCall(expr, env, name, "free");
@@ -3848,6 +3833,39 @@ function pageApiVerb(op: ApiOperationIR): string {
   }
 }
 
+/** `<Api>.<handler>(args)` for an explicit route of the api: only its path and
+ *  query slots are arguments. */
+function routeOpCall(
+  api: string,
+  route: RouteOperation,
+  args: ExprIR[],
+  argNames: (string | undefined)[],
+): ExprIR {
+  return {
+    kind: "call",
+    callKind: "page-api-op",
+    name: route.id,
+    args,
+    ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
+    pageApiOp: {
+      apiName: api,
+      operationId: route.id,
+      method: route.method,
+      path: route.path,
+      params: route.params.flatMap((p) =>
+        p.location === "path" || p.location === "query"
+          ? [{ name: p.name, location: p.location, type: p.type, wire: p.wire }]
+          : [],
+      ),
+      errorStatuses: [],
+      kind: "route",
+      aggregate: "",
+      verb: route.id,
+      ...(route.responseType ? { responseType: route.responseType } : {}),
+    },
+  };
+}
+
 /** `<Api>.<operationId>(args)` from a page or component body, resolved against
  *  the api's operation set; undefined when `api` is no indexed api or routes no
  *  operation of that name. */
@@ -3857,7 +3875,7 @@ export function pageApiOpCall(
   args: ExprIR[],
   argNames: (string | undefined)[],
 ): ExprIR | undefined {
-  const opDef = findApiOperations(api)?.find((o) => o.id === operationId);
+  const opDef = findApiOperations(api)?.find((o) => operationCallName(o) === operationId);
   if (!opDef) return undefined;
   return {
     kind: "call",

@@ -3,25 +3,31 @@
 // mapped status (rolling the command back), a success arm as its tagged value.
 // The match must not be tagged with the FIRST arm's variant, which answered
 // every call as the error.
+// An operation's union arm carries a value object holding `money`, reached only
+// through the payload: the aggregate's route schemas declare it, so the file
+// must import the shared money schema it names.
 system HandlerMatchArms {
   subdomain Shop {
     context Stock has handlers {
       error OutOfStock { code: string }
       payload Reserved { code: string, left: int }
+      valueObject Price { amount: money currency: string }
+      payload Quoted { code: string, prices: Price[] }
       command CheckStockCommand { code: string, wanted: int }
       aggregate Item {
         code: string
         create(code: string) { code := code }
-      }
-      commandHandler CheckStock(cmd: CheckStockCommand): int or OutOfStock {
-        return match {
-          cmd.wanted > 3 => OutOfStock { code: cmd.code },
-          else => 3 - cmd.wanted
+        operation quote(): Quoted or OutOfStock {
+          return Quoted { code: code, prices: [] }
         }
       }
+      commandHandler CheckStock(cmd: CheckStockCommand): int or OutOfStock {
+        if cmd.wanted > 3 { fail OutOfStock { code: cmd.code } }
+        return 3 - cmd.wanted
+      }
       queryHandler Probe(code: string, wanted: int): Reserved or OutOfStock {
+        if wanted > 3 { fail OutOfStock { code: code } }
         return match {
-          wanted > 3 => OutOfStock { code: code },
           wanted == 0 => Reserved { code: code, left: 3 },
           else => Reserved { code: code, left: 3 - wanted }
         }
@@ -57,6 +63,9 @@ system HandlerMatchArms {
 
     // The aggregate's own generated routes.
     let item = api.items.create({ code: "A" })
+    let quoted = api.items.quote(item)
+    expect(quoted.type).toBe("Quoted")
+    expect(quoted.prices.length).toBe(0)
     expect(api.items.getById(item).code).toBe("A")
     expect(api.items.all().items.length).toBe(1)
   }

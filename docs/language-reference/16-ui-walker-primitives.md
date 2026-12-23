@@ -48,6 +48,7 @@ Positional **slots** are what a primitive renders positionally (`WALKER_PRIMITIV
 | Display | `CodeBlock` | 1 — source | `source`, `language`, `title` | vendored highlight.js (`lib/common`, 36 languages) bundled into the app — no CDN — as a lazily-loaded chunk fetched only once a code block appears; an unknown `language:` renders as plain text; the source is never translated |
 | Display | `Slot` | 0 | — | the caller's children, `component` bodies only |
 | Display | `LocaleSwitcher` | 0 | — | the language picker over the system's shipped locales; the app shell already mounts one in its header when two or more locales ship, so place it only where that header is absent (a `frame: none` area, a custom frame banner). Every target renders it (HEEx: a `<select>` writing the `<namespace>_locale` cookie) |
+| Display | `OrgSwitch` | 0 | `mine`, `others` | the tenant switcher over the two routes its arguments name (see [The tenant switcher](15-ui-pages-structure.md#the-tenant-switcher)); React with `shadcn` only, every other target refuses it |
 | Display | `Apps` | 0 | — | the apps the gateway in front of this ui serves: a `<nav>` of same-tab links, fetched at run time from the gateway's hand-written `apps { … }` list (`/_gateway/apps`), each label in the page's language, so no ui names another and changing the list regenerates only the gateway. Renders nothing outside a gateway or behind one that lists no apps. Every frontend renders it; on LiveView, which no gateway gathers, it renders nothing |
 | Formatters | `Money` | 1 — value | `value`, `currency`, `decimals` | verbatim digits, see below |
 | Formatters | `DateDisplay` | 1 — value | `value` | |
@@ -57,6 +58,7 @@ Positional **slots** are what a primitive renders positionally (`WALKER_PRIMITIV
 | Formatters | `ProvenanceInfo` | 1 — record | `of`, `field` | "?" disclosure over a `provenanced` field |
 | Formatters | `Timeline` | 1 — entries | `of` | the `history(id)` audit trail |
 | Data | `QueryView` | 0 | `of`, `loading`, `error`, `empty`, `data`, `single`, `paged` | reads an api/projection query |
+| Data | `InstanceView` | 0 | `of` | the state fields of one workflow instance; React with `shadcn` only |
 | Data | `Table` | container (`Column` children) | `rows`, `keyExpr`, `onRowClick`, `rowTestid`, `pageSize`, `striped`, `highlight`, `sticky`, `serverPaged`, `totalPages`, `sortKey`, `sortDir`, `page`, `filter` | |
 | Data | `DataGrid` | container (`Column` children) | `rows`, `multiSort`, `columnVisibility`, `pageSize`, `selection` | TanStack Table; not on HEEx / Flutter |
 | Data | `Column` (sub) | 2 — header, cell accessor | `field`, `sortable`, `filterable` | only inside `Table` / `DataGrid` |
@@ -486,6 +488,40 @@ For { each: rows, s => Text { s.address.city } }   // fine
 // what the refused form would have emitted — TS2322: Type 'Address' is not assignable to type 'ReactNode'
 <Text>{s.address}</Text>
 ```
+
+## `InstanceView` — a workflow instance's state
+
+A page that follows a workflow shows the state fields of its instance. `of:` names the api read that answers one instance, which `has handlers` and `has routes(of: …)` write (`get<Workflow>Instance`):
+
+```ddd
+page ShipDetail(id: Order id) {
+  route: "/ships/:id"
+  body: InstanceView { of: SalesApi.getShipInstance(id: id) }
+}
+```
+
+::: tabs frontend
+== react
+```tsx
+const getShipInstance = useGetShipInstance(id);
+// …
+{ getShipInstance.isError && (
+  <Alert variant="destructive"><AlertDescription>{t("chrome.instanceLoadFailed", "Couldn't load this record.")}</AlertDescription></Alert>
+) }
+{ getShipInstance.data && (
+  <Card data-testid="ship-instance">
+    <CardContent>
+      <KeyValueRow label={t("Orders.Ship.field.fee", "Fee")} data-testid="ship-instance-fee"><MoneyValue value={ getShipInstance.data.fee } /></KeyValueRow>
+      …
+```
+:::
+
+- One row per state field, labelled by the field and shown as a scaffolded detail page shows its type: an id as a link labelled by the row's `display`, an enum by its label, `Money` with its currency, a date formatted, a value object as its own fields. A list field is not shown.
+- A field with no value shows `—`.
+- The instance is read once; there is no polling. While it loads the view shows a skeleton. A read that fails (not found and forbidden included) shows one message, as a `QueryView` `error:` arm does.
+- `testid:` replaces the default `<workflow>-instance`; each row's is that id plus `-<field>`.
+- `of:` naming anything but a read of one workflow instance is `loom.ui-instance-view-of`.
+- It renders on React with the `shadcn` pack. Every other frontend and design pack refuses it (`loom.target-frozen-unsupported`).
 
 ## Formatters — `Money`, `DateDisplay`, `EnumBadge`, `IdLink`, `FileLink`, `ProvenanceInfo`, `Timeline`
 
@@ -990,7 +1026,7 @@ The op-form spelling `OperationForm { of: Product, op: archive }` names no recor
 
 ```ddd
 workflow registerProduct {
-  create(name: string) { let p = Product.create(name: name, price: 0.0) }
+  create(name: string) { send CreateProductCommand { name: name, price: 0.0 } }
 }
 // …
 page ProductNew { route: "/products/register" body: WorkflowForm { runs: registerProduct, testid: "register" } }

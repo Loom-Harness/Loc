@@ -6,7 +6,7 @@
 // key filed under the wrong family.  A code with a brand-new first segment adds
 // that segment to the family it belongs with.
 
-import { didYouMean, type MessageEntry } from "./_shared.js";
+import { didYouMean, type MessageEntry, misfitBranch } from "./_shared.js";
 
 /** The code first-segments this family owns. */
 export const segments = [
@@ -79,8 +79,12 @@ export const messages = {
     `channelSource '${p.name}' binds channel '${p.chName}' (${p.delivery}/${p.retention}) to storage '${p.refName}' of type '${p.storageType}'. That combination is compatible but not yet provisioned by a shipped ${p.storageType} driver.${p.length} or pick a combo ${p.storageType} does ship (${p.length2}).`,
 
   // --- the M-T9.56 drain of `statements.ts` -------------------------------
-  "loom.emit-field-type": (p: { name: unknown; expected: unknown; actual: unknown }) =>
-    `Field '${p.name}' expects '${p.expected}' but got '${p.actual}'.`,
+  "loom.emit-field-type": (p: {
+    branch?: unknown;
+    name: unknown;
+    expected: unknown;
+    actual: unknown;
+  }) => `Field '${p.name}' expects '${p.expected}' but got '${p.actual}'.${misfitBranch(p.branch)}`,
   "loom.emit-field-missing": (p: { name: unknown }) => `Event field '${p.name}' not provided.`,
 
   // ----------------------------------------------------------------------
@@ -310,16 +314,6 @@ export const messages = {
     `queryHandler '${p.handler}' reads '${p.repoName}.events(…)', but '${p.aggName}' keeps no ` +
     `event stream: only an aggregate declared \`persistedAs: eventLog\` stores its events. ` +
     `Read its state with \`get\` / \`all\`, or its audit trail with \`history\`.`,
-  "loom.applier-mask-unmasked-source": (p: {
-    aggregate: unknown;
-    field: unknown;
-    event: unknown;
-    eventField: unknown;
-  }) =>
-    `'${p.aggregate}.${p.field}' is masked, but its applier assigns it from ` +
-    `'${p.event}.${p.eventField}', which carries no mask: the event answers that value in ` +
-    `clear on '${p.aggregate}'s event stream (\`events(id)\`). Give '${p.event}.${p.eventField}' ` +
-    `the same \`mask unless\`, or write \`exposed\` on '${p.aggregate}.${p.field}' to accept it.`,
   // ----------------------------------------------------------------------
   // reactors: src/ir/validate/checks/reactor-principal-checks.ts and the reactor routing checks
   // ----------------------------------------------------------------------

@@ -22,7 +22,7 @@ system WorkflowSaveOnceBranches {
           bal := bal - n
         }
         operation take(n: int): int or Shortfall {
-          if bal < n { return Shortfall { need: n } }
+          if bal < n { fail Shortfall { need: n } }
           bal := bal - n
           return bal
         }
@@ -34,47 +34,37 @@ system WorkflowSaveOnceBranches {
       }
       criterion ForAcct(a: Acct id) of Bonus = acct == a
 
-      domainService Transfer {
-        operation run(source: Acct, dest: Acct, n: int) {
-          source.withdraw(n)
-          dest.deposit(n)
-        }
-      }
-
       // The row changes before, inside either branch of, and after an `if let`.
       workflow creditBonus {
         create(a: Acct id) {
-          let x = Acct.get(a)
-          x.deposit(1)
-          if let b = Bonus.find(ForAcct(a)) { x.deposit(b.n) } else { x.deposit(100) }
-          x.deposit(1)
+          send DepositAcctCommand { id: a, n: 1 }
+          if let b = Bonus.find(ForAcct(a)) { send DepositAcctCommand { id: a, n: b.n } } else { send DepositAcctCommand { id: a, n: 100 } }
+          send DepositAcctCommand { id: a, n: 1 }
         }
       }
 
       // The row changes inside the arms of a `match` over another row's result.
       workflow settle {
         create(a: Acct id, payer: Acct id, n: int) {
-          let x = Acct.get(a)
-          let y = Acct.get(payer)
-          x.deposit(1)
-          let r = y.take(n)
+          send DepositAcctCommand { id: a, n: 1 }
+          let r = send TakeAcctCommand { id: payer, n: n }
           match r {
-            int left => { x.deposit(left) }
-            Shortfall s => { x.deposit(1000) }
+            int left => { send DepositAcctCommand { id: a, n: left } }
+            Shortfall s => { send DepositAcctCommand { id: a, n: 1000 } }
           }
-          x.deposit(1)
+          send DepositAcctCommand { id: a, n: 1 }
         }
       }
 
       // Two transfers through the service, around inline calls.
       workflow moveTwice {
         create(a: Acct id, b: Acct id, n: int) {
-          let s = Acct.get(a)
-          let d = Acct.get(b)
-          s.deposit(1)
-          Transfer.run(s, d, n)
-          Transfer.run(s, d, n)
-          d.deposit(1)
+          send DepositAcctCommand { id: a, n: 1 }
+          send WithdrawAcctCommand { id: a, n: n }
+          send DepositAcctCommand { id: b, n: n }
+          send WithdrawAcctCommand { id: a, n: n }
+          send DepositAcctCommand { id: b, n: n }
+          send DepositAcctCommand { id: b, n: 1 }
         }
       }
     }

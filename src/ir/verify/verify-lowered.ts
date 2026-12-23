@@ -884,6 +884,7 @@ function verifyWorkflowStmt(
     case "if-let":
     case "if":
     case "not-found":
+    case "fail":
     case "variant-match":
     case "send":
     case "with-user":
@@ -912,15 +913,16 @@ function workflowBinding(s: WorkflowStmtIR): string | undefined {
     case "if-let":
       return s.var;
     case "op-call":
-    case "domain-service-call":
     case "send":
       return s.result?.name;
+    case "domain-service-call":
     case "precondition":
     case "requires":
     case "emit":
     case "repo-delete":
     case "resource-call":
     case "not-found":
+    case "fail":
     case "variant-match":
     case "if":
     case "assign":
@@ -1016,6 +1018,7 @@ function workflowChildBlocks(s: WorkflowStmtIR): (readonly WorkflowStmtIR[])[] {
     case "resource-call":
     case "domain-service-call":
     case "not-found":
+    case "fail":
     case "assign":
     case "history-let":
     case "event-stream-let":

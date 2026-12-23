@@ -14,7 +14,7 @@
     {
       "seq": 1,
       "method": "POST",
-      "path": "/api/workflows/drain",
+      "path": "/api/drain",
       "status": 204,
       "body": ""
     },

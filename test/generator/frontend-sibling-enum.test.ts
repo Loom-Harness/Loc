@@ -29,9 +29,15 @@ system R {
     }
     context B {
       aggregate Clm has crud { kind: A.Kind  title: string  derived display: string = title }
+      command CreateClm { kind: A.Kind  title: string }
+      commandHandler CreateClm(cmd: CreateClm): Clm id {
+        let o = Clm.create(kind: cmd.kind, title: cmd.title)
+        return o.id
+      }
+
       workflow fileClm transactional {
         create(kind: A.Kind, title: string) {
-          let c = Clm.create(kind: kind, title: title)
+          send CreateClm { kind: kind, title: title }
         }
       }
     }

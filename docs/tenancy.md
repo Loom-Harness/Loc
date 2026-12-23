@@ -60,9 +60,11 @@ system Billder {
 - **`tenant:`** — a `deployable` clause saying how a request names its org:
   `tenant: user.tenantId` (the token claim), `tenant: header
   "x-tenant"` or `tenant: path "org"` (`GET /<org id>/api/notes`; the value is
-  the org id). A header or path value only names the org: it passes the same
-  switch gate as `x-org-context` (membership, share record, registry rung), so
-  the deployable needs `auth: required` and hosts the registry
+  the org id). A header or path value only names the org and admits nobody by
+  itself: it passes the same switch gate as `x-org-context` (membership,
+  registry rung), so with no membership only a registry rung admits a caller,
+  and such an entry carries `x-access-reason`.  The deployable needs
+  `auth: required` and hosts the registry
   (`loom.tenancy-registry-remote-unsupported` otherwise). Such a deployable has
   no home org and `x-org-context` is not used on it; a path source serves
   org-less routes outside the `/<org id>` prefix. The contract records the
@@ -406,6 +408,7 @@ The tenant fields only ever come from a capability the model names: a context's
 | `loom.tenancy-folded-projection-mixed` | a folded projection over a shared (org-less) event AND a tenant event — see [Folded projections](#folded-projections--rows-carry-the-events-tenant); split it in two | error |
 | `loom.tenancy-orgless-gate` | a gate on org-less rows (a shared aggregate's policy gates, row rules and `requires`; an org-less workflow's instance read gate; the dead letters once some can have no org; the registry's create) reading `currentUser.role` or `organizationContext` — see [An event's org and shared data](#an-events-org-and-shared-data) | error |
 | `loom.tenancy-orgless-ref` | a shared aggregate or event holding an `X id` (in a list, an optional or a value object) of a `tenantOwned` aggregate — see [An event's org and shared data](#an-events-org-and-shared-data) | error |
+| `loom.tenancy-projection-over-scoped-workflow` | a query-time projection `from <Workflow>` whose instance rows carry an org — see [Workflow instances](#workflow-instances--rows-carry-the-starters-org) | error |
 | `loom.tenancy-projection-over-scoped-fold` | a query-time projection `from <P>` over a tenant-scoped folded projection `P`: the query path reads its rows without the fold's tenant scope | error |
 
 ### Inheritance: a subtype inherits its base's `tenantOwned`
@@ -498,8 +501,7 @@ off the referenced aggregate (D-REF-ADMISSION):
 | `tenantOwned` in another context the deployable cannot reach | `unresolvable` | no check is possible: `loom.tenancy-ref-unresolvable` is an error under `enforcement: denyByDefault`, a warning under `opt` |
 
 A reference into **another context** is checked on save wherever the
-deployable reaches the producer's rows — it hosts the producer's context on
-the writer's storage (`foreignReferences`).  The check is the producer's
+deployable hosts the producer's context (`foreignReferences`).  The check is the producer's
 ordinary by-id read as the caller: its read gate (`policy { read X requires
 … }`, or the deny literal under `denyByDefault`), then a lookup under its read
 scope.  A row the caller could not read — another tenant's, one the gate
@@ -519,11 +521,41 @@ context Orders {
 }
 ```
 
-A target the deployable cannot reach — another storage, another deployable —
-cannot be checked; the field says `unchecked`
+When the two contexts keep their state in **different databases** of the
+deployable, no query spans them, so the save asks the producer's **read port**
+before its transaction opens.  The port is generated in the producer's folder
+(`src/ir/plan/read-port.ts`), runs on the producer's database and applies the
+producer's gate and read scope inside itself:
+
+```ts
+// customers/read-port.store.ts
+async admitsVault(ids: readonly string[]): Promise<boolean> {
+  const wanted = new Set(ids);
+  if (wanted.size === 0) return true;
+  if (!(requireCurrentUser().role === "manager")) return false;
+  const found = await databaseHandle("d_crm").select({ id: schema.vaults.id })
+    .from(schema.vaults).where(and(inArray(schema.vaults.id, [...wanted]), vaultScope()));
+  return found.length === wanted.size;
+}
+
+// orders/order.repository.ts
+if (!(await customersReadPort.admitsVault([aggregate.vault].filter((v) => v != null))))
+  throw referenceNotAdmitted();   // 422, as for a missing row
+```
+
+A reference to the registry asks the port only whether the org exists
+(`existsOrg`), under no gate and no read scope.
+
+There is no foreign key between two databases, so nothing stops a later delete
+of the referenced row; the next save of the referencing row is then refused.
+A context's code names another database's context only through its port
+(`test/system/read-port-census.test.ts`).
+<!-- gate: `test/fixtures/corpus/foreign-id-two-databases.ddd` -->
+
+A target another deployable hosts cannot be checked; the field says `unchecked`
 ([`target-language.md`](target-language.md) section 6).  Under `enforcement: denyByDefault` the model does not
 compile (`loom.tenancy-ref-unresolvable`, naming the fixes: host the producer
-beside the writer on its storage, move the reference into the producer's
+beside the writer, move the reference into the producer's
 context, or carry a value instead of the id); under `opt` a tenant-scoped
 target is reported as a warning.  The reference backend renders the foreign
 check; a frozen backend keeps the context-local reach above.
@@ -625,6 +657,52 @@ aggregate applies no tenant filter, so it is refused with
 `loom.target-unsupported` (`#tenant-event-retrieval-unscoped`) unless it says
 `ignoring tenantOwned`; a declared `find`, the list and the by-id read are
 scoped.
+
+## Workflow instances — rows carry the starter's org
+
+Under a tenancy a workflow instance is keyed by `(tenant, correlation key)`
+and belongs to the org that started it: the caller's for a command `create`,
+the triggering event's for an event trigger. Two orgs whose events carry the
+same key drive two instances, and an event continues only its own org's. The
+`node` backend stores the org in `tenant_id`, which leads the state table's
+primary key; a `persistedAs: eventLog` workflow stores it on every event and
+prefixes the stream id with it.
+
+The instance routes and `W.instances()` / `W.instance(k)` apply the tenant
+floor, so another org lists none and reads 404. An instance a tenant-less
+frame started (a shared event, a timer tick) has no org. A caller the
+workflow's header gate admits reads it only when that gate reads token
+permissions alone: `currentUser.permissions.contains(…)` of permissions no
+`roles { }` entry grants, joined by `&&` / `||`. With no gate, or a gate that
+reads anything else, nobody reads it: a role belongs to one tenant.
+
+```ddd
+// Read by a holder of `ops` in any org; `Plan` and `Published` are shared.
+workflow Listing requires currentUser.permissions.contains(permissions.ops) {
+  planId: Plan id
+  create(p: Published) by p.plan { }
+}
+```
+
+```ts
+requireCurrentUser();
+const __orgs = ["", currentEventOrigin()?.tenant ?? ""].filter((o) => o !== "?");
+const rows = await db.select().from(schema.listings)
+  .where(inArray(schema.listings.tenantId, __orgs));
+```
+
+A row stored before the column existed has a tenant that cannot be derived. The
+migration gives it the marker `?`, which no read admits and no event continues,
+so an instance in flight across the upgrade is not resumed: the event that would
+have continued it is dropped, or starts a new instance, and logs
+`workflow_instance_unresumed` with the workflow, the event type and the key
+(see [migrations.md](migrations.md#workflow-instances-under-a-tenancy)). A query-time
+projection `from <Workflow>` is refused
+(`loom.tenancy-projection-over-scoped-workflow`): that read applies no floor.
+
+A frozen backend keeps unscoped instance rows. A context with stored instances
+that a frozen backend and `node` both host is refused
+(`loom.tenancy-workflow-mixed-hosts`).
 
 ## Folded projections — rows carry the event's tenant
 
@@ -761,7 +839,7 @@ workflow sweepRun {
   sweep: Sweep id
   create(t: SweepTick) by t.sweep {
     let js = Job.all(ByCode("x")) ignoring tenantOwned   // without `ignoring`: loom.timer-tenant-read
-    for j in js { with organizationContext.org = j.tenantId { j.close() } }
+    for j in js { with organizationContext.org = j.tenantId { send CloseJobCommand { id: j.id } } }
   }
 }
 ```
@@ -887,12 +965,14 @@ the frozen targets refuse it (`loom.target-frozen-unsupported`).
 
 Where the tenancy binds a membership, the block also writes the registry's
 search: a `query` record, a criterion and a paged query handler. An org
-switcher reads it beside the caller's memberships, so its support section is a
+switcher ([`OrgSwitch`](language-reference/15-ui-pages-structure.md#the-tenant-switcher))
+reads it beside the caller's memberships, so its support section is a
 search box rather than the whole list. `q` matches a substring of any of the
 registry's own required `string` fields, ignoring case, and an absent `q`
 matches every row. The read runs under the registry's read rules, so a caller
-pages only through the orgs it may read. The handler is not routed: the api
-names its route. A registry with no required `string` field gets no search. A
+pages only through the orgs it may read. `has routes` mounts it at
+`GET /<registries>/search`, ahead of the registry's `/{id}` read, unless the
+api routes that slot or the handler itself. A registry with no required `string` field gets no search. A
 context member already named `Search<Registries>` or `Search<Registries>Match`
 is the author's, and nothing is written.
 
@@ -907,9 +987,8 @@ context People has handlers {
   //     return r
   //   }
 }
-api PeopleApi has routes(of: Core) {
-  route GET "/orgs/search" send People.SearchOrgs
-}
+api PeopleApi has routes(of: Core)
+// unfold: route GET "/orgs/search" send People.SearchOrgs
 ```
 
 ```ts
@@ -998,7 +1077,7 @@ commandHandler PingHandler(cmd: Ping): int {
   return 1
 }
 workflow Notify {
-  on(e: Pinged) { let n = Notice.create(text: e.text) }   // runs in `cmd.to`
+  on(e: Pinged) { send CreateNoticeCommand { text: e.text } }   // runs in `cmd.to`
 }
 ```
 
@@ -1329,8 +1408,10 @@ as the system principal with no tenant, whichever org raised the event (its
 frame, the outbox row and the channel envelope all carry no org). It reads
 every registry row, so a per-org job iterates the registry, and every
 tenant's rows under `ignoring tenantOwned`, and does tenant work — creates a tenant-owned row,
-raises a tenant event, sends — only inside a tenant scope block
-(`loom.tenantless-tenant-work`):
+raises a tenant event, sends a command — only inside a tenant scope block
+(`loom.tenantless-tenant-work`). A command whose handler touches shared data
+only, and raises shared events only, does no tenant work, so it may be sent
+without one:
 
 ```ddd
 event PlanRepriced { plan: Plan id }            // shared: carries no org
@@ -1339,7 +1420,7 @@ workflow remind {
   create(e: PlanRepriced) by e.plan {
     let owing = Invoice.all(Owing) ignoring tenantOwned
     for o in owing {
-      with organizationContext.org = o.tenantId { let reminder = Reminder.create(invoice: o.number, note: "repriced") }
+      with organizationContext.org = o.tenantId { send CreateReminderCommand { invoice: o.number, note: "repriced" } }
     }
   }
 }
@@ -1350,8 +1431,7 @@ Inside `with organizationContext.org = o.tenantId { … }` the body runs in `o`'
 ```ts
 await runInOrg(o.tenantId, { site: "Billing:1584" }, async (currentUser) => {
   void currentUser;
-  const reminder = Reminder.create(…);
-  await reminders.save(reminder);
+  await dispatchCreateReminderCommand(db, events, { invoice: o.number, note: "repriced" });
 });
 ```
 
@@ -1557,7 +1637,10 @@ copy of the principal (`id`, `homeOrg`, `operatingOrg`, …), never a name. In a
 system whose tenancy block binds `membership using Member(…)` the name is
 looked up when the history is **read**, from the membership rows of the tenant
 that owns the viewed row, and is never written back: renaming a member renames
-them in every past entry.
+them in every past entry. In a tenancy that binds no membership, or on a
+deployable that does not host its context, nobody can be named and only the
+`pseudonym` arm below applies: another tenant's actor is hidden all the same,
+and every other entry keeps the stored copy, with no `kind` and no `name`.
 
 ```ddd
 subdomain People {
@@ -1590,18 +1673,20 @@ Each actor resolves to one of four kinds, tried in this order:
 A pseudonym entry replaces the stored copy: the actor's name, email, raw id and
 home org never enter the tenant's response. Its `id` is the first 24 hex digits
 of HMAC-SHA256 over `<viewed tenant> NUL <user id>`, prefixed `actor_`, keyed by
-the server secret `HISTORY_PSEUDONYM_KEY` (the read fails while it is unset): the
+the server secret `HISTORY_PSEUDONYM_KEY`: the
 same user is the same id for one tenant and a different one for another, and the
-id says nothing about the user without the key. The reason is the one on the
+id says nothing about the user without the key. While the key is unset the actor
+is hidden outright: the entry is the same with `id: null`, the read still
+answers, and the app logs `history_pseudonyms_off` once when it starts. The reason is the one on the
 actor's access record for the entry's UTC day in force at the entry's time (the
 day's latest record first seen by then, else the day's earliest).
 
 The viewed tenant is the tenant that owns the viewed row (the registry row's own
 id, or a tenant-owned row's `tenantId`); an audited aggregate outside tenancy
 keeps the stored copy. One membership read covers the distinct actors of a
-response, however many entries it holds, and a deployable resolves actors only
-where it hosts the membership's context. The frozen backends refuse an audited
-aggregate in such a system (`loom.target-frozen-unsupported`). The runtime proof
+response, however many entries it holds. The frozen backends refuse an audited
+aggregate in a system with a membership (`loom.target-frozen-unsupported`) and
+keep the stored copy in one without. The runtime proof
 is `test/behavioral/history-actors.mjs`, which asserts each arm against the
 generated node app, and that the pseudonym's name, email, raw id and home org are
 nowhere in the raw response body.

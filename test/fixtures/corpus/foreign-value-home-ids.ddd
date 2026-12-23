@@ -1,0 +1,76 @@
+// A published value object declared in a context the deployable does NOT host,
+// naming types of a context it does host.
+//
+// `Ordering.StockLine` carries `Catalog.Item id`, the hosted context's enum
+// `Grade` and its value object `Sku` (which nests `Code`), and the id of an
+// aggregate nothing hosted declares (`Crm.Customer id`).  `d` hosts Catalog
+// alone, so the deployable declares `StockLine` itself; every type it names
+// has to be declared where `StockLine` can read it, or the project does not
+// compile.
+system ForeignValueHomeIds {
+  subdomain Shop {
+    context Catalog has handlers {
+      published enum Grade { Fresh, Aged }
+      published valueObject Code { text: string }
+      published valueObject Sku { code: Code, pack: int }
+
+      aggregate Item has crud {
+        title: string
+      }
+
+      aggregate Shelf has crud {
+        label: string
+        line: Ordering.StockLine
+      }
+    }
+  }
+
+  subdomain Elsewhere {
+    context Ordering has handlers {
+      published valueObject StockLine {
+        item: Catalog.Item id
+        grade: Catalog.Grade
+        sku: Catalog.Sku
+        buyer: Crm.Customer id
+        units: int
+      }
+    }
+
+    context Crm has handlers {
+      aggregate Customer {
+        name: string
+      }
+    }
+  }
+
+  api ShopApi has routes(of: Shop)
+  storage pg { type: postgres }
+  resource catalogState { for: Catalog, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Catalog]
+    dataSources: [catalogState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a foreign value object naming this context's types round-trips" against d {
+    let item = api.items.create({ title: "apple" })
+    let shelf = api.shelfs.create({
+      label: "A1",
+      line: { item: item.id, grade: "Aged", sku: { code: { text: "AP" }, pack: 6 }, buyer: "00000000-0000-4000-8000-000000000001", units: 3 }
+    })
+    let read = api.shelfs.getById(shelf)
+    expect(read.line.item).toBe(item.id)
+    expect(read.line.grade).toBe("Aged")
+    expect(read.line.sku.code.text).toBe("AP")
+    expect(read.line.buyer).toBe("00000000-0000-4000-8000-000000000001")
+    expect(read.line.units).toBe(3)
+  }
+}
+
+language Domain {
+  term Item { plural: Items }
+  term Shelf { plural: Shelfs }
+  term Customer { plural: Customers }
+}

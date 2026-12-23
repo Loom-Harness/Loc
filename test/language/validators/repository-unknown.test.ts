@@ -129,3 +129,120 @@ describe("`Agg.all()` in a context test is the list read", () => {
     });
   }
 });
+
+// A call on an aggregate's name by a member it does not answer has nothing to
+// resolve against in any body, so one AST check speaks for all of them.
+describe("loom.repo-unknown-call", () => {
+  const bodies: [string, (c: string) => string][] = [
+    ["commandHandler let", (c) => `commandHandler H(t: Trainer id) { let a = ${c}(t) }`],
+    ["commandHandler statement", (c) => `commandHandler H(t: Trainer id) { ${c}(t) }`],
+    ["queryHandler nested", (c) => `queryHandler H(t: Trainer id): string { return ${c}(t).name }`],
+    [
+      "lambda",
+      (c) =>
+        `queryHandler H(ts: Trainer id[]): string[] { let n = ts.map(t => ${c}(t).name)  return n }`,
+    ],
+    [
+      "match arm",
+      (c) =>
+        `queryHandler H(t: Trainer id, x: bool): string { return match { x => ${c}(t).name, else => "" } }`,
+    ],
+    ["workflow create", (c) => `workflow W { create(t: Trainer id) { let a = ${c}(t) } }`],
+    [
+      "workflow on",
+      (c) =>
+        `event Ev { trainer: Trainer id }  channel F { carries: Ev  delivery: queue  retention: work }
+         workflow W { on(e: Ev) { let a = ${c}(e.trainer) } }`,
+    ],
+    [
+      "domain service",
+      (c) =>
+        `domainService S { operation f(t: Trainer id): string { let a = ${c}(t)  return a.name } }`,
+    ],
+    ["criterion", (c) => `criterion K(t: Trainer id) of Pokemon = name == ${c}(t).name`],
+    [
+      "aggregate operation",
+      (c) => `aggregate Gym { name: string  operation op(t: Trainer id) { let a = ${c}(t) } }`,
+    ],
+    [
+      "aggregate function",
+      (c) => `aggregate Gym { name: string  function f(t: Trainer id): string = ${c}(t).name }`,
+    ],
+    [
+      "unit test",
+      (c) => `aggregate Gym { name: string  test "t" { let a = ${c}("x")  expect(1).toBe(1) } }`,
+    ],
+    ["context test", (c) => `test "t" { let a = ${c}("x")  expect(1).toBe(1) }`],
+  ];
+
+  it.each(bodies)("names the aggregate and what it answers in a %s", async (where, body) => {
+    const hit = (await errors(model(body("Trainer.getById")))).filter(
+      (e) => e.code === "loom.repo-unknown-call",
+    );
+    expect(hit).toHaveLength(1);
+    expect(hit[0]!.message).toContain("aggregate 'Trainer' has no 'getById'");
+    // A unit test reads no repository, so it is offered the factory alone.
+    expect(hit[0]!.message).toContain(where === "unit test" ? "'create(…)' here" : "'get'");
+  });
+
+  it("suggests the verb a generated method name stands for", async () => {
+    const [e] = await errors(
+      model(`commandHandler H(t: Trainer id) { let a = Trainer.getById(t) }`),
+    );
+    expect(e!.message).toContain("Write 'Trainer.get(…)'");
+  });
+
+  it.each([
+    ["its declared plural", "Trainers", "language L { term Trainer { plural: Trainers } }"],
+    ["the undeclared default", "TrainerRepository", ""],
+  ])("speaks for the repository's own name (%s) where no other check does", async (_, repo, lang) => {
+    const errs = await errors(
+      `${lang}\n${model(`commandHandler H(t: Trainer id) { ${repo}.bogus(t) }`)}`,
+    );
+    expect(errs.map((e) => e.code)).toEqual(["loom.repo-unknown-call"]);
+    expect(errs[0]!.message).toContain("On 'Trainer' you can call 'create(…)' or read with 'get'");
+  });
+
+  it("lists only the test vocabulary in a context test", async () => {
+    const [e] = await errors(model(`test "t" { Trainer.history("x") }`));
+    expect(e!.code).toBe("loom.repo-unknown-call");
+    expect(e!.message).toContain("read with 'get', 'find', 'all'.");
+  });
+
+  it("says where a foreign aggregate lives", async () => {
+    const src = model(`commandHandler H(t: Trainer id) { let a = Far.getById(t) }`).replace(
+      /\} \}\n\}$/,
+      "} context E { aggregate Far has crud { name: string } } }\n}",
+    );
+    const hit = (await errors(src)).filter((e) => e.code === "loom.repo-unknown-call");
+    expect(hit[0]!.message).toContain("an aggregate of context 'E'");
+  });
+
+  it("stays silent on the reads, the factory and an event-sourced named create", async () => {
+    const errs = await errors(
+      model(`aggregate Ledger persistedAs eventLog {
+          owner: string
+          create open(owner: string) { emit Opened { ledger: id, owner: owner } }
+          apply(e: Opened) { owner := e.owner }
+        }
+        event Opened { ledger: Ledger id  owner: string }
+        commandHandler H(t: Trainer id) {
+          let a = Trainer.get(t)
+          let b = Trainer.find(t)
+          let l = Ledger.open("x")
+          precondition a.name != "" && b != null
+        }
+        test "t" { let n = Trainer.create(name: "a")  let r = Trainer.get(n.id)  expect(r.name).toBe("a") }`),
+    );
+    expect(errs.filter((e) => e.code === "loom.repo-unknown-call")).toEqual([]);
+  });
+
+  it("leaves a local of the same name alone", async () => {
+    const errs = await errors(
+      model(
+        `queryHandler H(ts: Trainer id[]): bool[] { let n = ts.map(Trainer => Trainer.bogus())  return n }`,
+      ),
+    );
+    expect(errs.filter((e) => e.code === "loom.repo-unknown-call")).toEqual([]);
+  });
+});

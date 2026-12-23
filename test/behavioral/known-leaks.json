@@ -1,51 +1,5 @@
 {
-  "leaks": [
-    {
-      "app": "workflow-instances/d",
-      "finding": "tenancy read Order GET /api/workflows/fulfil/instances",
-      "issue": "#6284"
-    },
-    {
-      "app": "workflow-instances/d",
-      "finding": "tenancy read workflow Fulfil GET /api/workflows/fulfil/instances",
-      "issue": "#6284"
-    },
-    {
-      "app": "workflow-instances/d",
-      "finding": "tenancy read workflow Fulfil GET /api/workflows/fulfil/instances/{id}",
-      "issue": "#6284"
-    },
-    {
-      "app": "principal-copy/d",
-      "finding": "tenancy read Note GET /api/workflows/acknowledge/instances",
-      "issue": "#6284"
-    },
-    {
-      "app": "registry-founded/d",
-      "finding": "tenancy read Member GET /api/workflows/record_invite/instances",
-      "issue": "#6284"
-    },
-    {
-      "app": "rule-params/d",
-      "finding": "mask read Product.cost POST /api/products/{id}/update",
-      "issue": "#7886"
-    },
-    {
-      "app": "inline-create-gate/d",
-      "finding": "gate write Badge POST /api/workflows/badging",
-      "issue": "#7891"
-    },
-    {
-      "app": "inline-create-gate/d",
-      "finding": "gate write Grant POST /api/workflows/granting",
-      "issue": "#7891"
-    },
-    {
-      "app": "tenancy-hierarchy/d",
-      "finding": "gate write Org POST /api/workflows/sign_up_child",
-      "issue": "#7891"
-    }
-  ],
+  "leaks": [],
   "declared": [
     {
       "app": "find-bypass/d",
@@ -91,11 +45,11 @@
   "refused": [
     {
       "model": "provenance-inputs",
-      "code": "loom.provenanced-mask-leak"
+      "code": "loom.mask-flow"
     },
     {
-      "model": "payload-copy",
-      "code": "loom.mask-flow"
+      "model": "service-operation-gate",
+      "code": "loom.domain-service-gated-operation"
     },
     {
       "model": "masked-exits",
@@ -103,7 +57,15 @@
     },
     {
       "model": "service-operation-gate",
-      "code": "loom.domain-service-gated-operation"
+      "code": "loom.domain-service-changes-aggregate"
+    },
+    {
+      "model": "payload-copy",
+      "code": "loom.mask-flow"
+    },
+    {
+      "model": "masked-copy",
+      "code": "loom.mask-flow"
     }
   ],
   "unlisted": [
@@ -114,6 +76,36 @@
     {
       "route": "GET /api/realtime/events",
       "why": "the browser event stream is runtime infrastructure outside the document"
+    },
+    {
+      "route": "POST /files",
+      "why": "the file upload is mounted outside the api and its document (#6280)"
+    },
+    {
+      "route": "GET /files/{key}",
+      "why": "the file download is mounted outside the api and its document (#6280)"
+    }
+  ],
+  "gaps": [
+    {
+      "what": "a comparison or a sum of masked values",
+      "why": "the answer holds none of the values it was computed from, so it carries no marker; only following the value at compile time can refuse it (#7879)"
+    },
+    {
+      "what": "a masked or foreign bool or enum",
+      "why": "its few values also occur by chance, so finding one proves nothing"
+    },
+    {
+      "what": "a count that includes another tenant's rows",
+      "why": "a count holds no value of a row"
+    },
+    {
+      "what": "an uploaded file that no row names",
+      "why": "nothing in the model says whose it is, so no caller is wrong to read it"
+    },
+    {
+      "what": "the frozen backends",
+      "why": "only a node app is booted"
     }
   ]
 }

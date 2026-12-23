@@ -16,7 +16,7 @@ const SRC = `
     aggregate Order {
       code: string
       operation lookup(): string or NotFound {
-        return NotFound { resource: code }
+        fail NotFound { resource: code }
       }
     }
   }

@@ -98,6 +98,7 @@ export const GUARDED_SOFT_KEYWORDS: readonly string[] = [
   // followed by a field NAMED one of them must not be swallowed.
   "check",
   "mask",
+  "exposed",
   "provenanced",
   "sensitive",
   "unchecked",

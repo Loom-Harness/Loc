@@ -44,10 +44,13 @@ import {
 } from "../../../ir/util/audit-history.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
-import { authModule, obsModule } from "../layout.js";
+import { ref } from "../../_imports/symbol.js";
+import { refType, tsNamed } from "../../_imports/ts.js";
+import { authModule, NODE_MODULES, obsModule } from "../layout.js";
 import { renderTsExpr } from "../render-expr.js";
 import { canonicalIsoExpr } from "../repository-wire-builder.js";
-import { historyRowOf, historyTableOf } from "./history-tables.js";
+import { TT } from "../ts-symbols.js";
+import { HISTORY_ROWS_OF, historyTableOf } from "./history-tables.js";
 
 /** Name of the per-aggregate row → wire-entry mapper emitted into the route
  *  file. */
@@ -301,6 +304,55 @@ export function renderHistoryEntryMapper(
   payloads: readonly PayloadIR[],
   agg: EnrichedAggregateIR,
 ): string {
+  return historyMapper(payloads, agg, {
+    head: `function ${historyMapperName(agg)}`,
+    returns: ": AuditEntry",
+    user: `import("${authModule("user-types")}").User`,
+    name: (n) => n,
+    result: (entry) => entry,
+  });
+}
+
+/** The same mapper as an exported serializer, for a serializer module
+ *  (`<aggregate>.history.wire.ts`): it masks for its caller already, and marks
+ *  the entry as such, so a route can answer it.  The text holds import markers
+ *  for `finalizeTsModule`. */
+export function renderHistoryWire(
+  payloads: readonly PayloadIR[],
+  agg: EnrichedAggregateIR,
+): string {
+  const history = (n: string) => tsNamed(NODE_MODULES.entityHistory, n);
+  return historyMapper(payloads, agg, {
+    head: `export function ${historyWireName(agg)}`,
+    returns: "",
+    user: TT.User,
+    name: (n) => (/^[A-Z]/.test(n) ? refType(history(n)) : ref(history(n))),
+    result: (entry) => `${ref(tsNamed(NODE_MODULES.wire, "wire"))}(${entry})`,
+  });
+}
+
+/** `employeeHistoryWire`. */
+const historyWireName = (agg: { name: string }): string => `${lowerFirst(agg.name)}HistoryWire`;
+
+/** Where a mapper stands: how it is declared, how it spells what it imports,
+ *  and what it does with the entry it built. */
+interface MapperForm {
+  readonly head: string;
+  readonly returns: string;
+  readonly user: string;
+  readonly name: (
+    n: "AuditHistoryRow" | "AuditFieldChange" | "auditSnapshotValue" | "auditValueChanged",
+  ) => string;
+  readonly result: (entry: string) => string;
+}
+
+function historyMapper(
+  payloads: readonly PayloadIR[],
+  agg: EnrichedAggregateIR,
+  form: MapperForm,
+): string {
+  const snapshotValue = form.name("auditSnapshotValue");
+  const valueChanged = form.name("auditValueChanged");
   // A `sensitive(…)` field's value is never in the snapshots: its entry is
   // the recorded name alone, with no values (`src/ir/plan/audit-snapshot.ts`).
   const tagged = new Set(auditSensitiveFields(agg));
@@ -318,12 +370,12 @@ export function renderHistoryEntryMapper(
     // inline rather than via a top-level import, matching how the mask-aware
     // response routes bind `__maskUser`.
     masked.length > 0
-      ? `function ${historyMapperName(agg)}(row: AuditHistoryRow, currentUser: import("${authModule("user-types")}").User | null): AuditEntry {`
-      : `function ${historyMapperName(agg)}(row: AuditHistoryRow): AuditEntry {`,
-    `  const changes: AuditFieldChange[] = [];`,
+      ? `${form.head}(row: ${form.name("AuditHistoryRow")}, currentUser: ${form.user} | null)${form.returns} {`
+      : `${form.head}(row: ${form.name("AuditHistoryRow")})${form.returns} {`,
+    `  const changes: ${form.name("AuditFieldChange")}[] = [];`,
     ...(tagged.size > 0
       ? [
-          `  const __sensitiveChanged = ((auditSnapshotValue(row.after, ${marker}) ?? auditSnapshotValue(row.before, ${marker}) ?? []) as string[]);`,
+          `  const __sensitiveChanged = ((${snapshotValue}(row.after, ${marker}) ?? ${snapshotValue}(row.before, ${marker}) ?? []) as string[]);`,
         ]
       : []),
   ];
@@ -331,9 +383,9 @@ export function renderHistoryEntryMapper(
     const keys = unmasked.map((f) => JSON.stringify(f.name)).join(", ");
     body.push(
       `  for (const key of [${keys}]) {`,
-      `    const before = auditSnapshotValue(row.before, key);`,
-      `    const after = auditSnapshotValue(row.after, key);`,
-      `    if (auditValueChanged(before, after)) changes.push({ field: key, before, after });`,
+      `    const before = ${snapshotValue}(row.before, key);`,
+      `    const after = ${snapshotValue}(row.after, key);`,
+      `    if (${valueChanged}(before, after)) changes.push({ field: key, before, after });`,
       `  }`,
     );
   }
@@ -358,16 +410,16 @@ export function renderHistoryEntryMapper(
             `    if (${changedNamed(f.name)}) changes.push({ field: ${JSON.stringify(f.name)}, before: null, after: null });`,
           ]
         : [
-            `    const before = auditSnapshotValue(row.before, ${JSON.stringify(f.name)});`,
-            `    const after = auditSnapshotValue(row.after, ${JSON.stringify(f.name)});`,
-            `    if (auditValueChanged(before, after))`,
+            `    const before = ${snapshotValue}(row.before, ${JSON.stringify(f.name)});`,
+            `    const after = ${snapshotValue}(row.after, ${JSON.stringify(f.name)});`,
+            `    if (${valueChanged}(before, after))`,
             `      changes.push({ field: ${JSON.stringify(f.name)}, before, after });`,
           ]),
       `  }`,
     );
   }
-  body.push(
-    `  return {`,
+  const entry = lines(
+    "{",
     `    auditId: row.auditId,`,
     // The audit trail's `at` is a `datetime` on the WIRE, so it takes the same
     // canonical RS-4 form every other wire datetime does — a bare
@@ -381,9 +433,9 @@ export function renderHistoryEntryMapper(
     `    actor: row.actor ?? null,`,
     `    correlationId: row.correlationId,`,
     `    changes,`,
-    `  };`,
-    `}`,
+    "  }",
   );
+  body.push(`  return ${form.result(entry)};`, "}");
   return lines(...body);
 }
 
@@ -401,42 +453,69 @@ export function historySelectStatement(
    *  operators in the importing module — the store read names them. */
   refs: { schema: string; and: string; eq: string },
 ): string[] {
-  if (historySource(agg) === "audit-entries") return auditEntriesSelect(agg, refs);
-  if (usingMikro) {
-    return [
-      `const __rows = await db.find(${historyRowOf("audit", context, agg.name)}, { targetType: ${JSON.stringify(agg.name)}, targetId: id }, { orderBy: { at: "asc" } });`,
-    ];
-  }
-  const table = historyTableOf("audit", context, agg.name, "schema");
-  return [
-    `const __rows = await db`,
-    `  .select()`,
-    `  .from(${table})`,
-    `  .where(and(eq(${table}.targetType, ${JSON.stringify(agg.name)}), eq(${table}.targetId, id)))`,
-    `  .orderBy(${table}.at);`,
-  ];
+  const entries = historySource(agg) === "audit-entries";
+  const typed = entries ? ": AuditHistoryRow[]" : "";
+  // The routes module imports the names of the `audit_records` read by hand.
+  const [first, ...rest] = historyRowsExpr(context, agg, usingMikro, {
+    ...(entries ? refs : { and: "and", eq: "eq", schema: "schema" }),
+    db: "db",
+    id: "id",
+    rows: HISTORY_ROWS_OF.audit,
+  });
+  return [`const __rows${typed} = ${first}`, ...rest];
 }
 
-/** A change-audited aggregate's history: the `change` entries of the row in
- *  the context's built-in `audit_entries` table, oldest first, as the rows the
- *  shared mapper diffs.  The entry's `commandId` is the operation id; the
- *  store keeps no correlation id.  Observers render on the drizzle save only
- *  (`loom.observe-persistence-unsupported` refuses MikroORM), so this read is
- *  drizzle's. */
-function auditEntriesSelect(
+/** How a module that reads history rows spells what the read names. */
+export interface HistoryReadSpelling {
+  readonly schema: string;
+  readonly and: string;
+  readonly eq: string;
+  readonly db: string;
+  /** The row's id, as text. */
+  readonly id: string;
+  /** The MikroORM row-entity lookup (`auditRecordRowOf`). */
+  readonly rows: string;
+}
+
+/** The read of one row's history as an expression over several lines, the last
+ *  one closing the statement. */
+export function historyRowsExpr(
+  context: string,
   agg: EnrichedAggregateIR,
-  refs: { schema: string; and: string; eq: string },
+  usingMikro: boolean,
+  { schema, and, eq, db, id, rows }: HistoryReadSpelling,
 ): string[] {
-  const table = `${refs.schema}.auditEntries`;
-  const { and, eq } = refs;
+  const type = JSON.stringify(agg.name);
+  // A change-audited aggregate's history: the `change` entries of the row in
+  // the context's built-in `audit_entries` table, as the rows the shared mapper
+  // diffs.  The entry's `commandId` is the operation id; the store keeps no
+  // correlation id.  Observers render on the drizzle save only
+  // (`loom.observe-persistence-unsupported` refuses MikroORM), so this read is
+  // drizzle's.
+  if (historySource(agg) === "audit-entries") {
+    const table = `${schema}.auditEntries`;
+    return [
+      "(",
+      `  await ${db}`,
+      `    .select()`,
+      `    .from(${table})`,
+      `    .where(${and}(${eq}(${table}.kind, ${JSON.stringify(CHANGE_KIND)}), ${eq}(${table}.targetType, ${type}), ${eq}(${table}.targetId, ${id})))`,
+      `    .orderBy(${table}.at)`,
+      `).map((r) => ({ auditId: r.id, operationId: r.commandId, action: r.action, actor: r.actor, before: r.before, after: r.after, at: r.at, correlationId: null }));`,
+    ];
+  }
+  if (usingMikro) {
+    return [
+      `await ${db}.find(${rows}.${context}.${agg.name}, { targetType: ${type}, targetId: ${id} }, { orderBy: { at: "asc" } });`,
+    ];
+  }
+  const table = historyTableOf("audit", context, agg.name, schema);
   return [
-    `const __rows: AuditHistoryRow[] = (`,
-    `  await db`,
-    `    .select()`,
-    `    .from(${table})`,
-    `    .where(${and}(${eq}(${table}.kind, ${JSON.stringify(CHANGE_KIND)}), ${eq}(${table}.targetType, ${JSON.stringify(agg.name)}), ${eq}(${table}.targetId, id)))`,
-    `    .orderBy(${table}.at)`,
-    `).map((r) => ({ auditId: r.id, operationId: r.commandId, action: r.action, actor: r.actor, before: r.before, after: r.after, at: r.at, correlationId: null }));`,
+    `await ${db}`,
+    `  .select()`,
+    `  .from(${table})`,
+    `  .where(${and}(${eq}(${table}.targetType, ${type}), ${eq}(${table}.targetId, ${id})))`,
+    `  .orderBy(${table}.at);`,
   ];
 }
 

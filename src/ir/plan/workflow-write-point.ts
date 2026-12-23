@@ -3,13 +3,13 @@
 // A workflow body writes once.  Its state row, every aggregate change it makes
 // and the outbox rows of its durable `emit`s commit together, in one
 // transaction, at the write point; nothing is written before it, so a failure
-// anywhere before the commit keeps nothing of the body's own.  What a body
-// sends joins that transaction (a `transactional` workflow) or only reads (a
-// query send).
+// anywhere before the commit keeps nothing of the body's own.  A command the
+// body sends into its own database joins that transaction.
 //
-// Two modes reach that one write:
+// Three modes reach that one write.  The keyword `transactional` picks the
+// last one; without it the body picks:
 //
-//   - `end` (a workflow without `transactional`): the body holds no
+//   - `end` (a body that sends no command into its database): the body holds no
 //     transaction.  It reads, decides and changes aggregates in memory; every
 //     write it reaches before its end — a created parent saved ahead of the
 //     loop that writes its children, the end of a loop iteration or branch
@@ -18,9 +18,16 @@
 //     rows in that order (so a parent still precedes its children), then the
 //     end saves, the audit rows, the state row, the lineage and the outbox
 //     rows, and commits.
+//   - `from-send` (a body that sends such a command): the sent handler writes
+//     where the body reaches the send, so the transaction opens there, at the
+//     first top-level statement that holds one, and the rest of the body runs
+//     in it.  The reads before it hold nothing.
 //   - `held` (a `transactional` workflow): the transaction is held from the
 //     body's first read, at the workflow's isolation level; the body's writes
-//     run in it where they are reached, and the write point is its commit.
+//     run in it where they are reached, and the write point is its commit.  A
+//     body that both sends a command and changes aggregates itself is held too,
+//     at the connection default: the handler must see the rows the body changed
+//     before the send.
 //
 // Either way the operations' events are buffered while the transaction is
 // open and dispatched once it has committed, and the workflow's non-durable
@@ -31,7 +38,8 @@ import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { parentFirstSaves } from "./workflow-parent-saves.js";
 import { type PostBodyStep, postBodySteps } from "./workflow-post-body.js";
 import { nestedSaveScopes } from "./workflow-saves.js";
-import { bodyIsolation, workflowRunsInTransaction } from "./workflow-transaction.js";
+import { type SendIR, sendsIn } from "./workflow-sends.js";
+import { bodyIsolation, sendsQuery } from "./workflow-transaction.js";
 
 /** One step from the write point on, in the order every backend runs it.
  *  `staged-writes` writes, in the order the body staged them, the rows an
@@ -41,11 +49,15 @@ export type WritePointStep = { readonly kind: "staged-writes" } | PostBodyStep;
 
 /** The one point where a workflow's command body writes. */
 export interface WritePoint {
-  /** `end`: one short transaction opened at the write point; `held`: the
-   *  transaction a `transactional` workflow holds from its first read. */
-  readonly transaction: "end" | "held";
-  /** The level a `held` transaction pins, or `undefined` for the connection
-   *  default.  An `end` transaction always runs at the connection default. */
+  /** `end`: one short transaction opened at the write point; `from-send`: one
+   *  opened at the statement `opensAt`; `held`: one held from the body's first
+   *  read. */
+  readonly transaction: "end" | "from-send" | "held";
+  /** `from-send` only: the index of the top-level statement the transaction
+   *  opens before. */
+  readonly opensAt?: number;
+  /** The level a `transactional` workflow pins, or `undefined` for the
+   *  connection default, at which every other body runs. */
   readonly level?: IsolationLevel;
   /** True when the body reaches a write before its end, which an `end` body
    *  stages for the write point. */
@@ -84,14 +96,29 @@ const WRITES = new Set<WritePointStep["kind"]>([
  *  context; `sys` resolves a `held` transaction's level from the context's
  *  state dataSource (without it only the workflow's own level is known).
  *  `durable` is the deployable's durable event set (`ChannelPlan.hostedDurable`);
- *  absent, the context's own durable channels decide the capture. */
+ *  absent, the context's own durable channels decide the capture.  `joins`
+ *  says whether a send lands in the body's own database; absent, every one
+ *  does. */
 export function workflowWritePoint(
   wf: WorkflowIR,
   ctx: BoundedContextIR,
   sys?: SystemIR,
   durable?: ReadonlySet<string>,
+  joins: (send: SendIR) => boolean = () => true,
 ): WritePoint {
-  if (workflowRunsInTransaction(wf, ctx)) {
+  const opensAt = wf.statements.findIndex((st) =>
+    sendsIn([st]).some((send) => !sendsQuery(send, ctx) && joins(send)),
+  );
+  const changesRows = wf.savesAtExit.length > 0 || bodyWritesBeforeEnd(wf);
+  if (!wf.transactional && opensAt >= 0 && !changesRows) {
+    return {
+      transaction: "from-send",
+      opensAt,
+      stages: false,
+      steps: postBodySteps(wf, ctx, true, durable),
+    };
+  }
+  if (wf.transactional || opensAt >= 0) {
     const level = bodyIsolation({ kind: "workflow", wf }, ctx, sys).level;
     return {
       transaction: "held",

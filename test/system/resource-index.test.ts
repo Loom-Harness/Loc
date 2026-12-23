@@ -120,6 +120,59 @@ describe("resource index: — validation", () => {
     expect(d.some((x) => x.code === "loom.resource-index-non-state")).toBe(true);
   });
 
+  // One field per storage mapping, on the root and on a part.
+  const stored = (index: string, shape = "") => `
+    system Shop {
+      subdomain Sales {
+        context Ordering has handlers {
+          valueObject Price { amount: int  currency: string }
+          aggregate Tag has crud { name: string }
+          aggregate Item has crud {
+            sku: string  price: Price  fees: Price[]  labels: string[]  tags: Tag id[]  tag: Tag id
+            contains lines: Line[]
+            entity Line { n: int  cost: Price }
+          }
+        }
+      }
+      api SalesApi has routes(of: Sales)
+      storage primarySql { type: postgres }
+      resource ordState { for: Ordering, kind: state, use: primarySql, ${shape} index: [${index}] }
+      deployable api { platform: node  contexts: [Ordering]  dataSources: [ordState]  serves: SalesApi  port: 3001 }
+    }
+  `;
+  const refused = async (source: string): Promise<string[]> =>
+    (await diags(source)).map((d) => {
+      expect(d.code).toBe("loom.resource-index-no-column");
+      expect(d.origin).toBeDefined();
+      return d.message.match(/references '([^']+)'/)![1]!;
+    });
+  const all = ["Item.sku", "Item.price", "Item.fees", "Item.labels", "Item.tags", "Item.tag"];
+  const parts = ["Line.n", "Line.cost"];
+
+  it.each([
+    ["relational", "", ["Item.price", "Item.fees", "Item.tags", "Line.cost"]],
+    ["embedded", "shape: { Item: embedded },", parts],
+    ["document", "shape: { Item: document },", [...all, ...parts]],
+  ])("refuses the fields with no column of their own (%s)", async (_shape, clause, expected) => {
+    expect(await refused(stored([...all, ...parts].join(", "), clause))).toEqual(expected);
+  });
+
+  it.each([
+    ["relational", "", ["Item.price", "Item.fees", "Item.tags", "Line.cost"]],
+    ["embedded", "shape: { Item: embedded },", parts],
+  ])("every entry it admits indexes a column the table has (%s)", async (_shape, clause, no) => {
+    const admitted = [...all, ...parts].filter((e) => !no.includes(e));
+    const sql = sqlOf(await generateSystemFiles(stored(admitted.join(", "), clause)));
+    const columns = new Map<string, Set<string>>();
+    for (const [, table, body] of sql.matchAll(/CREATE TABLE \S+\."(\w+)" \(\n([\s\S]*?)\n\);/g))
+      columns.set(table!, new Set([...body!.matchAll(/^\s+"(\w+)" /gm)].map((m) => m[1]!)));
+    const indexes = [...sql.matchAll(/CREATE INDEX "\w+" ON \S+\."(\w+)" \(([^)]*)\)/g)];
+    expect(indexes.length).toBeGreaterThanOrEqual(admitted.length);
+    for (const [, table, list] of indexes)
+      for (const [, column] of list!.matchAll(/"(\w+)"/g))
+        expect(columns.get(table!), `${table}.${column}`).toContain(column);
+  });
+
   it("accepts a well-formed single + composite + part index (no diagnostics)", async () => {
     const d = await diags(
       system(

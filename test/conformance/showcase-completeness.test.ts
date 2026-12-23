@@ -82,6 +82,11 @@ const ALLOWLIST = new Set<string>([
   // `implements <Cap>` is a removed spelling of `is <Cap>`, refused by
   // `loom.removed-implements`; a macro-applied capability carries no source text.
   "ImplementsDecl",
+  // The initial fill of a folded projection, and showcase.ddd holds no folded
+  // projection.  Covered by `test/language-corpus/surface/migration.ddd`,
+  // `test/system/migration-projection-fill.test.ts` and the migration-evolution
+  // e2e.  Draining it: #8011.
+  "ProjectionFill",
   // The removed `layout` and `menu { }` forms parse only to be refused
   // (`loom.removed-layout`, `loom.removed-menu`), so showcase.ddd never parses
   // their nodes (#7674).
@@ -101,13 +106,8 @@ const ALLOWLIST = new Set<string>([
   "LayoutEntry",
   "FrameClause",
   "SubframeClause",
-  // A workflow `send` (D-WORKFLOW-STEPS) is exercised on every backend by the
-  // corpus fixture workflow-send.ddd and its wire golden; the language half by
-  // test/ir/workflow-send.test.ts and the firing census.  `StepStmt` is refused
-  // (`loom.workflow-steps-later-version`), so no showcase can carry it.
-  "SendRhs",
-  "SendStmt",
-  "SendTarget",
+  // `StepStmt` is refused (`loom.workflow-steps-later-version`), so no showcase
+  // can carry it.
   "StepStmt",
   // The removed ui `channel` parameter parses only to be refused
   // (`loom.removed-ui-channel`).
@@ -370,6 +370,13 @@ const SHOWCASE_EXCLUDED_PRIMITIVES: ReadonlySet<string> = new Set([
   "Nav",
   "NavSection",
   "NavLink",
+  // InstanceView renders on React with the shadcn pack only.  Covered by the
+  // driven-primitive census and the `instance-view-ui` behavioral fixture.
+  "InstanceView",
+  // OrgSwitch renders on React with the shadcn pack only, in a tenancy with a
+  // membership.  Covered by `test/ir/org-switch.test.ts` and the `org-switch-ui`
+  // behavioral fixture.
+  "OrgSwitch",
 ]);
 
 describe("conformance: showcase.ddd completeness", () => {

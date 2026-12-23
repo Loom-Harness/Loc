@@ -37,7 +37,13 @@ import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { AUDIT_HISTORY_FIND } from "../../../util/audit-names.js";
 import { CAPABILITIES_TAG } from "../../../util/capability-tag.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
-import { camelId, opGetById, opHandler, opList, opOperation } from "../../../util/openapi-ids.js";
+import {
+  camelId,
+  listCallName,
+  opGetById,
+  opHandler,
+  opOperation,
+} from "../../../util/openapi-ids.js";
 import { PRINCIPAL_TYPE_NAME } from "../../../util/principal.js";
 import { PROVENANCE_VALUE_FIELD } from "../../../util/provenance-carrier.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
@@ -134,6 +140,15 @@ function removesRecordFromReads(op: Operation): boolean {
       s.value?.$type === "BoolLit" &&
       s.value.value === "true",
   );
+}
+
+/** The unnamed `destroy` (written, or added by `has crud`). */
+function hasCanonicalDestroy(agg: Aggregate): boolean {
+  return agg.members.some((m) => m.$type === "Destroy" && !m.name);
+}
+
+function softDeletes(agg: Aggregate): boolean {
+  return agg.members.some((m) => m.$type === "Operation" && removesRecordFromReads(m));
 }
 
 /** `scaffoldOperations` — scaffolds the Detail page's operation surface:
@@ -769,6 +784,9 @@ export function scaffoldDetailsParts(
      *  read as `SalesApi.getOrderById(id: id)`. */
     api?: string;
     withOperations?: boolean;
+    /** Offer the hard delete.  Set for a ui on the reference pair only: a
+     *  frozen target takes no new rendering. */
+    withDelete?: boolean;
   } = {},
 ): Array<{ name?: string; value: Expression }> {
   const slug = routeSegmentFor(agg.name);
@@ -786,6 +804,16 @@ export function scaffoldDetailsParts(
   const dataExtras: Expression[] = [...related];
   if (opts.withOperations && hasPublicOps)
     dataExtras.push(scaffoldOperations(agg, cellVar, opts.api));
+  // The hard delete the api serves (`DELETE /<plural>/{id}`).  A soft-deletable
+  // aggregate already offers its delete as an operation above, and a second
+  // button that destroys the row for good would sit beside it.
+  if (opts.withDelete && hasCanonicalDestroy(agg) && !softDeletes(agg))
+    dataExtras.push(
+      callExpr("DestroyForm", [
+        { name: "of", value: nameRefExpr(agg.name) },
+        { name: "testid", value: stringLit(`${slug}-destroy`) },
+      ]),
+    );
   const dataBody =
     dataExtras.length === 0
       ? card
@@ -1600,7 +1628,7 @@ export function scaffoldList(
   opts: {
     apiHandle?: string;
     /** The api the page reads through (`pages(of: [SalesApi])`): the list is
-     *  read as `SalesApi.allOrder(page: …, pageSize: …, sortKey: …, sortDir: …)`. */
+     *  read as `SalesApi.listOrders(page: …, pageSize: …, sortKey: …, sortDir: …)`. */
     api?: string;
     paged?: boolean;
     /** The column that names each row and links to its Detail page, in place
@@ -1772,7 +1800,7 @@ export function scaffoldList(
   // (`pageNum`, fixed pageSize 10, `sortKey`, `sortDir`) as the paged findAll's
   // query controls, so a page/sort change refetches the matching server page.
   const viaApi = (namedArgs: { name: string; value: Expression }[]): Expression =>
-    memberAccess(nameRefExpr(opts.api as string), camelId(opList(aggName)), {
+    memberAccess(nameRefExpr(opts.api as string), listCallName(aggName), {
       call: true,
       namedArgs,
     });

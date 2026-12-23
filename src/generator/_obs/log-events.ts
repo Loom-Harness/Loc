@@ -162,6 +162,14 @@ export const LogEvents = {
   // An inbound event reached an `on(...)` reactor but no persisted workflow
   // instance existed for its correlation key — the continuation is dropped
   // (channels.md drop+log policy).  `event_type` mirrors `event_dispatched`.
+  /** An event found no instance of its own org, while a row stored before
+   *  instances carried an org holds its correlation key: that row is not
+   *  resumed, so the event is dropped or starts a new instance. */
+  instanceUnresumed: {
+    event: "workflow_instance_unresumed",
+    level: "warn",
+    fields: ["workflow", "event_type", "key"],
+  },
   eventUnrouted: {
     event: "event_unrouted",
     level: "warn",
@@ -312,6 +320,9 @@ export const LogEvents = {
     fields: ["aggregate", "op", "error"],
   },
   internalError: { event: "internal_error", level: "error", fields: ["error", "status"] },
+  /** Boot, once: no key is set for the opaque ids of another tenant's actors in
+   *  a history, so those actors are hidden without one. */
+  historyPseudonymsOff: { event: "history_pseudonyms_off", level: "warn", fields: ["reason"] },
   /** The by-id read cache's store refused a call (`kind: cache`).  A read
    *  falls back to the database; a failed eviction leaves an entry that
    *  expires at its ttl. */

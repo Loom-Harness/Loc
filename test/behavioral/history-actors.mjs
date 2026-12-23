@@ -27,6 +27,16 @@
 //                member; a caller
 //                with none there (or one who left) is refused 403
 //
+// `history-actors-bare.ddd` is a tenancy that binds no membership, so nobody can
+// be named:
+//
+//   bare         another tenant's actor is an opaque id with their access
+//                reason, on the history route and in a query handler's answer;
+//                the tenant's own actor keeps the stored copy; the other tenant
+//                cannot read the trail
+//   no key       without HISTORY_PSEUDONYM_KEY the history still answers, that
+//                actor's id is null, and the app says so once when it loads
+//
 // Not a corpus `test e2e`: the pseudonym arm needs the `x-org-context` and
 // `x-access-reason` headers, which that vocabulary cannot send.
 //
@@ -225,22 +235,112 @@ export async function run() {
 `;
 }
 
-/** Generate the model, bundle the entry, run the checks; returns the checks. */
+function bareEntrySource(deplDir) {
+  return `
+${MIGRATOR_IMPORT}
+import { drizzle } from "drizzle-orm/pglite";
+import { PGlite } from "@electric-sql/pglite";
+import { createHmac } from "node:crypto";
+import * as schema from ${J(join(deplDir, "host/schema.ts"))};
+import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};
+
+const A1 = ${J(A1)}, B1 = ${J(B1)}, KEY = ${J(KEY)};
+const claims = (id, tenantId, email, staff = false) =>
+  Buffer.from(JSON.stringify({ id, tenantId, role: "admin", email, staff })).toString("base64");
+
+export async function run() {
+  process.env.HISTORY_PSEUDONYM_KEY = KEY;
+  const pglite = new PGlite();
+  let booted;
+  const checks = [];
+  const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
+  try {
+    const db = drizzle(pglite, { schema });
+    ${applyMigrationsStmt(deplDir)}
+    booted = await bootApp(db, { verifier: "dev-stub", infra: "in-process" });
+    const send = async (who, method, path, body, headers = {}) => {
+      const r = await booted.app.fetch(new Request("http://x" + path, {
+        method,
+        headers: { "content-type": "application/json", "x-dev-claims": who, ...headers },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      }));
+      const text = await r.text();
+      return { status: r.status, text, body: text ? JSON.parse(text) : null };
+    };
+    const carol = claims("carol", A1, "carol@a1.test");
+    const sam = claims("support-7f3", B1, "sam.support@b1.test", true);
+    const acct = (await send(carol, "POST", "/api/accounts", { label: "one" })).body.id;
+    const changed = await send(sam, "POST", "/api/accounts/" + acct + "/update", { label: "two" }, { "x-org-context": A1, "x-access-reason": "ticket-42" });
+
+    const id = "actor_" + createHmac("sha256", KEY).update(A1 + "\\u0000" + "support-7f3").digest("hex").slice(0, 24);
+    for (const path of ["/history", "/trail"]) {
+      const trail = await send(carol, "GET", "/api/accounts/" + acct + path);
+      const [own, foreign] = (trail.body ?? []).map((e) => e.actor);
+      check("bare: " + path + " shows another tenant's actor as an opaque id with their access reason",
+        changed.status < 300 && trail.status === 200 && trail.body.length === 2 &&
+          JSON.stringify(foreign) === JSON.stringify({ kind: "pseudonym", id, name: null, role: null, reason: "ticket-42" }),
+        { changed: changed.status, foreign });
+      const leaked = ["support-7f3", "sam.support", "carol@a1.test", B1].filter((s) => trail.text.includes(s));
+      check("bare: " + path + " holds nothing else of theirs, and nobody's email", leaked.length === 0, leaked);
+      check("bare: " + path + " keeps the stored copy of the tenant's own actor",
+        own?.id === "carol" && own.homeOrg === A1 && !("kind" in own), own);
+    }
+    delete process.env.HISTORY_PSEUDONYM_KEY;
+    const keyless = await send(carol, "GET", "/api/accounts/" + acct + "/history");
+    check("no key: the read answers, with the other tenant's actor hidden outright",
+      keyless.status === 200 && keyless.body.length === 2 && keyless.body[0].actor.id === "carol" &&
+        JSON.stringify(keyless.body[1].actor) === JSON.stringify({ kind: "pseudonym", id: null, name: null, role: null, reason: "ticket-42" }) &&
+        !keyless.text.includes("support-7f3") && !keyless.text.includes(B1), keyless);
+    const other = await send(sam, "GET", "/api/accounts/" + acct + "/history");
+    check("bare: the other tenant cannot read the trail", other.status === 404 && !other.text.includes("carol"), other);
+  } catch (err) {
+    check("bare: harness", false, err instanceof Error ? err.stack : String(err));
+  } finally {
+    await booted?.stop();
+    await pglite.close();
+  }
+  return checks;
+}
+`;
+}
+
+/** What the app logs about pseudonyms as it loads, without the key and with it. */
+function bootLogCheck(model, bundle) {
+  const said = (key) => {
+    const { HISTORY_PSEUDONYM_KEY: _, ...env } = process.env;
+    const out = execFileSync("node", ["-e", `await import(${J(pathToFileURL(bundle).href)})`, "--input-type=module"], {
+      cwd: HERE, encoding: "utf8", env: { ...env, LOG_LEVEL: "warn", ...(key ? { HISTORY_PSEUDONYM_KEY: key } : {}) },
+    });
+    return out.split("\n").filter((l) => l.includes('"history_pseudonyms_off"')).length;
+  };
+  const detail = { without: said(undefined), with: said(KEY) };
+  return { name: `no key: ${model} says once at start that pseudonyms are off`, ok: detail.without === 1 && detail.with === 0, detail };
+}
+
+/** Run the checks of both models; returns the checks. */
 export async function runHistoryActorChecks() {
+  return [
+    ...(await runModel("history-actors", entrySource)),
+    ...(await runModel("history-actors-bare", bareEntrySource)),
+  ];
+}
+
+/** Generate the model, bundle the entry, run the checks; returns the checks. */
+async function runModel(model, source) {
   const genDir = mkdtempSync(join(tmpdir(), "loom-history-actors-"));
-  const workDir = join(HERE, ".work", "history-actors");
+  const workDir = join(HERE, ".work", model);
   mkdirSync(workDir, { recursive: true });
   try {
-    const src = join(HERE, "history-actors.ddd");
+    const src = join(HERE, `${model}.ddd`);
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
     const deplDir = join(genDir, "d");
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, `bundle-${Date.now()}.mjs`);
-    writeFileSync(entry, entrySource(deplDir));
+    writeFileSync(entry, source(deplDir));
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
     process.env.LOG_LEVEL ??= "silent";
     const { run } = await import(pathToFileURL(bundle).href);
-    return await run();
+    return [...(await run()), bootLogCheck(model, bundle)];
   } finally {
     rmSync(genDir, { recursive: true, force: true });
   }

@@ -135,14 +135,14 @@ end
 
 A `private operation` is invoked from another op as a bare call — `recompute()` lowers to `this.recompute()` (TS/.NET/Java), `self._recompute()` (Python) and, on Elixir, to `record = __op_recompute(record)` against a module-local `defp __op_recompute/1` carrying the callee's body as a PURE struct transform (the caller's persist tail writes the columns it assigned). The public twin `recompute_order/2` is not used for this: it persists, and calling it mid-operation would commit a partial write inside the caller's optimistic-lock window. **One narrow refusal on Elixir:** a private operation whose body reads `currentUser` is rejected with `loom.vanilla-op-call-actor` — the helper takes no actor and the caller binds `current_user` only when its own body reads the principal, so the generated project would not compile. Move the `currentUser` read up into the routed operation.
 
-**No repository is in scope.** An operation is a single-aggregate state transition over state that is already loaded, so a body may not read another aggregate — `precondition Technician.get(assignTo).skills.contains(requiredSkill)` is `loom.repository-access-outside-workflow`. The rule covers every body that renders into domain code (`operation`, `create` / `destroy` and their `when` guards, `invariant`, `derived`, and `function` in both body forms), and it covers an aggregate of any context, not just this one. Loading another aggregate belongs to a [workflow](13-workflows.md), which owns the transaction and the loads — read there and pass the value in as a parameter:
+**No repository is in scope.** An operation is a single-aggregate state transition over state that is already loaded, so a body may not read another aggregate — `precondition Technician.get(assignTo).skills.contains(requiredSkill)` is `loom.repository-access-outside-workflow`. The rule covers every body that renders into domain code (`operation`, `create` / `destroy` and their `when` guards, `invariant`, `derived`, and `function` in both body forms), and it covers an aggregate of any context, not just this one. Loading another aggregate belongs to a [workflow](13-workflows.md), which owns the transaction and the loads — read there and pass the value in the command:
 
 ```ddd
 workflow assignJob {
   create(jobId: Job id, techId: Technician id) {
     let tech = Technician.get(techId)
     let job = Job.get(jobId)
-    job.assign(techId, tech.skills.contains(job.requiredSkill))
+    send AssignJobCommand { id: jobId, assignTo: techId, skilled: tech.skills.contains(job.requiredSkill) }
   }
 }
 ```
@@ -317,10 +317,10 @@ A sweep that loops over a list read and calls a `when`-gated operation on each r
 ```ddd
 operation close() when status == Resolved { status := Closed }   // on Ticket
 criterion Stale() of Ticket = this.age > 30
-workflow Sweep { create(n: int) {
+commandHandler Sweep(n: int) {
   let ts = Ticket.all(Stale(), page: { offset: n, limit: 100 })
   for t in ts { t.close() }        // suggestion: 'Stale' does not include 'status == Resolved'
-} }
+}
 ```
 
 `criterion StaleResolved() of Ticket = this.age > 30 && this.status == Resolved` carries the gate and is silent. Only a loop over a `let`-bound `Agg.all(<Criterion | Retrieval>)` is checked.
@@ -802,7 +802,7 @@ The full runnable example is [`examples/event-sourcing.ddd`](../../examples/even
 
 ## `return` — the exception-less outcome
 
-`operation foo(): X or Error { … return … }` declares an `or`-union return; instead of throwing, the body returns a designed-in outcome that the route translates — an error variant to an RFC-7807 status, a success variant to 200. Each `return` is tagged at lowering with the variant whose structural shape matches the returned value. An `error` with no stdlib status and no `httpStatus <Error> -> <code>` line on the serving `api` defaults to **500** and warns (`loom.unmapped-error-status`).
+`operation foo(): X or Error { … return … }` declares an `or`-union return; instead of throwing, the body answers a designed-in outcome that the route translates: `return` a success, answered 200, and [`fail`](#fail--the-declared-error) a declared error, answered at its RFC-7807 status. Each answer is tagged at lowering with the variant whose structural shape matches the returned value. An `error` with no stdlib status and no `httpStatus <Error> -> <code>` line on the serving `api` defaults to **500** and warns (`loom.unmapped-error-status`).
 
 ```ddd
 context Orders {
@@ -811,7 +811,7 @@ context Orders {
     status: Status
     operation place(): Order or NotAllowed {
       precondition status == Status.Draft
-      return NotAllowed { reason: "already placed" }
+      fail NotAllowed { reason: "already placed" }
     }
   }
 }
@@ -864,19 +864,58 @@ end
 
 A record variant flattens its fields beside `type` on the wire; a scalar variant wraps a `value`; a `none` variant is the bare `{ type: … }`. See [Payloads & unions](09-payloads-and-unions.md) for the union wire shape and `httpStatus` mapping.
 
-**A caller must handle the error case** (`loom.unhandled-result`, [D-FAILURE-MODEL](../decisions/D-FAILURE-MODEL.md)). An `or E` result whose `E` is an `error` is matched, returned through a caller whose own declared result admits it, or bound with `let` and read. A call statement and an unread `let` drop it, which in a workflow would answer 204 on the failure. There is no implicit propagation.
+**A caller must handle the error case** (`loom.unhandled-result`, [D-FAILURE-MODEL](../decisions/D-FAILURE-MODEL.md)). An `or E` result whose `E` is an `error` is matched, or bound with `let` and read. A call statement and an unread `let` drop it, which in a workflow would answer 204 on the failure. There is no implicit propagation: `return withdraw(amt)` is refused (`loom.return-error`), and each arm says `return` or `fail`.
 
 ```ddd
 operation withdraw(amt: money): Account or InsufficientCredit { … }
 operation drain(amt: money) { withdraw(amt) }                                   // loom.unhandled-result
-operation pay(amt: money): Account or InsufficientCredit { return withdraw(amt) } // OK — returned
+operation pay(amt: money): Account or InsufficientCredit {
+  let r = withdraw(amt)
+  match r { Account a => { return this }  InsufficientCredit e => { fail e } }  // OK: both outcomes answered
+}
+```
+
+## `fail` — the declared error
+
+`fail <Error> { … }` answers a declared `error`, and `fail v` answers one already bound (a `match` arm's binding). It is the only statement that does: `return` answers a success, and a `return` of an error, of a value `match` with an error leg, or of an unmatched "value or error" result is `loom.return-error`.
+
+A `fail` stops the body where it stands, and nothing the body did is kept. In a `commandHandler`, a `queryHandler` or a workflow `create` it may sit in an `if`, a `for`, an arm of a `match` other statements follow, or the `else` of the single-row `if let`:
+
+```ddd
+commandHandler DrainAll(cmd: DrainAll): bool or Refused {
+  let rows = Account.all(Named(cmd.prefix), page: { offset: 0, limit: 10 })
+  for a in rows {
+    if a.bal < 5 { fail Refused { reason: a.name } }   // the rows already drained are rolled back
+    a.deposit(-5)
+  }
+  return true
+}
 ```
 
 ```ts
-public pay(amt: Decimal): ({ type: "Account"; id: string; balance: Decimal; version: number } | { type: "InsufficientCredit"; available: Decimal }) {
-  return this.withdraw(amt);
-}
+// node — ledger/dispatch.ts
+await db.transaction(async (tx) => {
+  const accounts = new AccountRepository(tx, __deferred);
+  const rows = await accounts.runFindAllByNamed(cmd.prefix, { offset: 0, limit: 10 });
+  for (const a of rows) {
+    if (a.bal < 5) {
+      handlerResult = { type: "Refused", ...(({ reason: a.name }) as Record<string, unknown>) };
+      throw __rollback;
+    }
+    a.deposit(-5);
+    await accounts.save(a);
+  }
+  handlerResult = { type: "bool", value: true };
+});
 ```
+
+| Rule | Diagnostic |
+|---|---|
+| The value is a declared `error` | `loom.fail-not-error` |
+| The body's declared result names that error; a reaction (`on`, an event-started `create`) has no caller to answer | `loom.fail-undeclared` |
+| It is the last statement of its block | `loom.fail-unreachable` |
+
+`notFound` stays the statement for the standard 404. A frozen backend renders a `fail` in an operation or domain service, and one that is a handler's or workflow's last answer; a `fail` earlier in a handler or workflow body is refused there (`loom.target-frozen-unsupported`, `stmt:earlyFail@entry`).
 
 ## `match` — the statement form
 
@@ -887,7 +926,7 @@ public pay(amt: Decimal): ({ type: "Account"; id: string; balance: Decimal; vers
 
 It is refused (`loom.variant-match-placement`, phase ④) in the **pure** bodies — an event-sourced `apply` fold, a projection `on` fold and a `function` — which have no statement form of it: a fold is a straight-line state transition and a function computes a value, so the value form `let x = match r { … }` is the one that fits there ([D-FOR-IN-DOMAIN](../decisions/D-FOR-IN-DOMAIN.md)). Every variant of an `or`-union must be covered or an `else` supplied (`loom.match-non-exhaustive`).
 
-In a workflow or handler body an arm runs statements but does not `return`: the body answers once, after it has run (`loom.handler-return-not-last` / `loom.workflow-return-not-last` name the arm). Compute the answer with the value form and return it. An aggregate an arm binds and changes is saved at the end of that arm, the rule an `if let` branch follows.
+In a workflow or handler body an arm of a `match` other statements follow does not `return` (it may `fail`): the body answers once, after it has run (`loom.handler-return-not-last` / `loom.workflow-return-not-last` name the arm). Compute the answer with the value form and return it. An aggregate an arm binds and changes is saved at the end of that arm, the rule an `if let` branch follows.
 
 ```ddd
 context Sales {
@@ -1096,7 +1135,7 @@ Vue / Svelte / Angular / Feliz / Flutter emit the same try-match shape through t
 
 ## Handler bodies — `commandHandler` / `queryHandler`
 
-`[extern] commandHandler Name(params) [: Return] { … }` and `[extern] queryHandler Name(params): Return { … }` are context-level, application-layer handlers — the named entry points of a context, routable from an `api { route POST "/…" -> Ctx.Name }` body. Their body is the **workflow vocabulary** (`lower-workflow.ts`, see [Workflows](13-workflows.md#body-vocabulary)): `let x = Agg.get(id)` / a single non-nullable `find`, an optional read bound as `T?` (`let c = Agg.find(<Criterion>)`, `Agg.find(id)`, `findBy`, a `T?` find), `if let x = <optional read or binding> { … } else { … }`, a statement `match` over a union or `T?` value, an operation call on the binding, `Agg.remove(x)`, `precondition` / `requires`, `emit`, `return`. A loaded aggregate is saved automatically when an operation was invoked on it — you don't write the save. Gates: a non-`extern` handler needs a body (`loom.handler-missing-body`) and an `extern` one is bodyless `;` or holds only `requires` gates (`loom.extern-handler-has-body`); a parameter named `id` shadows the implicit entity id inside that handler, so `Order.get(id)` reads the parameter; an optional binding is not dereferenced until a null test or an `if let` narrows it (`loom.nullable-receiver`); a `queryHandler` may not mutate (`loom.query-handler-saves`) and a `commandHandler` touches one aggregate (`loom.command-handler-multi-aggregate`). A handler does not start a workflow by name, and neither does a workflow's `create` or `on` body (a `queryHandler` reads a workflow's instances with `W.instances()` / `W.instance(k)`, see [Workflows](13-workflows.md#body-vocabulary)): a caller starts a workflow by emitting an event the workflow's event-started `create(e: …) by …` reacts to, after the caller commits. A body that names a workflow is `loom.handler-starts-workflow`. A handler answers once, after its body has run, so its `return` is the last top-level statement — or the whole then-branch of a final `if let x = <lookup> { return x } else { …; notFound }`, the single-row read [`getHandler`](22-macros.md) emits; a `return` anywhere else is `loom.handler-return-not-last`. A `commandHandler` that ends in `return` declares its result type (`commandHandler H(…): T`); one without it is `loom.handler-return-untyped`. A `commandHandler` with no `return` declares none and answers 204 No Content.
+`[extern] commandHandler Name(params) [: Return] { … }` and `[extern] queryHandler Name(params): Return { … }` are context-level, application-layer handlers — the named entry points of a context, routable from an `api { route POST "/…" -> Ctx.Name }` body. Their body is the **workflow vocabulary** (`lower-workflow.ts`, see [Workflows](13-workflows.md#body-vocabulary)): `let x = Agg.get(id)` / a single non-nullable `find`, an optional read bound as `T?` (`let c = Agg.find(<Criterion>)`, `Agg.find(id)`, `findBy`, a `T?` find), `if let x = <optional read or binding> { … } else { … }`, a statement `match` over a union or `T?` value, an operation call on the binding, `Agg.remove(x)`, `precondition` / `requires`, `emit`, `return`, `fail`. A loaded aggregate is saved automatically when an operation was invoked on it — you don't write the save. Gates: a non-`extern` handler needs a body (`loom.handler-missing-body`) and an `extern` one is bodyless `;` or holds only `requires` gates (`loom.extern-handler-has-body`); a parameter named `id` shadows the implicit entity id inside that handler, so `Order.get(id)` reads the parameter; an optional binding is not dereferenced until a null test or an `if let` narrows it (`loom.nullable-receiver`); a `queryHandler` may not mutate (`loom.query-handler-saves`) and a `commandHandler` touches one aggregate (`loom.command-handler-multi-aggregate`). A handler does not start a workflow by name, and neither does a workflow's `create` or `on` body (a `queryHandler` reads a workflow's instances with `W.instances()` / `W.instance(k)`, see [Workflows](13-workflows.md#body-vocabulary)): a caller starts a workflow by emitting an event the workflow's event-started `create(e: …) by …` reacts to, after the caller commits. A body that names a workflow is `loom.handler-starts-workflow`. A handler answers once, after its body has run, so its `return` is the last top-level statement — or the whole then-branch of a final `if let x = <lookup> { return x } else { …; notFound }` (or `fail`), the single-row read [`getHandler`](22-macros.md) emits; a `return` anywhere else is `loom.handler-return-not-last`. A `commandHandler` that ends in `return` declares its result type (`commandHandler H(…): T`); one without it is `loom.handler-return-untyped`. A `commandHandler` with no `return` declares none and answers 204 No Content.
 
 ```ddd
 context Accounts {
@@ -1313,8 +1352,8 @@ Pick by *what the body must be allowed to touch*, not by what feels natural to w
 | aggregate `create` / `destroy` | Factory / terminator of the root | `create`: the new instance; `destroy`: nothing | One aggregate save | `POST /api/<aggs>` / `DELETE /api/<aggs>/{id}` | No | `create`: yes; `destroy`: no (body is `requires` only) | `create(total: int) { emit OrderPlaced { order: id } }` |
 | aggregate `apply` (`persistedAs: eventLog` only) | Pure fold of one emitted event into state | `this`; assignments and `let` only | None — runs when events are appended and replayed | No | No | No | `apply(e: OrderPlaced) { status := Status.Placed }` |
 | `function` (aggregate / entity / workflow / value object) | Reusable pure calculation | No | None | No | No | No | `function isDraft(): bool = status == Status.Draft` |
-| `domainService` `operation` | Cross-aggregate calculation or decision | Only the aggregates passed in, and only in the `mutating` tier | None — the calling orchestrator owns the commit | No | No | No | `operation withTax(base: int): int { return base + base.divTrunc(5) }` |
-| workflow `create` | Use-case that spans aggregates | Via aggregate operations (`:=` is rejected in the body) | Per save; one DB transaction with `transactional`; an event-triggered `create(e: X)` is one transaction | `POST /api/workflows/<wf>…` | Yes, anywhere; an effect inside a transaction gets the `loom.effect-in-transaction` suggestion | Yes (orchestration-level `emit`) | `create(target: Order id) by target { … }` |
+| `domainService` `operation` | Cross-aggregate calculation or decision | Nothing (it may read) | None | No | No | No | `operation withTax(base: int): int { return base + base.divTrunc(5) }` |
+| workflow `create` | Use-case that spans aggregates | Its own state; aggregates only through the commands it sends (`loom.workflow-changes-aggregate`) | One transaction over the whole block | `POST /api/workflows/<wf>…` | Yes, anywhere; an effect inside a transaction gets the `loom.effect-in-transaction` suggestion | Yes (orchestration-level `emit`) | `create(target: Order id) by target { … }` |
 | workflow `on(e: Event)` | React to an event (saga step) | As `create` | One transaction over the whole reaction | No — driven by the event | As `create` | Yes | `on(paid: PaymentReceived) by paid.order { … }` |
 | `commandHandler` | One-aggregate use-case without a workflow | One aggregate (`loom.command-handler-multi-aggregate`); save is implied | One transaction over the whole body | Only through an explicit `api { route … -> Ctx.Name }` | Yes; an effect gets the `loom.effect-in-transaction` suggestion | Yes | `commandHandler PlaceExistingOrder(orderId: Order id): Order { … }` |
 | `queryHandler` | One-aggregate read with a typed result | No (`loom.query-handler-saves`) | None | Only through an explicit `route` | Yes | No | `queryHandler GetOrder(orderId: Order id): Order { … }` |
@@ -1349,8 +1388,7 @@ system Shop {
       workflow checkout transactional {
         orderId: Order id
         create(target: Order id) by target {
-          let o = Order.get(target)
-          o.place()
+          send PlaceOrderCommand { id: target }
         }
       }
 

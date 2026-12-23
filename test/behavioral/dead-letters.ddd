@@ -33,12 +33,11 @@ system DeadLetterSys {
       workflow Fulfil {
         orderId: Order id
         create(e: OrderPlaced) by e.order {
-          let g = Gate.get(e.gate)
-          g.pass()
+          send PassGateCommand { id: e.gate }
         }
       }
       policy {
-        read Gate requires currentUser.permissions.contains(permissions.shop)
+        read Gate requires currentUser.isSystem || currentUser.permissions.contains(permissions.shop)
         read Order requires currentUser.permissions.contains(permissions.shop)
         write Order requires currentUser.permissions.contains(permissions.shop)
         read DeadLetter requires currentUser.permissions.contains(permissions.opsRead)

@@ -2,19 +2,19 @@ import { jsGlobal } from "../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import { tsTodayCalendarDate } from "../../../generator/typescript/codec-spelling.js";
 import { eventRowClassOf } from "../../../generator/typescript/emit/mikroorm.js";
-import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
-import { tsParamType } from "../../../generator/typescript/repository-document-builder.js";
+import { renderTsExpr, renderTsType } from "../../../generator/typescript/render-expr.js";
 import {
   eventToDataFn,
   rowToEventFn,
 } from "../../../generator/typescript/repository-eventsourced-builder.js";
-import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { T, T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
 import {
   eventSourcedWorkflows,
   foldedEventNames,
   stateZero,
   workflowStreamType,
 } from "../../../ir/plan/index.js";
+import { workflowInstanceRowScope } from "../../../ir/plan/route-scope.js";
 import type {
   EnrichedBoundedContextIR,
   EventIR,
@@ -79,7 +79,7 @@ function initialValueFor(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
     case "array":
       return "[]";
     case "id":
-      return `"" as ${tsParamType(z.type)}`;
+      return `"" as ${renderTsType(z.type)}`;
     default:
       return `""`;
   }
@@ -185,6 +185,14 @@ export function emitWorkflowFoldHelpers(
   const mikro = opts.usingMikro === true;
   const eventRow = eventRowClassOf(owner);
   const dbT = mikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof schema>`;
+  // The instance rows' scope: the column each stored event carries the
+  // starting org in, and each instance read filters on.
+  const rowScope = workflowInstanceRowScope(wf);
+  // The log is keyed by (stream type, stream id, version), so two orgs' streams
+  // of one correlation key differ in the stream id.  A stream written before
+  // the column existed keeps the bare key and no org.
+  const separator = JSON.stringify("\u001f");
+  const streamId = rowScope ? `tenant + ${separator} + key` : "key";
   const out: string[] = [];
 
   // State type — every saga state field (the correlation key + folded state).
@@ -192,7 +200,7 @@ export function emitWorkflowFoldHelpers(
   for (const f of wf.stateFields ?? []) {
     const opt = f.optional || f.type.kind === "optional";
     out.push(
-      `  ${f.name}${opt ? "?" : ""}: ${tsParamType(f.type.kind === "optional" ? f.type.inner : f.type)};`,
+      `  ${f.name}${opt ? "?" : ""}: ${renderTsType(f.type.kind === "optional" ? f.type.inner : f.type)};`,
     );
   }
   out.push(`};`);
@@ -217,7 +225,7 @@ export function emitWorkflowFoldHelpers(
     .filter((f) => !(f.optional || f.type.kind === "optional"))
     .map((f) =>
       f.name === corr
-        ? `${f.name}: key as ${tsParamType(f.type)}`
+        ? `${f.name}: key as ${renderTsType(f.type)}`
         : `${f.name}: ${initialValueFor(f.type, ctx)}`,
     );
   out.push(`function fold${T}(key: string, events: Events.DomainEvent[]): ${T}State {`);
@@ -233,23 +241,52 @@ export function emitWorkflowFoldHelpers(
     out.push(`async function load${T}Events(`);
     out.push(`  db: ${dbT},`);
     out.push(`  key: string,`);
+    // A scoped stream is one (org, key) pair's.
+    if (rowScope) out.push(`  tenant: string,`);
     out.push(`): Promise<Events.DomainEvent[]> {`);
     if (mikro) {
       out.push(`  const rows = await db.find(`);
       out.push(`    ${eventRow},`);
-      out.push(`    { streamType: "${streamType}", streamId: key },`);
+      out.push(
+        `    { streamType: "${streamType}", streamId: ${streamId}${rowScope ? `, ${rowScope.field}: tenant` : ""} },`,
+      );
       out.push(`    { orderBy: { version: "asc" } },`);
       out.push(`  );`);
     } else {
       out.push(`  const rows = await db`);
       out.push(`    .select()`);
       out.push(`    .from(${table})`);
+      const scoped = rowScope ? `, eq(${table}.${rowScope.field}, tenant)` : "";
       out.push(
-        `    .where(and(eq(${table}.streamType, "${streamType}"), eq(${table}.streamId, key)))`,
+        `    .where(and(eq(${table}.streamType, "${streamType}"), eq(${table}.streamId, ${streamId})${scoped}))`,
       );
       out.push(`    .orderBy(${table}.version);`);
     }
     out.push(`  return rows.map((r) => rowToEvent({ type: r.type, data: r.data }));`);
+    out.push(`}`);
+  }
+
+  // A stream written before the column existed keeps its bare key and no org.
+  // No load reads it; a reaction that finds nothing asks whether one is there.
+  const reacts =
+    (wf.subscriptions?.length ?? 0) > 0 ||
+    (wf.creates ?? []).some((c) => c.triggerKind === "event");
+  if (!opts.readOnly && rowScope && reacts) {
+    out.push(`async function hasUnscoped${T}Stream(db: ${dbT}, key: string): Promise<boolean> {`);
+    if (mikro) {
+      out.push(
+        `  return (await db.count(${eventRow}, { streamType: "${streamType}", streamId: key, ${rowScope.field}: null })) > 0;`,
+      );
+    } else {
+      out.push(`  const rows = await db`);
+      out.push(`    .select({ version: ${table}.version })`);
+      out.push(`    .from(${table})`);
+      out.push(
+        `    .where(and(eq(${table}.streamType, "${streamType}"), eq(${table}.streamId, key), ${TS.isNull}(${table}.${rowScope.field})))`,
+      );
+      out.push(`    .limit(1);`);
+      out.push(`  return rows.length > 0;`);
+    }
     out.push(`}`);
   }
 
@@ -258,18 +295,25 @@ export function emitWorkflowFoldHelpers(
   // event-sourced AGGREGATE's `_loadAll` group-fold.
   out.push(`async function loadAll${T}(`);
   out.push(`  db: ${dbT},`);
+  if (rowScope) out.push(`  tenants: string[],`);
   out.push(`): Promise<${T}State[]> {`);
   if (mikro) {
     out.push(`  const rows = await db.find(`);
     out.push(`    ${eventRow},`);
-    out.push(`    { streamType: "${streamType}" },`);
+    out.push(
+      `    { streamType: "${streamType}"${rowScope ? `, ${rowScope.field}: { $in: tenants }` : ""} },`,
+    );
     out.push(`    { orderBy: { streamId: "asc", version: "asc" } },`);
     out.push(`  );`);
   } else {
     out.push(`  const rows = await db`);
     out.push(`    .select()`);
     out.push(`    .from(${table})`);
-    out.push(`    .where(eq(${table}.streamType, "${streamType}"))`);
+    out.push(
+      rowScope
+        ? `    .where(and(eq(${table}.streamType, "${streamType}"), ${TS.inArray}(${table}.${rowScope.field}, tenants)))`
+        : `    .where(eq(${table}.streamType, "${streamType}"))`,
+    );
     out.push(`    .orderBy(${table}.streamId, ${table}.version);`);
   }
   out.push(`  const byStream = new Map<string, Events.DomainEvent[]>();`);
@@ -278,7 +322,8 @@ export function emitWorkflowFoldHelpers(
   out.push(`    list.push(rowToEvent({ type: r.type, data: r.data }));`);
   out.push(`    byStream.set(r.streamId, list);`);
   out.push(`  }`);
-  out.push(`  return [...byStream.entries()].map(([id, evs]) => fold${T}(id, evs));`);
+  const streamKey = rowScope ? `id.slice(id.indexOf(${separator}) + 1)` : "id";
+  out.push(`  return [...byStream.entries()].map(([id, evs]) => fold${T}(${streamKey}, evs));`);
   out.push(`}`);
 
   if (opts.readOnly) {
@@ -291,27 +336,29 @@ export function emitWorkflowFoldHelpers(
   out.push(`  db: ${dbT},`);
   out.push(`  key: string,`);
   out.push(`  events: Events.DomainEvent[],`);
+  if (rowScope) out.push(`  tenant: string,`);
   out.push(`): Promise<void> {`);
   out.push(`  if (events.length === 0) return;`);
   if (mikro) {
     out.push(
-      `  const prior = await db.find(${eventRow}, { streamType: "${streamType}", streamId: key });`,
+      `  const prior = await db.find(${eventRow}, { streamType: "${streamType}", streamId: ${streamId} });`,
     );
   } else {
     out.push(`  const prior = await db`);
     out.push(`    .select({ version: ${table}.version })`);
     out.push(`    .from(${table})`);
     out.push(
-      `    .where(and(eq(${table}.streamType, "${streamType}"), eq(${table}.streamId, key)));`,
+      `    .where(and(eq(${table}.streamType, "${streamType}"), eq(${table}.streamId, ${streamId})));`,
     );
   }
   out.push(`  let version = prior.reduce((m, r) => Math.max(m, r.version), 0);`);
   out.push(`  const rows = events.map((event) => ({`);
   out.push(`    streamType: "${streamType}",`);
-  out.push(`    streamId: key,`);
+  out.push(`    streamId: ${streamId},`);
   out.push(`    version: ++version,`);
   out.push(`    type: event.type,`);
   out.push(`    data: eventToData(event),`);
+  if (rowScope) out.push(`    ${rowScope.field}: tenant,`);
   out.push(`  }));`);
   if (mikro) {
     // `occurredAt` is NOT NULL on the entity and has no DB default (the drizzle
@@ -362,6 +409,7 @@ export function esHelperNames(wf: WorkflowIR): {
   loadAll: string;
   append: string;
   foldedSet: string;
+  hasUnscoped: string;
 } {
   const T = DOMAIN_NAMES.ts.type(wf.name);
   return {
@@ -369,6 +417,7 @@ export function esHelperNames(wf: WorkflowIR): {
     load: `load${T}Events`,
     loadAll: `loadAll${T}`,
     append: `append${T}Events`,
+    hasUnscoped: `hasUnscoped${T}Stream`,
     foldedSet: `${T}_FOLDED_EVENTS`,
   };
 }

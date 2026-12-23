@@ -35,6 +35,7 @@ export {
 } from "./deployable.js";
 export { checkDuplicateNames } from "./duplicates.js";
 export { checkEventStreamNames } from "./event-stream.js";
+export { checkFailStatements } from "./fail-statement.js";
 export { checkForeignNames } from "./foreign-names.js";
 export { checkFrames } from "./frame.js";
 export { checkGenericCarriers, checkSelfType } from "./generics.js";
@@ -67,7 +68,9 @@ export { checkRemovedForms } from "./removed-forms.js";
 export { checkRepoKeyLookups } from "./repo-key-lookup.js";
 export { checkRepoVerbs } from "./repo-verbs.js";
 export { checkReadGates } from "./repository.js";
+export { checkRepositoryNames } from "./repository-name.js";
 export { checkRequiresPlacement } from "./requires-placement.js";
+export { checkReservedMemberNames } from "./reserved-member-names.js";
 export { checkReservedAggregateVerbs, checkReservedBuiltinNames } from "./reserved-names.js";
 export { checkReservedTypeNames } from "./reserved-type-names.js";
 export { checkRoles } from "./roles.js";
@@ -86,6 +89,7 @@ export {
   checkTestBodyCallArgs,
 } from "./statements.js";
 export { checkStatementPlacement } from "./stmt-placement.js";
+export { checkStringPlaceholders } from "./string-interpolation.js";
 export {
   checkActionTypePosition,
   checkAggregate,
@@ -142,4 +146,5 @@ export {
 export { checkUnhandledResults } from "./unhandled-result.js";
 export { checkUnions } from "./unions.js";
 export { checkUseHandles } from "./use-handle.js";
+export { checkValueMenus } from "./value-menus.js";
 export { checkWorkflowExplicitSave } from "./workflow-explicit-save.js";

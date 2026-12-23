@@ -54,7 +54,7 @@ type UnrenderedKind = "send";
  *  (`LiveWorkflowStmtTarget`), so a kind added here needs no edit in a frozen
  *  backend; phase ⑦ refuses it on every frozen target, so the spine never asks
  *  a frozen table for it. */
-export type PostFreezeWorkflowKind = "with-org" | "with-user";
+export type PostFreezeWorkflowKind = "with-org" | "with-user" | "fail";
 
 /** The statement kinds no statement table renders: a read that stands only as
  *  the returned run of a `paged` queryHandler, whose route renders it with the
@@ -130,11 +130,9 @@ export interface WorkflowStmtTarget extends LeafPerKind<string[]> {
    *  for Hono/Python), so the target renders `st.entity` itself. */
   repoDelete(st: ByKind<"repo-delete">, indent: string): string[];
   resourceCall(st: ByKind<"resource-call">, indent: string): string[];
-  /** `Transfer.run(src, dst, amount)` — a bare orchestrator call into a
-   *  `domainService` operation (domain-services.md rev. 4, the `mutating`
-   *  tier).  Renders `st.call` (a `callKind: "domain-service"` Call) as a
-   *  statement; the aggregates it mutates persist via the workflow's exit-saves
-   *  (`savesAtExit`), not here. */
+  /** `Policy.check(order)` — a bare call into a `domainService` operation, run
+   *  for its guards.  Renders `st.call` (a `callKind: "domain-service"` Call) as
+   *  a statement. */
   domainServiceCall(st: ByKind<"domain-service-call">, indent: string): string[];
   /** `notFound` — end the body with the backend's not-found answer: raise the
    *  SAME error a `getById` miss raises, carrying `notFoundStmtDetail(st)` as
@@ -159,8 +157,8 @@ export interface WorkflowStmtTarget extends LeafPerKind<string[]> {
   /** Announces a domain operation the body performs (`observedOperation`): the
    *  lines the log and metric catalogs ask for, rendered at `indent`.  Present
    *  on a handler body, whose operations a derived route would announce; the
-   *  spine places them before or after the statement as the plan says. */
-  observe?(op: ObservedOperation, indent: string): string[];
+   *  spine places them before or after the statement `st` as the plan says. */
+  observe?(op: ObservedOperation, indent: string, st: WorkflowStmtIR): string[];
 
   /** The audit rows the statement owes (`auditedWrite`): the lines that precede
    *  it (a snapshot, a destroy's row) and the lines that follow it (the row of
@@ -335,7 +333,7 @@ function renderWorkflowStmt(
   const rendered = renderWorkflowStmtOwn(st, target, indent);
   const op = target.observe ? observedOperation(st) : undefined;
   const audited = target.audit?.(st, indent);
-  const announced = op ? target.observe!(op, indent) : [];
+  const announced = op ? target.observe!(op, indent, st) : [];
   const own = [
     ...(op?.announce === "before" ? announced : []),
     ...(audited?.before ?? []),
@@ -415,6 +413,8 @@ function renderWorkflowStmtOwn(
       return target.notFound(st, indent);
     case "send":
       return target.send ? target.send(st, indent) : unrendered(st);
+    case "fail":
+      return liveLeaf(target, "fail", st)(st, indent);
     case "with-org": {
       const live = liveLeaf(target, "withOrg", st);
       return live(st, indent, renderWorkflowStmts(st.body, target, indent + target.indentUnit));
@@ -576,8 +576,7 @@ export interface PipelineOptions {
 
 /** Does `st` always bind a name the chain can answer as its result?  The last
  *  such statement of a body is the result slot of a chain that answers its
- *  last binding.  A `domain-service-call` is absent on purpose: whether it
- *  binds depends on how the backend inlines it. */
+ *  last binding. */
 function bindsResult(st: WorkflowStmtIR): boolean {
   switch (st.kind) {
     case "factory-let":
@@ -589,6 +588,8 @@ function bindsResult(st: WorkflowStmtIR): boolean {
     case "projection-let":
     case "assign":
       return true;
+    case "send":
+      return st.result !== undefined;
     case "precondition":
     case "requires":
     case "emit":
@@ -602,9 +603,9 @@ function bindsResult(st: WorkflowStmtIR): boolean {
     case "if-let":
     case "if":
     case "variant-match":
-    case "send":
     case "with-org":
     case "with-user":
+    case "fail":
       return false;
     default: {
       const _exhaustive: never = st;
@@ -771,10 +772,11 @@ function lowerPipelineStmtOwn(
       return pagedRouteOnly(st);
     case "with-org":
     case "with-user":
+    case "fail":
       // The pipeline strategy renders only frozen targets; phase ⑦ refuses
       // post-freeze kinds there.
       throw new Error(
-        "workflow `with` reached a frozen backend emitter; phase ⑦ refuses it there (loom.target-frozen-unsupported)",
+        "a post-freeze workflow statement reached a frozen backend emitter; phase ⑦ refuses it there (loom.target-frozen-unsupported)",
       );
   }
 }

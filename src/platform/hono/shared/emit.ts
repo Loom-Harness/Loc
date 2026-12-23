@@ -33,6 +33,7 @@ import {
 } from "../../../ir/plan/index.js";
 import { observersRead } from "../../../ir/plan/observers.js";
 import { principalCopy, systemPrincipalIdValue } from "../../../ir/plan/principal-copy.js";
+import { readPorts } from "../../../ir/plan/read-port.js";
 import { foreignReferences } from "../../../ir/plan/ref-scope.js";
 import {
   handlersDeleteRows,
@@ -112,6 +113,10 @@ import {
   renderMikroEventSourcedRepository,
   renderMikroRepository,
 } from "../../../generator/typescript/emit/mikroorm.js";
+import {
+  type PortSourceRead,
+  renderReadPort,
+} from "../../../generator/typescript/emit/read-port.js";
 import { emitMikroSeeds, emitTypescriptSeeds } from "../../../generator/typescript/emit/seed.js";
 import {
   type OpFragment,
@@ -145,6 +150,7 @@ import {
   obsFile,
   obsModule,
   outboxFile,
+  repositoryModule,
   resourceFile,
   resourceModule,
   routesApiOf,
@@ -184,6 +190,7 @@ import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
+import { linkOnlyRoutes } from "../../../ir/plan/link-tenant.js";
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
@@ -287,7 +294,7 @@ import { DRIZZLE_CONNECTION_SETUP } from "./adapters/drizzle-persistence.js";
 import { layeredStyleAdapter } from "./adapters/layered-style.js";
 import { emitPortsRuntime } from "./adapters/ports-runtime.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
-import { emitAuthFiles } from "./auth-emit.js";
+import { actorIdField, emitAuthFiles } from "./auth-emit.js";
 import { asModule, renderContextBarrels, withReexports } from "./context-barrels.js";
 import { renderDatabasesModule } from "./databases-builder.js";
 import { raisesNotImplemented } from "./error-ladder.js";
@@ -297,6 +304,7 @@ import {
   buildExplicitRoutesFile,
   emitExternHandlerImpls,
 } from "./explicit-handlers-builder.js";
+import { buildFilesStore } from "./files-store-builder.js";
 import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
 import { buildInboxPurgeFile, buildProjectionsFile } from "./projection-builder.js";
@@ -1747,6 +1755,8 @@ export function generateTypeScriptForContexts(
   // Persistence-neutral since M-T6.23: the aggregation / raw-table
   // shapes read through the mikro QueryBuilder, and the repository-sourced shape
   // was adapter-neutral already (`synthProjectionFinds` emits the same find).
+  // The queries a read port runs for a projection of another database's context.
+  const portSources: PortSourceRead[] = [];
   if (merged.projections.some(isQueryTimeProjection)) {
     // Each projection's gathered read, resolved against the contexts that
     // declare its sources: the merged context has lost which context a
@@ -1765,8 +1775,12 @@ export function generateTypeScriptForContexts(
     };
     out.set(
       NODE_FILES.queryProjections,
-      buildQueryProjectionsFile(merged, usingMikro, readsOf, (p) =>
-        databaseOfContext(owningContextOf((c) => c.projections ?? [], p.name)),
+      buildQueryProjectionsFile(
+        merged,
+        usingMikro,
+        readsOf,
+        (p) => databaseOfContext(owningContextOf((c) => c.projections ?? [], p.name)),
+        portSources,
       ),
     );
   }
@@ -1822,6 +1836,28 @@ export function generateTypeScriptForContexts(
     const st = objStore ? storeType.get(objStore.storageName) : undefined;
     if (objStore && st) fileUpload = { resource: objStore.name, sourceType: st };
   }
+  if (fileUpload && system) {
+    const source = tenantSourceOf(system.sys, system.deployable);
+    const gate = orgContextPlan(system.sys, system.deployable.contextNames, source).gate;
+    const tenantMember = gate
+      ? "operatingOrg"
+      : source?.kind === "claim"
+        ? source.claim
+        : undefined;
+    out.set(
+      NODE_FILES.filesStore,
+      buildFilesStore({
+        contexts,
+        sys: system.sys,
+        ...fileUpload,
+        databaseOf: databaseOfContext,
+        usingMikro,
+        authRequired,
+        ...(authRequired && tenantMember ? { tenantMember } : {}),
+        principalHasId: authRequired && !!system.sys.user && !!actorIdField(system.sys.user),
+      }),
+    );
+  }
   // The by-id read cache (`src/ir/plan/cache.ts`): one module per deployable,
   // imported by `host/app.ts` so its eviction wraps every repository.
   const cachedReads = system
@@ -1840,6 +1876,7 @@ export function generateTypeScriptForContexts(
     renderHttpIndex(merged, {
       systemTables,
       ...(databases ? { severalDatabases: true } : {}),
+      ...(system && !system.migrations?.length ? { noMigrator: true } : {}),
       ...(system && usesTestClock(system.sys)
         ? { testClock: { timerTables: claimedTimerTables(system, systemTables) } }
         : {}),
@@ -1858,6 +1895,8 @@ export function generateTypeScriptForContexts(
         ? { tenantPath: true }
         : {}),
       persistence: usingMikro ? "mikroorm" : "drizzle",
+      // The condition `emitTypescriptMigrations` runs on, below.
+      checkSchema: !!(system?.migrations && system.migrations.length > 0),
       explicitRouters,
       fileUpload,
       // The outbox tier (channels.md "Event routing"): durable events are
@@ -1969,15 +2008,16 @@ export function generateTypeScriptForContexts(
   // Aggregates whose drizzle repository (or polymorphic base reader) calls a
   // generated scope helper — pooled into `db/read-scopes.ts` below.
   const scopeSpecs: ReadScopeSpec[] = [];
-  // The references into another hosted context a save checks: the producer's
-  // context shares the writer's storage here (`foreignReferences`).
+  // The references into another hosted context a save checks
+  // (`foreignReferences`): on the writer's storage by a probe in its own
+  // transaction, on another one through the producer's read port.
   const sysContexts = system.sys.subdomains.flatMap((sd) => sd.contexts);
   const foreignProbesFor = (
     agg: EnrichedAggregateIR,
     ctx: EnrichedBoundedContextIR,
   ): ForeignProbe[] =>
     foreignReferences(agg, ctx, sysContexts, { sys: system.sys, dep: system.deployable })
-      .filter((ref) => ref.reach === "checked")
+      .filter((ref) => ref.reach === "checked" || ref.reach === "port")
       .flatMap((ref) => {
         const producer = contexts.find((c) => c.name === ref.context);
         const target = producer?.aggregates.find((a) => a.name === ref.target);
@@ -1987,6 +2027,19 @@ export function generateTypeScriptForContexts(
   // that org by the aggregate, checked and dispatched there by its save.
   const crossOrgOf = (agg: EnrichedAggregateIR): ReadonlySet<StmtIR> =>
     system ? aggregateCrossOrgEmits(system.sys, agg) : new Set();
+  // The read port of each context another database's context reads.
+  const readsInProcess = (agg: EnrichedAggregateIR): boolean =>
+    agg.persistedAs === "eventLog" ||
+    effectiveSavingShape(agg, resolveDataSource(agg)) === "document";
+  // `readPorts` finds none on a deployable with one database.
+  const ports = databases ? readPorts(contexts, { sys: system.sys, dep: system.deployable }) : [];
+  for (const port of ports) {
+    const database = databaseOfContext(port.context.name)!;
+    out.set(
+      contextFiles(port.context.name).readPort,
+      renderReadPort(port, portSources, { database, usingMikro, inProcess: readsInProcess }),
+    );
+  }
   for (const ctx of contexts) {
     // Scaffold-once impl modules for any extern commandHandler / queryHandler.
     // No-op (byte-identical) for a context with none.
@@ -2256,7 +2309,14 @@ export function generateTypeScriptForContexts(
         ctx.name,
         "drizzle-repository",
         base.name,
-        buildTpcBaseReaderFile(base, concretes, read, masked, usingMikro ? "mikroorm" : "drizzle"),
+        buildTpcBaseReaderFile(
+          base,
+          concretes,
+          ctx,
+          read,
+          masked,
+          usingMikro ? "mikroorm" : "drizzle",
+        ),
         base.origin,
         baseConstruct,
       );
@@ -2282,6 +2342,7 @@ export function generateTypeScriptForContexts(
       anonymousRoutes(surface),
       membershipRoleExemptRoutes(surface, system.sys),
       tenantSourceOf(system.sys, system.deployable),
+      linkOnlyRoutes(system.sys.apis, contexts, system.sys.subdomains).map((r) => r.path),
     );
   }
   // The OTel `service.name` resource attribute default — the deployable's
@@ -2505,6 +2566,7 @@ export function generateTypeScriptForContexts(
         valueObjectPool(merged),
         authRequired,
         orglessEventNames(system.sys),
+        chPlan?.outboxEvents,
       ),
     );
   }
@@ -2533,8 +2595,14 @@ export function generateTypeScriptForContexts(
   // dependency follows the invariant that matters — an emitted module imports
   // it ⇒ `package.json` declares it — rather than a second IR predicate that
   // would have to re-derive every expression site the renderers reach.
+  // The shared schema module follows its importers the same way: money can reach
+  // a wire schema through a position `contextUsesMoney` does not walk (a
+  // workflow or handler parameter).
+  const importsMoneySchema = [...out.values()].some((c) => c.includes("import { moneySchema }"));
   const projectImportsDecimalJs =
-    projectUsesMoney || [...out.values()].some((c) => c.includes('from "decimal.js"'));
+    projectUsesMoney ||
+    importsMoneySchema ||
+    [...out.values()].some((c) => c.includes('from "decimal.js"'));
   out.set(
     "package.json",
     projectPackageJson(pins, {
@@ -2560,7 +2628,7 @@ export function generateTypeScriptForContexts(
   // shapes (today: `moneySchema`).  Emitted only when something in
   // the project uses money so non-money projects' tsc surface stays
   // identical.
-  if (projectUsesMoney) {
+  if (projectUsesMoney || importsMoneySchema) {
     out.set(NODE_FILES.libSchemas, LIB_SCHEMAS_MONEY_TS);
   }
   out.set("tsconfig.json", projectTsconfigJson(!!sourcemap));
@@ -3172,10 +3240,16 @@ interface ProjectEntryConfig {
      *  a membership admits the switch on this deployable. */
     readonly memberSql?: string;
     /** The tenancy has no claim (every deployable names the org by header or
-     *  path): the registry's self-scope keys on the operating org, the very
-     *  value the gate decides, so the gate reads the row without it and a
-     *  membership admits the switch. */
+     *  path) and this deployable checks the caller's membership: the registry's self-scope keys
+     *  on the operating org, the very value the gate decides, so the gate reads
+     *  the row without it and `membershipRoleMiddleware` refuses a non-member.
+     *  Without a membership this stays unset: dropping the self-scope would
+     *  admit every signed-in caller to every org. */
     readonly claimless?: boolean;
+    /** The registry is stored `shape: document`: its read scope is evaluated in
+     *  its repository, so the gate reads the row through that
+     *  (`registryRepositoryRead`). */
+    readonly document?: boolean;
     /** MikroORM's spelling of that bypass: the `filters:` option switching the
      *  registry's tenancy filter off. */
     readonly mikroFilters?: string;
@@ -3207,9 +3281,27 @@ function hostedOrgRegistry(sys: SystemIR, dep: DeployableIR): ProjectEntryConfig
   return {
     name: plan.registry.name,
     tableSql,
+    ...(plan.registry.savingShape === "document" ? { document: true } : {}),
     ...(member ? { memberSql: activeMembershipSql(sys, member) } : {}),
-    ...(sys.tenancy?.claimField === "" ? claimlessGate(sys, plan.registry.name) : {}),
+    // The registry's self-scope is dropped only where
+    // `membershipRoleMiddleware` runs behind the gate and refuses a
+    // non-member.  With none, the registry's own scope stands, so only a
+    // registry rung admits a named org.
+    ...(sys.tenancy?.claimField === "" && hostedMembershipRole(sys, dep.contextNames)
+      ? claimlessGate(sys, plan.registry.name)
+      : {}),
   };
+}
+
+/** The gate's read of a registry whose repository evaluates its read scope, as
+ *  the caller: the registry's own rules admit the org.  Without a claim the
+ *  self-scope admits none, so only a registry rung does; a membership, the
+ *  other admission, reads the registry in SQL and is refused on a document
+ *  (`loom.exists-unsupported`). */
+function registryRepositoryRead(name: string, usingMikro: boolean): string {
+  const repository = ref(tsNamed(repositoryModule(name), `${name}Repository`));
+  const handle = usingMikro ? "db" : "(handle ?? db) as typeof db";
+  return `(await new ${repository}(${handle}, ${T.NoopDomainEventDispatcher}).findById(${T.Ids}.${name}Id(org))) !== null`;
 }
 
 /** The claimless gate's registry read: no self-scope, in both ORMs' spelling. */
@@ -3374,9 +3466,11 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     : (() => {
         const reg = cfg.orgRegistry;
         const table = lowerFirst(plural(reg.name));
-        const canRead = usingMikro
-          ? `(await db.fork().findOne(${ref(tsNamed(barrel("entities"), `${reg.name}Row`))}, { id: org }${reg.mikroFilters ? `, { ${reg.mikroFilters} }` : ""})) !== null`
-          : `(await ((handle ?? db) as typeof db).select({ id: ${T.schema}.${table}.id }).from(${T.schema}.${table}).where(${T.and}(${T.eq}(${T.schema}.${table}.id, org), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName({ name: reg.name })))}(${reg.claimless ? '{ ignoring: ["tenancy"] }' : ""}))).limit(1)).length > 0`;
+        const canRead = reg.document
+          ? registryRepositoryRead(reg.name, usingMikro)
+          : usingMikro
+            ? `(await db.fork().findOne(${ref(tsNamed(barrel("entities"), `${reg.name}Row`))}, { id: org }${reg.mikroFilters ? `, { ${reg.mikroFilters} }` : ""})) !== null`
+            : `(await ((handle ?? db) as typeof db).select({ id: ${T.schema}.${table}.id }).from(${T.schema}.${table}).where(${T.and}(${T.eq}(${T.schema}.${table}.id, org), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName({ name: reg.name })))}(${reg.claimless ? '{ ignoring: ["tenancy"] }' : ""}))).limit(1)).length > 0`;
         return [
           "",
           "// The operating-scope switch gate reads the tenancy registry: `canRead`",

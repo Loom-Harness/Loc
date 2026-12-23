@@ -121,7 +121,9 @@ const UI_WITNESSES: Readonly<Record<RefusableUiConstruct, (framework: string) =>
   "form:payload-array-param@workflow-form": (fw) =>
     ownedWitness(fw, {
       contextExtra: `payload Line { sku: string  qty: int }
-      workflow Place { create(lines: Line[]) { let c = Customer.create(name: "x") } }`,
+      workflow Place { create(lines: Line[]) { send NewCustomer { name: "x" } } }
+      command NewCustomer { name: string }
+      commandHandler NewCustomer(cmd: NewCustomer) { let c = Customer.create(name: cmd.name) }`,
       body: `WorkflowForm { runs: Place }`,
     }),
   "stmt:match-await-standard-op@action": (fw) =>
@@ -409,7 +411,7 @@ system W {
       workflow touchLedgers transactional {
         create() {
           let rows = Ledger.all(AnyLedger, page: { offset: 0, limit: 50 })
-          for l in rows { l.touch() }
+          for l in rows { send TouchLedgerCommand { id: l.id } }
         }
       }
       policy { deny write on Ledger }
@@ -570,7 +572,7 @@ system S {
     aggregate Sale has crud { label: string }
     workflow record { create(org: Orgs.Org id, label: string) {
       let o = orgs.getOrgById(org)
-      let s = Sale.create(label: o.name + ":" + label) } } } }
+      send CreateSaleCommand { label: o.name + ":" + label } } } } }
   api NetApi has routes(of: Net)
   api ShopApi has routes(of: Shop)
   storage pg { type: postgres }
@@ -590,7 +592,7 @@ system T {
   subdomain Down { context Billing has handlers {
     aggregate Cut has crud { at: datetime }
     workflow OnTick { run: Clock.Run id
-      create(t: Clock.Tick) by t.run { let c = Cut.create(at: t.at) } } } }
+      create(t: Clock.Tick) by t.run { send CreateCutCommand { at: t.at } } } } }
   api ClockApi has routes(of: Up)
   api BillApi has routes(of: Down)
   storage pg { type: postgres }
@@ -711,23 +713,6 @@ system M {
       `valueObject Amount { value: int  invariant value >= 0 }
       valueObject Discount { cap: Amount }
       aggregate Thing has crud { label: string  discount: Discount }`,
-    ), // A mutating call whose `T or E` result is bound with `let` and matched.
-  "call:bound-mutating@entry-body": (platform) =>
-    ledgerWitness(
-      platform,
-      `domainService Move {
-        operation run(a: Account, amt: int): int or Insufficient {
-          let r = a.withdraw(amt)
-          return r
-        }
-      }
-      workflow Pay {
-        create(id: Account id, amt: int) {
-          let a = Account.get(id)
-          let r = Move.run(a, amt)
-          match r { int n => { } Insufficient e => { } }
-        }
-      }`,
     ),
   // A transactional workflow that sends a command (D-WORKFLOW-STEPS).
   "stmt:send@workflow-body": (platform) =>
@@ -1081,19 +1066,17 @@ describe("loom.target-unsupported — the check reads the table, and every detec
           .filter((ctx) => d.contextNames.includes(ctx.name))
           .flatMap((ctx) => BACKEND_DETECTORS[c](ctx, sys, d)),
       );
-      // The witness's own use, plus the scaffolded command handlers the api's
-      // `routes(of: <Subdomain>)` writes for its aggregate: each loads a held
-      // row and mutates it under the witness's `deny write`.
-      const scaffoldedUses = c === "effect:mutate-held-row@command-body" ? 3 : 0;
-      expect(uses.length, `${c}'s detector misses its witness`).toBe(1 + scaffoldedUses);
+      // The witness's own use; for a held row, each scaffolded command handler
+      // of the aggregate (touch, update, destroy) loads one and changes it
+      // under the witness's `deny write`.
+      const expected = c === "effect:mutate-held-row@command-body" ? 3 : 1;
+      expect(uses.length, `${c}'s detector misses its witness`).toBe(expected);
       const diags: Parameters<typeof validateTargetCapabilities>[1] = [];
       validateTargetCapabilities(sys, diags, {
         ui: () => ({ verdict: "supported" }),
         backend: (_p, k) => (k === c ? refuseAll.backend() : undefined),
       });
-      expect(diags.map((d) => d.code)).toEqual(
-        Array(1 + scaffoldedUses).fill("loom.target-unsupported"),
-      );
+      expect(diags.map((d) => d.code)).toEqual(Array(expected).fill("loom.target-unsupported"));
     });
   }
 

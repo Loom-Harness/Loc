@@ -68,11 +68,7 @@
       "method": "GET",
       "path": "/api/workflows/member_erase_everywhere/instances",
       "status": 200,
-      "body": [
-        {
-          "erasure": "<uuid>"
-        }
-      ]
+      "body": []
     },
     {
       "seq": 6,
@@ -97,9 +93,14 @@
       "seq": 7,
       "method": "GET",
       "path": "/api/workflows/member_erase_everywhere/instances/{id}",
-      "status": 200,
+      "status": 404,
       "body": {
-        "erasure": "<uuid>"
+        "code": "problem.not-found",
+        "detail": "MemberEraseEverywhere {id} not found",
+        "instance": "/api/workflows/member_erase_everywhere/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
       }
     },
     {
@@ -178,15 +179,9 @@
       "status": 200,
       "body": [
         {
-          "email": "Hana@X.test",
-          "id": "<volatile:key>",
-          "invitedAt": null,
-          "name": "",
+          "name": null,
           "org": "acme",
-          "role": "clerk",
-          "rowVersion": 1,
-          "status": "active",
-          "user": "hana"
+          "role": "clerk"
         }
       ]
     },
@@ -399,15 +394,9 @@
       "status": 200,
       "body": [
         {
-          "email": "dave@x.test",
-          "id": "<volatile:key>",
-          "invitedAt": null,
-          "name": "",
+          "name": null,
           "org": "acme",
-          "role": "clerk",
-          "rowVersion": 1,
-          "status": "active",
-          "user": "dave"
+          "role": "clerk"
         }
       ]
     },
@@ -636,26 +625,14 @@
       "status": 200,
       "body": [
         {
-          "email": "bob@x.test",
-          "id": "<volatile:key>",
-          "invitedAt": null,
-          "name": "",
+          "name": null,
           "org": "acme",
-          "role": "clerk",
-          "rowVersion": 1,
-          "status": "active",
-          "user": "bob"
+          "role": "clerk"
         },
         {
-          "email": "bob@x.test",
-          "id": "<volatile:key>",
-          "invitedAt": null,
-          "name": "",
+          "name": null,
           "org": "globex",
-          "role": "owner",
-          "rowVersion": 1,
-          "status": "active",
-          "user": "bob"
+          "role": "owner"
         }
       ]
     },
@@ -666,15 +643,9 @@
       "status": 200,
       "body": [
         {
-          "email": "eve@x.test",
-          "id": "<volatile:key>",
-          "invitedAt": null,
-          "name": "",
+          "name": null,
           "org": "acme",
-          "role": "owner",
-          "rowVersion": 1,
-          "status": "active",
-          "user": "eve"
+          "role": "owner"
         }
       ]
     },
@@ -708,15 +679,9 @@
       "status": 200,
       "body": [
         {
-          "email": "nina@x.test",
-          "id": "<volatile:key>",
-          "invitedAt": null,
-          "name": "",
+          "name": null,
           "org": "globex",
-          "role": "clerk",
-          "rowVersion": 1,
-          "status": "active",
-          "user": "nina"
+          "role": "clerk"
         }
       ]
     },
@@ -1027,15 +992,9 @@
       "status": 200,
       "body": [
         {
-          "email": "gus@x.test",
-          "id": "<volatile:key>",
-          "invitedAt": null,
-          "name": "",
+          "name": null,
           "org": "acme",
-          "role": "clerk",
-          "rowVersion": 1,
-          "status": "active",
-          "user": "gus"
+          "role": "clerk"
         }
       ]
     },

@@ -37,9 +37,9 @@ import {
   JAVA_LIBRARY_TYPE_NAMES,
   PYTHON_WIRE_MODEL_SUFFIX,
 } from "../../../util/unspellable-type-names.js";
-import { maskLaunderingEvents } from "../../enrich/mask-taint.js";
 import { isTenantScopedStream, streamTenancyFor } from "../../enrich/stream-tenancy.js";
 import { cacheStoragesOf } from "../../plan/cache.js";
+import { maskedStores } from "../../plan/mask-stores.js";
 import { admittedReferences, foreignReferences } from "../../plan/ref-scope.js";
 import { savePreconditionsOf } from "../../plan/save-preconditions.js";
 import {
@@ -79,7 +79,7 @@ import {
   opSelfCallHits,
   unvalidatedInvariants,
 } from "./backend-syntax-checks.js";
-import { boundMutatingCalls, callText, expectedFailureEntryPoints } from "./call-result-checks.js";
+import { expectedFailureEntryPoints } from "./call-result-checks.js";
 import { documentResidue } from "./datasource-checks.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { matchArmShapeRefusals } from "./elixir-match-stmt-checks.js";
@@ -236,7 +236,9 @@ function tenantOwnedReferenceUses(
   const contexts = sys?.subdomains.flatMap((sd) => sd.contexts) ?? [];
   const foreign = (agg: AggregateIR) =>
     sys && d && factsFor(d.platform)?.frozen === false
-      ? foreignReferences(agg, ctx, contexts, { sys, dep: d }).filter((r) => r.reach === "checked")
+      ? foreignReferences(agg, ctx, contexts, { sys, dep: d }).filter(
+          (r) => r.reach === "checked" || r.reach === "port",
+        )
       : [];
   const probed = (agg: AggregateIR) => [
     ...admittedReferences(agg, ctx.aggregates),
@@ -518,12 +520,6 @@ export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetecto
     }
     return out;
   },
-  "call:bound-mutating@entry-body": (ctx) =>
-    boundMutatingCalls(ctx).map(({ where, st }) => ({
-      what: `${where}: \`let ${st.result.name} = ${callText(st)}(…)\``,
-      source: `${ctx.name}/${where}`,
-      origin: st.origin,
-    })),
   "return:expected-failure@entry-point": (ctx) =>
     expectedFailureEntryPoints(ctx).map(({ where }) => ({
       what: `${where} answering an expected failure`,
@@ -648,18 +644,15 @@ function opSelfCalls(ctx: BoundedContextIR, kind: OpSelfCallHit["kind"]): Constr
     }));
 }
 
-/** Where each owned mask-sink construct meets: the channel events carrying a
+/** Where each owned mask-sink construct meets: the event fields carrying a
  *  masked value, and the unique keys over a masked field. */
 function maskedEventUses(ctx: BoundedContextIR): ConstructUse[] {
-  const laundering = maskLaunderingEvents(ctx);
-  return (ctx.channels ?? []).flatMap((ch) =>
-    ch.carries
-      .filter((e) => laundering.has(e))
-      .map((e) => ({
-        what: `event '${e}' on channel '${ch.name}' (carries masked field '${laundering.get(e)}')`,
-        source: `${ctx.name}/channel/${ch.name}`,
-      })),
-  );
+  return maskedStores(ctx)
+    .filter((m) => m.exit === "event")
+    .map((m) => ({
+      what: `event field '${m.target}' (carries masked field '${m.via}')`,
+      source: `${ctx.name}/${m.unit}`,
+    }));
 }
 
 function maskedUniqueUses(ctx: BoundedContextIR): ConstructUse[] {

@@ -36,6 +36,7 @@
     "test:hono-openapi": "LOOM_HONO_OPENAPI=1 vitest run test/e2e/hono-openapi-document.test.ts",
     "test:conformance-gate": "LOOM_CONFORMANCE_GATE=1 vitest run test/conformance/exit-proof.test.ts",
     "test:leaks": "cd test/behavioral && node run-leaks.mjs",
+    "test:conform-corpus": "cd test/behavioral && node run-conform.mjs",
     "test:skeleton-form-c": "LOOM_SKELETON_FORM_C=1 vitest run test/conformance/skeleton-form-c.test.ts",
     "test:mock-runtime": "LOOM_MOCK_RUNTIME=1 vitest run test/platform/mock-runtime.test.ts",
     "test:tsc-corpus": "LOOM_TS_BUILD=1 vitest run test/e2e/corpus-tsc-build.test.ts",
@@ -110,7 +111,8 @@
     "test:tenancy-org-context-elixir": "LOOM_TENANCY_E2E_ELIXIR=1 vitest run test/e2e/tenancy-org-context.test.ts",
     "test:schema-load": "LOOM_SCHEMA_LOAD=1 vitest run test/e2e/schema-load.test.ts",
     "test:pairwise-corpus": "LOOM_PAIRWISE=1 vitest run test/e2e/pairwise-corpus.test.ts",
-    "test:pairwise-corpus-tsc": "LOOM_PAIRWISE=1 LOOM_TS_BUILD=1 vitest run test/e2e/pairwise-corpus-tsc.test.ts",
+    "test:pairwise-corpus-tsc": "LOOM_PAIRWISE=1 LOOM_TS_BUILD=1 vitest run test/e2e/pairwise-corpus-tsc.test.ts && npm run test:compile-sweep",
+    "test:compile-sweep": "LOOM_COMPILE_SWEEP=1 NODE_OPTIONS=--max-old-space-size=2048 vitest run --maxWorkers=4 test/e2e/compile-sweep-",
     "test:pairwise-corpus-python": "LOOM_PAIRWISE=1 LOOM_PYTHON_BUILD=1 vitest run test/e2e/pairwise-corpus-python.test.ts",
     "test:pairwise-corpus-schema-load": "LOOM_PAIRWISE=1 LOOM_SCHEMA_LOAD=1 vitest run test/e2e/pairwise-corpus-schema-load.test.ts",
     "test:pairwise-corpus-java": "LOOM_PAIRWISE=1 LOOM_JAVA_BUILD=1 vitest run test/e2e/pairwise-corpus-java.test.ts",
@@ -167,7 +169,7 @@
     "test:fakes-docker": "LOOM_FAKES_DOCKER=1 vitest run test/support/fakes/"
   },
   "overrides": {
-    "hono": ">=4.12.26",
+    "hono": "$hono",
     "@vitejs/devtools-vitest": {
       "vitest": "^4.1.11"
     }
@@ -185,6 +187,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.12.1",
     "@biomejs/biome": "^2.5.0",
+    "@hono/zod-openapi": "1.6.3",
     "@isomorphic-git/lightning-fs": "^4.6.2",
     "@opentelemetry/api": "1.9.1",
     "@opentelemetry/exporter-trace-otlp-http": "0.205.0",
@@ -198,6 +201,7 @@
     "cron-parser": "5.10.2",
     "fake-indexeddb": "^6.2.5",
     "happy-dom": "^20.10.6",
+    "hono": "4.13.14",
     "intl-messageformat": "10.7.18",
     "isomorphic-git": "^1.38.5",
     "langium-cli": "~4.3.0",

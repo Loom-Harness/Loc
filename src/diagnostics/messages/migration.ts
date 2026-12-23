@@ -231,6 +231,16 @@ export const messages = {
   /** One line of `loom.migration-destructive` when a TABLE is dropped: a
    *  rename, or a move of the declaration to another context, reads as a
    *  drop + create to the diff, and the table step keeps the rows. */
+  /** `--allow-destructive` does not cover a NOT NULL add with nothing to put
+   *  in the rows already there. */
+  "loom.migration-destructive#backfill-required": (p: {
+    module: unknown;
+    columns: unknown;
+    blocks: unknown;
+  }) =>
+    `migration for module "${p.module}" adds NOT NULL column(s) that the rows already in the table have no value for, so the migration would fail at boot (--allow-destructive accepts data loss; it cannot make this run):\n${p.columns}\n` +
+    `Say what the existing rows hold, at the TOP LEVEL of the .ddd file (outside \`system { … }\`):\n${p.blocks || '  migration "<name>" { <Aggregate>.<field> := <value> }'}\n` +
+    `Or give the field a default, or make it optional (\`?\`).`,
   "loom.migration-destructive#table-dropped":
     'A dropped table whose aggregate, workflow or projection was renamed or moved to another context keeps its rows with a migration-block table step: migration "…" { <Old> -> <New> } for a rename, migration "…" { <OldContext>.<Old> -> <NewContext>.<New> } for a move.',
   /** A dropped table and a created one that differ only in plural. */
@@ -270,6 +280,13 @@ export const messages = {
     `migration for module "${p.module}" changes stored events so that the event log no longer reads:\n${p.changes}\n` +
     `Events in the log are never rewritten: a new field must be optional or have a default, and any other change takes a new event name, with the old event still declared and applied. ` +
     `Only when no log can hold the old shape, record it with \`ddd migrate add <name> <file.ddd> --allow-destructive\`.`,
+  /** A folded projection added to a context whose chain is already recorded:
+   *  the events stored before this deployment never reach its fold. */
+  "loom.migration-projection-fill": (p: { name: unknown }) =>
+    `folded projection '${p.name}' is new, and its fold sees only events raised after this deployment, so it would start empty beside rows that already exist. Say what it starts with, in a migration block:\n` +
+    `    migration "add-${p.name}" { ${p.name} := from <Aggregate> as x select <key> = x.id, … }\n` +
+    `or, to start it empty on purpose:\n` +
+    `    migration "add-${p.name}" { ${p.name} empty }`,
   "loom.migration-enum-narrowed": (p: {
     module: unknown;
     enumName: unknown;

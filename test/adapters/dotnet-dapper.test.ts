@@ -642,7 +642,7 @@ system D {
     context O has handlers {
       aggregate Order has crud {
         customer: string
-        contains box: Box
+        contains box: Box?
         entity Box {
           label: string
           contains items: Item[]

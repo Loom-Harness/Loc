@@ -6,7 +6,7 @@
 // key filed under the wrong family.  A code with a brand-new first segment adds
 // that segment to the family it belongs with.
 
-import { didYouMean, type MessageEntry } from "./_shared.js";
+import { didYouMean, type MessageEntry, misfitBranch } from "./_shared.js";
 
 /** The code first-segments this family owns. */
 export const segments = [
@@ -31,6 +31,19 @@ export const messages = {
     `a ui is outside every context, so it listens only to published events: declare '${p.event}' as \`published event\`.`,
   "loom.ui-listener-uncarried": (p: { event: unknown }) =>
     `no \`delivery: broadcast\` channel carries '${p.event}', so no browser ever receives it. Add it to a broadcast channel's \`carries:\`.`,
+  "loom.ui-org-switch-source#no-tenancy": (p: { ui: unknown }) =>
+    `ui '${p.ui}' places \`OrgSwitch\`, which switches between tenants, but the system has no ` +
+    "`tenancy using <Registry> { membership using … }` block, so there is nothing to switch between.",
+  "loom.ui-org-switch-source#operand": (p: { ui: unknown; operand: unknown; expected: unknown }) =>
+    `ui '${p.ui}': \`OrgSwitch\` needs \`${p.operand}:\` to name ${p.expected}, ` +
+    "as `<Api>.<handler>` with no parentheses.",
+  "loom.ui-org-switch-conflict": (p: { ui: unknown }) =>
+    `ui '${p.ui}' places \`OrgSwitch\` with different routes.  A ui has one switcher: give every ` +
+    "`OrgSwitch` the same `mine:` and `others:`.",
+  "loom.ui-org-switch-path-tenant": (p: { ui: unknown; deployable: unknown }) =>
+    `ui '${p.ui}' places \`OrgSwitch\`, but deployable '${p.deployable}' names the tenant in the URL ` +
+    "(`tenant: path`), which the switcher does not drive.  Use `tenant: user.<claim>` or " +
+    '`tenant: header "<name>"`.',
   "loom.link-unknown-page": (p: { link: unknown; ui: unknown }) =>
     `\`${p.link}(…)\` names no page of ui '${p.ui}'.  A link spells the page's path from the ui: ` +
     `\`Board()\` for a page declared in the ui, \`Admin.Users()\` for a page in \`area Admin\`.`,
@@ -53,12 +66,13 @@ export const messages = {
     `\`${p.link}(…)\` must pass the page's ${p.count} declared parameter(s), in order and ` +
     `unnamed: (${p.expected}).`,
   "loom.link-arg-type": (p: {
+    branch?: unknown;
     link: unknown;
     param: unknown;
     actual: unknown;
     declared: unknown;
   }) =>
-    `\`${p.link}(…)\` passes ${p.actual} for parameter '${p.param}', which the page declares as ${p.declared}.`,
+    `\`${p.link}(…)\` passes ${p.actual} for parameter '${p.param}', which the page declares as ${p.declared}.${misfitBranch(p.branch)}`,
   "loom.link-navlink-target": () =>
     "`NavLink` takes one page link: `NavLink { Settings.Profile() }`, with an optional `label:`.",
   "loom.link-navlink-params": (p: { page: unknown }) =>
@@ -102,9 +116,7 @@ export const messages = {
     "belongs to it.  Put `notFound:` on the ui's frame.",
   "loom.ui-event-single-replica": (p: { ui: unknown; event: unknown }) =>
     `ui '${p.ui}' listens to '${p.event}', which no broadcast channel bound to a broker carries, so it reaches only the browsers connected to the replica that raised it.  With more than one replica, carry it on a \`delivery: broadcast\` channel, bind that channel to a broker storage with a \`channelSource\`, and list it in the deployable's \`channels:\`.`,
-  // ----------------------------------------------------------------------
   // src/language/validators/a11y.ts
-  // ----------------------------------------------------------------------
   "loom.a11y-missing-alt": (p: { type: unknown }) =>
     `'${p.type}' renders an image but has no text alternative. Add 'alt: "…"' describing it, or 'decorative: true' if it conveys nothing (renders alt=""). Alt text is human content Loom can't derive — a missing alt fails WCAG 1.1.1.`,
   "loom.a11y-icon-only-no-name": `Icon-only 'Button' has no accessible name — a screen reader announces the meaningless default "Button". Add visible text ('Button { "Delete", icon: "trash" }') or an accessible name ('label: "Delete"', emitted as aria-label). A control without a name fails WCAG 4.1.2.`,
@@ -119,15 +131,11 @@ export const messages = {
   }) =>
     `theme '${p.name}' colour '${p.hex}' has no readable text on it (best contrast ${p.ratio}:1, WCAG-AA needs ${p.aaNormal}:1). A control filled with it can't carry legible white or dark text — pick a colour a text colour clears AA on.`,
 
-  // ----------------------------------------------------------------------
   // src/language/validators/builder-call.ts
-  // ----------------------------------------------------------------------
   "loom.bindable-input-value-arg": (p: { type: unknown }) =>
     `'${p.type}' binds to page state via 'bind:', not 'value:'. Did you mean 'bind: …'? With 'value:' the input renders uncontrolled and the state never wires up.`,
 
-  // ----------------------------------------------------------------------
   // src/language/validators/deployable.ts
-  // ----------------------------------------------------------------------
   "loom.ui-framework-unhostable": (p: {
     name: unknown;
     platform: unknown;
@@ -180,15 +188,15 @@ export const messages = {
   }) =>
     `Deployable '${p.name}' is missing a binding for ui parameter '${p.param}: ${p.apiName}' on ui '${p.uiName}'.`,
 
-  // ----------------------------------------------------------------------
   // src/language/validators/statements.ts
-  // ----------------------------------------------------------------------
   "loom.component-prop-type": (p: {
+    branch?: unknown;
     name: unknown;
     label: unknown;
     expected: unknown;
     actual: unknown;
-  }) => `Prop '${p.name}' of ${p.label} expects '${p.expected}' but got '${p.actual}'.`,
+  }) =>
+    `Prop '${p.name}' of ${p.label} expects '${p.expected}' but got '${p.actual}'.${misfitBranch(p.branch)}`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
@@ -551,9 +559,14 @@ export const messages = {
     `404s.  Expose it: add \`pagedRoute(of: <read>)\` (or a \`route GET … -> <handler>\` ` +
     `with no path tokens) to an api the backend \`serves:\`.  (Feliz and Flutter do not ` +
     `reach these reads yet; read the aggregate's \`all\` there.)`,
+  "loom.ui-instance-view-of": (p: { site: unknown }) =>
+    `${p.site}: \`InstanceView\` shows the state of one workflow instance, so its \`of:\` names an ` +
+    `api read that answers one: \`InstanceView { of: SalesApi.getShipInstance(id: id) }\`.  That ` +
+    `read is a query handler returning \`Ship.instance(…)\`, routed by the api; \`has handlers\` ` +
+    `and \`has routes(of: …)\` write both.  Show any other read with \`QueryView\`.`,
   "loom.ui-read-api-shaped": (p: { primitive: unknown; spelling: unknown }) =>
     `\`${p.primitive} { of: ${p.spelling} }\` reads an aggregate or a workflow's instances by name, ` +
-    `which this ui's target does not render.  A page there reads an api: \`SalesApi.allOrder(…)\`, ` +
+    `which this ui's target does not render.  A page there reads an api: \`SalesApi.listOrders(…)\`, ` +
     `\`SalesApi.getOrderById(id: id)\`, or the route's handler (\`SalesApi.getOrderHistory(id: id)\`).`,
   "loom.ui-read-unresolved#unbound": (p: {
     primitive: unknown;

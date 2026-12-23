@@ -24,7 +24,7 @@ A `command` or `query` record names the row it acts on by a field called `id`, t
 
 ```ddd
 command InspectClaim { id: Claim id  text: string }
-workflow ClaimInspection { create(c: InspectClaim) { let claim = Claim.get(c.id)  claim.annotate(c.text) } }
+workflow ClaimInspection { create(c: InspectClaim) { send AnnotateClaimCommand { id: c.id, text: c.text } } }
 ```
 
 ```ts
@@ -147,7 +147,7 @@ aggregate Order has crud {
   code: string
   region: string
   operation reserve(sku: string): string or OutOfStock {
-    return OutOfStock { sku: sku }
+    fail OutOfStock { sku: sku }
   }
 }
 ```

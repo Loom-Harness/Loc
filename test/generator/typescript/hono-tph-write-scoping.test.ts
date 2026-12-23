@@ -123,8 +123,8 @@ describe("TPH write paths carry the kind discriminator (Hono/Drizzle)", () => {
     const bike = files.get("fleet/bike.repository.ts") ?? "";
     expect(bike, "repository emitted").not.toEqual("");
     const del = bike.split("\n").find((l) => l.includes("this.db.delete(")) ?? "";
-    expect(del).toContain("where(eq(schema.bikes.id, id))");
-    expect(del).not.toContain("and(");
+    expect(del).toContain("eq(schema.bikes.id, id)");
+    expect(del).not.toContain("kind");
     const update = bike.split("\n").find((l) => l.includes("tx.update(schema.bikes)")) ?? "";
     expect(update).toContain("eq(schema.bikes.rowVersion, expected)");
     expect(update).not.toContain("kind");

@@ -60,3 +60,6 @@ web/playwright.local.config.ts
 
 # The attack sweep's work tree (test/behavioral/run-leaks.mjs)
 /test/behavioral/.leaks-*/
+
+# The conform run's work tree (test/behavioral/run-conform.mjs)
+/test/behavioral/.conform-*/

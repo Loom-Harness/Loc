@@ -25,7 +25,6 @@ export {
   validateDataSourceCoverage,
   validateFileFieldObjectStorage,
   validateSavingShapeSupport,
-  validateSeveralDatabases,
   validateSingleStoragePerType,
   validateVanillaDocumentScope,
 } from "./datasource-checks.js";
@@ -36,6 +35,7 @@ export {
   validateStampSupport,
 } from "./principal-guard-checks.js";
 export {
+  validateAbstractProjectionSources,
   validateColumnlessProjectionSources,
   validateCrossContextRepositoryProjections,
   validateDocumentAggregationFilters,

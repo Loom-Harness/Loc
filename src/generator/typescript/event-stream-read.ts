@@ -16,7 +16,12 @@
 
 import { eventPayloadMasks } from "../../ir/plan/mask-points.js";
 import type { EnrichedBoundedContextIR, EventIR } from "../../ir/types/loom-ir.js";
+import { lines } from "../../util/code-builder.js";
 import { EVENT_STREAM_META_FIELDS } from "../../util/event-stream.js";
+import { ref } from "../_imports/symbol.js";
+import { refType, tsNamed } from "../_imports/ts.js";
+import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { barrel, NODE_MODULES } from "./layout.js";
 import { renderTsExpr } from "./render-expr.js";
 import { canonicalIsoExpr, wireProjectionValue } from "./repository-wire-builder.js";
 import { TT } from "./ts-symbols.js";
@@ -45,6 +50,47 @@ const PAGE_TYPE =
  *  the flat wire element of the tagged-union wire plus the log row's two
  *  members (`EVENT_STREAM_META_FIELDS`, in their order). */
 export function eventStreamElementFn(events: EventIR[], ctx: EnrichedBoundedContextIR): string[] {
+  return elementFunction(events, ctx, {
+    head: `function ${ELEMENT_FN}`,
+    event: "Events.DomainEvent",
+    returns: ": Record<string, unknown>",
+    result: (element) => element,
+  });
+}
+
+/** `accountEventWire`. */
+const eventStreamWireName = (agg: string): string => `${DOMAIN_NAMES.ts.stem(agg)}EventWire`;
+
+/** The same function as an exported serializer, for a serializer module
+ *  (`<aggregate>.events.wire.ts`): it masks for its caller already, and marks
+ *  the element as such, so a page of them can be answered.  Its result keeps
+ *  each event's own members.  The text holds import markers for
+ *  `finalizeTsModule`. */
+export function renderEventStreamWire(
+  agg: string,
+  events: EventIR[],
+  ctx: EnrichedBoundedContextIR,
+): string {
+  return lines(
+    ...elementFunction(events, ctx, {
+      head: `export function ${eventStreamWireName(agg)}`,
+      event: refType(tsNamed(barrel("events"), "DomainEvent")),
+      returns: "",
+      result: (element) => `${ref(tsNamed(NODE_MODULES.wire, "wire"))}(${element})`,
+    }),
+  );
+}
+
+function elementFunction(
+  events: EventIR[],
+  ctx: EnrichedBoundedContextIR,
+  form: {
+    readonly head: string;
+    readonly event: string;
+    readonly returns: string;
+    readonly result: (element: string) => string;
+  },
+): string[] {
   const meta = EVENT_STREAM_META_FIELDS.map((m) =>
     m.type === "datetime" ? `${m.name}: ${canonicalIsoExpr(m.name)}` : m.name,
   ).join(", ");
@@ -58,11 +104,11 @@ export function eventStreamElementFn(events: EventIR[], ctx: EnrichedBoundedCont
     });
     return [
       `    case ${JSON.stringify(e.name)}:`,
-      `      return { ${[`type: ${JSON.stringify(e.name)}`, ...fields, meta].join(", ")} };`,
+      `      return ${form.result(`{ ${[`type: ${JSON.stringify(e.name)}`, ...fields, meta].join(", ")} }`)};`,
     ];
   });
   return [
-    `function ${ELEMENT_FN}(ev: Events.DomainEvent, occurredAt: Date, version: number${masked ? `, currentUser: ${TT.User} | null` : ""}): Record<string, unknown> {`,
+    `${form.head}(ev: ${form.event}, occurredAt: Date, version: number${masked ? `, currentUser: ${TT.User} | null` : ""})${form.returns} {`,
     `  switch (ev.type) {`,
     ...arms,
     `    default:`,

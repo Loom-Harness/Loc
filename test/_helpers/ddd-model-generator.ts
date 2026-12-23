@@ -445,8 +445,8 @@ function emitWorkflow(wf: WorkflowSpec, aggs: readonly AggSpec[]): string {
     return (
       `      workflow ${wf.name} {\n` +
       `        create(${params}) {\n` +
-      `          let built = ${agg.name}.create(${assigns})\n` +
-      `          emit ${wf.event} { item: built.id, at: now() }\n` +
+      `          let built = send Create${agg.name}Command { ${assigns} }\n` +
+      `          emit ${wf.event} { item: built, at: now() }\n` +
       `        }\n      }`
     );
   }
@@ -480,7 +480,7 @@ function emitPage(p: PageSpec): string {
     p.kind === "board"
       ? `      body: Stack {\n` +
         `        Heading { "${p.title}", level: 2 },\n` +
-        `        QueryView { of: A.all${p.agg}(), data: rows => Table { rows: rows, Column { "Id", r => r.id } } }\n` +
+        `        QueryView { of: A.list${p.agg}(), data: rows => Table { rows: rows, Column { "Id", r => r.id } } }\n` +
         `      }\n`
       : p.kind === "new"
         ? `      body: Card { "${p.title}", CreateForm { of: ${p.agg} } }\n`

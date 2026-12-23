@@ -121,6 +121,13 @@ function unwrapOptional(t: TypeIR): { type: TypeIR; nullable: boolean } {
 
 /** MikroORM type + Row TS type for a primitive — the `Codec` fact's column,
  *  spelled by `mikroScalar`. */
+/** An enum's values as a TypeScript literal union; `string` when no enum of
+ *  that name is in scope. */
+function enumUnion(name: string, ctx: EnrichedBoundedContextIR): string {
+  const values = enumPool(ctx).find((e) => e.name === name)?.values;
+  return values?.map((v) => JSON.stringify(v)).join(" | ") ?? "string";
+}
+
 function primTypes(name: string): MikroScalar {
   return name === "duration"
     ? { mikro: "string", ts: "string" }
@@ -157,10 +164,7 @@ function columnsForType(
       // A value object's enum leaf hydrates straight into its constructor (the
       // shared hydrate casts only a root enum column), so its row property
       // carries the enum's literal union rather than `string`.
-      const values = voSubfield
-        ? enumPool(ctx).find((e) => e.name === type.name)?.values
-        : undefined;
-      const tsType = values ? values.map((v) => JSON.stringify(v)).join(" | ") : "string";
+      const tsType = voSubfield ? enumUnion(type.name, ctx) : "string";
       return [{ prop, mikroType: "string", tsType, nullable, primary: false }];
     }
     case "id":
@@ -195,7 +199,13 @@ function columnsForType(
       if (type.element.kind === "primitive" || type.element.kind === "enum") {
         const elem =
           type.element.kind === "enum"
-            ? { mikro: "string", ts: "string", columnType: undefined as string | undefined }
+            ? // The shared hydrate hands a list column back uncast, as drizzle's
+              // enum array needs none, so the row carries the literal union.
+              {
+                mikro: "string",
+                ts: `(${enumUnion(type.element.name, ctx)})`,
+                columnType: undefined as string | undefined,
+              }
             : primTypes(type.element.name);
         return [
           {
@@ -901,6 +911,8 @@ function workflowStateColumns(wf: WorkflowIR, ctx: EnrichedBoundedContextIR): Mi
       ? [{ prop: f.name, mikroType: "string", tsType: "string", nullable: false, primary: true }]
       : stateFieldColumns(f, ctx),
   );
+  // The instance's org, which leads its key (`workflowInstanceRowScope`).
+  if (wf.instanceTenancy) cols.unshift({ ...TEXT("tenantId"), primary: true });
   return cols;
 }
 
@@ -1179,6 +1191,11 @@ export function renderMikroEntities(
   for (const owner of eventLogOwners) {
     const cls = eventRowClassOf(owner);
     const schemaName = `${cls}Schema`;
+    // An `eventSourced` workflow's stream carries its instance's org
+    // (`workflowInstanceRowScope`).
+    const tenant = (ctx.workflows ?? []).some(
+      (wf) => wf.eventSourced && wf.instanceTenancy && streamOwner(wf.name) === owner,
+    );
     schemaNames.push(schemaName);
     blocks.push(
       lines(
@@ -1200,6 +1217,7 @@ export function renderMikroEntities(
         "  type!: string;",
         "  data!: unknown;",
         "  occurredAt!: Date;",
+        ...(tenant ? ["  tenantId?: string | null;"] : []),
         "}",
         "",
         `export const ${schemaName} = new EntitySchema<${cls}>({`,
@@ -1219,6 +1237,7 @@ export function renderMikroEntities(
         '    type: { type: "string" },',
         '    data: { type: "json", columnType: "jsonb" },',
         '    occurredAt: { type: "Date", columnType: "timestamptz" },',
+        ...(tenant ? ['    tenantId: { type: "string", nullable: true },'] : []),
         "  },",
         "});",
         "",
