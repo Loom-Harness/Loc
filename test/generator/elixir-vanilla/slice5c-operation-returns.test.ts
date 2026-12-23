@@ -20,7 +20,7 @@ system L {
       error NotFound { resource: string }
       aggregate Order {
         code: string
-        operation reserve(): Order or NotFound { return NotFound { resource: code } }
+        operation reserve(): Order or NotFound { fail NotFound { resource: code } }
       }
     }
   }

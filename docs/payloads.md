@@ -394,7 +394,7 @@ commandHandler Charge(account: Account id, amt: int): Account or PaymentDeclined
   let r = a.withdraw(amt)
   match r {
     int left => { return a }
-    Insufficient e => { return PaymentDeclined { available: amt - e.needed } }
+    Insufficient e => { fail PaymentDeclined { available: amt - e.needed } }
   }
 }
 ```
@@ -448,16 +448,17 @@ generated on every backend. The two surfaces differ in who selects the variant:
 
 ### Returning a `match` — one tag per arm
 
-A value `match` whose arms build different variants of the declared union is
-tagged per arm: each arm answers its own variant, and an `error` arm is the
-error path only when that arm runs.  A mutating operation decides its arm
-before it writes, so an error arm leaves no trace.
+A value `match` whose arms build different success variants of the declared
+union is tagged per arm: each arm answers its own variant.  An `error` never is
+an arm of a returned `match` (`loom.return-error`): it is answered with
+[`fail`](language-reference/06-behavior-and-statements.md#fail--the-declared-error).
 
 ```ddd
-operation decide(kind: string, notes: string): Repaired or Rejected {
+operation close(kind: string, notes: string): Repaired or Replaced or Rejected {
+  if kind == "reject" { fail Rejected { reason: title } }
   return match {
-    kind == "reject" => Rejected { reason: title },
-    else => Repaired { notes: notes }
+    kind == "repair" => Repaired { notes: notes },
+    else => Replaced { part: notes }
   }
 }
 ```
@@ -467,18 +468,12 @@ operation decide(kind: string, notes: string): Repaired or Rejected {
 if (kind === "reject") {
   return { type: "Rejected", ...(({ reason: this._title })) };
 } else {
-  return { type: "Repaired", ...(({ notes: notes })) };
+  if (kind === "repair") {
+    return { type: "Repaired", ...(({ notes: notes })) };
+  } else {
+    return { type: "Replaced", ...(({ part: notes })) };
+  }
 }
-```
-
-```elixir
-# elixir — lib/d/desk.ex
-cond do
-  kind == "reject" ->
-    {:error, "Rejected", %{reason: record.title}}
-  true ->
-    {:ok, Map.put(%{notes: notes}, :type, "Repaired")}
-end
 ```
 
 .NET and Java construct each arm's own `<Union>_<Tag>` record, Python returns

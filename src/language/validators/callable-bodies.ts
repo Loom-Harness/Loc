@@ -131,7 +131,8 @@ function checkReturns(
   if (declared.kind === "generic" && declared.ctor === "paged") return;
   const label = callableLabel(c);
   for (const n of AstUtils.streamAllContents(c)) {
-    if (!isReturnStmt(n) || owningCallable(n) !== c) continue;
+    // A `fail` is checked against the declared errors (`fail-statement.ts`).
+    if (!isReturnStmt(n) || n.fail || owningCallable(n) !== c) continue;
     const bad = misfit(
       n.value,
       envForNode(n.value),
@@ -162,7 +163,8 @@ function checkReturns(
 /** A handler answers once, after its body has run, so a `return` is its last
  *  top-level statement or the `return` of a trailing single-row guard
  *  (`handler-return.ts`).  Anywhere else it would not stop the statements
- *  after it. */
+ *  after it.  A `fail` does stop them, so it stands in any block
+ *  (`fail-statement.ts`). */
 function checkHandlerReturnPlacement(
   h: CommandHandler | QueryHandler,
   accept: ValidationAcceptor,
@@ -216,7 +218,7 @@ function checkHandlerReturnPlacement(
   // route, the wire contract and the command bus all publish what it answers.
   if (isCommandHandler(h) && !h.returnType) {
     for (const n of AstUtils.streamAllContents(h)) {
-      if (!isReturnStmt(n) || owningCallable(n) !== h) continue;
+      if (!isReturnStmt(n) || n.fail || owningCallable(n) !== h) continue;
       accept("error", diagMessage("loom.handler-return-untyped", { label: callableLabel(h) }), {
         node: n,
         code: "loom.handler-return-untyped",
@@ -224,7 +226,7 @@ function checkHandlerReturnPlacement(
     }
   }
   for (const n of AstUtils.streamAllContents(h)) {
-    if (!isReturnStmt(n) || owningCallable(n) !== h || allowed.has(n)) continue;
+    if (!isReturnStmt(n) || n.fail || owningCallable(n) !== h || allowed.has(n)) continue;
     accept(
       "error",
       inMatchArm(n)
