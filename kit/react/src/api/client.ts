@@ -43,7 +43,7 @@ function problemMessage(body: unknown, fallback: string): string {
     const pd = body as { detail?: unknown; title?: unknown };
     // A find that matched nothing answers the token `not_found`, which is for
     // programs, not for the reader.
-    if (pd.detail === "not_found") return "Not found";
+    if (pd.detail === "not_found") return "No matching record was found.";
     if (typeof pd.detail === "string" && pd.detail.length > 0) return pd.detail;
     if (typeof pd.title === "string" && pd.title.length > 0) return pd.title;
   }
