@@ -4,6 +4,7 @@
 // in ./lower.ts.
 // -------------------------------------------------------------------------
 
+import { AstUtils } from "langium";
 import type {
   ActionDecl,
   Component,
@@ -14,6 +15,13 @@ import type {
   Store,
   SubframeClause,
   Ui,
+  UiReadModelUpdate,
+} from "../../language/generated/ast.js";
+import {
+  isBoundedContext,
+  isProjection,
+  isProperty,
+  isSystem,
 } from "../../language/generated/ast.js";
 import { snake } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
@@ -37,6 +45,7 @@ import type {
   UiFunctionIR,
   UiIR,
   UiNotificationIR,
+  UiReadModelListenerIR,
   UserIR,
 } from "../types/loom-ir.js";
 import { lowerExpr } from "./lower-expr.js";
@@ -183,6 +192,7 @@ export function lowerUi(
   const stores: StoreIR[] = [];
   const apiParams: UiApiParamIR[] = [];
   const notifications: UiNotificationIR[] = [];
+  const readModelListeners: UiReadModelListenerIR[] = [];
   const functions: UiFunctionIR[] = [];
   // Build the ui-wide store index up front so every page/component/store body
   // resolves a dotted `Cart.lines` / `Cart.clear()` ref during lowering (the
@@ -276,6 +286,8 @@ export function lowerUi(
         toasts,
         refetches,
       });
+    } else if (m.$type === "UiReadModelUpdate") {
+      readModelListeners.push(lowerReadModelListener(m));
     } else if (m.$type === "UiFunction") {
       const env: Env = { locals: new Map(), user: undefined, ui: true };
       functions.push({
@@ -294,9 +306,54 @@ export function lowerUi(
     stores,
     apiParams,
     notifications,
+    ...(readModelListeners.length > 0 ? { readModelListeners } : {}),
     functions,
     frames,
     subframes,
+  };
+}
+
+/** `on <Projection>.updated(k)` — the bind is the finished row's key, typed as
+ *  the projection's key field. */
+function lowerReadModelListener(m: UiReadModelUpdate): UiReadModelListenerIR {
+  const projection = m.projection?.ref;
+  const keyed = projection?.members.filter(isProperty).find((p) => p.name === projection.key);
+  const env: Env = { locals: new Map(), user: undefined, ui: true };
+  const inner = withLocal(
+    env,
+    m.bind,
+    "param",
+    keyed ? lowerType(keyed.type) : { kind: "primitive", name: "string" },
+  );
+  const toasts: ExprIR[] = [];
+  const refetches: RefetchTargetIR[] = [];
+  const readModels: string[] = [];
+  for (const stmt of m.body) {
+    if (stmt.target?.head !== "refetch") {
+      const arg = stmt.target?.args?.[0];
+      if (arg) toasts.push(lowerExpr(arg.value, inner));
+      continue;
+    }
+    for (const arg of stmt.target.args ?? []) {
+      const name = arg.value.$type === "NameRef" ? arg.value.name : "";
+      const ownModel = name === projection?.name;
+      const system = AstUtils.getContainerOfType(m, isSystem);
+      const isModel =
+        ownModel ||
+        (system !== undefined &&
+          [...AstUtils.streamAllContents(system)].some((n) => isProjection(n) && n.name === name));
+      if (isModel) readModels.push(name);
+      else if (name) refetches.push({ aggregate: name, queryTag: routeSegmentFor(name) });
+    }
+  }
+  const context = AstUtils.getContainerOfType(projection, isBoundedContext);
+  return {
+    contextName: context?.name ?? "",
+    projection: m.projection?.$refText ?? "",
+    bind: m.bind,
+    toasts,
+    refetches,
+    readModels,
   };
 }
 

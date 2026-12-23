@@ -648,7 +648,7 @@ UiName returns string:
     ID | 'web';
 
 UiMember:
-    UiApiParam | UiChannelParam | UiNotification | UiFunction | Page | Component | Store | Area | MenuBlock | FrameClause | SubframeClause;
+    UiApiParam | UiChannelParam | UiNotification | UiReadModelUpdate | UiFunction | Page | Component | Store | Area | MenuBlock | FrameClause | SubframeClause;
 
 // The frame around every routed page below its scope: on a ui, the frame of
 // all its pages; on an area, the frame of the pages inside it, replacing the
@@ -897,6 +897,16 @@ UiFunction:
 // A live READ needs no marker — an ordinary cached query auto-freshens.
 UiNotification:
     'on' context=[BoundedContext:ID] '.' event=[EventDecl:ID]
+        '(' bind=ID ')' '{' body+=AssignOrCallStmt* '}';
+
+// ---- read-model notice -----------------------------------------------
+//
+//   on OrderBoard.updated(k) { refetch(OrderBoard) }
+//
+// A folded projection finished an event: the browser receives the row's key and
+// nothing else, and reads the row through the authorised read.
+UiReadModelUpdate:
+    'on' projection=[Projection:ID] '.' 'updated'
         '(' bind=ID ')' '{' body+=AssignOrCallStmt* '}';
 
 // ---- page ---------------------------------------------------------------
@@ -2578,7 +2588,7 @@ SoftKeywordsExceptSort returns string:
       | 'shape' | 'sharedTable' | 'sidebar' | 'slot' | 'snapshot'
       | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'storage' | 'store' | 'subframe'
       | 'subdomain' | 'svelte' | 'tablePrefix' | 'targets' | 'term' | 'tenancy' | 'tenant' | 'testCase' | 'theme' | 'timerSource'
-      | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'ui' | 'unchecked' | 'urlStyle' | 'use' | 'user' | 'using'
+      | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'updated' | 'ui' | 'unchecked' | 'urlStyle' | 'use' | 'user' | 'using'
       | 'valueobject' | 'valueObject' | 'verifies' | 'views' | 'vue' | 'work' | 'workflow' | 'workflows' | 'write'
       | 'enum' | 'import' | 'extends' | 'system' | 'repository' | 'aggregate' | 'web'
       | 'step' | 'undo' | 'final' | 'version';

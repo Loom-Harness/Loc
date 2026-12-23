@@ -215,10 +215,12 @@ const SHIPPED: Record<string, string[] | null> = {
     "name",
     "notifications",
     "pages",
+    "readModelListeners",
     "stores",
     "subframes",
   ],
   UiNotificationIR: ["bind", "contextName", "eventType", "refetches", "toasts"],
+  UiReadModelListenerIR: ["bind", "contextName", "projection", "readModels", "refetches", "toasts"],
   VariantArm: ["binding", "isError", "value", "varType"],
   VariantStmtArm: ["binding", "body", "isError", "varType"],
 };

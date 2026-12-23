@@ -322,6 +322,8 @@ export function printStructural(node: AstNode): string {
       return printUiApiParam(node as UiApiParam);
     case "UiChannelParam":
       return printUiChannelParam(node as import("../generated/ast.js").UiChannelParam);
+    case "UiReadModelUpdate":
+      return printUiReadModelUpdate(node as import("../generated/ast.js").UiReadModelUpdate);
     case "UiNotification":
       return printUiNotification(node as import("../generated/ast.js").UiNotification);
     case "UiFunction":
@@ -669,6 +671,12 @@ function printUiFunction(node: import("../generated/ast.js").UiFunction): string
 
 function printUiNotification(node: import("../generated/ast.js").UiNotification): string {
   return block(`on ${node.context.$refText}.${node.event.$refText}(${node.bind})`, () =>
+    node.body.map(printStmt),
+  );
+}
+
+function printUiReadModelUpdate(node: import("../generated/ast.js").UiReadModelUpdate): string {
+  return block(`on ${node.projection.$refText}.updated(${node.bind})`, () =>
     node.body.map(printStmt),
   );
 }

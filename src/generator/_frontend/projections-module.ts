@@ -77,6 +77,9 @@ export interface ProjectionsModuleOptions {
    *  React/Vue put it two hops up from `src/api/`; Svelte's module lives at
    *  `src/lib/api/`, one hop below `src/lib/schemas.ts`. */
   schemasImport?: string;
+  /** Folded projections a route read returns: their row schema only, under the
+   *  name the route module parses with.  A page has no hook of its own for one. */
+  rowsOnly?: readonly ContractProjection[];
 }
 
 /** What a projections API module reads beside the projections themselves:
@@ -156,6 +159,17 @@ export function buildProjectionsApiModule(
     lines.push(`    },`);
     lines.push(`  ${closeOptions}`);
     lines.push(`}`);
+    lines.push("");
+  }
+
+  for (const proj of options.rowsOnly ?? []) {
+    const T = upperFirst(proj.name);
+    lines.push(`export const ${T}Response = z.object({`);
+    for (const f of proj.fields) {
+      lines.push(`  ${f.name}: ${zodForProjField(f.type, f.optional)},`);
+    }
+    lines.push(`});`);
+    lines.push(`export type ${T}Response = z.infer<typeof ${T}Response>;`);
     lines.push("");
   }
 

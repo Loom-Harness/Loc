@@ -20,6 +20,26 @@ system RealtimeGateSys {
       event OrderPlaced { order: Order id  code: string }
       event NoteTouched { note: Note id  text: string }
       event OrderReviewed { order: Order id }
+      // Two folded rows a ui listens to: the fold of a gated event and of an
+      // ungated one.
+      projection OrderBoard keyed by order {
+        order: Order id
+        placed: int
+        on(e: OrderPlaced) { placed := placed + 1 }
+      }
+      projection NoteBoard keyed by note {
+        note: Note id
+        touched: int
+        on(e: NoteTouched) { touched := touched + 1 }
+      }
+      queryHandler orderRows(): OrderBoard[] {
+        let rows = OrderBoard.all()
+        return rows
+      }
+      queryHandler noteRows(): NoteBoard[] {
+        let rows = NoteBoard.all()
+        return rows
+      }
       channel Lifecycle { carries: [OrderPlaced, NoteTouched, OrderReviewed]  delivery: broadcast  retention: ephemeral }
       workflow Review requires currentUser.role == agent {
         orderId: Order id
@@ -29,7 +49,21 @@ system RealtimeGateSys {
   }
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
-  api SalesApi has routes(of: Sales)
+  api SalesApi has routes(of: Sales) {
+    route GET "/order-board" -> Orders.orderRows
+    route GET "/note-board" -> Orders.noteRows
+  }
+  ui Web {
+    api Sales: SalesApi
+    page Boards {
+      route: "/boards"
+      use orders = SalesApi.orderRows()
+      body: Stack { Text { match { orders.isLoading => "…"  else => "ready" } } }
+    }
+    on OrderBoard.updated(k) { toast("order " + k)  refetch(OrderBoard) }
+    on NoteBoard.updated(k) { toast("note " + k)  refetch(NoteBoard) }
+  }
+  deployable web { platform: web  design: shadcn  targets: d  ui: Web { Sales: d }  port: 4001  auth: ui }
   deployable d {
     platform: node
     contexts: [Orders]
@@ -44,4 +78,6 @@ language Domain {
   term Order { plural: Orders }
   term Note { plural: Notes }
   term Review { plural: Reviews }
+  term OrderBoard { plural: OrderBoards }
+  term NoteBoard { plural: NoteBoards }
 }

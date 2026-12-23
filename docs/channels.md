@@ -427,6 +427,46 @@ the shared chart Secret with an in-cluster default and a per-deployable
 `.Values.<deployable>.channels.<ENV>` override for managed brokers. See
 [`kubernetes.md`](kubernetes.md) § Broker channels.
 
+## Browser listeners on reconnect
+
+The stream replays nothing. When it reopens (a dropped connection, or the
+server closing it after its lifetime), a React ui with a live design pack
+refetches every query on screen once.
+
+```ts
+// src/components/RealtimeHandlers.tsx
+return subscribeRealtime(onEvent, () => {
+  void qc.invalidateQueries();
+});
+```
+
+## Completion notices
+
+A ui listens to a folded projection with `on <Projection>.updated(k)`. After the fold saves a row, the producing process tells the browser stream the row's key and nothing else; the browser reads the row through the authorised read. A handler supports `toast(<expr>)` and `refetch(…)`, with `k` bound to the key as text.
+
+```ddd
+projection OrderBoard keyed by order {
+  order: Order id
+  placed: int
+  on(e: OrderPlaced) { placed := placed + 1 }
+}
+ui Web { on OrderBoard.updated(k) { toast("board " + k)  refetch(OrderBoard) } … }
+```
+
+```ts
+// host/projections.ts
+publishNotice("OrderBoard.updated", await foldOrderPlacedIntoOrderBoard(db, event));
+
+// web/src/components/RealtimeHandlers.tsx
+case "OrderBoard.updated":
+  sonnerToast("board " + String(event.key ?? ""));
+  qc.invalidateQueries({ queryKey: ["projections","order_board"] });
+  qc.invalidateQueries({ queryKey: ["route"] });
+  break;
+```
+
+A notice is under the gates of the read: the projection's `requires` and the read gates of the events it folds. A caller those refuse receives nothing. A tenant's row reaches only that org's browsers. A notice reaches the browsers connected to the process that ran the fold.
+
 ## Browser listeners across replicas
 
 A ui listener (`on Orders.OrderPlaced(e) { … }`) reads the deployable's browser stream (`GET /api/realtime/events`).  Several replicas of one deployable share that stream through a channel, never through anything else: an event reaches the browsers of every replica when a `delivery: broadcast` channel carries it, a `channelSource` binds that channel to a broker storage, and the deployable lists the source in `channels:`.

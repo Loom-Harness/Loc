@@ -11,7 +11,6 @@ import {
 import { runtimeTableStore } from "../../../util/builtin-aggregates.js";
 import { lowerFirst, snake } from "../../../util/naming.js";
 import { platformBackendOwnedBy } from "../../../util/target-capabilities.js";
-import { gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -24,7 +23,7 @@ import type {
   StmtIR,
   SystemIR,
 } from "../../types/loom-ir.js";
-import { DATABASE_RESOURCE_KINDS, databasesOf } from "../../util/databases.js";
+import { DATABASE_RESOURCE_KINDS } from "../../util/databases.js";
 import { aggregateFileField } from "../../util/file-field.js";
 import { opHasProvSite } from "../../util/prov-id.js";
 import {
@@ -747,42 +746,4 @@ function coverageGapReason(kind: string, ctx: BoundedContextIR): string | undefi
   // cache only requires at least one aggregate, already
   // checked above.
   return undefined;
-}
-
-// ---------------------------------------------------------------------------
-// A deployable that keeps state in several databases (`databasesOf`) is built
-// on node's default persistence with no seed data, and reads another
-// database's context through events: the MikroORM adapter opens one
-// connection, seed data is applied to one database, and a projection's read of
-// another database's context needs the producer's read port, none of which is
-// generated yet.
-// ---------------------------------------------------------------------------
-
-export function validateSeveralDatabases(sys: SystemIR, diags: LoomDiagnostic[]): void {
-  const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
-  const subdomainOf = subdomainLookup(sys);
-  for (const dep of sys.deployables) {
-    if (databasesOf(sys, dep).length < 2) continue;
-    for (const ctxName of dep.contextNames) {
-      const ctx = contexts.find((c) => c.name === ctxName);
-      if (!ctx) continue;
-      for (const p of ctx.projections ?? []) {
-        for (const s of gatheredRead(p, ctx, { contexts, subdomainOf, deployment: { sys, dep } })) {
-          if (s.form !== "readRepo") continue;
-          diags.push({
-            severity: "error",
-            code: "loom.datasource-several-databases-unsupported",
-            message: diagMessage("loom.datasource-several-databases-unsupported#projection", {
-              projection: `${ctx.name}.${p.name}`,
-              source: s.aggregate.name,
-              producer: s.context,
-              name: dep.name,
-            }),
-            source: `${ctx.name}/${p.name}`,
-            origin: p.origin,
-          });
-        }
-      }
-    }
-  }
 }

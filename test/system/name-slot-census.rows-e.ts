@@ -253,6 +253,9 @@ export const ROWS_E: Record<string, SlotRow> = {
     declares:
       "names the UiFunction it declares; a declaration introduces a name, nothing to resolve",
   },
+  "UiReadModelUpdate.bind": {
+    binds: "the row key of an `on … .updated` handler, scoped to its body",
+  },
   "UiNotification.bind": { binds: "the event binder of an `on` handler, scoped to its body" },
   "UserField.name": {
     declares:

@@ -1,5 +1,6 @@
 // UI / page / menu / theme / helper-import / api-body-ref checks.
 
+import type { AstNode } from "langium";
 import { AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { PLANNED_UI_PRIMITIVES } from "../../util/planned-builtin-names.js";
@@ -20,6 +21,7 @@ import type {
   UiApiParam,
   UiMember,
   UiNotification,
+  UiReadModelUpdate,
 } from "../generated/ast.js";
 import {
   isActionDecl,
@@ -29,6 +31,8 @@ import {
   isMemberSuffix,
   isNameRef,
   isPostfixChain,
+  isProjection,
+  isProjectionOn,
 } from "../generated/ast.js";
 import { isWalkerPrimitive } from "../walker-stdlib.js";
 import {
@@ -373,6 +377,7 @@ export function checkUi(ui: Ui, sys: System, accept: ValidationAcceptor): void {
   for (const m of ui.members) {
     if (m.$type === "Page") checkPage(m, ui, accept);
     else if (m.$type === "UiNotification") checkUiNotification(m, ui, accept);
+    else if (m.$type === "UiReadModelUpdate") checkUiReadModelUpdate(m, ui, accept);
     else if (m.$type === "Store") checkStore(m, accept);
   }
   void sys;
@@ -450,17 +455,44 @@ function checkListenedEvent(n: UiNotification, accept: ValidationAcceptor): void
  *  An unresolvable refetch target gets the distinct, more specific
  *  `loom.ui-handler-refetch-target` code. */
 export function checkUiNotification(n: UiNotification, ui: Ui, accept: ValidationAcceptor): void {
-  // Aggregate names declared anywhere in the enclosing model — the
-  // frontend api modules the ui mounts register their queries under
-  // `["<snake-plural-of-aggregate>"]`, so a refetch target must name a
-  // real aggregate for the invalidation to hit anything.
-  const aggregateNames = new Set<string>();
-  for (const node of modelContents(AstUtils.findRootNode(ui))) {
-    if (isAggregate(node)) aggregateNames.add(node.name);
-  }
   const where = `'on ${n.context?.$refText}.${n.event?.$refText}' handler`;
   checkListenedEvent(n, accept);
-  for (const stmt of n.body) {
+  checkListenerBody(n.body, refetchTargets(ui, isAggregate), where, accept);
+}
+
+/** `on <Projection>.updated(k) { … }` — the completion notice of a folded
+ *  projection.  Its body is a live-event handler's, and it may also refetch the
+ *  read model itself. */
+function checkUiReadModelUpdate(n: UiReadModelUpdate, ui: Ui, accept: ValidationAcceptor): void {
+  const projection = n.projection?.ref;
+  if (projection && !projection.members.some(isProjectionOn)) {
+    accept("error", diagMessage("loom.ui-listener-not-read-model", { name: projection.name }), {
+      node: n,
+      property: "projection",
+      code: "loom.ui-listener-not-read-model",
+    });
+  }
+  const targets = refetchTargets(ui, (node) => isAggregate(node) || isProjection(node));
+  checkListenerBody(n.body, targets, `'on ${n.projection?.$refText}.updated' handler`, accept);
+}
+
+/** The names a `refetch(…)` may take: the frontend registers its queries under
+ *  them, so a target must be a real declaration for the invalidation to hit. */
+function refetchTargets(ui: Ui, admits: (node: AstNode) => boolean): Set<string> {
+  const names = new Set<string>();
+  for (const node of modelContents(AstUtils.findRootNode(ui))) {
+    if (admits(node)) names.add((node as AstNode & { name: string }).name);
+  }
+  return names;
+}
+
+function checkListenerBody(
+  body: UiNotification["body"],
+  targets: ReadonlySet<string>,
+  where: string,
+  accept: ValidationAcceptor,
+): void {
+  for (const stmt of body) {
     const isBareCall = !stmt.op && stmt.target.call === true && stmt.target.tail.length === 0;
     const head = stmt.target.head;
     if (isBareCall && head === "toast" && stmt.target.args.length === 1) {
@@ -492,7 +524,7 @@ export function checkUiNotification(n: UiNotification, ui: Ui, accept: Validatio
             diagMessage("loom.ui-handler-refetch-target#refetch-arguments-in-must", { where }),
             { node: arg, code: "loom.ui-handler-refetch-target" },
           );
-        } else if (!aggregateNames.has(arg.name)) {
+        } else if (!targets.has(arg.name)) {
           accept(
             "error",
             diagMessage("loom.ui-handler-refetch-target#unknown-refetch-target", {

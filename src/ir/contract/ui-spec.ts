@@ -35,6 +35,7 @@ import type {
   UiFunctionIR,
   UiIR,
   UiNotificationIR,
+  UiReadModelListenerIR,
 } from "../types/loom-ir.js";
 import {
   deny,
@@ -344,6 +345,11 @@ const pageSpec: Spec<PageIR> = {
   origin: drop,
 };
 
+const refetchTarget = record<RefetchTargetIR>("RefetchTargetIR", {
+  aggregate: keep,
+  queryTag: keep,
+});
+
 const componentSpec: Spec<ComponentIR> = {
   name: keep,
   params: list(param),
@@ -378,9 +384,17 @@ export const uiRule = record<UiIR>("UiIR", {
       eventType: keep,
       bind: keep,
       toasts: exprs,
-      refetches: list(
-        record<RefetchTargetIR>("RefetchTargetIR", { aggregate: keep, queryTag: keep }),
-      ),
+      refetches: list(refetchTarget),
+    }),
+  ),
+  readModelListeners: list(
+    record<UiReadModelListenerIR>("UiReadModelListenerIR", {
+      contextName: keep,
+      projection: keep,
+      bind: keep,
+      toasts: exprs,
+      refetches: list(refetchTarget),
+      readModels: keep,
     }),
   ),
   functions: list(
