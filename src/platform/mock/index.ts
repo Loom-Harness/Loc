@@ -89,8 +89,7 @@ export function generateMockProject(args: {
     });
   }
   for (const agg of aggregates) {
-    const repo = ctx.repositories.find((r) => r.aggregateName === agg.name);
-    const file = buildMockRoutesFile(agg, repo, ctx);
+    const file = buildMockRoutesFile(agg, ctx);
     out.set(file.path, file.content);
     const module = `./${file.path.slice("http/".length, -3)}`;
     models.push({ name: agg.name, module });

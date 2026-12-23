@@ -8,7 +8,6 @@ import {
 } from "../../../generator/_payload/provenanced-wire.js";
 import {
   discriminatedUnionZod,
-  type OpUnionResponses,
   opUnionResponses,
   type UnionMemberField,
   type UnionMoneyKey,
@@ -344,29 +343,6 @@ function emitHistoryRoute(
 export function honoPath(entry: ApiOperationIR): string {
   const rel = relativeOpPath(entry);
   return rel === "" ? "/" : rel;
-}
-
-/** The declared non-2xx `responses:` lines of a derived operation —
- *  `entry.errorStatuses` is already httpStatus-resolved, sorted, deduped
- *  (base matrix + when/versioned conflicts + union error arms + the gated
- *  403s), so the route renders it verbatim.  THE UNIFICATION SEAM: the
- *  numbers come from `deriveAggregateOperations`; only the line idiom
- *  (description text via `reasonPhrase`, ProblemDetails content) is
- *  Hono's. */
-export function problemResponseLines(
-  entry: ApiOperationIR,
-  pad: string,
-  /** An operation-return union's split (M-FT.24): a status one of its error
-   *  arms answers declares `ProblemDetails` OR that arm's problem body. */
-  split?: OpUnionResponses | null,
-): string[] {
-  return entry.errorStatuses.map((s) => {
-    const arms = split?.errorStatuses.find((e) => e.status === s)?.arms ?? [];
-    const schema = arms.length
-      ? `z.union([${T.ProblemDetails}, ${arms.map((a) => a.problemName).join(", ")}])`
-      : T.ProblemDetails;
-    return `${pad}${s}: { description: ${JSON.stringify(reasonPhrase(s))}, content: { "application/problem+json": { schema: ${schema} } } },`;
-  });
 }
 
 export function buildRoutesFile(
