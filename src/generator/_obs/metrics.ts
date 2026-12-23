@@ -90,4 +90,13 @@ export const Metrics = {
     help: "Total recoverable domain faults, by kind.",
     labels: ["kind"],
   },
+  /** Deliveries dropped on purpose, by reason: `org_closed`, the event's org
+   *  is closed (docs/tenancy.md → "Closing an org").  Rendered on
+   *  `platform: node`. */
+  deliveriesDroppedTotal: {
+    name: "deliveries_dropped_total",
+    type: "counter",
+    help: "Total event deliveries dropped, by reason.",
+    labels: ["reason"],
+  },
 } as const satisfies Record<string, MetricDef>;
