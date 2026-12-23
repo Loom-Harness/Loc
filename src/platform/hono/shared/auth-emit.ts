@@ -1289,7 +1289,7 @@ function renderSystemPrincipal(
     "  }",
     "  (ctx?.log ?? baseLogger).info(",
     '    { event: "tenant-override", provider: "currentTenant", value: target, site: entry.site, fromOrgless: before?.tenant == null, causedBy },',
-    '    "org override",',
+    '    "tenant override",',
     "  );",
     ...(crossOrg ? ["  sendingOrg.set(next, before?.tenant ?? null);"] : []),
     "  if (ctx === undefined || ctx === null) return runAsEventOrigin({ tenant: target, causedBy }, () => fn(next));",
