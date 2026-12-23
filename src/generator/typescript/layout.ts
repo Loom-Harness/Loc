@@ -64,6 +64,8 @@ export const NODE_FILES = {
   problemDetails: "platform/problem-details.ts",
   wire: "platform/wire.ts",
   store: "platform/store.ts",
+  idempotencyStore: "platform/idempotency.store.ts",
+  timerStore: "platform/timers.store.ts",
   db: "platform/db.ts",
   databases: "platform/databases.ts",
   migrate: "platform/migrate.ts",
