@@ -26,37 +26,43 @@ To convert in steps, a repository first returns a row that is **both** things:
 it to `shipOrder(…)`. The last PR narrows it to `LoadedOrder`, and from then on a
 missed call site does not compile.
 
-## The PRs
+## The slices
 
-| # | What | Files | Output | Proof |
-|---|---|---|---|---|
-| W1 | Emit the gates modules and the kit files `row.ts`, `gate.ts`. Repositories return the double type and gain `insert` and `remove` beside `save` and `delete`; `save` calls `assertSettled` as its first line, before the `assertAttachable` query of step 2 | `emit.ts`; Drizzle: `repository-builder`, `-save-`, `-find-hydrate`, `-document-`, `-embedded-`, `-eventsourced-`, `-port-builder`; MikroORM: `emit/mikroorm-{relational,document,embedded,event-sourced}`; `aggregate-wire.ts`, `base-reader-builder.ts` | larger, same behaviour | wire goldens on both adapters; the real compile leg with npm packages |
-| W2 | One restricted-imports module: tables, `sqlOf`, `wire`, `gatedAsync` as rows of one table | `ts-output.ts`, `store-imports.ts` | identical | corpus diff |
-| W3 | One function that spells the caller: `callerScope` and `entryCaller` in `caller-scope.ts`, the kind from the plan's `entryScopeKind`, the tenant the one in use. The projection stores use it; the entries take it up in steps 5 and 6. When a second place must know which tenant is in use, that moves into the tenancy plan | `caller-scope.ts`, `projection-store-builder.ts` | identical | corpus diff |
-| W4 | Gates, operations, creates and deletes go through the functions | `honoWorkflowStmtTarget`: `requires` of a call, `factory-let`, `op-call`, `repo-delete`, `saveBefore`; then the save lines in `emitWorkflowRoute`, `emitHandlerFn`, `emitRouteHandlerBody`, `entryHandlerBody`; `ownCopies` uses `isOrder` | same behaviour; **fixes #8109** (BUGX fixes #8111 before it) | goldens, `exists-gate-in-transaction`, `npm run test:leaks`, the verb × caller fixture table |
-| W5 | Derived routes | `buildRoutesFile` (create, operation, destroy), `requiresGateLines`, `lifecycleGateLine`, `checkedSaveLine`; `emitCanOpRoute` keeps its own predicate | same behaviour | goldens |
-| W6 | Hand-written handlers get `caller` and the read-only row | `hatch-wrapper.ts`, the stub, `docs/extern.md` | **breaks hand-written handlers once** (owner, decision 5); fixes #8101 | a fixture that skips the gate must not compile |
-| W7 | Seeds, observers, tests | `emit/seed.ts`, `emit/integration-tests.ts`, `emit/aggregate.ts` (observer rows, the create gate of an event-sourced aggregate) | gated event-sourced create becomes possible | a new corpus fixture |
-| W7b | A body moves out of its entry's file and receives `caller` as a parameter | the workflow and handler builders | same behaviour | goldens |
-| W8 | Close it: repositories return `LoadedOrder` only, `delete` and the unmarked `save` go, the class and the caller makers join the restricted table; the CLI checks hand-written files; generated bodies may cast no row (`as never`, `as unknown as`, `any`), since a cast hides a missed site from `tsc` | repositories, the W2 table, `src/cli` | types only | undo each conversion in turn, a cast site included: `tsc` or the generator must refuse it |
+Released by the owner on 23 December (#7878), in parallel with steps 5 to 7. Each is
+a branch head without a PR: ARCHLEAD clears it, TR5 puts it in a train. Behaviour
+stays the same unless the row says otherwise.
 
-W2 (on #8154) and W3 (on #8179) are done and wait for a train; steps 5 and 6 need W3, so it should land early. W1 starts from step 2. W4 needs W1 and W3. W5, W6 and W7 need W4's shape but not each other.
+| # | What | Files | After |
+|---|---|---|---|
+| W1a | Ship `row.ts`, `gate.ts` and every `<agg>.gates.ts`; nothing calls them | `emit.ts`, `layout.ts`, `gates-builder.ts` | the rename train, #8154, W2 |
+| W1b | Drizzle repositories return the double type and gain `insert` and `remove`; `save` calls `assertSettled` first, before step 2's `assertAttachable`. A repository of an aggregate that holds a `File` remembers the file keys, per field, when it loads a row, and `save` compares with those instead of reading the row again: an operation changes the row in place, so the row itself no longer has them | the Drizzle `repository-*` builders, `aggregate-wire.ts` | W1a, steps 2 and 8, #8130, #8131, #8132 |
+| W1c | The same for MikroORM | `emit/mikroorm-*`, `base-reader-builder.ts` | W1b, #8131, A1's change to `base-reader-builder.ts` |
+| W2 | One restricted-imports module | done, waits for a train | #8154 |
+| W3 | One function that spells the caller: `callerScope`, `entryCaller` in `caller-scope.ts`. Which tenant is in use moves into the tenancy plan as step 5's first commit | done, waits for a train | #8179 |
+| W4a | The statement target: gates, `factory-let`, `op-call`, `repo-delete`, `saveBefore`; `ownCopies` uses `isOrder`. **Fixes #8109** | `workflow-builder.ts` | W1b, W1c, W3, the #8111 fix, step 4, and the lanes before it on these files |
+| W4b | The save lines of the four handler and route emitters | `workflow-builder.ts`, `explicit-handlers-builder.ts` | W4a. The audit row a handler inserts after `save` belongs to step 4; converting before it would do those lines twice |
+| W5 | Derived routes, if any are left | `routes-builder.ts` | W4, the dead-routes removal |
+| W6 | Hand-written handlers get `caller` and the read-only row. **Breaks them once** (owner, decision 5), in one train with change A's exits; fixes #8101 | `hatch-wrapper.ts`, the stub, `docs/extern.md` | W4, A1 |
+| W7 | Seeds, observers, generated tests. The gated create of an event-sourced aggregate is new behaviour: its own fixture and head | `emit/seed.ts`, `emit/integration-tests.ts`, `emit/aggregate.ts` | W4, #7822 |
+| W7b | A body moves out of its entry's file and receives `caller` | the workflow and handler builders | with step 6 and ARCHB6 |
+| W8 | Close it: `LoadedOrder` only, `delete` and the unmarked `save` go, the class and the caller makers join the restricted table, no generated body casts a row, the CLI checks hand-written files. Proof: undo each conversion in turn, and `tsc` or the generator must refuse it | repositories, the W2 table, `src/cli` | all of the above on `main` |
 
-## What waits for whom (open PRs touching the file, 23 December)
+Every slice carries: wire goldens unchanged on both adapters, `exists-gate-in-transaction`
+green, `npm run test:leaks` with no new finding, the corpus `tsc` leg, and its numbers on #7878.
 
-| File | Open PRs |
-|---|---|
-| `workflow-builder.ts` | #8153 #8147 #8132 #8131 #8130 #8058 #8041 #8001 #7991 #7858 |
-| `explicit-handlers-builder.ts` | #8132 #8131 #8130 #8058 #8001 #7997 #7858 |
-| `routes-builder.ts` | #8153 #8041 #7997 #7970 |
-| `hatch-wrapper.ts` | #8001 #7997 |
-| `emit/aggregate.ts` | #8001 #7997 #7822 |
-| Drizzle repositories | step 2 (not pushed yet: all eight variants and `repository-builder.ts`) #8153 #8132 #8131 #8041 #7997 #7787 |
-| MikroORM repositories | #8153 #8132 #8131 #8130 #8041 #7997 |
-| `base-reader-builder.ts` | #8132 #8131 #7997 #7822 |
-| `emit/seed.ts` | #8132 #8131 #7822 |
+### From ARCHB0's review (#7878, comment 8003567552)
 
-Files W2 touches: `layout.ts`: #7822 #7959 #7997 #8072 #8124 #8143 #8154; `store-imports.ts`: #8124 #8143; `store-module-imports.test.ts`: #8143 #8154; `ts-output.ts`: #8154; `ts-symbols.ts`: #7620 #7959 #7991 #8058 #8072 #8124 #8131 #8132 #8133 #8143 #8148 #8154.
+- Request keys, timers, inbox, folded projections, memberships, registry and partners
+  hold platform rows no `requires` covers: they need no gates and no marks.
+- A gate that asks `exists` opens a store with the handle; the gates modules never
+  unwrap it, and stay off the list of files that may.
+- W8's "no casts" covers opening a repository too. The files store opens each holder's
+  repository with `as never`; that is the one named exception until step 10.
+- W8's rule on who may make a caller lists the wiring files that make a system or
+  tenant caller: `host/app.ts`, `host/boot.ts`, `host/idempotency.ts`,
+  `host/projections.ts` (until step 6) and `platform/inbox-purge.ts`.
+- **Limit until step 10:** a write is gated by an explicit caller, while the read before
+  it is scoped by the ambient `requireCurrentUser()`. Nothing checks they are the same.
 
 ## Settled with ARCHB0 (23 December)
 
@@ -64,5 +70,3 @@ Files W2 touches: `layout.ts`: #7822 #7959 #7997 #8072 #8124 #8143 #8154; `store
 2. ARCHB9 takes the caller value (W3); step 10 uses it.
 3. Splitting a body from its entry comes before W8 (W7b), so that W8 claims nothing that is not true yet.
 4. The merged values of a patch are rendered by one helper, for the gate and for the domain method.
-
-**Timing:** the owner's approval has a checkpoint after step 8, before step 9. Which of these may land before it is ARCHLEAD's call. W2 and W3 keep behaviour.
