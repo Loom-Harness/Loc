@@ -39,7 +39,7 @@ import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import type { FormFieldVM } from "../../_frontend/view-models.js";
 import { FIELD_ERROR_TEXT, prepareFormFieldVM } from "../form-fields-vm.js";
 import { GIVE_UP_SENTINEL, giveUp } from "../give-up.js";
-import { opDialogChrome, sentenceChromeName } from "../i18n-chrome.js";
+import { opDialogChrome, operationToastName, sentenceChromeName } from "../i18n-chrome.js";
 import {
   localizedNamedAttr,
   localizedNamedText,
@@ -336,7 +336,10 @@ function opDialogChromeLabels(
   return {
     cancelLabel: localizedPageChromeText(ctx, chrome.dismiss),
     closeLabelExpr: localizedPageChromeValue(ctx, chrome.close),
-    successMessage: localizedPageChromeValue(ctx, sentenceChromeName("operationSucceeded", opName)),
+    successMessage: localizedPageChromeValue(
+      ctx,
+      operationToastName(ctx.pack.manifest.sentenceChrome, opName),
+    ),
   };
 }
 

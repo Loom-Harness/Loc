@@ -45,7 +45,7 @@ import { renderGateExpr } from "../../_frontend/gate-expr.js";
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import type { LoadedPack } from "../../_packs/loader.js";
 import { ROUTER_PACKAGE } from "../../_packs/stack-runtime.js";
-import { chromeMessage, opDialogChrome, sentenceChromeName } from "../../_walker/i18n-chrome.js";
+import { chromeMessage, opDialogChrome, operationToastName } from "../../_walker/i18n-chrome.js";
 import { localizedPageTitle } from "../../_walker/i18n-emit.js";
 import { storeHookName, storeMemberLocal } from "../../_walker/js-target-helpers.js";
 import {
@@ -868,7 +868,7 @@ function renderFormOpWiring(
     // `humanOp`.
     successMessage:
       state.successMessage ??
-      JSON.stringify(chromeMessage(sentenceChromeName("operationSucceeded", op.name))),
+      JSON.stringify(chromeMessage(operationToastName(pack.manifest.sentenceChrome, op.name))),
     onResultSuccessJs: state.onResultSuccessJs,
     onResultCatchJs: state.onResultCatchJs,
     cancelLabel: state.cancelLabel ?? chromeMessage(opDialogChrome(humanize(op.name)).dismiss),
