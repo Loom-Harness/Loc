@@ -21,7 +21,7 @@
 //      `tenantOwned` aggregate without opting out of the tenant filter.  A
 //      tick has no tenant, so the read's tenant filter matches nothing; the
 //      read must say it is deliberately cross-tenant (`ignoring tenantOwned`
-//      on the read), or sit inside a `with organizationContext.org = …`
+//      on the read), or sit inside a `with currentTenant = …`
 //      block.
 // -------------------------------------------------------------------------
 

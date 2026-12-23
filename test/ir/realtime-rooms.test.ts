@@ -157,7 +157,7 @@ describe("realtime rooms parity (`loom.realtime-tenant-broadcast` retired)", () 
 // scalar payload about tenant data but no id reference therefore landed in the
 // GLOBAL set — its full payload streamed to every connected tenant.  The
 // default is inverted now: an event is global only when it is declared
-// `crossTenant` — the event-org fact (`src/ir/plan/event-org.ts`).
+// `crossTenant` — the event-tenant fact (`src/ir/plan/event-tenant.ts`).
 
 const CLASSIFY_SYS = `
 system Classify {
@@ -241,7 +241,7 @@ describe("realtime tenant classification is fail-closed", () => {
     expect(plan.tenantEventTypes.has("PlanPublished")).toBe(false);
   });
 
-  it("a tenant event raised by a shared aggregate carries the raiser's org", async () => {
+  it("a tenant event raised by a shared aggregate carries the raiser's tenant", async () => {
     const plan = await planFor(CLASSIFY_SYS, "Billing");
     expect(plan.tenantEventTypes.has("PlanNoted")).toBe(true);
   });
@@ -251,7 +251,7 @@ describe("realtime tenant classification is fail-closed", () => {
     expect(plan.tenantClaimField).toBe("orgId");
   });
 
-  it("a context whose carried events are all org-less keeps the broadcast plan", async () => {
+  it("a context whose carried events are all tenant-less keeps the broadcast plan", async () => {
     const untenanted = tenantSys("node")
       .replace("aggregate Order is tenantOwned has crud", "aggregate Order has crud")
       .replace("published event OrderPlaced is tenantOwned {", "published event OrderPlaced {");

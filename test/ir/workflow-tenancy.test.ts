@@ -3,7 +3,7 @@
 // and its tenant-less rows are readable only through a header gate that reads
 // token permissions alone.  What a booted backend does with it is the corpus
 // fixture `workflow-instance-tenancy`; here are the gate shapes that fixture
-// cannot write (a role or org gate is refused on a workflow a shared event
+// cannot write (a role or tenant gate is refused on a workflow a shared event
 // starts), the migration of rows stored before the column, and the stream id,
 // whose tenant prefix only two concurrent first appends would tell apart.
 
@@ -74,7 +74,7 @@ function eventSourcedSource(es: string): string {
 const OPS = "currentUser.permissions.contains(permissions.ops)";
 
 describe("workflow instance row scope", () => {
-  it("is the org column", async () => {
+  it("is the tenant column", async () => {
     expect(await scope({})).toEqual({
       field: "tenantId",
       column: "tenant_id",
@@ -92,7 +92,7 @@ describe("workflow instance row scope", () => {
     ["a role", "currentUser.role == admin", false],
     ["a permission or a role", `${OPS} || currentUser.role == admin`, false],
     ["the caller's org claim", `currentUser.tenantId == "acme"`, false],
-    ["the current tenant", `organizationContext.org == "acme"`, false],
+    ["the current tenant", `currentTenant == "acme"`, false],
     ["the absence of a permission", `!${OPS}`, false],
     ["a constant", "true", false],
   ])("admits tenant-less rows through %s: %s", async (_name, gate, readable) => {
@@ -127,7 +127,7 @@ describe("the instance table's key", () => {
     ...(rekeyable ? { rekeyable } : {}),
   });
 
-  it("is replaced on an existing table once the org column is added", () => {
+  it("is replaced on an existing table once the tenant column is added", () => {
     const steps = diffSchema(
       { schemaVersion: 1, tables: [table(["p"], ["p"])] },
       { schemaVersion: 1, tables: [table(["p", "tenant_id"], ["tenant_id", "p"], true)] },

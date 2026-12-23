@@ -5,16 +5,16 @@
 //   - `Account` is audited and tenant-owned; its history is the subject.
 //   - `Member` is the membership aggregate; its `name` and `email` are masked
 //     from a caller without an email (`MemberProfileReader`).
-//   - `Org` is the flat registry: `A1`, `A2` and `B1` are three orgs.  A caller
-//     with the `staff` claim reads every org, so may switch into any; a switch
-//     to an org other than its home org needs a reason (unless a membership
-//     admits it) and leaves an `AccessRecord` in the operating org.
-//   - A caller with an active membership in an org may switch into it whatever
-//     its home org: `bea` (home `B1`) is a member of `A1`; `lea` left `A1`.
+//   - `Org` is the flat registry: `A1`, `A2` and `B1` are three tenants.  A caller
+//     with the `staff` claim reads every tenant, so may switch into any; a switch
+//     to a tenant other than its home tenant needs a reason (unless a membership
+//     admits it) and leaves an `AccessRecord` in the operating tenant.
+//   - A caller with an active membership in a tenant may switch into it whatever
+//     its home tenant: `bea` (home `B1`) is a member of `A1`; `lea` left `A1`.
 //   - `Janitor` is a service principal: `SweepAccount` relabels an account as
 //     it, and its entry names it `service:Janitor` with its role.
 //
-// Not a corpus `test e2e`: the pseudonym arm needs the `x-org-context` and
+// Not a corpus `test e2e`: the pseudonym arm needs the `x-tenant-context` and
 // `x-access-reason` headers, which that vocabulary cannot send.
 system HistoryActors {
   roles { admin grants [membersManage]  janitor }

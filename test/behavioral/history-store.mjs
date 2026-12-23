@@ -3,7 +3,7 @@
 // Each check names what it rests on:
 //
 //   owner     an entry belongs to the tenant of the row, whoever ran the command
-//   frame     the actor and the operating org are the caller's, or the frame
+//   frame     the actor and the operating tenant are the caller's, or the frame
 //             handed in for a write recorded later
 //   tagged    a `sensitive(…)` value is in no stored snapshot, only its name
 //   lineage   the drained lineage is stored once
@@ -82,9 +82,9 @@ export async function run() {
   try {
     ${applyMigrationsStmt(dir, "pg")}
     const db = drizzle(pg, { schema });
-    const as = (id, tenantId, operatingOrg, fn) =>
+    const as = (id, tenantId, operatingTenant, fn) =>
       requestContextStore.run({
-        correlationId: "req-" + id, currentUser: { id, tenantId, operatingOrg, role: "admin", email: id + "@x.test" },
+        correlationId: "req-" + id, currentUser: { id, tenantId, operatingTenant, role: "admin", email: id + "@x.test" },
         actorId: id, locale: "en", startedAt: 0, scopeId: "s-" + id, parentId: null, traceId: "t", spanId: "s", log: baseLogger,
       }, fn);
     const accounts = (tx) => new AccountRepository(tx, NoopDomainEventDispatcher);
@@ -104,7 +104,7 @@ export async function run() {
     const two = await create("two");
     const [first] = await rows();
     check("owner and frame: an entry holds the row's tenant, the caller and the request",
-      first.tenant_id === A1 && first.operating_org === A1 && first.actor.id === "carol" && !("email" in first.actor) &&
+      first.tenant_id === A1 && first.operating_tenant === A1 && first.actor.id === "carol" && !("email" in first.actor) &&
         first.correlation_id === "req-carol" && first.scope_id === "s-carol" && first.target_type === "Account", first);
     check("tagged: the value is not stored, its name is",
       !JSON.stringify(await rows()).includes("555-0100") && JSON.stringify(first.after).includes('"phone"'), first.after);

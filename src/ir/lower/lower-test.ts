@@ -27,7 +27,7 @@ import {
   isStringLit,
   isTestAdvance,
   isTestBlock,
-  isTestOrgContext,
+  isTestTenantContext,
   isTestPrincipal,
   isValueObject,
   type LetStmt,
@@ -36,7 +36,7 @@ import {
   type TestAdvance,
   type TestBlock,
   type TestFailSend,
-  type TestOrgContext,
+  type TestTenantContext,
   type TestPrincipal,
   type ValueObject,
 } from "../../language/generated/ast.js";
@@ -112,8 +112,8 @@ export function lowerTest(block: TestBlock, env: Env): TestIR {
   for (const s of block.body) {
     if (isExpectStmt(s)) {
       statements.push(expectStmtIR(lowerExpr(s.expr, inner), cstText(s.expr), originFor(s)));
-    } else if (isTestOrgContext(s)) {
-      statements.push(lowerTestOrgContext(s));
+    } else if (isTestTenantContext(s)) {
+      statements.push(lowerTestTenantContext(s));
     } else if (isTestAdvance(s)) {
       statements.push(lowerTestAdvance(s));
     } else if (isTestPrincipal(s)) {
@@ -222,9 +222,9 @@ export function lowerTestAdvance(s: TestAdvance): Extract<TestStmtIR, { kind: "a
   return { kind: "advance", ms: parseDurationMs(s.amount), text: s.amount };
 }
 
-/** An `in { org: <name>, reason: "…" }` line. */
-export function lowerTestOrgContext(
-  s: TestOrgContext,
+/** An `in { tenant: <name>, reason: "…" }` line. */
+export function lowerTestTenantContext(
+  s: TestTenantContext,
 ): Extract<TestStmtIR, { kind: "org-context" }> {
   const org = s.entries.find((e) => e.key === "org")?.orgName;
   const reason = s.entries.find((e) => e.key === "reason")?.text;

@@ -102,7 +102,7 @@ import {
   isTestCase,
   isTestE2E,
   isTestFailSend,
-  isTestOrgContext,
+  isTestTenantContext,
   isTestPrincipal,
   isThemeBlock,
   isUi,
@@ -249,7 +249,7 @@ import {
   indexHoistedTests,
   lowerTestAdvance,
   lowerTestFailSend,
-  lowerTestOrgContext,
+  lowerTestTenantContext,
   lowerTestPrincipal,
 } from "./lower-test.js";
 import {
@@ -1402,8 +1402,8 @@ function lowerE2E(block: TestE2E, env: Env, kind: "api" | "ui"): TestE2EIR {
       statements.push({ kind: "settle" });
     } else if (isTestFailSend(s)) {
       statements.push(lowerTestFailSend(s));
-    } else if (isTestOrgContext(s)) {
-      statements.push(lowerTestOrgContext(s));
+    } else if (isTestTenantContext(s)) {
+      statements.push(lowerTestTenantContext(s));
     } else if (isTestAdvance(s)) {
       statements.push(lowerTestAdvance(s));
     } else if (isTestPrincipal(s)) {

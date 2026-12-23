@@ -46,7 +46,7 @@ export function validateWorkflowChanges(ctx: BoundedContextIR, diags: LoomDiagno
       walkWorkflowStmtsDeep(top, (st) => {
         // An `as tenant` block shares its body's scope; the walk visits that
         // body's statements itself.
-        if (st.kind === "with-user" || st.kind === "with-org") return;
+        if (st.kind === "with-user" || st.kind === "with-tenant") return;
         for (const e of bodyEffects({ statements: [st], savesAtExit: [] }, resolveAggOp)) {
           // A nested body's effects belong to its own statements.
           if (e.scope.length > 0) continue;

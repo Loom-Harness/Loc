@@ -1,5 +1,5 @@
 {
-  "title": "`tenant: path` with no membership — naming an org admits nobody; only the registry rung does, on reads, writes and history",
+  "title": "`tenant: path` with no membership — naming a tenant admits nobody; only the registry rung does, on reads, writes and history",
   "doc": "tenancy",
   "backends": [
     "node"
@@ -11,7 +11,7 @@
     "vanilla"
   ],
   "authzGate": {
-    "//": "The e2e block drives the refused callers (a signed-in caller who only names the org, 403); the harness identities share one tenancy predicate, so no ladder arm can tell them apart.",
+    "//": "The e2e block drives the refused callers (a signed-in caller who only names the tenant, 403); the harness identities share one tenancy predicate, so no ladder arm can tell them apart.",
     "create POST /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",

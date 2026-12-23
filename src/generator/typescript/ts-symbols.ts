@@ -118,7 +118,7 @@ const TS_SYM = {
   SpanStatusCode: tsNamed("@opentelemetry/api", "SpanStatusCode"),
   auditActor: tsNamed(NODE_MODULES.auditActor, "auditActor"),
   auditSnapshots: tsNamed(NODE_MODULES.auditActor, "auditSnapshots"),
-  auditOperatingOrg: tsNamed(NODE_MODULES.auditActor, "auditOperatingOrg"),
+  auditOperatingTenant: tsNamed(NODE_MODULES.auditActor, "auditOperatingTenant"),
   resolveHistoryActors: tsNamed(NODE_MODULES.historyActors, "resolveHistoryActors"),
   auditRecordRowOf: tsNamed(barrel("entities"), "auditRecordRowOf"),
   provenanceRecordRowOf: tsNamed(barrel("entities"), "provenanceRecordRowOf"),

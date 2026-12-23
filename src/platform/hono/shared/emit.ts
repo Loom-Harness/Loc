@@ -249,7 +249,7 @@ import {
   tphConcretesOf,
 } from "../../../ir/util/inheritance.js";
 import { mergeContexts } from "../../../ir/util/merge-contexts.js";
-import { orgContextPlan } from "../../../ir/util/org-context.js";
+import { tenantContextPlan } from "../../../ir/util/current-tenant.js";
 import { contextsHaveProvenancedField } from "../../../ir/util/prov-id.js";
 // Hono-framework builders now live in this package (P2b) — siblings.
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
@@ -1738,7 +1738,7 @@ export function generateTypeScriptForContexts(
         (p) => databaseOfContext(owningContextOf((c) => c.projections, p.name)),
         chPlan.runsBrokerConsumer,
         !!system.sys &&
-          orgContextPlan(
+          tenantContextPlan(
             system.sys,
             system.deployable.contextNames,
             tenantSourceOf(system.sys, system.deployable),
@@ -1838,9 +1838,9 @@ export function generateTypeScriptForContexts(
   }
   if (fileUpload && system) {
     const source = tenantSourceOf(system.sys, system.deployable);
-    const gate = orgContextPlan(system.sys, system.deployable.contextNames, source).gate;
+    const gate = tenantContextPlan(system.sys, system.deployable.contextNames, source).gate;
     const tenantMember = gate
-      ? "operatingOrg"
+      ? "operatingTenant"
       : source?.kind === "claim"
         ? source.claim
         : undefined;
@@ -1912,7 +1912,7 @@ export function generateTypeScriptForContexts(
           ? hostedMembershipRole(system.sys, system.deployable.contextNames)
           : undefined,
       membershipDatabase: databaseOfContext(membershipRole(system.sys)?.context.name),
-      // A cross-org emit's partner check reads the partner rows where they are
+      // A cross-tenant emit's partner check reads the partner rows where they are
       // hosted; elsewhere it has none to read and refuses (fail-closed).
       partnerLink:
         authRequired && system && systemHasCrossOrgEmits(system.sys)
@@ -2024,8 +2024,8 @@ export function generateTypeScriptForContexts(
         const target = producer?.aggregates.find((a) => a.name === ref.target);
         return producer && target ? [{ ref, target, producer }] : [];
       });
-  // The operation emits that raise their event in another org: tagged with
-  // that org by the aggregate, checked and dispatched there by its save.
+  // The operation emits that raise their event in another tenant: tagged with
+  // that tenant by the aggregate, checked and dispatched there by its save.
   const crossOrgOf = (agg: EnrichedAggregateIR): ReadonlySet<StmtIR> =>
     system ? aggregateCrossOrgEmits(system.sys, agg) : new Set();
   // The read port of each context another database's context reads.
@@ -3237,15 +3237,15 @@ interface ProjectEntryConfig {
     readonly name: string;
     /** The quoted, schema-qualified registry table. */
     readonly tableSql: string;
-    /** The caller's active membership in an org (`activeMembershipSql`), when
+    /** The caller's active membership in a tenant (`activeMembershipSql`), when
      *  a membership admits the switch on this deployable. */
     readonly memberSql?: string;
-    /** The tenancy has no claim (every deployable names the org by header or
+    /** The tenancy has no claim (every deployable names the tenant by header or
      *  path) and this deployable checks the caller's membership: the registry's self-scope keys
-     *  on the operating org, the very value the gate decides, so the gate reads
+     *  on the operating tenant, the very value the gate decides, so the gate reads
      *  the row without it and `membershipRoleMiddleware` refuses a non-member.
      *  Without a membership this stays unset: dropping the self-scope would
-     *  admit every signed-in caller to every org. */
+     *  admit every signed-in caller to every tenant. */
     readonly claimless?: boolean;
     /** The registry is stored `shape: document`: its read scope is evaluated in
      *  its repository, so the gate reads the row through that
@@ -3256,7 +3256,7 @@ interface ProjectEntryConfig {
     readonly mikroFilters?: string;
   };
   /** The quoted, schema-qualified access-record table, when the switch gate
-   *  records a switch away from the home org: boot binds the write. */
+   *  records a switch away from the home tenant: boot binds the write. */
   readonly accessRecordTable?: string;
   /** Every database, first one first, when the deployable keeps state in
    *  more than one (`databasesOf`): one connection and one migration run
@@ -3267,7 +3267,7 @@ interface ProjectEntryConfig {
 /** The access-record table the switch gate writes — present only where the gate
  *  hosts the registry (the record lives in the registry's context). */
 function hostedAccessRecordTable(sys: SystemIR, dep: DeployableIR): string | undefined {
-  return orgContextPlan(sys, dep.contextNames, tenantSourceOf(sys, dep)).registry
+  return tenantContextPlan(sys, dep.contextNames, tenantSourceOf(sys, dep)).registry
     ? accessRecordTableSql(sys)
     : undefined;
 }
@@ -3275,7 +3275,7 @@ function hostedAccessRecordTable(sys: SystemIR, dep: DeployableIR): string | und
 /** The registry the switch gate reads on this deployable — present only when
  *  the gate is emitted and the deployable hosts the registry's context. */
 function hostedOrgRegistry(sys: SystemIR, dep: DeployableIR): ProjectEntryConfig["orgRegistry"] {
-  const plan = orgContextPlan(sys, dep.contextNames, tenantSourceOf(sys, dep));
+  const plan = tenantContextPlan(sys, dep.contextNames, tenantSourceOf(sys, dep));
   const tableSql = registryTableSql(sys);
   if (!plan.registry || !tableSql) return undefined;
   const member = membershipAdmitsSwitch(sys, dep.contextNames);
@@ -3287,7 +3287,7 @@ function hostedOrgRegistry(sys: SystemIR, dep: DeployableIR): ProjectEntryConfig
     // The registry's self-scope is dropped only where
     // `membershipRoleMiddleware` runs behind the gate and refuses a
     // non-member.  With none, the registry's own scope stands, so only a
-    // registry rung admits a named org.
+    // registry rung admits a named tenant.
     ...(sys.tenancy?.claimField === "" && hostedMembershipRole(sys, dep.contextNames)
       ? claimlessGate(sys, plan.registry.name)
       : {}),
@@ -3295,7 +3295,7 @@ function hostedOrgRegistry(sys: SystemIR, dep: DeployableIR): ProjectEntryConfig
 }
 
 /** The gate's read of a registry whose repository evaluates its read scope, as
- *  the caller: the registry's own rules admit the org.  Without a claim the
+ *  the caller: the registry's own rules admit the tenant.  Without a claim the
  *  self-scope admits none, so only a registry rung does; a membership, the
  *  other admission, reads the registry in SQL and is refused on a document
  *  (`loom.exists-unsupported`). */
@@ -3416,14 +3416,14 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     : oidc
       ? `\n// OIDC verifier — validates the IdP's tokens against its\n// JWKS and maps claims onto the typed User.  Configure the issuer /\n// client via the env vars the \`auth { oidc }\` block referenced.\n// \`verifier: "dev-stub"\` registers the dev stub instead: the browser\n// playground reaches no IdP.\nif (opts.verifier === "dev-stub") {\n${indentBlock(devStubRegistration)}} else {\n  ${T.registerOidcVerifier}();\n  ${T.baseLogger}.info({ event: "auth_oidc_verifier_registered" });\n}\n`
       : `\n${devStubDoc}${devStubGated}`;
-  // The operating-scope switch gate's registry reads (`organizationContext`).
+  // The operating-scope switch gate's registry reads (`currentTenant`).
   // `canRead` loads the requested row through the registry's read scope —
   // the ambient frame holds the caller's HOME principal while the gate runs —
-  // so the registry's own read rules decide which orgs a caller may switch
+  // so the registry's own read rules decide which tenants a caller may switch
   // into.  A
   // value that is not a uuid names no registry row; it never reaches the db.
   // The access-record write (`src/generator/_persistence/access-record-sql.ts`):
-  // one transaction holding an advisory lock on the (org, actor, reason, UTC day)
+  // one transaction holding an advisory lock on the (tenant, actor, reason, UTC day)
   // key, so two concurrent first switches of a day make one row.
   const accessRecorderRegistration: string[] = (() => {
     if (!cfg.accessRecordTable) return [];
@@ -3454,7 +3454,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         ];
     return [
       "",
-      "// A switch to an org other than the home org writes the access record.",
+      "// A switch to a tenant other than the home tenant writes the access record.",
       `${ref(tsNamed(authModule("middleware"), "registerAccessRecorder"))}({`,
       "  async record(actor, org, reason) {",
       ...body,

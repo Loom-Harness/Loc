@@ -7,8 +7,8 @@
 //
 //   - a `tenantOwned` target resolves in the tenant of the row being written
 //     (the caller's operating tenant, for a row the caller creates);
-//   - the tenancy registry is global: a registry id names an org, and a row
-//     legitimately names orgs other than its own (a share's grantee, a
+//   - the tenancy registry is global: a registry id names a tenant, and a row
+//     legitimately names tenants other than its own (a share's grantee, a
 //     memo's reader), so the plain foreign key decides;
 //   - a `crossTenant` target, or any target outside a tenancy, is global
 //     too;
@@ -28,7 +28,7 @@
 // Every backend renders the same step from this fact: before the row is
 // written, each `row-tenant` reference is probed against
 // its target under the TARGET's read scope — the restriction every read of
-// that target already applies (the `tenantOwned` floor on the operating org,
+// that target already applies (the `tenantOwned` floor on the operating tenant,
 // and any row rules, shares or `deny` it carries).  A
 // reference that does not resolve is refused exactly as a reference to a row
 // that does not exist (the dangling-reference refusal), so the refusal tells a

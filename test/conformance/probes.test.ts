@@ -311,7 +311,7 @@ describe("an entry no caller passes", async () => {
   });
 });
 
-describe("a deployable that names its org by header or path", () => {
+describe("a deployable that names its tenant by header or path", () => {
   it.each([
     "tenant-source",
     "tenant-source-path",
@@ -319,7 +319,9 @@ describe("a deployable that names its org by header or path", () => {
     const set = probesOf(await loadFixture(fixture));
     expect(set.probes.length).toBeGreaterThan(0);
     expect(new Set(set.probes.map((p) => p.rule.kind))).toEqual(new Set(["authn"]));
-    const unprobed = set.notProbed.filter((n) => /names its org by (header|path)/.test(n.reason));
+    const unprobed = set.notProbed.filter((n) =>
+      /names its tenant by (header|path)/.test(n.reason),
+    );
     expect(unprobed.length).toBeGreaterThan(0);
   });
 });
@@ -364,7 +366,7 @@ describe("probes on routes whose parameter is not called `id`", async () => {
 });
 
 // Under a membership tenancy `currentUser.role` is the caller's membership
-// row, so a principal of an org is seated by setup steps, not by claims.  What
+// row, so a principal of a tenant is seated by setup steps, not by claims.  What
 // the probes DO against a server is the exit proof's member model; this pins
 // the plan of them, which no booted tier in CI reads.
 describe("probes on a membership tenancy", async () => {
@@ -378,7 +380,7 @@ describe("probes on a membership tenancy", async () => {
     expect(rename.principals.G!.member).toMatchObject({ org: "A", role: "admin" });
   });
 
-  it("founds the org, has the founder invite each member and binds the invite first", () => {
+  it("founds the tenant, has the founder invite each member and binds the invite first", () => {
     const setup = rename.steps.slice(
       0,
       rename.steps.findIndex((s) => s.role === "attack"),
@@ -400,7 +402,7 @@ describe("probes on a membership tenancy", async () => {
     });
   });
 
-  it("claims a member's org, not a tenant of its own", () => {
+  it("claims a member's tenant, not a tenant of its own", () => {
     expect(rename.principals.G!.claims.tenantId).toBe("{{org:A}}");
   });
 

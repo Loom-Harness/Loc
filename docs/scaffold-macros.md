@@ -926,7 +926,7 @@ context Sales has softDeleteByDefault(requires: RecordsManager) { … }
 `has sharing` on a `tenantOwned` aggregate X emits its share surface as
 **siblings** of X, into X's context, and tags X `shareable` (what
 `allow share on X` names). Every emitted name carries X. A plain share names
-one person of the row's org; `sharing(partners: P)` adds an org grantee,
+one person of the row's tenant; `sharing(partners: P)` adds a tenant grantee,
 typed by the stdlib's grantee-kind enum `ShareGranteeKind`
 ([`stdlib.md`](stdlib.md#reserved-built-in-names)), so no expansion emits it:
 
@@ -948,7 +948,7 @@ aggregate CategoryShare is tenantOwned {
 event CategoryShared { share: CategoryShare id  category: Category id }
 event CategoryUnshared { share: CategoryShare id  category: Category id }
 policy CategoryGranteeIsMe(s: CategoryShare): bool =
-  !s.revoked && (s.user == currentUser.id && s.tenantId == organizationContext.org)
+  !s.revoked && (s.user == currentUser.id && s.tenantId == currentTenant)
 policy CategorySharedWithMe(x: Category): bool =
   exists CategoryShare as s where s.category == x.id && CategoryGranteeIsMe(s)
 ```

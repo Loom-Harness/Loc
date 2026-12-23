@@ -4,7 +4,7 @@
 // `history-actors.mjs`.
 //
 //   - `Account` is audited and tenant-owned; its history is the subject.
-//   - A caller with the `staff` claim reads every org, so may switch into any.
+//   - A caller with the `staff` claim reads every tenant, so may switch into any.
 system HistoryActorsBare {
   roles { admin }
   user { id: string  tenantId: string  role: string  email: string?  staff: bool }

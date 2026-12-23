@@ -158,7 +158,7 @@ interface Frame {
   /** The predicates the present caller is known to satisfy here; undefined
    *  where the value is asked for whoever reads it later. */
   held?: ReadonlySet<string>;
-  /** Set inside a block that runs as another principal or in another org: a
+  /** Set inside a block that runs as another principal or in another tenant: a
    *  gate there says nothing of the caller. */
   judgesOther?: true;
   /** What the branches entered so far were decided by: whatever is written
@@ -876,7 +876,7 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
         afterWorkflow(s.elseBody ?? [], inner);
         break;
       }
-      case "with-org":
+      case "with-tenant":
       case "with-user":
         afterWorkflow(s.body, { ...f, judgesOther: true });
         break;

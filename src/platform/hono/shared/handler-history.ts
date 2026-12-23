@@ -180,8 +180,8 @@ export function handlerAnnouncer(
           st.arms.map((a, i) => saved(arms[i]!, a.body, a.savesInArm, indent)),
           saved(other, st.elseBody, st.savesInElse, indent),
         ),
-      withOrg: (st, indent, body) =>
-        target.withOrg(
+      withTenant: (st, indent, body) =>
+        target.withTenant(
           { ...st, savesInScope: [] },
           indent,
           saved(body, st.body, st.savesInScope, indent),
@@ -216,11 +216,11 @@ export function handlerAnnouncer(
         // turn), so each keeps the state its own write left.
         const own = plan.savesOf(st).some((s) => s.queued);
         const after = own ? `__auditAfter${n}` : `${repo}.toWire(${subject})`;
-        const org = own ? `__auditOrg${n}` : `${T.auditOperatingOrg}()`;
+        const org = own ? `__auditOrg${n}` : `${T.auditOperatingTenant}()`;
         const capture: Lines = (i) => [
           ...(own ? [`${i}const ${after} = ${repo}.toWire(${subject});`] : []),
           `${i}const __auditActor${n} = ${T.auditActor}();`,
-          ...(own ? [`${i}const ${org} = ${T.auditOperatingOrg}();`] : []),
+          ...(own ? [`${i}const ${org} = ${T.auditOperatingTenant}();`] : []),
           `${i}const __auditCtx${n} = ${T.requestContext}();`,
         ];
         const row = (i: string, beforeExpr: string, afterExpr: string): string[] => [

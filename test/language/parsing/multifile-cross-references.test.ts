@@ -196,7 +196,7 @@ describe("a reference reaches its target in another file of the project", () => 
         .map((d) => d.message)
         .sort();
     };
-    // a built-in `DeadLetter` is org-less here only because `tenancy using` is
+    // a built-in `DeadLetter` is tenant-less here only because `tenancy using` is
     // in the other file; a role cannot gate it
     const m = authorization;
     const reactors = m.reactors.replace(

@@ -187,7 +187,7 @@ import {
 } from "./checks/test-checks.js";
 import { validateTestClock } from "./checks/test-clock-checks.js";
 import { validateTestDelivery } from "./checks/test-delivery-checks.js";
-import { validateTestOrgContexts } from "./checks/test-org-context-checks.js";
+import { validateTestTenantContexts } from "./checks/test-org-context-checks.js";
 import { validateTestPrincipals } from "./checks/test-principal-checks.js";
 import { validateTestThrowShapes } from "./checks/test-throw-checks.js";
 import { validateThemeTokens } from "./checks/theme-token-checks.js";
@@ -209,7 +209,7 @@ import { validateUnknownRepositoryReads } from "./checks/unknown-repo-read-check
 import { validateUnusedLets } from "./checks/unused-let-checks.js";
 import { validateUpdateGateSuggestions } from "./checks/update-gate-suggestion-checks.js";
 import { validateValueObjectNoRequiredField } from "./checks/valueobject-no-required-field-checks.js";
-import { validateWithOrg } from "./checks/with-org-checks.js";
+import { validateWithOrg } from "./checks/with-tenant-checks.js";
 import { validateWorkflowChanges } from "./checks/workflow-changes-checks.js";
 import {
   validateEventChannelAmbiguous,
@@ -309,7 +309,7 @@ function validateLoomModelIn(
   validateEventChannelAmbiguous([...allContexts(loom)], diags);
   // The `as { … }` test principals, against each system's `user { … }` block.
   validateTestPrincipals(loom, diags);
-  validateTestOrgContexts(loom, diags);
+  validateTestTenantContexts(loom, diags);
   validateTestClock(loom, diags);
   validateTestDelivery(loom, diags);
   validateTestThrowShapes(loom, diags);
@@ -415,11 +415,11 @@ function validateLoomModelIn(
     // Reactors run as the tenant-scoped system principal (ruling D1): a timer
     // tick has no tenant, so its tenant-owned reads must opt out explicitly.
     validateTimerTenantReads(sys, diags);
-    // Tenant-less bodies do tenant work only inside `with organizationContext.org = o.tenantId { … }`, and
+    // Tenant-less bodies do tenant work only inside `with currentTenant = o.tenantId { … }`, and
     // `crossTenant` events stay in platform places.
     validateTenantScopes(sys, diags);
     validateWithOrg(sys, diags);
-    // The switch outside the caller's top org leaves an access record.
+    // The switch outside the caller's top tenant leaves an access record.
     // Advisory index-suggestion lint (uniqueness-and-indexes.md §11,
     // D-INDEX-SUGGEST) — WARNING-severity `loom.index-suggestion` for a
     // query-filtered column with no covering index.  Never auto-derives; rides

@@ -238,8 +238,8 @@ operation rename(o: string?) {
   if o != null { name := o.trim() }                  // o is string here
 }
 operation stampOrg() {
-  precondition currentUser.org != null
-  name := currentUser.org.toLower()                  // narrowed for the rest of the body
+  precondition currentUser.tenant != null
+  name := currentUser.tenant.toLower()                  // narrowed for the rest of the body
 }
 ```
 
@@ -250,8 +250,8 @@ public rename(o: string | null): void {
   }
 }
 public stampOrg(): void {
-  if (!(currentUser.org !== null)) throw new DomainError("Business rule violated", "precondition");
-  this._name = currentUser.org.toLowerCase();
+  if (!(currentUser.tenant !== null)) throw new DomainError("Business rule violated", "precondition");
+  this._name = currentUser.tenant.toLowerCase();
 }
 ```
 
@@ -614,7 +614,7 @@ static create(input: { doctor: Ids.DoctorId; minutes: number }): Appointment {
 ```
 ::: end
 
-So a `when`-gated state field cannot be set at creation, and the create form shows only the listed fields. A parameter that names no field and that the create's body reads is **input only**: the request and the factory take it, the body reads it, and nothing stores it (the registry's founding `owner`, below in [`../tenancy.md`](../tenancy.md#founding-an-org--registryfounded)). Two shapes are refused, because neither has an honest emission: a parameter that is not the wire slot of a client-suppliable field and that the body does not read — no such field, a `managed` / `internal` / `token` one, or a different type (`loom.create-param-not-a-field`) — and a field outside the list the factory cannot initialise on its own: required with no default, or defaulted to something that is not a compile-time constant (`now()`, `currentUser.*`, a value-object constructor) (`loom.create-param-required-omitted`). The empty list `create() { … }` keeps the full field-derived input, as does the create `has crud` synthesizes, and an event-sourced create's parameters are its command payload. **The parens stay: `create() { … }`, not `create { … }`.** Unlike `destroy`, whose parens are optional, `Create` requires them (`Expecting token of type '(' but found \`{\`` otherwise) — a deliberate asymmetry recorded in the grammar, and the reason this sentence spells the form.
+So a `when`-gated state field cannot be set at creation, and the create form shows only the listed fields. A parameter that names no field and that the create's body reads is **input only**: the request and the factory take it, the body reads it, and nothing stores it (the registry's founding `owner`, below in [`../tenancy.md`](../tenancy.md#founding-a-tenant--registryfounded)). Two shapes are refused, because neither has an honest emission: a parameter that is not the wire slot of a client-suppliable field and that the body does not read — no such field, a `managed` / `internal` / `token` one, or a different type (`loom.create-param-not-a-field`) — and a field outside the list the factory cannot initialise on its own: required with no default, or defaulted to something that is not a compile-time constant (`now()`, `currentUser.*`, a value-object constructor) (`loom.create-param-required-omitted`). The empty list `create() { … }` keeps the full field-derived input, as does the create `has crud` synthesizes, and an event-sourced create's parameters are its command payload. **The parens stay: `create() { … }`, not `create { … }`.** Unlike `destroy`, whose parens are optional, `Create` requires them (`Expecting token of type '(' but found \`{\`` otherwise) — a deliberate asymmetry recorded in the grammar, and the reason this sentence spells the form.
 
 **Calling `create`.** The factory is a lifecycle method, called like any other method: by name, or by position against a declared `create(…)` signature like this one ([D-CREATE-CALL-STYLE](../decisions/D-CREATE-CALL-STYLE.md)). With no declared signature, positional arguments are `loom.create-args` and the call names each argument. Against the `Appointment` above, `Appointment.create(d, 30)` and `Appointment.create(minutes: 30, doctor: d)` are the same call; both build the factory's one input record:
 

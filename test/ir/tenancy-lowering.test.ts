@@ -35,7 +35,7 @@ describe("tenancy — SystemIR lowering", () => {
     });
   });
 
-  it("has no claim when every deployable names its org by header or path", async () => {
+  it("has no claim when every deployable names its tenant by header or path", async () => {
     const ir = await buildLoomModel(
       TENANCY_SOURCE.replace("tenant: user.tenantId", 'tenant: header "x-tenant"'),
     );

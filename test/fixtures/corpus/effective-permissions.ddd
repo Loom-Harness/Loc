@@ -1,4 +1,4 @@
-// Effective permissions with membership: inside an org where the caller holds
+// Effective permissions with membership: inside a tenant where the caller holds
 // an active membership, `currentUser.permissions` is the membership role's
 // catalogue grants, and the token's own `permissions` do not apply there.
 //
@@ -90,7 +90,7 @@ system Perms {
     as { id: "ada", tenantId: "acme", permissions: [] }
     expect(api.members.getById(f).status).toBe("erased")
     // The fan-out workflow has no header gate and a shared event starts it: its
-    // instance has no org, so nobody reads it.
+    // instance has no tenant, so nobody reads it.
     expect(api.memberEraseEverywhere.instances().count()).toBe(0)
     expect(api.memberEraseEverywhere.instance(r)).toThrow(404)
   }

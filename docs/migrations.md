@@ -1692,7 +1692,7 @@ references. `undefined` means the unqualified `public` schema.
 ## Workflow instances under a tenancy
 
 Under a tenancy the `node` backend keys a workflow's instance table by
-`(tenant_id, <correlation key>)` ([tenancy.md](tenancy.md#workflow-instances--rows-carry-the-starters-org)).
+`(tenant_id, <correlation key>)` ([tenancy.md](tenancy.md#workflow-instances--rows-carry-the-starters-tenant)).
 On an existing table the chain adds `tenant_id TEXT NOT NULL DEFAULT '?'`, then
 drops the primary key and adds the composite one. No other table's key is
 replaced.

@@ -700,8 +700,8 @@ between them. It reads two routes of the api, each named as
 
 | Argument | Route | Gives |
 |---|---|---|
-| `mine:` | the caller's own memberships, each row `{ org, name, role }` (the tenancy block writes `MyMemberships`; `has routes` mounts it at `GET /me/memberships`) | "Your orgs" |
-| `others:` | a paged registry search with a query parameter (the tenancy block writes `SearchOrgs`; `has routes` mounts it at `GET /orgs/search`) | "Support access" |
+| `mine:` | the caller's own memberships, each row `{ tenant, name, role }` (the tenancy block writes `MyMemberships`; `has routes` mounts it at `GET /me/memberships`) | "Your tenants" |
+| `others:` | a paged registry search with a query parameter (the tenancy block writes `SearchOrgs`; `has routes` mounts it at `GET /tenants/search`) | "Support access" |
 
 ```ddd
 api PeopleApi has routes(of: Core)
@@ -720,7 +720,7 @@ ui Web {
 ```ts
 // react: src/lib/tenant.ts — added to every request of the tab's api client
 return {
-  "x-org-context": current.tenant,
+  "x-tenant-context": current.tenant,
   ...(current.reason ? { "x-access-reason": current.reason } : {}),
 };
 ```
@@ -734,14 +734,14 @@ and nothing to support sees nothing. A tenant is named by the registry's
 `display`, else `name`.
 
 The deployable behind the ui needs `tenant: user.<claim>` or `tenant: header`;
-a `path` source is refused (`loom.ui-org-switch-path-tenant`). A switcher whose
-argument names the wrong route is `loom.ui-org-switch-source`, and two that
-disagree are `loom.ui-org-switch-conflict`.
+a `path` source is refused (`loom.ui-tenant-switch-path-tenant`). A switcher whose
+argument names the wrong route is `loom.ui-tenant-switch-source`, and two that
+disagree are `loom.ui-tenant-switch-conflict`.
 
 **Links.** A link sends no header, so a link to a link-only route (one that
 answers a raw body or a redirect) carries the tab's tenant as the `tenant`
 query parameter, and the node backend reads it on those routes in place of
-`x-org-context`. Membership still decides entry; a tenant entered without one
+`x-tenant-context`. Membership still decides entry; a tenant entered without one
 needs a reason, which a link cannot send, so the request answers 400. Every
 other route ignores the parameter. A route may not bind its own `tenant` query
 parameter (`loom.route-tenant-param-reserved`), and a frozen backend refuses the

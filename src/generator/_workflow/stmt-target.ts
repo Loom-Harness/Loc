@@ -54,7 +54,7 @@ type UnrenderedKind = "send";
  *  (`LiveWorkflowStmtTarget`), so a kind added here needs no edit in a frozen
  *  backend; phase ⑦ refuses it on every frozen target, so the spine never asks
  *  a frozen table for it. */
-export type PostFreezeWorkflowKind = "with-org" | "with-user" | "fail";
+export type PostFreezeWorkflowKind = "with-tenant" | "with-user" | "fail";
 
 /** The statement kinds no statement table renders: a read that stands only as
  *  the returned run of a `paged` queryHandler, whose route renders it with the
@@ -415,8 +415,8 @@ function renderWorkflowStmtOwn(
       return target.send ? target.send(st, indent) : unrendered(st);
     case "fail":
       return liveLeaf(target, "fail", st)(st, indent);
-    case "with-org": {
-      const live = liveLeaf(target, "withOrg", st);
+    case "with-tenant": {
+      const live = liveLeaf(target, "withTenant", st);
       return live(st, indent, renderWorkflowStmts(st.body, target, indent + target.indentUnit));
     }
     case "with-user": {
@@ -603,7 +603,7 @@ function bindsResult(st: WorkflowStmtIR): boolean {
     case "if-let":
     case "if":
     case "variant-match":
-    case "with-org":
+    case "with-tenant":
     case "with-user":
     case "fail":
       return false;
@@ -770,7 +770,7 @@ function lowerPipelineStmtOwn(
       );
     case "event-stream-let":
       return pagedRouteOnly(st);
-    case "with-org":
+    case "with-tenant":
     case "with-user":
     case "fail":
       // The pipeline strategy renders only frozen targets; phase ⑦ refuses

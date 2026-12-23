@@ -14,7 +14,7 @@
 // written entry takes its target, its owning tenant and the tagged values it
 // leaves out from the row and its aggregate, so no caller can state them wrong.
 //
-// The actor, the operating org and the request ids are read from the frame the
+// The actor, the operating tenant and the request ids are read from the frame the
 // call runs in; a write announced later than it ran passes the frame it ran in
 // (`by: historyFrame()`).
 //
@@ -91,12 +91,12 @@ export function renderHistoryStore(
     ...(appends
       ? [
           "",
-          "/** Who runs a command, in which org and which request. */",
+          "/** Who runs a command, in which tenant and which request. */",
           "export function historyFrame() {",
           `  const request = ${T.requestContext}();`,
           "  return {",
           `    actor: ${T.auditActor}(),`,
-          `    operatingOrg: ${T.auditOperatingOrg}(),`,
+          `    operatingTenant: ${T.auditOperatingTenant}(),`,
           "    correlationId: request?.correlationId ?? null,",
           "    scopeId: request?.scopeId ?? null,",
           "    parentId: request?.parentId ?? null,",
@@ -156,7 +156,7 @@ function openerLines(
             "targetId: String(row.id),",
             "actor: by.actor,",
             ...auditSnapshotMembers(agg, "write.before", "write.after", T.auditSnapshots),
-            ...auditTenancyMembers(agg, "row", "by.operatingOrg"),
+            ...auditTenancyMembers(agg, "row", "by.operatingTenant"),
             "at: new Date(),",
             'status: "ok",',
             "correlationId: by.correlationId,",

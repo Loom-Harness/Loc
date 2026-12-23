@@ -17,9 +17,9 @@
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import {
-  ORG_CONTEXT_ACCESSOR,
-  ORG_CONTEXT_MEMBERS,
-  ORG_CONTEXT_REMOVED_ANCESTORS,
+  CURRENT_TENANT_ACCESSOR,
+  CURRENT_TENANT_MEMBERS,
+  CURRENT_TENANT_REMOVED_ANCESTORS,
 } from "../../util/principal.js";
 import {
   isAggregate,
@@ -163,17 +163,17 @@ export function checkTenancyDecls(
 }
 
 // ---------------------------------------------------------------------------
-// `organizationContext` — the OPERATING-scope accessor's surface.
+// `currentTenant` — the OPERATING-scope accessor's surface.
 //
 // The accessor is the peer of `currentUser`: `currentUser` is the principal,
-// `organizationContext` the org the request operates IN (a validated
-// `x-org-context` switch, else the principal's home org).  Its surface is
-// deliberately ONE member — `organizationContext.org`, an id — and it exists only
+// `currentTenant` the tenant the request operates IN (a validated
+// `x-tenant-context` switch, else the principal's home tenant).  Its surface is
+// deliberately ONE member — `currentTenant`, an id — and it exists only
 // where the fail-closed switch gate exists: in BACKEND code, where each
 // backend's auth middleware resolves it once per request.  So two shapes are
-// refused here, by name (`loom.org-context-surface`):
+// refused here, by name (`loom.tenant-context-surface`):
 //
-//   #member   — a bare `organizationContext`, any other member (`.tenantId`,
+//   #member   — a bare `currentTenant`, any other member (`.tenantId`,
 //               a claim), or a call.  The frame is not a value.
 //   #frontend — any read inside a `ui` (page, component, layout, store).  A
 //               frontend has no switch gate and no operating-scope frame: its
@@ -181,32 +181,35 @@ export function checkTenancyDecls(
 //
 // The GATE's own precondition (`auth: required` on every backend deployable
 // that hosts a read) needs the merged multi-file IR
-// and live in phase ⑦ (`tenancy-checks.ts` → `loom.org-context-gate-unmet`).
+// and live in phase ⑦ (`tenancy-checks.ts` → `loom.tenant-context-gate-unmet`).
 // ---------------------------------------------------------------------------
 
-export function checkOrgContextSurface(model: Model, accept: ValidationAcceptor): void {
+export function checkTenantContextSurface(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
-    if (!isNameRef(node) || node.name !== ORG_CONTEXT_ACCESSOR) continue;
+    if (!isNameRef(node) || node.name !== CURRENT_TENANT_ACCESSOR) continue;
     const chain = node.$container;
     const first = isPostfixChain(chain) && chain.head === node ? chain.suffixes[0] : undefined;
     const wellFormed =
-      !!first && isMemberSuffix(first) && !first.call && ORG_CONTEXT_MEMBERS.includes(first.member);
+      !!first &&
+      isMemberSuffix(first) &&
+      !first.call &&
+      CURRENT_TENANT_MEMBERS.includes(first.member);
     if (!wellFormed) {
       const shape =
         first && isMemberSuffix(first)
-          ? `organizationContext.${first.member}${first.call ? "(…)" : ""}`
-          : "organizationContext";
+          ? `currentTenant.${first.member}${first.call ? "(…)" : ""}`
+          : "currentTenant";
       const removed =
-        !!first && isMemberSuffix(first) && first.member === ORG_CONTEXT_REMOVED_ANCESTORS;
+        !!first && isMemberSuffix(first) && first.member === CURRENT_TENANT_REMOVED_ANCESTORS;
       if (removed) {
-        accept("error", diagMessage("loom.org-context-surface#ancestors", { shape }), {
+        accept("error", diagMessage("loom.tenant-context-surface#ancestors", { shape }), {
           node,
-          code: "loom.org-context-surface",
+          code: "loom.tenant-context-surface",
         });
       } else {
-        accept("error", diagMessage("loom.org-context-surface#member", { shape }), {
+        accept("error", diagMessage("loom.tenant-context-surface#member", { shape }), {
           node,
-          code: "loom.org-context-surface",
+          code: "loom.tenant-context-surface",
         });
       }
       continue;
@@ -216,9 +219,9 @@ export function checkOrgContextSurface(model: Model, accept: ValidationAcceptor)
       (n) => isUi(n) || isPage(n) || isComponent(n) || isLayout(n) || isStoreDecl(n),
     );
     if (uiHost) {
-      accept("error", diagMessage("loom.org-context-surface#frontend"), {
+      accept("error", diagMessage("loom.tenant-context-surface#frontend"), {
         node,
-        code: "loom.org-context-surface",
+        code: "loom.tenant-context-surface",
       });
     }
   }

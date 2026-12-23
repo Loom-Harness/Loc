@@ -97,9 +97,9 @@ describe("principalCopy census", () => {
       expect(files.get(p), p).not.toMatch(/nickname/);
   });
 
-  // Wiring no booted tier observes: `tenant_id` / `operating_org` are not on
+  // Wiring no booted tier observes: `tenant_id` / `operating_tenant` are not on
   // any wire, so this pins that every node audit insert fills both (ruling 249).
-  it("fills tenant_id and operating_org on every node audit insert", async () => {
+  it("fills tenant_id and operating_tenant on every node audit insert", async () => {
     const files = await generateSystemFiles(MODEL);
     const inserts = [...files.entries()].flatMap(([p, src]) =>
       p.startsWith("api/") && !p.startsWith("api/platform/")
@@ -108,8 +108,8 @@ describe("principalCopy census", () => {
     );
     expectReach("audit inserts", inserts.length, 3);
     for (const ins of inserts) {
-      expect(ins).toMatch(/tenantId: \((\w+)\.tenantId \|\| auditOperatingOrg\(\)\) \?\? null,/);
-      expect(ins).toContain("operatingOrg: auditOperatingOrg(),");
+      expect(ins).toMatch(/tenantId: \((\w+)\.tenantId \|\| auditOperatingTenant\(\)\) \?\? null,/);
+      expect(ins).toContain("operatingTenant: auditOperatingTenant(),");
     }
   });
 });

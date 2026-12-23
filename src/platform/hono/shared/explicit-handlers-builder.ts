@@ -802,7 +802,7 @@ function emitRouteHandlerBody(
   // no principal module, so a body there is handed no principal.
   const hostPrincipal =
     hatchHost === undefined || requiresSignIn(hatchHost.deployable, hatchHost.sys);
-  // The emits of the body that raise their event across orgs.
+  // The emits of the body that raise their event across tenants.
   const tenancyHost = cacheHost?.sys ?? hatchHost?.sys;
   const routeCrossOrg = tenancyHost ? crossOrgEmits(tenancyHost, h.statements) : NO_CROSS_ORG;
   // paged-run queryHandler: `queryHandler H(...): <Agg> paged { let r =
@@ -1740,7 +1740,7 @@ function entryHandlerBody(
   cc?: RouteConcurrency,
   /** False in a deployable that resolves no caller (`requiresSignIn`). */
   principal = true,
-  /** The system's tenancy, which decides the body's cross-org emits. */
+  /** The system's tenancy, which decides the body's cross-tenant emits. */
   sys?: Pick<SystemIR, "tenancy" | "dataSources">,
 ): string[] {
   const crossOrg = sys ? crossOrgEmits(sys, h.statements) : NO_CROSS_ORG;

@@ -1276,17 +1276,19 @@ language Domain { term Invoice { plural: Invoices } term Org { plural: Orgs } }
       dotnetFile(files, "api/Infrastructure/Repositories/InvoiceRepository.cs")!,
       { runtime: true },
     );
-    // Principal filter → a `@__cu_operatingOrg` param bound from the request
+    // Principal filter → a `@__cu_operatingTenant` param bound from the request
     // principal, spliced into every SELECT (GetById shown).
-    expect(repo).toContain("WHERE id = @id AND (tenant_id = @__cu_operatingOrg)");
-    expect(repo).toContain("__cu_operatingOrg = RequestContext.Current!.CurrentUser!.OperatingOrg");
+    expect(repo).toContain("WHERE id = @id AND (tenant_id = @__cu_operatingTenant)");
+    expect(repo).toContain(
+      "__cu_operatingTenant = RequestContext.Current!.CurrentUser!.OperatingTenant",
+    );
     // The criterion read carries it too.
-    expect(repo).toContain("WHERE (number = @n) AND (tenant_id = @__cu_operatingOrg)");
-    // Member-access principal stamp (tenantId := organizationContext.org) → the
+    expect(repo).toContain("WHERE (number = @n) AND (tenant_id = @__cu_operatingTenant)");
+    // Member-access principal stamp (tenantId := currentTenant) → the
     // claim; bare `currentUser` stamp (createdBy/updatedBy := currentUser) → the
     // principal id — both as bound upsert params (no private-setter mutation).
     expect(repo).toContain(
-      "var __create_tenant_id = RequestContext.Current!.CurrentUser!.OperatingOrg;",
+      "var __create_tenant_id = RequestContext.Current!.CurrentUser!.OperatingTenant;",
     );
     expect(repo).toContain("var __create_created_by = RequestContext.Current!.CurrentUser!.Id;");
     expect(repo).toContain("var __stamp_updated_by = RequestContext.Current!.CurrentUser!.Id;");
@@ -1304,11 +1306,11 @@ language Domain { term Invoice { plural: Invoices } term Org { plural: Orgs } }
       { runtime: true },
     );
     // The criterion's retrieval binds its own `@__cu_id` ref and the inherited
-    // capability filter's `@__cu_operatingOrg` from the request principal.
-    expect(repo).toContain("WHERE (created_by = @__cu_id) AND (tenant_id = @__cu_operatingOrg)");
+    // capability filter's `@__cu_operatingTenant` from the request principal.
+    expect(repo).toContain("WHERE (created_by = @__cu_id) AND (tenant_id = @__cu_operatingTenant)");
     expect(repo).toContain('p.Add("__cu_id", RequestContext.Current!.CurrentUser!.Id);');
     expect(repo).toContain(
-      'p.Add("__cu_operatingOrg", RequestContext.Current!.CurrentUser!.OperatingOrg);',
+      'p.Add("__cu_operatingTenant", RequestContext.Current!.CurrentUser!.OperatingTenant);',
     );
   });
 });
@@ -1482,9 +1484,11 @@ language Domain { term Account { plural: Accounts } term Org { plural: Orgs } }
       expect(
         line,
         `a read over accounts with no tenant floor: ${line.trim().slice(0, 120)}`,
-      ).toContain("tenant_id = @__cu_operatingOrg");
+      ).toContain("tenant_id = @__cu_operatingTenant");
     }
-    expect(repo).toContain("__cu_operatingOrg = RequestContext.Current!.CurrentUser!.OperatingOrg");
+    expect(repo).toContain(
+      "__cu_operatingTenant = RequestContext.Current!.CurrentUser!.OperatingTenant",
+    );
     // Visibility is flat: no path column is read (D-TENANCY-FLAT).
     expect(repo).not.toContain("data_key");
     // No statement may name a parameter its own anonymous object does not bind.
@@ -1499,8 +1503,8 @@ language Domain { term Account { plural: Accounts } term Org { plural: Orgs } }
 
   // The registry SELF-SCOPE comparison (`this.id == currentUser.tenantId`) is
   // the one place a raw-SQL adapter compares two DIFFERENT Postgres types.
-  // Rendering the claim as the plain text `@__cu_operatingOrg` produced `id =
-  // @__cu_operatingOrg` → `42883: operator does not exist: uuid = text`, a 500 on
+  // Rendering the claim as the plain text `@__cu_operatingTenant` produced `id =
+  // @__cu_operatingTenant` → `42883: operator does not exist: uuid = text`, a 500 on
   // EVERY read of the registry — reproduced on a booted generated app, and
   // invisible to `dotnet build /warnaserror` because the predicate is a string.
   it("binds the registry self-scope claim as a PARSED uuid, not the text claim", async () => {
@@ -1522,10 +1526,10 @@ language Domain { term Account { plural: Accounts } term Org { plural: Orgs } }
     );
     // The uuid-typed comparison must not ALSO drag in the text claim parameter:
     // a bound parameter the SQL never names is the F2-ADP-9 shape.
-    expect(repo).not.toContain("id = @__cu_operatingOrg)");
+    expect(repo).not.toContain("id = @__cu_operatingTenant)");
     for (const line of repo.split("\n").filter((l) => /SELECT[^"]*FROM orgs/.test(l))) {
       expect(line, `text claim bound but not referenced: ${line.trim().slice(0, 120)}`).not.toMatch(
-        /__cu_operatingOrg = /,
+        /__cu_operatingTenant = /,
       );
     }
   });

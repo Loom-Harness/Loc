@@ -175,7 +175,7 @@ describe("currentUser.isSystem — the language surface", () => {
   });
 });
 
-/** A timer tick (org-less: a timer fires with no org) drives an event starter
+/** A timer tick (tenant-less: a timer fires with no tenant) drives an event starter
  *  that reads a tenant-owned aggregate. */
 const timer = (read: "scoped" | "anyTenant" | "findScoped" | "findAnyTenant") => `
 system Sweeper {
@@ -198,9 +198,9 @@ system Sweeper {
           ${
             read === "scoped" || read === "anyTenant"
               ? `let js = Job.all(ByCode("x"))${read === "anyTenant" ? " ignoring tenantOwned" : ""}
-          for j in js { ${read === "anyTenant" ? "with organizationContext.org = j.tenantId { send CloseJobCommand { id: j.id } }" : "send CloseJobCommand { id: j.id }"} }`
+          for j in js { ${read === "anyTenant" ? "with currentTenant = j.tenantId { send CloseJobCommand { id: j.id } }" : "send CloseJobCommand { id: j.id }"} }`
               : `let j = Job.find(ByCode("x"))${read === "findAnyTenant" ? " ignoring tenantOwned" : ""}
-          if let k = j { ${read === "findAnyTenant" ? "with organizationContext.org = k.tenantId { send CloseJobCommand { id: k.id } }" : "send CloseJobCommand { id: k.id }"} }`
+          if let k = j { ${read === "findAnyTenant" ? "with currentTenant = k.tenantId { send CloseJobCommand { id: k.id } }" : "send CloseJobCommand { id: k.id }"} }`
           }
         }
       }
@@ -310,7 +310,7 @@ describe("loom.timer-tenant-read reads every read form", () => {
 
   it("accepts an `if let` source widened with `ignoring tenantOwned`", async () => {
     const body = `if let j = Job.find(ByCode("x")) ignoring tenantOwned {
-            with organizationContext.org = j.tenantId { send CloseJobCommand { id: j.id } }
+            with currentTenant = j.tenantId { send CloseJobCommand { id: j.id } }
           }`;
     expect(await hits(withBody(body))).toEqual([]);
   });
@@ -318,7 +318,7 @@ describe("loom.timer-tenant-read reads every read form", () => {
   it("judges an `if let` over a bound local by the read that bound it", async () => {
     const body = `let x = Job.find(ByCode("x")) ignoring tenantOwned
           if let j = x {
-            with organizationContext.org = j.tenantId { send CloseJobCommand { id: j.id } }
+            with currentTenant = j.tenantId { send CloseJobCommand { id: j.id } }
           }`;
     expect(await hits(withBody(body))).toEqual([]);
   });
@@ -331,10 +331,10 @@ describe("loom.timer-tenant-read reads every read form", () => {
     expect(await hits(withBody("let n = Counting.open()", widened))).toEqual([]);
   });
 
-  it("accepts a read inside `with organizationContext.org`", async () => {
+  it("accepts a read inside `with currentTenant`", async () => {
     const body = `let all = Job.all(ByCode("x")) ignoring tenantOwned
           for o in all {
-            with organizationContext.org = o.tenantId {
+            with currentTenant = o.tenantId {
               let js = Job.all(ByCode("y"))
               for j in js { send CloseJobCommand { id: j.id } }
             }
@@ -343,7 +343,7 @@ describe("loom.timer-tenant-read reads every read form", () => {
   });
 
   it("holds a shared-event reaction to the same read list", async () => {
-    // No timer: the event itself carries no org, so the reaction has no tenant.
+    // No timer: the event itself carries no tenant, so the reaction has no tenant.
     const src = withBody(`if let j = Job.find(ByCode("x")) { let c = j.code }`).replace(
       `  timerSource nightly { for: SweepTick, cron: "0 3 * * *" }\n`,
       "",

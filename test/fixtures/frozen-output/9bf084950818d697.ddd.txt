@@ -90,7 +90,7 @@ system PolicyDocument {
       aggregate Org has crud {
         name: string
       }
-      // Who may found a tenant: the registry's create is the root-org create.
+      // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Org requires currentUser.role == admin }
     }
   }
@@ -174,7 +174,7 @@ system PolicyDocument {
     expect(api.notes.update(n, { body: "N-2" })).toThrow(404)
     expect(api.notes.destroy(n)).toThrow(404)
 
-    // NO `api.orgs.*` calls: `Org` is this system's TENANT REGISTRY, so
+    // NO `api.tenants.*` calls: `Org` is this system's TENANT REGISTRY, so
     // enrichment appends the self-scope filter `this.id == currentUser.tenantId`
     // to every read and the principal's claim is not a row id.  Its five routes
     // are pinned `R.tenantRegistryRow` in test/ir/api-caller-census-pins.ts.

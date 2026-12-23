@@ -35,7 +35,7 @@
     "TenancyEntry",
     "TenantViaWord",
     "TestInEntry",
-    "TestOrgContext",
+    "TestTenantContext",
     "ThrowKind",
     "UiChannelParam",
     "UseProp"

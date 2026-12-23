@@ -393,14 +393,14 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.unique-ignoring-invalid": (p: { source: unknown; name: unknown }) =>
     `\`${p.source}\` on '${p.name}': \`ignoring tenantOwned\` keeps a key unique across every ` +
-    `org, so it belongs only on a \`tenantOwned\` aggregate, whose keys are otherwise unique ` +
-    `inside each org. '${p.name}' is not tenant-owned: drop the clause.`,
+    `tenant, so it belongs only on a \`tenantOwned\` aggregate, whose keys are otherwise unique ` +
+    `inside each tenant. '${p.name}' is not tenant-owned: drop the clause.`,
   "loom.unique-ignoring-invalid#capability": (p: {
     source: unknown;
     name: unknown;
     capability: unknown;
   }) =>
-    `\`${p.source}\` on '${p.name}': a unique key ignores only \`tenantOwned\` (the org ` +
+    `\`${p.source}\` on '${p.name}': a unique key ignores only \`tenantOwned\` (the tenant ` +
     `scope of its index); '${p.capability}' scopes no key.`,
 
   // ----------------------------------------------------------------------

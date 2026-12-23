@@ -522,7 +522,7 @@ The node read, for `Item is tenantOwned` and a `cost` masked unless
 
 ```ts
 // <api>/item.routes.ts — GET /{id}
-const __scope = JSON.stringify([requireCurrentUser().operatingOrg, requireCurrentUser().role]);
+const __scope = JSON.stringify([requireCurrentUser().operatingTenant, requireCurrentUser().role]);
 const __hit = await itemCache.read(id, __scope);
 if (__hit) {
   if (__hit.etag !== null) c.header("etag", __hit.etag);

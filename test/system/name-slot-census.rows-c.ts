@@ -321,7 +321,7 @@ system S {
     free: "human-readable title of a traceability test case; display text only",
   },
   "SeedRow.label": {
-    declares: "the label a `test e2e` names a seeded row by (`in { org: acme }`)",
+    declares: "the label a `test e2e` names a seeded row by (`in { tenant: acme }`)",
   },
   "TenantSource.name": {
     free: "the header name or path parameter a `tenant:` source reads; an opaque request-side name, not a reference",
@@ -331,15 +331,15 @@ system S {
     fixture: slotFx(tenantSys('tenant: foo "x"'), "foo"),
   },
   "TestInEntry.key": {
-    resolves: "loom.tenancy-test-org-key-unknown",
+    resolves: "loom.tenancy-test-tenant-key-unknown",
     fixture: slotFx(
-      tenantSys("", 'test e2e "t" against d { in { org: acme, orgs: acme } }'),
+      tenantSys("", 'test e2e "t" against d { in { tenant: acme, orgs: acme } }'),
       "orgs",
     ),
   },
   "TestInEntry.orgName": {
-    resolves: "loom.tenancy-test-org-unknown",
-    fixture: slotFx(tenantSys("", 'test e2e "t" against d { in { org: nope } }'), "nope"),
+    resolves: "loom.tenancy-test-tenant-unknown",
+    fixture: slotFx(tenantSys("", 'test e2e "t" against d { in { tenant: nope } }'), "nope"),
   },
   "TestInEntry.text": {
     free: 'the access reason an `in { reason: "…" }` line sends; free text',

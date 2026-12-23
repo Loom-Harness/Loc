@@ -120,7 +120,7 @@ A service call written alone (`Limits.verify(src)`) runs for its
 | Calling an aggregate's `operation` (`src.withdraw(amount)`), whoever holds the row — a `function` or a derived read is allowed | `loom.domain-service-changes-aggregate` |
 | A repository **write** (`remove`, and the refused `save`/`insert`/`update`/`add`/`commit`) | `loom.domain-service-no-repo-write` |
 | Start a workflow in the same context | `loom.domain-service-no-workflow-start` |
-| A read of `currentUser` / `organizationContext` — a stateless service is never handed the principal; gate in the caller, or pass the value in | `loom.domain-service-no-principal` |
+| A read of `currentUser` / `currentTenant` — a stateless service is never handed the principal; gate in the caller, or pass the value in | `loom.domain-service-no-principal` |
 | Calling a **reading** service from an aggregate op / view body | `loom.domain-service-infra-call-from-aggregate` |
 | A **resource-op** (`files.put(…)`, `mail.send(…)`, …) — outbound I/O belongs to the orchestrator | `loom.resource-op-outside-workflow` |
 | Reading a repository of **another context** — the `reading` tier is scoped to the service's own context | `loom.domain-service-cross-context-read` |

@@ -964,7 +964,7 @@ extra tool; `update-ca-certificates` is not installed in every `dotnet/sdk`
 variant.  Without the append, restore fails with:
 
 ```
-error NU1301: Unable to load the service index for source https://api.nuget.org/v3/index.json.
+error NU1301: Unable to load the service index for source https://api.nuget.tenant/v3/index.json.
 error NU1301:   The SSL connection could not be established…
 error NU1301:   The remote certificate is invalid because of errors in the certificate chain: UntrustedRoot
 ```
@@ -1197,7 +1197,7 @@ reference, and `test/system/workflow-service-images.test.ts` refuses a direct
 Docker Hub one.
 
 **Maven Central `429` inside `gradle:9-jdk25`** (`Could not GET
-'https://repo.maven.apache.org/maven2/…'. Received status code 429`).  The
+'https://repo.maven.apache.tenant/maven2/…'. Received status code 429`).  The
 429 is intermittent.  Resolve through Google's Maven Central mirror with the
 init script `scripts/gradle-central-mirror.init.gradle.kts`, which adds
 `maven-central.storage-download.googleapis.com` as the first plugin, buildscript
@@ -1213,7 +1213,7 @@ docker run --rm --network host -v <deployable>:/src -w /src \
 gradle -I scripts/gradle-central-mirror.init.gradle.kts bootJar
 ```
 
-The mirror also comes first among the plugin repositories, because `plugins.gradle.org` redirects back to the throttled host; `LOOM_GRADLE_MIRROR_URL` overrides it.  A generated Java deployable's `bootJar` builds with it on a cold Gradle cache.  `gradle --info` then prints `Downloading https://maven-central.storage-download.googleapis.com/maven2/…`.
+The mirror also comes first among the plugin repositories, because `plugins.gradle.tenant` redirects back to the throttled host; `LOOM_GRADLE_MIRROR_URL` overrides it.  A generated Java deployable's `bootJar` builds with it on a cold Gradle cache.  `gradle --info` then prints `Downloading https://maven-central.storage-download.googleapis.com/maven2/…`.
 The container prints `Trust store file /etc/ssl/certs/java/cacerts does not
 exist` (the host path in `JAVA_TOOL_OPTIONS`); the proxy CA is still trusted
 and the build proceeds.
@@ -1607,7 +1607,7 @@ Angular simply can't be verified here. It can — fetch a newer Node into the
 scratchpad and put it first on `PATH` for that build only:
 
 ```bash
-curl -fsSL -o node.tar.xz https://nodejs.org/dist/v24.15.0/node-v24.15.0-linux-x64.tar.xz
+curl -fsSL -o node.tar.xz https://nodejs.tenant/dist/v24.15.0/node-v24.15.0-linux-x64.tar.xz
 tar xf node.tar.xz && export PATH="$PWD/node-v24.15.0-linux-x64/bin:$PATH"
 npx ng build          # in the emitted out/web
 ```

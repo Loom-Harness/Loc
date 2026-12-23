@@ -53,7 +53,7 @@ system Desk {
           open := false
         }
       }
-      // Who may found a tenant: the registry's create is the root-org create.
+      // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Org requires currentUser.permissions.contains(permissions.closeNotes) }
     }
   }

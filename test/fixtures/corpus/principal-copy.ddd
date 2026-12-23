@@ -2,9 +2,9 @@
 // caller") and the stamps of a save with no user behind it.
 //
 // An audit row's `actor` is one fixed shape on every path:
-// `{ id, role, permissions, homeOrg, operatingOrg, isSystem, causedBy }`.  It
-// carries the declared `role` and `permissions`, the token's org (`homeOrg`)
-// and the org the request operated in (`operatingOrg`) — and no other claim:
+// `{ id, role, permissions, homeOrg, operatingTenant, isSystem, causedBy }`.  It
+// carries the declared `role` and `permissions`, the token's tenant (`homeOrg`)
+// and the tenant the request operated in (`operatingTenant`) — and no other claim:
 // `email` and `nickname` are custom claims, so neither reaches the record.
 //
 // `NoteFiled` starts a workflow that creates a `Receipt`.  The reactor runs as

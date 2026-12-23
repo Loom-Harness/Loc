@@ -19,7 +19,7 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { buildLoomModel, reEnrich } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
 
-/** The own-org comparison of a registry slot: on a live host the slot is
+/** The own-tenant comparison of a registry slot: on a live host the slot is
  *  `<own> || <system read>` (#7368 Q14), on a frozen one the comparison alone. */
 function ownOf(pred: ExprIR): ExprIR {
   return pred.kind === "binary" && pred.op === "||" ? pred.left : pred;
@@ -159,7 +159,7 @@ describe("registry self-scope filter (enrichment derivation)", () => {
     });
   });
 
-  it("lets the system principal with no org read every row, on a live host only", async () => {
+  it("lets the system principal with no tenant read every row, on a live host only", async () => {
     const live = findAgg(await buildLoomModel(TENANCY_SRC), "Organization").contextFilters![0]!;
     expect(live).toMatchObject({
       kind: "binary",

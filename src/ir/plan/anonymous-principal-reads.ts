@@ -224,7 +224,7 @@ class RouteReads {
       case "if":
       case "not-found":
       case "fail":
-      case "with-org":
+      case "with-tenant":
       case "variant-match":
         break;
       default: {

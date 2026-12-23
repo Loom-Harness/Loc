@@ -273,11 +273,11 @@ export const AUDIT_STORE: BuiltinAggregate = {
       doc: "the principal as recorded at command time",
     },
     {
-      name: "operatingOrg",
+      name: "operatingTenant",
       type: "string",
       optional: true,
-      column: "operating_org",
-      doc: "the org the actor operated in",
+      column: "operating_tenant",
+      doc: "the tenant the actor operated in",
     },
     {
       name: "at",
@@ -290,8 +290,8 @@ export const AUDIT_STORE: BuiltinAggregate = {
   operations: [],
 };
 
-/** The access record: what a switch of the operating org into an org other
- *  than the caller's home org leaves behind, in the operating org's own
+/** The access record: what a switch of the operating tenant into a tenant other
+ *  than the caller's home tenant leaves behind, in the operating tenant's own
  *  `access_records` table.  One row per actor, reason and UTC day: the switch
  *  gate inserts the day's first row and moves `lastSeen` and `count` on every
  *  repeat. */
@@ -300,7 +300,7 @@ export const ACCESS_RECORD_AGGREGATE: BuiltinAggregate = {
   repository: ACCESS_RECORDS,
   response: ACCESS_RECORD_RESPONSE,
   seenBy:
-    "the tenancy registry's context, where the registry rung (`allow on <Registry> when …`) lets a caller switch into a foreign org",
+    "the tenancy registry's context, where the registry rung (`allow on <Registry> when …`) lets a caller switch into a foreign tenant",
   store: { kind: "context", indexes: [["actor", "reason"]] },
   capabilities: [],
   fields: [

@@ -99,7 +99,7 @@ describe("rowScope — the parts of the law", () => {
     const { loom, ctx } = await fixture();
     const note = ctx.aggregates.find((a) => a.name === "Note")!;
     const s = rowScope(note, "read", policyOf(ctx), principalIdType(loom.systems[0]));
-    expect(s.floor && show(s.floor)).toBe("this.tenantId == currentUser.operatingOrg");
+    expect(s.floor && show(s.floor)).toBe("this.tenantId == currentUser.operatingTenant");
     expect(s.base.length).toBe(1); // softDeletable
     // A caller no `when` admits reaches nothing: there is no fallback arm.
     expect(s.reachArms.map((a) => [a.level, a.fallback, a.when.map(show)])).toEqual([
@@ -122,10 +122,10 @@ describe("rowScope — the parts of the law", () => {
     expect(write.shares).toEqual([]);
     expect(read.reachArms).toEqual([{ level: "local", when: [], fallback: true }]);
     expect(show(composeRowScope(read)!)).toBe(
-      "(this.tenantId == currentUser.operatingOrg) || (<exists>)",
+      "(this.tenantId == currentUser.operatingTenant) || (<exists>)",
     );
     // No write share: the write scope is the floor alone.
-    expect(show(composeRowScope(write)!)).toBe("this.tenantId == currentUser.operatingOrg");
+    expect(show(composeRowScope(write)!)).toBe("this.tenantId == currentUser.operatingTenant");
   });
 
   it("narrows a level rule's arm by its `where`", async () => {
@@ -135,7 +135,7 @@ describe("rowScope — the parts of the law", () => {
     expect(s.reachArms.map((a) => a.rows && show(a.rows))).toEqual(["(this.done)"]);
     expect(isPolicyShaped(s)).toBe(true);
     expect(show(composeRowScope(s)!)).toBe(
-      '(currentUser.role == "lead") && ((this.tenantId == currentUser.operatingOrg) && (this.done))',
+      '(currentUser.role == "lead") && ((this.tenantId == currentUser.operatingTenant) && (this.done))',
     );
   });
 
@@ -165,11 +165,11 @@ describe("rowScope — the parts of the law", () => {
     ]);
     expect(isPolicyShaped(read)).toBe(true);
     expect(show(composeRowScope(read)!)).toBe(
-      '(this.id == currentUser.operatingOrg) || (currentUser.role == "auditor")',
+      '(this.id == currentUser.operatingTenant) || (currentUser.role == "auditor")',
     );
     // The system principal's reach is the floor alone, rung or not.
     expect(show(composeRowScope(read, { principal: "system" })!)).toBe(
-      "this.id == currentUser.operatingOrg",
+      "this.id == currentUser.operatingTenant",
     );
     // The read rung opens reads only: the write scope is the bare floor.
     expect(isPolicyShaped(rowScope(org, "write", policyOf(ctx), id))).toBe(false);
@@ -180,7 +180,7 @@ describe("rowScope — the parts of the law", () => {
     const note = ctx.aggregates.find((a) => a.name === "Note")!;
     const s = rowScope(note, "read", policyOf(ctx), principalIdType(loom.systems[0]));
     expect(show(composeRowScope(s, { principal: "system" })!)).toBe(
-      "this.tenantId == currentUser.operatingOrg",
+      "this.tenantId == currentUser.operatingTenant",
     );
   });
 

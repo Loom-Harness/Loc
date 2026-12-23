@@ -63,7 +63,7 @@ system UngatedAccessRecords {
     as { id: "sam", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "support" }
     expect(api.orgs.all().total).toBe(2)
     expect(api.orgs.getById("00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
-    in { org: globex, reason: "ticket 4711" }
+    in { tenant: globex, reason: "ticket 4711" }
     let n = api.notes.create({ text: "checked" })
     api.notes.update(n, { text: "checked twice" })
     expect(api.notes.getById(n).text).toBe("checked twice")
@@ -73,7 +73,7 @@ system UngatedAccessRecords {
     expect(api.books.accessedViaService("ticket 4711")).toThrow(403)
 
     as { id: "gina", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "agent" }
-    in { org: globex }
+    in { tenant: globex }
     expect(api.books.accesses()).toThrow(403)
   }
 }

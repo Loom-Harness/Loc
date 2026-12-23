@@ -1201,7 +1201,7 @@ export function buildRoutesFile(
         `${T.auditSnapshots}`,
       ))
         lines.push(`          ${m}`);
-      for (const m of auditTenancyMembers(agg, "created", `${T.auditOperatingOrg}()`))
+      for (const m of auditTenancyMembers(agg, "created", `${T.auditOperatingTenant}()`))
         lines.push(`          ${m}`);
       lines.push(`          at: new Date(),`);
       lines.push(`          status: "ok",`);
@@ -1477,7 +1477,7 @@ export function buildRoutesFile(
       lines.push(`            actor,`);
       for (const m of auditSnapshotMembers(agg, "before", "null", `${T.auditSnapshots}`))
         lines.push(`            ${m}`);
-      for (const m of auditTenancyMembers(agg, "loaded", `${T.auditOperatingOrg}()`))
+      for (const m of auditTenancyMembers(agg, "loaded", `${T.auditOperatingTenant}()`))
         lines.push(`            ${m}`);
       lines.push(`            at: new Date(),`);
       lines.push(`            status: "ok",`);
@@ -2041,7 +2041,7 @@ function auditProvTxLines(args: {
     out.push(`        actor,`);
     for (const m of auditSnapshotMembers(agg, "before", "after", `${T.auditSnapshots}`))
       out.push(`        ${m}`);
-    for (const m of auditTenancyMembers(agg, "aggregate", `${T.auditOperatingOrg}()`))
+    for (const m of auditTenancyMembers(agg, "aggregate", `${T.auditOperatingTenant}()`))
       out.push(`        ${m}`);
     out.push(`        at: new Date(),`);
     out.push(`        status: "ok",`);

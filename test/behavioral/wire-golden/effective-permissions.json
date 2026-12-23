@@ -102,7 +102,7 @@
       "body": [
         {
           "name": null,
-          "org": "acme",
+          "tenant": "acme",
           "role": "clerk"
         }
       ]
@@ -135,7 +135,7 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "org": "acme",
+        "tenant": "acme",
         "role": "clerk",
         "rowVersion": 2,
         "status": "erased",

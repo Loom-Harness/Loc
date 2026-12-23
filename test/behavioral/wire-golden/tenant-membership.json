@@ -39,7 +39,7 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "org": "acme",
+        "tenant": "acme",
         "role": "clerk",
         "rowVersion": 2,
         "status": "erased",
@@ -56,7 +56,7 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "org": "globex",
+        "tenant": "globex",
         "role": "owner",
         "rowVersion": 2,
         "status": "erased",
@@ -122,7 +122,7 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "org": "acme",
+        "tenant": "acme",
         "role": "clerk",
         "rowVersion": 1,
         "status": "invited",
@@ -139,7 +139,7 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": null,
-        "org": "acme",
+        "tenant": "acme",
         "role": "clerk",
         "rowVersion": 1,
         "status": "invited",
@@ -165,7 +165,7 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "org": "acme",
+        "tenant": "acme",
         "role": "clerk",
         "rowVersion": 1,
         "status": "invited",
@@ -180,7 +180,7 @@
       "body": [
         {
           "name": null,
-          "org": "acme",
+          "tenant": "acme",
           "role": "clerk"
         }
       ]
@@ -195,7 +195,7 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "org": "acme",
+        "tenant": "acme",
         "role": "clerk",
         "rowVersion": 1,
         "status": "active",
@@ -212,7 +212,7 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "org": "acme",
+        "tenant": "acme",
         "role": "clerk",
         "rowVersion": 1,
         "status": "active",
@@ -259,7 +259,7 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "org": "acme",
+        "tenant": "acme",
         "role": "clerk",
         "rowVersion": 1,
         "status": "invited",
@@ -350,7 +350,7 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "org": "acme",
+        "tenant": "acme",
         "role": "clerk",
         "rowVersion": 2,
         "status": "revoked",
@@ -395,7 +395,7 @@
       "body": [
         {
           "name": null,
-          "org": "acme",
+          "tenant": "acme",
           "role": "clerk"
         }
       ]
@@ -431,7 +431,7 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "org": "acme",
+        "tenant": "acme",
         "role": "clerk",
         "rowVersion": 2,
         "status": "left",
@@ -473,7 +473,7 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "Tessa",
-        "org": "acme",
+        "tenant": "acme",
         "role": "admin",
         "rowVersion": 2,
         "status": "active",
@@ -626,12 +626,12 @@
       "body": [
         {
           "name": null,
-          "org": "acme",
+          "tenant": "acme",
           "role": "clerk"
         },
         {
           "name": null,
-          "org": "globex",
+          "tenant": "globex",
           "role": "owner"
         }
       ]
@@ -644,7 +644,7 @@
       "body": [
         {
           "name": null,
-          "org": "acme",
+          "tenant": "acme",
           "role": "owner"
         }
       ]
@@ -680,7 +680,7 @@
       "body": [
         {
           "name": null,
-          "org": "globex",
+          "tenant": "globex",
           "role": "clerk"
         }
       ]
@@ -716,7 +716,7 @@
             "isSystem": false,
             "kind": "member",
             "name": "Admin",
-            "operatingOrg": "acme",
+            "operatingTenant": "acme",
             "permissions": [
               "core.membersManage"
             ],
@@ -733,7 +733,7 @@
             {
               "after": "acme",
               "before": null,
-              "field": "org"
+              "field": "tenant"
             },
             {
               "after": null,
@@ -758,7 +758,7 @@
             "isSystem": false,
             "kind": "member",
             "name": "Tessa",
-            "operatingOrg": "acme",
+            "operatingTenant": "acme",
             "permissions": [
               "core.membersManage"
             ],
@@ -793,7 +793,7 @@
             "isSystem": false,
             "kind": "member",
             "name": null,
-            "operatingOrg": "acme",
+            "operatingTenant": "acme",
             "permissions": [
               "core.membersManage"
             ],
@@ -810,7 +810,7 @@
             {
               "after": "acme",
               "before": null,
-              "field": "org"
+              "field": "tenant"
             }
           ],
           "correlationId": "<volatile:key>",
@@ -825,7 +825,7 @@
             "isSystem": false,
             "kind": "member",
             "name": null,
-            "operatingOrg": "acme",
+            "operatingTenant": "acme",
             "permissions": [
               "core.membersManage"
             ],
@@ -863,7 +863,7 @@
             "isSystem": false,
             "kind": "member",
             "name": "Admin",
-            "operatingOrg": "acme",
+            "operatingTenant": "acme",
             "permissions": [
               "core.membersManage"
             ],
@@ -880,7 +880,7 @@
             {
               "after": "acme",
               "before": null,
-              "field": "org"
+              "field": "tenant"
             },
             {
               "after": null,
@@ -905,7 +905,7 @@
             "isSystem": false,
             "kind": "unknown",
             "name": null,
-            "operatingOrg": "acme",
+            "operatingTenant": "acme",
             "permissions": [
               "core.membersManage"
             ],
@@ -951,7 +951,7 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "org": "acme",
+        "tenant": "acme",
         "role": "clerk",
         "rowVersion": 2,
         "status": "erased",
@@ -993,7 +993,7 @@
       "body": [
         {
           "name": null,
-          "org": "acme",
+          "tenant": "acme",
           "role": "clerk"
         }
       ]

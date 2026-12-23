@@ -275,10 +275,10 @@ language Domain { term Invoice { plural: Invoices } term Org { plural: Orgs } }
     expect(unfolded).not.toMatch(/is tenantOwned/);
     expect(unfolded).toMatch(/tenantId: string internal/);
     expect(unfolded).toMatch(/stamp onCreate \{/);
-    expect(unfolded).toMatch(/tenantId := organizationContext\.org/);
+    expect(unfolded).toMatch(/tenantId := currentTenant\.tenant/);
     // Absence: rows carry `tenantId` only.
     expect(unfolded).not.toMatch(/dataKey/);
-    expect(unfolded).toMatch(/filter this\.tenantId == organizationContext\.org/);
+    expect(unfolded).toMatch(/filter this\.tenantId == currentTenant\.tenant/);
     // And the unfolded source re-parses cleanly:
     const reparse = await validate(unfolded);
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
@@ -478,7 +478,7 @@ language Domain { term Org { plural: Orgs } term Doc { plural: Docs } }
       "aggregate Doc is tenantOwned has sharing, crud {",
     ])
       expect(out).toContain(line);
-    // A plain share names one person: no grantee kind, no org (D4).
+    // A plain share names one person: no grantee kind, no tenant (D4).
     expect(out).not.toContain("granteeKind");
     expect(out).not.toContain("enum ShareGranteeKind");
     // The ejected source is ordinary Loom: it validates clean, and a second

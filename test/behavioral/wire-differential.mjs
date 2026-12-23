@@ -413,8 +413,8 @@ const __record = (dispatch) => {
         // A request made under a test's \`as { … }\` principal carries other
         // dev claims than the runner's own; the ladder and the probes keep
         // authenticating as the runner's principal, so its claims stand in.
-        // A test's \`in { org, reason }\` switch is the test's own, not a
-        // credential: the ladder and the probes operate in the home org.
+        // A test's \`in { tenant, reason }\` switch is the test's own, not a
+        // credential: the ladder and the probes operate in the home tenant.
         for (const [k, v] of Object.entries(req.headers ?? {})) {
           if (/^content-(type|length)$/i.test(k)) continue;
           if (/^x-(org-context|access-reason)$/i.test(k)) continue;

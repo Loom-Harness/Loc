@@ -144,18 +144,18 @@ describe("the reference OpenAPI document", () => {
   it("declares the operating-scope header and its 403 where the system has the switch", async () => {
     const [text] = (await documents(fixture("org-context", "node"))).values();
     const doc = JSON.parse(text as string) as Doc;
-    expect(doc.components.parameters?.OrgContext).toMatchObject({
-      name: "x-org-context",
+    expect(doc.components.parameters?.TenantContext).toMatchObject({
+      name: "x-tenant-context",
       in: "header",
       required: false,
     });
     for (const { id, op } of operations(doc)) {
-      expect(op.parameters, id).toContainEqual({ $ref: "#/components/parameters/OrgContext" });
+      expect(op.parameters, id).toContainEqual({ $ref: "#/components/parameters/TenantContext" });
       expect((op.responses as Record<string, unknown>)["403"], id).toBeDefined();
     }
   });
 
-  it("declares x-access-reason and its 400 where a switch leaves the home org and is recorded", async () => {
+  it("declares x-access-reason and its 400 where a switch leaves the home tenant and is recorded", async () => {
     const [text] = (await documents(fixture("org-context", "node"))).values();
     const doc = JSON.parse(text as string) as Doc;
     expect(doc.components.parameters?.AccessReason).toMatchObject({

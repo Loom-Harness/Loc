@@ -77,8 +77,8 @@ export function renderChannelsModule(
    *  that origin (`auth/middleware.ts` `runAsEventOrigin`), so a reactor in
    *  this deployable runs in the tenant that raised the event elsewhere. */
   carriesOrigin = false,
-  /** The org-less (shared) events (`orglessEventNames`): their envelope names
-   *  no org, so the consumer's reaction runs tenant-less. */
+  /** The tenant-less (shared) events (`orglessEventNames`): their envelope names
+   *  no tenant, so the consumer's reaction runs tenant-less. */
   orgless: ReadonlySet<string> = new Set(),
   /** The events this deployable captures in its outbox: every channel row of
    *  theirs is published by the relay, the ephemeral ones included. */
