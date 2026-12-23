@@ -142,5 +142,6 @@ describe("migrate add — destructive-change gate", () => {
     ).toBe(true);
 
     fs.rmSync(tmp, { recursive: true, force: true });
-  });
+    // Eight CLI processes: about 12s alone, past the 30s default on a loaded shard.
+  }, 120_000);
 });

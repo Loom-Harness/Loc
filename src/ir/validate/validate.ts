@@ -119,6 +119,7 @@ import {
 } from "./checks/structural-checks.js";
 import {
   backendPlatformsHostingEachContext,
+  validateAbstractProjectionSources,
   validateApiResourceBindings,
   validateAuditedOperationSupport,
   validateAuth,
@@ -380,6 +381,7 @@ export function validateLoomModel(
     validateFlutterPrimitiveSupport(sys, diags);
     validateRelayTargetNotSubscribed(sys, diags);
     validatePagedQueryHandlerShape(sys, diags);
+    validateAbstractProjectionSources(sys, diags);
     validateBaseReads(sys, diags);
     validateColumnlessProjectionSources(sys, diags);
     validateDocumentAggregationFilters(sys, diags);
