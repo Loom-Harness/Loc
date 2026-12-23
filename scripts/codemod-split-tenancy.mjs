@@ -96,6 +96,8 @@ const PLAN = {
     {
       from: "Sales",
       to: { Plans: ["Plan", "Published", "Listing", "Shelved", "Shelf", "Catalogue"] },
+      // An api of its own: Elixir writes one instances controller per api, from one context.
+      subdomain: "Pricing",
     },
   ],
 
@@ -158,13 +160,25 @@ const EDITS = {
   "workflow-instance-tenancy": [
     [
       "    // A mixed context: the tenant data says `is tenantOwned`, `Plan` and its\n    // event are shared.\n",
-      "    // `Plan`, its event and the workflows that event starts are shared.\n",
+      "",
     ],
     [
-      "  resource salesState ",
-      "  resource plansLog { for: Plans, kind: eventLog, use: primary }\n  resource salesState ",
+      "    context Plans has",
+      "    // Shared data: `Plan`, its event and the workflows that event starts.\n    context Plans has",
     ],
-    ["[directoryState, plansState,", "[directoryState, plansState, plansLog,"],
+    [
+      "  api CoreApi has routes(of: Ops)\n",
+      "  api CoreApi has routes(of: Ops)\n  api PricingApi has routes(of: Pricing)\n",
+    ],
+    ["    serves: CoreApi\n", "    serves: [CoreApi, PricingApi]\n"],
+    [
+      "workflow Listing requires currentUser.permissions.contains(permissions.",
+      "workflow Listing requires currentUser.permissions.contains(Ops.permissions.",
+    ],
+    [
+      "eventLog requires currentUser.permissions.contains(permissions.",
+      "eventLog requires currentUser.permissions.contains(Ops.permissions.",
+    ],
   ],
 };
 
@@ -291,7 +305,7 @@ function dropWord(text) {
 const withWord = (header) =>
   /\bhas\b/.test(header) ? `${header}, multitenancy` : `${header} has multitenancy`.trim();
 
-function split(src, { from, to, keepWord }) {
+function split(src, { from, to, keepWord, subdomain }) {
   const ctx = findContext(src, from);
   if (!ctx) throw new Error(`no context ${from}`);
   if (/\bmultitenancy\b/.test(ctx.header)) return src;
@@ -352,16 +366,14 @@ function split(src, { from, to, keepWord }) {
     return `${ctx.indent}context ${name} ${header} {\n${inner}\n${ctx.indent}}`;
   };
   const kept = parts.get(undefined).map((t) => qualify(keepWord ? t : dropWord(t), from));
-  const blocks = [
-    ...Object.keys(to).map((c) =>
-      render(
-        c,
-        ctx.header,
-        parts.get(c).map((t) => qualify(t, c)),
-      ),
+  const moved = Object.keys(to).map((c) =>
+    render(
+      c,
+      ctx.header,
+      parts.get(c).map((t) => qualify(t, c)),
     ),
-    render(from, withWord(ctx.header), kept),
-  ];
+  );
+  const blocks = [...(subdomain ? [] : moved), render(from, withWord(ctx.header), kept)];
   let before = src.slice(0, ctx.start);
   let after = src.slice(ctx.end);
 
@@ -386,6 +398,14 @@ function split(src, { from, to, keepWord }) {
   };
   before = elsewhere(before);
   after = elsewhere(after);
+
+  // The moved contexts in a subdomain of their own, after the one they leave.
+  if (subdomain) {
+    after = after.replace(
+      /\n {2}\}\n/,
+      () => `\n  }\n  subdomain ${subdomain} {\n${moved.join("\n")}\n  }\n`,
+    );
+  }
 
   const added = Object.keys(to);
   if (added.length > 0) {

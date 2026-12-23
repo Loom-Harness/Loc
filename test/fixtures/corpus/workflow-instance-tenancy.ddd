@@ -17,36 +17,6 @@ system WorkflowInstanceTenancy {
         name: string
       }
     }
-    // `Plan`, its event and the workflows that event starts are shared.
-    context Plans has handlers {
-      aggregate Plan is optimisticallyConcurrent {
-        code: string
-        seen: int = 0
-        create(code: string) { code := code }
-        operation publish() { emit Published { plan: this.id } }
-        operation see() { seen := seen + 1 }
-      }
-      event Published { plan: Plan id }
-      workflow Listing requires currentUser.permissions.contains(permissions.manage) {
-        planId: Plan id
-        // The write proves the shared start ran.
-        create(p: Published) by p.plan {
-          send SeePlanCommand { id: p.plan }
-        }
-      }
-      event Shelved { planId: Plan id }
-      workflow Shelf persistedAs: eventLog requires currentUser.permissions.contains(permissions.manage) {
-        planId: Plan id
-        shelved: int
-        create(p: Published) by p.plan { emit Shelved { planId: p.plan } }
-        apply(s: Shelved) { shelved := 1 }
-      }
-      // No header gate: its tenant-less instances are read by nobody.
-      workflow Catalogue {
-        planId: Plan id
-        create(p: Published) by p.plan { }
-      }
-    }
     context Sales has handlers, multitenancy {
       aggregate Quote is optimisticallyConcurrent {
         code: string
@@ -95,18 +65,50 @@ system WorkflowInstanceTenancy {
       }
     }
   }
+  subdomain Pricing {
+    // Shared data: `Plan`, its event and the workflows that event starts.
+    context Plans has handlers {
+      aggregate Plan is optimisticallyConcurrent {
+        code: string
+        seen: int = 0
+        create(code: string) { code := code }
+        operation publish() { emit Published { plan: this.id } }
+        operation see() { seen := seen + 1 }
+      }
+      event Published { plan: Plan id }
+      workflow Listing requires currentUser.permissions.contains(Ops.permissions.manage) {
+        planId: Plan id
+        // The write proves the shared start ran.
+        create(p: Published) by p.plan {
+          send SeePlanCommand { id: p.plan }
+        }
+      }
+      event Shelved { planId: Plan id }
+      workflow Shelf persistedAs: eventLog requires currentUser.permissions.contains(Ops.permissions.manage) {
+        planId: Plan id
+        shelved: int
+        create(p: Published) by p.plan { emit Shelved { planId: p.plan } }
+        apply(s: Shelved) { shelved := 1 }
+      }
+      // No header gate: its tenant-less instances are read by nobody.
+      workflow Catalogue {
+        planId: Plan id
+        create(p: Published) by p.plan { }
+      }
+    }
+  }
   api CoreApi has routes(of: Ops)
+  api PricingApi has routes(of: Pricing)
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
   resource plansState { for: Plans, kind: state, use: primary }
-  resource plansLog { for: Plans, kind: eventLog, use: primary }
   resource salesState { for: Sales, kind: state, use: primary }
   resource salesLog { for: Sales, kind: eventLog, use: primary }
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Plans, Sales]
-    dataSources: [directoryState, plansState, plansLog, salesState, salesLog]
-    serves: CoreApi
+    dataSources: [directoryState, plansState, salesState, salesLog]
+    serves: [CoreApi, PricingApi]
     port: 4000
     auth: required
     tenant: user.tenantId

@@ -104,7 +104,7 @@ describe("reference admission census — every admitting save probes", () => {
     for (const f of fs.readdirSync(dir).filter((n) => n.endsWith(".ddd"))) {
       const id = f.replace(/\.ddd$/, "");
       if (!fs.readFileSync(path.join(dir, f), "utf8").includes("__PLATFORM__")) continue;
-      if (!/tenantOwned/.test(fs.readFileSync(path.join(dir, f), "utf8"))) continue;
+      if (!/tenantOwned|multitenancy/.test(fs.readFileSync(path.join(dir, f), "utf8"))) continue;
       if ((await admittingAggregates(id)).length > 0) found.push(id);
     }
     expect(found.sort()).toEqual([...FIXTURES].sort());
@@ -155,6 +155,9 @@ const FOREIGN_FIXTURES = [
   "unchecked-reference",
   "foreign-id-check",
   "sibling-read-policy",
+  "tenancy-gated",
+  "tenancy-owned",
+  "tenant-links",
 ] as const;
 
 /** The corpus fixtures whose node deployable asks a read port. */
