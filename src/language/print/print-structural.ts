@@ -969,7 +969,7 @@ function printHeader(
 }
 
 function printMacroCall(c: import("../generated/ast.js").MacroCall): string {
-  const args = (c.args ?? []).map(printMacroArg);
+  const args = c.registry ? [c.registry] : (c.args ?? []).map(printMacroArg);
   if (args.length === 0 && c.$cstNode?.text?.endsWith("()")) {
     return `${c.name}()`;
   }

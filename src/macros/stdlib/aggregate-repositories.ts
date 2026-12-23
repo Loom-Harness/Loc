@@ -41,9 +41,12 @@ function aggregateRepositoryName(aggregate: string): string {
 }
 
 /** The aggregates of `ctx` that are read through a repository: every concrete
- *  aggregate.  An abstract base is read through its subtypes. */
+ *  aggregate, and every abstract base some concrete aggregate extends (its
+ *  reads answer the subtypes' rows). */
 function readable(ctx: BoundedContext): Aggregate[] {
-  return (ctx.members ?? []).filter((m): m is Aggregate => isAggregate(m) && !m.isAbstract);
+  const all = (ctx.members ?? []).filter(isAggregate);
+  const extended = new Set(all.filter((a) => !a.isAbstract).map((a) => a.superType?.$refText));
+  return all.filter((a) => !a.isAbstract || extended.has(a.name));
 }
 
 /** The repository nodes to splice into `ctx`: one per readable aggregate that

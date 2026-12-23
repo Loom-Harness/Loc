@@ -6,7 +6,8 @@
 // runs; the claim stores the request's hash.  The handler's answer is stored
 // with the claim; a server failure (5xx) releases it, so a retry runs again.
 // A repeated key replays the stored answer for the same request, answers 422
-// for a different one, and 409 while the first is still running.  A claim
+// for a different one, 403 to another caller, and 409 while the first is still
+// running.  A claim
 // whose request never answered (its process died) is taken over once it
 // expires.
 
@@ -18,6 +19,7 @@ import {
   IDEMPOTENCY_IN_FLIGHT_STATUS,
   IDEMPOTENCY_KEY_TTL_HOURS,
   IDEMPOTENCY_MISMATCH_STATUS,
+  IDEMPOTENCY_OTHER_CALLER_STATUS,
   idempotentMethod,
 } from "../../../ir/plan/effect-key.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
@@ -48,8 +50,9 @@ export function renderIdempotencyModule(
   return [
     `// The request-key store: a request that carries an \`${EFFECT_KEY_HEADER}\``,
     `// header answers exactly once.  A repeat of the same request replays the first`,
-    `// answer; the same key with a different request answers ${IDEMPOTENCY_MISMATCH_STATUS}, and ${IDEMPOTENCY_IN_FLIGHT_STATUS} while`,
-    `// the first request still runs.  Keys are kept ${IDEMPOTENCY_KEY_TTL_HOURS} hours, per caller principal.`,
+    `// answer; the same key with a different request answers ${IDEMPOTENCY_MISMATCH_STATUS}, another`,
+    `// caller's ${IDEMPOTENCY_OTHER_CALLER_STATUS}, and ${IDEMPOTENCY_IN_FLIGHT_STATUS} while the first request still runs.  Keys are kept`,
+    `// ${IDEMPOTENCY_KEY_TTL_HOURS} hours.`,
     `import { createHash } from "node:crypto";`,
     `import type { Context } from "hono";`,
     `import { createMiddleware } from "hono/factory";`,
@@ -75,8 +78,15 @@ export function renderIdempotencyModule(
     `    if (!key || !MUTATING.has(c.req.method)) return next();`,
     `    const principal = (c as unknown as { get(k: "currentUser"): unknown }).get("currentUser") ?? null;`,
     `    const scope = digest(JSON.stringify(principal));`,
-    `    const requestHash = digest(c.req.method + " " + c.req.path + "\\n" + (await c.req.raw.clone().text()));`,
+    `    const url = new URL(c.req.url);`,
+    `    const requestHash = createHash("sha256")`,
+    `      .update(c.req.method + " " + url.pathname + url.search + "\\n")`,
+    `      .update(Buffer.from(await c.req.raw.clone().arrayBuffer()))`,
+    `      .digest("hex");`,
     `    ${x([`delete from ${t} where created_at < now() - interval '${IDEMPOTENCY_KEY_TTL_HOURS} hours'`])};`,
+    `    const taken = (${q([`select 1 from ${t} where key = `, { p: "key" }, ` and scope <> `, { p: "scope" }, ` limit 1`])}) as unknown[];`,
+    `    if (taken.length > 0)`,
+    `      return problem(c, ${IDEMPOTENCY_OTHER_CALLER_STATUS}, "the ${EFFECT_KEY_HEADER} belongs to another caller");`,
     `    const claimed = (${q([
       `insert into ${t} (scope, key, request_hash, locked_until) values (`,
       { p: "scope" },

@@ -40,6 +40,9 @@ export type PostFreezeConstruct =
    *  or joining an aggregate with a `mask unless` field: the read applies the
    *  producer's read contract (`producerReadContract`, `src/ir/plan/gathered-read.ts`). */
   | "read:producerPolicy@projection"
+  /** A projection whose \`from\` source carries a \`mask unless\` field it does
+   *  not read (\`maskedProjectionSourceReads\`, \`src/ir/enrich/mask-taint.ts\`). */
+  | "read:maskedSource@projection"
   /** A built-in aggregate (`DeadLetter`; `src/util/builtin-aggregates.ts`)
    *  named anywhere in a context or a page: its reader and its operations'
    *  runtime effects render on the live targets only. */
@@ -205,6 +208,9 @@ export type PostFreezeConstruct =
    *  body: the delivery hooks the reference renders
    *  (`src/ir/plan/test-delivery.ts`). */
   | "stmt:settle@e2e"
+  /** A broadcast event of a row-ruled source: a browser receives only its
+   *  name and source id (`src/ir/plan/row-ruled-events.ts`). */
+  | "realtime:rowRuledNotice@channel"
   /** A default on a stored event's field: a logged payload lacking the field
    *  reads it on replay (`src/ir/plan/stored-events.ts`). */
   | "default:storedEvent@replay"
@@ -218,6 +224,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "stmt:withOrg@workflow",
   "stmt:withOrg@operation",
   "read:producerPolicy@projection",
+  "read:maskedSource@projection",
   "aggregate:builtin@context",
   "gate:requires@extern",
   "tenant:namedSource@deployable",
@@ -257,6 +264,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "decl:port@context",
   "key:ignoringTenant@unique",
   "param:inputOnly@create",
+  "realtime:rowRuledNotice@channel",
   "default:storedEvent@replay",
   "mask:projectionRow@projection",
   "stmt:advance@e2e",
