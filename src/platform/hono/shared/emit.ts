@@ -292,7 +292,7 @@ import { DRIZZLE_CONNECTION_SETUP } from "./adapters/drizzle-persistence.js";
 import { layeredStyleAdapter } from "./adapters/layered-style.js";
 import { emitPortsRuntime } from "./adapters/ports-runtime.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
-import { emitAuthFiles } from "./auth-emit.js";
+import { actorIdField, emitAuthFiles } from "./auth-emit.js";
 import { asModule, renderContextBarrels, withReexports } from "./context-barrels.js";
 import { renderDatabasesModule } from "./databases-builder.js";
 import { raisesNotImplemented } from "./error-ladder.js";
@@ -302,6 +302,7 @@ import {
   buildExplicitRoutesFile,
   emitExternHandlerImpls,
 } from "./explicit-handlers-builder.js";
+import { buildFilesStore } from "./files-store-builder.js";
 import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
 import { buildInboxPurgeFile, buildProjectionsFile } from "./projection-builder.js";
@@ -1833,6 +1834,28 @@ export function generateTypeScriptForContexts(
     const st = objStore ? storeType.get(objStore.storageName) : undefined;
     if (objStore && st) fileUpload = { resource: objStore.name, sourceType: st };
   }
+  if (fileUpload && system) {
+    const source = tenantSourceOf(system.sys, system.deployable);
+    const gate = orgContextPlan(system.sys, system.deployable.contextNames, source).gate;
+    const tenantMember = gate
+      ? "operatingOrg"
+      : source?.kind === "claim"
+        ? source.claim
+        : undefined;
+    out.set(
+      NODE_FILES.filesStore,
+      buildFilesStore({
+        contexts,
+        sys: system.sys,
+        ...fileUpload,
+        databaseOf: databaseOfContext,
+        usingMikro,
+        authRequired,
+        ...(authRequired && tenantMember ? { tenantMember } : {}),
+        principalHasId: authRequired && !!system.sys.user && !!actorIdField(system.sys.user),
+      }),
+    );
+  }
   // The by-id read cache (`src/ir/plan/cache.ts`): one module per deployable,
   // imported by `host/app.ts` so its eviction wraps every repository.
   const cachedReads = system
@@ -2532,6 +2555,7 @@ export function generateTypeScriptForContexts(
         valueObjectPool(merged),
         authRequired,
         orglessEventNames(system.sys),
+        chPlan?.outboxEvents,
       ),
     );
   }

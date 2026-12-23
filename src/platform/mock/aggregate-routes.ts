@@ -132,7 +132,7 @@ function createRequestLines(agg: EnrichedAggregateIR, reqName: string): string[]
   const names = new Set(fields.map((f) => f.name));
   return [
     ...emitWireSchema(
-      `const ${reqName}`,
+      `export const ${reqName}`,
       reqName,
       fields.map((f) => {
         const d = f.default;
@@ -156,7 +156,7 @@ function createRequestLines(agg: EnrichedAggregateIR, reqName: string): string[]
       singleFieldRules(agg.invariants, names),
       names,
     ),
-    `const Create${agg.name}Response = z.object({ id: z.string() }).openapi("Create${agg.name}Response");`,
+    `export const Create${agg.name}Response = z.object({ id: z.string() }).openapi("Create${agg.name}Response");`,
   ];
 }
 
@@ -168,7 +168,7 @@ function operationRequestLines(
   const mergePatch = isMergePatchUpdate(op);
   const names = new Set(op.params.map((p) => p.name));
   return emitWireSchema(
-    `const ${reqName}`,
+    `export const ${reqName}`,
     reqName,
     op.params.map((p) => ({
       name: p.name,
@@ -219,7 +219,7 @@ function routeHead(
 }
 
 /** The `If-Match` precondition lines of a write whose contract reads it. */
-function ifMatchLines(agg: string, token: string, pad: string): string[] {
+export function ifMatchLines(agg: string, token: string, pad: string): string[] {
   return [
     `${pad}const expected = ${MOCK.parseIfMatch}(c.req.header("if-match"), row.${token} as number);`,
     `${pad}if (expected !== row.${token}) return ${MOCK.versionConflict}(c, ${JSON.stringify(agg)}, id);`,
@@ -254,7 +254,9 @@ export function buildMockRoutesFile(
   const opVersionReads = readsIfMatch(operationVersionCheck(agg));
 
   const schemas: string[] = [];
-  if (create) {
+  // The request and response components the explicit routes name, declared
+  // whether or not a derived route also serves the slot.
+  if (emitsRestCreate(agg)) {
     schemas.push(...createRequestLines(agg, reqNameFor({ kind: "create", aggregate: agg.name })));
   }
   for (const op of agg.operations.filter((o) => o.visibility === "public")) {
@@ -277,9 +279,14 @@ export function buildMockRoutesFile(
     `export const ${SCHEMA_NAMES.listResponse(agg.name)} = z.array(${agg.name}Response).openapi("${SCHEMA_NAMES.listResponse(agg.name)}");`,
   );
   const pagedSeen = new Set<string>();
-  for (const entry of findEntries) {
-    const paged = pagedReturn(entry.find!.returnType);
+  const pagedReturns = [
+    ...findEntries.map((e) => e.find!.returnType),
+    ...(ctx.queryHandlers ?? []).map((h) => h.returnType),
+  ];
+  for (const returnType of pagedReturns) {
+    const paged = returnType ? pagedReturn(returnType) : null;
     if (!paged || pagedSeen.has(paged.name)) continue;
+    if (paged.arg.kind !== "entity" || paged.arg.name !== agg.name) continue;
     pagedSeen.add(paged.name);
     schemas.push(
       `export const ${paged.name} = z.object({ items: z.array(${zodForResponse(paged.arg, false)}), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() }).openapi("${paged.name}");`,

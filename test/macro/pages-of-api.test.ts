@@ -59,7 +59,7 @@ describe("pages(of: [Api])", () => {
     const printed = printStructural(ui as Ui);
     // Spelling of the macro's own output (the unfolded source the author edits).
     expect(printed).toContain(
-      "SalesApi.allOrder(page: pageNum, pageSize: 10, sortKey: sortKey, sortDir: sortDir)",
+      "SalesApi.listOrders(page: pageNum, pageSize: 10, sortKey: sortKey, sortDir: sortDir)",
     );
     expect(printed).toContain("SalesApi.getOrderById(id: id)");
 

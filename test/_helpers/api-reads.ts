@@ -1,6 +1,6 @@
 // Rewrites the aggregate-shaped reads of a ui model (`Shop.Customer.all`,
 // `Shop.Product.byId(id)`, headed by the ui's api param `Shop: ShopApi`) into the api
-// reads the reference pair (React on the shadcn pack) renders (`ShopApi.allCustomer()`,
+// reads the reference pair (React on the shadcn pack) renders (`ShopApi.listCustomer()`,
 // `ShopApi.getProductById(id: id)`).  A model shared across frontends keeps its
 // aggregate-shaped reads for every other target; this is applied only to the reference pair's.
 
@@ -16,10 +16,14 @@ export function apiReads(src: string, whole: string = src): string {
         new RegExp(`\\b${param}\\.(\\w+)\\.byId\\((\\w+)\\)`, "g"),
         (_m, agg: string, id: string) => `${api}.get${upper(agg)}ById(id: ${id})`,
       )
-      .replace(
-        new RegExp(`\\b${param}\\.(\\w+)\\.all\\b(\\(\\))?`, "g"),
-        (_m, agg: string) => `${api}.all${upper(agg)}()`,
-      )
+      .replace(new RegExp(`\\b${param}\\.(\\w+)\\.all\\b(\\(\\))?`, "g"), (_m, agg: string) => {
+        const name = upper(agg);
+        // The list read takes the declared plural, or the name as written.
+        const many = new RegExp(`\\bterm\\s+${name}\\s*\\{[^}]*?\\bplural:\\s*(\\w+)`).exec(
+          whole,
+        )?.[1];
+        return `${api}.list${many ?? name}()`;
+      })
       .replace(
         new RegExp(`\\b${param}\\.(\\w+)\\.findAllBy(\\w+)\\(([^)]*)\\)`, "g"),
         (_m, agg: string, crit: string, args: string) => {

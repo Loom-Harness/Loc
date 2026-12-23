@@ -54,6 +54,7 @@ import {
 import { validateMemberResolution } from "./checks/member-resolution-checks.js";
 import {
   validateMigrationDataSteps,
+  validateProjectionFills,
   validateTablePrefixSupport,
   validateTableSteps,
 } from "./checks/migration-checks.js";
@@ -530,7 +531,7 @@ export function validateLoomModel(
     validateFieldDefaults(c, diags);
     validateContainmentCycles(c, diags);
     validatePermissionRefs(c, diags);
-    validateResourceOpPlacement(c, diags);
+    validateResourceOpPlacement(c, [...allContexts(loom)], diags);
     validatePortContext(c, diags);
     validateLifecycleBodyDropped(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateNamedLifecycleDropped(c, diags);
@@ -574,6 +575,7 @@ export function validateLoomModel(
   // between modules stays within one database.
   validateTableSteps(loom, diags);
   validateRowRuledEvents(loom, diags);
+  validateProjectionFills(loom, diags);
   // A declared migration block on a SELF-PROVISIONING persistence adapter
   // (dapper / mikroorm): both skip the phase-⑨ chain entirely, so the step
   // would silently no-op (dapper) or drop+add the column (mikroorm).

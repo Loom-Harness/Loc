@@ -31,7 +31,14 @@
 import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import type { Aggregate, ColumnStep, EnumDecl, Migration, Model } from "../generated/ast.js";
-import { isEnumDecl, isMigration, isProperty, isSqlStep, isTableRename } from "../generated/ast.js";
+import {
+  isEnumDecl,
+  isMigration,
+  isProjectionFill,
+  isProperty,
+  isSqlStep,
+  isTableRename,
+} from "../generated/ast.js";
 import { modelContents } from "./model-contents.js";
 
 export function checkMigrations(model: Model, accept: ValidationAcceptor): void {
@@ -131,6 +138,8 @@ function checkMigration(
       }
       continue;
     }
+    // A projection fill names things the merged IR resolves (phase ⑦).
+    if (isProjectionFill(step)) continue;
     const owner = step.owner.ref;
     if (isEnumDecl(owner)) {
       checkEnumValueRename(owner, step, seenSource, accept);

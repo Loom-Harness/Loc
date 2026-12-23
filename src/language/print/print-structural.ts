@@ -45,13 +45,13 @@ import type {
   RolesBlock,
   Solution,
   StateBlock,
-  Statement,
   Storage,
   Subdomain,
   System,
   TestBlock,
   TestCase,
   TestE2E,
+  TestOrgContext,
   TestPrincipal,
   TestStatement,
   ThemeBlock,
@@ -722,9 +722,17 @@ function printComponentDecl(node: ComponentDecl): string {
       return printDerivedProp(node);
     case "ActionDecl":
       return printActionDecl(node);
-    default:
+    case "StateBlock":
       return printStateBlock(node);
+    default:
+      return unhandledMember("printComponentDecl", node);
   }
+}
+
+/** The arm every member sub-dispatch ends in: a union member with no `case`
+ *  fails the typecheck (`never`), and throws by name if one reaches here. */
+function unhandledMember(printer: string, node: never): never {
+  throw new Error(`${printer}: unhandled node ${(node as { $type: string }).$type}`);
 }
 
 function printComponent(node: Component): string {
@@ -749,9 +757,18 @@ function printComponent(node: Component): string {
  *  §3.1) round-trips as a header modifier. */
 function printStore(node: import("../generated/ast.js").Store): string {
   const persist = node.lifetime ? ` persist: ${node.lifetime}` : "";
-  return declBlock(`store ${node.name}${persist}`, () =>
-    node.decls.map((d) => (d.$type === "ActionDecl" ? printActionDecl(d) : printStateBlock(d))),
-  );
+  return declBlock(`store ${node.name}${persist}`, () => node.decls.map(printStoreDecl));
+}
+
+function printStoreDecl(d: import("../generated/ast.js").StoreDecl): string {
+  switch (d.$type) {
+    case "ActionDecl":
+      return printActionDecl(d);
+    case "StateBlock":
+      return printStateBlock(d);
+    default:
+      return unhandledMember("printStoreDecl", d);
+  }
 }
 
 function printStateBlock(node: StateBlock): string {
@@ -1160,19 +1177,24 @@ function printWorkflow(node: Workflow): string {
   // The instance-read gate rides the header, after the modifiers and before the
   // body — the same position `projection … requires` prints in.
   if (node.gate) head += ` requires ${printExpr(node.gate)}`;
-  return declBlock(head, () =>
-    node.members.map((m) =>
-      m.$type === "WorkflowCreateDecl"
-        ? printWorkflowCreateDecl(m)
-        : m.$type === "OnDecl"
-          ? printOnDecl(m)
-          : m.$type === "Property"
-            ? printProperty(m)
-            : m.$type === "Apply"
-              ? printApply(m)
-              : printFunctionDecl(m),
-    ),
-  );
+  return declBlock(head, () => node.members.map(printWorkflowMember));
+}
+
+function printWorkflowMember(m: Workflow["members"][number]): string {
+  switch (m.$type) {
+    case "WorkflowCreateDecl":
+      return printWorkflowCreateDecl(m);
+    case "OnDecl":
+      return printOnDecl(m);
+    case "Property":
+      return printProperty(m);
+    case "Apply":
+      return printApply(m);
+    case "FunctionDecl":
+      return printFunctionDecl(m);
+    default:
+      return unhandledMember("printWorkflowMember", m);
+  }
 }
 
 // `create [name](params) [by <expr>] { … }` workflow starter (workflow-and-applier.md A2-S5f).
@@ -1197,6 +1219,19 @@ function printOnDecl(node: OnDecl): string {
   return block(head, () => node.body.map(printStmt));
 }
 
+function printProjectionMember(
+  m: import("../generated/ast.js").Projection["members"][number],
+): string {
+  switch (m.$type) {
+    case "ProjectionOn":
+      return printProjectionOn(m);
+    case "Property":
+      return printProperty(m);
+    default:
+      return unhandledMember("printProjectionMember", m);
+  }
+}
+
 // `projection <Name>[(params)] [keyed by <field>] { … }` read model
 // (projection.md + read-path-architecture.md rev.13).  The body is the state
 // fields + `on(e)` folds, then the optional query-time comprehension clauses
@@ -1204,9 +1239,7 @@ function printOnDecl(node: OnDecl): string {
 function printProjection(node: import("../generated/ast.js").Projection): string {
   const params = node.params.length > 0 ? `(${node.params.map(printParameter).join(", ")})` : "";
   const keyed = node.key ? ` keyed by ${node.key}` : "";
-  const items: string[] = node.members.map((m) =>
-    m.$type === "ProjectionOn" ? printProjectionOn(m) : printProperty(m),
-  );
+  const items: string[] = node.members.map(printProjectionMember);
   if (node.source) {
     items.push(`from ${node.source.$refText}${node.sourceAlias ? ` as ${node.sourceAlias}` : ""}`);
   }
@@ -1426,14 +1459,30 @@ function printTestPrincipal(node: TestPrincipal | undefined): string {
 /** TestStatement adds `expect` (with a method matcher) over the ordinary
  *  Statement set. */
 function printTestStatement(node: TestStatement): string {
-  if (node.$type === "ExpectStmt") return `expect ${printExpr(node.expr)}`;
-  if (node.$type === "TestPrincipal") return printTestPrincipal(node).trimStart();
-  if (node.$type === "TestFailSend") {
-    const context = node.target.context ? `${node.target.context.$refText}.` : "";
-    return `${node.verb} send ${context}${node.target.record}`;
+  switch (node.$type) {
+    case "ExpectStmt":
+      return `expect ${printExpr(node.expr)}`;
+    case "TestPrincipal":
+      return printTestPrincipal(node).trimStart();
+    case "TestOrgContext":
+      return printTestOrgContext(node);
+    case "TestFailSend": {
+      const context = node.target.context ? `${node.target.context.$refText}.` : "";
+      return `${node.verb} send ${context}${node.target.record}`;
+    }
+    case "TestAdvance":
+      return `${node.verb} ${node.amount}`;
+    default:
+      // Every remaining member of `TestStatement` is an ordinary statement; a
+      // member that is not fails this argument's type.
+      return printStmt(node);
   }
-  if (node.$type === "TestAdvance") return `${node.verb} ${node.amount}`;
-  return printStmt(node as Statement);
+}
+
+/** A test body's `in { org: acme, reason: "…" }` operating-context line. */
+function printTestOrgContext(node: TestOrgContext): string {
+  const entries = node.entries.map((e) => `${e.key}: ${e.orgName ?? quote(e.text ?? "")}`);
+  return `in { ${entries.join(", ")} }`;
 }
 
 // ---------------------------------------------------------------------------
@@ -1449,6 +1498,12 @@ function printMigration(node: import("../generated/ast.js").Migration): string {
           : `${s.fromTable} -> ${s.to}`;
       if (s.$type === "SqlStep")
         return `sql ${s.placement ? `${s.placement} ` : ""}${JSON.stringify(s.sql)}`;
+      if (s.$type === "ProjectionFill") {
+        if (!s.source) return `${s.projection} ${s.emptyWord}`;
+        const where = s.filter ? ` where ${printExpr(s.filter)}` : "";
+        const selects = s.selects.map((x) => `${x.field} = ${printExpr(x.expr)}`).join(", ");
+        return `${s.projection} := from ${s.source.$refText} as ${s.sourceAlias}${where} select ${selects}`;
+      }
       // ColumnStep — a rename (`renamedTo`; the owner an aggregate, or an enum for
       // a value rename) or a backfill (`value`).
       return s.value !== undefined
