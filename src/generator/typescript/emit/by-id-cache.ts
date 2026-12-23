@@ -39,7 +39,8 @@ import { resourceEnvUrlVar, resourceSidecarUrl } from "../../../util/resource-en
 import { ref } from "../../_imports/symbol.js";
 import { tsNamed } from "../../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../../_obs/render-hono.js";
-import { NODE_FILES, NODE_MODULES, obsModule, repositoryModule } from "../layout.js";
+import { repositoryClass } from "../generated-names.js";
+import { NODE_FILES, NODE_MODULES, obsModule } from "../layout.js";
 import { T } from "../ts-symbols.js";
 
 /** Where the module lives, relative to the project root. */
@@ -331,7 +332,7 @@ export function renderByIdCacheModule(
     "  installed = true;",
     ...reads.map(
       (r) =>
-        `  evictOnWrite(${ref(tsNamed(`${repositoryModule(r.aggregate)}`, `${r.aggregate}Repository`))}, ${byIdCacheName(r)}, ${JSON.stringify(r.evictOn)});`,
+        `  evictOnWrite(${repositoryClass(r.aggregate)}, ${byIdCacheName(r)}, ${JSON.stringify(r.evictOn)});`,
     ),
     "}",
     "",

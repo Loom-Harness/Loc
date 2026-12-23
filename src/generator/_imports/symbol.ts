@@ -35,6 +35,9 @@ export interface ImportSymbol {
   /** TypeScript only: the reference sits in a type position, so an import
    *  that only such references need is written `import type`. */
   readonly typeOnly?: true;
+  /** TypeScript only: the generator chose the name, so it moves aside in every
+   *  file when the model has a type of that name (`tsGenerated`). */
+  readonly generated?: true;
 }
 
 /** The marker delimiters — exported so a language finalizer can recognise
@@ -45,7 +48,7 @@ const SEP = "|";
 
 /** Every marker in a text. Module / name / alias never contain `|` or the
  *  private-use delimiters, so the token grammar is unambiguous. */
-const MARKER_RE = /([a-z]+~?)\|([^|]*)\|([^|]*)\|([^|]*)/g;
+const MARKER_RE = /([a-z]+\+?~?)\|([^|]*)\|([^|]*)\|([^|]*)/g;
 
 const IDENT_PATH = /^[A-Za-z_][\w]*(\.[A-Za-z_][\w]*)*$/;
 /** A TypeScript module specifier: a package (`decimal.js`, `@hono/zod-openapi`,
@@ -91,17 +94,17 @@ export function symbolKey(sym: ImportSymbol): string {
   return `${tag(sym)}${SEP}${sym.module}${SEP}${sym.name ?? ""}${SEP}${sym.alias ?? ""}`;
 }
 
-/** The marker's language tag: the language, suffixed `~` for a TypeScript
- *  type-position reference. */
+/** The marker's language tag: the language, suffixed `+` for a generated
+ *  TypeScript name and `~` for a type-position reference. */
 function tag(sym: ImportSymbol): string {
-  return `${sym.lang}${sym.typeOnly ? "~" : ""}`;
+  return `${sym.lang}${sym.generated ? "+" : ""}${sym.typeOnly ? "~" : ""}`;
 }
 
 function decode(tag: string, module: string, name: string, alias: string): ImportSymbol {
-  const suffix = /~$/.test(tag) ? tag.slice(-1) : "";
   return {
-    lang: (suffix ? tag.slice(0, -1) : tag) as ImportLang,
-    ...(suffix === "~" ? { typeOnly: true as const } : {}),
+    lang: tag.replace(/[+~]/g, "") as ImportLang,
+    ...(tag.includes("+") ? { generated: true as const } : {}),
+    ...(tag.includes("~") ? { typeOnly: true as const } : {}),
     module,
     ...(name !== "" ? { name } : {}),
     ...(alias !== "" ? { alias } : {}),
@@ -134,6 +137,13 @@ export function resolveMarkers(
     throw new Error("import marker: malformed marker left after resolution");
   }
   return { text: out, used: [...seen.values()] };
+}
+
+/** `text` with the symbol of every marker replaced by `change(sym)`. */
+export function mapMarkers(text: string, change: (sym: ImportSymbol) => ImportSymbol): string {
+  return text.replace(MARKER_RE, (_m, lang: string, mod: string, name: string, alias: string) =>
+    ref(change(decode(lang, mod, name, alias))),
+  );
 }
 
 /** Spell every marker without deriving imports — for a fragment of a module

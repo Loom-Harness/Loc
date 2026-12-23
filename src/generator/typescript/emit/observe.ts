@@ -18,7 +18,8 @@ import type { AggregateIR, ObserveEventIR, ObserverIR } from "../../../ir/types/
 import { exprUsesCurrentUser, stmtUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsNamed } from "../../_imports/ts.js";
-import { aggregateModule, authModule, obsModule, repositoryModule } from "../layout.js";
+import { repositoryClass } from "../generated-names.js";
+import { aggregateModule, authModule, obsModule } from "../layout.js";
 import { renderTsExpr } from "../render-expr.js";
 import { OBSERVER_APPENDED, renderTsStatements } from "../render-stmt.js";
 import { TT, TX } from "../ts-symbols.js";
@@ -144,7 +145,7 @@ export function writeAppendedMethodLines(agg: AggregateIR): string[] {
     "      pendingEvents.push(...row.pullEvents());",
     ...targets.map(
       (t) =>
-        `      if (row instanceof ${ref(aggregateClass(t))}) await new ${ref(tsNamed(repositoryModule(t), `${t}Repository`))}(tx, this.events).save(row);`,
+        `      if (row instanceof ${ref(aggregateClass(t))}) await new ${repositoryClass(t)}(tx, this.events).save(row);`,
     ),
     "    }",
     "  }",

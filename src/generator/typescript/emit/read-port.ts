@@ -28,7 +28,8 @@ import { ref as symbolRef } from "../../_imports/symbol.js";
 import { jsGlobal, refType, tsNamed } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { drizzleImportLine, stripStringLiterals } from "../drizzle-imports.js";
-import { barrel, contextModules, repositoryModule } from "../layout.js";
+import { repositoryClass } from "../generated-names.js";
+import { barrel, contextModules } from "../layout.js";
 import { renderTsExpr, renderTsType } from "../render-expr.js";
 import { drizzleScopeCall, repoTableName, scopeImportLine } from "../repository-find-predicate.js";
 import { T, TT } from "../ts-symbols.js";
@@ -131,10 +132,8 @@ export function renderReadPort(
 
 const handleOf = (e: PortEmission): string => `${T.databaseHandle}(${JSON.stringify(e.database)})`;
 
-/** Aggregate `name`'s repository and MikroORM row classes, as importable symbols
- *  of the producer's own folder. */
-const repositoryClass = (name: string): string =>
-  symbolRef(tsNamed(repositoryModule(name), `${name}Repository`));
+/** Aggregate `name`'s MikroORM row class, as an importable symbol of the
+ *  producer's own folder. */
 const rowClass = (name: string): string => symbolRef(tsNamed(barrel("entities"), rowClassOf(name)));
 const RAW = symbolRef(tsNamed("@mikro-orm/core", "raw"));
 

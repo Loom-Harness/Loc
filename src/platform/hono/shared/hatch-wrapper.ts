@@ -12,12 +12,8 @@ import { refType, tsNamed, tsNamespace } from "../../../generator/_imports/ts.js
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../generator/_workflow/stmt-target.js";
-import {
-  authModule,
-  barrel,
-  repositoryModule,
-  resourceModule,
-} from "../../../generator/typescript/layout.js";
+import { repositoryType } from "../../../generator/typescript/generated-names.js";
+import { authModule, barrel, resourceModule } from "../../../generator/typescript/layout.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
@@ -235,8 +231,7 @@ export function renderHatchContract(
 ): { decl: string; requestType: string } {
   const hasUser = hatch.ctx.principal;
   const repos = hatch.ctx.repositories.map(
-    (r) =>
-      `${DOMAIN_NAMES.ts.stem(r.repoName)}: ${refType(tsNamed(`${repositoryModule(r.aggName)}`, `${r.aggName}Repository`))}`,
+    (r) => `${DOMAIN_NAMES.ts.stem(r.repoName)}: ${repositoryType(r.aggName)}`,
   );
   const decl = [
     `/** What the hand-written body reaches: this context's repositories (inside the`,

@@ -19,6 +19,7 @@ import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import { aggregateIsAudited, stampImportLine } from "./emit/audit-stamp.js";
 import { observerCall, writeAppendedMethodLines } from "./emit/observe.js";
+import { repositoryClass, repositoryPort, repositoryPortImport } from "./generated-names.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 import { ownHandle } from "./own-handle.js";
 import { synthProjectionFinds } from "./projection-finds.js";
@@ -42,7 +43,6 @@ import {
   wrapInTransaction,
 } from "./repository-guarded-write.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
-import { repoPortImportLine, repoPortName } from "./repository-port-builder.js";
 import { saveMethod } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { inRowTenant } from "./row-tenant.js";
@@ -197,7 +197,7 @@ export function buildRepositoryFile(
   // narrowed to what's actually referenced — keeps the generated header
   // free of dead names (Biome generated-code gate).
   const bodyStr = lines(
-    `export class ${agg.name}Repository implements ${repoPortName(agg.name)} {`,
+    `export class ${repositoryClass(agg.name)} implements ${repositoryPort(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
     // parameter properties — the latter is non-erasable sugar Node's
     // type stripping rejects; see docs/debugging.md
@@ -266,7 +266,7 @@ export function buildRepositoryFile(
     "// Auto-generated.  Do not edit by hand.",
     repoUsesMoney && `import Decimal from "decimal.js";`,
     // Domain-side repository PORT this concrete implements (audit S7).
-    repoPortImportLine(agg.name),
+    repositoryPortImport(),
     `import type { NodePgDatabase } from "drizzle-orm/node-postgres";`,
     // A paged find's server-side ORDER BY types its sort-column whitelist as
     // `Record<string, AnyPgColumn>` (M-T2.6).

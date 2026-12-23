@@ -1,6 +1,7 @@
 import { EmissionSink } from "../../util/emission-sink.js";
 import { assertNoMarkers } from "../_imports/symbol.js";
 import { assertNoSlots, finalizeTsModule } from "../_imports/ts.js";
+import type { NameScope } from "../_symbols/scope.js";
 import { isSerializerFile, isStoreFile, NODE_MODULES } from "./layout.js";
 import { isTableModule, mayNameTables } from "./store-imports.js";
 
@@ -86,9 +87,13 @@ export class TsOutputMap extends EmissionSink {
   /** `resolve` names the layout's virtual modules (`~@ids`) for each file. */
   private readonly resolve: Resolve | undefined;
 
-  constructor(label: string, resolve?: Resolve) {
+  /** `names` holds the model's type names (`tsGenerated`). */
+  private readonly names: NameScope | undefined;
+
+  constructor(label: string, resolve?: Resolve, names?: NameScope) {
     super(label);
     this.resolve = resolve;
+    this.names = names;
   }
 
   private finalize(path: string, content: string): string {
@@ -96,6 +101,7 @@ export class TsOutputMap extends EmissionSink {
     const text = finalizeTsModule(content, {
       path,
       ...(this.resolve ? { resolve: this.resolve } : {}),
+      ...(this.names ? { names: this.names } : {}),
     });
     assertAllowedImports(path, text);
     return text;

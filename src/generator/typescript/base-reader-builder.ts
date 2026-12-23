@@ -47,14 +47,8 @@ import { jsGlobal, tsImportSlot } from "../_imports/ts.js";
 import { camelId, DOMAIN_NAMES, opGetById, opList, SCHEMA_NAMES } from "../_symbols/plan.js";
 import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import { rowClassOf } from "./emit/mikroorm-entities.js";
-import {
-  aggregateModule,
-  authModule,
-  barrel,
-  NODE_MODULES,
-  repositoryModule,
-  routesModule,
-} from "./layout.js";
+import { repositoryClass, repositoryImport, repositoryType } from "./generated-names.js";
+import { aggregateModule, authModule, barrel, NODE_MODULES, routesModule } from "./layout.js";
 import { ownHandle } from "./own-handle.js";
 import { renderTsExpr } from "./render-expr.js";
 import { hydrateRootExpr } from "./repository-find-hydrate.js";
@@ -117,12 +111,13 @@ interface ImportSpec {
 
 /** The import block DERIVED from the rendered body: a module is imported iff a
  *  name it offers is used in `body` (string contents ignored), and its line
- *  names exactly the used ones — so an import and its usage cannot drift. */
-function derivedImports(body: string, specs: readonly ImportSpec[]): string[] {
+ *  names exactly the used ones — so an import and its usage cannot drift.  A
+ *  string is a line of its own: the slot of a module reached by symbol. */
+function derivedImports(body: string, specs: readonly (ImportSpec | string)[]): string[] {
   // A name referenced through its symbol is scanned as spelled.
   const scan = stripStringLiterals(spellMarkers(body));
   const used = (n: string): boolean => new RegExp(`(^|[^\\w$.])${n}\\b`).test(scan);
-  return specs.flatMap((spec) => renderImport(spec, used));
+  return specs.flatMap((spec) => (typeof spec === "string" ? [spec] : renderImport(spec, used)));
 }
 
 function renderImport(spec: ImportSpec, used: (n: string) => boolean): string[] {
@@ -137,7 +132,6 @@ function renderImport(spec: ImportSpec, used: (n: string) => boolean): string[] 
   return [`import { ${names.join(", ")} } from "${spec.from}";`];
 }
 
-const repoCtor = (n: string): string => `${n}Repository`;
 const repoField = (n: string): string => `${N.stem(n)}Repo`;
 
 /** The read-only `<Base>Repository` for a TPH (`sharedTable`) hierarchy: one
@@ -185,12 +179,14 @@ export function buildBaseReaderFile(
     `// shared table applies the root's restrictions and each subtype's own,`,
     `// kind-guarded, in one global order; each row hydrates as its \`kind\`.`,
     `// Read-only; writes go through the per-concrete repos.`,
-    `export class ${base.name}Repository {`,
+    `export class ${repositoryClass(base.name)} {`,
     `  private readonly db: ${DB};`,
-    ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoCtor(c.name)};`),
+    ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repositoryType(c.name)};`),
     `  constructor(db: ${DB}, events: ${TT.DomainEventDispatcher}) {`,
     `    this.db = ${ownHandle(database)};`,
-    ...concretes.map((c) => `    this.${repoField(c.name)} = new ${repoCtor(c.name)}(db, events);`),
+    ...concretes.map(
+      (c) => `    this.${repoField(c.name)} = new ${repositoryClass(c.name)}(db, events);`,
+    ),
     `  }`,
     "",
     `  async findById(id: ${TT.Ids}.${base.name}Id): Promise<${base.name} | null> {`,
@@ -255,10 +251,7 @@ export function buildBaseReaderFile(
         values: voOrEnum.filter(isValueUsed),
         types: voOrEnum.filter((n) => !isValueUsed(n)),
       },
-      ...concretes.map((c) => ({
-        from: `${repositoryModule(c.name)}`,
-        values: [repoCtor(c.name)],
-      })),
+      ...concretes.map((c) => repositoryImport(c.name)),
       { from: `${aggregateModule(base.name)}`, types: [base.name] },
     ]),
     "",
@@ -315,10 +308,12 @@ export function buildTpcBaseReaderFile(
     `// Polymorphic ${base.name} reader (TPC / ownTable): each concrete's own read`,
     `// applies that concrete's whole scope; the reads merge in one global \`id\``,
     `// order before paging.  Read-only; writes go through the per-concrete repos.`,
-    `export class ${base.name}Repository {`,
-    ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoCtor(c.name)};`),
+    `export class ${repositoryClass(base.name)} {`,
+    ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repositoryType(c.name)};`),
     `  constructor(db: ${DB}, events: ${TT.DomainEventDispatcher}) {`,
-    ...concretes.map((c) => `    this.${repoField(c.name)} = new ${repoCtor(c.name)}(db, events);`),
+    ...concretes.map(
+      (c) => `    this.${repoField(c.name)} = new ${repositoryClass(c.name)}(db, events);`,
+    ),
     `  }`,
     "",
     `  async findById(id: ${TT.Ids}.${base.name}Id): Promise<${base.name} | null> {`,
@@ -359,10 +354,7 @@ export function buildTpcBaseReaderFile(
     ...derivedImports(body, [
       { from: barrel("ids"), namespace: "Ids" },
       ...concretes.map((c) => ({ from: `${aggregateModule(c.name)}`, values: [c.name] })),
-      ...concretes.map((c) => ({
-        from: `${repositoryModule(c.name)}`,
-        values: [repoCtor(c.name)],
-      })),
+      ...concretes.map((c) => repositoryImport(c.name)),
       { from: `${aggregateModule(base.name)}`, types: [base.name] },
     ]),
     "",
@@ -413,12 +405,14 @@ export function buildMikroBaseReaderFile(
     `// root's restrictions and each subtype's own, kind-guarded, in one global`,
     `// order; each row hydrates as its \`kind\`.`,
     `// Read-only; writes go through the per-concrete repos.`,
-    `export class ${base.name}Repository {`,
+    `export class ${repositoryClass(base.name)} {`,
     `  private readonly em: ${TT.EntityManager};`,
-    ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoCtor(c.name)};`),
+    ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repositoryType(c.name)};`),
     `  constructor(em: ${TT.EntityManager}, events: ${TT.DomainEventDispatcher}) {`,
     `    this.em = em;`,
-    ...concretes.map((c) => `    this.${repoField(c.name)} = new ${repoCtor(c.name)}(em, events);`),
+    ...concretes.map(
+      (c) => `    this.${repoField(c.name)} = new ${repositoryClass(c.name)}(em, events);`,
+    ),
     `  }`,
     "",
     `  async findById(id: ${TT.Ids}.${base.name}Id): Promise<${base.name} | null> {`,
@@ -482,10 +476,7 @@ export function buildMikroBaseReaderFile(
         values: voOrEnum.filter(isValueUsed),
         types: voOrEnum.filter((n) => !isValueUsed(n)),
       },
-      ...concretes.map((c) => ({
-        from: `${repositoryModule(c.name)}`,
-        values: [repoCtor(c.name)],
-      })),
+      ...concretes.map((c) => repositoryImport(c.name)),
       { from: `${aggregateModule(base.name)}`, types: [base.name] },
     ]),
     "",
@@ -529,7 +520,7 @@ export function buildBaseRoutesFile(
     `export const ${B}Response = z.discriminatedUnion("type", [${members.join(", ")}]).openapi("${B}Response");`,
     `export const ${SCHEMA_NAMES.paged(base.name)} = z.object({ items: z.array(${B}Response), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() }).openapi("${SCHEMA_NAMES.paged(base.name)}");`,
     "",
-    `export function ${N.stem(B)}Routes(repo: ${B}Repository): ${T.OpenAPIHono} {`,
+    `export function ${N.stem(B)}Routes(repo: ${repositoryType(B)}): ${T.OpenAPIHono} {`,
     `  const app = newApp();`,
     "",
     `  app.openapi(`,
@@ -564,7 +555,7 @@ export function buildBaseRoutesFile(
     ...derivedImports(body, [
       { from: "@hono/zod-openapi", values: ["OpenAPIHono", "createRoute", "z"] },
       { from: NODE_MODULES.problemDetails, values: ["ProblemDetails", "UuidString", "newApp"] },
-      { from: `${repositoryModule(B)}`, types: [`${B}Repository`] },
+      repositoryImport(B),
       { from: barrel("ids"), namespace: "Ids" },
       { from: NODE_MODULES.errors, values: ["AggregateNotFoundError", "ForbiddenError"] },
       ...read.variants.map((v) => ({
@@ -583,7 +574,7 @@ export function buildBaseRoutesFile(
 export function baseRoutesImports(base: EnrichedAggregateIR): string[] {
   return [
     `import { ${N.stem(base.name)}Routes } from "${routesModule(base.name)}";`,
-    `import { ${base.name}Repository } from "${repositoryModule(base.name)}";`,
+    repositoryImport(base.name),
   ];
 }
 
@@ -643,5 +634,5 @@ function byIdRouteLines(
 
 /** The `createApp` mount line for a routed polymorphic read. */
 export function baseRoutesMount(base: EnrichedAggregateIR): string {
-  return `  app.route("${API_BASE_PATH}/${routeSegmentFor(base.name)}", ${N.stem(base.name)}Routes(new ${base.name}Repository(db, events)));`;
+  return `  app.route("${API_BASE_PATH}/${routeSegmentFor(base.name)}", ${N.stem(base.name)}Routes(new ${repositoryClass(base.name)}(db, events)));`;
 }

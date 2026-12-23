@@ -40,7 +40,8 @@ import {
   usedAggregates,
 } from "../../_persistence/seed-datasets.js";
 import { renderSeedRowInsert } from "../../sql-pg.js";
-import { aggregateModule, barrel, NODE_FILES, NODE_MODULES, repositoryModule } from "../layout.js";
+import { repositoryClass, repositoryImport } from "../generated-names.js";
+import { aggregateModule, barrel, NODE_FILES, NODE_MODULES } from "../layout.js";
 import { renderTsExpr } from "../render-expr.js";
 import { DB, refsTsSymbol, T, TT } from "../ts-symbols.js";
 
@@ -212,7 +213,7 @@ function renderDatasetFn(
   // One repository instance per distinct aggregate used on the domain path.
   const domainAggs = [...new Set(entries.filter((e) => !e.raw).map((e) => e.row.aggregate))];
   const repoDecls = domainAggs.map(
-    (a) => `  const ${repoVar(a)} = new ${a}Repository(db, NoopDomainEventDispatcher);`,
+    (a) => `  const ${repoVar(a)} = new ${repositoryClass(a)}(db, NoopDomainEventDispatcher);`,
   );
   const saveLines = entries.map((e) =>
     e.raw
@@ -288,7 +289,7 @@ function renderSeedFile(
     `import * as schema from "${barrel("schema")}";`,
     `import { NoopDomainEventDispatcher } from "${barrel("events")}";`,
     ...aggs.map((a) => `import { ${a} } from "${aggregateModule(a)}";`),
-    ...aggs.map((a) => `import { ${a}Repository } from "${repositoryModule(a)}";`),
+    ...aggs.map(repositoryImport),
     voEnum.length > 0 && `import { ${voEnum.join(", ")} } from "${barrel("value-objects")}";`,
   );
 
@@ -435,7 +436,7 @@ function renderMikroSeedFile(
     usesDecimal && `import Decimal from "decimal.js";`,
     `import { NoopDomainEventDispatcher } from "${barrel("events")}";`,
     ...aggs.map((a) => `import { ${a} } from "${aggregateModule(a)}";`),
-    ...aggs.map((a) => `import { ${a}Repository } from "${repositoryModule(a)}";`),
+    ...aggs.map(repositoryImport),
     voEnum.length > 0 && `import { ${voEnum.join(", ")} } from "${barrel("value-objects")}";`,
   );
 

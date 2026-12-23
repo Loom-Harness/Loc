@@ -36,7 +36,8 @@ import { repoVerbMethod, repoVerbOpAt } from "../../../util/repository-contract.
 import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
 import { coerceTestArgs, testRepoReadParams } from "../../_test/arg-coercion.js";
 import { renderTestPrincipal } from "../../_test/principal-target.js";
-import { aggregateModule, barrel, NODE_FILES, NODE_MODULES, repositoryModule } from "../layout.js";
+import { repositoryClass, repositoryImport, repositoryType } from "../generated-names.js";
+import { aggregateModule, barrel, NODE_FILES, NODE_MODULES } from "../layout.js";
 import { renderTsExpr } from "../render-expr.js";
 import { T } from "../ts-symbols.js";
 import {
@@ -333,7 +334,7 @@ export function renderContextIntegrationTest(
   }
   for (const a of usedAggs) {
     lines.push(`import { ${a.name} } from "${aggregateModule(a.name)}";`);
-    lines.push(`import { ${a.name}Repository } from "${repositoryModule(a.name)}";`);
+    lines.push(repositoryImport(a.name));
   }
   lines.push(...value.domain);
   const uses = {
@@ -353,7 +354,7 @@ export function renderContextIntegrationTest(
   }
   lines.push("");
   lines.push(
-    `let repos: { ${usedAggs.map((a) => `${lowerFirst(a.name)}: ${a.name}Repository`).join("; ")} };`,
+    `let repos: { ${usedAggs.map((a) => `${lowerFirst(a.name)}: ${repositoryType(a.name)}`).join("; ")} };`,
   );
   lines.push("");
   // Rollback per test is the one isolation the plan answers; a new answer
@@ -383,7 +384,7 @@ export function renderContextIntegrationTest(
       ? "      const events = createInProcessDispatcher(scoped);"
       : "      const events = NoopDomainEventDispatcher;",
     `      repos = { ${usedAggs
-      .map((a) => `${lowerFirst(a.name)}: new ${a.name}Repository(scoped, events)`)
+      .map((a) => `${lowerFirst(a.name)}: new ${repositoryClass(a.name)}(scoped, events)`)
       .join(", ")} };`,
     "      await body();",
     "      tx.rollback();",

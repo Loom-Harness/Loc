@@ -75,6 +75,7 @@ import { activeMembershipSql } from "../../../generator/_persistence/membership-
 import { registryTableSql } from "../../../generator/_persistence/registry-table.js";
 import { searchPathSchemas } from "../../../generator/_persistence/search-path.js";
 import { TS_RUNTIME } from "../../../generator/_symbols/plan.js";
+import { modelTypeNames, NameScope } from "../../../generator/_symbols/scope.js";
 import type { SourceMapRecorder } from "../../../generator/_trace/sourcemap.js";
 import { buildAggregateWireFile } from "../../../generator/typescript/aggregate-wire.js";
 import {
@@ -1236,6 +1237,7 @@ export function generateTypeScriptForContexts(
   const out = new TsOutputMap(
     "hono/shared/emit",
     nodeModuleResolver(contexts, (c) => routesApiOf(layout, c)),
+    new NameScope(modelTypeNames(contexts)),
   );
   const authRequired = !!(system.deployable.auth?.required && system.sys.user);
   // A hand-written handler's plan reads the host to decide whether the caller

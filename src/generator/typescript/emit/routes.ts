@@ -53,13 +53,13 @@ import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { renderHonoBaseLogCall, renderHonoLogCall } from "../../_obs/render-hono.js";
 import { CHAIN_MANIFEST } from "../../_persistence/chain-folders.js";
 import { baseRoutesImports, baseRoutesMount } from "../base-reader-builder.js";
+import { repositoryClass, repositoryImport } from "../generated-names.js";
 import {
   authModule,
   barrel,
   NODE_MODULES,
   obsFile,
   obsModule,
-  repositoryModule,
   resourceModule,
   routesModule,
 } from "../layout.js";
@@ -485,7 +485,7 @@ export function renderHttpIndex(
   const aggregates = ctx.aggregates.filter((a) => !a.isAbstract);
   const aggregateImports = aggregates.flatMap((a) => [
     `import { ${lowerFirst(a.name)}Routes } from "${routesModule(a.name)}";`,
-    `import { ${a.name}Repository } from "${repositoryModule(a.name)}";`,
+    repositoryImport(a.name),
   ]);
   // Polymorphic base reads (aggregate-inheritance.md) — the paged
   // `GET /api/<bases>` of each abstract base whose read is routed, on either
@@ -508,7 +508,7 @@ export function renderHttpIndex(
       !!canonicalDestroy(a)?.audited ||
       existsReadAggregates(a).length > 0 ||
       isChangeAudited(a);
-    const repoArg = `new ${a.name}Repository(db, events)`;
+    const repoArg = `new ${repositoryClass(a.name)}(db, events)`;
     const args = needsTx ? `${repoArg}, db, events` : repoArg;
     return `  app.route("${API_BASE_PATH}/${routeSegmentFor(a.name)}", ${lowerFirst(a.name)}Routes(${args}));`;
   });

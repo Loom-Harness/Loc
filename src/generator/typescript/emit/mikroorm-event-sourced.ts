@@ -24,6 +24,7 @@ import {
   eventStreamMasked,
   mikroEventStreamMethod,
 } from "../event-stream-read.js";
+import { repositoryClass, repositoryPort, repositoryPortImport } from "../generated-names.js";
 import { eventLogRunMethods } from "../in-memory-run.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
 import { ownHandle } from "../own-handle.js";
@@ -38,7 +39,6 @@ import {
   pagedReturnType,
   serializeField,
 } from "../repository-document-builder.js";
-import { repoPortImportLine, repoPortName } from "../repository-port-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
 import { refsTsSymbol, T, TT } from "../ts-symbols.js";
 import { eventRowClassOf } from "./mikroorm-entities.js";
@@ -156,7 +156,7 @@ export function renderMikroEventSourcedRepository(
   const readsStream = eventStreamReadAggregates(ctx).has(agg.name);
   const streamMasked = readsStream && eventStreamMasked(streamEvents);
   const body = lines(
-    `export class ${agg.name}Repository implements ${repoPortName(agg.name)} {`,
+    `export class ${repositoryClass(agg.name)} implements ${repositoryPort(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
     // parameter properties — see emit/value-objects.ts's renderValueObject.
     `  private readonly em: ${TT.EntityManager};`,
@@ -324,7 +324,7 @@ export function renderMikroEventSourcedRepository(
       "// Auto-generated.  Do not edit by hand.",
       usesDecimal && `import Decimal from "decimal.js";`,
       // Domain-side repository PORT this concrete implements (audit S7).
-      repoPortImportLine(agg.name),
+      repositoryPortImport(),
       usesPrincipal && `import { requireCurrentUser } from "${authModule("middleware")}";`,
       usesRaw && `import { raw } from "@mikro-orm/core";`,
       `import { ${eventRow} } from "${barrel("entities")}";`,

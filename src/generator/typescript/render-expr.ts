@@ -43,7 +43,8 @@ import { ref as importRef } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
 import { type LiveTypeTarget, renderTypeWith } from "../_type/target.js";
 import { renderChangesCall } from "./emit/snapshot.js";
-import { obsModule, repositoryModule } from "./layout.js";
+import { repositoryClass } from "./generated-names.js";
+import { obsModule } from "./layout.js";
 import { T, TT } from "./ts-symbols.js";
 
 // ---------------------------------------------------------------------------
@@ -239,7 +240,7 @@ const TS_TARGET: LiveExprTarget<TsRenderContext> = {
   // transactional signature), so the quantified aggregate's repository is
   // constructed in place, as a workflow does.
   existsRead: (e, args, ctx) =>
-    `((await new ${importRef(tsNamed(`${repositoryModule(e.aggregate)}`, `${e.aggregate}Repository`))}(${ctx.existsHandle ?? "db"}, events).${e.read.find}(${args.join(", ")})) !== null)`,
+    `((await new ${repositoryClass(e.aggregate)}(${ctx.existsHandle ?? "db"}, events).${e.read.find}(${args.join(", ")})) !== null)`,
 };
 
 export function renderTsExpr(e: ExprIR, ctx: TsRenderContext = DEFAULT): string {

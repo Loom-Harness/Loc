@@ -36,6 +36,7 @@ import {
   stampInsertCall,
 } from "./emit/audit-stamp.js";
 import { storedValueObject } from "./emit/value-objects.js";
+import { repositoryClass, repositoryPort, repositoryPortImport } from "./generated-names.js";
 import { inMemoryRunMethod, type RunLocals } from "./in-memory-run.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
@@ -50,7 +51,6 @@ import {
   readScopeUsesPrincipal,
 } from "./repository-find-predicate.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
-import { repoPortImportLine, repoPortName } from "./repository-port-builder.js";
 import { saveTransaction } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { inRowTenant } from "./row-tenant.js";
@@ -151,7 +151,7 @@ export function buildDocumentRepositoryFile(
   ]);
 
   const bodyStr = lines(
-    `export class ${agg.name}Repository implements ${repoPortName(agg.name)} {`,
+    `export class ${repositoryClass(agg.name)} implements ${repositoryPort(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
     // parameter properties — see emit/value-objects.ts's renderValueObject.
     `  private readonly db: ${DB};`,
@@ -310,7 +310,7 @@ export function buildDocumentRepositoryFile(
     "// Auto-generated.  Do not edit by hand.",
     aggregateUsesMoneyDeep(agg, valueObjectPool(ctx)) && `import Decimal from "decimal.js";`,
     // Domain-side repository PORT this concrete implements (audit S7).
-    repoPortImportLine(agg.name),
+    repositoryPortImport(),
     `import type { NodePgDatabase } from "drizzle-orm/node-postgres";`,
     // Derived from the rendered body rather than branched on `versioned` — the
     // `shape: document` reads lower through the same Drizzle predicate builder

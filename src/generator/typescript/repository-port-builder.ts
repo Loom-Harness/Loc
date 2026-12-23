@@ -29,28 +29,11 @@ import { lines } from "../../util/code-builder.js";
 import { resolveMarkers } from "../_imports/symbol.js";
 import { tsImportSlot } from "../_imports/ts.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { repositoryPort } from "./generated-names.js";
 import { aggregateModule, authModule, barrel } from "./layout.js";
 import { refsTsSymbol } from "./ts-symbols.js";
 
 const _N = DOMAIN_NAMES.ts;
-
-/** The module every importer reads the repository ports by — its own
- *  context's ports from inside a context, the host's outside one. */
-export const PORT_POOL_MODULE = barrel("repository-ports");
-
-/** The port interface name for an aggregate — distinct from the concrete
- *  `<Agg>Repository` class so the concrete file can import + `implements` it
- *  without a name collision, and the concrete class NAME stays unchanged
- *  (composition-root wiring byte-identical → runtime unchanged). */
-export function repoPortName(aggName: string): string {
-  return `${aggName}RepositoryPort`;
-}
-
-/** The `import type { <Agg>RepositoryPort } from …`
- *  line a concrete repository file adds so it can `implements` its port. */
-export function repoPortImportLine(aggName: string): string {
-  return `import type { ${repoPortName(aggName)} } from "${PORT_POOL_MODULE}";`;
-}
 
 /** One aggregate's contribution to the pooled port file. */
 export interface RepoPortSpec {
@@ -141,7 +124,7 @@ export function renderRepositoryPortsFile(
       ...aggNames.map((n) => `import type { ${n} } from "${aggregateModule(n)}";`),
       "",
       ...nonEmpty.flatMap((s) => [
-        `export interface ${repoPortName(s.aggName)} {`,
+        `export interface ${repositoryPort(s.aggName)} {`,
         ...s.members,
         "}",
         "",

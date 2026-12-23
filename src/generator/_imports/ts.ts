@@ -34,7 +34,15 @@
 import { blankTsLiterals } from "../../util/ts-scan.js";
 import { UndeclaredNameError } from "../../util/undeclared-name.js";
 import { tsClashAlias } from "../_symbols/plan.js";
-import { hasMarkers, type ImportSymbol, ref, resolveMarkers, spelling } from "./symbol.js";
+import type { NameScope } from "../_symbols/scope.js";
+import {
+  hasMarkers,
+  type ImportSymbol,
+  mapMarkers,
+  ref,
+  resolveMarkers,
+  spelling,
+} from "./symbol.js";
 
 /** `import { <name> [as <alias>] } from "<module>"`. */
 export function tsNamed(module: string, name: string, alias?: string): ImportSymbol {
@@ -121,6 +129,23 @@ const LOCAL_MODULE = ".";
 export function tsLocal(name: string, construct?: string): ImportSymbol {
   const module = construct === undefined ? LOCAL_MODULE : `${LOCAL_MODULE}/_${construct}_`;
   return { lang: "ts", module, name };
+}
+
+/** A name the generator chose for something module `module` exports
+ *  (`HRepository`).  The declaration and every use, in any file, write it
+ *  through this symbol; the finalizer spells it, aside (`_HRepository`) where
+ *  the model has a type of that name (`FinalizeTsOptions.names`). */
+export function tsGenerated(module: string, name: string): ImportSymbol {
+  return { lang: "ts", module, name, generated: true };
+}
+
+/** `text` with its generated names spelled.  What is left are plain symbols:
+ *  the declaring module spells its own bare, every other one imports it. */
+function spellGenerated(text: string, names: NameScope | undefined): string {
+  if (!hasMarkers(text)) return text;
+  return mapMarkers(text, ({ generated, ...sym }) =>
+    generated && names ? { ...sym, name: names.spell(sym.name!) } : sym,
+  );
 }
 
 /** The pseudo-module of a `tsPrivate`. */
@@ -523,6 +548,9 @@ export interface FinalizeTsOptions {
   /** Names a virtual module (`~@ids`) as the project-root module it is for
    *  a file at `path`; the backend's layout module supplies it. */
   readonly resolve?: (module: string, path: string | undefined) => string;
+  /** The names a `tsGenerated` moves aside for: one scope for the whole
+   *  project, holding the model's type names. */
+  readonly names?: NameScope;
 }
 
 const VIRTUAL_MODULE = /~@[a-z-]+(?:\/[A-Za-z0-9_$-]+)*/g;
@@ -534,7 +562,12 @@ const VIRTUAL_MODULE = /~@[a-z-]+(?:\/[A-Za-z0-9_$-]+)*/g;
  * imports.  Unused slots are removed.
  */
 export function finalizeTsModule(input: string, opts: FinalizeTsOptions = {}): string {
-  return splitNamedImports(resolveTsModule(spellPrivates(declareLocals(input, opts.path)), opts));
+  return splitNamedImports(
+    resolveTsModule(
+      spellPrivates(declareLocals(spellGenerated(input, opts.names), opts.path)),
+      opts,
+    ),
+  );
 }
 
 /** A hand-written one-line named import with several specifiers, one per
