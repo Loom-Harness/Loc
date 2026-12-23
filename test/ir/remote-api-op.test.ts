@@ -19,6 +19,7 @@ import type { ExprIR, WorkflowStmtIR } from "../../src/ir/types/loom-ir.js";
 import { walkWorkflowStmtExprsDeep } from "../../src/ir/util/walk.js";
 import type { CallOf } from "../_helpers/call-kind.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 function system(body: string, opts: { bindApi?: boolean; callerPlatform?: string } = {}): string {
@@ -60,7 +61,7 @@ const TYPED_CALL = `        create(id: Order id) {
         }`;
 
 async function lower(source: string) {
-  const { model } = await parseString(source, { validate: false });
+  const { model } = await parseString(withPlurals(source), { validate: false });
   return enrichLoomModel(lowerModel(model));
 }
 

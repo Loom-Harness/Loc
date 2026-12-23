@@ -38,6 +38,7 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { toLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 /** A system whose `Order` carries whatever `orderDecl` spells, plus an e2e
  *  body.  Every `create({…})` below supplies BOTH `code` and `qty`: they are
@@ -80,7 +81,7 @@ async function codesFor(
   body: string,
   opts: { extra?: string; repo?: string } = {},
 ): Promise<string[]> {
-  const { model, errors } = await parseString(sys(orderDecl, body, opts));
+  const { model, errors } = await parseString(withPlurals(sys(orderDecl, body, opts)));
   expect(errors).toEqual([]);
   return validateLoomModel(toLoomModel(model))
     .filter((d) => d.severity === "error")
@@ -92,7 +93,7 @@ async function messagesFor(
   body: string,
   opts: { extra?: string; repo?: string } = {},
 ): Promise<string[]> {
-  const { model, errors } = await parseString(sys(orderDecl, body, opts));
+  const { model, errors } = await parseString(withPlurals(sys(orderDecl, body, opts)));
   expect(errors).toEqual([]);
   return validateLoomModel(toLoomModel(model))
     .filter((d) => d.severity === "error")
@@ -209,7 +210,7 @@ const uiSys = (orderDecl: string, body: string) => `
 `;
 
 async function uiCodesFor(orderDecl: string, body: string): Promise<string[]> {
-  const { model, errors } = await parseString(uiSys(orderDecl, body));
+  const { model, errors } = await parseString(withPlurals(uiSys(orderDecl, body)));
   expect(errors).toEqual([]);
   return validateLoomModel(toLoomModel(model))
     .filter((d) => d.severity === "error")

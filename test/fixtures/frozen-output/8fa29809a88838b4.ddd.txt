@@ -39,3 +39,8 @@ system Denials2 {
     auth: required
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Cart { plural: Carts }
+}

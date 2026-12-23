@@ -44,6 +44,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const ENABLED = process.env.LOOM_GATEWAY_E2E === "1";
 const PROJECT = "loomgateway";
@@ -172,7 +173,7 @@ describe.skipIf(!ENABLED)("gateway — one origin over the parts it gathers", ()
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), "loom-gateway-"));
     out = join(dir, "out");
-    writeFileSync(join(dir, "sys.ddd"), FIXTURE);
+    writeFileSync(join(dir, "sys.ddd"), withPlurals(FIXTURE));
     execSync(`node ${join(process.cwd(), "bin/cli.js")} generate system sys.ddd -o out`, {
       cwd: dir,
       stdio: "pipe",

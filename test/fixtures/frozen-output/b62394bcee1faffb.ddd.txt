@@ -50,3 +50,9 @@ system Grouping {
     port: 4000
   }
 }
+
+language Domain {
+  term Wallet { plural: Wallets }
+  term Note { plural: Notes }
+  term Order { plural: Orders }
+}

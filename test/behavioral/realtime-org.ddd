@@ -69,4 +69,6 @@ language Domain {
   term Note { plural: Notes }
   term Member { plural: Members }
   term Product { plural: Products }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
 }

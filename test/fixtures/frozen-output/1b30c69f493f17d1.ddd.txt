@@ -6,7 +6,7 @@ system S { subdomain D { context Community has handlers {
   criterion FollowersOf(who: Member id) of Follow = followee == who
   event PostPublished { post: Post id, author: Member id }
   event Notified { post: Post id, member: Member id }
-  channel Feed { carries: [PostPublished, Notified] }
+  channel Feed { carries: [PostPublished, Notified], retention: ephemeral }
   workflow FanOut {
     postId: Post id
     // A starter is REQUIRED: a reactor-only workflow never has an instance to
@@ -27,3 +27,11 @@ system S { subdomain D { context Community has handlers {
 } } api A has routes(of: D) storage pg { type: postgres }
   resource st { for: Community, kind: state, use: pg }
   deployable api { platform: elixir design: coreComponents contexts: [Community] serves: A dataSources: [st] port: 4000 } }
+
+language Domain {
+  term Member { plural: Members }
+  term Post { plural: Posts }
+  term Follow { plural: Follows }
+  term Note { plural: Notes }
+  term FanOut { plural: FanOuts }
+}

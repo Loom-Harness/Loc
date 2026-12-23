@@ -107,7 +107,7 @@ const MEMBER_SYNTAX = `context C {
   repository Orders for Order { }
   criterion Big() of Order = this.total > 10
   event Shipped { code: string }
-  channel Ships { carries: Shipped }
+  channel Ships { carries: Shipped  retention: ephemeral }
   projection Revenue {
     n: int
     from Order as o

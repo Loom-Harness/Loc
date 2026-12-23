@@ -12,7 +12,12 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import type { EnrichedBoundedContextIR, EnrichedLoomModel, FieldIR } from "../../types/loom-ir.js";
+import type {
+  EnrichedBoundedContextIR,
+  EnrichedLoomModel,
+  FieldIR,
+  TypeIR,
+} from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 /** Access roles that never reach an API read.  `forApiRead`
@@ -121,4 +126,88 @@ export function validateSensitivityCatalogue(
       }
     }
   }
+}
+
+/** A command's result is stored in the request-dedupe table and replayed to a
+ *  repeat of the request, so a result that carries a `sensitive(…)` field is
+ *  refused: the command returns an id, and the caller reads the record. */
+export function validateSensitiveCommandResults(
+  loom: EnrichedLoomModel,
+  diags: LoomDiagnostic[],
+): void {
+  for (const ctx of [...loom.contexts, ...loom.systems.flatMap(systemContexts)]) {
+    const commands = [
+      ...(ctx.commandHandlers ?? []).map((h) => ({ name: h.name, returns: h.returnType })),
+      ...ctx.aggregates.flatMap((a) =>
+        a.operations
+          .filter((o) => o.visibility === "public")
+          .map((o) => ({ name: `${a.name}.${o.name}`, returns: o.returnType })),
+      ),
+    ];
+    for (const c of commands) {
+      const field = c.returns && sensitiveMember(ctx, c.returns, new Set());
+      if (!field) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.command-sensitive-result",
+        message: diagMessage("loom.command-sensitive-result", { command: c.name, field }),
+        source: `${ctx.name}/${c.name}`,
+      });
+    }
+  }
+}
+
+function systemContexts(sys: EnrichedLoomModel["systems"][number]): EnrichedBoundedContextIR[] {
+  return sys.subdomains.flatMap((sub) => sub.contexts);
+}
+
+/** `<Owner>.<field>` of the first `sensitive` field a value of type `t`
+ *  carries, at any depth; `undefined` when it carries none. */
+function sensitiveMember(
+  ctx: EnrichedBoundedContextIR,
+  t: TypeIR,
+  seen: Set<string>,
+): string | undefined {
+  switch (t.kind) {
+    case "array":
+      return sensitiveMember(ctx, t.element, seen);
+    case "optional":
+      return sensitiveMember(ctx, t.inner, seen);
+    case "genericInstance":
+      return sensitiveMember(ctx, t.arg, seen);
+    case "union":
+      return firstDefined(t.variants, (v) => sensitiveMember(ctx, v, seen));
+    case "entity":
+    case "valueobject": {
+      if (seen.has(t.name)) return undefined;
+      seen.add(t.name);
+      const owners = [
+        ...ctx.aggregates,
+        ...ctx.aggregates.flatMap((a) => a.parts),
+        ...ctx.valueObjects,
+        ...ctx.payloads,
+      ];
+      const owner = owners.find((o) => o.name === t.name);
+      if (!owner) return undefined;
+      // A `<Agg>Response` / `<Part>Response` record names its source's members,
+      // and the tags sit on the source.
+      const source = owners.find((o) => `${o.name}Response` === t.name);
+      return firstDefined<FieldIR>(owner.fields, (f) => {
+        const declared = source?.fields.find((x) => x.name === f.name) ?? f;
+        if (declared.access && NOT_DISCLOSED_ON_READ.has(declared.access)) return undefined;
+        if (declared.sensitivity?.length) return `${(source ?? owner).name}.${f.name}`;
+        return sensitiveMember(ctx, f.type, seen);
+      });
+    }
+    default:
+      return undefined;
+  }
+}
+
+function firstDefined<T>(xs: readonly T[], f: (x: T) => string | undefined): string | undefined {
+  for (const x of xs) {
+    const found = f(x);
+    if (found) return found;
+  }
+  return undefined;
 }

@@ -55,6 +55,8 @@ system R {
   resource b { for: B, kind: state, use: primary }
   ${deployables}
 }
+
+language Domain { term Pol { plural: Pols } term Clm { plural: Clms } term Track { plural: Tracks } }
 `;
 
 // Both contexts on one deployable: python merges the hosted contexts, so the

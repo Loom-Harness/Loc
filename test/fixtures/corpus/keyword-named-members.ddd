@@ -48,3 +48,8 @@ system KeywordNamedMembers {
   resource lexiconState { for: Lexicon, kind: state, use: primary }
   deployable d { platform: __PLATFORM__  contexts: [Lexicon]  dataSources: [lexiconState]  serves: WordsApi  port: 3000 }
 }
+
+language Domain {
+  term Origins { plural: Originses }
+  term Verbs { plural: Verbses }
+}

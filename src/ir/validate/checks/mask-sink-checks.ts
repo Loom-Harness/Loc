@@ -14,6 +14,9 @@
 //     recorded value and lineage inputs would answer the masked value.
 //   - loom.field-exposed (warning) / loom.field-exposed-without-mask — the
 //     opt-out warns on every build, and is refused where there is no mask;
+//   - loom.mask-flow — a value computed from a masked field reaches an exit
+//     that neither redacts it nor holds the caller to the mask
+//     (`src/ir/plan/mask-answers.ts`);
 //   - loom.field-mask-unique-oracle — a `unique` key over a masked field makes
 //     an ungated create answer 409 for a value that exists, an existence
 //     oracle on the hidden value.  A create gated by the mask predicate itself
@@ -27,6 +30,7 @@ import {
   provenanceMaskLeaks,
 } from "../../enrich/mask-taint.js";
 import { brokerChannelBindings } from "../../plan/channel-bindings.js";
+import { maskedAnswers } from "../../plan/mask-answers.js";
 import { projectionRowMasks } from "../../plan/mask-points.js";
 import type { BoundedContextIR, FieldIR, SystemIR } from "../../types/loom-ir.js";
 import { isQueryTimeProjection } from "../../types/projection.js";
@@ -37,6 +41,17 @@ import { firstNonGateRef, GATE_ALLOWED_REFS } from "./query-checks.js";
 
 export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   if (!ctx.aggregates.some(carriesFieldMask)) return;
+  for (const leak of maskedAnswers(ctx)) {
+    diags.push({
+      severity: "error",
+      code: "loom.mask-flow",
+      message:
+        leak.exit === "result"
+          ? diagMessage("loom.mask-flow#result", { unit: leak.unit, via: leak.via })
+          : diagMessage("loom.mask-flow#echoed", { unit: leak.unit, via: leak.via }),
+      source: `${ctx.name}/${leak.unit}`,
+    });
+  }
   for (const agg of ctx.aggregates) {
     for (const leak of provenanceMaskLeaks(agg, ctx.aggregates)) {
       diags.push({

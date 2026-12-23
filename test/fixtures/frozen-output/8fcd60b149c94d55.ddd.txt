@@ -158,3 +158,8 @@ system FoldStatementsSys {
     expect(api.accountBoard.byKey(a.id).status).toBe("Closed")
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+  term AccountBoard { plural: AccountBoards }
+}

@@ -156,3 +156,15 @@ system AcronymNames {
     expect(api.digitalSKUs.all().total).toBe(digital - 1)
   }
 }
+
+language Domain {
+  term URLAlias { plural: URLAliases }
+  term HTTPLog { plural: HTTPLogs }
+  term ProductSKU { plural: ProductSKUs }
+  term VariantSKU { plural: VariantSKUs }
+  term CatalogSKU { plural: CatalogSKUs }
+  term PhysicalSKU { plural: PhysicalSKUs }
+  term DigitalSKU { plural: DigitalSKUs }
+  term StockPerSKU { plural: StockPerSKUs }
+  term RestockSKU { plural: RestockSKUs }
+}

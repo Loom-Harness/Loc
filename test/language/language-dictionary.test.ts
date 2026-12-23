@@ -40,7 +40,7 @@ describe("language dictionary", () => {
       expect(plural("OrderLine")).toBe("OrderLinez");
       expect(plural("orderLine")).toBe("orderLinez");
       expect(plural("order_line")).toBe("order_linez");
-      expect(plural("Box")).toBe("Boxes");
+      expect(plural("Box")).toBe("Box");
     } finally {
       setDeclaredPlurals(new Map());
     }

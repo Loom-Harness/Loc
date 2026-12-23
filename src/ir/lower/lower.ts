@@ -794,6 +794,10 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
         if (entry.kind === "membership" && ttl?.$type === "MacroArgInt") {
           tenancy.inviteTtlDays = ttl.int;
         }
+        const founder = entry.binding?.args.find((a) => a.name === "founderRole")?.value;
+        if (entry.kind === "membership" && founder?.$type === "MacroArgRef") {
+          tenancy.founderRole = founder.ref;
+        }
       }
     }
   }
@@ -1667,14 +1671,15 @@ function lowerContext(
 }
 
 /** Lower a `channel <Name> { carries: … }` declaration (channels.md)
- *  to its IR record.  Structural only — no expressions.  Knob defaults
- *  reproduce today's in-process broadcast/ephemeral dispatch. */
+ *  to its IR record.  Structural only — no expressions.  `delivery`
+ *  defaults to broadcast; `retention` has no default. */
 function lowerChannel(c: Channel): ChannelIR {
   return {
     name: c.name,
     carries: c.carries.map((r) => r.$refText).filter((n) => n.length > 0),
     delivery: (menuValue(c, "delivery") as ChannelIR["delivery"]) ?? "broadcast",
-    retention: (menuValue(c, "retention") as ChannelIR["retention"]) ?? "ephemeral",
+    // Required (`loom.channel-retention-missing` stops the pipeline without it).
+    retention: menuValue(c, "retention") as ChannelIR["retention"],
     ...(c.key ? { key: c.key } : {}),
   };
 }

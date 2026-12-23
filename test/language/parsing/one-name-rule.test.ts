@@ -6,6 +6,7 @@ import { validate } from "../../../src/api/index.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const system = (platform: string, member: string, e2e = "") => `
+language D { term Doc { plural: Docs } }
 system S {
   subdomain D { context C has handlers {
     aggregate Doc has crud { title: string

@@ -55,3 +55,7 @@ system ManagedSeeds {
     expect(listed.items.length).toBe(1)
   }
 }
+
+language Domain {
+  term Ticket { plural: Tickets }
+}

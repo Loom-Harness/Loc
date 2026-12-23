@@ -50,3 +50,10 @@ system Shop {
     port: 8081
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term LineItem { plural: LineItems }
+  term Customer { plural: Customers }
+  term Tag { plural: Tags }
+}

@@ -86,4 +86,8 @@ system ExternSys {
     expect(api.orders.getById(safe)).toThrow(404)
   }
 }
+language Domain {
+  term Order { plural: Orders }
+  term cancelThenConfirm { plural: cancelThenConfirms }
+}
 // loom-test-source: test/fixtures/corpus/extern.ddd

@@ -107,4 +107,9 @@ system ProjectionImplicitSub {
     expect(api.orders.getById(ord)).toThrow(404)
   }
 }
+language Domain {
+  term Order { plural: Orders }
+  term OrderBoard { plural: OrderBoards }
+  term Fulfilment { plural: Fulfilments }
+}
 // loom-test-source: test/fixtures/corpus/projection-implicit-sub.ddd

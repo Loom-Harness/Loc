@@ -1376,8 +1376,14 @@ WordedItem returns HeaderItem:
 BareItem returns HeaderItem:
     call=MacroCall;
 
+// A call takes named args, or one positional registry name —
+// `has multitenancy(Lab)`, `has multitenancy(Directory.Lab)`.  Only
+// `multitenancy` reads it (`loom.macro-positional-arg`).
 MacroCall:
-    name=ID ('(' (args+=MacroArg (',' args+=MacroArg)* ','?)? ')')?;
+    name=ID ('(' (registry=MacroRegistryName | (args+=MacroArg (',' args+=MacroArg)* ','?))? ')')?;
+
+MacroRegistryName returns string:
+    ID ('.' ID)?;
 
 // Arg names accept the same soft-keyword set as LooseName so
 // macros may use `modules:`, `aggregates:`, etc. as parameter

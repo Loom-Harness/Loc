@@ -25,3 +25,8 @@ system R {
   api SApi has routes(of: S)
   deployable api { platform: java, contexts: [C], dataSources: [st, mail], port: 3000, serves: SApi }
 }
+
+language Domain {
+  term Thing { plural: Things }
+  term notify { plural: notifies }
+}

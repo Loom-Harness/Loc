@@ -226,8 +226,10 @@ describe("coverage census", () => {
   });
 
   it("a harness wait fails once its issue closes or its review date passes", () => {
-    const [issue, wait] = Object.entries(HARNESS_WAITS)[0] as [string, { reviewUntil: string }];
-    const base = { open: OPEN_TRACKING_ISSUES, waits: HARNESS_WAITS };
+    // A seeded wait: the register itself may be empty.
+    const issue = [...OPEN_TRACKING_ISSUES][0] as string;
+    const wait = { reviewUntil: "2027-02-15", ms: 1, what: "seeded" };
+    const base = { open: OPEN_TRACKING_ISSUES, waits: { [issue]: wait } };
     expect(censusProblems(COVERAGE, { ...base, today, isClosed: (i) => i === issue })).toContain(
       `harness wait ${issue}: ${issue} is closed — delete the wait`,
     );

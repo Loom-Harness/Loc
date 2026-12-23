@@ -247,7 +247,13 @@ function tsStmtTarget(
     },
 
     add: (s, ix) => {
-      const base = `${INDENT}${renderPath(s.target)}.push(${rx(s.value)});`;
+      const path = renderPath(s.target);
+      // An `X id[]` is a set (its join table is keyed by the pair): appending a
+      // member already held changes nothing, in memory as in the store.
+      const base =
+        s.collection && s.elementType.kind === "id"
+          ? `${INDENT}{ const __add = ${rx(s.value)}; if (!${path}.includes(__add)) ${path}.push(__add); }`
+          : `${INDENT}${path}.push(${rx(s.value)});`;
       return withTrace(base, s.prov, s.target, s.value, emitProvenance, ix.prov);
     },
 

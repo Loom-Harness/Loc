@@ -32,6 +32,8 @@ system FullstackDemo {
   deployable app { platform: dotnet design: mantine, contexts: [T], dataSources: [tState], ui: WebApp, port: 8080, serves: none
 }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 const BACKEND_ONLY_SOURCE = `system BackendOnly {
@@ -54,6 +56,8 @@ const BACKEND_ONLY_SOURCE = `system BackendOnly {
     serves: none
 }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 describe("fullstack dotnet — emits an embedded SPA alongside the API", () => {
