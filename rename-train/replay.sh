@@ -13,7 +13,7 @@ F() { # <base> <dir>
   git worktree add -q --detach "$W/$2" "$1"; ln -s "$ROOT/node_modules" "$W/$2/node_modules"
   ( cd "$W/$2"; npx tsc -b >&2
     cp "$W/window-1a-sweep.mjs" "$W/rename-tenant.mjs" scripts/
-    for _ in 1 2 3; do node scripts/window-1a-sweep.mjs --rows auditable,audited,optimistic --write; done >&2
+    node scripts/rename-tenant.mjs >&2; for _ in 1 2; do node scripts/window-1a-sweep.mjs --rows auditable,audited,optimistic --write; done >&2
     node scripts/rename-tenant.mjs >&2
     git add -A . >/dev/null 2>&1 || true; git reset -q node_modules 2>/dev/null || true
     git commit -qnm "Codemods: timestamped/attributed, changeAudited, optimisticallyConcurrent, tenant"

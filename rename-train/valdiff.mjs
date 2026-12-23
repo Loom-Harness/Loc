@@ -1,0 +1,3 @@
+import fs from "node:fs"; const S="/tmp/claude-0/s/935378655940/scratchpad"; const L=t=>Object.fromEntries([0,1,2,3].flatMap(k=>JSON.parse(fs.readFileSync(`${S}/val-${t}-${k}.json`))));
+const a=L("base"),b=L("Loc"); let n=0,bad=0; for(const f in b){n++; if(b[f].length&&!(a[f]?.length)){bad++;console.log(f,b[f].slice(0,3).join(" | ").slice(0,400))} } console.log(n,"files; base-err",Object.values(a).filter(x=>x.length).length,"new-err",Object.values(b).filter(x=>x.length).length,"regressed",bad);
+for(const f in b) if(b[f].length&&a[f]?.length&&b[f].length!==a[f].length) console.log("differs",f,a[f].length,b[f].length,b[f].slice(0,3).join("|").slice(0,300));
