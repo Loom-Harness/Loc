@@ -31,11 +31,7 @@ export const messages = {
   "loom.ui-tenant-switch-source#no-tenancy": (p: { ui: unknown }) =>
     `ui '${p.ui}' places \`OrgSwitch\`, which switches between tenants, but the system has no ` +
     "`tenancy using <Registry> { membership using … }` block, so there is nothing to switch between.",
-  "loom.ui-tenant-switch-source#operand": (p: {
-    ui: unknown;
-    operand: unknown;
-    expected: unknown;
-  }) =>
+  "loom.ui-tenant-switch-source#operand": (p: Record<"ui" | "operand" | "expected", unknown>) =>
     `ui '${p.ui}': \`OrgSwitch\` needs \`${p.operand}:\` to name ${p.expected}, ` +
     "as `<Api>.<handler>` with no parentheses.",
   "loom.ui-tenant-switch-conflict": (p: { ui: unknown }) =>
