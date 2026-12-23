@@ -23,8 +23,10 @@ import { diagMessage } from "../../diagnostics/messages.js";
 import { isCollectionOp } from "../../util/collection-ops.js";
 import { isIntrinsicName } from "../../util/intrinsics.js";
 import { REPOSITORY_CONTRACT } from "../../util/repository-contract.js";
+import { projectNodes } from "../composed-roots.js";
 import { isFactoryMember, observerAppendCallOf } from "../factory-call.js";
 import {
+  type EnumValue,
   isAggregate,
   isApply,
   isAssignOrCallStmt,
@@ -61,8 +63,8 @@ import { envForNode, stepInto, stepIntoNode } from "../type-system.js";
 import { typeToString } from "../typing/relations.js";
 import { modelContents } from "./model-contents.js";
 
-/** The declarations a bare receiver name can reach from `lv`: the enclosing
- *  context's, else every one of that name in the document. */
+/** The declaration a bare receiver name reaches from `lv`: the enclosing
+ *  context's, else the project's first of that name, its own file's leading. */
 function declarationOf(
   lv: LValue,
   name: string,
@@ -251,10 +253,16 @@ export function checkCallStatements(model: Model, accept: ValidationAcceptor): v
   function declarations(): Map<string, AstNode> {
     if (index) return index;
     index = new Map();
-    for (const n of modelContents(model)) {
-      if (isEnumDecl(n)) for (const v of n.values) if (!index.has(v.name)) index.set(v.name, v);
-      if ((isDeclaration(n) || isFunctionDecl(n)) && "name" in n) index.set(n.name as string, n);
+    const add = (name: string, n: AstNode) => {
+      if (!index!.has(name)) index!.set(name, n);
+    };
+    const values: EnumValue[] = [];
+    for (const n of projectNodes(model)) {
+      if (isEnumDecl(n)) values.push(...n.values);
+      if ((isDeclaration(n) || isFunctionDecl(n)) && "name" in n) add(n.name as string, n);
     }
+    // A declaration of the name is meant before an enum value of it.
+    for (const v of values) add(v.name, v);
     return index;
   }
 }
