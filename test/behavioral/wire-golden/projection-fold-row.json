@@ -1,5 +1,5 @@
 {
-  "case": "projection-derived-routes",
+  "case": "projection-fold-row",
   "oracle": "node",
   "entries": [
     {
@@ -43,13 +43,6 @@
     {
       "seq": 3,
       "method": "GET",
-      "path": "/api/names",
-      "status": 200,
-      "body": 1
-    },
-    {
-      "seq": 4,
-      "method": "GET",
       "path": "/api/projections/board/{id}",
       "status": 200,
       "body": {
@@ -68,6 +61,30 @@
         "tier": "Gold",
         "who": "<uuid>"
       }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/projections/board",
+      "status": 200,
+      "body": [
+        {
+          "at": "<timestamp>",
+          "home": {
+            "fee": "2.5000",
+            "rate": 0.5,
+            "since": "<timestamp>",
+            "street": "Main"
+          },
+          "n": 1,
+          "ok": true,
+          "pay": null,
+          "rate": 1.5,
+          "tags": [],
+          "tier": "Gold",
+          "who": "<uuid>"
+        }
+      ]
     },
     {
       "seq": 5,
@@ -96,30 +113,6 @@
     {
       "seq": 6,
       "method": "GET",
-      "path": "/api/projections/board",
-      "status": 200,
-      "body": [
-        {
-          "at": "<timestamp>",
-          "home": {
-            "fee": "2.5000",
-            "rate": 0.5,
-            "since": "<timestamp>",
-            "street": "Main"
-          },
-          "n": 1,
-          "ok": true,
-          "pay": null,
-          "rate": 1.5,
-          "tags": [],
-          "tier": "Gold",
-          "who": "<uuid>"
-        }
-      ]
-    },
-    {
-      "seq": 7,
-      "method": "GET",
       "path": "/api/projections/board/{id}",
       "status": 404,
       "body": {
@@ -132,28 +125,14 @@
       }
     },
     {
-      "seq": 8,
-      "method": "GET",
-      "path": "/api/names",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/names",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 9,
+      "seq": 7,
       "method": "POST",
       "path": "/api/employees/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 10,
+      "seq": 8,
       "method": "GET",
       "path": "/api/employees/{id}",
       "status": 200,
@@ -171,7 +150,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 9,
       "method": "GET",
       "path": "/api/employees",
       "status": 200,
@@ -197,14 +176,14 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 10,
       "method": "DELETE",
       "path": "/api/employees/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 13,
+      "seq": 11,
       "method": "GET",
       "path": "/api/employees/{id}",
       "status": 404,
@@ -221,7 +200,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 12,
       "method": "GET",
       "path": "/api/projections/board",
       "status": 200,
@@ -245,7 +224,7 @@
       ]
     },
     {
-      "seq": 15,
+      "seq": 13,
       "method": "PATCH",
       "path": "/api/employees",
       "status": 405,
@@ -259,7 +238,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 14,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -273,7 +252,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 15,
       "method": "POST",
       "path": "/api/employees",
       "status": 400,
@@ -287,7 +266,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 16,
       "method": "GET",
       "path": "/api/projections/board/{id}",
       "status": 404,
@@ -301,13 +280,47 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 17,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
       "body": {
         "id": "<volatile:key>",
         "role": "admin"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/employees/{id}/place",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Employee {id} not found",
+        "instance": "/api/employees/{id}/place",
+        "params": {
+          "type": "Staff.Employee"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/employees/{id}/place",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Employee {id} not found",
+        "instance": "/api/employees/{id}/place",
+        "params": {
+          "type": "Staff.Employee"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
       }
     },
     {
@@ -326,70 +339,6 @@
         "title": "Not Found",
         "type": "about:blank"
       }
-    },
-    {
-      "seq": 21,
-      "method": "POST",
-      "path": "/api/employees/{id}/place",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Employee {id} not found",
-        "instance": "/api/employees/{id}/place",
-        "params": {
-          "type": "Staff.Employee"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 22,
-      "method": "POST",
-      "path": "/api/employees/{id}/place",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Employee {id} not found",
-        "instance": "/api/employees/{id}/place",
-        "params": {
-          "type": "Staff.Employee"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 23,
-      "method": "POST",
-      "path": "/api/employees",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 24,
-      "method": "GET",
-      "path": "/api/names",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/names",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 25,
-      "method": "GET",
-      "path": "/api/names",
-      "status": 200,
-      "body": 1
     }
   ]
 }
