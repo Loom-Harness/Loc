@@ -17,27 +17,30 @@
 
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import { callTool, TOOLS } from "../tools/index.js";
+import { type ToolDef, toolDispatcher, withHostTools } from "../tools/index.js";
 
 /** The server's advertised identity.  Version tracks the package. */
 export const SERVER_INFO = { name: "ddd-mcp", version: "0.0.0-experimental" } as const;
 
-/** Build a Loom MCP `Server` with the agent-tool catalog registered.  Pure —
+/** Build a Loom MCP `Server` with the agent-tool catalog registered, plus the
+ *  tools only this host can run (`main.ts` passes `loom_run_tests`).  Pure —
  *  no transport attached.  Callers connect it to a transport
  *  (`StdioServerTransport` in `main.ts`, `InMemoryTransport` in tests). */
-export function createServer(): Server {
+export function createServer(hostTools: readonly ToolDef[] = []): Server {
+  const tools = withHostTools(hostTools);
+  const dispatch = toolDispatcher(tools);
   const server = new Server(SERVER_INFO, { capabilities: { tools: {} } });
 
   // tools/list — surface every catalog entry with its JSON-Schema input.
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
-    tools: TOOLS.map((t) => ({
+    tools: tools.map((t) => ({
       name: t.name,
       description: t.description,
       inputSchema: t.inputSchema,
     })),
   }));
 
-  // tools/call — dispatch through the shared `callTool`.  The result is the
+  // tools/call — dispatch through the shared handlers.  The result is the
   // toolkit's contract wire shape, returned as a single JSON text block (the
   // MCP convention for structured output the host re-parses).  An unknown tool
   // or a handler throw surfaces as an MCP tool error (`isError: true`) rather
@@ -45,7 +48,7 @@ export function createServer(): Server {
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const { name, arguments: args } = request.params;
     try {
-      const result = await callTool(name, args ?? {});
+      const result = await dispatch(name, args ?? {});
       return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
