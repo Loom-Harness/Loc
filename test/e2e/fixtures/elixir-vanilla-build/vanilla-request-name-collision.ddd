@@ -26,7 +26,7 @@
 system Dispatch {
   subdomain Field {
     context Work has handlers {
-      aggregate WorkOrder has crud {
+      aggregate WorkOrder is optimisticallyConcurrent, has crud {
         title: string
         scheduled: bool
 

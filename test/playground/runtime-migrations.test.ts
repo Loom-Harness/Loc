@@ -31,7 +31,7 @@ const ENTRY = "/workspace/main.ddd";
 
 const V1 = `subdomain Sales {
   context Sales {
-    aggregate Customer has crud { name: string email: string }
+    aggregate Customer is optimisticallyConcurrent, has crud { name: string email: string }
   }
 }
 system Shop {

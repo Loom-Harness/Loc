@@ -47,7 +47,7 @@ system PS {
         street: string
         city: string
       }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         billing: Address?
       }
@@ -74,7 +74,7 @@ system PD {
         rent: money
         geo: Geo
       }
-      aggregate Person has crud {
+      aggregate Person is optimisticallyConcurrent, has crud {
         name: string
         home: Addr
         office: Addr?

@@ -45,10 +45,9 @@ import {
 } from "../../util/openapi-ids.js";
 import { PARSE_SERVICE, parseMethod } from "../../util/parse-methods.js";
 import {
-  ORG_CONTEXT_ACCESSOR,
-  ORG_CONTEXT_ORG,
+  CURRENT_TENANT_ACCESSOR,
   PRINCIPAL_IS_SYSTEM,
-  PRINCIPAL_OPERATING_ORG,
+  PRINCIPAL_OPERATING_TENANT,
   PRINCIPAL_ROLE,
 } from "../../util/principal.js";
 import { PROVENANCE_LINEAGE_FIELD } from "../../util/provenance-carrier.js";
@@ -1040,8 +1039,8 @@ export class Elaborator {
           ...(enums.length > 1 ? { candidates: enums } : {}),
         };
     }
-    if (name === "currentUser" || name === ORG_CONTEXT_ACCESSOR)
-      return Ty.record({ of: "principal", ref: user });
+    if (name === "currentUser") return Ty.record({ of: "principal", ref: user });
+    if (name === CURRENT_TENANT_ACCESSOR) return Ty.prim("string");
     // A bare role / permission of the catalogues is its wire string.
     if (catalogueEntry(name, node) || (!isPermissionPosition(node) && this.index.hasRole(name)))
       return Ty.prim("string");
@@ -2434,14 +2433,14 @@ export class Elaborator {
         );
       }
       case "principal": {
-        if (name === PRINCIPAL_OPERATING_ORG || name === ORG_CONTEXT_ORG) return Ty.prim("string");
+        if (name === PRINCIPAL_OPERATING_TENANT) return Ty.prim("string");
         // `currentUser.isSystem` — the built-in system-principal flag (ruling D1).
         if (name === PRINCIPAL_IS_SYSTEM) return Ty.prim("bool");
         // `currentUser.copy` in an `observe` body: the copy of the caller.
         if (name === PRINCIPAL_COPY_MEMBER && AstUtils.getContainerOfType(ms, isObserveDecl))
           return Ty.opt(Ty.prim("json"));
         // The membership role is a string whether or not `user { }` declares it.
-        if (name === PRINCIPAL_ROLE && this.index.hasTenantMembership()) return Ty.prim("string");
+        if (name === PRINCIPAL_ROLE && this.index.hasTenantMembership(ms)) return Ty.prim("string");
         const f = shape.ref?.fields.find((x) => x.name === name);
         return f ? this.resolveType(f.type, scope) : Ty.unknown("unresolved-member");
       }

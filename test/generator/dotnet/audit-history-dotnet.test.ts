@@ -28,10 +28,10 @@ const MASKED = `system S {
   subdomain M {
     permissions { unmask }
     context C has handlers {
-      aggregate Employee is versioned, auditable {
+      aggregate Employee is changeAudited, optimisticallyConcurrent, timestamped, attributed {
         name: string
         salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
-        create(name: string, salary: decimal) audited {
+        create(name: string, salary: decimal) {
           name := name
           salary := salary
         }
@@ -123,7 +123,7 @@ describe("entity history — .NET negative authz", () => {
 
 describe("entity history — aggregates that serve none", () => {
   it("emits no shared history module or reader when nothing is audited", async () => {
-    const files = await emit(MASKED.replace("audited {\n", "{\n"));
+    const files = await emit(MASKED.replace("is changeAudited, ", "is "));
     expect(dotnetHas(files, "Application/Common/AuditHistory.cs")).toBe(false);
     expect(dotnetHas(files, "AuditHistoryReader.cs")).toBe(false);
   });

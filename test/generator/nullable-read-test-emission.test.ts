@@ -18,7 +18,7 @@ const FIXTURE = `
 system NS {
   subdomain D {
     context Shop has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         note: string?
         contains shipment: Shipment?

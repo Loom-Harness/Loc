@@ -40,10 +40,10 @@ system Readers {
       enum Phase { Open Closed }
       valueObject Geo { lat: decimal  label: string? }
       valueObject Address { street: string  since: datetime  geo: Geo?  fee: money }
-      aggregate Order {
+      aggregate Order is changeAudited, optimisticallyConcurrent {
         code: string
         salary: money mask unless currentUser.role == hr
-        create(code: string, salary: money) audited { code := code  salary := salary }
+        create(code: string, salary: money) { code := code  salary := salary }
         operation place() { emit Placed { orderRef: id } }
       }
       event Placed { orderRef: Order id }

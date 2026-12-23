@@ -10,6 +10,7 @@ import { platformOwnsBackend } from "../../../language/validators/data/platform-
 import type {
   AggregateIR,
   BoundedContextIR,
+  DeclaredSystemIR,
   EnrichedAggregateIR,
   SystemIR,
   WorkflowStmtIR,
@@ -53,7 +54,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // containments (the overwhelmingly common case) are fully supported via
 // unidirectional @OneToMany.
 
-export function validateContextFilterSupport(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateContextFilterSupport(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const ctxByName = new Map<string, BoundedContextIR>();
   for (const m of sys.subdomains) for (const c of m.contexts) ctxByName.set(c.name, c);
 
@@ -112,7 +113,7 @@ export function validateContextFilterSupport(sys: SystemIR, diags: LoomDiagnosti
 //   loom.filter-bypass-unknown-capability — `ignoring X` where the target
 //       aggregate does NOT implement capability X (X ∉ agg.capabilities).
 //   loom.filter-bypass-no-filter — X is implemented but contributes NO filter
-//       (X ∉ agg.contextFilterOrigins), e.g. `ignoring auditable` (stamps-only).
+//       (X ∉ agg.contextFilterOrigins), e.g. `ignoring timestamped` (stamps-only).
 //       `ignoring *` is a harmless no-op when the aggregate has zero capability
 //       filters (only an EXPLICIT named cap errors) — bypassing "all of nothing"
 //       is intent-neutral, whereas naming a specific cap that contributes no

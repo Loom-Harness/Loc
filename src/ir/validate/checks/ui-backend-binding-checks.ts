@@ -24,11 +24,17 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
-import type { ActionIR, DerivedIR, ExprIR, StateFieldIR, SystemIR } from "../../types/loom-ir.js";
+import type {
+  ActionIR,
+  DeclaredSystemIR,
+  DerivedIR,
+  ExprIR,
+  StateFieldIR,
+} from "../../types/loom-ir.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
-export function validateUiBackendBindings(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateUiBackendBindings(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const d of sys.deployables) {
     const bindings = d.uiBindings ?? [];
     if (bindings.length < 2) continue;
@@ -98,7 +104,7 @@ interface ScannedBody {
   title?: ExprIR;
 }
 
-export function validateUiReadsServed(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateUiReadsServed(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   // aggregate name → its owning context + subdomain, within this system.
   const owner = new Map<string, { ctx: string; subdomain: string }>();
   for (const sd of sys.subdomains) {

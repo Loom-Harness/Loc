@@ -27,7 +27,7 @@ system PersistenceShapes {
 
       // --- TPC inheritance (ownTable) ------------------------------------
       // Abstract base: shared fields, no table / repository of its own.
-      abstract aggregate Account {
+      abstract aggregate Account is optimisticallyConcurrent {
         owner: string
         kind: AccountKind
         invariant ownerIsRequired: owner.trim().length > 0
@@ -36,10 +36,10 @@ system PersistenceShapes {
 
       // Each concrete is its own table; both inherit owner / kind and add
       // their own columns.  `has crud` gives them create/update/destroy.
-      aggregate CheckingAccount extends Account has crud {
+      aggregate CheckingAccount extends Account is optimisticallyConcurrent, has crud {
         overdraftLimit: money check overdraftLimitCannotBeNegative: overdraftLimit >= 0
       }
-      aggregate SavingsAccount extends Account has crud {
+      aggregate SavingsAccount extends Account is optimisticallyConcurrent, has crud {
         interestRate: decimal check interestRateMustBeBetweenZeroAndOne: interestRate >= 0 && interestRate <= 1
       }
 
@@ -47,7 +47,7 @@ system PersistenceShapes {
       // --- money primitive -----------------------------------------------
       // `money` is the whole field (not wrapped in a value object).
       // Arithmetic is closed: money ± money → money, money × decimal → money.
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         subtotal: money
         taxRate: decimal check taxRateMustBeBetweenZeroAndOne: taxRate >= 0 && taxRate <= 1
         metadata: json                    // opaque JSON primitive
@@ -68,7 +68,7 @@ system PersistenceShapes {
       // The whole aggregate (root + contained items) serialises to one
       // JSONB blob.  Document/embedded aggregates use an explicit
       // canonical create (no crud hard-delete on a blob).
-      aggregate Receipt {
+      aggregate Receipt is optimisticallyConcurrent {
         store: string check storeIsRequired: store.trim().length > 0
         contains lines: ReceiptLine[]
 
@@ -92,7 +92,7 @@ system PersistenceShapes {
       // --- shape: embedded -----------------------------------------------
       // The root (owner, label) stays queryable columns; the contained
       // TagItem parts fold into a JSONB column.
-      aggregate TagList {
+      aggregate TagList is optimisticallyConcurrent {
         owner: string check tagListOwnerIsRequired: owner.trim().length > 0
         label: string
         contains tags: TagItem[]

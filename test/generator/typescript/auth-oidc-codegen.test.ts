@@ -24,7 +24,7 @@ system Helpdesk {
   }
   subdomain S {
     context C has handlers {
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         subject: string
         operation close() requires currentUser.role == agent {
         }
@@ -46,7 +46,7 @@ system Helpdesk {
   user { id: string role: string }
   subdomain S {
     context C has handlers {
-      aggregate Ticket has crud { subject: string }
+      aggregate Ticket is optimisticallyConcurrent, has crud { subject: string }
     }
   }
   api SApi has routes(of: S)

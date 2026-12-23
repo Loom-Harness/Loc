@@ -18,6 +18,7 @@ import type { BoundedContextIR, SystemIR } from "../../src/ir/types/loom-ir.js";
 import { type RealtimeRoomPlan, realtimeRoomPlan } from "../../src/ir/util/realtime-rooms.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { theSystem } from "../_helpers/system-view.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 async function diags(source: string, code: string): Promise<string[]> {
@@ -157,7 +158,7 @@ describe("realtime rooms parity (`loom.realtime-tenant-broadcast` retired)", () 
 // scalar payload about tenant data but no id reference therefore landed in the
 // GLOBAL set — its full payload streamed to every connected tenant.  The
 // default is inverted now: an event is global only when it is declared
-// `crossTenant` — the event-org fact (`src/ir/plan/event-org.ts`).
+// `crossTenant` — the event-tenant fact (`src/ir/plan/event-tenant.ts`).
 
 const CLASSIFY_SYS = `
 system Classify {
@@ -165,13 +166,13 @@ system Classify {
   subdomain Core {
     tenancy using Organization
     context Billing has handlers {
-      aggregate Invoice is tenantOwned has crud {
+      aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud {
         number: string
         operation issue() { emit InvoiceIssued { invoice: id } }
         // Carries no id reference at all — the fail-open case.
         operation remind() { emit ReminderSent { note: number } }
       }
-      aggregate Plan has crud {
+      aggregate Plan is optimisticallyConcurrent, has crud {
         title: string
         operation publish() { emit PlanPublished { title: title } }
         operation note() { emit PlanNoted { title: title } }
@@ -187,7 +188,7 @@ system Classify {
       }
     }
     context Accounts has handlers {
-      aggregate Organization has crud { name: string }
+      aggregate Organization is optimisticallyConcurrent, has crud { name: string }
       policy { write Organization requires currentUser.isSystem }
     }
   }
@@ -210,7 +211,7 @@ system Classify {
 async function planFor(source: string, contextName: string): Promise<RealtimeRoomPlan> {
   const { model } = await parseString(source, { validate: false });
   const ir = enrichLoomModel(lowerModel(model));
-  const sys: SystemIR = ir.systems[0]!;
+  const sys: SystemIR = theSystem(ir);
   let ctx: BoundedContextIR | undefined;
   for (const sub of sys.subdomains) {
     const hit = sub.contexts.find((c) => c.name === contextName);
@@ -241,7 +242,7 @@ describe("realtime tenant classification is fail-closed", () => {
     expect(plan.tenantEventTypes.has("PlanPublished")).toBe(false);
   });
 
-  it("a tenant event raised by a shared aggregate carries the raiser's org", async () => {
+  it("a tenant event raised by a shared aggregate carries the raiser's tenant", async () => {
     const plan = await planFor(CLASSIFY_SYS, "Billing");
     expect(plan.tenantEventTypes.has("PlanNoted")).toBe(true);
   });
@@ -251,7 +252,7 @@ describe("realtime tenant classification is fail-closed", () => {
     expect(plan.tenantClaimField).toBe("orgId");
   });
 
-  it("a context whose carried events are all org-less keeps the broadcast plan", async () => {
+  it("a context whose carried events are all tenant-less keeps the broadcast plan", async () => {
     const untenanted = tenantSys("node")
       .replace("aggregate Order is tenantOwned has crud", "aggregate Order has crud")
       .replace("published event OrderPlaced is tenantOwned {", "published event OrderPlaced {");

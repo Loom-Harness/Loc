@@ -34,7 +34,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `observers` are absent when it declares none (every builtin and test-built
   // aggregate), an observer's `guard` without a `when`, and its
   // `capabilityOrigin` on a hand-written one, as for a precondition, and an
-  // `in { … }` test line's `org` and `reason` (each absent when the line omits it).
+  // `in { … }` test line's `tenant` and `reason` (each absent when the line omits it).
   // A `fail send` test line's `context` is absent when the author writes the
   // record unqualified.
   "aggregate.ts": 21,
@@ -50,11 +50,13 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // context), the shared `Bypassing`
   // stance, `readsDefaultDenied`, `readsBeforeWrites` (absent on a frozen
   // backend's view of the context), and the enrichment-derived maps and sibling
-  // pools (absent on a loose, single-context lowering), and a seed row's
-  // `label` (absent on an unlabelled row), and the marks of a declaration that
+  // pools (absent on a loose, single-context lowering), a seed row's
+  // `label` (absent on an unlabelled row), the marks of a declaration that
   // belongs to no one context: a payload's `systemLevel` and the `builtin` of an
-  // enum, value object and payload (absent on a context's own declaration).
-  "context.ts": 31,
+  // enum, value object and payload (absent on a context's own declaration), and
+  // `joinsTenancy` with its registry (absent on a context that writes no
+  // `has multitenancy`, or names none).
+  "context.ts": 33,
 
   // Kept: a binding's per-kind knobs (absent = not declared, which the
   // capability check tells apart from a declared knob), a frontend's target /
@@ -87,33 +89,34 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // Kept: the table move's two contexts (qualified form only), an enum rename's
   // context (absent at root level), the raw brand, a subscription's channel
   // (absent = implicit in-process) and projection (absent = workflow saga),
-  // and the enriched overlay's sibling value objects.
+  // the enriched overlay's sibling value objects, and an enriched system's
+  // `tenancyViews` (absent unless it declares several tenancies).
   // A projection fill step is one of `empty`, a copy (with an optional
   // `where`), or a word the validator refuses: three members absent on the
   // other forms.
-  "model.ts": 10,
+  "model.ts": 11,
 
   "projection.ts": 10,
 
   "queries.ts": 0,
 
   // Kept: an operation `emit`'s `inOrg`, absent on every emit outside a
-  // `with organizationContext.org = …` block (the event is raised in the
-  // operation's own org).
+  // `with currentTenant = …` block (the event is raised in the
+  // operation's own tenant).
   "stmt.ts": 10,
 
-  // Kept: the declared-or-absent system blocks (`user`, `auth`, `tenancy`,
+  // Kept: the declared-or-absent system blocks (`user`, `auth`,
   // `theme`, the service principals — absent keeps a system that declares
   // none byte-identical), each theme token (absent = the design pack's default), the OIDC
   // endpoints a preset may leave unset, the auth preset name, the principal's
   // tenancy registry, the tenancy block's two bindings (a block may bind
   // neither, and a system may declare no block) and the membership entry's
   // `inviteTtl:` (absent = the default lifetime) and `founderRole:` (absent =
-  // a founded org invites nobody), a timer's inert clauses, and a storage's instance /
+  // a founded tenant invites nobody), a timer's inert clauses, and a storage's instance /
   // connection (absent = derived by the orchestrator), the system's
   // `adapters` (absent when it declares none) and an adapter's `use:` storage
   // (absent when it reaches no `restApi`).
-  "system.ts": 34,
+  "system.ts": 33,
 
   // A requirement's long-form body: every key but `type` and `title` is
   // optional in the source.  A promise's `sweepNotRun` is absent wherever the
@@ -136,7 +139,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `QueryHandlerIR.origin`: present only on a handler a macro wrote;
   // `CommandHandlerIR.isolation`: present only on `isolation(<level>)`;
   // `WorkflowIR.instanceTenancy`: present only on a workflow whose instance
-  // rows carry an org.
+  // rows carry a tenant.
   "workflow.ts": 13,
 
   // `projection-let`'s `args` (only a parameterised query-time projection) and

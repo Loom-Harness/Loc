@@ -79,7 +79,7 @@ Relates to M-T2.1 (rename intent: the G2-then-rename sequence is how the helpdes
 **Slice 1 is a silent leak.** The helpdesk's first real requirement was "customers must not read internal notes." The obvious spelling validates clean and leaks on every backend:
 
 ```ddd
-aggregate Ticket {
+aggregate Ticket is optimisticallyConcurrent {
   subject: string
   contains comments: Comment[]
   entity Comment { body: string  internal: bool mask unless currentUser.role == agent }
@@ -216,7 +216,7 @@ Relates to M-T5.4 (criterion tails) and M-T4.6 (`job`, the construct the sweep s
 ## M-T5.49 (#3847) — A `derived` field cannot appear in a query, even when its expression is queryable — `open` · **M** · P2
 
 ```ddd
-aggregate Ticket { createdAt: datetime  hrs: int  derived dueAt: datetime = createdAt + hours(hrs) }
+aggregate Ticket is optimisticallyConcurrent { createdAt: datetime  hrs: int  derived dueAt: datetime = createdAt + hours(hrs) }
 criterion Overdue(at: datetime) of Ticket = dueAt < at
 retrieval OverdueTickets(at: datetime) of Ticket = Overdue(at)
 ```
@@ -242,7 +242,7 @@ Relates to M-T5.4 (criterion and retrieval tails), M-T5.31 (retrieval routes), a
 ## M-T5.50 (#3848) — `.contains` on a value collection (`tags: string[]`) is not queryable, though the column is a Postgres array — `open` · **M** · P3
 
 ```ddd
-aggregate Ticket { tags: string[] }
+aggregate Ticket is optimisticallyConcurrent { tags: string[] }
 criterion Tagged(tag: string) of Ticket = tags.contains(tag)
 ```
 

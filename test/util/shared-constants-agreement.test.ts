@@ -16,7 +16,7 @@ import { AUDIT_HISTORY_FIND } from "../../src/util/audit-names.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../../src/util/capability-tag.js";
 import { PLATFORM_SAVING_SHAPES } from "../../src/util/platform-axes.js";
 import {
-  PRINCIPAL_OPERATING_ORG,
+  PRINCIPAL_OPERATING_TENANT,
   PRINCIPAL_TYPE_NAME,
   principalIdField,
 } from "../../src/util/principal.js";
@@ -268,7 +268,7 @@ describe("(c) KEYCLOAK_HOST_PORT vs the compose emitter's port assignment", () =
 // ===========================================================================
 
 describe("(d) principal — the member names every backend spells", () => {
-  it("the operating-org member is the name the emitters hardcode", () => {
+  it("the operating-tenant member is the name the emitters hardcode", () => {
     // The emitters do NOT import the constant (it is baked into template
     // strings in each target language's casing), so a rename of the constant
     // would leave the emitters behind silently.  This is that tripwire.
@@ -276,23 +276,23 @@ describe("(d) principal — the member names every backend spells", () => {
       "src/platform/hono/shared/auth-emit.ts",
       "src/generator/java/emit/auth.ts",
     ]) {
-      expect(read(file), `${file} no longer spells "${PRINCIPAL_OPERATING_ORG}"`).toContain(
-        PRINCIPAL_OPERATING_ORG,
+      expect(read(file), `${file} no longer spells "${PRINCIPAL_OPERATING_TENANT}"`).toContain(
+        PRINCIPAL_OPERATING_TENANT,
       );
     }
     // The other targets spell the same member with their own casing.
-    expect(read("src/generator/dotnet/auth-emit.ts")).toContain("OperatingOrg");
-    expect(read("src/generator/python/auth-emit.ts")).toContain("operating_org");
-    expect(read("src/generator/elixir/auth-emit.ts")).toContain("operating_org");
+    expect(read("src/generator/dotnet/auth-emit.ts")).toContain("OperatingTenant");
+    expect(read("src/generator/python/auth-emit.ts")).toContain("operating_tenant");
+    expect(read("src/generator/elixir/auth-emit.ts")).toContain("operating_tenant");
   });
 
-  it("the typing pass and the lowering reach the operating org through the constant", () => {
+  it("the typing pass and the lowering reach the operating tenant through the constant", () => {
     for (const file of [
       "src/language/typing/elaborate.ts",
       "src/ir/lower/lower-expr.ts",
-      "src/ir/util/org-context.ts",
+      "src/ir/util/current-tenant.ts",
     ]) {
-      expect(read(file), file).toContain("PRINCIPAL_OPERATING_ORG");
+      expect(read(file), file).toContain("PRINCIPAL_OPERATING_TENANT");
     }
   });
 

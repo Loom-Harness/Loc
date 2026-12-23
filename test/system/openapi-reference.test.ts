@@ -111,11 +111,14 @@ describe("the reference OpenAPI document", () => {
     // A node host serves the scaffolded handler surface, whose contract is the
     // handlers' own records (operation ids, list-query shape).  The four frozen
     // platforms serve the derived surface and agree with each other byte for
-    // byte; node agrees with them on the set of operations (method + path).
+    // byte; node agrees with them on the set of operations (method + path),
+    // apart from the built-in `AuditEntry` reads of a change-audited model,
+    // which only a live backend serves.
     const operationsOf = (text: string): string[] => {
       const doc = JSON.parse(text) as { paths: Record<string, Record<string, unknown>> };
       return Object.entries(doc.paths)
         .flatMap(([path, item]) => Object.keys(item).map((m) => `${m} ${path}`))
+        .filter((op) => !op.includes("/api/audit_entries"))
         .sort();
     };
     for (const name of ["create-contract", "workflow-expected-failure", "projection-params"]) {
@@ -144,18 +147,18 @@ describe("the reference OpenAPI document", () => {
   it("declares the operating-scope header and its 403 where the system has the switch", async () => {
     const [text] = (await documents(fixture("org-context", "node"))).values();
     const doc = JSON.parse(text as string) as Doc;
-    expect(doc.components.parameters?.OrgContext).toMatchObject({
-      name: "x-org-context",
+    expect(doc.components.parameters?.TenantContext).toMatchObject({
+      name: "x-tenant-context",
       in: "header",
       required: false,
     });
     for (const { id, op } of operations(doc)) {
-      expect(op.parameters, id).toContainEqual({ $ref: "#/components/parameters/OrgContext" });
+      expect(op.parameters, id).toContainEqual({ $ref: "#/components/parameters/TenantContext" });
       expect((op.responses as Record<string, unknown>)["403"], id).toBeDefined();
     }
   });
 
-  it("declares x-access-reason and its 400 where a switch leaves the home org and is recorded", async () => {
+  it("declares x-access-reason and its 400 where a switch leaves the home tenant and is recorded", async () => {
     const [text] = (await documents(fixture("org-context", "node"))).values();
     const doc = JSON.parse(text as string) as Doc;
     expect(doc.components.parameters?.AccessReason).toMatchObject({

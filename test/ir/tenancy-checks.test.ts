@@ -16,6 +16,7 @@ import type { LoomDiagnostic } from "../../src/ir/validate/validate.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
+import { theSystem } from "../_helpers/system-view.js";
 
 const TENANCY_CODES = new Set([
   "loom.tenant-owned-without-tenancy",
@@ -43,7 +44,7 @@ describe("registry existence is the linker's job (1b.1) — no IR code fires", (
         subdomain Billing {
           tenancy using Organization
           context Invoicing {
-            aggregate Invoice is tenantOwned { number: string }
+            aggregate Invoice is tenantOwned, optimisticallyConcurrent { number: string }
           }
         }
       }
@@ -60,8 +61,8 @@ describe("shared data needs no marker", () => {
         user { id: guid  tenantId: string }
         subdomain Billing {
           context Accounts {
-            aggregate Organization { name: string }
-            aggregate Invoice { number: string }
+            aggregate Organization is optimisticallyConcurrent { name: string }
+            aggregate Invoice is optimisticallyConcurrent { number: string }
           }
         }
       }
@@ -79,11 +80,11 @@ describe("shared data needs no marker", () => {
         subdomain D {
           tenancy using Org
           context Fleet {
-            abstract aggregate Vehicle is tenantOwned { name: string }
-            aggregate Car extends Vehicle { doors: int }
-            abstract aggregate Plan { title: string }
-            aggregate Tier extends Plan { rank: int }
-            aggregate Org { title: string }
+            abstract aggregate Vehicle is tenantOwned, optimisticallyConcurrent { name: string }
+            aggregate Car extends Vehicle is optimisticallyConcurrent { doors: int }
+            abstract aggregate Plan is optimisticallyConcurrent { title: string }
+            aggregate Tier extends Plan is optimisticallyConcurrent { rank: int }
+            aggregate Org is optimisticallyConcurrent { title: string }
           }
         }
       }
@@ -99,7 +100,7 @@ describe("stance markers without a tenancy declaration", () => {
         user { id: guid  tenantId: string }
         subdomain M {
           context C {
-            aggregate Invoice is tenantOwned { number: string }
+            aggregate Invoice is tenantOwned, optimisticallyConcurrent { number: string }
           }
         }
       }
@@ -121,8 +122,8 @@ describe("loom.tenancy-registry-marked", () => {
         subdomain Billing {
           tenancy using Organization
           context Accounts has multitenancy {
-            aggregate Organization { name: string }
-            aggregate Invoice { number: string }
+            aggregate Organization is optimisticallyConcurrent { name: string }
+            aggregate Invoice is optimisticallyConcurrent { number: string }
           }
         }
       }
@@ -138,7 +139,7 @@ describe("loom.tenancy-registry-marked", () => {
         subdomain Billing {
           tenancy using Organization
           context Accounts {
-            aggregate Organization is tenantOwned { name: string }
+            aggregate Organization is tenantOwned, optimisticallyConcurrent { name: string }
           }
         }
       }
@@ -161,14 +162,14 @@ describe("the plan §1 worked example", () => {
       subdomain Billing {
         tenancy using Organization
         context Catalog {
-          aggregate Plan { code: string  monthlyPrice: decimal }
+          aggregate Plan is optimisticallyConcurrent { code: string  monthlyPrice: decimal }
         }
         context Invoicing {
-          aggregate Invoice is tenantOwned { number: string  amountDue: decimal }
-          aggregate Customer is tenantOwned { name: string  email: string }
+          aggregate Invoice is tenantOwned, optimisticallyConcurrent { number: string  amountDue: decimal }
+          aggregate Customer is tenantOwned, optimisticallyConcurrent { name: string  email: string }
         }
         context Accounts {
-          aggregate Organization { name: string  active: bool = true }
+          aggregate Organization is optimisticallyConcurrent { name: string  active: bool = true }
         }
       }
     }
@@ -180,7 +181,7 @@ describe("the plan §1 worked example", () => {
 
   it("classifyTenantStance derives the four stances (derive-don't-stamp)", async () => {
     const ir = await buildLoomModel(WORKED_EXAMPLE);
-    const sys = ir.systems[0]!;
+    const sys = theSystem(ir);
     const aggs = sys.subdomains[0]!.contexts.flatMap((c) => c.aggregates);
     const stanceOf = (name: string) =>
       classifyTenantStance(aggs.find((a) => a.name === name)!, sys);
@@ -243,7 +244,7 @@ describe("tenantRegistry marker", () => {
         subdomain Platform {
           tenancy using Organization
           context Accounts {
-            aggregate Organization {
+            aggregate Organization is optimisticallyConcurrent {
               name: string
             }
           }
@@ -258,7 +259,7 @@ describe("tenantRegistry marker", () => {
       system Billder {
         subdomain Platform {
           context Accounts {
-            aggregate Organization {
+            aggregate Organization is optimisticallyConcurrent {
               name: string
             }
           }

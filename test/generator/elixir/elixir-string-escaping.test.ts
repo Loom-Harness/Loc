@@ -68,7 +68,7 @@ function expectNoLiveInterpolation(line: string): void {
 const HOSTILE = `system Hostile {
   subdomain Catalog {
     context Catalog has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         stock: int
         note: string = "boot #{:erlang.halt(3)} end"
@@ -91,7 +91,7 @@ const HOSTILE = `system Hostile {
 const HOSTILE_TOAST = `system HostileToast {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         status: string = "Draft"
         operation place() {
@@ -137,7 +137,7 @@ const HOSTILE_VO = `system HostileVo {
         invariant labelLength: text.length >= 3
         invariant weightNonNegative: weight >= 0
       }
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         tag: Label
       }
@@ -154,7 +154,7 @@ const HOSTILE_VO = `system HostileVo {
 const HOSTILE_PAGE = `system HostilePage {
   subdomain Catalog {
     context Catalog has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         stock: int
       }
@@ -208,7 +208,7 @@ const HOSTILE_AUTH = `system HostileAuth {
   }
   subdomain Support {
     context Tickets has handlers {
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         subject: string
         open: bool
         operation close() requires currentUser.role == agent {

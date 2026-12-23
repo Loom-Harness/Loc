@@ -90,7 +90,7 @@ describe("structured expression editor — model", () => {
   });
 
   it("structures ternary expressions (cond / then / else)", () => {
-    const src = `system S { context C { aggregate Order { qty: int
+    const src = `system S { context C { aggregate Order is optimisticallyConcurrent { qty: int
       derived label: string = qty > 0 ? "yes" : "no" } } }`;
     const tree = seedExpr(
       slotExpr(parse(src), { kind: "derived", owner: "Order", name: "label" })!,
@@ -106,7 +106,7 @@ describe("structured expression editor — model", () => {
   });
 
   it("structures block-body lambdas (statement rows; let/assign values)", () => {
-    const src = `system S { context C { aggregate Order { qty: int
+    const src = `system S { context C { aggregate Order is optimisticallyConcurrent { qty: int
       derived doubled: int = items.map(i => {
         let d = i
         i := d
@@ -134,7 +134,7 @@ describe("structured expression editor — model", () => {
   });
 
   it("renames a named call argument (and demotes to positional when cleared)", () => {
-    const src = `system S { context C { aggregate Order { qty: int
+    const src = `system S { context C { aggregate Order is optimisticallyConcurrent { qty: int
       derived m: int = f(amount: qty, currency: 3) } } }`;
     const tree = seedExpr(slotExpr(parse(src), { kind: "derived", owner: "Order", name: "m" })!);
     if (tree.kind !== "call") throw new Error("expected a call");
@@ -150,7 +150,7 @@ describe("structured expression editor — model", () => {
     // Arm conds must not end in a bare identifier (the grammar would read
     // `X => …` as a lambda) — `qty > 0` ends in a literal, so it's safe.
     const src = `system S { context C {
-      aggregate Order { qty: int
+      aggregate Order is optimisticallyConcurrent { qty: int
         derived label: string = match {
           qty > 0 => "open"
           else => "closed"
@@ -199,7 +199,7 @@ describe("structured expression editor — model", () => {
     const tree = seedExpr(
       slotExpr(
         parse(
-          `system S { context C { enum Status { Draft, Done } aggregate Order { customerId: string  status: Status  invariant this.customerId != "" && this.status == Draft } } }`,
+          `system S { context C { enum Status { Draft, Done } aggregate Order is optimisticallyConcurrent { customerId: string  status: Status  invariant this.customerId != "" && this.status == Draft } } }`,
         ),
         { kind: "invariant", owner: "Order", index: 0 },
       )!,
@@ -342,7 +342,7 @@ describe("structured expression editor — assignment & emit statement slots", (
 
 describe("structured expression editor — bare call argument slots", () => {
   const callSrc = `system S { subdomain M { context C {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     operation go(qty: int) {
       addLine(qty, 5)
     }
@@ -434,7 +434,7 @@ describe("structured expression editor — type-directed member candidates", () 
 
   it("types a `this`-rooted receiver in an invariant", async () => {
     const m = await memberCandidates(
-      `system S { context C { enum Status { Draft, Done } aggregate Order { customerId: string  status: Status  invariant this.customerId != "" && this.status == Draft } } }`,
+      `system S { context C { enum Status { Draft, Done } aggregate Order is optimisticallyConcurrent { customerId: string  status: Status  invariant this.customerId != "" && this.status == Draft } } }`,
       { kind: "invariant", owner: "Order", index: 0 },
     );
     expect(m.get("LL")).toEqual(expect.arrayContaining(["customerId", "status", "id"]));
@@ -448,7 +448,7 @@ describe("structured expression editor — type-directed member candidates", () 
   it("keys member candidates through ternary and match branches (paths align with the editor)", async () => {
     const src = `system S { context C {
       enum Status { Open, Closed }
-      aggregate Order { qty: int  status: Status
+      aggregate Order is optimisticallyConcurrent { qty: int  status: Status
         derived t: Status = qty > 0 ? this.status : status
         derived m: Status = match { qty > 0 => this.status else => status } } } }`;
     // ternary `then` branch is `this.status` → member node at path "?t".
@@ -471,7 +471,7 @@ describe("structured expression editor — match-arm enum-case picker", () => {
   // on its leaf path.
   const matchSrc = `system S { context C {
     enum OrderStatus { Draft, Confirmed, Cancelled }
-    aggregate Order { status: OrderStatus
+    aggregate Order is optimisticallyConcurrent { status: OrderStatus
       derived label: string = match {
         status == Confirmed => "ready",
         status == Cancelled => "no",
@@ -496,7 +496,7 @@ describe("structured expression editor — match-arm enum-case picker", () => {
     // separately as a bare-ident matching some enum's case.
     const src = `system S { context C {
       enum OrderStatus { Draft, Confirmed }
-      aggregate Order { status: OrderStatus
+      aggregate Order is optimisticallyConcurrent { status: OrderStatus
         derived label: string = match {
           status == Confirmed => "yes"
           else => "no"
@@ -511,7 +511,7 @@ describe("structured expression editor — match-arm enum-case picker", () => {
   it("unwraps ParenExpr wrappers and threads `i` segments into the path", async () => {
     const src = `system S { context C {
       enum OrderStatus { Draft, Confirmed }
-      aggregate Order { status: OrderStatus
+      aggregate Order is optimisticallyConcurrent { status: OrderStatus
         derived label: string = match {
           (status == Confirmed) => "ready"
           else => "pending"
@@ -524,7 +524,7 @@ describe("structured expression editor — match-arm enum-case picker", () => {
   it("covers `!=` arm conds the same way", async () => {
     const src = `system S { context C {
       enum OrderStatus { Draft, Confirmed }
-      aggregate Order { status: OrderStatus
+      aggregate Order is optimisticallyConcurrent { status: OrderStatus
         derived label: string = match {
           status != Confirmed => "no"
           else => "yes"
@@ -536,7 +536,7 @@ describe("structured expression editor — match-arm enum-case picker", () => {
   it("falls through on nested conjunctions (compound conds stay free text)", async () => {
     const src = `system S { context C {
       enum OrderStatus { Draft, Confirmed }
-      aggregate Order { qty: int  status: OrderStatus
+      aggregate Order is optimisticallyConcurrent { qty: int  status: OrderStatus
         derived label: string = match {
           qty > 0 && status == Confirmed => "yes"
           else => "no"

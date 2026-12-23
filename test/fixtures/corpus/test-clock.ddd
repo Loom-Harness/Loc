@@ -11,7 +11,7 @@
 system Clocks {
   subdomain Billing {
     context Invoicing has handlers {
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         number: string
         dueAt: datetime
         status: string = "open"
@@ -21,7 +21,7 @@ system Clocks {
         }
       }
 
-      aggregate Sweep { runId: string }
+      aggregate Sweep is optimisticallyConcurrent { runId: string }
       event NightTick { sweep: Sweep id, at: datetime }
       event PollTick { sweep: Sweep id, at: datetime }
       channel Ticks { carries: [NightTick, PollTick]  retention: ephemeral }

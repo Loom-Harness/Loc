@@ -3,10 +3,10 @@
 // carried only by `retention: ephemeral` channels is dispatched inline on
 // drizzle too, and without that frame its reactor would run in the requesting
 // user's frame — every ambient-principal reader under it (audit actor, the
-// origin a raised event records, `with organizationContext.org`) would see the
+// origin a raised event records, `with currentTenant`) would see the
 // caller instead of the system.
 //
-// String tier, wiring nothing boots can tell apart: in one org the reactor
+// String tier, wiring nothing boots can tell apart: in one tenant the reactor
 // body's own `currentUser` is already the system principal and the caller and
 // the system share the tenant and `causedBy`, so no `test e2e` observes the
 // frame (`corpus/ephemeral-listeners.ddd` boots the same model).

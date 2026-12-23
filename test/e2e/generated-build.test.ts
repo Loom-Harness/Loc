@@ -86,6 +86,10 @@ describe.skipIf(!ENABLED)(
       // Drizzle `and(...)` chain across repository finds + a view read. Pins that
       // the bypassed/`*`/normal read variants all type-check.
       "test/e2e/fixtures/ts-build/filter-bypass.ddd",
+      // A routed paged read over `currentUser` (criterion, retrieval, a claim
+      // as a criterion argument): the route binds the principal and passes it
+      // to the paged find.
+      "test/e2e/fixtures/ts-build/paged-principal.ddd",
       // money-inside-VO: Decimal/moneySchema imports key on the VO-registry-
       // aware deep money check (S9 follow-through) — pins the previously
       // ungated latent tsc break + the emitted field-wise VO equals().
@@ -268,7 +272,7 @@ describe.skipIf(!ENABLED)(
       }
     }, 300_000);
 
-    // Lifecycle stamping (capabilities.md) — `is auditable` on an
+    // Lifecycle stamping (capabilities.md) — `is timestamped, attributed` on an
     // `auth: required` node deployable.  node-persist-time-auditing relocated
     // stamping into the drizzle `save()` (db/audit-stamp.ts): the upsert wraps
     // its insert values in `stampInsert` and conflict `set` in `stampUpdate`,

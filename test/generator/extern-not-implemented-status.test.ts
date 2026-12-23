@@ -32,7 +32,7 @@ const WITH_EXTERN = `
 system ExternStatus {
   subdomain M {
     context C has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         riskScore: int
         operation flag(score: int) extern { precondition score >= 0 }

@@ -52,7 +52,7 @@ describe("multi-file project loader", () => {
       "orders.ddd": `
         import "./shared/money.ddd"
         context Orders {
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             total: Cost
           }
         }

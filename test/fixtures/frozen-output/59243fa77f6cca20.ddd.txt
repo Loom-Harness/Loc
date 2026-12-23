@@ -20,7 +20,7 @@ system WorkflowIf {
       event Followed { prov: Prov id, rank: int }
       event Pinged { prov: Prov id, rank: int }
 
-      aggregate Prov has crud {
+      aggregate Prov is optimisticallyConcurrent, has crud {
         rank: int
         bumps: int
         operation bump() { bumps := bumps + 1 }
@@ -28,7 +28,7 @@ system WorkflowIf {
         operation ping() { emit Pinged { prov: id, rank: rank } }
       }
 
-      aggregate Note has crud { text: string }
+      aggregate Note is optimisticallyConcurrent, has crud { text: string }
 
       criterion Ranked(min: int) of Prov = rank >= min
 

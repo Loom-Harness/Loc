@@ -194,7 +194,7 @@ export const ROWS_A: Record<string, SlotRow> = {
   "ImplementsDecl.cap": {
     resolves: "loom.unknown-capability",
     fixture: fx(
-      `system S { subdomain D { context C has handlers { aggregate Thing is Ghost has crud { name: string } } } }`,
+      `system S { subdomain D { context C has handlers { aggregate Thing is Ghost, optimisticallyConcurrent has crud { name: string } } } }`,
       "Ghost",
     ),
   },

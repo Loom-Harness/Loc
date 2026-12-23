@@ -1,7 +1,7 @@
 system SC {
   subdomain D {
     context Shop has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         contains shipment: Shipment?
         entity Shipment { carrier: string  trackingCode: string }

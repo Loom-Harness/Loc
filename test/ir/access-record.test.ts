@@ -5,10 +5,11 @@ import { accessRecord, switchLeavesHomeOrg } from "../../src/ir/plan/access-reco
 import type { LoomDiagnostic } from "../../src/ir/validate/checks/diagnostic.js";
 import { validateFrozenTargets } from "../../src/ir/validate/checks/frozen-target-checks.js";
 import { parseString } from "../_helpers/parse.js";
+import { systemsOf, theSystem } from "../_helpers/system-view.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // The access record is built in: a system whose registry rung lets a caller
-// switch into a foreign org carries `AccessRecord` in the registry's context,
+// switch into a foreign tenant carries `AccessRecord` in the registry's context,
 // with nothing declared.  Writing `is accessRecord` by hand is refused.
 
 const RUNG = `allow on Org when currentUser.role == support`;
@@ -57,9 +58,9 @@ async function parseCodes(source: string): Promise<string[]> {
     .filter((c) => c.startsWith("loom.access-record"));
 }
 
-describe("the access record is built in where a switch can leave the home org", () => {
+describe("the access record is built in where a switch can leave the home tenant", () => {
   it("the registry rung brings the built-in, with nothing declared", async () => {
-    const sys = (await enriched(system())).systems[0]!;
+    const sys = theSystem(await enriched(system()));
     const plan = accessRecord(sys);
     expect(plan?.aggregate.name).toBe("AccessRecord");
     expect(plan?.aggregate.builtin).toBe(true);
@@ -69,17 +70,17 @@ describe("the access record is built in where a switch can leave the home org", 
 
   it("a registry share that stays inside the floor brings none", async () => {
     const share = "allow read on Org as o where o.name == currentUser.role";
-    expect(accessRecord((await enriched(system({ rung: share }))).systems[0]!)).toBeUndefined();
+    expect(accessRecord(theSystem(await enriched(system({ rung: share }))))).toBeUndefined();
   });
 
   it("a registry whose reads stay in the caller's tree brings none", async () => {
-    const bare = (await enriched(system({ rung: false }))).systems[0]!;
+    const bare = theSystem(await enriched(system({ rung: false })));
     expect(accessRecord(bare)).toBeUndefined();
     expect(switchLeavesHomeOrg(bare)).toBe(false);
   });
 
-  it("carries the five fields, in the operating org", async () => {
-    const sys = (await enriched(system())).systems[0]!;
+  it("carries the five fields, in the operating tenant", async () => {
+    const sys = theSystem(await enriched(system()));
     const fields = accessRecord(sys)!.aggregate.fields.map((f) => f.name);
     expect(fields).toEqual(["tenantId", "actor", "reason", "firstSeen", "lastSeen", "count"]);
     expect(accessRecord(sys)!.aggregate.capabilities).toContain("tenantOwned");
@@ -96,7 +97,7 @@ describe("an access record on a frozen target", () => {
   async function refusals(platform: string): Promise<LoomDiagnostic[]> {
     const loom = await enriched(system({ platform }));
     const out: LoomDiagnostic[] = [];
-    for (const sys of loom.systems) validateFrozenTargets(sys, out);
+    for (const sys of systemsOf(loom)) validateFrozenTargets(sys, out);
     return out.filter((d) => d.message.includes("access record"));
   }
 

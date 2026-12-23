@@ -9,7 +9,7 @@
 // tables from this answer and every backend's writers address them by it, so
 // the DDL and the writers cannot disagree on where a row lands.
 
-import type { BoundedContextIR, SystemIR } from "../types/loom-ir.js";
+import type { BoundedContextIR, DeclaredSystemIR, SystemIR } from "../types/loom-ir.js";
 import { contextHasAuditedTarget } from "../util/audit-capability.js";
 import { contextsHaveProvenancedField } from "../util/prov-id.js";
 import { resolveContextSchema } from "../util/resolve-datasource.js";
@@ -34,7 +34,7 @@ export function historySchemas(
   const out: string[] = [];
   for (const c of contexts) {
     if (!keepsHistory(c, kind)) continue;
-    const schema = resolveContextSchema(c, sys as SystemIR);
+    const schema = resolveContextSchema(c, sys as DeclaredSystemIR);
     if (!out.includes(schema)) out.push(schema);
   }
   return out;

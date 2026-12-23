@@ -16,8 +16,9 @@
 // A construct the author wrote is never dropped here: phase ⑦ refuses it on a
 // frozen backend (`loom.target-frozen-unsupported`).
 
-import { contextForDeployable } from "../ir/enrich/builtin-hosting.js";
+import { contextForDeployable, onlyFrozenHosted } from "../ir/enrich/builtin-hosting.js";
 import { withoutBaseReadHandlers, withoutBaseReadRoutes } from "../ir/plan/base-reads.js";
+import { withChangeAuditAsAudited } from "../ir/plan/frozen-change-audit.js";
 import { withoutScaffoldedHandlers, withScaffoldedApiDerived } from "../ir/plan/frozen-scaffold.js";
 import {
   scaffoldedQueryRoutes,
@@ -37,9 +38,29 @@ export function contextForEmission<C extends BoundedContextIR>(
 ): C {
   const view = contextForDeployable(ctx, d);
   const emitted = isFrozen(d)
-    ? withoutScaffoldedHandlers(withoutScaffoldedQueryReads(view), apis)
+    ? withChangeAuditAsAudited(withoutScaffoldedHandlers(withoutScaffoldedQueryReads(view), apis))
     : view;
   return withoutBaseReadHandlers(emitted);
+}
+
+/** `sys` as its schema is derived: a context only frozen backends host keeps
+ *  the tables those backends write.  Its `tenancyViews` need no such step: a
+ *  system with several tenancies has no frozen backend (`tenancy:several@system`). */
+export function systemForSchema<
+  S extends {
+    readonly deployables: readonly { platform: string; contextNames: readonly string[] }[];
+    readonly subdomains: readonly { readonly contexts: readonly BoundedContextIR[] }[];
+  },
+>(sys: S): S {
+  return {
+    ...sys,
+    subdomains: sys.subdomains.map((s) => ({
+      ...s,
+      contexts: s.contexts.map((c) =>
+        onlyFrozenHosted(sys, c.name) ? withChangeAuditAsAudited(c) : c,
+      ),
+    })),
+  };
 }
 
 /** `sys` as deployable `d` emits it: its apis without the routes the base
@@ -56,6 +77,15 @@ export function systemForEmission<
 >(sys: S, d: Pick<DeployableIR, "platform">): S {
   const contexts = sys.subdomains.flatMap((s) => s.contexts);
   let changed = false;
+  const subdomains = sys.subdomains.map((s) => {
+    if (!isFrozen(d)) return s;
+    const lowered = s.contexts.map((c) => {
+      const view = withChangeAuditAsAudited(c);
+      changed ||= view !== c;
+      return view;
+    });
+    return { ...s, contexts: lowered };
+  });
   const apis = sys.apis.map((declared) => {
     const api = withoutBaseReadRoutes(declared, contexts);
     if (api !== declared) changed = true;
@@ -68,5 +98,5 @@ export function systemForEmission<
     changed = true;
     return derived;
   });
-  return changed ? { ...sys, apis } : sys;
+  return changed ? { ...sys, apis, subdomains } : sys;
 }

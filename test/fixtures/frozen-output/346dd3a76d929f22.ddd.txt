@@ -5,7 +5,7 @@ system Helpdesk {
   auth { enforcement: opt, provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Support {
     context Tickets has handlers {
-      aggregate Ticket has crud { subject: string }
+      aggregate Ticket is optimisticallyConcurrent, has crud { subject: string }
     }
   }
   storage primary { type: postgres }

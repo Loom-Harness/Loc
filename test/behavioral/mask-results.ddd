@@ -5,7 +5,7 @@ system MaskResults {
   subdomain Shop {
     permissions { unmask }
     context Catalog has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         cost: int? mask unless currentUser.permissions.contains(permissions.unmask)
         function bandOf(): string = (cost ?? 0) > 1000 ? "premium" : "basic"

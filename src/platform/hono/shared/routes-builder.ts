@@ -105,13 +105,8 @@ import {
   wireTypeInfo,
 } from "../../../ir/types/wire-types.js";
 import { type ApiOperationIR, relativeOpPath } from "../../../ir/util/api-surface.js";
-import { historySource } from "../../../ir/util/audit-history.js";
 import { bytesType } from "../../../ir/util/bytes-type.js";
-import {
-  canonicalCreate,
-  canonicalDestroy,
-  emitsRestCreate,
-} from "../../../ir/util/canonical-lifecycle.js";
+import { emitsRestCreate } from "../../../ir/util/canonical-lifecycle.js";
 import { partsChildrenFirst } from "../../../ir/util/containment-parent.js";
 import { existsReadAggregates } from "../../../ir/util/in-app-exists.js";
 import type { ClassifyContext, SingleFieldPattern } from "../../../ir/util/invariant-classify.js";
@@ -134,7 +129,7 @@ import { lowerFirst, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { blankTsLiterals, dropUnusedModuleDecls } from "../../../util/ts-scan.js";
 import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
-import { wireSchemaRef } from "./wire-schema-decls.js";
+import { voSchemaFields, wireSchemaRef } from "./wire-schema-decls.js";
 
 // ---------------------------------------------------------------------------
 // Hono routes file with OpenAPI annotations.
@@ -349,7 +344,6 @@ export function buildRoutesFile(
   agg: EnrichedAggregateIR,
   repo: RepositoryIR | undefined,
   ctx: EnrichedBoundedContextIR,
-  emitAudit = false,
   emitProvenance = false,
   // `persistence: mikroorm` — the audited / provenanced history flush runs on
   // the MikroORM EntityManager (`db.transactional` + `em.insert(<Row>, …)`)
@@ -363,26 +357,10 @@ export function buildRoutesFile(
    *  (`ownHandle`): the router's handle is taken through `onDatabase`. */
   database?: string,
 ): string {
-  // An audited public command action instruments its route handler with an
-  // `audit_records` insert; the schema table is only emitted when some
-  // action is audited, so the imports are gated on the same presence to keep
-  // "auditing off pays nothing".
-  const auditOps = emitAudit
-    ? agg.operations.filter((o) => o.audited && o.visibility === "public")
-    : [];
-  // Audited LIFECYCLE actions (`create(...) audited` / `destroy audited`).
-  // The canonical create/destroy drive the POST `/` and DELETE `/{id}`
-  // routes; an ES aggregate's create action is `agg.creates?.[0]`.  A named
-  // create has no route, so only the route-driving action's flag matters.
-  const auditedCreateAction =
-    agg.persistedAs === "eventLog" ? (agg.creates?.[0] ?? null) : (canonicalCreate(agg) ?? null);
-  const auditCreate = emitAudit && !!auditedCreateAction?.audited;
-  const auditDestroy = emitAudit && !!canonicalDestroy(agg)?.audited;
-  const fileHasAudit = auditOps.length > 0 || auditCreate || auditDestroy;
   // A provenanced write needs the same save+flush transaction: the
   // operation's `provenance_records` history rows must commit atomically
   // with the state change.  Detected by presence of a write-site (mirrors
-  // emitProvenance), so an op that's neither audited nor provenanced keeps
+  // emitProvenance), so an op that isn't provenanced keeps
   // the plain non-transactional handler.
   const provOps = emitProvenance
     ? agg.operations.filter((o) => o.visibility === "public" && opHasProvSite(o))
@@ -394,20 +372,15 @@ export function buildRoutesFile(
   // a (perpetually null) column and DTO key.
   // Only a root field can be provenanced (`loom.provenanced-part-field`).
   const fileHasProvField = emitProvenance && agg.fields.some((f) => f.provenanced);
-  // Either feature pulls in the transactional handler + its db/events/
+  // A provenanced write pulls in the transactional handler + its db/events/
   // schema/randomUUID imports.
-  const needsTx = fileHasAudit || fileHasProv;
+  const needsTx = fileHasProv;
   const existsReads = existsReadAggregates(agg);
-  // Entity history (docs/audit.md) — the read side of the trail those inserts
-  // write.  Driven by the enrichment-derived `historyFind` rather than by
-  // re-deriving "is this audited" here, so the read surface can never disagree
-  // with the gate/`ignoring` stance enrichment resolved.  `emitAudit` gates it
-  // too: a deployable with auditing off writes no rows, and a route serving an
-  // always-empty timeline reads as authoritative while saying nothing.
-  // A change-audited aggregate's trail is the built-in store's, written by its
-  // observers whatever `emitAudit` says.
-  const historyFind =
-    emitAudit || historySource(agg) === "audit-entries" ? repo?.historyFind : undefined;
+  // Entity history (docs/audit.md): a change-audited aggregate's trail is the
+  // built-in store's, written by its observers.  Driven by the
+  // enrichment-derived `historyFind`, so the read surface can never disagree
+  // with the gate/`ignoring` stance enrichment resolved.
+  const historyFind = repo?.historyFind;
   // Lifecycle stamps (audit / softDelete) do NOT touch the route handler:
   // stamping happens persist-time in the drizzle save() (db/audit-stamp.ts),
   // reading the principal from the ambient request context.
@@ -437,7 +410,7 @@ export function buildRoutesFile(
   lines.push(`import { recordDomainFault, recordDomainOperation } from "${obsModule("metrics")}";`);
   lines.push(`import { ${agg.name} } from "${aggregateModule(agg.name)}";`);
   lines.push(
-    // Audited / provenanced routes instantiate the repo inside a
+    // Provenanced routes instantiate the repo inside a
     // transaction (`new ${agg.name}Repository(tx, events)`), so the class
     // must be a value import there; otherwise it's only a parameter type.
     needsTx || existsReads.includes(agg.name)
@@ -503,20 +476,16 @@ export function buildRoutesFile(
   // route calls `aggregate.<op>(...)` like any other operation, so there is no
   // handler-registry import.
   if (needsTx) {
-    // Audited / provenanced operations write extra rows per successful
+    // Provenanced operations write extra rows per successful
     // invocation, inside the same transaction as the aggregate save.
     // Needs the schema tables (runtime value), a UUID, and the db/events
     // types for the transactional repo (mirrors the workflow routes' imports).
     lines.push(`import { randomUUID } from "node:crypto";`);
-    if (fileHasAudit) lines.push(`import { auditActor } from "${NODE_MODULES.auditActor}";`);
     if (usingMikro) {
       // MikroORM edition: `db` is the EntityManager and the history rows are
       // its Row entities (`em.insert(<Row>, …)`), so pull the entity classes +
       // the EntityManager type in place of the drizzle schema module.
-      const histRows = [
-        ...(fileHasAudit ? [HISTORY_ROWS_OF.audit] : []),
-        ...(fileHasProv || fileHasProvField ? [HISTORY_ROWS_OF.provenance] : []),
-      ];
+      const histRows = [...(fileHasProv || fileHasProvField ? [HISTORY_ROWS_OF.provenance] : [])];
       lines.push(`import { ${histRows.join(", ")} } from "${barrel("entities")}";`);
       lines.push(`import { requestContext } from "${obsModule("als")}";`);
       lines.push(
@@ -567,9 +536,9 @@ export function buildRoutesFile(
       ...emitWireSchema(
         `const ${vo.name}Schema`,
         `${vo.name}`,
-        vo.fields.map((f) => ({ name: f.name, base: zodFor(f.type) })),
+        voSchemaFields(vo),
         vo.invariants,
-        new Set(vo.fields.map((f) => f.name)),
+        new Set(voSchemaFields(vo).map((f) => f.name)),
         "exact",
       ),
     );
@@ -1048,6 +1017,18 @@ function pruneUnusedRouterDecls(src: string): string {
   const rest = blankTsLiterals(pruned.replace("(repo: ", "(_: "));
   return /(?<![\w$.])repo\b/.test(rest) ? pruned : pruned.replace(/(Routes\()repo: /, "$1_repo: ");
 }
+
+/** The PROVENANCED write path of an operation route, emitted once and
+ *  shared by the void-204 handler and the returning (`X or NotFound`) one.
+ *
+ *  Load, mutate, save, then flush the provenance history in ONE transaction (built on `db`, mirroring the workflow routes) so
+ *  the state change and its derived records commit or roll back atomically —
+ *  D-WRITE-TX's "state + provenance in one tx; dispatch after commit".
+ *
+ *  `capture: true` makes the transaction RETURN the operation's tagged result
+ *  (`db.transaction` / `em.transactional` both resolve to their callback's
+ *  value), binding it to `result` outside the transaction so the caller can
+ *  translate an error variant to ProblemDetails AFTER the commit.  That is the
 
 /** A find whose return type is a discriminated union — inline `A or B` or a
  *  reference to a named `payload Foo = …`.  Returns the DTO name + variants. */
@@ -1815,7 +1796,7 @@ export function tsMoneyEntry(k: UnionMoneyKey, recv: string): string {
   const access = `${recv}.${k.key}`;
   const wire =
     k.kind === "vo"
-      ? `{ ...${access}, ${k.fields.flatMap((f) => (f.money && tsNeedsEncode(f.money) ? [tsMoneyEntry(f.money, access)] : [])).join(", ")} }`
+      ? `{ ...${k.redacts ? `(${access} as unknown as { toJSON(): object }).toJSON()` : access}, ${k.fields.flatMap((f) => (f.money && tsNeedsEncode(f.money) ? [tsMoneyEntry(f.money, access)] : [])).join(", ")} }`
       : k.kind === "instant"
         ? tsInstantWire(access)
         : numericEncode(TS_NUMERIC, "money", "dto-map", access);

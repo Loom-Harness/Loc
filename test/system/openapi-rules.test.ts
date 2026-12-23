@@ -1,6 +1,6 @@
 // The model's rules in the reference OpenAPI document: each operation's
 // `x-rules` (owner rulings 661, 663, 667), `403` only where a gate exists, and
-// the `x-org-context` switch only where the model reads `organizationContext`
+// the `x-tenant-context` switch only where the model reads `currentTenant`
 // (ruling 664).  These are claims about the compiler's own artefact, so they
 // are asserted on the document.
 
@@ -16,6 +16,7 @@ import { serviceSlug } from "../../src/util/service-slug.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { systemsOf } from "../_helpers/system-view.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const CORPUS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/corpus");
@@ -44,7 +45,7 @@ const op = (doc: Doc, method: string, p: string): Op => {
 };
 
 const switchDeclared = (o: Op): boolean =>
-  (o.parameters ?? []).some((p) => p.$ref === "#/components/parameters/OrgContext");
+  (o.parameters ?? []).some((p) => p.$ref === "#/components/parameters/TenantContext");
 
 describe("x-rules on the exit fixture", () => {
   it("states the gate, the tenancy stance and the invariant of the gated operation", async () => {
@@ -105,7 +106,7 @@ describe("x-rules on the exit fixture", () => {
     expect(doc!.components.parameters).toBeUndefined();
   });
 
-  it("declares the switch, with its 403, where the model reads organizationContext", async () => {
+  it("declares the switch, with its 403, where the model reads currentTenant", async () => {
     const [doc] = await documents("org-context");
     const ops = Object.values(doc!.paths).flatMap((item) => Object.values(item));
     expect(ops.length).toBeGreaterThan(0);
@@ -182,7 +183,7 @@ describe("403 and x-rules.requires follow the plan's gates", () => {
       } catch {
         continue;
       }
-      for (const sys of model.systems) {
+      for (const sys of systemsOf(model)) {
         const docs = renderSystemOpenApi(sys);
         for (const d of sys.deployables) {
           const text = docs.get(serviceSlug(d.name));

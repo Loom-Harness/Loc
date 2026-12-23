@@ -35,7 +35,7 @@ system P {
   roles { admin }
   subdomain D {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }

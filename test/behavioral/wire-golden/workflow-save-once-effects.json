@@ -137,109 +137,16 @@
           "operationId": "<volatile:key>"
         },
         {
-          "action": "bump",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": 1,
-              "before": 0,
-              "field": "n"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "add",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": 11,
-              "before": 1,
-              "field": "n"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "reprice",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": {
-                "lineage": {
-                  "computedValue": 22,
-                  "inputs": [
-                    {
-                      "path": "n",
-                      "value": 11
-                    },
-                    {
-                      "path": "per",
-                      "value": 2
-                    }
-                  ],
-                  "snapshotId": "<volatile:key>",
-                  "target": {
-                    "field": "total",
-                    "type": "Counter"
-                  }
-                },
-                "value": 22
-              },
-              "before": {
-                "lineage": null,
-                "value": 0
-              },
-              "field": "total"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "bump",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": 12,
-              "before": 11,
-              "field": "n"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "add",
+          "action": "BumpAll",
           "actor": null,
           "at": "<timestamp>",
           "auditId": "<volatile:key>",
           "changes": [
             {
               "after": 112,
-              "before": 12,
+              "before": 0,
               "field": "n"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "reprice",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
+            },
             {
               "after": {
                 "lineage": {
@@ -263,25 +170,8 @@
                 "value": 336
               },
               "before": {
-                "lineage": {
-                  "computedValue": 22,
-                  "inputs": [
-                    {
-                      "path": "n",
-                      "value": 11
-                    },
-                    {
-                      "path": "per",
-                      "value": 2
-                    }
-                  ],
-                  "snapshotId": "<volatile:key>",
-                  "target": {
-                    "field": "total",
-                    "type": "Counter"
-                  }
-                },
-                "value": 22
+                "lineage": null,
+                "value": 0
               },
               "field": "total"
             }

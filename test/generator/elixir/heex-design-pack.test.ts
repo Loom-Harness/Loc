@@ -50,7 +50,7 @@ const API_ONLY = `
 system PackWireApi {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Customer {
+      aggregate Customer is optimisticallyConcurrent {
         name: string
       }
     }
