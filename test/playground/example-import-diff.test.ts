@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { examples } from "../../web/src/examples/index.js";
-import { exampleKeepPaths, filesDroppedByExample } from "../../web/src/workspace/example-import.js";
+import {
+  chainDroppedByExample,
+  exampleKeepPaths,
+  filesDroppedByExample,
+} from "../../web/src/workspace/example-import.js";
 
 // ---------------------------------------------------------------------------
 // Example-switch destructive diff (defect #19 of the 2026-07 review): picking
@@ -64,5 +68,22 @@ describe("filesDroppedByExample", () => {
     // Every companion is lost; main.ddd is overwritten, never deleted.
     expect(dropped).not.toContain("/workspace/main.ddd");
     expect(dropped).toHaveLength(existing.length - 1);
+  });
+});
+
+describe("chainDroppedByExample", () => {
+  const chain = [
+    "/workspace/migrations/contexts/A/0002.json",
+    "/workspace/migrations/contexts/A/0001.json",
+  ];
+  const sources = new Map([["/workspace/main.ddd", "a"]]);
+
+  it("drops the chain when the import changes the model", () => {
+    expect(chainDroppedByExample(sources, chain, "b")).toEqual([...chain].sort());
+    expect(chainDroppedByExample(sources, chain, "a", { "money.ddd": "m" })).toHaveLength(2);
+  });
+
+  it("keeps the chain when the import writes the same sources back", () => {
+    expect(chainDroppedByExample(sources, chain, "a")).toEqual([]);
   });
 });

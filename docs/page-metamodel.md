@@ -30,7 +30,7 @@ plus Phoenix LiveView on `platform: elixir`.
 Three rules:
 
 1. **Closed and minimal.** A small declaration vocabulary and a closed
-   primitive library (56 primitives + 2 sub-elements).  Extension happens at
+   primitive library (plus its sub-elements).  Extension happens at
    the edges — user `component`s, `extern` components/functions, and the macro
    API — never by adding primitives.
 2. **Reuse the existing IR for typing.** Data sources resolve to repository
@@ -944,7 +944,7 @@ The trigger stays disabled until the probe answers `allowed`.
 
 ## 9. Builtin component library — closed
 
-The set is **closed**: 56 top-level primitives (`WALKER_LAYOUT_PRIMITIVES`) plus
+The set is **closed**: the top-level primitives (`WALKER_LAYOUT_PRIMITIVES`) plus
 two sub-elements (`Tab`, `Column`), all declared in
 `src/util/walker-primitive-names.ts` and dispatched from
 `src/generator/_walker/registry.ts`.  Users compose them into their own
@@ -1640,7 +1640,7 @@ point).
   `persist: local` / `session` cover the storage cases (§6).
 - **Multi-step named flows.** *Still open, and still a non-goal.*  `state` +
   `match` + named `action`s cover the wizard cases (§12); no `flow` keyword.
-- **User-extensible component library.** *Partly resolved.*  The 56 walker
+- **User-extensible component library.** *Partly resolved.*  The walker
   primitives stay closed, but the extension points around them shipped: user
   `component`s, `component X(…) extern from "<path>"` for hand-written render
   code, `function … extern` for hand-written logic, and the macro-authoring API

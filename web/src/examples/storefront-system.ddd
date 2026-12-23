@@ -206,7 +206,7 @@ system StorefrontSystem {
           )
           order.addLine(productId, unitPrice, qty)
           order.confirm()
-          wallet.debit(unitPrice)
+          wallet.debit(Money { amount: unitPrice.amount * qty, currency: unitPrice.currency })
         }
       }
     }
@@ -400,6 +400,27 @@ system StorefrontSystem {
     let noOrders = api.orders.all()
     expect(noOrders.items.length).toBe(0)
     expect(noOrders.total).toBe(0)
+  }
+
+  // Last: the checkout's order stays behind, and the blocks above count rows.
+  test e2e "checkout charges the wallet for every unit" against api {
+    let cust = api.customers.create({ name: "Three Units", email: "three@acme.test" })
+    let prod = api.products.create({ sku: "WIDGET-3", price: { amount: money("5.00"), currency: "USD" } })
+    let wallet = api.wallets.create({
+      ownerId: cust.id,
+      status: "Open",
+      balance: { amount: money("50.0"), currency: "USD" },
+      openedAt: "2024-01-01T00:00:00Z"
+    })
+    api.checkout.run({
+      customerId: cust.id,
+      walletId: wallet.id,
+      productId: prod.id,
+      unitPrice: { amount: money("5.00"), currency: "USD" },
+      qty: 3
+    })
+    let charged = api.wallets.getById(wallet)
+    expect(charged.balance.amount).toBe("35.0000")
   }
 }
 
