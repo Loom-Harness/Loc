@@ -403,7 +403,7 @@ export default defineMacro({
       queryProjection(
         feedRow,
         [
-          field("org", idRef(registry)),
+          field("tenant", idRef(registry)),
           field("name", primType("string", { optional: true })),
           field("role", primType("string")),
         ],
@@ -425,7 +425,7 @@ export default defineMacro({
         },
         [{ aggregate: registry, alias: "o", on: memberAccess(nameRef("m"), "tenantId") }],
         [
-          { field: "org", expr: memberAccess(nameRef("m"), "tenantId") },
+          { field: "tenant", expr: memberAccess(nameRef("m"), "tenantId") },
           { field: "name", expr: memberAccess(nameRef("o"), registryLabelField(host, registry)) },
           { field: "role", expr: memberAccess(nameRef("m"), "role") },
         ],

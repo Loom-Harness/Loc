@@ -148,7 +148,7 @@ export function OrgSwitch() {
   const everyone = ${others}();
   const found = ${others}(search || undefined);
   const rows = memberships.data ?? [];
-  const mineIds = new Set(rows.map((m) => String(m.org)));
+  const mineIds = new Set(rows.map((m) => String(m.tenant)));
   const support = (found.data?.items ?? []).filter((o) => !mineIds.has(String(o.id)));
   // A tenant outside \`mine\`: the registry answers more rows than memberships.
   const hasSupport = (everyone.data?.total ?? 0) > mineIds.size;
@@ -181,17 +181,17 @@ export function OrgSwitch() {
           className="absolute right-0 z-50 mt-1 w-72 rounded border bg-background p-2 shadow"
           data-testid="org-switch-panel"
         >
-          <p className="font-medium">${text("yourTenants", "Your orgs")}</p>
+          <p className="font-medium">${text("yourTenants", "Your tenants")}</p>
           {rows.map((m) => (
             <button
-              key={String(m.org)}
+              key={String(m.tenant)}
               type="button"
               className={BUTTON}
               data-testid="org-switch-mine"
-              aria-current={choice?.tenant === String(m.org) ? "true" : undefined}
-              onClick={() => enter({ tenant: String(m.org), label: m.name ?? String(m.org) })}
+              aria-current={choice?.tenant === String(m.tenant) ? "true" : undefined}
+              onClick={() => enter({ tenant: String(m.tenant), label: m.name ?? String(m.tenant) })}
             >
-              {m.name ?? String(m.org)} <span className="opacity-60">{m.role}</span>
+              {m.name ?? String(m.tenant)} <span className="opacity-60">{m.role}</span>
             </button>
           ))}
           {hasSupport ? (

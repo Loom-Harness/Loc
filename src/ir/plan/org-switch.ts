@@ -74,7 +74,7 @@ const pagedElementOf = (t: TypeIR | undefined): string | undefined =>
     : undefined;
 
 /** The fields of one "Your tenants" row. */
-const FEED_ROW_FIELDS = ["org", "name", "role"] as const;
+const FEED_ROW_FIELDS = ["tenant", "name", "role"] as const;
 
 /** Whether the declaration `name` (a projection or a response record) declares
  *  every field of `fields`. */
@@ -131,7 +131,7 @@ export function planOrgSwitch(
   const mine = opRef(orgSwitchOperand(call, "mine"), "route");
   const row = elementOf(mine?.pageApiOp.responseType);
   if (!mine || row === undefined || !hasFields(sys, row, FEED_ROW_FIELDS))
-    return bad("mine", "a GET route answering a list of rows with `org`, `name` and `role`");
+    return bad("mine", "a GET route answering a list of rows with `tenant`, `name` and `role`");
   const others = opRef(orgSwitchOperand(call, "others"), "route");
   const search = others?.pageApiOp.params.find((p) => p.location === "query");
   if (!others || pagedElementOf(others.pageApiOp.responseType) !== registry || !search)

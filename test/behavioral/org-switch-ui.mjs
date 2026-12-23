@@ -70,7 +70,7 @@ export async function orgSwitchProbe(open, origin) {
     await page.getByTestId("org-switch-mine").nth(1).waitFor();
     const mine = await names(page, "org-switch-mine");
     // Exactly her own two: no one else's membership is listed.
-    if (mine.slice().sort().join() !== "Acme,Globex") fail(`ann: "Your orgs" lists ${mine}`);
+    if (mine.slice().sort().join() !== "Acme,Globex") fail(`ann: "Your tenants" lists ${mine}`);
     if ((await page.getByTestId("org-switch-support").count()) !== 0) fail("ann: a support section is shown");
     // A link to a link-only route names no tenant before one is chosen.
     const where = async () => {
@@ -110,7 +110,7 @@ export async function orgSwitchProbe(open, origin) {
     await page.getByTestId("org-switch-support").waitFor();
     await page.getByTestId("org-switch-other").first().waitFor();
     const before = await names(page, "org-switch-other");
-    if (before.includes("Support")) fail(`sam: a tenant of "Your orgs" is offered as support: ${before}`);
+    if (before.includes("Support")) fail(`sam: a tenant of "Your tenants" is offered as support: ${before}`);
     await page.getByTestId("org-switch-search").fill("glo");
     for (let i = 0; i < 40; i++) {
       if ((await names(page, "org-switch-other")).join() === "Globex") break;
