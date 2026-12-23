@@ -3556,6 +3556,7 @@ function emitHandlerFn(
   let thisName = "this";
   if (persisted) {
     const load = stateHelper("load", wf);
+    const stateType = `${DOMAIN_NAMES.ts.type(wf.name)}State`;
     out.push(
       `  const __key = ${renderOrderKey(workflowOrderKey(wf, correlation, paramName) as ListenerOrderKey, noParams)};`,
     );
@@ -3575,16 +3576,16 @@ function emitHandlerFn(
         out.push(`  const __found = await ${load}(db, __key${tenantArg});`);
         out.push(...continueInstance("__found", started, wf, eventName, paramName));
         if (tenantArg) out.push(`  if (${legacy}) {`, `    ${unresumed}`, `  }`);
-        out.push(`  const state: ${T}State = ${allocateLiteral(wf, ctx)};`);
+        out.push(`  const state: ${stateType} = ${allocateLiteral(wf, ctx)};`);
       } else if (tenantArg) {
         out.push(`  const __found = await ${load}(db, __key${tenantArg});`);
         out.push(`  if (!__found && (${legacy})) {`);
         out.push(`    ${unresumed}`);
         out.push(`  }`);
-        out.push(`  const state: ${T}State = __found ?? ${allocateLiteral(wf, ctx)};`);
+        out.push(`  const state: ${stateType} = __found ?? ${allocateLiteral(wf, ctx)};`);
       } else {
         out.push(
-          `  const state: ${T}State = (await ${load}(db, __key)) ?? ${allocateLiteral(wf, ctx)};`,
+          `  const state: ${stateType} = (await ${load}(db, __key)) ?? ${allocateLiteral(wf, ctx)};`,
         );
       }
     } else {
