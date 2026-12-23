@@ -496,6 +496,16 @@ describe("what a probe sends to a server that is right", async () => {
     expect(p.steps.map((s) => s.path)).toEqual(p.steps.map(() => "/api/ranking?grade=1"));
   });
 
+  // Without `min` the read answers 422, and the scan would pass on nothing.
+  it("fills the query parameters a leak scan's read requires", async () => {
+    const p = (await probesFor("projection-abstract-base")).probes.find(
+      (x) => x.rule.kind === "tenancy" && x.entry === "GET /api/projections/dear_units",
+    )!;
+    expect(p.steps.filter((s) => s.role === "attack").map((s) => s.path)).toEqual([
+      "/api/projections/dear_units?min=1",
+    ]);
+  });
+
   it("seeds a row the aggregate's own filter shows", async () => {
     const p = (await probesFor("criterion-filter")).probes.find(
       (x) => x.rule.kind === "merge-patch",
