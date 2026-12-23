@@ -927,6 +927,11 @@ provenance.ddd d/ordering-api/routes.ts repository ordering/order.repository
 python-reserved-words.ddd d/sales-api/routes.ts host-schema host/schema
 python-reserved-words.ddd d/sales-api/routes.ts repository things/thing.repository
 python-reserved-words.ddd d/sales-api/thing.routes.ts repository things/thing.repository
+query-send.ddd d/shop-api/order.routes.ts repository sales/order.repository
+query-send.ddd d/shop-api/product.routes.ts repository catalog/product.repository
+query-send.ddd d/shop-api/routes.ts host-schema host/schema
+query-send.ddd d/shop-api/routes.ts repository catalog/product.repository
+query-send.ddd d/shop-api/routes.ts repository sales/order.repository
 reactor-failure-order.ddd d/desk-api/routes.ts host-schema host/schema
 reactor-failure-order.ddd d/desk-api/routes.ts repository desk/survey.repository
 reactor-failure-order.ddd d/desk-api/routes.ts repository desk/ticket.repository

@@ -4297,6 +4297,15 @@ system P {
 published enum CurrencyCode { EUR, USD }
 system P { context Orders { aggregate Order has crud { c: CurrencyCode } } }`,
   // A context calling `stats()` that declares its own `QueueStats`.
+  "loom.query-send-cycle": sendModel(`send Release { qty: 1 }`).replace(
+    "commandHandler ReleaseHandler(cmd: Release) { }",
+    `commandHandler ReleaseHandler(cmd: Release) { }
+      query Loop { n: int }
+      queryHandler LoopHandler(q: Loop): int {
+        let n = send Loop { n: q.n }
+        return n
+      }`,
+  ),
   "loom.queue-stats-name-reserved": `
 system S {
   user { id: string  role: string }

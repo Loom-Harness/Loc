@@ -5,6 +5,7 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.query-send-cycle": "13-workflows.md#send",
   "loom.instance-read-placement": "13-workflows.md#body-vocabulary",
   "loom.instance-read-unobservable": "13-workflows.md#body-vocabulary",
   "loom.projection-row-ruled-source": "../auth.md#row-rules-leaving-the-aggregate",

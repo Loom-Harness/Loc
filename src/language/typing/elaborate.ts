@@ -195,8 +195,10 @@ import {
   isWorkflow,
   isWorkflowCreateDecl,
   type PayloadDecl,
+  type SendRhs,
 } from "../generated/ast.js";
 import { resolvePageLink } from "../page-link.js";
+import { sendAnswer } from "../send-result.js";
 import { stdFunction } from "../stdlib.js";
 import type { DeclIndex } from "./decl-index.js";
 import {
@@ -597,13 +599,15 @@ export class Elaborator {
       if (isLetStmt(n)) {
         // A declared type is the binding's type; the value is checked against
         // it by the validator (`loom.let-type-mismatch`).
-        // A `let` bound to a `send` has no expression here: its type is the
-        // sent record's handler result, resolved in lowering.
+        // A `let` bound to a `send` has no expression: its type is the sent
+        // record's handler result (`sendAnswer`).
         const t = n.type
           ? this.resolveType(n.type, block)
           : n.expr
             ? (this.types.get(n.expr) ?? Ty.unknown("no-rule"))
-            : Ty.unknown("no-rule");
+            : n.send
+              ? this.sendResultTy(n.send, block)
+              : Ty.unknown("no-rule");
         block.bind(n.name, t, n, "let");
       }
     }
@@ -771,6 +775,20 @@ export class Elaborator {
   }
 
   // ---- types ------------------------------------------------------------
+
+  /** The type of a sent record's answer, resolved in the record's context. */
+  private sendResultTy(send: SendRhs, scope: Scope): Ty {
+    const ctx = send.target.context?.ref ?? scope.frame.ctx;
+    const answer = ctx ? sendAnswer(ctx, send.target.record) : undefined;
+    if (!ctx || !answer) return Ty.unknown("no-rule");
+    const inCtx = scope.child({ ctx });
+    if (answer.kind === "declared") return this.resolveType(answer.type, inCtx);
+    const ids = answer.workflow.members
+      .filter(isProperty)
+      .map((p) => this.resolveType(p.type, inCtx))
+      .filter((t) => t.kind === "id");
+    return ids.length === 1 ? ids[0]! : Ty.unknown("no-rule");
+  }
 
   resolveType(t: TypeRef | undefined, scope: Scope | undefined): Ty {
     if (!t) return Ty.unknown("unresolved-type");
