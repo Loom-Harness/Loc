@@ -35,6 +35,7 @@ system ApiScopeByRoutes {
   }
   api ShopApi {
     httpStatus OutOfStock -> 409
+    httpStatus CreateItemCommand -> 201
     route POST "/reserve/{id}" send Sales.ReserveCommand
     route POST "/items" send Sales.CreateItemCommand
     route GET "/items" -> Sales.ListItems
