@@ -233,4 +233,71 @@ system Acme {
       expect(contextHasOutbox(ctxOf(frozen), frozen.systems[0])).toBe(false);
     });
   });
+  // Row 962 (docs/target-language.md section 5): an event carried only by
+  // `retention: ephemeral` channels has at-most-once listeners, server-side
+  // ones included; while any carrying channel is durable they stay durable.
+  describe("a listener of an event a channel carries", () => {
+    const carriedSource = (channels: string) => `
+system Acme {
+  subdomain Sales {
+    context Orders {
+      aggregate Order has crud {
+        status: string
+        operation place() {
+          precondition status == "Draft"
+          status := "Placed"
+          emit OrderPlaced { order: id }
+        }
+      }
+      event OrderPlaced { order: Order id }
+${channels}
+      aggregate Shipment has crud {
+        orderRef: Order id
+        status: string
+      }
+      workflow Fulfil {
+        orderId: Order id
+        create(p: OrderPlaced) by p.order {
+          let s = Shipment.create(orderRef: p.order, status: "Pending")
+        }
+      }
+    }
+  }
+  storage primary { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: primary }
+  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] port: 3000  serves: none }
+}
+`;
+
+    async function planWith(channels: string) {
+      const loom = await buildLoomModel(carriedSource(channels));
+      const sys = loom.systems[0] as EnrichedSystemIR;
+      const contexts = sys.subdomains.flatMap((d) => d.contexts);
+      return { plan: channelPlan(contexts, { deployable: sys.deployables[0], sys }), sys };
+    }
+
+    it("is at-most-once when only ephemeral channels carry it", async () => {
+      const { plan, sys } = await planWith(`
+      channel Live { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
+      channel Feed { carries: OrderPlaced  delivery: queue  retention: ephemeral }`);
+      expect(eventRoute(plan, "OrderPlaced")).toBe("inline-local");
+      expect(plan.listenerDurable.size).toBe(0);
+      expect(plan.hostedDurable.size).toBe(0);
+      expect(plan.hasOutbox).toBe(false);
+      expect(plan.dedupedEvents.size).toBe(0);
+      const ctx = sys.subdomains[0].contexts[0];
+      expect(contextHasOutbox(ctx, sys)).toBe(false);
+    });
+
+    it("stays durable while a durable channel also carries it", async () => {
+      for (const retention of ["work", "log"]) {
+        const { plan } = await planWith(`
+      channel Live { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
+      channel Feed { carries: OrderPlaced  delivery: queue  retention: ${retention} }`);
+        expect(eventRoute(plan, "OrderPlaced"), retention).toBe("outbox-local");
+        expect([...plan.hostedDurable], retention).toEqual(["OrderPlaced"]);
+        expect([...plan.dedupedEvents], retention).toEqual(["OrderPlaced"]);
+      }
+    });
+  });
 });
