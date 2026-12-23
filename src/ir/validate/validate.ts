@@ -232,6 +232,7 @@ export { firstNonQueryableNode } from "./checks/shared.js";
 
 import { inLanguageOf } from "../../util/naming.js";
 import { validateCreatePosition } from "./checks/create-position-checks.js";
+import { validateInstanceViews } from "./checks/instance-view-checks.js";
 import { validateLoweringViolations } from "./checks/lowering-checks.js";
 import { validatePageCalls } from "./checks/page-call-checks.js";
 import { validateUnlinkedPages } from "./checks/page-unlinked.js";
@@ -358,6 +359,7 @@ function validateLoomModelIn(
     // is refused here rather than failing on a generated page.
     validateUiReadsServed(sys, diags);
     validatePageCalls(sys, diags);
+    validateInstanceViews(sys, diags);
     validateUnlinkedPages(sys, diags);
     // Every construct × position a deployable's target cannot render, read off
     // the capability table (`src/util/target-capabilities.ts`).

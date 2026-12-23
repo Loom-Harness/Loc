@@ -45,7 +45,8 @@ export const messages = {
   "loom.api-call-unknown-operation": (p: { site: unknown; api: unknown; operation: unknown }) =>
     `${p.site} calls \`${p.api}.${p.operation}(…)\`, and api '${p.api}' routes no operation named ` +
     `'${p.operation}'.  A page names an operation by its operationId (\`shipOrder\`, \`getOrderById\`, ` +
-    `\`canShipOrder\`); check the spelling, or route the operation in the api.`,
+    `\`canShipOrder\`); check the spelling, or route the operation in the api (\`has routes(of: …)\` writes every ` +
+    `route of a subdomain).`,
   "loom.api-call-unknown-operation#list-read": (p: {
     site: unknown;
     api: unknown;
@@ -517,7 +518,7 @@ export const messages = {
     verb: unknown;
     apiName: unknown;
   }) =>
-    `${p.location}: '${p.resourceName}.${p.verb}(...)' — '${p.resourceName}' is bound to the in-system api '${p.apiName}', so its client is derived from that api's operations and has no raw '${p.verb}' verb.  Call one of the operations of '${p.apiName}' by its id instead (e.g. '${p.resourceName}.<operationId>(...)'), or bind the resource to a 'storage' (an external HTTP endpoint) to call it by raw verb.`,
+    `${p.location}: '${p.resourceName}.${p.verb}(...)' — '${p.resourceName}' is bound to the in-system api '${p.apiName}', so its client is derived from that api's operations and has no raw '${p.verb}' verb (an api has the operations it routes; \`has routes(of: …)\` writes every route of a subdomain).  Call one of the operations of '${p.apiName}' by its id instead (e.g. '${p.resourceName}.<operationId>(...)'), or bind the resource to a 'storage' (an external HTTP endpoint) to call it by raw verb.`,
   "loom.resource-verb-invalid#list-read": (p: {
     location: unknown;
     resourceName: unknown;
