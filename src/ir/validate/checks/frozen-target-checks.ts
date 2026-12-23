@@ -771,12 +771,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
   },
   "expr:paramTerm@query": {
     label: "a query condition that reads only parameters (`type == null`)",
-    backend: (ctx) =>
-      ctx.repositories.flatMap((r) =>
+    backend: (ctx) => [
+      ...ctx.repositories.flatMap((r) =>
         r.finds
           .filter((f) => f.filter && hasParamTerm(f.filter))
           .map((f) => ({ what: `find '${f.name}'`, source: `${ctx.name}/${r.name}.${f.name}` })),
       ),
+      // A criterion passed to `all` / `find` reads as a retrieval.
+      ...ctx.retrievals
+        .filter((r) => hasParamTerm(r.where))
+        .map((r) => ({ what: `retrieval '${r.name}'`, source: `${ctx.name}/${r.name}` })),
+    ],
   },
   "policy:registryRung@context": {
     label: "the registry rung (`allow on <Registry> when …`)",
