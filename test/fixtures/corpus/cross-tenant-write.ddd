@@ -34,12 +34,19 @@ system CrossTenantWrite {
         for j in js { with organizationContext.org = org { j.close() } }
         return 1
       }
+      // The same for a row narrowed from a local that holds the read.
+      commandHandler CloseFoundAs(c: string, org: string): int {
+        let found = Job.find(ByCode(c)) ignoring tenantOwned
+        if let j = found { with organizationContext.org = org { j.close() } }
+        return 1
+      }
     }
   }
 
   api DeskApi has routes(of: Core) {
     route POST "/close_everywhere" -> Desk.CloseEverywhere
     route POST "/close_as" -> Desk.CloseAs
+    route POST "/close_found_as" -> Desk.CloseFoundAs
   }
   storage primary { type: postgres }
   resource deskState { for: Desk, kind: state, use: primary }
@@ -66,6 +73,13 @@ system CrossTenantWrite {
     as { id: "gus", tenantId: "globex", role: "clerk" }
     expect(api.jobs.getById(g).closed).toBe(false)
 
+    // The same for the row a local held: a wrong org writes nothing of it.
+    let s = api.jobs.create({ code: "solo" })
+    expect(api.desk.closeFoundAs("solo", "acme")).toThrow(403)
+    expect(api.jobs.getById(s).closed).toBe(false)
+    api.desk.closeFoundAs("solo", "globex")
+    expect(api.jobs.getById(s).closed).toBe(true)
+
     // Each row in its own org.
     as { id: "ann", tenantId: "acme", role: "clerk" }
     api.desk.closeEverywhere("x")
@@ -74,7 +88,7 @@ system CrossTenantWrite {
     expect(api.jobs.getById(g).closed).toBe(true)
 
     // The scoped routes keep to the caller's own tenant.
-    expect(api.jobs.all().total).toBe(1)
+    expect(api.jobs.all().total).toBe(2)
     expect(api.jobs.close(a)).toThrow(404)
   }
 }

@@ -473,6 +473,21 @@ export const UNCALLED_PINS: Record<string, Record<string, string>> = {
   // Pins for a non-corpus case (`systems/…`, `broad/…`) go here; a corpus
   // fixture's go in its sidecar.
   "systems/ledger": { "route:GET /api/accounts/{id}/events": R.eventStream },
+  "broad/paged-principal": {
+    "route:GET /api/requests/{id}": R.getById,
+    "route:POST /api/requests/{id}/update": R.crudishUpdate,
+    "route:DELETE /api/requests/{id}": R.destroy,
+    "route:GET /api/requests": R.autoFindAll,
+  },
+  "broad/policy-read-through-service": {
+    "route:POST /api/accounts/{id}/update": R.crudishUpdate,
+    "route:DELETE /api/accounts/{id}": R.destroy,
+    "route:GET /api/notes/{id}": R.getById,
+    "route:POST /api/notes": R.create,
+    "route:POST /api/notes/{id}/update": R.crudishUpdate,
+    "route:DELETE /api/notes/{id}": R.destroy,
+    "route:GET /api/notes": R.autoFindAll,
+  },
   "broad/node-data-safety": {
     "route:GET /api/profiles/{id}": R.getById,
     "route:POST /api/profiles/{id}/update": R.crudishUpdate,
@@ -533,6 +548,7 @@ export const UNCALLED_PINS: Record<string, Record<string, string>> = {
 export const UNATTRIBUTED_CALLS: Record<string, readonly string[]> = {
   // Calls for a non-corpus case go here; a corpus fixture's go in its sidecar.
   // A workflow run: the derivation does not cover that route class.
+  "broad/policy-read-through-service": ["api.openNote.run (no such aggregate)"],
   "broad/storefront-system": ["api.checkout.run (no such aggregate)"],
   "broad/names-as-written": ["api.restock.run (no such aggregate)"],
   ...Object.fromEntries(

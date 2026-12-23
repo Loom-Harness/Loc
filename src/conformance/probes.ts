@@ -1291,7 +1291,9 @@ class Generator {
       params.length === 0
         ? [path]
         : fills.map((v) => params.reduce((p, n) => p.replace(`{${n}}`, v), path));
-    for (const p of attacks) {
+    // Without its required query a read answers 422, which leaks nothing and
+    // proves nothing.
+    for (const p of attacks.map((x) => this.withQuery(entry, x))) {
       steps.push({
         role: "attack",
         as: { principal: "B" },
