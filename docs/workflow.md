@@ -910,7 +910,7 @@ How each backend gets there:
 | node | after the repository's transaction commits | `createInProcessDispatcher(db, { isolateReactorFailures: true })` on the request path; each handler is caught on its own and runs in its own transaction |
 | .NET | after `SaveChangesAsync` | `InProcessDomainEventDispatcher` catches by default and detaches the EF changes the failed reaction staged; each handler runs through `IUnitOfWork.RunInTransactionAsync` (the scope's open transaction, else its own) |
 | elixir | after the op's `Repo.update` | the request path calls `<Ctx>.Dispatcher.AfterCommit` (rescue + catch); each handler runs in `Repo.transaction`, so its saga row rolls back with it |
-| java | `@TransactionalEventListener(AFTER_COMMIT)` | `<Ctx>Dispatcher.ReactorListener` runs each handler in its own `REQUIRES_NEW` transaction |
+| java | `@TransactionalEventListener(AFTER_COMMIT)` | `<Ctx>EventListener.AfterCommitListener` runs each handler in its own `REQUIRES_NEW` transaction |
 | python | after the request transaction commits (`PostCommitDispatcher` queues it on the request's post-commit list) | the deferred work runs in a fresh transaction on the same session; each reaction runs in a SAVEPOINT (`session.begin_nested()`) |
 
 **No inline retry.** A reaction's side effects, such as an email already sent,

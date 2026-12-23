@@ -1017,7 +1017,7 @@ Per deployable it emits:
 | API | `@RestController` per aggregate (`POST /` 201 `{id}`+Location, `GET /{id}`, `GET /`, `POST /{id}/<op_snake>` 204, `GET /<find_snake>`, `DELETE /{id}`), DTO records in `wireShape` order (money/datetime as strings), wire validators from the shared invariant classifier → 422 RFC 7807 with `errors[]`, `@RestControllerAdvice` (400/403/404/422/500 problem+json — 400 only for a malformed body, the domain floor is 422), springdoc `/openapi.json` built from source metadata only (`@ApiResponse` success + RFC 7807 error responses per method, `@Schema(enumAsRef)` enums, `@Schema(requiredProperties)` records, named empty request bodies for param-less ops, `Workflow` operationId suffixes via `@Operation`) |
 | Auth | `auth: required` + `user {}` → typed `User` record, `UserVerifier` boundary + the dev stub (no `auth { oidc }`; on only under `DEV_AUTH=1`), 401 filter, ThreadLocal accessor; `currentUser` threads into ops as a trailing parameter |
 | Workflows | `POST /workflows/<snake>` via a per-context `@Service` (loops over `Repo.all(...)` retrievals incl. the call-site `page:` tuple, workflow-level `emit` logging the `domain_event` envelope) |
-| Retrievals / criteria | reified criteria → `<Agg>Criteria` `Specification<T>` factories (java consumes `CriterionIR` directly — the first backend to); `run<Name>` port methods: an exact-criterion-ref retrieval rides `JpaSpecificationExecutor.findAll(spec, Sort)`, composed `where`s fall back to `@Query` JPQL with `order by`; paged runs via the `OffsetLimitPageRequest` Pageable |
+| Retrievals / criteria | reified criteria → `<Agg>Criteria` `Specification<T>` factories (java consumes `CriterionIR` directly — the first backend to); `find<Name>` port methods: an exact-criterion-ref retrieval rides `JpaSpecificationExecutor.findAll(spec, Sort)`, composed `where`s fall back to `@Query` JPQL with `order by`; paged runs via the `OffsetLimitPageRequest` Pageable |
 | Paged list read | the implicit `T paged` list read → `Paged<T>` envelope over Spring Data `Pageable` (1-based, `page=1&pageSize=20` defaults) |
 | Exception-less returns | `operation f(): X or NotFound` → sealed domain union + variant records, Jackson-polymorphic `<U>Response` wire DTO (`type` tag), controller switch: error variants → RFC-7807 `ProblemDetail` at their mapped status, success → 200 |
 | Inheritance | TPC via `@MappedSuperclass`; TPH (`sharedTable`) via JPA `SINGLE_TABLE` — the base owns the shared table + `@DiscriminatorColumn("kind")`, concretes carry `@DiscriminatorValue` and share the base `<Base>Id` |
@@ -1192,8 +1192,8 @@ backing field `private _assertInvariants: string` duplicated the method, and
 python's backing field `self._assert_invariants` overwrote the method (a
 `TypeError` on the first invariant check).  On all three the helper now steps
 aside — `AssertInvariants_` / `_assertInvariants_` / `_assert_invariants_` —
-**only** when a member takes its name.  Java (`_assertInvariants` beside the
-field `assertInvariants`) and Elixir (functions and struct keys are separate
+**only** when a member takes its name.  Java (a method and a field
+are separate namespaces, and a helper whose name the model declares is numbered) and Elixir (functions and struct keys are separate
 namespaces) never collided.  Pinned by the `python-reserved-words` corpus row
 (every compile tier + the wire-golden differential) and
 `test/generator/target-reserved-member-names.test.ts`.

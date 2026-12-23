@@ -173,23 +173,23 @@ foreach (var __lin in __prov)
 // orders/domain/Order.java — reprice(...)
 this.quantity = qty;
 this.unitPrice = price;
-var __prov_4 = java.util.List.<ProvInput>of(new ProvInput("qty", qty), new ProvInput("price", price), new ProvInput("discount", this.discount));
+var ruleInputs = java.util.List.<ProvInput>of(new ProvInput("qty", qty), new ProvInput("price", price), new ProvInput("discount", this.discount));
 this.total = qty * price - this.discount;
-var __lin_4 = new ProvLineage("13d60464", new ProvTarget("Order", "total"), __prov_4, this.total);
-this.totalProvenance = __lin_4;
-this._provTraces.add(__lin_4);
+var lineage = new ProvLineage("13d60464", new ProvTarget("Order", "total"), ruleInputs, this.total);
+this.totalProvenance = lineage;
+this.provTraces.add(lineage);
 ```
 ```java
 // orders/persistence/OrderRepositoryImpl.java — save(...) drains into ProvenanceRecordRepository
-var __prov = aggregate.drainProv();
-for (var __lin : __prov) {
+var ruleInputs = aggregate.drainProv();
+for (var lineage : ruleInputs) {
     provenanceRecords.save(new ProvenanceRecord(
         java.util.UUID.randomUUID().toString(),
-        __lin.snapshotId(),
-        __lin.target().type(),
-        __lin.target().field(),
-        __lin.inputs(),
-        __lin.computedValue(), /* …at, correlation/scope/actor/parent ids */));
+        lineage.snapshotId(),
+        lineage.target().type(),
+        lineage.target().field(),
+        lineage.inputs(),
+        lineage.computedValue(), /* …at, correlation/scope/actor/parent ids */));
 }
 ```
 == python

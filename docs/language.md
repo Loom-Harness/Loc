@@ -1749,9 +1749,9 @@ on these backends too.
 
 ```java
 // generated (java): `expect(t.close()).toThrow()` over a `when`-gated op
-RuntimeException __thrown2 = assertThrows(RuntimeException.class, () -> t.close());
-assertTrue(__thrown2 instanceof DomainException || __thrown2 instanceof DisallowedException || __thrown2 instanceof ForbiddenException,
-    "expected the domain to reject this call, but it threw: " + __thrown2);
+RuntimeException thrown = assertThrows(RuntimeException.class, () -> t.close());
+assertTrue(thrown instanceof DomainException || thrown instanceof DisallowedException || thrown instanceof ForbiddenException,
+    "expected the domain to reject this call, but it threw: " + thrown);
 ```
 
 ```csharp
@@ -1805,8 +1805,8 @@ assert rejected.value.kind == "precondition", str(rejected.value)
 
 ```java
 // generated (java)
-DomainException __thrown1 = assertThrows(DomainException.class, () -> wo.complete());
-assertEquals(DomainException.Kind.PRECONDITION, __thrown1.getKind(), __thrown1.getMessage());
+DomainException thrown = assertThrows(DomainException.class, () -> wo.complete());
+assertEquals(DomainException.Kind.PRECONDITION, thrown.getKind(), thrown.getMessage());
 ```
 
 ```csharp

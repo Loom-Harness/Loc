@@ -128,7 +128,7 @@ public sealed class Customer : Party
 @DiscriminatorValue("Customer")
 public class Customer extends Party {
     @Column(name = "credit_limit") BigDecimal creditLimit;
-    public void _assertInvariants() { }   // the base's invariant is NOT inherited
+    public void assertInvariants() { }   // the base's invariant is NOT inherited
 }
 // customers/application/responses/CustomerResponse.java — the merged wire shape
 public record CustomerResponse(UUID id, String name, String email, double creditLimit, int version) { }

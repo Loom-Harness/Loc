@@ -1,7 +1,7 @@
 import { lines } from "../../../util/code-builder.js";
 import { javaLogEvent, javaLogEventLevel, javaLogEventName } from "../../_obs/render-java.js";
 import { JAVA_RUNTIME } from "../../_symbols/plan.js";
-import { configPkg, hostPkg, projectTypesImport } from "../layout.js";
+import { configPkg, hostPkg } from "../layout.js";
 import type { FlywayChain } from "./migrations.js";
 
 // ---------------------------------------------------------------------------
@@ -195,7 +195,7 @@ export function renderMigrationLoggingCallback(
     `import org.springframework.boot.flyway.autoconfigure.FlywayMigrationStrategy;`,
     `import org.springframework.context.annotation.Bean;`,
     `import org.springframework.context.annotation.Configuration;`,
-    projectTypesImport(basePkg),
+    `import ${configPkg(basePkg)}.StructuredLog;`,
     ``,
     `/** Emits the cross-backend migration-lifecycle catalog events from Flyway's`,
     ` *  in-process boot run.  \`id\` = the migration version, \`name\` = its`,

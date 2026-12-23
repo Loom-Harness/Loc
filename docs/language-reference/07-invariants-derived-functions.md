@@ -48,7 +48,7 @@ private void AssertInvariants()
 == java
 ```java
 // orders/domain/Order.java — decimal is BigDecimal, so >= is compareTo
-public void _assertInvariants() {
+public void assertInvariants() {
     if (!(this.qty <= 1000)) throw new DomainException("At most 1000 items per order");
     if (!(this.taxRate.compareTo(new BigDecimal("0")) >= 0)) throw new DomainException("Invalid value");
 }

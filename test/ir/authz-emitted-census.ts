@@ -120,7 +120,7 @@ export interface BypassFact {
 
 export interface ReadFact {
   readonly name: string;
-  /** The node repository method that runs it (`findByOwner`). */
+  /** The repository method that runs it on node and java (`findByOwner`). */
   readonly nodeMethod?: string;
   readonly bypass: BypassFact;
   /** The read's OWN principal predicate — a find / retrieval `where` or a
@@ -652,7 +652,7 @@ export const LOCATORS: Record<VariantId, Locator> = {
   // Sites: JPQL `@Query` strings, `entityManager.createQuery` in the
   // projection reads, the document repository's raw jdbc reads.  A principal
   // (tenancy) conjunct is ENTITY-level: an auto-enabled Hibernate `@Filter`
-  // whose condition binds the claim as a `:__cu<Claim>` parameter, on the
+  // whose condition binds the claim as a `:currentUser<Claim>` parameter, on the
   // aggregate's entity or (TPH) its root — carried by every query of that
   // entity except one that `disableFilter`s it.  A document read renders it
   // in-app, and a native read inline.  The deny carve-out is ENTITY-level too
@@ -660,6 +660,7 @@ export const LOCATORS: Record<VariantId, Locator> = {
   // it were ever rendered as a named `@Filter`, a site that disables that
   // filter lifts it.
   java: {
+    nodeMethods: true,
     files: (p) => p.endsWith(".java") && !/\/src\/test\//.test(p),
     openers: [JAVA_METHOD, JAVA_QUERY_METHOD],
     reads: [
@@ -725,10 +726,10 @@ export const LOCATORS: Record<VariantId, Locator> = {
         (c) =>
           new RegExp(
             // In the JPQL (SpEL or the named parameter), or an in-app
-            // comparison — NOT the `.setParameter("__cuTenantId", __cu.tenantId())`
+            // comparison — NOT the `.setParameter("__cuTenantId", currentUser.tenantId())`
             // binding, which survives a WHERE that dropped the conjunct (the
             // aggregation leak's JPA shape, mutation-proved).
-            `(?:@currentUserAccessor\\.user\\(\\)\\?\\.${esc(c)}(?:AsUuid)?\\(\\)|"[^"]*:__cu${esc(pascal(c))}\\b[^"]*"|Objects\\.equals\\([^;]*?\\bcurrentUser\\.${esc(c)}(?:AsUuid)?\\(\\)|\\bcurrentUser\\.${esc(c)}(?:AsUuid)?\\(\\)\\s*(?:\\+|\\)|\\.|==|!=|&&|\\|\\|))`,
+            `(?:@currentUserAccessor\\.user\\(\\)\\?\\.${esc(c)}(?:AsUuid)?\\(\\)|"[^"]*:__cu${esc(pascal(c))}\\b[^"]*"|Objects\\.equals\\([^;]*?\\bcurrentUser\\.${esc(c)}(?:AsUuid)?\\(\\)|(?<!setParameter\\([^\\n]*)\\bcurrentUser\\.${esc(c)}(?:AsUuid)?\\(\\)\\s*(?:\\+|\\)|\\.|==|!=|&&|\\|\\|))`,
           ),
       );
     },
@@ -1097,7 +1098,7 @@ function javaCallerWindow(site: ReadSite, files: ReadonlyMap<string, string>): s
 /** The names of the auto-enabled Hibernate `@Filter`s that carry principal
  *  conjunct `f` for `agg`: a filter on the aggregate's entity, or on an entity
  *  it `extends` (a TPH concrete's are hosted on the root), whose condition
- *  binds every claim of `f` as a `:__cu<Claim>` parameter. */
+ *  binds every claim of `f` as a `:currentUser<Claim>` parameter. */
 function javaPrincipalFilterNames(
   f: FilterFact,
   agg: AggFacts,
@@ -1117,7 +1118,9 @@ function javaPrincipalFilterNames(
       const cond = m[2] ?? "";
       if (
         f.claims.every((c) =>
-          new RegExp(`:__cu(?:Subtree|IsNull|Name|Csv)?${esc(pascal(c))}(?:AsUuid)?\\b`).test(cond),
+          new RegExp(
+            `:currentUser(?:Subtree|IsNull|Name|Csv)?${esc(pascal(c))}(?:AsUuid)?\\b`,
+          ).test(cond),
         )
       ) {
         out.push(m[1]!);

@@ -96,14 +96,14 @@ describe("java — scaffolded handlers consume command/query record params", () 
     // The request record builds from the body's fields, and the route
     // dispatches it through the context's dispatch bean.
     expect(ctrl).toContain(
-      "var result = orderingDispatch.createOrderCommand(new CreateOrderCommand(body.code(), body.status(), body.total()));",
+      "var result = orderingMessageRouter.dispatch(new CreateOrderCommand(body.code(), body.status(), body.total()));",
     );
     // An operation's record carries the path id and the op's params, so the
     // body is the derived `SetNoteOrderRequest` (its validator runs at `@Valid`)
     // and the id rides the path.
     expect(ctrl).toContain("@Valid @RequestBody SetNoteOrderRequest body");
     expect(ctrl).toContain(
-      "orderingDispatch.setNoteOrderCommand(new SetNoteOrderCommand(new OrderId(id), body.note()), IfMatch.expectedVersion(ifMatch));",
+      "orderingMessageRouter.dispatch(new SetNoteOrderCommand(new OrderId(id), body.note()), IfMatch.expectedVersion(ifMatch));",
     );
     // getById projects the entity to its wire DTO at the boundary.
     expect(ctrl).toContain("return ResponseEntity.ok(OrderResponse.from(result));");

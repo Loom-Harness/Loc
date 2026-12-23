@@ -174,7 +174,7 @@ describe("M-T6.36 — a java reserved word is emitted, mangled, with the wire pi
     // …and exactly one translation line maps it to the java property.
     expect(src).toContain('case "case" -> "case_";');
     expect(src).toContain(
-      'Sort.by("desc".equals(dir) ? Sort.Direction.DESC : Sort.Direction.ASC, __sortProperty)',
+      'Sort.by("desc".equals(dir) ? Sort.Direction.DESC : Sort.Direction.ASC, sortProperty)',
     );
   });
 
@@ -196,7 +196,7 @@ describe("M-T6.36 — a java reserved word is emitted, mangled, with the wire pi
   it("persists a reserved ENUM value through its codec, not `@Enumerated(STRING)`", async () => {
     const enumSrc = await file(ENUM);
     expect(enumSrc).toContain('@JsonProperty("case") case_,');
-    expect(enumSrc).toContain('private static final String[] __WIRE = { "case", "plain" };');
+    expect(enumSrc).toContain('private static final String[] WIRE_NAMES = { "case", "plain" };');
     expect(enumSrc).toContain("public static class Codec implements");
     // `@Enumerated(STRING)` writes `name()` — `case_` — so the column arm has to
     // switch, or the stored value diverges from every other backend.

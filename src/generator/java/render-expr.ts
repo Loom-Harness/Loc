@@ -7,12 +7,7 @@ import { walkExprDeep } from "../../ir/util/walk.js";
 import { bodyTypeOf } from "../../util/expr-body-type.js";
 import { formatTokens, patternFromRenderedLiteral } from "../../util/format-pattern.js";
 import { intrinsicKey } from "../../util/intrinsics.js";
-import {
-  escapeJavaIdent,
-  lowerFirst,
-  upperFirst,
-  workflowFnCamel,
-} from "../../util/naming.js";
+import { escapeJavaIdent, lowerFirst, upperFirst, workflowFnCamel } from "../../util/naming.js";
 import { checkedBinaryKind, checkedUnaryKind, type IntegralKind } from "../_expr/checked-int.js";
 import { javaCodePointLength, javaCodePointSubstring } from "../_expr/code-point.js";
 import {

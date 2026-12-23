@@ -1095,6 +1095,8 @@ function javaDispatchFiles(
   }));
   const cls = javaMessageRouterClass(ctx.name);
   const field = (h: Handler) => `${DOMAIN_NAMES.java.stem(h.name)}Handler`;
+  const message = (h: Handler) =>
+    (ctx.queryHandlers ?? []).some((q) => q === h) ? "query" : "command";
   const dispatcher = lines(
     `package ${appPkg};`,
     ``,
@@ -1111,23 +1113,23 @@ function javaDispatchFiles(
     ...entries.flatMap(({ h, rec, ret }) => {
       // A hand-written handler takes the record itself.
       const args = h.extern
-        ? ["command"]
+        ? [message(h)]
         : [
-            ...rec.fields.map((f) => `command.${DOMAIN_NAMES.java.binding(f.name)}()`),
-            ...(handlerMergePatchRecords(ctx, h).size > 0 ? ["command.patched()"] : []),
+            ...rec.fields.map((f) => `${message(h)}.${DOMAIN_NAMES.java.binding(f.name)}()`),
+            ...(handlerMergePatchRecords(ctx, h).size > 0 ? [`${message(h)}.patched()`] : []),
           ];
       const call = `${field(h)}.handle(${args.join(", ")})`;
       const versioned = handlerChecksVersion(handlerFiles, h);
       const versionedCall = `${field(h)}.handle(${[...args, "__expectedVersion"].join(", ")})`;
       return [
         ``,
-        `    public ${ret} dispatch(${rec.name} command) {`,
+        `    public ${ret} dispatch(${rec.name} ${message(h)}) {`,
         ret === "void" ? `        ${call};` : `        return ${call};`,
         `    }`,
         ...(versioned
           ? [
               ``,
-              `    public ${ret} dispatch(${rec.name} command, Integer __expectedVersion) {`,
+              `    public ${ret} dispatch(${rec.name} ${message(h)}, Integer __expectedVersion) {`,
               ret === "void" ? `        ${versionedCall};` : `        return ${versionedCall};`,
               `    }`,
             ]
@@ -1169,11 +1171,11 @@ function javaDispatchFiles(
     ``,
     `    public Object send(${request} request) {`,
     `        return switch (request) {`,
-    ...entries.map(({ rec, ret }) => {
-      const call = `router.dispatch(command)`;
+    ...entries.map(({ h, rec, ret }) => {
+      const call = `router.dispatch(${message(h)})`;
       return ret === "void"
-        ? `            case ${rec.name} command -> { ${call}; yield null; }`
-        : `            case ${rec.name} command -> ${call};`;
+        ? `            case ${rec.name} ${message(h)} -> { ${call}; yield null; }`
+        : `            case ${rec.name} ${message(h)} -> ${call};`;
     }),
     `        };`,
     `    }`,

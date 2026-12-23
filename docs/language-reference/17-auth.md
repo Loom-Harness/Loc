@@ -1035,7 +1035,7 @@ if (!(currentUser.IsSystem || (currentUser.Permissions).Contains("d.close"))) th
 ```
 == java
 ```java
-// <context>/application/OrdDispatcher.java — @EventListener, on the publishing thread
+// <context>/application/OrdEventListener.java — @EventListener, on the publishing thread
 var currentUser = User.systemPrincipal(CurrentUserAccessor.currentOrNull());
 // <context>/application/OrderService.java
 if (!(currentUser.isSystem() || currentUser.permissions().contains("d.close"))) throw new ForbiddenException("…");

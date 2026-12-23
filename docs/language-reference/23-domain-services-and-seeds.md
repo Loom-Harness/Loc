@@ -81,12 +81,12 @@ public sealed class Registration
 // <context>/domain/Registration.java — reading: a @Service bean, read-only transaction
 @Service
 public class Registration {
-    private final AccountRepository accountsRepository;
-    public Registration(AccountRepository accountsRepository) { this.accountsRepository = accountsRepository; }
+    private final AccountRepository accountRepository;
+    public Registration(AccountRepository accountRepository) { this.accountRepository = accountRepository; }
 
     @Transactional(readOnly = true)
     public boolean isHolderFree(String holder) {
-        return accountsRepository.findByHolder(holder).stream().findFirst().orElse(null) == null;
+        return accountRepository.findByHolder(holder).stream().findFirst().orElse(null) == null;
     }
 }
 ```
@@ -225,8 +225,8 @@ private static async Task SeedDefault(
 private void seedDefault(Set<String> requested) {
     if (!datasetEnabled("default", requested)) return;
     if (alreadySeeded("default")) return;
-    widgetsRepository.save(Widget.create("Alpha", 1, Tier.Free));
-    widgetsRepository.save(Widget.create("Beta", 2, Tier.Pro));
+    widgetRepository.save(Widget.create("Alpha", 1, Tier.Free));
+    widgetRepository.save(Widget.create("Beta", 2, Tier.Pro));
     markSeeded("default");
     StructuredLog.event("seed_applied", "info", "dataset", "default");
 }

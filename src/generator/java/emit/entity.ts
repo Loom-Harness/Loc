@@ -598,8 +598,7 @@ export function renderJavaEntity(
     accessorLines.push("");
   };
   if (!superType?.sharesIdentity) accessor(idClass, "id");
-  if (!isRoot)
-    accessor(javaProjectRef(`${persistence?.parentEntityName ?? rootName}Id`), parentId);
+  if (!isRoot) accessor(javaProjectRef(`${persistence?.parentEntityName ?? rootName}Id`), parentId);
   for (const f of entity.fields) {
     if (superType?.fieldNames.has(f.name)) continue;
     if (isRefCollectionType(f.type)) {
@@ -1178,14 +1177,19 @@ export function renderJavaEntity(
         `        var ${instance} = new ${javaProjectRef(entity.name)}();`,
         `        ${instance}.id = ${javaIdRef(entity.name)}.newId();`,
         ...(oneToOneParent
-          ? [`        ${instance}._parent = parent;`, `        ${instance}.${parentId} = parent.id();`]
+          ? [
+              `        ${instance}._parent = parent;`,
+              `        ${instance}.${parentId} = parent.id();`,
+            ]
           : [`        ${instance}.${parentId} = ${parentId};`]),
         ...entity.fields.map(
           (f) =>
             `        ${instance}.${DOMAIN_NAMES.java.binding(f.name)} = ${DOMAIN_NAMES.java.binding(f.name)};`,
         ),
         ...partContainPopulate,
-        emitTrace ? `        ${instance}._assertInvariants("<init>");` : `        ${instance}._assertInvariants();`,
+        emitTrace
+          ? `        ${instance}._assertInvariants("<init>");`
+          : `        ${instance}._assertInvariants();`,
         `        return ${instance};`,
         `    }`,
         ``,
@@ -1371,7 +1375,7 @@ function renderRestrictionAnnotations(host: RestrictionHost, entity: string): st
 
 /** The nested class resolving one principal filter parameter. */
 function resolverClassName(prm: FilterParam): string {
-  return `FilterParam${prm.name}`;
+  return `${DOMAIN_NAMES.java.type(prm.name)}Parameter`;
 }
 
 /** The resolver classes an entity's principal filter parameters name: each a
