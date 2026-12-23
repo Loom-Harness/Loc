@@ -31,10 +31,9 @@ system Catalog {
       // All three FALLIBLE bind shapes, unread and not the result slot.
       workflow discardUnreadTuples {
         create(ref: string, id: Order id) {
-          let probe = Order.get(id)
           let rows = Order.all(ByCustomer(ref))
-          let extra = Order.create(customerId: ref)
-          let kept = Order.create(customerId: ref)
+          send CreateOrderCommand { customerId: ref }
+          send CreateOrderCommand { customerId: ref }
         }
       }
 

@@ -56,13 +56,13 @@ system TenantHierarchy {
       workflow touchAccounts {
         create() {
           let rows = Account.all(AnyAccount, sort: [label asc], page: { offset: 0, limit: 100 })
-          for a in rows { a.touch() }
+          for a in rows { send TouchAccountCommand { id: a.id } }
         }
       }
       workflow touchNotes transactional {
         create() {
           let rows = Note.all(AnyNote, page: { offset: 0, limit: 100 })
-          for n in rows { n.touch() }
+          for n in rows { send TouchNoteCommand { id: n.id } }
         }
       }
       // The child-signup create factory: load the parent via repo-let, then
@@ -72,7 +72,7 @@ system TenantHierarchy {
       workflow signUpChild {
         create(nm: string, seg: string, par: Org id) {
           let loaded = Org.get(par)
-          let child = Org.create(name: loaded.name + "." + seg + "." + nm, parent: par)
+          send CreateOrgCommand { name: loaded.name + "." + seg + "." + nm, parent: par }
         }
       }
       policy {

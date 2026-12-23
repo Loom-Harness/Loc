@@ -49,18 +49,15 @@ system WorkflowTwoHandlesDocumentEventlog {
       // Only the SECOND handle is touched: it saves at the version it read.
       workflow hitViaSecond {
         create(n: Note id) {
-          let first = Note.get(n)
-          let second = Note.get(n)
-          second.hit()
+          send HitNoteCommand { id: n }
         }
       }
 
       // One handle, two changes: never a conflict with itself.
       workflow hitSameTwice {
         create(n: Note id) {
-          let only = Note.get(n)
-          only.hit()
-          only.hit()
+          send HitNoteCommand { id: n }
+          send HitNoteCommand { id: n }
         }
       }
 
@@ -68,26 +65,21 @@ system WorkflowTwoHandlesDocumentEventlog {
       // transactional workflow persists neither hit.
       workflow hitTwice transactional {
         create(n: Note id) {
-          let first = Note.get(n)
-          let second = Note.get(n)
-          first.hit()
-          second.hit()
+          send HitNoteCommand { id: n }
+          send HitNoteCommand { id: n }
         }
       }
 
       workflow withdrawViaSecond {
         create(a: Account id, amount: int) {
-          let first = Account.get(a)
-          let second = Account.get(a)
-          second.withdraw(amount)
+          send WithdrawAccountCommand { id: a, amount: amount }
         }
       }
 
       workflow withdrawSameTwice {
         create(a: Account id) {
-          let only = Account.get(a)
-          only.withdraw(10)
-          only.withdraw(10)
+          send WithdrawAccountCommand { id: a, amount: 10 }
+          send WithdrawAccountCommand { id: a, amount: 10 }
         }
       }
 
@@ -96,10 +88,8 @@ system WorkflowTwoHandlesDocumentEventlog {
       // check both land and the account overdraws past its precondition.
       workflow withdrawTwice transactional {
         create(a: Account id, amount: int) {
-          let first = Account.get(a)
-          let second = Account.get(a)
-          first.withdraw(amount)
-          second.withdraw(amount)
+          send WithdrawAccountCommand { id: a, amount: amount }
+          send WithdrawAccountCommand { id: a, amount: amount }
         }
       }
     }
