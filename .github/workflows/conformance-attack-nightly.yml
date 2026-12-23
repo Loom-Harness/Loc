@@ -1,0 +1,48 @@
+name: Conformance gate and attack sweep (nightly)
+
+on:
+  schedule:
+    - cron: '41 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  conformance-attack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: mirror.gcr.io/library/postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/docker-mirror
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - uses: ./.github/actions/restore-loom-build
+      - run: npm ci
+      - run: npm ci
+        working-directory: test/behavioral
+      - name: Attack sweep over the corpus and the examples
+        run: npm run test:leaks
+      - name: Conformance gate exit check
+        if: ${{ !cancelled() }}
+        env:
+          LOOM_CONFORMANCE_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+        run: npm run test:conformance-gate
