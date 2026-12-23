@@ -1542,6 +1542,20 @@ operation offer(to: int): int or TooLow or FarTooLow {
 Refusing such rules would stop every caller the mask refuses from writing the
 row.  Where the value must not be inferable, gate the operation on the mask.
 
+**Nor that a value stored in one call is held back in the next.**  The write
+gate follows what the caller sent through one call.  A value kept in a clear
+field and copied into the masked one by a later call is the author's own write
+of clear data, so the copying operation gets no gate:
+
+```ddd
+operation propose(to: int) { proposed := to }   // `proposed` is clear: open to every caller
+operation accept() { pay := proposed }          // no gate: anyone who may call it sets `pay`
+```
+
+Put the gate on the operation that copies:
+`operation accept() requires currentUser.role == hr { … }`.  Done in one call,
+`proposed := to` followed by `pay := proposed` is gated.
+
 #### Masked fields and the generated `update`
 
 A caller who cannot read a masked field cannot change it either.  The generated
