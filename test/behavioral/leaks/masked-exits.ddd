@@ -1,7 +1,6 @@
-// The ways a masked value leaves through what a body returns: each route here
-// answers `Emp.pay` to its caller, whole or copied into something else (#7841).
-// Not here because the compiler already refuses them: a projection that selects
-// the field, and a workflow that answers a payload or a whole aggregate.
+// The ways a masked value leaves through what a body returns: each exit here but
+// `Whole`, whose answer the serializer masks, copies `Emp.pay` into its result
+// (#7841).  The compiler refuses each of them.
 system LeakMaskedExits {
   roles { hr staff }
   user { id: guid  tenantId: string  role: string }
@@ -17,7 +16,6 @@ system LeakMaskedExits {
         operation peek(): int { return pay }
         operation peekCard(): Card or Refused { return Card { pay: pay } }
       }
-      aggregate Note is tenantOwned has crud { amount: int }
       payload Card { pay: int? }
       error Refused { why: string }
       error TooMuch { pay: int }
@@ -34,9 +32,6 @@ system LeakMaskedExits {
       commandHandler InError(emp: Emp id): string or TooMuch { let e = Emp.get(emp) return TooMuch { pay: e.pay } }
       workflow AnswerPay {
         create(emp: Emp id): int { let e = Emp.get(emp) return e.pay }
-      }
-      workflow CopyPay {
-        create(emp: Emp id) { let e = Emp.get(emp) let n = Note.create(amount: e.pay) }
       }
     }
   }

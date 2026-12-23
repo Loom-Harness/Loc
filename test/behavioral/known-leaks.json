@@ -26,11 +26,6 @@
       "issue": "#6284"
     },
     {
-      "app": "payload-copy/d",
-      "finding": "mask read Emp.salary GET /api/cards/{emp}",
-      "issue": "#7841"
-    },
-    {
       "app": "rule-params/d",
       "finding": "mask read Product.cost POST /api/products/{id}/update",
       "issue": "#7886"
@@ -49,61 +44,6 @@
       "app": "tenancy-hierarchy/d",
       "finding": "gate write Org POST /api/workflows/sign_up_child",
       "issue": "#7891"
-    },
-    {
-      "app": "masked-exits/d",
-      "finding": "mask read Emp.pay GET /api/exits/let/{emp}",
-      "issue": "#7841"
-    },
-    {
-      "app": "masked-exits/d",
-      "finding": "mask read Emp.pay GET /api/exits/payload/{emp}",
-      "issue": "#7841"
-    },
-    {
-      "app": "masked-exits/d",
-      "finding": "mask read Emp.pay GET /api/exits/scalar/{emp}",
-      "issue": "#7841"
-    },
-    {
-      "app": "masked-exits/d",
-      "finding": "mask read Emp.pay GET /api/exits/service/{emp}",
-      "issue": "#7841"
-    },
-    {
-      "app": "masked-exits/d",
-      "finding": "mask read Emp.pay GET /api/notes",
-      "issue": "#7841"
-    },
-    {
-      "app": "masked-exits/d",
-      "finding": "mask read Emp.pay GET /api/notes/{id}",
-      "issue": "#7841"
-    },
-    {
-      "app": "masked-exits/d",
-      "finding": "mask read Emp.pay POST /api/emps/{id}/peek",
-      "issue": "#7841"
-    },
-    {
-      "app": "masked-exits/d",
-      "finding": "mask read Emp.pay POST /api/emps/{id}/peek_card",
-      "issue": "#7841"
-    },
-    {
-      "app": "masked-exits/d",
-      "finding": "mask read Emp.pay POST /api/exits/error/{emp}",
-      "issue": "#7841"
-    },
-    {
-      "app": "masked-exits/d",
-      "finding": "mask read Emp.pay POST /api/exits/union/{emp}",
-      "issue": "#7841"
-    },
-    {
-      "app": "masked-exits/d",
-      "finding": "mask read Emp.pay POST /api/workflows/answer_pay",
-      "issue": "#7841"
     },
     {
       "app": "uploaded-files/d",
@@ -159,6 +99,16 @@
       "app": "uploaded-files/d",
       "finding": "reference write Memo.paper POST /api/memos/{id}/update",
       "issue": "#6280"
+    },
+    {
+      "app": "masked-copy/d",
+      "finding": "mask read Emp.pay GET /api/notes",
+      "issue": "#7862"
+    },
+    {
+      "app": "masked-copy/d",
+      "finding": "mask read Emp.pay GET /api/notes/{id}",
+      "issue": "#7862"
     }
   ],
   "declared": [
@@ -211,6 +161,14 @@
     {
       "model": "service-operation-gate",
       "code": "loom.domain-service-gated-operation"
+    },
+    {
+      "model": "masked-exits",
+      "code": "loom.handler-mask-leak"
+    },
+    {
+      "model": "payload-copy",
+      "code": "loom.handler-mask-leak"
     }
   ],
   "notReachedAtMost": {
