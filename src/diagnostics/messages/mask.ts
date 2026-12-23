@@ -26,6 +26,10 @@ export const messages = {
     `which does not carry that mask, so whoever reads '${p.target}' reads it in clear. A \`requires\` ` +
     `does not help: it judges this caller, not the next reader. Put the same \`mask unless\` on ` +
     `'${p.target}' (workflow state cannot carry one), or accept this one write with \`exposed(…)\`.`,
+  "loom.mask-flow#lineage": (p: { unit: unknown; via: unknown; target: unknown }) =>
+    `'${p.unit}' writes the provenanced field '${p.target}' from '${p.via}', which is \`internal\` or \`secret\`. ` +
+    `A read serves '${p.target}' with its lineage, which lists every value it was computed from, so each caller would read '${p.via}' there. ` +
+    `Mark '${p.target}' \`internal\` or \`secret\` too, or compute it from served values.`,
   "loom.mask-flow#sent": (p: { unit: unknown; via: unknown; target: unknown }) =>
     `'${p.unit}' passes a value computed from the \`mask unless\` field '${p.via}' to '${p.target}', ` +
     `where no mask follows it. Leave it out, or accept this one exit with \`exposed(…)\`.`,

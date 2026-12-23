@@ -222,6 +222,44 @@ export function maskedStores(ctx: BoundedContextIR): MaskedStore[] {
   return [...out.values()];
 }
 
+// ── Lineage ──────────────────────────────────────────────────────────────────
+
+/** One `provenanced` field written from a value no read serves. */
+export interface UnservedInput {
+  /** The body that writes it. */
+  unit: string;
+  /** `<Entity>.<field>` of the field written. */
+  target: string;
+  /** `<Entity>.<member>` of the `internal` or `secret` field it reads. */
+  via: string;
+}
+
+const neverServed = (f: FieldIR): boolean => f.access === "internal" || f.access === "secret";
+
+/** The label of a value no caller reads. */
+const NOBODY: ExprIR = { kind: "literal", lit: "bool", value: "false" };
+
+/** Every served `provenanced` field a body of `ctx` writes from an `internal` or
+ *  `secret` one.  Its lineage lists what the write read, value by value, and is
+ *  served with the field, so the hidden value would be served there. */
+export function unservedLineageInputs(ctx: BoundedContextIR): UnservedInput[] {
+  const scope = maskScope(ctx, {
+    forOthers: true,
+    hides: (f) => (neverServed(f) ? NOBODY : undefined),
+  });
+  const out = new Map<string, UnservedInput>();
+  for (const { store, unit } of follow(ctx, scope).stores) {
+    const field = store.field === undefined ? undefined : scope.fieldOf(store.owner, store.field);
+    if (store.exit !== "field" || !field?.provenanced || neverServed(field)) continue;
+    const target = `${store.owner}.${field.name}`;
+    for (const via of store.carried.keys()) {
+      const leak = { target, unit: store.at ?? unit, via };
+      out.set(JSON.stringify(leak), leak);
+    }
+  }
+  return [...out.values()];
+}
+
 // ── Migrations ───────────────────────────────────────────────────────────────
 
 /** One value a migration copies from a row into a stored field. */

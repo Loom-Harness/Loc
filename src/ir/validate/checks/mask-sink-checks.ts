@@ -4,7 +4,8 @@
 //   - loom.mask-flow — a value computed from a masked field reaches an answer
 //     its caller is not held to (`src/ir/plan/mask-answers.ts`), or is left
 //     where somebody else reads it and its mask does not follow
-//     (`src/ir/plan/mask-stores.ts`);
+//     (`src/ir/plan/mask-stores.ts`), or an `internal` / `secret` value reaches
+//     the lineage a served `provenanced` field answers with;
 //   - loom.mask-exposed (warning) / loom.mask-exposed-nothing — `exposed(…)`
 //     accepts one such exit and warns on every build; it is refused where
 //     there is nothing to accept;
@@ -30,6 +31,7 @@ import {
   maskedStateLoggedInClear,
   maskedStores,
   migrationCopies,
+  unservedLineageInputs,
 } from "../../plan/mask-stores.js";
 import type { BoundedContextIR, LoomModel, SystemIR } from "../../types/loom-ir.js";
 import { isQueryTimeProjection } from "../../types/projection.js";
@@ -58,6 +60,14 @@ export function validateMigrationMasks(loom: LoomModel, diags: LoomDiagnostic[])
 }
 
 export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  for (const { unit, via, target } of unservedLineageInputs(ctx)) {
+    diags.push({
+      severity: "error",
+      code: "loom.mask-flow",
+      message: diagMessage("loom.mask-flow#lineage", { unit, via, target }),
+      source: `${ctx.name}/${unit}`,
+    });
+  }
   const masksEvents = ctx.events.some((e) => e.fields.some((f) => f.maskUnless));
   if (!masksEvents && !ctx.aggregates.some(carriesFieldMask)) return;
   for (const leak of maskedAnswers(ctx)) {
