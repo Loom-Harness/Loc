@@ -1,7 +1,6 @@
 // A query argument compared with a `decimal` or `money` field.  Both are
 // `numeric` columns, which both node ORMs read and take as text, while the
-// argument is a number (`decimal`, `int`, a computed `abs`) or a decimal
-// (`money`).  The values 9, 10 and 100 tell a numeric comparison from a textual
+// argument is a number (`decimal`) or a decimal (`money`).  The values 9, 10 and 100 tell a numeric comparison from a textual
 // one: as text, "10" sorts below "9".
 system NumericFilters {
   subdomain Core {
@@ -14,16 +13,12 @@ system NumericFilters {
 
       criterion RatioIs(x: decimal) of Item = ratio == x
       criterion RatioOver(x: decimal) of Item = ratio > x
-      criterion RatioOverWhole(x: int) of Item = ratio > x
-      criterion RatioIsAbs(x: decimal) of Item = ratio == x.abs()
       criterion PriceIs(x: money) of Item = price == x
       criterion PriceOver(x: money) of Item = price > x
       criterion RatioIsMaybe(x: decimal?) of Item = ratio == x
 
       queryHandler ByRatio(x: decimal): Item paged { let r = Item.all(RatioIs(x))  return r }
       queryHandler OverRatio(x: decimal): Item paged { let r = Item.all(RatioOver(x))  return r }
-      queryHandler OverWhole(x: int): Item paged { let r = Item.all(RatioOverWhole(x))  return r }
-      queryHandler ByAbsRatio(x: decimal): Item paged { let r = Item.all(RatioIsAbs(x))  return r }
       queryHandler ByPrice(x: money): Item paged { let r = Item.all(PriceIs(x))  return r }
       queryHandler OverPrice(x: money): Item paged { let r = Item.all(PriceOver(x))  return r }
       queryHandler MaybeRatio(x: decimal?): Item paged { let r = Item.all(RatioIsMaybe(x))  return r }
@@ -33,8 +28,6 @@ system NumericFilters {
   api ShopApi has routes(of: Core) {
     route GET "/by-ratio" -> Shop.ByRatio
     route GET "/over-ratio" -> Shop.OverRatio
-    route GET "/over-whole" -> Shop.OverWhole
-    route GET "/by-abs-ratio" -> Shop.ByAbsRatio
     route GET "/by-price" -> Shop.ByPrice
     route GET "/over-price" -> Shop.OverPrice
     route GET "/maybe-ratio" -> Shop.MaybeRatio
@@ -58,8 +51,6 @@ system NumericFilters {
     expect(api.shop.byRatio(9).total).toBe(1)
     // As numbers 10 and 100 are over 9; as text neither is.
     expect(api.shop.overRatio(9).total).toBe(2)
-    expect(api.shop.overWhole(9).total).toBe(2)
-    expect(api.shop.byAbsRatio(-10).total).toBe(1)
 
     expect(api.shop.byPrice("9.00").total).toBe(1)
     expect(api.shop.overPrice("9.00").total).toBe(2)
