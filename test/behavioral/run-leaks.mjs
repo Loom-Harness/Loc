@@ -16,6 +16,7 @@
 //   LOOM_SWEEP_CLI=<cli.js>  generate with another build of the compiler
 //   LOOM_SWEEP_TRACE=<file>  append every request and answer (one model at a time)
 //   LOOM_SWEEP_JSON=<file>   also write every report as JSON
+//   LOOM_NOT_REACHED_UPDATE=1  rewrite not-reached/ for the models swept
 //
 // A model with nothing to protect (no tenancy, mask or gate) is counted, not
 // booted.
@@ -29,6 +30,7 @@ import { promisify } from "node:util";
 import { MIGRATOR_IMPORT, applyMigrationsStmt, databasesOfDeployable } from "./emitted-schema.mjs";
 import { copyHatches, hatchesBeside, localesBeside, writeCaseSource } from "./case-source.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
+import { diffLineFiles, writeLineFiles } from "../_helpers/line-files.ts";
 
 const run = promisify(execFile);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -46,6 +48,7 @@ const CLI = process.env.LOOM_SWEEP_CLI ? resolve(process.env.LOOM_SWEEP_CLI) : u
 const JOBS = Number(process.env.LOOM_SWEEP_JOBS ?? 4);
 const WORK = mkdtempSync(join(HERE, ".leaks-"));
 const CORPUS = join(REPO, "test/fixtures/corpus");
+const NOT_REACHED = join(HERE, "not-reached");
 const SCRAPE_TOKEN = "sweep-scrape-token";
 
 /** `cron:` timers run in process here, so their durable scheduler is imported
@@ -261,6 +264,22 @@ function causes(results) {
   return out;
 }
 
+/** Every route no caller got a success from, one file per model and one line
+ *  per route with the closest answer it gave: a route nobody reaches is not
+ *  tested, so a new one has to be written down by name. */
+function judgeReach(swept, partial) {
+  const names = existsSync(NOT_REACHED) ? readdirSync(NOT_REACHED) : [];
+  const ran = new Set(swept.map((r) => `${r.model}.txt`));
+  // A run over some models says nothing about the others.
+  const expected = new Map(partial ? names.filter((n) => !ran.has(n)).map((n) => [n, readFileSync(join(NOT_REACHED, n), "utf8")]) : []);
+  for (const name of ran) {
+    const lines = swept.filter((r) => `${r.model}.txt` === name).flatMap((r) => r.notReached.map((n) => `${r.deployable} ${n.route} (${n.why})`));
+    if (lines.length > 0) expected.set(name, `${lines.sort().join("\n")}\n`);
+  }
+  if (process.env.LOOM_NOT_REACHED_UPDATE) writeLineFiles(NOT_REACHED, expected);
+  return diffLineFiles(NOT_REACHED, expected).map((d) => `not reached (LOOM_NOT_REACHED_UPDATE=1 rewrites the files): ${d}`);
+}
+
 /** What the run may not pass with, against the known list. */
 function judge(results, known, partial) {
   const out = [];
@@ -284,15 +303,5 @@ function judge(results, known, partial) {
   for (const r of results.filter((x) => x.skipped && ddds(join(HERE, "leaks")).some((p) => basename(p, ".ddd") === x.model))) {
     if (!known.refused.some((k) => k.model === r.model && r.skipped.includes(k.code))) out.push(`${r.model}: ${r.skipped}`);
   }
-  // One ceiling per cause: a route kind that is newly out of reach shows even
-  // when another one came into reach.
-  if (!partial) {
-    const lost = causes(results);
-    for (const why of new Set([...Object.keys(lost), ...Object.keys(known.notReachedAtMost)])) {
-      const [n, max] = [lost[why] ?? 0, known.notReachedAtMost[why] ?? 0];
-      if (n > max) out.push(`${n} routes were not reached because of "${why}", over the ceiling of ${max}: an unreached route is not tested`);
-      if (n < max) out.push(`"${why}" keeps ${n} routes out of reach: lower its ceiling from ${max}`);
-    }
-  }
-  return out;
+  return [...out, ...judgeReach(swept, partial)];
 }

@@ -537,17 +537,10 @@ describe("the attack sweep", () => {
       leaks: { app: string; finding: string; issue: string }[];
       declared: { app: string; finding: string; why: string }[];
       refused: { model: string; code: string }[];
-      notReachedAtMost: Record<string, number>;
       gaps: { what: string; why: string }[];
     };
     expect(known.leaks.length).toBe(2);
     expect(known.declared.length).toBe(8);
-    expect(known.notReachedAtMost).toEqual({
-      "no row": 54,
-      refused: 31,
-      "wrong state": 5,
-      input: 6,
-    });
     for (const g of known.gaps) expect(g.why.length, g.what).toBeGreaterThan(20);
     for (const l of known.leaks) expect(l.issue, l.finding).toMatch(/^#\d+$/);
     for (const d of known.declared) expect(d.why.length, d.finding).toBeGreaterThan(20);
@@ -566,6 +559,19 @@ describe("the attack sweep", () => {
       table: "emps",
       segment: "emps",
     });
+  });
+
+  it("says which answer came closest on a route nobody got into", async () => {
+    const f = await facts();
+    const app = fakeApp();
+    const closed = {
+      ...app,
+      send: async (c: SweepCaller, q: SweepRequest) =>
+        q.method === "DELETE" ? { status: 403, headers: {}, body: "" } : app.send(c, q),
+    };
+    expect((await runSweep(f, closed)).notReached).toEqual([
+      { route: "DELETE /emps/{id}", why: "refused" },
+    ]);
   });
 
   it("names a mounted route the document leaves out", async () => {

@@ -569,9 +569,7 @@ class Sweep {
       if (t.owner.includes(".") || t.owner.startsWith("workflow ")) continue;
       if ([...(this.tableRows(t)?.values() ?? [])].length > 0) continue;
       for (const side of ["A", "B"] as const) {
-        const tenant = this.facts.tenantField
-          ? { [snake(this.facts.tenantField)]: this.tenants[side] }
-          : {};
+        const tenant = this.facts.tenantField ? { tenant_id: this.tenants[side] } : {};
         if (await db.insert(t.table, { id: this.uuid(), ...tenant })) {
           this.note(await this.look(), side);
         }

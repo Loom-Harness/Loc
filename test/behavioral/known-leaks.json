@@ -71,12 +71,6 @@
       "code": "loom.mask-flow"
     }
   ],
-  "notReachedAtMost": {
-    "no row": 54,
-    "refused": 31,
-    "wrong state": 5,
-    "input": 6
-  },
   "unlisted": [
     {
       "route": "GET /api/auth/me",
