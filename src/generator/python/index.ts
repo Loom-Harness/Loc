@@ -12,6 +12,7 @@ import {
   type QueryParamMismatchKind,
   routedPolymorphicRead,
 } from "../../ir/plan/index.js";
+import { withPageMethodNames } from "../../ir/plan/query-method.js";
 import { routeContext, routeHandler } from "../../ir/plan/route-handler.js";
 import { FROZEN_SYSTEM_TABLES } from "../../ir/plan/system-tables.js";
 import { testPrincipalShape } from "../../ir/plan/test-principal.js";
@@ -284,13 +285,25 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
     if (!sourcemapOf) return;
     afterSeal.push(() => {
       const path = pathOfModule(module);
-      const final = out.get(path)!;
+      const spelling = out.spellingOf(path);
       const body = spellMarkers(pyModuleBody(text));
-      sourcemapOf.fragment(path, final, body, [
-        { rel: [1, body.split("\n").length], origin, construct },
-      ]);
+      sourcemapOf.fragment(
+        path,
+        spelling.reserved,
+        body,
+        [{ rel: [1, body.split("\n").length], origin, construct }],
+        undefined,
+        spelling,
+      );
       for (const frag of opFragments ?? []) {
-        sourcemapOf.fragment(path, final, spellMarkers(frag.fragmentText), frag.subRegions);
+        sourcemapOf.fragment(
+          path,
+          spelling.reserved,
+          spellMarkers(frag.fragmentText),
+          frag.subRegions,
+          undefined,
+          spelling,
+        );
       }
     });
   };
@@ -888,12 +901,15 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   if (dispatchFile != null) {
     out.set(PY_FILES.dispatch, dispatchFile);
     if (sourcemap && dispatchOpFragments) {
+      const spelling = out.spellingOf(PY_FILES.dispatch);
       for (const frag of dispatchOpFragments) {
         sourcemap.fragment(
           PY_FILES.dispatch,
-          out.get(PY_FILES.dispatch)!,
+          spelling.reserved,
           spellMarkers(frag.fragmentText),
           frag.subRegions,
+          undefined,
+          spelling,
         );
       }
     }
@@ -970,12 +986,15 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   if (workflowsFile != null) {
     out.set(PY_FILES.workflowsRoutes, workflowsFile);
     if (sourcemap && workflowOpFragments) {
+      const spelling = out.spellingOf(PY_FILES.workflowsRoutes);
       for (const frag of workflowOpFragments) {
         sourcemap.fragment(
           PY_FILES.workflowsRoutes,
-          out.get(PY_FILES.workflowsRoutes)!,
+          spelling.reserved,
           spellMarkers(frag.fragmentText),
           frag.subRegions,
+          undefined,
+          spelling,
         );
       }
     }
@@ -1086,6 +1105,7 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
         out.set(files.extern(agg.name), hatchStub(externHook, `${ctx.name}.${agg.name}`));
       }
       const repo = ctx.repositories.find((r) => r.aggregateName === agg.name);
+      const repository = repo && withPageMethodNames(repo);
       // TPH (`sharedTable`) BEATS the saving-shape modifier — see the ordering
       // comment in `emit/schema.ts`: a TPH concrete owns no table of its own, so
       // the shared DDL gives it the base's row plus RELATIONAL child tables for
@@ -1097,12 +1117,12 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
       const tphConcrete = isTphConcrete(agg, ctx.aggregates);
       const repoContent =
         agg.persistedAs === "eventLog"
-          ? buildPyEventSourcedRepositoryFile(agg, repo, ctx)
+          ? buildPyEventSourcedRepositoryFile(agg, repository, ctx)
           : !tphConcrete && effectiveSavingShape(agg, resolveDs(agg)) === "document"
-            ? buildPyDocumentRepositoryFile(agg, repo, ctx)
+            ? buildPyDocumentRepositoryFile(agg, repository, ctx)
             : !tphConcrete && effectiveSavingShape(agg, resolveDs(agg)) === "embedded"
-              ? buildPyEmbeddedRepositoryFile(agg, repo, ctx)
-              : buildPyRepositoryFile(agg, repo, ctx);
+              ? buildPyEmbeddedRepositoryFile(agg, repository, ctx)
+              : buildPyRepositoryFile(agg, repository, ctx);
       addPart(mods.repository, repoContent, RANK.repository);
       mapPart(mods.repository, repoContent, repo?.origin ?? agg.origin, construct);
       pyPortSpecs.push({ aggName: agg.name, members: pyPortMembersFromSource(repoContent) });
@@ -1717,14 +1737,14 @@ function renderMain(
                       : "        return None",
                     ...(kind === "stringList"
                       ? [
-                          `    elif isinstance((_v := claims.get("${f.name}")), list) and all(`,
-                          "        isinstance(_e, str) for _e in _v",
+                          `    elif isinstance((claim := claims.get("${f.name}")), list) and all(`,
+                          "        isinstance(item, str) for item in claim",
                           "    ):",
-                          `        overrides["${snake(f.name)}"] = list(_v)`,
+                          `        overrides["${snake(f.name)}"] = list(claim)`,
                         ]
                       : [
-                          `    elif isinstance((_v := claims.get("${f.name}")), str):`,
-                          `        overrides["${snake(f.name)}"] = _v`,
+                          `    elif isinstance((claim := claims.get("${f.name}")), str):`,
+                          `        overrides["${snake(f.name)}"] = claim`,
                         ]),
                   ]),
                   `    return ${M.replace}(user, **overrides) if overrides else user`,

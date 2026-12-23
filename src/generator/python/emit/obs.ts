@@ -112,14 +112,14 @@ from typing import Any, ParamSpec, TypeVar
 TRACE = 5  # below DEBUG — the catalog's domain-trace level
 logging.addLevelName(TRACE, "TRACE")
 
-_LEVELNO = {
+_LEVEL_NUMBERS = {
     "trace": TRACE,
     "debug": logging.DEBUG,
     "info": logging.INFO,
     "warn": logging.WARNING,
     "error": logging.ERROR,
 }
-_LEVEL_NAME = {v: k for k, v in _LEVELNO.items()}
+_LEVEL_NAME = {number: name for name, number in _LEVEL_NUMBERS.items()}
 
 
 @dataclass(frozen=True)
@@ -267,29 +267,29 @@ class CatalogFormatter(logging.Formatter):
             "level": _LEVEL_NAME.get(record.levelno, "info"),
             "event": record.getMessage(),
         }
-        cid = correlation_id()
-        if cid is not None:
-            body["request_id"] = cid
+        correlation = correlation_id()
+        if correlation is not None:
+            body["request_id"] = correlation
         # The carrier's frame / actor ids, read at format time so every line
         # joins to the audit / provenance rows of the same frame (scope_id) and
         # to the actor (actor_id, once auth has run).
-        sid = scope_id()
-        if sid is not None:
-            body["scope_id"] = sid
-        pid = parent_id()
-        if pid is not None:
-            body["parent_id"] = pid
-        aid = actor_id()
-        if aid is not None:
-            body["actor_id"] = aid
+        scope = scope_id()
+        if scope is not None:
+            body["scope_id"] = scope
+        parent = parent_id()
+        if parent is not None:
+            body["parent_id"] = parent
+        actor = actor_id()
+        if actor is not None:
+            body["actor_id"] = actor
         # trace_id / span_id join every request-scoped line to its OTel span
         # (log<->trace correlation), read at format time like scope_id above.
-        tid = trace_id()
-        if tid is not None:
-            body["trace_id"] = tid
-        spid = span_id()
-        if spid is not None:
-            body["span_id"] = spid
+        trace = trace_id()
+        if trace is not None:
+            body["trace_id"] = trace
+        span = span_id()
+        if span is not None:
+            body["span_id"] = span
         fields = getattr(record, "${PYTHON_RUNTIME.logFieldsAttr}", None)
         if isinstance(fields, dict):
             body.update(fields)
@@ -302,9 +302,9 @@ def _build_logger() -> logging.Logger:
     handler.setFormatter(CatalogFormatter())
     logger.addHandler(handler)
     # Runtime log-level knob — LOG_LEVEL (default "info"), mapped via the
-    # catalog's _LEVELNO (trace/debug/info/warn/error).  Distinct from the
+    # catalog's _LEVEL_NUMBERS (trace/debug/info/warn/error).  Distinct from the
     # generate-time --trace switch.
-    logger.setLevel(_LEVELNO.get(os.environ.get("LOG_LEVEL", "info").lower(), logging.INFO))
+    logger.setLevel(_LEVEL_NUMBERS.get(os.environ.get("LOG_LEVEL", "info").lower(), logging.INFO))
     logger.propagate = False
     return logger
 
@@ -315,7 +315,7 @@ _logger = _build_logger()
 def log(level: str, event: str, **fields: object) -> None:
     """Emit one catalog line.  \`event\` is the catalog identity; fields
     ride as top-level keys next to the envelope."""
-    _logger.log(_LEVELNO.get(level, logging.INFO), event, extra={"${PYTHON_RUNTIME.logFieldsAttr}": fields})
+    _logger.log(_LEVEL_NUMBERS.get(level, logging.INFO), event, extra={"${PYTHON_RUNTIME.logFieldsAttr}": fields})
 `;
 
 export const OBS_MIDDLEWARE_PY = `"""Request bracket middleware (observability.md) + execution-context
@@ -378,15 +378,15 @@ class ObservabilityMiddleware:
                 "${HttpSpanAttr.path}": path,
             },
         )
-        span_ctx = span.get_span_context()
+        span_context = span.get_span_context()
         token = open_context(
             RequestContext(
                 correlation_id=correlation,
                 scope_id=scope_id,
                 locale=request.headers.get("accept-language") or "en",
                 started_at=time.time(),
-                trace_id=format_trace_id(span_ctx.trace_id),
-                span_id=format_span_id(span_ctx.span_id),
+                trace_id=format_trace_id(span_context.trace_id),
+                span_id=format_span_id(span_context.span_id),
             )
         )
         started = time.monotonic()
@@ -411,9 +411,9 @@ class ObservabilityMiddleware:
             span.update_name(f"{method} {route}")
             span.set_attribute("${HttpSpanAttr.route}", route)
             span.set_attribute("${HttpSpanAttr.statusCode}", status)
-            aid = actor_id()
-            if aid is not None:
-                span.set_attribute("${SpanAttr.actorId}", aid)
+            actor = actor_id()
+            if actor is not None:
+                span.set_attribute("${SpanAttr.actorId}", actor)
             span.set_status(Status(StatusCode.ERROR if status >= 500 else StatusCode.OK))
             span.end()
 
