@@ -301,8 +301,19 @@ function markTenantLinks(sys: EnrichedSystemIR, uis: readonly UiIR[]): void {
   }
 }
 
+const orgSwitchRule = record<OrgSwitchFacts>("OrgSwitchFacts", {
+  ui: keep,
+  mine: keep,
+  others: keep,
+  registryLabelField: keep,
+  searchParam: keep,
+  tenantlessPaths: list(keep),
+});
+
 function orgSwitchesOf(sys: EnrichedSystemIR): { orgSwitches?: OrgSwitchFacts[] } {
-  const found = sys.uis.flatMap((ui) => orgSwitchFacts(sys, ui) ?? []);
+  const found = sys.uis
+    .flatMap((ui) => orgSwitchFacts(sys, ui) ?? [])
+    .map((f) => as<OrgSwitchFacts>(orgSwitchRule, f, `${sys.name}.ui ${f.ui}.orgSwitch`));
   return found.length > 0 ? { orgSwitches: found } : {};
 }
 
