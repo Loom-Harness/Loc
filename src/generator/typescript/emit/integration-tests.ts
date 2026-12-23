@@ -40,6 +40,7 @@ import { aggregateModule, barrel, NODE_FILES, NODE_MODULES, repositoryModule } f
 import { renderTsExpr } from "../render-expr.js";
 import { T } from "../ts-symbols.js";
 import {
+  collectTestHelperUses,
   domainRejectionPrelude,
   renderCreateInput,
   renderExplicitMatcher,
@@ -49,7 +50,6 @@ import {
   TS_PRINCIPAL,
   TS_TEST_LITERAL,
   testBodyValueImports,
-  testHelperUses,
 } from "./tests.js";
 
 /** A repository find on `agg` named `name`, or undefined. */
@@ -297,10 +297,12 @@ export function renderContextIntegrationTest(
   if (ctx.tests.length === 0) return null;
 
   const body: string[] = [`describe(${JSON.stringify(`${ctx.name} (integration)`)}, () => {`];
-  for (const t of ctx.tests) {
-    body.push(...renderTest(t, ctx, opts.user));
-    body.push("");
-  }
+  const uses = collectTestHelperUses(() => {
+    for (const t of ctx.tests) {
+      body.push(...renderTest(t, ctx, opts.user));
+      body.push("");
+    }
+  });
   body.push("});");
   const bodyStr = body.join("\n");
 
@@ -341,7 +343,6 @@ export function renderContextIntegrationTest(
     lines.push(`import { ${a.name}Repository } from "${repositoryModule(a.name)}";`);
   }
   lines.push(...value.domain);
-  const uses = testHelperUses(bodyStr);
   if (uses.rejection || uses.gate || uses.value) lines.push(...domainRejectionPrelude(uses));
   if (bodyStr.includes(TEST_PRINCIPAL_CALL)) {
     // The principal a currentUser-reading operation takes: the one the test

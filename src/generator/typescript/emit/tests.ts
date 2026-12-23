@@ -205,14 +205,16 @@ function renderTestsCore(
   const body: string[] = [];
   body.push(`describe("${describeName}", () => {`);
   let defaultPrincipal = false;
-  for (const t of tests) {
-    const rendered = renderTest(t, ctx, principal);
-    if (!t.principal && rendered.some((l) => l.includes(TEST_PRINCIPAL_CALL))) {
-      defaultPrincipal = true;
+  const uses = collectTestHelperUses(() => {
+    for (const t of tests) {
+      const rendered = renderTest(t, ctx, principal);
+      if (!t.principal && rendered.some((l) => l.includes(TEST_PRINCIPAL_CALL))) {
+        defaultPrincipal = true;
+      }
+      body.push(...rendered.map((l) => `  ${l}`));
+      body.push("");
     }
-    body.push(...rendered.map((l) => `  ${l}`));
-    body.push("");
-  }
+  });
   body.push(`});`);
   const bodyStr = body.join("\n");
   const refs = (n: string): boolean => new RegExp(`\\b${n}\\b`).test(bodyStr);
@@ -241,7 +243,6 @@ function renderTestsCore(
     lines.push(`import { ${name} } from "${aggregateModule(name)}";`);
   }
   lines.push(...value.domain);
-  const uses = testHelperUses(bodyStr);
   const helpers = uses.rejection || uses.gate || uses.value;
   lines.push(...(helpers ? [...domainRejectionPrelude(uses), ""] : [""]));
   if (defaultPrincipal) {
@@ -271,6 +272,7 @@ export function renderRejection(
 ): string {
   const plan = rejectionPlan(s);
   const call = `() => { ${renderTestExpr(plan.call, ctx)}; }`;
+  callsHelper("rejection");
   return plan.accepts === "rung"
     ? `expectDomainRejection(${call}, ${JSON.stringify(plan.rung)});`
     : `expectDomainRejection(${call});`;
@@ -283,12 +285,26 @@ export interface TestHelperUses {
   value: boolean;
 }
 
-export function testHelperUses(body: string): TestHelperUses {
-  return {
-    rejection: /\bexpectDomainRejection\(/.test(body),
-    gate: /\brequireGate\(/.test(body),
-    value: /\bvalueOfCall\(/.test(body),
-  };
+const NO_HELPERS: TestHelperUses = { rejection: false, gate: false, value: false };
+
+/** Where the rendering under `collectTestHelperUses` records the helpers it calls. */
+let recording: TestHelperUses | undefined;
+
+function callsHelper(helper: keyof TestHelperUses): void {
+  if (recording) recording[helper] = true;
+}
+
+/** Run `render`, and report which file-local helpers the text it rendered calls. */
+export function collectTestHelperUses(render: () => void): TestHelperUses {
+  const outer = recording;
+  const uses = { ...NO_HELPERS };
+  recording = uses;
+  try {
+    render();
+    return uses;
+  } finally {
+    recording = outer;
+  }
 }
 
 /** The import and file-local helpers a test file's body calls: `expectDomainRejection`
@@ -455,7 +471,9 @@ export function renderTestExpr(e: ExprIR, ctx: BoundedContextIR): string {
         (c) =>
           `requireGate(${renderTsExpr(c.cond, GATE_CTX)}, ${JSON.stringify(`Forbidden: ${c.gate.source}`)})`,
       );
-      return gates.length === 0 ? call : `(${[...gates, call].join(", ")})`;
+      if (gates.length === 0) return call;
+      callsHelper("gate");
+      return `(${[...gates, call].join(", ")})`;
     }
   }
   // `<Agg>.create({ … })` — coerce each create-input field of the literal
@@ -585,6 +603,7 @@ export function renderExplicitMatcher(expr: ExprIR, ctx: BoundedContextIR): stri
     const assertion = line(() => "<call>")!
       .trim()
       .replace(/;$/, "");
+    callsHelper("value");
     return `valueOfCall(() => ${actual}, ${JSON.stringify(assertion)})`;
   });
 }

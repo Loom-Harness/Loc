@@ -87,6 +87,11 @@ const PINNED: Record<string, Pin> = {
     reason:
       "The contexts of the node deployable being emitted, replaced wholesale by `hostContexts` at the start of every `generateTypeScriptForContexts`; read only to resolve an `exists` over another hosted context, so a stale map from an earlier run is never read by a later one.",
   },
+  "src/generator/typescript/emit/tests.ts:recording": {
+    discipline: "scoped-restore",
+    reason:
+      "The helper uses of the test file being rendered, set for the length of `collectTestHelperUses` and restored in its `finally`.",
+  },
   "src/ir/enrich/exists-reads.ts:DERIVED": {
     discipline: "keyed-cache",
     reason:
