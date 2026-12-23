@@ -26,7 +26,7 @@ import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsNamed } from "../../_imports/ts.js";
 import { aggregateModule, authModule, obsModule, repositoryModule } from "../layout.js";
-import { renderTsExpr } from "../render-expr.js";
+import { MODULE_TYPES, renderModuleExpr } from "../render-module-expr.js";
 import { OBSERVER_APPENDED, renderTsStatements } from "../render-stmt.js";
 import { TT } from "../ts-symbols.js";
 
@@ -103,10 +103,16 @@ export function observerMethodLines(
       const targets = observerAppendTargets(agg, event);
       const rowType = appendedRowType(targets);
       const bodies = observersAt(agg, event).flatMap((o) => {
-        const stmts = renderTsStatements(o.body, emitProvenance, undefined, undefined, auditOwner);
+        const stmts = renderTsStatements(
+          o.body,
+          emitProvenance,
+          undefined,
+          { thisName: "this", ...MODULE_TYPES },
+          auditOwner,
+        );
         if (!o.guard) return stmts.length > 0 ? [stmts] : [];
         return [
-          `    if (${renderTsExpr(o.guard, { thisName: "this" })}) {`,
+          `    if (${renderModuleExpr(o.guard)}) {`,
           ...(stmts.length > 0 ? [stmts.replace(/^/gm, "  ")] : []),
           "    }",
         ];
