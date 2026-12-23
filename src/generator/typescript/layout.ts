@@ -61,6 +61,7 @@ export const NODE_FILES = {
   hostReadScopes: "host/read-scopes.ts",
   problemDetails: "platform/problem-details.ts",
   wire: "platform/wire.ts",
+  store: "platform/store.ts",
   db: "platform/db.ts",
   databases: "platform/databases.ts",
   migrate: "platform/migrate.ts",
@@ -114,6 +115,13 @@ export function isSerializerFile(path: string): boolean {
   return path.endsWith(SERIALIZER_SUFFIX) || path.endsWith(`/${RECORD_WIRES}`);
 }
 
+/** A store module: the only kind that reads or writes rows. */
+const STORE_SUFFIX = ".store.ts";
+const REPOSITORY_SUFFIX = ".repository.ts";
+export function isStoreFile(path: string): boolean {
+  return path.endsWith(STORE_SUFFIX) || path.endsWith(REPOSITORY_SUFFIX);
+}
+
 /** The files one context owns. */
 export const contextFiles = (context: string) => {
   const dir = unitFolder(context);
@@ -124,7 +132,7 @@ export const contextFiles = (context: string) => {
     aggregateBase: (a: string) => agg(a, ".base.ts"),
     aggregateExtern: (a: string) => agg(a, ".extern.ts"),
     domainTest: (subject: string) => agg(subject, ".test.ts"),
-    repository: (a: string) => agg(a, ".repository.ts"),
+    repository: (a: string) => agg(a, REPOSITORY_SUFFIX),
     aggregateWire: (a: string) => agg(a, SERIALIZER_SUFFIX),
     recordWires: `${dir}/${RECORD_WIRES}`,
     handlerImpl: (slug: string) => `${dir}/${slug}-handler-impl.ts`,
