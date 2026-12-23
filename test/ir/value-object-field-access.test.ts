@@ -2,7 +2,7 @@
 // field off every wire (pinned at runtime by
 // `test/fixtures/corpus/value-object-secret.ddd` and
 // `test/behavioral/leaks/value-object-secret.ddd`), and
-// `loom.field-access-on-value-object` refuses the model where it cannot be.
+// `loom.mask-value-object-field` refuses the model where it cannot be.
 //
 // The generated-text assertions here are what no booted tier observes: the
 // published contract's `writeOnly`, the optional member of the client schema,
@@ -49,11 +49,11 @@ language Domain { term Order { plural: Orders } }
 async function refusals(opts: Opts): Promise<string[]> {
   const { model } = await parseString(SYS(opts), { validate: false });
   return validateLoomModel(enrichLoomModel(lowerModel(model)))
-    .filter((d) => d.code === "loom.field-access-on-value-object")
+    .filter((d) => d.code === "loom.mask-value-object-field")
     .map((d) => d.message);
 }
 
-describe("loom.field-access-on-value-object", () => {
+describe("loom.mask-value-object-field", () => {
   it("admits a secret value object field on node with a react ui", async () => {
     expect(await refusals({})).toEqual([]);
   });
@@ -107,7 +107,7 @@ describe("loom.field-access-on-value-object", () => {
       );
     const { model } = await parseString(source, { validate: false });
     const messages = validateLoomModel(enrichLoomModel(lowerModel(model)))
-      .filter((d) => d.code === "loom.field-access-on-value-object")
+      .filter((d) => d.code === "loom.mask-value-object-field")
       .map((d) => d.message);
     expect(messages.join("\n")).toContain("calls another deployable through 'sales'");
   });

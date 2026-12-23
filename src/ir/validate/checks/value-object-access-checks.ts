@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// `loom.field-access-on-value-object` — where an `internal` / `secret` value
+// `loom.mask-value-object-field` — where an `internal` / `secret` value
 // object field cannot be honoured.
 //
 // A value object has no response record, so the live serializers leave such a
@@ -67,11 +67,11 @@ function checkSystem(sys: SystemIR, diags: LoomDiagnostic[]): void {
   const contexts = sys.subdomains.flatMap((s) => s.contexts) as EnrichedBoundedContextIR[];
   const hidden = (ctx: EnrichedBoundedContextIR, t: TypeIR) =>
     reachesHiddenValueObjectField(t, ctx.valueObjects, ctx.payloads);
-  const refuse = (key: string, source: string, params: Record<string, string>) =>
+  const refuse = (source: string, message: string) =>
     diags.push({
       severity: "error",
-      code: "loom.field-access-on-value-object",
-      message: diagMessage(`loom.field-access-on-value-object#${key}` as never, params as never),
+      code: "loom.mask-value-object-field",
+      message,
       source: `${sys.name}/${source}`,
     });
 
@@ -85,25 +85,37 @@ function checkSystem(sys: SystemIR, diags: LoomDiagnostic[]): void {
     );
     if (frozen) {
       for (const vo of vos) {
-        refuse("frozen", `${ctx.name}/${vo.name}`, { vo: vo.name, deployable: frozen.name });
+        refuse(
+          `${ctx.name}/${vo.name}`,
+          diagMessage("loom.mask-value-object-field#frozen", {
+            vo: vo.name,
+            deployable: frozen.name,
+          }),
+        );
       }
     }
     for (const event of ctx.events) {
       for (const f of event.fields) {
         if (!hidden(ctx, f.type)) continue;
-        refuse("event", `${ctx.name}/${event.name}.${f.name}`, {
-          event: event.name,
-          field: f.name,
-        });
+        refuse(
+          `${ctx.name}/${event.name}.${f.name}`,
+          diagMessage("loom.mask-value-object-field#event", {
+            event: event.name,
+            field: f.name,
+          }),
+        );
       }
     }
     for (const wf of ctx.workflows) {
       for (const f of wf.stateFields) {
         if (!hidden(ctx, f.type)) continue;
-        refuse("workflow-state", `${ctx.name}/${wf.name}.${f.name}`, {
-          workflow: wf.name,
-          field: f.name,
-        });
+        refuse(
+          `${ctx.name}/${wf.name}.${f.name}`,
+          diagMessage("loom.mask-value-object-field#workflow-state", {
+            workflow: wf.name,
+            field: f.name,
+          }),
+        );
       }
     }
     // Once per value object: the first input naming it.  Create, update and
@@ -122,7 +134,10 @@ function checkSystem(sys: SystemIR, diags: LoomDiagnostic[]): void {
         if (!reaches) continue;
         if (!reported.has(input.at)) {
           reported.add(input.at);
-          refuse("internal-input", `${ctx.name}/${input.at}`, { at: input.at });
+          refuse(
+            `${ctx.name}/${input.at}`,
+            diagMessage("loom.mask-value-object-field#internal-input", { at: input.at }),
+          );
         }
         break;
       }
@@ -134,11 +149,14 @@ function checkSystem(sys: SystemIR, diags: LoomDiagnostic[]): void {
         const ctx = served as EnrichedBoundedContextIR;
         for (const input of clientInputs(ctx)) {
           if (!hidden(ctx, input.type)) continue;
-          refuse("api-call", `${ctx.name}/${input.at}`, {
-            at: input.at,
-            deployable: dep.name,
-            resource: binding.resource.name,
-          });
+          refuse(
+            `${ctx.name}/${input.at}`,
+            diagMessage("loom.mask-value-object-field#api-call", {
+              at: input.at,
+              deployable: dep.name,
+              resource: binding.resource.name,
+            }),
+          );
         }
       }
     }
