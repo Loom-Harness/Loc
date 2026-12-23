@@ -128,8 +128,8 @@ describe("the instance table's key", () => {
 
   it("is replaced on an existing table once the org column is added", () => {
     const steps = diffSchema(
-      { tables: [table(["p"], ["p"])] },
-      { tables: [table(["p", "tenant_id"], ["tenant_id", "p"], true)] },
+      { schemaVersion: 1, tables: [table(["p"], ["p"])] },
+      { schemaVersion: 1, tables: [table(["p", "tenant_id"], ["tenant_id", "p"], true)] },
     );
     expect(steps.map((s) => (s.op === "sqlExec" ? s.sql : s.op))).toEqual([
       "addColumn",
