@@ -1,0 +1,83 @@
+// A domain value read back from JSON a generated body stored: a workflow run's
+// saved inputs, an event a run raised, the result of a send to another database.
+
+import { numericEncode } from "../../../generator/_numeric/target.js";
+import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
+import { renderTsType } from "../../../generator/typescript/render-expr.js";
+import { variantTag } from "../../../ir/stdlib/unions.js";
+import type { BoundedContextIR, TypeIR } from "../../../ir/types/loom-ir.js";
+
+/** True when a value of type `t` is not its own JSON: it holds an instant, a
+ *  money amount or a value object. */
+export function needsRevival(t: TypeIR, contexts: readonly BoundedContextIR[]): boolean {
+  switch (t.kind) {
+    case "primitive":
+      return t.name === "datetime" || t.name === "money";
+    case "optional":
+      return needsRevival(t.inner, contexts);
+    case "array":
+      return needsRevival(t.element, contexts);
+    case "valueobject":
+      return true;
+    case "entity": {
+      const rec = contexts.flatMap((c) => c.payloads).find((p) => p.name === t.name);
+      return (
+        !!rec &&
+        (rec.variants ?? rec.fields.map((f) => f.type)).some((x) => needsRevival(x, contexts))
+      );
+    }
+    case "union":
+      return t.variants.some((v) => needsRevival(v, contexts));
+    default:
+      return false;
+  }
+}
+
+/** `json` (a value read back from JSON the body stored) as the value of type
+ *  `t`: a datetime and a money amount are rebuilt from their JSON text, a value
+ *  object through its constructor, a record field by field; the rest are the
+ *  JSON value itself. */
+export function reviveTs(t: TypeIR, json: string, contexts: readonly BoundedContextIR[]): string {
+  switch (t.kind) {
+    case "primitive":
+      if (t.name === "datetime") return `new Date(${json} as string)`;
+      if (t.name === "money")
+        return numericEncode(TS_NUMERIC, "money", "repo-read", `(${json} as string)`);
+      return `${json} as ${renderTsType(t)}`;
+    case "optional":
+      return `(${json} == null ? null : ${reviveTs(t.inner, json, contexts)})`;
+    case "array":
+      return `(${json} as unknown[]).map((__v) => ${reviveTs(t.element, "__v", contexts)})`;
+    case "valueobject": {
+      const vo = contexts.flatMap((c) => c.valueObjects).find((v) => v.name === t.name);
+      if (!vo) return `${json} as ${renderTsType(t)}`;
+      const o = `(${json} as Record<string, unknown>)`;
+      return `new ${t.name}(${vo.fields.map((f) => reviveTs(f.optional ? { kind: "optional", inner: f.type } : f.type, `${o}[${JSON.stringify(f.name)}]`, contexts)).join(", ")})`;
+    }
+    case "entity": {
+      const rec = contexts.flatMap((c) => c.payloads).find((p) => p.name === t.name);
+      if (!rec || rec.variants) return `${json} as ${renderTsType(t)}`;
+      const o = `(${json} as Record<string, unknown>)`;
+      return `{ ${rec.fields.map((f) => `${f.name}: ${reviveTs(f.optional ? { kind: "optional", inner: f.type } : f.type, `${o}[${JSON.stringify(f.name)}]`, contexts)}`).join(", ")} }`;
+    }
+    case "union": {
+      // The tagged value: each arm revived by its own type, its tag kept.
+      const tag = `(${json} as { type: string }).type`;
+      const arms = t.variants.flatMap((v) => {
+        if (!needsRevival(v, contexts)) return [];
+        const is = `${tag} === ${JSON.stringify(variantTag(v))}`;
+        const type = `type: ${JSON.stringify(variantTag(v))}`;
+        const value =
+          v.kind === "entity"
+            ? `{ ...${reviveTs(v, json, contexts)}, ${type} }`
+            : v.kind === "valueobject"
+              ? `Object.assign(${reviveTs(v, json, contexts)}, { ${type} })`
+              : `{ ${type}, value: ${reviveTs(v, `(${json} as { value: unknown }).value`, contexts)} }`;
+        return [`${is} ? ${value} : `];
+      });
+      return `(${arms.join("")}${json})`;
+    }
+    default:
+      return `${json} as ${renderTsType(t)}`;
+  }
+}

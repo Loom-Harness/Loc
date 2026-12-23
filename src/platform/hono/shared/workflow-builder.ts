@@ -245,6 +245,7 @@ import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { commandMiddlewareLines, commandNameIn } from "./command-entry.js";
 import { writesCanTripDanglingReference } from "./dangling-reference.js";
 import { nodeHasDomainFloorAnswer } from "./domain-floor.js";
+import { reviveTs } from "./json-revive.js";
 import { projectionRowReaderName, projectionRowsReaderName } from "./projection-builder.js";
 import { queryProjectionReaderName } from "./projection-query-routes-builder.js";
 import { bodyZod, recordFieldSeeds, recordSchemaDecl } from "./record-body.js";
@@ -326,38 +327,6 @@ function bodySends(
   return hasSend(statements)
     ? { body: scope, records, ...(database === undefined ? {} : { database }) }
     : undefined;
-}
-
-/** `json` (a value read back from a run's saved inputs) as the value of type
- *  `t`: a datetime and a money amount are rebuilt from their JSON text, a value
- *  object through its constructor, a record field by field; the rest are the
- *  JSON value itself. */
-function reviveTs(t: TypeIR, json: string, contexts: readonly BoundedContextIR[]): string {
-  switch (t.kind) {
-    case "primitive":
-      if (t.name === "datetime") return `new Date(${json} as string)`;
-      if (t.name === "money")
-        return numericEncode(TS_NUMERIC, "money", "repo-read", `(${json} as string)`);
-      return `${json} as ${renderTsType(t)}`;
-    case "optional":
-      return `(${json} == null ? null : ${reviveTs(t.inner, json, contexts)})`;
-    case "array":
-      return `(${json} as unknown[]).map((__v) => ${reviveTs(t.element, "__v", contexts)})`;
-    case "valueobject": {
-      const vo = contexts.flatMap((c) => c.valueObjects).find((v) => v.name === t.name);
-      if (!vo) return `${json} as ${renderTsType(t)}`;
-      const o = `(${json} as Record<string, unknown>)`;
-      return `new ${t.name}(${vo.fields.map((f) => reviveTs(f.optional ? { kind: "optional", inner: f.type } : f.type, `${o}[${JSON.stringify(f.name)}]`, contexts)).join(", ")})`;
-    }
-    case "entity": {
-      const rec = contexts.flatMap((c) => c.payloads).find((p) => p.name === t.name);
-      if (!rec || rec.variants) return `${json} as ${renderTsType(t)}`;
-      const o = `(${json} as Record<string, unknown>)`;
-      return `{ ${rec.fields.map((f) => `${f.name}: ${reviveTs(f.optional ? { kind: "optional", inner: f.type } : f.type, `${o}[${JSON.stringify(f.name)}]`, contexts)}`).join(", ")} }`;
-    }
-    default:
-      return `${json} as ${renderTsType(t)}`;
-  }
 }
 
 /** `json` (an event a reaction run saved) as the event `event`: its fields

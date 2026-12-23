@@ -310,7 +310,7 @@ import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js"
 import { buildRealtimeFile } from "./realtime-builder.js";
 import { anyTimerUsesCron, renderTimerScheduler } from "./scheduler-builder.js";
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
-import { structuralResultTs } from "./workflow-send-builder.js";
+import { resultRevival, structuralResultTs } from "./workflow-send-builder.js";
 
 /** A value object's invariant refused a value (M-T5.1) — see
  *  `src/generator/typescript/value-object-problem.ts`.  With the domain-floor
@@ -1644,6 +1644,7 @@ export function generateTypeScriptForContexts(
           const returnType = handlerFor(ctx, e.record)?.returnType;
           return returnType ? structuralResultTs(returnType, ctx.payloads) : undefined;
         })(),
+        ...resultRevival(handlerFor(ctx, e.record)?.returnType, contexts),
       });
     }
   }
@@ -1666,7 +1667,10 @@ export function generateTypeScriptForContexts(
       fields: sentRecord(ctx, start.record)?.fields ?? [],
       ...databaseOfRecord(start.context),
       ...(answer.kind === "result"
-        ? { resultTs: structuralResultTs(answer.type, ctx.payloads) }
+        ? {
+            resultTs: structuralResultTs(answer.type, ctx.payloads),
+            ...resultRevival(answer.type, contexts),
+          }
         : answer.kind === "instance-id"
           ? { resultTs: renderTsType(answer.type) }
           : {}),
