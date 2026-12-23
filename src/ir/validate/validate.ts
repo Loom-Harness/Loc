@@ -1,4 +1,5 @@
 import type { DesignPackInspector } from "../../util/design-pack-defects.js";
+import { liveHostedContexts, withReadsBeforeWrites } from "../enrich/builtin-hosting.js";
 import type { BoundedContextIR, EnrichedLoomModel, SystemIR } from "../types/loom-ir.js";
 import { allContexts } from "../types/loom-ir.js";
 import { validateAggregateConstructible } from "./checks/aggregate-constructible-checks.js";
@@ -19,7 +20,6 @@ import {
   validatePartConstructionOwner,
 } from "./checks/body-stmt-vocabulary.js";
 import { validateCacheReads, validateCacheTopology } from "./checks/cache-checks.js";
-import { validateElixirBoundMutatingCalls } from "./checks/call-result-checks.js";
 import { validateStampReadsBeforeFlush } from "./checks/capability-checks.js";
 import { validateServerInitialisedFields } from "./checks/constructibility-checks.js";
 import { validateCreateCallSites } from "./checks/create-call-checks.js";
@@ -209,11 +209,13 @@ import { validateUnusedLets } from "./checks/unused-let-checks.js";
 import { validateUpdateGateSuggestions } from "./checks/update-gate-suggestion-checks.js";
 import { validateValueObjectNoRequiredField } from "./checks/valueobject-no-required-field-checks.js";
 import { validateWithOrg } from "./checks/with-org-checks.js";
+import { validateWorkflowChanges } from "./checks/workflow-changes-checks.js";
 import {
   validateEventChannelAmbiguous,
   validateHandlerCollectionLets,
   validateHandlerCreateCalls,
   validateHandlerInlineRepoCalls,
+  validateHandlerStatements,
   validateWorkflows,
 } from "./checks/workflow-checks.js";
 import { validateWorkflowSends } from "./checks/workflow-send-checks.js";
@@ -523,10 +525,14 @@ export function validateLoomModel(
     validateHandlerInlineRepoCalls(c, diags);
     validateHandlerCollectionLets(c, diags);
     validateHandlerCreateCalls(c, diags);
+    validateHandlerStatements(c, diags);
     validateOptionalBindings(c, diags);
     // Ruling D1: a reactor's gates are evaluated against the system principal;
-    // warn on one it can never satisfy.
-    validateReactorGates(c, diags);
+    // warn on one it can never satisfy.  A live backend also runs the read gate
+    // of each row a sent handler loads.
+    const host = systemOfContext.get(c);
+    const live = host !== undefined && liveHostedContexts(host).has(c.name);
+    validateReactorGates(withReadsBeforeWrites(c, live), diags);
     // `ignoring tenantOwned` widens a read; it admits no write outside a
     // tenant block.
     validateCrossTenantWrites(c, diags);
@@ -601,6 +607,7 @@ export function validateLoomModel(
   validateApiHttpStatuses(loom, diags);
   validateDeployableOrigins(loom, diags);
   validateWorkflowSends(loom, diags);
+  for (const ctx of allContexts(loom)) validateWorkflowChanges(ctx, diags);
   validateVariantMatch(loom, diags);
   // A find's `X or NotFound` / `X option` (and an `or`-returning operation's
   // result) must be discriminated by a variant `match` before it is read
@@ -621,7 +628,6 @@ export function validateLoomModel(
   // silently dropped by an emitter.
   validateIfStatementPlacement(loom, diags);
   validateElixirMatchStatements(loom, diags);
-  validateElixirBoundMutatingCalls(loom, diags);
   validateCreatePosition(loom, diags);
   // Last: it speaks only when no check above refused the model.
   validateUnresolvedTypes(loom, diags);

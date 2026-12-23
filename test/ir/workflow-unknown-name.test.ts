@@ -98,9 +98,11 @@ describe("loom.workflow-unknown-name (IR, phase ⑦)", () => {
     const ds = await diags(
       `aggregate SeenReplica { p: P id immutable  unique (p)  at: datetime }
        criterion ForP(k: P id) of SeenReplica = p == k
+       command RecordSeen { p: P id  at: datetime }
+       commandHandler RecordSeen(cmd: RecordSeen) { let r = SeenReplica.create(p: cmd.p, at: cmd.at) }
        workflow replicateSeen {
          p: P id
-         create(e: Went) by e.p { let r = SeenReplica.create(p: e.p, at: e.at) }
+         create(e: Went) by e.p { send RecordSeen { p: e.p, at: e.at } }
        }`,
       `if let s = SeenReplica.find(ForP(p)) {
           precondition s.at < now() + days(1)

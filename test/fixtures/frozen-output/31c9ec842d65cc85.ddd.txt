@@ -37,11 +37,17 @@ system ExplicitDispatcherSys {
         retention: work
       }
 
+      command CreateReceipt { orderRef: string }
+      commandHandler CreateReceipt(cmd: CreateReceipt): Receipt id {
+        let o = Receipt.create(orderRef: cmd.orderRef)
+        return o.id
+      }
+
       // The reactor that makes the relay run.
       workflow Issue {
         orderId: Order id
         create(p: OrderPlaced) by p.order {
-          let r = Receipt.create(orderRef: "issued")
+          send CreateReceipt { orderRef: "issued" }
         }
       }
 

@@ -516,34 +516,30 @@ domainService Pricing {
 }
 workflow Settle {
   create(orderId: Order id, code: string) {
-    let o = Order.get(orderId)
     let q = Pricing.quote(code)
     match q {
-      Receipt rc => { o.touch() }
-      Rejected e => { o.touch() }
+      Receipt rc => { send TouchOrderCommand { id: orderId } }
+      Rejected e => { send TouchOrderCommand { id: orderId } }
     }
   }
 }
 ```
 
 ```ts
-// host/workflows.ts (node) — the union's `type` discriminates; the exit save
-// follows the match
-const o = await orders.getById(orderId);
+// host/workflows.ts (node) — the union's `type` discriminates
 const q = Pricing.quote(code);
 switch (q.type) {
   case "Receipt": {
     const rc = q;
-    o.touch();
+    await dispatchTouchOrderCommand(tx, __deferred, { id: orderId });
     break;
   }
   case "Rejected": {
     const e = q;
-    o.touch();
+    await dispatchTouchOrderCommand(tx, __deferred, { id: orderId });
     break;
   }
 }
-await orders.save(o);
 ```
 
 .NET switches over the `<Union>_<Tag>` carrier records, Java arrow-switches
@@ -551,9 +547,7 @@ over the sealed union, Python probes the tagged dict's `type`.  Phoenix runs a
 `case` over the tagged tuple the call answers (`{:ok, value}` /
 `{:error, "Tag", fields}`) as one with-clause; it refuses a union of two success
 variants, whose untagged `{:ok, value}` tuples it cannot tell apart, and the
-`if` statement's sub-shapes (`loom.elixir-match-stmt-unsupported`).  Binding the result of a MUTATING aggregate
-operation in a workflow (`let r = o.withdraw(x)`, then `match r`) is still
-refused by `loom.workflow-mutation-unsaved`.
+`if` statement's sub-shapes (`loom.elixir-match-stmt-unsupported`).
 
 ## What's deferred
 

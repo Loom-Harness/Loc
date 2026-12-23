@@ -58,7 +58,6 @@ const LEFT_TO_MIGRATE: Readonly<Record<string, number>> = {
   "src/ir/validate/checks/api-checks.ts": 2,
   "src/ir/validate/checks/backend-syntax-checks.ts": 3,
   "src/ir/validate/checks/body-stmt-vocabulary.ts": 13,
-  "src/ir/validate/checks/call-result-checks.ts": 3,
   "src/ir/validate/checks/capability-checks.ts": 2,
   "src/ir/validate/checks/context-filter-checks.ts": 4,
   "src/ir/validate/checks/datasource-checks.ts": 4,

@@ -33,10 +33,16 @@ system Acme {
   subdomain Fulfilment {
     context Shipping {
       aggregate Shipment has crud { orderCode: string  status: string }
+      command CreateShipment { orderCode: string  status: string }
+      commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+        let o = Shipment.create(orderCode: cmd.orderCode, status: cmd.status)
+        return o.id
+      }
+
       workflow fulfil {
         create(orderId: ${paramType}) {
           let o = orders.getOrderById(orderId)
-          let s = Shipment.create(orderCode: o.code, status: "Pending")
+          send CreateShipment { orderCode: o.code, status: "Pending" }
         }
       }
     }
