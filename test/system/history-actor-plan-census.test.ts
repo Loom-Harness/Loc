@@ -133,8 +133,8 @@ describe("history-actor plan census", () => {
       MODEL(false)
         .replace("tenancy using Org", "")
         .replace(
-          "aggregate Note audited is tenantOwned has crud",
-          "aggregate Note audited has crud",
+          "aggregate Note is changeAudited, tenantOwned has crud",
+          "aggregate Note is changeAudited has crud",
         )
         .replace(" tenant: user.tenantId", ""),
     );

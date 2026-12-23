@@ -181,6 +181,7 @@ import {
 import { polymorphicReadFor } from "../../../ir/enrich/read-scope.js";
 import { eventsKeepOriginFrame } from "../../../ir/enrich/stream-tenancy.js";
 import { anyRouteReadsIfMatch } from "../../../ir/enrich/version-check.js";
+import { auditEntryActorTenant } from "../../../ir/plan/audit-entry-actors.js";
 import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
@@ -2007,6 +2008,7 @@ export function generateTypeScriptForContexts(
       });
   // The operation emits that raise their event in another tenant: tagged with
   // that tenant by the aggregate, checked and dispatched there by its save.
+  const actorHosts = historyActorsOn(system.sys, system.deployable);
   const crossOrgOf = (agg: EnrichedAggregateIR): ReadonlySet<StmtIR> =>
     system ? aggregateCrossOrgEmits(system.sys, agg) : new Set();
   // The read port of each context another database's context reads.
@@ -2150,6 +2152,7 @@ export function generateTypeScriptForContexts(
                   foreignProbesFor(agg, ctx),
                   databaseOfContext(ctx.name),
                   crossOrgOf(agg).size > 0,
+                  auditEntryActorTenant(actorHosts, agg)?.field,
                 );
       place(
         ctx.name,
@@ -2355,18 +2358,22 @@ export function generateTypeScriptForContexts(
   // builder gates its import on.
   if (contexts.some(servesHistoryModule)) {
     out.set(NODE_FILES.entityHistory, renderAuditHistoryModule());
-    // Each entry's actor, resolved from the viewed tenant's memberships when
-    // the trail is read (`src/ir/plan/history-actor.ts`).
-    const actorHosts = historyActorsOn(system.sys, system.deployable);
-    if (
-      actorHosts &&
-      contexts.some((c) => c.aggregates.some((a) => resolvesHistoryActors(actorHosts, c, a)))
-    ) {
-      out.set(
-        NODE_FILES.historyActors,
-        renderHistoryActorsModule(system.sys, actorHosts, usingMikro),
-      );
-    }
+  }
+  // Each entry's actor as the viewed tenant may see it, resolved when a trail
+  // (`src/ir/plan/history-actor.ts`) or the audit store
+  // (`src/ir/plan/audit-entry-actors.ts`) is read.
+  const servesEntries = contexts.some((c) =>
+    c.aggregates.some((a) => auditEntryActorTenant(actorHosts, a) !== undefined),
+  );
+  if (
+    actorHosts &&
+    (servesEntries ||
+      contexts.some((c) => c.aggregates.some((a) => resolvesHistoryActors(actorHosts, c, a))))
+  ) {
+    out.set(
+      NODE_FILES.historyActors,
+      renderHistoryActorsModule(system.sys, actorHosts, usingMikro, servesEntries && !usingMikro),
+    );
   }
   // The command frame and caller copy an observer reads (`command`,
   // `currentUser.copy`).

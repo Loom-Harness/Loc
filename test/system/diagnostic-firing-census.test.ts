@@ -974,6 +974,19 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
   deployable web { platform: web design: mantine targets: api ui: WebApp { C: api } port: 3001 }
 }`,
+  // A criterion over the audit store that compares the stored actor.
+  "loom.audit-actor-compared": `
+system S {
+  user { id: string }
+  subdomain Sub { context C has handlers {
+    aggregate Order is changeAudited has crud { code: string }
+    criterion By(who: json) of AuditEntry = actor == who
+  } }
+  api A has routes(of: Sub)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 auth: required }
+}`,
   // `AuditEntry` written as a stored field — it stands only as a queryHandler
   // `AuditEntry[]` return.
   "loom.audit-entry-position":

@@ -278,6 +278,8 @@ export const messages = {
     `queryHandler '${p.handler}' returns \`AuditEntry[]\`, but no aggregate in context '${p.context}' keeps a trail, so there is no history to return.  Declare the aggregate \`is changeAudited\`, and return \`Repo.history(id)\`.`,
   "loom.audit-entry-position#list": () =>
     "A history read answers a list, so a queryHandler that returns it is declared `: AuditEntry[]` — not a single `AuditEntry`, an optional or a carrier.",
+  "loom.audit-actor-compared": (p: { where: unknown }) =>
+    `'${p.where}' compares the \`actor\` of an \`AuditEntry\`.  A read shows another tenant's actor as an opaque id, but this runs over the stored copy, so it would tell whether a guessed identity is right.  Test it only for absence (\`actor == null\`), and narrow the trail on \`kind\`, \`targetType\`, \`targetId\`, \`action\` or \`at\`.`,
   "loom.audit-history-ungated": (p: { aggregateName: unknown; aggregateName2: unknown }) =>
     `denyByDefault: '${p.aggregateName}' is \`changeAudited\`, so it serves \`GET /${p.aggregateName2}/{id}/history\`, but '${p.aggregateName}' has no read gate — the change history is reachable by any authenticated caller. Add \`policy { read ${p.aggregateName} requires <expr> }\` to its context; history is one of the reads it gates (use \`requires true\` to allow anonymous access).`,
   // M-T6.33.  Two lifecycle-stamp refusals, neither of them backend-specific:

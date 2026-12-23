@@ -269,7 +269,7 @@ export async function run() {
     };
     const carol = claims("carol", A1, "carol@a1.test");
     const sam = claims("support-7f3", B1, "sam.support@b1.test", true);
-    const acct = (await send(carol, "POST", "/api/accounts", { label: "one" })).body.id;
+    const acct = (await send(carol, "POST", "/api/accounts", { label: "one", note: "kept" })).body.id;
     const changed = await send(sam, "POST", "/api/accounts/" + acct + "/update", { label: "two" }, { "x-tenant-context": A1, "x-access-reason": "ticket-42" });
 
     const id = "actor_" + createHmac("sha256", KEY).update(A1 + "\\u0000" + "support-7f3").digest("hex").slice(0, 24);
@@ -285,6 +285,29 @@ export async function run() {
       check("bare: " + path + " keeps the stored copy of the tenant's own actor",
         own?.id === "carol" && own.homeOrg === A1 && !("kind" in own), own);
     }
+    // The audit store: the same rows, read whole.
+    const items = (r) => r.body?.items ?? r.body ?? [];
+    const list = await send(carol, "GET", "/api/audit_entries");
+    const entryOf = (rows, who) => rows.find((e) => e.targetType === "Account" && (e.actor?.id === "carol") === (who === "own"));
+    const foreignId = entryOf(items(list), "foreign")?.id;
+    const one = await send(carol, "GET", "/api/audit_entries/" + foreignId);
+    const about = await send(carol, "GET", "/api/audit/about/" + acct);
+    for (const [name, r, rows] of [["the list", list, items(list)], ["by id", one, [one.body]], ["a handler's criterion read", about, items(about)]]) {
+      const actor = entryOf(rows, "foreign")?.actor;
+      check("audit store: " + name + " shows another tenant's actor as an opaque id with their access reason",
+        r.status === 200 && JSON.stringify(actor) === JSON.stringify({ kind: "pseudonym", id, name: null, role: null, reason: "ticket-42" }), { status: r.status, body: r.body });
+      const raw = ["support-7f3", "sam.support", "carol@a1.test"].filter((s) => r.text.includes(s));
+      check("audit store: " + name + " holds nothing else of theirs, and nobody's email", raw.length === 0, raw);
+    }
+    check("audit store: the tenant's own actor is kept as stored",
+      entryOf(items(list), "own")?.actor?.homeOrg === A1, entryOf(items(list), "own"));
+    // \`read AuditEntry\` is the grant to what was recorded: no mask is applied to it.
+    const masked = await send(carol, "GET", "/api/accounts/" + acct);
+    check("audit store: a recorded value is shown as recorded to a caller its field's mask refuses",
+      masked.status === 200 && !masked.text.includes("kept") && entryOf(items(list), "own")?.after?.note === "kept", { masked: masked.body, own: entryOf(items(list), "own") });
+    const theirs = await send(claims("bo", B1, "bo@b1.test"), "GET", "/api/audit_entries");
+    check("audit store: another tenant reads none of these entries",
+      theirs.status === 200 && !theirs.text.includes(acct), theirs.body);
     delete process.env.HISTORY_PSEUDONYM_KEY;
     const keyless = await send(carol, "GET", "/api/accounts/" + acct + "/history");
     check("no key: the read answers, with the other tenant's actor hidden outright",

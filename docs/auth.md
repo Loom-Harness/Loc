@@ -1293,6 +1293,13 @@ redacts). The masked field is nullable in the response schema. Internal
 audit/provenance snapshots stay unmasked (they record the real value). A
 mask-free aggregate is byte-identical.
 
+**A mask does not cover the audit trail.** An audited aggregate's trail
+(`changeAudited`) stores the values a mask hides, and a read of `AuditEntry`
+returns `before` and `after` unmasked: who may read the trail is its own
+decision, made by `policy { read AuditEntry requires … }`, and without that
+policy every read of it answers 403. A `secret` or `internal` field never enters
+a snapshot. See [Who may read the trail](audit.md#who-may-read-the-trail).
+
 The stored audit trail therefore does not depend on *who* performed the write.
 The redaction applies when the trail is read back: `GET /<agg>/{id}/history`
 drops a masked field's `FieldChange` for a caller who fails the predicate.

@@ -14,6 +14,7 @@ import {
   validateUnservedApis,
 } from "./checks/api-checks.js";
 import { validateAppendOnlyWrites } from "./checks/append-only-checks.js";
+import { validateAuditActorReads } from "./checks/audit-actor-checks.js";
 import { validateBaseReads } from "./checks/base-read-checks.js";
 import {
   validateApplierBodies,
@@ -470,6 +471,7 @@ export function validateLoomModel(
     validatePagedParamNames(c, diags);
     validateUnknownRepositoryReads(c, diags);
     validateHistoryReads(c, diags);
+    validateAuditActorReads(c, diags);
     validateEventStreamReads(c, diags);
     validateEventDefaults(c, diags);
     validateSnapshotCalls(c, diags);

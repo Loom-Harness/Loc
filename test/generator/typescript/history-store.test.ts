@@ -49,7 +49,7 @@ describe("the history store", () => {
 
   it("is absent from a context that keeps none", async () => {
     const bare = await context(
-      FIXTURE.replaceAll("is changeAudited", "").replaceAll(" provenanced", ""),
+      FIXTURE.replaceAll("is changeAudited, ", "is ").replaceAll(" provenanced", ""),
     );
     expect(renderHistoryStore(bare, false, undefined)).toBeUndefined();
   });

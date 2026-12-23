@@ -70,6 +70,8 @@ export interface MaskStore {
   at?: string;
   /** What the value was computed from. */
   carried: Label;
+  /** The value is a whole row, `snapshot(row)`. */
+  snapshot?: true;
 }
 
 /** What a body does besides answering. */
@@ -706,7 +708,10 @@ function blockFlow(stmts: readonly StmtIR[], outer: Frame): Flow {
         break;
       case "append":
         for (const x of s.args) {
-          store(f, { exit: "newRow", owner: s.aggName, field: x.name }, flowOf(x.value, f));
+          const whole =
+            x.value.kind === "call" && x.value.callKind === "free" && x.value.stdlibSnapshot;
+          const to = { exit: "newRow", owner: s.aggName, field: x.name } as const;
+          store(f, whole ? { ...to, snapshot: true } : to, flowOf(x.value, f));
         }
         break;
       default: {

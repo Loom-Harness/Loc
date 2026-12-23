@@ -117,6 +117,7 @@ const TS_SYM = {
   tracer: tsNamed(obsModule("tracing"), "tracer"),
   SpanStatusCode: tsNamed("@opentelemetry/api", "SpanStatusCode"),
   resolveHistoryActors: tsNamed(NODE_MODULES.historyActors, "resolveHistoryActors"),
+  resolveRowActors: tsNamed(NODE_MODULES.historyActors, "resolveRowActors"),
   provenanceRecordRowOf: tsNamed(barrel("entities"), "provenanceRecordRowOf"),
   sql: tsNamed("drizzle-orm", "sql"),
   SQL: tsNamed("drizzle-orm", "SQL"),

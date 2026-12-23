@@ -37,6 +37,8 @@ export function renderHistoryActorsModule(
   sys: SystemIR,
   hosts: HistoryActorHosts,
   usingMikro: boolean,
+  /** The deployable serves the audit store, whose rows are read whole. */
+  rowReads = false,
 ): string {
   const st = historyActorStatements(sys, hosts);
   const nameField = hosts.membership?.aggregate.fields.find((f) => f.name === "name");
@@ -242,5 +244,25 @@ export function renderHistoryActorsModule(
       : "    return e;",
     "  });",
     "}",
+    ...(rowReads
+      ? [
+          "",
+          "/** The same for rows that may belong to several tenants, in their order: each",
+          " *  is shown as the tenant `of` names may see it. */",
+          "export async function resolveRowActors<E extends { readonly actor?: unknown; readonly at: string | Date }>(",
+          "  db: unknown,",
+          "  rows: readonly E[],",
+          "  of: (row: E) => string,",
+          "): Promise<E[]> {",
+          "  const shown = [...rows];",
+          `  for (const tenant of new ${jsGlobal("Set")}(rows.map(of))) {`,
+          "    const at = rows.flatMap((r, i) => (of(r) === tenant ? [i] : []));",
+          "    const resolved = await resolveHistoryActors(db, at.map((i) => rows[i]!), tenant);",
+          "    at.forEach((i, n) => { shown[i] = resolved[n]!; });",
+          "  }",
+          "  return shown;",
+          "}",
+        ]
+      : []),
   );
 }

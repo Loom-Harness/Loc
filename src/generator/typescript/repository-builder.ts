@@ -80,6 +80,9 @@ export function buildRepositoryFile(
   /** An operation of `agg` raises events in another tenant
    *  (`aggregateCrossOrgEmits`): the save checks them and keeps their tenant. */
   crossOrg = false,
+  /** The tenant column whose view decides the rows' actors, for the audit store
+   *  (`auditEntryActorTenant`). */
+  actorTenant?: string,
 ): string {
   // The `drizzle-orm` import is derived from the RENDERED BODY at the bottom of
   // this function (`drizzleImportLine`), not from a candidate walk up here.
@@ -170,23 +173,27 @@ export function buildRepositoryFile(
   // exact headers, so `implements` always type-checks).  `toWire` is
   // presentation, not part of the repository contract, so it is excluded from
   // the port.
-  const findByIdM = findByIdMethod(agg, ctx, emitTrace, filterPred);
+  const findByIdM = findByIdMethod(agg, ctx, emitTrace, filterPred, actorTenant);
   const getByIdM = getByIdMethod(agg, ctx, drizzleOps);
   // Bulk loader used by views that follow `X id` references in bind
   // expressions.  Same hydration path as the array-return finds; filter is a
   // single `inArray`.
-  const findManyByIdsM = findManyByIdsMethod(agg, ctx, filterPred);
+  const findManyByIdsM = findManyByIdsMethod(agg, ctx, filterPred, actorTenant);
   const saveM = saveMethod(agg, ctx, emitTrace, foreign, crossOrg);
   // Hard delete — emitted only when the aggregate has a canonical `destroy`
   // (declared or via `crud`), so plain aggregates' repos are unchanged.
   const deleteM = canonicalDestroy(agg) ? deleteMethod(agg, ctx) : null;
   // Find queries — capability filter AND-ed into each read.
-  const findMs = (repo?.finds ?? []).map((find) => findQueryMethod(agg, find, ctx, filterPred));
+  const findMs = (repo?.finds ?? []).map((find) =>
+    findQueryMethod(agg, find, ctx, filterPred, actorTenant),
+  );
   const viewFindMs = [...projectionFinds].map((find) =>
-    findQueryMethod(agg, find, ctx, filterPred),
+    findQueryMethod(agg, find, ctx, filterPred, actorTenant),
   );
   // `run<Name>` per context retrieval targeting this aggregate.
-  const runMs = aggRetrievals.map((r) => runMethod(agg, r, ctx, filterPred));
+  const runMs = aggRetrievals.map((r) =>
+    runMethod(agg, r, ctx, filterPred, undefined, actorTenant),
+  );
   const toWireM = toWireMethod(agg, ctx);
   // Response-boundary read masking (`mask unless`): a sibling serializer that
   // redacts masked fields per the caller.  Only for aggregates that declare a

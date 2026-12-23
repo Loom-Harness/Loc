@@ -53,6 +53,21 @@ the tenant of the row it is about, and a tenant reads its own entries only. `per
 observer and refuses the capability
 (`loom.observe-persistence-unsupported`).
 
+### Who may read the trail
+
+`read AuditEntry` is a strong grant. Without that policy every read of the store
+answers 403; with it, the admitted caller sees:
+
+| Field | Shown |
+|---|---|
+| `before` / `after` | As recorded. A source field's `mask unless` is **not** applied again; `secret` and `internal` fields never enter a snapshot |
+| `actor` | As the entry's tenant may see it, by the rule of [the history read](tenancy.md#who-acted-in-a-tenants-history): another tenant's caller is an opaque id with no role, permissions or home tenant |
+
+The rule on `actor` holds for every read: the list and by-id routes, a criterion
+read, and a handler that takes `.actor` off a row. A criterion or row rule may
+test `actor` only for absence (`actor == null`); comparing it is refused
+(`loom.audit-actor-compared`), since the predicate runs over the stored copy.
+
 ### Frozen backends
 
 .NET, Java, Python and Elixir read a change-audited aggregate as one whose
