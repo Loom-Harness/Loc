@@ -40,9 +40,11 @@ import WeightedShardSequencer from "./test/_helpers/weighted-shard-sequencer.ts"
 // ~1,260 of the 1,889 files — so it pays for test-only and island edits
 // (src/cli, src/trace, src/verify, src/api), not for the common case.
 
-/** Files that `vi.mock()` a src module — keep per-file isolation. */
+/** Files that `vi.mock()` a src module, or need a fresh module graph — keep
+ *  per-file isolation. */
 const MOCKED = [
   "test/e2e/support/mix-workspace.test.ts",
+  "test/language/builtin-library-origin.test.ts",
   "test/language/validation/validator-fault-isolation.test.ts",
   "test/platform/pack-render-reachability.test.ts",
   "test/playground/expr-hints-cache.test.ts",

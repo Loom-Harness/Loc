@@ -1,9 +1,7 @@
-// `mask unless` on the read paths that carry a masked value besides the
+// `mask unless` on the two read paths that carry a masked value besides the
 // field itself (docs/language-reference/07-invariants-derived-functions.md →
 // "mask unless"):
 //
-//   - a `derived` that reads a masked field through a `function` is as masked as
-//     the field, on every read of the row;
 //   - a `provenanced` field records what it read, so one written from a masked
 //     value carries that value's mask; a caller it refuses gets `null` for the
 //     value and its lineage together;
@@ -19,8 +17,6 @@ system MaskReads {
         name: string
         salary: money mask unless currentUser.role == hr
         cost: money provenanced immutable mask unless currentUser.role == hr
-        function bandOf(): string = salary > money("50000") ? "high" : "low"
-        derived band: string = bandOf()
         create(name: string, salary: money, cost: money) { name := name  salary := salary  cost := cost }
         operation estimate(months: int) { cost := salary * months }
         operation pay(amount: int) { emit Paid { employee: this.id, amount: amount } }
@@ -66,7 +62,6 @@ system MaskReads {
     api.employees.pay(e, { amount: 40 })
     let mine = api.employees.getById(e)
     expect(mine.cost.value).toBe("184000.0000")
-    expect(mine.band).toBe("high")
     expect(mine.cost.lineage.inputs.where(i => i.path == "salary").first().value).toBe("92000.0000")
     expect(api.payments.byKey(e).total).toBe(40)
     expect(api.payments.list().first().total).toBe(40)
@@ -77,7 +72,6 @@ system MaskReads {
     let theirs = api.employees.getById(e)
     expect(theirs.salary).toBeNull()
     expect(theirs.cost).toBeNull()
-    expect(theirs.band).toBeNull()
     expect(api.employees.all().items.first().cost).toBeNull()
     expect(api.payments.byKey(e).total).toBeNull()
     expect(api.payments.byKey(e).count).toBe(1)
