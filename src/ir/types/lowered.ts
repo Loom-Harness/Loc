@@ -2,7 +2,7 @@
 //
 // `FieldIR` and `WireField` are the types everything outside `src/ir/` holds,
 // and they have no `maskUnless`: whether a value may leave the service is the plan's answer
-// (`src/ir/plan/mask-of.ts`), so a generator that reads the predicate off a
+// (`src/ir/util/mask-of.ts`), so a generator that reads the predicate off a
 // field does not compile.  The object is the same one; the functions here are
 // the only way from the narrow type to the full one.
 //
