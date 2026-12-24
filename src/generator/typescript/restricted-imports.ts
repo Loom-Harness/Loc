@@ -71,6 +71,8 @@ const KINDS = {
   entry: (path) => ENTRIES.has(path),
   /** Says who a request, a reaction or a `with` block runs as. */
   callers: (path) => path === authFile("callers"),
+  /** The store of the request keys, which reads a stored answer. */
+  idempotencyStore: (path) => path === NODE_FILES.idempotencyStore,
   /** The generated project's own tests. */
   test: (path) => path.endsWith(".test.ts"),
   /** Still waits for its store. */
@@ -140,6 +142,13 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     names: ["answerReplay"],
     only: ["idempotency"],
     why: "only the request-key middleware replays a stored answer",
+  },
+  {
+    // Whoever can mark a row can replay anything.
+    from: kit("wire"),
+    names: ["storedAnswer"],
+    only: ["idempotencyStore"],
+    why: "only the request-key store marks a row as a stored answer",
   },
   {
     from: kit("store"),

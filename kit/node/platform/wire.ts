@@ -175,13 +175,27 @@ export function answerProblem<S extends ContentfulStatusCode, F extends ProblemP
   }) as never;
 }
 
-/** Answer a stored answer again, byte for byte: it left through this door when
- *  it was first given. */
-export function answerReplay(stored: {
+declare class Stored {
+  private readonly stored: true;
+}
+
+interface AnswerRow {
   readonly status: number;
   readonly content_type: string | null;
   readonly body: string | null;
-}): Response {
+}
+
+/** A finished answer as the request-key store read it. */
+export type StoredAnswer = AnswerRow & Stored;
+
+/** Mark a row the request-key store read.  Only that store calls it. */
+export function storedAnswer(row: AnswerRow): StoredAnswer {
+  return row as StoredAnswer;
+}
+
+/** Answer a stored answer again, byte for byte: it left through this door when
+ *  it was first given, and the store finds it for that caller alone. */
+export function answerReplay(stored: StoredAnswer): Response {
   return new Response(stored.body, {
     status: stored.status,
     headers: stored.content_type ? { "content-type": stored.content_type } : {},

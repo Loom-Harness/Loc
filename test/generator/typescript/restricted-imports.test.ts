@@ -45,6 +45,10 @@ describe("the table", () => {
       line: 'import { answerText } from "../platform/wire";',
       admits: ["host/app.ts"],
     },
+    "only the request-key store": {
+      line: 'import { storedAnswer } from "../platform/wire";',
+      admits: ["platform/idempotency.store.ts"],
+    },
     "only a gates module": {
       line: 'import { gatedAsync } from "../platform/gate";',
       admits: ["sales/order.gates.ts"],
