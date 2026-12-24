@@ -25,7 +25,6 @@ import {
 } from "../../../generator/typescript/layout.js";
 import { openRepository } from "../../../generator/typescript/open-repository.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
-import { redactWire } from "../../../generator/typescript/repository-wire-builder.js";
 import { DB, T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
 import { branchAnswer } from "../../../ir/plan/branch-answer.js";
@@ -69,7 +68,7 @@ import { bytesType } from "../../../ir/util/bytes-type.js";
 import { commandedOperation, handlerAction } from "../../../ir/util/handler-action.js";
 import { bodyCreatesNeedCurrentUser } from "../../../ir/util/op-gates.js";
 import { wholeRecord } from "../../../ir/util/request-record.js";
-import { responseMaskPlan, responseWireFor } from "../../../ir/util/response-wire.js";
+import { typeLabel } from "../../../ir/util/type-label.js";
 import {
   reasonPhrase,
   successPhrase,
@@ -92,7 +91,6 @@ import {
   answerLines,
   answerSchema,
   answersMasked,
-  answersRaw,
   MASK_USER,
   REFUSED,
   refusalAnswers,
@@ -100,6 +98,7 @@ import {
 } from "./handler-answer.js";
 import { handlerAnnouncer } from "./handler-history.js";
 import { answeredSend, readsLocal, rowReads, sentLocal } from "./handler-reads.js";
+import { hatchResultTs, mayBeNothing } from "./hatch-result.js";
 import {
   failureArms,
   hatchCtxName,
@@ -168,9 +167,7 @@ import {
   discriminatedUnionZod,
   opUnionResponses,
   type UnionMemberField,
-  type UnionMoneyKey,
   unionMemberObjects,
-  unionMoneyArms,
 } from "../../../generator/_payload/union-wire.js";
 import {
   camelId,
@@ -180,7 +177,6 @@ import {
   tsRepoHandle,
 } from "../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../generator/_workflow/stmt-target.js";
-import { renderOperationReturnType } from "../../../generator/typescript/emit/aggregate.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { dispatchedRecord } from "../../../ir/plan/command-bus.js";
 import { pageMethodName } from "../../../ir/plan/query-method.js";
@@ -249,8 +245,6 @@ import {
   requiredParam,
   SORT_DIR_ZOD,
   serverDefaultCoalesce,
-  tsMoneyEntry,
-  tsNeedsEncode,
   txWrapperCall,
   wireToDomainExpr,
   zodFor,
@@ -265,7 +259,6 @@ import {
   collectReposForWorkflow,
   countedEntryLines,
   dispatchWorkflowEvents,
-  entryErrorAnswer,
   entryResultLines,
   honoWorkflowStmtTarget,
   mergeHandlerReadRepoRepos,
@@ -516,69 +509,6 @@ function returnEntity(
     : undefined;
 }
 
-/** The statements turning what an `extern` body returned (`v`) into the
- *  response body, or undefined when the result holds no aggregate.  The body
- *  hands back domain objects, whose state is private and unmasked, so each
- *  aggregate in the result goes out through its repository's `toWire` /
- *  `toWireMasked`.  A union's aggregate variant is
- *  the tagged record the body built: only the response record's fields go out,
- *  redacted by the same mask plan. */
-function externProjection(
-  h: Handler,
-  ctx: EnrichedBoundedContextIR,
-): ((v: string) => string[]) | undefined {
-  const rt = h.returnType;
-  if (!rt) return undefined;
-  if (rt.kind === "union") {
-    const arms = ctx.aggregates.filter((a) =>
-      rt.variants.some((t) => t.kind === "entity" && t.name === a.name),
-    );
-    if (arms.length === 0) return undefined;
-    return (v) =>
-      arms.flatMap((agg) => {
-        const plan = responseMaskPlan(ctx.payloads, agg, agg.parts);
-        const keys = responseWireFor(ctx.payloads, agg).map((f) => `${f.name}: __arm.${f.name}`);
-        const id = keys.some((k) => k.startsWith("id:")) ? [] : ["id: __arm.id"];
-        return [
-          `    if (${v}.type === ${JSON.stringify(agg.name)}) {`,
-          `      const __arm = ${v} as Record<string, unknown>;`,
-          `      const __wire: Record<string, unknown> = { ${[...id, ...keys].join(", ")} };`,
-          ...(plan
-            ? [
-                `      const currentUser = ${T.requireCurrentUser}();`,
-                ...redactWire(plan, "__wire", "      ", { n: 0 }),
-              ]
-            : []),
-          `      ${v} = { type: ${JSON.stringify(agg.name)}, ...__wire };`,
-          `    }`,
-        ];
-      });
-  }
-  const paged = pagedReturn(rt);
-  const found = paged
-    ? ctx.aggregates.find((a) => paged.arg.kind === "entity" && a.name === paged.arg.name)
-    : ctx.aggregates.find((a) => a.name === returnEntity(h, ctx)?.agg);
-  if (!found) return undefined;
-  const repo = `__out${found.name}`;
-  const method = aggregateWireMasked(found) ? "toWireMasked" : "toWire";
-  const wire = (x: string): string =>
-    `${repo}.${method}(${x} as Parameters<typeof ${repo}.${method}>[0]${
-      method === "toWireMasked" ? `, ${T.requireCurrentUser}()` : ""
-    })`;
-  const collection = !paged && returnEntity(h, ctx)!.isCollection;
-  return (v) => [
-    `    const ${repo} = ${openRepository(`${found.name}Repository`, "db", "events")};`,
-    ...(paged
-      ? [
-          `    const __page = ${v} as { items: unknown[] };`,
-          `    ${v} = { ...__page, items: __page.items.map((__e) => ${wire("__e")}) };`,
-        ]
-      : collection
-        ? [`    ${v} = (${v} as unknown[]).map((__e) => ${wire("__e")});`]
-        : [`    ${v} = ${v} == null ? ${v} : ${wire(v)};`]),
-  ];
-}
-
 /** The part or aggregate entities a response-side type names, each with the
  *  aggregate that owns it: the `<Entity>Response` schemas `zodForResponseInner`
  *  spells for it (through nullables, collections and provenance carriers). */
@@ -682,7 +612,6 @@ function emitPagedRunHandler(
     stream?.kind === "history-let"
       ? ref(tsNamed(NODE_MODULES.entityHistory, HISTORY_PAGE_SCHEMA))
       : undefined;
-  const pagedCast = pagedName ? ` as unknown as z.infer<typeof ${pagedName}>` : "";
   out.push(
     `      200: { description: "OK", content: { "application/json": { schema: ${historyPage ?? (pagedName ? answerSchema(pagedName, stream ? undefined : h.returnType, ctx) : "z.unknown()")} } } },`,
   );
@@ -766,7 +695,7 @@ function emitPagedRunHandler(
       `    const result = await ${repoVar}.${EVENT_STREAM_METHOD}(${id}, ${wireVar}.page, ${wireVar}.pageSize);`,
     );
     out.push(`    if (!result) ${tsNotFoundThrow(stream.aggName, id)}`);
-    out.push(`    return __c.json(result${pagedCast}, 200);`);
+    out.push(...answerLines("result", 200));
     out.push(`  },`);
     out.push(`);`);
     return out;
@@ -1028,11 +957,6 @@ function emitRouteHandler(
     reply
       ? [`    return replyWith(__c, ${value}, ${success.status}, ${reply}) as never;`]
       : answerLines(value, success.status, trace);
-  /** The exit of a value no serializer made, spelled as its schema's type. */
-  const rawExit = (value: string, type: string): string =>
-    reply
-      ? `    return replyWith(__c, ${value} as never, ${success.status}, ${reply}) as never;`
-      : `    return __c.json(${value} as ${type}, ${success.status});`;
   // The aggregate a DSL-bodied handler answers; undefined for extern or a
   // non-entity return.
   const ret = h.extern ? undefined : returnEntity(h, ctx);
@@ -1051,7 +975,7 @@ function emitRouteHandler(
   const named = typedResponseName ?? scalar?.schema;
   /** The 200 schema, as its answer is typed. */
   const answeredAs = (schema: string): string =>
-    h.extern || !hasReturn || answersRaw(h) ? schema : answerSchema(schema, h.returnType, ctx);
+    !hasReturn ? schema : answerSchema(schema, h.returnType, ctx);
   // A collection answer keeps a loose body but declares the array, so the
   // served document reads as the reference contract's list does.
   const answersList =
@@ -1071,13 +995,6 @@ function emitRouteHandler(
     instanceResp && (instanceRead!.read.op === "all" ? `z.array(${instanceResp})` : instanceResp);
   const looseList = `z.array(z.unknown())${h.returnType?.kind === "optional" ? ".nullable()" : ""}`;
   const looseBodySchema = instanceSchema ?? (answersList ? looseList : "z.unknown()");
-  // The answer's static type must fit the declared schema: an array schema
-  // takes `unknown[]`, not `unknown`.
-  const looseCast = instanceResp
-    ? `unknown as z.infer<typeof ${instanceResp}>${instanceRead!.read.op === "all" ? "[]" : ""}`
-    : answersList
-      ? "unknown[]"
-      : "unknown";
   let out: string[] = [];
   out.push(`app.openapi(`);
   out.push(`  createRoute({`);
@@ -1333,17 +1250,13 @@ function emitRouteHandler(
     const call = `${fn}(db, events, ${record}${start.dispatch.usesUser ? ", currentUser" : ""}${start.dispatch.counted ? ", true" : ""})`;
     if (er) {
       out.push(
-        `    const handlerResult = (await ${call}) as { type: string } & Record<string, unknown>;`,
-        ...entryErrorAnswer(er, ctx, "    ", "handlerResult"),
-        ...entrySuccessAnswer(h, ctx, success.status),
+        `    const handlerResult = await ${call};`,
+        ...refusalAnswers(er, ctx, "handlerResult"),
+        ...exit("handlerResult"),
       );
     } else if (hasReturn) {
       out.push(`    const __result = await ${call};`);
-      out.push(
-        success.body === "id-object"
-          ? `    return __c.json({ id: __result as string }, ${success.status});`
-          : rawExit("__result", scalar?.ts ?? looseCast),
-      );
+      out.push(...exit(success.body === "id-object" ? answeredId("__result") : "__result"));
     } else {
       out.push(`    await ${call};`);
       out.push(answerEmptyLine(success.status));
@@ -1354,9 +1267,8 @@ function emitRouteHandler(
   }
   // Extern handler: no DSL body — no workflow statements.  The generated
   // wrapper (`handlerHatch`: gates, unit of work, call, commit, events) runs
-  // the scaffold-once user impl as `(request, ctx)`.  An aggregate in the
-  // result goes out through its repository's wire projection
-  // (`externProjection`); anything else serialises as the impl returned it.
+  // the scaffold-once user impl as `(request, ctx)`.  The impl returns domain
+  // values, which leave through the serializers a bodied handler's do.
   // The one catcher of a declared record is that record's `dispatch<Record>`
   // entry, and the route calls it.
   if (h.extern) {
@@ -1368,17 +1280,38 @@ function emitRouteHandler(
     const declaredErrors = hatchDeclaredErrors(hatch);
     const contractType = (name: string): string =>
       refType(tsNamed(contextModules(ctx.name).handlerContract(handlerKebab(h.name)), name));
+    const wireOf = (value: string): string =>
+      success.body === "id-object" ? answeredId(value) : value;
+    /** The serialized `__result`, and the lines ahead of it. */
+    const writtenAnswer = (t: TypeIR): { pre: string[]; value: string } => {
+      if (success.body === "id-object") return { pre: [], value: "__result" };
+      const wire = answered(t, "__result", ctx, ctx.name, "written");
+      return {
+        pre: [
+          ...maskBind(answersMasked(t, ctx, "written"), dispatched ? "dispatch" : "route"),
+          ...wire.pre.map((l) => `    ${l}`),
+        ],
+        value: wire.value,
+      };
+    };
     const wrapper = renderHatchWrapper(hatch, ctx, {
       implFn: externImplRef(ctx.name, h.name),
       ctxType: contractType(hatchCtxName(h)),
       requestType: contractType(hatchRequestName(h)),
       paramExprs,
-      hasReturn,
       usingMikro,
-      success: { status: success.status, idObject: success.body === "id-object" },
       errorAnswer: dispatched ? "dispatch" : "route",
-      successAnswer: (v) => entrySuccessAnswer(h, ctx, success.status, v),
-      project: externProjection(h, ctx),
+      ...(h.returnType
+        ? {
+            result: {
+              type: contractType(hatchResultName(h)),
+              ...(mayBeNothing(h.returnType) ? {} : { promised: typeLabel(h.returnType) }),
+              ...writtenAnswer(h.returnType),
+            },
+          }
+        : {}),
+      exit: (value) =>
+        value === undefined ? [answerEmptyLine(success.status)] : exit(wireOf(value)),
       ...(h.rateLimit ? { count: takeLine(h.rateLimit, ctx, paramExprs, "    ", dispatched) } : {}),
     });
     if (dispatched && only?.kind === "record" && record?.kind === "entity") {
@@ -1388,20 +1321,12 @@ function emitRouteHandler(
         ? `, (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`
         : "";
       const call = `${dispatchName(record.name)}(db, events, ${DOMAIN_NAMES.ts.binding(only.name)}${userArg}${entryArg(h, ctx)})`;
-      if (declaredErrors.length > 0) {
-        // The entry rolled a declared error back and returned it; the route
-        // answers it, as it answers a success.
+      if (hasReturn) {
+        // The entry rolled a declared error back and returned it.
         out.push(
-          `    const __result = (await ${call}) as { type: string } & Record<string, unknown>;`,
-        );
-        out.push(...entryErrorAnswer(failureArms(declaredErrors), ctx, "    ", "__result"));
-        out.push(...entrySuccessAnswer(h, ctx, success.status, "__result"));
-      } else if (hasReturn) {
-        out.push(`    const __result = await ${call};`);
-        out.push(
-          success.body === "id-object"
-            ? `    return __c.json({ id: __result as string }, ${success.status});`
-            : rawExit("__result", scalar?.ts ?? looseCast),
+          `    const __result = await ${call};`,
+          ...refusalAnswers(failureArms(declaredErrors), ctx, "__result"),
+          ...exit(wireOf("__result")),
         );
       } else {
         out.push(`    await ${call};`);
@@ -1604,16 +1529,12 @@ function emitRouteHandler(
   out.push(...announcer.exitSaves(savesOwedAtExit(h.statements, h.savesAtExit), "    "));
   out.push(...carried.tail);
   const idObject = success.body === "id-object";
-  const raw = answersRaw(h);
   const type = hasReturn ? h.returnType : undefined;
   const cachedId = cached && !idObject ? cachedIdExpr(cached) : undefined;
   const cachedType = ret && `ReturnType<typeof ${aggregateWireRef(ret.agg)}>`;
   const logsAnswer = emitTrace && answersObject(h, success.body);
   /** The lines that answer the serialized value held in `value`. */
-  const exits = (value: string): string[] =>
-    raw
-      ? [rawExit(value, scalar?.ts ?? looseCast)]
-      : exit(idObject ? answeredId(value) : value, logsAnswer);
+  const exits = (value: string): string[] => exit(idObject ? answeredId(value) : value, logsAnswer);
   /** A cached read's lines: a hit answers ahead of the body. */
   const hit = (): string[] =>
     cached && cachedId && cachedType
@@ -1639,7 +1560,7 @@ function emitRouteHandler(
         : renderExprWithParams(v, paramExprs, "this", readScope);
     out.push(
       ...maskBind(
-        !raw && sent === undefined && answersMasked(type, ctx),
+        sent === undefined && answersMasked(type, ctx),
         dispatchesRecord ? "dispatch" : "route",
       ),
     );
@@ -1653,7 +1574,7 @@ function emitRouteHandler(
       );
     }
     if (sent !== undefined) value = sentLocal(DOMAIN_NAMES.ts.binding(sent));
-    else if (raw || idObject) value = retExpr;
+    else if (idObject) value = retExpr;
     else {
       const spelled = absentIs404
         ? answered(peelNullable(type), "__found", ctx)
@@ -2027,64 +1948,6 @@ function handlerEntryKey(
       ...("operation" in action ? { operation: action.operation.name } : {}),
     },
   };
-}
-
-/** The domain type of one encoded position of a union arm: a money leaf is a
- *  `Decimal`, an instant a `Date`, a value object its encoded fields' types. */
-function armKeyType(k: UnionMoneyKey): string {
-  const base =
-    k.kind === "money"
-      ? TT.Decimal
-      : k.kind === "instant"
-        ? "Date"
-        : `{ ${k.fields.map((f) => `${f.name}: ${f.money ? armKeyType(f.money) : "unknown"}`).join("; ")} }`;
-  return k.optional ? `${base} | null | undefined` : base;
-}
-
-/** The success answer of an expected-failure handler, at the route's success
- *  status, from `handlerResult`: a
- *  success arm holding a `money` or `datetime` position is re-encoded to its
- *  wire spelling first, as an operation route's union answer does. */
-function entrySuccessAnswer(
-  h: Handler,
-  ctx: EnrichedBoundedContextIR,
-  status: number,
-  v = "handlerResult",
-): string[] {
-  const t = h.returnType;
-  if (t?.kind !== "union") return [];
-  const successName = opUnionResponses(t.variants, ctx).successName;
-  const cast = `z.infer<typeof ${successName}>`;
-  return [
-    ...unionArmAnswers(h, ctx, v, cast, status),
-    `    return __c.json(${v} as unknown as ${cast}, ${status});`,
-  ];
-}
-
-/** The per-arm answers of a union return: each success arm holding an encoded
- *  position answers its re-encoded record.  The result is the dispatch's
- *  untyped record, so an arm's positions are read through their domain types. */
-function unionArmAnswers(
-  h: Handler,
-  ctx: EnrichedBoundedContextIR,
-  v: string,
-  cast: string,
-  status: number | string,
-): string[] {
-  const t = h.returnType;
-  if (t?.kind !== "union") return [];
-  const out: string[] = [];
-  for (const arm of unionMoneyArms(t.variants, ctx)) {
-    const keys = arm.keys.filter(tsNeedsEncode);
-    if (keys.length === 0) continue;
-    out.push(`    if (${v}.type === ${JSON.stringify(arm.tag)}) {`);
-    out.push(
-      `      const __arm = ${v} as typeof ${v} & { ${keys.map((k) => `${k.key}: ${armKeyType(k)}`).join("; ")} };`,
-      `      return __c.json({ ...${v}, ${keys.map((k) => tsMoneyEntry(k, "__arm")).join(", ")} } as unknown${cast === "unknown" ? "" : ` as ${cast}`}, ${status});`,
-    );
-    out.push(`    }`);
-  }
-  return out;
 }
 
 /** Build the per-api router file (`http/<api>-routes.ts`) for an api whose
@@ -2778,13 +2641,6 @@ function handlerBodyImports(
   return out;
 }
 
-/** An extern handler's declared result, as its contract spells it.  A
- *  `T or E` result is the tagged union an operation returns: each variant's
- *  fields inline beside its `type`. */
-function externResultTs(h: Handler, ctx: EnrichedBoundedContextIR): string {
-  return h.returnType ? renderOperationReturnType(h.returnType, ctx) : "void";
-}
-
 /** The generated types of one hand-written handler body
  *  (`<context>/<kebab>-handler-contract.ts`): its `ctx`, request and result.
  *  Regenerated on every build, so a model change reaches the user's body as
@@ -2805,7 +2661,7 @@ ${contract.decl}
 
 export type ${hatchRequestName(h)} = ${spell(contract.requestType)};
 
-export type ${hatchResultName(h)} = ${spell(externResultTs(h, ctx))};
+export type ${hatchResultName(h)} = ${spell(h.returnType ? hatchResultTs(h.returnType, ctx) : "void")};
 `;
 }
 
@@ -2863,6 +2719,7 @@ function renderExternHandlerImpl(h: Handler, ctx: EnrichedBoundedContextIR): str
 // (the one external-service call this handler wraps).  \`ctx\` is what the
 // generated wrapper gives it.  Its types, and the request's and result's, are
 // generated from the model in ./${handlerKebab(h.name)}-handler-contract.ts.
+// Return domain values: the generated route serializes them and applies the masks.
 import { NotImplementedError } from "${NODE_MODULES.errors}";
 import type { ${types.join(", ")} } from "${contextModules(ctx.name).handlerContract(handlerKebab(h.name))}";
 

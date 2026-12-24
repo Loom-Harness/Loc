@@ -889,7 +889,8 @@ finished import lines (`restricted-imports.ts`), two hold the row and the
 answer:
 
 - **Serializer modules** (`*.wire.ts`, `record-wires.ts`) are the only ones that
-  may mark a value as serialized ([D-TYPED-EXITS](decisions/D-TYPED-EXITS.md)).
+  may mark a value as serialized, and a handler route's `answer()` takes only a
+  marked value or a scalar ([D-TYPED-EXITS](decisions/D-TYPED-EXITS.md)).
 - **Store modules** (`*.store.ts`, `*.repository.ts`) are the ones that name a
   table and open the `Db` handle ([D-STORES](decisions/D-STORES.md)). The
   modules that also query are listed in `store-imports.ts`. Both rules are rows
