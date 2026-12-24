@@ -29,7 +29,7 @@ import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js
 import { branchAnswer } from "../../../ir/plan/branch-answer.js";
 import { type CachedHandlerRead, cachedHandlerRead } from "../../../ir/plan/cache.js";
 import { crossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
-import { EFFECT_KEY_HEADER } from "../../../ir/plan/effect-key.js";
+import { commandHandlerKey } from "../../../ir/plan/effect-key.js";
 import { type EntryKind, requiresSignIn } from "../../../ir/plan/entry-surface.js";
 import { type BodyEntry, type BodyGatePlan, bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
 import { type HatchHost, handlerHatch } from "../../../ir/plan/handler-hatch.js";
@@ -79,6 +79,7 @@ import { hatchStub } from "../../../util/hatch.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { blankTsLiterals, dropUnusedModuleDecls } from "../../../util/ts-scan.js";
 import { commandMiddlewareLines } from "./command-entry.js";
+import { requestKeyBase } from "./effect-key-builder.js";
 import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
 import { handlerAnnouncer } from "./handler-history.js";
 import {
@@ -1214,7 +1215,9 @@ function emitRouteHandlerBody(
     ? (handlerHatch(h, ctx, hatchHost)?.ctx.ports.length ?? 0) > 0
     : bodyPorts(h.statements, [h.returnValue]).some((p) => p.kind === "effect");
   if (keyed)
-    out.push(`    ${T.beginPortKeys}(__c.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}));`);
+    out.push(
+      `    ${T.beginPortKeys}(${requestKeyBase("__c", commandHandlerKey(ctx.name, h.name))});`,
+    );
   if (pathSlots.length > 0) out.push(`    const params = __c.req.valid("param");`);
   if (formBody) out.push(`    const __form = __c.req.valid("form");`);
   if (querySlots.length > 0) out.push(`    const __query = __c.req.valid("query");`);
