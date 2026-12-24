@@ -6,7 +6,8 @@
 // expected-failure result (`T or E`), the status each `error` arm answers at
 // (its `httpStatus` override, else its stdlib default), and the
 // still-referenced refusal when the body sends to a handler that deletes a
-// row (`referenced-delete.ts`).  The runtime answers
+// row (`referenced-delete.ts`), and the taken-key refusal when it writes a row
+// under a `unique (…)` key (`unique-conflict.ts`).  The runtime answers
 // those same statuses, so a backend that resolved the set any other way would
 // publish an OpenAPI document its own server contradicts.
 
@@ -19,6 +20,7 @@ import { commandCreateEntryResult, commandCreateResult } from "../util/workflow-
 import { callGates, routedGates } from "./gate-ladder.js";
 import { referencedDeleteAnswer, workflowReachesDelete } from "./referenced-delete.js";
 import { type RoutedHandler, sentHandler } from "./route-handler.js";
+import { bodyCanRepeatKey, uniqueConflictStatus } from "./unique-conflict.js";
 import { sendsIn } from "./workflow-sends.js";
 
 /** The rung resolver every route of `ctx` threads into `errorStatuses`. */
@@ -73,9 +75,14 @@ export function workflowRouteErrorStatuses(
   const referenced = workflowReachesDelete(wf, contexts)
     ? [referencedDeleteAnswer(ctx).status]
     : [];
-  return [...new Set([...base, ...referenced, ...workflowEntryErrorStatuses(wf, ctx)])].sort(
-    (a, b) => a - b,
-  );
+  const taken = wf.creates.some(
+    (c) => c.triggerKind === "command" && bodyCanRepeatKey(c.statements, contexts),
+  )
+    ? [uniqueConflictStatus(ctx.structuralErrorStatuses)]
+    : [];
+  return [
+    ...new Set([...base, ...referenced, ...taken, ...workflowEntryErrorStatuses(wf, ctx)]),
+  ].sort((a, b) => a - b);
 }
 
 /** The handlers the workflow's command body sends to, once each, with the

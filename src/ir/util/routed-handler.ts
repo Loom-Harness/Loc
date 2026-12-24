@@ -29,6 +29,7 @@ import { routedGates } from "../plan/gate-ladder.js";
 import { bodyReachesDelete, referencedDeleteAnswer } from "../plan/referenced-delete.js";
 import { routeConcurrency } from "../plan/route-concurrency.js";
 import { resolveRoute, routeHandler } from "../plan/route-handler.js";
+import { bodyCanRepeatKey, uniqueConflictStatus } from "../plan/unique-conflict.js";
 import { pagedReturn } from "../stdlib/generics.js";
 import type {
   ApiIR,
@@ -394,6 +395,8 @@ function bodyAnswers(h: CommandHandlerIR | QueryHandlerIR, ctx: BoundedContextIR
  *     of a row another row can still name, itself or through a `send`
  *     (`referenced-delete.ts`);
  *   - 422 where any request part is parsed — a typed path / query param, a
+ *   - the context's `UniquenessConflict` status where the body writes a row
+ *     under a `unique (…)` key (`unique-conflict.ts`);
  *     body field, or a paged run's `page` / `pageSize` — since a value that
  *     fails its type answers the shared wire-validation 422, and for every
  *     command, whose body can refuse on the domain floor.  A param-less,
@@ -423,6 +426,9 @@ export function routedErrorStatuses(
     ...answers.saveErrors,
     ...(validates ? [wireStatus("field-invalid")] : []),
     ...(isQuery ? [] : [wireStatus("domain-floor", overrides)]),
+    ...(!h.extern && bodyCanRepeatKey(h.statements, [ctx])
+      ? [uniqueConflictStatus(ctx.structuralErrorStatuses)]
+      : []),
     ...(routeConcurrency(route, ctx, h)?.readsIfMatch ? [wireStatus("version-conflict")] : []),
     ...(routeTakesRawBody(route) ? [RAW_BODY_TOO_LARGE] : []),
   ];
