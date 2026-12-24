@@ -15,16 +15,27 @@
 
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import pg from "pg";
-import { stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
+import { stopServer, waitForPort } from "./proc.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
 const FIXTURE = join(REPO, "test", "fixtures", "corpus", "workflow-block-transaction.ddd");
-const PORT = 4731;
+
+/** A port nothing is listening on. */
+const probePort = () =>
+  new Promise((done, fail) => {
+    const probe = createServer();
+    probe.once("error", fail);
+    probe.listen(0, "127.0.0.1", () => {
+      const { port } = probe.address();
+      probe.close(() => done(port));
+    });
+  });
 
 async function query(url, text) {
   const client = new pg.Client({ connectionString: url });
@@ -62,19 +73,19 @@ async function checkAdapter(databaseUrl, persistence) {
     const deployable = join(out, "d");
     execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: deployable, stdio: "pipe" });
     const url = await freshDatabase(databaseUrl, `keyed_iso_${persistence}`);
-    await waitForPortFree(PORT);
+    const port = await probePort();
     server = spawn("npm", ["run", "dev"], {
       cwd: deployable,
       stdio: "pipe",
       detached: true,
-      env: { ...process.env, DATABASE_URL: url, PORT: String(PORT) },
+      env: { ...process.env, DATABASE_URL: url, PORT: String(port) },
     });
     let log = "";
     server.stdout.on("data", (d) => { log += d; });
     server.stderr.on("data", (d) => { log += d; });
-    await waitForPort(PORT, 90_000);
+    await waitForPort(port, 90_000);
 
-    const api = `http://127.0.0.1:${PORT}/api`;
+    const api = `http://127.0.0.1:${port}/api`;
     const post = async (path, body, key) => {
       const res = await fetch(api + path, {
         method: "POST",

@@ -2549,7 +2549,8 @@ export function generateTypeScriptForContexts(
 
   // The request transaction ships as kit source wherever something imports it:
   // the key middleware, and a route that declares its isolation level.
-  if ([...out.values()].some((text) => text.includes('/platform/request-transaction"'))) {
+  const requestModule = `/${NODE_FILES.requestTransaction.replace(/\.ts$/, "")}"`;
+  if ([...out.values()].some((text) => text.includes(requestModule))) {
     out.set(NODE_FILES.requestTransaction, kitFile("node", NODE_FILES.requestTransaction));
   }
 
