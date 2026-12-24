@@ -17,8 +17,13 @@ import { responseMaskPlan } from "../../ir/util/response-wire.js";
 import { lines } from "../../util/code-builder.js";
 import { ref } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
-import { aggregateSnapshotName, aggregateWireName } from "./aggregate-wire-names.js";
+import {
+  aggregateShownName,
+  aggregateSnapshotName,
+  aggregateWireName,
+} from "./aggregate-wire-names.js";
 import { aggregateModule, NODE_MODULES } from "./layout.js";
+import { recordsRow, servedParam, servedRowLines } from "./read-record.js";
 import { wireProjectionEntity } from "./repository-wire-builder.js";
 import { TT } from "./ts-symbols.js";
 
@@ -43,10 +48,28 @@ export function buildAggregateWireFile(
       partType: domain,
     });
   const root = `root: ${domain(agg.name)}`;
+  const recorded = recordsRow(agg, ctx);
+  const caller = masked ? `, currentUser: ${TT.User} | null` : "";
   const body = lines(
-    `export function ${aggregateWireName(agg.name)}(${root}${masked ? `, currentUser: ${TT.User} | null` : ""}) {`,
-    `  return ${kit("wire")}(${project(true)});`,
-    "}",
+    ...(recorded
+      ? [
+          "/** What the caller sees of a row, for a check that answers nothing: `answer()`",
+          " *  does not take it, and nothing records it. */",
+          `export function ${aggregateShownName(agg.name)}(${root}${caller}) {`,
+          `  return ${project(true)};`,
+          "}",
+          "",
+          `export function ${aggregateWireName(agg.name)}(${root}${caller}${servedParam()}) {`,
+          `  const body = ${kit("wire")}(${aggregateShownName(agg.name)}(root${masked ? ", currentUser" : ""}));`,
+          ...servedRowLines(agg, ctx),
+          "  return body;",
+          "}",
+        ]
+      : [
+          `export function ${aggregateWireName(agg.name)}(${root}${caller}) {`,
+          `  return ${kit("wire")}(${project(true)});`,
+          "}",
+        ]),
     ...(masked
       ? [
           "",

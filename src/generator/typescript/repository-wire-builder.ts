@@ -16,10 +16,15 @@ import { lines } from "../../util/code-builder.js";
 import { numericEncode } from "../_numeric/target.js";
 import { provenancedEntries } from "../_payload/provenanced-wire.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
-import { aggregateSnapshotRef, aggregateWireRef } from "./aggregate-wire-names.js";
+import {
+  aggregateShownRef,
+  aggregateSnapshotRef,
+  aggregateWireRef,
+} from "./aggregate-wire-names.js";
 import { tsInstantWire } from "./codec-spelling.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
 import { tsProvSibling } from "./prov-names.js";
+import { recordsRow } from "./read-record.js";
 import { renderTsExpr } from "./render-expr.js";
 import { TT } from "./ts-symbols.js";
 
@@ -29,19 +34,22 @@ const N = DOMAIN_NAMES.ts;
  *  serializer module (`aggregate-wire.ts`), kept for the exits that still go
  *  through a repository.  Both answer `unknown`, which the kit's `answer()`
  *  refuses, so an exit that goes through the door cannot be fed by them. */
-export function toWireMethod(agg: EnrichedAggregateIR, _ctx: EnrichedBoundedContextIR): string {
-  const project = aggregateWireMasked(agg)
-    ? aggregateSnapshotRef(agg.name)
-    : aggregateWireRef(agg.name);
+export function toWireMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string {
+  const project = aggregateWireMasked(agg) ? aggregateSnapshotRef(agg.name) : shownRef(agg, ctx);
   return lines(`  toWire(root: ${agg.name}): unknown {`, `    return ${project}(root);`, `  }`);
 }
 
+/** The projection that records nothing: an observed aggregate's serializer needs
+ *  the rows of an answer, and these methods answer none. */
+const shownRef = (agg: AggregateIR, ctx: BoundedContextIR): string =>
+  recordsRow(agg, ctx) ? aggregateShownRef(agg.name) : aggregateWireRef(agg.name);
+
 /** `toWireMasked(root, currentUser)`: the response serializer of an aggregate
  *  with `mask unless` fields.  A null `currentUser` reads every mask as refused. */
-export function toWireMaskedMethod(agg: AggregateIR, _payloads: readonly PayloadIR[]): string {
+export function toWireMaskedMethod(agg: AggregateIR, ctx: BoundedContextIR): string {
   return lines(
     `  toWireMasked(root: ${agg.name}, currentUser: ${TT.User} | null): unknown {`,
-    `    return ${aggregateWireRef(agg.name)}(root, currentUser);`,
+    `    return ${shownRef(agg, ctx)}(root, currentUser);`,
     `  }`,
   );
 }

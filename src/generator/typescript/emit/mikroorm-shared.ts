@@ -18,7 +18,7 @@ import { authModule } from "../layout.js";
 /**
  * The `User` type-only import a `mask unless` aggregate's repository needs.
  *
- * Every MikroORM repository variant emits `toWireMaskedMethod(agg, ctx.payloads)` when the
+ * Every MikroORM repository variant emits `toWireMaskedMethod(agg, ctx)` when the
  * aggregate carries a `mask unless` field, and that method's signature is
  * `toWireMasked(root: T, currentUser: User | null)` — so the file names `User`
  * and must import it.  All four variants emitted the method without the import,

@@ -48,6 +48,7 @@ export const NODE_FILES = {
   workflows: "host/workflows.ts",
   idempotency: "host/idempotency.ts",
   requestTransaction: "platform/request-transaction.ts",
+  recordingReads: "platform/recording-reads.ts",
   projections: "host/projections.ts",
   projectionWires: "host/projections.wire.ts",
   projectionStore: "host/projections.store.ts",
@@ -146,6 +147,8 @@ export const contextFiles = (context: string) => {
     repository: (a: string) => agg(a, REPOSITORY_SUFFIX),
     aggregateWire: (a: string) => agg(a, SERIALIZER_SUFFIX),
     recordWires: `${dir}/${RECORD_WIRES}`,
+    /** What the context's read observers record of a served row. */
+    readRecorder: `${dir}/read-recorder.ts`,
     handlerImpl: (slug: string) => `${dir}/${slug}-handler-impl.ts`,
     /** The generated types of the handler's hand-written body. */
     handlerContract: (slug: string) => `${dir}/${slug}-handler-contract.ts`,
@@ -178,6 +181,7 @@ export const contextModules = (context: string) => {
     repository: (a: string) => mod(f.repository(a)),
     aggregateWire: (a: string) => mod(f.aggregateWire(a)),
     recordWires: mod(f.recordWires),
+    readRecorder: mod(f.readRecorder),
     handlerImpl: (slug: string) => mod(f.handlerImpl(slug)),
     handlerContract: (slug: string) => mod(f.handlerContract(slug)),
     recordTypes: mod(f.recordTypes),

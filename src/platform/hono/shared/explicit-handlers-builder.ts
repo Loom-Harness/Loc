@@ -762,7 +762,7 @@ function emitPagedRunHandler(
   const runMasked = !!ctx.aggregates.find((a) => a.name === run.aggName && aggregateWireMasked(a));
   out.push(...maskBind(runMasked, "route"));
   out.push(
-    ...answerLines(answeredPage(run.aggName, "result", ctx), 200, {
+    ...answerLines(answeredPage(run.aggName, "result", ctx, { name: h.name, on: "request" }), 200, {
       untyped: schemaNamesSecret(h.returnType!, ctx),
     }),
   );
@@ -1605,9 +1605,10 @@ function emitRouteHandler(
     if (sent !== undefined) value = sentLocal(DOMAIN_NAMES.ts.binding(sent));
     else if (raw || idObject) value = retExpr;
     else {
+      const read = { name: h.name, on: inTx ? "transaction" : "request" } as const;
       const spelled = absentIs404
-        ? answered(peelNullable(type), "__found", ctx)
-        : answered(type, retExpr, ctx);
+        ? answered(peelNullable(type), "__found", ctx, read)
+        : answered(type, retExpr, ctx, read);
       out.push(...spelled.pre.map((l) => `    ${l}`));
       value = spelled.value;
     }

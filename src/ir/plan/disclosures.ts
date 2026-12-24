@@ -35,12 +35,12 @@ import { aggregateArg } from "../types/projection.js";
 import { declaredResponseFor } from "../util/declared-response.js";
 import { projectionSourceContext } from "../util/projection-source.js";
 import { responseWireFor } from "../util/response-wire.js";
-import { ENTRY_KINDS, type Entry } from "./entry-surface.js";
+import { ENTRY_KINDS, type Entry, entryCommand } from "./entry-surface.js";
 import { gatheredRead } from "./gathered-read.js";
 import { labelledAnswers } from "./mask-answers.js";
 import type { MaskPoint } from "./mask-points.js";
 import { type MaskScope, maskScope } from "./mask-scope.js";
-import type { ServedShape } from "./read-observers.js";
+import { readObserversAt, type ServedShape } from "./read-observers.js";
 import { sensitivePaths } from "./sensitive-paths.js";
 
 /** Whose data a tagged field is: the row that holds it, or the row its `X id`
@@ -437,11 +437,42 @@ function servedAt(point: MaskPoint, contexts: readonly BoundedContextIR[]): Serv
   }
 }
 
+/** What a row of `agg` can disclose wherever it is served, and to whom it
+ *  matters: undefined when no observer of its context records it. */
+export function recordedRow(
+  agg: AggregateIR,
+  ctx: BoundedContextIR,
+): { readonly fields: readonly DisclosedField[] } | undefined {
+  const shape = { kind: "aggregate", name: agg.name } as const;
+  const onDisclose = readObserversAt(ctx, shape, "disclose");
+  const fields = disclosed(carriedByRow(agg, ctx), [ctx]).filter((f) =>
+    onDisclose.some((o) => !o.tags || o.tags.some((t) => f.tags.includes(t))),
+  );
+  return fields.length > 0 || readObserversAt(ctx, shape, "read").length > 0
+    ? { fields }
+    : undefined;
+}
+
 /** Whether `entry` runs the read observers of the rows it answers. */
 export function firesReads(entry: Pick<Entry, "kind" | "principal">): boolean {
   const { reads } = ENTRY_KINDS[entry.kind];
   // The system principal discloses nothing to anyone.
   return entry.principal !== "system" && (reads === "body" || Array.isArray(reads));
+}
+
+/** What `command.name` is to a read observer of `entry`, or undefined when the
+ *  entry runs none: the handler its route names, else the projection or
+ *  workflow it reads, else the aggregate read (`Visit.history`).  A command
+ *  that answers rows keeps its own name (`entryCommand`). */
+export function entryReadName(
+  entry: Pick<Entry, "kind" | "owner" | "trigger">,
+): string | undefined {
+  const { reads } = ENTRY_KINDS[entry.kind];
+  if (reads !== "body" && !Array.isArray(reads)) return undefined;
+  const command = entryCommand(entry);
+  if (command) return command.name;
+  const { handler, projection, workflow, aggregate } = entry.owner;
+  return handler ?? projection ?? workflow ?? (aggregate && `${aggregate}.${entry.kind}`);
 }
 
 /** Every shape `entry` answers rows of, each once, with the tagged fields its

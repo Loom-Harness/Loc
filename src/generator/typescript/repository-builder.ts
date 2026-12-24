@@ -1,5 +1,6 @@
 import { hasSavePreconditions, observerAppendTargets, observesAt } from "../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
+import { hasReadObservers } from "../../ir/plan/read-observers.js";
 import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
@@ -10,6 +11,7 @@ import { aggregateUsesMoneyDeep, findUsesCurrentUser } from "../../ir/types/loom
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { tableOwnerName } from "../../ir/util/inheritance.js";
 import { valueObjectPool } from "../../ir/util/reachable-types.js";
+import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { lines } from "../../util/code-builder.js";
 import { plural } from "../../util/naming.js";
 import { PERSISTED_NAME } from "../../util/save-precondition.js";
@@ -22,6 +24,7 @@ import { observerCall, writeAppendedMethodLines } from "./emit/observe.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 import { ownHandle } from "./own-handle.js";
 import { synthProjectionFinds } from "./projection-finds.js";
+import { appendAllMethodLines } from "./read-record.js";
 import { admittedTargets, type ForeignProbe, refAdmissionHelper } from "./ref-admission.js";
 import {
   contextFilterPredicate,
@@ -45,7 +48,7 @@ import {
 } from "./repository-guarded-write.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
 import { repoPortImportLine, repoPortName } from "./repository-port-builder.js";
-import { saveMethod } from "./repository-save-builder.js";
+import { insertedRow, saveMethod } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { inRowTenant } from "./row-tenant.js";
 import { T, TT } from "./ts-symbols.js";
@@ -200,7 +203,7 @@ export function buildRepositoryFile(
   // Response-boundary read masking (`mask unless`): a sibling serializer that
   // redacts masked fields per the caller.  Only for aggregates that declare a
   // mask — a mask-free aggregate emits no `toWireMasked` and stays byte-identical.
-  const toWireMaskedM = aggregateWireMasked(agg) ? toWireMaskedMethod(agg, ctx.payloads) : "";
+  const toWireMaskedM = aggregateWireMasked(agg) ? toWireMaskedMethod(agg, ctx) : "";
 
   // Render the class body first so the file's imports + `type Tx` can be
   // narrowed to what's actually referenced — keeps the generated header
@@ -230,6 +233,9 @@ export function buildRepositoryFile(
     saveM,
     "",
     ...writeAppendedMethodLines(agg),
+    ...(agg.name === AUDIT_ENTRY_AGGREGATE && hasReadObservers(ctx)
+      ? appendAllMethodLines(insertedRow(agg, "entry", ctx), `schema.${repoTableName(agg, ctx)}`)
+      : []),
     ...(deleteM ? [deleteM, ""] : []),
     ...findMs.flatMap((m) => [m, ""]),
     ...viewFindMs.flatMap((m) => [m, ""]),

@@ -159,6 +159,7 @@ import {
   schedulerFile,
 } from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
+import { renderReadRecorder } from "../../../generator/typescript/read-record.js";
 import {
   type ReadScopeSpec,
   renderReadScopesFile,
@@ -202,6 +203,7 @@ import {
   readModelNotices,
   workflowNotices,
 } from "../../../ir/plan/read-model-notices.js";
+import { hasReadObservers } from "../../../ir/plan/read-observers.js";
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
 import { seedOrder } from "../../../ir/plan/seed-order.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
@@ -2128,6 +2130,9 @@ export function generateTypeScriptForContexts(
     // Scaffold-once impl modules for any extern commandHandler / queryHandler.
     // No-op (byte-identical) for a context with none.
     emitExternHandlerImpls(ctx, out, hatchHost);
+    // What the context's read observers write for a served row.
+    const recorder = renderReadRecorder(ctx, authRequired);
+    if (recorder) out.set(contextFiles(ctx.name).readRecorder, recorder);
     // The serializers of the records the context's handlers answer.
     const recordWires = renderRecordWires(handlerAnswers(ctx), ctx);
     if (recordWires)
@@ -2495,6 +2500,8 @@ export function generateTypeScriptForContexts(
   }
   // The command frame and caller copy an observer reads (`command`,
   // `currentUser.copy`).
+  const recordsReads = contexts.some(hasReadObservers);
+  if (recordsReads) out.set(NODE_FILES.recordingReads, kitFile("node", NODE_FILES.recordingReads));
   if (
     contexts.some((c) =>
       c.aggregates.some(
@@ -2503,11 +2510,12 @@ export function generateTypeScriptForContexts(
           observersRead(a, "principal-copy") ||
           observerAppendTargets(a).includes(AUDIT_ENTRY_AGGREGATE),
       ),
-    )
+    ) ||
+    recordsReads
   ) {
     out.set(
       obsFile("command"),
-      renderCommandModule(authRequired && principalCopy(system.sys) !== undefined),
+      renderCommandModule(authRequired && principalCopy(system.sys) !== undefined, recordsReads),
     );
   }
   // Per-module Postgres migrations + journal — emitted whenever the system

@@ -14,6 +14,12 @@ import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
 import { aggregateWireRef } from "../../../generator/typescript/aggregate-wire-names.js";
 import { contextModules, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import {
+  type ReadsOn,
+  recordedAnswer,
+  recordsRow,
+  servedArg,
+} from "../../../generator/typescript/read-record.js";
+import {
   type AnswerEnv,
   answerArm,
   answerWire,
@@ -58,7 +64,8 @@ function answerEnv(ctx: EnrichedBoundedContextIR): AnswerEnv {
       if (kind === "aggregate") {
         const agg = ctx.aggregates.find((a) => a.name === name);
         const masked = agg !== undefined && aggregateWireMasked(agg);
-        return `${aggregateWireRef(name)}(${expr}${masked ? `, ${MASK_USER}` : ""})`;
+        const recorded = agg !== undefined && recordsRow(agg, ctx);
+        return `${aggregateWireRef(name)}(${expr}${masked ? `, ${MASK_USER}` : ""}${recorded ? servedArg : ""})`;
       }
       if (kind === "projection") {
         const p = (ctx.projections ?? []).find((x) => x.name === name);
@@ -118,14 +125,32 @@ function unwrapped(expr: string): string {
   return unwrapped(expr.slice(1, -1));
 }
 
+/** The handler an answer is read by, and the handle its record is written on. */
+export interface ReadAs {
+  readonly name: string;
+  readonly on: ReadsOn;
+}
+
+const recorded = (
+  { pre, value }: { pre: string[]; value: string },
+  read: ReadAs,
+): { pre: string[]; value: string } => ({
+  pre,
+  value: recordedAnswer(value, read.name, read.on),
+});
+
 /** The serialized answer of a body whose result `value` has type `t`, and the
  *  line it needs ahead of it. */
 export function answered(
   t: TypeIR,
   value: string,
   ctx: EnrichedBoundedContextIR,
+  read: ReadAs,
 ): { pre: string[]; value: string } {
-  return inPlace(value, (at) => answerWire(t, at, answerEnv(ctx)));
+  return recorded(
+    inPlace(value, (at) => answerWire(t, at, answerEnv(ctx))),
+    read,
+  );
 }
 
 /** One page of aggregate rows. */
@@ -133,8 +158,10 @@ export function answeredPage(
   aggregate: string,
   page: string,
   ctx: EnrichedBoundedContextIR,
+  read: ReadAs,
 ): string {
-  return `${kit("wirePage")}(${page}, (e) => ${answerEnv(ctx).owned("aggregate", aggregate, "e")})`;
+  const rows = `${kit("wirePage")}(${page}, (e) => ${answerEnv(ctx).owned("aggregate", aggregate, "e")})`;
+  return recordedAnswer(rows, read.name, read.on);
 }
 
 /** Whether a handler that answers `t` redacts it for its caller. */
@@ -245,7 +272,12 @@ export function answeredArm(
   const variants = h.returnType?.kind === "union" ? h.returnType.variants : [];
   const variant = variants.find((v) => variantTag(v) === leaf.arm.tag);
   if (!variant) throw new Error(`internal: '${h.name}' declares no variant '${leaf.arm.tag}'`);
-  return inPlace(value, (at) => answerArm(variant, at, answerEnv(ctx)));
+  // An expected-failure body answers inside its own transaction.
+  const read: ReadAs = { name: h.name, on: "transaction" };
+  return recorded(
+    inPlace(value, (at) => answerArm(variant, at, answerEnv(ctx))),
+    read,
+  );
 }
 
 /** The route's answer to a refusal: each error at its mapped status, its fields
