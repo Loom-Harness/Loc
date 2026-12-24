@@ -210,9 +210,8 @@ function checkRefMembership(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): voi
 
 /** The aggregate an `exists` in `ctx` may quantify from another context: one
  *  declared in a context that every deployable hosting `ctx` also hosts, on
- *  the same storage, so the subquery reads one database.  A MikroORM host keeps
- *  the quantifier inside its own context; a frozen host refuses it through the
- *  freeze (`expr:existsCrossContext@query`). */
+ *  the same storage, so the subquery reads one database.  A frozen host refuses
+ *  it through the freeze (`expr:existsCrossContext@query`). */
 function foreignLookup(
   ctx: BoundedContextIR,
   contexts: readonly BoundedContextIR[],
@@ -228,7 +227,6 @@ function foreignLookup(
       hosts.length > 0 &&
       hosts.every(
         (d) =>
-          d.persistence !== "mikroorm" &&
           d.contextNames.includes(owner.name) &&
           sharesStorage(d, sys, ctx.name, owner.name) === true,
       );

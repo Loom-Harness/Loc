@@ -559,3 +559,32 @@ describe("what a probe sends to a server that is right", async () => {
     expect(set.notProbed.find((n) => n.entry === create)?.reason).toContain("uploads none");
   });
 });
+
+describe("a tenancy read-back asks only for what its reader may see", () => {
+  const checked = async (source: string): Promise<Set<string>> => {
+    const set = probesOf(await loadSource(source));
+    return new Set(
+      set.probes
+        .filter((p) => p.rule.statement.startsWith("tenancy: Member tenantOwned"))
+        .flatMap((p) =>
+          p.steps.filter(
+            (s) => s.role === "check" && "principal" in s.as && s.as.principal === "C",
+          ),
+        )
+        .flatMap((s) => s.expect.flatMap((c) => (c.kind === "json" ? [c.pointer] : []))),
+    );
+  };
+
+  it("reads a member's email back where a claim can see it", async () => {
+    expect(await checked(memberGateSource())).toContain("/email");
+  });
+
+  // With no `profileReaders:`, the profile is masked for every caller.
+  it("does not expect an email nobody may read", async () => {
+    const source = memberGateSource().replace("profileReaders: MemberProfileReader, ", "");
+    expect(source).not.toBe(memberGateSource());
+    const pointers = await checked(source);
+    expect(pointers).not.toContain("/email");
+    expect(pointers).toContain("/role");
+  });
+});

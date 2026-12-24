@@ -1142,6 +1142,7 @@ two decisions, and the time between them is the operator's.
 | --- | --- |
 | Tenant-owned rows and their parts, event streams, the tenant's folds and workflow instances, memberships, partner links and shares the tenant holds | Deleted, in every database of the deployable |
 | The tenant's delivery rows, dead letters included | Deleted |
+| The lineage of its `provenanced` fields ([`provenance.md`](provenance.md#how-long-lineage-is-kept)) | Deleted |
 | Uploaded files those rows hold | Deleted, unless a row that stays holds the file too |
 | Audit entries and access records | Kept: only the [audit retention](boundaries.md#retention-and-offboarding) removes them, by age |
 | The registry row | Kept: it says the tenant is closed |
@@ -1154,14 +1155,15 @@ without `--confirm`):
 {"event":"tenant_purged","tenant_context":"…","database":"d",
  "rows":[{"table":"billing.invoices","rows":12}],"files":3,"files_kept":0,
  "kept":[{"table":"billing.audit_entries","rows":40},{"table":"orgs.orgs","rows":1}],
+ "unattributed":[{"table":"billing.provenance_records","rows":2}],
  "not_covered":["queue 'jobs': messages not yet read","database backups, database logs and application logs"]}
 ```
 
 - `kept` counts, by table, the rows that are left and still name the tenant's id.
+- `unattributed` counts lineage rows, of any tenant, from before they named one.
 - `not_covered` names the places this deployable has that the job does not reach:
   uploads no row holds, queues, brokers, sent mail, a redis cache, request-key
-  answers, provenance records, the databases of other deployables, and backups and
-  logs.
+  answers, the databases of other deployables, and backups and logs.
 - In each database the rows go in one statement, all or none. A row outside the
   tenant that refers to one of its rows makes it fail, and nothing is deleted.
 - A run that stops halfway is finished by running it again. The files go last,

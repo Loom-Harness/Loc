@@ -119,6 +119,8 @@ export interface BodyDecls {
   // The value an entry point answers.
   "handler-answer": CommandHandlerIR | QueryHandlerIR;
   "create-answer": CreateIR;
+  /** The `by:` expression of a `rateLimited(…)` clause. */
+  "rate-limit-key": CommandHandlerIR | QueryHandlerIR | CreateIR | OperationIR;
   // Declaration expressions.
   "field-default": FieldIR;
   "field-mask": FieldIR | WireField;
@@ -336,6 +338,8 @@ const operationSlots = (kind: "operation" | "create" | "destroy"): Slots<Operati
   statements: (op, at, e) =>
     body(e, at, kind, op, "OperationIR.statements", { form: "stmts", stmts: op.statements }),
   when: (op, at, e) => exprBody(e, at, "operation-gate", op, "OperationIR.when", op.when),
+  rateLimit: (op, at, e) =>
+    exprBody(e, at, "rate-limit-key", op, "OperationIR.rateLimit", op.rateLimit?.key),
 });
 
 const OPERATION = operationSlots("operation");
@@ -465,6 +469,8 @@ const CREATE: Slots<CreateIR> = {
     }),
   returnValue: (c, at, e) =>
     exprBody(e, at, "create-answer", c, "CreateIR.returnValue", c.returnValue),
+  rateLimit: (c, at, e) =>
+    exprBody(e, at, "rate-limit-key", c, "CreateIR.rateLimit", c.rateLimit?.key),
 };
 
 const ON: Slots<OnIR> = {
@@ -662,6 +668,8 @@ const COMMAND_HANDLER: Slots<CommandHandlerIR> = {
     }),
   returnValue: (h, at, e) =>
     exprBody(e, at, "handler-answer", h, "CommandHandlerIR.returnValue", h.returnValue),
+  rateLimit: (h, at, e) =>
+    exprBody(e, at, "rate-limit-key", h, "CommandHandlerIR.rateLimit", h.rateLimit?.key),
 };
 
 const QUERY_HANDLER: Slots<QueryHandlerIR> = {
@@ -673,6 +681,8 @@ const QUERY_HANDLER: Slots<QueryHandlerIR> = {
     }),
   returnValue: (h, at, e) =>
     exprBody(e, at, "handler-answer", h, "QueryHandlerIR.returnValue", h.returnValue),
+  rateLimit: (h, at, e) =>
+    exprBody(e, at, "rate-limit-key", h, "QueryHandlerIR.rateLimit", h.rateLimit?.key),
 };
 
 const STATE_FIELD: Slots<StateFieldIR> = {
