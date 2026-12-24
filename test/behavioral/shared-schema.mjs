@@ -118,12 +118,15 @@ export function fingerprintDiff(expected, actual) {
   return [...expected.filter((l) => !b.has(l)).map((l) => `- ${l}`), ...actual.filter((l) => !a.has(l)).map((l) => `+ ${l}`)];
 }
 
-/** The delivery tables node creates for an in-process listener on its own:
- *  node delivers every listener through the outbox, while a frozen backend
- *  delivers an event no durable channel carries inline and keeps no outbox
- *  (docs/channels.md, the listed known difference).  A frozen backend boots
- *  on the node schema with them present and never reads them. */
-export const NODE_ONLY_DELIVERY_TABLES = ["_outbox", "_inbox"];
+/** The system tables node creates and a frozen backend may not.  A frozen
+ *  backend boots on the node schema with them present and never reads them:
+ *
+ *  - `_outbox`, `_inbox`: node delivers every listener through the outbox,
+ *    while a frozen backend delivers an event no durable channel carries
+ *    inline and keeps no outbox (docs/channels.md, a listed known difference);
+ *  - `_idempotency_key`: node answers a repeated `Idempotency-Key` from this
+ *    table, and a frozen backend reads no key (docs/resources.md). */
+export const NODE_ONLY_TABLES = ["_outbox", "_inbox", "_idempotency_key"];
 
 /** The table a fingerprint line describes. */
 function fingerprintTable(line) {
@@ -134,12 +137,12 @@ function fingerprintTable(line) {
   return m?.[1];
 }
 
-/** `expected` without the node-only delivery tables `actual` has no line
+/** `expected` without the node-only tables `actual` has no line
  *  for at all: a frozen schema that creates the table must still match it. */
-export function withoutNodeOnlyDelivery(expected, actual) {
+export function withoutNodeOnlyTables(expected, actual) {
   const actualTables = new Set(actual.map(fingerprintTable));
   return expected.filter((l) => {
     const t = fingerprintTable(l);
-    return !(NODE_ONLY_DELIVERY_TABLES.includes(t) && !actualTables.has(t));
+    return !(NODE_ONLY_TABLES.includes(t) && !actualTables.has(t));
   });
 }
