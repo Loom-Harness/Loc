@@ -28,6 +28,7 @@ import { ref as symbolRef } from "../../_imports/symbol.js";
 import { jsGlobal, refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { barrel, contextModules, repositoryModule } from "../layout.js";
+import { openRepository } from "../open-repository.js";
 import { renderTsExpr, renderTsType } from "../render-expr.js";
 import { drizzleOp, drizzleScopeCallSymbol, repoTableName } from "../repository-find-predicate.js";
 import { T, TT } from "../ts-symbols.js";
@@ -145,7 +146,7 @@ function paramType(t: TypeIR): string {
 /** The producer's repository on its own database.  A read raises no event, so
  *  the repository gets the dispatcher that drops them. */
 const repositoryOf = (agg: EnrichedAggregateIR, e: PortEmission): string =>
-  `new ${repositoryClass(agg.name)}(${handleOf(e)}, ${T.NoopDomainEventDispatcher})`;
+  `${openRepository(repositoryClass(agg.name), handleOf(e), T.NoopDomainEventDispatcher)}`;
 
 const PRINCIPAL_LINE = `    const currentUser = ${T.requestContext}()?.currentUser as ${TT.User} | null | undefined;`;
 

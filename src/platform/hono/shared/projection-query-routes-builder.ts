@@ -34,6 +34,7 @@ import {
   repositoryModule,
 } from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
+import { openRepository } from "../../../generator/typescript/open-repository.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import { synthProjectionFinds } from "../../../generator/typescript/projection-finds.js";
 import {
@@ -871,7 +872,7 @@ function emitQueryProjectionRoute(
   }
   readerUsesEvents = true;
   readerUsesDb = true;
-  body.push(`    const repo = new ${repositoryRef(source)}(db, events);`);
+  body.push(`    const repo = ${openRepository(repositoryRef(source), "db", "events")};`);
   const find = synthProjectionFinds(source, ctx).find((f) => f.name === N.stem(p.name));
   if (!find) throw new Error(`internal: no read is synthesised for projection '${p.name}'`);
   // The reader binds `currentUser` when the call takes it or a join gate or
@@ -940,7 +941,9 @@ function emitQueryProjectionRoute(
     const repoVar = `${N.stem(aux.aggName)}Repo`;
     if (!declared.has(repoVar)) {
       declared.add(repoVar);
-      body.push(`    const ${repoVar} = new ${repositoryRef(aux.aggName)}(db, events);`);
+      body.push(
+        `    const ${repoVar} = ${openRepository(repositoryRef(aux.aggName), "db", "events")};`,
+      );
     }
     const load = `(await ${repoVar}.findManyByIds(${idsSource})).map((a) => [a.id as string, a])`;
     // The joined producer's read gate: a refused caller loads none of its rows,

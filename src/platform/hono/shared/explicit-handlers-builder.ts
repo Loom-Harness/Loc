@@ -22,6 +22,7 @@ import {
   routesModule,
 } from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
+import { openRepository } from "../../../generator/typescript/open-repository.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import { redactWire } from "../../../generator/typescript/repository-wire-builder.js";
 import { DB, T, TT } from "../../../generator/typescript/ts-symbols.js";
@@ -489,7 +490,7 @@ function externProjection(
     })`;
   const collection = !paged && returnEntity(h, ctx)!.isCollection;
   return (v) => [
-    `    const ${repo} = new ${found.name}Repository(db, events);`,
+    `    const ${repo} = ${openRepository(`${found.name}Repository`, "db", "events")};`,
     ...(paged
       ? [
           `    const __page = ${v} as { items: unknown[] };`,
@@ -651,7 +652,9 @@ function emitPagedRunHandler(
     // → `null` → the getById 404), then one page of its stored events.
     const repoVar = DOMAIN_NAMES.ts.stem(stream.repoName);
     const id = renderExprWithParams(stream.id, paramExprs, "this");
-    out.push(`    const ${repoVar} = new ${stream.aggName}Repository(db, events);`);
+    out.push(
+      `    const ${repoVar} = ${openRepository(`${stream.aggName}Repository`, "db", "events")};`,
+    );
     out.push(
       `    const result = await ${repoVar}.${EVENT_STREAM_METHOD}(${id}, ${wireVar}.page, ${wireVar}.pageSize);`,
     );
@@ -663,7 +666,7 @@ function emitPagedRunHandler(
   }
   if (!run) throw new Error(`internal: paged queryHandler '${h.name}' has no run`);
   const repoVar = DOMAIN_NAMES.ts.stem(run.repoName);
-  out.push(`    const ${repoVar} = new ${run.aggName}Repository(db, events);`);
+  out.push(`    const ${repoVar} = ${openRepository(`${run.aggName}Repository`, "db", "events")};`);
   // Criterion args (handler params passed to the criterion) + the pagination
   // controls → the paged FIND method call.
   const critArgs = pagedRunArgs(run).map((a) => renderExprWithParams(a, paramExprs, "this"));
@@ -1392,7 +1395,7 @@ function emitRouteHandlerBody(
   const dispatchEmits = hasEmit ? [dispatchWorkflowEvents("    ", routeCrossOrg.size > 0)] : [];
   for (const r of repos) {
     out.push(
-      `    const ${handleOf(r.repoName)} = new ${r.aggName}Repository(${handle}, ${dispatcher});`,
+      `    const ${handleOf(r.repoName)} = ${openRepository(`${r.aggName}Repository`, handle, dispatcher)};`,
     );
   }
   // A handler that returns a domain aggregate projects it to its wire shape via
@@ -1405,7 +1408,9 @@ function emitRouteHandlerBody(
     retRepoVar = repoVarByAgg.get(ret.agg);
     if (!retRepoVar) {
       retRepoVar = handleOf(repositoryName(ret.agg));
-      out.push(`    const ${retRepoVar} = new ${ret.agg}Repository(${handle}, ${dispatcher});`);
+      out.push(
+        `    const ${retRepoVar} = ${openRepository(`${ret.agg}Repository`, handle, dispatcher)};`,
+      );
     }
   }
   // Load → mutate → save body, rendered through the shared Hono workflow stmt
@@ -1773,7 +1778,9 @@ function entryHandlerBody(
   out.push(`    try {`);
   out.push(`      await db.${usingMikro ? "transactional" : "transaction"}(async (tx) => {`);
   for (const r of all) {
-    out.push(`        const ${handleOf(r.repoName)} = new ${r.aggName}Repository(tx, __deferred);`);
+    out.push(
+      `        const ${handleOf(r.repoName)} = ${openRepository(`${r.aggName}Repository`, "tx", "__deferred")};`,
+    );
   }
   const readScope = readScopeOf(ctx, handleOf);
   const scope = handlerScope(
