@@ -259,7 +259,7 @@ import {
   repoVerbMethod,
 } from "../../../util/repository-contract.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
-import { commandMiddlewareLines, commandNameIn } from "./command-entry.js";
+import { commandMiddlewareLines, commandNameIn, pgIsolationLevel } from "./command-entry.js";
 import { writesCanTripDanglingReference } from "./dangling-reference.js";
 import { nodeHasDomainFloorAnswer } from "./domain-floor.js";
 import { rateLimitArmLines } from "./error-ladder.js";
@@ -1558,6 +1558,7 @@ function emitWorkflowRoute(
         ctx,
         { kind: "workflowStart", owner: { workflow: wf.name } },
         "    ",
+        resolveIsolation(wf),
       ),
     );
     out.push(`    request: {`);
@@ -5293,19 +5294,6 @@ function mikroIsolationLevel(level: IsolationLevel): string {
       return "REPEATABLE_READ";
     case "serializable":
       return "SERIALIZABLE";
-  }
-}
-
-function pgIsolationLevel(level: IsolationLevel): string {
-  switch (level) {
-    case "readUncommitted":
-      return "read uncommitted";
-    case "readCommitted":
-      return "read committed";
-    case "repeatableRead":
-      return "repeatable read";
-    case "serializable":
-      return "serializable";
   }
 }
 
