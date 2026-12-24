@@ -322,6 +322,15 @@ describe("several databases", () => {
     ]);
   });
 
+  it("are not named in an app with one", async () => {
+    await withWork(fake([]), ann, quiet, async (work) => {
+      expect(() => work.on("sales")).toThrow("no database 'sales'");
+      await work.transaction(async (work) => {
+        expect(() => work.on("sales")).toThrow("no database 'sales'");
+      });
+    });
+  });
+
   it("make a store say which one it is on", async () => {
     await withWork(two([]), ann, quiet, async (work) => {
       await expect(sql(work, "where?")).rejects.toThrow(/several databases/);

@@ -1,6 +1,9 @@
 // No node emitter spells `new <X>Repository(…)` itself: each goes through
 // `openRepository` (`src/generator/typescript/open-repository.ts`), so what a
 // repository is opened with is decided once.
+//
+// Scaffolding: once a repository is opened with `work`, its constructor's type says so
+// and this file goes (#7878, step 10).
 
 import { readdirSync, readFileSync } from "node:fs";
 import * as path from "node:path";

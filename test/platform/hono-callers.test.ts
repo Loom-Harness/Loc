@@ -328,6 +328,10 @@ describe("what a frame looks up", () => {
 // Until an entry opens a `work`, generated apps run the ambient functions of the
 // middleware, and a rule that changes there has to change here.  Both walk the same
 // blocks, and must agree on who runs and on what an event carries.
+const DRIFT =
+  "`platform/auth/middleware.ts` (auth-emit.ts) and `platform/auth/callers.ts` " +
+  "(src/platform/hono/shared/auth-callers.ts) disagree: change the rule in both";
+
 describe("the ambient functions and this module agree", async () => {
   const m = await load(await project("service-principal"));
   const { ambient } = m;
@@ -402,7 +406,7 @@ describe("the ambient functions and this module agree", async () => {
   it.each(walks)("a request in %s", async (_name, blocks) => {
     const user = await ambient.runAsUser(claims, async () => ambient.requireCurrentUser());
     const work = workOf(m.requestCaller({ get: () => user }));
-    expect(await m.logFrame(user.id, () => here(work, blocks))).toEqual(
+    expect(await m.logFrame(user.id, () => here(work, blocks)), DRIFT).toEqual(
       await ambient.runAsUser(claims, () => now(blocks)),
     );
   });
@@ -413,7 +417,7 @@ describe("the ambient functions and this module agree", async () => {
       const from = { ...event, cause: { ...event.cause, operatingTenant } };
       const work = workOf(m.reactionTo(from, "Paid starts Bill"));
       // The entry opens the log frame, as `runAsEventOrigin` does.
-      expect(await m.logFrame(from.causedBy, () => here(work, blocks))).toEqual(
+      expect(await m.logFrame(from.causedBy, () => here(work, blocks)), DRIFT).toEqual(
         await ambient.runAsEventOrigin(from, () => now(blocks)),
       );
     }

@@ -215,7 +215,10 @@ class Work<out Caller> extends Handed<Caller> {
    *  where it lives.  On the database of the open transaction that is the
    *  transaction itself.  On another one it is that database's connection, and what
    *  is written there **commits by itself**: a transaction never spans two
-   *  databases, and a later rollback here does not undo it. */
+   *  databases, and a later rollback here does not undo it.
+   *
+   *  Only code generated for an app with several databases calls it: an app with one
+   *  has no names for them, and every name throws. */
   on(name: string): Work<Caller> {
     const within = this.#unit;
     if (within.database === name) return this;
