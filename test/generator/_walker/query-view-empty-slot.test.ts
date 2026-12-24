@@ -146,12 +146,12 @@ describe("QueryView with no loading/error/empty slot", () => {
   }
 
   it("react KEEPS `null` — an empty JSX expression would not parse", async () => {
-    // `{ orderById.isLoading && ( ) }` is a syntax error, so react's absent slot
+    // `{ order.isLoading && ( ) }` is a syntax error, so react's absent slot
     // must stay a JS `null`.  This is the reason the fix is a target seam rather
     // than a change to the shared primitive's string.
     const pages = await pagesFor(CASES.find((c) => c.framework === "react")!);
-    const detail = pages.find((p) => p.includes("orderById.isLoading"))!;
-    expect(detail).toMatch(/\{ orderById\.isLoading && \(\s*null\s*\) \}/);
+    const detail = pages.find((p) => p.includes("order.isLoading"))!;
+    expect(detail).toMatch(/\{ order\.isLoading && \(\s*null\s*\) \}/);
   });
 
   it("flutter spells nothing `SizedBox.shrink()`", async () => {

@@ -12,7 +12,7 @@ import { classifyPage } from "../../ir/util/page-kind.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { PACK_FAMILY_FACTS, parseBuiltinDesignRef } from "../../util/builtin-formats.js";
 import { emissionSink } from "../../util/emission-sink.js";
-import { humanize, lowerFirst, snake, upperFirst } from "../../util/naming.js";
+import { humanize, kebabFile, lowerFirst, snake, upperFirst } from "../../util/naming.js";
 import {
   BASELINE_SECURITY_HEADERS,
   HSTS_HEADER,
@@ -73,6 +73,7 @@ import { packChromeCatalog } from "../_packs/pack-chrome.js";
 import { requireDesign } from "../_packs/require-design.js";
 import { emitShellFiles, emitShellGlobs } from "../_packs/shell-emits.js";
 import { ROUTER_PACKAGE } from "../_packs/stack-runtime.js";
+import { spellLocals } from "../_symbols/ts-locals.js";
 import type { SourceMapRecorder } from "../_trace/sourcemap.js";
 import { collectUiMessages, messageKey, pageKeyPrefix } from "../_walker/i18n-extract.js";
 import { walkerModelOfContract } from "../_walker/walker-model.js";
@@ -343,6 +344,7 @@ export function generateReactFromContract(
   for (const [path, content] of pages) out.set(path, content);
   const pageObjects = emitPageObjectsForUi(ui, emitCtx, {
     walkerTarget: tsxTarget,
+    spellPath: kebabFile,
     rowLink: "href",
   });
   for (const [path, content] of pageObjects) out.set(path, content);
@@ -352,7 +354,7 @@ export function generateReactFromContract(
   // shells import these (`../stores/cart`) and bind the hook per used member.
   for (const store of ui.stores) {
     out.set(
-      `src/stores/${snake(store.name)}.ts`,
+      `src/stores/${kebabFile(snake(store.name))}.ts`,
       renderZustandStoreModule(store, systemNamespace(host.system)),
     );
   }
@@ -827,6 +829,9 @@ export function generateReactFromContract(
   // `"ClientApp/"` to land the project under the .NET project's
   // ClientApp/ directory.
   const pathPrefix = options.pathPrefix ?? "";
+  // The locals the emitters reserve are spelled as words (`_symbols/ts-locals.ts`).
+  for (const [path, content] of [...out])
+    if (/\.tsx?$/.test(path)) out.replace(path, spellLocals(content));
   if (pathPrefix === "") return out;
   const prefixed = emissionSink("generator/react/from-contract");
   for (const [path, content] of out) {

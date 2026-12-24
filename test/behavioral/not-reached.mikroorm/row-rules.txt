@@ -1,0 +1,2 @@
+d DELETE /api/seals/{id} (no row)
+d POST /api/seals/{id}/update (no row)

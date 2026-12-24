@@ -13,7 +13,7 @@
 // ---------------------------------------------------------------------------
 
 import { ref } from "../_imports/symbol.js";
-import { refType, tsDefault, tsNamed, tsNamespace } from "../_imports/ts.js";
+import { refType, tsDefault, tsNamed, tsNamespace, tsPrivate } from "../_imports/ts.js";
 import {
   authModule,
   barrel,
@@ -167,10 +167,24 @@ const TS_SYM = {
   PortCallsOf: tsNamed(resourceModule("port-kit"), "PortCallsOf"),
   ProblemDetails: tsNamed(NODE_MODULES.problemDetails, "ProblemDetails"),
   UuidString: tsNamed(NODE_MODULES.problemDetails, "UuidString"),
+  frameworkProblemBody: tsNamed(NODE_MODULES.problemDetails, "frameworkProblemBody"),
+  newApp: tsNamed(NODE_MODULES.problemDetails, "newApp"),
   problemParams: tsNamed(NODE_MODULES.problemDetails, "problemParams"),
   moneySchema: tsNamed(NODE_MODULES.libSchemas, "moneySchema"),
   Events: tsNamespace(barrel("events"), "Events"),
+  raw: tsNamed("@mikro-orm/core", "raw"),
   EntityManager: tsNamed("@mikro-orm/postgresql", "EntityManager"),
+  Caller: tsNamed(NODE_MODULES.store, "Caller"),
+  Actor: tsNamed(NODE_MODULES.row, "Actor"),
+  Loaded: tsNamed(NODE_MODULES.row, "Loaded"),
+  Changed: tsNamed(NODE_MODULES.row, "Changed"),
+  Acted: tsNamed(NODE_MODULES.row, "Acted"),
+  New: tsNamed(NODE_MODULES.row, "New"),
+  Removed: tsNamed(NODE_MODULES.row, "Removed"),
+  ReadOnlyRow: tsNamed(NODE_MODULES.row, "ReadOnlyRow"),
+  CreateInput: tsNamed(NODE_MODULES.row, "CreateInput"),
+  ResultOf: tsNamed(NODE_MODULES.row, "ResultOf"),
+  gatedAsync: tsNamed(NODE_MODULES.gate, "gatedAsync"),
 } as const;
 
 type Name = keyof typeof TS_SYM;
@@ -190,3 +204,8 @@ export const TT: Readonly<Record<Name, string>> = map(refType);
 export function refsTsSymbol(text: string, name: Name): boolean {
   return text.includes(T[name]) || text.includes(TT[name]);
 }
+
+/** The database handle type, and a transaction on it, as a module that opens
+ *  its own names them. */
+export const DB = tsPrivate("Db");
+export const TX = tsPrivate("Tx");

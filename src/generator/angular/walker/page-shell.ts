@@ -1171,9 +1171,9 @@ export function renderAngularPage(input: AngularPageShellInput): string {
     }
   }
 
-  // `X id` Select fields — every form fork records the `useAll<X>()` queries
+  // `X id` Select fields — every form fork records the `use<X>List()` queries
   // its reference fields need (`idTargets`).  Hoist each distinct query once as
-  // a class field (`readonly <hookVar> = useAll<X>();`) and import its factory;
+  // a class field (`readonly <hookVar> = use<X>List();`) and import its factory;
   // the field markup (`form-fields.ts`) reads its options off `<hookVar>.data()`.
   // Deduped across all forms on the page so two forms sharing a target share the
   // single hoisted query.

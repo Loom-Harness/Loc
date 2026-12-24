@@ -66,7 +66,7 @@ describe("allow share on X", () => {
     expect(gate(s, "create")).toEqual({ kind: "literal", lit: "bool", value: "true" });
   });
 
-  it("requires write access to the row in the sharer's tenant, as one synthesized read per gate", async () => {
+  it("requires write access to the row in the sharer's tenant, as one synthesized read both gates share", async () => {
     const m = await buildLoomModel(
       system(`policy {
         allow share on Doc when currentUser.role == manager
@@ -84,13 +84,10 @@ describe("allow share on X", () => {
     }
     const reads = ctx.repositories
       .flatMap((r) => r.finds)
-      .filter((f) => f.name.startsWith("existsForDocShare"));
-    // One read per gate: the share rule nested in Doc's write scope is part of
+      .filter((f) => f.name.startsWith("findWritable"));
+    // Both gates ask the same question.  The share rule nested in Doc's write scope is part of
     // that read's filter, never a read of its own.
-    expect(reads.map((f) => f.name).sort()).toEqual([
-      "existsForDocShareCreate0",
-      "existsForDocShareRevoke0",
-    ]);
+    expect(reads.map((f) => f.name)).toEqual(["findWritableByIdAndTenantId"]);
     const gateRead = (op: "create" | "revoke") => {
       const action = op === "create" ? s.creates[0]! : s.operations.find((o) => o.name === op)!;
       const req = action.statements[1]!;

@@ -36,7 +36,11 @@ import {
   membershipAdmitsSwitch,
   membershipRole,
 } from "../../../ir/plan/membership-role.js";
-import { copiesHomeOrg, principalCopy } from "../../../ir/plan/principal-copy.js";
+import {
+  copiesHomeOrg,
+  copiesOperatingTenant,
+  principalCopy,
+} from "../../../ir/plan/principal-copy.js";
 import {
   type ServicePrincipalPlan,
   servicePrincipals,
@@ -161,6 +165,7 @@ export function emitAuthFiles(
         list: servicePrincipals(sys),
         used: usesWithUser(sys),
         keepsHome: copiesHomeOrg(principalCopy(sys)),
+        entersTenants: copiesOperatingTenant(principalCopy(sys)),
       },
       systemHasCrossOrgEmits(sys),
       closable ? orgless : undefined,
@@ -1454,8 +1459,8 @@ function renderSystemPrincipal(
     "",
     "/** `with currentTenant = x { … }`: run `fn` in a frame whose",
     " *  operating tenant is `x`.  The caller stays the caller — nothing becomes the",
-    " *  system principal and the frame keeps its `causedBy`; a system principal",
-    " *  (a reactor, a timer tick) stays one, now in `x`.  An event the frame",
+    " *  system principal; a system principal (a reactor, a timer tick) stays one, now",
+    " *  in `x`, and keeps its cause only when they worked in `x`.  An event the frame",
     " *  raises in `x` on behalf of another tenant reaches `x` without the user",
     " *  (`raiseInFrame`).  Inside the frame filters,",
     " *  stamps, gates, masks and emits read `x`, and `currentUser.role` is the",
@@ -1490,7 +1495,9 @@ function renderSystemPrincipal(
     "  const causedBy = before?.causedBy ?? null;",
     "  let next: User;",
     "  if (user === null || user.isSystem) {",
-    "    next = systemPrincipalFor({ tenant: target, causedBy, cause: before?.cause ?? null });",
+    principals.entersTenants
+      ? `    next = systemPrincipalFor({ tenant: target, ...${copyFn("enteringCause")}(before, before?.tenant ?? null, target) });`
+      : "    next = systemPrincipalFor({ tenant: target, causedBy, cause: before?.cause ?? null });",
     "  } else {",
     `    next = { ...user${tenantClaim ? `, ${snakeToCamel(tenantClaim)}: target as unknown as UserClaims["${snakeToCamel(tenantClaim)}"]` : ""}${tenantContext ? ", operatingTenant: target" : ""} };`,
     ...(principals.keepsHome
@@ -1523,7 +1530,9 @@ function renderSystemPrincipal(
     "  );",
     "  sendingOrg.set(next, before?.tenant ?? null);",
     "  if (ctx === undefined || ctx === null) return runAsEventOrigin({ tenant: target, causedBy }, () => fn(next));",
-    "  return requestContextStore.run({ ...ctx, currentUser: next }, () => fn(next));",
+    principals.entersTenants
+      ? "  return requestContextStore.run({ ...ctx, currentUser: next, actorId: next.isSystem ? (next.causedBy ?? null) : ctx.actorId }, () => fn(next));"
+      : "  return requestContextStore.run({ ...ctx, currentUser: next }, () => fn(next));",
     "}",
     ...renderRunAsPrincipal(user, grants, principals, plan.registry ? { tenantClaim } : undefined),
     ...(crossOrg ? renderCrossOrgEmit(closable) : []),
@@ -1933,7 +1942,7 @@ ${meRoute}
   // `offline_access` asks the IdP for a refresh token; add it (idempotently)
   // so the /refresh rotation below has something to rotate.  Confidential and
   // public clients both benefit — refresh rotation is the "session depth"
-  // this handshake was missing (M-T3.5).
+  // this handshake was missing.
   const scopeList = scopes.split(/\s+/).filter(Boolean);
   if (!scopeList.includes("offline_access")) scopeList.push("offline_access");
   const finalScopes = scopeList.join(" ");
@@ -2328,6 +2337,9 @@ interface PrincipalsSeam {
   /** The caller's copy names their home tenant, so a frame that works in
    *  another one keeps it (`copiesHomeOrg`). */
   readonly keepsHome: boolean;
+  /** The system has tenants, so a frame that enters one decides whether its
+   *  cause goes with it (`CAUSE_WORKED_IN`). */
+  readonly entersTenants: boolean;
   readonly list: readonly ServicePrincipalPlan[];
   readonly used: boolean;
 }

@@ -644,15 +644,18 @@ describe("the attack sweep", () => {
   // The booted run fails on a finding outside the list and on an entry that no
   // longer shows; this holds the list itself.  Lower a ceiling with the entry
   // you remove; raising one is a leak shipped on purpose.
-  it("the known-leaks list may only shrink, and every leak in it names its issue", () => {
-    const known = JSON.parse(readFileSync(join(BEHAVIORAL, "known-leaks.json"), "utf8")) as {
+  it.each([
+    { list: "known-leaks.json", leaks: 0, declared: 10 },
+    { list: "known-leaks.mikroorm.json", leaks: 0, declared: 8 },
+  ])("$list may only shrink, and every leak in it names its issue", ({ list, ...ceiling }) => {
+    const known = JSON.parse(readFileSync(join(BEHAVIORAL, list), "utf8")) as {
       leaks: { app: string; finding: string; issue: string }[];
       declared: { app: string; finding: string; why: string }[];
       refused: { model: string; code: string }[];
       gaps: { what: string; why: string }[];
     };
-    expect(known.leaks.length).toBe(0);
-    expect(known.declared.length).toBe(10);
+    expect(known.leaks.length).toBe(ceiling.leaks);
+    expect(known.declared.length).toBe(ceiling.declared);
     for (const g of known.gaps) expect(g.why.length, g.what).toBeGreaterThan(20);
     for (const l of known.leaks) expect(l.issue, l.finding).toMatch(/^#\d+$/);
     for (const d of known.declared) expect(d.why.length, d.finding).toBeGreaterThan(20);
