@@ -1,0 +1,425 @@
+// The workflow instances' row store — `host/workflows.store.ts`.
+//
+// The only module that reads or writes an instance: a saga's state row, or the
+// event stream an event-sourced workflow folds.  Two openers per workflow:
+//
+//   openFulfilmentInstances(db, caller).all() / .get(id)     // what a caller may read
+//   openFulfilmentRun(db, caller).load(key) / .save(state)   // the one a body works on
+//   openLedgerRun(db, caller).load(key) / .append(key, …)    // … of an event-sourced one
+//
+// Under a tenancy an instance belongs to the tenant that started it
+// (`workflowInstanceRowScope`), and both openers take the scope of whoever runs
+// them.  The tenant is part of an instance's key and never leaves the store: no
+// state or row a caller holds has it, so a body cannot write another tenant's
+// instance.  Without a tenancy neither opener takes a scope.
+//
+// `all` and `get` answer what is STORED for a state row, and the folded state for
+// a stream; the instance's serializer (`instance-wire.ts`) takes exactly these.
+
+import { ref } from "../../../generator/_imports/symbol.js";
+import { refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { numericKindOf } from "../../../generator/_numeric/codec.js";
+import { numericEncode } from "../../../generator/_numeric/target.js";
+import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
+import {
+  eventRowClassOf,
+  mikroWorkflowRowClass,
+} from "../../../generator/typescript/emit/mikroorm.js";
+import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
+import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
+import { ownHandle } from "../../../generator/typescript/own-handle.js";
+import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { hasStateRow } from "../../../ir/plan/index.js";
+import {
+  INSTANCE_NO_TENANT,
+  INSTANCE_UNKNOWN_TENANT,
+  type WorkflowInstanceRowScope,
+  workflowInstanceRowScope,
+} from "../../../ir/plan/route-scope.js";
+import type { EnrichedBoundedContextIR, WorkflowIR } from "../../../ir/types/loom-ir.js";
+import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
+import { lines } from "../../../util/code-builder.js";
+import { plural } from "../../../util/naming.js";
+import { blankTsLiterals } from "../../../util/ts-scan.js";
+import {
+  emitWorkflowFoldHelpers,
+  emitWorkflowStreamSerializers,
+  esHelperNames,
+  stateTypeName,
+} from "./workflow-eventsourced-builder.js";
+
+const N = DOMAIN_NAMES.ts;
+
+const storeName = (name: string): string => ref(tsNamed(NODE_MODULES.workflowStore, name));
+const instancesOpener = (wf: { name: string }): string => `open${N.type(wf.name)}Instances`;
+const runOpener = (wf: { name: string }): string => `open${N.type(wf.name)}Run`;
+
+/** `open<W>Instances(db, <caller>)`: the instances `caller` (a scope expression)
+ *  may read.  The scope is dropped where the rows carry none. */
+export function openWorkflowInstances(wf: WorkflowIR, db: string, caller: string): string {
+  return `${storeName(instancesOpener(wf))}(${db}${workflowInstanceRowScope(wf) ? `, ${caller}` : ""})`;
+}
+
+/** `open<W>Run(db, <caller>)`: the instances a body works on, in the tenant it runs
+ *  in. */
+export function openWorkflowRun(wf: WorkflowIR, db: string, caller: string): string {
+  return `${storeName(runOpener(wf))}(${db}${workflowInstanceRowScope(wf) ? `, ${caller}` : ""})`;
+}
+
+export interface WorkflowStoreArgs {
+  readonly usingMikro: boolean;
+  /** The context a workflow's stream belongs to, when `ctx` merges several. */
+  readonly streamContextOf?: (workflow: string) => string | undefined;
+  /** The workflow's database, on a deployable keeping state in several. */
+  readonly databaseOf: (wf: WorkflowIR) => string | undefined;
+}
+
+/** `host/workflows.store.ts`, or undefined where no workflow keeps an instance. */
+export function buildWorkflowStoreFile(
+  ctx: EnrichedBoundedContextIR,
+  args: WorkflowStoreArgs,
+): string | undefined {
+  const kept = ctx.workflows.filter((wf) => !!wf.correlationField);
+  if (kept.length === 0) return undefined;
+  const streams = kept.some((wf) => wf.eventSourced);
+  const body = [
+    ...(kept.some((wf) => workflowInstanceRowScope(wf)) ? [...tenantLines(), ""] : []),
+    ...(streams ? [...emitWorkflowStreamSerializers(ctx), ""] : []),
+    ...kept.flatMap((wf) => [
+      ...(wf.eventSourced ? streamStore(wf, ctx, args) : rowStore(wf, args)),
+      "",
+    ]),
+  ];
+  return lines(
+    "// Auto-generated.  Do not edit by hand.",
+    ...handImports(body.join("\n"), ctx, args),
+    "",
+    ...body,
+  );
+}
+
+/** The imports of the names the fold helpers spell bare. */
+function handImports(
+  body: string,
+  ctx: EnrichedBoundedContextIR,
+  { usingMikro, streamContextOf }: WorkflowStoreArgs,
+): string[] {
+  const code = blankTsLiterals(body);
+  // A model type may share the name of one the store declares (`TabStored`).
+  const names = (all: readonly string[]): string[] =>
+    [...new Set(all)].filter(
+      (n) =>
+        new RegExp(`(?<![.\\w])${n}\\b`).test(code) &&
+        !new RegExp(`^export type ${n} =`, "m").test(code),
+    );
+  const from = (module: string, found: readonly string[]): string[] =>
+    found.length > 0 ? [`import { ${found.join(", ")} } from "${module}";`] : [];
+  return [
+    tsImportSlot(barrel("ids")),
+    ...(/\bEvents\.\w/.test(code) ? [`import type * as Events from "${barrel("events")}";`] : []),
+    ...from(
+      barrel("value-objects"),
+      names([...valueObjectPool(ctx), ...enumPool(ctx)].map((d) => d.name)),
+    ),
+    ...(usingMikro
+      ? from(barrel("entities"), [
+          ...names(ctx.workflows.filter(hasStateRow).map(mikroWorkflowRowClass)),
+          ...names(
+            ctx.workflows.map((w) => eventRowClassOf(streamContextOf?.(w.name) ?? ctx.name)),
+          ),
+        ])
+      : [
+          ...from(
+            "drizzle-orm",
+            ["and", "eq"].filter((n) => new RegExp(`(?<![.\\w])${n}\\(`).test(code)),
+          ),
+          `import * as schema from "${barrel("schema")}";`,
+        ]),
+  ];
+}
+
+/** Who a body runs for: a signed-in caller, or the system user of an event's tenant.
+ *  Never an anonymous caller: an instance belongs to its starter's tenant, so such a
+ *  start is refused (`loom.anonymous-route-tenant-data`). */
+const runScope = (): string =>
+  `${TT.PrincipalScope}<${TT.User}> | ${refType(tsNamed(NODE_MODULES.store, "ReactionScope"))}<${TT.User}>`;
+
+/** The tenant a scope works in, as an instance stores it. */
+function tenantLines(): string[] {
+  return [
+    "/** The tenant `within` works in.  An instance no tenant started, by a shared",
+    " *  event or a timer, holds the empty name. */",
+    `function tenantOf(within: ${runScope()}): string {`,
+    `  return within.tenant ?? ${JSON.stringify(INSTANCE_NO_TENANT)};`,
+    "}",
+  ];
+}
+
+const realHandle = (usingMikro: boolean): string =>
+  usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof schema>`;
+
+/** The handle the opened store runs on.  An `EntityManager` answers a row it has
+ *  loaded before from memory, and the server shares one: on a fork of its own a
+ *  store reads what is stored, still in the caller's transaction. */
+const connLine = (wf: WorkflowIR, { usingMikro, databaseOf }: WorkflowStoreArgs): string =>
+  `  const conn = ${ownHandle(databaseOf(wf), `${T.sqlOf}<${realHandle(usingMikro)}>(db)`)}${usingMikro ? ".fork({ keepTransactionContext: true })" : ""};`;
+
+/** The tenants whose instances a caller reads, their own first: nobody reads a row
+ *  whose tenant is unknown, and a tenant-less one only through a header gate on token
+ *  permissions. */
+function readableTenants(scope: WorkflowInstanceRowScope): string {
+  const none = JSON.stringify(INSTANCE_NO_TENANT);
+  const unknown = JSON.stringify(INSTANCE_UNKNOWN_TENANT);
+  return scope.tenantlessReadable
+    ? `  const tenants = [tenantOf(within), ${none}].filter((o) => o !== ${unknown});`
+    : `  const tenants = [tenantOf(within)].filter((o) => o !== ${none} && o !== ${unknown});`;
+}
+
+function instancesHead(
+  wf: WorkflowIR,
+  scope: WorkflowInstanceRowScope | undefined,
+  args: WorkflowStoreArgs,
+): string[] {
+  return [
+    `/** The ${wf.name} instances${scope ? ` \`within\` may read: its tenant's own${scope.tenantlessReadable ? ", and those no tenant started" : ""}` : ""}. */`,
+    `export function ${instancesOpener(wf)}(db: ${TT.Db}${scope ? `, within: ${TT.PrincipalScope}<${TT.User}>` : ""}) {`,
+    connLine(wf, args),
+    ...(scope ? [readableTenants(scope)] : []),
+    "  return {",
+  ];
+}
+
+function runHead(
+  wf: WorkflowIR,
+  scope: WorkflowInstanceRowScope | undefined,
+  args: WorkflowStoreArgs,
+): string[] {
+  return [
+    `/** The ${wf.name} instances a body works on${scope ? ", in the tenant `within` works in" : ""}. */`,
+    `export function ${runOpener(wf)}(db: ${TT.Db}${scope ? `, within: ${runScope()}` : ""}) {`,
+    connLine(wf, args),
+    ...(scope ? ["  const tenant = tenantOf(within);"] : []),
+    "  return {",
+  ];
+}
+
+const PREDATES = [
+  "    /** An instance of `key` from before instances had a tenant is stored.  Nobody",
+  "     *  resumes it. */",
+  "    async predatesTenants(key: string): Promise<boolean> {",
+];
+
+// ---------------------------------------------------------------------------
+// An event-sourced workflow: its instance is a stream
+// ---------------------------------------------------------------------------
+
+function streamStore(
+  wf: WorkflowIR,
+  ctx: EnrichedBoundedContextIR,
+  args: WorkflowStoreArgs,
+): string[] {
+  const { usingMikro, streamContextOf } = args;
+  const scope = workflowInstanceRowScope(wf);
+  const h = esHelperNames(wf);
+  const state = stateTypeName(wf);
+  const helpers = emitWorkflowFoldHelpers(wf, ctx, {
+    usingMikro,
+    ...(streamContextOf ? { resolveStreamContext: streamContextOf } : {}),
+  }).map((l) => (l === `type ${state} = {` ? `export ${l}` : l));
+  // Asked only by a reaction, so the helper exists only where there is one.
+  const asksUnscoped = helpers.some((l) => l.startsWith(`async function ${h.hasUnscoped}(`));
+  return [
+    ...helpers,
+    "",
+    ...(wf.instanceWireShape
+      ? [
+          ...instancesHead(wf, scope, args),
+          `    all(): Promise<${state}[]> {`,
+          `      return ${h.loadAll}(conn${scope ? ", tenants" : ""});`,
+          "    },",
+          `    async get(key: string): Promise<${state} | undefined> {`,
+          ...(scope
+            ? [
+                "      for (const tenant of tenants) {",
+                `        const stream = await ${h.load}(conn, key, tenant);`,
+                `        if (stream.length > 0) return ${h.fold}(key, stream);`,
+                "      }",
+                "      return undefined;",
+              ]
+            : [
+                `      const stream = await ${h.load}(conn, key);`,
+                `      return stream.length > 0 ? ${h.fold}(key, stream) : undefined;`,
+              ]),
+          "    },",
+          "  };",
+          "}",
+          "",
+        ]
+      : []),
+    ...runHead(wf, scope, args),
+    "    /** The state `key`'s stream folds to; `started` is false for an empty one. */",
+    `    async load(key: string): Promise<{ state: ${state}; started: boolean }> {`,
+    `      const stream = await ${h.load}(conn, key${scope ? ", tenant" : ""});`,
+    `      return { state: ${h.fold}(key, stream), started: stream.length > 0 };`,
+    "    },",
+    ...(asksUnscoped ? [...PREDATES, `      return ${h.hasUnscoped}(conn, key);`, "    },"] : []),
+    "    /** Append those of `events` this workflow folds. */",
+    "    async append(key: string, events: Events.DomainEvent[]): Promise<void> {",
+    `      await ${h.append}(conn, key, events.filter((e) => ${h.foldedSet}.has(e.type))${scope ? ", tenant" : ""});`,
+    "    },",
+    "  };",
+    "}",
+  ];
+}
+
+// ---------------------------------------------------------------------------
+// A state-based workflow: its instance is a row
+// ---------------------------------------------------------------------------
+
+/** A state field whose column (a Postgres `numeric`, text to both adapters) is
+ *  not the form a body computes with: a `money` is a `Decimal` there, a `decimal`
+ *  a number. */
+interface NumericState {
+  readonly name: string;
+  readonly kind: "money" | "decimal";
+  readonly nullable: boolean;
+}
+
+function numericState(wf: WorkflowIR): NumericState[] {
+  return (wf.stateFields ?? []).flatMap((f) => {
+    const kind = numericKindOf(f.type);
+    if (f.name === wf.correlationField || (kind !== "money" && kind !== "decimal")) return [];
+    return [{ name: f.name, kind, nullable: !!f.optional || f.type.kind === "optional" }];
+  });
+}
+
+const guarded = (f: NumericState, value: string, converted: string): string =>
+  f.nullable ? `${value} == null ? null : ${converted}` : converted;
+
+const inBody = (f: NumericState, value: string): string =>
+  guarded(f, value, numericEncode(TS_NUMERIC, f.kind, "repo-read", value));
+
+/** Money is stored at its fixed wire scale. */
+const inColumn = (f: NumericState, value: string): string =>
+  guarded(
+    f,
+    value,
+    f.kind === "money" ? numericEncode(TS_NUMERIC, "money", "dto-map", value) : `String(${value})`,
+  );
+
+function rowStore(wf: WorkflowIR, args: WorkflowStoreArgs): string[] {
+  const { usingMikro } = args;
+  const type = N.type(wf.name);
+  const state = stateTypeName(wf);
+  const table = `schema.${N.stem(plural(wf.name))}`;
+  const rowClass = mikroWorkflowRowClass(wf);
+  const corr = wf.correlationField as string;
+  const scope = workflowInstanceRowScope(wf);
+  const tenant = scope?.field;
+  const numeric = numericState(wf);
+  const hidden = [...(tenant ? [tenant] : []), ...numeric.map((f) => f.name)]
+    .map((f) => JSON.stringify(f))
+    .join(" | ");
+  const less = (row: string, names: string): string =>
+    names === "" ? row : `Omit<${row}, ${names}>`;
+  // What an insert may leave out is optional on the drizzle type already; the
+  // row class declares every column.
+  const inserted = usingMikro
+    ? `{ [K in keyof ${rowClass} as null extends ${rowClass}[K] ? never : K]: ${rowClass}[K] } & { [K in keyof ${rowClass} as null extends ${rowClass}[K] ? K : never]?: ${rowClass}[K] }`
+    : `typeof ${table}.$inferInsert`;
+  const domain =
+    numeric.length > 0
+      ? ` & { ${numeric
+          .map((f) => {
+            const t = f.kind === "money" ? TT.Decimal : "number";
+            return f.nullable ? `${f.name}?: ${t} | null` : `${f.name}: ${t}`;
+          })
+          .join("; ")} }`
+      : "";
+  const own = scope ? [`const { ${tenant}: _tenant, ...own } = row;`] : [];
+  const kept = scope ? "own" : usingMikro ? "{ ...row }" : "row";
+
+  const read = (where: string, mikro: string, orderBy = ""): string[] =>
+    usingMikro
+      ? [`const row = await conn.findOne(${rowClass}, ${mikro});`]
+      : [`const [row] = await conn.select().from(${table}).where(${where})${orderBy}.limit(1);`];
+  const byKey = `${T.eq}(${table}.${corr}, key)`;
+  const at = (value: string): [string, string] =>
+    scope
+      ? [
+          `${T.and}(${byKey}, ${T.eq}(${table}.${tenant}, ${value}))`,
+          `{ ${corr}: key, ${tenant}: ${value} }`,
+        ]
+      : [byKey, `{ ${corr}: key }`];
+
+  const list = usingMikro
+    ? `await conn.find(${rowClass}, {${scope ? ` ${tenant}: { $in: tenants } ` : ""}})`
+    : `await conn.select().from(${table})${scope ? `.where(${T.inArray}(${table}.${tenant}, tenants))` : ""}`;
+  const instances = !wf.instanceWireShape
+    ? []
+    : [
+        `export type ${type}Stored = ${less(usingMikro ? rowClass : `typeof ${table}.$inferSelect`, tenant ? JSON.stringify(tenant) : "")};`,
+        "",
+        ...instancesHead(wf, scope, args),
+        `    async all(): Promise<${type}Stored[]> {`,
+        `      const rows = ${list};`,
+        scope
+          ? `      return rows.map(({ ${tenant}: _tenant, ...own }) => own);`
+          : "      return rows;",
+        "    },",
+        `    async get(key: string): Promise<${type}Stored | undefined> {`,
+        // A key can name the caller's own instance and a tenant-less one; the
+        // empty name sorts last.
+        ...(scope && usingMikro
+          ? [
+              `      const [row] = await conn.find(${rowClass}, { ${corr}: key, ${tenant}: { $in: tenants } }, { orderBy: { ${tenant}: "desc" }, limit: 1 });`,
+            ]
+          : read(
+              scope ? `${T.and}(${byKey}, ${T.inArray}(${table}.${tenant}, tenants))` : byKey,
+              at("")[1],
+              scope ? `.orderBy(${T.desc}(${table}.${tenant}))` : "",
+            ).map((l) => `      ${l}`)),
+        "      if (!row) return undefined;",
+        ...own.map((l) => `      ${l}`),
+        `      return ${scope ? "own" : "row"};`,
+        "    },",
+        "  };",
+        "}",
+        "",
+      ];
+
+  const fromRow = numeric.map((f) => `${f.name}: ${inBody(f, `row.${f.name}`)}`).join(", ");
+  const toRow = [
+    "...state",
+    ...numeric.map((f) => `${f.name}: ${inColumn(f, `state.${f.name}`)}`),
+    ...(tenant ? [`${tenant}: tenant`] : []),
+  ].join(", ");
+  const target = scope ? `[${table}.${tenant}, ${table}.${corr}]` : `${table}.${corr}`;
+  return [
+    `export type ${state} = ${less(inserted, hidden)}${domain};`,
+    ...instances,
+    ...runHead(wf, scope, args),
+    `    async load(key: string): Promise<${state} | undefined> {`,
+    ...read(...at("tenant")).map((l) => `      ${l}`),
+    "      if (!row) return undefined;",
+    ...own.map((l) => `      ${l}`),
+    `      return ${fromRow === "" ? kept : `{ ...${scope ? "own" : "row"}, ${fromRow} }`};`,
+    "    },",
+    ...(scope
+      ? [
+          ...PREDATES,
+          ...read(...at(JSON.stringify(INSTANCE_UNKNOWN_TENANT))).map((l) => `      ${l}`),
+          `      return row !== ${usingMikro ? "null" : "undefined"};`,
+          "    },",
+        ]
+      : []),
+    `    async save(state: ${state}): Promise<void> {`,
+    `      const row = { ${toRow} };`,
+    usingMikro
+      ? `      await conn.upsert(${rowClass}, row);`
+      : `      await conn.insert(${table}).values(row).onConflictDoUpdate({ target: ${target}, set: row });`,
+    "    },",
+    "  };",
+    "}",
+  ];
+}
