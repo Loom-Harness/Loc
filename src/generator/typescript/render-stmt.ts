@@ -17,6 +17,7 @@ import { type LiveStmtTarget, renderStmtChunksWith, renderStmtsWith } from "../_
 import type { ChunkMark } from "../_trace/sourcemap.js";
 import { tsLineageValue } from "./codec-spelling.js";
 import { aggregateModule, authModule, obsModule } from "./layout.js";
+import { tsProvSibling } from "./prov-names.js";
 import { renderTsExpr, renderTsExprWithMarks, type TsRenderContext } from "./render-expr.js";
 import { T, TT } from "./ts-symbols.js";
 import { tsRuleParams } from "./wire-policy-ts.js";
@@ -186,7 +187,7 @@ function markableExprsOf(s: StmtIR): ExprIR[] {
  *  fragment() honesty every other source-map region in this codebase
  *  already follows (e.g. a provenance/trace-wrapped chunk that repeats the
  *  RHS text in its `__prov_N` snapshot array skips here for exactly that
- *  reason; a traced precondition's `__pre_N_ok` binding line is exactly the
+ *  reason; a traced precondition's `__holds_N` binding line is exactly the
  *  same shape — anchor there or skip, never guess). Each expr anchors
  *  independently of its siblings — one ambiguous/absent expr doesn't
  *  suppress marks from the rest of the list; the results are simply
@@ -451,7 +452,7 @@ function precondition(
   if (!traceCtx.emitTrace) {
     return `${INDENT}if (!(${rx(expr)})) ${thrown};`;
   }
-  const ok = `__pre_${index}_ok`;
+  const ok = `__holds_${index}`;
   return [
     `${INDENT}const ${ok} = (${rx(expr)});`,
     `${INDENT}${T.requestLog}().trace({ event: "precondition_evaluated", aggregate: "${traceCtx.aggregate}", op: "${traceCtx.op}", expr: ${JSON.stringify(source)}, passed: ${ok} });`,
@@ -478,7 +479,7 @@ function withValueComputed(base: string, target: PathIR, traceCtx: TraceCtx): st
  *  *before* the mutation (so self-referential writes like `x := x + n`
  *  record the pre-write value), perform the write, then build the lineage
  *  (rule snapshot + leaf inputs + post-write computed value) and route it
- *  to both sinks — the co-located `_<field>_provenance` backing field
+ *  to both sinks — the co-located `_<field>Provenance` backing field
  *  (current lineage, persisted on the row) and the per-instance
  *  `_provTraces` buffer (drained into the history table by the route
  *  handler inside the save transaction).
@@ -511,7 +512,7 @@ function withTrace(
     // `noImplicitAny` refuses to type from the literal alone.
     snapshot: `${INDENT}const ${tmp}${inputs === "" ? `: ${TT.ProvLineage}["inputs"]` : ""} = [${inputs}];`,
     lineage: `${INDENT}const ${lin}: ${TT.ProvLineage} = { snapshotId: ${JSON.stringify(prov.snapshotId)}, target: ${targetLit}, inputs: ${tmp}, computedValue: ${computed} };`,
-    colocated: `${INDENT}this._${field}_provenance = ${lin};`,
+    colocated: `${INDENT}this._${tsProvSibling(field)} = ${lin};`,
     sink: `${INDENT}this._provTraces.push(${lin});`,
   });
 }

@@ -102,7 +102,7 @@ Modal(
 
 ```tsx
 const orderCanShip = useCanShipOrder(id);
-<ShipOpModal mut={ ship } disabled={ (!orderCanShip.data?.allowed) } disabledReason={ … } />
+<ShipOrderDialog mutation={ ship } disabled={ (!orderCanShip.data?.allowed) } disabledReason={ … } />
 ```
 
 A write that answers `T or E` gets its result arms written out, a toast per variant:
@@ -242,6 +242,11 @@ Notes:
   declares. So the dashboard works without the macro too.
 - **Nullable columns are excluded.** SQL `SUM` skips NULLs, so the tile would
   describe a different row set than the `rowCount` beside it.
+- **Masked columns are excluded.** A projection row is served unredacted, so a
+  `mask unless` field gets no sum and is never the day the series groups on; the
+  `rowCount` tile and the other sums stay. An aggregate whose contained part has
+  a masked field gets no dashboard, because it cannot be a projection source
+  (`loom.field-mask-projection-source`).
 - **The source has to have columns.** Every tile is a direct-table aggregation
   computed in SQL, so it can only name real columns
   (`loom.projection-columnless-source`). Three aggregate shapes get **no
@@ -290,8 +295,8 @@ expands to (unfold ejects exactly this):
 ```ddd
 query ListTaskByTasksInProjectQuery { p: Project id }
 queryHandler ListTaskByTasksInProject(query: ListTaskByTasksInProjectQuery): Task paged requires Members() {
-  let r = Task.all(TasksInProject(query.p))
-  return r
+  let result = Task.all(TasksInProject(query.p))
+  return result
 }
 route GET "/tasks/projections/tasks_in_project" send Projects.ListTaskByTasksInProjectQuery
 ```
@@ -328,16 +333,16 @@ expands to (unfold ejects exactly this):
 ```ddd
 query GetOrderByCodeQuery { code: string }
 queryHandler GetOrderByCode(query: GetOrderByCodeQuery): Order requires Clerks() {
-  if let x = Order.find(ByCode(query.code)) {
-    return x
+  if let order = Order.find(ByCode(query.code)) {
+    return order
   } else {
     notFound "not_found"
   }
 }
 query GetItemBySkuQuery { sku: string }
 queryHandler GetItemBySku(query: GetItemBySkuQuery): Item {
-  let x = Item.getBy(sku: query.sku)
-  return x
+  let item = Item.getBy(sku: query.sku)
+  return item
 }
 route GET "/orders/by_code" send Shop.GetOrderByCodeQuery   // GET /api/orders/by_code?code=…
 route GET "/items/by_sku" send Shop.GetItemBySkuQuery       // GET /api/items/by_sku?sku=…
@@ -354,7 +359,7 @@ find original rewritten as a criterion; its golden was recorded from the finds),
 A read `getHandler` cannot express — one that widens the capability filters
 (`ignoring …`), or one over a `shape: document` / `persistedAs: eventLog`
 aggregate, which has no generated single-row handler read on every backend —
-is a hand-written routed `queryHandler`: `if let x = Order.find(C(c)) ignoring
+is a hand-written routed `queryHandler`: `if let order = Order.find(C(c)) ignoring
 tenantOwned { return x } else { notFound "not_found" }` plus
 `route GET "/orders/any_tenant" -> Shop.GetOrderByAnyTenant` keeps the URL
 (`test/fixtures/corpus/find-bypass.ddd`).
@@ -370,10 +375,10 @@ createRoute({
   …
 }),
 async (httpCtx) => {
-  const __query = httpCtx.req.valid("query");
-  const code = __query.code;
+  const queryParams = httpCtx.req.valid("query");
+  const code = queryParams.code;
   const orders = new OrderRepository(db, events);
-  const x = (await orders.runFindAllByByCode(code, { limit: 1 }))[0] ?? null;
+  const x = (await orders.findByCode(code, { limit: 1 }))[0] ?? null;
   if (x === null) {
     throw new AggregateNotFoundError("not_found");
   }
@@ -432,8 +437,8 @@ answers what the operation answers, so the route reads like the derived one:
 | the operation returns | the handler |
 |---|---|
 | nothing | calls it (`o.cancel()`), `204` |
-| a value (`int`, `string`, `this`, …) | `let r = o.bump(…)  return r`, declared with the operation's own type: `200 <value>` |
-| one success variant and its `error`s (`T or E`) | `let r = o.settle()  match r { … }`, each variant answered from its own arm: `return v` for the success, `fail v` for an error |
+| a value (`int`, `string`, `this`, …) | `let result = o.bump(…)  return result`, declared with the operation's own type: `200 <value>` |
+| one success variant and its `error`s (`T or E`) | `let result = o.settle()  match result { … }`, each variant answered from its own arm: `return v` for the success, `fail v` for an error |
 | a union with no `error` variant, or with several success variants | no handler: the derived operation route serves it |
 
 An operation whose `requires` / `when` gate holds an `exists` quantifier has no
@@ -473,8 +478,8 @@ queryHandler GetOrderHistory(query: GetOrderHistoryQuery): AuditEntry[] {
 }
 // a folded projection `Totals keyed by order`
 query GetTotalsQuery { key: Order id }
-queryHandler ListTotals(): Totals[] { let r = Totals.all()  return r }
-queryHandler GetTotals(query: GetTotalsQuery): Totals { let r = Totals.get(query.key)  return r }
+queryHandler ListTotals(): Totals[] { let result = Totals.all()  return result }
+queryHandler GetTotals(query: GetTotalsQuery): Totals { let result = Totals.get(query.key)  return result }
 
 // on the api
 route GET "/orders/{id}/history" send Ordering.GetOrderHistoryQuery

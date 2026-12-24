@@ -20,7 +20,10 @@
 //                body                                           → HMAC id
 //   service      a declared service principal's entry names it `service:<Name>`
 //                with its declared role, from the declaration (no membership
-//                row), also when the row is saved after its block
+//                row), also when the row was loaded ahead of its block; what
+//                the caller changed ahead of the block stays the caller's
+//   tenant block a row changed ahead of a `with currentTenant` block is written
+//                in the caller's tenant first
 //   batched      one membership statement per history read, however many actors
 //   member switch an active membership in a tenant admits the switch into it,
 //                whatever the caller's home tenant; a member needs no reason,
@@ -201,6 +204,24 @@ export async function run() {
     const late = by(await history(admin), "swept late");
     check("service: a write saved after the service principal's block still names it, not the caller",
       loaded.status < 300 && late?.kind === "service" && late?.name === "service:Janitor", { status: loaded.status, body: loaded.body, actor: late });
+
+    const changed = await send(admin, "POST", "/api/sweep-changed", { account: acct, first: "mine", then: "swept after" });
+    const both = await history(admin);
+    check("service: a row the caller changed ahead of the block is recorded twice, each change under who made it",
+      changed.status < 300 && by(both, "mine")?.id === "admin-a" && by(both, "swept after")?.name === "service:Janitor", { status: changed.status, body: changed.body, both });
+
+    for (let n = 0; n < 2; n++) await send(admin, "POST", "/api/accounts", { label: "a turn" });
+    const turned = await send(admin, "POST", "/api/sweep-turns", { account: acct, perAccount: "a turn" });
+    const turns = (await history(admin)).body.slice(-4).map((e) => [e.changes.find((c) => c.field === "label")?.after, e.actor.name ?? e.actor.id]);
+    check("service: in a loop, each turn's changes are recorded one by one, each under who made it",
+      turned.status < 300 && JSON.stringify(turns) === JSON.stringify([["swept in turn", "service:Janitor"], ["mine in turn", "Admin A"], ["swept in turn", "service:Janitor"], ["mine in turn", "Admin A"]]), { status: turned.status, body: turned.body, turns });
+
+    const moved = await send(admin, "POST", "/api/change-elsewhere", { account: acct, tenant: A2, first: "changed here", then: "changed there" });
+    const { rows: entries } = await pglite.query(
+      "select tenant_id, operating_tenant, after->>'label' as label from people.audit_entries where after->>'label' in ('changed here', 'changed there') order by at");
+    check("tenant block: a row the caller changed ahead of the block is written in the caller's tenant first, each change under the tenant it ran in",
+      moved.status < 300 && entries.length === 2 && entries.every((e) => e.tenant_id === A1) &&
+        entries[0].label === "changed here" && entries[0].operating_tenant === A1 && entries[1].operating_tenant === A2, { status: moved.status, body: moved.body, entries });
 
     // batched
     check("batched: one membership read per history read, however many actors", reads === 1, reads);

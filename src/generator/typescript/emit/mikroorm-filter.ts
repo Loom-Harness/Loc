@@ -20,7 +20,7 @@ import { principalTerm } from "../../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../../ir/util/ref-collection.js";
 import { guidFromStringSelfScope } from "../../../ir/util/tenant-stance.js";
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../../util/intrinsics.js";
-import { snake } from "../../../util/naming.js";
+import { nestedKey, snake } from "../../../util/naming.js";
 import { MAKE_INTERVAL_ARG, temporalInterval } from "../../_expr/pg-interval.js";
 import { pgRoundHalfEven } from "../../_expr/pg-intrinsics.js";
 import { renderPrincipalTest } from "../../_expr/principal-term.js";
@@ -28,6 +28,7 @@ import { QueryEmissionRefusal, refuseOutOfVocabulary } from "../../_expr/target.
 import { spellMarkers } from "../../_imports/symbol.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { isReservedIdent } from "../../sql-reserved.js";
+import { columnTypeOf, filterOperand, isTextOperandColumn, mayBeNull } from "../filter-operand.js";
 import { TS_INTRINSIC_RENDERERS } from "../render-expr.js";
 import { documentWriteScopeBody, writeScopeDeniesAll } from "../repository-document-builder.js";
 import { GUID_CLAIM_RE_LITERAL, renderParamTerm } from "../repository-find-predicate.js";
@@ -73,14 +74,14 @@ const FILTER_OP: Record<string, string> = {
  *  Accepts `this.<field>` (a `member` over `this` — the shape a repository
  *  `find ... where this.field` lowers to), a bare `this-prop` ref (`total` — the
  *  shape a projection `... where total` / criterion candidate field lowers to), and a
- *  VO subfield `this.<field>.<sub>` (→ the flattened `<field>_<sub>` column, the
- *  MikroORM twin of the drizzle `<field>_<sub>` column). */
+ *  VO subfield `this.<field>.<sub>` (→ the flattened `<field><Sub>` property, the
+ *  MikroORM twin of the drizzle key of the same name). */
 
 function thisFieldColumn(e: ExprIR): string | null {
   if (e.kind === "member" && e.receiver.kind === "this") return e.member;
   if (e.kind === "ref" && e.refKind === "this-prop") return e.name;
   if (e.kind === "member" && e.receiver.kind === "member" && e.receiver.receiver.kind === "this")
-    return `${e.receiver.member}_${e.member}`;
+    return nestedKey(e.receiver.member, e.member);
   return null;
 }
 
@@ -345,11 +346,25 @@ function comparisonEntry(e: Extract<ExprIR, { kind: "binary" }>, acc: string): s
     if (!rawOp) throw new Error(`mikroorm: unsupported operator '${oriented.op}' in find`);
     return rawEntry({ sql, params }, `{ ${rawOp}: ${rhs} }`);
   }
-  const rhs = filterValue(oriented.value, acc);
+  const rhs = boundValue(oriented.value, filterValue(oriented.value, acc), oriented.column);
   if (oriented.op === "==") return `${col}: ${rhs}`;
   const op = FILTER_OP[oriented.op];
   if (!op) throw new Error(`mikroorm: unsupported operator '${oriented.op}' in find`);
   return `${col}: { ${op}: ${rhs} }`;
+}
+
+/** A value compared with a column, in the form the row's property takes
+ *  (`../filter-operand.ts`).  A literal is spelled as the column holds it, and
+ *  `null` / an absent optional stays null (`IS NULL`). */
+function boundValue(value: ExprIR, rendered: string, column: ExprIR): string {
+  if (value.kind === "paren") return boundValue(value.inner, rendered, column);
+  const type = columnTypeOf(column);
+  if (!type || !isTextOperandColumn(type)) return rendered;
+  if (value.kind === "literal") {
+    // A `money` / `decimal` literal is spelled as a bare number.
+    return value.lit === "null" ? rendered : JSON.stringify(value.value);
+  }
+  return filterOperand(type, rendered, mayBeNull(value));
 }
 
 function filterValue(e: ExprIR, acc: string): string {

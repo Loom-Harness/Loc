@@ -75,7 +75,7 @@ describe("hono backend codegen — showcase regressions", () => {
     expect(handlers).toMatch(
       /if \(!\(\(!currentUser\.isSystem\) && \(currentUser\.role === "admin"\)\)\) throw new ForbiddenError\(/,
     );
-    expect(handlers).toMatch(/o\.deactivate\(\);/);
+    expect(handlers).toMatch(/item\.deactivate\(\);/);
   });
 
   it("a domain test calls the gated op with no synthetic actor — there is no gate left to satisfy", async () => {

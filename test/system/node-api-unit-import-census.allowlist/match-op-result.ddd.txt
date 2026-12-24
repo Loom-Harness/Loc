@@ -1,0 +1,7 @@
+match-op-result.ddd d/bank-api/account.routes.ts repository ledger/account.repository
+match-op-result.ddd d/bank-api/note.routes.ts repository ledger/note.repository
+match-op-result.ddd d/bank-api/receipt.routes.ts repository ledger/receipt.repository
+match-op-result.ddd d/bank-api/routes.ts host-schema host/schema
+match-op-result.ddd d/bank-api/routes.ts repository ledger/account.repository
+match-op-result.ddd d/bank-api/routes.ts repository ledger/note.repository
+match-op-result.ddd d/bank-api/routes.ts repository ledger/receipt.repository

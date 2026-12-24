@@ -48,6 +48,8 @@ export interface UiIR {
   /** Live-event handlers (`on Orders.OrderShipped(e) { toast(…) }`).
    *  Empty when the ui declares none. */
   notifications: UiNotificationIR[];
+  /** `on <ReadModel>.updated(k)` listeners; absent with none. */
+  readModelListeners?: UiReadModelListenerIR[];
   /** Extern frontend functions (`function f(…): T extern from "…"`) —
    *  the logic escape hatch (extern-function-hook-escape-hatch.md §3).
    *  Empty when the ui declares none. */
@@ -103,7 +105,7 @@ export interface RefetchTargetIR {
    *  aggregate in the enclosing system by the validator). */
   aggregate: string;
   /** The query-key tag — `routeSegmentFor(aggregate)`.  Frontends emit
-   *  `qc.invalidateQueries({ queryKey: ["<queryTag>"] })`, prefix-matching
+   *  `queryClient.invalidateQueries({ queryKey: ["<queryTag>"] })`, prefix-matching
    *  the aggregate's list / detail / find queries. */
   queryTag: string;
 }
@@ -126,6 +128,24 @@ export interface UiNotificationIR {
   /** One entry per aggregate named across the handler's `refetch(…)`
    *  statements.  Empty when the handler declares no refetch. */
   refetches: RefetchTargetIR[];
+}
+
+/** `on <ReadModel>.updated(k) { toast(…)  refetch(…) }` — a folded projection
+ *  finished a row, or a workflow an instance.  The browser receives the key and
+ *  nothing else, so `bind` is that key. */
+export interface UiReadModelListenerIR {
+  /** The context that declares the read model. */
+  contextName: string;
+  source: string;
+  sourceKind: "projection" | "workflow";
+  bind: string;
+  toasts: ExprIR[];
+  /** Aggregates whose queries the handler refetches. */
+  refetches: RefetchTargetIR[];
+  /** Folded projections whose reads it refetches. */
+  readModels: string[];
+  /** Workflows whose instance reads it refetches. */
+  workflows: string[];
 }
 
 /** API declaration — first-class contract derived from a module's

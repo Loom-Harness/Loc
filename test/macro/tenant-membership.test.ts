@@ -91,8 +91,8 @@ const HAND = `
         select tenant = m.tenantId, name = o.name, role = m.role
       }
       queryHandler MyMemberships(): MyOrg[] {
-        let r = MyOrg.all()
-        return r
+        let result = MyOrg.all()
+        return result
       }
       command MemberEraseOne { member: Member id }
       commandHandler MemberEraseOneHandler(cmd: MemberEraseOne) {

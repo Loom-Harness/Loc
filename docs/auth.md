@@ -116,7 +116,7 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   // orders' projection reader
   const rows = await repo.orderCard();                                         // Orders' database
   const customerByIdRead = await customersReadPort.customerByIds(rows.map((r) => r.customer));
-  const __j0_email_seen = !customerByIdRead.hidden.has("email");               // decided in the port
+  const seesCustomerEmail = !customerByIdRead.hidden.has("email");               // decided in the port
   ```
   <!-- gate: `test/fixtures/corpus/sibling-read-policy.ddd`, `test/fixtures/corpus/sibling-read-two-databases.ddd` -->
 
@@ -435,6 +435,8 @@ await runAsPrincipal({ service: "Janitor" }, { site: "Sales:1663" }, async (curr
 });
 ```
 
+A `with` block, of `currentUser` or `currentTenant`, saves the rows it changes at its own end, and a row the body changed ahead of it is saved just before it. Each change is recorded, stamped and written as the principal and in the tenant that made it.
+
 An unknown role is `loom.role-unknown`; a setting other than `role`, a missing role or a duplicate principal is `loom.role-service-principal`. Rendered on `platform: node`; the frozen backends refuse the `with` block. The reference is [`language-reference/17-auth.md`](language-reference/17-auth.md#service-principals).
 
 ### Permissions surface
@@ -533,7 +535,7 @@ A `queryHandler` runs it with `Order.all(OrdersMine())`:
 // <context>/order.repository.ts (Hono)
 const ordersMineCriterion = () => eq(schema.orders.customerId, requireCurrentUser().customerId);
 
-async runFindAllByOrdersMine(page?: { offset?: number; limit?: number }): Promise<Order[]> {
+async findMine(page?: { offset?: number; limit?: number }): Promise<Order[]> {
   let query = this.db.select().from(schema.orders).where(ordersMineCriterion()).orderBy(asc(schema.orders.id)).$dynamic();
   // …
 }
@@ -866,8 +868,8 @@ if (!((currentUser.permissions).includes("ops.manage"))) throw new ForbiddenErro
 const created = Shipment.create({ reference: body.reference, quantity: body.quantity });
 
 // …and the destroy route: load (the 404 probe), gate, THEN delete
-const __loaded = await repo.getById(Ids.ShipmentId(id));
-if (!((currentUser.permissions).includes("ops.manage") && __loaded.quantity === 0)) throw new ForbiddenError("Forbidden: …");
+const existing = await repo.getById(Ids.ShipmentId(id));
+if (!((currentUser.permissions).includes("ops.manage") && existing.quantity === 0)) throw new ForbiddenError("Forbidden: …");
 await repo.delete(Ids.ShipmentId(id));
 ```
 
@@ -1234,7 +1236,7 @@ workflow touchLedgers {
 // loads its row through `getById` (the write-scope load) before the mutation
 await db.transaction(async (tx) => {
   for (const l of rows) {
-    await dispatchTouchLedgerCommand(tx, __deferred, { id: l.id });
+    await dispatchTouchLedgerCommand(tx, deferredEvents, { id: l.id });
   }
 });
 ```
@@ -1400,8 +1402,8 @@ is masked, and it descends into the containment:
 
 ```ts
 // generated (Hono) — `toWireMasked`
-for (const __m0 of (wire["comments"] ?? []) as Record<string, unknown>[]) {
-  if (!(currentUser !== null && (currentUser.role === "agent"))) __m0.internal = null;
+for (const entry of (wire["comments"] ?? []) as Record<string, unknown>[]) {
+  if (!(currentUser !== null && (currentUser.role === "agent"))) entry.internal = null;
 }
 ```
 
@@ -1463,6 +1465,7 @@ in phase ⑦:
 | a hand-written `inspect` that reads a masked field | refused (`loom.mask-flow`): every log line and exception prints it |
 | a masked state field of an event-sourced aggregate, filled from an event field without the mask | refused (`loom.mask-flow`): the event stream answers the event as declared |
 | an event that declares its own `mask unless` field, carried by a channel bound to a broker (`channelSource`) | refused (`loom.field-mask-event-broker`): it would be published in clear, and the deployable that reads the channel applies its own rules.  It is accepted when every `emit` of the event writes the field as `exposed(…)`; an event raised only by hand-written `extern` code has no `emit` to mark and stays refused.  Delivery inside one deployable is unaffected |
+| a predicate or a `sort:` over a dead letter's `payload`, when an event of the context has a hidden field | refused (`loom.mask-flow`): the field is `null` in the answer, and the database compares the event as stored.  `payload` is no `?sort=` key either |
 | a `unique (…)` key over a masked field | refused unless the create requires the mask predicate — `loom.field-mask-unique-oracle` (a 409 answers whether a guessed value exists) |
 | a query-time projection's `join` | the mask applies at the source: for a caller the predicate refuses, every `select` that reads the field (alone or inside an expression) is `null`.  A masked field of a joined aggregate's contained part is not redacted there, so reading one is refused (`loom.mask-flow`), as is a join of an aggregate whose capability `filter` compares a masked field |
 | a query-time projection's `from` source | an aggregate or a folded projection is admitted while the projection reads no masked member of it (`select`, `where`, `group by`, a `join` reference, an aggregation argument, a `derived` or `function` that reads one, or the whole row); any such read is refused (`loom.mask-flow`), naming the field, unless it is written `exposed(…)`.  The frozen backends refuse a masked source |
@@ -1497,7 +1500,7 @@ workflow CheckSsn {
 // with the inherited gate: a non-hr caller gets 403 before the query runs,
 // never a 200-or-404.
 if (!(currentUser.role === "hr")) throw new ForbiddenError("Forbidden: mask unless — the read filters Driver on a masked field");
-const d = (await drivers.runFindAllByBySsn(s, { limit: 1 }))[0] ?? null;
+const d = (await drivers.findBySsn(s, { limit: 1 }))[0] ?? null;
 ```
 
 ```ddd
@@ -2024,10 +2027,10 @@ password grant (the `demo` user) and sends it as the bearer, so
 
 ```ts
 // generated — e2e/Shop.e2e.test.ts
-const __DEV_IDP_TOKEN_URL = process.env.E2E_OIDC_TOKEN_URL ?? "http://localhost:8081/realms/shop/protocol/openid-connect/token";
+const DEV_IDP_TOKEN_URL = process.env.E2E_OIDC_TOKEN_URL ?? "http://localhost:8081/realms/shop/protocol/openid-connect/token";
 it("creates an order against api", async () => {
   const base = ENDPOINTS.api;
-  await __ensureBearer();
+  await ensureBearer();
   // …
 });
 ```
@@ -2105,7 +2108,8 @@ an optional claim's built-in value is null, so omitting it is the principal
 claim becomes null, and a required claim refuses the request with **401** —
 a principal lacking a required claim does not exist, which is also what every
 OIDC verifier answers a token without it. It never falls back to the
-built-in value.
+built-in value. On node a value of the wrong shape (`"role": 5`) refuses the
+request with **401** too; the frozen backends keep the built-in value there.
 <!-- gate: `test/fixtures/corpus/auth-absent-claim.ddd`, `test/generator/dev-claims-array.test.ts` -->
 
 On Phoenix LiveView the same header also names the **page** principal. The
@@ -2194,7 +2198,7 @@ written as a raw scalar — the id is a distinct nominal type on three of the fi
 backends, so a bare literal does not compile:
 
 ```ts
-// node — auth/dev-stub.ts   (`type CustomerId = string & { __brand }`)
+// node — auth/dev-stub.ts   (`type CustomerId = string & { brand }`)
 customerId: Ids.CustomerId("00000000-0000-0000-0000-000000000000"),
 ```
 
@@ -2208,11 +2212,10 @@ The seed widens with the aggregate's id value type (`int`/`long` → zero,
 `src/generator/_auth/dev-stub-id.ts`. An **optional** id claim stays `null` /
 `None` / `nil`, as the declaration allows.
 
-> **The header carries only `string` and `string[]` claims on .NET, Python,
-> Java and Elixir.** Each emits its claim mapper over the non-optional `string`
-> and `string[]` fields alone (`devClaimKind`, `src/util/dev-claims.ts`), so
-> any other claim in the header is silently discarded and the field keeps its
-> built-in value. Only Hono spreads the decoded JSON wholesale. The **OIDC**
+> **The header carries only `string` and `string[]` claims, and `bool` ones on
+> node.** Each backend reads it through one classifier (`devClaimKind`,
+> `src/util/dev-claims.ts`; node's `nodeDevClaimKind` adds `bool`), so any other claim in the header, declared or not,
+> is ignored and a declared field keeps its built-in value. The **OIDC**
 > path has no such limit: a verified token's `string[]` claims (a
 > `realm_access.roles`-shaped list) map on every backend. The header raises no
 > `loom.*` diagnostic; a `test e2e … as { … }` clause naming a claim the stub

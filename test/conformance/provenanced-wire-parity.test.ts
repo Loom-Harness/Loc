@@ -95,9 +95,9 @@ describe("Provenanced<T> — the value+lineage carrier is one shape on all five 
       `total: z.object({ ${VALUE}: z.number().int().openapi({ format: "int32" }), ${LINEAGE}: ProvenanceLineage.nullable() }),`,
     );
     expect(out).toContain(
-      `total: { ${VALUE}: root.total, ${LINEAGE}: root.total_provenance ?? null }`,
+      `total: { ${VALUE}: order.total, ${LINEAGE}: order.totalProvenance ?? null }`,
     );
-    expect(out).not.toContain("total_provenance: ProvenanceLineage");
+    expect(out).not.toMatch(/total(_p|P)rovenance: ProvenanceLineage/);
   });
 
   it("dotnet — the shared `Provenanced<T>` record on the response DTO", async () => {

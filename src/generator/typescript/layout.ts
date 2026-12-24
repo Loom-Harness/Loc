@@ -52,6 +52,9 @@ export const NODE_FILES = {
   queryProjections: "host/query-projections.ts",
   channels: "host/channels.ts",
   realtime: "host/realtime.ts",
+  purgeTenant: "host/purge-tenant.ts",
+  purgeAudit: "host/purge-audit.ts",
+  closedOrgDelivery: "host/closed-orgs.ts",
   seed: "host/seed.ts",
   filesStore: "host/files.store.ts",
   seedCli: "host/seed-cli.ts",
@@ -66,8 +69,13 @@ export const NODE_FILES = {
   problemDetails: "platform/problem-details.ts",
   wire: "platform/wire.ts",
   store: "platform/store.ts",
+  row: "platform/row.ts",
+  gate: "platform/gate.ts",
   idempotencyStore: "platform/idempotency.store.ts",
+  orgStore: "platform/orgs.store.ts",
   timerStore: "platform/timers.store.ts",
+  purgeStore: "platform/purge.store.ts",
+  jobDatabases: "platform/job-databases.ts",
   db: "platform/db.ts",
   databases: "platform/databases.ts",
   migrate: "platform/migrate.ts",
@@ -128,6 +136,12 @@ export function isStoreFile(path: string): boolean {
   return path.endsWith(STORE_SUFFIX) || path.endsWith(REPOSITORY_SUFFIX);
 }
 
+/** A gates module: the only kind that acts on an aggregate's row. */
+const GATES_SUFFIX = ".gates.ts";
+export function isGatesFile(path: string): boolean {
+  return path.endsWith(GATES_SUFFIX);
+}
+
 /** The files one context owns. */
 export const contextFiles = (context: string) => {
   const dir = unitFolder(context);
@@ -140,6 +154,7 @@ export const contextFiles = (context: string) => {
     domainTest: (subject: string) => agg(subject, ".test.ts"),
     repository: (a: string) => agg(a, REPOSITORY_SUFFIX),
     aggregateWire: (a: string) => agg(a, SERIALIZER_SUFFIX),
+    aggregateGates: (a: string) => agg(a, GATES_SUFFIX),
     recordWires: `${dir}/${RECORD_WIRES}`,
     handlerImpl: (slug: string) => `${dir}/${slug}-handler-impl.ts`,
     /** The generated types of the handler's hand-written body. */
@@ -230,6 +245,7 @@ export type HonoArtifactCategory =
   | "domain-test"
   | "drizzle-repository"
   | "aggregate-wire"
+  | "aggregate-gates"
   | "http-routes";
 
 /** An artifact placed per aggregate: its context, and for its routes the api
@@ -256,6 +272,8 @@ function pathForCategory(a: HonoArtifact): string {
       return ctx.repository(a.aggregateName);
     case "aggregate-wire":
       return ctx.aggregateWire(a.aggregateName);
+    case "aggregate-gates":
+      return ctx.aggregateGates(a.aggregateName);
     case "http-routes":
       if (!a.api)
         throw new Error(`context layout: routes of '${a.aggregateName}' have no api unit`);

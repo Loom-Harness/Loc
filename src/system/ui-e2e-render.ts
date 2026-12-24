@@ -3,11 +3,11 @@ import { groupedOperand, groupedOperands } from "../generator/_expr/grouping.js"
 import type {
   AggregateIR,
   BoundedContextIR,
+  DeclaredSystemIR,
   DeployableIR,
   ExprIR,
   OperationIR,
   SubdomainIR,
-  SystemIR,
   TestE2EIR,
   TestStmtIR,
   WorkflowIR,
@@ -17,7 +17,7 @@ import { intrinsicMatcherSig } from "../util/intrinsic-matchers.js";
 import { escapeTsIdent, lowerFirst, plural, snake, upperFirst } from "../util/naming.js";
 import { routeSegmentFor } from "../util/storage-names.js";
 import { DURATION_UNIT_MS } from "../util/temporal.js";
-import { renderExpectStmt } from "./expect-stmt.js";
+import { arrowBody, renderExpectStmt } from "./expect-stmt.js";
 
 // ---------------------------------------------------------------------------
 // UI e2e renderer.
@@ -59,12 +59,20 @@ interface RenderCtx {
    *  on a `getById` handle; it just has to navigate first.  See
    *  `pageHandleExpr`. */
   createHandles: Map<string, string>;
+  /** Write a `create` as the steps a tester takes, one statement each.  Off
+   *  for a frozen target, whose spec is locked to the one-expression form. */
+  steps: boolean;
+  /** Creates written as steps so far in this test, to number their locals. */
+  creates: number;
 }
 
 export function renderUIE2EFile(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   modulesByName: Map<string, SubdomainIR>,
   reactDeployable: DeployableIR,
+  steps: boolean,
+  /** How the frontend spells its page-object paths. */
+  spellPath: (path: string) => string,
 ): string | null {
   // Only emit a spec for the UI tests that target THIS frontend.
   const uiTests = sys.e2eTests.filter(
@@ -92,6 +100,8 @@ export function renderUIE2EFile(
       locals: new Set(),
       detailHandles: new Set(),
       createHandles: new Map(),
+      steps,
+      creates: 0,
     };
     bodyLines.push(...renderTest(t, ctx));
     bodyLines.push("");
@@ -115,7 +125,9 @@ export function renderUIE2EFile(
   for (const wf of workflows) {
     const cap = upperFirst(wf.name);
     if (refs(`${cap}WorkflowPage`)) {
-      lines.push(`import { ${cap}WorkflowPage } from "./pages/workflows/${snake(wf.name)}";`);
+      lines.push(
+        `import { ${cap}WorkflowPage } from "./pages/workflows/${spellPath(snake(wf.name))}";`,
+      );
     }
   }
   lines.push("");
@@ -258,10 +270,22 @@ function renderUIStmt(s: TestStmtIR, ctx: RenderCtx): string {
     if (call && call.kind === "aggregate" && call.method === "create") {
       const agg = findAggregateBySlug(call.aggregateSlug, ctx.contexts);
       if (agg) ctx.createHandles.set(s.name, upperFirst(agg.name));
+      if (agg && ctx.steps) {
+        const { before, page } = createSteps(agg, call.args, ctx);
+        return [...before, `const ${escapeTsIdent(s.name)} = ${page};`].join("\n");
+      }
     }
     return `const ${escapeTsIdent(s.name)} = ${renderUIExpr(s.expr, ctx)};`;
   }
   if (s.kind === "expression") {
+    const call = ctx.steps ? matchUiCall(s.expr) : null;
+    if (call?.kind === "aggregate" && call.method === "create") {
+      const agg = findAggregateBySlug(call.aggregateSlug, ctx.contexts);
+      if (agg) {
+        const { before, page } = createSteps(agg, call.args, ctx);
+        return [...before, `${page};`].join("\n");
+      }
+    }
     return `${renderUIExpr(s.expr, ctx)};`;
   }
   if (s.kind === "call") {
@@ -406,7 +430,7 @@ function renderUIExpr(e: ExprIR, ctx: RenderCtx): string {
       // added for page event handlers).  UI E2E tests don't currently
       // use block-body lambdas — fall back to a stub for the future
       // case.
-      if (e.body) return `(${escapeTsIdent(e.param)}) => ${renderUIExpr(e.body, ctx)}`;
+      if (e.body) return `(${escapeTsIdent(e.param)}) => ${arrowBody(renderUIExpr(e.body, ctx))}`;
       return `(${escapeTsIdent(e.param)}) => { /* block-body lambdas not supported in UI e2e tests */ }`;
     case "member": {
       // Detail-handle reads used as plain values (the one-shot fallback,
@@ -427,9 +451,10 @@ function renderUIExpr(e: ExprIR, ctx: RenderCtx): string {
     case "call":
       return `${e.name}(${e.args.map((a) => renderUIExpr(a, ctx)).join(", ")})`;
     case "new":
-      return `({ ${e.fields.map((f) => `${f.name}: ${renderUIExpr(f.value, ctx)}`).join(", ")} })`;
-    case "object":
-      return `({ ${e.fields.map((f) => `${f.name}: ${renderUIExpr(f.value, ctx)}`).join(", ")} })`;
+    case "object": {
+      const literal = `{ ${e.fields.map((f) => `${f.name}: ${renderUIExpr(f.value, ctx)}`).join(", ")} }`;
+      return ctx.steps ? literal : `(${literal})`;
+    }
     case "convert": {
       // Same TS coercion shape as `e2e-render.ts` and the domain
       // renderer — UI tests build payloads the same way the e2e
@@ -629,6 +654,29 @@ function renderAggregateCall(
   );
 }
 
+/** Create a row through the form: the statements up to the submit, and the
+ *  submit itself, which answers the new row's detail page (its `id` included).
+ *  `__` names are settled by `spellLocals`. */
+function createSteps(
+  agg: AggregateIR,
+  args: ExprIR[],
+  ctx: RenderCtx,
+): { before: string[]; page: string } {
+  const cap = upperFirst(agg.name);
+  const nth = ctx.creates++;
+  const list = `__${lowerFirst(agg.name)}List__${nth}`;
+  const form = `__new${cap}__${nth}`;
+  const body = args[0] ? renderUIExpr(args[0], ctx) : "{}";
+  return {
+    before: [
+      `const ${list} = await new ${cap}ListPage(page).goto();`,
+      `const ${form} = await ${list}.create();`,
+      `await ${form}.fill(${body});`,
+    ],
+    page: `await ${form}.submit()`,
+  };
+}
+
 function renderOperationCall(
   op: OperationIR,
   agg: AggregateIR,
@@ -643,6 +691,10 @@ function renderOperationCall(
   const cap = upperFirst(agg.name);
   const idExpr = renderIdArg(args[0], ctx);
   const body = args.length >= 2 ? renderUIExpr(args[1], ctx) : "{}";
+  if (ctx.steps) {
+    const input = op.params.length === 0 ? "" : body;
+    return `await (await new ${cap}DetailPage(page, ${idExpr}).goto()).${lowerFirst(op.name)}(${input})`;
+  }
   if (op.params.length === 0) {
     return `await new ${cap}DetailPage(page, ${idExpr}).goto().then((__d) => __d.${lowerFirst(op.name)}())`;
   }

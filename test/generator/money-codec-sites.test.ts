@@ -62,9 +62,9 @@ describe("union-variant money payload (#3544)", () => {
     const r = pick(await gen(sys("node", UNION)), /\/a\/routes\.ts$/);
     // The route re-encodes the success arm's money before answering.
     expect(r).toMatch(/if \(\w+\.type === "Repaired"\) \{/);
-    expect(r).toContain("unitCost: __arm.unitCost.toFixed(4, Decimal.ROUND_HALF_EVEN)");
+    expect(r).toContain("unitCost: variant.unitCost.toFixed(4, Decimal.ROUND_HALF_EVEN)");
     expect(r).toContain(
-      "extra: __arm.extra == null ? null : __arm.extra.toFixed(4, Decimal.ROUND_HALF_EVEN)",
+      "extra: variant.extra == null ? null : variant.extra.toFixed(4, Decimal.ROUND_HALF_EVEN)",
     );
   });
 });

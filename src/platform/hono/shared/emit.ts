@@ -4,6 +4,7 @@ import {
   renderByIdCacheModule,
 } from "../../../generator/typescript/emit/by-id-cache.js";
 import { historyTargets } from "../../../generator/typescript/emit/history-tables.js";
+import { rowClassOf } from "../../../generator/typescript/emit/mikroorm-entities.js";
 import { mikroFilterOption } from "../../../generator/typescript/emit/mikroorm-schema-filters.js";
 import { renderCommandModule } from "../../../generator/typescript/emit/observe.js";
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
@@ -26,6 +27,7 @@ import {
   membershipAdmitsSwitch,
   membershipRole,
   membershipRoleExemptRoutes,
+  orglessEntryRoutes,
   polymorphicReadMasked,
   QUERY_PARAM_MISMATCH_MESSAGES,
   raisesDurableEvents,
@@ -46,6 +48,7 @@ import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../ir/plan/version-rung.js
 import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
+import { projectPackageName } from "../../../util/system-namespace.js";
 import { nodeHasDomainFloorMessages } from "./domain-floor.js";
 // This orchestrator (project assembly: which files, framework wiring,
 // package.json/Dockerfile) is backend-specific, so it lives with the
@@ -129,6 +132,11 @@ import {
   buildExternSubclassFile,
   externReexportFile,
 } from "../../../generator/typescript/extern-builder.js";
+import { renderGatesModule } from "../../../generator/typescript/gates-builder.js";
+import {
+  nameRepositoryInstances,
+  nameRouteInstances,
+} from "../../../generator/typescript/instance-names.js";
 import {
   apiFiles,
   apiModules,
@@ -183,11 +191,21 @@ import { polymorphicReadFor } from "../../../ir/enrich/read-scope.js";
 import { eventsKeepOriginFrame } from "../../../ir/enrich/stream-tenancy.js";
 import { anyRouteReadsIfMatch } from "../../../ir/enrich/version-check.js";
 import { auditEntryActorTenant } from "../../../ir/plan/audit-entry-actors.js";
+import { hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
 import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { busEntries, handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import { linkOnlyRoutes } from "../../../ir/plan/link-tenant.js";
+import { chainHistories } from "../../../ir/plan/migration-chains.js";
+import { agedTables, tenantPurge, uncoveredPlaces } from "../../../ir/plan/ops-jobs.js";
+import { withPageMethodNames } from "../../../ir/plan/query-method.js";
+import {
+  announcedReadModels,
+  noticeBackplane,
+  readModelNotices,
+  workflowNotices,
+} from "../../../ir/plan/read-model-notices.js";
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
@@ -281,6 +299,7 @@ import {
   wireTitle,
 } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
+import { keepsRowsInRuntimeTable } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst, plural } from "../../../util/naming.js";
 import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
@@ -291,6 +310,11 @@ import { layeredStyleAdapter } from "./adapters/layered-style.js";
 import { emitPortsRuntime } from "./adapters/ports-runtime.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
 import { actorIdField, emitAuthFiles } from "./auth-emit.js";
+import {
+  bindClosedOrgsLine,
+  renderClosedOrgDelivery,
+  renderClosedOrgStore,
+} from "./closed-org-builder.js";
 import { asModule, renderContextBarrels, withReexports } from "./context-barrels.js";
 import { renderDatabasesModule } from "./databases-builder.js";
 import { raisesNotImplemented } from "./error-ladder.js";
@@ -304,6 +328,14 @@ import { buildFilesStore } from "./files-store-builder.js";
 import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
 import { renderInboxPurge, renderInboxStore } from "./inbox-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
+import {
+  jobEntries,
+  type OpsJobs,
+  renderJobDatabases,
+  renderPurgeAuditJob,
+  renderPurgeStore,
+  renderPurgeTenantJob,
+} from "./ops-jobs-builder.js";
 import { buildProjectionsFile } from "./projection-builder.js";
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
 import { buildProjectionStoreFile } from "./projection-store-builder.js";
@@ -312,13 +344,13 @@ import { anyTimerUsesCron, renderTimerScheduler, renderTimerStore } from "./sche
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
 import { structuralResultTs } from "./workflow-send-builder.js";
 
-/** A value object's invariant refused a value (M-T5.1) — see
+/** A value object's invariant refused a value — see
  *  `src/generator/typescript/value-object-problem.ts`.  With the domain-floor
- *  code carriage on (M-T1.11 (c)) the base `DomainError` owns `code`/`pointer`,
+ *  code carriage on the base `DomainError` owns `code`/`pointer`,
  *  so the subclass hands them up instead of declaring its own. */
 function valueObjectInvariantErrorTs(domainFloorCodes: boolean): string {
   return domainFloorCodes
-    ? `/** A value object's invariant refused a value (M-T5.1).  A DomainError, so
+    ? `/** A value object's invariant refused a value.  A DomainError, so
  *  every catch still classifies it; the routers answer it with the domain-floor
  *  status PLUS one RFC 7807 errors[] entry carrying the rule's message and, for
  *  a named rule, its identity-key code. */
@@ -331,7 +363,7 @@ export class ValueObjectInvariantError extends DomainError {
   }
 }
 `
-    : `/** A value object's invariant refused a value (M-T5.1).  A DomainError, so
+    : `/** A value object's invariant refused a value.  A DomainError, so
  *  every catch still classifies it; the routers answer it with the domain-floor
  *  status PLUS one RFC 7807 errors[] entry carrying the rule's message and, for
  *  a named rule, its identity-key code. */
@@ -361,7 +393,7 @@ export type DomainErrorKind = "precondition" | "invariant";
 `;
 
 /** The base `DomainError`.  It carries the refusing rung as `kind`; with the
- *  domain-floor code carriage on (M-T1.11 (c)) a named invariant / field
+ *  domain-floor code carriage on a named invariant / field
  *  check / precondition also throws its wire `<Ctx>.<Owner>.rule.<name>` code and RFC 6901
  *  pointer along with the text. */
 function domainErrorTs(domainFloorCodes: boolean): string {
@@ -371,15 +403,15 @@ function domainErrorTs(domainFloorCodes: boolean): string {
    *  precondition / invariant floor. */
   readonly kind: DomainErrorKind | undefined;
   /** A named rule's \`<Ctx>.<Owner>.rule.<name>\` code — the same one the wire rung carries —
-   *  and the RFC 6901 pointer its domain-floor \`errors[]\` entry names
-   *  (M-T1.11 (c)).  Undefined for an unnamed rule. */
+   *  and the RFC 6901 pointer its domain-floor \`errors[]\` entry names.
+   *  Undefined for an unnamed rule. */
   readonly code: string | undefined;
   readonly pointer: string | undefined;
   /** The values of the identifiers the rule reads — the wire \`params\` a
    *  client fills the rule's message placeholders from. */
   readonly params: Record<string, unknown> | undefined;
   /** The refusal's wire class code: the domain floor, or the
-   *  arithmetic-overflow class a checked integer result raises (RS-48). */
+   *  arithmetic-overflow class a checked integer result raises. */
   readonly problemCode: string;
   constructor(message: string, kind?: DomainErrorKind, code?: string, pointer?: string, params?: Record<string, unknown>, problemCode: string = ${JSON.stringify(wireCode("domain-floor"))}) {
     super(message);
@@ -390,7 +422,7 @@ function domainErrorTs(domainFloorCodes: boolean): string {
     this.params = params;
     this.problemCode = problemCode;
   }
-  /** Integer arithmetic in domain code left its declared range (RS-48). */
+  /** Integer arithmetic in domain code left its declared range. */
   static arithmeticOverflow(): DomainError {
     return new DomainError(${JSON.stringify(wireFixedDetail("arithmetic-overflow"))}, undefined, undefined, undefined, undefined, ${JSON.stringify(wireCode("arithmetic-overflow"))});
   }
@@ -405,7 +437,7 @@ function domainErrorTs(domainFloorCodes: boolean): string {
    *  precondition / invariant floor. */
   readonly kind: DomainErrorKind | undefined;
   /** The refusal's wire class code: the domain floor, or the
-   *  arithmetic-overflow class a checked integer result raises (RS-48). */
+   *  arithmetic-overflow class a checked integer result raises. */
   readonly problemCode: string;
   constructor(message: string, kind?: DomainErrorKind, problemCode: string = ${JSON.stringify(wireCode("domain-floor"))}) {
     super(message);
@@ -413,7 +445,7 @@ function domainErrorTs(domainFloorCodes: boolean): string {
     this.kind = kind;
     this.problemCode = problemCode;
   }
-  /** Integer arithmetic in domain code left its declared range (RS-48). */
+  /** Integer arithmetic in domain code left its declared range. */
   static arithmeticOverflow(): DomainError {
     return new DomainError(${JSON.stringify(wireFixedDetail("arithmetic-overflow"))}, undefined, ${JSON.stringify(wireCode("arithmetic-overflow"))});
   }
@@ -426,9 +458,9 @@ function domainErrorTs(domainFloorCodes: boolean): string {
 }
 
 /** `domainFloorProblem` — the domain-floor `errors[]` answer: a value object's
- *  invariant refused inside a body (M-T5.1) and, with the code carriage on, a
- *  NAMED invariant / check / precondition tripped at the domain floor
- *  (M-T1.11 (c)).  ONE serializer for both — the entry shape is the same. */
+ *  invariant refused inside a body and, with the code carriage on, a
+ *  NAMED invariant / check / precondition tripped at the domain floor.
+ *  ONE serializer for both — the entry shape is the same. */
 function domainFloorProblemTs(valueObjectInvariants: boolean, domainFloorCodes: boolean): string {
   const guard = domainFloorCodes
     ? valueObjectInvariants
@@ -449,14 +481,14 @@ function domainFloorProblemTs(valueObjectInvariants: boolean, domainFloorCodes: 
  *  Anything else answers undefined and the caller's own arm runs. */
 export function domainFloorProblem(c: Context, err: unknown, status: number, title: string): Response | undefined {
   ${guard}
-  const trace_id = c.get("requestId") ?? "";
+  const traceId = c.get("requestId") ?? "";
   const code = err.code ?? ${JSON.stringify(wireCode("domain-floor"))};
   const params = err.params;
   const entry = { pointer: ${pointer}, message: err.message, code, ...(params ? { params } : {}) };
   return c.body(
     JSON.stringify({ type: "about:blank", title, status, detail: err.message, instance: c.req.path, code, ...(params ? { params } : {}), errors: [entry] }),
     status as ${wireStatus("field-invalid")},
-    { "content-type": "application/problem+json", "x-request-id": trace_id },
+    { "content-type": "application/problem+json", "x-request-id": traceId },
   );
 }
 `;
@@ -492,7 +524,7 @@ ${domainErrorTs(emitDomainFloorCodes)}${emitValueObjectInvariant ? valueObjectIn
  *
  *  \`message\` names the failed gate and goes to the \`forbidden\` log line;
  *  \`detail\` is the 403 body's \`detail\` — the constant \`Forbidden\`: the
- *  predicate is DSL source and stays in the server log. */
+ *  predicate is internal and stays in the server log. */
 export class ForbiddenError extends Error {
   readonly detail: string;
   constructor(message: string) { super(message); this.name = "ForbiddenError"; this.detail = ${forbiddenDetailInit}; }
@@ -634,7 +666,7 @@ ${errorImports.length > 0 ? `import { ${errorImports.join(", ")} } from "${NODE_
  *  Phoenix's \`Ecto.UUID.cast\` all accept exactly these 32 hex digits in this
  *  layout, and so does Postgres's \`uuid\` type — which is the point, since the
  *  reason this is validated at the edge at all is to keep a non-uuid from
- *  reaching the driver as a 500 (schemathesis F2/F3).
+ *  reaching the driver as a 500.
  *
  *  It replaces \`z.string().uuid()\`, which additionally enforced RFC 4122's
  *  VERSION and VARIANT nibbles.  Those nibbles are meaningless to every
@@ -682,17 +714,17 @@ export const ProblemDetails = z.object({
  *  literal \`~\` and \`/\` inside a segment are escaped to \`~0\` / \`~1\`. */
 function pointerOf(path: ReadonlyArray<PropertyKey>): string {
   if (path.length === 0) return "";
-  return "/" + path.map((seg) =>
-    typeof seg === "string"
-      ? seg.replace(/~/g, "~0").replace(/\\//g, "~1")
-      : String(seg),
+  return "/" + path.map((segment) =>
+    typeof segment === "string"
+      ? segment.replace(/~/g, "~0").replace(/\\//g, "~1")
+      : String(segment),
   ).join("/");
 }
 
 /** Is the issue a MISSING required field — its key absent from the request
  *  input, or present as \`null\` where the type refuses null (a merge-patch
- *  update cannot remove a required field, RS-47)?  Either answers the sentence
- *  every backend sends for it (RS-39) instead of zod's type-mismatch sentence
+ *  update cannot remove a required field)?  Either answers the sentence
+ *  every backend sends for it instead of zod's type-mismatch sentence
  *  ("expected string, received undefined"). */
 function isMissing(input: unknown, issue: { path: ReadonlyArray<PropertyKey>; code?: string }): boolean {
   const path = issue.path;
@@ -702,9 +734,9 @@ function isMissing(input: unknown, issue: { path: ReadonlyArray<PropertyKey>; co
   // other four backends, even when the key was left out.
   if (issue.code === "custom") return false;
   let node: unknown = input;
-  for (const seg of path.slice(0, -1)) {
+  for (const segment of path.slice(0, -1)) {
     if (node === null || typeof node !== "object") return false;
-    node = (node as Record<PropertyKey, unknown>)[seg];
+    node = (node as Record<PropertyKey, unknown>)[segment];
   }
   if (node === null || typeof node !== "object") return false;
   const key = path[path.length - 1]!;
@@ -719,11 +751,11 @@ function missingFieldMessage(path: ReadonlyArray<PropertyKey>): string {
 }
 
 
-/** The zod issue \`params\` Loom's own checks attach: the catalog code of the
+/** The zod issue \`params\` the app's own checks attach: the catalog code of the
  *  refusal (\`${TS_RUNTIME.issueCode}\`), the values its message names (\`${TS_RUNTIME.issueValues}\`), or —
  *  for a named rule — the request members it reads (\`${TS_RUNTIME.issueReads}\`), read off
  *  the object the rule judged (the issue's parent when \`${TS_RUNTIME.issuePointed}\`). */
-interface LoomIssueParams {
+interface IssueParams {
   ${TS_RUNTIME.issueCode}?: string;
   ${TS_RUNTIME.issueValues}?: Record<string, unknown>;
   ${TS_RUNTIME.issueReads}?: readonly string[];
@@ -734,7 +766,7 @@ interface ZodIssueLike {
   path: ReadonlyArray<PropertyKey>;
   code?: string;
   message: string;
-  params?: LoomIssueParams;
+  params?: IssueParams;
 }
 
 /** The zod issue codes that mean the JSON value has the wrong type or shape. */
@@ -747,15 +779,15 @@ const QUERY_MISMATCH_MESSAGES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JS
 /** The value at \`path\` in the request input, or undefined. */
 function valueAt(input: unknown, path: ReadonlyArray<PropertyKey>): unknown {
   let node: unknown = input;
-  for (const seg of path) {
+  for (const segment of path) {
     if (node === null || typeof node !== "object") return undefined;
-    node = (node as Record<PropertyKey, unknown>)[seg];
+    node = (node as Record<PropertyKey, unknown>)[segment];
   }
   return node;
 }
 
 /** The \`errors[].code\` of an issue — the catalog key a client localizes it
- *  by: the code a Loom check attached, else the field reason read off what
+ *  by: the code a check attached, else the field reason read off what
  *  zod found.  A declared field limit carries its own (\`field.min\`, …). */
 function issueCode(issue: ZodIssueLike): string {
   if (issue.params?.${TS_RUNTIME.issueCode}) return issue.params.${TS_RUNTIME.issueCode};
@@ -768,15 +800,15 @@ function issueCode(issue: ZodIssueLike): string {
 
 /** The \`errors[].params\` of an issue — the values its message names. */
 function issueParams(input: unknown, issue: ZodIssueLike): Record<string, unknown> | undefined {
-  const p = issue.params;
-  if (p?.${TS_RUNTIME.issueValues}) return p.${TS_RUNTIME.issueValues};
+  const params = issue.params;
+  if (params?.${TS_RUNTIME.issueValues}) return params.${TS_RUNTIME.issueValues};
   if (issue.message === ${JSON.stringify(fieldFixedMessage("integer-range"))}) return ${JSON.stringify(INTEGER_RANGE_PARAMS)};
-  if (!p?.${TS_RUNTIME.issueReads} || p.${TS_RUNTIME.issueReads}.length === 0) return undefined;
-  const owner = valueAt(input, p.${TS_RUNTIME.issuePointed} ? issue.path.slice(0, -1) : issue.path);
+  if (!params?.${TS_RUNTIME.issueReads} || params.${TS_RUNTIME.issueReads}.length === 0) return undefined;
+  const owner = valueAt(input, params.${TS_RUNTIME.issuePointed} ? issue.path.slice(0, -1) : issue.path);
   if (owner === null || typeof owner !== "object") return undefined;
-  const out: Record<string, unknown> = {};
-  for (const name of p.${TS_RUNTIME.issueReads}) out[name] = (owner as Record<string, unknown>)[name];
-  return out;
+  const named: Record<string, unknown> = {};
+  for (const name of params.${TS_RUNTIME.issueReads}) named[name] = (owner as Record<string, unknown>)[name];
+  return named;
 }
 
 /** Default Zod-validation hook.  When a route's request validator
@@ -797,7 +829,7 @@ function issueParams(input: unknown, issue: ZodIssueLike): Record<string, unknow
  *  a client localizes it by. */
 export function defaultHook(result: { success: boolean; data?: unknown; error?: { issues: ReadonlyArray<ZodIssueLike> } }, c: Context): Response | undefined {
   if (result.success) return undefined;
-  const trace_id = c.get("requestId") ?? "";
+  const traceId = c.get("requestId") ?? "";
   const errors = (result.error?.issues ?? []).map((issue) => {
     const pointer = pointerOf(issue.path);
     if (isMissing(result.data, issue)) {
@@ -817,7 +849,7 @@ export function defaultHook(result: { success: boolean; data?: unknown; error?: 
       errors,
     }),
     ${wireStatus("field-invalid")},
-    { "content-type": "application/problem+json", "x-request-id": trace_id },
+    { "content-type": "application/problem+json", "x-request-id": traceId },
   );
 }
 
@@ -833,18 +865,13 @@ export function versionETag(version: number): string {
 /** The client's expected version from an \`If-Match\` request header (RFC 9110
  *  §13.1.1), or \`current\` when the header is absent.
  *
- *  This used to be a bare \`Number(ifMatch)\`, which is wrong for the header's
- *  actual grammar in both directions.  An entity-tag is a QUOTED string, so a
- *  spec-correct client sending the ETag it was given — \`If-Match: "3"\` —
- *  produced \`Number('"3"') === NaN\`, the guarded UPDATE matched no row, and
- *  the caller got a spurious 409 for doing exactly the right thing.  And a
- *  malformed value produced NaN just as silently, so garbage was answered with
- *  a conflict instead of a 400.
+ *  An entity-tag is a QUOTED string, so \`Number(ifMatch)\` cannot read one:
+ *  \`If-Match: "3"\` would be NaN, match no row, and answer a client that sent
+ *  back its own ETag with a spurious 409.
  *
  *  Accepted: \`*\` (RFC: "any current representation" — no precondition, so the
  *  just-loaded version stands), a strong tag \`"3"\`, a weak tag \`W/"3"\`, and
- *  a bare \`3\` (what the previous implementation accepted; kept so clients
- *  written against it keep working).  Anything else is a client error. */
+ *  a bare \`3\`.  Anything else is a client error. */
 export function parseIfMatch(header: string | undefined, current: number): number {
   if (header === undefined) return current;
   const raw = header.trim();
@@ -872,13 +899,8 @@ export function newApp(): OpenAPIHono {
  *  carries through \`frameworkProblem\` (a malformed body, a method mismatch)
  *  and the authz ladder's 401/403/409/422.
  *
- *  This used to read node's \`STATUS_CODES\`, on the reasoning that a hand-kept
- *  map would silently mistitle a status it missed — right for a node
- *  deployment, wrong everywhere else this backend runs.  The playground boots
- *  the SAME bundle in a browser worker, where \`node:http\` resolves to an EMPTY
- *  module: \`STATUS_CODES[status]\` then threw inside the one helper whose job is
- *  turning a fault into a problem document, so every 404/422/500 took the worker
- *  down instead of answering.
+ *  Not node's \`STATUS_CODES\`: the same bundle also runs in a browser worker,
+ *  where \`node:http\` resolves to an empty module.
  *
  *  The values are node's verbatim.  A status outside this set falls back to
  *  "Error", as node's own table does for a code it doesn't carry. */
@@ -897,9 +919,9 @@ ${REASON_PHRASE_STATUSES.map((st) => `  ${st}: ${JSON.stringify(frameworkReasonP
 export function frameworkProblemBody(status: number, detail: string, instance: string): string {
   const title = REASON_PHRASES[status] ?? "Error";
   // A 415 reads the same whether hono's own media-type gate or
-  // \`requireJsonContentType\` raised it (RS-39).
-  const said = status === ${wireStatus("unsupported-media-type")} ? ${JSON.stringify(wireFixedDetail("unsupported-media-type"))} : detail;
-  return JSON.stringify({ type: "about:blank", title, status, detail: said, instance, code: frameworkCode(status, detail) });
+  // \`requireJsonContentType\` raised it.
+  const sentence = status === ${wireStatus("unsupported-media-type")} ? ${JSON.stringify(wireFixedDetail("unsupported-media-type"))} : detail;
+  return JSON.stringify({ type: "about:blank", title, status, detail: sentence, instance, code: frameworkCode(status, detail) });
 }
 
 /** The aggregate each \`/api/<segment>\` route serves: a refusal answered for one
@@ -948,8 +970,7 @@ const JSON_MEDIA_TYPE = /^application\\/([a-z-.]+\\+)?json(;\\s*[a-zA-Z0-9\\-]+=
  *  Hono's zod validator is CONTENT-TYPE GATED: with an absent or foreign
  *  \`Content-Type\` it silently skips validation instead of failing it, so the
  *  shared 422 \`defaultHook\` never fires and \`c.req.valid("json")\` hands the
- *  handler \`undefined\` — which then dereferences it and 500s (schemathesis
- *  F1).  A skipped validator must therefore be an explicit refusal, not a
+ *  handler \`undefined\` — which then dereferences it and 500s.  A skipped validator must therefore be an explicit refusal, not a
  *  fall-through: every body-carrying handler calls this FIRST.
  *
  *  415 is the declared answer (\`src/ir/util/openapi-errors.ts\` puts it in the
@@ -976,7 +997,7 @@ async function hasNoContent(raw: Request): Promise<boolean> {
 }
 
 /** An EMPTY request body is the empty JSON object — on every body-carrying
- *  route, before any validator runs (RS-39).
+ *  route, before any validator runs.
  *
  *  A command with no parameters has nothing to send, so a client that sends
  *  nothing (\`curl -X POST …/confirm\`, a \`fetch\` with no \`body\`) must be
@@ -1313,14 +1334,14 @@ export function generateTypeScriptForContexts(
     // Re-derive over the merged union so a reactor in one hosted context can
     // route off a channel declared in another — cross-context choreography
     // within a single deployable (in-process dispatch slice), extended by the
-    // wired broker channels for the cross-deployable case (M-T4.4).
+    // wired broker channels for the cross-deployable case.
     eventSubscriptions: mergedSubscriptions,
   };
   // Some consumer here claims in the consumer inbox: the deployable maps the
   // table and its boot runs the inbox purge.
   const inboxPurge = deployableNeedsInbox(contexts, chPlan);
 
-  // Foreign id brands (M-T4.4): id targets referenced by broker-consumed
+  // Foreign id brands: id targets referenced by broker-consumed
   // foreign events (and the correlating workflow state fields) whose owning
   // aggregate this deployable doesn't host.
   const hostedIdNames = new Set(
@@ -1369,9 +1390,9 @@ export function generateTypeScriptForContexts(
     ...(merged.queryHandlers ?? []),
   ]);
   // `ValueObjectInvariantError` + its `domainFloorProblem` answer ride on a
-  // hosted value object declaring an invariant (M-T5.1) — nothing else raises
+  // hosted value object declaring an invariant — nothing else raises
   // it, so a project without one stays byte-identical.  The domain-floor code
-  // carriage (M-T1.11 (c)) rides on a named aggregate rule the same way.
+  // carriage rides on a named aggregate rule the same way.
   const emitVoInvariant = hasValueObjectInvariants(merged);
   const emitDomainFloorCodes = nodeHasDomainFloorMessages(merged);
   out.set(
@@ -1502,6 +1523,8 @@ export function generateTypeScriptForContexts(
         // emitter uses (any durable channel in the deployable).
         outbox: durableEvents,
         resolveStreamContext,
+        declaredEventsOf: (name) =>
+          contexts.find((c) => c.aggregates.some((a) => a.name === name))?.events,
         // Timer-scheduler watermark Row — same condition as `scheduler.ts`
         // below (this deployable OWNS a timerSource).
         timerRuns: ownsTimers(system),
@@ -1514,7 +1537,11 @@ export function generateTypeScriptForContexts(
     );
     out.set(
       NODE_FILES.mikroConfig,
-      renderMikroConfig(searchPathSchemas(system.migrations ?? []), databases !== undefined),
+      renderMikroConfig(
+        searchPathSchemas(system.migrations ?? []),
+        databases !== undefined,
+        merged.aggregates.some(keepsRowsInRuntimeTable),
+      ),
     );
   } else {
     // One schema per context (its own tables), the platform's (the
@@ -1718,6 +1745,7 @@ export function generateTypeScriptForContexts(
       chPlan.hostedDurable,
       workflowStarts,
       (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
+      new Set(workflowNotices(merged, system.sys).map((w) => w.name)),
     );
     out.set(NODE_FILES.workflows, workflowsContent);
     // The relay's schedule ships as kit source (`kit/node/platform/outbox`).
@@ -1725,12 +1753,15 @@ export function generateTypeScriptForContexts(
       out.set(outboxFile("relay-loop"), kitFile("node", outboxFile("relay-loop")));
     }
     if (sourcemap && workflowOpFragments) {
+      const spelling = out.spellingOf(NODE_FILES.workflows);
       for (const frag of workflowOpFragments) {
         sourcemap.fragment(
           NODE_FILES.workflows,
-          out.get(NODE_FILES.workflows)!,
+          spelling.reserved,
           spellMarkers(frag.fragmentText),
           frag.subRegions,
+          undefined,
+          spelling,
         );
       }
     }
@@ -1741,6 +1772,7 @@ export function generateTypeScriptForContexts(
     if (!out.has(NODE_FILES.store)) out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
   };
   if (merged.projections.some(isMaterializedProjection)) {
+    const noticed = new Set(readModelNotices(merged, system.sys).map((p) => p.name));
     writeStore(
       NODE_FILES.projectionStore,
       buildProjectionStoreFile(merged, {
@@ -1748,6 +1780,7 @@ export function generateTypeScriptForContexts(
         tables: systemTables,
         dedupe: foldsDedupe(merged, chPlan.receivesDurable),
         databaseOf: (p) => databaseOfContext(owningContextOf((c) => c.projections, p.name)),
+        noticed,
       }),
     );
     out.set(
@@ -1764,6 +1797,7 @@ export function generateTypeScriptForContexts(
             system.deployable.contextNames,
             tenantSourceOf(system.sys, system.deployable),
           ).gate,
+        noticed,
       ),
     );
   }
@@ -1842,7 +1876,7 @@ export function generateTypeScriptForContexts(
       mountPath: API_BASE_PATH,
     });
   }
-  // File upload/download wiring (M-T1.2): when this deployable hosts a
+  // File upload/download wiring: when this deployable hosts a
   // File-bearing aggregate AND binds an objectStore, `createApp` mounts the
   // global `/files` routes over that store's bytes adapter.  The IR validator
   // (`loom.file-field-needs-object-storage`) guarantees the binding exists, so
@@ -1895,10 +1929,16 @@ export function generateTypeScriptForContexts(
   const routesApi = (ctxName: string): string => routesApiOf(layout, ctxName);
   // A deployable another deployable calls keeps the idempotency-key store.
   const keepsKeys = !!system && keepsIdempotencyStore(system.deployable, system.sys);
+  // A tenant of this deployable's registry can be closed.
+  const closable =
+    authRequired && system
+      ? hostedClosableRegistry(system.sys, system.deployable.contextNames)
+      : undefined;
   out.set(
     NODE_FILES.hostApp,
     renderHttpIndex(merged, {
       systemTables,
+      apiTitle: system ? `${system.sys.name} ${system.deployable.name}` : "API",
       ...(databases ? { severalDatabases: true } : {}),
       ...(system && !system.migrations?.length ? { noMigrator: true } : {}),
       ...(system && usesTestClock(system.sys)
@@ -1926,6 +1966,7 @@ export function generateTypeScriptForContexts(
       // The outbox tier (channels.md "Event routing"): durable events are
       // captured on the request path exactly when the relay runs.
       outbox: chPlan.hasOutbox,
+      notices: announcedReadModels(merged, system?.sys).length > 0,
       forwardCallerCredential: !!system && forwardsCallerCredential(system.deployable, system.sys),
       idempotencyKeys: keepsKeys,
       // `currentUser.role` reads the caller's membership row; the lookup is
@@ -1942,6 +1983,11 @@ export function generateTypeScriptForContexts(
         authRequired && system && systemHasCrossOrgEmits(system.sys)
           ? hostedPartnerLink(system.sys, system.deployable.contextNames)
           : undefined,
+      ...(closable && system
+        ? {
+            bindClosedOrgs: bindClosedOrgsLine(databaseOfContext(closable.context.name)),
+          }
+        : {}),
     }),
   );
   // Realtime SSE wire (channels.md Part I): any `delivery: broadcast`
@@ -1952,7 +1998,11 @@ export function generateTypeScriptForContexts(
   // module reads no `db` at all — `realtimeTee(inner)` decorates a dispatcher and
   // `realtimeRoutes()` takes no handle — so the wire is adapter-independent.
   {
-    const realtimeFile = buildRealtimeFile(merged, system.sys);
+    const realtimeFile = buildRealtimeFile(
+      merged,
+      system.sys,
+      !!noticeBackplane(channelBindings, system.deployable.name),
+    );
     if (realtimeFile) out.set(NODE_FILES.realtime, realtimeFile);
   }
 
@@ -1987,11 +2037,19 @@ export function generateTypeScriptForContexts(
     sourcemap?.file(finalPath, content, origin, construct);
     // Statement-granular sub-regions (source-map) — layered onto
     // the whole-file region just recorded above, anchored by exact-text
-    // search against this SAME final content, so they land at the right
+    // search in the text the emitter wrote for this file, so they land at the right
     // absolute lines regardless of what the layout adapter did to the path.
     if (sourcemap && opFragments) {
+      const spelling = out.spellingOf(finalPath);
       for (const frag of opFragments) {
-        sourcemap.fragment(finalPath, content, spellMarkers(frag.fragmentText), frag.subRegions);
+        sourcemap.fragment(
+          finalPath,
+          spelling.reserved,
+          spellMarkers(frag.fragmentText),
+          frag.subRegions,
+          undefined,
+          spelling,
+        );
       }
     }
   };
@@ -2002,6 +2060,13 @@ export function generateTypeScriptForContexts(
       NODE_FILES.idempotencyStore,
       renderIdempotencyStore(usingMikro ? "mikroorm" : "drizzle", systemTables),
     );
+  }
+  if (closable && system) {
+    writeStore(
+      NODE_FILES.orgStore,
+      renderClosedOrgStore(system.sys, closable, usingMikro ? "mikroorm" : "drizzle"),
+    );
+    out.set(NODE_FILES.closedOrgDelivery, renderClosedOrgDelivery(system.sys));
   }
   const place = (
     ctxName: string,
@@ -2064,6 +2129,11 @@ export function generateTypeScriptForContexts(
       contextFiles(port.context.name).readPort,
       renderReadPort(port, portSources, { database, usingMikro, inProcess: readsInProcess }),
     );
+  }
+  // What the gates modules are written in.
+  if (contexts.some((ctx) => ctx.aggregates.some((agg) => !agg.isAbstract))) {
+    for (const file of [NODE_FILES.row, NODE_FILES.gate, NODE_FILES.store])
+      out.set(file, kitFile("node", file));
   }
   for (const ctx of contexts) {
     // Scaffold-once impl modules for any extern commandHandler / queryHandler.
@@ -2147,7 +2217,24 @@ export function generateTypeScriptForContexts(
         agg.origin,
         construct,
       );
+      place(
+        ctx.name,
+        "aggregate-gates",
+        agg.name,
+        renderGatesModule(agg, ctx),
+        agg.origin,
+        construct,
+      );
       const shape = effectiveSavingShape(agg, resolveDataSource(agg));
+      const paramNames = new Set(
+        [
+          ...(repo?.finds ?? []),
+          ...ctx.retrievals,
+          ...ctx.criteria,
+          ...agg.operations,
+          ...(agg.creates ?? []),
+        ].flatMap((d) => d.params.map((p) => p.name)),
+      );
       const repoContent = usingMikro
         ? // mikroorm: event-sourced aggregates use the EntityManager event
           // store (appliers, MikroORM edition); `shape: document` folds the
@@ -2199,7 +2286,7 @@ export function generateTypeScriptForContexts(
         ctx.name,
         "drizzle-repository",
         agg.name,
-        repoContent,
+        nameRepositoryInstances(repoContent, agg, paramNames),
         repo?.origin ?? agg.origin,
         construct,
       );
@@ -2228,7 +2315,13 @@ export function generateTypeScriptForContexts(
       const style = emitCtx.styleAdapter ?? layeredStyleAdapter;
       const artifacts = style.emitForAggregate?.(agg, emitCtx) ?? [];
       for (const artifact of artifacts) {
-        placeArtifact(ctx.name, artifact as HonoArtifact, agg.origin, construct);
+        const routes = artifact as HonoArtifact;
+        placeArtifact(
+          ctx.name,
+          { ...routes, content: nameRouteInstances(routes.content, agg, paramNames) },
+          agg.origin,
+          construct,
+        );
       }
       const testsFile = renderTestsFile(agg, ctx, testPrincipalShape(system.sys));
       if (testsFile) {
@@ -2368,6 +2461,7 @@ export function generateTypeScriptForContexts(
       anonymousRoutes(surface),
       membershipRoleExemptRoutes(surface, system.sys),
       tenantSourceOf(system.sys, system.deployable),
+      orglessEntryRoutes(surface, system.sys),
       linkOnlyRoutes(system.sys.apis, contexts, system.sys.subdomains).map((r) => r.path),
     );
   }
@@ -2448,7 +2542,40 @@ export function generateTypeScriptForContexts(
       systemTables,
       usingMikro ? "mikroorm" : "drizzle",
       system.sys,
+      databases !== undefined,
     );
+  }
+  // The operator jobs: entry points beside the server, over the tables the
+  // chains leave.
+  const jobs: OpsJobs | undefined = (() => {
+    if (!hasMigrations) return undefined;
+    const histories = chainHistories(system.sys, system.migrations ?? []);
+    const all = databasesOf(system.sys, system.deployable);
+    const aged = agedTables(histories);
+    if (!closable && aged.length === 0) return undefined;
+    return {
+      persistence: usingMikro ? "mikroorm" : "drizzle",
+      databases: all,
+      aged,
+      ...(closable
+        ? {
+            tenant: {
+              ...tenantPurge(system.sys, contexts, histories, systemTables),
+              registryDatabase: databaseOfContext(closable.context.name) ?? all[0]!.name,
+              ...(fileUpload ? { files: fileUpload } : {}),
+              notCovered: uncoveredPlaces(system.sys, system.deployable, histories, systemTables, [
+                ...new Set(channelBindings.map((b) => b.channelName)),
+              ]),
+            },
+          }
+        : {}),
+    };
+  })();
+  if (jobs) {
+    writeStore(NODE_FILES.purgeStore, renderPurgeStore(jobs));
+    out.set(NODE_FILES.jobDatabases, renderJobDatabases(jobs));
+    if (jobs.tenant) out.set(NODE_FILES.purgeTenant, renderPurgeTenantJob(jobs.tenant));
+    if (jobs.aged.length > 0) out.set(NODE_FILES.purgeAudit, renderPurgeAuditJob());
   }
   // First-boot seed data (database-seeding.md) — emits `db/seed.ts`
   // when the served contexts declare any `seed` block.  Through the domain
@@ -2511,7 +2638,7 @@ export function generateTypeScriptForContexts(
     Object.assign(resourceDeps, adapter.emitProjectDeps(resourceCtx));
     resourceImports.push(`import "${resourceModule(sourceType)}";`);
   }
-  // Typed in-system api clients (M-T4.8).  Emitted alongside the
+  // Typed in-system api clients.  Emitted alongside the
   // sourceType-keyed adapters above, NOT through them: an api-bound resource
   // has no `storage`, so `storeType.get(r.storageName)` misses by design and
   // the loop above skips it.
@@ -2603,7 +2730,7 @@ export function generateTypeScriptForContexts(
   // A typed api client reading a callee's money imports the schema helper too.
   const projectUsesMoney =
     contexts.some(contextUsesMoney) || apiClient.some((l) => l.includes('from "../lib/schemas"'));
-  // `decimal.js` is also the exact-`decimal` arithmetic runtime (RS-37): a
+  // `decimal.js` is also the exact-`decimal` arithmetic runtime: a
   // money-free project whose domain computes a `decimal` imports it too.  The
   // dependency follows the invariant that matters — an emitted module imports
   // it ⇒ `package.json` declares it — rather than a second IR predicate that
@@ -2619,6 +2746,7 @@ export function generateTypeScriptForContexts(
   out.set(
     "package.json",
     projectPackageJson(pins, {
+      name: system ? projectPackageName(system.sys.name, system.deployable.name) : "api",
       withMoney: projectImportsDecimalJs,
       withOidc: !!oidcAuth,
       withCronTimers: hasTimers && anyTimerUsesCron(ownedTimers),
@@ -2630,6 +2758,7 @@ export function generateTypeScriptForContexts(
       resourceDeps,
       hasSeeds,
       hasMigrations: out.has(NODE_FILES.migrateCli),
+      jobs: jobEntries(jobs),
       persistence: usingMikro ? "mikroorm" : "drizzle",
       // (Node debug wiring): a `debug` script only when
       // `--sourcemap` is on — see the `addTsExtensionsForNodeDebug` call
@@ -2645,7 +2774,7 @@ export function generateTypeScriptForContexts(
     out.set(NODE_FILES.libSchemas, LIB_SCHEMAS_MONEY_TS);
   }
   out.set("tsconfig.json", projectTsconfigJson(!!sourcemap));
-  out.set("tsup.config.ts", TSUP_CONFIG);
+  out.set("tsup.config.ts", renderTsupConfig(jobEntries(jobs).map((j) => j.file)));
   // The project's OWN vitest config.  `package.json` ships `"test": "vitest
   // run"` and the project emits colocated `domain/<agg>.test.ts` (plus a
   // `test/<ctx>.integration.test.ts`), but with no config file vitest walks
@@ -2676,7 +2805,9 @@ export function generateTypeScriptForContexts(
     inboxPurge,
     // Realtime tee: the relay's inner dispatcher rides through it so
     // relayed (durable) events reach the SSE wire too.  Persistence-neutral.
-    hasRealtime: contexts.some((c) => realtimeEventTypes(c).size > 0),
+    hasRealtime: contexts.some(
+      (c) => realtimeEventTypes(c).size > 0 || announcedReadModels(c, system.sys).length > 0,
+    ),
     // OIDC turnkey auth: register the generated verifier instead of the
     // dev stub.
     oidc: !!oidcAuth,
@@ -2688,6 +2819,9 @@ export function generateTypeScriptForContexts(
     // the in-process dispatcher.
     hasChannels,
     hasChannelConsumers,
+    noticeBackplane: contexts.some((c) => announcedReadModels(c, system.sys).length > 0)
+      ? noticeBackplane(channelBindings, system.deployable.name)
+      : undefined,
     // A native run (`npm run dev`) listens on the deployable's declared
     // port; the image sets PORT to its container port.
     nativePort: system.deployable.port,
@@ -2707,6 +2841,7 @@ export function generateTypeScriptForContexts(
     accessRecordTable: authRequired
       ? hostedAccessRecordTable(system.sys, system.deployable)
       : undefined,
+    dropsClosedOrgs: closable !== undefined,
     ...(databases ? { databases } : {}),
   };
   if (databases) out.set(NODE_FILES.databases, renderDatabasesModule(databases, usingMikro));
@@ -2800,7 +2935,8 @@ export function generateTypeScriptForContexts(
 }
 
 function findRepoFor(ctx: BoundedContextIR, name: string): RepositoryIR | undefined {
-  return ctx.repositories.find((r) => r.aggregateName === name);
+  const repo = ctx.repositories.find((r) => r.aggregateName === name);
+  return repo && withPageMethodNames(repo);
 }
 
 // The shared TypeScript/Hono emitter is version-agnostic.  Dep pins
@@ -2824,6 +2960,7 @@ export const JOSE_VERSION = "5.10.0";
 function projectPackageJson(
   pins: BackendPins,
   opts: {
+    name: string;
     withMoney: boolean;
     withOidc?: boolean;
     /** scheduling.md, M-T4.1 — a `node-cron` dep, added only when an owned
@@ -2842,8 +2979,10 @@ function projectPackageJson(
     withKafkaChannels?: boolean;
     resourceDeps?: Record<string, string>;
     hasSeeds?: boolean;
-    /** The project ships `db/migrate-cli.ts` (a drizzle migration chain). */
+    /** The project ships `platform/migrate-cli.ts` (a migration chain). */
     hasMigrations?: boolean;
+    /** The operator jobs the project ships (`jobEntries`). */
+    jobs?: readonly { script: string; file: string }[];
     persistence?: "drizzle" | "mikroorm";
     /** (Node debug wiring) — a `debug` script that runs
      *  the project under plain Node (no tsx/tsup loader), chaining Node's
@@ -2880,29 +3019,30 @@ function projectPackageJson(
     ...(mikro ? { ...devDepsNoDrizzle } : { ...pins.devDependencies }),
     // pg-boss (the durable cron-timer store, scheduling.md) ships its
     // own types, so no @types devDep is needed for the timer path.
-    // Types for the amqplib broker dep (M-T4.4) — devDep so the
+    // Types for the amqplib broker dep — devDep so the
     // generated project's `tsc --noEmit` resolves `import amqp from "amqplib"`.
     ...(opts.withRabbitChannels ? { "@types/amqplib": "0.10.8" } : {}),
   };
+  // `db:migrate` runs the generated runner (`platform/migrate-cli.ts`, over the
+  // `migrate` the boot path calls); absent without a migration chain to apply.
+  const migrateScript = opts.hasMigrations ? { "db:migrate": `tsx ${NODE_FILES.migrateCli}` } : {};
   const dbScripts = mikro
-    ? {}
+    ? migrateScript
     : {
         // Loom owns the SQL generation end-to-end; `drizzle-kit` stays for
-        // introspection (`generate`, `push`, `studio`).  `db:migrate` runs
-        // the generated runner (`db/migrate-cli.ts` → `db/migrate.ts`, the one
-        // the boot path calls), never `drizzle-kit migrate`: that wraps every
-        // pending file in one transaction and cannot apply a
-        // no-transaction-marked `CREATE INDEX CONCURRENTLY` file.  Emitted
-        // only when the project has a migration chain to apply.
+        // introspection (`generate`, `push`, `studio`).  `db:migrate` is never
+        // `drizzle-kit migrate`: that wraps every pending file in one
+        // transaction and cannot apply a no-transaction-marked `CREATE INDEX
+        // CONCURRENTLY` file.
         "db:generate": "drizzle-kit generate",
-        ...(opts.hasMigrations ? { "db:migrate": `tsx ${NODE_FILES.migrateCli}` } : {}),
+        ...migrateScript,
         "db:push": "drizzle-kit push",
         "db:studio": "drizzle-kit studio",
       };
   return (
     JSON.stringify(
       {
-        name: "ddd-generated-app",
+        name: opts.name,
         version: "0.0.0",
         type: "module",
         private: true,
@@ -2912,6 +3052,7 @@ function projectPackageJson(
           typecheck: "tsc --noEmit",
           test: "vitest run",
           ...dbScripts,
+          ...Object.fromEntries((opts.jobs ?? []).map((j) => [j.script, `tsx ${j.file}`])),
           // First-boot seed runner (database-seeding.md) — emitted only when
           // the model declares a `seed` block, else `db/seed-cli.ts` doesn't
           // exist.  A separate CLI file: the importable db/seed.ts must carry
@@ -2935,13 +3076,13 @@ function projectPackageJson(
           // cron-parser computes the previous boundary for the coalesce-once
           // catch-up.  An `every:`-only deployable needs neither (in-process).
           ...(opts.withCronTimers ? { "pg-boss": "12.38.0", "cron-parser": "5.10.2" } : {}),
-          // Broker transport (M-T4.4) — ioredis (MIT, design §6a)
+          // Broker transport — ioredis (MIT, design §6a)
           // speaks RESP to the compose-provisioned Valkey sidecar.
           ...(opts.withRedisChannels ? { ioredis: "5.11.1" } : {}),
-          // Broker transport (M-T4.4) — amqplib (MIT, design §6a)
+          // Broker transport — amqplib (MIT, design §6a)
           // speaks AMQP 0-9-1 to the compose-provisioned RabbitMQ sidecar.
           ...(opts.withRabbitChannels ? { amqplib: "0.10.9" } : {}),
-          // Broker transport (M-T4.4) — kafkajs (MIT, design §6a)
+          // Broker transport — kafkajs (MIT, design §6a)
           // only when a kafka-bound channelSource is wired.
           ...(opts.withKafkaChannels ? { kafkajs: "2.2.4" } : {}),
           ...(opts.resourceDeps ?? {}),
@@ -2999,7 +3140,7 @@ export const moneySchema = z.string().transform((s: string, ctx: any) => {
   // magnitude question the COLUMN answers.  Without this a 40-digit price is a
   // well-formed decimal string every parser accepts, so it reached
   // ${tsMoneyColumnLabel()} and the DATABASE refused it
-  // — a 500 for a client fault (M-T6.60 divergence 3).  Counted on the digits
+  // — a 500 for a client fault.  Counted on the digits
   // rather than computed, so a value too large to hold is never constructed.
   if (s.replace(/^-/, "").split(".")[0]!.replace(/^0+(?=\\d)/, "").length > ${tsMoneyIntegerDigits()}) {
     ctx.addIssue({
@@ -3095,6 +3236,14 @@ export default defineConfig({
 `;
 }
 
+/** `tsup.config.ts`: one bundle per entry point, the server's first. */
+function renderTsupConfig(jobs: readonly string[]): string {
+  return TSUP_CONFIG.replace(
+    `entry: ["${NODE_FILES.hostIndex}"]`,
+    `entry: ${JSON.stringify([NODE_FILES.hostIndex, ...jobs]).replaceAll(",", ", ")}`,
+  );
+}
+
 export const TSUP_CONFIG = `// Auto-generated.  tsup bundles index.ts → dist/index.js for
 // production.  Externals match runtime deps from package.json so
 // pg's native bindings + drizzle's heavy modules stay outside the
@@ -3170,12 +3319,12 @@ function renderHonoBootMigrate(
     "// The connection-shaped link of the error chain (drizzle wraps the driver",
     "// error as `cause`), rendered for the retry log — undefined when none is.",
     "function bootDbUnreachableReason(err: unknown): string | undefined {",
-    "  for (let e: unknown = err; e instanceof Error; e = e.cause) {",
-    "    const code = (e as { code?: unknown }).code;",
+    "  for (let cause: unknown = err; cause instanceof Error; cause = cause.cause) {",
+    "    const code = (cause as { code?: unknown }).code;",
     '    if (typeof code === "string" && BOOT_DB_RETRYABLE.has(code)) {',
-    "      return `${code}: ${e.message}`;",
+    "      return `${code}: ${cause.message}`;",
     "    }",
-    "    if (/Connection terminated/i.test(e.message)) return e.message;",
+    "    if (/Connection terminated/i.test(cause.message)) return cause.message;",
     "  }",
     "  return undefined;",
     "}",
@@ -3186,9 +3335,9 @@ function renderHonoBootMigrate(
     "// driver error, so the migration_failed line must walk to it.",
     "function bootMigrationError(err: unknown): string {",
     "  const parts: string[] = [];",
-    "  for (let e: unknown = err; e instanceof Error; e = e.cause) {",
-    "    const pg = e as { code?: unknown; detail?: unknown; constraint?: unknown };",
-    "    let part = e.message;",
+    "  for (let cause: unknown = err; cause instanceof Error; cause = cause.cause) {",
+    "    const pg = cause as { code?: unknown; detail?: unknown; constraint?: unknown };",
+    "    let part = cause.message;",
     '    if (typeof pg.code === "string") part += ` [${pg.code}]`;',
     '    if (typeof pg.detail === "string") part += ` detail: ${pg.detail}`;',
     '    if (typeof pg.constraint === "string") part += ` constraint: ${pg.constraint}`;',
@@ -3205,9 +3354,9 @@ function renderHonoBootMigrate(
     "  } catch (err) {",
     "    const reason = bootDbUnreachableReason(err);",
     "    if (attempt < maxAttempts && reason !== undefined) {",
-    `      const delay_ms = Math.min(${baseDelayMs} * 2 ** (attempt - 1), ${maxDelayMs});`,
-    `      ${renderHonoBaseLogCall("dbConnectRetry", "attempt, max_attempts: maxAttempts, delay_ms, error: reason")}`,
-    "      await new Promise((resolve) => setTimeout(resolve, delay_ms));",
+    `      const delayMs = Math.min(${baseDelayMs} * 2 ** (attempt - 1), ${maxDelayMs});`,
+    `      ${renderHonoBaseLogCall("dbConnectRetry", "attempt, max_attempts: maxAttempts, delay_ms: delayMs, error: reason")}`,
+    "      await new Promise((resolve) => setTimeout(resolve, delayMs));",
     "      continue;",
     "    }",
     `    ${renderHonoBaseLogCall("migrationFailed", "error: bootMigrationError(err)")}`,
@@ -3234,6 +3383,8 @@ interface ProjectEntryConfig {
   readonly oidc: boolean;
   readonly hasTimers: boolean;
   readonly hasChannels: boolean;
+  /** The replicas pass completion notices over this binding (`noticeBackplane`). */
+  readonly noticeBackplane?: { csName: string; subject: string };
   readonly hasChannelConsumers: boolean;
   readonly nativePort: number;
   /** A timer tick carried by a channel this deployable binds to a broker is
@@ -3270,6 +3421,9 @@ interface ProjectEntryConfig {
   /** The quoted, schema-qualified access-record table, when the switch gate
    *  records a switch away from the home tenant: boot binds the write. */
   readonly accessRecordTable?: string;
+  /** A tenant can be closed (`hostedClosableRegistry`): every delivery path runs
+   *  behind `dropClosedOrgs`. */
+  readonly dropsClosedOrgs: boolean;
   /** Every database, first one first, when the deployable keeps state in
    *  more than one (`databasesOf`): one connection and one migration run
    *  each, registered in `platform/databases.ts`. */
@@ -3374,6 +3528,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     hasTimers,
     hasChannels,
     hasChannelConsumers,
+    noticeBackplane: backplane,
     timerTicksOverBroker,
     inProcessDispatcherEmitted,
     projectionTeeEmitted,
@@ -3482,7 +3637,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         const canRead = reg.document
           ? registryRepositoryRead(reg.name, usingMikro)
           : usingMikro
-            ? `(await db.fork().findOne(${ref(tsNamed(barrel("entities"), `${reg.name}Row`))}, { id: org }${reg.mikroFilters ? `, { ${reg.mikroFilters} }` : ""})) !== null`
+            ? `(await db.fork().findOne(${ref(tsNamed(barrel("entities"), rowClassOf(reg.name)))}, { id: org }${reg.mikroFilters ? `, { ${reg.mikroFilters} }` : ""})) !== null`
             : `(await ((handle ?? db) as typeof db).select({ id: ${T.schema}.${table}.id }).from(${T.schema}.${table}).where(${T.and}(${T.eq}(${T.schema}.${table}.id, org), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName({ name: reg.name })))}(${reg.claimless ? '{ ignoring: ["tenancy"] }' : ""}))).limit(1)).length > 0`;
         return [
           "",
@@ -3569,6 +3724,11 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     const folded = folding(base, "db", options);
     return hasRealtime ? `${T.realtimeTee}(${folded})` : folded;
   };
+  // Every path an event is delivered on drops a closed tenant's events.
+  const guarded = (dispatcher: string, handle?: string): string =>
+    cfg.dropsClosedOrgs
+      ? `${T.dropClosedOrgs}(${dispatcher}${handle === undefined ? "" : `, ${handle}`})`
+      : dispatcher;
   const raisedDecl = raises
     ? `// What a reactor raises goes out the way a command's events do.
 const raisedOn = (handle: typeof db) => (self: ${TT.DomainEventDispatcher}) =>
@@ -3588,10 +3748,10 @@ const raisedOn = (handle: typeof db) => (self: ${TT.DomainEventDispatcher}) =>
           : `// In-process event dispatcher — shared with the timer scheduler
 // (scheduling.md): tick events dispatch through the same routing sagas use.
 `
-      }${raisedDecl}${readsInProcessEvents ? `const inProcessEvents = ${sharedExpr()};\n` : ""}${
+      }${raisedDecl}${readsInProcessEvents ? `const inProcessEvents = ${guarded(sharedExpr())};\n` : ""}${
         consumerTwin
           ? `// The broker consumer's instance: a failing fold fails the delivery.
-const consumedEvents = ${sharedExpr(", { propagateFailures: true }")};
+const consumedEvents = ${guarded(sharedExpr(", { propagateFailures: true }"))};
 `
           : ""
       }${
@@ -3603,11 +3763,11 @@ const consumedEvents = ${sharedExpr(", { propagateFailures: true }")};
                 ? "The\n// instance above keeps throwing: the relay / consumers / scheduler retry on it."
                 : "The\n// relay's own chain keeps throwing, so the relay retries on it."
             }
-const requestEvents = ${
+const requestEvents = ${guarded(
               hasRealtime
                 ? `${T.realtimeTee}(${folding(inProcessOpts("db", "isolateReactorFailures: true"))})`
-                : folding(inProcessOpts("db", "isolateReactorFailures: true"))
-            };
+                : folding(inProcessOpts("db", "isolateReactorFailures: true")),
+            )};
 `
           : ""
       }${
@@ -3623,7 +3783,13 @@ const inProcessBroker = opts.infra === "in-process" ? ${T.createInProcessTranspo
 const channelTransports = ${T.createChannelTransports}(
   opts.channelTransport ?? (inProcessBroker && (() => inProcessBroker)),
 );
-`
+${
+  backplane
+    ? // Before the port opens: a notice published ahead of the subscription
+      // would not come back to this replica.
+      `await ${ref(tsNamed(NODE_MODULES.realtime, "connectNoticeBackplane"))}(channelTransports.get(${JSON.stringify(backplane.csName)})!, ${JSON.stringify(backplane.subject)});\n`
+    : ""
+}`
           : ""
       }const app = ${
         hasChannels
@@ -3653,8 +3819,10 @@ ${
 // local chain.
 const stopOutboxRelay = ${T.startOutboxRelay}(db, ${
           usingMikro
-            ? `${T.channelPublishTee}(channelTransports, inProcessEvents, { fromRelay: true })`
-            : `(handle) => ${T.channelPublishTee}(channelTransports, ${inProcessChain("handle")}, { fromRelay: true })`
+            ? guarded(
+                `${T.channelPublishTee}(channelTransports, inProcessEvents, { fromRelay: true })`,
+              )
+            : `(handle) => ${guarded(`${T.channelPublishTee}(channelTransports, ${inProcessChain("handle")}, { fromRelay: true })`, "handle")}`
         });
 `
       : cfg.databases
@@ -3666,15 +3834,17 @@ const relayStops = ${T.DATABASES}.map(({ name }) =>
     usingMikro
       ? // The mikroorm relay dispatches after its pass commits, on the
         // database's own connection.
-        `${T.startOutboxRelay}(${T.databaseHandle}(name), ${inProcessChain(`${T.databaseHandle}(name)`)})`
-      : `${T.startOutboxRelay}(${T.databaseHandle}(name), (handle) => ${inProcessChain(`${T.ownedBy}(name, handle)`)})`
+        `${T.startOutboxRelay}(${T.databaseHandle}(name), ${guarded(inProcessChain(`${T.databaseHandle}(name)`))})`
+      : `${T.startOutboxRelay}(${T.databaseHandle}(name), (handle) => ${guarded(inProcessChain(`${T.ownedBy}(name, handle)`), "handle")})`
   },
 );
 const stopOutboxRelay = (): void => {
   for (const stopRelay of relayStops) stopRelay();
 };\n`
         : `const stopOutboxRelay = ${T.startOutboxRelay}(db, ${
-            usingMikro ? "inProcessEvents" : `(handle) => ${inProcessChain("handle")}`
+            usingMikro
+              ? "inProcessEvents"
+              : `(handle) => ${guarded(inProcessChain("handle"), "handle")}`
           });\n`
     : ""
 }${
@@ -3923,6 +4093,19 @@ function renderDockerfileTs(copyMigrations: boolean): string {
   );
 }
 
+/** Fails the build at once when the registry's TLS certificate cannot be
+ *  verified, which is what a TLS-intercepting proxy with no CA in `certs/`
+ *  looks like.  npm retries that error like a network fault, so the retry flags
+ *  turn it into a silent wait of many minutes.  Any other outcome (an HTTP
+ *  status, a refused connection, a timeout) passes: npm rides those out.
+ *  `NODE_USE_ENV_PROXY` sends the probe through the proxy npm uses.
+ *  `docker/dockerfile.hbs` carries the same step (`test/system/npm-tls-check.test.ts`). */
+const NPM_TLS_CHECK_BLOCK = `# npm retries a TLS certificate error like a network fault, which looks like a
+# hang.  Check the registry's certificate first, so a build behind a
+# TLS-intercepting proxy fails at once and says what to do.
+RUN NODE_USE_ENV_PROXY=1 node -e "const url = process.argv[1]; setTimeout(() => process.exit(0), 20000); fetch(url).then(() => process.exit(0), (e) => { const code = String(e.cause?.code); if (!/CERT|ISSUER|SIGNATURE/.test(code)) process.exit(0); console.error('npm cannot verify the TLS certificate of ' + url + ' (' + code + '). Behind a TLS-intercepting proxy, copy its CA certificate (*.crt) into certs/ and build again.'); process.exit(1); })" "$(npm config get registry)"
+`;
+
 const DOCKERFILE_TS_TEMPLATE = `# syntax=docker/dockerfile:1
 # Auto-generated.
 
@@ -3935,7 +4118,7 @@ COPY certs/ /usr/local/share/ca-certificates/
 RUN cat /usr/local/share/ca-certificates/*.crt 2>/dev/null >> /etc/ssl/cert.pem || true
 ENV NODE_EXTRA_CA_CERTS=/etc/ssl/cert.pem NPM_CONFIG_CAFILE=/etc/ssl/cert.pem
 COPY package.json ./
-# Use plain "npm install" rather than "npm ci": the generator emits no
+${NPM_TLS_CHECK_BLOCK}# Use plain "npm install" rather than "npm ci": the generator emits no
 # package-lock.json so npm ci exits with EUSAGE.  --no-audit --no-fund
 # keeps the build log clean and skips two registry round-trips.  The fetch-retry flags ride out a transient
 # ECONNRESET from the registry instead of failing the whole image build.

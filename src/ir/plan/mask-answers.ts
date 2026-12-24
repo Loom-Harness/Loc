@@ -100,6 +100,7 @@ const ANSWERS: Record<BodyKind, "answers" | { not: string }> = {
   action: { not: BROWSER },
   frame: { not: BROWSER },
   notification: { not: BROWSER },
+  "read-model-notice": { not: BROWSER },
 };
 
 const EXCEPT = Object.fromEntries(

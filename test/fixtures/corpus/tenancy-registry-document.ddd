@@ -1,29 +1,34 @@
 // The tenancy registry stored `shape: document`.  Its read scope is evaluated
 // in its repository, so the switch gate (`x-tenant-context`) reads the requested
 // tenant through that: support, whom the registry rung lets read every tenant, may
-// enter one, and a clerk may not.
+// enter one, and a clerk may not.  Its tenants can be closed (`softDeletable`) and
+// it declares no event, so the delivery that drops a closed tenant's events is
+// compiled here with none to drop.
 system TenancyRegistryDocument {
   roles { founder support clerk }
   user { id: string  tenantId: string  role: string }
   subdomain Core {
     tenancy using Org
-    context Books has handlers {
-      aggregate Org is optimisticallyConcurrent { name: string  create(name: string) { name := name } }
-      aggregate Note is tenantOwned, optimisticallyConcurrent { text: string  create(text: string) { text := text } }
+    context Directory has handlers {
+      aggregate Org is softDeletable, optimisticallyConcurrent { name: string  create(name: string) { name := name } }
       policy {
         write Org requires currentUser.role == founder
         allow on Org when currentUser.role == support
         read AccessRecord requires currentUser.role == support
       }
     }
+    context Books has handlers, multitenancy {
+      aggregate Note is optimisticallyConcurrent { text: string  create(text: string) { text := text } }
+    }
   }
   api BooksApi has routes(of: Core)
   storage primary { type: postgres }
-  resource booksState { for: Books, kind: state, use: primary, shape: { Org: document } }
+  resource directoryState { for: Directory, kind: state, use: primary, shape: { Org: document } }
+  resource booksState { for: Books, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Books]
-    dataSources: [booksState]
+    contexts: [Directory, Books]
+    dataSources: [directoryState, booksState]
     serves: BooksApi
     port: 4000
     auth: required

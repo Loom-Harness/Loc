@@ -18,7 +18,7 @@ React generator.  Pages flow through the SAME shared markup walker
    `createQuery(() => opts)` returns a reactive object with the
    React-Query property surface (`.data` / `.isPending` / `.mutate`), so
    the generated api factories keep the TSX hook NAMES
-   (`useAllCustomers`, `useCreateCustomer`, …) and the walker's api seam
+   (`useCustomerList`, `useCreateCustomer`, …) and the walker's api seam
    is name-compatible across both frontends.  The zod schema half of
    every api module is emitted byte-identically from the shared
    `src/generator/_frontend/zod-schemas.ts`.

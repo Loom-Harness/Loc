@@ -59,8 +59,8 @@ function hookGets(files: ReadonlyMap<string, string>, frontendDir: string): stri
       // A literal query string (the picker options hook's `?page=…&pageSize=…`)
       // is not part of the route.
       const raw = m[1]!
-        .replace(/\$\{qs[^}]*\}$/, "")
-        .replace(/\$\{qs \? [^`]*$/, "")
+        .replace(/\$\{search[^}]*\}$/, "")
+        .replace(/\$\{search \? [^`]*$/, "")
         .replace(/\?.*$/, "");
       out.add(`${API_BASE_PATH}${raw.replace(/\$\{[^}]*\}/g, "{}")}`);
     }

@@ -129,7 +129,12 @@ export function collectStamps(
 ): ContextStampIR[] {
   const lower = (m: StampDeclLike) => {
     const origin = (m as { [FILTER_ORIGIN_TAG]?: string })[FILTER_ORIGIN_TAG];
-    return lowerStampDecl(m, env).map((stamp) => ({ stamp, origin }));
+    return lowerStampDecl(m, env).map((stamp) => ({
+      stamp: origin
+        ? { ...stamp, assignments: stamp.assignments.map((a) => ({ ...a, capability: origin })) }
+        : stamp,
+      origin,
+    }));
   };
   const own = (agg.members ?? []).filter(isStampDecl).flatMap(lower);
   const inherited = ctxCaps.stampDecls.flatMap(lower);

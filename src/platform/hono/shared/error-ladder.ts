@@ -111,9 +111,9 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
 
   const lines: string[] = [];
   lines.push(`  app.onError((err, c) => {`);
-  lines.push(`    const trace_id = c.get("requestId") ?? "";`);
+  lines.push(`    const traceId = c.get("requestId") ?? "";`);
   lines.push(
-    `    const problem = (status: ${union}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": trace_id });`,
+    `    const problem = (status: ${union}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...${T.problemParams}(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
   );
   lines.push(`    if (err instanceof ${T.ForbiddenError}) {`);
   lines.push(
@@ -228,7 +228,7 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
     `      ${renderHonoLogCall("externHandlerThrew", "aggregate: err.aggName, op: err.opName, error: err.message")}`,
   );
   lines.push(
-    `      return problem(${internal}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: trace_id });`,
+    `      return problem(${internal}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: traceId });`,
   );
   lines.push(`    }`);
   // A fault the framework raised itself (a malformed JSON body at 400) is a
@@ -236,14 +236,14 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
   lines.push(`    if (err instanceof ${T.HTTPException}) {`);
   lines.push(`      ${renderHonoLogCall("clientError", "error: err.message, status: err.status")}`);
   lines.push(
-    `      return c.body(frameworkProblemBody(err.status, err.message, c.req.path), err.status, { "content-type": "application/problem+json", "x-request-id": trace_id });`,
+    `      return c.body(${T.frameworkProblemBody}(err.status, err.message, c.req.path), err.status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
   );
   lines.push(`    }`);
   lines.push(
     `    ${renderHonoLogCall("internalError", `error: err instanceof Error ? err.message : String(err), status: ${internal}`)}`,
   );
   lines.push(
-    `    return problem(${internal}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: trace_id });`,
+    `    return problem(${internal}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: traceId });`,
   );
   lines.push(`  });`);
   return lines;

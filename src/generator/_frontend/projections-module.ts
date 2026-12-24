@@ -54,11 +54,9 @@
 
 import type { ContractProjection, FrontendContract } from "../../ir/contract/frontend-contract.js";
 import type { TypeIR } from "../../ir/types/loom-ir.js";
-import {
-  collectReachableTypes,
-  orderValueObjectsByDependency,
-} from "../../ir/util/reachable-types.js";
 import { snake, upperFirst } from "../../util/naming.js";
+import { hasMarkers } from "../_imports/symbol.js";
+import { declareLocals, type TsDeclaration, tsDeclSlot } from "../_imports/ts.js";
 import { zodForResponse } from "./api-module.js";
 import { withFormTextImports } from "./form-text-runtime.js";
 import { emitEnumSchema, emitValueObjectSchema } from "./zod-schemas.js";
@@ -83,8 +81,13 @@ export interface ProjectionsModuleOptions {
    *  React/Vue put it two hops up from `src/api/`; Svelte's module lives at
    *  `src/lib/api/`, one hop below `src/lib/schemas.ts`. */
   schemasImport?: string;
+  /** Folded projections a route read returns: their row schema only, under the
+   *  name the route module parses with.  A page has no hook of its own for one. */
+  rowsOnly?: readonly ContractProjection[];
   /** Import specifier for the form-text builders a value object's schema calls. */
   formTextImport?: string;
+  /** The module's path in the generated project, for a generation error. */
+  path?: string;
 }
 
 /** What a projections API module reads beside the projections themselves:
@@ -138,6 +141,7 @@ export function buildProjectionsApiModule(
     return zodForResponse(t, optional);
   };
 
+  lines.push(tsDeclSlot(schemaDecls(scope), [""]));
   const headerLength = lines.length;
 
   for (const proj of projections) {
@@ -165,41 +169,41 @@ export function buildProjectionsApiModule(
     lines.push(`  return ${queryFactory}(${openOptions}`);
     lines.push(`    queryKey: ["projections", "${slug}"],`);
     lines.push(`    queryFn: async () => {`);
-    lines.push(`      const r = await api.get(\`/projections/${slug}\`);`);
-    lines.push(`      return ${T}Response.parse(r);`);
+    lines.push(`      const response = await api.get(\`/projections/${slug}\`);`);
+    lines.push(`      return ${T}Response.parse(response);`);
     lines.push(`    },`);
     lines.push(`  ${closeOptions}`);
     lines.push(`}`);
     lines.push("");
   }
 
-  const rows = lines.splice(headerLength);
-  const declared = namedSchemas(projections, scope, rows.join("\n"));
-  const src = [...lines, ...declared, ...rows].join("\n");
-  // A module that declares nothing calls no form-text builder, and keeps the
-  // imports its header states.
-  if (declared.length === 0) return src;
-  return withFormTextImports(src, options.formTextImport ?? "../lib/form-text", schemasImport);
+  for (const proj of options.rowsOnly ?? []) {
+    const T = upperFirst(proj.name);
+    lines.push(`export const ${T}Response = z.object({`);
+    for (const f of proj.fields) {
+      lines.push(`  ${f.name}: ${zodForProjField(f.type, f.optional)},`);
+    }
+    lines.push(`});`);
+    lines.push(`export type ${T}Response = z.infer<typeof ${T}Response>;`);
+    lines.push("");
+  }
+
+  // A row that names no schema calls no form-text builder either, and the module
+  // keeps the imports its header states.
+  const src = declareLocals(lines.join("\n"), options.path ?? "src/api/projections.ts");
+  return hasMarkers(lines.slice(headerLength).join("\n"))
+    ? withFormTextImports(src, options.formTextImport ?? "../lib/form-text", schemasImport)
+    : src;
 }
 
-/** The `const <Name>Schema` declarations `rows` refers to without declaring:
- *  every value object a row reaches, and each enum one of those or a row names. */
-function namedSchemas(
-  projections: readonly ContractProjection[],
-  scope: ProjectionsModuleScope,
-  rows: string,
-): string[] {
-  const rowTypes = projections.flatMap((p) => p.fields.map((f) => f.type));
-  const reached = collectReachableTypes(rowTypes, scope.valueObjects).valueObjects;
-  const valueObjects = orderValueObjectsByDependency(
-    scope.valueObjects.filter((v) => reached.has(v.name)),
-  ).flatMap(emitValueObjectSchema);
-  const used = `${valueObjects.join("\n")}\n${rows}`;
-  const out = [
-    ...scope.enums
-      .filter((e) => new RegExp(`\\b${e.name}Schema\\b`).test(used))
-      .flatMap(emitEnumSchema),
-    ...valueObjects,
-  ].map((line) => line.replace(/^export /, ""));
-  return out.length > 0 ? [...out, ""] : out;
+/** Every schema a row may name: `declareLocals` writes those the rows reach. */
+function schemaDecls(scope: ProjectionsModuleScope): TsDeclaration[] {
+  const local = (name: string, lines: readonly string[]): TsDeclaration => ({
+    name: `${name}Schema`,
+    lines: lines.map((line) => line.replace(/^export /, "")),
+  });
+  return [
+    ...scope.enums.map((e) => local(e.name, emitEnumSchema(e))),
+    ...scope.valueObjects.map((v) => local(v.name, emitValueObjectSchema(v))),
+  ];
 }

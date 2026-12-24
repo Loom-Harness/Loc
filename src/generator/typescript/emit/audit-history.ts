@@ -33,7 +33,8 @@ import { ref } from "../../_imports/symbol.js";
 import { refType, tsNamed } from "../../_imports/ts.js";
 import { NODE_MODULES } from "../layout.js";
 import { canonicalIsoExpr } from "../repository-wire-builder.js";
-import { HISTORY_ROWS_OF, historyTableOf } from "./history-tables.js";
+import { T, TT } from "../ts-symbols.js";
+import { historyRowsOf, historyTableOf } from "./history-tables.js";
 
 /** Name of the per-aggregate row → wire-entry mapper emitted into the route
  *  file. */
@@ -166,6 +167,11 @@ export function renderAuditHistoryModule(): string {
   );
 }
 
+/** A reference to a name of the entity-history module; a capitalised one is a
+ *  type. */
+const historyRef = (n: string): string =>
+  (/^[A-Z]/.test(n) ? refType : ref)(tsNamed(NODE_MODULES.entityHistory, n));
+
 /** The per-aggregate `row → AuditEntry` mapper: one change per field that moved. */
 export function renderHistoryEntryMapper(
   payloads: readonly PayloadIR[],
@@ -173,8 +179,8 @@ export function renderHistoryEntryMapper(
 ): string {
   return historyMapper(payloads, agg, {
     head: `function ${historyMapperName(agg)}`,
-    returns: ": AuditEntry",
-    name: (n) => n,
+    returns: `: ${TT.AuditEntry}`,
+    name: historyRef,
     result: (entry) => entry,
   });
 }
@@ -187,11 +193,10 @@ export function renderHistoryWire(
   payloads: readonly PayloadIR[],
   agg: EnrichedAggregateIR,
 ): string {
-  const history = (n: string) => tsNamed(NODE_MODULES.entityHistory, n);
   return historyMapper(payloads, agg, {
     head: `export function ${historyWireName(agg)}`,
     returns: "",
-    name: (n) => (/^[A-Z]/.test(n) ? refType(history(n)) : ref(history(n))),
+    name: historyRef,
     result: (entry) => `${ref(tsNamed(NODE_MODULES.wire, "wire"))}(${entry})`,
   });
 }
@@ -258,18 +263,16 @@ export function historySelectStatement(
   context: string,
   agg: EnrichedAggregateIR,
   usingMikro: boolean,
-  /** The spellings of the drizzle schema namespace and the `and` / `eq`
-   *  operators in the importing module — the store read names them. */
-  refs: { schema: string; and: string; eq: string },
 ): string[] {
-  const entries = historySource(agg) === "audit-entries";
-  const typed = entries ? ": AuditHistoryRow[]" : "";
-  // The routes module imports the names of the `audit_records` read by hand.
+  const typed =
+    historySource(agg) === "audit-entries" ? `: ${historyRef("AuditHistoryRow")}[]` : "";
   const [first, ...rest] = historyRowsExpr(context, agg, usingMikro, {
-    ...(entries ? refs : { and: "and", eq: "eq", schema: "schema" }),
+    schema: T.schema,
+    and: T.and,
+    eq: T.eq,
+    rows: historyRowsOf("audit"),
     db: "db",
     id: "id",
-    rows: HISTORY_ROWS_OF.audit,
   });
   return [`const __rows${typed} = ${first}`, ...rest];
 }

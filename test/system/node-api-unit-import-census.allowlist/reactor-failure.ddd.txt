@@ -1,0 +1,5 @@
+reactor-failure.ddd d/desk-api/routes.ts host-schema host/schema
+reactor-failure.ddd d/desk-api/routes.ts repository desk/survey.repository
+reactor-failure.ddd d/desk-api/routes.ts repository desk/ticket.repository
+reactor-failure.ddd d/desk-api/survey.routes.ts repository desk/survey.repository
+reactor-failure.ddd d/desk-api/ticket.routes.ts repository desk/ticket.repository
