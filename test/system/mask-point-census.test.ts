@@ -167,7 +167,7 @@ const RENDERERS: Readonly<Record<MaskPointKind, Readers | LiveRenderers | Waiver
     refusedOnFrozen: "read:eventStream@queryHandler",
   },
   deadLetter: {
-    live: ["src/generator/typescript/emit/schema.ts"],
+    live: ["src/generator/typescript/emit/stored-event.ts"],
     refusedOnFrozen: "aggregate:builtin@context",
   },
   eventFrame: {
@@ -198,14 +198,14 @@ type StoredEventReader =
 
 /** Emitted code that reads a stored event: an event log's row (`rowToEvent`,
  *  `r.data`), an outbox row's `payload`, or a column of one. */
-const READS_STORED_EVENT = /\browToEvent\(|\brow\.payload\b|\.hiddenKeys\b/;
+const READS_STORED_EVENT = /\browToEvent\(|\brow\.payload\b|\beventPayloadMasks\(\{ events \}\)/;
 
 /** Every live emitter that reads a stored event.  The list may only shrink,
  *  towards one shared reader that answers a caller, beside the folds and the
  *  delivery. */
 const STORED_EVENT_READERS: Readonly<Record<string, StoredEventReader>> = {
   "src/generator/typescript/emit/mikroorm-event-sourced.ts": "folds",
-  "src/generator/typescript/emit/schema.ts": "answers",
+  "src/generator/typescript/emit/stored-event.ts": "answers",
   "src/generator/typescript/event-stream-read.ts": "answers",
   "src/generator/typescript/repository-eventsourced-builder.ts": "folds",
   "src/platform/hono/shared/workflow-builder.ts": "delivers",
