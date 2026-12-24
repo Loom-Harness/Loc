@@ -44,7 +44,6 @@ import type {
   PayloadIR,
   TypeIR,
   ValueObjectIR,
-  WireField,
 } from "../types/loom-ir.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { ruleParamRefs } from "../util/rule-params.js";
