@@ -42,6 +42,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { isRepoWriteName } from "../../../util/repository-contract.js";
+import { serviceOpReadRepos } from "../../plan/service-read-repos.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -52,11 +53,7 @@ import type {
   ParamIR,
   StmtIR,
 } from "../../types/loom-ir.js";
-import {
-  type AggregateOpResolver,
-  aggregateOpResolver,
-  classifyDomainServiceTier,
-} from "../../util/domain-service-tier.js";
+import { type AggregateOpResolver, aggregateOpResolver } from "../../util/domain-service-tier.js";
 import { walkStmtExprsDeep, walkStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { foreignRepositoryOwners } from "./shared.js";
@@ -316,10 +313,11 @@ function checkCrossContextRepoReads(
  *  infrastructure).  The closest analog is the UI mutating-command gate
  *  (`ui-checks.ts` `checkMissingEffectMarker`). */
 function checkInfraCallsFromAggregates(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
-  // Only a call into a service with a reading operation is gated.
+  // Only a call into a service with a reading operation is gated: one that
+  // reads itself, or calls a service operation that does.
   const nonPure = new Set<string>();
   for (const svc of ctx.domainServices) {
-    if (svc.operations.some((op) => classifyDomainServiceTier(op) !== "pure")) {
+    if (svc.operations.some((op) => serviceOpReadRepos(ctx, svc.name, op.name).length > 0)) {
       nonPure.add(svc.name);
     }
   }

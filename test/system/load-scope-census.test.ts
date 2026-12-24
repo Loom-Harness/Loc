@@ -1,12 +1,12 @@
 // Load-scope census: the row scope a body's by-id load reads through is ONE
 // plan fact, `byIdLoadScope` (`src/ir/plan/load-scope.ts`).
 //
-// A query handler's `let o = Repo.get(id)` reads through the read scope, as the
-// derived by-id route does; a body that may write loads through the write
-// scope.  The Hono workflow-statement target renders every handler, workflow
+// A `let o = Repo.get(id)` whose row the body only reads goes through the read
+// scope, as the derived by-id route does; one whose row the body changes goes
+// through the write scope.  The Hono workflow-statement target renders every handler, workflow
 // and reaction body, so each of its construction sites hands it the scope the
 // plan answers for that body — never a literal, which is a body choosing its
-// own scope.  A site that passes `"write"` for a query handler answers 404 for
+// own scope.  A site that passes `"write"` for a row the body reads answers 404 for
 // a row the derived route serves (`policy-row-rules-scaffolded`).
 
 import * as fs from "node:fs";
@@ -88,7 +88,7 @@ describe("load-scope census: a body's by-id load scope comes from byIdLoadScope"
     );
     expect(
       offenders,
-      "pass `byIdLoadScope(<body kind>)` (src/ir/plan/load-scope.ts) as the target's load scope",
+      "pass `byIdLoadScope(<body>, ctx)` (src/ir/plan/load-scope.ts) as the target's load scope",
     ).toEqual([]);
   });
 });

@@ -110,10 +110,10 @@ describe("node folded projection — a value-object row field", () => {
         // `st` at all.
         expect(wire).not.toMatch(/\.\.\.r(ow)?\b/);
         // Both routes project through the wire function, not just the by-key one.
-        expect(files.get("d/a/routes.ts")!).toContain("result.map(orderBoardWire)");
-        expect(files.get("d/c/dispatch.ts")!).toContain(
-          "return orderBoardWire(result) as unknown;",
+        expect(files.get("d/a/routes.ts")!).toContain(
+          "wireList(result.map((e) => orderBoardWire(e)))",
         );
+        expect(files.get("d/c/dispatch.ts")!).toContain("return orderBoardWire(result);");
       });
     });
   }
