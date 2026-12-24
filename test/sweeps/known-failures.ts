@@ -117,7 +117,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     error:
       /(?:routes|dispatch|services)\.ts:\d+ TS(?:2300|2339|2345|2349|2448|2451|2454|2554|7006|7022) /,
     cells: [
-      "lowered/plural.{Db,Events,HttpCtx,ParseIfMatch,Query,R,RecordDomainOperation,RequestLog}",
+      "lowered/plural.{Db,Events,ParseIfMatch,Query,R,RecordDomainOperation,RequestLog}",
       "lowered/plural.{Result,Tx,V}",
     ],
   },
