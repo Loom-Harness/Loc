@@ -66,6 +66,16 @@ export const messages = {
     `'${p.type}' binds to page state via 'bind:', not 'value:'. Did you mean 'bind: …'? With 'value:' the input renders uncontrolled and the state never wires up.`,
 
   // src/language/validators/deployable.ts
+  "loom.ui-several-frameworks": (p: {
+    uiName: unknown;
+    host: unknown;
+    fw: unknown;
+    other: unknown;
+    otherFw: unknown;
+  }) =>
+    `ui '${p.uiName}' is mounted by '${p.host}' as ${p.fw} and by '${p.other}' as ${p.otherFw}. ` +
+    `A ui renders in one framework: declare a second ui for '${p.other}'. ` +
+    `A component declared outside both is shared.`,
   "loom.ui-framework-unhostable": (p: {
     name: unknown;
     platform: unknown;

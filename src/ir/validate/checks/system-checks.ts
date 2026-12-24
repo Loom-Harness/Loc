@@ -63,6 +63,7 @@ export {
 } from "./system-compose-channel-checks.js";
 export {
   validateAuthUiFramework,
+  validateUiOneFramework,
   validateComponentChildrenSupport,
   validateCurrentUserNeedsAuthUi,
   validateFlutterActionBodies,

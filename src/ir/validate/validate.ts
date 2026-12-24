@@ -168,6 +168,7 @@ import {
   validateSystem,
   validateTenancyFilterBypass,
   validateUiBodyStatementKinds,
+  validateUiOneFramework,
   validateUiProjectionReadFramework,
   validateUiRealtimeSupport,
   validateUiThisUnbound,
@@ -361,6 +362,7 @@ export function validateLoomModel(
     validateReservedSurfaces(sys, diags);
     validateReactIdReferences(sys, diags);
     validateAuthUiFramework(sys, diags);
+    validateUiOneFramework(sys, diags);
     validateCurrentUserNeedsAuthUi(sys, diags);
     // UI ↔ backend wiring: a frontend is generated against the ONE backend in
     // `targets:`, so a ui whose api handles fan out across several is refused

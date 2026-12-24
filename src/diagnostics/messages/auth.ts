@@ -138,6 +138,10 @@ export const messages = {
   "loom.currentuser-not-in-request-scope": (p: { location: unknown }) =>
     `currentUser is only available in per-request handlers (operations, workflows, repository find where filters). ` +
     `Found in ${p.location}; remove the reference or move the logic into a per-request body.`,
+  "loom.currentuser-not-in-request-scope#function": (p: { name: unknown }) =>
+    `function '${p.name}' reads currentUser, but a function computes from its parameters only. ` +
+    `For a gate, declare a named policy: \`policy ${p.name}(…): bool = …\` in the context. ` +
+    `Otherwise pass the value in as a parameter.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/types.ts

@@ -21,6 +21,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.ui-find-call-arity": "15-ui-pages-structure.md#queryview--page-parameters",
   "loom.ui-body-feature-unsupported": "15-ui-pages-structure.md#state--derived--action",
   "loom.ui-page-route-collision": "15-ui-pages-structure.md#page--route-title-body",
+  "loom.ui-several-frameworks": "15-ui-pages-structure.md#ui-block--deployable-binding",
   "loom.ui-framework-unhostable": "15-ui-pages-structure.md#ui-block--deployable-binding",
 
   // --- src/language/validators/ui.ts (M-T9.56 drain) -----------------------
