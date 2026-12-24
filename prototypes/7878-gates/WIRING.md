@@ -80,8 +80,8 @@ stays the same unless the row says otherwise.
 | W1c | The same for MikroORM | `emit/mikroorm-*`, `in-memory-run.ts`. The base readers need no change: they build rows through the shared hydrate | W1b, #8131 |
 | W1d | The gated functions take `work` in place of `(caller, db)`; ships `work.ts` | `gates-builder.ts` | W1c, step 10's first head |
 | W2 | One restricted-imports module | done, waits for a train | #8154 |
-| W3 | One function that spells the caller: `callerScope`, `entryCaller` in `caller-scope.ts`. Which tenant is in use moves into the tenancy plan as step 5's first commit | done, waits for a train | #8179 |
-| W4a | The statement target: gates, `factory-let`, `op-call`, `repo-delete`, `saveBefore`; `ownCopies` uses `isOrder`. **Fixes #8109** | `workflow-builder.ts` | W1b, W1c, W3, the #8111 fix, step 4, and the lanes before it on these files |
+| W3 | Dropped. ARCHB10's generated `platform/auth/callers.ts` makes the caller and its tenant; W4 uses `work.caller` | | |
+| W4a | The statement target: gates, `factory-let`, `op-call`, `repo-delete`, `saveBefore`; `ownCopies` uses `isOrder`. **Fixes #8109** | `workflow-builder.ts` | W1b, W1c, the #8111 fix, step 4, and the lanes before it on these files |
 | W4b | The save lines of the four handler and route emitters | `workflow-builder.ts`, `explicit-handlers-builder.ts` | W4a. The audit row a handler inserts after `save` belongs to step 4; converting before it would do those lines twice |
 | W5 | Derived routes, if any are left | `routes-builder.ts` | W4, the dead-routes removal |
 | W6 | Hand-written handlers get `work` and the read-only row. **Breaks them once** (owner, decision 5), in one train with change A's exits; fixes #8101 | `hatch-wrapper.ts`, the stub, `docs/extern.md` | W4, A1 |
@@ -133,6 +133,6 @@ A1's head lands first and settles what a hand-written handler answers (`hatchRes
 ## Settled with ARCHB0 (23 December)
 
 1. W1 leaves the repository constructor alone. Step 10 adds the scope; few places open a repository.
-2. ARCHB9 takes the caller value (W3); step 10 uses it.
+2. The caller value is step 10's (`platform/auth/callers.ts`); W3, which was to make it, is dropped.
 3. Splitting a body from its entry comes before W8 (W7b), so that W8 claims nothing that is not true yet.
 4. The merged values of a patch are rendered by one helper, for the gate and for the domain method.
