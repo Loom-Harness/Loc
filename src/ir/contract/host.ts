@@ -11,7 +11,7 @@
 
 import { noticeType } from "../../util/read-model-notice.js";
 import { isLivePlatform } from "../enrich/builtin-hosting.js";
-import { MAX_UPLOAD_BYTES } from "../plan/body-limit.js";
+import { DEFAULT_UPLOAD_LIMIT } from "../plan/body-limit.js";
 import { announcedReadModels } from "../plan/read-model-notices.js";
 import type { DeployableIR, SystemIR, ThemeIR } from "../types/loom-ir.js";
 import { sourceLocaleOf } from "../types/loom-ir.js";
@@ -86,7 +86,7 @@ export function buildFrontendHost(sys: SystemIR, deployable: DeployableIR): Fron
     sourceLocale: sourceLocaleOf(sys),
     ...(target ? { target: { name: target.name, port: target.port } } : {}),
     ...(isLivePlatform((target ?? deployable).platform)
-      ? { maxUploadBytes: MAX_UPLOAD_BYTES }
+      ? { maxUploadBytes: DEFAULT_UPLOAD_LIMIT }
       : {}),
     serves: [...(target ?? deployable).serves],
     contexts: contexts.map((c) => c.name),

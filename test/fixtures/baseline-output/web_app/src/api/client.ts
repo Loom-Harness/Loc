@@ -1,6 +1,6 @@
 // The API client.  Model-dependent switches (session cookie, locale header,
 // hard-delete) come from `client.params.ts`.
-import { API_BASE_URL } from "./config";
+import { API_BASE_URL, MAX_UPLOAD_BYTES } from "./config";
 import { getLogger } from "../logger";
 import { HAS_AUTH_UI, localeHeader } from "./client.params";
 
@@ -134,10 +134,20 @@ async function requestWithRefresh(path: string, init?: RequestInit): Promise<unk
 }
 const request = HAS_AUTH_UI ? requestWithRefresh : rawFetch;
 
+const fileTooLarge = (detail: string): ApiError =>
+  new ApiError(413, detail, { status: 413, code: "problem.content-too-large", detail });
+
 // Multipart upload variant of `rawFetch`.  Sends a `FormData` body and,
 // crucially, does NOT set `content-type` — the browser adds it with the
-// generated multipart boundary.  Returns the parsed JSON (a `FileRef`).
+// generated multipart boundary.  Returns the parsed JSON (a `FileRef`).  A file
+// over the server's limit is refused before it is sent.
 async function rawUpload(path: string, form: FormData): Promise<unknown> {
+  for (const file of form.values()) {
+    if (MAX_UPLOAD_BYTES !== undefined && file instanceof File && file.size > MAX_UPLOAD_BYTES) {
+      const limit = Number((MAX_UPLOAD_BYTES / 1048576).toFixed(1));
+      throw fileTooLarge(`This file is larger than ${limit} MB, the most you can upload.`);
+    }
+  }
   const startedAt =
     typeof performance !== "undefined" ? performance.now() : Date.now();
   log.debug(`-> POST ${path} (multipart)`);
@@ -157,7 +167,10 @@ async function rawUpload(path: string, form: FormData): Promise<unknown> {
       startedAt,
   );
   if (!response.ok) {
-    const message = problemMessage(body, response.statusText);
+    // A proxy in front answers its own 413, with no sentence for the reader.
+    const fallback =
+      response.status === 413 ? "This file is too large to upload." : response.statusText;
+    const message = problemMessage(body, fallback);
     log.warn(`<- ${response.status} POST ${path} (${durationMs}ms): ${message}`);
     throw new ApiError(response.status, message, body);
   }

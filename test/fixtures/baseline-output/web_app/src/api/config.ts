@@ -10,11 +10,22 @@
 //   3. the generation-time default (`config.params.ts`) — `/api`, RELATIVE, so
 //      the bundle is same-origin by default: one host fronts both `/` and
 //      `/api` (the k8s Ingress split, or a reverse proxy), no CORS.
-import { DEFAULT_API_BASE } from "./config.params";
+import { DEFAULT_API_BASE, DEFAULT_MAX_UPLOAD_BYTES } from "./config.params";
 
 const fromWindow =
   typeof window !== "undefined"
     ? (window as { __APP_API_BASE__?: string }).__APP_API_BASE__
     : undefined;
-const fromEnv = (import.meta as { env?: { VITE_API_BASE_URL?: string } }).env?.VITE_API_BASE_URL;
+const env = (
+  import.meta as { env?: { VITE_API_BASE_URL?: string; VITE_MAX_UPLOAD_BYTES?: string } }
+).env;
+const fromEnv = env?.VITE_API_BASE_URL;
 export const API_BASE_URL: string = fromWindow ?? fromEnv ?? DEFAULT_API_BASE;
+
+// The largest file the server accepts, so a larger one is refused before it is
+// sent; undefined where the server has no limit of its own.  A server whose
+// `MAX_UPLOAD_BYTES` is changed needs a bundle built with the same number in
+// `VITE_MAX_UPLOAD_BYTES`.
+export const MAX_UPLOAD_BYTES: number | undefined = env?.VITE_MAX_UPLOAD_BYTES
+  ? Number(env.VITE_MAX_UPLOAD_BYTES)
+  : DEFAULT_MAX_UPLOAD_BYTES;

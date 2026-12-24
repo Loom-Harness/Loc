@@ -100,7 +100,7 @@ describe("the refusal of the emitted limitBody", () => {
   it.each([
     [100, "100 bytes"],
     [1.5 * 1024 * 1024, "1.5 MB"],
-    [MAX_UPLOAD_BYTES, "25 MB"],
+    [DEFAULT_UPLOAD_LIMIT, "25 MB"],
   ])("names a limit of %d as a person reads it", async (max, said) => {
     const a = new Hono();
     a.use(
