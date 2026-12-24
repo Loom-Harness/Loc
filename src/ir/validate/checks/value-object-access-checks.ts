@@ -22,9 +22,9 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { createInputFields } from "../../enrich/wire-projection.js";
 import type {
+  DeclaredSystemIR,
   EnrichedBoundedContextIR,
   EnrichedLoomModel,
-  SystemIR,
   TypeIR,
 } from "../../types/loom-ir.js";
 import { apiResourceBindings, servedContextsFor } from "../../util/api-resource-binding.js";
@@ -58,10 +58,10 @@ function clientInputs(ctx: EnrichedBoundedContextIR): { at: string; type: TypeIR
 }
 
 export function validateValueObjectAccess(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
-  for (const sys of loom.systems) checkSystem(sys as SystemIR, diags);
+  for (const sys of loom.systems) checkSystem(sys, diags);
 }
 
-function checkSystem(sys: SystemIR, diags: LoomDiagnostic[]): void {
+function checkSystem(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const contexts = sys.subdomains.flatMap((s) => s.contexts) as EnrichedBoundedContextIR[];
   const hidden = (ctx: EnrichedBoundedContextIR, t: TypeIR) =>
     reachesHiddenValueObjectField(

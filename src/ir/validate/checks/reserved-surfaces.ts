@@ -34,7 +34,7 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import type { SystemIR } from "../../types/loom-ir.js";
+import type { DeclaredSystemIR } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 /** One parse-but-no-emit surface.  `probe` returns the declared spelling of the
@@ -49,7 +49,7 @@ export interface ReservedSurface {
   readonly consequence: string;
   /** Every declaration in `sys` that spells the clause, as
    *  `{ source, spelling }` pairs. */
-  readonly probe: (sys: SystemIR) => { source: string; spelling: string }[];
+  readonly probe: (sys: DeclaredSystemIR) => { source: string; spelling: string }[];
 }
 
 export const RESERVED_SURFACES: readonly ReservedSurface[] = [
@@ -112,7 +112,9 @@ export const RESERVED_SURFACES: readonly ReservedSurface[] = [
   },
 ];
 
-function connectionSpelling(c: NonNullable<SystemIR["storages"][number]["connection"]>): string {
+function connectionSpelling(
+  c: NonNullable<DeclaredSystemIR["storages"][number]["connection"]>,
+): string {
   switch (c.kind) {
     case "service":
       return `service(${c.service})`;
@@ -127,7 +129,7 @@ function connectionSpelling(c: NonNullable<SystemIR["storages"][number]["connect
 
 /** Refuse once per (surface, declaration) every reserved clause the system
  *  spells.  Registry-driven so a new inert surface is one row, not a gate. */
-export function validateReservedSurfaces(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateReservedSurfaces(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const surface of RESERVED_SURFACES) {
     for (const hit of surface.probe(sys)) {
       diags.push({

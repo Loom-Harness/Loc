@@ -1,10 +1,10 @@
 import type {
   AggregateIR,
   BoundedContextIR,
+  DeclaredSystemIR,
   LoomModel,
   ProvSite,
   StmtIR,
-  SystemIR,
   TypeIR,
 } from "../ir/types/loom-ir.js";
 import { hasAnyProvSite, stmtHasProv } from "../ir/util/prov-id.js";
@@ -47,7 +47,7 @@ export interface SnapshotEntry {
 
 /** Build the snapshot document for one system. */
 export function buildLoomSnap(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   envelope: { captureId: string; commitHash: string; capturedAt: string },
 ): LoomSnapDoc {
   const doc: LoomSnapDoc = {

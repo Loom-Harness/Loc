@@ -13,16 +13,27 @@ system TenantSource {
     tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader) }
     permissions { membersManage }
     sensitivity { pii }
-    context People has handlers {
+    context Directory has handlers {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
 
-      aggregate Note is tenantOwned, optimisticallyConcurrent has crud {
+
+      seed default raw {
+        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+      }
+
+      policy {
+        write Org requires currentUser.tenantId == "root"
+      }
+    }
+    context People has handlers, multitenancy {
+      aggregate Note is optimisticallyConcurrent has crud {
         text: string
         observe onCreate { emit NoteTouched { note: id } }
       }
-      event NoteTouched is tenantOwned { note: Note id }
+      event NoteTouched { note: Note id }
       // A folded row carries its tenant and is read through the same floor as
       // the rows it was folded from.
       projection NoteTouches keyed by note {
@@ -32,28 +43,23 @@ system TenantSource {
       }
 
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member is tenantOwned, optimisticallyConcurrent { }
+      aggregate Member is optimisticallyConcurrent { }
 
 
       seed default raw {
-        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
-        Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
         Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "ann", role: "admin", name: "Ann", status: "active" }
         Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000b2", user: "gil", role: "admin", name: "Gil", status: "active" }
-      }
-
-      policy {
-        write Org requires currentUser.tenantId == "root"
       }
     }
   }
   api PeopleApi has routes(of: Core)
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource state { for: People, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [People]
-    dataSources: [state]
+    contexts: [Directory, People]
+    dataSources: [directoryState, state]
     serves: PeopleApi
     port: 4000
     auth: required

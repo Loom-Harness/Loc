@@ -35,10 +35,10 @@ import { sharesStorage } from "../../plan/gathered-read.js";
 import type {
   AggregateIR,
   BoundedContextIR,
+  DeclaredSystemIR,
   EnrichedAggregateIR,
   EnrichedLoomModel,
   ExprIR,
-  SystemIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
 import { inAppExists } from "../../util/in-app-exists.js";
@@ -143,7 +143,7 @@ function testsRefMembership(e: ExprIR | undefined): boolean {
 /** Refuse a reference-collection membership at the query positions where a
  *  hosting deployable's facts say its renderer cannot spell it.  Dapper writes
  *  its own join-table SQL at every position, so it is judged at none. */
-function checkRefMembership(sys: SystemIR, diags: LoomDiagnostic[]): void {
+function checkRefMembership(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const contexts = sys.subdomains.flatMap((m) => m.contexts);
   const aggs = new Map(contexts.flatMap((c) => c.aggregates).map((a) => [a.name, a]));
   const reported = new Set<string>();
@@ -214,7 +214,7 @@ function checkRefMembership(sys: SystemIR, diags: LoomDiagnostic[]): void {
 function foreignLookup(
   ctx: BoundedContextIR,
   contexts: readonly BoundedContextIR[],
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
 ): (name: string) => AggregateIR | undefined {
   const hosts = sys.deployables.filter(
     (d) => d.targetName === undefined && d.contextNames.includes(ctx.name),
