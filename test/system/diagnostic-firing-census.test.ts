@@ -4880,6 +4880,16 @@ system S {
     "}",
 
   // A route reads an event off a public request body.
+  "loom.route-operation-duplicate": `
+system S {
+  subdomain A { context Ca has handlers { aggregate Foo has crud { name: string  operation settle() { name := "x" } } } }
+  api X has routes(of: A) {
+    route POST "/settle/{id}" send Ca.SettleFooCommand
+  }
+  storage pg { type: postgres }
+  resource caState { for: Ca, kind: state, use: pg }
+  deployable ab { platform: node contexts: [Ca] dataSources: [caState] serves: [X] port: 3001 }
+}`,
   "loom.route-param-undecodable": `
 system S {
   subdomain M { context C has handlers {
