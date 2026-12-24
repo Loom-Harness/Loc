@@ -40,6 +40,7 @@ export type RefKind =
   | "row" // the quantified row of an `exists <Agg> as <row> where …` (typed `entity{<Agg>}`)
   | "persisted" // `persisted` in a save-time precondition: the row as stored (typed `entity{<Agg>}`)
   | "command" // `command` in an `observe` body: the invocation the write runs in (`src/util/observe-ambient.ts`)
+  | "served" // `served` in a read observer's body: the row an answer serves (`src/util/observe-ambient.ts`)
   | "principal-copy" // `currentUser.copy` in an `observe` body: the copy of the caller, json or null
   | "unknown";
 
@@ -714,6 +715,8 @@ export type CallTarget =
         /** What the operation is called on its aggregate: `create`, `byId`, `delete`, the
          *  operation's own name, or the find's name (`all` for the list). */
         verb: string;
+        /** The workflow a `route` operand starts (`WorkflowForm { SalesApi.startShip }`). */
+        startsWorkflow?: string;
         /** What an explicit `route` answers: its handler's return type.  Absent on every other kind. */
         responseType?: TypeIR;
         /** The operation is NAMED, not called (`OperationForm { SalesApi.shipOrder }`): the form

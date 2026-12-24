@@ -18,6 +18,7 @@
 // the old behaviour); and Angular's dialog now carries an accessible name.
 
 import { describe, expect, it } from "vitest";
+import { forReferencePair } from "../_helpers/api-reads.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 
 const SYSTEM = (framework: string, pack: string, title: string): string => `
@@ -55,7 +56,7 @@ const SYSTEM = (framework: string, pack: string, title: string): string => `
 /** Everything emitted for the ui, joined — the op-modal module lives beside the
  *  page on React/Svelte and inside the component on Angular. */
 async function uiSource(framework: string, pack: string, title: string): Promise<string> {
-  const files = await generateSystemFiles(SYSTEM(framework, pack, title));
+  const files = await generateSystemFiles(forReferencePair(SYSTEM(framework, pack, title)));
   return [...files]
     .filter(([p]) => /\/(pages|routes)\//.test(p))
     .map(([, c]) => c)
