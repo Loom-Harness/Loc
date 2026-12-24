@@ -78,6 +78,7 @@ import {
   nodeGates,
   unguardedActs,
 } from "../_helpers/node-gate-sites.js";
+import { owedRefusals } from "../_helpers/node-refusals.js";
 import { droppedScopes, storeScopes } from "../_helpers/node-store-scopes.js";
 import type { Backend } from "../fixtures/corpus/backends.js";
 
@@ -1728,7 +1729,8 @@ export const isNodeVariant = (variant: VariantId): boolean =>
 
 /** The rules only a followed call can tell, over a node emission.  Empty when the
  *  app is sound: every act behind its gate (A), every handler running what it owes
- *  (B), every scoped store narrowed (O), no scope built and dropped (D). */
+ *  (B), every other refusal the plan decides (R), every scoped store narrowed (O),
+ *  no scope built and dropped (D). */
 export function nodeCallFindings(
   files: ReadonlyMap<string, string>,
   gates: readonly GateFact[],
@@ -1738,6 +1740,7 @@ export function nodeCallFindings(
     ...ungatedActs(files, gates).map((f) => `A ${f}`),
     ...handlerGaps(files, model).map((f) => `B ${f}`),
     ...nodeAppsOf(files).flatMap((app) => [
+      ...owedRefusals(app, model).map((f) => `R ${f}`),
       ...storeScopes(app).findings.map((f) => `O ${f}`),
       ...droppedScopes(app).map((f) => `D ${f}`),
     ]),

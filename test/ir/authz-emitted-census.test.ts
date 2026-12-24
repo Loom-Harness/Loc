@@ -528,8 +528,8 @@ describe("M-T9.41 sweeps C — every act behind its gate, every handler complete
           expect(
             nodeCallFindings(got.files, got.gates, got.emitted),
             `${c.key} × ${v.id}: A an act that runs without its gate, B a handler that leaves out ` +
-              "an act or a gate it owes, O a store that does not narrow to its scope, D a scope no " +
-              "query takes. Fix the emitter; there is no pin for these.",
+              "an act or a gate it owes, R another refusal the plan decides, O a store that does " +
+              "not narrow to its scope, D a scope no query takes. Fix the emitter; there is no pin for these.",
           ).toEqual([]);
         },
         TIMEOUT,
@@ -1142,6 +1142,78 @@ describe("M-T9.41 mutation proofs — the historical leaks re-seeded on EMITTED 
       },
       TIMEOUT,
     );
+  }
+});
+
+/** Refusals no handler's own gate list holds: each is a decision of its plan
+ *  function (`test/_helpers/node-refusals.ts`), so the census must miss it when
+ *  the one line that renders it goes. */
+const PLANNED_REFUSALS: readonly (readonly [
+  what: string,
+  key: string,
+  file: RegExp,
+  line: RegExp,
+])[] = [
+  [
+    "a concrete's gate on its base's list",
+    "inheritance-read-gates",
+    /vehicle\.routes\.ts$/,
+    /find all/,
+  ],
+  [
+    "the `requires` of a start an event triggers",
+    "system-gate",
+    /host\/workflows\.ts$/,
+    /Forbidden: /,
+  ],
+  [
+    "whose row a tenant block writes",
+    "cross-tenant-write",
+    /desk-api\/routes\.ts$/,
+    /tenantId\) !== /,
+  ],
+  [
+    "whether an event's tenant is a partner",
+    "tenant-links",
+    /directory\/dispatch\.ts$/,
+    /"Pinged"/,
+  ],
+  [
+    "the same, in an operation's save",
+    "tenant-links",
+    /bulletin\.repository\.ts$/,
+    /of pendingEvents\) if/,
+  ],
+  [
+    "whether the tenant entered is closed",
+    "tenant-closed",
+    /auth\/middleware\.ts$/,
+    /throw new ForbiddenError/,
+  ],
+];
+
+describe("mutation proofs — a refusal the plan decides, taken out of the emitted code (node)", () => {
+  for (const [what, key, path, line] of PLANNED_REFUSALS) {
+    for (const v of VARIANTS.filter((x) => isNodeVariant(x.id))) {
+      const c = caseOf(`corpus/${key}`);
+      if (!declared(c, v)) continue;
+      it(
+        `${v.id}: ${what}`,
+        async () => {
+          const got = await cell(c, v);
+          if ("refused" in got) return;
+          const [file] = [...got.files.keys()].filter((p) => path.test(p));
+          const lines = got.files.get(file!)!.split("\n");
+          const at = lines.findIndex((l) => line.test(l) && l.includes("ForbiddenError"));
+          expect(at, "nothing to take out").toBeGreaterThan(-1);
+          const without = new Map(got.files).set(file!, lines.filter((_, i) => i !== at).join("\n"));
+          const found = nodeCallFindings(without, got.gates, got.emitted);
+          expect(found.length, found.join("\n")).toBeGreaterThan(0);
+          expect(found.every((f) => f.startsWith("R "))).toBe(true);
+        },
+        TIMEOUT,
+      );
+    }
   }
 });
 
