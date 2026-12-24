@@ -803,7 +803,7 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     expect(repo).toMatch(/kind: "Customer"/);
     // Nullable shared columns are asserted non-null on hydrate (kind filter
     // guarantees presence) so the domain `_create` stays strictly typed.
-    expect(repo).toMatch(/Number\(root\.creditLimit!\)/);
+    expect(repo).toMatch(/Number\(customerRow\.creditLimit!\)/);
   });
 
   it("mounts the concrete routers, and the abstract base only as a read-only polymorphic read", async () => {

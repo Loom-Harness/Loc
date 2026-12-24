@@ -119,7 +119,7 @@ function holderNameOf(t: TypeIR | undefined): string | undefined {
   return cur?.kind === "entity" || cur?.kind === "valueobject" ? cur.name : undefined;
 }
 
-const withoutOrigin = (k: string, v: unknown): unknown => (k === "origin" ? undefined : v);
+export const withoutOrigin = (k: string, v: unknown): unknown => (k === "origin" ? undefined : v);
 
 /** The structural identity of an expression, source position aside. */
 export const exprKey = (e: ExprIR): string => JSON.stringify(e, withoutOrigin);

@@ -118,11 +118,9 @@ describe("node checksVersion census — emitted routes and saves", () => {
       const block = blocks.get(opId);
       const fn = dispatchFn(opId);
       if (!block || !fn) return false;
-      expect(block.includes('httpCtx.req.header("if-match")'), `${label} reads If-Match`).toBe(
-        wants,
-      );
+      expect(block.includes('c.req.header("if-match")'), `${label} reads If-Match`).toBe(wants);
       expect(
-        /parseIfMatch\(__cc\.ifMatch, \w+\.rowVersion\)/.test(fn) &&
+        /parseIfMatch\(concurrency\.ifMatch, \w+\.rowVersion\)/.test(fn) &&
           /!== \w+\.rowVersion\) throw new ConcurrencyError\(/.test(fn),
         `${label} refuses a stale tag`,
       ).toBe(wants);

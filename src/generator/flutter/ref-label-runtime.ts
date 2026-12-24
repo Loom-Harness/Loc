@@ -12,7 +12,7 @@ import { flutterHttpImport } from "./api-client.js";
 export const FLUTTER_REF_LABEL_PATH = "lib/ref_label.dart";
 
 /** The call-site marker a rendered page carries when it needs the widget. */
-export const FLUTTER_REF_LABEL_MARKER = "LoomRefLabel(";
+export const FLUTTER_REF_LABEL_MARKER = "RefLabel(";
 
 export function renderFlutterRefLabel(credentialed: boolean): string {
   return lines(
@@ -35,8 +35,8 @@ export function renderFlutterRefLabel(credentialed: boolean): string {
     "  return display is String && display.isNotEmpty ? display : null;",
     "});",
     "",
-    "class LoomRefLabel extends ConsumerWidget {",
-    "  const LoomRefLabel({super.key, required this.path, required this.fallback});",
+    "class RefLabel extends ConsumerWidget {",
+    "  const RefLabel({super.key, required this.path, required this.fallback});",
     "",
     "  final String path;",
     "  final Widget fallback;",

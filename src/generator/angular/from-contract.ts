@@ -439,7 +439,7 @@ export function generateAngularFromContract(
   // Walk context shared across every page: the walker model (the aggregates,
   // workflows and their type scopes the ui reaches) + the ui's api params
   // power the shared walker's api-hook detection (`<handle>.<Agg>.all` →
-  // `useAll<Agg>s`) and form/IdLink resolution.  Mirrors the React/Vue/Svelte
+  // `use<Agg>Lists`) and form/IdLink resolution.  Mirrors the React/Vue/Svelte
   // generators' assembly.
   const walkerModel = walkerModelOfContract(contract, contextNames);
   const aggregatesByName: AggregateNames = new Set(walkerModel.aggregates.keys());

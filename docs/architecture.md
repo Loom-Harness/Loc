@@ -246,22 +246,22 @@ are validated at parse-validate time:
 - `all` is a known operation (the aggregate's implicit list read).
 
 The walker auto-injects React Query hooks at page top following
-a published naming rule:
+a published naming rule (a local the page already uses is numbered, `orders2`):
 
 | DSL body ref | Generated hook | Local var |
 |---|---|---|
-| `<agg>.all` | `useAll<Plural>()` | `<aggCamel>All` |
-| `<agg>.byId(x)` | `use<Single>ById(x)` | `<aggCamel>ById` |
-| `<agg>.create` | `useCreate<Single>()` | `<aggCamel>Create` |
-| `<agg>.<finder>` | `use<Finder><Single>(args)` | `<aggCamel><Finder>` |
+| `<agg>.all` | `useAll<Plural>()` | `<plural>` |
+| `<agg>.byId(x)` | `use<Single>ById(x)` | `<agg>` |
+| `<agg>.create` | `useCreate<Single>()` | `create<Single>` |
+| `<agg>.<finder>` | `use<Finder><Single>(args)` | `<finder><Single>` (`orderByStatus` for a `by…` finder) |
 
 So `Sales.Customer.all.data` becomes:
 
 ```tsx
-import { useAllCustomers } from "../api/customer";
+import { useCustomerList } from "../api/customer";
 
-const customerAll = useAllCustomers();
-// ... customerAll.data ...
+const customers = useCustomerList();
+// ... customers.data ...
 ```
 
 User can read the generated file and trace any DSL ref to its

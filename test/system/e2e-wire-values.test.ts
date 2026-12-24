@@ -15,7 +15,7 @@
 //     and, keyed off the DECLARED type, dropped the coercion entirely wherever
 //     the member was placeholder-typed (which, inside an e2e body, is
 //     everywhere);
-//  3. an inline api call as a receiver rendered `await __get(…).placedAt`,
+//  3. an inline api call as a receiver rendered `await get(…).placedAt`,
 //     which reads the member off the PROMISE (`undefined`) and leaves the
 //     request in flight — the assertion compares undefined and the late
 //     response lands after the case's database has closed;
@@ -74,32 +74,32 @@ describe("e2e renderer — wire forms, not domain idioms", () => {
 
   it("numifies a converted wire value instead of calling a Decimal method", async () => {
     const src = await spec();
-    expect(src).toContain("__num(read.total)");
+    expect(src).toContain("toNumber(read.total)");
     expect(src).not.toContain(".toNumber()");
     // The helper it references must actually be emitted into the suite.
-    expect(src).toContain("function __num(");
+    expect(src).toContain("function toNumber(");
   });
 
   it("parenthesizes an awaited call before a member access", async () => {
     const src = await spec();
-    expect(src).toMatch(/expect\(\(await __get\(`[^`]+`\)\)\.code\)/);
+    expect(src).toMatch(/expect\(\(await get\(`[^`]+`\)\)\.code\)/);
     // `await x.code` reads `.code` off the promise — never emit it again.
-    expect(src).not.toMatch(/expect\(await __get\(`[^`]+`\)\.code\)/);
+    expect(src).not.toMatch(/expect\(await get\(`[^`]+`\)\.code\)/);
   });
 
   it("dispatches `contains` on an untyped receiver through the helper", async () => {
     const src = await spec();
-    expect(src).toContain("__contains(String(read.placedAt), ");
+    expect(src).toContain("contains(String(read.placedAt), ");
     expect(src).not.toContain(".contains(");
-    expect(src).toContain("function __contains(");
+    expect(src).toContain("function contains(");
   });
 
   it("emits no helper the body does not use", async () => {
-    // The helpers are usage-derived (`body.includes("__x(")`) — the same
+    // The helpers are usage-derived (`body.includes("item(")`) — the same
     // derive-don't-stamp rule the rest of the emitters follow, and what keeps
     // `test:biome-gen` from flagging a dead symbol.
     const src = await spec();
-    expect(src).not.toContain("function __instant(");
-    expect(src).not.toContain("function __delete(");
+    expect(src).not.toContain("function instant(");
+    expect(src).not.toContain("function remove(");
   });
 });

@@ -34,6 +34,7 @@ import {
   SCHEMA_NAMES,
 } from "../generator/_symbols/plan.js";
 import { accessRecord, switchLeavesHomeOrg } from "../ir/plan/access-record.js";
+import { contractComponents } from "../ir/plan/contract-components.js";
 import { createRequestRecord } from "../ir/plan/create-request.js";
 import { createRequestRequiredNames } from "../ir/plan/create-request-required.js";
 import { mountedSurfaceView, servesDerivedRoute } from "../ir/plan/derived-surface.js";
@@ -358,7 +359,9 @@ interface Used {
   audit: boolean;
   /** The reference of a live backend says what its server does: an absent named
    *  value is `$ref` or `null` (`docs/decisions/D-ABSENCE-MODEL.md`), and
-   *  money is a `decimal` string.  A frozen backend's reference is unchanged. */
+   *  money is a `decimal` string; a request record's defaults are filled by the
+   *  server, and a union is answered at the route's declared status.  A frozen
+   *  backend's reference is unchanged. */
   live: boolean;
   /** The deployable's server refuses a `guid` input that is no uuid, and says
    *  `format: uuid` for it (a frozen backend does neither). */
@@ -393,6 +396,8 @@ const json = (schema: Schema) => ({ "application/json": { schema } });
 interface Document {
   paths: Record<string, Record<string, Schema>>;
   schemas: Map<string, Schema>;
+  /** The names a component the model does not declare may take. */
+  generated: ReadonlySet<string>;
   used: Used;
 }
 
@@ -402,9 +407,18 @@ function addOperation(doc: Document, path: string, method: string, op: Schema): 
   doc.paths[path] = item;
 }
 
+/** Publish a component the model does not declare.  Its name is one the plan
+ *  lists (`contractComponents`): the validator keeps the model's own value
+ *  objects and enums off that list, so a component is never replaced. */
+function publish(doc: Document, name: string, schema: Schema): void {
+  if (!doc.generated.has(name))
+    throw new Error(`internal: the contract publishes '${name}', which contractComponents omits`);
+  doc.schemas.set(name, schema);
+}
+
 /** The paged carrier of a list: its items and the paging counters. */
 function pagedSchema(paged: { arg: TypeIR; name: string }, doc: Document): void {
-  doc.schemas.set(paged.name, {
+  publish(doc, paged.name, {
     type: "object",
     properties: {
       items: { type: "array", items: schemaFor(paged.arg, "response", doc.used) },
@@ -448,12 +462,12 @@ function unionResponses(
   doc: Document,
 ): Record<string, Schema> {
   const split = opUnionResponses(t.variants, doc.used.ctx);
-  doc.schemas.set(split.successName, unionSchema(split.success, doc.used));
+  publish(doc, split.successName, unionSchema(split.success, doc.used));
   const out: Record<string, Schema> = {
     200: { description: "OK", content: json(ref(split.successName)) },
   };
   for (const arm of split.errors) {
-    doc.schemas.set(arm.problemName, {
+    publish(doc, arm.problemName, {
       allOf: [
         ref("ProblemDetails"),
         objectSchema(
@@ -482,8 +496,8 @@ function unionResponses(
 function successResponse(op: ApiOperationIR, doc: Document): Record<string, Schema> {
   const status = successStatus(op);
   if (op.kind === "create") {
-    const name = `Create${op.aggregate}Response`;
-    doc.schemas.set(name, {
+    const name = SCHEMA_NAMES.createResponse(op.aggregate);
+    publish(doc, name, {
       type: "object",
       properties: { id: { type: "string" } },
       required: ["id"],
@@ -572,7 +586,7 @@ function requestBody(
       return !!f && !f.optional && f.type.kind !== "optional";
     };
   }
-  doc.schemas.set(name, objectSchema(fields, required, "request", doc.used));
+  publish(doc, name, objectSchema(fields, required, "request", doc.used));
   return {
     content: json(ref(name)),
     ...(commandBodyOptional(fields) ? { required: false } : { required: true }),
@@ -621,8 +635,8 @@ function polymorphicRead(
 ): void {
   const read = routedPolymorphicRead(base, ctx);
   if (!read) return;
-  const name = `${base.name}Response`;
-  doc.schemas.set(name, {
+  const name = SCHEMA_NAMES.response(base.name);
+  publish(doc, name, {
     oneOf: read.variants.map((v) => {
       doc.used.entities.add(v.aggregate);
       return {
@@ -649,7 +663,7 @@ function polymorphicRead(
       arg: { kind: "entity", name: base.name, declKind: "aggregate" } as TypeIR,
       name: SCHEMA_NAMES.paged(base.name),
     };
-    doc.schemas.set(paged.name, {
+    publish(doc, paged.name, {
       type: "object",
       properties: {
         items: { type: "array", items: ref(name) },
@@ -719,6 +733,10 @@ function explicitRoutes(
       const h = routed.handler;
       const paged = routedPagedRun(h);
       const slots = routedParamBindings(route, h, ctx).flatMap((b) => b.slots);
+      // A defaulted field may be left out where the server fills it (a frozen
+      // backend requires it).
+      const mustSend = (s: (typeof slots)[number]): boolean =>
+        s.type.kind !== "optional" && !(doc.used.live && s.default);
       // A parameter is named by its wire name; the raw body and a form's
       // fields and parts are the request body.
       const parameters: Schema[] = slots
@@ -726,7 +744,7 @@ function explicitRoutes(
         .map((s) => ({
           name: s.wire,
           in: s.source,
-          required: s.source === "path" || s.type.kind !== "optional",
+          required: s.source === "path" || mustSend(s),
           schema: schemaFor(s.type, "query", doc.used),
         }));
       if (paged) {
@@ -764,8 +782,9 @@ function explicitRoutes(
               ? new Set(createRequestRequiredNames(ctx.payloads, slot.aggregate))
               : request.patched
                 ? new Set<string>()
-                : new Set(body.filter((b) => b.type.kind !== "optional").map((b) => b.name));
-          doc.schemas.set(
+                : new Set(body.filter(mustSend).map((b) => b.name));
+          publish(
+            doc,
             name,
             objectSchema(body, (n) => required.has(n), "request", doc.used),
           );
@@ -780,7 +799,7 @@ function explicitRoutes(
           content: json(
             objectSchema(
               body,
-              (n) => body.some((b) => b.name === n && b.type.kind !== "optional"),
+              (n) => body.some((b) => b.name === n && mustSend(b)),
               "request",
               doc.used,
             ),
@@ -797,7 +816,7 @@ function explicitRoutes(
             s.source === "part" && bytesType(s.type.kind === "optional" ? s.type.inner : s.type)
               ? { type: "string", format: "binary" }
               : schemaFor(s.type, "query", doc.used);
-        const required = parts.filter((s) => s.type.kind !== "optional").map((s) => s.wire);
+        const required = parts.filter(mustSend).map((s) => s.wire);
         operation.requestBody = {
           required: true,
           content: {
@@ -824,8 +843,8 @@ function explicitRoutes(
       // declares for the route (`routeSuccess`), as the served route answers it.
       const success = routeSuccess(api, route, h);
       if (success.body === "id-object" && success.idOf) {
-        const name = `Create${success.idOf}Response`;
-        doc.schemas.set(name, {
+        const name = SCHEMA_NAMES.createResponse(success.idOf);
+        publish(doc, name, {
           type: "object",
           properties: { id: { type: "string" } },
           required: ["id"],
@@ -835,6 +854,19 @@ function explicitRoutes(
           description: success.status === 201 ? "Created" : "OK",
           content: json(ref(name)),
         };
+      }
+      // A declared 201 moves the success answer there.  A paged read has one
+      // status, and a frozen backend answers a union at 200.
+      if (
+        success.status === 201 &&
+        success.body !== "id-object" &&
+        !paged &&
+        (h.returnType?.kind !== "union" || doc.used.live)
+      ) {
+        const { content } = (responses[200] ?? {}) as Schema;
+        delete responses[200];
+        delete responses[204];
+        responses[201] = { description: "Created", ...(content ? { content } : {}) };
       }
       const reply = routeReplyPlan(route, h, ctx);
       if (reply) {
@@ -887,7 +919,8 @@ function workflowRoutes(
     if (workflowEmitsCommandRoute(wf) && servesDerivedRoute(ctx, "post", runPath)) {
       const name = reqName({ kind: "workflow", workflow: wf.name });
       const request = workflowRequestParams(wf, ctx);
-      doc.schemas.set(
+      publish(
+        doc,
         name,
         objectSchema(
           request,
@@ -957,8 +990,8 @@ function projectionRoutes(ctx: EnrichedBoundedContextIR, doc: Document): void {
     const T = upperFirst(p.name);
     if (isMaterializedProjection(p)) {
       const row = rowSchema(p.wireShape ?? [], doc);
-      doc.schemas.set(`${T}Response`, row);
-      doc.schemas.set(SCHEMA_NAMES.listResponse(p.name), {
+      publish(doc, SCHEMA_NAMES.response(T), row);
+      publish(doc, SCHEMA_NAMES.listResponse(p.name), {
         type: "array",
         items: ref(`${T}Response`),
       });
@@ -989,10 +1022,10 @@ function projectionRoutes(ctx: EnrichedBoundedContextIR, doc: Document): void {
       // A whole-table aggregation answers its one row; any other read a list of rows.
       // The schemas stand even where an explicit route owns the slot: the
       // handler behind it answers the same rows.
-      if (wholeTableAggregates(p)) doc.schemas.set(`${T}Response`, row);
+      if (wholeTableAggregates(p)) publish(doc, SCHEMA_NAMES.response(T), row);
       else {
-        doc.schemas.set(`${T}Row`, row);
-        doc.schemas.set(`${T}Response`, { type: "array", items: ref(`${T}Row`) });
+        publish(doc, SCHEMA_NAMES.row(p.name), row);
+        publish(doc, SCHEMA_NAMES.response(T), { type: "array", items: ref(`${T}Row`) });
       }
       if (!servesDerivedRoute(ctx, "get", `${base}/${snake(p.name)}`)) continue;
       const params = projectionQueryParams(p, ctx).map((q) => ({
@@ -1052,12 +1085,12 @@ function historyRoutes(ctx: EnrichedBoundedContextIR, doc: Document): void {
 
 /** The audit trail entry a history read answers with, and its field change. */
 function auditSchemas(doc: Document): void {
-  doc.schemas.set("AuditFieldChange", {
+  publish(doc, "AuditFieldChange", {
     type: "object",
     properties: { field: { type: "string" }, before: {}, after: {} },
     required: ["field"],
   });
-  doc.schemas.set("AuditEntry", {
+  publish(doc, "AuditEntry", {
     type: "object",
     properties: {
       auditId: { type: "string" },
@@ -1107,8 +1140,8 @@ function instanceSchemas(wf: WorkflowIR, doc: Document): void {
       f.source === "id" ? { type: "string" } : schemaFor(f.type, "response", doc.used);
     if (f.source === "id" || (!f.optional && f.type.kind !== "optional")) required.push(f.name);
   }
-  doc.schemas.set(SCHEMA_NAMES.instanceResponse(wf.name), { type: "object", properties, required });
-  doc.schemas.set(SCHEMA_NAMES.instanceListResponse(wf.name), {
+  publish(doc, SCHEMA_NAMES.instanceResponse(wf.name), { type: "object", properties, required });
+  publish(doc, SCHEMA_NAMES.instanceListResponse(wf.name), {
     type: "array",
     items: ref(SCHEMA_NAMES.instanceResponse(wf.name)),
   });
@@ -1139,7 +1172,7 @@ function entityResponses(ctx: EnrichedBoundedContextIR, doc: Document): void {
       properties[r.name] = unset ? { anyOf: [s, { type: "null" }] } : masked ? nullable(s) : s;
       if (!r.optional && !masked && r.type.kind !== "optional") required.push(r.name);
     }
-    doc.schemas.set(`${name}Response`, { type: "object", properties, required });
+    publish(doc, SCHEMA_NAMES.response(name), { type: "object", properties, required });
     for (const e of doc.used.entities) if (!before.has(e)) queue.push(e);
   }
 }
@@ -1156,12 +1189,13 @@ function payloadSchemas(ctx: EnrichedBoundedContextIR, doc: Document): void {
     if (!p) continue;
     const before = new Set(doc.used.payloads);
     if (p.variants && p.variants.length > 0) {
-      doc.schemas.set(`${name}Response`, namedUnionSchema(name, p.variants, ctx, doc.used));
+      publish(doc, SCHEMA_NAMES.response(name), namedUnionSchema(name, p.variants, ctx, doc.used));
       for (const x of doc.used.payloads) if (!before.has(x)) pending.push(x);
       continue;
     }
-    doc.schemas.set(
-      `${name}Response`,
+    publish(
+      doc,
+      SCHEMA_NAMES.response(name),
       objectSchema(
         p.fields,
         (n) => p.fields.some((f) => f.name === n && !f.optional && f.type.kind !== "optional"),
@@ -1345,6 +1379,7 @@ function renderOpenApi(
   const doc: Document = {
     paths: {},
     schemas: new Map([["ProblemDetails", PROBLEM_DETAILS]]),
+    generated: new Set(contractComponents(merged).map((c) => c.name)),
     used: {
       ctx: merged,
       enums: new Set(),

@@ -226,14 +226,14 @@ export const vueTarget: WalkerTarget = {
     return renderVueDataGridChild(spec, ctx);
   },
 
-  /** `<LoomRefLabel>` (`src/components/LoomRefLabel.vue`) — the pack's
+  /** `<RefLabel>` (`src/components/RefLabel.vue`) — the pack's
    *  `shortId` text becomes its default slot, i.e. the fallback.  The page
    *  shell imports the SFC off this tag (a default export the walker's
    *  named-import map cannot carry — the `LoomChart` discipline). */
   renderRefLabelWrap(spec) {
     return {
-      open: `<LoomRefLabel path=${JSON.stringify(spec.apiPath)} :id="${spec.idExpr}">`,
-      close: "</LoomRefLabel>",
+      open: `<RefLabel path=${JSON.stringify(spec.apiPath)} :id="${spec.idExpr}">`,
+      close: "</RefLabel>",
     };
   },
 
@@ -251,7 +251,7 @@ export const vueTarget: WalkerTarget = {
       const isAll = detected.operation === "all";
       return {
         varName: isAll ? `all${wf}Instances` : `${lowerFirstName(detected.aggregateName)}Instance`,
-        hookName: isAll ? `useAll${wf}Instances` : `use${wf}InstanceById`,
+        hookName: isAll ? `use${wf}InstanceList` : `use${wf}InstanceById`,
         importFrom: "../api/workflows",
         argsRendered: detected.args.map(renderArg),
       };

@@ -38,9 +38,9 @@ describe("React Timeline entries", () => {
     const files = await generateSystemFiles(withPlurals(SRC));
     const detail = [...files].find(([p]) => p.endsWith("pages/patients/detail.tsx"))?.[1];
     expect(detail).toBeDefined();
-    expect(detail).not.toContain("{String(__e.actor)}");
-    expect(detail).not.toContain('<dd>{String(__c.before ?? "—")}');
-    expect(detail).toContain("(__e.actor as Record<string, unknown>).name");
-    expect(detail).toContain("(__c.before as { value: unknown }).value");
+    expect(detail).not.toMatch(/\{String\(\w+\.actor\)\}/);
+    expect(detail).not.toMatch(/<dd>\{String\(\w+\.before \?\? "—"\)\}/);
+    expect(detail).toContain("(item.actor as Record<string, unknown>).name");
+    expect(detail).toContain("(c.before as { value: unknown }).value");
   });
 });

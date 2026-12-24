@@ -150,13 +150,13 @@ for (const [label, persistence] of [
 
     it("keeps the param name and renames the local, envelope keys unchanged", () => {
       const order = files.get("d/c/order.repository.ts")!;
-      expect(order).toContain("async findAllByOrderByTotal(total: number, totalPages: number,");
-      expect(order).toContain("total: __total, totalPages: __totalPages }");
+      expect(order).toContain("async pageOrderByTotal(total: number, totalPages: number,");
+      expect(order).toContain("total: total2, totalPages: totalPages2 }");
       // A find with no collision is untouched (byte-identity for every model
       // that never names a param after a local).
       const plain = order.slice(
-        order.indexOf("async findAllByOrderPlain("),
-        order.indexOf("async findAllByOrderByOffset("),
+        order.indexOf("async pageOrderPlain("),
+        order.indexOf("async pageOrderByOffset("),
       );
       expect(plain).toContain("return { items, page, pageSize, total, totalPages };");
       expect(plain).not.toContain("__");
@@ -164,13 +164,13 @@ for (const [label, persistence] of [
 
     it("renames a run method's call-site page and locals, never its params", () => {
       const order = files.get("d/c/order.repository.ts")!;
-      const run = order.slice(order.indexOf("async runFindAllByOrderRun("));
+      const run = order.slice(order.indexOf("async findOrderRun("));
       expect(run).toMatch(
-        /^async runFindAllByOrderRun\(query: number, result: number, rootRows: number, rootIds: number, page: number, __page\?: \{/,
+        /^async findOrderRun\(query: number, result: number, rootRows: number, rootIds: number, page: number, page2\?: \{/,
       );
       // No collision: the run method keeps its plain names.
-      const plainRun = order.slice(order.indexOf("async runFindAllByOrderPlain("));
-      expect(plainRun).toMatch(/^async runFindAllByOrderPlain\(region: string, page\?: \{/);
+      const plainRun = order.slice(order.indexOf("async findOrderPlain("));
+      expect(plainRun).toMatch(/^async findOrderPlain\(region: string, page\?: \{/);
     });
   });
 }

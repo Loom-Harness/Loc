@@ -92,7 +92,7 @@ describe("IdLink — the JS/markup frontends guard an optional reference on trut
     {
       target: "react",
       listGuard: /\{row\.lastKnownLocation \? \(/,
-      detailGuard: /\{cargoById\.data\.lastKnownLocation \? \(/,
+      detailGuard: /\{cargo\.data\.lastKnownLocation \? \(/,
       absent: "<span>—</span>",
     },
     {
